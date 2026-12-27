@@ -73,6 +73,7 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   lists: "kept",
   pageReview: "kept",
   circuitsPhotoCheck: "off",
+  benchCamera: "off",
   pcPhotoCheck: "off",
   printer: "off",
   filament: "off",

@@ -17,6 +17,9 @@ function lowered(text: string): string {
   return cleaned(text).toLowerCase().replace(/μ/g, "µ").replace(/ω/g, "Ω").replace(/Ω/g, "ohm");
 }
 
+export const turnedLegs = /\bp2n2222a?\b|\bbc(?:33|54)\d[abc]?\b/;
+const otherLegs = /\bp2n2222a?\b|\bbc(?:33|54|63)\d[abc]?\b|\b(?:2s)?c(?:1815|945)\b|\bbd1\d\d\b|\btip\d+[abc]?\b/;
+
 const kindWords: Readonly<Record<NeedKind, RegExp>> = {
   battery: /\bbatter(y|ies)\b|\b9 ?v\b|\bpp3\b|\baa\b|\bcells?\b/,
   supply: /\busb\b.*\b(supply|power|charger|plug|adapter|adaptor)\b|\b5 ?v\b.*\b(supply|adapter|adaptor|psu)\b|\bpower supply\b|\bphone charger\b/,
@@ -27,7 +30,7 @@ const kindWords: Readonly<Record<NeedKind, RegExp>> = {
   button: /\btactile\b|\btact\b|\bpush ?buttons?\b|\bbuttons?\b|\bmomentary\b|\bswitch(es)?\b/,
   switch: /\bslide\b|\bslider\b|\bspdt\b|\btoggle\b|\bswitch(es)?\b/,
   diode: /\bdiodes?\b|\b1n4148\b|\b1n400\d\b|\b1n58\d\d\b/,
-  npn: /\b2n2222a?\b|\bpn2222a?\b|\bnpn\b|\btransistors?\b|\bbc54\d[abc]?\b/,
+  npn: /\b2n2222a?\b|\bpn2222a?\b|\bnpn\b|\btransistors?\b|\bp2n2222a?\b|\bbc(?:33|54)\d[abc]?\b/,
   nmos: /\birlz44n?\b|\bmosfets?\b|\bn-?channel\b|\b2n7000\b|\birl\w+\b/,
   motor: /\bmotors?\b/,
   buzzer: /\bbuzzers?\b|\bpiezo\b/,
@@ -60,7 +63,7 @@ const notThisKind: Readonly<Partial<Record<NeedKind, RegExp>>> = {
   button: /\bslide\b|\bslider\b|\bspdt\b|\btoggle\b|\bbutton cells?\b/,
   switch: /\btactile\b|\btact\b|\bpush\b|\bmomentary\b/,
   diode: /\bleds?\b|\blight[- ]emitting\b|\bzener\b/,
-  npn: /\bpnp\b|\bmosfets?\b/,
+  npn: new RegExp(`\\bpnp\\b|\\bmosfets?\\b|^(?!.*\\b[p2]n2222).*(?:${otherLegs.source})`),
   battery: /\bchargers?\b|\btesters?\b/,
   wires: /\bstrippers?\b|\bcutters?\b|\bsolder\b/,
   pico: /\bcases?\b/,
@@ -71,7 +74,7 @@ const sureWords: Readonly<Partial<Record<NeedKind, RegExp>>> = {
   button: /\btactile\b|\btact\b|\bpush ?buttons?\b|\bbuttons?\b|\bmomentary\b/,
   switch: /\bslide\b|\bslider\b|\bspdt\b/,
   diode: /\b1n4148\b/,
-  npn: /\b2n2222a?\b|\bpn2222a?\b|\bnpn\b/,
+  npn: /\bpn2222a?\b/,
   nmos: /\birlz44n?\b/,
   strip: /\bws2812b?\b|\bneo ?pixels?\b/,
   imu: /\bmpu-? ?6050\b|\bgy-? ?521\b/,
@@ -95,6 +98,7 @@ const sureWords: Readonly<Partial<Record<NeedKind, RegExp>>> = {
 };
 
 const guessOnly: Readonly<Partial<Record<NeedKind, RegExp>>> = {
+  npn: otherLegs,
   buzzer: /\bpassive\b/,
 };
 

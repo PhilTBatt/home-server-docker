@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { walkWordIn, type WalkWord } from "./build-walk.js";
+import { walkStarts, walkWordIn, type WalkWord } from "./build-walk.js";
 import { saidNotYoursSay, fullLengthNote, recentHeld, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
 import { notMeAlreadySay, notMeDroppedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, wakeNothingSay, wakeUnjudgedSay, type Marked, type WakeNumbers, type WakeWhy } from "./wake-why.js";
@@ -243,7 +243,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; favourites?
     ...(options.modelPage === undefined ? {} : { modelPage: async (word: ModelWord) => (phone.push(`model ${word.kind === "step" ? word.step : word.words}`), word.kind === "step" && options.modelPage !== true ? null : { say: "Model." }) }),
     ...(options.printer === true ? { printer: async (word: PrinterWord) => (phone.push(`printer ${word.kind}${word.kind === "light" ? ` ${word.on ? "on" : "off"}` : ""}`), { say: word.kind === "light" ? "The printer's light is on." : "The print of hook is 42 percent done." }) } : {}),
     ...(options.printList === true ? { printList: async (word: PrintWord) => (phone.push(`print ${word.kind}${word.kind === "read" ? "" : ` ${word.words}`}`), { say: word.kind === "read" ? "On the print list: a hook." : "Print list." }) } : {}),
-    ...(options.walk === undefined ? {} : { buildWalk: { wordIn: walkWordIn, known: () => options.walk?.open === true, asking: () => false, close: () => {}, act: async (word: WalkWord) => (word.kind === "start" || options.walk?.open === true ? (phone.push(`walk ${word.kind === "move" ? word.to : word.kind}`), { say: "Walk-through." }) : null) } }),
+    ...(options.walk === undefined ? {} : { buildWalk: { wordIn: walkWordIn, known: () => options.walk?.open === true, asking: () => false, close: () => {}, act: async (word: WalkWord) => (walkStarts(word) || options.walk?.open === true ? (phone.push(`walk ${word.kind === "move" ? word.to : word.kind}`), { say: "Walk-through." }) : null) } }),
     ...(options.buildList === true ? { buildList: async (word: BuildWord) => (phone.push(`build ${word.kind}${word.kind === "add" ? ` ${word.words}` : ""}`), { say: "Build list." }) } : {}),
     ...(options.favourites === true ? { favouritePages: async (word: FavouriteWord) => (phone.push(`favourite ${word.kind}`), { say: "Favourites." }) } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
@@ -3271,6 +3271,45 @@ test("say that again and go back are the walk-through's only straight after one 
   await chat.say("Stop the walk-through.");
   await chat.say("Go back.");
   assert.deepEqual(chat.phone.slice(-2), ["walk stop", "back"], "a closed walk-through holds nothing");
+  await chat.end();
+});
+
+test("skip this one puts a step off only straight after the walk-through's own line, and is the slideshow's next otherwise; a missing part's answer can be said again", async () => {
+  const walk = { open: true };
+  const chat = modeChat({ modes: true, pages: true, sets: { running: true }, walk, himself: true, extra: { sayAgain: true } });
+  await chat.say("Next step.");
+  await chat.say("Skip this one.");
+  assert.deepEqual(chat.phone.slice(-2), ["walk next", "walk later"], "the walk-through is the thing in hand");
+  await chat.say("What time is it?");
+  await chat.say("Skip this one.");
+  assert.equal(chat.phone.at(-1), "control next");
+  await chat.say("I've only got 20.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("I've only got 20."), "and twenty of what is Claude's to ask");
+  await chat.say("Next step.");
+  await chat.say("I haven't got a 220.");
+  assert.equal(chat.phone.at(-1), "walk without");
+  const walked = chat.phone.length;
+  await chat.say("Say that again.");
+  assert.deepEqual([chat.phone.length, chat.spoken.at(-1)], [walked, "Walk-through."], "the answer about the part is said again, not the step");
+  await chat.say("Next step.");
+  await chat.say("I haven't got a 220.");
+  await chat.say("Do another first.");
+  assert.deepEqual(chat.phone.slice(-3), ["walk next", "walk without", "walk later"], "and the walk-through is still in hand after it");
+  walk.open = false;
+  await chat.say("I haven't got a 220.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("I haven't got a 220."), "with no build open it's Claude's");
+  await chat.end();
+});
+
+test("the circuit on his phone and the build he stopped start by voice like any walk-through, and never for a guest", async () => {
+  const chat = modeChat({ modes: true, walk: { open: false }, himself: true });
+  await chat.say("Help me build my circuit.");
+  await chat.say("Carry on with the build.");
+  assert.deepEqual(chat.phone.slice(-2), ["walk mine", "walk resume"]);
+  const before = chat.phone.length;
+  await chat.type("/guest");
+  await chat.say("Carry on with the build.");
+  assert.deepEqual([chat.phone.slice(before).some((one) => one.startsWith("walk ")), chat.spoken.at(-1)], [false, notInGuestSay]);
   await chat.end();
 });
 

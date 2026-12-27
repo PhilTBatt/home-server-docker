@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createBenchTurn, readTurn, turnAgainMs } from "./wall-bench-turn.js";
+import { stepPicked } from "./wall-look-places.js";
 
 const settle = async () => {
   for (let one = 0; one < 30; one += 1) await Promise.resolve();
@@ -61,6 +62,13 @@ test("a turn is read only in its shape and inside the limits", () => {
 
 test("the wall hands a tapped step to the walk-through by its place on the bar, only from a phone, and follows the turn only while the workbench is up", () => {
   const wall = readFileSync(new URL("./wall-look-wall.js", import.meta.url), "utf8");
-  assert.match(wall, /const step = show\.now\(\)\?\.tabs\.indexOf\(tab\) \?\? -1;\n\s+if \(parts\.touching && step >= 0\) parts\.post\(stepPath, \{ to: "step", step \}\);/);
+  assert.match(wall, /const step = stepPicked\(show\.now\(\)\?\.tabs \?\? \[\], tab\);\n\s+if \(parts\.touching && step >= 0\) parts\.post\(stepPath, \{ to: "step", step \}\);/);
   assert.ok(wall.includes('benchTurn.open(moment === "page" && page?.id === "bench");') && wall.includes("benchTurn.open(false);"));
+});
+
+test("a tapped place on a long build's bar is the step it stands for, wherever the bar starts", () => {
+  const id = (/** @type {number} */ index) => `step${String.fromCharCode(97 + Math.floor(index / 26))}${String.fromCharCode(97 + (index % 26))}`;
+  const bar = (/** @type {number} */ from, /** @type {number} */ at) => Array.from({ length: 41 }, (_, place) => (from + place === at ? "bench" : id(from + place)));
+  assert.deepEqual([stepPicked(bar(0, 3), id(0)), stepPicked(bar(0, 3), "bench"), stepPicked(bar(0, 0), id(40))], [0, 3, 40]);
+  assert.deepEqual([stepPicked(bar(80, 100), id(80)), stepPicked(bar(80, 100), "bench"), stepPicked(bar(80, 100), id(120)), stepPicked(bar(80, 100), id(3)), stepPicked([], "bench")], [80, 100, 120, -1, -1]);
 });

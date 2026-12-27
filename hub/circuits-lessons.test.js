@@ -29,6 +29,7 @@ const starterCode = (id) => starters.find((/** @type {any} */ one) => one.id ===
 const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
 const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
 const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
+const built = JSON.parse(readFileSync(new URL("../api/src/modules/guides/lesson-circuits.json", import.meta.url), "utf8"));
 
 /** @param {any} circuit */
 function wiring(circuit) {
@@ -1338,6 +1339,7 @@ for (const lesson of course.lessons) {
       assert.equal(r.state.reached, index + 1, `after step ${lesson.steps[index].id}: ${JSON.stringify(r.state.error)} ${JSON.stringify(r.state.text.slice(-300))}`);
     });
     assert.equal(course.stepNow(lesson, r.seen(), lesson.steps.length), lesson.steps.length);
+    assert.deepEqual([lesson.start, r.seen().circuit].map((one) => ({ ...one, code: "" })), built[lesson.id], "the circuits the build guides are tested on are the lesson's own: copy them into api/src/modules/guides/lesson-circuits.json");
   });
 }
 

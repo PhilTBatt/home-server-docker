@@ -66,7 +66,7 @@ test("an open walk-through wins over everything, and showing something else says
   walk.start("door");
   walk.move("next");
   const up = await bench.view(false);
-  assert.deepEqual([up.what, up.id, up.at, up.steps.length, up.steps[1]?.short, up.flash, up.can.move], ["walk", "door", 2, 7, "Contact", { what: "part", id: "reed1" }, true]);
+  assert.deepEqual([up.what, up.id, up.at, up.steps.length, up.steps[1]?.short, up.flash, up.can.move], ["walk", "door", 2, 8, "Contact", { what: "part", id: "reed1" }, true]);
   assert.deepEqual([await bench.showOnBench("circuit", null), await bench.showOnBench("pc", null), await bench.showOnBench("model", null)], ["walking", "walking", "walking"]);
   assert.equal((await bench.view(false)).what, "walk");
   walk.close();
@@ -181,7 +181,7 @@ test("on the last two steps it listens for the board that was built: only a read
   walk.start("door");
   assert.equal((await bench.view(false)).can.listening, false, "not on the first step");
   tick(60_000);
-  walk.move("step", 6);
+  while (walk.open()?.id !== "run") walk.move("next");
   assert.deepEqual((await bench.view(false)).can, { move: true, listening: true, heardAt: null }, "an old reading isn't this board starting up");
   heard = "2026-12-20T18:24:00.000Z";
   assert.equal((await bench.view(false)).can.heardAt, "2026-12-20T18:24:00.000Z");

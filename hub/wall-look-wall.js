@@ -1,7 +1,7 @@
 // @ts-check
 import { heldTurn, keptLook, leaveKeyOf, lookFor, momentOf, standbyPage, talkingNow } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
-import { facing, stepsByPhone } from "./wall-look-places.js";
+import { facing, stepPicked, stepsByPhone } from "./wall-look-places.js";
 import { createLookShow } from "./wall-look-show.js";
 import { ringPage } from "./wall-look-phone.js";
 import { talkPage } from "./wall-look-talk.js";
@@ -98,7 +98,7 @@ export function createWallLook(parts) {
     visible: () => !document.hidden && !tinyUp(show.now()),
     picked: (page, tab) => {
       if (!stepsByPhone.includes(page)) return void tellTab(page, tab, { touching: parts.touching });
-      const step = show.now()?.tabs.indexOf(tab) ?? -1;
+      const step = stepPicked(show.now()?.tabs ?? [], tab);
       if (parts.touching && step >= 0) parts.post(stepPath, { to: "step", step });
     },
     again: wake,

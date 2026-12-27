@@ -1,5 +1,6 @@
 import type { Frame } from "../circuits/live.js";
 import type { Circuit } from "../circuits/model.js";
+import { guideById } from "../guides/guides.js";
 import type { Move, Moved, Walk } from "../guides/walk.js";
 import type { LibraryModel, ModelLibrary } from "../modellibrary/library.js";
 import type { ModelViews } from "../modellibrary/view.js";
@@ -95,7 +96,7 @@ export function createBench(deps: BenchDeps): BenchDesk {
 
   async function walking(guest: boolean): Promise<{ made: Adapted; moved: number } | null> {
     const place = walk.place();
-    if (place === null) return null;
+    if (place === null || (guest && place.guide !== null && guideById(place.guide.id) === null)) return null;
     const { source } = place;
     if (source.what === "walk") {
       const made = fromWalk(place);

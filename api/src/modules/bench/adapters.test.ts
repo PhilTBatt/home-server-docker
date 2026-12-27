@@ -9,6 +9,8 @@ import { fromCircuit } from "./from-circuit.js";
 import { fromPc, moneyFacts, pcSteps } from "./from-pc.js";
 import { findPin, fromWalk, nth, pinWords, wireFacts } from "./from-walk.js";
 import { listed, partName } from "./names.js";
+import { endLabel } from "../look/pages/bench.js";
+import { starterGuide } from "../guides/open.js";
 import { mostStops, nameMost, valueMost, type Fact } from "./types.js";
 
 const boardWidthMm = 165;
@@ -16,7 +18,7 @@ const room = shownFor(guides[0] as (typeof guides)[number], (guides[0] as (typeo
 
 function placed(id: string, index: number): WalkPlace {
   const guide = guides.find((one) => one.id === id) as (typeof guides)[number];
-  return { source: sourceOf(guide), index, since: 0, flash: null, key: 1 };
+  return { source: sourceOf(guide), guide, index, since: 0, flash: null, key: 1 };
 }
 
 function fits(facts: readonly Fact[], where: string): void {
@@ -74,6 +76,20 @@ test("every step of every walk-through fits the bench: a drawing of its own or w
   assert.deepEqual(door?.joins.map((one) => [one.id, one.colour, one.fromPin]), [["w1", "yellow", 19], ["w2", "black", 18]]);
   assert.equal(fromWalk(placed("doorway", 14))?.draw.by, "words", "the 12 volt pair isn't in the drawing, so the bench board isn't borrowed for it");
   assert.equal(fromWalk(placed("strips", 3))?.draw.by, "diagram");
+});
+
+test("in a guide the TV calls a part what its step does: a slide switch is a switch, a tilt sensor isn't the motion sensor, and only the opener's relay is a relay", () => {
+  const named = (id: string): string[] => {
+    const walk = createWalk();
+    walk.beginGuide(starterGuide(id) as (typeof guides)[number]);
+    return (fromWalk(walk.place() as WalkPlace)?.parts ?? []).map((part) => part.name);
+  };
+  assert.deepEqual(named("two-leds"), ["Battery", "Switch", "Resistor", "LED", "Resistor", "LED"]);
+  assert.ok(named("tilt-sensor").includes("Tilt sensor"));
+  const opener = guides.find((one) => one.id === "door-opener") as (typeof guides)[number];
+  const relay = fromWalk(placed("door-opener", opener.steps.findIndex((step) => step.id === "relay")));
+  assert.deepEqual(relay?.parts.map((part) => part.name), ["Relay", "Button"]);
+  assert.deepEqual(["c6", "e12"].map((hole) => endLabel(relay?.draw.by === "diagram" ? relay.draw.circuit : (null as never), hole, true)), ["the relay", "A1"]);
 });
 
 test("a circuit goes up with its parts named as the studio names them, its wires, never its program, and a frame only when it's this circuit's", () => {

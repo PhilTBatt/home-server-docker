@@ -69,6 +69,7 @@
       "mcp__hub__set_printer_light",
       "mcp__hub__design_model",
       "mcp__hub__change_circuit",
+      "mcp__hub__open_build_guide",
       "mcp__hub__change_pc_build",
       "mcp__hub__change_studio_design",
       "mcp__hub__show_studio_design",

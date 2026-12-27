@@ -28,6 +28,7 @@ import { notificationFor, safeLink, viewAction, type Notification } from "./noti
 const source = join(import.meta.dirname, "..", "..", "..", "src");
 
 const opens: Record<string, string> = {
+  "benchcam/setup.ts": "Build with Jarvis, at the build that's open, where only his tap starts the camera",
   "canvas/report.ts": "Pages from Claude, on Jarvis's page",
   "chores/nightly.ts": "nothing: last night's tests are only on Home's Good morning card, while the morning runs",
   "deals/alert.ts": "the listing, or Deals",

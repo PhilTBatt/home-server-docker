@@ -27,6 +27,13 @@ export const oldPlaces = {
 export const oldWhats = ["trainrun", "circuit", "pc", "model"];
 export const stepsByPhone = ["bench"];
 
+/** @param {readonly string[]} tabs @param {string} tab @returns {number} */
+export function stepPicked(tabs, tab) {
+  const first = tabs[0] ?? "";
+  const at = tabs.indexOf(tab);
+  return at < 0 ? -1 : at + (/^step[a-z]{2}$/.test(first) ? (first.charCodeAt(4) - 97) * 26 + first.charCodeAt(5) - 97 : 0);
+}
+
 /** @param {string} id @returns {boolean} */
 export function isLookPlace(id) {
   return Object.hasOwn(oldPlaces, id);

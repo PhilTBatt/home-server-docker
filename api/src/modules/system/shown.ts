@@ -45,6 +45,7 @@ const shownSources = {
   lists: (config: Config) => config.lists?.on === true,
   pageReview: (config: Config) => config.pageReview?.on === true,
   circuitsPhotoCheck: (config: Config) => config.circuitsPhotoCheck?.on === true,
+  benchCamera: (config: Config) => config.benchCamera?.on === true,
   pcPhotoCheck: (config: Config) => config.pcPhotoCheck?.on === true,
   printer: (config: Config) => config.printer?.on === true,
   models: (config: Config) => config.models?.on === true,

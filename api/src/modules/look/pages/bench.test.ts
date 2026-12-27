@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Circuit } from "../../circuits/model.js";
+import { starters } from "../../circuits/starters.js";
 import { guides } from "../../guides/guides.js";
+import { guideFrom } from "../../guides/make.js";
 import { createWalk } from "../../guides/walk.js";
 import { fromCircuit } from "../../bench/from-circuit.js";
 import { caseById, caseSource, fromCase } from "../../bench/cases.js";
@@ -12,7 +14,7 @@ import { nullFacts, type Build } from "../../pc/model.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookBody, LookPage } from "../types.js";
 import { mostSteps } from "../../guides/routes.js";
-import { benchBody, benchLook, benchTabs, endLabel, fitted, stepTab } from "./bench.js";
+import { benchBody, benchLook, benchTabs, endLabel, fitted, stepTab, tabsMost } from "./bench.js";
 
 const now = new Date("2026-12-20T18:24:00Z");
 const walks = guides.map((guide) => ({ title: guide.title, steps: guide.steps.length }));
@@ -25,7 +27,8 @@ function made(adapted: Adapted, more: Partial<Bench> = {}): Bench {
 function walkAt(name: string, step: number, more: Partial<Bench> = {}): Bench {
   const walk = createWalk();
   walk.start(name);
-  walk.move("step", step);
+  if (step === 0) walk.move("apart");
+  while (step > 0 && walk.open()?.step !== step) walk.move("next");
   return made(fromWalk(walk.place() as NonNullable<ReturnType<typeof walk.place>>) as Adapted, more);
 }
 
@@ -69,9 +72,9 @@ test("the parts come first, then a wire's step takes the wire's colour, its pins
   const parts = await page(walkAt("room", 0), { turned: true });
   assert.deepEqual([parts.title, parts.under, parts.tabs[0]?.name, parts.tabs[2]?.name], ["The workbench", "Building the room board. Your phone turns it.", "The parts", "Red: power"]);
   const first = parts.tabs[0]?.body as LookBody;
-  assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "19"]]]);
+  assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "20"]]]);
   const red = (await page(walkAt("room", 2))).tabs[2]?.body as LookBody;
-  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 2 of 19", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
+  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 2 of 20", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
   const draw = red.draw as { ends: string[]; lit: { joins: string[] }; placed: { parts: string[]; joins: string[] }; foot: string[] };
   assert.deepEqual([draw.ends, draw.lit.joins, draw.placed, draw.foot], [["Pin 36", "+ rail"], ["w1"], { parts: ["pico1"], joins: ["w1"] }, ["Done when: The plus rail is fed from 3V3, never from VBUS."]]);
   assert.equal(((await page(walkAt("room", 3))).tabs[3]?.body as LookBody).tone, "stone", "a black wire isn't drawn in black words");
@@ -96,7 +99,7 @@ test("a step with nothing to draw says its words large and never borrows a board
 });
 
 test("on the last steps it says when the board was heard, or that it hasn't been, and nothing at all when it can't listen", () => {
-  const at = (can: Partial<Bench["can"]>) => benchBody(walkAt("door", 6, { can: { move: true, listening: false, heardAt: null, ...can } }), walks);
+  const at = (can: Partial<Bench["can"]>) => benchBody(walkAt("door", 7, { can: { move: true, listening: false, heardAt: null, ...can } }), walks);
   assert.deepEqual(at({ listening: true, heardAt: "2026-12-20T18:24:00.000Z" }).rows[0], ["Heard from it", "at 18:24"]);
   assert.equal((at({ listening: true, heardAt: "2026-12-20T18:24:00.000Z" }).draw as { heard: string }).heard, "18:24");
   assert.deepEqual(at({ listening: true }).rows[0], ["Heard from it", "not yet"]);
@@ -153,11 +156,36 @@ test("the place on the bar is always the tab called bench, and the others' ids a
   for (const id of ids) assert.match(id, /^[a-z]{2,20}$/);
 });
 
-test("the longest walk-through there can be is the parts and its steps, 41 tabs, each with its own id, which is what the wall takes", () => {
+test("a long build sends the wall the 41 places round where he is, each with its own number and id, which is as many as it takes", () => {
   const bench = walkAt("door-opener", 1);
-  const long: Bench = { ...bench, at: mostSteps, steps: Array.from({ length: mostSteps }, (_, index) => ({ ...bench.steps[0], short: `Step ${index + 1}` })) };
-  const tabs = benchTabs(long, benchBody(bench, walks));
-  assert.deepEqual([mostSteps, tabs.length, new Set(tabs.map((tab) => tab.id)).size], [40, 41, 41]);
-  assert.deepEqual([tabs[0].name, tabs[40].id, tabs.filter((tab) => tab.body !== null).length], ["The parts", "bench", 1]);
-  assert.ok(tabs.every((tab) => tab.id.length <= 20 && tab.name.length <= 60 && (tab.chip ?? "").length <= 12));
+  const longAt = (at: number, count: number): Bench => ({ ...bench, at, steps: Array.from({ length: count }, (_, index) => ({ ...(bench.steps[0] as Bench["steps"][number]), short: `Step ${index + 1}` })) });
+  for (const [at, count, first, last] of [[1, mostSteps, 0, 40], [40, 40, 0, 40], [100, mostSteps, 80, 120], [mostSteps, mostSteps, mostSteps - 40, mostSteps]] as const) {
+    const tabs = benchTabs(longAt(at, count), benchBody(bench, walks));
+    assert.deepEqual([tabs.length, new Set(tabs.map((tab) => tab.id)).size, tabs.filter((tab) => tab.body !== null).map((tab) => tab.id)], [tabsMost, tabsMost, ["bench"]], `${at} of ${count}`);
+    assert.deepEqual([tabs[0]?.chip, tabs[tabs.length - 1]?.chip, tabs.find((tab) => tab.id === "bench")?.chip], [first === 0 ? "•" : String(first), String(last), String(at)]);
+    assert.equal(tabs[1]?.id, stepTab(first + 1, at), "the id says which step it is, wherever the bar starts");
+    assert.ok(tabs.every((tab) => tab.id.length <= 20 && tab.name.length <= 60 && (tab.chip ?? "").length <= 12));
+  }
+});
+
+test("a build made from a circuit is drawn like a written one: every position fits the panel, the board stays up for the meter check, and each wire's step lights its own", async () => {
+  for (const starter of starters) {
+    const guide = guideFrom(starter.circuit, { id: `starter-${starter.id}`, title: starter.name });
+    const walk = createWalk();
+    walk.beginGuide(guide);
+    for (const [index, step] of guide.steps.entries()) {
+      const where = `${starter.id} ${step.id}`;
+      const bench = made(fromWalk(walk.place() as NonNullable<ReturnType<typeof walk.place>>) as Adapted);
+      const shown = await page(bench);
+      const tab = shown.tabs.find((one) => one.id === "bench");
+      const body = tab?.body as LookBody;
+      fits(body, where);
+      assert.equal(JSON.stringify(body).includes("…"), false, `${where} is said whole`);
+      assert.deepEqual([body.kick, tab?.name, bench.id], [`Step ${index + 1} of ${guide.steps.length}`, step.short, guide.id], where);
+      const draw = body.draw as { thing: string; lit: { parts: string[]; joins: string[] } };
+      if (step.kind !== "words" && step.kind !== "power") assert.equal(draw.thing, "circuit", where);
+      if (step.wire !== undefined) assert.deepEqual(draw.lit, { parts: [], joins: [step.wire] }, where);
+      walk.move("next");
+    }
+  }
 });

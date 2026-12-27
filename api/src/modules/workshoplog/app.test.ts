@@ -38,7 +38,7 @@ async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: 
   const config = readConfig({ ...fewest, ...(rig === null ? {} : rigEnv), ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   const tap = (method: "POST" | "PUT" | "DELETE", url: string, payload?: object) => app.inject({ method, url, headers: own, cookies: phone, ...(payload === undefined ? {} : { payload }) });
   const photo = (id: string, bytes: Buffer, headers: Record<string, string> = own, cookies: Record<string, string> | undefined = phone) => app.inject({ method: "POST", url: `/workshop-log/${id}/photos`, headers: { ...headers, "content-type": "image/jpeg" }, ...(cookies === undefined ? {} : { cookies }), payload: bytes });
   const read = async (url = "/workshop-log") => (await app.inject({ url, cookies: phone })).json();
@@ -288,7 +288,7 @@ test("a marks file that can't be read is never written over, and the log still s
   for (const url of ["/workshop-log/all", "/workshop-log/all?show=boards"]) assert.deepEqual([(await read(url)).guest, (await read(url)).rows, (await read(url)).count, (await read(url)).best.builds], [true, [], 0, null]);
   assert.deepEqual([(await tap("POST", "/workshop-log/search", { q: "servo" })).json().rows, (await tap("PUT", `/workshop-log/notebook/${id}`, { worked: "no" })).json(), (await tap("DELETE", `/workshop-log/notebook/${id}`)).json()], [[], logGuest, logGuest]);
   await writeFile(join(dir, marksFileName), "not json");
-  const again = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest), workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, printListFile: join(dir, "print-list.json"), modelsDir: dir });
+  const again = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest), workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), modelsDir: dir });
   assert.equal((await again.inject({ url: "/workshop-log/all", cookies: phone })).json().count, 2);
   assert.equal((await again.inject({ method: "PUT", url: `/workshop-log/notebook/${id}`, headers: own, cookies: phone, payload: { worked: "no" } })).statusCode, 409);
   assert.equal(await readFile(join(dir, marksFileName), "utf8"), "not json");
@@ -298,7 +298,7 @@ test("a marks file that can't be read is never written over, and the log still s
   assert.deepEqual((await Promise.all([brain(), brain()])).map((one) => one.statusCode).sort(), [201, 409], "it goes once however fast he taps, and a file that's been put right is read again by itself");
   await writeFile(join(dir, "notebook", "entries.json"), "not json");
   await writeFile(join(dir, marksFileName), JSON.stringify({ v: 1, worked: { [id]: "yes" }, sent: {} }));
-  const hurt = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest), workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, printListFile: join(dir, "print-list.json"), modelsDir: dir });
+  const hurt = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest), workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), modelsDir: dir });
   assert.deepEqual((await hurt.inject({ url: "/workshop-log/all", cookies: phone })).json().damaged, { log: false, notebook: true });
   assert.equal((await hurt.inject({ method: "POST", url: "/workshop-log/0123456789ab/brain", headers: own, cookies: phone })).statusCode, 201);
   assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")).worked, { [id]: "yes" }, "a book that can't be read takes no marks with it");

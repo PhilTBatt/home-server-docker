@@ -26,6 +26,7 @@ import { registerDoorActions, registerDoorReads, stopDoorTool } from "./door-too
 import { registerModelsReads } from "./models-tools.js";
 import { registerSensorReads } from "./sensors-tools.js";
 import { registerFilamentReads } from "./filament-tools.js";
+import { registerGuideActions } from "./guide-tools.js";
 import { registerWorkshopLogReads } from "./workshop-log-tools.js";
 import { registerPrinterActions, registerPrinterReads } from "./printer-tools.js";
 import { registerDesignActions, registerDesignReads } from "./design-tools.js";
@@ -440,7 +441,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_build_guide",
-    description: "The build walk-throughs Jarvis takes Phil through a step at a time: guides lists each one (id, title, steps: how many), for the five sensor boards (room, filament-box, door, window, doorway), more light strips (strips), the door opener (door-opener), the shortcut pad (shortcut-pad), the controller (controller) and the room box (room-box). open is the one under way, or null: its guide, title, step and of (step 3 of 19), say (the step's words), done (what done looks like), show (the board, a small drawing or words only, on the wall's workbench page), flash (the wire or part lit on the wall) and colours (the wire colours on that board). next is the step after it (step, say, done), or null at the end or with none open. Use it for what's next on the board, or which step he's on, and answer from say and done as they are: they come from the hub's own wiring, so never invent a hole, a pin or a colour. It only reads: next step, go back, show me where the yellow wire goes and stop the walk-through are things Phil says to Jarvis, or taps on his phone's My room page. No walk-through tells him to wire mains: where a product needs it they say to use the plug-in supply or get an electrician, and so should you. A 423 means the house is locked down.",
+    description: "The build walk-throughs Jarvis takes Phil through a step at a time: guides lists each one (id, title, steps: how many), for the five sensor boards (room, filament-box, door, window, doorway), more light strips (strips), the door opener (door-opener), the shortcut pad (shortcut-pad), the controller (controller) and the room box (room-box). One can also be made from any circuit (open_build_guide), and then its guide starts circuit- or starter-. open is the one under way, or null: its guide, title, step and of (step 3 of 19), say (the step's words), done (what done looks like), show (the board, a small drawing or words only, on the wall's workbench page), flash (the wire or part lit on the wall) and colours (the wire colours on that board). next is the step after it (step, say, done), or null at the end or with none open. Use it for what's next on the board, or which step he's on, and answer from say and done as they are: they come from the hub's own wiring, so never invent a hole, a pin or a colour. It only reads: next step, go back, show me where the yellow wire goes and stop the walk-through are things Phil says to Jarvis, or taps on his phone's My room page. No walk-through tells him to wire mains: where a product needs it they say to use the plug-in supply or get an electrician, and so should you. A 423 means the house is locked down.",
     path: "/guides",
   },
 ];
@@ -1479,6 +1480,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerCircuitActions(server, get, post);
   registerPcActions(server, get, post);
   registerForgeActions(server, get, post);
+  registerGuideActions(server, post);
   registerLightActions(server, post);
   registerSceneActions(server, post);
   registerDoorActions(server, post, doorClose);

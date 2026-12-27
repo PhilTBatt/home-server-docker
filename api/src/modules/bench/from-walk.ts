@@ -1,5 +1,5 @@
 import { picoPins, stripOf, type Circuit, type Hole, type Part, type Wire } from "../circuits/model.js";
-import { endName, guideById, shownFor, type GuideStep } from "../guides/guides.js";
+import { drawnNames, endName, shapeOf, shownFor, type Guide, type GuideStep } from "../guides/guides.js";
 import type { WalkPlace } from "../guides/walk.js";
 import { partName } from "./names.js";
 import { cut, valueMost, type Bench, type BenchDraw, type BenchJoin, type BenchPart, type BenchStep, type Fact } from "./types.js";
@@ -41,7 +41,8 @@ export function findPin(pin: number): string {
 }
 
 function endFact(circuit: Circuit, name: string, hole: Hole): Fact {
-  return [name, cut(`${hole}, ${endName(circuit, hole)}`, valueMost)];
+  const at = `${hole}, ${endName(circuit, hole).replace(/ at [a-z]+\d+$/, "")}`;
+  return [name, cut(at.length <= valueMost ? at : at.replace(", the ", ", "), valueMost)];
 }
 
 export function wireFacts(circuit: Circuit, wire: Wire, step: string): Fact[] {
@@ -56,16 +57,23 @@ export function wireFacts(circuit: Circuit, wire: Wire, step: string): Fact[] {
   return facts;
 }
 
+function inARow(at: readonly Hole[]): boolean {
+  const spots = at.map((hole) => [hole.replace(/\d+$/, ""), Number(hole.replace(/^[a-z]+/, ""))] as const);
+  return [1, -1].some((step) => spots.every(([row, column], index) => row === spots[0]?.[0] && column === (spots[0]?.[1] ?? 0) + step * index));
+}
+
 export function partFacts(part: Part): Fact[] {
   const first = part.at[0];
   const last = part.at[part.at.length - 1];
   if (first === undefined || last === undefined) return [];
   if (part.kind === "pico") return [["Pin 1", `goes in ${first}`], ["Its USB", "points off the end"]];
+  if (part.at.length > 4 && !inARow(part.at)) return [["Leads", String(part.at.length)]];
   return [["Goes in", part.at.length === 1 ? first : `${first} to ${last}`], ["Legs", String(part.at.length)]];
 }
 
 export function circuitParts(circuit: Circuit, guided = false): BenchPart[] {
-  return circuit.parts.map((part) => ({ id: part.id, name: partName(part, guided), facts: partFacts(part) }));
+  const own = (part: Part): string => (drawnNames(circuit)[part.id] ?? partName(part, guided)).replace(/^the (.)/, (_, letter: string) => letter.toUpperCase());
+  return circuit.parts.map((part) => ({ id: part.id, name: own(part), facts: partFacts(part) }));
 }
 
 export function circuitJoins(circuit: Circuit): BenchJoin[] {
@@ -74,15 +82,15 @@ export function circuitJoins(circuit: Circuit): BenchJoin[] {
 
 export const wordsFrom = 200;
 
-function drawFor(step: GuideStep | undefined, shown: ReturnType<typeof shownFor>): BenchDraw {
+function drawFor(guide: Guide, step: GuideStep | undefined, shown: ReturnType<typeof shownFor>): BenchDraw {
   if (shown === null) return { by: "words" };
   if (shown.kind === "diagram") return { by: "diagram", circuit: shown.circuit };
-  if (step !== undefined && step.wire === undefined && step.part === undefined && step.say.length > wordsFrom) return { by: "words" };
+  if (step !== undefined && step.wire === undefined && step.part === undefined && step.say.length > wordsFrom && !["check", "look"].includes(shapeOf(guide, step).kind)) return { by: "words" };
   return { by: "circuit", circuit: shown.circuit, frame: null };
 }
 
 export function fromWalk(place: WalkPlace): Adapted | null {
-  const guide = guideById(place.source.id);
+  const { guide } = place;
   if (guide === null) return null;
   const step = guide.steps[place.index];
   const shown = shownFor(guide, step ?? { id: "parts", short: "", say: "", done: "" });
@@ -99,7 +107,7 @@ export function fromWalk(place: WalkPlace): Adapted | null {
     what: "walk",
     id: guide.id,
     title: guide.title,
-    draw: drawFor(step, shown),
+    draw: drawFor(guide, step, shown),
     parts: circuit === null ? [] : circuitParts(circuit, true),
     joins: circuit === null ? [] : circuitJoins(circuit),
     steps,

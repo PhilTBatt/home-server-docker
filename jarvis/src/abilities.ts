@@ -53,7 +53,7 @@ const abilities: readonly Ability[] = [
   { says: "his print list: things to 3D print, adding to it, reading it and ticking them off as made" },
   { says: "finding a 3D model to print on Printables and showing what he found on the wall and the phone", hub: ["models"] },
   { says: "showing a 3D model from his library on the wall and turning it when he says turn it round or zoom in", hub: ["wall"] },
-  { says: "walking him through building a sensor board, light strips or the door opener, with the wiring on the wall" },
+  { says: "walking him through building a board, light strips, the door opener or whatever he's drawn, step by step" },
   { says: "his 3D printer: how a print is doing, what's printing, when it will be done, its light, and pausing or stopping a print once he's said yes", hub: ["printer"] },
   { says: "how much filament he has left, spool by spool, and which spools are out of the dry box", hub: ["printer"] },
   { says: "his workshop log: what settings and filament he used for a print or a board he built, whether it worked, and which filament has worked best" },

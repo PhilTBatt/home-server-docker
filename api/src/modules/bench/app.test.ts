@@ -34,7 +34,7 @@ async function appWith(guest = false, more: Record<string, string> = {}) {
   const circuits = createCircuitStore({ file: join(dir, "circuits.json") });
   const lamp = await circuits.add("Example lamp", { v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp1", "tn1"], value: 9 }, { id: "r1", kind: "resistor", at: ["a5", "a9"], value: 330 }], wires: [], code: "" }, "phone", new Date());
   await circuits.setOpen(lamp.id);
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, circuits, opensFile: join(dir, "app-opens.json"), pcFile: join(dir, "pc.json"), modelsDir: dir });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, circuits, opensFile: join(dir, "app-opens.json"), pcFile: join(dir, "pc.json"), benchBuildsFile: join(dir, "bench-builds.json"), modelsDir: dir });
   const phone = (url: string, payload?: unknown, headers: Record<string, string> = own) => app.inject({ method: payload === undefined ? "GET" : "POST", url, cookies: testPhone, headers, ...(payload === undefined ? {} : { payload: payload as object }) });
   const as = (who: Record<string, string>, url: string, payload?: unknown) => app.inject({ method: payload === undefined ? "GET" : "POST", url, headers: who, ...(payload === undefined ? {} : { payload: payload as object }) });
   const page = async () => ((await as(wall, "/wall/jarvis")).json() as { page: { id: string; by: string } | null }).page;
@@ -138,7 +138,7 @@ test("a PC being built keeps its own name to itself while guests are here, in wh
   const build = { v: 1, parts: [{ id: "case1", kind: "case", name: "Example case", ref: null, guess: false, have: "need", paid: null, at: null, facts: nullFacts("case") }], plugs: [], budget: null } as unknown as Build;
   const saved = { id: "4567abcd", name: "Quokka tower", rev: 1, changed: "2026-12-20T10:00:00.000Z", build };
   const pc = { opened: async () => saved, get: async () => saved } as unknown as PcStore;
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, pc, opensFile: join(dir, "app-opens.json"), circuitsFile: join(dir, "circuits.json"), modelsDir: dir });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, pc, opensFile: join(dir, "app-opens.json"), circuitsFile: join(dir, "circuits.json"), benchBuildsFile: join(dir, "bench-builds.json"), modelsDir: dir });
   const ask = (url: string, payload: object) => app.inject({ method: "POST", url, cookies: testPhone, headers: own, payload });
   assert.match((await ask("/guides/open", { guide: "pc" })).json().say, /^Quokka tower, in /);
   await modes.set({ mode: "guest", by: "phone", until: null }, new Date());

@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { saidFirst } from "./guide-said.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { benchAsk, isGuideReply, isOpenGuide, lockedSays, noneSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
+import { benchAsk, canWait, isGuideReply, isOpenGuide, lockedSays, noneSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
 import { pageOf } from "./sections.js";
 
 const fromTheApi = { open: null, next: null, guides: [{ id: "room", title: "The room board", steps: 19 }, { id: "door-opener", title: "The door opener", steps: 21 }] };
@@ -76,6 +77,66 @@ test("with one open the card turns it on the wall and puts it back up, whatever 
   assert.ok(html.indexOf('id="guide-stop"') < html.indexOf('id="guide-turn"'), "the pad comes after Back, Next and Stop, so none of them moved");
 });
 
+test("Next on a build that's being held stays put and says why, in the hub's own words", async () => {
+  const why = "Stop, take the power off. Plus and minus look swapped. Say carry on when it's sorted.";
+  const page = await roomWith({ open: step }, { "POST /api/guides/open/move": { open: step, say: why, held: true } });
+  await page.click("guide-next");
+  assert.deepEqual([page.text("guide-status"), page.text("guide-state")], [why, "The room board · step 2 of 19"]);
+  assert.equal(page.shown("guide-carry"), true, "a tap can let it go as well as a word");
+  const lets = () => page.asks.filter((one) => one.path === "/api/benchcam/wait").map((one) => `${one.method} ${JSON.stringify(one.body)}`);
+  page.replies["POST /api/benchcam/wait"] = { waiting: true, say: why };
+  await page.click("guide-carry");
+  assert.deepEqual([lets(), page.shown("guide-carry"), page.text("guide-status")], [['POST {"on":false}'], true, why], "too soon after he said it");
+  page.replies["POST /api/benchcam/wait"] = replied(503, { error: "The hub is locked" });
+  await page.click("guide-carry");
+  assert.deepEqual([page.shown("guide-carry"), page.text("guide-status")], [true, "The hub is locked."]);
+  page.replies["POST /api/benchcam/wait"] = { waiting: false, say: "Right." };
+  await page.click("guide-carry");
+  assert.deepEqual([lets().length, page.shown("guide-carry"), page.text("guide-status")], [3, false, ""]);
+  page.replies["POST /api/guides/open/move"] = { open: step, say: "Step 2 of 19." };
+  await page.click("guide-next");
+  assert.deepEqual([page.text("guide-status"), page.shown("guide-carry")], ["", false]);
+});
+
+test("a part or a wire can be left till later from the card, and what the hub says before the step is said there: why it can't wait, or to take the power out", async () => {
+  assert.deepEqual([{ kind: "wire" }, { kind: "part" }, { kind: "power" }, { kind: "piece" }, { kind: "words" }, {}, { kind: "wire", apart: true }].map((more) => canWait(/** @type {any} */ ({ ...step, ...more }))), [true, true, false, false, false, false, false]);
+  const wired = { ...step, kind: "wire" };
+  const page = await roomWith({ open: wired }, { "POST /api/guides/open/move": { open: { ...wired, say: "Black wire from a8 to tn8." }, say: "We'll come back to that one. Step 2 of 19. Black wire from a8 to tn8." } });
+  assert.equal(page.shown("guide-later"), true);
+  await page.click("guide-later");
+  assert.deepEqual([sent(page).at(-1), page.text("guide-status")], ['POST /api/guides/open/move {"to":"later"}', "We'll come back to that one."]);
+  page.replies["POST /api/guides/open/move"] = { open: wired, say: "That one has to go in first: what's left hangs off it." };
+  await page.click("guide-later");
+  assert.equal(page.text("guide-status"), "That one has to go in first: what's left hangs off it.");
+  page.replies["POST /api/guides/open/move"] = { open: wired, say: `Take the power out first. Step 2 of 19. ${wired.say}` };
+  await page.click("guide-back");
+  assert.equal(page.text("guide-status"), "Take the power out first.");
+  page.replies["POST /api/guides/open/move"] = { open: wired, say: `Step 2 of 19. ${wired.say}` };
+  await page.click("guide-next");
+  assert.equal(page.text("guide-status"), "");
+  page.replies["/api/guides"] = { ...fromTheApi, open: { ...step, kind: "power" } };
+  await page.pass(openEveryMs);
+  assert.equal(page.shown("guide-later"), false);
+});
+
+test("what's said before a step is only what isn't on the card already", () => {
+  const open = { step: 5, of: 12, say: "Red wire from a1 to a5." };
+  assert.equal(saidFirst({ open, say: "Carrying on with porch light. You'd got as far as the power, so we go over the meter check again first. Step 5 of 12. Red wire from a1 to a5." }), "Carrying on with porch light. You'd got as far as the power, so we go over the meter check again first.");
+  for (const say of ["Step 5 of 12. Red wire from a1 to a5.", "This is the first step. Red wire from a1 to a5.", "Porch light, in 12 steps. Say next step when each is done. Step 1. Red wire from a1 to a5.", 4]) assert.equal(saidFirst({ open, say }), "", String(say));
+  for (const reply of [null, "x", {}, { open: null, say: "Walk-through closed at step 5 of 12." }]) assert.equal(saidFirst(reply), "");
+});
+
+test("a build stopped part way through is offered first, and tapping it carries on from there; a step of a big circuit is taken", async () => {
+  const builds = [{ id: "circuit-0a1b2c3d", title: "Porch light", step: 5, of: 12, at: "2026-12-23T10:00:00.000Z" }];
+  const page = await roomWith({ builds }, { "POST /api/guides/open": replied(201, { open: step, say: "x" }) });
+  assert.deepEqual([...page.byId("guide-list").children].map((/** @type {any} */ one) => one.textContent), ["Carry on with Porch light · step 5 of 12", "The room board · 19 steps", "The door opener · 21 steps"]);
+  page.replies["/api/guides"] = { ...fromTheApi, builds: [], open: { ...step, guide: "starter-charge-a-capacitor", step: 5, of: 226 } };
+  await page.click(page.byId("guide-list").children[0]);
+  assert.deepEqual([sent(page), page.text("guide-state")], [['POST /api/guides/open {"resume":"circuit-0a1b2c3d"}'], "The room board · step 5 of 226"]);
+  for (const wrong of [{}, "x", [{ ...builds[0], id: "../x" }], [{ ...builds[0], title: "" }], [{ ...builds[0], step: 13 }], [{ ...builds[0], of: 241 }], Array.from({ length: 6 }, () => builds[0])]) assert.equal(isGuideReply({ ...fromTheApi, builds: wrong }), false, JSON.stringify(wrong));
+  assert.equal(isOpenGuide({ ...step, of: 241 }), false);
+});
+
 test("while one is open the card reads it again every two seconds, so a step said to Jarvis shows on the phone, and on the last step Next is off and Stop says Done", async () => {
   const page = await roomWith({ open: step });
   assert.deepEqual([page.asked("/api/guides"), page.text("guide-stop")], [1, "Stop"]);
@@ -108,5 +169,5 @@ test("the reply is taken only in its shape, and every word reaches the page as t
   assert.equal(isOpenGuide({ ...step, show: { kind: "words", name: "More light strips" } }), true);
   for (const wrong of [null, {}, { open: null }, { open: null, guides: "x" }, { open: null, guides: [{ id: "Room", title: "x", steps: 2 }] }, { open: null, guides: [{ id: "room", title: "", steps: 2 }] }, { open: null, guides: [{ id: "room", title: "x", steps: 0 }] }, { open: {}, guides: [] }, { open: { ...step, step: 0 }, guides: [] }, { open: { ...step, step: 20 }, guides: [] }, { open: { ...step, say: "" }, guides: [] }, { open: { ...step, say: "x".repeat(301) }, guides: [] }, { open: { ...step, show: { kind: "video", name: "x" } }, guides: [] }, { open: { ...step, done: 4 }, guides: [] }]) assert.equal(isGuideReply(wrong), false, JSON.stringify(wrong));
   assert.equal(stepLine(/** @type {any} */ (step)), "The room board · step 2 of 19");
-  assert.equal(wallLine(/** @type {any} */ ({ ...step, show: { kind: "words", name: "x" } })), "The wall's workbench shows this step. If it's gone, tap On the wall.");
+  for (const more of [{ show: { kind: "words", name: "x" } }, { guide: "circuit-0a1b2c3d", show: { kind: "board", name: "MY lamp" } }]) assert.equal(wallLine(/** @type {any} */ ({ ...step, ...more })), "The wall's workbench shows this step. If it's gone, tap On the wall.");
 });

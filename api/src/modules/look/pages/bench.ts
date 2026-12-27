@@ -3,6 +3,7 @@ import type { Bench, BenchStep, Fact } from "../../bench/types.js";
 import type { FaultKind, Frame } from "../../circuits/live.js";
 import { catalogue, stripOf, type Circuit } from "../../circuits/model.js";
 import { pinAt } from "../../bench/from-walk.js";
+import { drawnNames } from "../../guides/guides.js";
 import { onTheBed } from "../../modellibrary/bed.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, subMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookRow, LookTab, LookTone } from "../types.js";
@@ -12,6 +13,7 @@ export type BenchParts = { read?: (guest: boolean) => Promise<Bench>; phoneTurns
 export const benchTitle = "The workbench";
 export const staleMs = 5_000;
 export const labelsMost = 8;
+export const tabsMost = 41;
 export const footMost = 3;
 const letters = "abcdefghijklmnopqrstuvwxyz";
 const tones: Readonly<Record<string, LookTone>> = { red: "bad", yellow: "next", green: "watch", blue: "field", orange: "media", purple: "civic", white: "soft", black: "stone" };
@@ -76,7 +78,7 @@ export function endLabel(circuit: Circuit, hole: string, flat = false): string {
   for (const part of circuit.parts) {
     const leg = part.at.findIndex((at) => stripOf(at) === strip);
     const name = leg < 0 ? undefined : catalogue[part.kind].legs[leg];
-    if (name !== undefined) return name.length > 1 ? name.toUpperCase() : flat ? `the ${partName(part, true).toLowerCase()}` : partName(part, true);
+    if (name !== undefined) return name.length > 1 ? name.toUpperCase() : flat ? (drawnNames(circuit)[part.id] ?? `the ${partName(part, true).toLowerCase()}`) : partName(part, true);
   }
   return hole;
 }
@@ -210,7 +212,8 @@ export function benchBody(bench: Bench, walks: readonly { title: string; steps: 
 export function benchTabs(bench: Bench, body: LookBody): LookTab[] {
   const names = bench.steps.length > 0 ? ["The parts", ...bench.steps.map((step) => step.short)] : bench.stops.map((stop) => stop.name);
   if (names.length < 2) return [{ id: "bench", name: benchTitle, body }];
-  return names.map((name, index) => ({ id: stepTab(index, bench.at), name: curly(cut(name, 18)), ...(bench.steps.length > 0 ? { chip: index === 0 ? "•" : String(index) } : {}), body: index === bench.at ? body : null }));
+  const from = Math.max(0, Math.min(names.length - tabsMost, bench.at - Math.floor(tabsMost / 2)));
+  return names.map((name, index): LookTab => ({ id: stepTab(index, bench.at), name: curly(cut(name, 18)), ...(bench.steps.length > 0 ? { chip: index === 0 ? "•" : String(index) } : {}), body: index === bench.at ? body : null })).slice(from, from + tabsMost);
 }
 
 export function benchLook(parts: BenchParts): LookReader | undefined {
