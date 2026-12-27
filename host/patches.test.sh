@@ -1290,6 +1290,47 @@ check "an undo whose rebuild fails starts Jarvis again and isn't called finished
 output=$(run undo --yes)
 check "and the next run finishes it" "0|apply put back 42 43|apply ok 44 45|undo rebuild failed 44 45|undo ok 44 45" "$?|$(logged)"
 
+for name in docker tmux tsc node; do echo '#!/bin/bash' > "$work/bin/$name"; done
+echo 'exit 1' >> "$work/bin/tmux"
+cat >> "$work/bin/docker" << 'FAKE'
+echo "docker $*" >> "$CALLS"
+[[ "$*" == *" -w /repo/mcp "*" npm test" ]] || exit 0
+cd mcp || exit 1
+for one in test posttest; do
+  sh -c "$(python3 -I -c 'import json, sys; print(json.load(open("package.json"))["scripts"].get(sys.argv[1], ""))' "$one")" || exit 1
+done
+FAKE
+cat >> "$work/bin/tsc" << 'FAKE'
+out=dist
+[ "${1:-}" != --outDir ] || out="$2"
+mkdir -p "$out"
+for file in src/*.ts; do cp "$file" "$out/$(basename "$file" .ts).js"; done
+FAKE
+cat >> "$work/bin/node" << 'FAKE'
+for file in $(find "${2%%/*}" -name '*.test.js'); do [ -e "../$(cat "$file")" ] || { echo "ENOENT: no such file or directory, open '$(cat "$file")'"; exit 1; }; done
+FAKE
+chmod +x "$work/bin/docker" "$work/bin/tmux" "$work/bin/tsc" "$work/bin/node"
+fresh
+mkdir -p "$server/mcp/src"
+cp "$here/hub-update.sh" "$server/host/"
+cp "$here/../mcp/package.json" "$server/mcp/"
+printf 'mcp/dist/\nmcp/dist.next/\nmcp/dist.old/\n' >> "$server/.gitignore"
+echo one > "$server/mcp/src/server.ts"
+echo api/code.txt > "$server/mcp/src/server.test.ts"
+sed -i '/^git ls-files -z jarvis/a git ls-files -z mcp > /dev/null \&\& cat jarvis/result.txt' "$server/README.md"
+git -C "$server" add -A
+git -C "$server" commit -q --amend --no-edit
+git -C "$server" push -q --force origin main 2> /dev/null
+begin_batch lamp
+add_patch lamptool "a tool for the lamp" 'echo lamp > api/lamp.ts; echo lamp > mcp/src/lamp-tools.ts; echo api/lamp.ts > mcp/src/lamp-tools.test.ts' no "mcp api"
+end_batch
+deliver lamp
+output=$(run apply --yes)
+check "with the real update script, a batch that brings an MCP tool and a test of it builds the copy Jarvis runs" "0|lamp-tools.js server.js" "$?|$(ls "$server/mcp/dist" | paste -sd' ')"
+output=$(run undo --yes)
+check "and undo rebuilds the old version, though the tool's test read a file that's gone again" "0|server.js|0|41: the start|42: a tool for the lamp|Revert \"42: a tool for the lamp\"" "$?|$(ls "$server/mcp/dist" | paste -sd' ')|$(grep -c ENOENT <<< "$output")|$(subjects)"
+rm -f "$work/bin/docker" "$work/bin/tmux" "$work/bin/tsc" "$work/bin/node"
+
 as_the_last_version_left_it() {
   local before="$1" at="$2"
   sed -n 's/^zip //p' "$server/patches/.state" > "$server/patches/.pending-zips"

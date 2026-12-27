@@ -11,7 +11,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 
 | Part | What it is | Notes |
 |---|---|---|
-| `docker-compose.yaml`, `compose/`, `caddy/`, `host/`, `.github/` | one compose file runs everything, Caddy in front, scripts that run outside Docker | `server.md`, `alerts-and-health.md` |
+| `docker-compose.yaml`, `compose/`, `caddy/`, `host/`, `.github/` | one compose file runs everything, Caddy in front, scripts that run outside Docker | `server.md`, `alerts-and-health.md`, `patches.md` |
 | `api/` | my Fastify and TypeScript API, one module per folder in `api/src/modules/` | `api.md`, then the module's own below |
 | `hub/` | the phone page at `hub.home` and the wall's page | `hub-pages.md`, `wall.md`, `wall-look.md`, `wall-control.md` |
 | `jarvis/` | Jarvis, on the Agent SDK or a plain API call | `jarvis.md`, `jarvis-answers.md`, `jarvis-hearing.md`, `jarvis-voice.md`, `look-ups.md`, `phone.md` |

@@ -4,7 +4,8 @@
   "private": true,
   "description": "MCP tools for my home hub API",
   "scripts": {
-    "test": "tsc && node --test \"dist/**/*.test.js\""
+    "test": "rm -rf dist.next && tsc --outDir dist.next && node --test \"dist.next/**/*.test.js\" || { rm -rf dist.next; exit 1; }",
+    "posttest": "find dist.next -name '*.test.js' -exec rm {} + && rm -rf dist.old && { [ ! -e dist ] || mv dist dist.old; } && mv dist.next dist && rm -rf dist.old"
   },
   "keywords": [],
   "author": "",

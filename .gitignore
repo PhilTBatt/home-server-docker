@@ -17,6 +17,8 @@ api/node_modules/
 api/dist/
 mcp/node_modules/
 mcp/dist/
+mcp/dist.next/
+mcp/dist.old/
 jarvis/node_modules/
 jarvis/dist/
 jarvis/dist-check/

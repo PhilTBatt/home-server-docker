@@ -16,6 +16,13 @@ echo "docker $*" >> "$DOCKER_LOG"
 if [ "$*" = "compose images -q api" ]; then echo sha256:0123abcd; exit 0; fi
 if [ -n "${FAKE_WRITE:-}" ] && [[ "$*" == *" npm test"* ]]; then echo planted > "$FAKE_WRITE"; fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
+if [ -n "${RUN_NPM:-}" ] && [[ "$*" == *" -w /repo/mcp "*" npm test" ]]; then
+  cd "$(sed -n 's/.* -v \([^ ]*\):\/repo\/mcp .*/\1/p' <<< "$*")" || exit 1
+  for one in test posttest; do
+    said=$(python3 -I -c 'import json, sys; print(json.load(open("package.json"))["scripts"].get(sys.argv[1], ""))' "$one")
+    sh -c "$said" || exit 1
+  done
+fi
 if [[ "$*" == *" npm run build" ]]; then echo built > "$(sed -n 's/.* -v \([^ ]*\):\/hub\/dist .*/\1/p' <<< "$*")/wall-pages-view.js"; fi
 exit 0
 FAKE
@@ -111,6 +118,79 @@ change jarvis/src/chat.ts
 output=$(update)
 check "a change to Jarvis's code alone runs nothing, since he builds himself when he starts" "" "$(docker_log)"
 check_has "and says so" "Nothing needs rebuilding." "$output"
+
+package="$(cd "$(dirname "$script")/.." && pwd)/mcp/package.json"
+cat > "$work/bin/tsc" <<'FAKE'
+#!/bin/bash
+out=dist
+[ "${1:-}" != --outDir ] || out="$2"
+mkdir -p "$out"
+for file in src/*.ts; do cp "$file" "$out/$(basename "$file" .ts).js"; done
+! grep -q broken src/*.ts || { echo "src/broken.ts(1,1): error TS2322"; exit 2; }
+FAKE
+cat > "$work/bin/node" <<'FAKE'
+#!/bin/bash
+[ "$1" = --test ] || exit 0
+failed=0
+for file in $(find "${2%%/*}" -name '*.test.js'); do
+  while read -r _ needed; do [ -e "../$needed" ] || { echo "ENOENT: no such file or directory, open '$needed'"; failed=$((failed + 1)); }; done < <(grep '^reads ' "$file")
+done
+echo "ℹ fail $failed"
+[ "$failed" -eq 0 ]
+FAKE
+chmod +x "$work/bin/tsc" "$work/bin/node"
+with_mcp() {
+  fresh_repos
+  cp "$package" "$work/laptop/mcp/package.json"
+  [ -z "${1:-}" ] || printf '%s\n' "$1" > "$work/laptop/mcp/package.json"
+  echo "reads api/src/server.ts" > "$work/laptop/mcp/src/server.test.ts"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "the MCP server"
+  git -C "$work/laptop" push -q 2>/dev/null
+  RUN_NPM=yes update > /dev/null
+}
+new_tool() {
+  cp "$package" "$work/laptop/mcp/package.json"
+  echo lamp > "$work/laptop/api/src/lamp.ts"
+  echo "${1:-lamp}" > "$work/laptop/mcp/src/lamp-tools.ts"
+  echo "reads api/src/${2:-lamp}.ts" > "$work/laptop/mcp/src/lamp-tools.test.ts"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "a new tool"
+  git -C "$work/laptop" push -q 2>/dev/null
+}
+take_back() {
+  git -C "$work/laptop" revert --no-edit HEAD > /dev/null
+  git -C "$work/laptop" push -q 2>/dev/null
+}
+built_tools() {
+  echo "$(ls "$work/server/mcp" | grep dist | paste -sd' '): $(ls "$work/server/mcp/dist" | paste -sd' ')"
+}
+
+with_mcp
+check "the copy of the MCP server Jarvis runs has no compiled tests in it" "dist: server.js" "$(built_tools)"
+new_tool
+output=$(RUN_NPM=yes update)
+check "a new tool is built, tested and put in it" "0|dist: lamp-tools.js server.js" "$?|$(built_tools)"
+take_back
+output=$(RUN_NPM=yes update)
+check "taking it out again rebuilds it with nothing of the tool's left, neither its code nor a test that reads a file that's gone" "0|dist: server.js|0" "$?|$(built_tools)|$(grep -c ENOENT <<< "$output")"
+
+with_mcp
+new_tool "broken"
+output=$(RUN_NPM=yes update)
+check "a build that fails leaves Jarvis the copy he had" "1|dist: server.js|one" "$?|$(built_tools)|$(cat "$work/server/mcp/dist/server.js")"
+with_mcp
+new_tool lamp not-there
+output=$(RUN_NPM=yes update)
+check "and so does one whose tests fail" "1|dist: server.js|1" "$?|$(built_tools)|$(grep -c ENOENT <<< "$output")"
+
+with_mcp '{ "scripts": { "test": "tsc && node --test \"dist/**/*.test.js\"" } }'
+check "before patch 821 the compiled tests stayed in it" "dist: server.js server.test.js" "$(built_tools)"
+new_tool
+RUN_NPM=yes update > /dev/null
+take_back
+output=$(RUN_NPM=yes update)
+check "so going back to a version from before then works too, since nothing newer is left for it to trip over" "0|0" "$?|$(grep -c ENOENT <<< "$output")"
 
 with_ears() {
   mkdir -p "$work/laptop/ears/src" "$work/laptop/whisper" "$work/laptop/openwakeword"
