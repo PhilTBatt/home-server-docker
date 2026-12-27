@@ -97,6 +97,7 @@ export function withDip(chat: WallChat | undefined, dip: WallChat | undefined): 
       dip.woke();
     },
     heard: (heard) => shown.heard(heard),
+    forgetWords: () => shown.forgetWords?.(),
     lookUp: () => (chat === undefined ? unwatched : chat.lookUp()),
     hold(state, ms) {
       const own = shown.hold?.(state, ms) ?? (() => {});

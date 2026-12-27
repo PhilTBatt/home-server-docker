@@ -285,7 +285,7 @@ test("a hub tool used while making the lesson tells the look-up tool outside tex
   const chat = lessonChat(lessonReply, patch, { session, web: { helper: async () => Promise.reject(new Error("unused")), now: () => 0, tool } });
   chat.lines.push("/teach");
   await settled();
-  assert.deepEqual(calls.filter((call) => call === "saw" || call === "block"), ["block", "saw"]);
+  assert.deepEqual(calls.filter((call) => call === "saw" || call === "block"), ["saw", "block", "saw"], "once for the commit lines, once for the calendar");
   chat.lines.close();
   await chat.running;
 });
@@ -307,7 +307,7 @@ test("with look-ups off, a hub tool used while making the lesson tells his pages
   const chat = lessonChat(lessonReply, patch, { session, outside });
   chat.lines.push("/teach");
   await settled();
-  assert.deepEqual(calls, ["block", "saw"]);
+  assert.deepEqual(calls, ["saw", "block", "saw"]);
   chat.lines.close();
   await chat.running;
 });

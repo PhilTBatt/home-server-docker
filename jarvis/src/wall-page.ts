@@ -203,6 +203,10 @@ export function endedNote(ended: PageEnded): string {
   return `${noteLead(ended.model)}: ${outcome} in ${seconds(ended.ms)} (${sizes.join(", ")})${why}`;
 }
 
+export function likeGiven(like: string): string {
+  return `(with the whole of ${like === "this" ? "the page on the wall" : `the page ${like}`}, for its look)`;
+}
+
 export type PageRecord = (looked: LookedUp) => Promise<void>;
 export type PageGate = (brief: string, better?: boolean) => Promise<string | null>;
 
@@ -318,7 +322,8 @@ export function createPageMaker(deps: PageMakerDeps): PageMaker {
       }
       if (asked >= (deps.perDay ?? pagesPerDay)) return { content: capWords, isError: true };
       if (deps.web === true && gate !== undefined) {
-        const refused = await gate(brief.brief, quality === "better");
+        const like = deps.like?.asked(input) ?? null;
+        const refused = await gate(like === null ? brief.brief : `${brief.brief} ${likeGiven(like)}`, quality === "better");
         if (refused !== null) return { content: refused, isError: true, refused: true };
         if (deps.shut?.() === true) return { content: lockedWords, isError: true };
         if (job !== null) return { content: runningBetter ? busyBetterWords : busyWords, isError: true };

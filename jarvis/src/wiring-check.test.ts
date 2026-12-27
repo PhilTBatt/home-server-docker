@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { pricesPerMTok } from "./prices.js";
 import { spentIn } from "./spend.js";
 import { circuitTable, isBoardHole, isBoardRow, mostFindings, mostPhotoBytes, mostPhotoChars, readWiringAnswer, readWiringRequest, resistorBands, watchWiring, wiringBody, wiringDesk, wiringLine, wiringLook, wiringModel, wiringNote, wiringSystem, wiringTokenNote, wiringTokens, type WiringCircuit, type WiringDesk, type WiringLine, type WiringLooked, type WiringRequest } from "./wiring-check.js";
@@ -215,6 +217,24 @@ test("a hand-over that fails his shape check is told to the hub as a bad answer 
   await watchWiring({ desk, look: async () => assert.fail("never asked"), record: async () => assert.fail("nothing to record"), note: (line) => void notes.push(line), signal: stop.signal, wait: async () => {}, shortestLoopMs: 0 });
   assert.deepEqual(desk.sent, [{ check: "fedcba9876543210", body: { failed: "bad-answer" } }]);
   assert.deepEqual(notes, ["wiring check: the hub's photo couldn't be read, so it wasn't looked at; told the hub", "wiring check: the hub's photo couldn't be read, so it wasn't looked at"]);
+});
+
+test("in his own guest mode or a lockdown he asks for no photo of the board, and one he took just before is dropped, never sent to Claude", async () => {
+  const stop = new AbortController();
+  const shut: ("guest" | "locked" | null)[] = ["guest", "locked", null, "guest", null, "locked"];
+  const desk = fakeDesk({ next: [() => ({ status: 200, request }), () => ({ status: 200, request: { ...request, check: "fedcba9876543210" } })] }, stop);
+  const notes: string[] = [];
+  const waits: number[] = [];
+  await watchWiring({ desk, shut: () => shut.shift() ?? null, look: async () => assert.fail("never asked"), record: async () => assert.fail("nothing to record"), note: (line) => void notes.push(line), signal: stop.signal, wait: async (ms) => void waits.push(ms), shortestLoopMs: 0, offMs: 60_000 });
+  assert.deepEqual(waits.slice(0, 2), [60_000, 60_000], "shut, he doesn't even ask the hub");
+  assert.deepEqual(desk.sent, [{ check: request.check, body: { failed: "claude-failed" } }, { check: "fedcba9876543210", body: { failed: "claude-failed" } }]);
+  assert.deepEqual(notes, [`wiring check ${request.check}: dropped unsent, guest mode`, "wiring check fedcba9876543210: dropped unsent, the hub is locked down"]);
+});
+
+test("everything he takes from the hub to ask Claude about is left alone in guest mode and a lockdown", async () => {
+  const lines = (await readFile(fileURLToPath(new URL("../src/jarvis.ts", import.meta.url)), "utf8")).split("\n").filter((line) => /void watch\w+\(\{ desk: .*look: /.test(line));
+  assert.ok(lines.some((line) => line.includes("watchWiring(")) && lines.length >= 7, String(lines.length));
+  for (const line of lines) assert.match(line, /shut: (?:partsBoxShut|\(\) => \(guestNow \? "guest" : .*lockdownWatch\?\..* \? "locked" : null\)) \}\);$/, line.slice(0, 80));
 });
 
 test("the longest photo he takes is the hub's 2 MiB cap in base64, to the character", () => {

@@ -143,6 +143,20 @@ test("listening, a spoken answer and its yes question reach both the wall and th
   }
 });
 
+test("when guests come, his words go off the wall through the dip too", async () => {
+  const { shownReports, chat, close } = watcher();
+  try {
+    chat.heard({ text: "what's my week like", recordedMs: 0, textMs: 0 });
+    chat.answer().text("The doctor's on Tuesday.");
+    await settle();
+    chat.forgetWords?.();
+    await settle();
+    assert.deepEqual([shownReports.at(-1)?.heard, shownReports.at(-1)?.said], [null, null]);
+  } finally {
+    close();
+  }
+});
+
 test("his speech counts as busy, and nothing he says waits on the hub, even one that never answers", async () => {
   const told: boolean[] = [];
   const never: DipPost = (busy) => (told.push(busy), new Promise(() => {}));

@@ -292,6 +292,41 @@ test("words are forgotten after a while, so a heartbeat doesn't keep showing the
   }
 });
 
+test("when guests come, what he heard and said goes off the wall at once, and what he says next is shown as usual", async () => {
+  const { wall, last } = recorder();
+  wall.chat.heard({ text: "What's my week like?", recordedMs: 1, textMs: 1 });
+  const answer = wall.chat.answer();
+  answer.text("The doctor's on Tuesday.");
+  await settled();
+  assert.deepEqual([last().heard?.text, last().said], ["What's my week like?", "The doctor's on Tuesday."]);
+  answer.end(false);
+  wall.chat.forgetWords?.();
+  answer.text("And the solicitor on Wednesday.");
+  await settled();
+  assert.deepEqual([last().heard, last().said], [null, null]);
+  wall.chat.answer().text("Hello.");
+  await settled();
+  assert.equal(last().said, "Hello.");
+  wall.close();
+});
+
+test("when guests come, the sites a look-up was reading go off the wall too and don't come back, and the next look-up's are shown", async () => {
+  const { wall, last } = recorder();
+  const running = wall.chat.lookUp();
+  running.progress({ searches: 1, sites: [{ site: "a.example", state: "found" }] });
+  await settled();
+  assert.equal(last().lookUp?.cards.length, 1);
+  wall.chat.forgetWords?.();
+  running.progress({ searches: 2, sites: [{ site: "b.example", state: "read" }] });
+  running.end("answered");
+  await settled();
+  assert.equal(last().lookUp, undefined);
+  wall.chat.lookUp().progress({ searches: 1, sites: [{ site: "c.example", state: "found" }] });
+  await settled();
+  assert.deepEqual(last().lookUp?.cards, [{ site: "c.example", state: "found" }]);
+  wall.close();
+});
+
 test("new words start their time again", async () => {
   mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   try {

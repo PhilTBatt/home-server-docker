@@ -4,6 +4,8 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
 import { readConfig } from "./config.js";
+import { actionQuestion } from "./hub-tools.js";
+import { createOutsideWatch, pageAfterOutsideNo } from "./look-up-tool.js";
 import { createPageLike, likeBlock, likeCut, likeDescription, likeFailed, likeField, likeFromHub, likeLead, likeLocked, likeMostChars, likeNone, likeOf, likeOff, likePrivate, likePrompt, likeTag, likeWordsMost, likeWrong, otherId, type LikeRead, type LikeReader } from "./page-like.js";
 import { switchesOf } from "./switches.js";
 import { pageServer } from "./wall-page-sdk.js";
@@ -84,6 +86,20 @@ test("like reads the page through the hub and puts its HTML in the page run as d
   assert.equal(sent[0].id, "led");
   assert.ok(notes.includes("wall page: in the look of the page on the wall (300 characters)"));
   assert.ok(!notes.join("\n").includes("capacitor") && !notes.join("\n").includes("this"), "notes hold fixed words and numbers, never what was asked or the page");
+});
+
+test("asked about first, a page with the web says which earlier page goes with it, as well as the whole brief, and a no starts nothing", async () => {
+  const { made, asked } = maker({ which: "draft", id: "my-week", html: earlier }, { web: true });
+  const shown: string[] = [];
+  const watch = createOutsideWatch({ afterOutside: "ask", startOutside: true });
+  for (const [like, says] of [[" My  week ", "(with the whole of the page My week, for its look)"], ["this", "(with the whole of the page on the wall, for its look)"], [undefined, ""]] as const) {
+    watch.allow();
+    watch.askPageWith(async (words) => (shown.push(actionQuestion(pageToolName, { brief: words })), false));
+    const answer = await made.run({ brief, ...(like === undefined ? {} : { like }) }, undefined, watch.page);
+    assert.equal(answer.content, pageAfterOutsideNo);
+    assert.ok(shown.at(-1)?.includes(`The brief is \u201c${brief}${says === "" ? "" : ` ${says}`}\u201d. Those words leave the server.`), String(shown.at(-1)));
+  }
+  assert.deepEqual(asked, []);
 });
 
 test("the look is cut to its cap, and the HTML can't close the data block early", () => {

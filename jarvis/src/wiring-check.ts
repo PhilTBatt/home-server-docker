@@ -33,6 +33,7 @@ const fields: Record<string, { needs: string[]; may: string[] }> = {
 };
 
 export type WiringFailure = "claude-failed" | "bad-answer" | "too-slow";
+export type WiringShut = "guest" | "locked";
 export type WiringPart = { id: string; kind: string; name: string; legs: string[]; at: string[]; value?: number; colour?: string; count?: number };
 export type WiringWire = { id: string; from: string; to: string; colour: string };
 export type WiringCircuit = { board: "half" | "full"; parts: WiringPart[]; wires: WiringWire[] };
@@ -275,7 +276,7 @@ export function wiringNote(line: WiringLine): string {
   return `wiring check ${line.check}: ${line.ended === "answered" ? `answered with ${line.findings} ${line.findings === 1 ? "finding" : "findings"}` : `failed (${line.ended})`}, ${(line.ms / 1000).toFixed(1)} s${cost}`;
 }
 
-export type WiringWatchDeps = { desk: WiringDesk; look: WiringLook; record: (line: WiringLine) => Promise<void>; note: (line: string) => void; signal: AbortSignal; model?: string; now?: () => number; clock?: () => Date; wait?: (ms: number, signal: AbortSignal) => Promise<void>; offMs?: number; retryMs?: number; shortestLoopMs?: number };
+export type WiringWatchDeps = { desk: WiringDesk; look: WiringLook; record: (line: WiringLine) => Promise<void>; note: (line: string) => void; signal: AbortSignal; shut?: () => WiringShut | null; model?: string; now?: () => number; clock?: () => Date; wait?: (ms: number, signal: AbortSignal) => Promise<void>; offMs?: number; retryMs?: number; shortestLoopMs?: number };
 
 export function watchWiring(deps: WiringWatchDeps): Promise<void> {
   const wait = deps.wait ?? pause;
@@ -293,6 +294,11 @@ export function watchWiring(deps: WiringWatchDeps): Promise<void> {
     while (!deps.signal.aborted) {
       const started = now();
       try {
+        if ((deps.shut?.() ?? null) !== null) {
+          failing = null;
+          await rest(deps.offMs ?? wiringOffMs);
+          continue;
+        }
         if (!on) {
           on = await deps.desk.on(deps.signal);
           if (!on) {
@@ -320,6 +326,12 @@ export function watchWiring(deps: WiringWatchDeps): Promise<void> {
         }
         if (reply.request !== null) {
           const request = reply.request;
+          const shut = deps.shut?.() ?? null;
+          if (shut !== null) {
+            const told = await deps.desk.send(request.check, { failed: "claude-failed" }, deps.signal).catch(() => 0);
+            deps.note(`wiring check ${request.check}: dropped unsent, ${shut === "guest" ? "guest mode" : "the hub is locked down"}${told === 200 ? "" : "; the hub wasn't told"}`);
+            continue;
+          }
           const began = now();
           const looked = await deps.look(request, deps.signal);
           if (deps.signal.aborted) return;

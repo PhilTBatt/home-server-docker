@@ -28,6 +28,7 @@ export type LikeRef = { which: LikeWhich; id: string; block: string; chars: numb
 
 export type PageLike = {
   field: string;
+  asked(input: unknown): string | null;
   read(input: unknown, signal: AbortSignal): Promise<LikeRef | { problem: string } | null>;
   prompt(brief: string, web: boolean, ref: LikeRef): string;
   own<T extends Record<string, unknown>>(page: T, ref: LikeRef): T;
@@ -88,6 +89,10 @@ export function likeFromHub(token: string, url = hubApiUrl): LikeReader {
 export function createPageLike(reader: LikeReader, note?: (line: string) => void): PageLike {
   return {
     field: likeField,
+    asked(input) {
+      const asked = likeOf(input);
+      return asked === null || "problem" in asked ? null : asked.like;
+    },
     async read(input, signal) {
       const asked = likeOf(input);
       if (asked === null || "problem" in asked) return asked;

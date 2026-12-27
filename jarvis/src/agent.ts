@@ -3,7 +3,7 @@ import { actionsEnv, allowedHubTools, deskOnly, firstHubTools, hubMorningTools, 
 import { cacheEnv, cachePrices, type LongCache } from "./cache.js";
 import { answerCost, pricesPerMTok, type Prices, type TokenUse } from "./prices.js";
 import type { Answer } from "./timing.js";
-import { sdkLookUpTool, webServerName } from "./look-up-tool.js";
+import { onlyReads, onlyReadsNote, sdkLookUpTool, webServerName } from "./look-up-tool.js";
 import { pageServerName, sdkPageTool } from "./wall-page.js";
 import { researchServerName, sdkResearchTool } from "./research.js";
 import { phraseServerName, sdkPhraseTool } from "./phrase-tool.js";
@@ -44,6 +44,7 @@ export type AnswerListener = {
   retry?: () => void;
   note?: (text: string) => void;
   confirm?: Confirm;
+  readsOnly?: () => boolean;
 };
 
 export type AgentSession = {
@@ -78,17 +79,15 @@ type Pending = {
 
 export const noYesNeeded = "Playback controls don't need Phil's yes";
 
-export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate" | "pcGate" | "forgeGate">): HookCallback {
+export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate" | "pcGate" | "forgeGate">, readsOnly: () => boolean = () => false): HookCallback {
   return async (input) => {
     if (input.hook_event_name !== "PreToolUse") return {};
-    if (!input.tool_name.startsWith(hubToolPrefix)) {
-      hub?.circuitGate?.saw(input.tool_name);
-      hub?.pcGate?.saw(input.tool_name);
-      return {};
-    }
-    const tool = input.tool_name.slice(hubToolPrefix.length);
+    const hubs = input.tool_name.startsWith(hubToolPrefix);
+    const tool = hubs ? input.tool_name.slice(hubToolPrefix.length) : input.tool_name;
     hub?.circuitGate?.saw(tool);
     hub?.pcGate?.saw(tool);
+    if (readsOnly() && !onlyReads(tool)) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: onlyReadsNote } };
+    if (!hubs) return {};
     if (!isHubAction(tool) && !needsHubYes(hub, tool, input.tool_input)) return {};
     if (!needsHubYes(hub, tool, input.tool_input)) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: noYesNeeded } };
     const desk = deskOnly(tool, input.tool_input);
@@ -98,7 +97,7 @@ export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | 
   };
 }
 
-export function agentOptions(settings: AgentSettings, confirm: Confirm = async () => false): Options {
+export function agentOptions(settings: AgentSettings, confirm: Confirm = async () => false, readsOnly?: () => boolean): Options {
   return {
     model: settings.model,
     cwd: settings.cwd,
@@ -127,7 +126,7 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
           },
           allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.morning === true ? hubMorningTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool]), ...(settings.research === undefined ? [] : [sdkResearchTool]), ...(settings.words === undefined ? [] : [sdkPhraseTool])],
         }),
-    ...(settings.hub?.actions === true ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub)], timeout: actionHookSeconds, onFailure: "block" as const }] } } : {}),
+    ...(settings.hub?.actions === true ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub, readsOnly)], timeout: actionHookSeconds, onFailure: "block" as const }] } } : {}),
   };
 }
 
@@ -229,7 +228,7 @@ export function startAgentSession(start: StartAgent, settings: AgentSettings): A
   const input = createInputQueue();
   const stream = start(
     input.messages,
-    agentOptions(settings, async (tool, toolInput) => (pending === null ? false : ((await pending.listener.confirm?.(tool, toolInput)) ?? false))),
+    agentOptions(settings, async (tool, toolInput) => (pending === null ? false : ((await pending.listener.confirm?.(tool, toolInput)) ?? false)), () => pending?.listener.readsOnly?.() === true),
   );
   let pending: Pending | null = null;
   let ready: number | null = null;

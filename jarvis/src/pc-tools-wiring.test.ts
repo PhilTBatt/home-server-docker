@@ -73,7 +73,7 @@ test("the Agent SDK's hook: with only Phil's words and his build read, a change 
   }
   const none = actionHook(async () => false);
   assert.equal(((await none(preToolUse("mcp__hub__change_pc_build", addMemory), "t", hookOptions)) as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision, "deny");
-  assert.equal(agentSource.split("hub?.pcGate?.saw(").length, 3, "the hook shows the PC gate every tool, his hub's and the engine's");
+  assert.equal(agentSource.split("hub?.pcGate?.saw(").length, 2, "the hook shows the PC gate every tool, his hub's and the engine's, in one place");
 });
 
 type Script = (listener: AnswerListener) => Promise<Answer>;

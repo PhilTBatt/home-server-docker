@@ -4,6 +4,7 @@ import { cachePrices, type LongCache } from "./cache.js";
 import { askDirect, type AssistantBlock, type DirectAnswer, type DirectRequest, type ToolResultBlock, type ToolUseBlock, type Turn } from "./direct.js";
 import type { Effort, ThinkingHistory } from "./config.js";
 import { notDoneNote } from "./hub-tools.js";
+import { onlyReads, onlyReadsNote } from "./look-up-tool.js";
 import { answerCost, pricesPerMTok } from "./prices.js";
 import type { Answer, AnswerStats } from "./timing.js";
 
@@ -203,9 +204,10 @@ export function startApiSession(settings: ApiSettings, send: SendRequest = askDi
           if (closed) throw new Error(closedMessage);
           stats.toolUses++;
           listener.tool?.(call.name, call.input);
-          const yes = settings.tools.needsYes?.(call.name, call.input) === true ? ((await listener.confirm?.(call.name, call.input).catch(() => false)) ?? false) : true;
+          const barred = listener.readsOnly?.() === true && !onlyReads(call.name);
+          const yes = !barred && settings.tools.needsYes?.(call.name, call.input) === true ? ((await listener.confirm?.(call.name, call.input).catch(() => false)) ?? false) : true;
           if (closed) throw new Error(closedMessage);
-          const outcome: ToolOutcome = yes ? await settings.tools.run(call.name, call.input) : { content: notDoneNote, isError: true, refused: true };
+          const outcome: ToolOutcome = barred ? { content: onlyReadsNote, isError: true, refused: true } : yes ? await settings.tools.run(call.name, call.input) : { content: notDoneNote, isError: true, refused: true };
           if (outcome.refused) stats.refusedTools.push(call.name);
           else listener.toolDone?.(call.name, outcome.isError !== true);
           results.push(outcome.isError ? { type: "tool_result", tool_use_id: call.id, content: outcome.content, is_error: true } : { type: "tool_result", tool_use_id: call.id, content: outcome.content });

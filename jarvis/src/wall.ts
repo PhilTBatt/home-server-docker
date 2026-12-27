@@ -36,7 +36,7 @@ export type WallExtra = (typeof wallExtras)[number];
 export type WallYes = { counts: "voice" | "typed" | "phone"; from: "room" | "phone"; ms: number | null };
 export type SpokenPiece = { text: string; ms: number };
 export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>, how?: WallYes): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void; looking?(tool: string): void; looked?(tool: string, ok: boolean | null): void; yesListening?(ms: number | null): void };
-export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; quiet: WallChat };
+export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; forgetWords?(): void; quiet: WallChat };
 export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; answers(list: readonly string[] | null): void; quiet(): boolean; ready(): Promise<string>; close(): void };
 export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<readonly WallExtra[] | void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
@@ -416,6 +416,14 @@ export function createWall(deps: WallDeps): Wall {
       listening(on) {
         if (counts.listening === on) return;
         counts.listening = on;
+        pump();
+      },
+      forgetWords() {
+        stopCaptions();
+        heard = null;
+        said = null;
+        lookUpShown = lookUps + 1;
+        dropLookUp();
         pump();
       },
       woke() {
