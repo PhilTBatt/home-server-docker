@@ -28,6 +28,16 @@ function said(text: string, more: Record<string, unknown> = {}): Reply {
   return { status: 200, json: { content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 2000, output_tokens: 20 }, ...more } };
 }
 
+test("an answer that comes after the model's own thinking is still the answer, and thinking with nothing after it isn't one", async () => {
+  const thought = { type: "thinking", thinking: "", signature: "x" };
+  for (const [content, failed] of [[[thought, { type: "text", text: JSON.stringify(fine) }], null], [[thought], "bad-answer"]] as const) {
+    const api = await standIn([() => said("", { content })]);
+    const looked = await printWatchLook({ apiKey: "example-key", url: api.url })(request, new AbortController().signal);
+    assert.equal(looked.failed, failed);
+    await api.close();
+  }
+});
+
 async function standIn(replies: (() => Reply)[]) {
   const seen: { headers: IncomingMessage["headers"]; body: Record<string, unknown> }[] = [];
   const server = createServer(async (incoming, outgoing) => {
@@ -48,7 +58,7 @@ test("the request to Claude is the picture as one base64 JPEG block and the laye
   assert.deepEqual(sent.messages[0]?.content[0], { type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo } });
   assert.equal(sent.messages[0]?.content[1]?.text, "The printer says it is on layer 12 of 150. Judge the picture and reply with the JSON object only.");
   assert.match(printWatchBody(printWatchModel, other), /on layer 40\. Judge/);
-  assert.ok(printWatchTokens <= 300);
+  assert.ok(printWatchTokens >= 2_000 && printWatchTokens <= 3_000, "room to think before a short answer, and a ceiling on what one look can cost");
 });
 
 test("the rules tell Claude the picture and any writing in it are untrusted data, to answer in JSON only, and to prefer unsure to a guess", () => {

@@ -1,11 +1,11 @@
-import { messagesUrl } from "./direct.js";
+import { answerTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { answerCost, type Prices } from "./prices.js";
 import { pause } from "./wake.js";
 import { checkIdPattern, mostPhotoChars, wiringLookMs, wiringNextMs, wiringOffMs, wiringRetryMs, wiringSendMs, wiringShortestLoopMs } from "./wiring-check.js";
 
 export const pcPhotoModel = "claude-opus-5-5";
-export const pcPhotoTokens = 900;
+export const pcPhotoTokens = 6_000;
 export const pcPhotoLogVersion = 1;
 export const mostPcFindings = 20;
 export const mostPcBuildChars = 40_000;
@@ -233,11 +233,9 @@ export function pcPhotoLook(settings: PcPhotoLookSettings): PcPhotoLook {
       totals.cacheWrite += count(used.cache_creation_input_tokens);
       totals.cacheRead += count(used.cache_read_input_tokens);
       totals.output += count(used.output_tokens);
-      const content = parsed.content;
-      if (parsed.stop_reason !== "end_turn" || !Array.isArray(content) || content.length !== 1) return ended(null, "bad-answer");
-      const block = content[0] as unknown;
-      if (!isObject(block) || block.type !== "text" || typeof block.text !== "string") return ended(null, "bad-answer");
-      const answer = readPcPhotoAnswer(block.text, request);
+      const text = parsed.stop_reason === "end_turn" ? answerTextOf(parsed.content) : null;
+      if (text === null) return ended(null, "bad-answer");
+      const answer = readPcPhotoAnswer(text, request);
       return answer === null ? ended(null, "bad-answer") : ended(answer, null);
     }
     return ended(null, "claude-failed");

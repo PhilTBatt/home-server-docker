@@ -1,11 +1,11 @@
-import { messagesUrl } from "./direct.js";
+import { answerTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { answerCost, type Prices } from "./prices.js";
 import { pause } from "./wake.js";
 import { wiringLookMs, wiringNextMs, wiringOffMs, wiringRetryMs, wiringSendMs, wiringShortestLoopMs } from "./wiring-check.js";
 
 export const printWatchModel = "claude-opus-5-5";
-export const printWatchTokens = 200;
+export const printWatchTokens = 3_000;
 export const printWatchLogVersion = 1;
 export const mostWatchPhotoBytes = 2 * 1024 * 1024;
 export const mostWatchPhotoChars = Math.ceil(mostWatchPhotoBytes / 3) * 4;
@@ -119,11 +119,9 @@ export function printWatchLook(settings: PrintWatchLookSettings): PrintWatchLook
       totals.cacheWrite += count(used.cache_creation_input_tokens);
       totals.cacheRead += count(used.cache_read_input_tokens);
       totals.output += count(used.output_tokens);
-      const content = parsed.content;
-      if (parsed.stop_reason !== "end_turn" || !Array.isArray(content) || content.length !== 1) return ended(null, "bad-answer");
-      const block = content[0] as unknown;
-      if (!isObject(block) || block.type !== "text" || typeof block.text !== "string") return ended(null, "bad-answer");
-      const answer = readPrintWatchAnswer(block.text);
+      const text = parsed.stop_reason === "end_turn" ? answerTextOf(parsed.content) : null;
+      if (text === null) return ended(null, "bad-answer");
+      const answer = readPrintWatchAnswer(text);
       return answer === null ? ended(null, "bad-answer") : ended(answer, null);
     }
     return ended(null, "claude-failed");

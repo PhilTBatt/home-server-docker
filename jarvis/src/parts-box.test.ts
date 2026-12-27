@@ -45,6 +45,17 @@ function said(text: string, more: Record<string, unknown> = {}) {
   return { status: 200, json: { content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 3300, output_tokens: 1200 }, ...more } };
 }
 
+test("an answer that comes after the model's own thinking is still the answer, and thinking with nothing after it isn't one", async () => {
+  const thought = { type: "thinking", thinking: "", signature: "x" };
+  for (const [content, failed] of [[[thought, { type: "text", text: JSON.stringify(written) }], null], [[thought], "bad-answer"]] as const) {
+    const api = await standIn([() => said("", { content })]);
+    const looked = await partsBoxLook({ apiKey: "example-key", url: api.url })(request, new AbortController().signal);
+    assert.equal(looked.failed, failed);
+    await api.close();
+  }
+  assert.ok(partsBoxTokens >= 8_000, "and the thinking comes out of the same allowance as twelve things");
+});
+
 test("the request to Claude has the photo as one base64 JPEG block, with no tools, one turn and a capped answer, on a model the price list knows", () => {
   const sent = JSON.parse(partsBoxBody(partsBoxModel, request)) as Record<string, unknown>;
   assert.deepEqual(Object.keys(sent).sort(), ["max_tokens", "messages", "model", "system"]);
@@ -121,7 +132,7 @@ test("a full answer fits in what he may write, in time for the hub, and the most
   assert.ok(partsBoxLookMs + 12_000 <= workMs, "he gives up and says so before the hub does");
   const prices = pricesPerMTok[partsBoxModel];
   assert.ok(prices !== undefined);
-  assert.equal(Math.ceil(((3300 * prices.input + partsBoxTokens * prices.output) / 1_000_000) * 100), 10);
+  assert.equal(Math.ceil(((3300 * prices.input + partsBoxTokens * prices.output) / 1_000_000) * 100), 18);
 });
 
 test("what the hub hands over is checked before any of it goes to Claude", () => {

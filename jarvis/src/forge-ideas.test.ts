@@ -41,6 +41,16 @@ function said(text: string, more: Record<string, unknown> = {}) {
   return { status: 200, json: { content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 9000, output_tokens: 4000 }, ...more } };
 }
 
+test("an answer that comes after the model's own thinking is still the answer, and thinking with nothing after it isn't one", async () => {
+  const thought = { type: "thinking", thinking: "", signature: "x" };
+  for (const [content, failed] of [[[thought, { type: "text", text: JSON.stringify(fourTakes) }], null], [[thought], "bad-answer"]] as const) {
+    const api = await claude([() => said("", { content })]);
+    const looked = await forgeLook({ apiKey: "example-key", url: api.url })(takes, new AbortController().signal);
+    assert.equal(looked.failed, failed);
+    await api.close();
+  }
+});
+
 test("the hub's request is read strictly: its kind, its words, a design only where one belongs, and a photo only as a JPEG", () => {
   for (const good of [takes, grow, change, thing, photo]) assert.deepEqual(readForgeRequest(JSON.parse(JSON.stringify(good))), good);
   const bads: unknown[] = [null, { ...takes, work: "nope" }, { ...takes, kind: "other" }, { ...takes, request: "" }, { ...takes, extra: 1 }, { ...change, design: null }, { ...thing, design }, { ...takes, photo: photo.photo }, { ...photo, photo: null }, { ...photo, photo: { ...photo.photo, jpeg: "iVBORw0KGgo=" } }, { ...photo, photo: { ...photo.photo, width: 5000 } }, { ...takes, design: { v: 2, parts: [] } }, { ...takes, request: "x".repeat(2000) }];

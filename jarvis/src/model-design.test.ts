@@ -39,6 +39,17 @@ function said(text: string, more: Record<string, unknown> = {}) {
   return { status: 200, json: { content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 2000, output_tokens: 900 }, ...more } };
 }
 
+test("an answer that comes after the model's own thinking is still the answer, and thinking with nothing after it isn't one", async () => {
+  const thought = { type: "thinking", thinking: "", signature: "x" };
+  for (const [content, failed] of [[[thought, { type: "text", text: JSON.stringify(hook) }], null], [[thought], "bad-answer"]] as const) {
+    const api = await standIn([() => said("", { content })]);
+    const looked = await designLook({ apiKey: "example-key", url: api.url })(request, new AbortController().signal);
+    assert.equal(looked.failed, failed);
+    await api.close();
+  }
+  assert.ok(designTokens >= 12_000, "and the thinking comes out of the same allowance as the whole model");
+});
+
 test("the request to Claude is one turn of text with no tools: the owner's words as a quoted string, and for a change the design as it is now", () => {
   const sent = JSON.parse(designBody(designModel, request)) as { model: string; max_tokens: number; system: string; tools?: unknown; messages: { role: string; content: { type: string; text: string }[] }[] };
   assert.deepEqual([sent.model, sent.max_tokens, sent.system, sent.tools, sent.messages.length, sent.messages[0].content.length], [designModel, designTokens, designSystem, undefined, 1, 1]);

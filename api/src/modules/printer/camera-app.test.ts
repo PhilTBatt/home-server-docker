@@ -11,7 +11,7 @@ import { createModes } from "../modes/modes.js";
 import { watchMs } from "./camera-link.js";
 import { isJpeg } from "./camera.js";
 import { cameraPicture } from "./fixtures.js";
-import { quietMs } from "./link.js";
+import { backoffMostMs, quietMs } from "./link.js";
 import { frameIdPattern, framesFolder } from "./frames.js";
 import { printFramesStore } from "./privacy.js";
 import { cameraCallers, cameraRoutes, noLastPicture, noPicture, printerGuest, printerLocked, printerOff, printerWallReads } from "./routes.js";
@@ -188,7 +188,8 @@ test("a printer that drops off in the middle of a print isn't dialled for ever: 
   assert.equal(rig.parts.prints.current()?.name, "hook", "nothing is decided about the print while the printer can't be heard");
   rig.facts.fail = null;
   rig.facts.cameraFail = null;
-  await seconds(rig, 70);
+  const both = () => rig.parts.link?.view().live === true && rig.standIn.cameraWatchers() === 1;
+  for (let waited = 0; waited < (2 * backoffMostMs) / 1000 + 10 && !both(); waited++) await seconds(rig, 1);
   assert.deepEqual([rig.parts.link?.view().live, rig.standIn.cameraWatchers()], [true, 1]);
   await app.close();
 });

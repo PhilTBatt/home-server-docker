@@ -62,6 +62,17 @@ function said(text: string, more: Record<string, unknown> = {}) {
   return { status: 200, json: { content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 4000, output_tokens: 200 }, ...more } };
 }
 
+test("an answer that comes after the model's own thinking is still the answer, and thinking with nothing after it isn't one", async () => {
+  const thought = { type: "thinking", thinking: "", signature: "x" };
+  for (const [content, failed] of [[[thought, { type: "text", text: JSON.stringify(good) }], null], [[thought], "bad-answer"]] as const) {
+    const api = await standIn([() => said("", { content })]);
+    const looked = await pcPhotoLook({ apiKey: "example-key", url: api.url })(request, new AbortController().signal);
+    assert.equal(looked.failed, failed);
+    await api.close();
+  }
+  assert.ok(pcPhotoTokens >= 4_000, "and the thinking comes out of the same allowance");
+});
+
 test("the request to Claude has the photo as one base64 JPEG block and the build as a table, with no tools, one turn and a small answer", () => {
   const sent = JSON.parse(pcPhotoBody(pcPhotoModel, request)) as Record<string, unknown>;
   assert.deepEqual(Object.keys(sent).sort(), ["max_tokens", "messages", "model", "system"]);

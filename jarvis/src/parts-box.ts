@@ -1,4 +1,4 @@
-import { messagesUrl } from "./direct.js";
+import { answerTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { keptClosed } from "./parts-box-closed.js";
 import { answerCost, type Prices } from "./prices.js";
@@ -6,7 +6,7 @@ import { pause } from "./wake.js";
 import { checkIdPattern, mostPhotoChars, wiringNextMs, wiringOffMs, wiringRetryMs, wiringSendMs, wiringShortestLoopMs } from "./wiring-check.js";
 
 export const partsBoxModel = "claude-opus-5-5";
-export const partsBoxTokens = 4_000;
+export const partsBoxTokens = 8_000;
 export const partsBoxLookMs = 120_000;
 export const partsBoxLogVersion = 1;
 export const mostBoxItems = 12;
@@ -157,11 +157,9 @@ export function partsBoxLook(settings: PartsBoxLookSettings): PartsBoxLook {
       totals.cacheWrite += count(used.cache_creation_input_tokens);
       totals.cacheRead += count(used.cache_read_input_tokens);
       totals.output += count(used.output_tokens);
-      const content = parsed.content;
-      if (parsed.stop_reason !== "end_turn" || !Array.isArray(content) || content.length !== 1) return ended(null, "bad-answer");
-      const block = content[0] as unknown;
-      if (!isObject(block) || block.type !== "text" || typeof block.text !== "string") return ended(null, "bad-answer");
-      const answer = readPartsBoxAnswer(block.text);
+      const text = parsed.stop_reason === "end_turn" ? answerTextOf(parsed.content) : null;
+      if (text === null) return ended(null, "bad-answer");
+      const answer = readPartsBoxAnswer(text);
       return answer === null ? ended(null, "bad-answer") : ended(answer, null);
     }
     return ended(null, "claude-failed");

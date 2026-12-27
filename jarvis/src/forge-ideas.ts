@@ -1,4 +1,4 @@
-import { messagesUrl } from "./direct.js";
+import { answerTextOf, messagesUrl } from "./direct.js";
 import { forgeFormat, forgeOpsGuide, mostForgeOps } from "./forge-format.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { designModel } from "./model-design.js";
@@ -201,11 +201,9 @@ export function forgeLook(settings: ForgeLookSettings): ForgeLook {
       totals.cacheWrite += count(used.cache_creation_input_tokens);
       totals.cacheRead += count(used.cache_read_input_tokens);
       totals.output += count(used.output_tokens);
-      const content = parsed.content;
-      if (parsed.stop_reason !== "end_turn" || !Array.isArray(content) || content.length !== 1) return ended(null, "bad-answer");
-      const block = content[0] as unknown;
-      if (!isObject(block) || block.type !== "text" || typeof block.text !== "string") return ended(null, "bad-answer");
-      const answer = readForgeAnswer(request.kind, block.text);
+      const text = parsed.stop_reason === "end_turn" ? answerTextOf(parsed.content) : null;
+      if (text === null) return ended(null, "bad-answer");
+      const answer = readForgeAnswer(request.kind, text);
       return answer === null ? ended(null, "bad-answer") : ended(answer, null);
     }
     return ended(null, "claude-failed");
