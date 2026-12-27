@@ -516,7 +516,10 @@ test("every wire in the board starters keeps its id and colour, for the build wa
 });
 
 test("each board has a case to start from: a plain parametric box with its sizes named at the top", () => {
-  const kept = readdirSync(new URL("cases/", folder)).sort();
+  const bench = ["board-tray.scad", "phone-stand-arm.scad", "phone-stand-foot.scad", "phone-stand-post.scad"];
+  const every = readdirSync(new URL("cases/", folder)).sort();
+  assert.deepEqual(every.filter((name) => bench.includes(name)), bench, "hub/benchcam-stand.test.js holds the bench's own");
+  const kept = every.filter((name) => !bench.includes(name));
   assert.deepEqual(kept, ["controller.scad", "doorway.scad", "filament-box.scad", "index.json", "light-dome.scad", "room-box.scad", "room-door.scad", "room-window.scad", "room.scad", "shortcut-pad.scad"]);
   const cases = kept.filter((name) => name.endsWith(".scad") && !Object.keys(gadgetCases).includes(name));
   assert.equal(cases.length, 5);

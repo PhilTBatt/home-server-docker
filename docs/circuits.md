@@ -598,6 +598,7 @@ All in `hub/circuits/boards/`, plain MicroPython v1.29.0 with no comments (the l
 | `hub/circuits/boards/sim/hub_controller.py` | the pretend hub's answers for a controller, for the simulated Pico only: ten made-up pages, a menu, and each of the nine buttons answered the way the real hub's defaults would |
 | `hub/circuits/boards/cases/`, one `.scad` a board | a plain parametric OpenSCAD box per board, sizes named at the top, for the model designer to offer as a starting design. Written by hand and not rendered: nobody has opened them in OpenSCAD yet |
 | `hub/circuits/boards/cases/controller.scad`, `shortcut-pad.scad`, `room-box.scad`, `light-dome.scad` | the gadgets' printable cases and the wooden light's dome ("The gadget cases" below) |
+| `hub/circuits/boards/cases/board-tray.scad`, `phone-stand-foot.scad`, `phone-stand-post.scad`, `phone-stand-arm.scad` | the breadboard's tray and the phone's stand for the bench camera ("The stand and the tray" below) |
 
 A board set up from the phone's Gadgets page, which is what the build guides' steps do, is laid out in two slots: "Updates over Wi-Fi" below. Set up by hand instead (the doorway board always is), the program is saved as `main.py` beside `gadget_link.py`, the drivers it imports and `secrets.py`.
 
@@ -842,6 +843,41 @@ The door module's sensor (the door's own decision record says why it is asked, n
 - On a phone's own screen the same item shows the address to open on a laptop, that tip and Watch with this phone (`benchcam.html?from=studio#starter=practice`), which joins the walk that's open. Closing it there leaves the laptop's practice alone; closing the laptop's closes the walk.
 - **With `BENCH_CAMERA` off** (`GET /benchcam/` answers 404 with `off: true`) all of it still works by the keys and by voice; it says nothing's watching and where to turn that on, and never that a phone is checking.
 - Locked down or in guest mode it shows the hub's own words and an empty board, from `GET /benchcam/`, until the hub says otherwise (`createLooker`). It starts nothing by itself: a press of Start the practice opens the walk, and if another build is open it says which and asks first. Why a press was turned down, a held power step included, shows beside the step.
+
+## The stand and the tray
+
+`board-tray.scad` and `phone-stand-foot.scad`, `phone-stand-post.scad` (print two) and `phone-stand-arm.scad` in `hub/circuits/boards/cases/`, offered in the model designer with the cases. The first twelve sizes in each are its sliders, as with the gadgets' cases. **A size two pieces share is never a slider** (it comes thirteenth or later, or under the first `module`), since one piece made with another number wouldn't fit the rest: `hub/benchcam-stand.test.js` checks that, that the pieces agree with each other, and that every size is in one of the three lists below.
+
+| File | Made, mm (25 Dec 2026) |
+|---|---|
+| `board-tray.scad` | 121.1 × 59.7 × 11; 205 × 59.7 × 11 with `full_size` 1 |
+| `phone-stand-foot.scad` | 220 × 242 × 34 |
+| `phone-stand-post.scad` | 28 × 28 × 182, standing up |
+| `phone-stand-arm.scad` | 174.8 × 197.4 × 30 |
+
+- **The marks.** The tray's four corner marks are bullseyes sunk 8 mm deep: a 4 mm hole, a wall out to 8 mm, a groove out to 13 mm. Deep and narrow, they're dark in one light colour of filament. `hub/src/benchcam/marks.ts` holds their sizes and places in board units, and `findMarks` looks for exactly those, so a change to one is a change to both; the test reads the numbers out of the `.scad`. Their tops are level with the board's, or they'd sit off where the camera expects. One more small hole marks the end with column 1, on row j's side; a full board (`full_size = 1`) has two, and with them on the left row j goes at the top.
+- **For two colours,** set `mark_depth` to 1 and change to a light filament for the last millimetre.
+- **The stand** holds the phone flat, screen up, its top edge to the left, its camera about 30 cm over the board. A camera in the corner is then on the post's side, and `lens_from_middle` moves the cradle forward so the lens is over the board. The post is behind, all but out of the picture (its last 2 mm at the foot may show). The foot is off centre under the phone's weight. Two trays at the back take coins or batteries.
+- **How steady:** by the sums, with a 170 g phone and the pieces printed mostly hollow (0.3 of solid), a push of about 120 g at the phone's height tips it, and about 160 g with 250 g of coins in the trays. So put coins in.
+- **Made** with OpenSCAD 2021.01, the version the designer runs, on 25 Dec 2026: no warnings, each one closed solid, on a 256 mm plate, nothing steeper than 45° without something under it but 2 mm² in the post's socket. The arm was made for four phones (134 by 67 mm up to 170 by 84, lens in the corner and in the middle), the tray for both boards, and the pieces put together on the computer: none runs into another, and the arm stays out of the picture. **Not sliced, not printed, and no phone or board has been in one.**
+
+**Sizes from a page (looked up 25 Dec 2026)**
+- `half_length` (83) and `board_width` (55): 83 × 55 × 10 mm at protosupplies.com (MB102, 400 points) and 82 × 53 mm at pololu.com (product 4000).
+- `full_length` (165.5): 165.1 × 54.6 mm for the BB830 at digikey.co.uk.
+- `phone_length` (168) and `phone_width` (84) are the biggest ordinary phones and about 5 mm for a case: 163.4 × 78 mm (iPhone 17 Pro Max) and 162.8 × 77.6 mm (Galaxy S25 Ultra) at phonearena.com. A smaller phone goes in loose, so push it into the corner by the camera, or set its own size.
+- `pitch` (2.54): a breadboard's own.
+
+**Guesses, to measure before printing**
+- The phone, in its case: `phone_length`, `phone_width`, `lens_from_top` (25, from the case's top edge to the middle of the main lens), `lens_from_middle` (8, from the middle of the phone's width across to the main lens; about 20 for a camera in the corner, 2 for one in the middle), and `buttons_from_top` (30) and `buttons_length` (66), the stretch of its sides that has buttons.
+- The board: `half_length` or `full_length`, `board_width`, and `board_height` (9; protosupplies.com says 10 for its own), since the marks must be level with its top.
+- `fit` (0.2), how loose the pegs are: print one post first and try it on the foot.
+
+**Chosen here, nothing to measure**
+- Tray: `full_size`, `clearance`, `tray_floor`, `wall`, `side_height`, `mark_depth`, `usb_lane_width`, `usb_lane_depth`, `finger_gap`, and the marks (`mark_dot`, `mark_light`, `mark_ring`, `mark_around`, `mark_first_column`, `mark_last_column_half`, `mark_last_column_full`, `mark_top_row`, `mark_bottom_row`, `end_dot_row`, `end_dot_row_full`), which are `marks.ts`'s.
+- Foot: `foot_width`, `foot_shift`, `foot_ahead`, `foot_behind`, `foot_thickness`, `tray_width`, `tray_gap`, `ridge_height`, `ridge`, `weight_box_height`, `rail_width`, `wall`, `corner`.
+- Post: `post_length`, `edge`.
+- Arm: `cable_gap`, `lip_height`, `room`, `lip`, `cradle_floor`, `arm_width`, `arm_height`, `window_length`, `window_edge`, `side_edge`, `bridge`, `corner`.
+- Shared: `post_behind`, `post_size`, `peg_size`, `peg_height`, `peg_taper`.
 
 ## Choices that are Phil's
 
