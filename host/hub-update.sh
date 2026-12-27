@@ -1,6 +1,7 @@
 #!/bin/bash
 
 since=""
+names_only=no
 case "$1" in
   "") dry_run=no ;;
   --dry-run) dry_run=yes ;;
@@ -12,6 +13,10 @@ case "$1" in
       exit 1
     fi
     ;;
+  --steps)
+    dry_run=yes
+    names_only=yes
+    ;;
   *)
     echo "Usage: bash host/hub-update.sh [--dry-run | --since <commit>]" >&2
     exit 1
@@ -20,12 +25,14 @@ esac
 
 cd "$(dirname "$0")/.." || exit 1
 
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+if [ "$names_only" = no ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "You have uncommitted changes. Commit them first, then run this again." >&2
   exit 1
 fi
 
-if [ -n "$since" ]; then
+if [ "$names_only" = yes ]; then
+  before=$(git rev-parse --verify --quiet "${2:-}^{commit}") && after=$(git rev-parse --verify --quiet "${3:-}^{commit}") || exit 1
+elif [ -n "$since" ]; then
   before=$(git rev-parse --verify --quiet "$since^{commit}") || { echo "There's no commit called $since here, so nothing was rebuilt." >&2; exit 1; }
   after=$(git rev-parse HEAD)
   if [ "$before" = "$after" ]; then
@@ -93,6 +100,28 @@ if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose rest
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ -z "$(ls -A hub/dist 2> /dev/null)" ]; }; then steps+=("bash host/hub-build.sh"); fi
+part_of() {
+  case "$1" in
+    "docker compose build api") echo hub-image ;;
+    "docker compose build openscad") echo designer-image ;;
+    "docker compose build robots") echo robots-image ;;
+    "docker compose build mcp") echo tools-image ;;
+    "bash host/settings-check.sh hub") echo hub-settings ;;
+    "docker compose up "* | "docker compose restart "*) echo start ;;
+    *" npm run engine-check") echo jarvis-check ;;
+    *"/jarvis:/app "*) echo jarvis-packages ;;
+    *"/mcp:/app "*) echo tools-packages ;;
+    *" -w /repo/mcp "*) echo tools-build ;;
+    "bash host/hub-build.sh") echo pages ;;
+    *) echo rebuild ;;
+  esac
+}
+
+if [ "$names_only" = yes ]; then
+  for step in "${steps[@]}"; do part_of "$step"; done | uniq
+  exit 0
+fi
+
 ears_changed=no
 if grep -vE '\.test\.ts$' <<< "$changed" | grep -qE '^(ears|whisper|openwakeword)/|^compose/docker-compose\.(mic|voice)\.yaml$' || { grep -qx 'docker-compose\.yaml' <<< "$changed" && [ "$(ears_services "$before")" != "$(ears_services "$after")" ]; }; then ears_changed=yes; fi
 installs=$(grep '^host/' <<< "$changed" | grep -v '^host/hub-' | grep -v '\.test\.')
@@ -168,6 +197,8 @@ by_hand() {
     echo "  $1: $(install_command "$1")"
   elif [ "$1" = host/move.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder when the new server is here"
+  elif [ "$1" = host/patches.sh ]; then
+    echo "  $1: nothing to install or do. The next batch goes in with the new one"
   else
     echo "  $1: install it by hand, as its step says"
   fi
@@ -193,7 +224,8 @@ print_reload() {
 offer_installs() {
   [ -z "$installs" ] && return
   local reload=no timers=()
-  trap 'echo; echo "Stopped asking. The update itself is in."; print_reload; print_installs; tell_pages; exit 0' INT
+  began=$(date +%s)
+  trap 'echo; echo "Stopped asking. The update itself is in."; took asking; print_reload; print_installs; tell_pages; exit 0' INT
   for file in $installs; do
     if [ -z "$(destination "$file")" ] || [ "$file" = host/daemon.json ]; then
       echo
@@ -205,7 +237,9 @@ offer_installs() {
     echo
     echo "Changed: $file"
     show_change "$file"
+    began=$(date +%s)
     read -r -p "Install it to $(destination "$file")? [y/N] " answer || answer=""
+    took asking
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       echo "Skipped. To install it later: $(install_command "$file")"
       continue
@@ -358,6 +392,11 @@ not_installed() {
   docker run --rm -u node --network none -v "$PWD/$1:/app:ro" -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 node -e "$never_arrived" 2> /dev/null | paste -sd' ' | cat -v
 }
 
+took() {
+  [ -z "${PATCHES_STEPS:-}" ] || echo "$1 $(($(date +%s) - began))" >> "$PATCHES_STEPS.took"
+  began=$(date +%s)
+}
+
 run_step() {
   local part lost try
   if [[ "$1" != *" npm ci" ]]; then
@@ -369,6 +408,7 @@ run_step() {
     lost=""
     if $1; then
       lost=$(not_installed "$part")
+      [ "$try" = 1 ] || again=yes
       [ -n "$lost" ] || return 0
       echo "npm said that worked, but $lost never arrived, and $part won't run without it."
     fi
@@ -395,8 +435,14 @@ run_or_stop() {
 bash host/code-counts.sh 2> /dev/null || true
 trap warn_strays EXIT
 pages=built
+last_part=""
 for i in "${!steps[@]}"; do
+  part=$(part_of "${steps[$i]}")
   echo
+  if [ -n "${PATCHES_STEPS:-}" ] && [ "$part" != "$last_part" ]; then sed -n "s/^$part	//p" "$PATCHES_STEPS"; fi
+  last_part="$part"
+  again=no
+  began=$(date +%s)
   echo "Running: ${steps[$i]}"
   if ! run_or_stop "${steps[$i]}"; then
     if [ "${steps[$i]}" = "bash host/hub-build.sh" ]; then
@@ -411,6 +457,7 @@ for i in "${!steps[@]}"; do
     print_installs
     exit 1
   fi
+  [ "$again" = yes ] || took "$part"
 done
 
 echo

@@ -33,6 +33,7 @@ test("what went in comes from the script's log, newest first with each batch's n
   assert.deepEqual(readRuns(`${ran({})}\n${ran({ result: "tests failed", first: undefined, last: undefined, at: "2026-12-18T16:00:00Z" })}`, "").trouble, { result: "tests failed", at: "2026-12-18T16:00:00Z" }, "the last run stopping is said");
   assert.equal(readRuns(`${ran({ result: "put back" })}\n${ran({})}`, "").trouble, null, "until one goes in");
   assert.deepEqual(readRuns(ran({ result: "put back" }), "").went, []);
+  assert.deepEqual(readRuns(ran({ steps: { "api-tests": 361, push: 4 } }), ""), readRuns(ran({}), ""), "each step's time in the line changes nothing here");
   assert.equal(readRuns(ran({ result: "jarvis" }), "").went.length, 1, "in, though Jarvis didn't restart");
   assert.deepEqual(readRuns(`not json\n${ran({ result: "made up" })}\n${ran({ first: "516" })}\n${ran({ tip: "x" })}\n${ran({ at: "then" })}`, "x\tbatch\tnine"), { went: [], trouble: null });
   assert.equal(readRuns(Array.from({ length: 30 }, (_one, at) => ran({ first: at + 1, last: at + 1 })).join("\n"), "").went.length, patchesCaps.inShown);

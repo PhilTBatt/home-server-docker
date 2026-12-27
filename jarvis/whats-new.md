@@ -203,6 +203,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25: The Design studio can say if a part will snap. Tap where it's held and where it's pushed, slide the weight up and watch it bend. It's a rough answer, so never for anything that holds a person.
 - 2026-12-25: In the Design studio, drag any part of a machine and the whole machine moves and still works. A size's box takes letters too, so you can type a sum like wall times 2.
 - 2026-12-25: Add to a project is in the Circuit studio's menu now, as it is in the other three. Put the circuit you have open in something you're making, or start a new project with it.
+- 2026-12-25: Putting patches in says which step it's on, what that step usually takes and about how long is left. A download that drops is tried again, and never called a failed test. Only you can run it.
 
 ## Already told
 

@@ -296,6 +296,24 @@ check_has "but lists the mcp/ build" "  $(mcp_tests)" "$output"
 check_has "and the engine check" "  $(in_node jarvis "run engine-check")" "$output"
 
 fresh_repos
+change mcp/src/server.ts jarvis/package-lock.json api/src/server.ts docker-compose.yaml caddy/Caddyfile
+git -C "$work/server" pull -q
+before=$(git -C "$work/server" rev-parse HEAD~1)
+check "asked for its steps, it names them, a run of starts and restarts as one, and does nothing" "0|hub-image start tools-packages tools-build tools-image jarvis-packages jarvis-check|" "$?|$(update --steps "$before" HEAD | paste -sd' ')|$(docker_log)"
+check "between two commits it doesn't know it says nothing" "1|" "$(update --steps "$before" no-such-commit > "$work/said"; echo $?)|$(cat "$work/said")"
+printf 'hub-image\tStep 3 of 9: the hub.\ntools-build\tStep 6 of 9: the tools.\nstart\tStep 4 of 9: starting.\n' > "$work/lines"
+echo @typescript/typescript-linux-x64 > "$work/never-arrived"
+output=$(NEVER_ARRIVED="$work/never-arrived" PATCHES_STEPS="$work/lines" update --since "$before")
+check "given a line for each by the patch script, it says it once as that step starts" "Step 3 of 9: the hub.|Running: docker compose build api|Step 4 of 9: starting.|Running: docker compose up -d|Running: docker compose up --wait api|Running: docker compose restart caddy|Running: $(in_node mcp ci)|Step 6 of 9: the tools.|Running: $(mcp_tests)" "$(grep -e '^Step ' -e '^Running' <<< "$output" | head -n 9 | paste -sd'|')"
+check "and leaves how long each took beside them, but not for an install that had to be done twice" "hub-image start start start tools-build tools-image jarvis-packages jarvis-check" "$(sed -n 's/ [0-9]*$//p' "$work/lines.took" | paste -sd' ')"
+rm -f "$work/lines.took"
+output=$(DOCKER_FAIL="compose build mcp" PATCHES_STEPS="$work/lines" update --since "$before")
+check "nor for one that failed" "hub-image start start start tools-packages tools-build" "$(sed -n 's/ [0-9]*$//p' "$work/lines.took" | paste -sd' ')"
+rm -f "$work/lines.took"
+output=$(update --since "$before")
+check "run by hand it says and keeps nothing of the kind" "0|no" "$(grep -c '^Step ' <<< "$output")|$([ -e "$work/lines.took" ] && echo yes || echo no)"
+
+fresh_repos
 change jarvis/package-lock.json
 output=$(DOCKER_FAIL="npm ci" update)
 status=$?
@@ -404,7 +422,10 @@ git -C "$work/laptop" add -A
 git -C "$work/laptop" commit -q -m timer
 git -C "$work/laptop" push -q 2>/dev/null
 touch "$work/sudo.log"
-output=$(cd "$work/server" && printf 'y\n' | PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" SUDO_LOG="$work/sudo.log" bash host/hub-update.sh 2>&1)
+: > "$work/asking.txt"
+(cd "$work/server" && (until grep -q '^Changed: ' "$work/asking.txt"; do sleep 0.1; done; sleep 3; printf 'y\n') | PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" SUDO_LOG="$work/sudo.log" PATCHES_STEPS="$work/lines" bash host/hub-update.sh > "$work/asking.txt" 2>&1)
+check "the time he takes over a question is kept apart, so the patch script can leave it out" "yes" "$(awk '$1 == "asking" && $2 >= 1 { yes = "yes" } END { print yes }' "$work/lines.took")"
+rm -f "$work/lines.took"
 check "an installed template timer restarts every one of its instances, since the template itself has no instance to restart" "sudo install -m 644 host/home-hub-digest@.timer /etc/systemd/system/home-hub-digest@.timer
 sudo systemctl daemon-reload
 sudo systemctl try-restart home-hub-digest@*.timer" "$(cat "$work/sudo.log")"
@@ -972,6 +993,17 @@ git -C "$work/server" pull -q 2>/dev/null
 change host/move.sh
 output=$(ANSWERS='y\n' update)
 check_has "the server kit is shown, and says there's nothing to install" "host/move.sh: nothing to install or do" "$output"
+
+fresh_repos
+mkdir -p "$work/laptop/host"
+echo one > "$work/laptop/host/patches.sh"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m patches > /dev/null
+git -C "$work/laptop" push -q 2>/dev/null
+git -C "$work/server" pull -q 2>/dev/null
+change host/patches.sh
+output=$(ANSWERS='y\n' update)
+check_has "and so is the patch script, which runs from the folder" "host/patches.sh: nothing to install or do" "$output"
 
 fresh_repos
 mkdir -p "$work/laptop/host"

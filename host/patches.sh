@@ -18,6 +18,9 @@ doubled_long_ago=0020
 most_fix_tries=3
 fix_seconds=${PATCHES_FIX_SECONDS:-900}
 most_fixes=${PATCHES_FIX_MOST:-9}
+usual_of=5
+first_still=${PATCHES_STILL_FIRST:-180}
+then_still=${PATCHES_STILL_THEN:-120}
 
 usage() {
   echo "Usage: bash host/patches.sh [list | apply [--yes] [--fix | --no-fix] | undo [--yes] | note \"words\" | stats | fit | asked [done]]" >&2
@@ -305,7 +308,7 @@ clean_up() {
     git worktree remove --force "$trial" 2> /dev/null || rm -rf "$trial"
   done
   git worktree prune 2> /dev/null
-  rm -rf "$store/.unpacked" "$state.new"
+  rm -rf "$store/.unpacked" "$state.new" "$store/.steps" "$store/.steps.took"
 }
 
 unsaved() {
@@ -571,6 +574,237 @@ record_line() {
   return 0
 }
 
+declare -A usual longest took
+plan=()
+plan_at=0
+step=""
+step_began=0
+waited=0
+watcher=""
+
+step_times() {
+  python3 -I - "$usual_of" "$1" /dev/fd/3 3< <(plain_file read "$log" "$data_most" 2> /dev/null) << 'PY'
+import json, re, sys
+
+most, kind, names_kept = int(sys.argv[1]), sys.argv[2], 200
+name_ok = re.compile(r"[a-z][A-Za-z0-9-]{1,79}")
+times = {"apply": {}, "undo": {}}
+for line in open(sys.argv[3], encoding="utf-8", errors="replace"):
+    try:
+        entry = json.loads(line)
+    except Exception:
+        continue
+    steps = entry.get("steps") if isinstance(entry, dict) else None
+    did = entry.get("did") if isinstance(entry, dict) else None
+    if not isinstance(steps, dict) or did not in ("apply", "undo") or len(steps) > 100:
+        continue
+    for name, seconds in steps.items():
+        if name_ok.fullmatch(name) and type(seconds) is int and 0 <= seconds <= 86400 and (name in times[did] or len(times[did]) < names_kept):
+            times[did].setdefault(name, []).append(seconds)
+other = "undo" if kind == "apply" else "apply"
+for name in sorted(set(times["apply"]) | set(times["undo"])):
+    kept = times[kind].get(name) or times[other][name]
+    last = sorted(kept[-most:])
+    print(name, last[len(last) // 2], max(kept), sep="\t")
+PY
+}
+
+load_times() {
+  local name middle most
+  usual=()
+  longest=()
+  while IFS=$'\t' read -r name middle most; do
+    [[ "$name" =~ ^[a-z][A-Za-z0-9-]+$ && "$middle" =~ ^[0-9]+$ && "$most" =~ ^[0-9]+$ ]] || continue
+    usual[$name]=$middle
+    longest[$name]=$most
+  done < <([ ! -f "$log" ] || step_times "$1")
+}
+
+about() {
+  if [ "$1" -lt 45 ]; then echo "under a minute"
+  elif [ "$1" -lt 90 ]; then echo "about a minute"
+  else echo "about $((($1 + 30) / 60)) minutes"
+  fi
+}
+
+step_words() {
+  case "$1" in
+    copy) echo "trying it in a throwaway copy" ;;
+    api-tests) echo "the API's tests" ;;
+    ears-tests) echo "ears's tests" ;;
+    mcp-tests) echo "the hub tools' tests" ;;
+    jarvis-tests) echo "Jarvis's tests" ;;
+    hub-tests) echo "the pages' tests" ;;
+    host-*) echo "host/${1#host-}.test.sh" ;;
+    fit) echo "whether everything still lines up" ;;
+    push) echo "moving the repo on and pushing to GitHub" ;;
+    rebuild) echo "rebuilding what changed" ;;
+    hub-image) echo "building the hub" ;;
+    designer-image) echo "building the designer" ;;
+    robots-image) echo "building the robots' evolver" ;;
+    hub-settings) echo "checking the settings in the new hub" ;;
+    start) echo "starting what changed" ;;
+    tools-packages) echo "the hub tools' packages" ;;
+    tools-build) echo "building the hub tools Jarvis uses, and testing them" ;;
+    tools-image) echo "building the hub tools for Claude Code" ;;
+    jarvis-packages) echo "Jarvis's packages" ;;
+    jarvis-check) echo "checking Jarvis's engine" ;;
+    pages) echo "building the pages" ;;
+    jarvis-start) echo "starting Jarvis" ;;
+  esac
+}
+
+time_left() {
+  local at sum=0 unknown=0 text
+  for ((at = $1; at < ${#plan[@]}; at++)); do
+    if [ -n "${usual[${plan[$at]}]:-}" ]; then sum=$((sum + usual[${plan[$at]}])); else unknown=$((unknown + 1)); fi
+  done
+  [ "$sum" -ge 45 ] || [ "$unknown" -eq 0 ] || return 0
+  text=$(about "$sum")
+  text=" ${text^}${2:-}"
+  case "$unknown" in
+    0) ;;
+    1) text+=", not counting 1 step that hasn't been timed" ;;
+    *) text+=", not counting $unknown steps that haven't been timed" ;;
+  esac
+  echo "$text."
+}
+
+step_line() {
+  local at="$1" name="${plan[$1]}" next=$(($1 + 1)) text
+  text="Step $next of ${#plan[@]}: $(step_words "$name")"
+  if [ -n "${usual[$name]:-}" ]; then
+    text+=", usually $(about "${usual[$name]}")."
+    [ "$next" -eq ${#plan[@]} ] || text+=$(time_left "$at" " left")
+  else
+    text+=", not timed before."
+    [ "$next" -eq ${#plan[@]} ] || text+=$(time_left "$next" " left after it")
+  fi
+  say "$text"
+}
+
+start_step() {
+  local at
+  step="$1"
+  step_began=$(date +%s)
+  for ((at = plan_at; at < ${#plan[@]}; at++)); do
+    [ "${plan[$at]}" = "$1" ] || continue
+    plan_at=$((at + 1))
+    step_line "$at"
+    return
+  done
+  [ -z "${2:-}" ] || say "$2"
+}
+
+end_step() {
+  [ -z "$step" ] || [ "$job_did" = back ] || took[$step]=$(($(date +%s) - step_began))
+  step=""
+}
+
+times_taken() {
+  local name text=""
+  for name in "${!took[@]}"; do text+="${text:+,}\"$name\":${took[$name]}"; done
+  [ -z "$text" ] || printf '"steps":{%s},' "$text"
+}
+
+still_going() {
+  local parent=$$ nap="" at left usually="${usual[$step]:-}" words=""
+  [ -t 1 ] || return 0
+  at=$first_still
+  if [ -n "$usually" ]; then
+    words=", usually $(about "$usually")"
+    [ "$at" -ge $((usually * 5 / 4 + 60)) ] || at=$((usually * 5 / 4 + 60))
+  fi
+  (
+    trap 'kill $nap 2> /dev/null; exit' TERM INT HUP
+    while :; do
+      while left=$((step_began + at - $(date +%s))); [ "$left" -gt 0 ]; do
+        sleep $((left < 5 ? left : 5)) &
+        nap=$!
+        wait "$nap"
+        kill -0 "$parent" 2> /dev/null || exit
+      done
+      say "  Still going: $(about "$at") so far$words."
+      at=$((at + then_still))
+    done
+  ) 9>&- &
+  watcher=$!
+}
+
+settled() {
+  [ -n "$watcher" ] || return 0
+  { kill "$watcher" && wait "$watcher"; } 2> /dev/null
+  watcher=""
+}
+
+host_tests() {
+  local test
+  while IFS= read -r test; do
+    [ -n "$test" ] && [ -f "$1/$test" ] && echo "$test"
+  done < <(grep '^host/' <<< "$2" | sed -n -E 's#^(host/[A-Za-z0-9-]+)(\.test)?\.(sh|mjs|py)$#\1.test.sh#p' | LC_ALL=C sort -u)
+}
+
+plan_tests() {
+  local part test
+  [ "${PATCHES_TESTS:-yes}" = yes ] || return 0
+  for part in api ears mcp jarvis hub; do
+    if grep -q "^$part/" <<< "$2"; then plan+=("$part-tests"); fi
+  done
+  while IFS= read -r test; do
+    [ -z "$test" ] || plan+=("$(basename "$test" .test.sh | sed 's/^/host-/')")
+  done < <(host_tests "$1" "$2")
+  if [ -f "$1/host/fit.mjs" ]; then plan+=("fit"); fi
+}
+
+jarvis_changed() {
+  grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose|compose/)' <<< "$1"
+}
+
+plan_live() {
+  local from="$1" to="$2" did="$3" name names changed
+  changed=$(git diff --name-only --no-renames "$from" "$to")
+  plan+=("push")
+  if git show "$to:host/hub-update.sh" 2> /dev/null | grep -q '^  --steps)$' && names=$(bash "$update_script" --steps "$from" "$to" 2> /dev/null 9>&-); then
+    while IFS= read -r name; do
+      [ -z "$name" ] || [ -z "$(step_words "$name")" ] || plan+=("$name")
+    done <<< "$names"
+  else
+    plan+=("rebuild")
+  fi
+  if jarvis_changed "$changed" && [ "$job_jarvis" != no ] && [ "$job_jarvis-$did" != yes-back ] && { [ "$job_jarvis" = stopped ] || jarvis_runs; }; then plan+=("jarvis-start"); fi
+}
+
+hand_over_steps() {
+  rm -f "$store/.steps.took"
+  while [ "$plan_at" -lt ${#plan[@]} ] && [ "${plan[$plan_at]}" != jarvis-start ]; do
+    printf '%s\t%s\n' "${plan[$plan_at]}" "$(step_line "$plan_at")"
+    plan_at=$((plan_at + 1))
+  done > "$store/.steps"
+  echo "$store/.steps"
+}
+
+keep_handed_over() {
+  local name seconds
+  while read -r name seconds; do
+    [[ "$name" =~ ^[a-z][a-z-]+$ && "$seconds" =~ ^[0-9]+$ ]] || continue
+    if [ "$name" = asking ]; then waited=$((waited + seconds))
+    elif [ "$job_did" != back ]; then took[$name]=$((${took[$name]:-0} + seconds))
+    fi
+  done < <(cat "$store/.steps.took" 2> /dev/null)
+}
+
+none_timed() {
+  local name
+  for name in "${plan[@]}"; do [ -z "${usual[$name]:-}" ] || return 1; done
+}
+
+rest_words() {
+  local count=$((${#plan[@]} - plan_at)) left
+  left=$(time_left "$plan_at")
+  if [ -z "$left" ]; then left=" Not enough of that has been timed to say how long."; fi
+  say "Once you say yes there $([ "$count" -eq 1 ] && echo "is 1 step" || echo "are $count steps") to go.$left"
+}
+
 suite_command() {
   local line
   line=$(sed -n '/^### Running the tests on the server/,$p' "$1/README.md" | grep -m 1 "^git ls-files -z $2 " | sed "s|source=\$PWD/|source=$root/|g")
@@ -613,7 +847,7 @@ run_suites() {
   undelivered=""
   missing_here=""
   [ "${PATCHES_TESTS:-yes}" = yes ] || { say "Tests were skipped (PATCHES_TESTS=no)."; return 0; }
-  trap 'trap - INT; clean_up; echo; say "Stopped while the tests were running: nothing was changed."; exit 130' INT
+  trap 'trap - INT; settled; clean_up; echo; say "Stopped while the tests were running: nothing was changed."; exit 130' INT
   for part in api ears mcp jarvis hub; do
     grep -q "^$part/" <<< "$changed" || continue
     command=$(suite_command "$where" "$part")
@@ -622,16 +856,20 @@ run_suites() {
       failed+="$part "
       continue
     fi
-    say "  Testing $part..."
+    start_step "$part-tests" "  Testing $part..."
+    still_going
     out=$(cd "$where" && bash -c "$(whole_output "$command")" 2>&1 9>&-)
     if ! counted "$out" && ! grep -qE '^ *✖ |error TS[0-9]' <<< "$out"; then
       lost=$(never_arrived "$out")
-      say "  $part: it stopped before its tests began${lost:+ ($lost never arrived)}, so that's being run once more..."
+      step=""
+      say "  $part: it stopped $(grep -qE '^ *✔ ' <<< "$out" && echo "part way" || echo "before its tests began")${lost:+ ($lost never arrived)}, so that's being run once more..."
       out=$(cd "$where" && bash -c "$(whole_output "$command")" 2>&1 9>&-)
     fi
+    settled
     lost=""
     counted "$out" || lost=$(never_arrived "$out")
     if grep -q '^ℹ fail 0$' <<< "$out" && grep -q '^ℹ tests [1-9]' <<< "$out"; then
+      end_step
       say "  $part: $(grep '^ℹ tests' <<< "$out" | head -n 1 | sed 's/^ℹ //'), none failed."
     elif [ -n "$lost" ] && [[ "$command" == *"npm ci "* ]]; then
       say "  $part: a download failed twice ($lost never arrived), so its tests didn't run."
@@ -644,17 +882,20 @@ run_suites() {
     else
       say "  $part: failed$(counted "$out" || echo " before its tests were counted")."
       grep -E '^ℹ (tests|pass|fail|cancelled)' <<< "$out" | head -n 6 | sed 's/^/    /'
-      grep -E '^ *✖ |error TS[0-9]' <<< "$out" | grep -vE '^✖ failing tests' | LC_ALL=C sort -u | head -n 8 | cut -c1-200 | cat -v | sed 's/^ */    failed: /'
+      grep -E '^ *✖ |error TS[0-9]' <<< "$out" | grep -vE '^✖ failing tests' | sed -E 's/^ *(✖ )?//' | LC_ALL=C sort -u | head -n 8 | cut -c1-200 | cat -v | sed 's/^/    failed: /'
       keep_failure "$part" "$out"
       failed+="$part "
     fi
   done
   local test
   while IFS= read -r test; do
-    [ -n "$test" ] && [ -f "$where/$test" ] || continue
-    say "  Testing $test..."
+    [ -n "$test" ] || continue
+    start_step "host-$(basename "$test" .test.sh)" "  Testing $test..."
+    still_going
     out=$(cd "$where" && unset "${!PATCHES_@}" && bash "$test" 2>&1 9>&- < /dev/null)
+    settled
     if [[ "$(tail -n 1 <<< "$out")" == *" passed, 0 failed" ]]; then
+      end_step
       say "  $test: $(tail -n 1 <<< "$out")."
     else
       say "  $test: failed ($(tail -n 1 <<< "$out"))."
@@ -662,11 +903,15 @@ run_suites() {
       keep_failure "$test" "$out"
       failed+="$test "
     fi
-  done < <(grep '^host/' <<< "$changed" | sed -n -E 's#^(host/[A-Za-z0-9-]+)(\.test)?\.(sh|mjs|py)$#\1.test.sh#p' | LC_ALL=C sort -u)
+  done < <(host_tests "$where" "$changed")
   if [ -f "$where/host/fit.mjs" ]; then
     local faults
+    start_step fit
+    still_going
     faults=$(new_faults "$where" 9>&-)
+    settled
     if [ -z "$faults" ]; then
+      end_step
       say "  Pages, phrases, settings and docs line up as well as they did before."
     else
       say "  These don't line up any more:"
@@ -1049,7 +1294,7 @@ forget_numbers() {
 }
 
 finish_live() {
-  local changed
+  local changed lines=""
   changed=$(git diff --name-only --no-renames "$job_from" HEAD)
   if [ -z "$job_jarvis" ]; then
     job_jarvis=no
@@ -1064,8 +1309,9 @@ finish_live() {
   [ "$interrupted" = no ] || return 1
   if [ "${PATCHES_PUSH:-yes}" = yes ]; then
     say "Pushing to GitHub..."
-    git push --quiet || say "The push didn't work. What's in here is right; push it yourself later with: git push"
+    git push --quiet || { step=""; say "The push didn't work. What's in here is right; push it yourself later with: git push"; }
   fi
+  end_step
   cut_here push
   [ "$interrupted" = no ] || return 1
   [ -z "$(unsaved)" ] || return 3
@@ -1078,12 +1324,17 @@ finish_live() {
   fi
   cut_here stop
   [ "$interrupted" = no ] || return 1
-  if ! bash "$update_script" --since "$job_from" 9>&-; then
+  if [ "${plan[$plan_at]:-}" = rebuild ]; then start_step rebuild; else lines=$(hand_over_steps); fi
+  if ! PATCHES_STEPS="$lines" bash "$update_script" --since "$job_from" 9>&-; then
     [ -z "$(unsaved)" ] || return 3
     return 1
   fi
+  end_step
+  keep_handed_over
   cut_here rebuild
-  if [ "$job_jarvis" != no ] && [ "$job_jarvis-$job_did" != yes-back ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose|compose/)' <<< "$changed"; then
+  if [ "$job_jarvis" != no ] && [ "$job_jarvis-$job_did" != yes-back ] && jarvis_changed "$changed"; then
+    while [ "$plan_at" -lt ${#plan[@]} ] && [ "${plan[$plan_at]}" != jarvis-start ]; do plan_at=$((plan_at + 1)); done
+    start_step jarvis-start
     if jarvis_runs; then
       say "Restarting Jarvis so he has the changes..."
       home-hub-jarvis restart 9>&- || return 2
@@ -1091,12 +1342,20 @@ finish_live() {
       say "Starting Jarvis again..."
       home-hub-jarvis start 9>&- || return 2
     fi
+    end_step
     job_jarvis=again
     save_job
     say "Ears starts muted. Only you unmute it: bash host/ears.sh unmute"
   fi
   cut_here jarvis
   return 0
+}
+
+plan_again() {
+  plan=()
+  plan_at=0
+  plan_live "$@"
+  start_step push
 }
 
 older_script_words() {
@@ -1112,7 +1371,8 @@ put_back() {
   say
   say "$why So the patches are being taken back out, and the old version rebuilt."
   older_script_words "$job_before" "$job_tip"
-  if out=$(reversed "$job_before" "$job_tip") && move_on back "$(git rev-parse HEAD)" "$out"; then
+  step=""
+  if out=$(reversed "$job_before" "$job_tip") && { plan_again "$(git rev-parse HEAD)" "$out" back; true; } && move_on back "$(git rev-parse HEAD)" "$out"; then
     trap 'interrupted=yes' INT
     return 0
   fi
@@ -1155,11 +1415,11 @@ finish_job() {
     back/*) result="put back" ;;
     undo/1) result="rebuild failed"; finished=no ;;
   esac
-  seconds=$(($(date +%s) - started))
+  seconds=$(($(date +%s) - started - waited))
   [ "$job_did" != undo ] || did=undo
   if ! plain_file read "$log" "$data_most" 2> /dev/null | tail -n 1 | grep -q "\"did\":\"$did\",\"result\":\"$result\".*\"tip\":\"$job_tip\""; then
-    if [ "$did" = undo ]; then record_line "{\"at\":\"$(now)\",\"did\":\"undo\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"tip\":\"$job_tip\",\"seconds\":$seconds}"
-    else record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"before\":\"$job_before\",\"tip\":\"$job_tip\",$more\"dataChanged\":$job_data,\"seconds\":$seconds}"
+    if [ "$did" = undo ]; then record_line "{\"at\":\"$(now)\",\"did\":\"undo\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"tip\":\"$job_tip\",$(times_taken)\"seconds\":$seconds}"
+    else record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"before\":\"$job_before\",\"tip\":\"$job_tip\",$more\"dataChanged\":$job_data,$(times_taken)\"seconds\":$seconds}"
     fi
   fi
   cut_here log
@@ -1203,6 +1463,8 @@ resume() {
   fi
   trap 'interrupted=yes' INT
   say "The last run stopped before it had finished. $(job_words) Carrying on from the rebuild."
+  if [ "$job_did" = undo ]; then load_times undo; else load_times apply; fi
+  plan_again "$job_from" HEAD "$job_did"
   finish_job "$(date +%s)" '"batches":0,"builtOn":0,"leftOut":0,"resumed":true,'
   local went=$?
   load_batches > /dev/null
@@ -1230,8 +1492,12 @@ try_waiting() {
   trial=$(mktemp -d "$store/.trial.XXXXXX") || stop "Couldn't make a folder to try the batch in."
   rmdir "$trial"
   git worktree add --quiet --detach "$trial" HEAD || stop "Couldn't make a copy to try the batch in."
-  say "Trying it in a throwaway copy first..."
-  local progress need blocked name missing fix_now=no
+  plan=("copy")
+  plan_at=1
+  step=copy
+  step_began=$(date +%s)
+  say "Step 1: trying it in a throwaway copy, $([ -n "${usual[copy]:-}" ] && echo "usually $(about "${usual[copy]}")" || echo "not timed before"). How many steps come after it depends on what fits."
+  local tries="$fix_tries" progress need blocked name missing fix_now=no
   local -A gave_up=()
   while :; do
     progress=no
@@ -1316,6 +1582,8 @@ try_waiting() {
       return 1
     fi
   fi
+  [ "$fix_tries" -eq "$tries" ] || step=""
+  end_step
 }
 
 mend_tests() {
@@ -1381,17 +1649,25 @@ apply() {
     return 0
   fi
   local started before trial tip changed
+  local kept asked_at
   started=$(date +%s)
   before=$(git rev-parse HEAD)
+  load_times apply
   while :; do
     try_waiting "$before" "$started" || return 1
+    plan_tests "$trial" "$changed"
+    plan_live "$before" "$tip" apply
+    ! none_timed || say "None of the ${#plan[@]} steps has been timed before, so there's no saying how long this takes. The next run will know."
     say "Testing what changed, in the copy:"
     run_suites "$trial" "$changed"
     went=$?
     [ "$went" -ne 0 ] || break
     if [ "$went" -eq 1 ]; then
+      kept=("${plan[@]}")
+      plan=()
       mend_tests "$trial" "$before"
       went=$?
+      plan=("${kept[@]}")
     fi
     if [ "$went" -eq 0 ]; then
       tip=$(git -C "$trial" rev-parse HEAD)
@@ -1403,7 +1679,7 @@ apply() {
       else say "No test failed, but not every test could run, since a package they need isn't here (above). Nothing was changed. Put it back, then run it again."
       fi
       where_failures "$failures"
-      record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"download failed\",\"seconds\":$(($(date +%s) - started))}"
+      record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"download failed\",$(times_taken)\"seconds\":$(($(date +%s) - started))}"
       clean_up
       return 1
     fi
@@ -1413,7 +1689,7 @@ apply() {
       for name in "${went_in[@]}"; do left_kind[$name]="fails a test"; done
       say "A test failed, so nothing was changed. Paste the lines above into a chat."
       where_failures "$failures"
-      record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"tests failed\",\"fixTries\":$fix_tries,\"seconds\":$(($(date +%s) - started))}"
+      record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"tests failed\",\"fixTries\":$fix_tries,$(times_taken)\"seconds\":$(($(date +%s) - started))}"
       clean_up
       return 1
     fi
@@ -1442,7 +1718,10 @@ apply() {
   done
   if [ "$yes" != yes ]; then
     local answer
+    rest_words
+    asked_at=$(date +%s)
     read -r -p "Put these in, rebuild and restart what changed? [y/N] " answer || answer=""
+    waited=$((waited + $(date +%s) - asked_at))
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       say "Stopped: nothing was changed."
       clean_up
@@ -1465,6 +1744,7 @@ apply() {
   job_numbers="$pending_numbers"
   job_zips=()
   for name in "${went_in[@]}"; do job_zips+=("$(basename "${batch_zip[$name]}")"); done
+  start_step push
   move_on apply "$before" "$tip" || { forget_job; clean_up; stop "Couldn't move this repo on to the tried copy. Nothing was changed."; }
   finish_job "$started" "\"batches\":${#went_in[@]},\"builtOn\":${#built_on[@]},\"leftOut\":${#left_out[@]},\"fixed\":${#fixed[@]},\"fixTries\":$fix_tries,"
   went=$?
@@ -1527,8 +1807,11 @@ undo() {
   say "This takes $first to $last back out with new commits that reverse them. History isn't rewritten."
   older_script_words "$before" "$tip"
   [ "$data_changed" -gt 0 ] && say "$data_changed of them changed how saved data is written. The code goes back, but data they already rewrote stays as it is."
+  load_times undo
+  plan_live "$tip" "$before" undo
   if [ "$yes" != yes ]; then
     local answer
+    rest_words
     read -r -p "Take them out, rebuild and restart what changed? [y/N] " answer || answer=""
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       say "Stopped: nothing was changed."
@@ -1548,6 +1831,7 @@ undo() {
   job_jarvis=""
   job_numbers=""
   job_zips=()
+  start_step push
   move_on undo "$(git rev-parse HEAD)" "$out" || { forget_job; stop "Couldn't move this repo on to the version without them. Nothing was changed."; }
   finish_job "$started" ""
   local went=$?
@@ -1615,6 +1899,21 @@ print("December before this script, for comparison: four batches redone by hand 
 for words in notes[-10:]:
     print("Note: " + "".join(ch for ch in words if " " <= ch <= "~"))
 PY
+  step_stats
+}
+
+step_stats() {
+  local name order=()
+  load_times apply
+  while read -r _ name; do
+    [ -z "$(step_words "$name")" ] || order+=("$name")
+  done < <(for name in "${!usual[@]}"; do echo "${usual[$name]} $name"; done | LC_ALL=C sort -k1,1nr -k2)
+  [ ${#order[@]} -gt 0 ] || return 0
+  say "The slowest step is usually $(step_words "${order[0]}"), $(about "${usual[${order[0]}]}")."
+  say "What each step takes, by the middle one of its last $usual_of times:"
+  for name in "${order[@]}"; do
+    say "  $(step_words "$name"): $(about "${usual[$name]}")$([ "$(about "${longest[$name]}")" = "$(about "${usual[$name]}")" ] || echo ", $(about "${longest[$name]}") at its longest")"
+  done
 }
 
 switch_states() {

@@ -364,7 +364,7 @@ end_batch
 deliver tools
 output=$(run apply --yes)
 check "a batch that changes a host script goes in once that script's test passes" "0|41: the start|42: the tool is sharper" "$?|$(subjects)"
-check_has "saying which test it ran" "  Testing host/tool.test.sh...
+check_has "saying which test it ran" "Step 2 of 4: host/tool.test.sh, not timed before.
   host/tool.test.sh: 2 passed, 0 failed." "$output"
 check "the test ran once, in the copy and on the copy's script, with none of the run's own settings and without the lock" "tool from server/patches/.trial on one+two, none of the settings, no lock" "$(sed 's|\(server/patches/\)[^ ]*|\1.trial|' "$work/host-tests")"
 check "and no other host test ran" "tool" "$(host_tests)"
@@ -412,7 +412,7 @@ add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
 end_batch
 deliver lights
 output=$(run apply --yes)
-check "with nothing in host changed, no host test runs" "0||no" "$?|$(host_tests)|$(grep -q 'Testing host/' <<< "$output" && echo yes || echo no)"
+check "with nothing in host changed, no host test runs" "0||no" "$?|$(host_tests)|$(grep -q 'host/.*\.test\.sh' <<< "$output" && echo yes || echo no)"
 
 cat > "$work/api-suite" << 'FAKE'
 echo ran >> "$WORK/api-runs"
@@ -487,7 +487,11 @@ check_has "and the line that doesn't is shown" "    failed: src/lights.ts(3,1): 
 with_suite "npm ci -q" "✔ the lights brighten (1ms)~✖ the lights dim (2ms)~Killed" "$all_pass"
 output=$(run apply --yes)
 check "nor is one that had already shown a failing test when it was cut off, though it gives no count, so that test isn't lost" "1|41: the start|1" "$?|$(subjects)|$(wc -l < "$work/api-runs")"
-check_has "and that test is named" "the lights dim (2ms)" "$(grep '^    failed: ' <<< "$output")"
+check "and that test is named, in letters any terminal shows" "    failed: the lights dim (2ms)" "$(grep '^    failed: ' <<< "$output")"
+with_suite "npm ci -q" "✔ the lights brighten (1ms)~Killed" "$all_pass"
+output=$(run apply --yes)
+check_has "one cut off part way with nothing failed is run once more, and isn't said to have stopped before it began" "  api: it stopped part way, so that's being run once more...
+  api: tests 3, none failed." "$output"
 
 with_suite "npm ci -q" "$no_package"
 begin_batch heating
@@ -496,6 +500,143 @@ end_batch
 deliver heating
 output=$(run apply --yes)
 check "with two batches waiting, a dropped download leaves neither of them out, since it's neither's fault" "1|41: the start|heating.zip lights.zip|0" "$?|$(subjects)|$(ls "$server/patches" | grep zip | paste -sd' ')|$(grep -c 'Trying again without' <<< "$output")"
+
+steps_logged() {
+  tail -n 1 "$server/api/data/patches/log.jsonl" | python3 -I -c 'import json, sys; print(" ".join(sorted(json.loads(sys.stdin.read()).get("steps", {}))))'
+}
+seconds_logged() {
+  tail -n 1 "$server/api/data/patches/log.jsonl" | python3 -I -c 'import json, sys; print(json.loads(sys.stdin.read())["seconds"])'
+}
+ran_before() {
+  local seconds
+  mkdir -p "$server/api/data/patches"
+  for seconds in "${@:2}"; do echo "{\"did\":\"apply\",\"result\":\"ok\",\"steps\":{\"$1\":$seconds},\"seconds\":900}" >> "$server/api/data/patches/log.jsonl"; done
+}
+eval "$(sed -n '/^step_words() {/,/^}/p' "$here/patches.sh")"
+parts=$(sed -n '/^part_of() {/,/^}/s/.*) echo \([a-z-]*\) ;;$/\1/p' "$here/hub-update.sh")
+check "every part of the rebuild the update script names has words here, or its step would never be said" "yes|" "$([ "$(wc -l <<< "$parts")" -ge 12 ] && echo yes)|$(for part in $parts; do [ -n "$(step_words "$part")" ] || echo "$part"; done)"
+
+with_suite "npm ci -q" "$all_pass"
+output=$(run apply --yes)
+check_has "the first run says nothing has been timed, rather than guess" "None of the 4 steps has been timed before, so there's no saying how long this takes. The next run will know." "$output"
+check "and each step says which it is, out of how many" "Step 1: trying it in a throwaway copy, not timed before. How many steps come after it depends on what fits.|Step 2 of 4: the API's tests, not timed before.|Step 3 of 4: moving the repo on and pushing to GitHub, not timed before.|Step 4 of 4: rebuilding what changed, not timed before." "$(grep '^Step ' <<< "$output" | paste -sd'|')"
+check "each step's time is kept by its name" "api-tests copy push rebuild" "$(steps_logged)"
+
+with_suite "npm ci -q" "$all_pass"
+echo '{"at":"2026-12-18T14:00:00Z","did":"apply","result":"ok","first":1,"last":2,"seconds":840}' > "$(mkdir -p "$server/api/data/patches" && echo "$server/api/data/patches/log.jsonl")"
+output=$(run stats)
+check "a log from before steps were timed is read as it always was" "Runs: 1. Went in first time: 1. Taken back out: 0.|0" "$(head -n 1 <<< "$output")|$(grep -c -e 'slowest' -e 'each step' <<< "$output")"
+ran_before api-tests 10 20 300 361 340 9000 380
+ran_before push 5
+ran_before rebuild 485
+output=$(printf 'n\n' | run apply)
+check_has "the usual time is the middle one of the last five, so one odd run doesn't move it, and what's left is every step still to come" "Step 2 of 4: the API's tests, usually about 6 minutes. About 14 minutes left." "$output"
+check_has "the question says how much there is after it" "Once you say yes there are 2 steps to go. About 8 minutes." "$output"
+output=$(run apply --yes)
+check_has "a short step is under a minute, never so many seconds" "Step 3 of 4: moving the repo on and pushing to GitHub, usually under a minute. About 8 minutes left." "$output"
+check_has "and the last says only its own" "Step 4 of 4: rebuilding what changed, usually about 8 minutes.
+" "$output"
+output=$(run stats)
+check_has "stats names the slowest step" "The slowest step is usually rebuilding what changed, about 8 minutes." "$output"
+check_has "and gives each one's usual time, with its longest when that's more" "  the API's tests: about 6 minutes, about 150 minutes at its longest" "$output"
+output=$(printf 'n\n' | run undo)
+check_has "an undo says how many steps before it asks" "Once you say yes there are 2 steps to go. About 8 minutes." "$output"
+
+with_suite "npm ci -q" "$all_pass"
+ran_before push 5
+output=$(printf 'n\n' | run apply)
+check_has "with only a short step timed, what's left isn't guessed at" "Step 2 of 4: the API's tests, not timed before.
+" "$output"
+check_has "and the question says why" "Once you say yes there are 2 steps to go. Not enough of that has been timed to say how long." "$output"
+
+with_suite "npm ci -q" "$all_pass"
+ran_before api-tests 361
+printf '%s\n' '{"did":"apply","steps":{"api-tests":"9 minutes","push":-5,"rebuild":true,"copy":1e9,"fit":99999999}}' '{"did":"apply","steps":["api-tests",5]}' '{"did":"apply","steps":{"odd \u001b[31mname":60,"a[$(touch ran)]":60,"wages":70}}' 'not json' '["steps"]' >> "$server/api/data/patches/log.jsonl"
+output=$(printf 'n\n' | run apply)
+check "times in the log that aren't whole seconds, or aren't a step's, are left out, since the hub's container can write there" "Step 1: trying it in a throwaway copy, not timed before. How many steps come after it depends on what fits.|Step 2 of 4: the API's tests, usually about 6 minutes. About 6 minutes left, not counting 2 steps that haven't been timed.|no" "$(grep '^Step ' <<< "$output" | paste -sd'|')|$([ -e "$server/ran" ] && echo yes || echo no)"
+check "and stats never prints a name it doesn't know" "  the API's tests: about 6 minutes" "$(run stats | sed -n '/^What each step/,$p' | tail -n +2)"
+
+python3 -I -c 'import json; [print(json.dumps({"did": "apply", "steps": {f"host-made-up-{line}-{at}": 60 for at in range(100)}})) for line in range(6)]' >> "$server/api/data/patches/log.jsonl"
+check "and a log stuffed with made-up host tests can't fill the screen or hold a run up for minutes" "yes" "$([ "$(run stats | grep -c '^  host/made-up-')" -le 200 ] && echo yes)"
+
+with_suite "npm ci -q" "$all_pass"
+began=$(date +%s)
+: > "$work/asked.out"
+(until grep -q '^Once you say yes' "$work/asked.out"; do sleep 0.1; done; sleep 5; echo y) | run apply > "$work/asked.out"
+check "the time he spends at the question isn't counted" "0|yes" "$?|$([ $(($(date +%s) - began - $(seconds_logged))) -ge 4 ] && echo yes || echo "$(seconds_logged)")"
+
+with_suite "npm ci -q" "✖ the lights dim (2ms)~ℹ tests 3~ℹ pass 2~ℹ fail 1"
+sed -i '/^git ls-files -z jarvis/a git ls-files -z ears > /dev/null \&\& cat jarvis/result.txt' "$server/README.md"
+git -C "$server" commit -q -a --amend --no-edit
+git -C "$server" push -q --force origin main 2> /dev/null
+begin_batch both
+add_patch both "both change" 'echo two >> api/code.txt; echo two >> jarvis/code.txt' no "api jarvis"
+end_batch
+rm "$server/patches/lights.zip"
+deliver both
+run apply --yes > /dev/null
+check "a suite that failed isn't timed, and one that passed in the same run is" "copy jarvis-tests" "$(steps_logged)"
+with_suite "npm ci -q" "$no_package" "$all_pass"
+run apply --yes > /dev/null
+check "nor is one that had to be run twice" "copy push rebuild" "$(steps_logged)"
+with_suite "npm ci -q" "$all_pass"
+output=$(REBUILD_FAILS=yes run apply --yes)
+check "nor a rebuild that failed, nor the quick one on the way back" "api-tests copy push" "$(steps_logged)"
+with_suite "npm ci -q" "$all_pass"
+(cd "$server" && REBUILD_FAILS=yes HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh apply --yes > /dev/full 2> /dev/null)
+check "a rebuild that fails is still taken back out when what it says can't be written, to a file on a full disk for one" "41: the start|42: the lights dim|Revert \"42: the lights dim\"" "$(subjects)"
+cat > "$work/on-a-terminal.py" << 'PY'
+import os, pty, signal, sys, time
+
+stop_at = sys.argv[1].encode()
+child, terminal = pty.fork()
+if child == 0:
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    os.execvp("bash", ["bash", "host/patches.sh", *sys.argv[2:]])
+said = b""
+pressed = stop_at == b""
+seen = None
+os.set_blocking(terminal, False)
+while True:
+    try:
+        said += os.read(terminal, 65536)
+    except BlockingIOError:
+        time.sleep(0.1)
+    except OSError:
+        break
+    if seen is None and stop_at in said:
+        seen = time.time()
+    if not pressed and seen is not None and time.time() - seen > float(os.environ.get("HOLD", "0")):
+        pressed = True
+        os.write(terminal, b"\x03")
+_, status = os.waitpid(child, 0)
+sys.stdout.buffer.write(said.replace(b"\r", b""))
+print("ended", os.waitstatus_to_exitcode(status))
+PY
+on_a_terminal() {
+  (cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 PATCHES_STILL_FIRST=2 PATCHES_STILL_THEN=2 python3 -I "$work/on-a-terminal.py" "$@" 2>&1)
+}
+slow_suite() {
+  with_suite "npm ci -q" "$all_pass"
+  sed -i '/^sleep /d' "$work/api-suite"
+  echo "sleep $1" >> "$work/api-suite"
+}
+slow_suite 5
+output=$(HOLD=5 on_a_terminal "Once you say yes" apply)
+check "on a terminal, a step that's printed nothing for a while says it's still going, now and then, and stops saying it once it's done" "yes|0" "$([ "$(grep -c '^  Still going: under a minute so far\.$' <<< "$output")" -ge 2 ] && echo yes)|$(sed -n '/^  api: tests 3/,$p' <<< "$output" | grep -c 'Still going')"
+slow_suite 30
+output=$(on_a_terminal "Still going" apply --yes)
+check "Ctrl+C while it's saying so stops the run as before, with nothing changed" "ended 130|41: the start" "$(tail -n 1 <<< "$output")|$(subjects)"
+check_has "saying so" "Stopped while the tests were running: nothing was changed." "$output"
+sleep 3
+check "and leaves nothing running that would carry on saying it" "0" "$(pgrep -f '^bash host/patches.sh apply --yes$' | while read -r one; do [ "$(readlink "/proc/$one/cwd")" = "$server" ] && echo "$one"; done | wc -l)"
+slow_suite 5
+output=$(PATCHES_STILL_FIRST=1 PATCHES_STILL_THEN=1 run apply --yes)
+check_lacks "with no terminal there's nobody to say it to" "Still going" "$output"
+sed -i '/^sleep /d' "$work/api-suite"
+with_suite "npm ci -q" "$all_pass"
+output=$(REBUILD_FAILS=yes run apply --yes)
+check "a way back's steps are numbered from the start" "Step 1 of 2: moving the repo on and pushing to GitHub, not timed before.|Step 2 of 2: rebuilding what changed, not timed before." "$(sed -n '/^The rebuild failed/,$p' <<< "$output" | grep '^Step ' | paste -sd'|')"
 
 fresh
 begin_batch lights
@@ -678,7 +819,7 @@ end_batch
 deliver lights
 touch "$work/jarvis-running"
 output=$(run apply --yes)
-check "with Jarvis running and his code changed, he's restarted after the rebuild, and never unmuted" "home-hub-jarvis status|hub-update.sh --since $(git -C "$server" rev-parse --short HEAD~1) at 42|home-hub-jarvis status|home-hub-jarvis restart" "$(paste -sd'|' "$work/calls")"
+check "with Jarvis running and his code changed, he's restarted after the rebuild, and never unmuted" "home-hub-jarvis status|home-hub-jarvis status|hub-update.sh --since $(git -C "$server" rev-parse --short HEAD~1) at 42|home-hub-jarvis status|home-hub-jarvis restart" "$(paste -sd'|' "$work/calls")"
 check_has "it says only he unmutes ears" "Ears starts muted. Only you unmute it: bash host/ears.sh unmute" "$output"
 check "nothing it starts is handed the script's lock, or Jarvis's tmux would hold it and refuse every later run" "no" "$([ -e "$work/calls.lock" ] && echo yes || echo no)"
 begin_batch more
@@ -1412,8 +1553,20 @@ end_batch
 deliver lamp
 output=$(run apply --yes)
 check "with the real update script, a batch that brings an MCP tool and a test of it builds the copy Jarvis runs" "0|lamp-tools.js server.js" "$?|$(ls "$server/mcp/dist" | paste -sd' ')"
+check_has "each part of the rebuild is a step of its own, named and numbered with the rest" "Step 6 of 9: starting what changed, not timed before." "$output"
+check_has "the ones that build the hub's tools among them" "Step 8 of 9: building the hub tools Jarvis uses, and testing them, not timed before." "$output"
+check "and each is timed under its own name" "api-tests copy hub-image mcp-tests push start tools-build tools-image tools-packages" "$(steps_logged)"
+seconds_of() {
+  tail -n 1 "$server/api/data/patches/log.jsonl" | python3 -I -c 'import json, sys; print(json.loads(sys.stdin.read())["steps"][sys.argv[1]])' "$1"
+}
 output=$(run undo --yes)
+check_has "an undo counts only what it'll do" "Step 6 of 6: building the hub tools for Claude Code, usually under a minute." "$output"
 check "and undo rebuilds the old version, though the tool's test read a file that's gone again" "0|server.js|0|41: the start|42: a tool for the lamp|Revert \"42: a tool for the lamp\"" "$?|$(ls "$server/mcp/dist" | paste -sd' ')|$(grep -c ENOENT <<< "$output")|$(subjects)"
+deliver lamp
+PATCHES_STOP_AFTER=stop run apply --yes > /dev/null
+echo "hub-image 500" > "$server/patches/.steps.took"
+output=$(run apply --yes)
+check "a run that carries on from one cut off part way through the rebuild doesn't add what that one had timed to its own" "0|yes" "$?|$([ "$(seconds_of hub-image)" -lt 400 ] && echo yes || seconds_of hub-image)"
 rm -f "$work/bin/docker" "$work/bin/tmux" "$work/bin/tsc" "$work/bin/node"
 
 as_the_last_version_left_it() {
