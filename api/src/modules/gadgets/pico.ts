@@ -7,7 +7,7 @@ import { dataDir } from "../modes/setup.js";
 import type { BoardRole } from "../sensors/boards.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetKind } from "./gadgets.js";
 
-export const picoKinds = ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test"] as const;
+export const picoKinds = ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test", "robot", "nunchuk", "camera", "handheld"] as const;
 export type PicoKind = (typeof picoKinds)[number];
 export type GadgetPart = { id: string; name: string; files: readonly string[]; kinds: readonly PicoKind[]; presses?: true; reads?: true };
 
@@ -25,11 +25,14 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "light", name: "Light", files: ["part_light.py"], kinds: ["roombox", "test"] },
   { id: "tags", name: "Tag reader", files: ["part_tags.py", "mfrc522.py"], kinds: ["roombox", "shortcuts", "test"], presses: true },
   { id: "run", name: "Run from the studio", files: ["part_run.py"], kinds: ["test"] },
+  { id: "wheels", name: "Wheels", files: ["part_wheels.py", "drive_mix.py"], kinds: ["robot", "test"] },
+  { id: "sweep", name: "Sweeping distance sensor", files: ["part_sweep.py"], kinds: ["robot", "test"] },
+  { id: "nunchuk", name: "Nunchuk", files: ["part_nunchuk.py", "nunchuk.py", "drive_mix.py"], kinds: ["nunchuk", "test"] },
 ];
 
-export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box", doorboard: "Door board", windowboard: "Window board", test: "Test board" };
-export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], filamentbox: ["filament"], doorboard: ["door"], windowboard: ["window"], test: ["run"] };
-export const kindRoles: Readonly<Record<PicoKind, BoardRole>> = { controller: "other", shortcuts: "other", roombox: "room", filamentbox: "filament", doorboard: "door", windowboard: "window", test: "other" };
+export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box", doorboard: "Door board", windowboard: "Window board", test: "Test board", robot: "Robot", nunchuk: "Nunchuk", camera: "Camera board", handheld: "Handheld" };
+export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], filamentbox: ["filament"], doorboard: ["door"], windowboard: ["window"], test: ["run"], robot: ["wheels", "sweep"], nunchuk: ["nunchuk"], camera: [], handheld: [] };
+export const kindRoles: Readonly<Record<PicoKind, BoardRole>> = { controller: "other", shortcuts: "other", roombox: "room", filamentbox: "filament", doorboard: "door", windowboard: "window", test: "other", robot: "other", nunchuk: "other", camera: "other", handheld: "other" };
 export const kindSays: Readonly<Record<PicoKind, string>> = {
   controller: "The 1.3 inch screen board on a Pico: a joystick, four buttons and a screen.",
   shortcuts: "The 16-key keypad, a dial or two, a small screen and a buzz.",
@@ -38,6 +41,10 @@ export const kindSays: Readonly<Record<PicoKind, string>> = {
   doorboard: "A magnet switch that says your room's door is open or shut. It only watches, and moves nothing.",
   windowboard: "A magnet switch that says your window is open or shut, the moment it changes.",
   test: "A bare Pico, for whatever you're trying out.",
+  robot: "A Pico on wheels, driven from drive mode. It stops by itself if it can't hear the hub.",
+  nunchuk: "A Wii Nunchuk on a Pico, held to drive the robot.",
+  camera: "A small camera board on the Wi-Fi, for drive mode.",
+  handheld: "A games console running the hub's app: it drives, and shows what the robot sees.",
 };
 export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "gadget_main.py" }, { name: "gadget_update.py", as: "gadget_update.py" }];
 export const bootFile = { name: "gadget_boot.py", as: "main.py" } as const;

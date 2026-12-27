@@ -49,7 +49,7 @@ test("the filament box, the door board and the window board are gadgets: added o
   const { app } = await bench();
   const seen = await pico(app);
   assert.equal(seen.sensors, true);
-  assert.deepEqual(seen.kinds.filter((kind: { buttons: boolean }) => !kind.buttons).map((kind: { id: string; name: string; parts: string[] }) => [kind.id, kind.name, kind.parts]), [["filamentbox", "Filament box", ["filament"]], ["doorboard", "Door board", ["door"]], ["windowboard", "Window board", ["window"]]], "only these three have nothing to press");
+  assert.deepEqual(seen.kinds.filter((kind: { buttons: boolean }) => !kind.buttons).map((kind: { id: string; name: string; parts: string[] }) => [kind.id, kind.name, kind.parts]), [["filamentbox", "Filament box", ["filament"]], ["doorboard", "Door board", ["door"]], ["windowboard", "Window board", ["window"]], ["robot", "Robot", ["wheels", "sweep"]], ["nunchuk", "Nunchuk", ["nunchuk"]], ["camera", "Camera board", []], ["handheld", "Handheld", []]], "these have nothing to press");
   assert.deepEqual(seen.parts.filter((part: { reads: boolean }) => part.reads).map((part: { id: string }) => part.id), ["sensors", "filament", "door", "window"]);
   for (const { kind, part, role, name, files, readings } of three) {
     const added = await app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { kind, name, parts: [part] } });

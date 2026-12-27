@@ -1,0 +1,78 @@
+{
+  "sticks": [
+    {"name": "a Nunchuk held and leaning", "ok": true, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": true, "drive": 0.62, "slide": -0.2, "spin": 0, "buttons": 0}},
+    {"name": "nothing held", "ok": true, "body": {"v": 1, "boot": "9f3a1c2e", "n": 0, "kind": "nunchuk", "go": false, "drive": 0, "slide": 0, "spin": 0, "buttons": 0}},
+    {"name": "a button tapped", "ok": true, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": false, "drive": 0.62, "slide": -0.2, "spin": 0, "buttons": 1}},
+    {"name": "a button he adds later", "ok": true, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": true, "drive": 0.62, "slide": -0.2, "spin": 0, "buttons": 1048576}},
+    {"name": "a 3DS", "ok": true, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "handheld", "go": true, "drive": 0.62, "slide": -0.2, "spin": -1, "buttons": 0}},
+    {"name": "pushed past the end", "ok": false, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": true, "drive": 1.2, "slide": -0.2, "spin": 0, "buttons": 0}},
+    {"name": "a word for a number", "ok": false, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": true, "drive": "0.5", "slide": -0.2, "spin": 0, "buttons": 0}},
+    {"name": "a kind nobody has", "ok": false, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "wheel", "go": true, "drive": 0.62, "slide": -0.2, "spin": 0, "buttons": 0}},
+    {"name": "a boot of the wrong length", "ok": false, "body": {"v": 1, "boot": "9f3a", "n": 812, "kind": "nunchuk", "go": true, "drive": 0.62, "slide": -0.2, "spin": 0, "buttons": 0}},
+    {"name": "something left out", "ok": false, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": true, "drive": 0.62, "slide": -0.2, "buttons": 0}},
+    {"name": "something added", "ok": false, "body": {"v": 1, "boot": "9f3a1c2e", "n": 812, "kind": "nunchuk", "go": true, "drive": 0.62, "slide": -0.2, "spin": 0, "buttons": 0, "fast": true}},
+    {"name": "a list", "ok": false, "body": [1, 2, 3]}
+  ],
+  "report": [
+    {"name": "two wheels, going", "ok": true, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0.4, 0.4], "stopped": null, "sweep": [{"a": -30, "mm": 412}, {"a": -15, "mm": null}], "at": {"x": 120, "y": -40, "turn": 85}, "battery": null}},
+    {"name": "three wheels, stopped by something in the way", "ok": true, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0, 0, 0], "stopped": "near", "sweep": [], "at": null, "battery": null}},
+    {"name": "a full sweep", "ok": true, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0.4, 0.4], "stopped": null, "sweep": [{"a": -60, "mm": 240}, {"a": -45, "mm": 255}, {"a": -30, "mm": 270}, {"a": -15, "mm": 285}, {"a": 0, "mm": 300}, {"a": 15, "mm": 315}, {"a": 30, "mm": 330}, {"a": 45, "mm": 345}, {"a": 60, "mm": 360}], "at": {"x": 120, "y": -40, "turn": 85}, "battery": null}},
+    {"name": "one wheel", "ok": false, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0.4], "stopped": null, "sweep": [{"a": -30, "mm": 412}, {"a": -15, "mm": null}], "at": {"x": 120, "y": -40, "turn": 85}, "battery": null}},
+    {"name": "ten echoes", "ok": false, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0.4, 0.4], "stopped": null, "sweep": [{"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}, {"a": 0, "mm": 300}], "at": {"x": 120, "y": -40, "turn": 85}, "battery": null}},
+    {"name": "a stop with no such word", "ok": false, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0.4, 0.4], "stopped": "tired", "sweep": [{"a": -30, "mm": 412}, {"a": -15, "mm": null}], "at": {"x": 120, "y": -40, "turn": 85}, "battery": null}},
+    {"name": "turned past a whole circle", "ok": false, "body": {"v": 1, "boot": "51d00c7a", "n": 77, "got": 912, "pretend": false, "wheels": [0.4, 0.4], "stopped": null, "sweep": [{"a": -30, "mm": 412}, {"a": -15, "mm": null}], "at": {"x": 0, "y": 0, "turn": 400}, "battery": null}}
+  ],
+  "ready": [
+    {"name": "an old phone", "ok": true, "body": {"v": 1, "boot": "77aa01fe", "name": "Robot", "kind": "phone", "after": -1}},
+    {"name": "a camera board", "ok": true, "body": {"v": 1, "boot": "77aa01fe", "name": "Robot", "kind": "board", "after": 4}},
+    {"name": "no name", "ok": false, "body": {"v": 1, "boot": "77aa01fe", "name": "  ", "kind": "phone", "after": -1}},
+    {"name": "a very long name", "ok": false, "body": {"v": 1, "boot": "77aa01fe", "name": "xxxxxxxxxxxxxxxxxxxxxxxxx", "kind": "phone", "after": -1}},
+    {"name": "no boot", "ok": false, "body": {"v": 1, "name": "Robot", "kind": "phone", "after": -1}}
+  ],
+  "setup": [
+    {"name": "two wheels", "ok": true, "body": {"wheels": "two", "top": 60, "trim": [0, 0, 0], "flip": [false, false, false]}},
+    {"name": "three wheels, one wired backwards", "ok": true, "body": {"wheels": "three", "top": 100, "trim": [-12, 0, 8], "flip": [false, true, false]}},
+    {"name": "four wheels", "ok": false, "body": {"wheels": "four", "top": 60, "trim": [0, 0, 0], "flip": [false, false, false]}},
+    {"name": "a top speed between steps", "ok": false, "body": {"wheels": "two", "top": 55, "trim": [0, 0, 0], "flip": [false, false, false]}},
+    {"name": "a trim that's too big", "ok": false, "body": {"wheels": "two", "top": 60, "trim": [0, 140, 0], "flip": [false, false, false]}}
+  ],
+  "mix": [
+    {"wheels": "two", "drive": 1, "slide": 0, "spin": 0, "want": [1.0, 1.0]},
+    {"wheels": "two", "drive": -1, "slide": 0, "spin": 0, "want": [-1.0, -1.0]},
+    {"wheels": "two", "drive": 0, "slide": 1, "spin": 0, "want": [1.0, -1.0]},
+    {"wheels": "two", "drive": 0, "slide": -1, "spin": 0, "want": [-1.0, 1.0]},
+    {"wheels": "two", "drive": 0, "slide": 0, "spin": 1, "want": [1.0, -1.0]},
+    {"wheels": "two", "drive": 0, "slide": 0, "spin": -1, "want": [-1.0, 1.0]},
+    {"wheels": "two", "drive": 0.5, "slide": 0, "spin": 0.25, "want": [0.75, 0.25]},
+    {"wheels": "two", "drive": 1, "slide": 1, "spin": 0, "want": [1.0, 0]},
+    {"wheels": "two", "drive": 1, "slide": 0, "spin": 1, "want": [1.0, 0]},
+    {"wheels": "two", "drive": 0.6, "slide": -0.4, "spin": 0.2, "want": [0.4, 0.8]},
+    {"wheels": "two", "drive": 0, "slide": 0, "spin": 0, "want": [0, 0]},
+    {"wheels": "two", "drive": -0.5, "slide": 0.5, "spin": -0.5, "want": [-0.5, -0.5]},
+    {"wheels": "three", "drive": 1, "slide": 0, "spin": 0, "want": [0.866, -0.866, 0]},
+    {"wheels": "three", "drive": -1, "slide": 0, "spin": 0, "want": [-0.866, 0.866, 0]},
+    {"wheels": "three", "drive": 0, "slide": 1, "spin": 0, "want": [0.5, 0.5, -1.0]},
+    {"wheels": "three", "drive": 0, "slide": -1, "spin": 0, "want": [-0.5, -0.5, 1.0]},
+    {"wheels": "three", "drive": 0, "slide": 0, "spin": 1, "want": [1.0, 1.0, 1.0]},
+    {"wheels": "three", "drive": 0, "slide": 0, "spin": -1, "want": [-1.0, -1.0, -1.0]},
+    {"wheels": "three", "drive": 0.5, "slide": 0, "spin": 0.25, "want": [0.683, -0.183, 0.25]},
+    {"wheels": "three", "drive": 1, "slide": 1, "spin": 0, "want": [1.0, -0.268, -0.732]},
+    {"wheels": "three", "drive": 1, "slide": 0, "spin": 1, "want": [1.0, 0.072, 0.536]},
+    {"wheels": "three", "drive": 0.6, "slide": -0.4, "spin": 0.2, "want": [0.52, -0.52, 0.6]},
+    {"wheels": "three", "drive": 0, "slide": 0, "spin": 0, "want": [0, 0, 0]},
+    {"wheels": "three", "drive": -0.5, "slide": 0.5, "spin": -0.5, "want": [-0.683, 0.183, -1.0]}
+  ],
+  "bend": [
+    {"value": -40, "dead": 4, "full": 35, "curve": 0.5, "want": -1.0},
+    {"value": -35, "dead": 4, "full": 35, "curve": 0.5, "want": -1.0},
+    {"value": -20, "dead": 4, "full": 35, "curve": 0.5, "want": -0.327},
+    {"value": -4, "dead": 4, "full": 35, "curve": 0.5, "want": 0},
+    {"value": 0, "dead": 4, "full": 35, "curve": 0.5, "want": 0},
+    {"value": 3, "dead": 4, "full": 35, "curve": 0.5, "want": 0},
+    {"value": 4, "dead": 4, "full": 35, "curve": 0.5, "want": 0},
+    {"value": 10, "dead": 4, "full": 35, "curve": 0.5, "want": 0.1},
+    {"value": 20, "dead": 4, "full": 35, "curve": 0.5, "want": 0.327},
+    {"value": 35, "dead": 4, "full": 35, "curve": 0.5, "want": 1.0},
+    {"value": 60, "dead": 4, "full": 35, "curve": 0.5, "want": 1.0}
+  ]
+}

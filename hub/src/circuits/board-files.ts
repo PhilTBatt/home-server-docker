@@ -23,6 +23,11 @@ export const boardShared: Readonly<Record<string, string>> = {
   "part_door.py": "import door\nimport part_sensors\n\n\ndef start(link, mine):\n    print(\"door:\", \"open\" if door.is_open() else \"shut\")\n    part_sensors.begin(link, mine, door.read, door.is_open)\n\n\ndef step(now):\n    part_sensors.step(now)\n",
   "window.py": "from machine import Pin\n\nimport gadget_link\n\nreed = Pin(14, Pin.IN, Pin.PULL_UP)\n\n\ndef is_open():\n    return reed.value() == 1\n\n\ndef read():\n    return {\"open\": is_open()}\n\n\nif __name__ == \"__main__\":\n    gadget_link.run(\"room-window\", read, is_open)\n",
   "part_window.py": "import window\nimport part_sensors\n\n\ndef start(link, mine):\n    print(\"window:\", \"open\" if window.is_open() else \"shut\")\n    part_sensors.begin(link, mine, window.read, window.is_open)\n\n\ndef step(now):\n    part_sensors.step(now)\n",
+  "drive_mix.py": "import math\n\nAT = (-60, 60, 180)\n\n\ndef clamp(value, low, high):\n    return min(high, max(low, value))\n\n\ndef mix(wheels, drive, slide, spin):\n    if wheels == \"two\":\n        turn = clamp(spin + slide, -1, 1)\n        out = [drive + turn, drive - turn]\n    else:\n        out = [slide * math.cos(math.radians(at)) - drive * math.sin(math.radians(at)) + spin for at in AT]\n    most = max([1] + [abs(one) for one in out])\n    return [one / most for one in out]\n\n\ndef bend(value, dead, full, curve=0.5):\n    size = abs(value)\n    if size <= dead:\n        return 0.0\n    x = clamp((size - dead) / (full - dead), 0, 1)\n    out = (1 - curve) * x + curve * x * x * x\n    return out if value > 0 else -out\n\n\ndef ramp(was, to, ms, up=250, down=100):\n    slower = abs(to) < abs(was) or was * to < 0\n    step = ms / (down if slower else up)\n    return min(to, was + step) if to > was else max(to, was - step)\n",
+  "part_wheels.py": "def start(link, mine):\n    print(\"the wheels aren't built yet\")\n\n\ndef step(now):\n    pass\n",
+  "part_sweep.py": "def start(link, mine):\n    print(\"the sweep isn't built yet\")\n\n\ndef step(now):\n    pass\n",
+  "nunchuk.py": "ADDRESS = 0x52\n",
+  "part_nunchuk.py": "def start(link, mine):\n    print(\"the Nunchuk isn't built yet\")\n\n\ndef step(now):\n    pass\n",
 };
 
 export const boardSim: Readonly<Record<string, string>> = {
@@ -64,6 +69,9 @@ export const partFiles: Readonly<Record<string, readonly string[]>> = {
   filament: ["sht40.py", "bme280.py", "room_sensors.py", "filament_box.py", "part_sensors.py", "part_filament.py"],
   door: ["door.py", "part_sensors.py", "part_door.py"],
   window: ["window.py", "part_sensors.py", "part_window.py"],
+  wheels: ["drive_mix.py", "part_wheels.py"],
+  sweep: ["part_sweep.py"],
+  nunchuk: ["drive_mix.py", "nunchuk.py", "part_nunchuk.py"],
 };
 
 export function gadgetProgramWith(parts: readonly string[]): string {
