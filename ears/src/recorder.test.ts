@@ -38,15 +38,19 @@ test("a recording is 16-bit mono at 16,000 Hz, for at most 30 seconds, and a stu
 });
 
 test("stopping a recording ends its process, and says why, how long it ran and how much sound came", { timeout: 10_000 }, async () => {
-  const recording = recorded({ recorder: pretend });
-  await pause(600);
+  const began = performance.now();
+  let heard = 0;
+  const recording = recorded({ recorder: pretend, onSound: (sound) => (heard += sound.length) });
+  while (heard < 16_000) await pause(20);
   assert.equal(alive(recording.pid), true);
+  const ran = performance.now() - began;
   const stopped = await recording.stop("asked to stop");
   assert.equal(alive(recording.pid), false);
   assert.equal(stopped.reason, "asked to stop");
   assert.equal(stopped.failed, false);
-  assert.ok(stopped.ms >= 600 && stopped.ms < 2000, `${stopped.ms} ms`);
-  assert.ok(stopped.bytes >= 10_000 && stopped.bytes <= 32_000, `${stopped.bytes} bytes in about 0.6 s`);
+  assert.ok(stopped.ms >= Math.floor(ran) - 5 && stopped.ms <= performance.now() - began, `${stopped.ms} ms, stopped after ${ran}`);
+  assert.equal(stopped.bytes, heard);
+  assert.ok(stopped.bytes <= stopped.ms * 32, `${stopped.bytes} bytes in ${stopped.ms} ms`);
   assert.equal(stopped.bytes % 2, 0);
   assert.equal(await recording.ended, stopped);
 });

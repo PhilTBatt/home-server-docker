@@ -53,7 +53,7 @@ function enrolHarness(changes: Partial<EnrolDeps> = {}) {
     recorder: (found) => (recorded.push(found.number), pretend(speaking(1_600))()),
     sleep: async (ms) => void slept.push(ms),
     now: () => new Date("2026-11-20T10:00:00.000Z"),
-    limitMs: 1_700,
+    limitMs: 5_000,
     ...changes,
   };
   return { deps, said, sent, levels, slept, recorded };
@@ -79,7 +79,7 @@ test("enrolment sets the microphone as ears would, records each sentence, and se
   assert.deepEqual([voiceprint.clips, voiceprint.made], [5, "2026-11-20T10:00:00.000Z"]);
   assert.ok(voiceprint.vector[0] > 0.97 && voiceprint.vector[1] > 0.15);
   assert.match(run.said[0], /^You'll read 5 short sentences, one at a time, into sound card 3's microphone \(.*\)\. Sit where you usually talk to Jarvis, with nobody else talking and the TV off\. Nothing you say is kept: only the voiceprint made from it\.$/);
-  assert.deepEqual(run.said.slice(1, 4), ["Sentence 1 of 5. Read it at your normal speed when it says Go:", `  "${enrolSentences[0]}"`, "Go (1.7 seconds)."]);
+  assert.deepEqual(run.said.slice(1, 4), ["Sentence 1 of 5. Read it at your normal speed when it says Go:", `  "${enrolSentences[0]}"`, "Go (5 seconds)."]);
   assert.equal(run.said.filter((line) => line.startsWith("Sentence ")).length, 5);
   assert.match(run.said.at(-2) ?? "", /^How much each clip sounds like the rest: ([01]\.\d\d, ){4}[01]\.\d\d\.$/);
   assert.equal(run.said.at(-1), "Made a voiceprint from 5 clips.");
@@ -192,7 +192,7 @@ function checkHarness(changes: Partial<CheckDeps> = {}) {
     setLevel: async () => void order.push("level"),
     recorder: () => (order.push("record"), pretend(speaking(1_600))()),
     sleep: async (ms) => void slept.push(ms),
-    limitMs: 1_700,
+    limitMs: 5_000,
     ...changes,
   };
   return { deps, said, slept, order };
@@ -204,7 +204,7 @@ test("a check reads the voiceprint, then the model, sets the microphone, records
   assert.deepEqual(run.order, ["print", "model", "card", "level", "record"]);
   assert.deepEqual(run.slept, []);
   assert.equal(run.said[0], "voiceprint (the owner): made from 1 clip on 2026-11-20.");
-  assert.match(run.said[1], /^Recording 1\.7 seconds from sound card 3's microphone \(.*\)\. Talk as you would to Jarvis, or let whoever you're testing talk\.$/);
+  assert.match(run.said[1], /^Recording 5 seconds from sound card 3's microphone \(.*\)\. Talk as you would to Jarvis, or let whoever you're testing talk\.$/);
   assert.equal(run.said[2], "Best score of 1 voiceprint: 0.71, voiceprint's. At the threshold of 0.5, that counts as voiceprint, the owner.");
   assert.equal(run.said.length, 3);
 });

@@ -612,7 +612,13 @@ test("a wake that takes over a /talk recording is the one dropped when something
   assert.deepEqual(chat.named, ["drop 7"]);
 });
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+async function pause(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  for (let round = 0; round < 3; round++) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    await settled();
+  }
+}
 
 async function until(done: () => boolean, ms = 2_000): Promise<void> {
   const began = performance.now();
