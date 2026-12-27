@@ -85,6 +85,7 @@ const shownSources = {
   door: (config: Config) => config.door !== undefined,
   sensors: (config: Config) => config.sensors?.on === true,
   picoGadgets: (config: Config) => config.picoGadgets?.on === true,
+  driveMode: (config: Config) => config.driveMode?.on === true,
   trial: (config: Config) => config.trial?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 

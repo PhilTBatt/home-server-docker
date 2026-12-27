@@ -8,6 +8,7 @@ import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { plainLogger, type QuietLogger } from "../../request-logs.js";
 import { tokenPattern } from "../sensors/boards.js";
+import { driveModeKeys } from "../drive/who.js";
 import { createGadgets, mostGadgets } from "./gadgets.js";
 import { askLastsMs, createPairing, mostWrongSecrets } from "./pairing.js";
 import { addressKind, doorElsewhere, doorRefused, doorShut, elsewhereShut, gadgetAt, gadgetRoutes, onOwnNet, serverOnlyKinds, throughDoor } from "./reach.js";
@@ -267,11 +268,11 @@ test("a gadget's token reaches the routes in the one list and no other, found by
       assert.deepEqual([plain.statusCode, plain.body], [401, JSON.stringify(gadgetRoutes.includes(key) ? doorRefused : { error: "Unauthorized" })], `${key} with a Pico gadget's token over plain http from the Wi-Fi`);
     }
     const all = [...gadgetRoutes].sort();
-    assert.deepEqual(reached["a pad through the server's own door"].sort(), all, "a route a gadget's token can reach must be in gadgetRoutes, with a decision record saying why");
-    for (const who of ["a Pico gadget over https", "a Pico gadget through the server's own door"] as const) assert.deepEqual(reached[who].sort(), pico === "on" ? all : [], `${who}, PICO_GADGETS ${pico}`);
+    assert.deepEqual([...new Set(reached["a pad through the server's own door"])].sort(), all, "a route a gadget's token can reach must be in gadgetRoutes, with a decision record saying why");
+    for (const who of ["a Pico gadget over https", "a Pico gadget through the server's own door"] as const) assert.deepEqual([...new Set(reached[who])].sort(), pico === "on" ? all : [], `${who}, PICO_GADGETS ${pico}`);
     await app.close();
   }
-  for (const route of gadgetRoutes) assert.match(route, /^(GET|POST) \/gadgets\//, "a gadget's routes are its own module's");
+  for (const route of gadgetRoutes) assert.ok(/^(GET|POST) \/gadgets\//.test(route) || driveModeKeys.includes(route), "a gadget's routes are its own module's, and drive mode's, which has its own table of which kind may use which");
 });
 
 test("in guest mode the list is blanked and nothing joins; locked down every gadget route but a gadget's own read says so", async () => {

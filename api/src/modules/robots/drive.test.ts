@@ -273,7 +273,9 @@ test("a change on the phone reaches the robot being driven and no other, and one
 });
 
 test("the sticks are six numbers in their range and a count of A, and nothing else is taken", () => {
-  assert.deepEqual(readSticks({ s: [-1, 1, 0.5, -0.5, 0, 1], a: 3 }), { sticks: [-1, 1, 0.5, -0.5, 0, 1], again: 3 });
+  assert.deepEqual(readSticks({ s: [-1, 1, 0.5, -0.5, 0, 1], a: 3 }), { sticks: [-1, 1, 0.5, -0.5, 0, 1], again: 3, held: null });
+  assert.equal(readSticks({ s: [0, 0, 0, 0, 0, 0], a: 0, b: 31 })?.held, 31);
+  for (const b of [-1, 32, 0.5, "1", null, true]) assert.equal(readSticks({ s: [0, 0, 0, 0, 0, 0], a: 0, b }), null, JSON.stringify(b));
   for (const bad of [null, [], {}, { s: [0, 0, 0, 0, 0, 0] }, { s: [0, 0, 0, 0, 0], a: 0 }, { s: [0, 0, 0, 0, 0, 0, 0], a: 0 }, { s: [1.01, 0, 0, 0, 0, 0], a: 0 }, { s: [0, 0, 0, 0, -0.1, 0], a: 0 }, { s: [0, "1", 0, 0, 0, 0], a: 0 }, { s: [0, null, 0, 0, 0, 0], a: 0 }, { s: [0, 0, 0, 0, 0, 0], a: -1 }, { s: [0, 0, 0, 0, 0, 0], a: 1.5 }, { s: [0, 0, 0, 0, 0, 0], a: 0, name: "x" }]) assert.equal(readSticks(bad), null, JSON.stringify(bad));
 });
 

@@ -15,13 +15,15 @@ export const mostScreens = 4;
 export const mostGaits = 30;
 export const learnAgainEvery = 10;
 export const restingBelow = 0.12;
+export const mostHeld = 31;
 
 export type Ended = "left" | "quiet" | "stopped" | "shut" | "again";
 export type PadSeen = "there" | "none" | "old";
 export type Drivable = { id: string; name: string; rev: number; robot: Robot };
 export type Driving = { key: string; robot: Drivable; controls: Controls; gait: Gait | null; since: string };
 export type ToScreen = { drive: string } | { pad: PadSeen } | { s: Sticks; a: number } | { gait: Gait | null } | { controls: Controls } | { end: Ended };
-export type Told = { on: boolean; every: number; rev: number };
+export type Told = { on: boolean; every: number; rev: number; real?: true };
+export type RealDrive = { on: () => boolean; stop: () => void; sticks: (sticks: Sticks, held: number) => void };
 export type Screen = { send: (message: ToScreen) => void; beat: () => void; close: () => void };
 export type DriveParts = {
   up: () => boolean;
@@ -38,12 +40,13 @@ export type Drive = {
   current(): Driving | null;
   stop(why: Ended): boolean;
   controls(id: string, kept: Controls | null): void;
-  sticks(sticks: Sticks, again: number): Told;
+  sticks(sticks: Sticks, again: number, held?: number | null): Told;
   ask(after: number, gone: (leave: () => void) => void, waitMs?: number): Promise<Told>;
   pressed(): void;
   moving(): void;
   look(): void;
   pad(): PadSeen;
+  join(real: RealDrive): void;
   screen(screen: Screen): () => void;
   close(): void;
 };
@@ -66,6 +69,8 @@ export function createDrive(parts: DriveParts): Drive {
   let pressedAt = -Infinity;
   let known = false;
   let held = false;
+  let joined: RealDrive | null = null;
+  let real = false;
   let learning = "";
   let unlearnt: Driving | null = null;
   let asking = 0;
@@ -77,7 +82,7 @@ export function createDrive(parts: DriveParts): Drive {
   const screens: Screen[] = [];
   const gaits = new Map<string, Gait>();
 
-  const told = (): Told => ({ on: going !== null && !held, every: sticksEveryMs, rev });
+  const told = (): Told => ({ on: (going !== null || real) && !held, every: sticksEveryMs, rev, ...(real && !held ? { real: true as const } : {}) });
   const tellAll = (message: ToScreen): void => {
     for (const screen of [...screens]) screen.send(message);
   };
@@ -86,8 +91,10 @@ export function createDrive(parts: DriveParts): Drive {
     for (const wake of waiting.splice(0)) wake();
   };
   const look = (): void => {
-    const next = going !== null && parts.held?.() === true;
-    if (next === held) return;
+    const driven = joined?.on() === true;
+    const next = (going !== null || driven) && parts.held?.() === true;
+    if (next === held && driven === real) return;
+    real = driven;
     held = next;
     if (held) tellAll({ s: noSticks, a: again });
     changed();
@@ -164,6 +171,7 @@ export function createDrive(parts: DriveParts): Drive {
   return {
     start(robot, kept) {
       end("again");
+      joined?.stop();
       const driving: Driving = { key: key(), robot, controls: controlsFor(robot.robot, kept), gait: null, since: new Date(now()).toISOString() };
       going = driving;
       movedAt = now();
@@ -193,10 +201,14 @@ export function createDrive(parts: DriveParts): Drive {
       tellAll({ controls: next });
       learn(going);
     },
-    sticks(sticks, count) {
+    sticks(sticks, count, buttons = null) {
       heardAt = now();
       known = true;
-      if (current() === null) return told();
+      if (current() === null) {
+        look();
+        if (real && !held && buttons !== null) joined?.sticks(sticks, buttons);
+        return told();
+      }
       look();
       if (held) {
         if (count !== again) tellAll({ s: noSticks, a: (again = count) });
@@ -244,6 +256,10 @@ export function createDrive(parts: DriveParts): Drive {
     },
     look,
     pad,
+    join(next) {
+      joined = next;
+      look();
+    },
     screen(screen) {
       const driving = current();
       if (driving === null) {
@@ -269,11 +285,12 @@ export function createDrive(parts: DriveParts): Drive {
   };
 }
 
-export function readSticks(value: unknown): { sticks: Sticks; again: number } | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).sort().join(",") !== "a,s") return null;
-  const { a, s } = value as { a: unknown; s: unknown };
+export function readSticks(value: unknown): { sticks: Sticks; again: number; held: number | null } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !["a,s", "a,b,s"].includes(Object.keys(value).sort().join(","))) return null;
+  const { a, s, b } = value as { a: unknown; s: unknown; b?: unknown };
+  if ("b" in value && (typeof b !== "number" || !Number.isInteger(b) || b < 0 || b > mostHeld)) return null;
   if (typeof a !== "number" || !Number.isInteger(a) || a < 0 || a > 1_000_000) return null;
   if (!Array.isArray(s) || s.length !== noSticks.length) return null;
   if (!s.every((one, at) => typeof one === "number" && Number.isFinite(one) && one <= 1 && one >= (at < 4 ? -1 : 0))) return null;
-  return { sticks: s as unknown as Sticks, again: a };
+  return { sticks: s as unknown as Sticks, again: a, held: typeof b === "number" ? b : null };
 }

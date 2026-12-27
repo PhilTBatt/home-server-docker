@@ -8,6 +8,7 @@ import { buildApp } from "./app.js";
 import { readConfig, type Config } from "./config.js";
 import { sessionsOn, testPhone, testSessions } from "./modules/auth/test-phone.js";
 import { doorParts } from "./modules/door/setup.js";
+import { driveKinds, notYourKey } from "./modules/drive/who.js";
 import { createGadgets } from "./modules/gadgets/gadgets.js";
 import { roomParts } from "./modules/lights/setup.js";
 import { createLocation } from "./modules/location/location.js";
@@ -69,6 +70,8 @@ const whoMayUse = {
     POST /dogs
     GET /door
     POST /door/open /door/stop
+    GET /drive
+    POST /drive/start /drive/stop
     GET /events/feed /events/today
     GET /expiry
     GET /explain/:id /explain/latest
@@ -315,6 +318,9 @@ const whoMayUse = {
     PUT /controls/order
     POST /diagnostics/speed /diagnostics/speed/phone /diagnostics/speed/press /diagnostics/speed/stop
     POST /door/fault/clear /door/open/ask
+    GET /drive/cameras/:id/frame /drive/live
+    POST /drive/cameras/:id/frame /drive/cameras/:id/ready /drive/menu /drive/robot /drive/sticks /drive/view
+    PUT /drive/setup
     GET /email /email/draft/:id /email/lately /email/message/:key /email/picture/:id /email/reminded/:id /email/senders /email/told /email/undo
     POST /email/draft/:id/drop /email/draft/:id/ready /email/draft/:id/send /email/draft/:id/went /email/item/:key/done /email/item/:key/not-important
     POST /email/item/:key/remind /email/look/count /email/look/start /email/look/stop /email/message/:key/archive /email/message/:key/pictures
@@ -423,6 +429,7 @@ const alsoOpenTo = {
     GET /benchcam/frame
     GET /controls/menu
     POST /controls/do /controls/missed
+    GET /drive /drive/cameras/:id/frame /drive/live
     GET /events/feed /events/today
     GET /library/poster/:id /media/poster/:id /models/pictures/:key /notebook/photos/:photo /shapes/:key /spotify/cover/:id
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
@@ -438,6 +445,43 @@ const alsoOpenTo = {
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
+  `,
+  "a robot": `
+    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
+    POST /drive/robot /drive/stop
+  `,
+  "a nunchuk": `
+    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
+    POST /drive/sticks /drive/stop
+  `,
+  "a camera": `
+    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
+    POST /drive/cameras/:id/frame /drive/cameras/:id/ready
+  `,
+  "a controller": `
+    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
+    GET /drive /drive/live
+    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view
+  `,
+  "a handheld": `
+    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
+    GET /drive /drive/cameras/:id/frame /drive/live
+    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view
   `,
   "a sensor board": "POST /sensors/readings",
   "the phone's location app": "POST /location/positions",
@@ -528,8 +572,14 @@ before(async () => {
   const now = new Date();
   const board = await sensors?.boards.add({ id: "room-1", name: "Room", role: "room" }, now);
   const gadget = await gadgets.add({ name: "Room box", kind: "roombox" }, now);
+  const drivers: Record<string, Sent> = {};
+  for (const kind of driveKinds) {
+    const added = await gadgets.add({ name: kind, kind }, now);
+    assert.ok(typeof added === "object");
+    drivers[`a ${kind}`] = bearer(added.token);
+  }
   assert.ok(typeof board === "object" && typeof gadget === "object" && config.printer !== undefined && config.location !== undefined);
-  Object.assign(narrow, { "the wall": bearer(everything.WALL_TOKEN), "a gadget": bearer(gadget.token), "a sensor board": bearer(board.token), "the phone's location app": bearer(everything.LOCATION_TOKEN), "the card game": bearer(everything.DECKBUILDER_TOKEN) } satisfies Record<keyof typeof alsoOpenTo, Sent>);
+  Object.assign(narrow, { "the wall": bearer(everything.WALL_TOKEN), "a gadget": bearer(gadget.token), ...(drivers as Record<`a ${(typeof driveKinds)[number]}`, Sent>), "a sensor board": bearer(board.token), "the phone's location app": bearer(everything.LOCATION_TOKEN), "the card game": bearer(everything.DECKBUILDER_TOKEN) } satisfies Record<keyof typeof alsoOpenTo, Sent>);
   app = await buildApp({
     logger: false, config, loginSessions: testSessions(), sensors, gadgets: { gadgets, file: join(dir, "gadgets.json"), buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") },
     projector: { close: () => undefined } as unknown as Projector, lockdown: createLockdown({ file: lockdownPath(dir) }), location: createLocation(config.location, { store: createLocationStore(join(dir, "location")) }),
@@ -575,6 +625,7 @@ test("the wall's token, a gadget's, a sensor board's, the location app's, the ca
     const reached = new Set<string>();
     for (const route of also.length === 0 ? routes : routes.filter((one) => one.method !== "HEAD" && !one.path.endsWith("/"))) {
       const reply = await send(route, as);
+      if (reply.statusCode === 403 && (route.method === "HEAD" ? route.path.startsWith("/drive") : reply.body === JSON.stringify(notYourKey))) continue;
       if (reply.statusCode !== 401 || (route.method !== "HEAD" && reply.body !== JSON.stringify({ error: "Unauthorized" }))) reached.add(route.key);
     }
     assert.deepEqual([...reached].sort(), [...new Set([...open, ...also])].sort(), `${name}: what it reaches is written in alsoOpenTo in api/src/keys.test.ts (no key at all, under "no key" in whoMayUse), and a new line there needs a decision record`);

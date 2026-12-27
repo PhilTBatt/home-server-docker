@@ -17,6 +17,7 @@ import { modelPictureRead } from "../models/routes.js";
 import { libraryWallReads } from "../modellibrary/routes.js";
 import { shapeWallReads } from "../shapes/routes.js";
 import { driveWallReads } from "../robots/drive-routes.js";
+import { driveModeWallReads, notYourKey } from "../drive/who.js";
 import { notebookPhotoRead, wallReads } from "../wall/routes.js";
 import { controlsWallRoutes } from "../controls/routes.js";
 import { wallOpenedRoute } from "../opens/wall.js";
@@ -370,7 +371,7 @@ function routesOf(printed: string): [string, string][] {
 }
 
 test("while locked every route the wall's token can read gets the 423 but GET /wall and GET /wall/jarvis, found by sending it to every route the API has, the cards, pictures and pages from Claude included", async () => {
-  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, wallSpeedRoute, ...controlsWallRoutes, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, benchFrameRead])].sort());
+  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, wallSpeedRoute, ...controlsWallRoutes, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, ...driveModeWallReads, benchFrameRead])].sort());
   for (const route of lockedWallReads) assert.ok(wallTokenRoutes.has(route), route);
   const { lockdown } = await madeLockdown();
   const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on", MODELS: "on" });
@@ -384,7 +385,8 @@ test("while locked every route the wall's token can read gets the 423 but GET /w
   for (const [method, path] of routes) {
     const url = urlOf(path);
     if ((await app.inject({ method: method as never, url })).statusCode !== 401) continue;
-    if ((await app.inject({ method: method as never, url, headers: wall })).statusCode !== 401) reached.add(`${method} ${path.replace(/(.)\/$/, "$1")}`);
+    const shown = await app.inject({ method: method as never, url, headers: wall });
+    if (shown.statusCode !== 401 && shown.body !== JSON.stringify(notYourKey)) reached.add(`${method} ${path.replace(/(.)\/$/, "$1")}`);
   }
   assert.deepEqual([...reached].sort(), [...wallTokenRoutes, ...canvasWallReads, canvasPictureRead, ...claudePageWallReach].sort(), "a new route the wall's token can read must be added to wallTokenRoutes or the canvas's lists, and to this test");
   await lockdown.lock("voice", new Date());

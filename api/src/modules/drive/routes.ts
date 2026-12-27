@@ -1,0 +1,211 @@
+import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import type { Gadgets } from "../gadgets/gadgets.js";
+import { gadgetOf } from "../gadgets/routes.js";
+import { fromOwnPage } from "../settings/flip.js";
+import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readMenu, readReady, readReport, readSetup, readStart, readSticks, readView } from "./messages.js";
+import type { OffWhy, Session } from "./session.js";
+import { limits, steady, times, type Look, type Order, type Setup, type SticksKind } from "./shared.js";
+import type { Waits } from "./waits.js";
+import { askerOf, mayUse, notYourKey, type Asker, type DriveRoute } from "./who.js";
+
+export const smallBody = 4 * 1024;
+export const mostRates = 64;
+
+export const notHubPage = { error: "Driving is changed from the hub's own page only" };
+export const driveModeOff = { error: "Drive mode is switched off: set DRIVE_MODE to on in api/.env" };
+export const driveModeLocked = { error: "The hub's locked down, so nothing is driven until that's undone" };
+export const driveModeGuest = { error: "The hub's in guest mode, so nothing is driven until that's off" };
+export const wrongShape = { error: "That isn't the right shape: docs/drive.md says what each message holds" };
+export const tooBig = { error: "That's too big" };
+export const notJpeg = { error: "Send one JPEG, as image/jpeg" };
+export const notJson = { error: "Send it as JSON, as application/json" };
+export const tooOften = { error: `Sticks are taken ${limits.sticksASecond} times a second at most` };
+export const nameTaken = { error: "Another camera has that name now, so this one has stopped" };
+export const camerasFull = { error: "That's as many cameras as the hub keeps at once" };
+export const notReady = { error: "Say the camera's ready before it sends a picture" };
+export const noCamera = { error: "No camera of that name is on" };
+export const notDriving = { error: "Drive mode is off" };
+export const ownCamera = { error: "A camera board may only send as itself" };
+export const notKept = { error: "The set-up couldn't be saved, so it's as it was" };
+export const plainNames: Readonly<Record<SticksKind, string>> = { nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "Tilt", controller: "My controller", handheld: "Handheld" };
+export const pretendName = "Pretend robot";
+
+const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame"];
+
+export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; now?: () => number };
+type Named = { Params: { id: string } };
+type After = { Querystring: { after?: string } };
+
+export function notItself(asker: Asker, params: unknown): boolean {
+  return asker.who === "camera" && (params as { id?: string }).id !== asker.gadget?.id;
+}
+
+export function forGuests(look: Look): Look {
+  return { ...look, robot: null, driver: null, cameras: [], view: null, wheels: [], at: null, battery: null, echoes: [] };
+}
+
+export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, options) => {
+  const { session, waits } = options;
+  const now = options.now ?? steady;
+  const askers = new WeakMap<FastifyRequest, Asker>();
+  const rates = new Map<string, number[]>();
+
+  const mind = (): void => {
+    if (!session.isOn()) return;
+    const why: OffWhy | null = options.locked() ? "locked" : options.guest() ? "guests" : null;
+    if (why !== null) session.stop(why);
+  };
+  const shut = (route: DriveRoute): { code: number; words: { error: string } } | null => {
+    mind();
+    if (options.locked()) return { code: 423, words: driveModeLocked };
+    return options.guest() && guestsRefused.includes(route) ? { code: 409, words: driveModeGuest } : null;
+  };
+  const gate = (route: DriveRoute) => ({
+    logLevel: "warn" as const,
+    onRequest: async (request: FastifyRequest, reply: FastifyReply) => {
+      const asker = askerOf(request, gadgetOf(options.gadgets, request.caller, request.headers.authorization));
+      if (asker === null || !mayUse(route, asker.who)) return reply.code(403).send(notYourKey);
+      if (asker.who === "login" && !route.startsWith("GET ") && !fromOwnPage(request.headers, options.origins, true)) return reply.code(403).send(notHubPage);
+      if (route === "POST /drive/cameras/:id/frame" && notItself(asker, request.params)) return reply.code(403).send(ownCamera);
+      if (!options.on) return reply.code(404).send(driveModeOff);
+      askers.set(request, asker);
+      if (route === "POST /drive/stop") return session.stop("asked");
+      const no = shut(route);
+      if (no !== null) return reply.code(no.code).send(no.words);
+    },
+  });
+  const asker = (request: FastifyRequest): Asker => askers.get(request) as Asker;
+  const seen = (look: Look): Look => (options.guest() ? forGuests(look) : look);
+  const often = (who: string): boolean => {
+    const at = now();
+    const recent = (rates.get(who) ?? []).filter((one) => at - one < 1000);
+    if (recent.length >= limits.sticksASecond) return true;
+    recent.push(at);
+    rates.delete(who);
+    rates.set(who, recent);
+    for (const oldest of [...rates.keys()].slice(0, -mostRates)) rates.delete(oldest);
+    return false;
+  };
+
+  app.addHook("onSend", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+  });
+  app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: limits.pictureBytes }, (_request, body, done) => done(null, body));
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    const code = error.statusCode ?? 500;
+    if (code === 413) return reply.code(413).send(tooBig);
+    if (code === 415) return reply.code(415).send(request.routeOptions.url?.endsWith("/frame") === true ? notJpeg : notJson);
+    if (code >= 400 && code < 500) return reply.code(400).send(wrongShape);
+    throw error;
+  });
+
+  app.get("/", gate("GET /drive"), async () => seen(session.look()));
+
+  app.get<After>("/live", gate("GET /drive/live"), async (request, reply) => {
+    const after = readAfter(request.query.after);
+    if (after === null) return reply.code(400).send(wrongShape);
+    await waits.until(() => session.count() !== after, times.lookWaitMs, reply);
+    const no = shut("GET /drive/live");
+    return no === null ? seen(session.look()) : reply.code(no.code).send(no.words);
+  });
+
+  app.post("/start", { ...gate("POST /drive/start"), bodyLimit: smallBody }, async (request, reply) => {
+    const want = readStart(request.body);
+    return want === null ? reply.code(400).send(wrongShape) : session.start(want);
+  });
+
+  app.post("/stop", { ...gate("POST /drive/stop"), bodyLimit: smallBody, errorHandler: (_error, _request, reply) => void reply.code(200).send({ on: false }) }, async () => ({ on: false }));
+
+  app.put("/setup", { ...gate("PUT /drive/setup"), bodyLimit: smallBody }, async (request, reply) => {
+    const setup = readSetup(request.body);
+    if (setup === null) return reply.code(400).send(wrongShape);
+    try {
+      await options.save(setup);
+    } catch {
+      return reply.code(500).send(notKept);
+    }
+    return session.set(setup);
+  });
+
+  app.post("/view", { ...gate("POST /drive/view"), bodyLimit: smallBody }, async (request, reply) => {
+    const to = readView(request.body);
+    if (to === null) return reply.code(400).send(wrongShape);
+    return session.show(to) ?? reply.code(404).send(noCamera);
+  });
+
+  app.post("/menu", { ...gate("POST /drive/menu"), bodyLimit: smallBody }, async (request, reply) => {
+    const open = readMenu(request.body);
+    if (open === null) return reply.code(400).send(wrongShape);
+    return session.isOn() ? session.menu(open) : reply.code(409).send(notDriving);
+  });
+
+  app.post("/sticks", { ...gate("POST /drive/sticks"), bodyLimit: smallBody }, async (request, reply) => {
+    const sticks = readSticks(request.body);
+    if (sticks === null) return reply.code(400).send(wrongShape);
+    const { gadget } = asker(request);
+    const who = gadget?.id ?? `page-${sticks.boot}`;
+    if (often(who)) return reply.code(429).send(tooOften);
+    const answer = session.sticks(who, gadget?.name ?? plainNames[sticks.kind], sticks);
+    return options.guest() ? { ...answer, view: null, near: null } : answer;
+  });
+
+  app.post("/robot", { ...gate("POST /drive/robot"), bodyLimit: smallBody }, async (request, reply) => {
+    const report = readReport(request.body);
+    const { who, gadget } = asker(request);
+    if (report === null || (who === "login") !== report.pretend) return reply.code(400).send(wrongShape);
+    const id = gadget?.id ?? who;
+    let order: Order = session.robot(id, gadget?.name ?? pretendName, report);
+    const mine = (): boolean => session.mine(id, report);
+    if (!order.on) await waits.until(mine, times.robotRestMs, reply);
+    else if (order.n === report.got) await waits.until(() => !mine() || session.order().n !== report.got, times.robotWaitMs, reply);
+    mind();
+    order = session.orderFor(id, report);
+    session.robotTold(id);
+    return order;
+  });
+
+  app.post<Named>("/cameras/:id/ready", { ...gate("POST /drive/cameras/:id/ready"), bodyLimit: smallBody }, async (request, reply) => {
+    const { id } = request.params;
+    const ready = readReady(request.body);
+    if (ready === null || !eyeIdPattern.test(id)) return reply.code(400).send(wrongShape);
+    if (notItself(asker(request), request.params)) return reply.code(403).send(ownCamera);
+    const { gadget } = asker(request);
+    const first = session.ready(id, gadget === null ? ready : { ...ready, name: gadget.name.slice(0, mostName) });
+    if (first === "taken") return reply.code(410).send(nameTaken);
+    if (first === "full") return reply.code(409).send(camerasFull);
+    const news = (): boolean => {
+      const told = session.told(id);
+      return !session.owns(id, ready.boot) || told.want || told.n !== ready.after;
+    };
+    await waits.until(news, times.readyWaitMs, reply);
+    const no = shut("POST /drive/cameras/:id/ready");
+    if (no !== null) return reply.code(no.code).send(no.words);
+    return session.owns(id, ready.boot) ? session.told(id) : reply.code(410).send(nameTaken);
+  });
+
+  app.post<Named & { Querystring: { boot?: string } }>("/cameras/:id/frame", { ...gate("POST /drive/cameras/:id/frame"), bodyLimit: limits.pictureBytes }, async (request, reply) => {
+    const { id } = request.params;
+    const { boot } = request.query;
+    if (!isJpeg(request.body)) return reply.code(415).send(notJpeg);
+    if (!eyeIdPattern.test(id) || typeof boot !== "string" || !bootPattern.test(boot)) return reply.code(400).send(wrongShape);
+    const told = session.picture(id, boot, request.body);
+    if (told === "taken") return reply.code(410).send(nameTaken);
+    return told === "unknown" ? reply.code(409).send(notReady) : told;
+  });
+
+  app.get<Named & After>("/cameras/:id/frame", gate("GET /drive/cameras/:id/frame"), async (request, reply) => {
+    const { id } = request.params;
+    const after = readAfter(request.query.after);
+    if (after === null) return reply.code(400).send(wrongShape);
+    let found = session.see(id, after);
+    if (found === "nothing new") {
+      await waits.until(() => (found = session.see(id, after, false)) !== "nothing new", times.pictureWaitMs, reply);
+      const no = shut("GET /drive/cameras/:id/frame");
+      if (no !== null) return reply.code(no.code).send(no.words);
+      found = session.see(id, after, false);
+    }
+    if (found === "no such camera") return reply.code(404).send(noCamera);
+    if (found === "nothing new") return reply.code(204).send();
+    return reply.header("content-type", "image/jpeg").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").header("x-frame", String(found.n)).header("x-age-ms", String(Math.round(found.ageMs))).send(found.bytes);
+  });
+};

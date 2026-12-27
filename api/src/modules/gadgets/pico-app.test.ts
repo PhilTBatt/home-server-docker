@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { boardShared, gadgetBoot, gadgetProgram, gadgetUpdate } from "../circuits/board-files.js";
 import { boardRefused, sensorsOff } from "../sensors/routes.js";
+import { driveModeKeys } from "../drive/who.js";
 import { bootFile, gadgetParts, manifestOf, readParts, readSaved, rootOf } from "./pico.js";
 import { fileUnknown, noRoot, noSensors, notPico, partsShape, picoOff, picoShape, setupShape } from "./pico-routes.js";
 import { readSetupAsk, secretsText, setupText } from "./pico-setup.js";
@@ -177,7 +178,7 @@ test("the same parts ticked in another order are the same gadget, so saving them
 });
 
 test("the registry, the manifest and the set-up file hold together", () => {
-  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks"]);
+  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", ...driveModeKeys]);
   assert.equal(new Set(gadgetParts.map((part) => part.id)).size, gadgetParts.length);
   for (const part of gadgetParts) assert.match(part.id, /^[a-z]{1,12}$/);
   assert.deepEqual(readParts(["oled", "tags"], "shortcuts"), ["oled", "tags"]);

@@ -23,7 +23,7 @@ export const driveScreens = { error: "Only a screen of the wall's or a login may
 export const controlsPhone = { error: "Only the phone's login may choose what a robot's sticks do" };
 export const driveShape = { error: 'Send { robot }: a saved robot\'s id, or "open" for the one open in the studio' };
 export const controlsShape = { error: "Send { controls }: for each motor's joint { to, flip }, or null to put them back" };
-export const sticksShape = { error: "Send { s, a }: s is left x, left y, right x, right y from -1 to 1 and the two triggers from 0 to 1, and a is how many times A has been pressed" };
+export const sticksShape = { error: "Send { s, a }: s is left x, left y, right x, right y from -1 to 1 and the two triggers from 0 to 1, and a is how many times A has been pressed. While drive mode's on, b adds up the buttons held: 1 next view, 2 menu, 4 slower, 8 faster, 16 leave" };
 export const sticksAfter = { error: "after is the rev the last answer gave, or left out" };
 export const sticksPads = { error: "Only the service that reads game controllers sends sticks" };
 export const notDriving = { error: "No robot is being driven on the wall" };
@@ -181,6 +181,6 @@ export const sticksRoute: FastifyPluginAsync<{ drive: Drive; gadgets: Gadgets }>
     if (no !== null) return reply.code(403).send(no);
     const read = readSticks(request.body);
     if (read === null) return reply.code(400).send(sticksShape);
-    return reply.header("cache-control", "no-store").send(drive.sticks(read.sticks, read.again));
+    return reply.header("cache-control", "no-store").send(drive.sticks(read.sticks, read.again, read.held));
   });
 };

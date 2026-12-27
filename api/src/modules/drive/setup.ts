@@ -1,0 +1,91 @@
+import { randomBytes } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import type { GadgetsSetUp } from "../gadgets/setup.js";
+import type { Drive } from "../robots/drive.js";
+import type { JarvisDesk } from "../wall/jarvis.js";
+import { pageShownMs } from "../wall/pages.js";
+import { createKeptSetup, type KeptSetup } from "./kept.js";
+import { createPadReader, padKeeps, padLeaves, padName, padWho } from "./pad.js";
+import { driveModeRoutes } from "./routes.js";
+import { createSession, type Session } from "./session.js";
+import { steady } from "./shared.js";
+import { createWaits } from "./waits.js";
+
+export const tickEveryMs = 50;
+export const wallAgainMs = 60_000;
+export const drivePage = "drive";
+
+export type DriveModeSetUp = {
+  prefix: string;
+  on: boolean;
+  file?: string;
+  kept?: KeptSetup;
+  now?: () => number;
+  origins: readonly string[];
+  guest: () => boolean;
+  locked: () => boolean;
+  held: () => boolean;
+  gadgets: Pick<GadgetsSetUp, "gadgets" | "takeOver">;
+  studio: Pick<Drive, "join" | "stop" | "look">;
+  wall?: Pick<JarvisDesk, "keepPage">;
+};
+
+export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Session {
+  const waits = createWaits();
+  const kept = wiring.kept ?? createKeptSetup({ file: wiring.file, note: (line) => app.log.warn({ drive: { event: "set-up" } }, line) });
+  let ticking: NodeJS.Timeout | undefined;
+  let asked = "";
+  let wallAt = 0;
+  const now = wiring.now ?? steady;
+  const save = async (setup: ReturnType<Session["setup"]>): Promise<void> => {
+    asked = JSON.stringify(setup);
+    await kept.save(setup);
+  };
+  const tick = (): void => {
+    if (wiring.locked()) session.stop("locked");
+    else if (wiring.guest()) session.stop("guests");
+    session.tick();
+    if (!session.isOn() || now() - wallAt < wallAgainMs) return;
+    wallAt = now();
+    wiring.wall?.keepPage?.(drivePage, Date.now(), Date.now() + pageShownMs);
+  };
+  const session = createSession({
+    now: wiring.now,
+    changed() {
+      waits.stir();
+      if (session.isOn() && JSON.stringify(session.setup()) !== asked) void save(session.setup()).catch(() => app.log.warn({ drive: { event: "not saved" } }, "the robot's speed couldn't be saved, so it's as it was after a restart"));
+    },
+    turned(on, why, counts) {
+      clearInterval(ticking);
+      if (on) {
+        wallAt = now();
+        ticking = setInterval(tick, tickEveryMs);
+        ticking.unref();
+        wiring.studio.stop("again");
+        app.log.info({ drive: { event: "on", want: session.wants() } }, "drive mode went on");
+      } else app.log.info({ drive: { event: "off", why, seconds: Math.round(counts.ms / 1000), sticks: counts.sticks, reports: counts.reports, pictures: counts.pictures } }, "drive mode went off");
+      wiring.studio.look();
+    },
+  });
+  if (wiring.on) {
+    app.addHook("onReady", async () => {
+      const setup = await kept.load();
+      asked = JSON.stringify(setup);
+      session.set(setup);
+    });
+    const read = createPadReader(() => randomBytes(4).toString("hex"), wiring.now);
+    wiring.studio.join({ on: session.isOn, stop: () => session.stop("other"), sticks: (sticks, held) => void session.sticks(padWho, padName, read(sticks, held)) });
+    wiring.gadgets.takeOver(({ gadget, button }) => {
+      if (gadget.kind !== "pad" || !session.isOn() || wiring.held()) return null;
+      if (button !== padLeaves) return padKeeps.includes(button) ? {} : null;
+      session.stop("button");
+      return { press: { move: "close" } };
+    });
+  }
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, now: wiring.now });
+  app.addHook("preClose", async () => {
+    session.stop("closing");
+    waits.close();
+  });
+  return session;
+}
