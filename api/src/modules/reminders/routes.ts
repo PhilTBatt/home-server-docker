@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { modeNames } from "../modes/modes.js";
 import { aheadMostMs, askedText, idPattern, kinds, mostReminders, RemindersNotSaved, repeats, type Asked, type Reminders } from "./reminders.js";
 
@@ -85,9 +86,11 @@ export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Rem
     const at = now();
     const asked = readAsked(request.body, at);
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     const { reminders } = options;
     return savedOr(reply, async () => {
-      const added = await reminders.add(asked, at);
+      const added = await reminders.add(asked, at, own);
       if ("refused" in added) return reply.code(409).send({ error: added.refused });
       return added.added;
     });

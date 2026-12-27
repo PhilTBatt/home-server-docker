@@ -1,3 +1,4 @@
+import { newSaveKey, saveKeyHeader } from "../../save-key.js";
 import { isObject } from "./api.js";
 
 export const logPath = "/api/workshop-log";
@@ -31,7 +32,7 @@ export async function sendPhoto(picture: ImageBitmap, guide: string | null, titl
     const id = listing.ok ? entryFor(await listing.json(), guide, title, now) : null;
     const jpeg = id === null ? null : await stillOf(picture);
     if (id === null || jpeg === null) return false;
-    const reply = await fetch(`${logPath}/${id}/photos`, { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(photoSendMs), headers: { "content-type": "image/jpeg" }, body: jpeg });
+    const reply = await fetch(`${logPath}/${id}/photos`, { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(photoSendMs), headers: { "content-type": "image/jpeg", [saveKeyHeader]: newSaveKey() }, body: jpeg });
     return reply.ok;
   } catch {
     return false;

@@ -98,8 +98,10 @@ export const notebookRoutes: FastifyPluginAsync<{ notebook?: Notebook; brain?: (
     if (notebook === undefined) return reply.code(404).send(notebookOff);
     if (!isEntryId(request.params.id)) return reply.code(404).send(noEntry);
     if (!Buffer.isBuffer(request.body)) return reply.code(400).send(notAPhoto);
+    const own = saveIdOf(request, 16);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     try {
-      const added = await notebook.addPhoto(request.params.id, request.body);
+      const added = await notebook.addPhoto(request.params.id, request.body, own);
       app.log.info({ notebook: { id: added.entry.id, photos: added.entry.photos.length, bytes: request.body.length, dropped: added.dropped } }, "added a photo to the lab notebook");
       return reply.code(201).send({ photo: added.photo, entry: added.entry });
     } catch (error) {

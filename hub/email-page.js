@@ -2,6 +2,7 @@
 import { byId, createEmailAsk, made, press, says } from "./email-parts.js";
 import { createEmailSheet, undoIn, unreadWords } from "./email-sheet.js";
 import { accountWords, archivedWords, draftRow, headsMissing, hiddenWords, inPlace, isEmailReply, isLately, isObject, isSenders, isUndoList, itemRow, keyPattern, latelyRow, lookView, moreWords, noHeadsWords, noteWords, oneLine, pressWords, senderRow, signedOutWords, stillGoing, stoppedRow, toldKey, undoRow, warnedRow } from "./email-view.js";
+import { keyUntilSaved, saveAnswered, saveKeyHeader } from "./save-key.js";
 import { createSeeAll } from "./see-all.js";
 import { offerAgain, readAgain } from "./try-again.js";
 import { createUndoLine } from "./undo-line.js";
@@ -20,10 +21,14 @@ const openWords = " \u00b7 unread in the inbox";
 
 /**
  * @param {string} at
+ * @param {string} key
  * @returns {Promise<boolean>}
  */
-export function plainReminder(at) {
-  return fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: reminderWords, at }) }).then((response) => response.ok, () => false);
+export async function plainReminder(at, key) {
+  const save = `reminder ${key} ${at}`;
+  const kept = await fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: keyUntilSaved(save) }, body: JSON.stringify({ text: reminderWords, at }) }).then((response) => response.ok, () => false);
+  if (kept) saveAnswered(save);
+  return kept;
 }
 
 /**

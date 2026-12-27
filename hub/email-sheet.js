@@ -22,7 +22,7 @@ const views = /** @type {const} */ (["remind", "open", "want", "draft", "final"]
 /**
  * @typedef {(typeof views)[number]} SheetView
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
- * @typedef {{ sheets: Sheets, ask: import("./email-parts.js").AskEmail, done: (text: string, undo: string | null) => void, changed: () => void, archived: () => void, answered: (key: string) => void, accounts: () => import("./email-view.js").Account[], remind: (at: string) => Promise<boolean> }} SheetNeeds
+ * @typedef {{ sheets: Sheets, ask: import("./email-parts.js").AskEmail, done: (text: string, undo: string | null) => void, changed: () => void, archived: () => void, answered: (key: string) => void, accounts: () => import("./email-view.js").Account[], remind: (at: string, key: string) => Promise<boolean> }} SheetNeeds
  */
 
 /**
@@ -111,7 +111,7 @@ export function createEmailSheet(given) {
   const setReminder = async (key, at) => {
     const got = await ask(`/item/${key}/remind`, "Couldn't set the reminder", { at });
     if (got.ok) return { undo: undoIn(got.reply) };
-    return got.status === 404 && (await given.remind(at)) ? { undo: null } : { says: got.says };
+    return got.status === 404 && (await given.remind(at, key)) ? { undo: null } : { says: got.says };
   };
 
   /**

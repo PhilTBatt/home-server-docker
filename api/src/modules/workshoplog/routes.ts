@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { isEntryId, isPhotoId, mostNotes as mostHandNotes, NotebookFileBad, NotebookRefused, readNotes, readTitle, type Notebook } from "../notebook/book.js";
 import { noEntry, noPhoto, notebookFileBad, notebookNotSaved } from "../notebook/routes.js";
 import { phoneTap } from "../printer/routes.js";
@@ -204,7 +205,9 @@ export const workshopLogRoutes: FastifyPluginAsync<LogRouteOptions> = async (app
     if (refused(request, reply, true)) return reply;
     if (!entryPattern.test(request.params.id)) return reply.code(404).send(logNoSuch);
     if (!Buffer.isBuffer(request.body)) return reply.code(400).send(logNotAPhoto);
-    const added = await log.addPhoto(request.params.id, request.body);
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
+    const added = await log.addPhoto(request.params.id, request.body, own);
     return added.ok ? reply.code(201).send(added.value) : failed(reply, added.why);
   });
 

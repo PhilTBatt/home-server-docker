@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
+import { sentLately } from "../../sent-again.js";
 import { saveAtomically } from "../auth/sessions.js";
+import { loadTaps, mostTaps, tapsFileName, tapsText, type Tap } from "./taps.js";
 
 export type PartDeal = { words: string; most: number | null };
 export type Part = { id: string; name: string; code: string | null; count: number; want: number | null; place: string | null; deal: PartDeal | null; added: string; changed: string };
@@ -175,7 +177,7 @@ export type Drawer = {
   lookup(code: string): Promise<Part | null>;
   add(fields: PartFields, at: Date, own?: string): Promise<Part>;
   change(id: string, fields: PartFields, at: Date): Promise<Part | null>;
-  count(id: string, by: number, at: Date): Promise<Part | null>;
+  count(id: string, by: number, at: Date, tap?: string): Promise<Part | null>;
   remove(id: string): Promise<boolean>;
   start(): Promise<void>;
 };
@@ -189,7 +191,9 @@ export function createDrawer(options: { file?: string; note?: PartsNote; save?: 
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       await saveAtomically(path, text);
     });
+  const tapsFile = join(dirname(file), tapsFileName);
   let parts: Part[] | null = null;
+  let taps: Tap[] = [];
   let bad = false;
   let queue: Promise<unknown> = Promise.resolve();
   const loaded = async (): Promise<Part[]> => {
@@ -208,6 +212,9 @@ export function createDrawer(options: { file?: string; note?: PartsNote; save?: 
       return [];
     }
     bad = false;
+    const kept = await loadTaps(tapsFile);
+    if (kept.bad) options.note?.({ event: "bad taps file" }, "the taps the parts drawer has counted couldn't be read, so that list starts empty");
+    taps = kept.taps.filter((one) => read.some((part) => part.id === one.id && part.changed >= one.at));
     parts = read;
     return parts;
   };
@@ -261,13 +268,17 @@ export function createDrawer(options: { file?: string; note?: PartsNote; save?: 
         return part;
       });
     },
-    count(id, by, at) {
+    count(id, by, at, tap) {
       return inTurn(async () => {
         const before = await writable();
         const old = before.find((part) => part.id === id);
-        if (old === undefined) return null;
-        const part: Part = { ...old, count: Math.min(mostCount, Math.max(0, old.count + by)), changed: at.toISOString() };
+        if (old === undefined || taps.some((one) => one.tap === tap && one.id === id)) return old ?? null;
+        const changed = tap === undefined ? at.toISOString() : new Date(Math.max(at.getTime(), Date.parse(old.changed) + 1)).toISOString();
+        const counted = tap === undefined ? taps : [{ tap, id, at: changed }, ...taps.filter((one) => sentLately(one.at, at.getTime()))].slice(0, mostTaps);
+        if (counted !== taps) await save(tapsFile, tapsText(counted));
+        const part: Part = { ...old, count: Math.min(mostCount, Math.max(0, old.count + by)), changed };
         await keep(before.map((one) => (one.id === id ? part : one)));
+        taps = counted;
         return part;
       });
     },

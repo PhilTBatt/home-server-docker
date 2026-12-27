@@ -14,7 +14,7 @@ async function bundled(contents) {
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 }
 
-const E = await bundled('export * from "./engine.ts"; export * from "./api.ts"; export * from "./page-words.ts"; export { benchCameraAsked, startingZoom, zoomOf } from "./camera.ts"; export { entryFor } from "./send-photo.ts"; export { arriveBench, cameFromStudio } from "./back.ts"; export { thatsIt } from "./words.ts";');
+const E = await bundled('export * from "./engine.ts"; export * from "./api.ts"; export * from "./page-words.ts"; export { benchCameraAsked, startingZoom, zoomOf } from "./camera.ts"; export { entryFor, sendPhoto } from "./send-photo.ts"; export { arriveBench, cameFromStudio } from "./back.ts"; export { thatsIt } from "./words.ts";');
 
 const step = { key: 1, id: "w1", step: 2, of: 9, title: "One LED", say: "Red wire from tp3 to a5.", done: "Both ends are in.", kind: "wire", need: null, mark: { holes: ["tp3", "a5"], wire: { from: "tp3", to: "a5", colour: "red" }, part: null }, board: "half" };
 const reply = { session: "s1", step, waiting: false, ask: null, looks: { on: true, usedToday: 0, most: 60, thisBuild: 0 }, line: null, jarvis: { here: true, muted: null }, wanted: false, circuit: "m1" };
@@ -421,6 +421,34 @@ test("the photo goes to this build's own new entry in the log and no other", asy
   assert.equal(E.entryFor({ entries: [{ ...entry, guide: "room", title: "The room board" }] }, "starter-one-led", "One LED", now), null);
   assert.equal(E.entryFor({ entries: [{ ...entry, id: "../x" }] }, "starter-one-led", "One LED", now), null);
   assert.equal(E.entryFor(null, null, "", now), null);
+});
+
+test("a finished build's photo goes with a key of its own, so one the browser sends twice is kept once", async () => {
+  const now = Date.parse("2026-12-25T10:00:00.000Z");
+  const was = [globalThis.fetch, Reflect.get(globalThis, "OffscreenCanvas")];
+  /** @type {(string | null)[]} */
+  const keys = [];
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ path, /** @type {RequestInit} */ init) => {
+    if (init.method === "POST") keys.push(path, new Headers(init.headers).get("save-key"));
+    return new Response(JSON.stringify({ entries: [{ id: "0123456789ab", kind: "build", at: new Date(now).toISOString(), title: "One LED", guide: null }] }));
+  });
+  Reflect.set(globalThis, "OffscreenCanvas", class {
+    getContext() {
+      return { drawImage: () => undefined };
+    }
+    async convertToBlob() {
+      return new Blob(["photo"]);
+    }
+  });
+  try {
+    for (let time = 0; time < 2; time++) assert.equal(await E.sendPhoto({ width: 800, height: 600 }, null, "One LED", now), true);
+  } finally {
+    Reflect.set(globalThis, "fetch", was[0]);
+    Reflect.set(globalThis, "OffscreenCanvas", was[1]);
+  }
+  assert.deepEqual([keys[0], keys[2]], ["/api/workshop-log/0123456789ab/photos", keys[0]]);
+  for (const key of [keys[1], keys[3]]) assert.match(key ?? "", /^[0-9a-f]{32}$/);
+  assert.notEqual(keys[1], keys[3]);
 });
 
 test("the address says what to build, and only in the shapes the hub has", () => {

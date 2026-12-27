@@ -1,7 +1,7 @@
 // @ts-check
 
 import { draftFrom, mostPhotos, photoQuality, photoSize } from "./notebook.js";
-import { newSaveKey, saveKeyHeader } from "./save-key.js";
+import { keyUntilSaved, newSaveKey, photoSave, saveAnswered, saveKeyHeader } from "./save-key.js";
 
 const unreached = "the API couldn't be reached";
 export const sameEntryMs = 12 * 60 * 60_000;
@@ -107,9 +107,12 @@ export function wireLogSomething(sheets, log) {
           problems.push("that photo couldn't be read on this phone");
           continue;
         }
-        const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: photo }).catch(() => null);
-        if (sent?.ok === true) kept++;
-        else problems.push(sent === null ? unreached : await reasonOf(sent));
+        const one = await photoSave(`/api/notebook/${id}/photos`, file);
+        const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg", [saveKeyHeader]: keyUntilSaved(one) }, body: photo }).catch(() => null);
+        if (sent?.ok === true) {
+          saveAnswered(one);
+          kept++;
+        } else problems.push(sent === null ? unreached : await reasonOf(sent));
       }
       let brainWords = "";
       if (log.brain() && brain.checked) {

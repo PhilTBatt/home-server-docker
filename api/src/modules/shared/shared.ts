@@ -10,7 +10,7 @@ export type SharedAsk = { title: string | null; text: string | null; link: strin
 export type SharedNote = (facts: Record<string, string | number | boolean>, line: string) => void;
 export type Shared = {
   view(): Promise<SharedView>;
-  add(asked: SharedAsk, at: Date): Promise<{ item: SharedItem; dropped: number; again: boolean }>;
+  add(asked: SharedAsk, at: Date, own?: string): Promise<{ item: SharedItem; dropped: number; again: boolean }>;
   mark(id: string, print: boolean): Promise<SharedItem | null>;
   remove(id: string): Promise<boolean>;
   clear(): Promise<number>;
@@ -197,11 +197,20 @@ export function createShared(options: { file?: string; note?: SharedNote; save?:
     view() {
       return inTurn(async () => ({ most: sharedMost, items: [...(await loaded())] }));
     },
-    add(asked, at) {
+    add(asked, at, own) {
       return inTurn(async () => {
         const before = await loaded();
+        const mine = own === undefined || asked.link !== null ? undefined : before.find((one) => one.id === own && one.link === null);
+        if (mine !== undefined) {
+          const item: SharedItem = { ...mine, title: asked.title, text: asked.text, print: asked.print };
+          const after = before.map((one) => (one.id === own ? item : one));
+          await write(after);
+          list = after;
+          options.note?.({ event: "sent again", id: item.id }, "something already shared to the hub was sent again, so it wasn't kept twice");
+          return { item, dropped: 0, again: true };
+        }
         const same = asked.link === null ? undefined : before.find((one) => one.link === asked.link);
-        let id = same?.id ?? makeId();
+        let id = same?.id ?? own ?? makeId();
         while (same === undefined && (!sharedIdPattern.test(id) || before.some((one) => one.id === id))) id = newId();
         const item: SharedItem = { id, title: asked.title ?? same?.title ?? null, text: asked.text ?? same?.text ?? null, link: asked.link, print: asked.print || same?.print === true, at: at.toISOString() };
         const after = [item, ...before.filter((one) => one.id !== id)].slice(0, sharedMost);

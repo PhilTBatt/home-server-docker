@@ -28,7 +28,7 @@ export type WorkshopLog = {
   addBuild(title: string, guide: string | null, at: string): Promise<LogResultOf<LogEntry>>;
   edit(id: string, edit: LogEdit): Promise<LogResultOf<LogEntry>>;
   remove(id: string): Promise<LogResultOf<true>>;
-  addPhoto(id: string, jpeg: Buffer): Promise<LogResultOf<{ photo: string; entry: LogEntry }>>;
+  addPhoto(id: string, jpeg: Buffer, own?: string): Promise<LogResultOf<{ photo: string; entry: LogEntry }>>;
   photo(photo: string): Promise<Buffer | null>;
   removePhoto(id: string, photo: string): Promise<LogResultOf<LogEntry>>;
   kept(): Promise<{ items: number; photos: number; bytes: number; oldest: string | null }>;
@@ -298,15 +298,17 @@ export function createWorkshopLog(options: LogOptions): WorkshopLog {
         if (entry === undefined) return "none";
         return { entries: entries.filter((one) => one.id !== id), value: true as const, after: async () => Promise.all(entry.photos.map((photo) => photos.remove(`${photo}.jpg`).catch(() => false))) };
       }),
-    addPhoto: (id, jpeg) =>
+    addPhoto: (id, jpeg, own) =>
       change(async (entries) => {
         const entry = entries.find((one) => one.id === id);
         if (entry === undefined) return "none";
+        const mine = own === undefined ? undefined : `${id}-${own}`;
+        if (mine !== undefined && entry.photos.includes(mine)) return { entries, value: { photo: mine, entry: copy(entry) } };
         if (entry.photos.length >= mostEntryPhotos) return "too many photos";
         const clean = jpeg.length > mostPhotoBytes ? null : cleanJpeg(jpeg);
         if (clean === null) return "not a photo";
         if ((await photos.bytes().catch(() => mostPhotosBytes)) + clean.bytes.length > mostPhotosBytes) return "full";
-        const photo = `${id}-${newId((part) => entry.photos.includes(`${id}-${part}`), 4)}`;
+        const photo = mine ?? `${id}-${newId((part) => entry.photos.includes(`${id}-${part}`), 4)}`;
         try {
           await photos.put(`${photo}.jpg`, clean.bytes, new Set(entries.flatMap((one) => one.photos.map((each) => `${each}.jpg`))));
         } catch {

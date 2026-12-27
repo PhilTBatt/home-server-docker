@@ -83,9 +83,11 @@ export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date 
     const body = request.body;
     const by = isObject(body) && Object.keys(body).join(",") === "by" ? body.by : null;
     if (typeof by !== "number" || !Number.isSafeInteger(by) || by === 0 || Math.abs(by) > mostChange) return reply.code(400).send(countShape);
+    const tap = saveIdOf(request, 16);
+    if (tap === null) return reply.code(400).send(saveKeyBad);
     let part: Part | null;
     try {
-      part = await drawer.count(request.params.id, by, now());
+      part = await drawer.count(request.params.id, by, now(), tap);
     } catch (error) {
       return refused(reply, error, "count");
     }

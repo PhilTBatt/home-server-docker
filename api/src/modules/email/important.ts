@@ -29,7 +29,7 @@ export const remindAheadMostMs = 365 * 86_400_000;
 export type Item = { key: string; from: string | null; address: string | null; subject: string | null; at: string; kind: EmailKind; line: string | null; doBy: string | null; waiting: boolean; secret: boolean; warn: string | null; remindAt: string | null; proved: boolean; stopped: boolean };
 export type Lately = { key: string; from: string | null; address: string | null; subject: string | null; at: string; secret: boolean; proved: boolean; openedAt: string };
 export type Warned = { key: string; from: string | null; address: string | null; subject: string | null; at: string; why: string };
-export type AddReminder = (text: string, at: Date) => Promise<{ ok: true; id?: string } | { refused: string }>;
+export type AddReminder = (text: string, at: Date, key: string) => Promise<{ ok: true; id?: string } | { refused: string }>;
 export type Changed = { ok: true; undo: string | null; says?: string } | "unknown" | { refused: string };
 export type Important = {
   ranked(): KeptMail[];
@@ -295,7 +295,7 @@ export function createImportant(options: { store: EmailStore; heads: Pick<Heads,
         if (options.remind === undefined) return { refused: "Reminders are switched off on the hub, so there's nothing to remind you with" };
         if (!(at.getTime() > now()) || at.getTime() > now() + remindAheadMostMs) return { refused: "A reminder needs a time that's still to come, within a year" };
         if (mail?.remindAt === at.getTime() && !cancelled(key)) return { ok: true, undo: null };
-        const added = await options.remind(reminderWords(mail?.kind ?? null), at);
+        const added = await options.remind(reminderWords(mail?.kind ?? null), at, key);
         if ("refused" in added) return added;
         if (added.id !== undefined) {
           data.reminders = [[added.id, key] as [string, string], ...data.reminders.filter(([one]) => one !== added.id)].slice(0, mostReminders);

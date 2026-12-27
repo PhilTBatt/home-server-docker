@@ -3,6 +3,7 @@ import { clearLoad, sayLoad } from "./load-line.js";
 import { addToProject } from "./making-card.js";
 import { entryFrom, mostNotes as mostHandNotes, photoLongSide } from "./notebook.js";
 import { drawnOn, jpegOf, wiped } from "./photo-in.js";
+import { keyUntilSaved, photoSave, saveAnswered, saveKeyHeader } from "./save-key.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -363,11 +364,12 @@ const handPhotoPattern = /^[0-9a-f]{16}$/;
  * @param {"POST" | "PUT" | "DELETE"} method
  * @param {unknown} [body]
  * @param {Blob} [photo]
+ * @param {string} [key]
  * @returns {Promise<{ ok: true, reply: unknown } | { ok: false, says: string }>}
  */
-async function send(url, method, body, photo) {
+async function send(url, method, body, photo, key) {
   try {
-    const response = await fetch(url, { method, ...(photo !== undefined ? { headers: { "Content-Type": "image/jpeg" }, body: photo } : body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    const response = await fetch(url, { method, ...(photo !== undefined ? { headers: { "Content-Type": "image/jpeg", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: photo } : body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     return response.ok ? { ok: true, reply } : { ok: false, says: `Couldn't keep that: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.` };
@@ -790,7 +792,9 @@ async function addPhoto(input) {
       status.textContent = "That picture couldn't be made into a photo the hub takes.";
       return;
     }
-    const done = await send(`${url}/photos`, "POST", undefined, jpeg);
+    const one = await photoSave(`${url}/photos`, file);
+    const done = await send(`${url}/photos`, "POST", undefined, jpeg, keyUntilSaved(one));
+    if (done.ok) saveAnswered(one);
     status.textContent = done.ok ? "Photo added." : done.says;
   } catch {
     wiped(canvas);

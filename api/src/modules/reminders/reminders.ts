@@ -57,7 +57,7 @@ export type ReminderLog = {
 
 export type Reminders = {
   load(now: Date): Promise<void>;
-  add(asked: Asked, now: Date): Promise<{ added: Reminder } | { refused: string }>;
+  add(asked: Asked, now: Date, own?: string): Promise<{ added: Reminder } | { refused: string }>;
   list(): Reminder[];
   cancel(id: string, now: Date): Promise<boolean>;
   snooze(id: string, minutes: number, now: Date): Promise<{ snoozed: Reminder } | { refused: string } | null>;
@@ -225,6 +225,10 @@ export function reminderNotification(reminder: Reminder, dueAt: Date, late: bool
 
 export function snoozedNotification(reminder: Reminder, until: Date): Notification {
   return { title: "Reminder snoozed", message: `${reminder.text} (snoozed until ${clockText(londonNow(until).minutes)})`, tags: "zzz", priority: 2, click: reminderLink(reminder), sequence: reminderSequence(reminder.id), ...(reminder.urgent ? { urgent: true } : {}) };
+}
+
+function sameAsk(kept: Reminder, asked: Asked): boolean {
+  return kept.text === asked.text && kept.kind === asked.kind && kept.mode === asked.mode && kept.repeat === asked.repeat && kept.urgent === asked.urgent && (asked.at === null || kept.first === asked.at.toISOString());
 }
 
 function nextFire(reminder: Reminder): number | null {
@@ -460,7 +464,12 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       log?.info?.({ reminders: reminders.length, repeating: reminders.filter((one) => one.repeat !== null).length, modeSwitches: reminders.filter((one) => one.kind === "mode").length, office: reminders.filter((one) => one.kind === "office").length, home: reminders.filter((one) => one.kind === "home").length, later: reminders.filter((one) => one.kind === "ask").length, missed, seq, saved: kept === "missing" ? "none" : kept === null ? "unreadable" : "read" }, "reminders at start");
       await lookFor(this.tick(now), options.firstLookMs ?? firstLookMs, () => log?.warn?.({}, "the reminders' first look went wrong"));
     },
-    async add(asked, now) {
+    async add(asked, now, own) {
+      const mine = own === undefined ? undefined : find(own);
+      if (mine !== undefined && sameAsk(mine, asked)) {
+        await saving;
+        if (find(mine.id) === mine) return { added: { ...mine } };
+      }
       if (reminders.length >= mostReminders) return { refused: `${mostReminders} reminders are already set, the most at once: cancel one first` };
       if (asked.kind === "mode" && options.modes === undefined) return { refused: "Modes are switched off, so a timed mode switch can't be set" };
       if (asked.kind === "office" && hooks.officeMoment === undefined) return { refused: "Office days (OFFICE_DAYS) or the train alerts (TRAIN_ALERTS) are off, so a next-office-day reminder can't be set" };
@@ -472,7 +481,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       const waiting = waits(asked.kind) || (asked.kind === "ask" && asked.home === true);
       if (!waiting && asked.at === null) return { refused: "A reminder needs a time" };
       if (waiting && asked.repeat !== null) return { refused: "A next-office-day or when-I'm-home reminder goes off once, so it can't repeat" };
-      let id = makeId();
+      let id = own ?? makeId();
       while (find(id) !== undefined || !idPattern.test(id)) id = newId();
       const today = londonNow(now).day;
       const first = asked.kind === "office" && hooks.officeMoment?.(now) === "now" ? londonAt(nextDay(today), 0) : waiting || asked.at === null ? now : asked.at;

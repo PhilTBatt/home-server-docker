@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { join } from "node:path";
 import type { GoogleAuth } from "../google/auth.js";
@@ -285,8 +286,9 @@ export type EmailWiring = {
 export type EmailSetUp = { email?: Email; desk?: EmailDesk; stores: PersonalStore[] };
 
 export function addReminder(reminders: Pick<Reminders, "add">, now: () => number): AddReminder {
-  return async (text, at) => {
-    const got = await reminders.add({ text, at, repeat: null, urgent: false, kind: "reminder", mode: null, email: true }, new Date(now()));
+  return async (text, at, key) => {
+    const own = createHash("sha256").update(`email ${key} ${at.toISOString()}`).digest("hex").slice(0, 8);
+    const got = await reminders.add({ text, at, repeat: null, urgent: false, kind: "reminder", mode: null, email: true }, new Date(now()), own);
     return "refused" in got ? got : { ok: true, id: got.added.id };
   };
 }

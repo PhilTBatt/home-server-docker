@@ -1,4 +1,5 @@
 // @ts-check
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { newSaveKey, saveKeyHeader } from "./save-key.js";
 
@@ -54,6 +55,7 @@ const namePattern = /^[A-Za-z0-9][A-Za-z0-9 .,:+&()'/_-]*$/;
 const placePattern = /^[A-Za-z0-9][A-Za-z0-9 .:/_-]*$/;
 const wordsPattern = /^[A-Za-z0-9][A-Za-z0-9 .+/-]*$/;
 const idPattern = /^[0-9a-f]{8}$/;
+const countWaitMs = 10_000;
 const scanFormats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
 
 /**
@@ -226,6 +228,10 @@ let shownView = null;
 /** @type {string | null} */
 let editing = null;
 let saveKey = "";
+/** @type {{ tap: string, key: string }[]} */
+let unanswered = [];
+/** @type {Promise<unknown>} */
+let counting = Promise.resolve();
 /** @type {MediaStream | null} */
 let stream = null;
 /** @type {number | null} */
@@ -250,15 +256,17 @@ function editSheet() {
  * @param {string} method
  * @param {unknown} [body]
  * @param {string} [key]
- * @returns {Promise<{ status: number, reply: unknown }>}
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{ status: number, reply: unknown, before: typeof unanswered }>}
  */
-async function ask(path, method, body, key) {
+async function ask(path, method, body, key, signal) {
+  const before = unanswered;
   /** @type {RequestInit} */
-  const init = body === undefined ? { method } : { method, headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body) };
+  const init = body === undefined ? { method } : { method, headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body), signal };
   const response = await fetch(`/api/parts${path}`, init);
   /** @type {unknown} */
   const reply = await response.json().catch(() => null);
-  return { status: response.status, reply };
+  return { status: response.status, reply, before };
 }
 
 function draw() {
@@ -285,7 +293,7 @@ function draw() {
       button.textContent = label;
       button.setAttribute("aria-label", `${by > 0 ? "One more" : "One fewer"} ${one.name}`);
       button.disabled = by < 0 && one.count === 0;
-      button.addEventListener("click", () => void countPart(one.id, by));
+      button.addEventListener("click", () => countPart(one.id, by));
       buttons.append(button);
     }
     const edit = document.createElement("button");
@@ -301,9 +309,13 @@ function draw() {
 
 /**
  * @param {unknown} reply
+ * @param {typeof unanswered} before
  */
-function takeView(reply) {
+function takeView(reply, before) {
   if (isPartsView(reply)) {
+    const left = unanswered.filter((one) => !before.includes(one));
+    if (left.length < unanswered.length) part("parts-status").textContent = "";
+    unanswered = left;
     shownView = reply;
     draw();
   }
@@ -312,14 +324,14 @@ function takeView(reply) {
 export async function loadParts() {
   const line = part("parts-status");
   try {
-    const { status, reply } = await ask("", "GET");
+    const { status, reply, before } = await ask("", "GET");
     const problem = status !== 200 ? `Couldn't load the parts drawer: ${errorText(reply, status)}.` : isPartsView(reply) ? null : "Couldn't read the API's reply.";
     if (problem !== null) {
       sayLoad(line, problem);
       return false;
     }
     clearLoad(line);
-    takeView(reply);
+    takeView(reply, before);
     return true;
   } catch {
     sayLoad(line, "Couldn't reach the API.");
@@ -331,15 +343,23 @@ export async function loadParts() {
  * @param {string} id
  * @param {number} by
  */
-async function countPart(id, by) {
-  try {
-    const { status, reply } = await ask(`/${id}/count`, "POST", { by });
-    if (status !== 200) return say(`Couldn't change the count: ${errorText(reply, status)}.`);
-    if (isObject(reply)) takeView(reply.view);
-    say("");
-  } catch {
-    say("Couldn't reach the API.");
-  }
+function countPart(id, by) {
+  const tap = `${id} ${by}`;
+  const lost = unanswered.find((one) => one.tap === tap) ?? { tap, key: newSaveKey() };
+  unanswered = unanswered.filter((one) => one !== lost);
+  counting = counting.then(async () => {
+    try {
+      const { status, reply, before } = await ask(`/${id}/count`, "POST", { by }, lost.key, within(countWaitMs));
+      if (status === 200) {
+        if (isObject(reply)) takeView(reply.view, before);
+        return say("");
+      }
+      say(`Couldn't change the count: ${errorText(reply, status)}.`);
+    } catch {
+      say("Couldn't reach the API.");
+    }
+    unanswered = [...unanswered, { ...lost }];
+  });
 }
 
 /**
@@ -400,9 +420,9 @@ async function save() {
   const made = partBody(inputs, editing === null);
   if ("problem" in made) return say(made.problem);
   try {
-    const { status, reply } = editing === null ? await ask("", "POST", made.body, saveKey) : await ask(`/${editing}`, "PATCH", made.body);
+    const { status, reply, before } = editing === null ? await ask("", "POST", made.body, saveKey) : await ask(`/${editing}`, "PATCH", made.body);
     if (status !== 200 && status !== 201) return say(`Couldn't save it: ${errorText(reply, status)}.`);
-    if (isObject(reply)) takeView(reply.view);
+    if (isObject(reply)) takeView(reply.view, before);
     closeForm();
     say(status === 201 ? "Added to the drawer." : "Saved.");
   } catch {
@@ -413,9 +433,9 @@ async function save() {
 async function removePart() {
   if (editing === null || !confirm("Take this part out of the drawer's list?")) return;
   try {
-    const { status, reply } = await ask(`/${editing}`, "DELETE");
+    const { status, reply, before } = await ask(`/${editing}`, "DELETE");
     if (status !== 200) return say(`Couldn't remove it: ${errorText(reply, status)}.`);
-    if (isObject(reply)) takeView(reply.view);
+    if (isObject(reply)) takeView(reply.view, before);
     closeForm();
     say("Removed.");
   } catch {

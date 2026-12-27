@@ -132,7 +132,7 @@ export type Notebook = {
   list(): Promise<NotebookEntry[]>;
   get(id: string): Promise<NotebookEntry | null>;
   add(draft: NotebookDraft, at: Date, own?: string): Promise<NotebookEntry>;
-  addPhoto(id: string, bytes: Buffer): Promise<{ photo: string; entry: NotebookEntry; dropped: number }>;
+  addPhoto(id: string, bytes: Buffer, own?: string): Promise<{ photo: string; entry: NotebookEntry; dropped: number }>;
   photo(photo: string): Promise<Buffer | null>;
   sent(id: string, at: Date): Promise<NotebookEntry>;
   edit(id: string, words: { title?: string; notes?: string }): Promise<NotebookEntry>;
@@ -202,16 +202,18 @@ export function createNotebook(options: { folder?: string; note?: NotebookNote; 
         await save([...before, entry]);
         return entry;
       }),
-    addPhoto: (id, bytes) =>
+    addPhoto: (id, bytes, own) =>
       inTurn(async () => {
         const before = await writable();
         const entry = before.find((one) => one.id === id);
         if (entry === undefined) throw new NotebookRefused("no entry");
+        if (own !== undefined && entry.photos.includes(own)) return { photo: own, entry, dropped: 0 };
         if (entry.photos.length >= mostPhotosEach) throw new NotebookRefused("too many photos");
         const clean = cleanJpeg(bytes);
         if (clean === null) throw new NotebookRefused("not a photo");
-        const photo = makeId(8);
+        const photo = own === undefined || before.some((one) => one.photos.includes(own)) ? makeId(8) : own;
         await mkdir(photos, { recursive: true, mode: 0o700 });
+        if (photo === own) await rm(join(photos, `${photo}.jpg`), { force: true });
         await writeFile(join(photos, `${photo}.jpg`), clean.bytes, { flag: "wx", mode: 0o600 });
         const changed: NotebookEntry = { ...entry, photos: [...entry.photos, photo] };
         try {

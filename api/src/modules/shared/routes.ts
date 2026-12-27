@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { readShare, sharedAskedMost, sharedIdPattern, sharedTextMost, sharedTitleMost, type Shared } from "./shared.js";
 
 export const sharedOff = { error: "Sharing to the hub is switched off: set SHARED to on in api/.env" };
@@ -36,8 +37,10 @@ export const sharedRoutes: FastifyPluginAsync<SharedOptions> = async (app, optio
     }
     const asked = readShare(request.body);
     if (asked === null) return reply.code(400).send(sharedShape);
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     try {
-      const added = await options.shared.add(asked, now());
+      const added = await options.shared.add(asked, now(), own);
       return reply.code(201).send({ item: added.item, dropped: added.dropped, again: added.again });
     } catch {
       app.log.warn({ shared: { event: "not saved" } }, "the shared things couldn't be saved");

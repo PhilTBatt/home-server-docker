@@ -1,4 +1,5 @@
 // @ts-check
+import { markOf, newSaveKey, saveKeyHeader } from "./save-key.js";
 import { sharedError, sharedFrom, sharedPreview, sharingStops, showSharedOnWall } from "./shared-card.js";
 import { fileSizeWords, keptWords, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile, sendSharedFile, forgetSharedFile } from "./share-file.js";
 
@@ -22,6 +23,46 @@ const fileState = sharedFileState(window.location.search);
 const asked = sharedFrom(window.location.search);
 window.history.replaceState(null, "", window.location.pathname);
 const preview = asked === null ? null : sharedPreview(asked);
+const sameShareMs = 12 * 60 * 60_000;
+const mostUnanswered = 10;
+const keptAs = "unanswered-shares";
+const saving = shareSave();
+
+/**
+ * @typedef {{ key: string, mark: string, at: number }} Unanswered
+ */
+
+/**
+ * @returns {Unanswered[]}
+ */
+function unanswered() {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(keptAs) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((one) => /^[0-9a-f]{32}$/.test(one?.key) && typeof one.mark === "string" && Math.abs(Date.now() - one.at) < sameShareMs) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * @param {Unanswered[]} list
+ */
+function keepUnanswered(list) {
+  try {
+    if (list.length === 0) window.localStorage.removeItem(keptAs);
+    else window.localStorage.setItem(keptAs, JSON.stringify(list.slice(0, mostUnanswered)));
+  } catch {
+    return;
+  }
+}
+
+/**
+ * @returns {Promise<{ key: string, mark: string }>}
+ */
+async function shareSave() {
+  const mark = await markOf(new Blob([JSON.stringify(preview)])).catch(() => newSaveKey());
+  return { key: unanswered().find((one) => one.mark === mark)?.key ?? newSaveKey(), mark };
+}
 
 /**
  * @param {boolean} onWall
@@ -32,7 +73,10 @@ async function send(onWall) {
   wallButton.disabled = true;
   message.textContent = "Sending it to the hub...";
   try {
-    const response = await fetch("/api/shared", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: preview.title, text: preview.text, url: preview.url, print: print.checked }) });
+    const { key, mark } = await saving;
+    const others = () => unanswered().filter((one) => one.key !== key);
+    keepUnanswered([{ key, mark, at: Date.now() }, ...others()]);
+    const response = await fetch("/api/shared", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: key }, body: JSON.stringify({ title: preview.title, text: preview.text, url: preview.url, print: print.checked }) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -41,6 +85,7 @@ async function send(onWall) {
       wallButton.disabled = false;
       return;
     }
+    keepUnanswered(others());
     form.hidden = true;
     message.textContent = onWall ? `Kept. ${await showSharedOnWall()}` : "Kept. It's on the hub page under Shared things.";
   } catch {

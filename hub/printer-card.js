@@ -4,6 +4,7 @@ import { openLapse } from "./printer-lapse.js";
 import { readPrintWatch } from "./printer-watch.js";
 import { costFacts, isCost, isPower, showPower, wirePower } from "./printer-power.js";
 import { isQuiet, isTiming, quietView, timingView } from "./print-timing.js";
+import { keyUntilSaved, saveAnswered, saveKeyHeader } from "./save-key.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -1042,7 +1043,9 @@ async function timeFirst(button, file, plate) {
     const ask = view.remind;
     if (ask === null) return;
     remind.disabled = true;
-    void fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: ask.text, at: ask.at }) }).then(async (response) => {
+    const save = `reminder ${file.id} ${ask.at}`;
+    void fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: keyUntilSaved(save) }, body: JSON.stringify({ text: ask.text, at: ask.at }) }).then(async (response) => {
+      if (response.ok) saveAnswered(save);
       /** @type {unknown} */
       const said = await response.json().catch(() => null);
       status.textContent = response.ok ? `${ask.label.replace("Remind me", "I'll remind you")}. Nothing starts until you tap Print then.` : `Couldn't set the reminder: ${errorText(said, response.status)}.`;
