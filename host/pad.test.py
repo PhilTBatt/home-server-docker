@@ -224,6 +224,7 @@ class Stand:
         self.driving = {"on": False, "every": 25, "rev": 0}
         self.sticks_fail = 0
         self.sticks = []
+        self.held = []
         self.wondered = []
         self.changed = threading.Condition()
         self.old_hub = False
@@ -332,9 +333,11 @@ class Stand:
         time.sleep(self.tell_wait)
         return 200, {"ok": True}
 
-    def drive(self, on):
+    def drive(self, on, real=False):
         with self.changed:
-            self.driving = dict(self.driving, on=on, rev=self.driving["rev"] + 1)
+            self.driving = {"on": on, "every": self.driving["every"], "rev": self.driving["rev"] + 1}
+            if real:
+                self.driving["real"] = True
             self.changed.notify_all()
 
     def stick(self, method, path, body, got):
@@ -349,11 +352,14 @@ class Stand:
                 with self.changed:
                     self.changed.wait(1.0)
             return 200, dict(self.driving)
-        fine = isinstance(body, dict) and set(body) == {"s", "a"} and type(body["a"]) is int and isinstance(body["s"], list) and len(body["s"]) == 6
+        real = isinstance(body, dict) and type(body.get("b")) is int and 0 <= body["b"] <= 31
+        fine = isinstance(body, dict) and set(body) == ({"s", "a", "b"} if real else {"s", "a"}) and type(body["a"]) is int and isinstance(body["s"], list) and len(body["s"]) == 6
         if not fine or not all(isinstance(one, (int, float)) and (-1 if at < 4 else 0) <= one <= 1 for at, one in enumerate(body["s"])):
             self.wrong.append("sticks %r" % (body,))
             return 400, {}
         self.sticks.append((got, body["s"], body["a"]))
+        if real:
+            self.held.append((got, body["b"], body["s"][5]))
         return 200, dict(self.driving)
 
     def seen(self, **want):
@@ -1021,11 +1027,12 @@ class Plugging(Case):
         self.rig.add(11, name="A number pad with a game button", keys=(0x130, *range(71, 84)), axes={}, hold=False)
         self.rig.add(12, name="A pad with one letter", keys=XBOX_KEYS + (44,), hold=False)
         self.rig.add(13, name="A pad with a side mouse button", keys=XBOX_KEYS + (0x113,), hold=False)
+        self.rig.add(14, name="Home Hub Nunchuk", hold=False)
         self.rig.add(3)
         self.start()
         self.spin(0.3)
         self.assertEqual(list(self.service.pads), ["event3"])
-        for number in (1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13):
+        for number in (1, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14):
             self.assertTrue(self.rig.never_opened(number), "event%d was opened" % number)
         self.assertFalse(self.rig.never_opened(3))
 
@@ -1421,6 +1428,7 @@ class Driving(Case):
         self.rig.axis(3, 16, 1)
         self.wait_for("b down", "dpad-right down")
         self.assertEqual({one.split()[0] for one in self.stand.acts()}, {"b", "dpad-right"})
+        self.assertEqual(self.stand.held, [], "what's held is only for the real robot, so an older hub is sent nothing new")
 
     def test_while_the_walls_menu_or_a_question_is_over_a_drive_every_button_is_an_ordinary_one_and_then_the_robots_again(self):
         self.rig.add(3)
@@ -1464,6 +1472,139 @@ class Driving(Case):
         gaps = [after[0] - earlier[0] for earlier, after in zip(self.stand.sticks[before:], self.stand.sticks[before + 1:])]
         self.assertGreater(len(gaps), 5)
         self.assertGreater(min(gaps), 0.015, "never faster than the pace")
+
+    def really(self):
+        self.stand.drive(True, real=True)
+        self.assertTrue(self.spin(until=lambda: self.stand.held and self.stand.held[-1][1] == 0, most=3.0), self.stand.held[-3:])
+
+    def bits(self):
+        return [bits for at, (_, bits, _) in enumerate(self.stand.held) if at == 0 or self.stand.held[at - 1][1] != bits]
+
+    def test_with_the_real_robot_its_five_buttons_go_as_held_and_none_of_them_is_a_press(self):
+        self.rig.add(3)
+        self.start()
+        self.really()
+        self.stand.held.clear()
+        for code, bit in ((0x134, 1), (0x13B, 2), (0x136, 4), (0x137, 8), (0x131, 16)):
+            self.rig.key(3, code, 1)
+            self.assertTrue(self.spin(until=lambda: self.stand.held and self.stand.held[-1][1] == bit), "%d, the hub got %r" % (bit, self.stand.held[-1:]))
+            self.rig.key(3, code, 0)
+            self.assertTrue(self.spin(until=lambda: self.stand.held[-1][1] == 0))
+        self.rig.axis(3, 16, 1)
+        self.wait_for("dpad-right down")
+        self.assertEqual({one.split()[0] for one in self.stand.acts()}, {"dpad-right"})
+        self.assertEqual(self.stand.wrong, [])
+
+    def test_a_button_tapped_between_two_messages_is_still_told(self):
+        self.rig.add(3)
+        self.start()
+        self.really()
+        self.stand.held.clear()
+        for turn in range(3):
+            self.rig.key(3, 0x137, 1)
+            self.rig.key(3, 0x137, 0)
+            self.spin(0.12)
+        self.assertEqual([bits for bits in self.bits() if bits], [8, 8, 8], self.bits())
+
+    def test_a_trigger_or_a_button_already_held_as_the_real_one_starts_is_told_as_held_from_the_first_word(self):
+        self.rig.add(3)
+        self.start()
+        self.rig.axis(3, 5, 1023)
+        self.rig.key(3, 0x131, 1)
+        self.wait_for("rt down", "b down")
+        self.stand.drive(True, real=True)
+        self.assertTrue(self.spin(until=lambda: self.stand.held and self.stand.held[-1][1] == 16, most=3.0), self.stand.held[-3:])
+        self.assertEqual({trigger for _, _, trigger in self.stand.held}, {1}, "never let go, so the hub waits for it to be")
+        self.assertEqual({bits & 16 for _, bits, _ in self.stand.held}, {16})
+        self.rig.axis(3, 5, 0)
+        self.assertTrue(self.spin(until=lambda: self.stand.held[-1][2] == 0))
+
+    def test_a_stick_held_still_is_told_often_enough_that_the_hub_never_thinks_it_has_gone(self):
+        self.rig.add(3)
+        self.start()
+        setattr(pad, "STICKS_IDLE", 0.25)
+        self.really()
+        self.rig.axis(3, 5, 1023)
+        self.assertTrue(self.spin(until=lambda: self.stand.held[-1][2] == 1))
+        self.stand.held.clear()
+        self.spin(0.8)
+        gaps = [after[0] - earlier[0] for earlier, after in zip(self.stand.held, self.stand.held[1:])]
+        self.assertGreater(len(gaps), 4)
+        self.assertLess(statistics.median(gaps), 0.15)
+
+    def ahead(self):
+        self.rig.axis(3, 5, 1023)
+        self.rig.axis(3, 1, -32768)
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 1]), self.stand.sticks[-1:])
+
+    def test_a_push_let_go_while_the_hub_is_slow_over_another_button_stops_the_robot_all_the_same(self):
+        self.rig.add(3)
+        self.start()
+        self.really()
+        self.ahead()
+        self.stand.delay = lambda body: 1.0 if body["button"] == "x" else 0.0
+        self.stand.sticks.clear()
+        let_go = threading.Timer(0.1, lambda: (self.rig.axis(3, 1, 0), self.rig.axis(3, 5, 0)))
+        let_go.start()
+        began = time.monotonic()
+        self.rig.key(3, 0x133, 1)
+        self.wait_for("x down")
+        self.assertGreater(time.monotonic() - began, 0.9, "the press held everything else up")
+        let_go.join()
+        late = [push for at, push, _ in self.stand.sticks if at - began > 0.45]
+        self.assertGreater(len(late), 1)
+        self.assertTrue(all(not any(push[:5]) for push in late), self.stand.sticks)
+        self.assertTrue(self.pushes([0, 0, 0, 0, 0, 0]))
+
+    def test_a_push_still_held_after_a_slow_press_goes_on_and_the_trigger_is_never_said_to_be_let_go(self):
+        self.rig.add(3)
+        self.start()
+        self.really()
+        self.ahead()
+        self.stand.delay = lambda body: 0.5 if body["button"] == "x" else 0.0
+        self.stand.sticks.clear()
+        self.rig.key(3, 0x133, 1)
+        self.wait_for("x down")
+        self.assertIn([0, 0, 0, 0, 0, 1], [push for _, push, _ in self.stand.sticks])
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 1], most=0.5), self.stand.sticks[-3:])
+        self.assertEqual({push[5] for _, push, _ in self.stand.sticks}, {1})
+
+    def test_a_drive_that_starts_while_a_press_is_waiting_is_never_told_a_held_trigger_was_let_go(self):
+        self.rig.add(3)
+        self.start()
+        self.rig.axis(3, 5, 1023)
+        self.wait_for("rt down")
+        self.stand.delay = lambda body: 0.8 if body["button"] == "x" else 0.0
+        starts = threading.Timer(0.1, lambda: self.stand.drive(True, real=True))
+        starts.start()
+        self.rig.key(3, 0x133, 1)
+        self.wait_for("x down")
+        self.spin(0.3)
+        self.assertGreater(len(self.stand.held), 3)
+        self.assertEqual({trigger for _, _, trigger in self.stand.held}, {1}, self.stand.held)
+
+    def test_a_controller_that_says_nothing_at_all_for_a_while_moves_nothing_until_it_does(self):
+        self.kept.setdefault("STICKS_STILL", pad.STICKS_STILL)
+        pad.STICKS_STILL = 0.4
+        self.rig.add(3)
+        self.start()
+        self.really()
+        self.ahead()
+        self.assertTrue(self.pushes([0, 0, 0, 0, 0, 1], most=1.0), "its battery may have gone")
+        self.spin(0.3)
+        self.assertEqual(self.stand.sticks[-1][1], [0, 0, 0, 0, 0, 1], "and it's never said to be let go")
+        self.rig.axis(3, 1, -32000)
+        self.assertTrue(self.spin(until=lambda: self.stand.sticks[-1][1][1] > 0.9, most=0.5))
+
+    def test_going_from_one_kind_of_driving_to_the_other_the_buttons_are_the_walls_again(self):
+        self.rig.add(3)
+        self.start()
+        self.really()
+        self.stand.drive(True)
+        self.assertTrue(self.spin(until=lambda: not self.service.sticks.real))
+        self.rig.key(3, 0x134, 1)
+        self.wait_for("y down")
+        self.assertTrue(self.service.sticks.on)
 
     def test_when_it_ends_the_next_push_is_a_press_again_and_nothing_more_is_sent(self):
         self.rig.add(3)

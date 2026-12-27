@@ -103,12 +103,17 @@ CABLE_ACTIONS = ("down", "up", "held", "again", "alive")
 STICK_REST = 0.08
 STICKS_WAIT = 35.0
 STICKS_IDLE = 0.25
+STICKS_HELD = 0.1
+STICKS_AWAY = 0.15
+STICKS_STILL = 3.0
 STICKS_AGAIN = 5.0
 STICKS_SOON = 0.1
 STICKS_MISSES = 5
 STICKS_LATER = 60.0
 STICKS_MS = (10, 1000)
 AT_REST = (0.0,) * 6
+UNSURE = (0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+REAL = {"y": 1, "menu": 2, "lb": 4, "rb": 8, "b": 16}
 DRIVES = ("lt", "rt", "stick-up", "stick-down", "stick-left", "stick-right", "rstick-up", "rstick-down", "rstick-left", "rstick-right")
 
 event_name = re.compile(r"^event[0-9]{1,4}$")
@@ -249,8 +254,9 @@ def candidates(devices):
         base = os.path.join(devices.sys, name, "device")
         keys = bits_of(text_of(os.path.join(base, "capabilities", "key")))
         rel = bits_of(text_of(os.path.join(base, "capabilities", "rel")))
-        if looks_like_pad(keys, rel):
-            found[name] = clean(text_of(os.path.join(base, "name"), 512))
+        said = clean(text_of(os.path.join(base, "name"), 512))
+        if looks_like_pad(keys, rel) and "nunchuk" not in said.lower():
+            found[name] = said
     return found
 
 
@@ -1087,12 +1093,22 @@ def sticks_of(pad):
     return tuple(0.0 if abs(value) < STICK_REST else round(value, 3) for value in raw)
 
 
+def held_on(pad):
+    return sum(REAL.get(name, 0) for name in set(pad.on.values()))
+
+
 class Sticks:
     def __init__(self, hub, clock=time.monotonic):
         self.hub = hub
         self.hub.tries_again = False
         self.clock = clock
         self.on = False
+        self.real = False
+        self.held = {}
+        self.tapped = 0
+        self.taps = threading.Lock()
+        self.felt = {}
+        self.away_at = None
         self.every = 0.025
         self.rev = None
         self.there = False
@@ -1136,17 +1152,56 @@ class Sticks:
     def see(self, pad):
         if not self.on:
             return
+        self.felt[pad.serial] = self.clock()
         self.places[pad.serial] = sticks_of(pad)
+        self.holds(pad)
         self.choose()
+
+    def holds(self, pad):
+        held = held_on(pad)
+        if self.real and held != self.held.get(pad.serial, 0):
+            self.news.set()
+        self.held[pad.serial] = held
+
+    def buttons(self):
+        if not self.real:
+            return 0
+        if self.wants:
+            return sum(REAL.values())
+        down = self.tapped
+        for held in list(self.held.values()):
+            down |= held
+        return down
 
     def look(self, pads):
         if not self.wants:
             return
         self.wants = False
         self.places = {pad.serial: sticks_of(pad) for pad in pads}
+        self.held = {pad.serial: held_on(pad) for pad in pads}
+        self.felt = {pad.serial: self.clock() for pad in pads}
         self.choose()
 
+    def away(self):
+        if self.away_at is None:
+            self.away_at = self.clock()
+
+    def back(self):
+        self.away_at = None
+
+    def stale(self):
+        if not self.real:
+            return False
+        now = self.clock()
+        away = self.away_at
+        return (away is not None and now - away > STICKS_AWAY) or now - self.felt.get(self.hand, now) > STICKS_STILL
+
+    def told(self):
+        latest = self.latest
+        return (AT_REST[:5] + latest[5:] if self.stale() else latest, self.again, self.buttons())
+
     def lose(self, pad):
+        self.held.pop(pad.serial, None)
         if self.places.pop(pad.serial, None) is not None:
             self.choose()
 
@@ -1155,6 +1210,11 @@ class Sticks:
             return False
         if button == "a":
             self.again += 1
+            self.news.set()
+            return True
+        if self.real and button in REAL:
+            with self.taps:
+                self.tapped |= REAL[button]
             self.news.set()
             return True
         return button in DRIVES
@@ -1169,10 +1229,14 @@ class Sticks:
         pace = whole_ms(data.get("every"), STICKS_MS)
         self.every = self.every if pace is None else pace / 1000
         self.rev = data.get("rev") if whole_number(data.get("rev")) else None
-        if data["on"] != self.on:
+        real = data["on"] and data.get("real") is True
+        if data["on"] != self.on or real != self.real:
             self.sent = None
-            self.latest = AT_REST
+            self.latest = UNSURE if real else AT_REST
+            self.held = {}
+            self.tapped = 0
             self.wants = data["on"]
+        self.real = real
         self.on = data["on"]
         return True
 
@@ -1187,14 +1251,19 @@ class Sticks:
         due = self.sent_at + self.every - self.clock()
         if due > 0:
             time.sleep(due)
-        now = (self.latest, self.again)
-        if now == self.sent and self.clock() - self.sent_at < STICKS_IDLE:
-            self.news.wait(max(0.0, self.sent_at + STICKS_IDLE - self.clock()))
-            now = (self.latest, self.again)
+        idle = STICKS_HELD if self.real and any(self.latest) else STICKS_IDLE
+        now = self.told()
+        if now == self.sent and self.clock() - self.sent_at < idle:
+            self.news.wait(max(0.0, self.sent_at + idle - self.clock()))
         self.news.clear()
-        now = (self.latest, self.again)
+        with self.taps:
+            now = self.told()
+            self.tapped = 0
         self.sent_at = self.clock()
-        status, data, _ = self.hub.ask("POST", "/gadgets/sticks", {"s": list(now[0]), "a": now[1]}, token)
+        body = {"s": list(now[0]), "a": now[1]}
+        if self.real:
+            body["b"] = now[2]
+        status, data, _ = self.hub.ask("POST", "/gadgets/sticks", body, token)
         self.sent = now
         return self.heed(status, data)
 
@@ -1350,6 +1419,8 @@ class Service:
         if token is None:
             self.note("no-token")
             return None, False
+        if self.sticks is not None:
+            self.sticks.away()
         status, data, unsure = self.hub.ask("POST", "/gadgets/presses", body, token, wait)
         if status == 200 and data is not None:
             self.note("ok")
@@ -1499,6 +1570,8 @@ class Service:
         wait = 0.0 if busy else max(0.0, self.soonest() - self.clock())
         if most is not None:
             wait = min(wait, most)
+        if self.sticks is not None and self.sticks.away_at is not None:
+            wait = 0.0
         by_fd = {pad.fd: name for name, pad in self.pads.items()}
         watched = list(by_fd) + ([self.wake] if self.wake is not None else [])
         try:
@@ -1532,6 +1605,7 @@ class Service:
             self.lose(name, edges)
             self.scan_at = 0.0
         if self.sticks is not None:
+            self.sticks.back()
             self.sticks.look(self.pads.values())
         self.handle(edges)
         if not edges:
