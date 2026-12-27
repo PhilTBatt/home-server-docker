@@ -544,6 +544,21 @@
   opacity: 0.5;
 }
 
+.rb-line:disabled {
+  opacity: 0.6;
+}
+
+.rb-stick-set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 4px 12px;
+}
+
+.rb-stick-set[hidden] {
+  display: none;
+}
+
 .rb-line-name,
 .rb-pick-name {
   font-size: 0.95rem;

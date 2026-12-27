@@ -14,6 +14,7 @@ import type { Pad, State } from "../store.js";
 import { BrainTab } from "./brain-tab.js";
 import { BuildTab, summaryWords } from "./build-tab.js";
 import { ChallengesTab } from "./challenges-tab.js";
+import { DriveSheet } from "./drive-sheet.js";
 import { EvolveTab } from "./evolve-tab.js";
 import { RealTab } from "./real-tab.js";
 import { Sheet } from "./sheet.js";
@@ -23,7 +24,7 @@ import { TopBar } from "./top-bar.js";
 
 export type TabId = "build" | "brain" | "evolve" | "challenges" | "real";
 export type Doc = { id: string | null; name: string; rev: number };
-export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "starters" } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
+export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "drive" } | { kind: "starters" } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
 export type Watch = { robots: Robot[]; label: string; scene: Scene };
 export type Kept = { id: string | null; name: string; rev: number; robot: Robot };
 
@@ -278,12 +279,12 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
   const print = (robot: Robot, name: string): Promise<string> => sendToPrint(hub, uploadModel, robot, name);
   const onWall = (): void => {
     setMenuOpen(false);
-    void fetch("/api/robots/wall", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" })
-      .then(async (reply) => {
-        const json = (await reply.json().catch(() => null)) as { say?: unknown; error?: unknown } | null;
-        say(typeof json?.say === "string" ? json.say.slice(0, 160) : typeof json?.error === "string" ? json.error.slice(0, 160) : reply.ok ? "It's on the wall." : "The wall didn't take it.");
-      })
-      .catch(() => say("Couldn't reach the hub."));
+    void hub.onWall(null).then((got) => say(got.ok ? got.value : got.words));
+  };
+
+  const onDrive = (): void => {
+    setMenuOpen(false);
+    setSheet({ kind: "drive" });
   };
 
   const shownRobot = watch === null ? state.robot : (watch.robots[0] as Robot);
@@ -294,7 +295,7 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
 
   return (
     <div class="rb-studio">
-      <TopBar name={doc.name} status={status} canUndo={state.past.length > 0 && watch === null} canRedo={state.future.length > 0 && watch === null} menuOpen={menuOpen} onUndo={() => edit(store.undo)} onRedo={() => edit(store.redo)} onName={() => (setMenuOpen(false), setSheet({ kind: "saved" }))} onMenu={setMenuOpen} onNew={() => (setMenuOpen(false), setSheet({ kind: "starters" }))} onWall={onWall} onProject={project === undefined ? undefined : () => (setMenuOpen(false), setSheet({ kind: "project" }))} />
+      <TopBar name={doc.name} status={status} canUndo={state.past.length > 0 && watch === null} canRedo={state.future.length > 0 && watch === null} menuOpen={menuOpen} onUndo={() => edit(store.undo)} onRedo={() => edit(store.redo)} onName={() => (setMenuOpen(false), setSheet({ kind: "saved" }))} onMenu={setMenuOpen} onNew={() => (setMenuOpen(false), setSheet({ kind: "starters" }))} onWall={onWall} onDrive={onDrive} onProject={project === undefined ? undefined : () => (setMenuOpen(false), setSheet({ kind: "project" }))} />
       <nav class="rb-tabs" role="tablist" aria-label="Robotics studio">
         {tabs.map((one) => (
           <button type="button" role="tab" class={`rb-tab${tab === one.id ? " rb-on" : ""}`} aria-selected={tab === one.id ? "true" : "false"} data-tab={one.id} onClick={() => setTab(one.id)}>
@@ -345,6 +346,7 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
             onCode={(source) => change(store.setBrain(state, { kind: "code", source }, "changed the code", "code"))}
             onRunCode={runCode}
             onStopCode={() => (stopPico(), setPlaying(false))}
+            onPad={onDrive}
           />
         ) : null}
         {tab === "evolve" ? <EvolveTab robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words) => (setWatch({ robots, label: words, scene: flat }), setRunKey(runKey + 1), setPlaying(true))} onTake={(robot, words) => (setWatch(null), setPlaying(false), change(store.replace(state, robot, words)), say(`Your robot ${words}. Undo puts it back.`))} onOpenRobot={(id) => void openSaved(id)} say={say} /> : null}
@@ -359,6 +361,7 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
           {project(doc)}
         </Sheet>
       ) : null}
+      {sheet?.kind === "drive" ? <DriveSheet robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onClose={() => setSheet(null)} say={say} /> : null}
       {sheet?.kind === "saved" ? (
         <SavedSheet
           hub={hub}

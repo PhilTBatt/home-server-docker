@@ -118,6 +118,11 @@ test("over HTTP it answers health, takes a run only in the right shape, and refu
   assert.deepEqual((await ask("POST", "/job", { id: "../etc", base, run: {}, until: 5 }))[0], 400);
   assert.deepEqual((await ask("POST", "/job", { id: "0000000a", base, run: {}, until: 0 }))[0], 400);
   assert.deepEqual((await ask("POST", "/task", { task: { kind: "shell", run: "id" } }))[0], 400);
+  const asking = ask("POST", "/task", { task: { kind: "gait", robot: base, walkers: [true, true] } });
+  while (child.sent.length === 0) await new Promise((resolve) => setTimeout(resolve, 5), child.emit("message", { type: "ready" }));
+  assert.deepEqual([child.sent[0].type, child.sent[0].task.kind], ["task", "gait"]);
+  child.emit("message", { type: "task", id: child.sent[0].id, result: { gait: null } });
+  assert.deepEqual(await asking, [200, { gait: null }]);
   assert.deepEqual((await ask("POST", "/job", "x".repeat(main.limits.bodyBytes + 10)))[0], 400, "a body over 2 MB isn't read");
   const run = evolve.begin(base, { ...evolve.defaults, size: 4 });
   assert.deepEqual(await ask("POST", "/job", { id: "0000000a", base, run, until: 3 }), [202, { started: true }]);
@@ -163,6 +168,14 @@ test("the worker runs a real run to its last generation, answers a replay with f
   handle({ type: "quit" });
   await second;
   assert.deepEqual(stale.map((one) => [one.type, one.why]), [["done", "the run didn't fit its robot"], ["ready", undefined]]);
+});
+
+test("the worker works out how a robot with legs turns, for the legs that walk, and refuses a list that isn't one for each motor", () => {
+  const crawler = { ...starters[2].robot, brain: { kind: "pattern", hz: 1.5, waves: [{ amp: 0.9, phase: 0, mid: 0 }, { amp: 0.9, phase: 0, mid: 0 }] } };
+  const { gait } = /** @type {any} */ (work.doTask({ kind: "gait", robot: crawler, walkers: [true, true] }));
+  assert.deepEqual(Object.keys(gait).sort(), ["ahead", "back", "left", "right"]);
+  for (const walkers of [undefined, "yes", [true], [true, 1], [true, true, true]]) assert.deepEqual(work.doTask({ kind: "gait", robot: crawler, walkers }), { error: "say which motors walk, one for each" }, String(walkers));
+  assert.deepEqual(work.doTask({ kind: "gait", robot: { v: 9 }, walkers: [] }), { error: "a robot needs exactly v, parts, joints and brain" });
 });
 
 test("the container is built from its own folder on the API's pinned Node image, runs as node with only its two built files, and the server never loads the physics", () => {

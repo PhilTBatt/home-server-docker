@@ -1,0 +1,98 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.rw-page {
+  color: #f6f4f0;
+  font-family: "Chakra Petch", "Arial Narrow", sans-serif;
+  font-weight: 700;
+}
+
+.rw-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rw-labels {
+  position: absolute;
+  inset: 0;
+}
+
+.rw-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  color: #b3bbcb;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #090a12;
+}
+
+.rw-best {
+  color: #5ce8a4;
+}
+
+.rw-head,
+.rw-end {
+  position: absolute;
+  top: 122px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rw-head {
+  left: 480px;
+}
+
+.rw-end {
+  right: 66px;
+  text-align: right;
+}
+
+.rw-title,
+.rw-figure {
+  font-size: 34px;
+  line-height: 1.05;
+}
+
+.rw-figure {
+  color: #5ce8a4;
+  font-variant-numeric: tabular-nums;
+}
+
+.rw-under,
+.rw-note {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #b3bbcb;
+}
+
+.rw-say {
+  position: absolute;
+  left: 480px;
+  right: 66px;
+  bottom: 122px;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: #ffc857;
+  text-shadow: 0 1px 6px #090a12;
+}
+
+.rw-say[hidden] {
+  display: none;
+}

@@ -281,3 +281,23 @@ test("two fills laid on each other are one fill of the same colour, over any gro
     });
   }
 });
+
+test("a drawing that keeps something of its own outside the picture is told the moment another takes its place or the wall goes blank, and not while it stays up", () => {
+  const { stage, clock } = staged();
+  /** @type {string[]} */
+  const told = [];
+  const mine = drawing({ left: () => void told.push("left") });
+  stage.show(scene({ look: mine }));
+  clock.pass(500);
+  stage.show(scene({ look: mine, tab: "outside", body: full.home.tabs[1].body }));
+  clock.pass(500);
+  assert.deepEqual(told, []);
+  stage.show(scene({ key: "other", look: drawing({}) }));
+  assert.deepEqual(told, ["left"], "at once, not when the change is over");
+  stage.show(scene({ look: mine }));
+  stage.show(scene({ look: mine, body: { ...full.home.tabs[0].body, state: "empty", draw: null } }));
+  assert.deepEqual(told, ["left", "left"], "the same page with nothing to draw: guests are here, or a run has only just begun");
+  stage.show(scene({ look: mine }));
+  stage.blank();
+  assert.deepEqual(told, ["left", "left", "left"]);
+});

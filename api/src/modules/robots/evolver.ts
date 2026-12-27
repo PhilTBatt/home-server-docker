@@ -6,7 +6,7 @@ export const evolverWaitMs = 8_000;
 export const taskWaitMs = 70_000;
 
 export type JobState = { id: string; until: number; gen: number | null; done: string | null; paused: boolean; rss: number; ms: number; run: Run | null };
-export type EvolverTask = { kind: "replay"; robot: Robot; goal: string; every: number } | { kind: "attempt"; robot: Robot; challenge: string };
+export type EvolverTask = { kind: "replay"; robot: Robot; goal: string; every: number } | { kind: "attempt"; robot: Robot; challenge: string } | { kind: "gait"; robot: Robot; walkers: boolean[] };
 export type Evolver = {
   state(after: number): Promise<{ job: JobState | null } | null>;
   begin(id: string, base: Robot, run: Run, until: number): Promise<"started" | "busy" | "down">;

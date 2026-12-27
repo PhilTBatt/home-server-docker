@@ -16,6 +16,7 @@ export type BrainProps = {
   onCode: (source: string) => void;
   onRunCode: () => void;
   onStopCode: () => void;
+  onPad: () => void;
 };
 
 export function BrainTab(props: BrainProps) {
@@ -32,6 +33,12 @@ export function BrainTab(props: BrainProps) {
     <div class="rb-tray rb-tray-tall" aria-label="Brain">
       {names.length === 0 ? <Note>It has no motors yet, so there's nothing for a brain to move. Add a leg, an arm or a wheel in Build.</Note> : null}
       <Choice label="Who drives" value={props.drive === "hand" ? "hand" : "brain"} options={[{ id: "brain", name: "Its brain" }, { id: "hand", name: "By hand" }]} onPick={props.onDrive} />
+      <div class="rb-row">
+        <button type="button" class="rb-pill" onClick={props.onPad}>
+          Drive it on the TV
+        </button>
+        <span class="rb-facts">With your game controller</span>
+      </div>
       {props.drive === "hand" ? (
         <Panel title="Drive it by hand">
           {names.map((name, at) => (

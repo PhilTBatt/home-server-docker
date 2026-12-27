@@ -76,7 +76,9 @@ export function goalOf(id: string): Goal | null {
 
 export type Watch = { frames?: Frames; seconds?: number; stop?: () => boolean };
 
-export function evaluate(sim: Sim, drive: Drive, goal: Pick<Goal, "seconds" | "scene" | "score">, watch: Watch = {}): Outcome {
+export type Trial = { run: (most: number) => boolean; outcome: () => Outcome };
+
+export function trialOf(sim: Sim, drive: Drive, goal: Pick<Goal, "seconds" | "scene" | "score">, watch: Watch = {}): Trial {
   const seconds = watch.seconds ?? goal.seconds;
   const steps = Math.round(seconds / sim.dt);
   const commands: number[] = new Array(sim.motors).fill(0);
@@ -89,8 +91,10 @@ export function evaluate(sim: Sim, drive: Drive, goal: Pick<Goal, "seconds" | "s
   let broke = false;
   let done = 0;
   let last = start;
+  let step = 0;
+  let over = steps <= 0;
   const target = goal.scene.target;
-  for (let step = 0; step < steps; step += 1) {
+  const one = (): boolean => {
     const t = step * sim.dt;
     sim.senses(senses);
     drive(t, senses, commands);
@@ -98,7 +102,7 @@ export function evaluate(sim: Sim, drive: Drive, goal: Pick<Goal, "seconds" | "s
     const now = sim.state();
     if (!Number.isFinite(now.x) || !Number.isFinite(now.y) || !Number.isFinite(now.z) || Math.abs(now.x) > 100 || Math.abs(now.y) > 100) {
       broke = true;
-      break;
+      return true;
     }
     last = now;
     done = step + 1;
@@ -114,18 +118,34 @@ export function evaluate(sim: Sim, drive: Drive, goal: Pick<Goal, "seconds" | "s
       sim.pose(watch.frames.data);
       watch.frames.parts = (watch.frames.data.length - at) / 7;
     }
-    if (watch.stop !== undefined && step % 30 === 29 && watch.stop()) break;
-  }
-  const distance = last.x - start.x;
-  const side = last.z - start.z;
-  let reached = 0;
-  if (target !== null) {
-    const whole = Math.hypot(target[0], target[1]) / 1000;
-    reached = Math.max(0, 1 - Math.hypot(target[0] / 1000 - distance, target[1] / 1000 - side) / whole);
-  }
-  const seen: Seen = { distance, side, climbed, upright: done === 0 ? 0 : upright / done, fell, energy: last.energy, stalled: done === 0 ? 0 : last.stalled / done, crossed, reached, seconds: done * sim.dt, broke };
-  const score = broke ? -1 : goal.score(seen);
-  return { ...seen, score: Number.isFinite(score) ? score : -1 };
+    if (watch.stop !== undefined && step % 30 === 29 && watch.stop()) return true;
+    step += 1;
+    return step >= steps;
+  };
+  return {
+    run(most) {
+      for (let count = 0; count < most && !over; count += 1) over = one();
+      return over;
+    },
+    outcome() {
+      const distance = last.x - start.x;
+      const side = last.z - start.z;
+      let reached = 0;
+      if (target !== null) {
+        const whole = Math.hypot(target[0], target[1]) / 1000;
+        reached = Math.max(0, 1 - Math.hypot(target[0] / 1000 - distance, target[1] / 1000 - side) / whole);
+      }
+      const seen: Seen = { distance, side, climbed, upright: done === 0 ? 0 : upright / done, fell, energy: last.energy, stalled: done === 0 ? 0 : last.stalled / done, crossed, reached, seconds: done * sim.dt, broke };
+      const score = broke ? -1 : goal.score(seen);
+      return { ...seen, score: Number.isFinite(score) ? score : -1 };
+    },
+  };
+}
+
+export function evaluate(sim: Sim, drive: Drive, goal: Pick<Goal, "seconds" | "scene" | "score">, watch: Watch = {}): Outcome {
+  const trial = trialOf(sim, drive, goal, watch);
+  trial.run(Infinity);
+  return trial.outcome();
 }
 
 export function rounded(outcome: Outcome): Outcome {

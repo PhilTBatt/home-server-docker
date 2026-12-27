@@ -1,11 +1,12 @@
 import { driveOf } from "./robots/brain.js";
 import { attempt, challengeOf } from "./robots/challenges.js";
 import { fits, generation, readRun, type Run } from "./robots/evolve.js";
-import { evaluate, goalOf, type Frames } from "./robots/goals.js";
-import { readRobot, type Robot } from "./robots/model.js";
+import { findGait } from "./robots/gait.js";
+import { evaluate, flat, goalOf, type Frames } from "./robots/goals.js";
+import { motorJoints, readRobot, type Robot } from "./robots/model.js";
 import { createSim, ready } from "./physics/world.js";
 
-export type Task = { kind: "replay"; robot: unknown; goal: unknown; every: unknown } | { kind: "attempt"; robot: unknown; challenge: unknown };
+export type Task = { kind: "replay"; robot: unknown; goal: unknown; every: unknown } | { kind: "attempt"; robot: unknown; challenge: unknown } | { kind: "gait"; robot: unknown; walkers: unknown };
 export type ToWorker = { type: "job"; base: unknown; run: unknown; until: unknown } | { type: "task"; id: number; task: Task } | { type: "quit" };
 export type FromWorker = { type: "ready" } | { type: "gen"; run: Run; rss: number; ms: number } | { type: "done"; why: string } | { type: "task"; id: number; result: unknown };
 
@@ -19,6 +20,11 @@ export function doTask(task: Task): unknown {
     const challenge = typeof task.challenge === "string" ? challengeOf(task.challenge) : null;
     if (challenge === null) return { error: "there's no such challenge" };
     return { result: attempt((scene) => createSim(robot, scene), driveOf(robot), robot, challenge) };
+  }
+  if (task.kind === "gait") {
+    const walkers = task.walkers;
+    if (!Array.isArray(walkers) || walkers.length !== motorJoints(robot).length || !walkers.every((one) => typeof one === "boolean")) return { error: "say which motors walk, one for each" };
+    return { gait: findGait(() => createSim(robot, flat), robot, walkers) };
   }
   const goal = typeof task.goal === "string" ? (goalOf(task.goal) ?? challengeOf(task.goal)) : null;
   if (goal === null) return { error: "there's no such goal" };

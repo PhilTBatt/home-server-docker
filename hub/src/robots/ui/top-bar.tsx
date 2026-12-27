@@ -3,7 +3,7 @@ import { stepsToApp, useBack } from "../../studio/back.js";
 import { BackIcon, DownIcon, MoreIcon, RedoIcon, UndoIcon } from "../../studio/icons.js";
 import { useMenu } from "../../studio/menu.js";
 
-export type TopBarProps = { name: string; status: SaveStatus; canUndo: boolean; canRedo: boolean; menuOpen: boolean; onUndo: () => void; onRedo: () => void; onName: () => void; onMenu: (open: boolean) => void; onNew: () => void; onWall: () => void; onProject?: () => void };
+export type TopBarProps = { name: string; status: SaveStatus; canUndo: boolean; canRedo: boolean; menuOpen: boolean; onUndo: () => void; onRedo: () => void; onName: () => void; onMenu: (open: boolean) => void; onNew: () => void; onWall: () => void; onDrive: () => void; onProject?: () => void };
 
 function goBack(event: MouseEvent): void {
   const steps = stepsToApp(history.state);
@@ -46,8 +46,11 @@ export function TopBar(props: TopBarProps) {
             <button type="button" class="rb-menu-item" role="menuitem" onClick={props.onNew}>
               New robot
             </button>
+            <button type="button" class="rb-menu-item" role="menuitem" onClick={props.onDrive}>
+              Drive it on the TV
+            </button>
             <button type="button" class="rb-menu-item" role="menuitem" onClick={props.onWall}>
-              On the wall
+              Watch runs on the TV
             </button>
             {props.onProject === undefined ? null : (
               <button type="button" class="rb-menu-item" role="menuitem" onClick={props.onProject}>

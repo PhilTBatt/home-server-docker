@@ -326,6 +326,14 @@ export function EvolveTab(props: EvolveProps) {
               ) : null}
             </div>
           ) : null}
+          {!line.local && line.tree.length > 0 ? (
+            <div class="rb-row">
+              <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.onWall(line.id), props.say)}>
+                Watch it on the TV
+              </button>
+              <span class="rb-facts">{line.state === "running" ? "Each new best walks as it's found" : "Its bests, first to last"}</span>
+            </div>
+          ) : null}
           {!line.local ? (
             <div class="rb-row rb-wrap">
               {line.state !== "running" && line.gen < runLimits.generations ? (

@@ -48,7 +48,8 @@ export const robotsLocked = { error: "The hub's locked down, so robots and their
 export const noMotors = { error: "That robot has no motors, so there's nothing to evolve" };
 export const codeBrain = { error: "That robot's brain is its own code, which evolution can't change: pick a pattern or a net" };
 
-export type RobotRouteOptions = { store: RobotStore; runs: RunStore; runner: Runner; evolver: Evolver; guest: () => boolean; locked: () => boolean; now?: () => Date; wall?: RobotWall; openWall?: (by: "jarvis" | "wand") => Exclude<WallOpened, "off"> };
+export type RobotRouteOptions = { store: RobotStore; runs: RunStore; runner: Runner; evolver: Evolver; guest: () => boolean; locked: () => boolean; now?: () => Date; wall?: RobotWall; openWall?: (by: "jarvis" | "wand", forMs?: number) => Exclude<WallOpened, "off">; gone?: (id: string) => Promise<void>; showing?: () => void };
+export const showMs = 600_000;
 export const grownTooFar = { error: "That robot's body was stretched past what the studio can hold, so it can't be kept or entered. Pick an earlier one" };
 export const wallShape = { error: "Send { run, generation }: run is a run's id or null for the one going or the newest, and generation is a whole number up to 9999 or null for the whole tree" };
 
@@ -348,7 +349,8 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if ((run !== null && (typeof run !== "string" || !runIdPattern.test(run))) || (generation !== null && whole(generation, 0, 9999) === null)) return reply.code(400).send(wallShape);
     if (run !== null && (await runOf(run)) === null) return reply.code(404).send(noSuchRun);
     options.wall?.show({ run, generation: generation as number | null });
-    const opened: WallOpened = options.wall === undefined ? "off" : (options.openWall?.(request.caller === "jarvis" ? "jarvis" : "wand") ?? "off");
+    options.showing?.();
+    const opened: WallOpened = options.wall === undefined ? "off" : (options.openWall?.(request.caller === "jarvis" ? "jarvis" : "wand", showMs) ?? "off");
     return reply.send({ shown: opened !== "off", wall: opened, say: wallSays[opened] });
   });
 
@@ -503,6 +505,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     }
     if (!gone) return reply.code(404).send(noSuchRobot);
     app.log.info({ robots: { step: "remove", id: request.params.id } }, "changed a saved robot");
+    await options.gone?.(request.params.id).catch(() => undefined);
     return reply.send(await store.list());
   });
 };

@@ -111,9 +111,11 @@ export function createLookFeed(ask, now, heard) {
 
   /** @type {string | null} */
   let openId = null;
+  /** @type {string | undefined} */
+  let openKey;
 
   return {
-    /** @param {{ id: string | null, tab: string | null, home: boolean }} want */
+    /** @param {{ id: string | null, tab: string | null, home: boolean, key?: string }} want */
     follow(want) {
       const at = now();
       if (want.home && !home.asking && at - home.askedAt >= (home.none || (home.value !== null && at - home.gotAt < homeEveryMs * 2) ? homeEveryMs : askAgainIn(home.misses))) void askHome();
@@ -133,6 +135,8 @@ export function createLookFeed(ask, now, heard) {
         kept.set(openId, open);
         if (kept.size > mostKeptPages) kept.delete([...kept.keys()][0]);
       }
+      if (want.key !== undefined && openKey !== undefined && want.key !== openKey) open.askedAt = -Infinity;
+      openKey = want.key;
       if (open.asking) return;
       const missing = want.tab !== null && open.page !== null && open.tab !== want.tab && open.thin.has(want.tab);
       const every = open.failedAt !== null ? askAgainIn(open.misses) : (quickPages[want.id] ?? pageEveryMs);

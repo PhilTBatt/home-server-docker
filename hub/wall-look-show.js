@@ -198,7 +198,7 @@ export function createLookShow(parts) {
         setShown(false);
         return;
       }
-      feed.follow({ id: at.moment === "page" ? (at.open?.id ?? null) : null, tab: at.moment === "page" && at.open !== null ? (mine !== null && mine.key === at.open.key ? mine.tab : at.open.tab) : null, home: true });
+      feed.follow({ id: at.moment === "page" ? (at.open?.id ?? null) : null, tab: at.moment === "page" && at.open !== null ? (mine !== null && mine.key === at.open.key ? mine.tab : at.open.tab) : null, home: true, key: at.open?.key });
       wakeViews();
       if (fontsAskedAt === Infinity) {
         fontsAskedAt = parts.now();

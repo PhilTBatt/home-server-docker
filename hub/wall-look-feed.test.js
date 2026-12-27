@@ -293,3 +293,21 @@ test("a page that's open backs off the same way, and any answer at all, even a r
   await run(20);
   assert.deepEqual(gaps().slice(from - 1), [5, 5, 5, 5]);
 });
+
+test("a page opened again while it's up is read again at once, since it can hold something else now, and only then", async () => {
+  const { asked, answers, feed, settle } = fed();
+  answers["/api/wall/look/robots"] = { status: 200, body: page("robots", { robots: "A run" }) };
+  const want = { id: "robots", tab: null, home: false };
+  feed.follow({ ...want, key: "robots 1" });
+  await settle();
+  feed.follow({ ...want, key: "robots 1" });
+  await settle();
+  const once = asked.length;
+  answers["/api/wall/look/robots"] = { status: 200, body: page("robots", { robots: "Driving" }) };
+  feed.follow({ ...want, key: "robots 2" });
+  await settle();
+  assert.deepEqual([asked.length, feed.page("robots")?.page.tabs[0].body?.big], [once + 1, "Driving"]);
+  feed.follow({ ...want, key: "robots 2" });
+  await settle();
+  assert.equal(asked.length, once + 1);
+});

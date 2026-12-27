@@ -8,6 +8,7 @@ import re
 import secrets
 import select
 import signal
+import socket
 import stat
 import struct
 import sys
@@ -98,6 +99,17 @@ MOST_DOWN = 8192
 MOST_PORTS = 4
 MOST_COUNT = 2 ** 53
 CABLE_ACTIONS = ("down", "up", "held", "again", "alive")
+
+STICK_REST = 0.08
+STICKS_WAIT = 35.0
+STICKS_IDLE = 0.25
+STICKS_AGAIN = 5.0
+STICKS_SOON = 0.1
+STICKS_MISSES = 5
+STICKS_LATER = 60.0
+STICKS_MS = (10, 1000)
+AT_REST = (0.0,) * 6
+DRIVES = ("lt", "rt", "stick-up", "stick-down", "stick-left", "stick-right", "rstick-up", "rstick-down", "rstick-left", "rstick-right")
 
 event_name = re.compile(r"^event[0-9]{1,4}$")
 hub_address = re.compile(r"^http://(localhost|127\.0\.0\.1)(:([0-9]{1,5}))?$")
@@ -574,6 +586,8 @@ class Pad:
 
 
 class Hub:
+    tries_again = True
+
     def __init__(self, address, token_path):
         match = hub_address.match(address)
         if not match:
@@ -635,7 +649,7 @@ class Hub:
             except (OSError, http.client.HTTPException, AttributeError) as error:
                 self.drop()
                 stale = isinstance(error, (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError, http.client.CannotSendRequest, AttributeError))
-                if attempt == 0 and reused and stale:
+                if attempt == 0 and reused and stale and self.tries_again:
                     continue
                 return None, None, sent
         return None, None, sent
@@ -1047,8 +1061,179 @@ class Teller:
         self.hub.drop()
 
 
+def pushed(pad, source):
+    for part in pad.parts:
+        if isinstance(part, Stick) and part.source == source:
+            out = []
+            for code, _, _ in part.axes:
+                value, low, high = pad.axes[code]
+                half = (high - low) / 2
+                place = (value - (low + high) / 2) / half if half > 0 else 0.0
+                out.append(max(-1.0, min(1.0, place)))
+            return out
+    return [0.0, 0.0]
+
+
+def squeezed(pad, name):
+    for part in pad.parts:
+        if isinstance(part, Trigger) and part.name == name:
+            return 0.0 if part.wait else max(0.0, min(1.0, part.place(pad)))
+    return 1.0 if name in pad.on.values() else 0.0
+
+
+def sticks_of(pad):
+    left, right = pushed(pad, "left"), pushed(pad, "right")
+    raw = (left[0], -left[1], right[0], -right[1], squeezed(pad, "lt"), squeezed(pad, "rt"))
+    return tuple(0.0 if abs(value) < STICK_REST else round(value, 3) for value in raw)
+
+
+class Sticks:
+    def __init__(self, hub, clock=time.monotonic):
+        self.hub = hub
+        self.hub.tries_again = False
+        self.clock = clock
+        self.on = False
+        self.every = 0.025
+        self.rev = None
+        self.there = False
+        self.places = {}
+        self.hand = None
+        self.latest = AT_REST
+        self.wants = False
+        self.misses = 0
+        self.again = 0
+        self.sent = None
+        self.sent_at = 0.0
+        self.news = threading.Event()
+        self.stopping = False
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def plugged(self, there):
+        if there == self.there:
+            return
+        self.there = there
+        self.news.set()
+        if not there:
+            self.cut()
+
+    def cut(self):
+        link = self.hub.link
+        sock = None if link is None else link.sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def choose(self):
+        if not any(self.places.get(self.hand, AT_REST)):
+            self.hand = next((serial for serial, place in self.places.items() if any(place)), self.hand)
+        seen = self.places.get(self.hand, AT_REST)
+        if seen != self.latest:
+            self.latest = seen
+            self.news.set()
+
+    def see(self, pad):
+        if not self.on:
+            return
+        self.places[pad.serial] = sticks_of(pad)
+        self.choose()
+
+    def look(self, pads):
+        if not self.wants:
+            return
+        self.wants = False
+        self.places = {pad.serial: sticks_of(pad) for pad in pads}
+        self.choose()
+
+    def lose(self, pad):
+        if self.places.pop(pad.serial, None) is not None:
+            self.choose()
+
+    def takes(self, button, action):
+        if not self.on or action != "down":
+            return False
+        if button == "a":
+            self.again += 1
+            self.news.set()
+            return True
+        return button in DRIVES
+
+    def heed(self, status, data):
+        if status != 200 or data is None or not isinstance(data.get("on"), bool):
+            self.misses = STICKS_MISSES if status in (401, 403, 404) else self.misses + 1
+            if self.misses >= STICKS_MISSES:
+                self.on = False
+            return False
+        self.misses = 0
+        pace = whole_ms(data.get("every"), STICKS_MS)
+        self.every = self.every if pace is None else pace / 1000
+        self.rev = data.get("rev") if whole_number(data.get("rev")) else None
+        if data["on"] != self.on:
+            self.sent = None
+            self.latest = AT_REST
+            self.wants = data["on"]
+        self.on = data["on"]
+        return True
+
+    def listen(self, token, wait=None):
+        path = "/gadgets/sticks" if self.rev is None else "/gadgets/sticks?after=%d" % self.rev
+        status, data, _ = self.hub.ask("GET", path, None, token, STICKS_WAIT if wait is None else wait)
+        if status == 401 and not wrong_door(status, data):
+            self.hub.refused = (token, time.monotonic() + STICKS_LATER)
+        return self.heed(status, data)
+
+    def tell(self, token):
+        due = self.sent_at + self.every - self.clock()
+        if due > 0:
+            time.sleep(due)
+        now = (self.latest, self.again)
+        if now == self.sent and self.clock() - self.sent_at < STICKS_IDLE:
+            self.news.wait(max(0.0, self.sent_at + STICKS_IDLE - self.clock()))
+            now = (self.latest, self.again)
+        self.news.clear()
+        now = (self.latest, self.again)
+        self.sent_at = self.clock()
+        status, data, _ = self.hub.ask("POST", "/gadgets/sticks", {"s": list(now[0]), "a": now[1]}, token)
+        self.sent = now
+        return self.heed(status, data)
+
+    def step(self):
+        token = self.hub.token()
+        if not self.there or token is None or shut_out(self.hub, token):
+            self.on = False
+            self.rev = None
+            self.misses = 0
+            self.news.wait(STICKS_AGAIN)
+            self.news.clear()
+            return
+        if not (self.tell(token) if self.on else self.listen(token)):
+            self.rev = None
+            if self.there and not self.stopping:
+                time.sleep(STICKS_SOON) if self.misses < STICKS_MISSES else self.news.wait(STICKS_AGAIN)
+                self.news.clear()
+
+    def run(self):
+        while not self.stopping:
+            try:
+                self.step()
+            except Exception:
+                self.on = False
+                self.hub.drop()
+                time.sleep(STICKS_AGAIN)
+
+    def stop(self):
+        self.stopping = True
+        self.there = False
+        self.on = False
+        self.news.set()
+        self.cut()
+        self.thread.join(STOP_WAIT)
+
+
 class Service:
     teller = None
+    sticks = None
 
     def __init__(self, devices, hub, clock=time.monotonic, say=None):
         self.devices = devices
@@ -1120,6 +1305,8 @@ class Service:
     def tell_pads(self):
         if self.teller is not None and not self.stopping:
             self.teller.now(self.pads.values())
+        if self.sticks is not None and not self.stopping:
+            self.sticks.plugged(bool(self.pads))
 
     def told_apart(self, label):
         taken = {pad.label for pad in self.pads.values()}
@@ -1135,6 +1322,8 @@ class Service:
         if pad is None:
             return
         pad.let_go(self.clock(), edges)
+        if self.sticks is not None:
+            self.sticks.lose(pad)
         try:
             os.close(pad.fd)
         except OSError:
@@ -1199,6 +1388,8 @@ class Service:
         ago = self.clock() - at
         if action == "down":
             if key in self.presses:
+                return
+            if self.sticks is not None and self.sticks.takes(button, action):
                 return
             press = Press(at)
             self.presses[key] = press
@@ -1335,9 +1526,13 @@ class Service:
                 gone.append(name)
                 continue
             edges.extend(self.pads[name].feed(data, self.clock))
+            if self.sticks is not None:
+                self.sticks.see(self.pads[name])
         for name in gone:
             self.lose(name, edges)
             self.scan_at = 0.0
+        if self.sticks is not None:
+            self.sticks.look(self.pads.values())
         self.handle(edges)
         if not edges:
             self.tick(self.clock(), 1)
@@ -1353,6 +1548,8 @@ class Service:
         self.hub.drop()
         if self.teller is not None and self.teller.thread.is_alive():
             self.teller.stop()
+        if self.sticks is not None and self.sticks.thread.is_alive():
+            self.sticks.stop()
 
     def run(self, cable=None):
         reader, writer = os.pipe()
@@ -1360,6 +1557,8 @@ class Service:
         os.set_blocking(writer, False)
         if self.teller is not None:
             self.teller.thread.start()
+        if self.sticks is not None:
+            self.sticks.thread.start()
         self.wake = reader
         signal.set_wakeup_fd(writer, warn_on_full_buffer=False)
 
@@ -1449,6 +1648,7 @@ def run():
         return 2
     service = Service(the_devices(), hub)
     service.teller = Teller(the_hub())
+    service.sticks = Sticks(the_hub())
     print("Waiting for game controllers.", flush=True)
     service.run(Cable(the_devices(), the_hub()))
     return 0

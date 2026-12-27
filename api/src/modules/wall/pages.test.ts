@@ -12,7 +12,7 @@ test("the main pages come first, in Phil's order, then the ones off the list tha
   assert.deepEqual(wallPages.filter((page) => page.listed !== false).map((page) => page.id), mainPages);
   assert.deepEqual(pageIds, [...mainPages, ...offTheList]);
   for (const page of mainPages) assert.ok(tabsOf(page).length > 0, page);
-  for (const tab of wallTabs) assert.ok(mainPages.includes(tab.page), tab.id);
+  for (const tab of wallTabs) assert.ok(mainPages.includes(tab.page) || tab.page === "robots", tab.id);
   for (const { id, page } of retiredPages) assert.ok(!pageIds.includes(id) && (page === null || mainPages.includes(page)), id);
   for (const id of ["home", "phone"]) assert.ok(!pageIds.includes(id), `${id} isn't a page`);
 });

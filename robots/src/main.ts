@@ -217,7 +217,7 @@ export function handler(evolver: Evolver) {
     if (route === "POST /job/pause" || route === "POST /job/resume") return reply(200, { changed: evolver.pause(route === "POST /job/pause") });
     if (route === "POST /task") {
       const task = sent.task;
-      if (!isObject(task) || (task.kind !== "replay" && task.kind !== "attempt")) return reply(400, { error: "send { task }" });
+      if (!isObject(task) || (task.kind !== "replay" && task.kind !== "attempt" && task.kind !== "gait")) return reply(400, { error: "send { task }" });
       return reply(200, await evolver.task(task as unknown as Task));
     }
     return reply(404, { error: "no such thing" });

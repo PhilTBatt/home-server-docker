@@ -6,7 +6,7 @@ Everything in it is a simulation, and says so. The motors are held to real hobby
 
 ## Where it is
 - **Phone**: More, then Robotics studio under Your things. `robots.html?from=app&open=<id>` opens one saved robot (an id it doesn't know opens the studio as usual).
-- **Wall**: "show me the robots" opens Robot evolution, the family tree of a run growing a generation at a time. The studio's ⋯ menu has On the wall.
+- **Wall**: "show me the robots" opens Robot evolution, with a run's robots learning to walk and its family tree a tab away. The studio's ⋯ menu has Watch runs on the TV and Drive it on the TV. Both are under "On the TV" below.
 - **Jarvis and Claude Code**: `get_robot`, `get_robot_run`, `start_robot_run`, `stop_robot_run`, and for Jarvis `show_robot_run`.
 
 ## A robot
@@ -53,14 +53,36 @@ The For real tab is honest about the gap. What the simulator leaves out: gear ba
 
 The wiring can't yet open in the Circuit studio, because that studio has no servo part. It's a pin table here until it does.
 
+## On the TV
+### Watching them learn to walk
+Robot evolution's first tab walks the best robot each time a better one was found, first to last, with its generation and how far it got. The one before it walks beside it, faint, and a flag stands where each earlier best stopped. While a run's going it stays near the newest, and a better one walks as soon as it's found. **Watch it on the TV**, on a line in Evolve, plays back an old run. "Show me the family tree" is the other tab.
+- **It does what it did in the run.** The wall is sent each robot's own brain and body and works its walk out again in the same physics engine. Then it checks the distance, how long it stayed up, how far it turned and any fall against what the run kept, and says "not quite what it did in the run" if they differ. Checked here in Chrome 159 and Chrome 119 on 55 robots from two runs: all the same.
+- At most 12 are shown (fewer for big nets): the first, the last and the ones that got better by most.
+
+### Driving one
+**Drive it on the TV** is in the studio's ⋯ menu and on Brain. The robot stands on the wall, and your game controller drives it.
+- **Wheels**: the left stick mixes forward and turning.
+- **Legs**: the stick sets how strongly its own brain's beat runs. Turning isn't simply one side weakened, because that turned only some robots: the evolver tries the robot at different strides first (56 to 160 of them, three seconds each, 3 to 8 seconds of waiting here) and keeps the ones that go ahead, back, left and right best. The wall says "Working out how it steers" while it does, and the robot can already be driven by its plain beat. If the evolver can't answer (it's down, or a run's waiting while Jarvis talks) it's asked again every ten seconds.
+- **Everything else** is on the right stick and the triggers, and stays where you push it.
+- **What moves what** on that page changes any of it, a motor at a time, or turns one the other way round. It's kept with the robot (`robots-controls.json`), works while you're driving, and Put them back undoes it.
+- **A** puts it back where it started. **B or Y** leaves. The other buttons keep their usual jobs. It ends by itself after three minutes with nothing pressed.
+- It says why when a robot can't be driven: no motors, legs whose brain has no beat yet, a brain that's your own code, or nothing put on a stick. With no controller connected it says so and joins in when one is.
+- The controller's service on the server has to be a version from this patch or later. README's "A game controller, straight to the server" has the two lines, and the phone and the wall both say so until it is.
+- A controller joined to the browser that's showing the wall drives too: its sticks, triggers and A, but not B or Y, so leave with your phone. Unless that browser's logged in as you, the hub can't tell it's moving, so the drive ends after three minutes all the same.
+- With two controllers on the server, whichever one's pushed drives.
+- **How fast**: 22 ms in the middle and 37 ms at the 95th percentile from the push to the robot drawn moving, at 60 pictures a second, in Chrome on a computer with no graphics chip. With its processor slowed four times: 124 and 159 ms at 17 a second for wheels, 206 and 375 ms at 10 a second for legs. Nearly all of that is the browser waiting for graphics the processor was doing, so the TV will differ and only it can say. If it can't keep up it drops shadows and sharpness before speed.
+
+### How it's put together
+The physics can't run in the wall's own page, so the wall holds `robots-wall.html` in a frame that can reach nothing (the decision record "Robots move on the wall in a frame of their own"). `hub/robots-frame.js` is the wall's side of it, `hub/src/robots-wall.ts` the frame's, `hub/src/robots/wall/` its drawing (three.js, as the Design studio uses) and its walks. `hub/src/robots/steer.ts` turns sticks into motors and `gait.ts` finds the strides.
+
 ## Jarvis and Claude Code
 - `get_robot`: the robot open in the studio, from the hub's own count of it.
 - `get_robot_run`: the runs, one run's family line, and with a generation or `best`, that robot's own numbers and why it fell or didn't. "Why did that one fall over?" is answered from those numbers only.
 - `start_robot_run` and `stop_robot_run`: each after a yes (`JARVIS_HUB_ACTIONS` for Jarvis, `MCP_ACTIONS` and the ask list for Claude Code).
-- `show_robot_run` (Jarvis): puts a run on the wall, up to a generation if one's named. It changes nothing.
+- `show_robot_run` (Jarvis): puts a run on the wall, up to a generation if one's named, or with "let me drive my robot" the open robot, ready to drive. It changes nothing.
 
 ## What's kept, and guests
-Saved robots and tries are in `api/data/robots.json` (30 robots, the top 10 tries a challenge) and runs in `api/data/robots-runs/` (24). Forget on "What the hub knows about me" stops any run and empties both. In guest mode and in a lockdown, Jarvis and Claude Code are refused every read and every start, and the wall page shows nothing. Your own phone, logged in, still works, except that On the wall is refused too.
+Saved robots and tries are in `api/data/robots.json` (30 robots, the top 10 tries a challenge), what you changed on each one's sticks in `api/data/robots-controls.json`, and runs in `api/data/robots-runs/` (24). Where a stick is, is never kept or logged. Forget on "What the hub knows about me" stops any run and any drive and empties all three. In guest mode and in a lockdown, Jarvis and Claude Code are refused every read and every start, the wall page shows nothing and a drive ends. Your own phone, logged in, still works, except that nothing can be put on the TV.
 
 ## Known gaps
 Found by the review on 24 Dec and left for a later round:
@@ -71,9 +93,10 @@ Found by the review on 24 Dec and left for a later round:
 - Edits made offline show as saved after a reload until the next change.
 - Two tilt or two distance sensors share the same pins in the wiring and the MicroPython, and a fourth touch switch is given a pin a Pico doesn't have.
 - The phone reads a run's summary less strictly than it reads a robot.
+- A drive uses the robot as it was when you pressed the button. Start it again after changing it.
 
 ## Not built yet
 - A stop of its own in the show-off tour.
 - The wiring as a Circuit studio starter (needs a servo part there).
 - A robot on the wall's workbench.
-- Robots walking on the wall: the wall page draws the family tree, not the robots.
+- Racing on the TV, a second controller, and a robot learning from how you drive it.

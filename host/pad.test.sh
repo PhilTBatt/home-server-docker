@@ -169,7 +169,16 @@ fi
 check "the service's code never names the hub's own token setting but to say it's missing or refused" "" "$(grep -n 'API_TOKEN' "$here/pad.py" | grep -v 'print(')"
 check "and reads no settings file" "" "$(grep -n -E '\.env[^i]|\.env$' "$here/pad.py" | grep -v 'print(')"
 check "the only settings it takes from its surroundings are its own three" "HOME_HUB_PAD_HUB HOME_HUB_PAD_ROOT HOME_HUB_PAD_TOKEN" "$(grep -o 'environ.get("[A-Z_]*"' "$here/pad.py" | sed -E 's/.*"([A-Z_]*)"/\1/' | sort -u | tr '\n' ' ' | sed 's/ $//')"
-check "standard library only" "" "$(sed -n -E 's/^(import|from) ([a-z_.]+).*/\2/p' "$here/pad.py" | grep -v -x -E 'fcntl|http\.client|json|os|re|secrets|select|signal|stat|struct|sys|termios|threading|time')"
+drive="$here/../api/src/modules/robots/drive.ts"
+if [ -r "$drive" ]; then
+  wait_ms=$(sed -n -E 's/^STICKS_WAIT = ([0-9]+)\.([0-9])$/\1\200/p' "$here/pad.py")
+  asked_ms=$(sed -n -E 's/^export const askWaitMs = ([0-9_]+);$/\1/p' "$drive" | tr -d _)
+  check "a question about driving is waited for longer than the hub ever holds it" yes "$([ -n "$asked_ms" ] && [ "$wait_ms" -gt $((asked_ms + 5000)) ] && echo yes || echo no)"
+  idle_ms=$(sed -n -E 's/^STICKS_IDLE = 0\.([0-9]{2})$/\10/p' "$here/pad.py")
+  heard_ms=$(sed -n -E 's/^export const heardMs = ([0-9_]+);$/\1/p' "$drive" | tr -d _)
+  check "and sticks at rest are still sent at least five times before the hub thinks the controller has gone" yes "$([ -n "$heard_ms" ] && [ $((idle_ms * 5)) -lt "$heard_ms" ] && echo yes || echo no)"
+fi
+check "standard library only" "" "$(sed -n -E 's/^(import|from) ([a-z_.]+).*/\2/p' "$here/pad.py" | grep -v -x -E 'fcntl|http\.client|json|os|re|secrets|select|signal|socket|stat|struct|sys|termios|threading|time')"
 check "no comments in either Python file" "" "$(grep -n -E '^[[:space:]]*#' "$here/pad.py" "$here/pad.test.py" | grep -v ':1:#!/usr/bin/python3$')"
 
 mkdir -p "$work/repo/host" "$work/repo/api" "$work/bin"

@@ -1,4 +1,5 @@
 // @ts-check
+import { robotsFrame, whenItChanges } from "./robots-frame.js";
 import { lookTheme } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
@@ -13,6 +14,11 @@ export const growSeconds = 14;
 export const holdSeconds = 6;
 export const mostNodes = 240;
 export const mostLanes = 12;
+export const mostWalks = 12;
+export const mostParts = 40;
+export const familyTab = "familytree";
+export const loadingWords = "Getting them ready";
+export const cantWords = "This screen can’t draw them moving";
 const full = Math.PI * 2;
 /** @type {WeakMap<object, number>} */
 const firstSeen = new WeakMap();
@@ -56,16 +62,55 @@ function rails(pen, lanes, a) {
   for (let at = 0; at < lanes; at++) pen.line([[left, top + at * lane + lane * 0.88], [right, top + at * lane + lane * 0.88]], "slab", 2, a * 0.5, { flat: true });
 }
 
+/** @param {unknown} value @returns {value is Record<string, any>} */
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** @param {unknown} robot @returns {boolean} */
+const isRobot = (robot) => isObject(robot) && robot.v === 1 && Array.isArray(robot.parts) && robot.parts.length >= 1 && robot.parts.length <= mostParts && Array.isArray(robot.joints) && isObject(robot.brain);
+
+/** @param {Record<string, any>} draw @returns {boolean} */
+export function moves(draw) {
+  return draw.look === "walk" || draw.look === "drive";
+}
+
+/** @param {Record<string, any>} draw @returns {boolean} */
+function movesFit(draw) {
+  if (draw.look === "drive") return typeof draw.key === "string" && /^[0-9a-f]{8}$/.test(draw.key) && isRobot(draw.robot) && isObject(draw.controls) && (draw.gait === null || isObject(draw.gait));
+  if (typeof draw.run !== "string" || typeof draw.going !== "boolean" || !whole(draw.gens) || !whole(draw.from) || !isRobot(draw.base) || !isObject(draw.settings)) return false;
+  if (!Array.isArray(draw.walks) || draw.walks.length < 1 || draw.walks.length > mostWalks || draw.from >= draw.walks.length) return false;
+  return draw.walks.every((one) => isObject(one) && typeof one.id === "string" && whole(one.gen) && whole(one.until) && Array.isArray(one.brain) && Array.isArray(one.body) && typeof one.said === "string" && one.said.length <= 40 && typeof one.fell === "string" && one.fell.length <= 40 && isObject(one.out));
+}
+
+/** @param {Pen} pen @param {LookFrame} f */
+function paintMoving(pen, f) {
+  const draw = /** @type {Record<string, any>} */ (f.draw);
+  const frame = robotsFrame();
+  whenItChanges(pen.again);
+  const state = frame?.show(draw, f.a) ?? "loading";
+  if (state === "ready") return;
+  const tree = f.draws[familyTab];
+  if (state === "cant" && tree !== undefined && tree !== null && look.fits(familyTab, tree)) {
+    look.paint(pen, { ...f, draw: tree, still: true });
+    pen.text(cantWords, left, bottom + 24, 28, lookTheme.soft, f.a, "left", 600);
+    return;
+  }
+  pen.text(state === "cant" ? cantWords : loadingWords, (left + right) / 2, (top + bottom) / 2, 34, lookTheme.soft, f.a, "center", 600);
+}
+
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
   cont: 0,
   fits(_tab, draw) {
+    if (moves(draw)) return movesFit(draw);
     if (draw.look !== "family" || !whole(draw.gens) || draw.gens < 1 || draw.gens > 9999 || !whole(draw.upto) || draw.upto > draw.gens || !whole(draw.lanes) || draw.lanes < 1 || draw.lanes > mostLanes) return false;
     if (!Array.isArray(draw.nodes) || draw.nodes.length < 1 || draw.nodes.length > mostNodes || !Array.isArray(draw.scores) || draw.scores.length > 80) return false;
     if (!draw.scores.every((/** @type {unknown} */ one) => Array.isArray(one) && one.length === 2 && whole(one[0]) && typeof one[1] === "string" && one[1].length <= 24)) return false;
     return draw.nodes.every((/** @type {unknown} */ node, /** @type {number} */ index) => Array.isArray(node) && node.length === 5 && whole(node[0]) && node[0] <= draw.gens && whole(node[1]) && node[1] < draw.lanes && Number.isInteger(node[2]) && node[2] >= -1 && node[2] < index && typeof node[3] === "number" && node[3] >= 0 && node[3] <= 1 && (node[4] === 0 || node[4] === 1));
   },
+  left: () => robotsFrame()?.left(),
   paint(pen, f) {
+    if (f.draw !== null && moves(f.draw)) return paintMoving(pen, f);
+    if (f.a >= 1) robotsFrame()?.left();
     const draw = /** @type {Family} */ (/** @type {unknown} */ (f.draw));
     const a = f.a;
     const grown = grownTo(draw, sinceSeen(draw, f.t), f.still);
@@ -97,5 +142,5 @@ export const look = {
   bare(pen, f) {
     rails(pen, 3, f.a);
   },
-  rests: (f) => f.still || f.draw?.upto === 0,
+  rests: (f) => f.still || f.draw?.upto === 0 || (f.draw !== null && moves(f.draw)),
 };

@@ -60,7 +60,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "canvas", title: "From Claude", say: [], listed: false },
   { id: "claudepage", title: "A page from Claude", say: [], listed: false },
   { id: "overnight", title: "While you slept", say: ["while i slept", "show me while i slept", "show me what happened while i slept"], listed: false },
-  { id: "robots", title: "Robot evolution", say: ["show me the robots", "show me my robots", "show me the robot family tree", "show me the evolution"], listed: false },
+  { id: "robots", title: "Robot evolution", say: ["show me the robots", "show me my robots", "show me the evolution"], listed: false },
 ];
 
 export type FolderSection = { name: string; say: readonly string[]; ids: readonly string[] };

@@ -196,6 +196,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: The filament box, door board and window board are gadgets now: add one on your phone, run one set-up file, and updates come over Wi-Fi. One you set up by hand keeps working, and can be added again with its name and readings.
 - 2026-12-24: If the Wi-Fi's down, take the controller off its battery box and put its lead in the server. It works down the cable, menu and all, and its screen says so. Back on the battery box it's on Wi-Fi again.
 - 2026-12-24: On your phone's Gadgets page each game controller has its own card now: whether it's connected, its own drawing that lights up, and its own buttons. A new one shows up when you plug it in, starting from what you had.
+- 2026-12-24: There's a Robotics studio on your phone, in the Workshop. Build a robot from parts, drop it under gravity and breed it to walk. Ask me to evolve your robot to go far, or why that one fell over.
+- 2026-12-25: You can drive a robot from the Robotics studio on the TV with your game controller: Drive it on the TV in its menu, or tell me to let you drive your robot.
+- 2026-12-25: Say show me the robots, and a run's robots walk across the TV, the best of each generation in turn, with how far each got. The family tree is one tab away.
 
 ## Already told
 
@@ -283,4 +286,3 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-14: bash host/jarvis-logs.sh gathers my hearing settings, the wake report, ears's log and a summary of my answers log into one file for a chat with Claude, without your words unless you add --words, and prints how to download it. With MCP_HEARING=on in api/.env, Claude Code can read the numbers-only part itself.
 - 2026-12-15 JARVIS_EARS: When I ask before doing something, you can say yes, go ahead, out loud instead of typing it. It only counts in your voice, so I need voice ID on in ears.
 - 2026-12-15: The phone app's rebuilt. The bar is Home, Media, Wall and More, with me in the middle, and Home is live tiles: your next train, reminders, the weather, the bins and more. Tap one for its page. The old Server tab is More, the wand and trackpad are under Wall, and tapping a notification opens the page it's about. It counts which parts you open, never what's on them, so you can ask me what you actually use. The Deck, Dogs, Football and Party cards are gone.
-- 2026-12-24: There's a Robotics studio on your phone (More, then Robotics studio): build a robot from parts, drop it under gravity with motors no stronger than real servos, and breed it to walk. Long runs go to the server and wait while I'm talking. Ask me to evolve your robot to go far, to show you generation 40, or why that one fell over, and say show me the robots for its family tree on the wall. I ask before I start or stop a run.

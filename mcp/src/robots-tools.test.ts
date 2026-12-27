@@ -113,6 +113,8 @@ test("start_robot_run posts only a robot, a goal and how many generations; stop_
   api.calls.length = 0;
   await callTool("show_robot_run");
   await callTool("show_robot_run", { run: "0000000a", generation: 40 });
-  assert.deepEqual(api.calls, ['POST /robots/wall {"run":null,"generation":null,"by":"jarvis"}', 'POST /robots/wall {"run":"0000000a","generation":40,"by":"jarvis"}']);
-  for (const bad of [{ run: "x" }, { generation: -1 }, { generation: 10000 }, { page: "robots" }]) assert.ok(refused(await callTool("show_robot_run", bad)), JSON.stringify(bad));
+  await callTool("show_robot_run", { drive: true });
+  await callTool("show_robot_run", { drive: false });
+  assert.deepEqual(api.calls, ['POST /robots/wall {"run":null,"generation":null,"by":"jarvis"}', 'POST /robots/wall {"run":"0000000a","generation":40,"by":"jarvis"}', 'POST /robots/drive {"robot":"open"}', 'POST /robots/wall {"run":null,"generation":null,"by":"jarvis"}'], "driving is only ever the robot open in the studio");
+  for (const bad of [{ run: "x" }, { generation: -1 }, { generation: 10000 }, { page: "robots" }, { drive: "yes" }, { drive: true, robot: "0000000a" }]) assert.ok(refused(await callTool("show_robot_run", bad)), JSON.stringify(bad));
 });

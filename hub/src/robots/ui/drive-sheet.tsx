@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { DriveNow, Hub, Reply } from "../api.js";
+import { cantDrive, choicesFor, controlNames, controlsFor, type Control, type Controls } from "../controls.js";
+import { motorJoints, type Robot } from "../model.js";
+import { Choice, Note, Panel } from "./bits.js";
+import { Sheet } from "./sheet.js";
+
+export const drivePollMs = 2000;
+export const waitSaved = "It saves a moment after your last change, and then this button works.";
+export const drivenWords = "The left stick drives and steers a robot with wheels or legs. A puts it back where it started. B or Y leaves, and it ends by itself after three minutes with nothing pressed. While it's going, the controller's other buttons keep their usual jobs.";
+
+export const turnable = (control: Control): boolean => control.to !== "none" && control.to !== "walk";
+
+export function controlWords(control: Control): string {
+  return control.flip && turnable(control) ? `${controlNames[control.to]}, the other way round` : controlNames[control.to];
+}
+
+export function nowWords(now: DriveNow | null, robotId: string | null): string | null {
+  if (now === null || now.driving === null) return null;
+  return `${now.driving.robot === robotId ? "It's" : `${now.driving.name} is`} on the TV now. ${now.padSay}`;
+}
+
+export type DriveProps = { robot: Robot; robotId: string | null; dirty: boolean; hub: Hub; onClose: () => void; say: (words: string) => void };
+
+export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DriveProps) {
+  const [kept, setKept] = useState<Controls | null>(null);
+  const [now, setNow] = useState<DriveNow | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [told, setTold] = useState<{ words: string; bad: boolean } | null>(null);
+  const live = useRef(true);
+  const controls = controlsFor(robot, kept);
+  const joints = motorJoints(robot);
+  const cant = cantDrive(robot, controls);
+  const going = now !== null && now.driving !== null;
+  const mine = going && now.driving?.robot === robotId;
+
+  const tell = (words: string, bad: boolean): void => {
+    setTold({ words, bad });
+    say(words);
+  };
+  const look = async (): Promise<void> => {
+    const got = await hub.driveNow();
+    if (live.current && got.ok) setNow(got.value);
+  };
+  useEffect(() => {
+    void look();
+    if (robotId !== null) void hub.controls(robotId).then((got) => (live.current && got.ok ? setKept(got.value.controls) : undefined));
+    const timer = window.setInterval(() => (document.hidden ? undefined : void look()), drivePollMs);
+    return () => {
+      live.current = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const act = async <T,>(work: () => Promise<Reply<T>>, then: (value: T) => void): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    const got = await work();
+    if (!live.current) return;
+    setBusy(false);
+    if (got.ok) then(got.value);
+    else tell(got.words, true);
+  };
+  const start = (): Promise<void> => act(() => hub.driveOn(robotId as string), (next) => (setNow(next), tell(next.say, next.driving === null)));
+  const stop = (): Promise<void> => act(() => hub.driveStop(), (next) => (setNow(next), tell("Stopped. The controller's buttons do their usual jobs again.", false)));
+  const put = (next: Controls | null): void => {
+    const before = kept;
+    setKept(next);
+    void hub.setControls(robotId as string, next).then((got) => {
+      if (!live.current) return;
+      if (got.ok) return setKept(got.value.controls);
+      setKept(before);
+      tell(got.words, true);
+    });
+  };
+  const change = (id: string, to: Partial<Control>): void => put({ ...controls, [id]: { ...(controls[id] as Control), ...to } });
+  const nowSaid = nowWords(now, robotId);
+
+  return (
+    <Sheet title="Drive it on the TV" onClose={onClose} full>
+      <Panel title="On the TV">
+        {cant !== null ? <Note tone="warn">{cant}</Note> : null}
+        {cant === null && (robotId === null || dirty) ? <Note>{waitSaved}</Note> : null}
+        <div class="rb-row rb-wrap">
+          <button type="button" class={`rb-pill${mine ? "" : " rb-main"}`} disabled={cant !== null || robotId === null || dirty || busy} onClick={() => void start()}>
+            {mine ? "Start it again" : going ? "Drive this one instead" : "Drive it on the TV"}
+          </button>
+          {going ? (
+            <button type="button" class="rb-pill" disabled={busy} onClick={() => void stop()}>
+              Stop driving
+            </button>
+          ) : null}
+        </div>
+        {told !== null && (told.bad || !going) ? <Note tone={told.bad ? "warn" : "plain"}>{told.words}</Note> : null}
+        {nowSaid !== null ? <Note>{nowSaid}</Note> : now !== null && cant === null ? <Note>{now.padSay}</Note> : null}
+        <Note>{drivenWords}</Note>
+      </Panel>
+      {joints.length > 0 ? (
+        <Panel title="What moves what">
+          <Note>{robotId === null ? "You can change these once it's saved." : "Tap a motor to change what moves it. A change works straight away, even while you're driving."}</Note>
+          <div class="rb-lines">
+            {joints.map((joint) => {
+              const control = controls[joint.id] as Control;
+              const on = picked === joint.id && robotId !== null;
+              return (
+                <div>
+                  <button type="button" class={`rb-line${on ? " rb-on" : ""}`} aria-expanded={on ? "true" : "false"} disabled={robotId === null} data-motor={joint.id} onClick={() => setPicked(on ? null : joint.id)}>
+                    <span class="rb-line-name">{joint.id}</span>
+                    <span class="rb-facts">{controlWords(control)}</span>
+                  </button>
+                  {on ? (
+                    <div class="rb-stick-set">
+                      <Choice label={`What moves ${joint.id}`} value={control.to} options={choicesFor(joint).map((id) => ({ id, name: controlNames[id] }))} onPick={(to) => change(joint.id, { to })} />
+                      {turnable(control) ? (
+                        <label class="rb-tick">
+                          <input type="checkbox" checked={control.flip} onChange={(event) => change(joint.id, { flip: (event.target as HTMLInputElement).checked })} />
+                          <span>The other way round</span>
+                        </label>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          {kept !== null ? (
+            <div class="rb-row">
+              <button type="button" class="rb-pill" onClick={() => put(null)}>
+                Put them back
+              </button>
+            </div>
+          ) : null}
+        </Panel>
+      ) : null}
+    </Sheet>
+  );
+}

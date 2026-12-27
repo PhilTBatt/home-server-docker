@@ -1,3 +1,4 @@
+import { readControls, type Controls } from "./controls.js";
 import type { Branch, Settings, TreeNode } from "./evolve.js";
 import type { Frames, Outcome } from "./goals.js";
 import { readRobot, type Robot } from "./model.js";
@@ -15,6 +16,7 @@ export type Runs = { runs: RunSummary[]; going: string | null; paused: boolean; 
 export type TryRow = { id: string; challenge: string; who: "you" | "evolver"; name: string; score: number; facts: string; at: string };
 export type Board = { id: string; name: string; rules: string[]; unit: string; better: "more" | "less"; mark: number | null; board: TryRow[] };
 export type Tried = { scored: false; why: string; facts: string } | { scored: true; score: number; facts: string; place: number; board: TryRow[] };
+export type DriveNow = { driving: { robot: string; name: string } | null; padSay: string };
 export type Replay = { robot: Robot; frames: Frames; outcome: Outcome };
 
 const idPattern = /^[0-9a-f]{8}$/;
@@ -149,6 +151,32 @@ export function readTried(value: unknown): Tried | null {
   return { scored: true, score: value.score, facts: clean(value.facts, 200) ?? "", place: typeof value.place === "number" ? value.place : -1, board: rows };
 }
 
+export function readDriveNow(value: unknown): DriveNow | null {
+  if (!isObject(value)) return null;
+  const padSay = clean(value.padSay, 300);
+  if (padSay === null) return null;
+  if (value.driving === null) return { driving: null, padSay };
+  if (!isObject(value.driving) || typeof value.driving.robot !== "string" || !idPattern.test(value.driving.robot)) return null;
+  return { driving: { robot: value.driving.robot, name: clean(value.driving.name, 40) ?? "" }, padSay };
+}
+
+export function readDriveOn(value: unknown): (DriveNow & { say: string }) | null {
+  const now = readDriveNow(value);
+  const say = isObject(value) ? clean(value.say, 400) : null;
+  return now === null || say === null ? null : { ...now, say };
+}
+
+export function readKeptControls(value: unknown): { controls: Controls | null } | null {
+  if (!isObject(value)) return null;
+  if (value.controls === null) return { controls: null };
+  const controls = readControls(value.controls);
+  return controls === null ? null : { controls };
+}
+
+export function readSaid(value: unknown): string | null {
+  return isObject(value) ? clean(value.say, 200) : null;
+}
+
 function errorOf(json: unknown): string {
   const words = isObject(json) ? clean(json.error, 200) : null;
   return words === null || words === "" ? "the hub said no" : words;
@@ -203,6 +231,12 @@ export function createHub(ask: Ask = askHub) {
     keep: (id: string, node: string, name: string) => asked(ask, "POST", `/api/robots/runs/${id}/keep`, { node, name }, readDone),
     rename: (id: string, name: string) => asked(ask, "PUT", `/api/robots/runs/${id}`, { name }, run),
     removeRun: (id: string) => asked(ask, "DELETE", `/api/robots/runs/${id}`, undefined, (json) => (isObject(json) ? true : null)),
+    onWall: (run: string | null) => asked(ask, "POST", "/api/robots/wall", run === null ? {} : { run }, readSaid),
+    driveNow: () => asked(ask, "GET", "/api/robots/drive", undefined, readDriveNow),
+    driveOn: (robot: string) => asked(ask, "POST", "/api/robots/drive", { robot }, readDriveOn),
+    driveStop: () => asked(ask, "POST", "/api/robots/drive/stop", {}, readDriveNow),
+    controls: (id: string) => asked(ask, "GET", `/api/robots/${id}/controls`, undefined, readKeptControls),
+    setControls: (id: string, controls: Controls | null) => asked(ask, "PUT", `/api/robots/${id}/controls`, { controls }, readKeptControls),
     boards: () => asked(ask, "GET", "/api/robots/challenges", undefined, readBoards),
     attempt: (challenge: string, from: { saved: string } | { run: string; node: string }) => asked(ask, "POST", `/api/robots/challenges/${challenge}/tries`, from, readTried),
     tried: (id: string) => asked(ask, "GET", `/api/robots/challenges/tries/${id}`, undefined, (json) => (isObject(json) ? readCurrent({ rev: 1, name: json.name, robot: json.robot }) : null)),

@@ -255,6 +255,7 @@ export function createStage(context, parts, firstStep = 0) {
         owed = true;
         broken.delete(sceneKey(next));
       }
+      if (scene !== null && scene.look?.left !== undefined && (scene.look !== next.look || !canPaint(next))) scene.look.left();
       scene = next;
       if (fresh || (timer === null && frame === 0)) wake();
     },
@@ -277,6 +278,7 @@ export function createStage(context, parts, firstStep = 0) {
     },
     blank() {
       unrest();
+      scene?.look?.left?.();
       scene = null;
       from = null;
       going = false;

@@ -4,11 +4,16 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
-const core = ["model", "parts", "brain", "goals", "evolve", "rng", "shape", "challenges", "strength"];
+const core = ["model", "parts", "brain", "goals", "evolve", "rng", "shape", "challenges", "strength", "gait"];
 const evolver = existsSync(new URL("../robots/src/main.ts", import.meta.url));
 
 test("the API's copies of the robot's rules are the hub's, byte for byte", () => {
   for (const name of core) assert.equal(read(`../api/src/modules/robots/${name}.ts`), read(`./src/robots/${name}.ts`), `${name}.ts: change the hub's and cp it over`);
+});
+
+test("what a stick may do is one file in two places, so the hub, the phone and the wall can't disagree about it", () => {
+  assert.equal(read("../api/src/modules/robots/controls.ts"), read("./src/robots/controls.ts"), "controls.ts: change the hub's and cp it over");
+  for (const [, from] of read("./src/robots/controls.ts").matchAll(/from "([^"]+)"/g)) assert.ok(core.some((one) => from === `./${one}.js`), from);
 });
 
 test("the evolver's copies of the rules and the physics are the hub's, byte for byte", { skip: !evolver }, () => {

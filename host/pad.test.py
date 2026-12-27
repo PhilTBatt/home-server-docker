@@ -221,6 +221,12 @@ class Stand:
         self.cabled = []
         self.door_shut = False
         self.turned_away = []
+        self.driving = {"on": False, "every": 25, "rev": 0}
+        self.sticks_fail = 0
+        self.sticks = []
+        self.wondered = []
+        self.changed = threading.Condition()
+        self.old_hub = False
         self.door_says = {"error": "Plain http from somewhere that isn't the server", "door": "plain"}
         http.server.ThreadingHTTPServer.allow_reuse_address = True
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -241,6 +247,8 @@ class Stand:
             return self.tells(body, got)
         if self.door_shut:
             return 401, self.door_says
+        if path.split("?")[0] == "/gadgets/sticks":
+            return self.stick(method, path, body, got)
         if method == "GET" and path == "/gadgets/mine":
             return 200, {"id": "g1", "name": "Game pad", "kind": "pad", **({"cable": self.cabled} if self.cabled else {})}
         if method == "GET" and path.startswith("/gadgets/mine?for="):
@@ -323,6 +331,30 @@ class Stand:
         self.told.append((got, [(one["from"], one["name"]) for one in pads]))
         time.sleep(self.tell_wait)
         return 200, {"ok": True}
+
+    def drive(self, on):
+        with self.changed:
+            self.driving = dict(self.driving, on=on, rev=self.driving["rev"] + 1)
+            self.changed.notify_all()
+
+    def stick(self, method, path, body, got):
+        if self.old_hub:
+            return 401, {"error": "Unauthorized"}
+        if self.sticks_fail > 0 and method == "POST":
+            self.sticks_fail -= 1
+            return 502, {}
+        if method == "GET":
+            self.wondered.append(path)
+            if path == "/gadgets/sticks?after=%d" % self.driving["rev"]:
+                with self.changed:
+                    self.changed.wait(1.0)
+            return 200, dict(self.driving)
+        fine = isinstance(body, dict) and set(body) == {"s", "a"} and type(body["a"]) is int and isinstance(body["s"], list) and len(body["s"]) == 6
+        if not fine or not all(isinstance(one, (int, float)) and (-1 if at < 4 else 0) <= one <= 1 for at, one in enumerate(body["s"])):
+            self.wrong.append("sticks %r" % (body,))
+            return 400, {}
+        self.sticks.append((got, body["s"], body["a"]))
+        return 200, dict(self.driving)
 
     def seen(self, **want):
         with self.lock:
@@ -1295,6 +1327,190 @@ class HubTrouble(Case):
         self.assertEqual(self.said, ["A game controller is plugged in. 1 now.", "A game controller has gone. 0 now."])
 
 
+class Driving(Case):
+    def start(self, wait=0.05):
+        for name, value in (("STICKS_AGAIN", wait), ("STICKS_IDLE", 0.1), ("STICKS_SOON", 0.02), ("STICKS_LATER", 0.3)):
+            self.kept.setdefault(name, getattr(pad, name))
+            setattr(pad, name, value)
+        super().start()
+        self.service.sticks = pad.Sticks(pad.Hub(self.stand.address, self.rig.token))
+        self.service.sticks.thread.start()
+        self.service.tell_pads()
+        return self.service
+
+    def pushes(self, want, most=2.0):
+        return self.spin(until=lambda: self.stand.sticks and self.stand.sticks[-1][1] == want, most=most)
+
+    def driven(self):
+        self.stand.drive(True)
+        self.assertTrue(self.spin(until=lambda: self.stand.sticks), "nothing was sent though a robot was being driven")
+
+    def test_with_nothing_being_driven_no_stick_is_ever_sent_and_every_press_goes_as_it_did(self):
+        self.rig.add(3)
+        self.start()
+        self.assertTrue(self.spin(until=lambda: self.stand.wondered))
+        self.rig.axis(3, 1, -32768)
+        self.wait_for("stick-up down")
+        self.rig.axis(3, 1, 0)
+        self.rig.key(3, 0x130, 1)
+        self.wait_for("stick-up up", "a down")
+        self.assertEqual(self.stand.sticks, [])
+
+    def test_one_question_is_left_open_until_a_drive_starts_whatever_number_the_hub_is_at(self):
+        self.rig.add(3)
+        self.start()
+        self.assertTrue(self.spin(until=lambda: self.stand.wondered))
+        self.spin(0.7)
+        self.assertLessEqual(len(self.stand.wondered), 3, "the hub had just started: %r" % self.stand.wondered)
+        self.driven()
+        self.stand.drive(False)
+        self.assertTrue(self.spin(until=lambda: not self.service.sticks.on))
+        before = len(self.stand.wondered)
+        self.spin(0.7)
+        self.assertLessEqual(len(self.stand.wondered) - before, 2, "and after a drive: %r" % self.stand.wondered)
+        self.assertEqual(self.stand.wondered[-1], "/gadgets/sticks?after=%d" % self.stand.driving["rev"])
+
+    def test_with_two_controllers_the_one_that_is_pushed_drives_and_one_pulled_out_mid_push_lets_go(self):
+        self.rig.add(3)
+        self.rig.add(4)
+        self.start()
+        self.driven()
+        self.rig.axis(3, 1, -32768)
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 0]), self.stand.sticks[-1:])
+        before = len(self.stand.sticks)
+        for turn in range(10):
+            self.rig.axis(4, 0, 300 + 300 * (turn % 3))
+            self.spin(0.03)
+        self.assertEqual({tuple(sent[1]) for sent in self.stand.sticks[before:]}, {(0, 1, 0, 0, 0, 0)}, "the other one's drift is nothing")
+        self.rig.remove(3)
+        self.assertTrue(self.pushes([0, 0, 0, 0, 0, 0]), self.stand.sticks[-1:])
+        self.rig.axis(4, 1, 32767)
+        self.assertTrue(self.pushes([0, -1, 0, 0, 0, 0]), "and the other one drives now")
+
+    def test_a_stick_already_held_as_a_drive_starts_counts_from_the_start(self):
+        self.rig.add(3)
+        self.start()
+        self.rig.axis(3, 1, -32768)
+        self.wait_for("stick-up down")
+        self.stand.drive(True)
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 0]), self.stand.sticks[-1:])
+
+    def test_one_answer_lost_mid_drive_costs_a_moment_and_not_the_drive(self):
+        self.rig.add(3)
+        self.start(wait=30)
+        self.driven()
+        self.rig.axis(3, 1, -32768)
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 0]))
+        self.stand.sticks_fail = 2
+        self.assertTrue(self.spin(until=lambda: self.stand.sticks_fail == 0))
+        self.stand.sticks.clear()
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 0], most=0.5), "it went straight on")
+        self.assertTrue(self.service.sticks.on)
+
+    def test_while_one_is_being_driven_the_sticks_and_triggers_go_as_how_far_they_are_pushed_and_no_press_of_them_does(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        for code, value, want in ((1, -32768, [0, 1, 0, 0, 0, 0]), (0, 16384, [0.5, 1, 0, 0, 0, 0]), (3, 32767, [0.5, 1, 1, 0, 0, 0]), (4, 32767, [0.5, 1, 1, -1, 0, 0]), (2, 1023, [0.5, 1, 1, -1, 1, 0]), (5, 512, [0.5, 1, 1, -1, 1, 0.5])):
+            self.rig.axis(3, code, value)
+            self.assertTrue(self.spin(until=lambda: self.stand.sticks and all(abs(one - other) < 0.002 for one, other in zip(self.stand.sticks[-1][1], want)), most=2.0), "%r, the hub got %r" % (want, self.stand.sticks[-1:]))
+        self.rig.key(3, 0x130, 1)
+        self.rig.key(3, 0x130, 0)
+        self.assertTrue(self.spin(until=lambda: self.stand.sticks[-1][2] == 1), "A is counted, not pressed")
+        self.rig.key(3, 0x131, 1)
+        self.rig.axis(3, 16, 1)
+        self.wait_for("b down", "dpad-right down")
+        self.assertEqual({one.split()[0] for one in self.stand.acts()}, {"b", "dpad-right"})
+
+    def test_a_stick_that_drifts_reads_as_let_go(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        self.rig.axis(3, 0, 2400)
+        self.rig.axis(3, 1, -32768)
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 0]), self.stand.sticks[-1:])
+
+    def test_they_are_sent_at_the_hubs_pace_while_they_move_and_slowly_while_they_do_not(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        self.spin(0.3)
+        before = len(self.stand.sticks)
+        self.spin(0.5)
+        self.assertLessEqual(len(self.stand.sticks) - before, 8, "at rest it only says it's still there")
+        before = len(self.stand.sticks)
+        for step in range(60):
+            self.rig.axis(3, 0, 5000 + step * 400)
+            self.spin(0.005)
+        gaps = [after[0] - earlier[0] for earlier, after in zip(self.stand.sticks[before:], self.stand.sticks[before + 1:])]
+        self.assertGreater(len(gaps), 5)
+        self.assertGreater(min(gaps), 0.015, "never faster than the pace")
+
+    def test_when_it_ends_the_next_push_is_a_press_again_and_nothing_more_is_sent(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        self.stand.drive(False)
+        self.assertTrue(self.spin(until=lambda: not self.service.sticks.on))
+        self.spin(0.1)
+        count = len(self.stand.sticks)
+        self.rig.axis(3, 1, -32768)
+        self.wait_for("stick-up down")
+        self.spin(0.2)
+        self.assertEqual(len(self.stand.sticks), count)
+
+    def test_a_push_reaches_the_hub_within_a_pace_or_two(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        self.spin(0.2)
+        took = []
+        for turn in range(12):
+            want = 32767 if turn % 2 == 0 else 0
+            wrote = time.monotonic()
+            self.rig.axis(3, 0, want)
+            self.assertTrue(self.pushes([1 if want else 0, 0, 0, 0, 0, 0]))
+            took.append(self.stand.sticks[-1][0] - wrote)
+            self.spin(0.03)
+        self.assertLess(statistics.median(took), 0.06)
+
+    def test_with_no_controller_nothing_is_asked_and_one_unplugged_lets_go_of_the_question_at_once(self):
+        self.start()
+        self.spin(0.3)
+        self.assertEqual(self.stand.wondered, [])
+        self.rig.add(3)
+        self.assertTrue(self.spin(until=lambda: len(self.stand.wondered) >= 2))
+        self.rig.remove(3)
+        self.assertTrue(self.spin(until=lambda: not self.service.pads))
+        asked = len(self.stand.wondered)
+        self.assertTrue(self.spin(until=lambda: self.service.sticks.hub.link is None, most=0.5), "it hung up")
+        self.spin(0.3)
+        self.assertEqual(len(self.stand.wondered), asked, "and asked nothing more")
+
+    def test_an_older_hub_or_a_refused_token_is_asked_again_only_now_and_then_and_presses_carry_on(self):
+        self.stand.old_hub = True
+        self.rig.add(3)
+        self.start(wait=0.2)
+        self.rig.key(3, 0x130, 1)
+        self.wait_for("a down")
+        self.spin(0.5)
+        self.assertFalse(self.service.sticks.on)
+        self.assertEqual(self.stand.sticks, [])
+        self.stand.old_hub = False
+        self.assertTrue(self.spin(until=lambda: self.stand.wondered), "a hub updated after its pad service is found by itself")
+
+    def test_a_hub_that_dies_while_one_is_being_driven_gives_the_buttons_back(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        port = self.stand.port
+        self.stand.stop()
+        self.assertTrue(self.spin(until=lambda: not self.service.sticks.on))
+        self.stand = Stand(port)
+        self.rig.axis(3, 1, -32768)
+        self.wait_for("stick-up down")
+
+
 class Telling(Case):
     def start(self):
         super().start()
@@ -1440,7 +1656,7 @@ class Running(Case):
         took.sort()
         print("\npad latency over %d presses, bytes written to request received: median %.2f ms, 95th %.2f ms, worst %.2f ms" % (len(took), statistics.median(took), took[int(len(took) * 0.95)], took[-1]), file=sys.stderr)
         self.assertLess(statistics.median(took), 50)
-        self.assertEqual(self.stand.links, 2, "one connection for presses, and one of its own for saying what's plugged in")
+        self.assertEqual(self.stand.links, 3, "one connection for presses, one of its own for saying what's plugged in, and one for whether a robot is being driven")
 
     def test_watch_prints_each_buttons_name_with_the_hub_down_and_nothing_private(self):
         self.stand.stop()

@@ -399,7 +399,7 @@ test("a page that gives its details only while open, and has none because its sw
   const logs: string[] = [];
   const { app } = await pagesApp({ pageDetails: { brain: async () => ({ kind: "brain" }) }, logs });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages" })).json();
-  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => ["daymap", "settings", "calendar", "how", "ask", "train", "server", "security", "music", "dealwatch", "overnight"].includes(id) || (tabsOf(id).length === 0 && !openOnlyPages.includes(id))));
+  assert.deepEqual(listed.pages.map((page: { id: string }) => page.id), pageIds.filter((id) => ["daymap", "settings", "calendar", "how", "ask", "train", "server", "security", "music", "dealwatch", "overnight", "robots"].includes(id) || (tabsOf(id).length === 0 && !openOnlyPages.includes(id))));
   assert.deepEqual(listed.pages.find((page: { id: string }) => page.id === "server").tabs.map((tab: { id: string }) => tab.id), ["server", "health", "code"], "and of its tabs, only the ones with something behind them");
   assert.ok(!JSON.stringify(listed).includes("what's new to watch"), "Jarvis isn't told the media page's words while it's off");
   assert.ok(!JSON.stringify(listed).includes("weather doing"), "nor the weather page's");

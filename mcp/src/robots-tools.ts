@@ -48,12 +48,13 @@ export const stopRobotRunTool = {
 
 export const showRobotRunInput = z.strictObject({
   run: id.optional().describe("A run's id from get_robot_run; left out, the one that's going, or else the newest"),
-  generation: z.int().min(0).max(9999).optional().describe("Stop the replay at this generation (\"show me generation 40\"); left out, the whole tree grows"),
+  generation: z.int().min(0).max(9999).optional().describe("Only the best robot up to this generation (\"show me generation 40\"); left out, each best walks in turn"),
+  drive: z.boolean().optional().describe("true when Phil wants to drive a robot himself: the one open in the studio, never a run"),
 });
 
 export const showRobotRunTool = {
   name: "show_robot_run",
-  description: "Puts a robot evolution run's family tree on the screen in Phil's room, growing a generation at a time, up to the generation given or to the end. It only shows: nothing is started, stopped or changed. Use it when Phil asks to see a run, its family tree or one generation. Refused with guests here and in a lockdown.",
+  description: "Puts a robot evolution run on the screen in Phil's room: the best robot of each generation walks, with its generation and how far it got, and the family tree is the page's other tab (\"show me the family tree\"). It only shows: nothing is started, stopped or changed. Use it when Phil asks to see a run or one generation. With drive true it puts the robot open in the Robotics studio there instead, for Phil to drive with his game controller: read out its say, which tells him whether the controller's connected or why that robot can't be driven. Refused with guests here and in a lockdown.",
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -93,5 +94,5 @@ export function registerRobotActions(server: McpServer, get: ApiGet, post: ApiPo
 }
 
 export function registerRobotWall(server: McpServer, post: ApiPost): void {
-  server.registerTool(showRobotRunTool.name, { description: showRobotRunTool.description, inputSchema: showRobotRunInput }, async ({ run, generation }) => asText(await post("/robots/wall", { run: run ?? null, generation: generation ?? null, by: "jarvis" })));
+  server.registerTool(showRobotRunTool.name, { description: showRobotRunTool.description, inputSchema: showRobotRunInput }, async ({ run, generation, drive }) => asText(drive === true ? await post("/robots/drive", { robot: "open" }) : await post("/robots/wall", { run: run ?? null, generation: generation ?? null, by: "jarvis" })));
 }

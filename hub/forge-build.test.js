@@ -17,8 +17,8 @@ test("manifold-3d is pinned to one exact version from npm, with its licence and 
 });
 
 test("the build copies the engine's two files into dist after the bundle, under names of the studio's own", () => {
-  assert.equal(pkg.scripts.postbuild, copy, "after the bundle, since the build empties dist first: npm runs postbuild after build by itself");
-  assert.equal(pkg.scripts.prewatch, copy, "and before the watch starts, which never ends");
+  assert.ok(pkg.scripts.postbuild.startsWith(`${copy} && `), "after the bundle, since the build empties dist first: npm runs postbuild after build by itself");
+  assert.equal(pkg.scripts.prewatch, pkg.scripts.postbuild, "and before the watch starts, which never ends");
   assert.ok(!pkg.scripts.build.includes("manifold") && !pkg.scripts.watch.includes("manifold"), "the build and watch lines themselves are as they were");
   for (const file of ["manifold.js", "manifold.wasm"]) assert.ok(statSync(new URL(`./node_modules/manifold-3d/${file}`, import.meta.url)).size > 50_000, file);
   assert.ok(statSync(new URL("./node_modules/manifold-3d/manifold.wasm", import.meta.url)).size < 1_500_000, "the engine is well under 1.5 MB");
