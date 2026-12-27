@@ -7347,6 +7347,183 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.pieces-status {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -18px;
+  padding: 10px 18px;
+  background: #0f1828;
+}
+
+.pieces-status:empty {
+  padding: 0 18px;
+}
+
+#pieces-made[hidden],
+#pieces-writing[hidden],
+#pieces-fold[hidden],
+.pieces-field[hidden] {
+  display: none;
+}
+
+#pieces-canvas {
+  height: 260px;
+  margin-bottom: 10px;
+  scroll-margin-top: 76px;
+}
+
+@media (min-height: 700px) {
+  #pieces-made:not(:has(.pieces-editing)) > #pieces-canvas {
+    position: sticky;
+    top: 76px;
+    z-index: 1;
+    box-shadow: 0 0 0 5px #0f1828;
+  }
+
+  .pieces-steps:not(:has(.pieces-editing)) > .pieces-step {
+    scroll-margin-top: 344px;
+  }
+}
+
+.pieces-writing,
+#pieces-fold {
+  margin-top: 14px;
+}
+
+.pieces-writing > .shared-buttons {
+  margin-top: 10px;
+}
+
+#pieces-words {
+  width: calc(100% - 28px);
+}
+
+.pieces-steps,
+.pieces-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pieces-step {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  scroll-margin: 84px 0 48px;
+}
+
+.pieces-picked {
+  border-color: #ffb545;
+}
+
+.pieces-editing {
+  grid-template-columns: 1fr;
+}
+
+.pieces-number {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--line);
+  font-weight: 700;
+}
+
+.pieces-picked .pieces-number {
+  background: #ffb545;
+  color: #1a1204;
+}
+
+.pieces-see {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pieces-done,
+.pieces-how,
+.pieces-size {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pieces-change {
+  min-height: 44px;
+}
+
+.pieces-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pieces-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.pieces-field > select,
+.pieces-field > textarea,
+.pieces-row > input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.pieces-ticks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.pieces-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.pieces-tick > input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.pieces-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pieces-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .filament-swatch {
   width: 22px;
   height: 22px;

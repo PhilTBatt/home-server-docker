@@ -203,3 +203,11 @@ test("the drawing says what a guide's step picks up, and a page that isn't a gui
   assert.equal(await read(none, true), undefined, "a guest whose page is empty isn't told what his guide needs");
   assert.equal(asked.length, 2);
 });
+
+test("a step whose first sentence is longer than the panel is broken between words and carried on under the drawing, never lost", () => {
+  const long = `Turn the lid over ${"and round again ".repeat(14)}until it clicks.`;
+  const { sub, over } = fitted(long);
+  assert.ok(sub.length <= subMost && sub.endsWith("…") && over.startsWith("…"));
+  assert.equal(`${sub.slice(0, -1)} ${over.slice(1)}`, long);
+  assert.deepEqual(fitted("x".repeat(subMost + 20)).over, "", "one word that long is only cut");
+});

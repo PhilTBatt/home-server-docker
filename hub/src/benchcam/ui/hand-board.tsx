@@ -1,9 +1,10 @@
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Circuit } from "../../circuits/model.js";
-import type { HandDrawing, Lit } from "../by-hand.js";
+import { modelOf, type HandDrawing, type Lit } from "../by-hand.js";
 import { drawingFailedWords, drawingGettingWords } from "../page-words.js";
 import type { StepNow } from "../types.js";
+import { PieceDrawing } from "./piece-drawing.js";
 
 type BoardProps = { circuit: Circuit; readOnly?: boolean; label?: string; fitKey?: string; focus?: { names: readonly string[]; key: number; near?: boolean } | null; flash?: { what: "part" | "wire"; id: string; key: number } | null };
 type DiagramProps = { circuit: Circuit; label?: string };
@@ -35,6 +36,8 @@ export function HandBoard({ guide, step, lit, drawing }: { guide: string; step: 
       live = false;
     };
   }, [wanted]);
+  const model = modelOf(guide);
+  if (model !== null) return <PieceDrawing model={model} step={step.step} />;
   if (drawing === null) return null;
   if (made === null) {
     return (

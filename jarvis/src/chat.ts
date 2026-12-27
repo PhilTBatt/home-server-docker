@@ -66,9 +66,10 @@ import { emailAloudWords, emailCantSendSay, emailDoes, emailGoneIn, emailGoneSay
 import { favouriteDoes, favouriteWordIn, type FavouriteWord } from "./favourite-words.js";
 import { printDoes, printWordIn, type PrintWord } from "./print-list.js";
 import { modelDoes, modelWordIn, type ModelWord } from "./model-words.js";
-import { walkDoes, walkStarts, type BuildWalk } from "./build-walk.js";
+import { walkDoes, walkStarts, type BuildWalk, type WalkReply } from "./build-walk.js";
 import { benchFollowsInARow, benchLookingSay, guestBenchNote, withBench, type Bench, type BenchEvent } from "./benchcam.js";
 import { benchDoes, type BenchWord } from "./benchcam-words.js";
+import { pieceDoes, pieceWordIn, type PieceWord } from "./piece-words.js";
 import { printerDoes, printerWordIn, type PrinterWord } from "./printer-words.js";
 import { designDoes, designWordIn, type DesignWord } from "./design-words.js";
 import { officeDoes, officeWordIn, saidDay, type OfficeWord } from "./office-days.js";
@@ -421,6 +422,7 @@ export type ChatDeps = {
   favouritePages?: (word: FavouriteWord, signal: AbortSignal) => Promise<CodeWordReply>;
   printList?: (word: PrintWord, signal: AbortSignal) => Promise<CodeWordReply>;
   modelPage?: (word: ModelWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
+  pieces?: (word: PieceWord, signal: AbortSignal) => Promise<WalkReply | null>;
   buildWalk?: BuildWalk;
   bench?: Bench;
   printer?: (word: PrinterWord, signal: AbortSignal) => Promise<CodeWordReply>;
@@ -2138,12 +2140,29 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       state.turn++;
       await hush(deps, state);
       const [saidBefore, wasOutside] = [state.lastSaid, state.lastSaidOutside];
-      await sayLine(deps, state, benchReply.danger === true ? { ...benchReply, home: false } : benchReply, deps.bench.open() ? "skip" : "own");
+      await sayLine(deps, state, benchReply.danger === true ? { ...benchReply, home: false } : benchReply, benchReply.outside === true ? "outside" : deps.bench.open() ? "skip" : "own");
+      if (benchReply.outside === true) state.outsideComing = true;
       if (benchReply.say === benchLookingSay) [state.lastSaid, state.lastSaidOutside] = [saidBefore, wasOutside];
       state.walkAsk = state.asks;
       state.walkAside = benchWord.kind !== "done";
       if (benchWord.kind === "done") state.stepSpeech = state.speech;
       if (voiced(sent.heard)) openFollow(deps, state);
+      return "go";
+    }
+  }
+  const pieceWord = state.questions === null && deps.pieces !== undefined ? pieceKept(deps, state, pieceWordIn(sent.heard.text)) : null;
+  if (pieceWord !== null && deps.pieces !== undefined) {
+    const pieceReply = await deps.pieces(pieceWord, deps.closing ?? new AbortController().signal);
+    if (pieceReply !== null) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      await sayLine(deps, state, pieceReply, "outside");
+      state.walkAsk = state.asks;
+      state.outsideComing = true;
+      if (pieceReply.key !== undefined) deps.buildWalk?.began?.();
+      deps.bench?.walked(pieceReply);
+      if (deps.bench?.open() === true && voiced(sent.heard)) openFollow(deps, state);
       return "go";
     }
   }
@@ -2154,7 +2173,8 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       counted(sent.heard, state);
       state.turn++;
       await hush(deps, state);
-      await sayLine(deps, state, walkReply);
+      await sayLine(deps, state, walkReply, "outside" in walkReply && walkReply.outside === true ? "outside" : "own");
+      if ("outside" in walkReply && walkReply.outside === true) state.outsideComing = true;
       state.walkAsk = walkWord.kind === "stop" || state.guest || heldForGuest(state) ? null : state.asks;
       state.walkAside = walkWord.kind === "without";
       if (walkWord.kind === "move" || walkStarts(walkWord)) deps.bench?.walked(walkReply);
@@ -2610,6 +2630,10 @@ function buildInHand(deps: ChatDeps, state: ChatState): boolean {
 function benchKept(deps: ChatDeps, state: ChatState, word: BenchWord | null, text: string): BenchWord | null {
   if (word === null || state.dayAsk !== null || (word.kind === "carry on" && (newsWaiting(deps, state) || (deps.fromPhone !== true && moreNewsIn(text) && justAsked(deps, state))))) return null;
   return deps.bench?.open() === true || word.kind === "carry on" || buildInHand(deps, state) ? word : null;
+}
+
+function pieceKept(deps: ChatDeps, state: ChatState, word: PieceWord | null): PieceWord | null {
+  return state.guest || heldForGuest(state) || (word?.kind === "this" && buildInHand(deps, state)) ? null : word;
 }
 
 function counted(heard: Heard, state: ChatState): void {
@@ -3767,6 +3791,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (modelWord !== null) return { does: modelDoes(modelWord) };
   const benchWord = deps.bench === undefined ? null : benchKept(deps, state, deps.bench.wordIn(text), text);
   if (benchWord !== null && deps.bench?.takes(benchWord) === true) return { does: benchDoes(benchWord), asks: true };
+  const pieceWord = deps.pieces === undefined ? null : pieceKept(deps, state, pieceWordIn(text));
+  if (pieceWord !== null) return { does: pieceDoes(pieceWord) };
   const walkWord = deps.buildWalk === undefined ? null : walkKept(deps, state, deps.buildWalk.wordIn(text), text, false);
   if (walkWord !== null && (walkStarts(walkWord) || deps.buildWalk?.known() === true)) return { does: walkDoes(walkWord) };
   const designWord = deps.design === undefined ? null : designWordIn(text);
@@ -3997,7 +4023,8 @@ async function onBench(deps: ChatDeps, state: ChatState, event: BenchEvent): Pro
   deps.interrupt?.();
   await settle(deps, state);
   state.turn++;
-  await sayLine(deps, state, told.urgent ? { say: told.say, home: false } : { say: told.say }, "skip");
+  await sayLine(deps, state, told.urgent ? { say: told.say, home: false } : told.theirs === true ? { say: told.say, home: true } : { say: told.say }, "skip");
+  if (told.theirs === true) state.lastSaidOutside = true;
   const speech = state.speech;
   bench.saying(speech === null ? null : speech.done().then(() => speech.report().stopped));
   state.stepSpeech = told.step && !told.urgent ? speech : null;

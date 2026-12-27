@@ -33,7 +33,7 @@ export type BenchKind = (typeof benchKinds)[number];
 export type BenchLine = { n: number; key: number | null; kind: BenchKind; say: string; brief: string; listen: boolean };
 export type BenchMuted = "yes" | "no" | "unknown";
 export type BenchEvent = { kind: "bench" } | { kind: "bench note"; line: string };
-export type BenchTake = { say: string; urgent: boolean; listen: boolean; step: boolean; off?: true };
+export type BenchTake = { say: string; urgent: boolean; listen: boolean; step: boolean; off?: true; theirs?: true };
 export type BenchSaid = CodeWordReply & { danger?: true; late?: true; closed?: true };
 export type BenchReply = { status: number; fields: Record<string, unknown> };
 export type BenchHub = {
@@ -59,7 +59,7 @@ export type Bench = {
   act(word: BenchWord, how: { waits: boolean }, signal: AbortSignal): Promise<BenchSaid | null>;
   walked(reply: WalkReply): void;
   asked(text: string): void;
-  note(lastSaid: string | null, signal: AbortSignal): Promise<{ line: string; outside: boolean } | null>;
+  note(lastSaid: string | null, signal: AbortSignal): Promise<{ line: string | null; outside: boolean } | null>;
 };
 
 export const benchBackNote = "the bench: the hub is answering again";
@@ -244,6 +244,10 @@ function sayOf(fields: Record<string, unknown>): string | null {
   return say === "" ? null : say;
 }
 
+function theirs(fields: Record<string, unknown>): boolean {
+  return fields.mode === "piece" || (isObject(fields.step) && fields.step.kind === "piece");
+}
+
 export function createBench(deps: BenchDeps): Bench {
   const now = deps.now ?? (() => Date.now());
   const wait = deps.wait ?? pause;
@@ -252,6 +256,7 @@ export function createBench(deps: BenchDeps): Bench {
   let muted: BenchMuted = "unknown";
   let open = false;
   let mode: string | null = null;
+  let whose: "ours" | "theirs" | null = null;
   let turns = 0;
   let nudged = false;
   let told = new AbortController();
@@ -274,7 +279,7 @@ export function createBench(deps: BenchDeps): Bench {
 
   function shutBench(): void {
     open = false;
-    mode = null;
+    mode = whose = null;
     asked = [];
     heard = null;
     telling = null;
@@ -295,7 +300,8 @@ export function createBench(deps: BenchDeps): Bench {
     return takes(word) || (word.kind === "carry on" && (been || deps.walk?.known() === true));
   }
 
-  function walked({ say, key }: WalkReply): void {
+  function walked({ say, key, outside }: WalkReply): void {
+    if (outside === true) whose = "theirs";
     echo = { words: tidy(say, benchLineMost * 2), at: now() };
     if (key === undefined) return;
     said = { key, at: now() };
@@ -338,7 +344,7 @@ export function createBench(deps: BenchDeps): Bench {
     return worthSaying(kept, now());
   }
 
-  function took(lines: readonly BenchLine[]): void {
+  async function took(lines: readonly BenchLine[]): Promise<void> {
     for (const line of lines) {
       if (line.kind === "opened" || line.kind === "closed") {
         turns++;
@@ -353,19 +359,23 @@ export function createBench(deps: BenchDeps): Bench {
       if (line.key !== null) deps.walk?.began?.();
     }
     kept = kept.filter((one, at) => one.line.kind === "danger" || at >= kept.length - benchLinesKept);
+    if (open && (whose === null || lines.some((line) => line.key !== null))) {
+      whose = null;
+      await look(benchNoteMs);
+    }
     nudge();
-    if (open && mode === null) void look();
   }
 
-  async function look(): Promise<number | null> {
+  async function look(ms?: number): Promise<number | null> {
     const before = turns;
-    const seen = await deps.hub.state(deps.signal).catch(() => null);
-    if (seen === null || turns !== before) return seen?.status ?? null;
+    const seen = await deps.hub.state(deps.signal, ms).catch(() => null);
+    if (seen === null || seen.status >= 500) return null;
+    if (turns !== before) return seen.status;
     const was = open;
     open = seen.status === 200 && seen.fields.open === true;
     if (was && !open) shutBench();
     been ||= open;
-    if (open) mode = typeof seen.fields.mode === "string" ? seen.fields.mode : null;
+    if (open) [mode, whose] = [typeof seen.fields.mode === "string" ? seen.fields.mode : null, theirs(seen.fields) ? "theirs" : "ours"];
     return seen.status;
   }
 
@@ -434,7 +444,7 @@ export function createBench(deps: BenchDeps): Bench {
       const since: number = after;
       const fresh = read.lines.filter((line) => line.n > since);
       after = Math.max(after, read.last, ...fresh.map((line) => line.n));
-      if (fresh.length > 0) took(fresh);
+      if (fresh.length > 0) await took(fresh);
       else if (open) await look();
       const left = (deps.shortestLoopMs ?? benchShortestLoopMs) - (now() - started);
       if (left > 0) await rest(left);
@@ -449,6 +459,7 @@ export function createBench(deps: BenchDeps): Bench {
   async function asking(ask: BenchAsk, said: string | null, waits: boolean, signal: AbortSignal): Promise<BenchSaid | null> {
     if (looking && ask !== "point") return { say: benchStillSay };
     looking = ask !== "point";
+    const was = whose;
     const answer = deps.hub.ask(ask, said, signal).then(
       (reply): BenchSaid | null => {
         if (reply.status === 404) return null;
@@ -457,7 +468,7 @@ export function createBench(deps: BenchDeps): Bench {
           return { say: sayOf(reply.fields) ?? benchCameraOffSay };
         }
         const say = reply.status === 200 ? sayOf(reply.fields) : null;
-        return say === null ? { say: failed(benchFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(reply.fields, reply.status)}` } : { say, ...(reply.fields.kind === "danger" ? { danger: true as const } : reply.fields.kind === "closed" ? { closed: true as const } : {}), ...(reply.fields.late === true ? { late: true as const } : {}) };
+        return say === null ? { say: failed(benchFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(reply.fields, reply.status)}` } : { say, ...(reply.fields.kind === "danger" ? { danger: true as const } : reply.fields.kind === "closed" ? { closed: true as const } : (whose ?? was) === "ours" ? {} : { home: true, outside: true as const }), ...(reply.fields.late === true ? { late: true as const } : {}) };
       },
       (error: unknown): BenchSaid => (error instanceof Error && error.name === "TimeoutError" ? { say: benchLateSay } : { say: failed(benchFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` }),
     );
@@ -513,7 +524,7 @@ export function createBench(deps: BenchDeps): Bench {
       const key = urgent ? null : lines.reduce<number | null>((last, line) => (line.key === null || (last !== null && last > line.key) ? last : line.key), null);
       if (key !== null) said = telling = { key, at: now() };
       const say = benchSay(lines);
-      return say === "" ? null : { say, urgent, listen: open && muted === "no" && lines.some((line) => line.listen), step: lines.some((line) => line.kind === "step" || line.kind === "ticked" || line.kind === "opened"), ...(open ? {} : { off: true as const }) };
+      return say === "" ? null : { say, urgent, listen: open && muted === "no" && lines.some((line) => line.listen), step: lines.some((line) => line.kind === "step" || line.kind === "ticked" || line.kind === "opened"), ...(open ? {} : { off: true as const }), ...(urgent || whose === "ours" || !open ? {} : { theirs: true as const }) };
     },
     drop() {
       kept = [];
@@ -570,13 +581,13 @@ export function createBench(deps: BenchDeps): Bench {
     async note(lastSaid, signal) {
       if (!open) return null;
       const seen = await deps.hub.state(signal, benchNoteMs).catch(() => null);
-      if (seen === null || seen.status !== 200) return null;
+      if (seen === null || seen.status !== 200) return whose === "ours" ? null : { line: null, outside: true };
       if (seen.fields.open !== true) {
         shutBench();
         return null;
       }
       const line = benchNote(seen.fields, { asked, lastSaid });
-      return line === null ? null : { line, outside: seen.fields.mode === "piece" || (isObject(seen.fields.step) && seen.fields.step.kind === "piece") };
+      return line === null ? null : { line, outside: theirs(seen.fields) };
     },
   };
 }

@@ -25,7 +25,7 @@ export function loadViewer() {
  * @typedef {{ guest: boolean, models: LibraryModel[], room: { bytes: number, mostBytes: number, models: number, mostModels: number, full: boolean } | null }} LibraryReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {{ ref: string, title: string, source: string }} FoundChoice
- * @typedef {{ found?: () => FoundChoice[], cameFrom?: () => string | null, printListChanged?: () => unknown, modelsChanged?: () => unknown, design?: { on(): boolean, chips(licence: string): string[], open(how: { from?: LibraryModel, reopen?: LibraryModel, button: HTMLElement | null }): unknown } }} Links
+ * @typedef {{ found?: () => FoundChoice[], cameFrom?: () => string | null, printListChanged?: () => unknown, modelsChanged?: () => unknown, pieces?: (model: LibraryModel) => unknown, design?: { on(): boolean, chips(licence: string): string[], open(how: { from?: LibraryModel, reopen?: LibraryModel, button: HTMLElement | null }): unknown } }} Links
  */
 
 /**
@@ -261,6 +261,7 @@ export function openLibraryModel(model, from) {
   );
   which.value = model.ref ?? (model.origin !== "found" && came !== null && choices.some((one) => one.ref === came) ? came : "");
   sheets?.open(/** @type {HTMLDialogElement} */ (part("modellib-sheet")), from);
+  void links.pieces?.(model);
 }
 
 async function see3d() {

@@ -70,6 +70,49 @@ export const needs = {
   longest: { kind: "bme", name: "temperature, humidity and pressure sensor on a purple board", look: "A small purple board with six pins along one edge, their names printed beside them from VCC at one end to CS at the other, and a tiny silver can in its middle.", value: 21 },
 };
 
+const loop = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ d) => [x, y, x + w, y, x + w, y + d, x, y + d];
+const hole = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ d) => [x, y, x, y + d, x + w, y + d, x + w, y];
+const round = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, points = 20) => Array.from({ length: points }, (_, i) => [x + r * Math.cos((i * 2 * Math.PI) / points), y + r * Math.sin((i * 2 * Math.PI) / points)]).flat().map((one) => Math.round(one * 10) / 10);
+const turned = (/** @type {number[]} */ points, /** @type {number} */ degrees) => points.map((_, i) => {
+  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  const [x, y] = [points[i - (i % 2)] ?? 0, points[i - (i % 2) + 1] ?? 0];
+  return Math.round((i % 2 === 0 ? 170 + (x - 170) * c - (y - 100) * s : 100 + (x - 170) * s + (y - 100) * c) * 10) / 10;
+});
+/** @param {string} id @param {string} name @param {number} high @param {number} layers @param {(z: number) => number[][]} loops */
+const printed = (id, name, high, layers, loops) => ({ id, name, colour: "#8c97a3", boxes: [], layers: Array.from({ length: layers }, (_, i) => ({ z: Math.round(((i + 1) * high * 10) / layers) / 10, loops: loops(((i + 0.5) * high) / layers) })), high });
+export const tidy = {
+  size: [215, 140, 40],
+  bed: 256,
+  pieces: [
+    printed("p1", "Box", 40, 10, (z) => (z < 4 ? [loop(0, 0, 90, 60)] : [loop(0, 0, 90, 60), hole(3, 3, 84, 54)])),
+    printed("p2", "Drawer", 15, 8, (z) => (z < 2 ? [loop(100, 0, 76, 50)] : [loop(100, 0, 76, 50), hole(102, 2, 72, 46)])),
+    printed("p3", "Lid", 6, 6, (z) => (z < 3 ? [loop(0, 70, 90, 60)] : [loop(4, 74, 82, 52)])),
+    printed("p4", "Knob", 12, 8, (z) => [round(200, 20, z < 6 ? 5 : 9)]),
+    printed("p5", "Handle", 6, 5, () => [turned(loop(145, 95, 50, 10), 30)]),
+    printed("p6", "Foot", 8, 6, () => [round(200, 60, 10)]),
+  ],
+};
+const tidySteps = [
+  { pieces: ["p1"], on: null, where: "start", way: "as-printed" },
+  { pieces: ["p2"], on: "p1", where: "inside", way: "as-printed" },
+  { pieces: ["p3"], on: "p1", where: "above", way: "upside-down" },
+  { pieces: ["p4"], on: "p3", where: "above", way: "as-printed" },
+  { pieces: ["p5"], on: "p1", where: "front", way: "on-its-side" },
+  { pieces: ["p6"], on: "p1", where: "below", way: "as-printed" },
+  { pieces: [], on: null, where: "above", way: "as-printed" },
+];
+const tidyWords = [["Box", "Stand the box on the desk, open side up."], ["Drawer", "Drop the drawer into the box. It’s a loose fit."], ["Lid", "Turn the lid over and press it onto the box until it clicks."], ["Knob", "Push the knob into the middle of the lid."], ["Handle", "Glue the handle along the front of the box, on its side."], ["Foot", "Glue the foot under the middle of the box."], ["Let it dry", "Leave it for an hour before you put anything in it."]];
+const tidySizes = ["90 by 60 mm, 40 mm tall as printed", "76 by 50 mm, 15 mm tall as printed", "90 by 60 mm, 6 mm tall as printed", "18 by 18 mm, 12 mm tall as printed", "50 by 10 mm, 6 mm tall as printed", "20 by 20 mm, 8 mm tall as printed"];
+
+/** @param {number} at @param {any} [goes] @param {any} [outline] */
+export function putting(at, goes = { places: "rough", steps: tidySteps }, outline = tidy) {
+  const [big, sub] = tidyWords[at - 1] ?? ["6 pieces", "Box, drawer, lid, knob, handle and foot. Say “next step” to start."];
+  const lit = tidySteps[at - 1]?.pieces ?? [];
+  const placed = at === 0 ? outline.pieces.map((/** @type {any} */ piece) => piece.id) : tidySteps.slice(0, at).flatMap((one) => one.pieces);
+  const page = step({ at, big, sub, done: "It doesn’t rattle.", tone: "media", lit: { parts: lit, joins: [] }, placed: { parts: placed, joins: [] }, build: { kind: "piece", need: lit.length === 0 ? null : { kind: "piece", name: big, look: tidySizes[at - 1] ?? "" }, .../** @type {any} */ (goes === null ? {} : { goes }) }, more: { thing: "outline", id: "walk model-0a1b2c3d", circuit: undefined, outline, apart: at === 0, names: Object.fromEntries((at === 0 ? outline.pieces.map((/** @type {any} */ piece) => piece.id) : lit).map((/** @type {string} */ id) => [id, outline.pieces.find((/** @type {any} */ piece) => piece.id === id)?.name])), steps: ["The parts", ...tidyWords.map(([name]) => name)] } });
+  return { ...page, under: "Putting the desk tidy together.", tabs: ["The parts", ...tidyWords.map(([name]) => name)].map((name, i) => ({ id: i === at ? "bench" : `stepa${"abcdefghijklm"[i]}`, name, chip: i === 0 ? "•" : String(i), body: i === at ? /** @type {any} */ ({ ...page.tabs.find((tab) => tab.id === "bench")?.body, kick: at === 0 ? "Desk tidy" : `Step ${at} of ${tidyWords.length}` }) : null })) };
+}
+
 export const wires = {
   blue: { at: 5, big: "Blue: LED", sub: "Blue wire from c9 to c12, the LED’s long leg.", tone: "field", lit: { parts: [], joins: ["w2"] }, ends: /** @type {[string, string]} */ (["LED", "LED"]), build: { kind: "wire", need: needs.blue, mark: { holes: ["c9", "c12"], wire: { from: "c9", to: "c12", colour: "blue" }, part: null } } },
   white: { at: 7, big: "White: spare", sub: "White wire from j3, across the gap, to a22.", tone: "soft", lit: { parts: [], joins: ["w4"] }, ends: /** @type {[string, string]} */ (["j3", "a22"]), build: { kind: "wire", need: needs.white, mark: { holes: ["j3", "a22"], wire: { from: "j3", to: "a22", colour: "white" }, part: null } } },
@@ -122,4 +165,13 @@ export const meterDrawn = step(meter);
 export const lookDrawn = step(over);
 export const powerDrawn = step(power);
 export const wordsDrawn = step({ at: 9, big: "Fix it up", sub: "Fix the box to the wall.", build: {} });
+export const pieceParts = putting(0);
+export const pieceFirst = putting(1);
+export const pieceInside = putting(2);
+export const pieceAbove = putting(3);
+export const pieceOnTop = putting(4);
+export const pieceFront = putting(5);
+export const pieceBelow = putting(6);
+export const pieceGlue = putting(7);
+export const pieceOnPlate = putting(3, null);
 export const guestLive = live({ ...resistor, guest: true });

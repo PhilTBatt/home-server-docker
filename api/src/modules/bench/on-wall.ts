@@ -1,9 +1,11 @@
 import { cutWhole, unseenCharacters } from "../../unseen.js";
 import type { BenchGlance, Need, StepKind, StepMark } from "../benchcam/types.js";
 import { benchOnWall, noBench, type BenchOnWall } from "../guides/bench-wall.js";
+import type { GuidePieces, PieceGoes } from "../guides/guides.js";
 import type { Walk, WalkView } from "../guides/walk.js";
 
-export type WallBuild = { kind: StepKind; need: Need | null; mark: StepMark | null } & BenchOnWall;
+export type WallGoes = { places: GuidePieces["places"]; steps: PieceGoes[] };
+export type WallBuild = { kind: StepKind; need: Need | null; mark: StepMark | null; goes?: WallGoes } & BenchOnWall;
 export type BuildOnWall = { read(guest: boolean): WallBuild | null; look(): void; moves(): number };
 
 export const wallNeedMost = 60;
@@ -28,6 +30,11 @@ export function createBuildOnWall(parts: { walk: Pick<Walk, "open" | "place">; g
   let told = toldOf(noBench);
   let moves = 0;
   const bench = benchOnWall(() => parts.glance(wanted));
+  const goesNow = (): { goes?: WallGoes } => {
+    const guide = parts.walk.place()?.guide ?? null;
+    const steps = guide?.steps.flatMap((step) => step.goes ?? []) ?? [];
+    return guide?.model === undefined || steps.length !== guide.steps.length ? {} : { goes: { places: guide.model.places, steps } };
+  };
   const walking = (): WalkView | null => (parts.walk.place()?.source.what === "walk" ? parts.walk.open() : null);
 
   return {
@@ -37,7 +44,7 @@ export function createBuildOnWall(parts: { walk: Pick<Walk, "open" | "place">; g
       wanted = true;
       const seen = guest ? noBench : bench(now(), open.key, open.board);
       wanted = false;
-      return { kind: open.kind, need: plainNeed(open.need), mark: open.mark, live: seen.live, note: seen.note, saw: seen.saw === null ? null : { ...seen.saw, say: plain(seen.saw.say, wallSawMost) } };
+      return { kind: open.kind, need: plainNeed(open.need), mark: open.mark, live: seen.live, note: seen.note, saw: seen.saw === null ? null : { ...seen.saw, say: plain(seen.saw.say, wallSawMost) }, ...goesNow() };
     },
     look() {
       const open = walking();

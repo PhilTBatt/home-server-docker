@@ -1,6 +1,7 @@
 import { listed, partName } from "../../bench/names.js";
 import type { WallBuild } from "../../bench/on-wall.js";
-import type { Bench, BenchStep, Fact } from "../../bench/types.js";
+import { theName } from "../../pieces/guide.js";
+import { ofModel, type Bench, type BenchStep, type Fact } from "../../bench/types.js";
 import type { FaultKind, Frame } from "../../circuits/live.js";
 import { catalogue, stripOf, type Circuit } from "../../circuits/model.js";
 import { pinAt } from "../../bench/from-walk.js";
@@ -48,7 +49,7 @@ function bareName(title: string): string {
 }
 
 export function underLine(bench: Bench, turned: boolean): string {
-  const what = bench.what === "none" ? "What you’re building" : bench.what === "circuit" ? `Your circuit, ${bench.title}.` : bench.what === "model" ? `${bench.title}.` : bench.what === "pc" && !bench.guest ? `Building ${bench.title}.` : `Building ${lowerThe(bench.title)}.`;
+  const what = bench.what === "none" ? "What you’re building" : bench.what === "circuit" ? `Your circuit, ${bench.title}.` : ofModel(bench) ? `Putting ${theName(bench.title)} together.` : bench.what === "model" ? `${bench.title}.` : bench.what === "pc" && !bench.guest ? `Building ${bench.title}.` : `Building ${lowerThe(bench.title)}.`;
   return turned && bench.what !== "none" ? `${cut(curly(what), 62)} Your phone turns it.` : curly(what);
 }
 
@@ -67,6 +68,8 @@ export function fitted(say: string): { sub: string; over: string } {
     sub = next;
     used += 1;
   }
+  const space = used === 0 ? say.lastIndexOf(" ", subMost - 1) : -1;
+  if (space > 0) return { sub: `${say.slice(0, space)}…`, over: `…${say.slice(space + 1)}` };
   return used === 0 ? { sub: cut(say, subMost), over: "" } : { sub, over: all.slice(used).join(" ") };
 }
 
@@ -119,6 +122,7 @@ function toneOf(bench: Bench): LookTone {
   const lit = litOf(bench);
   const join = bench.joins.find((one) => one.id === lit.joins[0]);
   if (bench.can.heardAt !== null) return "watch";
+  if (ofModel(bench)) return "media";
   if (join !== undefined && lit.parts.length === 0 && bench.what === "walk") return tones[join.colour] ?? "jarvis";
   return bench.at > 0 && bench.at === bench.steps.length ? "watch" : "jarvis";
 }
@@ -151,9 +155,9 @@ export function benchDraw(bench: Bench, foot: readonly string[]): Record<string,
 function partsBody(bench: Bench): LookBody {
   const count = bench.parts.length;
   const names = listed(bench.parts.map((part) => part.name));
-  const big = count === 0 ? `${bench.steps.length} steps` : `${count} part${count === 1 ? "" : "s"}`;
+  const big = count === 0 ? `${bench.steps.length} steps` : `${count} ${ofModel(bench) ? "piece" : "part"}${count === 1 ? "" : "s"}`;
   const start = bench.what === "none" ? "" : "Say “next step” to start.";
-  return bodyOf({ kick: curly(bareName(bench.title)), big, sub: curly(names === "" ? start : cut(`${names}. ${start}`, subMost)), rows: [...bench.notes, ...(count === 0 ? [] : [["Steps", String(bench.steps.length)] as LookRow])], tone: "jarvis", draw: benchDraw(bench, []) });
+  return bodyOf({ kick: curly(bareName(bench.title)), big, sub: curly(names === "" ? start : cut(`${names}. ${start}`, subMost)), rows: [...bench.notes, ...(count === 0 ? [] : [["Steps", String(bench.steps.length)] as LookRow])], tone: ofModel(bench) ? "media" : "jarvis", draw: benchDraw(bench, []) });
 }
 
 function stepBody(bench: Bench, step: BenchStep): LookBody {

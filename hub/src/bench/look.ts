@@ -10,8 +10,10 @@ import { liveRests, liveShare, paintLive, stillWaiting } from "./live.js";
 import { boardTall, targetOf, wideOf, type Box } from "./marks.js";
 import { stripLeft, stripWide, type Drawer, type Strip } from "./need.js";
 import { furthestFirst, slicesOf, type Slice } from "./order.js";
-import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, layerSpot, loopArea, outlined, painted, wireNames, type Group, type Outline, type OutlinePiece, type Painted, type Run, type Spot } from "./paint.js";
+import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, outlined, painted, wireNames, type Group, type Outline, type OutlinePiece, type Painted, type Run, type Spot } from "./paint.js";
+import { slab, towards } from "./slab.js";
 import { noteOn, paintStrip, stripOf } from "./strip.js";
+import { boundsNow, joinedOf, paintTogether, pieceInHand, togetherRests, type Joined } from "./together.js";
 
 type Lit = { parts: string[]; joins: string[] };
 type Draw = {
@@ -206,7 +208,7 @@ function turnedView(f: LookFrame): { yaw: number; tip: number; zoom: number } {
   return { yaw: f.spin - ((look?.yaw ?? 0) * Math.PI) / 180, tip: (((look?.pitch ?? 32) - 32) * Math.PI) / 180, zoom: look?.zoom ?? 1 };
 }
 
-function viewNow(f: LookFrame, what: Made["what"], apart: number, t: number, flat = 0): View {
+function viewNow(f: LookFrame, what: Made["what"], apart: number, t: number, flat = 0, own: { sways: number; pitch: number } | null = null): View {
   const home = homes[what];
   const turned = turnedView(f);
   const key = JSON.stringify(turned);
@@ -218,8 +220,8 @@ function viewNow(f: LookFrame, what: Made["what"], apart: number, t: number, fla
   const wait = Math.max(0, Math.min(0.2, t - state.driftAt));
   state.driftAt = t;
   if (!quiet) state.drift += wait;
-  const sway = f.still || flat > 0 ? 0 : 0.07 * Math.sin(state.drift * 0.32);
-  const want = flat > 0 ? { yaw: 0, pitch: 1.5, zoom: 1 } : { yaw: mix(home.yaw, home.apartYaw, apart) + turned.yaw, pitch: Math.max(0.09, Math.min(1.48, mix(home.pitch, home.apartPitch, apart) + turned.tip)), zoom: turned.zoom };
+  const sway = f.still || flat > 0 ? 0 : (own?.sways ?? 0.07) * Math.sin(state.drift * 0.32);
+  const want = flat > 0 ? { yaw: 0, pitch: 1.5, zoom: 1 } : { yaw: mix(home.yaw, home.apartYaw, apart) + turned.yaw, pitch: Math.max(0.09, Math.min(1.48, (own?.pitch ?? mix(home.pitch, home.apartPitch, apart)) + turned.tip)), zoom: turned.zoom };
   const was = state.view;
   const passed = t - state.viewAt;
   state.viewAt = t;
@@ -288,12 +290,17 @@ function ground(pen: Pen, box: [number, number, number, number], a: number, z: n
   for (let y = box[1]; y <= box[3] + 0.01; y += step) pen.line([pen.project([box[0], y, z]), pen.project([box[2], y, z])], "grid", 1, a, { flat: 1 });
 }
 
+function toneOf(outline: Outline, index: number): string {
+  const colour = outline.pieces[index]?.colour ?? plainPiece;
+  return colour === plainPiece && outline.pieces.length > 1 ? (pieceTones[index % pieceTones.length] as string) : lift(colour);
+}
+
 type Laid = Slice & { by: Spot; tone: string; a: number; near: number };
 
 function layered(pen: Pen, made: Made, s: Look3, quick: boolean): void {
   const outline = made.outline;
   if (outline === null) return;
-  const toward: Spot = [pen.view.s * pen.view.q, pen.view.c * pen.view.q, pen.view.p];
+  const toward = towards(pen);
   const boxes = made.painted.groups.flatMap((group) => {
     const index = outline.pieces.findIndex((piece) => piece.id === group.id);
     const by = offsetOf(made, group.id, s.apart);
@@ -302,43 +309,12 @@ function layered(pen: Pen, made: Made, s: Look3, quick: boolean): void {
   for (const together of furthestFirst(boxes, toward)) {
     const slices = boxes.filter((one) => together.includes(one.id)).flatMap(({ id, index, by, min, max }): Laid[] => {
       const piece = outline.pieces[index] as OutlinePiece;
-      const tone = piece.colour === plainPiece && outline.pieces.length > 1 ? (pieceTones[index % pieceTones.length] as string) : lift(piece.colour);
+      const tone = toneOf(outline, index);
       const near = (min[0] + max[0]) * toward[0] + (min[1] + max[1]) * toward[1];
       return slicesOf(piece, quick).map((slice) => ({ ...slice, by, tone, a: s.a * mix(0.3, 1, focus("parts", id, s)), near }));
     });
     if (together.length > 1) slices.sort((one, other) => one.z + one.by[2] - other.z - other.by[2] || one.near - other.near);
-    for (const slice of slices) sliced(pen, outline, slice, quick);
-  }
-}
-
-function sliced(pen: Pen, outline: Outline, { z, foot, loops, last, by, tone, a }: Laid, quick: boolean): void {
-  const { s: turned, c: straight } = pen.view;
-  for (const loop of loops) {
-    const outside = loopArea(loop) > 0;
-    const top = Array.from({ length: loop.length / 2 }, (_, i) => moved(layerSpot(outline, loop, i * 2, z), by));
-    const q = top.map((at) => pen.project(at));
-    if (!outside) {
-      pen.area(q, lookTheme.deep, a * 0.85);
-      pen.line(q, tone, 1.2, a * 0.35, { shut: 1, flat: 1 });
-      continue;
-    }
-    for (let i = 0; i < top.length; i += 1) {
-      const u = top[i] as Spot;
-      const v = top[(i + 1) % top.length] as Spot;
-      const nx = -(v[1] - u[1]);
-      const ny = v[0] - u[0];
-      const near = nx * turned + ny * straight;
-      if (near <= 0) continue;
-      const long = Math.hypot(nx, ny) || 1;
-      const down = z - foot;
-      const quad = [pen.project(u), pen.project(v), pen.project([v[0], v[1], v[2] - down]), pen.project([u[0], u[1], u[2] - down])];
-      const tint = pen.blend(lookTheme.deep, pen.shade(pen.colour(tone), 0.7 + (0.35 * near) / long - (0.15 * nx) / long), 0.5);
-      pen.area(quad, tint, a);
-      if (!quick) pen.line(quad, tint, 1, a, { shut: 1, flat: 1 });
-    }
-    pen.area(q, lookTheme.deep, a);
-    pen.area(q, tone, a * 0.42);
-    pen.line(q, tone, last ? 2.4 : 1.2, a * (last ? 0.95 : 0.4), { shut: 1, flat: 1 });
+    for (const slice of slices) slab(pen, { at: [slice.by[0] - outline.size[0] / 2, -slice.by[1] - outline.size[1] / 2, slice.by[2]], tilt: { axis: "x", quarters: 0 }, yaw: 0, middle: [0, 0, 0] }, slice, slice.tone, slice.a, quick);
   }
 }
 
@@ -761,7 +737,7 @@ function circuitOf(draw: Draw): Circuit | null {
   return circuits.get(from) ?? null;
 }
 
-const drawer: Drawer = {
+const drawerFor = (draw: Draw): Drawer => ({
   part(pen, part, box) {
     const group = painted(boardOf({ v: 1, board: "half", parts: [part], wires: [], code: "" }), false, handDrops).groups[0];
     if (group === undefined) return;
@@ -775,8 +751,36 @@ const drawer: Drawer = {
     for (const { f, n } of more) pen.face(f, part.kind === "oled" ? "field" : "metal", { L: 3, n });
     pen.end(1);
   },
-  piece: () => false,
-};
+  piece: (pen, box) => isOutline(draw.outline) && pieceInHand(pen, draw.outline, draw.lit.parts, tonesIn(draw.outline), box),
+});
+
+function tonesIn(outline: Outline): (id: string) => string {
+  return (id) => toneOf(outline, Math.max(0, outline.pieces.findIndex((piece) => piece.id === id)));
+}
+
+const fromBelow = 0.17;
+const assembly = { draw: null as unknown, id: "", at: -Infinity };
+
+function assembled(pen: Pen, f: LookFrame, draw: Draw, joined: Joined, plain: number): void {
+  const outline = draw.outline as Outline;
+  if (assembly.id !== draw.id) Object.assign(assembly, { id: draw.id, at: f.still || state.now === null ? -Infinity : f.t });
+  assembly.draw = draw;
+  Object.assign(state, { now: null, key: "", before: null });
+  const a = plain * (f.still || f.t < assembly.at ? 1 : ease((f.t - assembly.at) / 0.9));
+  const at = boundsNow(f, joined, draw.at, draw.id, changeSeconds);
+  const view = viewNow(f, "outline", 0, f.t, 0, { sways: 0.3, pitch: joined.scene.steps[draw.at - 1]?.where === "below" ? fromBelow : homes.outline.pitch });
+  framed(pen, at.corners, view, [room.left + 40, room.top + 34, room.right - 40, floorOf(pen, draw, 40, room.bottom - 24)]);
+  const camera = [pen.view.c, pen.view.s, pen.view.p, pen.view.S, pen.view.ox, pen.view.oy].map((one) => one.toFixed(3)).join("/");
+  const quick = !f.still && (at.e < 1 || f.t - state.turnedAt < 0.4);
+  const { min, max } = edgesOf(at.corners);
+  clipped(pen, () => {
+    const more = Math.max(max[0] - min[0], max[1] - min[1]) * 0.35;
+    if (pen.view.p > 0.12) ground(pen, [min[0] - more, min[1] - more, max[0] + more, max[1] + more], 0.35 * a, min[2] - 0.5, more);
+    const began = performance.now();
+    paintTogether(pen, joined, at, tonesIn(outline), JSON.stringify([draw.id, draw.at, camera, quick]), quick, a);
+    if (!quick) state.cost = performance.now() - began;
+  });
+}
 
 export function panes(board: "half" | "full", floor: number): { photo: Box; drawing: Box; names: [string, number, number][] } {
   const flat = wideOf(board) / boardTall;
@@ -806,15 +810,18 @@ function building(pen: Pen, f: LookFrame, draw: Draw, build: Build): void {
   const strip = stripIn(pen, draw);
   const circuit = circuitOf(draw);
   const floor = floorOf(pen, draw, 16, room.bottom);
+  const joined = draw.thing === "outline" && !draw.apart && isOutline(draw.outline) ? joinedOf(build, draw.outline) : null;
+  if (joined === null) Object.assign(assembly, { draw: null, id: "" });
   const side = build.kind === "look" && circuit !== null && targetOf(circuit, draw, build.mark).holes.length === 0 ? panes(circuit.board, floor) : null;
   if (draw.thing === "diagram") diagram(pen, draw, plain);
+  else if (joined !== null) assembled(pen, f, draw, joined, plain);
   else if (share < 1 || side !== null) stage3d(pen, f, draw, side === null || share === 0 ? null : { box: side.drawing, share });
   if (share > 0) {
     if (side === null) covered(pen, floor + 8, seen);
     paintLive(pen, f, circuit, build, side?.photo ?? [stripLeft, room.top - 6, stripLeft + stripWide, floor], seen * plain);
     for (const [words, x, y] of side?.names ?? []) pen.text(words, x, y, 32, "soft", seen * plain, "center", 600);
   }
-  paintStrip(pen, f, strip, drawer, plain);
+  paintStrip(pen, f, strip, drawerFor(draw), plain);
   const key = `${draw.id} ${draw.at}`;
   if (footing.key !== key) Object.assign(footing, { key, at: footing.key === "" || f.still ? -Infinity : f.t });
   foot(pen, share < 1 ? f : { ...f, still: true }, draw, plain * (f.t < footing.at ? 1 : ease((f.t - footing.at) / changeSeconds)));
@@ -880,7 +887,7 @@ function names2(draw: Draw, was: Draw | null, e: number): number {
 export const look: Look = {
   cont: 0,
   turns: true,
-  rests: liveRests,
+  rests: (f) => liveRests(f) || (f.draw === assembly.draw && state.cost > 9 && togetherRests(f)),
   fits(_tab, draw) {
     if (!isDraw(draw)) return false;
     if (draw.thing === "none" || draw.thing === "words") return true;

@@ -1,28 +1,31 @@
 import type { Circuit } from "../circuits/model.js";
+import { modelOf } from "./by-hand.js";
 import { eyeOff, watching, type BenchHub, type Eye, type Kept, type Wanted, type Written } from "./api.js";
 import type { Camera, Opened } from "./camera.js";
 import type { FlatBoard, Spot } from "./flat.js";
 import type { FromBenchWorker, ToBenchWorker } from "./messages.js";
-import { cameraLostWords, hiddenWords, pointingWords, stoppedWords, trackerFailedWords, trackerGettingWords, workerWords } from "./page-words.js";
+import { cameraLostWords, hiddenWords, piecesFailedWords, pointingWords, stoppedWords, trackerFailedWords, trackerGettingWords, workerWords } from "./page-words.js";
 import { advance, newSession, onBoard, outboxEmpty, postOf, screenOf, type Effect, type LookAsk, type Session, type SessionEvent, type Tapped } from "./session.js";
 import { touchedHole } from "./touch.js";
-import type { BenchMode, Pointed, StepNow, StepVerdict } from "./types.js";
+import type { BenchMode, LookPost, Pointed, StepNow, StepVerdict } from "./types.js";
 import { byTouch, noFinger, notFoundYet, nothingNew, pointedWords, thatsIt, unsureWords, verdictWrong } from "./words.js";
 
 export type Link = { send: (message: ToBenchWorker, moved?: Transferable[]) => void; close: () => void };
+export type PieceShow = { beside: (photo: CanvasImageSource, width: number, height: number, step: number, holding: boolean) => Promise<Blob | null>; close: () => void };
 export type BenchDeps = {
   hub: BenchHub;
   camera: (id: string, wanted: () => boolean, lost: () => void) => Promise<Opened | null>;
   cant: () => string;
   picture: () => Promise<ImageBitmap | null>;
   worker: (hear: (message: FromBenchWorker) => void, broke: () => void) => Link;
+  pieces: { open: (id: string) => Promise<PieceShow | null>; write: (id: string) => Promise<string | null>; send: (jpeg: Blob, post: LookPost) => Promise<{ status: number; words: string }> };
   photo: (picture: ImageBitmap, guide: string | null, title: string, now: number) => Promise<boolean>;
   sound: () => void;
   awake: () => Promise<{ release: () => unknown } | null>;
   now: () => number;
   every: (work: () => void, ms: number) => () => void;
 };
-export type BenchView = { session: Session; camera: Camera | null; torch: boolean; pointing: string | null; builds: Kept[]; written: Written[]; talk: boolean; slow: boolean; practice: boolean; kept: Kept | null; circuit: Circuit | null; eye: Eye };
+export type BenchView = { session: Session; camera: Camera | null; torch: boolean; pointing: string | null; builds: Kept[]; written: Written[]; talk: boolean; slow: boolean; stepless: boolean; claude: boolean; piece: boolean; model: string | null; practice: boolean; kept: Kept | null; circuit: Circuit | null; writing: boolean; eye: Eye };
 
 export const practiceGuide = "starter-practice";
 export const pictureEveryMs = 130;
@@ -48,6 +51,10 @@ export function createBench(deps: BenchDeps) {
   let written: Written[] = [];
   let guide: string | null = null;
   let wantedNow: Wanted | null = null;
+  let stepless = false;
+  let claude = false;
+  let writing = false;
+  let pieces: PieceShow | null = null;
   let talk = false;
   let eye: Eye = watching;
   let slow = 0;
@@ -66,7 +73,7 @@ export function createBench(deps: BenchDeps) {
   let seen: BenchView | null = null;
 
   const keptOf = (): Kept | null => builds.find((one) => one.id === guide && session.plan !== null && one.step > session.plan.step) ?? null;
-  const view = (): BenchView => (seen ??= { session, camera, torch, pointing, builds, written, talk, slow: slow >= slowPictureMs, practice: guide === practiceGuide, kept: keptOf(), circuit: circuit?.circuit ?? null, eye });
+  const view = (): BenchView => (seen ??= { session, camera, torch, pointing, builds, written, talk, slow: slow >= slowPictureMs, stepless, claude, piece: mode === "piece", model: modelOf(guide), practice: guide === practiceGuide, kept: keptOf(), circuit: circuit?.circuit ?? null, writing, eye });
   const changed = (): void => {
     seen = null;
     for (const listener of listeners) listener(view());
@@ -100,7 +107,7 @@ export function createBench(deps: BenchDeps) {
       pointing = pointingWords;
       changed();
       link?.send({ kind: "point", ask: effect.ask });
-    } else if (id !== null) link?.send({ kind: "look", post: { session: id, ask: effect.ask, key: effect.key, by: effect.by, request: effect.request } });
+    } else if (id !== null) look({ session: id, ask: effect.ask, key: effect.key, by: effect.by, request: effect.request });
   }
 
   async function photograph(): Promise<void> {
@@ -109,6 +116,30 @@ export function createBench(deps: BenchDeps) {
     const ok = picture !== null && run === mine && (await deps.photo(picture, guide, session.plan?.title ?? "", deps.now()));
     picture?.close();
     if (run === mine) dispatch({ on: "photographed", ok });
+  }
+
+  function look(post: LookPost): void {
+    const model = mode === "piece" ? modelOf(guide) : null;
+    if (model !== null) void lookBeside(post, model);
+    else link?.send({ kind: "look", post });
+  }
+
+  async function lookBeside(post: LookPost, model: string): Promise<void> {
+    const mine = run;
+    const step = session.step?.step ?? 1;
+    const told = (sent: { status: number; words: string }): void => {
+      if (run === mine) dispatch({ on: "looked", now: deps.now(), ok: sent.status >= 200 && sent.status <= 299, words: sent.words, cannot: null });
+    };
+    pieces ??= await deps.pieces.open(model).catch(() => null);
+    const photo = run === mine ? await deps.picture().catch(() => null) : null;
+    if (pieces === null || photo === null) {
+      photo?.close();
+      return told({ status: 0, words: "" });
+    }
+    const jpeg = await pieces.beside(photo, photo.width, photo.height, step, post.ask === "part" || post.ask === "where").catch(() => null);
+    photo.close();
+    if (run !== mine) return;
+    told(jpeg === null ? { status: 0, words: "" } : await deps.pieces.send(jpeg, post));
   }
 
   function close(): void {
@@ -122,6 +153,8 @@ export function createBench(deps: BenchDeps) {
     link?.send({ kind: "stop" });
     link?.close();
     link = null;
+    pieces?.close();
+    pieces = null;
     void lock?.release();
     lock = null;
     lookingSince = null;
@@ -282,6 +315,8 @@ export function createBench(deps: BenchDeps) {
       wantedNow = wanted;
       const opening = await deps.hub.open(wanted);
       if (wantedNow !== wanted) return null;
+      stepless = !opening.ok && opening.why === "no steps" && wanted !== null && "model" in wanted;
+      claude = !opening.ok && opening.claude === true;
       if (!opening.ok) {
         dispatch({ on: "shut", words: opening.words, login: opening.login });
         return null;
@@ -296,6 +331,21 @@ export function createBench(deps: BenchDeps) {
       dispatch({ on: "opened", plan: opening.plan, board: opening.board });
       changed();
       return opening.guide;
+    },
+    async write(): Promise<void> {
+      const wanted = wantedNow;
+      if (writing || !claude || wanted === null || !("model" in wanted)) return;
+      writing = true;
+      changed();
+      const problem = await deps.pieces.write(wanted.model).catch(() => piecesFailedWords);
+      writing = false;
+      changed();
+      if (wantedNow !== wanted) return;
+      if (problem === null) await this.begin(wanted);
+      else {
+        dispatch({ on: "shut", words: problem, login: false });
+        changed();
+      }
     },
     start: (take = false) => dispatch({ on: "start", now: deps.now(), take }),
     stop: (words: string = stoppedWords) => dispatch({ on: "stop", words }),

@@ -8,10 +8,11 @@ import { jarvisAwayWords, looksLike, looksWords, mutedWords, slowWords, stepWord
 import { Drawing } from "./drawing.js";
 import { FingerIcon, LookIcon, SayIcon } from "./icons.js";
 import { NeedPicture } from "./need-picture.js";
+import { PieceFold } from "./piece-drawing.js";
 import { TalkAnswer, TalkButton } from "./talk-button.js";
 
 export type StepActions = { onPress: (what: Tapped) => void; onPoint: () => void; onLook: (ask: LookAsk) => void };
-export type StepPanelProps = StepActions & { session: Session; slow?: boolean; circuit: Circuit | null; pointing: string | null; talk: BenchTalk | null; talkView: TalkView };
+export type StepPanelProps = StepActions & { session: Session; slow?: boolean; model?: string | null; circuit: Circuit | null; pointing: string | null; talk: BenchTalk | null; talkView: TalkView };
 
 const drawingSteps: readonly StepNow["kind"][] = ["check", "look"];
 
@@ -52,7 +53,7 @@ export function StepPanel(props: StepPanelProps) {
   );
 }
 
-export function stepBody({ session, slow = false, circuit, pointing, talk, talkView, onPress, onPoint, onLook }: StepPanelProps) {
+export function stepBody({ session, slow = false, model = null, circuit, pointing, talk, talkView, onPress, onPoint, onLook }: StepPanelProps) {
   const { step, said, waiting, looks, jarvis } = session;
   if (step === null) {
     return (
@@ -77,6 +78,7 @@ export function stepBody({ session, slow = false, circuit, pointing, talk, talkV
       </p>
       {waiting ? <p class="bc-small">{waitingWords}</p> : null}
       {drawingSteps.includes(step.kind) && circuit !== null ? <Drawing circuit={circuit} /> : null}
+      {step.kind === "piece" && model !== null ? <PieceFold model={model} step={step.step} /> : null}
       <TalkAnswer talk={talk as BenchTalk} view={talkView} />
       {whole ? (
         <button type="button" class="bc-main bc-stick" disabled={looking || !canLook(session)} onClick={() => onLook("board")}>

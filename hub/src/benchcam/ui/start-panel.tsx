@@ -1,13 +1,14 @@
 import type { Kept, Written } from "../api.js";
 import type { Choice } from "../camera.js";
-import { byHandWords, cameraOffWords, emptyWords, practiceReadyWords, readyWords } from "../page-words.js";
-import { propSteps, propTip, screenTip } from "../prop.js";
+import { askingStepsWords, askStepsWords, byHandWords, cameraOffWords, emptyWords, noClaudeWords, pieceReadyWords, practiceReadyWords, readyWords, sendsStepsWords } from "../page-words.js";
+import { pieceTip, propSteps, propTip, screenTip } from "../prop.js";
 import type { Session } from "../session.js";
 
-export type StartActions = { onStart: (take: boolean) => void; onAgain: () => void; onCamera: (id: string) => void; onHand: () => void };
-export type StartPanelProps = StartActions & { session: Session; builds: Kept[]; written: Written[]; choices: Choice[]; camera: string; practice: boolean; kept: Kept | null; over: string };
+export type StartActions = { onStart: (take: boolean) => void; onAgain: () => void; onCamera: (id: string) => void; onWrite: () => void; onHand: () => void };
+export type StartPanelProps = StartActions & { session: Session; builds: Kept[]; written: Written[]; choices: Choice[]; camera: string; stepless: boolean; claude: boolean; piece: boolean; practice: boolean; kept: Kept | null; writing: boolean; over: string };
 
 export const hubDoor = "/#home";
+export const modelsDoor = "/#workshop/models";
 
 function PickBuild({ builds, written }: { builds: Kept[]; written: Written[] }) {
   return (
@@ -23,6 +24,10 @@ function PickBuild({ builds, written }: { builds: Kept[]; written: Written[] }) 
       <a class="bc-door" href="circuits.html">
         <strong>Your circuits and the starters</strong>
         <span>In the circuit studio: open one, then Build it for real in its menu</span>
+      </a>
+      <a class="bc-door" href={modelsDoor}>
+        <strong>A printed model with more than one piece</strong>
+        <span>In the Workshop, under Models</span>
       </a>
       {written.length === 0 ? null : (
         <details class="bc-prop" open={builds.length === 0}>
@@ -41,6 +46,23 @@ function PickBuild({ builds, written }: { builds: Kept[]; written: Written[] }) 
   );
 }
 
+function AskForSteps({ claude, writing, onWrite }: Pick<StartPanelProps, "claude" | "writing" | "onWrite">) {
+  return (
+    <>
+      <p class="bc-plain">{claude ? sendsStepsWords : noClaudeWords}</p>
+      {claude ? (
+        <button type="button" class="bc-main" disabled={writing} onClick={onWrite}>
+          {writing ? askingStepsWords : askStepsWords}
+        </button>
+      ) : (
+        <a class="bc-main" href={modelsDoor}>
+          Your models
+        </a>
+      )}
+    </>
+  );
+}
+
 function PropSteps() {
   return (
     <details class="bc-prop">
@@ -54,7 +76,7 @@ function PropSteps() {
   );
 }
 
-export function StartPanel({ session, builds, written, choices, camera, practice, kept, over, onStart, onAgain, onCamera, onHand }: StartPanelProps) {
+export function StartPanel({ session, builds, written, choices, camera, stepless, claude, piece, practice, kept, writing, over, onStart, onAgain, onCamera, onWrite, onHand }: StartPanelProps) {
   const { phase, words, plan, login, taken } = session;
   if (phase === "loading") return <p class="bc-plain bc-card">Getting your build...</p>;
   if (phase === "shut") {
@@ -63,7 +85,9 @@ export function StartPanel({ session, builds, written, choices, camera, practice
         <p class="bc-plain" role="alert">
           {words}
         </p>
-        {login ? (
+        {stepless ? (
+          <AskForSteps claude={claude} writing={writing} onWrite={onWrite} />
+        ) : login ? (
           <a class="bc-main" href={hubDoor}>
             Log in on the hub
           </a>
@@ -90,7 +114,7 @@ export function StartPanel({ session, builds, written, choices, camera, practice
       <p class="bc-small">{cameraOffWords}</p>
       {plan === null ? <h2 class="bc-big">Pick something to build</h2> : null}
       <p class="bc-plain" role={phase === "stopped" ? "alert" : undefined}>
-        {starting ? "Starting the camera. If the phone asks, say it can use it." : words === "" ? (practice ? practiceReadyWords : readyWords) : words}
+        {starting ? "Starting the camera. If the phone asks, say it can use it." : words === "" ? (piece ? pieceReadyWords : practice ? practiceReadyWords : readyWords) : words}
       </p>
       {login ? (
         <a class="bc-main" href={hubDoor}>
@@ -113,8 +137,8 @@ export function StartPanel({ session, builds, written, choices, camera, practice
           </button>
         </>
       )}
-      {plan !== null && !login ? <p class="bc-plain">{practice ? screenTip : propTip}</p> : null}
-      {plan !== null && !login && !practice ? <PropSteps /> : null}
+      {plan !== null && !login ? <p class="bc-plain">{piece ? pieceTip : practice ? screenTip : propTip}</p> : null}
+      {plan !== null && !login && !piece && !practice ? <PropSteps /> : null}
       {choices.length > 1 ? (
         <label class="bc-camera">
           Camera

@@ -563,6 +563,39 @@ test("a lost context stops drawing until it's back, and dispose lets go of every
   assert.equal(made.run(), 0);
 });
 
+test("a model shown in its pieces has no printer's bed and nothing to measure, a double tap never backs off to a bed that isn't there, and a whole model has them again", async () => {
+  const says = /** @type {string[]} */ ([]);
+  const made = fakeView({ measured: (/** @type {any} */ marks) => says.push(lib.measureWords(marks)) });
+  const mesh = lib.readMesh(meshBytes());
+  made.view.resize();
+  made.view.place([], { min: [0, 0, 0], max: [1, 1, 1] });
+  assert.equal(made.run(), 0, "nothing to move until the pieces are there");
+  assert.deepEqual([made.view.setPieces(mesh, ["p1"]), made.view.setPieces(mesh, ["p1", "p2"], "#c8102e"), made.run()], [false, true, 1]);
+  const bed = () => everything(made.renderer.world).find((one) => one.isLineSegments).parent.visible;
+  const pieces = () => everything(made.renderer.world).filter((one) => one.isMesh);
+  assert.deepEqual([bed(), pieces().length, pieces()[0].material.color.getHexString()], [false, 2, "c8102e"]);
+  const at = { at: [20, 0, 5], tilt: { axis: "x", quarters: 0 }, yaw: 0, middle: [105, 55, 5] };
+  made.view.place([{ id: "p1", look: "now", ...at }, { id: "p2", look: "hidden", ...at }, { id: "p9", look: "done", ...at }], { min: [0, 0, 0], max: [40, 10, 10] });
+  assert.deepEqual([made.run(), pieces()[0].parent.parent.position.x, pieces()[1].parent.parent.visible, pieces()[0].material.color.getHexString()], [1, 20, false, "ffb545"]);
+  made.view.now();
+  assert.deepEqual([made.renderer.renders, made.frames.size], [3, 0], "a picture can be had at once, without waiting for a frame");
+  const spot = { clientX: 206, clientY: 250 };
+  for (const [name, when] of /** @type {[string, number][]} */ ([["pointerdown", 1000], ["pointerup", 1050], ["pointerdown", 1200], ["pointerup", 1240]])) made.canvas.fire(name, { ...spot, timeStamp: when });
+  assert.deepEqual([says, made.view.orbit()], [[], lib.homeOrbit]);
+  const kept = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { value: { createElement: () => ({ getContext: () => ({ drawImage() {} }), toBlob: (/** @type {(blob: null) => void} */ done) => done(null) }) }, configurable: true });
+  await made.view.snapshot(64);
+  assert.equal(bed(), false, "a picture taken of the pieces doesn't bring the bed back");
+  if (kept === undefined) Reflect.deleteProperty(globalThis, "document");
+  else Object.defineProperty(globalThis, "document", kept);
+  let gone = 0;
+  for (const one of pieces()) one.geometry.addEventListener("dispose", () => (gone += 1));
+  pieces()[0].material.addEventListener("dispose", () => (gone += 1));
+  assert.equal(made.view.setMesh(mesh), true);
+  made.run();
+  assert.deepEqual([gone, bed(), pieces().length], [3, true, 1]);
+});
+
 test("a model is fetched from the hub's own routes only, and what can't be read says why in the hub's words", async () => {
   /** @type {string[]} */
   const asked = [];

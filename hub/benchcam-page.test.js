@@ -10,7 +10,7 @@ const html = read("benchcam.html");
 const css = read("benchcam.css");
 const shared = read("circuits.css");
 const hubCss = read("style.css");
-const pageFiles = ["src/benchcam.tsx", "src/benchcam-worker.tsx", ...["api.ts", "back.ts", "by-hand.ts", "camera.ts", "engine.ts", "eyes.ts", "messages.ts", "movement.ts", "page-words.ts", "send-frame.ts", "send-look.ts", "send-photo.ts", "session.ts", "sounds.ts", "talk.ts", "view.ts", "watch.ts", "worker-link.ts"].map((name) => `src/benchcam/${name}`), ...readdirSync(new URL("src/benchcam/ui/", here)).filter((name) => name.endsWith(".tsx")).map((name) => `src/benchcam/ui/${name}`)];
+const pageFiles = ["src/benchcam.tsx", "src/benchcam-worker.tsx", ...["api.ts", "back.ts", "by-hand.ts", "camera.ts", "engine.ts", "eyes.ts", "messages.ts", "movement.ts", "page-words.ts", "pieces.ts", "send-frame.ts", "send-look.ts", "send-photo.ts", "session.ts", "sounds.ts", "talk.ts", "view.ts", "watch.ts", "worker-link.ts"].map((name) => `src/benchcam/${name}`), ...readdirSync(new URL("src/benchcam/ui/", here)).filter((name) => name.endsWith(".tsx")).map((name) => `src/benchcam/ui/${name}`)];
 const seeing = readdirSync(new URL("src/benchcam/", here)).filter((name) => /\.tsx?$/.test(name)).map((name) => `src/benchcam/${name}`);
 const every = [...new Set([...pageFiles, ...seeing])];
 const sources = new Map(every.map((name) => [name, read(name)]));
@@ -38,7 +38,7 @@ function wordsIn(node) {
   if (node === null || node === undefined || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return `${node}`;
   if (Array.isArray(node)) return node.map(wordsIn).join(" ");
-  if (typeof node.type === "function" && !["StepPanel", "HandPanel", "HandBoard", "TopBar", "TalkAnswer", "TalkButton", "Drawing"].includes(node.type.name)) return wordsIn(node.type(node.props));
+  if (typeof node.type === "function" && !["StepPanel", "HandPanel", "HandBoard", "PieceFold", "TopBar", "TalkAnswer", "TalkButton", "Drawing"].includes(node.type.name)) return wordsIn(node.type(node.props));
   return wordsIn(node.props?.children);
 }
 /**
@@ -49,7 +49,7 @@ function wordsIn(node) {
 function find(node, wanted) {
   if (node === null || node === undefined || typeof node !== "object") return [];
   if (Array.isArray(node)) return node.flatMap((one) => find(one, wanted));
-  const inside = typeof node.type === "function" && !/^(?:Talk|Drawing)/.test(node.type.name) ? find(node.type(node.props), wanted) : find(node.props?.children, wanted);
+  const inside = typeof node.type === "function" && !/^(?:Talk|Drawing|PieceFold)/.test(node.type.name) ? find(node.type(node.props), wanted) : find(node.props?.children, wanted);
   return [...(wanted(node) ? [node] : []), ...inside];
 }
 
@@ -188,7 +188,9 @@ test("the whole board as it's drawn is a tap away wherever he's asked to go over
   const drawings = (/** @type {string} */ kind, /** @type {any} */ circuit) => find(panel({ step: { ...step, kind, mark: null } }, { circuit }), (node) => node.type?.name === "Drawing").length;
   assert.deepEqual(["look", "check", "wire", "part", "power"].map((kind) => drawings(kind, { parts: [] })), [1, 1, 0, 0, 0]);
   assert.equal(drawings("look", null), 0);
-  assert.match(text("src/benchcam/ui/bench-page.tsx"), /<StepPanel session=\{session\} slow=\{view\.slow\} circuit=\{view\.circuit\}/);
+  const folds = (/** @type {string} */ kind, /** @type {string | null} */ model) => find(panel({ step: { ...step, kind, mark: null } }, { model }), (node) => node.type?.name === "PieceFold").length;
+  assert.deepEqual([folds("piece", "0a1b2c3d"), folds("piece", null), folds("wire", "0a1b2c3d")], [1, 0, 0], "and a printed model's step has its own");
+  assert.match(text("src/benchcam/ui/bench-page.tsx"), /<StepPanel session=\{session\} slow=\{view\.slow\} model=\{view\.model\} circuit=\{view\.circuit\}/);
 });
 
 test("two rings side by side or one over the other never have their names on top of each other, or over a ring, or off the picture", () => {
@@ -220,7 +222,7 @@ test("the step is one line, then why, what it looks like without saying it twice
 
 test("each way it can't start says what to do and gives the button for it", () => {
   /** @param {Record<string, any>} over @param {Record<string, any>} [props] */
-  const start = (over, props = {}) => P.StartPanel({ session: { ...P.newSession, ...over }, builds: [], written: [], choices: [], camera: "", practice: false, kept: null, over: "", onStart: () => {}, onAgain: () => {}, onCamera: () => {}, onHand: () => {}, ...props });
+  const start = (over, props = {}) => P.StartPanel({ session: { ...P.newSession, ...over }, builds: [], written: [], choices: [], camera: "", stepless: false, claude: true, piece: false, writing: false, onWrite: () => {}, practice: false, kept: null, over: "", onStart: () => {}, onAgain: () => {}, onCamera: () => {}, onHand: () => {}, ...props });
   const alone = P.byHandWords;
   const plan = { title: "One LED", step: 2, of: 9 };
   assert.deepEqual(names(start({ phase: "ready", plan })), ["Start", alone]);
@@ -238,9 +240,19 @@ test("each way it can't start says what to do and gives the button for it", () =
   assert.match(wordsIn(practice), /Start the practice on the laptop first.*looking straight at the laptop/s);
   assert.doesNotMatch(wordsIn(practice), /30 cm|looking straight down|books/, "a laptop's screen isn't looked down at");
   const empty = start({ phase: "empty" }, { builds: [{ id: "starter-one-led", title: "One LED", step: 3, of: 9 }], written: [{ id: "room", title: "The room board", steps: 20 }] });
-  assert.deepEqual(links(empty), ["#resume=starter-one-led", "circuits.html", "#guide=room"], "what he left half way, the studio, then the build guides, each opening here");
+  assert.deepEqual(links(empty), ["#resume=starter-one-led", "circuits.html", "/#workshop/models", "#guide=room"], "what he left half way, the studio, then the build guides, each opening here");
   assert.match(wordsIn(start({ phase: "empty" }, { over: P.handFinishedWords })), /That's it built/, "what's just been finished is said here");
   assert.match(wordsIn(empty), /Pick something to build/);
+  const stepless = (/** @type {Record<string, any>} */ props) => start({ phase: "shut", words: "x" }, { stepless: true, ...props });
+  const ask = stepless({ claude: true });
+  assert.deepEqual([names(ask), names(stepless({ claude: true, writing: true }))], [["Ask Claude for the steps"], ["Claude's writing the steps..."]]);
+  assert.match(wordsIn(ask), /This sends Claude drawings of the pieces/, "said before he taps, not after");
+  const off = stepless({ claude: false });
+  assert.deepEqual([names(off), links(off)], [[], ["/#workshop/models"]], "with the switch off there's no button that asks Claude");
+  assert.match(wordsIn(off), /switched off on the server/);
+  const model = start({ phase: "ready", plan }, { piece: true });
+  assert.match(wordsIn(model), /Prop your phone so the pieces on your desk are in the picture.*Lean the phone against a mug/s);
+  assert.doesNotMatch(wordsIn(model), /board/, "a printed model has no board");
   assert.equal(find(start({ phase: "ready", plan }, { choices: [{ id: "a", label: "Back" }] }), (node) => node.type === "select").length, 0);
   assert.equal(find(start({ phase: "ready", plan }, { choices: [{ id: "a", label: "Back" }, { id: "b", label: "Front" }] }), (node) => node.type === "select").length, 1, "a picker only with more than one camera");
 });

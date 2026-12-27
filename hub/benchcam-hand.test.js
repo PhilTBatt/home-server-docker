@@ -201,6 +201,18 @@ test("a drawing is taken only in its shape, and a step with none is words", () =
   assert.deepEqual([H.focusOf(pico, null), H.focusOf({ ...step, mark: null }, { what: "part", id: "r1" }), H.focusOf({ ...step, mark: null }, null)], [["pico1"], ["r1"], []], "forty rings would hide the part they're round");
 });
 
+test("a printed model's step is drawn on the phone from its own pieces, never asked of the workbench", async () => {
+  assert.deepEqual(["model-0a1b2c3d", "starter-one-led", "", null].map(H.modelOf), ["0a1b2c3d", null, null, null]);
+  const piece = { ...view, guide: "model-0a1b2c3d", kind: "piece", mark: null, flash: null, board: null, need: { kind: "piece", name: "Lid", look: "60 by 40 mm" }, show: { kind: "words", name: "Box" } };
+  const { hand, paths } = rig({ "GET /api/guides/open": { status: 200, json: { open: piece } } });
+  hand.start();
+  await rest();
+  assert.deepEqual([hand.view().step.kind, hand.view().drawing, paths()], ["piece", null, ["GET /api/guides/open"]]);
+  const board = readFileSync(new URL("./src/benchcam/ui/hand-board.tsx", import.meta.url), "utf8");
+  assert.match(board, /const model = modelOf\(guide\);\n  if \(model !== null\) return <PieceDrawing model=\{model\} step=\{step\.step\} \/>;/);
+  assert.match(readFileSync(new URL("./src/benchcam/ui/piece-drawing.tsx", import.meta.url), "utf8"), /return \(\) => \{\s*live = false;\s*opened\?\.close\(\);/, "and lets go of its drawing when the page moves on");
+});
+
 test("a full board, too small to read whole on a phone, comes up close on the step's holes, and a half one stays as it is", () => {
   const [size, cover] = [{ width: 412, height: 400 }, { top: 0, right: 0, bottom: 0, left: 0 }];
   const whole = H.fitFor({ v: 1, board: "full", parts: [], wires: [], code: "" }, size, cover);

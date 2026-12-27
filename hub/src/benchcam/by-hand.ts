@@ -23,8 +23,13 @@ export type HandDeps = { hub: HandHub; every: (work: () => void, ms: number) => 
 export type HandView = { guide: string | null; step: StepNow | null; lit: Lit | null; drawing: HandDrawing | null; note: { words: string; tone: Tone } | null; held: boolean; busy: boolean; over: { words: string; login: boolean } | null };
 
 export const lookEveryMs = 2_000;
+export const modelGuide = "model-";
 export const canWait: readonly StepNow["kind"][] = ["part", "wire"];
 export const emptyHand: HandView = { guide: null, step: null, lit: null, drawing: null, note: null, held: false, busy: false, over: null };
+
+export function modelOf(guide: string | null): string | null {
+  return guide?.startsWith(modelGuide) === true ? guide.slice(modelGuide.length) : null;
+}
 
 export function soFar(circuit: Circuit, places: HandPlaces, id: string): Circuit {
   const at = places.findIndex((one) => one.id === id);
@@ -79,7 +84,7 @@ export function createByHand(deps: HandDeps) {
 
   async function draw(guide: string, step: StepNow, shows: string): Promise<void> {
     const wanted = `${guide} ${step.id}`;
-    if (wanted === drawn) return;
+    if (wanted === drawn || modelOf(guide) !== null) return;
     drawn = wanted;
     const mine = run;
     const [whole, places] = await Promise.all([deps.hub.drawing(), deps.hub.places(guide)]);

@@ -99,16 +99,16 @@ export function fromWalk(place: WalkPlace): Adapted | null {
     const on = shownFor(guide, one)?.circuit;
     const wire = on?.wires.find((other) => other.id === one.wire);
     const part = on?.parts.find((other) => other.id === one.part);
-    const facts = wire !== undefined && on !== undefined ? wireFacts(on, wire, one.id) : part !== undefined && on !== undefined ? partFacts(part) : [];
+    const facts = one.facts !== undefined ? one.facts : wire !== undefined && on !== undefined ? wireFacts(on, wire, one.id) : part !== undefined && on !== undefined ? partFacts(part) : [];
     const after = guide.steps[index + 1];
-    return { id: one.id, short: one.short, say: one.say, done: one.done, parts: one.part === undefined ? [] : [one.part], joins: one.wire === undefined ? [] : [one.wire], facts: after === undefined ? facts : [...facts, ["Next", after.short]] };
+    return { id: one.id, short: one.short, say: one.say, done: one.done, parts: one.goes !== undefined ? [...one.goes.pieces] : one.part === undefined ? [] : [one.part], joins: one.wire === undefined ? [] : [one.wire], facts: after === undefined ? facts : [...facts, ["Next", after.short]] };
   });
   return {
     what: "walk",
     id: guide.id,
     title: guide.title,
     draw: drawFor(guide, step, shown),
-    parts: circuit === null ? [] : circuitParts(circuit, true),
+    parts: guide.model !== undefined ? guide.model.pieces.map((piece) => ({ ...piece, facts: [] })) : circuit === null ? [] : circuitParts(circuit, true),
     joins: circuit === null ? [] : circuitJoins(circuit),
     steps,
     at: place.index + 1,

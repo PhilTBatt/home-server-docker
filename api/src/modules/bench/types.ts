@@ -51,6 +51,10 @@ export function cut(text: string, most: number): string {
   return chars.length <= most ? chars.join("") : `${chars.slice(0, most - 1).join("").trimEnd()}…`;
 }
 
+export function ofModel(bench: { what: string; id: string | null }): boolean {
+  return bench.what === "walk" && bench.id?.startsWith("model-") === true;
+}
+
 export function counted(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }

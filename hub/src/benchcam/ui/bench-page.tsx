@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pickedCamera } from "../../../hands-page.js";
 import { useBack } from "../../studio/back.js";
 import { createBenchHub, wantedIn } from "../api.js";
-import { createByHand, emptyHand, type HandView } from "../by-hand.js";
+import { createByHand, emptyHand, modelOf, type HandView } from "../by-hand.js";
 import { cameraKey, cantOpen, openCamera } from "../camera.js";
 import { createBench, type Bench, type BenchView } from "../engine.js";
 import { cameraOnWords, offlineWords } from "../page-words.js";
 import { onBoard, screenOf } from "../session.js";
+import { openPieces, writePieces } from "../pieces.js";
+import { sendJpeg } from "../send-look.js";
 import { sendPhoto } from "../send-photo.js";
 import { createSounds } from "../sounds.js";
 import { createBenchTalk, emptyTalk, type BenchTalk, type TalkView } from "../talk.js";
@@ -84,6 +86,7 @@ export function BenchPage() {
           return createImageBitmap(element);
         },
         worker: openWorker,
+        pieces: { open: openPieces, write: writePieces, send: sendJpeg },
         photo: sendPhoto,
         sound: sounds.tick,
         awake: stayAwake,
@@ -198,7 +201,7 @@ export function BenchPage() {
   const choices = camera?.choices ?? [];
 
   return (
-    <div class={`bc-page${running || walking ? " bc-running" : ""}${walking && handView.drawing === null ? " bc-drawless" : ""}`}>
+    <div class={`bc-page${running || walking ? " bc-running" : ""}${walking && handView.drawing === null && modelOf(handView.guide) === null ? " bc-drawless" : ""}`}>
       <TopBar plan={plan} />
       {byHand || (session.phase === "empty" && view.eye.kind === "off") ? <EyeLine eye={view.eye} onCamera={useCamera} /> : null}
       {running ? (
@@ -240,13 +243,13 @@ export function BenchPage() {
         {byHand ? (
           <HandPanel hand={hand} view={handView} kept={view.kept} talk={view.talk ? talk : null} talkView={talkView} />
         ) : !running ? (
-          <StartPanel session={session} builds={view.builds} written={view.written} choices={choices} camera={pickedCamera(choices, camera?.using ?? "", stored(cameraKey))} practice={view.practice} kept={view.kept} over={session.plan === null ? (handView.over?.words ?? "") : ""} onStart={start} onAgain={() => void bench.begin(wantedIn(location.hash))} onCamera={(id) => bench.pick(id)} onHand={() => setAlone(true)} />
+          <StartPanel session={session} builds={view.builds} written={view.written} choices={choices} camera={pickedCamera(choices, camera?.using ?? "", stored(cameraKey))} stepless={view.stepless} claude={view.claude} piece={view.piece} practice={view.practice} kept={view.kept} writing={view.writing} over={session.plan === null ? (handView.over?.words ?? "") : ""} onStart={start} onAgain={() => void bench.begin(wantedIn(location.hash))} onCamera={(id) => bench.pick(id)} onWrite={() => void bench.write()} onHand={() => setAlone(true)} />
         ) : screenOf(session) === "photo" ? (
           <PhotoPanel session={session} onPhoto={(yes) => bench.photo(yes)} />
         ) : finding ? (
           <FindPanel session={session} onBoard={(board) => bench.board(board)} onUntap={() => bench.untap()} onAgree={() => bench.agree()} onAgain={() => bench.again()} />
         ) : (
-          <StepPanel session={session} slow={view.slow} circuit={view.circuit} pointing={view.pointing} talk={view.talk ? talk : null} talkView={talkView} onPress={(what) => bench.press(what)} onPoint={() => bench.point()} onLook={(ask) => bench.look(ask)} />
+          <StepPanel session={session} slow={view.slow} model={view.model} circuit={view.circuit} pointing={view.pointing} talk={view.talk ? talk : null} talkView={talkView} onPress={(what) => bench.press(what)} onPoint={() => bench.point()} onLook={(ask) => bench.look(ask)} />
         )}
         {finding && session.said !== null ? (
           <p class={`bc-said bc-said-${session.said.tone}`} role="status">

@@ -34,6 +34,7 @@ export type ModelLibrary = {
   mesh(id: string, plate: number | null): Promise<MeshRead | null>;
   room(): Promise<LibraryRoom>;
   forget(): Promise<number>;
+  onGone(listener: (id: string | null) => Promise<void>): void;
   kept(): Promise<{ items: number; bytes: number; oldest: string | null }>;
 };
 
@@ -177,6 +178,10 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
   const refusedMeshes = new Map<string, ModelRefused>();
   const taken = new Map<string, number>();
   const takenForMs = 60 * 60_000;
+  const whenGone: ((id: string | null) => Promise<void>)[] = [];
+  const tellGone = async (id: string | null): Promise<void> => {
+    for (const listener of whenGone) await listener(id).catch(() => undefined);
+  };
 
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     const next = queue.then(work, work);
@@ -333,6 +338,7 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
         await write(before.filter((model) => model.id !== id));
         for (const file of found.files) await files.remove(file.name).catch(() => false);
         await dropCached(id);
+        await tellGone(id);
         options.note?.({ event: "removed", id }, "a model was deleted from the library");
         return true;
       });
@@ -439,10 +445,12 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
         await write([]);
         for (const store of [files, meshes, thumbs]) for (const file of await store.list().catch(() => [])) await store.remove(file.name).catch(() => false);
         refusedMeshes.clear();
+        await tellGone(null);
         options.note?.({ event: "forgotten", gone: before.length }, "the model library was forgotten");
         return before.length;
       });
     },
+    onGone: (listener) => void whenGone.push(listener),
     kept() {
       return inTurn(async () => {
         const models = await loaded();

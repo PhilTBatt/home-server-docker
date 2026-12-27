@@ -27,8 +27,9 @@ export const tooBigSays = (limits: MeshLimits) => `That model is bigger than the
 
 export type Matrix = readonly [number, number, number, number, number, number, number, number, number, number, number, number];
 export type PlatePart = { name: string | null; colour: string; first: number; count: number };
-export type PlateMesh = { plate: number; name: string | null; positions: Float32Array; indices: Uint32Array; parts: PlatePart[]; min: [number, number, number]; max: [number, number, number] };
-export type ThreeMf = { plates: PlateMesh[]; dropped: number };
+export type PlateBit = { item: number; whole: string | null; name: string | null; colour: string; first: number; count: number };
+export type PlateMesh = { plate: number; name: string | null; positions: Float32Array; indices: Uint32Array; parts: PlatePart[]; min: [number, number, number]; max: [number, number, number]; bits?: PlateBit[] };
+export type ThreeMf = { plates: PlateMesh[]; dropped: number; project: boolean };
 
 type Solid = { kind: "mesh"; positions: Float32Array; indices: Uint32Array; name: string | null };
 type Parts = { kind: "parts"; parts: { file: string; id: string; matrix: Matrix }[]; name: string | null };
@@ -199,7 +200,7 @@ export function readColours(bytes: Buffer): string[] {
   return list.slice(0, 64).map((one) => (typeof one === "string" && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(one) ? one.slice(0, 7).toLowerCase() : defaultColour));
 }
 
-export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; pause?: () => Promise<void> } = {}): Promise<ThreeMf> {
+export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; pause?: () => Promise<void>; bits?: boolean } = {}): Promise<ThreeMf> {
   const limits = options.limits ?? meshLimits;
   const pause = options.pause ?? (() => new Promise<void>((done) => setImmediate(done)));
   const entries = new Map(zip.entries().map((entry) => [entry.name.toLowerCase(), entry]));
@@ -306,7 +307,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
     const colours = projectBytes === null ? [] : readColours(projectBytes);
     const colourOf = (extruder: number | null) => colours[(extruder ?? 1) - 1] ?? colours[0] ?? defaultColour;
 
-    type Placed = { solid: Solid; matrix: Matrix; name: string | null; colour: string };
+    type Placed = { solid: Solid; matrix: Matrix; name: string | null; colour: string; item: number; whole: string | null };
     const byPlate = new Map<number, Placed[]>();
     const plateNames = new Map<number, string | null>();
     for (const plate of settings?.plates ?? []) plateNames.set(plate.id, plate.name);
@@ -325,7 +326,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
     let visits = 0;
     let dropped = 0;
 
-    const place = async (fileName: string, id: string, matrix: Matrix, depth: number, into: Placed[], about: { name: string | null; colour: string }, setting: ObjectSetting | null): Promise<void> => {
+    const place = async (fileName: string, id: string, matrix: Matrix, depth: number, into: Placed[], about: { name: string | null; colour: string; item: number; whole: string | null }, setting: ObjectSetting | null): Promise<void> => {
       if (depth > limits.depth) throw new ModelRefused("broken", "the model's parts are nested deeper than a model's ever are");
       if (++visits > limits.instances * placementsPerInstance) throw new ModelRefused("too big", "the model places more parts inside parts than the hub reads");
       if (visits % 500 === 0) await pause();
@@ -337,7 +338,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
       }
       if (found.kind === "mesh") {
         if (++placed > limits.instances) throw new ModelRefused("too big", "the model has more things on its plates than the hub reads");
-        into.push({ solid: found, matrix, name: about.name ?? found.name, colour: about.colour });
+        into.push({ solid: found, matrix, name: about.name ?? found.name, colour: about.colour, item: about.item, whole: about.whole });
         return;
       }
       for (const part of found.parts) {
@@ -346,11 +347,11 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
           dropped += 1;
           continue;
         }
-        await place(part.file, part.id, times(part.matrix, matrix), depth + 1, into, own === null ? about : { name: own.name ?? about.name, colour: own.extruder === null ? about.colour : colourOf(own.extruder) }, null);
+        await place(part.file, part.id, times(part.matrix, matrix), depth + 1, into, own === null ? about : { ...about, name: own.name ?? about.name, colour: own.extruder === null ? about.colour : colourOf(own.extruder) }, null);
       }
     };
 
-    for (const item of root.items) {
+    for (const [index, item] of root.items.entries()) {
       const nth = seenOf.get(item.id) ?? 0;
       seenOf.set(item.id, nth + 1);
       if (!item.printable && settings === null) continue;
@@ -359,7 +360,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
       const into = byPlate.get(plate) ?? [];
       byPlate.set(plate, into);
       const single = setting !== null && setting.parts.size === 1 ? [...setting.parts.values()][0] : null;
-      await place(rootModel, item.id, item.matrix, 0, into, { name: setting?.name ?? null, colour: colourOf(single?.extruder ?? setting?.extruder ?? null) }, setting);
+      await place(rootModel, item.id, item.matrix, 0, into, { name: setting?.name ?? null, colour: colourOf(single?.extruder ?? setting?.extruder ?? null), item: index, whole: setting?.name ?? root.objects.get(item.id)?.name ?? null }, setting);
     }
 
     const plates: PlateMesh[] = [];
@@ -376,6 +377,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
       const positions = new Float32Array(vertexCount * 3);
       const indices = new Uint32Array(indexCount);
       const parts: PlatePart[] = [];
+      const bits: PlateBit[] = [];
       const min: [number, number, number] = [Infinity, Infinity, Infinity];
       const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
       let vertexAt = 0;
@@ -410,14 +412,15 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
         const last = parts[parts.length - 1];
         if (last !== undefined && (parts.length >= 200 || (last.name === one.name && last.colour === one.colour))) last.count += corners.length;
         else parts.push({ name: one.name, colour: one.colour, first: indexAt, count: corners.length });
+        if (options.bits === true && corners.length > 0) bits.push({ item: one.item, whole: one.whole, name: one.name, colour: one.colour, first: indexAt, count: corners.length });
         vertexAt += from.length / 3;
         indexAt += corners.length;
       }
       if (vertexCount === 0) continue;
-      plates.push({ plate, name: plateNames.get(plate) ?? null, positions, indices, parts, min, max });
+      plates.push({ plate, name: plateNames.get(plate) ?? null, positions, indices, parts, min, max, ...(options.bits === true ? { bits } : {}) });
     }
     if (plates.length === 0) throw new ModelRefused("broken", "That model has nothing in it to draw");
-    return { plates, dropped };
+    return { plates, dropped, project: settings !== null };
   } catch (error) {
     if (error instanceof ModelRefused) throw error;
     if (error instanceof XmlRefused) throw new ModelRefused("broken", `That model can't be read: ${error.message}`);

@@ -8,6 +8,7 @@ export const sendsStepsWords = "This sends Claude drawings of the pieces, with t
 export const noClaudeWords = "Claude writing the steps is switched off on the server, with the photo check. You can write them yourself in Your models.";
 export const practiceReadyWords = "Start the practice on the laptop first. Then prop this phone so the board on its screen fills the picture, and press Start.";
 export const showDrawingWords = "Show the drawing of the whole board";
+export const showPieceWords = "Show how it should look after this step";
 export const drawingGettingWords = "Getting the drawing...";
 export const drawingFailedWords = "The drawing didn't load. Close this and open it again in a moment.";
 export const cameraRefusedWords = "This page isn't allowed the camera yet. In Chrome, tap the small icon left of the address at the top, then Permissions, turn Camera on, and press Start again.";

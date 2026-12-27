@@ -34,6 +34,7 @@ export const walkLockedSay = "The house is locked down, so there's no walk-throu
 
 const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z']+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam|case|pad|controller|box))$/;
 const startingPc = /^(?:walk|take|talk|guide) me through (?:building )?(?:my |the )(?:pc|computer)(?: build)?$/;
+const puttingBack = /^(?:help me |let's |lets |let us )?put (?:the |my )?((?:[a-z']+ ){0,3}case|pc|computer) together$/;
 const stepNumbers: readonly string[] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty one", "twenty two", "twenty three", "twenty four"];
 const stepping = /^(?:(?:go|jump|skip|take me|move) (?:on |back |straight )?to |show me |put up )?step (?:number )?([a-z]+(?:[ -][a-z]+)?|[0-9]{1,2})$/;
 const showing = new RegExp(`^(?:show me |point to |highlight |light up )?(?:where(?: does|'s| is| do)? |which(?: one)?(?: is|'s) |where )?the (${walkColours.join("|")}) (?:wire|one|lead|jumper)(?: goes| go| is| again| on the wall)?$`);
@@ -72,6 +73,8 @@ export function walkWordIn(said: string): WalkWord | null {
   const start = starting.exec(request);
   if (start !== null) return { kind: "start", name: (start[1] as string).replace(/^(?:the|my) /, "") };
   if (startingPc.test(request)) return { kind: "start", name: "pc" };
+  const back = puttingBack.exec(request)?.[1];
+  if (back !== undefined) return { kind: "start", name: back === "computer" ? "pc" : back };
   if (walkMineWords.includes(request)) return { kind: "mine" };
   if (walkResumeWords.includes(request)) return { kind: "resume" };
   if (walkNextWords.includes(request)) return { kind: "move", to: "next" };
@@ -103,12 +106,18 @@ function isModel(open: unknown): boolean {
 
 function atHome(open: unknown, say: string): { home?: true } {
   const { guide, title } = (typeof open === "object" && open !== null ? open : {}) as { guide?: unknown; title?: unknown };
-  return typeof guide === "string" && /^(?:circuit|drawn|model)-/.test(guide) && typeof title === "string" && title !== "" && say.includes(title) ? { home: true } : {};
+  if (typeof guide !== "string") return {};
+  return guide.startsWith("model-") || (/^(?:circuit|drawn)-/.test(guide) && typeof title === "string" && title !== "" && say.toLowerCase().includes(title.toLowerCase())) ? { home: true } : {};
 }
 
-function keyOf(open: unknown): { key?: number } {
+export function keyOf(open: unknown): { key?: number } {
   const key = typeof open === "object" && open !== null ? (open as { key?: unknown }).key : null;
   return typeof key === "number" && Number.isSafeInteger(key) && key >= 0 ? { key } : {};
+}
+
+function fromOutside(open: unknown): { outside?: true } {
+  const guide = typeof open === "object" && open !== null ? (open as { guide?: unknown }).guide : null;
+  return typeof guide === "string" && guide.startsWith("model-") ? { outside: true } : {};
 }
 
 export type WalkReply = CodeWordReply & { key?: number };
@@ -156,7 +165,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
           if (status === 201 && say !== null) {
             open = true;
             const watch = deps.opened !== undefined && onBoard(fields.open) && (await deps.opened(signal).catch(() => false));
-            return { say: watch ? `${say} ${walkWatchSay}` : say, ...keyOf(fields.open), ...atHome(fields.open, say) };
+            return { say: watch ? `${say} ${walkWatchSay}` : say, ...keyOf(fields.open), ...atHome(fields.open, say), ...fromOutside(fields.open) };
           }
           if (status === 404 && word.kind !== "start") return { say: word.kind === "mine" ? walkMineNoneSay : walkResumeNoneSay };
           if (status === 404 && word.kind === "start" && word.his === true) return null;
@@ -182,7 +191,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
         const again = typeof asked.fields.ask === "object" && asked.fields.ask !== null;
         if (word.kind === "pick" && again) return null;
         if (word.kind === "show" && again) asking = { colour: word.colour, at: now() };
-        return { say, ...(word.kind === "move" && word.to !== "where" ? keyOf(asked.fields.open) : {}), ...atHome(asked.fields.open, say) };
+        return { say, ...(word.kind === "move" && word.to !== "where" ? keyOf(asked.fields.open) : {}), ...atHome(asked.fields.open, say), ...fromOutside(asked.fields.open) };
       } catch (error) {
         return open || walkStarts(word) ? { say: failed(walkFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` } : null;
       }

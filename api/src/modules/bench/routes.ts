@@ -3,7 +3,7 @@ import { fromOwnPage } from "../settings/flip.js";
 import type { ViewStep } from "../modellibrary/view.js";
 import { benchKinds, type BenchDesk } from "./bench.js";
 import { lookWaitMs, mostWaiting, readLook, type BenchLook } from "./look.js";
-import type { BenchKind } from "./types.js";
+import { ofModel, type BenchKind } from "./types.js";
 
 export type BenchBy = "phone" | "jarvis" | "words";
 export type Opened = "opened" | "private" | "binned" | "off";
@@ -41,7 +41,7 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
     if (options.locked()) return reply.code(423).send(benchLocked);
     const { rev: _rev, key: _key, ...turned } = look.view();
     const up = await bench.view(options.guest());
-    if (request.caller === "jarvis" && up.what === "model") return reply.code(403).send(benchNotForJarvis);
+    if (request.caller === "jarvis" && (up.what === "model" || ofModel(up))) return reply.code(403).send(benchNotForJarvis);
     return reply.header("cache-control", "no-store").send({ ...up, look: turned });
   });
 

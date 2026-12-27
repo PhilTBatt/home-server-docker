@@ -212,6 +212,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25 JARVIS_FOLLOW_UP: Once the bench camera's switched on, open Build with Jarvis on your phone and I say each step as you build, then listen for your answer, no Hey Jarvis needed. Say hang on, that's done, or that one's fiddly, do another first.
 - 2026-12-25 JARVIS_HUB_TOOLS: While I'm watching you build, put a finger on a hole and ask is it this one, and I'll say which hole that is and which way to move. Ask why do I need that one, and I'll answer from the circuit.
 - 2026-12-25: While I'm watching you build, ask is that right, what's this part, or why isn't it lighting up, and I take a closer look through your phone. It goes to Claude and costs a few cents, so it's off until you switch the photo check on.
+- 2026-12-25 JARVIS_HUB_TOOLS: Printed something in several pieces? Open it in your models and tap Put it together, or say help me put the phone stand together. I'll take you through it a piece at a time, on the workbench on the wall.
 
 ## Already told
 
@@ -305,3 +306,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-25: On that page, put your finger on a hole and tap Is it this one? Your phone works out which hole it is and tells you which way to move, for nothing.
 - 2026-12-25: The circuit studio's menu has Build it for real. It takes whatever you've drawn, a lesson's board too, and I guide you through building it.
 - 2026-12-25: With the bench camera on, the workbench on the TV shows your own board live, with a ring on each hole for this step, the part to pick up drawn as it looks, and a cross on an end that looks a hole out.
+- 2026-12-25: While I take you through putting a printed model together, the workbench on the TV shows the piece to add lifted off, the right way up, with a dashed outline where it goes.

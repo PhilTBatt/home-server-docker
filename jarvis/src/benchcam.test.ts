@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import { modes, speaksUnprompted } from "./modes.js";
 import { askForBench, benchBackNote, benchCameraOffSay, benchWatchingSay, benchDroppedSay, benchEars, benchFinishedSay, benchHub, benchLateSay, benchLinesOf, benchListenSeconds, benchLookingSay, benchNote, benchNoteMost, benchSay, benchStillSay, benchSwitchedOffSay, benchFailedSay, createBench, joinedWords, withBench, worthSaying, type Bench, type BenchEvent, type BenchHub, type BenchLine, type BenchMuted, type BenchReply } from "./benchcam.js";
 import type { BenchAsk } from "./benchcam-words.js";
@@ -9,6 +9,9 @@ import { wayOf } from "./phrase-ways.js";
 import { mutedLine, onLine } from "./wake.js";
 
 const line = (n: number, kind: BenchLine["kind"], say: string, more: Partial<BenchLine> = {}): BenchLine => ({ n, key: null, kind, say, brief: "", listen: true, ...more });
+const closings: AbortController[] = [];
+const closer = () => closings[closings.push(new AbortController()) - 1] as AbortController;
+afterEach(() => closings.splice(0).forEach((one) => one.abort()));
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const lamp = {
@@ -77,7 +80,7 @@ function fakeWalk(known = false, last = false) {
 async function rig(how: { open?: boolean; known?: boolean; last?: boolean; first?: BenchReply } = {}) {
   const fake = fakeHub(how.first);
   if (how.open !== false) fake.now({ status: 200, fields: openState });
-  const closing = new AbortController();
+  const closing = closer();
   const walk = fakeWalk(how.known, how.last);
   const clock = { at: 1_000_000 };
   const bench = createBench({ hub: fake.hub, walk: walk.walk, signal: closing.signal, now: () => clock.at, offMs: 5, shutMs: 5, retryMs: 5, shortestLoopMs: 0, nudgeMs: 5, lookingAfterMs: 20 });
@@ -435,7 +438,7 @@ test("his questions follow what's being built: a printed piece is asked about as
   for (const [mode, asked, sent] of [["piece", "piece", "part"], ["piece", "step", "piece"], ["piece", "board", "piece"], ["piece", "where", "where"], ["board", "step", "step"], ["board", "piece", "piece"]] as const) {
     const fake = fakeHub();
     fake.now({ status: 200, fields: { ...openState, mode } });
-    const closing = new AbortController();
+    const closing = closer();
     const bench: Bench = createBench({ hub: fake.hub, walk: undefined, signal: closing.signal, shortestLoopMs: 0 });
     for (let round = 0; round < 100 && !bench.open(); round++) await pause(2);
     const answer = bench.act({ kind: "ask", ask: asked }, waits, signal);
@@ -448,7 +451,7 @@ test("his questions follow what's being built: a printed piece is asked about as
 
 test("a PC or a case is nothing a camera over a desk can check, so asking him to look at one is a question for Claude, and done still moves it on", async () => {
   const fake = fakeHub();
-  const closing = new AbortController();
+  const closing = closer();
   const { walk, acted } = fakeWalk(true);
   const bench = createBench({ hub: fake.hub, walk: { ...walk, seeable: () => false }, signal: closing.signal, shortestLoopMs: 0 });
   for (const ask of ["step", "see", "board", "point"] as const) assert.deepEqual([bench.takes({ kind: "ask", ask }), await bench.act({ kind: "ask", ask }, room, signal)], [false, null], ask);
@@ -476,10 +479,50 @@ test("the camera going off while he's looking is said once, by the hub's own lin
   quick.end();
 });
 
+test("a printed model's steps and pieces are its maker's words or Phil's own typing: outside words, said at home, but for a danger; a board's are neither", async () => {
+  for (const [mode, theirs] of [["piece", true], ["board", undefined]] as const) {
+    const { bench, fake, say, end } = await rig({ open: false });
+    fake.now({ status: 200, fields: { ...openState, mode } });
+    await say(line(8, "opened", "The camera's on. Pick up the left arm."));
+    assert.equal(bench.take()?.theirs, theirs, `${mode}: the first line`);
+    await say(line(9, "step", "Push the left arm into the base."));
+    assert.equal(bench.take()?.theirs, theirs, `${mode}: a step`);
+    await say(line(10, "danger", "Stop, leave that alone."));
+    assert.equal(bench.take()?.theirs, undefined, `${mode}: a danger`);
+    const answer = bench.act({ kind: "ask", ask: "part" }, waits, signal);
+    fake.asks[0]?.answer({ status: 200, fields: { say: "That's the left arm.", did: "looked" } });
+    assert.deepEqual(await answer, { say: "That's the left arm.", ...(theirs === true ? { home: true, outside: true } : {}) }, `${mode}: an answer`);
+    end();
+  }
+});
+
+test("a model opened with the camera already on a board counts as one from its first step, and when the hub can't say, it's taken to be one", async () => {
+  const { bench, fake, say, end } = await rig();
+  await say(line(8, "step", "Red wire from tp5 to a5.", { key: 5 }));
+  assert.equal(bench.take()?.theirs, undefined);
+  bench.walked({ say: "Hinge box, in 3 steps.", key: 6, outside: true });
+  const answer = bench.act({ kind: "ask", ask: "step" }, waits, signal);
+  fake.asks[0]?.answer({ status: 200, fields: { say: "The lid's not home yet." } });
+  assert.equal((await answer)?.outside, true, "before the hub's been asked again");
+  fake.now({ status: 200, fields: { ...openState, step: { ...openState.step, kind: "piece" } } });
+  await say(line(9, "step", "The lid clips on.", { key: 7 }));
+  assert.equal(bench.take()?.theirs, true);
+  fake.now({ status: 200, fields: openState });
+  await say(line(10, "step", "Blue wire from c14 to h20.", { key: 8 }));
+  assert.equal(bench.take()?.theirs, undefined);
+  assert.equal((await bench.note(null, signal))?.outside, false);
+  fake.now({ status: 500, fields: {} });
+  assert.equal(await bench.note(null, signal), null, "nothing of a board's is outside words");
+  await say(line(11, "step", "Push the arm in.", { key: 9 }));
+  assert.equal(bench.take()?.theirs, true);
+  assert.deepEqual(await bench.note(null, signal), { line: null, outside: true });
+  end();
+});
+
 test("a step said on the bench means a build's open, so once the camera's off done still moves it on, whoever opened it", async () => {
   const fake = fakeHub();
   fake.now({ status: 200, fields: openState });
-  const closing = new AbortController();
+  const closing = closer();
   let known = false;
   const bench = createBench({ hub: fake.hub, walk: { known: () => known, began: () => void (known = true), act: async () => ({ say: "Step 5 of 12." }) }, signal: closing.signal, shortestLoopMs: 0 });
   for (let round = 0; round < 100 && fake.polls.length < 2; round++) await pause(2);

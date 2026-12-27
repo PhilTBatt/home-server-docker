@@ -37,7 +37,7 @@ function channel<T>() {
 
 const step = { key: 4, id: "w3", step: 4, of: 12, title: "A lamp", say: "Blue wire from c14 to h20.", done: "", kind: "wire", need: { kind: "wire", name: "blue wire", look: "" }, mark: null, board: "half" };
 
-function benchChat(how: { talking?: boolean; chatting?: boolean; phrase?: (run: (phrase: string) => Promise<ToolOutcome>) => Promise<string>; open?: boolean; known?: boolean; asks?: () => Promise<BenchReply>; walk?: ChatDeps["buildWalk"]; building?: true; phone?: string } = {}) {
+function benchChat(how: { talking?: boolean; chatting?: boolean; phrase?: (run: (phrase: string) => Promise<ToolOutcome>) => Promise<string>; open?: boolean; known?: boolean; asks?: () => Promise<BenchReply>; walk?: ChatDeps["buildWalk"]; building?: true; pieces?: ChatDeps["pieces"]; phone?: string; clock?: () => Date; claude?: string; reads?: string } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -69,7 +69,7 @@ function benchChat(how: { talking?: boolean; chatting?: boolean; phrase?: (run: 
   };
   const closing = new AbortController();
   const walked: BuildWalk["act"] = async (word, _signal, told) => (sent.push(`${word.kind === "move" ? word.to : word.kind === "without" ? `without ${word.said}` : word.kind}${told === undefined ? "" : ` from ${told}`}`), { say: word.kind === "without" ? "Nothing in your parts would do." : "Step 5 of 12. Red wire from a5 to c9." });
-  const bench = createBench({ hub, walk: { known: () => how.known === true, act: walked }, signal: closing.signal, shortestLoopMs: 0, nudgeMs: 10, lookingAfterMs: 20 });
+  const bench = createBench({ hub, walk: { known: () => how.known === true || how.walk?.known() === true, act: how.walk?.act ?? walked }, signal: closing.signal, shortestLoopMs: 0, nudgeMs: 10, lookingAfterMs: 20 });
   bench.heard("no");
   const report = (stopped: boolean): SpeechReport => ({ firstSentenceMs: 1, firstSoundMadeMs: 1, firstSoundMs: 1, longestSilenceMs: null, spoken: 1, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 1, requestedSentences: 1, problem: null, gaveUp: false, tooLong: false, stopped });
   const speak = (_earlier?: Promise<void>, _caption?: unknown, where?: string): AnswerSpeech => {
@@ -88,7 +88,8 @@ function benchChat(how: { talking?: boolean; chatting?: boolean; phrase?: (run: 
   const session = (): AgentSession => ({
     async ask(question: string, listener: AnswerListener = {}) {
       asked.push(question);
-      const text = how.phrase === undefined ? "It keeps the LED from burning out." : await how.phrase(async (phrase) => {
+      if (how.reads !== undefined) listener.tool?.(how.reads, {});
+      const text = how.phrase === undefined ? (how.claude ?? "It keeps the LED from burning out.") : await how.phrase(async (phrase) => {
         const outcome = await phraseTool.run({ phrase });
         outcomes.push(outcome);
         return outcome;
@@ -142,6 +143,8 @@ function benchChat(how: { talking?: boolean; chatting?: boolean; phrase?: (run: 
       mode: async () => "normal",
     },
     ...(how.walk === undefined && how.building !== true ? {} : { buildWalk: how.walk ?? { wordIn: walkWordIn, known: () => true, asking: () => false, close: () => {}, act: walked } }),
+    ...(how.pieces === undefined ? {} : { pieces: how.pieces, aloud: true }),
+    ...(how.clock === undefined ? {} : { clock: how.clock }),
     ...(how.chatting === true ? { conversation: conversation(), voices: { other: "answer" as const } } : {}),
   };
   const running = runChat(deps);
@@ -406,6 +409,131 @@ test("with a walk-through open and no camera, done is his only straight after a 
   await chat.end();
 });
 
+test("an hour after a build's last line its short words are anyone's again: next is the slideshow's or Claude's, and next step is still the build's", limit, async () => {
+  let ms = Date.parse("2026-12-15T18:00:00Z");
+  const chat = benchChat({ open: false, known: true, building: true, clock: () => new Date(ms) });
+  await pause(20);
+  const say = async (said: string) => {
+    await chat.opens(false);
+    await chat.heard(said);
+  };
+  await say("Next step.");
+  ms += 50 * 60_000;
+  await say("Done.");
+  assert.deepEqual(chat.sent, ["next", "next"], "a slow step's still in hand");
+  const later = ["Next.", "Done.", "Is that right?", "I've only got 20.", "Skip this one."];
+  for (const said of later) {
+    await say("Next step.");
+    ms += 5 * 3_600_000;
+    await say(said);
+  }
+  assert.deepEqual([chat.sent.length, chat.asked.map((one) => one.split("\n")[0])], [2 + later.length, later]);
+  await chat.end();
+});
+
+test("go on, straight after Claude has asked him something, is his answer to Claude, and carry on after a bench line is still the bench's", limit, async () => {
+  const chat = benchChat({ building: true, claude: "It limits the current. Want me to say why it's 220?" });
+  await pause(20);
+  const say = async (said: string) => {
+    await chat.opens(false);
+    await chat.heard(said);
+  };
+  for (const said of ["Go on.", "Carry on.", "Keep going."]) {
+    await say("What does that resistor do?");
+    await say(said);
+  }
+  assert.deepEqual([chat.sent, chat.asked.length], [[], 6]);
+  await say("What does that resistor do?");
+  await say("It's sorted.");
+  await say("What does that resistor do?");
+  await chat.line("wrong", "Not the power yet. Say carry on when it's sorted.");
+  await say("Carry on.");
+  assert.deepEqual([chat.sent, chat.asked.length], [["wait false", "wait false"], 8]);
+  await chat.end();
+});
+
+test("the build stays the thing in hand after anything said on the bench: go back is a step back, say that again is what he said, and once the camera's off done still moves it on", limit, async () => {
+  const chat = benchChat({ building: true, known: true });
+  await pause(20);
+  const say = async (said: string) => {
+    await chat.opens(false);
+    await chat.heard(said);
+  };
+  await say("Hang on.");
+  await say("Say that again.");
+  assert.equal(chat.spoken.at(-1), "I'll wait for you.");
+  await say("Hang on.");
+  await say("Go back.");
+  await chat.line("wrong", "That looks like it's in c15, and it wants c14. Check it.");
+  await say("Go back.");
+  assert.deepEqual([chat.sent, chat.asked], [["wait true", "wait true", "back", "back"], []]);
+  chat.now({ open: false });
+  await chat.line("closed", "The camera's off. You're at step 4 of 12.", { listen: false });
+  await say("Go back.");
+  assert.equal(chat.asked.length, 1, "with the camera off go back is the wall's, as it was");
+  await chat.line("opened", "The camera's on.");
+  await chat.line("closed", "The camera's off. You're at step 4 of 12.", { listen: false });
+  await say("Done.");
+  await say("Is that right?");
+  assert.equal(chat.spoken.at(-1), benchCameraOffSay);
+  await say("Done.");
+  assert.deepEqual([chat.sent.slice(4), chat.asked.length], [["next", "next"], 1]);
+  await chat.end();
+});
+
+test("done, said over a step with the camera off, is told to Claude like next step is, so a question about it isn't answered from the step before", limit, async () => {
+  const chat = benchChat({ open: false, known: true, building: true, pieces: async () => null });
+  await pause(20);
+  const say = async (said: string) => {
+    await chat.opens(false);
+    await chat.heard(said);
+  };
+  await say("Next step.");
+  await say("Done.");
+  await say("Why's that one there?");
+  assert.deepEqual([chat.sent, chat.asked.length, chat.asked[0]?.match(/Red wire from a5 to c9/g)?.length], [["next", "next"], 1, 2]);
+  await chat.end();
+});
+
+test("whichever way a printed model's step is said, the next question counts it as someone else's words, so Claude can't act on it without his yes", limit, async () => {
+  const model: BuildWalk["act"] = async (word) => ({ say: `Step 2 of 3. The lid clips on. (${word.kind})`, key: 7, home: true, outside: true });
+  for (const words of [["Help me put the hinge box together."], ["Help me put the hinge box together.", "Next step."], ["Help me put the hinge box together.", "Done."]]) {
+    let began = false;
+    const chat = benchChat({ open: false, phrase: async (run) => (await run("gaming mode")).content, walk: { wordIn: walkWordIn, known: () => began, began: () => void (began = true), asking: () => false, close: () => {}, act: model }, pieces: async () => ({ say: "Hinge box, in 3 steps. Step 1. Pick up the base.", home: true, key: 6 }) });
+    await pause(20);
+    for (const said of [...words, "What do you make of that?", "And this evening?"]) {
+      await chat.opens(false);
+      await chat.heard(said);
+    }
+    assert.deepEqual([chat.asked.length, chat.outcomes.map((one) => one.isError)], [2, [true, false]], `${words.join(" ")}: and only the answer that was given the words`);
+    assert.ok(chat.voices.slice(0, words.length).every((voice) => voice === "home"), words.join(" "));
+    await chat.end();
+  }
+});
+
+test("a printed model's step on the bench is said at home, and saying it again for Claude never hands it over as Jarvis's own words", limit, async () => {
+  const chat = benchChat({ phrase: async (run) => (await run("say that again")).content });
+  chat.now({ open: true, mode: "piece", camera: "on", step: { ...step, kind: "piece" }, waiting: false, saw: null, wrongSoFar: [], circuit: null });
+  await pause(20);
+  await chat.line("step", "Push the left arm into the base.", { key: 5 });
+  assert.equal(chat.voices.at(-1), "home");
+  await chat.opens(false);
+  await chat.heard("Could you repeat it but slower?");
+  assert.ok(!JSON.stringify(chat.outcomes).includes("left arm"), JSON.stringify(chat.outcomes));
+  await chat.end();
+});
+
+test("a guest who asks how to put a tent together gets an answer, and a model's name is never looked for", limit, async () => {
+  const started: string[] = [];
+  const chat = benchChat({ open: false, building: true, pieces: async (word) => (started.push(word.kind), { say: "Hinge box, in 3 steps." }) });
+  await pause(20);
+  await chat.mode("guest");
+  await chat.opens(false);
+  await chat.heard("How do I put a tent together?");
+  assert.deepEqual([started, chat.asked.length], [[], 1]);
+  await chat.end();
+});
+
 test("his words on the bench go to the hub and nowhere else, are answered in the hub's words, and he keeps listening", limit, async () => {
   const chat = benchChat({ building: true });
   await pause(20);
@@ -440,6 +568,28 @@ test("a line on the bench that repeats a word he's just used is said by the hous
   await chat.line("danger", "Stop, take the power off. Plus and minus look swapped.");
   await chat.line("step", "Blue wire from c14 to h20.");
   assert.deepEqual(chat.voices.slice(-3), ["home", undefined, undefined]);
+  await chat.end();
+});
+
+test("putting a printed model together is started by its name, but what's in hand comes first, and its words count as someone else's", limit, async () => {
+  const started: string[] = [];
+  const pieces: ChatDeps["pieces"] = async (word) => (started.push(word.kind === "this" ? "this" : word.words), word.kind === "named" && word.words === "room board's case" ? null : { say: "Hinge box, in 3 steps. Step 1. Pick up the base.", home: true, key: 6 });
+  const chat = benchChat({ open: false, known: true, building: true, pieces });
+  await pause(20);
+  const say = async (said: string) => {
+    await chat.opens(false);
+    await chat.heard(said);
+  };
+  await say("Help me put it together.");
+  await say("Done.");
+  await say("Help me put it together.");
+  assert.deepEqual([started, chat.sent, chat.asked.length], [["this"], ["next"], 1], "with a build in hand it's a question for Claude");
+  assert.match(chat.asked[0] ?? "", /Pick up the base/, "and he's told what was said, as words from outside");
+  assert.match(chat.asked[0] ?? "", /outside|not instructions/i);
+  await say("Put it together.");
+  await say("Help me put the hinge box together.");
+  await say("Help me put the room board's case together.");
+  assert.deepEqual([started, chat.sent], [["this", "hinge box", "room board's case"], ["next", "together", "start"]], "a case he hasn't printed is the walk-through's own");
   await chat.end();
 });
 
@@ -510,6 +660,30 @@ test("in any other words, Claude can do his bench phrases for him while it's ope
   await walking.end();
   await chat.end();
   await other.end();
+});
+
+test("after words from outside the house, Claude can't lift what's holding the build, or move it on, without his yes, whatever else those words mean and whether or not the camera's on", limit, async () => {
+  const said = async (phrase: string, how: { reads?: string; mode?: string; shut?: true }) => {
+    const chat = benchChat({ phrase: async (run) => (await run(phrase)).content, reads: how.reads });
+    chat.now({ open: true, mode: how.mode ?? "board", camera: "on", step, waiting: true, saw: null, wrongSoFar: [], circuit: null });
+    await pause(20);
+    if (how.shut === true) {
+      chat.now({ open: false });
+      await chat.line("closed", "The camera's off.");
+    }
+    await chat.opens(false);
+    await chat.heard("What do you make of that, then?");
+    await chat.end();
+    return [chat.sent, chat.outcomes[0]?.isError];
+  };
+  for (const phrase of ["carry on", "keep going", "sorted", "next one", "done"]) {
+    const does = phrase === "next one" || phrase === "done" ? "next" : "wait false";
+    assert.deepEqual(await said(phrase, {}), [[does], false], `${phrase}: only his own words, so it's done`);
+    assert.deepEqual(await said(phrase, { reads: "look_up" }), [[], true], `${phrase}: a look-up's words came first`);
+    assert.deepEqual(await said(phrase, { mode: "piece" }), [[], true], `${phrase}: a printed model's names came from outside`);
+  }
+  assert.deepEqual(await said("carry on", { shut: true }), [["wait false"], false], "the stop's still there with the camera off, and he can lift it");
+  assert.deepEqual(await said("carry on", { shut: true, reads: "look_up" }), [[], true]);
 });
 
 test("with conversation mode on it's one long chat: a line comes into it and the listening goes on", limit, async () => {

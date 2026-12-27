@@ -1,10 +1,13 @@
 import type { Need, StepKind, StepMark } from "../benchcam/types.js";
 import { picoPins, stripOf, type Circuit, type Hole, type Part, type Wire, type WireColour } from "../circuits/model.js";
 import { starters } from "../circuits/starters.js";
+import type { Way, Where } from "../pieces/steps.js";
 import { calledIn, needMeter, needOf, needOfWire } from "./looks.js";
 
-export type GuideStep = { id: string; short: string; say: string; done: string; wire?: string; part?: string; show?: string; kind?: StepKind; need?: Need | null; mark?: StepMark | null };
-export type Guide = { id: string; title: string; names: readonly string[]; starter: string | null; steps: readonly GuideStep[]; circuit?: Circuit };
+export type PieceGoes = { pieces: string[]; on: string | null; where: Where; way: Way };
+export type GuidePieces = { places: "real" | "rough"; pieces: { id: string; name: string }[] };
+export type GuideStep = { id: string; short: string; say: string; done: string; wire?: string; part?: string; show?: string; kind?: StepKind; need?: Need | null; mark?: StepMark | null; goes?: PieceGoes; facts?: [string, string][] };
+export type Guide = { id: string; title: string; names: readonly string[]; starter: string | null; steps: readonly GuideStep[]; circuit?: Circuit; model?: GuidePieces };
 export type StepShape = { kind: StepKind; need: Need | null; mark: StepMark | null };
 export type Shown = { kind: "board" | "diagram"; name: string; circuit: Circuit };
 

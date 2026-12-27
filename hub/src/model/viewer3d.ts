@@ -3,12 +3,16 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { bedLines, bedReach, sizeOf, wholeZoom } from "./bed.js";
 import { creased, mostCreased } from "./crease.js";
 import { marked, pointAt, type Marks } from "./measure.js";
+import { createPieces3d, type Pieces3d, type Placing } from "./pieces3d.js";
 import { boundsOf, clampOrbit, clipPlanes, eyeOf, fov, homeOrbit, paintOf, pixelRatioFor, rayAt, reachOf, sameOrbit, screenOf, turned, weld, zoomLimits, zoomed, type Bounds, type Orbit, type PlateMesh, type Vec } from "./view.js";
 
 export type Model3dStats = { renders: number; triangles: number; geometries: number; materials: number };
 export type Model3d = {
   setMesh(mesh: PlateMesh, colour?: string | null): boolean;
   setStl(bytes: ArrayBuffer, colour?: string | null): boolean;
+  setPieces(mesh: PlateMesh, ids: readonly string[], colour?: string | null): boolean;
+  place(placings: readonly Placing[], box: Bounds): void;
+  now(): void;
   size(): Vec | null;
   look(orbit: Orbit): void;
   orbit(): Orbit;
@@ -66,7 +70,7 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
   const pins = new Group();
   world.add(pins);
 
-  let shown: { mesh: Mesh; geometry: BufferGeometry; materials: Material[] } | null = null;
+  let shown: { mesh: Mesh | Group; geometry: BufferGeometry | null; materials: Material[]; pieces?: Pieces3d } | null = null;
   let marks: Marks | null = null;
   let least: number = zoomLimits[0];
   let bounds: Bounds = { min: [-1, -1, -1], max: [1, 1, 1] };
@@ -150,7 +154,8 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
     mark(null);
     if (shown === null) return;
     world.remove(shown.mesh);
-    shown.geometry.dispose();
+    shown.geometry?.dispose();
+    shown.pieces?.dispose();
     for (const material of shown.materials) material.dispose();
     shown = null;
   };
@@ -170,6 +175,7 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
     mesh.frustumCulled = false;
     world.add(mesh);
     shown = { mesh, geometry, materials };
+    bed.visible = true;
     bounds = box;
     least = Math.min(zoomLimits[0], wholeZoom(box) * 0.85);
     const lines = bedLines(box);
@@ -213,14 +219,14 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
     if (double && last !== null) {
       mark(last.before);
       const home = clampOrbit(homeOrbit, least);
-      look(sameOrbit(orbit, home) ? { ...homeOrbit, zoom: wholeZoom(bounds) } : home);
+      look(sameOrbit(orbit, home) && shown?.pieces === undefined ? { ...homeOrbit, zoom: wholeZoom(bounds) } : home);
     }
     last = null;
     tap = { x: event.clientX, y: event.clientY, at: event.timeStamp, double, still: true };
   };
 
   const measureAt = (x: number, y: number): void => {
-    if (shown === null || size.width === 0) return;
+    if (shown === null || shown.geometry === null || size.width === 0) return;
     const box = typeof canvas.getBoundingClientRect === "function" ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
     const aspect = size.width / size.height;
     const spot = { x: ((x - box.left) / size.width) * 2 - 1, y: 1 - ((y - box.top) / size.height) * 2 };
@@ -304,6 +310,28 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
       put(welded.positions, welded.indices, paintOf([{ colour: "", first: 0, count: welded.indices.length }], colour), box);
       return true;
     },
+    setPieces(mesh, ids, colour) {
+      if (gone || mesh.header.parts.length !== ids.length) return false;
+      clear();
+      const pieces = createPieces3d(mesh, ids, colour);
+      world.add(pieces.group);
+      shown = { mesh: pieces.group, geometry: null, materials: pieces.materials, pieces };
+      bed.visible = false;
+      bounds = { min: mesh.header.min, max: mesh.header.max };
+      least = zoomLimits[0];
+      soon();
+      return true;
+    },
+    place(placings, box) {
+      if (gone || shown?.pieces === undefined) return;
+      shown.pieces.place(placings);
+      bounds = box;
+      soon();
+    },
+    now() {
+      if (waiting !== null) cancel(waiting);
+      draw();
+    },
     size: () => (shown === null ? null : sizeOf(bounds)),
     look,
     orbit: () => ({ ...orbit }),
@@ -312,9 +340,11 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
     async snapshot(side) {
       if (gone || lost || shown === null || size.width === 0 || typeof document === "undefined") return null;
       if (waiting !== null) cancel(waiting);
+      const under = bed.visible;
       bed.visible = pins.visible = false;
       draw();
-      bed.visible = pins.visible = true;
+      bed.visible = under;
+      pins.visible = true;
       soon();
       const copy = document.createElement("canvas");
       copy.width = side;

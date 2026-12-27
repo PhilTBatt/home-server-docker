@@ -41,6 +41,7 @@ import { loadSensors, showSensorsCard } from "./room-sensors.js";
 import { loadGuide, showGuideCard } from "./room-guide.js";
 import { loadGadgets, showGadgetsCard, stopGadgets } from "./gadgets-card.js";
 import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
+import { offerPieces, showPiecesSheet } from "./pieces-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
 import { canSendToBrain, loadWorklog, openLoggedEntry, openLoggedPrint, showNewestLogged, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
@@ -1950,7 +1951,7 @@ function hushClaude() {
 }
 
 /** @type {Record<string, string[]>} */
-const sheetsBeside = { "modellib-card": ["modellib-sheet", "design-sheet"], "printer-card": ["printer-past-sheet"] };
+const sheetsBeside = { "modellib-card": ["modellib-sheet", "design-sheet", "pieces-sheet"], "printer-card": ["printer-past-sheet"] };
 
 /**
  * @param {string} card
@@ -2909,7 +2910,8 @@ function showHome(features) {
   showListsSection(features.lists === true);
   showPrintListCard((link) => libraryModelFor(link), (model, from) => openLibraryModel(/** @type {any} */ (model), from));
   showDesignSheet(features.modelDesign === true, sheets, { saved: () => loadModelLibrary() });
-  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList(), design: { on: designOn, chips: remixChips, open: openDesign } });
+  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList(), pieces: offerPieces, design: { on: designOn, chips: remixChips, open: openDesign } });
+  showPiecesSheet(sheets);
   showLightsCard(features.lights === true);
   showWakeCard(features.lights === true);
   showScenesCard(features.scenes === true, sheets);

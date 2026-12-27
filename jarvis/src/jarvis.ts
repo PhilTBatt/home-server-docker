@@ -60,6 +60,9 @@ import { onBuildWord } from "./build-list.js";
 import { onFavouriteWord } from "./favourite-words.js";
 import { onPrintWord } from "./print-list.js";
 import { onModelWord } from "./model-words.js";
+import { pieceLooker } from "./piece-look.js";
+import { onPieceWord } from "./piece-words.js";
+import { stepsDesk, stepsLook, stepsModel, watchPieces } from "./pieces-steps.js";
 import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
 import { onDesignWord } from "./design-words.js";
@@ -473,7 +476,8 @@ try {
   if (config.hubToken !== null) void watchForge({ desk: forgeDesk(config.hubToken), look: forgeLook({ apiKey: config.apiKey, prices: pricesPerMTok[forgeModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchVoiceDesk({ desk: voiceDesk(config.hubToken), uses: config.voice, engine: () => speaker?.engine ?? null, online: onlineVoice, words: saidWords, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchPrintLooks({ desk: printWatchDesk(config.hubToken), look: printWatchLook({ apiKey: config.apiKey, prices: pricesPerMTok[printWatchModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
-  if (config.hubToken !== null) void watchBenchLooks({ desk: benchLookDesk(config.hubToken), look: benchLook({ apiKey: config.apiKey, prices: pricesPerMTok[benchLookModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
+  if (config.hubToken !== null) void watchPieces({ desk: stepsDesk(config.hubToken), look: stepsLook({ apiKey: config.apiKey, prices: pricesPerMTok[stepsModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
+  if (config.hubToken !== null) void watchBenchLooks({ desk: benchLookDesk(config.hubToken), look: benchLook({ apiKey: config.apiKey, prices: pricesPerMTok[benchLookModel], pieces: pieceLooker }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
@@ -614,6 +618,7 @@ try {
     favouritePages: config.hubToken === null ? undefined : (word, signal) => onFavouriteWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
+    pieces: config.hubToken === null ? undefined : (word, signal) => onPieceWord(config.hubToken, word, signal),
     buildWalk,
     bench,
     design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),

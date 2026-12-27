@@ -11,7 +11,7 @@ import { fromCircuit } from "./from-circuit.js";
 import { fromModel, modelShape, type ModelShape } from "./from-model.js";
 import { fromPc, pcSource } from "./from-pc.js";
 import { fromWalk, type Adapted } from "./from-walk.js";
-import { counted, mostStops, type Bench, type BenchKind } from "./types.js";
+import { counted, mostStops, type Bench, type BenchKind, type Outline } from "./types.js";
 
 export type Kept<T> = { opened(): Promise<(T & { id: string; name: string; changed: string }) | null>; get(id: string): Promise<(T & { id: string; name: string; changed: string }) | null> };
 export type BenchDeps = {
@@ -23,6 +23,7 @@ export type BenchDeps = {
   library: Pick<ModelLibrary, "list" | "get" | "find" | "mesh" | "path">;
   views: Pick<ModelViews, "view" | "show">;
   colours?: () => Promise<ReadonlyMap<string, string>>;
+  outline?: (model: string) => Promise<Outline | null>;
   heard?: (id: string) => string | null | undefined;
   changed?: () => void;
 };
@@ -100,7 +101,12 @@ export function createBench(deps: BenchDeps): BenchDesk {
     const { source } = place;
     if (source.what === "walk") {
       const made = fromWalk(place);
-      return made === null ? null : { made, moved: place.key };
+      if (made === null) return null;
+      const model = place.guide?.model === undefined ? null : place.guide.id.slice("model-".length);
+      const outline = model === null ? null : ((await deps.outline?.(model).catch(() => null)) ?? null);
+      if (model === null || outline === null) return { made, moved: place.key };
+      const colour = (await deps.colours?.().catch(() => null))?.get(model);
+      return { made: { ...made, draw: { by: "outline", outline: colour === undefined ? outline : { ...outline, pieces: outline.pieces.map((piece) => ({ ...piece, colour })) } } }, moved: place.key };
     }
     if (source.what === "case") {
       const found = caseById(source.id);

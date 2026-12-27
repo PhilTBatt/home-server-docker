@@ -57,6 +57,7 @@ function rig(over = {}) {
       seen.broke = broke;
       return { send: (/** @type {any} */ message) => seen.sent.push(message), close: () => (seen.workerClosed = true) };
     },
+    pieces: over.pieces ?? { open: async () => null, write: async () => null, send: async () => ({ status: 202, words: "" }) },
     photo: over.photo ?? (async () => true),
     sound: () => (seen.sounds += 1),
     awake: async () => ({ release: () => (seen.released += 1) }),
@@ -242,6 +243,39 @@ test("a tap on the picture names the hole, and a phone that can't follow a finge
   seen.hear({ kind: "tip", ask: null, pointed: null, cannot: "tracker", why: "failed" });
   assert.deepEqual([bench.view().pointing, bench.view().session.said.words], [null, E.trackerFailedWords]);
   assert.ok(seen.posts.slice(asked).every((/** @type {any} */ post) => post.answer === null), "his own question is answered here and never sent");
+});
+
+test("a printed model's look is the picture beside its drawing, and one with no steps yet offers to work them out, only on a tap", async () => {
+  /** @type {any[]} */
+  const drawn = [];
+  /** @type {any[]} */
+  const sent = [];
+  let wrote = 0;
+  const pieces = {
+    open: async (/** @type {string} */ id) => ({ beside: async (/** @type {any} */ _photo, /** @type {number} */ width, /** @type {number} */ height, /** @type {number} */ at, /** @type {boolean} */ holding) => (drawn.push([id, width, height, at, holding]), { size: 10 }), close: () => drawn.push("closed") }),
+    write: async () => ((wrote += 1), null),
+    send: async (/** @type {any} */ _jpeg, /** @type {any} */ post) => (sent.push(post.ask), { status: 202, words: "" }),
+  };
+  const piece = { ...step, id: "p2", step: 2, kind: "piece", mark: null, board: null };
+  const { bench, seen } = rig({ pieces, answers: { "GET /api/guides": { status: 200, json: { open: { guide: "model-lamp", title: "Lamp", step: 2, of: 3, kind: "piece", board: null }, builds: [] } }, "POST /api/benchcam/seen": { status: 200, json: { ...reply, step: piece, circuit: null } } } });
+  await started({ bench, seen });
+  assert.deepEqual(seen.asked.find((/** @type {any} */ one) => one[1] === "/api/benchcam/start")[2], { mode: "piece" });
+  bench.look("piece");
+  await rest();
+  bench.stop();
+  assert.deepEqual([drawn, sent], [[["lamp", 1920, 1080, 2, false], "closed"], ["piece"]]);
+  assert.ok(!kinds(seen).includes("look"), "and not the board's look");
+  const none = { "GET /api/guides": { status: 200, json: { open: null, builds: [] } }, "POST /api/guides/open": { status: 409, json: { error: "This model has no steps yet", why: "no steps" } } };
+  const off = rig({ pieces, answers: none });
+  await off.bench.begin({ model: "lamp" });
+  await off.bench.write();
+  assert.deepEqual([off.bench.view().stepless, off.bench.view().claude, wrote], [true, false, 0], "with the photo check's switch off nothing is drawn or sent");
+  const bare = rig({ pieces, answers: { ...none, "GET /api/system/features": { status: 200, json: { talk: true, circuitsPhotoCheck: true } } } });
+  await bare.bench.begin({ model: "lamp" });
+  assert.deepEqual([bare.bench.view().stepless, bare.bench.view().claude, wrote, bare.bench.view().session.words], [true, true, 0, "This model has no steps yet."]);
+  bare.answers["POST /api/guides/open"] = { status: 201, json: { open: { guide: "model-lamp", title: "Lamp", step: 1, of: 3, kind: "piece", board: null } } };
+  await bare.bench.write();
+  assert.deepEqual([wrote, bare.bench.view().stepless, bare.bench.view().session.phase, bare.bench.view().piece], [1, false, "ready", true]);
 });
 
 test("the photo goes to this build's own new entry in the log and no other", async () => {

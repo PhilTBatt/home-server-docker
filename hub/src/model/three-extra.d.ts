@@ -1,6 +1,8 @@
 declare module "three" {
   export interface Object3D {
     up: Vector3;
+    visible: boolean;
+    renderOrder: number;
   }
 
   export interface BufferAttribute {
@@ -14,7 +16,7 @@ declare module "three" {
   }
 
   export class MeshStandardMaterial extends Material {
-    constructor(options?: MaterialOptions & { roughness?: number; metalness?: number; flatShading?: boolean });
+    constructor(options?: MaterialOptions & { roughness?: number; metalness?: number; flatShading?: boolean; emissive?: ColorLike; emissiveIntensity?: number });
     color: Color;
   }
 }
