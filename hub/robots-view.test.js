@@ -16,6 +16,7 @@ async function bundled(file) {
 const view = await bundled("./src/robots/view3d.ts");
 const { paint, palette } = await bundled("./src/robots/paint.ts");
 const { starters } = await bundled("./src/robots/starters.ts");
+const { challengeOf } = await bundled("./src/robots/challenges.ts");
 const store = await bundled("./src/robots/store.ts");
 const strength = await bundled("./src/robots/strength.ts");
 const real = await bundled("./src/robots/real.ts");
@@ -78,6 +79,28 @@ test("a frame from the simulator places every part, and a tap picks the nearest 
   assert.equal(view.pickPart(fitted, solids, 2, 2), null);
 });
 
+test("ground that runs on past the camera is still drawn: the stairs and the floor either side of each gap, under the trail and the robot", () => {
+  const robot = view.solidsOf(starters[1].robot);
+  const seen = view.framed(camera, robot);
+  for (const id of ["step", "gap"]) {
+    const { scene } = challengeOf(id);
+    const blocks = view.blockSolids([...(scene.floor ?? []), ...scene.blocks]);
+    const eye = view.eyeOf(seen);
+    assert.ok(blocks.some((/** @type {any} */ block) => block.at[2] + block.size[2] / 2 > eye[2]), "part of it is behind the camera");
+    const faces = view.facesOf(seen, [...robot, ...blocks]);
+    const ground = faces.filter((/** @type {any} */ face) => face.kind === "block");
+    assert.equal(new Set(ground.map((/** @type {any} */ face) => face.id)).size, blocks.length, `${id}: every one is there`);
+    assert.ok(ground.every((/** @type {any} */ face) => face.points.length >= 6 && face.points.every(Number.isFinite) && face.depth >= view.nearEdge));
+    /** @type {string[]} */
+    const order = [];
+    const pen = new Proxy({}, { get: (_target, name) => (/** @type {any} */ first) => void (name === "fill" ? order.push("face") : name === "setLineDash" && first.length > 0 ? order.push("trail") : null), set: () => true });
+    paint(pen, seen, { solids: [...robot, ...blocks], selected: null, pads: [], trail: [0, 0, 100, 0], target: null, grid: false, dim: [] }, palette);
+    assert.equal(order.indexOf("trail"), ground.length, "the trail goes over the ground and under the robot");
+  }
+  const behind = { id: "b", kind: "block", at: [seen.target[0] * 2 + 4000, 0, 4000], size: [10, 10, 10], quat: [0, 0, 0, 1], axis: "y" };
+  assert.deepEqual(view.facesOf(seen, [behind]), [], "all of it behind is none of it drawn");
+});
+
 test("only the pads on faces turned to the camera are shown, and a tap takes the nearest within a thumb's reach", () => {
   const robot = starters[1].robot;
   const fitted = view.framed(camera, view.solidsOf(robot));
@@ -133,11 +156,26 @@ test("the real-world list, wiring and safety say what the brief asks: own supply
   assert.ok(real.tuning.length >= 4 && real.walkThrough(robot).length === 7);
 });
 
+test("a robot with TT motors is told about a driver board and never about servos, and one with both hears about both", () => {
+  const geared = copy(starters[1].robot);
+  for (const joint of geared.joints) if (joint.motor !== null) joint.motor = "tt";
+  const said = (/** @type {any} */ robot) => [...real.partsList(robot).map((/** @type {any} */ line) => `${line.what} ${line.note}`), ...real.wiringOf(robot).power, ...real.wiringOf(robot).pins.map((/** @type {any} */ pin) => `${pin.what} ${pin.note}`), ...real.walkThrough(robot).map((/** @type {any} */ step) => `${step.title} ${step.say}`), real.microPython(robot)].join("\n");
+  assert.doesNotMatch(said(geared), /servo|\bhorn|brown wire|MID_US|TRIM/i);
+  for (const needed of [/driver board, two motors each/, /TT motor's two wires go to its output on the driver board/, /the battery's minus, the driver board's ground and a Pico GND pin all meet/]) assert.match(said(geared), needed);
+  assert.deepEqual([real.hasServos(geared), real.hasServos(starters[1].robot)], [false, true]);
+  const both = copy(starters[0].robot);
+  both.parts.push({ id: "wheel1", kind: "wheel", at: [0, -20, 45], size: [60, 60, 10], axis: "z", grams: null, ref: null });
+  both.joints.push({ id: "axle", a: "body", b: "wheel1", at: [0, -20, 40], axis: "z", kind: "spin", motor: "tt", min: 0, max: 0 });
+  both.brain = model.stillBrain(both);
+  for (const needed of [/Centre every servo first/, /the battery's minus, every servo's brown wire, the driver board's ground and a Pico GND pin/, /9 motors\. Each joint on screen is a servo's shaft/, /TRIM/, /isinstance/]) assert.match(said(both), needed);
+  assert.doesNotMatch(said(starters[0].robot), /driver|TT motor/);
+});
+
 test("the brain comes out as MicroPython for a real Pico: one PWM pin a servo at 50 Hz, pulse widths he can change, and the same numbers", () => {
   const robot = copy(starters[1].robot);
   robot.brain = { kind: "pattern", hz: 1.5, waves: [{ amp: 0.25, phase: 1, mid: -0.5 }, { amp: 0, phase: 0, mid: 0.75 }] };
   const code = real.microPython(robot);
-  for (const line of ["LOW_US, MID_US, HIGH_US = 500, 1500, 2500", "SPIN_US = 500", "HZ = 1.5", "    (0, True, -1, 1),  # axlel", "    (1, True, -1, 1),  # axler", "    (0.25, 1, -0.5),", "    (0, 0, 0.75),", "for p in pwms: p.freq(50)", "    time.sleep_ms(20)"]) assert.ok(code.includes(line), line);
+  for (const line of ["LOW_US, MID_US, HIGH_US = 500, 1500, 2500", "SPIN_US = 500", "HZ = 1.5", "    (0, True, -1, 1),  # axlel", "    (1, True, 1, -1),  # axler, its motor faces the other way", "    (0.25, 1, -0.5),", "    (0, 0, 0.75),", "for p in pwms: p.freq(50)", "    time.sleep_ms(20)"]) assert.ok(code.includes(line), line);
   const legs = copy(starters[0].robot);
   legs.parts.push({ id: "tilt1", kind: "tilt", at: [0, 26, 0], size: [21, 3, 16], axis: "y", grams: null, ref: null });
   legs.joints.push({ id: "jt", a: "pico", b: "tilt1", at: [0, 25, 0], axis: "z", kind: "fixed", motor: null, min: 0, max: 0 });

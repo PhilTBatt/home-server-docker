@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
-import { aliveCount, bestNode, fits, readRun, type Branch, type Run, type TreeNode } from "./evolve.js";
+import { aliveCount, bestNode, fits, limits as runLimits, readRun, type Branch, type Run, type TreeNode } from "./evolve.js";
 import { readName, readRobot, type Robot } from "./model.js";
 
 export type RunStatus = "running" | "done" | "stopped" | "failed";
@@ -13,7 +13,7 @@ export type RunView = RunSummary & { base: Robot; tree: TreeNode[]; branches: Om
 
 export const runsFolder = "/data/robots-runs";
 export const mostRuns = 24;
-export const runMostBytes = 3 * 1024 * 1024;
+export const runMostBytes = runLimits.bytes;
 export const runIdPattern = /^[0-9a-f]{8}$/;
 export const statuses: readonly RunStatus[] = ["running", "done", "stopped", "failed"];
 

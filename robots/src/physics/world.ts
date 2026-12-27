@@ -24,7 +24,10 @@ type Sensor = { kind: "tilt" | "distance" | "touch"; body: RAPIER.RigidBody; col
 let loaded: Promise<void> | null = null;
 
 export function ready(): Promise<void> {
-  loaded ??= RAPIER.init();
+  loaded ??= RAPIER.init().catch((error: unknown) => {
+    loaded = null;
+    throw error;
+  });
   return loaded;
 }
 

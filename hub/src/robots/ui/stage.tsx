@@ -24,6 +24,7 @@ export type StageProps = {
   label: string;
   pins?: () => readonly PinReport[];
   onSenses?: (senses: readonly number[]) => void;
+  onStuck?: () => void;
   onTap?: (tap: Tap) => void;
 };
 
@@ -42,6 +43,7 @@ function loadWorld(): Promise<World> {
     await loaded.ready();
     return loaded;
   });
+  world.catch(() => (world = null));
   return world;
 }
 
@@ -113,7 +115,7 @@ export function Stage(props: StageProps) {
           clock.current = { ...clock.current, owed: 0, t: 0, steps: 0 };
           dirty.current = true;
         })
-        .catch(() => undefined)
+        .catch(() => (alive ? latest.current.onStuck?.() : undefined))
         .finally(() => {
           pending.current = false;
         });
@@ -129,7 +131,7 @@ export function Stage(props: StageProps) {
         else if (lane === 0 && now.drive === "pico") {
           if (now.pins !== undefined) commandsFrom(runner.robot, now.pins(), runner.commands);
           now.onSenses?.(runner.senses);
-        } else runner.drive(state.t, runner.senses, runner.commands);
+        } else runner.drive(state.steps * runner.sim.dt, runner.senses, runner.commands);
         runner.sim.step(runner.commands);
         if (state.steps % trailEvery === 0) {
           const at = runner.sim.state();

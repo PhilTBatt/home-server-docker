@@ -3,11 +3,11 @@ import { createServer, request as ask, type IncomingMessage, type ServerResponse
 import { setPriority } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Run } from "./robots/evolve.js";
+import { limits as runLimits, type Run } from "./robots/evolve.js";
 import type { FromWorker, Task, ToWorker } from "./work.js";
 
 export const evolverPort = 8080;
-export const limits = { bodyBytes: 2 * 1024 * 1024, taskMs: 60_000, idleMs: 30_000, heapMb: 192 };
+export const limits = { bodyBytes: runLimits.bytes, taskMs: 60_000, idleMs: 30_000, heapMb: 192 };
 export const workerFlags = [`--max-old-space-size=${limits.heapMb}`];
 
 type Job = { id: string; until: number; latest: Run | null; done: string | null; paused: boolean; rss: number; ms: number; started: number };

@@ -187,3 +187,57 @@ test("challenges: a thrown ball is measured where it lands, the arm has to stay 
   assert.equal(challenges.attempt(make(starters[1].robot), brain.still, starters[1].robot, challenges.challengeOf("sprint")).score, null);
   assert.equal(challenges.gapFloor().length, challenges.gapWidths.length + 1);
 });
+
+/** @param {any} robot @param {string} id @param {(t: number) => number[]} commands */
+const attempted = (robot, id, commands) => challenges.attempt((/** @type {any} */ scene) => world.createSim(robot, scene), (/** @type {number} */ t, /** @type {number[]} */ _senses, /** @type {number[]} */ out) => commands(t).forEach((value, at) => (out[at] = value)), robot, challenges.challengeOf(id));
+
+test("a metre is judged up to the line: what happens after it costs no joules and can't undo it", { timeout: 60000 }, () => {
+  const wheels = starters[1].robot;
+  const stopped = attempted(wheels, "thrift", (t) => (t < 3.05 ? [1, 1] : [0, 0]));
+  const onwards = attempted(wheels, "thrift", () => [1, 1]);
+  assert.ok(stopped.score !== null && onwards.score === stopped.score, `${onwards.score} J going on, ${stopped.score} J stopping there`);
+  assert.match(onwards.facts, /^It took 3\.\d s; the joules stop at the line\.$/);
+  const seen = { crossed: false };
+  const tumbling = (/** @type {any} */ scene) => {
+    const sim = world.createSim(wheels, scene);
+    return { ...sim, state: () => {
+      const now = sim.state();
+      const after = seen.crossed && now.x > 1.02;
+      seen.crossed ||= now.x >= 1;
+      return after ? { ...now, up: -1 } : now;
+    } };
+  };
+  for (const id of ["sprint", "thrift"]) {
+    seen.crossed = false;
+    const got = challenges.attempt(tumbling, brain.driveOf(driven(wheels, [1, 1])), wheels, challenges.challengeOf(id));
+    assert.ok(got.score !== null, `${id}: falling over past the line doesn't undo it: ${got.why}`);
+  }
+  assert.match(attempted(wheels, "sprint", () => [0.1, 0.1]).why, /^It didn't cross the line upright: it got 0\.\d\d m\.$/);
+});
+
+test("the highest step is the one it's standing on at the end, not one it got to and came back down from", () => {
+  const scene = challenges.challengeOf("step").scene;
+  /** @param {{ x: number, up: number }[]} places */
+  const climber = (places) => {
+    let step = 0;
+    const last = places.length - 1;
+    const now = () => places[Math.min(last, Math.floor(step / 60))];
+    return challenges.attempt(() => ({ dt: 1 / 60, motors: 2, step: () => (step += 1), senses: () => undefined, pose: () => undefined, free: () => undefined, state: () => ({ x: now().x, y: 0.05, z: 0, up: now().up, pitch: 0, roll: 0, energy: 0, stalled: 0 }) }), brain.still, starters[1].robot, challenges.challengeOf("step")).score;
+  };
+  const top = goals.groundAt(scene, 450, 0);
+  assert.equal(top, 18);
+  assert.equal(climber([{ x: 0, up: 1 }, { x: 0.2, up: 1 }, { x: 0.45, up: 1 }]), top);
+  assert.equal(climber([{ x: 0, up: 1 }, { x: 0.45, up: 1 }, { x: 0.2, up: 1 }]), 4, "back down to the first");
+  assert.equal(climber([{ x: 0, up: 1 }, { x: 0.45, up: 1 }, { x: 0.45, up: 0.1 }]), 0, "on its side at the end");
+  assert.equal(climber([{ x: 0, up: 0.2 }, { x: 0, up: 0.2 }, { x: 0, up: 0.2 }, { x: 0, up: 0.2 }, { x: 0.45, up: 1 }]), top, "it's how it ends that counts");
+});
+
+test("if the physics engine doesn't start it's tried again the next time it's asked for, not given up on", async () => {
+  const stub = 'let tries = 0; export default { init: async () => { tries += 1; if (tries === 1) throw new Error("no signal"); }, tries: () => tries };';
+  const small = await build({ stdin: { contents: 'export { ready } from "./src/physics/world.ts"; export { default as engine } from "@dimforge/rapier3d-compat";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent", plugins: [{ name: "stub", setup: (one) => (one.onResolve({ filter: /^@dimforge/ }, () => ({ path: "engine", namespace: "stub" })), one.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: stub, loader: "js" }))) }] });
+  const { ready, engine } = await import(`data:text/javascript;base64,${Buffer.from(small.outputFiles[0].text).toString("base64")}`);
+  await assert.rejects(ready(), /no signal/);
+  await ready();
+  await ready();
+  assert.equal(engine.tries(), 2, "and only started once when it works");
+});

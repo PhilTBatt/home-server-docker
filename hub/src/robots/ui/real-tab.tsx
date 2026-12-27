@@ -6,7 +6,7 @@ import type { Robot } from "../model.js";
 import { fixed, grip, motors, pla } from "../parts.js";
 import { wiredUp } from "../circuit.js";
 import { hasUnsaved, keptCircuitKey, openWiring, unsavedWords, type Outcome, type Which } from "../open-wiring.js";
-import { centringOf, leftOut, microPython, partsList, safety, tuning, walkThrough, wiringOf } from "../real.js";
+import { centringOf, hasServos, leftOut, microPython, partsList, safety, tuning, walkThrough, wiringOf } from "../real.js";
 import { Note, Panel } from "./bits.js";
 
 export type RealProps = { robot: Robot; robotId: string | null; dirty: boolean; name: string; onPrint: (robot: Robot, name: string) => Promise<string>; say: (words: string) => void };
@@ -131,9 +131,11 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
           <button type="button" class="rb-pill" onClick={() => void copy(code).then((done) => say(done ? "Copied the program." : "Couldn't copy: select it and copy by hand."))}>
             Copy it
           </button>
-          <button type="button" class="rb-pill" onClick={() => void copy(centringOf(robot)).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it."))}>
-            Copy the centring program
-          </button>
+          {hasServos(robot) ? (
+            <button type="button" class="rb-pill" onClick={() => void copy(centringOf(robot)).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it."))}>
+              Copy the centring program
+            </button>
+          ) : null}
         </div>
         <p class="rb-source">
           {"The pulse widths are "}

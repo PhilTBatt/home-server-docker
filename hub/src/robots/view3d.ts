@@ -15,6 +15,7 @@ export const pitchLow = -1.3;
 export const pitchHigh = 1.45;
 export const nearest = 120;
 export const farthest = 6000;
+export const nearEdge = 10;
 const same: Quat = [0, 0, 0, 1];
 
 export function turned(q: Quat, v: Vec): Vec {
@@ -57,6 +58,22 @@ function spot(basis: Basis, camera: Camera, p: Vec): Spot | null {
   const depth = dot(rel, basis.f);
   if (depth < 1) return null;
   return { x: camera.width / 2 + (basis.focal * dot(rel, basis.r)) / depth, y: camera.height / 2 - (basis.focal * dot(rel, basis.u)) / depth, depth };
+}
+
+function inFront(basis: Basis, corners: readonly Vec[]): Vec[] {
+  const deep = corners.map((p) => dot([p[0] - basis.eye[0], p[1] - basis.eye[1], p[2] - basis.eye[2]], basis.f) - nearEdge);
+  if (deep.every((one) => one >= 0)) return [...corners];
+  const out: Vec[] = [];
+  corners.forEach((p, at) => {
+    const next = (at + 1) % corners.length;
+    const [here, there] = [deep[at] as number, deep[next] as number];
+    if (here >= 0) out.push(p);
+    if (here >= 0 === there >= 0) return;
+    const q = corners[next] as Vec;
+    const share = here / (here - there);
+    out.push([p[0] + (q[0] - p[0]) * share, p[1] + (q[1] - p[1]) * share, p[2] + (q[2] - p[2]) * share]);
+  });
+  return out;
 }
 
 export function project(camera: Camera, p: Vec): Spot | null {
@@ -151,19 +168,8 @@ export function facesOf(camera: Camera, solids: readonly Solid[]): Face[] {
       const normal = turned(solid.quat, face.n);
       const first = place(solid, face.c[0] as Vec);
       if (dot(normal, [basis.eye[0] - first[0], basis.eye[1] - first[1], basis.eye[2] - first[2]]) <= 0) continue;
-      const points: number[] = [];
-      let depth = 0;
-      let behind = false;
-      for (const corner of face.c) {
-        const at = spot(basis, camera, place(solid, corner));
-        if (at === null) {
-          behind = true;
-          break;
-        }
-        points.push(at.x, at.y);
-        depth += at.depth;
-      }
-      if (!behind) faces.push({ id: solid.id, kind: solid.kind, points, shade: shadeOf(normal), depth: depth / face.c.length, round: 0 });
+      const seen = inFront(basis, face.c.map((corner) => place(solid, corner))).flatMap((corner) => spot(basis, camera, corner) ?? []);
+      if (seen.length > 2) faces.push({ id: solid.id, kind: solid.kind, points: seen.flatMap((at) => [at.x, at.y]), shade: shadeOf(normal), depth: seen.reduce((sum, at) => sum + at.depth, 0) / seen.length, round: 0 });
     }
   }
   return faces;

@@ -13,7 +13,7 @@ export type Branch = { id: number; alive: boolean; born: number; from: string | 
 export type Run = { v: 1; settings: Settings; gen: number; rand: number; branches: Branch[]; nodes: TreeNode[] };
 export type Score = (robot: Robot) => Outcome;
 
-export const limits = { sizeLow: 4, sizeHigh: 48, alive: 4, branches: 12, nodes: 600, generations: 5000, genes: 1400, seed: 4294967295 };
+export const limits = { sizeLow: 4, sizeHigh: 48, alive: 4, branches: 12, nodes: 600, generations: 5000, genes: 1400, seed: 4294967295, bytes: 18 * 1024 * 1024 };
 export const defaults: Settings = { goal: "far", seed: 1, size: 16, kind: "pattern", hidden: 6, bodies: false };
 export const startBranches = 3;
 export const rate = 0.25;

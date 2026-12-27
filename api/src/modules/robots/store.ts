@@ -189,7 +189,9 @@ export function createRobotStore(options: { file?: string; note?: RobotNote; sav
       return { robots, open: now.open, most: mostRobots };
     },
     async things() {
-      return (await loaded()).robots.map((one) => ({ id: one.id, name: one.name, changed: one.changed }));
+      const now = await loaded();
+      if (bad) throw new RobotsFileBad();
+      return now.robots.map((one) => ({ id: one.id, name: one.name, changed: one.changed }));
     },
     async get(id) {
       return (await loaded()).robots.find((one) => one.id === id) ?? null;

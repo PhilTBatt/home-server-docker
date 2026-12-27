@@ -18,7 +18,7 @@ export function TopBar(props: TopBarProps) {
   const short = shortStatus(props.status);
   return (
     <header class="rb-top">
-      <a class="rb-round rb-back" href="/#more" aria-label="Back to the hub" onClick={goBack}>
+      <a class="rb-round rb-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon prefix="rb" />
       </a>
       <button type="button" class="rb-name" aria-label={`${props.name}: ${short}. Saved robots`} onClick={props.onName}>

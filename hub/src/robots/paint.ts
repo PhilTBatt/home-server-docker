@@ -1,4 +1,4 @@
-import { basisOf, facesOf, project, type Camera, type Solid } from "./view3d.js";
+import { basisOf, facesOf, project, type Camera, type Face, type Solid } from "./view3d.js";
 import type { Vec } from "./model.js";
 
 export type Palette = { ground: string; line: string; text: string; muted: string; accent: string; kinds: Record<string, [number, number, number]> };
@@ -63,6 +63,25 @@ export function paint(pen: Pen, camera: Camera, picture: Picture, colours: Palet
     pen.lineWidth = 1;
     pen.stroke();
   }
+  const faces = facesOf(camera, picture.solids);
+  pen.lineJoin = "round";
+  const draw = (face: Face): void => {
+    const chosen = face.id === picture.selected;
+    pen.globalAlpha = picture.dim.includes(face.id) ? 0.35 : 1;
+    pen.beginPath();
+    if (face.round > 0) pen.arc(face.points[0] as number, face.points[1] as number, face.round, 0, Math.PI * 2);
+    else {
+      pen.moveTo(face.points[0] as number, face.points[1] as number);
+      for (let at = 2; at < face.points.length; at += 2) pen.lineTo(face.points[at] as number, face.points[at + 1] as number);
+      pen.closePath();
+    }
+    pen.fillStyle = tone(face.kind, face.shade, colours);
+    pen.fill();
+    pen.strokeStyle = chosen ? colours.text : colours.ground;
+    pen.lineWidth = chosen ? 2 : 1;
+    pen.stroke();
+  };
+  for (const face of faces) if (face.kind === "block") draw(face);
   if (picture.target !== null) {
     const at = project(camera, [picture.target[0], 0, picture.target[1]]);
     if (at !== null) {
@@ -89,24 +108,7 @@ export function paint(pen: Pen, camera: Camera, picture: Picture, colours: Palet
     pen.stroke();
     pen.setLineDash([]);
   }
-  const faces = facesOf(camera, picture.solids);
-  pen.lineJoin = "round";
-  for (const face of faces) {
-    const chosen = face.id === picture.selected;
-    pen.globalAlpha = picture.dim.includes(face.id) ? 0.35 : 1;
-    pen.beginPath();
-    if (face.round > 0) pen.arc(face.points[0] as number, face.points[1] as number, face.round, 0, Math.PI * 2);
-    else {
-      pen.moveTo(face.points[0] as number, face.points[1] as number);
-      for (let at = 2; at < face.points.length; at += 2) pen.lineTo(face.points[at] as number, face.points[at + 1] as number);
-      pen.closePath();
-    }
-    pen.fillStyle = tone(face.kind, face.shade, colours);
-    pen.fill();
-    pen.strokeStyle = chosen ? colours.text : colours.ground;
-    pen.lineWidth = chosen ? 2 : 1;
-    pen.stroke();
-  }
+  for (const face of faces) if (face.kind !== "block") draw(face);
   pen.globalAlpha = 1;
   for (const pad of picture.pads) {
     pen.beginPath();

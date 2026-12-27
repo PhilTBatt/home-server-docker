@@ -25,10 +25,11 @@ export function commandsFrom(robot: Robot, pins: readonly PinReport[], out: numb
     return pin === undefined ? 0 : pin.use === "pwm" ? pin.duty : pin.mode === "out" ? pin.level : 0;
   };
   pinsOf(robot).motors.forEach((motor, at) => {
-    if (motor.way === "driver") out[at] = share(motor.pins[0]) - share(motor.pins[1]);
+    const facing = (command: number): number => (motor.flip ? 0 - command : command);
+    if (motor.way === "driver") out[at] = facing(share(motor.pins[0]) - share(motor.pins[1]));
     else {
       const pin = motor.pins[0] === undefined ? undefined : pins[motor.pins[0]];
-      out[at] = pin === undefined || pin.use !== "pwm" ? 0 : commandOf(robot, at, pin.duty);
+      out[at] = pin === undefined || pin.use !== "pwm" ? 0 : facing(commandOf(robot, at, pin.duty));
     }
   });
 }
@@ -86,7 +87,7 @@ export function pinWords(robot: Robot): string[] {
   const plan = pinsOf(robot);
   const gp = (pins: readonly number[]): string => pins.map((pin) => `GP${pin}`).join(" and ");
   const lines: string[] = [];
-  for (const motor of plan.motors) if (motor.pins.length > 0) lines.push(`${gp(motor.pins)}: ${motor.joint.id}${motor.way === "driver" ? ", forwards and backwards" : ""}`);
+  for (const motor of plan.motors) if (motor.pins.length > 0) lines.push(`${gp(motor.pins)}: ${motor.joint.id}${motor.way === "driver" ? (motor.flip ? ", backwards and forwards" : ", forwards and backwards") : motor.flip ? `, facing the other way, so under ${pulse.mid} µs is forwards` : ""}`);
   let tilts = 0;
   let eyes = 0;
   for (const sensor of plan.sensors) {

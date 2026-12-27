@@ -7,13 +7,15 @@ import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { testPhone, testSessions } from "../auth/test-phone.js";
 import { createCircuitStore } from "../circuits/store.js";
+import { createRobotStore } from "../robots/store.js";
+import { walker } from "../robots/test-kit.js";
 import { readConfig } from "../../config.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModelLibrary } from "../modellibrary/library.js";
 import { createModes } from "../modes/modes.js";
 import { createNotebook } from "../notebook/book.js";
 import { createMakingStore, makingNamed, mostLinks, mostMakings, readLink, readMakings, readName, readNotes, type Making } from "./making.js";
-import { makingAddShape, makingCallers, makingDamaged, makingEditShape, makingFromPhone, makingFull, makingGuest, makingLinkShape, makingLinksFull, makingLocked, makingNameShape, makingNoLink, makingNoSuch, makingNoThing, makingNotSaved, makingRoutes, makingSameName, makingThingsShape, startName, thingNamed } from "./making-routes.js";
+import { makingAddShape, makingCallers, makingDamaged, makingEditShape, makingFromPhone, makingFull, makingGuest, makingLinkShape, makingLinksFull, makingLocked, makingNameShape, makingNoLink, makingNoSuch, makingNoThing, makingNotSaved, makingRoutes, makingSameName, makingThingsShape, shown, startName, thingNamed } from "./making-routes.js";
 import type { Thing, ThingReads } from "./things.js";
 
 const at = (minute: number) => new Date(`2026-12-24T10:${String(minute).padStart(2, "0")}:00.000Z`);
@@ -155,6 +157,22 @@ test("from the phone a project is started, changed, filled, emptied and deleted,
   assert.deepEqual([await tap("DELETE", `/${made.id}`), await tap("DELETE", `/${made.id}`), (await read()).projects], [[200, { removed: made.id }], [404, makingNoSuch], []]);
   const said = lines.filter((line) => line.includes("changed a project"));
   assert.ok(said.length > 4 && said.every((line) => !/Walker|servos|Night light|Lost/.test(line)), "the log has what happened and never a name or a word of it");
+});
+
+test("while the saved robots can't be read, a project's robots aren't said to have gone, and they're back once they can be", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "making-robots-"));
+  const file = join(dir, "robots.json");
+  const saved = await createRobotStore({ file }).add("Crawler", walker(), at(1));
+  const good = await readFile(file, "utf8");
+  const here = async () => {
+    const reads: ThingReads = { robot: () => createRobotStore({ file }).things() };
+    return (await shown([project("0000000a", "Walker", { links: [{ kind: "robot", id: saved.id, name: "Crawler", at: at(1).toISOString() }, { kind: "robot", id: "0000dead", name: "Lost", at: at(1).toISOString() }] })], reads))[0]?.links.map((one) => one.here);
+  };
+  assert.deepEqual(await here(), [true, false]);
+  await writeFile(file, "not json");
+  assert.deepEqual(await here(), [null, null]);
+  await writeFile(file, good);
+  assert.deepEqual(await here(), [true, false]);
 });
 
 test("the print list, both books of the Log and the open bench are things too", async () => {

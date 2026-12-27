@@ -37,6 +37,7 @@ test("the file is read strictly: one wrong key, a robot the model refuses or an 
     await writeFile(file, JSON.stringify(broken));
     const again = createRobotStore({ file });
     assert.deepEqual((await again.list()).robots, []);
+    await assert.rejects(again.things(), RobotsFileBad, "a project is told they can't be read, not that they've gone");
     await assert.rejects(again.add("New", walker(), at), RobotsFileBad);
     assert.equal(await readFile(file, "utf8"), JSON.stringify(broken));
   }

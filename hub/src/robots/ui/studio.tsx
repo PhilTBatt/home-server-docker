@@ -1,11 +1,12 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { startPico, type PicoClient } from "../../circuits/pico-client.js";
 import { keepIn, readKept, retryDelay, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { createHub, uploadModel, type Hub } from "../api.js";
 import type { Challenge } from "../challenges.js";
 import { flat, type Scene } from "../goals.js";
-import { isPrinted, readName, readRobot, type Part, type Robot } from "../model.js";
+import { createKeeper, dirtyOf, fromKept, goneWords, heldOf, keptKey, lookEveryMs, newDoc, toKeep, type Doc, type Held, type Saving } from "../keeper.js";
+import { isPrinted, type Part, type Robot } from "../model.js";
 import { createSenseFeed, imuOf, type SenseFeed } from "../pico-bridge.js";
 import { emptyRobot, starters } from "../starters.js";
 import { stlName, stlOf } from "../stl.js";
@@ -23,10 +24,8 @@ import { Stage, type Tap } from "./stage.js";
 import { TopBar } from "./top-bar.js";
 
 export type TabId = "build" | "brain" | "evolve" | "challenges" | "real";
-export type Doc = { id: string | null; name: string; rev: number };
-export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "drive" } | { kind: "starters" } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
+export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "drive" } | { kind: "starters"; note?: string } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
 export type Watch = { robots: Robot[]; label: string; scene: Scene };
-export type Kept = { id: string | null; name: string; rev: number; robot: Robot };
 
 export const tabs: readonly { id: TabId; name: string }[] = [
   { id: "build", name: "Build" },
@@ -35,19 +34,9 @@ export const tabs: readonly { id: TabId; name: string }[] = [
   { id: "challenges", name: "Challenges" },
   { id: "real", name: "For real" },
 ];
-export const keptKey = "rb-robot";
-export const newName = "New robot";
-export const idPattern = /^[0-9a-f]{8}$/;
-
-export function readKeptRobot(value: unknown): Kept | null {
-  if (typeof value !== "object" || value === null) return null;
-  const fields = value as Record<string, unknown>;
-  const name = readName(fields.name);
-  const read = readRobot(fields.robot);
-  if (name === null || "problem" in read || typeof fields.rev !== "number" || !Number.isSafeInteger(fields.rev) || fields.rev < 0) return null;
-  if (fields.id !== null && (typeof fields.id !== "string" || !idPattern.test(fields.id))) return null;
-  return { id: fields.id, name, rev: fields.rev, robot: read.robot };
-}
+export const firstRobot = (starters[0] as (typeof starters)[number]).robot;
+export const tellMs = 10_000;
+export const physicsWords = "The physics didn't load, so nothing can play yet. Check your signal, then press Play to try again.";
 
 export async function sendToPrint(hub: Pick<Hub, "toPrintList" | "linkPrint">, upload: typeof uploadModel, robot: Robot, name: string): Promise<string> {
   const seen = new Map<string, { part: Part; count: number }>();
@@ -74,12 +63,18 @@ export async function sendToPrint(hub: Pick<Hub, "toPrintList" | "linkPrint">, u
   return `${made.length} ${made.length === 1 ? "part is" : "different parts are"} in the model library and on the print list. Print each as many times as the list says.`;
 }
 
-export function Studio({ open, hub = createHub(), project }: { open: string | null; hub?: Hub; project?: (doc: Doc) => ComponentChildren }) {
-  const [state, setState] = useState<State>(() => store.initial((starters[0] as (typeof starters)[number]).robot));
-  const [doc, setDoc] = useState<Doc>({ id: null, name: newName, rev: 0 });
-  const [keptName, setKeptName] = useState(newName);
+export function Studio({ open, hub: givenHub, project }: { open: string | null; hub?: Hub; project?: (doc: Doc) => ComponentChildren }) {
+  const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
+  const restored = useMemo(() => readKept(keptKey, fromKept), []);
+  const [held, setHeld] = useState<Held>(() => restored ?? heldOf(firstRobot, newDoc(), false));
+  const now = useRef(held);
+  const write = (next: Held): void => {
+    now.current = next;
+    setHeld(next);
+  };
+  const { state, doc } = held;
+  const setState = (next: State): void => write({ ...now.current, state: next });
   const [loaded, setLoaded] = useState(false);
-  const [born, setBorn] = useState(false);
   const [tab, setTab] = useState<TabId>("build");
   const [sheet, setSheet] = useState<SheetOpen>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -91,120 +86,70 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
   const [hand, setHand] = useState<number[]>([]);
   const [watch, setWatch] = useState<Watch | null>(null);
   const [said, setSaid] = useState("");
-  const [sending, setSending] = useState(false);
-  const [failing, setFailing] = useState<string | null>(null);
-  const [loggedOut, setLoggedOut] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [{ sending, failing, attempt, loggedOut }, setSaving] = useState<Saving>({ sending: false, failing: null, attempt: 0, loggedOut: false });
   const [pico, setPico] = useState<{ state: string; text: string; error: string | null } | null>(null);
   const picoClient = useRef<PicoClient | null>(null);
   const senseFeed = useRef<SenseFeed | null>(null);
-  const now = useRef({ state, doc });
-  now.current = { state, doc };
 
-  const say = (words: string): void => setSaid(words === said ? `${words} ` : words);
-  const dirty = store.isDirty(state) || doc.name !== keptName || (doc.id === null && born);
+  const say = (words: string): void => setSaid((before) => (words === before ? `${words} ` : words));
+  const dirty = dirtyOf(held);
   const status = saveStatus({ loggedOut, loginWords: "Log in on the hub's main page first, then come back.", failing, dirty, sending, fresh: doc.id === null });
-  useSaveNews(status, say);
+  const told = useRef({ until: 0, untilSaved: false });
+  useSaveNews(status, (words) => (Date.now() < told.current.until && !(told.current.untilSaved && status.kind === "saved") ? undefined : say(words)));
 
-  const opened = useRef(0);
-  const saving = useRef(false);
-  const leave = async (): Promise<void> => {
-    const { state: last, doc: was } = now.current;
-    if (saving.current || loggedOut || !(store.isDirty(last) || was.name !== keptName || (was.id === null && born))) return;
-    saving.current = true;
-    const sentFor = opened.current;
-    const got = await (was.id === null ? hub.add(was.name, last.robot) : hub.save(was.id, was.rev, { name: was.name, robot: last.robot })).catch(() => null);
-    saving.current = false;
-    if (got === null || !got.ok || opened.current !== sentFor) return;
-    setDoc((before) => ({ ...before, id: got.value.robot.id, rev: got.value.rev }));
-    setKeptName(was.name);
-    setState((before) => store.markKept(before, last.robot));
-  };
-  const adopt = (robot: Robot, next: Doc): void => {
-    opened.current += 1;
-    setState(store.initial(robot));
-    setDoc(next);
-    setKeptName(next.name);
-    setWatch(null);
-    setPlaying(false);
-    setDrive("brain");
-    setHand([]);
-    setFailing(null);
-  };
-  const openSaved = async (id: string): Promise<boolean> => {
-    await leave();
-    const got = await hub.get(id);
-    if (!got.ok) {
-      if (got.why === "login") setLoggedOut(true);
-      return false;
-    }
-    adopt(got.value.robot, { id: got.value.id, name: got.value.name, rev: got.value.rev });
-    void hub.open(got.value.id);
-    return true;
-  };
+  const keeper = useMemo(
+    () =>
+      createKeeper({
+        hub,
+        read: () => now.current,
+        write,
+        show: setSaving,
+        say: (words, untilSaved = false) => {
+          told.current = { until: Date.now() + tellMs, untilSaved };
+          say(words);
+        },
+        changed: () => {
+          setWatch(null);
+          setPlaying(false);
+          setDrive("brain");
+          setHand([]);
+        },
+      }),
+    [hub],
+  );
 
   useEffect(() => {
     let live = true;
-    void (async () => {
-      if (open !== null && idPattern.test(open) && (await openSaved(open))) return;
-      const kept = readKept(keptKey, readKeptRobot);
-      if (kept !== null) {
-        setState(store.markKept(store.initial(kept.robot), kept.robot));
-        setDoc({ id: kept.id, name: kept.name, rev: kept.rev });
-        setKeptName(kept.name);
-        return;
-      }
-      const listed = await hub.list();
+    void keeper.begin(open === "" ? null : open, restored !== null).then((did) => {
       if (!live) return;
-      if (!listed.ok) {
-        if (listed.why === "login") setLoggedOut(true);
-        return;
-      }
-      if (listed.value.open !== null && (await openSaved(listed.value.open))) return;
-      setSheet({ kind: "starters" });
-    })().finally(() => (live ? setLoaded(true) : undefined));
+      setLoaded(true);
+      if (did !== "shown") setSheet({ kind: "starters", note: did === "gone" ? `${goneWords}.` : undefined });
+    });
+    const again = (): void => {
+      if (document.visibilityState === "visible") void keeper.again();
+    };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    const looking = window.setInterval(() => {
+      if (document.visibilityState === "visible") void keeper.look();
+    }, lookEveryMs);
     return () => {
       live = false;
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+      window.clearInterval(looking);
     };
-  }, []);
+  }, [keeper]);
 
   useEffect(() => {
-    if (loaded) keepIn(keptKey, { id: doc.id, name: doc.name, rev: doc.rev, robot: state.robot });
-  }, [state.robot, doc, loaded]);
+    if (loaded || dirty || doc.id !== null) keepIn(keptKey, toKeep(held));
+  }, [state.robot, doc, dirty, loaded]);
 
   useEffect(() => {
-    if (!loaded || !dirty || sending || loggedOut) return undefined;
-    const timer = window.setTimeout(
-      () => {
-        const robot = state.robot;
-        const name = doc.name;
-        if (saving.current) return;
-        saving.current = true;
-        const sentFor = opened.current;
-        setSending(true);
-        void (doc.id === null ? hub.add(name, robot) : hub.save(doc.id, doc.rev, { name, robot })).then((got) => {
-          saving.current = false;
-          setSending(false);
-          if (opened.current !== sentFor) return;
-          if (got.ok) {
-            setFailing(null);
-            setAttempt(0);
-            setDoc((before) => ({ ...before, id: got.value.robot.id, rev: got.value.rev }));
-            setKeptName(name);
-            setState((before) => store.markKept(before, robot));
-            return;
-          }
-          if (got.why === "login") return setLoggedOut(true);
-          if (got.why === "stale" && got.current !== undefined) setDoc((before) => ({ ...before, rev: (got.current as { rev: number }).rev }));
-          else if (got.why === "gone") setDoc((before) => ({ ...before, id: null, rev: 0 }));
-          setFailing(got.words);
-          setAttempt((before) => before + 1);
-        });
-      },
-      failing === null ? saveAfterMs : retryDelay(attempt - 1),
-    );
+    if (!dirty || sending || loggedOut) return undefined;
+    const timer = window.setTimeout(() => void keeper.saveNow(), failing === null ? saveAfterMs : retryDelay(attempt - 1));
     return () => window.clearTimeout(timer);
-  }, [state.robot, doc.name, doc.id, doc.rev, dirty, sending, loggedOut, attempt, loaded]);
+  }, [state.robot, doc.name, doc.id, doc.rev, dirty, sending, loggedOut, attempt]);
 
   const picoAsk = useRef(0);
   const stopPico = (): void => {
@@ -270,7 +215,11 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
   const edit = (work: (before: State) => State): void => {
     setPlaying(false);
     setWatch(null);
-    change(work(state));
+    change(work(now.current.state));
+  };
+  const take = (robot: Robot, words: string): void => {
+    edit((before) => store.replace(before, robot, words));
+    if (now.current.state.said === null) say(`Your robot ${words}. Undo puts it back.`);
   };
   const tapped = (tap: Tap): void => {
     if (tab !== "build" || watch !== null) return;
@@ -278,12 +227,17 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
     if ("pad" in tap) return setSheet({ kind: "add", pad: tap.pad });
     change(store.select(state, { what: "part", id: tap.part }));
   };
-  const fresh = (robot: Robot): void => {
-    void leave();
-    adopt(robot, { id: null, name: newName, rev: 0 });
-    setBorn(true);
+  const openSaved = (id: string): void => {
     setSheet(null);
-    setTab("build");
+    void keeper.open(id);
+  };
+  const fresh = (robot: Robot): void => {
+    setSheet(null);
+    void keeper.fresh(robot).then((did) => (did ? setTab("build") : undefined));
+  };
+  const play = (on: boolean): void => {
+    if (on) setSaid((before) => (before.trim() === physicsWords ? "" : before));
+    setPlaying(on);
   };
   const print = (robot: Robot, name: string): Promise<string> => sendToPrint(hub, uploadModel, robot, name);
   const onWall = (): void => {
@@ -312,12 +266,12 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
           </button>
         ))}
       </nav>
-      <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} pins={() => picoClient.current?.pins() ?? []} onSenses={sensed} onTap={tapped} />
+      <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} onStuck={() => (setPlaying(false), say(physicsWords))} pins={() => picoClient.current?.pins() ?? []} onSenses={sensed} onTap={tapped} />
       <div class="rb-controls" role="toolbar" aria-label="Play">
-        <button type="button" class={`rb-pill rb-play${playing ? " rb-on" : ""}`} aria-pressed={playing ? "true" : "false"} data-play onClick={() => setPlaying(!playing)}>
+        <button type="button" class={`rb-pill rb-play${playing ? " rb-on" : ""}`} aria-pressed={playing ? "true" : "false"} data-play onClick={() => play(!playing)}>
           {playing ? "Pause" : "Play"}
         </button>
-        <button type="button" class="rb-pill" onClick={() => (setRunKey(runKey + 1), setPlaying(true))}>
+        <button type="button" class="rb-pill" onClick={() => (setRunKey(runKey + 1), play(true))}>
           From the start
         </button>
         <button type="button" class={`rb-pill${slow ? " rb-on" : ""}`} aria-pressed={slow ? "true" : "false"} onClick={() => setSlow(!slow)}>
@@ -358,12 +312,12 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
             onPad={onDrive}
           />
         ) : null}
-        {tab === "evolve" ? <EvolveTab robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words) => (setWatch({ robots, label: words, scene: flat }), setRunKey(runKey + 1), setPlaying(true))} onTake={(robot, words) => (setWatch(null), setPlaying(false), change(store.replace(state, robot, words)), say(`Your robot ${words}. Undo puts it back.`))} onOpenRobot={(id) => void openSaved(id)} say={say} /> : null}
+        {tab === "evolve" ? <EvolveTab robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words, scene) => (setWatch({ robots, label: words, scene }), setRunKey(runKey + 1), setPlaying(true))} onTake={take} onOpenRobot={(id) => void keeper.open(id)} say={say} /> : null}
         {tab === "challenges" ? <ChallengesTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onWatch={(challenge: Challenge) => (setWatch({ robots: [state.robot], label: challenge.name, scene: challenge.scene }), setRunKey(runKey + 1), setPlaying(true))} onPrint={print} say={say} /> : null}
         {tab === "real" ? <RealTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} name={doc.name} onPrint={print} say={say} /> : null}
       </div>
       {sheet?.kind === "add" ? <AddSheet robot={state.robot} pad={sheet.pad} onAdd={(kind) => (setSheet(null), edit((before) => store.add(before, sheet.pad, kind)))} onClose={() => setSheet(null)} /> : null}
-      {sheet?.kind === "starters" ? <StartersSheet onPick={(starter) => fresh(starter.robot)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
+      {sheet?.kind === "starters" ? <StartersSheet note={sheet.note} onPick={(starter) => fresh(starter.robot)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
       {sheet?.kind === "model" ? <ModelSheet hub={hub} onAdd={(ref, size, grams) => (setSheet(null), edit((before) => store.addModel(before, ref, size, grams)))} onClose={() => setSheet(null)} /> : null}
       {sheet?.kind === "project" && project !== undefined ? (
         <Sheet title="Add to a project" onClose={() => setSheet(null)}>
@@ -376,10 +330,15 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
           hub={hub}
           openId={doc.id}
           name={doc.name}
-          onOpen={(id) => (setSheet(null), void openSaved(id))}
-          onRename={(name) => setDoc({ ...doc, name })}
+          onOpen={openSaved}
+          onRename={(name) => write({ ...now.current, doc: { ...now.current.doc, name } })}
           onNew={() => setSheet({ kind: "starters" })}
-          onGone={(id) => (id === doc.id ? fresh((starters[0] as (typeof starters)[number]).robot) : undefined)}
+          onGone={(id) => {
+            if (id !== doc.id) return;
+            keeper.binned(firstRobot);
+            setSheet(null);
+            setTab("build");
+          }}
           onClose={() => setSheet(null)}
           say={say}
         />

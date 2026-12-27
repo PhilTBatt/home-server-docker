@@ -1,7 +1,7 @@
-import { motorJoints, sensorParts, type Joint, type Part, type Robot } from "./model.js";
+import { index, motorJoints, sensorParts, type Joint, type Part, type Robot } from "./model.js";
 import { motors, type MotorId } from "./parts.js";
 
-export type MotorPin = { joint: Joint; way: "servo" | "turning" | "driver"; pins: number[] };
+export type MotorPin = { joint: Joint; way: "servo" | "turning" | "driver"; pins: number[]; flip: boolean };
 export type TiltPins = { bus: 0 | 1; sda: number; scl: number; address: number };
 export type SensorPin =
   | { part: Part; kind: "tilt"; pins: TiltPins | null }
@@ -21,6 +21,16 @@ const spare: readonly number[] = [20, 21, 22, 28, 27, 26, 19, 18, 17, 16, 15, 14
 
 export function wayOf(motor: MotorId): MotorPin["way"] {
   return motor === "tt" ? "driver" : motors[motor].way === "spin" ? "turning" : "servo";
+}
+
+export function facesOut(robot: Robot, joint: Joint): number {
+  const k = index(joint.axis);
+  const at = (id: string): number => robot.parts.find((part) => part.id === id)?.at[k] ?? joint.at[k];
+  return Math.sign(at(joint.b) - joint.at[k]) || Math.sign(joint.at[k] - at(joint.a));
+}
+
+function flipped(robot: Robot, joint: Joint): boolean {
+  return joint.kind === "spin" && facesOut(robot, joint) === (joint.axis === "z" ? 1 : -1);
 }
 
 export function pinsOf(robot: Robot): PinPlan {
@@ -48,7 +58,7 @@ export function pinsOf(robot: Robot): PinPlan {
     given.set(joint.id, at + 1 < signalPins ? take(at, at + 1) : []);
     at += 2;
   }
-  const plan: PinPlan = { motors: joints.map((joint) => ({ joint, way: wayOf(joint.motor as MotorId), pins: given.get(joint.id) as number[] })), sensors: [], short: [] };
+  const plan: PinPlan = { motors: joints.map((joint) => ({ joint, way: wayOf(joint.motor as MotorId), pins: given.get(joint.id) as number[], flip: flipped(robot, joint) })), sensors: [], short: [] };
   const parts = sensorParts(robot);
   const sensors = new Map<string, SensorPin>();
   const wired: { bus: 0 | 1; sda: number; scl: number; count: number }[] = [];

@@ -1,6 +1,6 @@
 import { gramsOf, isPrinted, motorJoints, netShape, sensorParts, totalGrams, type Part, type Robot } from "./model.js";
 import { fixed, motors, pla, type MotorId } from "./parts.js";
-import { pinsOf, type MotorPin, type PinPlan, type SensorPin } from "./pins.js";
+import { listed, pinsOf, type MotorPin, type PinPlan, type SensorPin } from "./pins.js";
 
 export type Line = { count: number; what: string; note: string };
 export type Pin = { gp: number; what: string; note: string };
@@ -14,7 +14,7 @@ export function partsList(robot: Robot): Line[] {
   const lines: Line[] = [];
   const counts = new Map<MotorId, number>();
   for (const joint of motorJoints(robot)) counts.set(joint.motor as MotorId, (counts.get(joint.motor as MotorId) ?? 0) + 1);
-  for (const [id, count] of counts) lines.push({ count, what: motors[id].name, note: `${motors[id].grams} g each. Each comes with its horns and screws` });
+  for (const [id, count] of counts) lines.push({ count, what: motors[id].name, note: id === "tt" ? `${motors[id].grams} g each` : `${motors[id].grams} g each. Each comes with its horns and screws` });
   const geared = counts.get("tt") ?? 0;
   if (geared > 0) lines.push({ count: Math.ceil(geared / 2), what: "Motor driver board, two motors each (a DRV8833, say)", note: "A TT motor can't be driven from a Pico pin. Pick one with two inputs a motor" });
   for (const kind of ["pico", "battery", "tilt", "distance", "touch"] as const) {
@@ -70,10 +70,10 @@ export function wiringOf(robot: Robot): Wiring {
     } else stalled += amps;
   }
   const power = [
-    "Power the servos from their own supply: 4 AA cells in a holder, or a USB power bank through a USB breakout. Never from the Pico's 3V3 pin, which can't supply a motor.",
+    "Power the motors from their own supply: 4 AA cells in a holder, or a USB power bank through a USB breakout. Never from the Pico's 3V3 pin, which can't supply a motor.",
     ...(plan.motors.some((one) => one.way === "driver") ? ["TT motors never touch the Pico: they go on a motor driver board, and the driver takes its power from the battery."] : []),
     "Power the Pico from its USB socket: a power bank or the laptop.",
-    "Join the grounds: the battery's minus, every servo's brown wire and a Pico GND pin all meet.",
+    `Join the grounds: ${listed(["the battery's minus", ...(plan.motors.some((one) => one.way !== "driver") ? ["every servo's brown wire"] : []), ...(plan.motors.some((one) => one.way === "driver") ? ["the driver board's ground"] : []), "a Pico GND pin"])} all meet.`,
     "Unplug the battery and the USB lead before you move a wire.",
     "AA cells or USB only. No loose lithium cells: a shorted one can burn.",
     "Four fresh alkaline AAs are about 6 V. Don't feed that into the Pico's VSYS pin without checking the Pico's datasheet for what VSYS takes: this guide didn't open that page, so it keeps the Pico on USB.",
@@ -93,15 +93,23 @@ function pinWords(pins: readonly number[]): string {
 function motorRow(motor: MotorPin): string {
   const { joint } = motor;
   const turns = motor.way !== "servo";
-  return `    (${pinWords(motor.pins)}, ${turns ? "True" : "False"}, ${turns ? "-1, 1" : `${number(joint.min)}, ${number(joint.max)}`}),  # ${joint.id}${motor.pins.length === 0 ? ", no pin left for it" : ""}`;
+  return `    (${pinWords(motor.pins)}, ${turns ? "True" : "False"}, ${turns ? (motor.flip ? "1, -1" : "-1, 1") : `${number(joint.min)}, ${number(joint.max)}`}),  # ${joint.id}${motor.flip ? ", its motor faces the other way" : ""}${motor.pins.length === 0 ? ", no pin left for it" : ""}`;
+}
+
+const usesDriver = (plan: PinPlan): boolean => plan.motors.some((one) => one.way === "driver" && one.pins.length > 0);
+const usesPulses = (plan: PinPlan): boolean => !usesDriver(plan) || plan.motors.some((one) => one.way !== "driver" && one.pins.length > 0);
+
+export function hasServos(robot: Robot): boolean {
+  return pinsOf(robot).motors.some((one) => one.way !== "driver");
 }
 
 function motorCode(plan: PinPlan): string[] {
-  const driven = plan.motors.some((one) => one.way === "driver" && one.pins.length > 0);
+  const driven = usesDriver(plan);
+  const pulses = usesPulses(plan);
   const missing = plan.motors.some((one) => one.pins.length === 0);
   const lines = [
-    `# (pin${driven ? "s" : ""}, turns all the way round, lowest angle, highest angle)`,
-    "# One that goes the wrong way: swap its last two numbers.",
+    `# (pin${driven ? "s" : ""}, turns all the way round, its two ends: degrees, or 1 and -1 for one that turns)`,
+    "# One that goes the wrong way: change the sign of both its last two numbers.",
     "MOTORS = [",
     ...plan.motors.map(motorRow),
     "]",
@@ -110,22 +118,28 @@ function motorCode(plan: PinPlan): string[] {
   else {
     lines.push("def pwm_for(pin):");
     if (missing) lines.push("    if pin is None: return None");
-    if (driven) lines.push(`    if isinstance(pin, tuple): return [PWM(Pin(p), freq=${driverHz}, duty_u16=0) for p in pin]`);
-    lines.push("    p = PWM(Pin(pin))", `    p.freq(${pulse.hz})`, "    return p", "pwms = [pwm_for(m[0]) for m in MOTORS]");
+    if (driven) lines.push(`    ${pulses ? "if isinstance(pin, tuple): " : ""}return [PWM(Pin(p), freq=${driverHz}, duty_u16=0) for p in pin]`);
+    if (pulses) lines.push("    p = PWM(Pin(pin))", `    p.freq(${pulse.hz})`, "    return p");
+    lines.push("pwms = [pwm_for(m[0]) for m in MOTORS]");
   }
   return lines;
 }
 
 function driveCode(plan: PinPlan): string[] {
-  const driven = plan.motors.some((one) => one.way === "driver" && one.pins.length > 0);
+  const driven = usesDriver(plan);
   const missing = plan.motors.some((one) => one.pins.length === 0);
   const turning = plan.motors.some((one) => one.way === "turning");
-  return [
+  const send = ["pwms[i][0].duty_u16(int(65535 * max(0.0, u)))", "pwms[i][1].duty_u16(int(65535 * max(0.0, -u)))"];
+  const first = [
     "def drive(i, u):",
     "    pin, turns, low, high = MOTORS[i]",
     ...(missing ? ["    if pin is None: return"] : []),
     "    u = (low + high) / 2 + max(-1.0, min(1.0, u)) * (high - low) / 2",
-    ...(driven ? ["    if isinstance(pin, tuple):", "        pwms[i][0].duty_u16(int(65535 * max(0.0, u)))", "        pwms[i][1].duty_u16(int(65535 * max(0.0, -u)))", "        return"] : []),
+  ];
+  if (!usesPulses(plan)) return [...first, ...send.map((line) => `    ${line}`)];
+  return [
+    ...first,
+    ...(driven ? ["    if isinstance(pin, tuple):", ...send.map((line) => `        ${line}`), "        return"] : []),
     ...(turning ? ["    if turns:", "        us = MID_US + u * SPIN_US", "    else:", "        us = MID_US + (u + TRIM.get(pin, 0)) / 90 * (HIGH_US - MID_US)"] : ["    us = MID_US + (u + TRIM.get(pin, 0)) / 90 * (HIGH_US - MID_US)"]),
     "    pwms[i].duty_ns(int(us * 1000))",
   ];
@@ -197,11 +211,15 @@ export function microPython(robot: Robot): string {
     "from machine import Pin, PWM, I2C, time_pulse_us",
     "import math, time",
     "",
-    `# Pulse widths: ${pulse.low} us is a servo's one end, ${pulse.mid} us the middle, ${pulse.high} us the other. Real servos differ.`,
-    "# If one buzzes at an end, bring LOW_US and HIGH_US nearer the middle. If it falls short, widen them a little.",
-    `LOW_US, MID_US, HIGH_US = ${pulse.low}, ${pulse.mid}, ${pulse.high}`,
+    ...(usesPulses(plan)
+      ? [
+          `# Pulse widths: ${pulse.low} us is a servo's one end, ${pulse.mid} us the middle, ${pulse.high} us the other. Real servos differ.`,
+          "# If one buzzes at an end, bring LOW_US and HIGH_US nearer the middle. If it falls short, widen them a little.",
+          `LOW_US, MID_US, HIGH_US = ${pulse.low}, ${pulse.mid}, ${pulse.high}`,
+        ]
+      : []),
     ...(plan.motors.some((one) => one.way === "turning") ? [`SPIN_US = ${pulse.spin}  # how far from the middle is a turning servo's top speed`] : []),
-    "TRIM = {}  # pin: degrees, to straighten a servo that sits off centre, like {0: 4, 3: -6}",
+    ...(usesPulses(plan) ? ["TRIM = {}  # pin: degrees, to straighten a servo that sits off centre, like {0: 4, 3: -6}"] : []),
     `HZ = ${number(brain.hz)}`,
     ...motorCode(plan),
     ...sensors.setup,
@@ -230,15 +248,23 @@ export function microPython(robot: Robot): string {
 }
 
 export function walkThrough(robot: Robot): GuideStep[] {
-  const count = motorJoints(robot).length;
+  const motorsOn = pinsOf(robot).motors;
+  const servos = motorsOn.filter((one) => one.way !== "driver").length;
+  const geared = motorsOn.length - servos;
+  const wheels = motorsOn.filter((one) => one.way !== "servo");
+  const horns = "Each joint on screen is a servo's shaft: the servo's body goes on the part nearer the body, the horn on the part it moves. Use the screws that came with them.";
+  const boxes = "A TT motor's body goes on the part nearer the body, and the wheel on its shaft.";
+  const bySignal = "Signal wires to the Pico, every red wire to the battery's plus, every brown wire and a Pico GND to the battery's minus.";
+  const byDriver = "A TT motor's two wires go to its output on the driver board, and that output's two inputs to the pins in the list. The driver's supply goes to the battery's plus, and its ground and a Pico GND to the battery's minus.";
+  const facing = wheels.some((one) => one.flip) && wheels.some((one) => !one.flip) ? " The wheels on one side have theirs changed already, since their motors face the other way. If the whole robot drives backwards, change every wheel's." : "";
   const printedParts = robot.parts.filter((part: Part) => isPrinted(part.kind)).length;
   return [
     { title: "Print the parts", say: `${printedParts} printed parts. Send them to the model library from here, then to the print list. Print legs and arms lying flat, so the layers run along their length: a beam printed standing up snaps between layers.` },
-    { title: "Centre every servo first", say: "Before any horn goes on, run the centring program below with each servo plugged in, so its shaft is at its middle. Then push the horn on pointing the way the robot stands on screen." },
-    { title: "Fit the servos", say: `${count} motors. Each joint on screen is a servo's shaft: the servo's body goes on the part nearer the body, the horn on the part it moves. Use the screws that came with them.` },
-    { title: "Wire it", say: "Follow the pin list, or open the wiring in the Circuit studio and follow it wire by wire. Signal wires to the Pico, every red wire to the battery's plus, every brown wire and a Pico GND to the battery's minus. The Pico itself runs from USB. Unplug both before you move a wire." },
+    ...(servos === 0 ? [] : [{ title: "Centre every servo first", say: "Before any horn goes on, run the centring program below with each servo plugged in, so its shaft is at its middle. Then push the horn on pointing the way the robot stands on screen." }]),
+    { title: geared === 0 ? "Fit the servos" : "Fit the motors", say: `${motorsOn.length} motors.${servos === 0 ? "" : ` ${horns}`}${geared === 0 ? "" : ` ${boxes}`}` },
+    { title: "Wire it", say: `${servos === 0 ? "Follow the pin list." : "Follow the pin list, or open the wiring in the Circuit studio and follow it wire by wire."}${servos === 0 ? "" : ` ${bySignal}`}${geared === 0 ? "" : ` ${byDriver}`} The Pico itself runs from USB. Unplug both before you move a wire.` },
     { title: "Load the brain", say: "Copy the MicroPython below into Thonny and save it to the Pico as main.py." },
-    { title: "First run, off the ground", say: "Hold the robot in the air or sit its body on a mug. Check each joint moves the way it does on screen. One that goes the wrong way has its horn on backwards or its servo flipped, as the ones on the other side of the body do: swap its last two numbers in MOTORS." },
+    { title: "First run, off the ground", say: `Hold the robot in the air or sit its body on a mug. Check each joint moves the way it does on screen. One that goes the wrong way is only facing the other way, as legs on the two sides of a body do: change the sign of both its last two numbers in MOTORS.${facing}` },
     { title: "Put it down", say: `It weighs about ${Math.round(totalGrams(robot))} g on screen. Weigh the real one: if it's much heavier, type the real weights into the parts here and evolve again.` },
   ];
 }
@@ -268,7 +294,7 @@ export const tuning: readonly GuideStep[] = [
 
 export const safety: readonly string[] = [
   "USB or AA power only. No loose lithium cells.",
-  "Servos run from their own supply, never from the Pico's 3V3 pin.",
+  "Motors run from their own supply, never from the Pico's 3V3 pin.",
   "Unplug the battery before changing any wiring.",
   "A stalled servo gets hot and can strip its gears: if one is held against something and buzzing, switch off.",
   "Keep fingers out of the joints the first time it runs.",

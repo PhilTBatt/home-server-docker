@@ -129,7 +129,7 @@ export function wiredUp(robot: Robot): Wired {
   if (crowded.length > 0) left.push(`${listed(crowded)}: there's no room left on the studio's biggest board.`);
   left.push(...plan.short);
   const turning = servos.filter((one) => one.way === "turning");
-  if (turning.length > 0) notes.push(`${listed(turning.map((one) => one.joint.id))}: the studio draws a turning servo as an ordinary one. Its horn leans to one side for forwards and the other for backwards, further for faster.`);
+  if (turning.length > 0) notes.push(`${listed(turning.map((one) => one.joint.id))}: the studio draws a turning servo as an ordinary one. Its horn leans to one side for forwards and the other for backwards, further for faster.${turning.some((one) => one.flip) && turning.some((one) => !one.flip) ? " Wheels on the two sides lean opposite ways when it drives straight, since their motors face opposite ways." : ""}`);
   if (robot.brain.kind === "pattern" && motorJoints(robot).length > 0 && robot.brain.waves.every((wave) => wave.amp === 0)) notes.push("Its brain holds every motor still, so nothing will move yet. Give it a swing in Brain, or evolve one.");
   if (robot.brain.kind === "net" && robot.brain.weights.every((weight) => weight === 0)) notes.push("Its net is empty, so nothing will move yet. Evolve it first.");
   const read = readCircuit({ v: 1, board: "full", parts, wires, code: `${servos.length === 0 ? "" : `# srv1 on: ${servos.map((motor) => motor.joint.id).join(", ")}\n`}${microPython(robot)}` });

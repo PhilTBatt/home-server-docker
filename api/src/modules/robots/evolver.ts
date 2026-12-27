@@ -1,9 +1,12 @@
-import { readRun, type Run } from "./evolve.js";
+import { cappedJson } from "../../capped.js";
+import { limits, readRun, type Run } from "./evolve.js";
 import type { Robot } from "./model.js";
 
 export const evolverUrl = "http://robots:8080";
 export const evolverWaitMs = 8_000;
 export const taskWaitMs = 70_000;
+export const taskMostBytes = 4 * 1024 * 1024;
+export const wordMostBytes = 64 * 1024;
 
 export type JobState = { id: string; until: number; gen: number | null; done: string | null; paused: boolean; rss: number; ms: number; run: Run | null };
 export type EvolverTask = { kind: "replay"; robot: Robot; goal: string; every: number } | { kind: "attempt"; robot: Robot; challenge: string } | { kind: "gait"; robot: Robot; walkers: boolean[] };
@@ -37,17 +40,17 @@ export function readJob(value: unknown): { job: JobState | null } | null {
 export function createEvolver(options: { url?: string; fetcher?: typeof fetch } = {}): Evolver {
   const url = options.url ?? evolverUrl;
   const fetcher = options.fetcher ?? fetch;
-  const call = async (method: string, path: string, body?: unknown, waitMs = evolverWaitMs): Promise<{ status: number; json: unknown } | null> => {
+  const call = async (method: string, path: string, body?: unknown, most = wordMostBytes, waitMs = evolverWaitMs): Promise<{ status: number; json: unknown } | null> => {
     try {
       const response = await fetcher(`${url}${path}`, { method, signal: AbortSignal.timeout(waitMs), headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-      return { status: response.status, json: await response.json().catch(() => null) };
+      return { status: response.status, json: await cappedJson(response, most).catch(() => null) };
     } catch {
       return null;
     }
   };
   return {
     async state(after) {
-      const got = await call("GET", `/job?after=${Math.trunc(after)}`);
+      const got = await call("GET", `/job?after=${Math.trunc(after)}`, undefined, limits.bytes);
       return got === null || got.status !== 200 ? null : readJob(got.json);
     },
     async begin(id, base, run, until) {
@@ -55,7 +58,7 @@ export function createEvolver(options: { url?: string; fetcher?: typeof fetch } 
       return got === null ? "down" : got.status === 202 ? "started" : got.status === 409 ? "busy" : "down";
     },
     async stop() {
-      const got = await call("POST", "/job/stop", {});
+      const got = await call("POST", "/job/stop", {}, limits.bytes);
       return got === null || got.status !== 200 ? null : readJob(got.json);
     },
     async forget() {
@@ -66,7 +69,7 @@ export function createEvolver(options: { url?: string; fetcher?: typeof fetch } 
       return got !== null && got.status === 200 && isObject(got.json) && got.json.changed === true;
     },
     async task(task) {
-      const got = await call("POST", "/task", { task }, taskWaitMs);
+      const got = await call("POST", "/task", { task }, taskMostBytes, taskWaitMs);
       return got === null || got.status !== 200 || !isObject(got.json) ? null : got.json;
     },
   };

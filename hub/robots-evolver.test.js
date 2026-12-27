@@ -123,10 +123,12 @@ test("over HTTP it answers health, takes a run only in the right shape, and refu
   assert.deepEqual([child.sent[0].type, child.sent[0].task.kind], ["task", "gait"]);
   child.emit("message", { type: "task", id: child.sent[0].id, result: { gait: null } });
   assert.deepEqual(await asking, [200, { gait: null }]);
-  assert.deepEqual((await ask("POST", "/job", "x".repeat(main.limits.bodyBytes + 10)))[0], 400, "a body over 2 MB isn't read");
+  assert.deepEqual((await ask("POST", "/job", "x".repeat(main.limits.bodyBytes + 10)))[0], 400, "a body over the most a run can be isn't read");
   const run = evolve.begin(base, { ...evolve.defaults, size: 4 });
   assert.deepEqual(await ask("POST", "/job", { id: "0000000a", base, run, until: 3 }), [202, { started: true }]);
   assert.deepEqual((await ask("POST", "/job", { id: "0000000b", base, run, until: 3 }))[0], 409);
+  evolver.stop();
+  assert.deepEqual(await ask("POST", "/job", { id: "0000000c", base, run: { ...run, nodes: Array(8000).fill("x".repeat(500)) }, until: 3 }), [202, { started: true }], "a long run of a big robot's net, about 4 MB, is taken");
   assert.equal((await ask("POST", "/job/stop", {}))[1].job.done, "stopped");
   assert.deepEqual(await ask("POST", "/job/forget", {}), [200, { job: null }]);
   evolver.close();

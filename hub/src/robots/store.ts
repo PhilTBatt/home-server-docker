@@ -1,6 +1,6 @@
 import { merges, redone, remembered, undone, undoWords, you } from "../studio/history.js";
 import { fixed, motors, type FixedKind, type MotorId } from "./parts.js";
-import { below, emptyNet, index, limits, motorJoints, netShape, type Axis, type Brain, type Joint, type Part, type PartKind, type Robot, type Vec, type Wave } from "./model.js";
+import { below, emptyNet, index, limits, motorJoints, netShape, readRobot, type Axis, type Brain, type Joint, type Part, type PartKind, type Robot, type Vec, type Wave } from "./model.js";
 import { mirrorJoint, mirrorOf, resized, type Body } from "./shape.js";
 
 export type Selected = { what: "part" | "joint"; id: string } | null;
@@ -12,6 +12,8 @@ export type AddKind = "leg" | "arm" | "strut" | "wheel" | "plate" | "foot" | "ba
 export type AddChoice = { kind: AddKind; name: string; say: string };
 
 export const faces: readonly Face[] = ["+x", "-x", "+y", "-y", "+z", "-z"];
+export const otherScreen = "another screen";
+export const tooFar = `That would reach more than ${limits.reach} mm from the robot's middle, and the hub can't keep one that big. It's as it was.`;
 export const edgeIn = 8;
 export const padsFrom = 40;
 export const addChoices: readonly AddChoice[] = [
@@ -40,6 +42,20 @@ export function isDirty(state: State): boolean {
 
 export function markKept(state: State, robot: Robot): State {
   return { ...state, kept: robot };
+}
+
+export function cantKeep(robot: Robot): string | null {
+  const read = readRobot(robot);
+  if (!("problem" in read)) return null;
+  const far = [...robot.parts, ...robot.joints].some((one) => one.at.some((place) => Math.abs(place) > limits.reach));
+  return far ? tooFar : `The hub can't keep that: ${read.problem}. It's as it was.`;
+}
+
+export function outside(state: State, robot: Robot, mine: boolean): State {
+  if (JSON.stringify(state.robot) === JSON.stringify(robot)) return markKept(state, robot);
+  if (mine) return { ...state, kept: robot, past: remembered(state.past, { robot, label: "your change on top of another screen's", by: you }), merge: null, said: "Another screen changed this robot too. Yours stays, and Undo shows the other one." };
+  const selected = state.selected !== null && (state.selected.what === "part" ? robot.parts : robot.joints).some((one) => one.id === state.selected?.id) ? state.selected : null;
+  return { ...state, robot, kept: robot, selected, past: remembered(state.past, { robot: state.robot, label: "", by: otherScreen }), future: [], merge: null, said: "Another screen changed this robot. Undo goes back to how it was here." };
 }
 
 export function faceAxis(face: Face): { k: 0 | 1 | 2; sign: 1 | -1; axis: Axis } {
@@ -155,6 +171,8 @@ function flipped(face: Face): Face {
 }
 
 function step(state: State, robot: Robot, label: string, merge: string | null = null, selected: Selected = state.selected): State {
+  const cant = cantKeep(robot);
+  if (cant !== null) return { ...state, merge: null, said: cant };
   const joined = merges(state.merge, merge, state.past);
   const past = joined ? state.past : remembered(state.past, { robot: state.robot, label, by: you });
   return { ...state, robot, selected, past, future: [], merge, said: null };

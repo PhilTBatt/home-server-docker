@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { begin, defaults, splitAt, stopBranch } from "./evolve.js";
+import { createEvolver, taskMostBytes, wordMostBytes } from "./evolver.js";
+import { begin, defaults, limits, splitAt, stopBranch } from "./evolve.js";
 import { createRunner, muchBetter, pingGapMs, restartedWhy, saveEveryMs, type Timer } from "./runner.js";
+import { emptyNet, limits as robotLimits } from "./model.js";
 import { createRunStore, mostRuns, readRecord, RunsFull, summaryOfRun, viewOfRun, type RunRecord } from "./runs.js";
 import { fakeEvolver, ids, walker } from "./test-kit.js";
 
@@ -225,4 +227,122 @@ test("a stop that lands while a run is still being started sticks: it isn't goin
   const calls = evolver.calls.length;
   await runner.tick();
   assert.deepEqual([runner.active(), evolver.calls.slice(calls), (await runs.get("00000001"))?.state], [null, [], "stopped"]);
+});
+
+test("a branch stopped or added while the runner's looking at the evolver never leaves a run going that nothing is watching", async () => {
+  for (const how of ["stop a branch", "add a branch"] as const) {
+    const { evolver, runner, runs, timers } = await made();
+    await runner.start(record("00000001", 30));
+    evolver.step(3);
+    const forget = evolver.forget.bind(evolver);
+    let looking: Promise<void> = Promise.resolve();
+    evolver.forget = async () => {
+      evolver.forget = forget;
+      looking = runner.tick();
+      for (let wait = 0; wait < 20; wait += 1) await Promise.resolve();
+      await forget();
+    };
+    const steered = await runner.steer("00000001", (run, base) => (how === "stop a branch" ? stopBranch(run, 0) : splitAt(run, base, run.nodes[0]?.id ?? "")));
+    await looking;
+    assert.ok(steered !== null && "record" in steered, how);
+    assert.deepEqual([runner.active(), timers.length, (await runs.get("00000001"))?.state, evolver.job?.done], ["00000001", 1, "running", null], `${how}: it's going, and it's being watched`);
+    evolver.step(40);
+    await runner.tick();
+    const ended = await runs.get("00000001");
+    assert.deepEqual([ended?.state, ended?.run.gen, ended?.run.branches.length, ended?.run.branches[0]?.alive, runner.active()], ["done", 30, how === "stop a branch" ? 3 : 4, how !== "stop a branch", null]);
+  }
+});
+
+test("a look that set off before a branch was added, and comes back after, doesn't put the run back to how it was", async () => {
+  const { evolver, runner } = await made();
+  await runner.start(record("00000001", 30));
+  evolver.step(3);
+  const state = evolver.state.bind(evolver);
+  let release: () => void = () => undefined;
+  let set: () => void = () => undefined;
+  const off = new Promise<void>((resolve) => (set = resolve));
+  evolver.state = async (after) => {
+    const seen = await state(after);
+    set();
+    await new Promise<void>((resolve) => (release = resolve));
+    return seen;
+  };
+  const looking = runner.tick();
+  await off;
+  evolver.state = state;
+  await runner.steer("00000001", (run, base) => splitAt(run, base, run.nodes[0]?.id ?? ""));
+  release();
+  await looking;
+  const ended = await runner.stop("00000001");
+  assert.deepEqual([ended?.state, ended?.run.branches.length], ["stopped", 4]);
+});
+
+test("a branch steered as a run is reaching its end leaves it done, not going", async () => {
+  const { evolver, runner, runs } = await made();
+  await runner.start(record("00000001"));
+  evolver.step(10);
+  const put = runs.put.bind(runs);
+  let steering: Promise<unknown> = Promise.resolve();
+  let once = false;
+  runs.put = async (one) => {
+    if (!once) {
+      once = true;
+      steering = runner.steer(one.id, (run) => stopBranch(run, 0));
+      for (let wait = 0; wait < 20; wait += 1) await Promise.resolve();
+    }
+    return put(one);
+  };
+  await runner.tick();
+  await steering;
+  assert.deepEqual([runner.active(), (await runs.get("00000001"))?.state], [null, "done"]);
+});
+
+function heavy(): RunRecord {
+  const parts = walker().parts.slice(0, 1);
+  const joints: RunRecord["base"]["joints"] = [];
+  for (let at = 0; at < robotLimits.motors; at += 1) {
+    parts.push({ id: `m${at}`, kind: "beam", at: [at, -23, 0], size: [12, 40, 12], axis: "y", grams: null, ref: null });
+    joints.push({ id: `h${at}`, a: "body", b: `m${at}`, at: [at, -3, 0], axis: "z", kind: "servo", motor: "sg90", min: -60, max: 60 });
+  }
+  for (let at = 0; at < 4; at += 1) {
+    parts.push({ id: `t${at}`, kind: "tilt", at: [at, 10, 0], size: [21, 3, 16], axis: "y", grams: null, ref: null });
+    joints.push({ id: `f${at}`, a: "body", b: `t${at}`, at: [at, 3, 0], axis: "z", kind: "fixed", motor: null, min: 0, max: 0 });
+  }
+  const bare: RunRecord["base"] = { v: 1, parts, joints, brain: { kind: "code", source: "" } };
+  const base: RunRecord["base"] = { ...bare, brain: emptyNet(bare, robotLimits.hidden) };
+  const run = begin(base, { ...defaults, kind: "net", hidden: robotLimits.hidden });
+  const pool = run.branches[0]?.pool ?? [];
+  const outcome = { score: 1, distance: 1, side: 0, climbed: 0, upright: 1, fell: null, energy: 1, stalled: 0, crossed: null, reached: 0, seconds: 6, broke: false };
+  const nodes = Array.from({ length: limits.nodes }, (_, gen) => ({ id: `${gen}-0`, gen, branch: 0, parent: gen === 0 ? null : `${gen - 1}-0`, from: 0, score: gen, outcome, genome: pool[1 + (gen % (pool.length - 1))] as (typeof pool)[number] }));
+  return { ...record("00000001", 2000), base, run: { ...run, gen: limits.nodes, nodes, branches: run.branches.map((one, at) => (at === 0 ? { ...one, best: `${limits.nodes - 1}-0` } : one)) } };
+}
+
+test("a long run of a big robot with a net is still there after a restart, and carries on", async () => {
+  const { folder, runs } = await made();
+  const big = heavy();
+  await runs.put(big);
+  assert.ok(JSON.stringify(big).length > 3 * 1024 * 1024, "one that used to be too big to read back");
+  const again = createRunStore({ folder });
+  const evolver = fakeEvolver();
+  const runner = createRunner({ runs: again, evolver, timer: { every: () => 1, clear: () => undefined } });
+  await runner.resume();
+  await runner.tick();
+  assert.deepEqual([(await again.get("00000001"))?.run.nodes.length, runner.active(), evolver.calls.at(-1)], [limits.nodes, "00000001", `begin 00000001 ${limits.nodes} 2000`]);
+});
+
+test("an answer from the evolver is read only so far, whatever it's to, so a long one can't fill the hub's memory", async () => {
+  const chunk = new Uint8Array(32 * 1024).fill(91);
+  const seen = { bytes: 0, let: false };
+  const fetcher = (async () => new Response(new ReadableStream({ pull: (stream) => void (seen.bytes > 64 * 1024 * 1024 ? stream.close() : (stream.enqueue(chunk), (seen.bytes += chunk.length))), cancel: () => void (seen.let = true) }))) as typeof fetch;
+  const evolver = createEvolver({ url: "http://127.0.0.1", fetcher });
+  const asked = async (what: () => Promise<unknown>, most: number, answer: unknown) => {
+    Object.assign(seen, { bytes: 0, let: false });
+    assert.deepEqual([await what(), seen.let], [answer, true]);
+    assert.ok(seen.bytes <= most + 4 * chunk.length, `${seen.bytes} read where ${most} is the most`);
+  };
+  await asked(() => evolver.state(-1), limits.bytes, null);
+  await asked(() => evolver.stop(), limits.bytes, null);
+  await asked(() => evolver.task({ kind: "replay", robot: walker(), goal: "far", every: 6 }), taskMostBytes, null);
+  await asked(() => evolver.pause(true), wordMostBytes, false);
+  await asked(() => evolver.forget(), wordMostBytes, undefined);
 });

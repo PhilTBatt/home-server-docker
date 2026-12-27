@@ -1,5 +1,5 @@
 import type { Drive } from "./brain.js";
-import { evaluate, flat, goalOf, stairs, type Block, type Goal, type Outcome, type Scene, type Sim } from "./goals.js";
+import { flat, goalOf, groundAt, stairs, trialOf, uprightAbove, type Block, type Goal, type Outcome, type Scene, type Sim } from "./goals.js";
 import { plasticGrams, type Robot } from "./model.js";
 import { strengthOf } from "./strength.js";
 
@@ -36,7 +36,7 @@ export const challenges: readonly Challenge[] = [
   { id: "hold", name: "Hold 5 kg with the least plastic", rules: ["5 kg is put on the body for 4 seconds.", "It has to stay up without sagging more than 5 mm, and the strength estimate's low end has to be at least 1.", "The score is the printed plastic in grams: less is better."], unit: "g", better: "less", mark: null, seconds: 4, scene: { ...flat, load: heldGrams }, needs: anyRobot },
   { id: "sprint", name: "A metre, as fast as it can", rules: ["The clock stops when its body crosses a line one metre ahead.", "It has to be upright when it does."], unit: "s", better: "less", mark: null, seconds: 12, scene: flat, needs: hasMotor },
   { id: "push", name: "Stay standing when shoved", rules: ["Six shoves, 1.5 seconds apart, each harder than the last: 0.15 m/s up to 1 m/s.", "The score is the seconds it stays on its feet, out of 11."], unit: "s", better: "more", mark: 11, seconds: 11, scene: (goalOf("push") as Goal).scene, needs: anyRobot },
-  { id: "thrift", name: "A metre on the least energy", rules: ["The joules its motors spend getting its body a metre ahead.", "The joules are an estimate from each motor's torque and speed."], unit: "J", better: "less", mark: null, seconds: 15, scene: flat, needs: hasMotor },
+  { id: "thrift", name: "A metre on the least energy", rules: ["The joules its motors spend getting its body a metre ahead. The count stops at the line.", "The joules are an estimate from each motor's torque and speed."], unit: "J", better: "less", mark: null, seconds: 15, scene: flat, needs: hasMotor },
 ];
 
 export const challengeIds = challenges.map((one) => one.id);
@@ -99,15 +99,18 @@ export function attempt(make: (scene: Scene) => Sim, drive: Drive, robot: Robot,
   try {
     if (challenge.id === "throw") return thrown(sim, drive, robot, challenge.seconds);
     const before = sim.state();
-    const outcome = evaluate(sim, drive, { seconds: challenge.seconds, scene: challenge.scene, score: () => 0 });
+    const trial = trialOf(sim, drive, { seconds: challenge.seconds, scene: challenge.scene, score: () => 0 });
+    const toTheLine = challenge.id === "sprint" || challenge.id === "thrift";
+    for (let over = false; !over; ) over = trial.run(1) || (toTheLine && sim.state().x - before.x >= 1);
+    const outcome = trial.outcome();
     const after = sim.state();
     if (outcome.broke) return { score: null, why: "The simulation broke.", facts: "" };
     const fell = outcome.fell === null ? "" : ` It fell ${outcome.fell.way} at ${outcome.fell.t} s.`;
-    if (challenge.id === "step") return { score: three(outcome.climbed * (outcome.upright > 0.7 ? 1 : 0)), why: null, facts: `It got ${outcome.distance.toFixed(2)} m along.${fell}` };
+    if (challenge.id === "step") return { score: after.up > uprightAbove ? three(groundAt(challenge.scene, after.x * 1000, after.z * 1000)) : 0, why: null, facts: `It got ${outcome.distance.toFixed(2)} m along.${fell}` };
     if (challenge.id === "gap") return { score: gapCrossed(outcome, after.y - before.y), why: null, facts: `It got ${outcome.distance.toFixed(2)} m along.${fell}` };
     if (challenge.id === "sprint") return outcome.crossed === null || outcome.fell !== null ? { score: null, why: `It didn't cross the line upright: it got ${outcome.distance.toFixed(2)} m.${fell}`, facts: "" } : { score: three(outcome.crossed), why: null, facts: `${(1 / outcome.crossed).toFixed(2)} m/s.` };
     if (challenge.id === "push") return { score: three(outcome.fell === null ? outcome.seconds : outcome.fell.t), why: null, facts: outcome.fell === null ? "It never went over." : `It went over ${outcome.fell.way}.` };
-    if (challenge.id === "thrift") return outcome.crossed === null || outcome.fell !== null ? { score: null, why: `It didn't get a metre upright: it got ${outcome.distance.toFixed(2)} m.${fell}`, facts: "" } : { score: three(outcome.energy), why: null, facts: `It took ${outcome.seconds.toFixed(1)} s to stop; the joules are for the whole run.` };
+    if (challenge.id === "thrift") return outcome.crossed === null || outcome.fell !== null ? { score: null, why: `It didn't get a metre upright: it got ${outcome.distance.toFixed(2)} m.${fell}`, facts: "" } : { score: three(outcome.energy), why: null, facts: `It took ${outcome.crossed.toFixed(1)} s; the joules stop at the line.` };
     const strength = strengthOf(robot, heldGrams);
     const sag = (before.y - after.y) * 1000;
     if (outcome.fell !== null || after.up < 0.95) return { score: null, why: `It went over under the weight.${fell}`, facts: "" };

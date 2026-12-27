@@ -130,6 +130,19 @@ test("a net evolves too, and a saved run is read strictly", () => {
   assert.equal(evolve.readSettings({ ...evolve.defaults, extra: 1 }), null);
 });
 
+test("the biggest run there can be, of the robot with the most to its net, is inside what the hub and the evolver will read", () => {
+  const { motors, parts, hidden } = model.limits;
+  let genes = 0;
+  for (let motor = 1; motor <= motors; motor += 1) for (let tilts = 0; motor + tilts < parts; tilts += 1) genes = Math.max(genes, 1 + model.weightCount(model.clockInputs + 2 * tilts, hidden, motor));
+  const gene = JSON.stringify(-0.12345678901234567).length + 1;
+  const { nodes, alive, sizeHigh, branches, generations, bytes } = evolve.limits;
+  const outcome = { score: 1.2345, distance: 1.234, side: 0.123, climbed: 123.456, upright: 0.123, fell: { t: 1.23, way: "forward", tilt: 179 }, energy: 12.345, stalled: 0.123, crossed: 1.234, reached: 0.123, seconds: 12.345, broke: false };
+  const node = JSON.stringify({ id: "4999-11", gen: 4999, branch: 11, parent: "4998-11", from: 47, score: 1.2345, outcome, genome: { brain: [], body: Array(parts).fill(1.234) } }).length;
+  const most = nodes * (node + genes * gene) + alive * sizeHigh * (genes * gene + parts * 6 + 30) + branches * generations * 9 + 200_000;
+  assert.ok(most < bytes, `${Math.round(most / 1e6)} MB`);
+  assert.ok(bytes < most * 1.3, "and no bigger than that needs, since it's also the most an answer may be");
+});
+
 test("building by thumb: pads on a part's faces, a part added where one is tapped with its twin on the other side, and every step undone", () => {
   let state = store.initial(model.readRobot({ v: 1, parts: [{ id: "body", kind: "plate", at: [0, 0, 0], size: [90, 6, 60], axis: "y", grams: null, ref: null }], joints: [], brain: { kind: "pattern", hz: 1, waves: [] } }).robot);
   const pads = store.padsOf(state.robot, "body");

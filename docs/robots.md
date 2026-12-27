@@ -5,7 +5,7 @@ A place on the phone to build a robot from parts, drop it under gravity, give it
 Everything in it is a simulation, and says so. The motors are held to real hobby parts' datasheet figures, so what walks on screen is something a desk could plausibly hold, but nothing here is a promise that it will.
 
 ## Where it is
-- **Phone**: More, then Robotics studio under Your things. `robots.html?from=app&open=<id>` opens one saved robot (an id it doesn't know opens the studio as usual).
+- **Phone**: More, then Robotics studio under Your things. `robots.html?from=app&open=<id>` opens one saved robot. If that one's gone, the studio says so and which robot it's showing instead. Its back arrow goes to the Workshop.
 - **Wall**: "show me the robots" opens Robot evolution, with a run's robots learning to walk and its family tree a tab away. The studio's ⋯ menu has Watch runs on the TV and Drive it on the TV. Both are under "On the TV" below.
 - **Jarvis and Claude Code**: `get_robot`, `get_robot_run`, `start_robot_run`, `stop_robot_run`, and for Jarvis `show_robot_run`.
 
@@ -31,11 +31,17 @@ From each part's own sheet, opened on 24 Dec 2026. The page links every one unde
 A simulated servo gets 70% of its stall torque and a turning motor 90%, and never moves faster than its sheet says. Why is in the decision record "How a simulated servo is kept no stronger than a real one": the physics engine's own limit let motors pull harder than they were set to.
 
 ## The tabs
-- **Build**: tap a part, then a pad on it, to add another there; mirrored parts are added in pairs. Set a joint's range, a part's size, a weight. Press play to drop it under gravity, drive each motor by hand with a slider, slow it down, leave a trail. Undo, redo, autosave and the saved list are the shared studio's.
+- **Build**: tap a part, then a pad on it, to add another there; mirrored parts are added in pairs. Set a joint's range, a part's size, a weight. Press play to drop it under gravity, drive each motor by hand with a slider, slow it down, leave a trail. Undo, redo, autosave and the saved list are the shared studio's. A part that would reach more than 600 mm from the middle isn't added, because the hub can't keep a robot that big.
 - **Brain**: a pattern (one wave a motor), a net, or MicroPython that runs on the Circuit studio's simulated Pico with the robot's servos and sensors as its pins. An older program gets a note above it saying what to change: a servo's ends used to be 1000 and 2000 µs, so asking for 30 degrees now gives 15; a distance sensor used to be a voltage, which now always reads 0; and a TT motor used to have one pin. It's spotted by the old numbers in the text, so sums you wrote your own way can be missed. Your program is never changed for you.
-- **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it, stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, and two lines' bests can race.
-- **Challenges**: seven, each with its rules and a board of your tries and the evolver's. The top three can go to the print list. A design's strength is an estimate with a range, from PLA's sheet figures, and says what it leaves out.
+- **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it on the ground its run was for (the stairs, the shoves, the weight, the mark), stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, and two lines' bests can race.
+- **Challenges**: seven, each with its rules and a board of your tries and the evolver's. The two over a metre are judged up to the line and no further. The highest step is the one it's standing on at the end. (Scores from before 25 Dec stay as they were given: a metre's joules then counted all 15 seconds.) The top three can go to the print list. A design's strength is an estimate with a range, from PLA's sheet figures, and says what it leaves out.
 - **For real**: the parts list, the printed parts sent to the model library as STL, the wiring as a pin table and as a circuit, the brain as MicroPython, how to put it together and centre the servos, what the simulator leaves out, what to try when it walks worse than on screen, and how to keep it safe.
+
+### Saving
+`hub/src/robots/keeper.ts` does all of it, with nothing of the page in it, so the tests can run it.
+- **A robot that hasn't saved is never put away.** Opening another, or starting a new one, saves this one first. If the hub can't take it, this one stays open and the page says why. A starter nothing's been done to is the exception: another takes its place.
+- **It's kept in the tab too**, with whether it had saved, so after a reload it comes back "Not saved yet" and saves itself.
+- **Two screens on one robot**: the page looks at the hub every five seconds, and as soon as you come back to it, and shows the newer one if there's nothing unsaved here. If both have changed it, yours stays, is saved, and Undo shows the other. A robot binned on another screen stays on this one until you leave it, and is saved as a new one only if you change it.
 
 ### Goals
 Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy. Each is a score worked out from one simulated run (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.
@@ -48,8 +54,12 @@ A long run goes to the `robots` container (the decision record "Evolution runs i
 
 The container has no ports, no folders, no settings and no way out to the network, a read-only filesystem, 512 MB, one processor and the lowest priority. Measured on two cores outside Docker: about 50 MB idle, 265 MB at most while running, 12 generations a minute for the four-legger at 3 branches of 16. **It hasn't been measured on the server itself.**
 
+The most a run can hold is worked out from its own limits: 600 robots in the tree, and the biggest net a 40-part robot can have. It's one number, `limits.bytes` in `evolve.ts` (18 MB): what the evolver takes, what's read back from disk and the most the hub reads of the evolver's answer. A 12-motor robot with three tilt sensors and a 12-cell net comes to about 3.4 MB with a full tree. Handed to the evolver at once, that took 198 MB in its worker and about 100 MB beside it, and the biggest tried, 10 MB, 255 and 196.
+
 ## From the screen to a real robot
-The For real tab is honest about the gap. What the simulator leaves out: gear backlash and flex, a servo's torque falling as it speeds up, the battery sagging under load, wires and their weight, feet slipping on a real floor, and anything bending. Safety is on the page and not optional: power from USB or AA cells only, never a loose lithium cell; servos on their own supply, never the Pico's 3V3 pin; a common ground; and a supply sized from the stall currents above.
+The For real tab is honest about the gap. What the simulator leaves out: gear backlash and flex, a servo's torque falling as it speeds up, the battery sagging under load, wires and their weight, feet slipping on a real floor, and anything bending. Safety is on the page and not optional: power from USB or AA cells only, never a loose lithium cell; servos on their own supply, never the Pico's 3V3 pin; a common ground; and a supply sized from the stall currents above. A robot with only TT motors is told about its driver board, and nothing about centring servos.
+
+**Wheels on the two sides turn opposite ways.** Their motors face opposite ways, so the same signal on both would spin a real robot on the spot. The program, the simulated Pico and the circuit all send the ones on one side the other way (`flip` in `pins.ts`), worked out from which side of its motor the wheel is on. More than 1500 µs turns an FS90R [anticlockwise](https://www.pololu.com/product/2820); that page doesn't say seen from where, so it's taken as seen from the wheel. If the whole robot drives backwards, change the sign of every wheel's last two numbers. A leg's servo can go on either way round, so those are left for you: hold it up, and change the sign of both numbers for any that goes the wrong way. **A program of your own from before 25 Dec** that sends both wheels the same signal now turns on the spot on screen too, as the real one always would have.
 
 ### Its wiring in the Circuit studio
 Open the wiring in the Circuit studio, on For real, puts the robot on a full breadboard there: the Pico, a servo for each motor, the sensors, four AA cells for the motors with every ground joined, and its brain as the Pico's code (`hub/src/robots/circuit.ts`). Press play and each servo's horn turns as far as that joint does on screen.
@@ -91,11 +101,8 @@ Saved robots and tries are in `api/data/robots.json` (30 robots, the top 10 trie
 
 ## Known gaps
 Found by the review on 24 Dec and left for a later round:
-- A net with many motors and cells on a long run can outgrow what one run may hold (about 2 MB handed to the evolver, 3 MB on disk). Such a run stops making progress or is dropped at the next restart. Pattern brains and small nets are nowhere near it.
 - A run's tree holds 600 robots at most. Past that, the run goes on but later bests aren't recorded.
-- Two devices editing the same robot: the later save wins, with only a passing "couldn't save" on the way.
 - A run in the page ("Evolve here") is lost if you leave the Evolve tab while it's going.
-- Edits made offline show as saved after a reload until the next change.
 - The simulated Pico has one tilt sensor and works four distance sensors, so a second tilt reads as level there and a fifth distance sees nothing, in both studios.
 - The phone reads a run's summary less strictly than it reads a robot.
 - A drive uses the robot as it was when you pressed the button. Start it again after changing it.

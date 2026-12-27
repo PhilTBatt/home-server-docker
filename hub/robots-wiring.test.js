@@ -155,7 +155,7 @@ test("the pin list, the program, the simulated Pico and the circuit all put each
       /** @type {number[]} */
       const commands = [];
       bridge.commandsFrom(robot, reports, commands);
-      if (motor.pins.length > 0) assert.equal(commands[at], 1, "the simulated Pico listens on that pin");
+      if (motor.pins.length > 0) assert.equal(commands[at], motor.flip ? -1 : 1, "the simulated Pico listens on that pin");
       if (motor.pins.length === 1) {
         assert.equal(net(of("servo")[servo].at[2]), pinNet(motor.pins[0]));
         servo += 1;
@@ -340,6 +340,7 @@ test("each starter's wiring runs on the simulated Pico with no fault, and its ho
     const run = bench(circuit);
     run.go(1.2);
     const joints = model.motorJoints(robot);
+    const { motors } = pins.pinsOf(robot);
     const seen = joints.map(() => ({ low: 999, high: -999 }));
     for (let at = 0; at < 70; at += 1) {
       run.go(1 / 50);
@@ -355,7 +356,8 @@ test("each starter's wiring runs on the simulated Pico with no fault, and its ho
       const half = joint.kind === "spin" ? 45 : (joint.max - joint.min) / 2;
       const middle = 90 + (joint.kind === "spin" ? 0 : (joint.max + joint.min) / 2);
       const tolerance = 5;
-      assert.ok(Math.abs(seen[at].high - (middle + 0.8 * half)) < tolerance && Math.abs(seen[at].low - (middle - 0.6 * half)) < tolerance, `${starter.name} ${joint.id}: ${JSON.stringify(seen[at])}`);
+      const [up, down] = motors[at].flip ? [0.6, 0.8] : [0.8, 0.6];
+      assert.ok(Math.abs(seen[at].high - (middle + up * half)) < tolerance && Math.abs(seen[at].low - (middle - down * half)) < tolerance, `${starter.name} ${joint.id}: ${JSON.stringify(seen[at])}`);
     });
   }
 });
@@ -385,7 +387,7 @@ test("a robot with every kind of sensor runs too: the program reads the first ti
   assert.deepEqual(last().slice(0, 3), [0, 0, 0.25]);
 });
 
-test("a TT motor's two pins go forwards and backwards, a turning servo keeps its own scale, and the two ends swap which way it goes", () => {
+test("a TT motor's two pins go forwards and backwards, a turning servo keeps its own scale, and the signs of its two ends say which way it goes", () => {
   const robot = driven(["tt", "fs90r", "sg90"]);
   const reports = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "out", pull: "none", level: 0, duty: 0, edges: 0, use: "pwm" }));
   const plan = pins.pinsOf(robot);
@@ -401,6 +403,52 @@ test("a TT motor's two pins go forwards and backwards, a turning servo keeps its
   const code = real.microPython(robot);
   assert.ok(code.includes(`((${ahead}, ${back}), True, -1, 1),  # j0`) && code.includes("(0, True, -1, 1),  # j1") && code.includes("return [PWM(Pin(p), freq=1000, duty_u16=0) for p in pin]"));
   assert.ok(!real.microPython(legs).includes("SPIN_US") && !real.microPython(legs).includes("isinstance"), "a robot with only servos gets only the lines for servos");
+});
+
+test("wheels on the two sides of a body are driven opposite ways, as their motors face opposite ways, so the real one goes straight", { timeout: 120000 }, () => {
+  const wheels = starters[1].robot;
+  const ahead = (/** @type {any} */ robot) => ({ ...robot, brain: { kind: "pattern", hz: 1, waves: [{ amp: 0, phase: 0, mid: 1 }, { amp: 0, phase: 0, mid: 1 }] } });
+  const run = bench(wiredUp(ahead(wheels)).circuit);
+  run.go(1);
+  const micros = [0, 1].map((pin) => Math.round(run.state.pins[pin].duty * 20000));
+  assert.deepEqual(micros, [2000, 1000], "the left one turns anticlockwise seen from its wheel and the right one clockwise, which is forwards for both");
+  /** @type {number[]} */
+  const commands = [];
+  bridge.commandsFrom(wheels, run.state.pins, commands);
+  assert.deepEqual(commands.map((one) => Math.round(one * 100) / 100), [1, 1], "on screen the same program drives it straight ahead");
+  bridge.commandsFrom(wheels, run.state.pins.map((/** @type {any} */ pin) => ({ ...pin, duty: 1500 / 20000 })), commands);
+  assert.deepEqual(commands, [0, 0]);
+  const geared = ahead(copy(wheels));
+  for (const joint of geared.joints) if (joint.motor !== null) joint.motor = "tt";
+  const { circuit } = wiredUp(geared);
+  const turning = bench(circuit);
+  turning.go(1);
+  assert.equal(turning.state.error, null);
+  assert.deepEqual([0, 1, 2, 3].map((pin) => Math.round(turning.state.pins[pin].duty)), [1, 0, 0, 1], "a TT motor's other input");
+  bridge.commandsFrom(geared, turning.state.pins, commands);
+  assert.deepEqual(commands.map((one) => Math.round(one)), [1, 1]);
+  assert.match(wiredUp(wheels).notes.join(" "), /Wheels on the two sides lean opposite ways when it drives straight/);
+  assert.match(bridge.pinWords(wheels).join("; "), /^GP0: axlel; GP1: axler, facing the other way, so under 1500 µs is forwards$/);
+  assert.deepEqual(pins.pinsOf(legs).motors.map((/** @type {any} */ one) => one.flip), Array(8).fill(false), "which way round a leg's servo goes on is his to choose");
+});
+
+test("the fix the guide gives for a motor that goes the wrong way puts it right, for a wheel and for a servo whose range is lopsided", { timeout: 120000 }, () => {
+  const robot = driven(["fs90r", "sg90"]);
+  Object.assign(robot.joints[1], { min: -20, max: 70 });
+  robot.brain = { kind: "pattern", hz: 1, waves: [{ amp: 0, phase: 0, mid: 0.6 }, { amp: 0, phase: 0, mid: 0.6 }] };
+  const { circuit } = wiredUp(robot);
+  const angles = (/** @type {string} */ code) => {
+    const run = bench({ ...circuit, code });
+    run.go(1.5);
+    assert.equal(run.state.error, null);
+    return [0, 1].map((pin) => Math.round(run.state.pins[pin].duty * 20000) - 1500);
+  };
+  assert.ok(real.walkThrough(robot).some((/** @type {any} */ step) => step.say.includes("change the sign of both its last two numbers in MOTORS")));
+  assert.ok(circuit.code.includes("# One that goes the wrong way: change the sign of both its last two numbers."));
+  const fixed = circuit.code.replace("(0, True, -1, 1)", "(0, True, 1, -1)").replace("(1, False, -20, 70)", "(1, False, 20, -70)");
+  assert.notEqual(fixed, circuit.code);
+  const [before, after] = [angles(circuit.code), angles(fixed)];
+  before.forEach((micros, at) => assert.ok(Math.abs(micros) > 200 && Math.abs(micros + after[at]) <= 2, `${before} then ${after}`));
 });
 
 test("his own program gets each distance as an echo and each switch as a level, told only when they change", () => {

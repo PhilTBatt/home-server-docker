@@ -27,9 +27,10 @@ export function AddSheet({ robot, pad, onAdd, onClose }: { robot: Robot; pad: Pa
   );
 }
 
-export function StartersSheet({ onPick, onEmpty, onClose }: { onPick: (starter: Starter) => void; onEmpty: () => void; onClose: () => void }) {
+export function StartersSheet({ note, onPick, onEmpty, onClose }: { note?: string; onPick: (starter: Starter) => void; onEmpty: () => void; onClose: () => void }) {
   return (
     <Sheet title="Start from" onClose={onClose}>
+      {note === undefined ? null : <Note tone="warn">{note}</Note>}
       <div class="rb-picks">
         {starters.map((starter) => (
           <button type="button" class="rb-pick" data-starter={starter.id} onClick={() => onPick(starter)}>

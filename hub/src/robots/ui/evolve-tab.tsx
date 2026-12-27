@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Hub, RunSummary, RunView } from "../api.js";
 import { begin, defaults, limits as runLimits, robotFor, splitAt, stopBranch, type Branch, type Run, type Settings, type TreeNode } from "../evolve.js";
-import { goalOf, goals, type GoalId } from "../goals.js";
+import { flat, goalOf, goals, type GoalId, type Scene } from "../goals.js";
 import { limits, readName, type Robot } from "../model.js";
 import type { FromEvolve, ToEvolve } from "../../robots-worker.js";
 import { challenges } from "../challenges.js";
@@ -14,7 +14,7 @@ export type EvolveProps = {
   robotName: string;
   hub: Hub;
   dirty: boolean;
-  onReplay: (robots: Robot[], label: string) => void;
+  onReplay: (robots: Robot[], label: string, scene: Scene) => void;
   onTake: (robot: Robot, label: string) => void;
   onOpenRobot: (id: string) => void;
   say: (words: string) => void;
@@ -35,6 +35,10 @@ export function lineOfView(view: RunView): Line {
 
 export function scoreWords(goal: string, score: number): string {
   return `${Math.round(score * 100) / 100} ${goalOf(goal)?.unit ?? ""}`.trim();
+}
+
+export function sceneFor(goal: string, against: string = goal): Scene {
+  return goal === against ? (goalOf(goal)?.scene ?? flat) : flat;
 }
 
 export function nodeFacts(node: TreeNode): string[] {
@@ -208,7 +212,7 @@ export function EvolveTab(props: EvolveProps) {
     const other = lineOfView(got.value);
     const top = other.tree.reduce<TreeNode | null>((most, one) => (most === null || one.score > most.score ? one : most), null);
     if (top === null) return props.say("That line has nothing to race yet.");
-    props.onReplay([robotOf(line, best), robotOf(other, top)], `Race: 1 is ${line.name}, 2 is ${other.name}`);
+    props.onReplay([robotOf(line, best), robotOf(other, top)], `Race: 1 is ${line.name}, 2 is ${other.name}`, sceneFor(line.settings.goal, other.settings.goal));
   };
 
   return (
@@ -228,18 +232,17 @@ export function EvolveTab(props: EvolveProps) {
       <Panel title="Run it">
         <Slide label="Here" value={generations} min={5} max={50} step={5} shown={`${generations} generations`} onInput={setGenerations} />
         <div class="rb-row">
+          <button type="button" class="rb-pill rb-main" disabled={cantEvolve !== null || local?.going === true} onClick={startLocal}>
+            Evolve here
+          </button>
+          {local !== null ? (
+            <button type="button" class="rb-pill" disabled={local.going} onClick={moreLocal}>
+              Carry on here
+            </button>
+          ) : null}
           {local?.going === true ? (
             <button type="button" class="rb-pill" onClick={stopLocal}>
               Stop
-            </button>
-          ) : (
-            <button type="button" class="rb-pill rb-main" disabled={cantEvolve !== null} onClick={startLocal}>
-              Evolve here
-            </button>
-          )}
-          {local !== null && !local.going ? (
-            <button type="button" class="rb-pill" onClick={moreLocal}>
-              Carry on here
             </button>
           ) : null}
         </div>
@@ -291,7 +294,7 @@ export function EvolveTab(props: EvolveProps) {
                 ))}
               </ul>
               <div class="rb-row rb-wrap">
-                <button type="button" class="rb-pill rb-main" onClick={() => props.onReplay([robotOf(line, node)], `Generation ${node.gen}, branch ${node.branch + 1} of ${line.name}`)}>
+                <button type="button" class="rb-pill rb-main" onClick={() => props.onReplay([robotOf(line, node)], `Generation ${node.gen}, branch ${node.branch + 1} of ${line.name}`, sceneFor(line.settings.goal))}>
                   Replay it
                 </button>
                 <button type="button" class="rb-pill" onClick={() => props.onTake(robotOf(line, node), `took generation ${node.gen}'s ${line.settings.bodies ? "body and brain" : "brain"}`)}>
