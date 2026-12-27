@@ -203,6 +203,9 @@ export async function goodnightPage(sources: GoodnightSources, guest: boolean, n
   todayItems.sort(byTime);
   tomorrowItems.sort(byTime);
   const morning = tomorrowItems.filter((item) => item.minutes < noonMinutes);
+  const early = morning.slice(0, morningMost);
+  const leaving = morning.find((item) => item.kind === "leave");
+  if (leaving !== undefined && !early.includes(leaving)) early[morningMost - 1] = leaving;
   const later = tomorrowItems.filter((item) => item.minutes >= noonMinutes);
   const timedEnds = tomorrowItems.filter((item) => item.kind === "event" && item.time !== null && item.end !== null).map((item) => item.end as number);
   const lastEnd = timedEnds.length === 0 ? null : Math.max(...timedEnds);
@@ -214,7 +217,7 @@ export async function goodnightPage(sources: GoodnightSources, guest: boolean, n
     at: now.toISOString(),
     guest,
     today: { date: today, weekday: weekdayName(today), office: officeToday, items: todayItems.slice(0, todayMost).map(plain), more: Math.max(0, todayItems.length - todayMost) },
-    tomorrow: { date: tomorrow, weekday: weekdayName(tomorrow), office: officeTomorrow, items: morning.slice(0, morningMost).map(plain), more: Math.max(0, morning.length - morningMost), afternoon, first: firstTimed?.time ?? null },
+    tomorrow: { date: tomorrow, weekday: weekdayName(tomorrow), office: officeTomorrow, items: early.map(plain), more: Math.max(0, morning.length - morningMost), afternoon, first: firstTimed?.time ?? null },
     wake,
     sources: guest ? { calendar: "off", office: "off", reminders: "off", trains: "off" } : { calendar: calendar !== null && calendar !== "failed" && calendar.source.state !== "ok" ? "failed" : wordOf(calendar), office: wordOf(office), reminders: wordOf(reminders), trains },
   };

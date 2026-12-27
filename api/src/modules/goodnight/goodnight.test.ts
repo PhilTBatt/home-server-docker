@@ -170,6 +170,13 @@ test("after midnight and before four, goodnight still means the day just gone an
   assert.equal(morning.today.date, "2026-11-25");
 });
 
+test("when to leave by is never cut from tomorrow by all-day things before it, on the page or in what's said", async () => {
+  const allDay = ["Away day", "Birthday", "Conference"].map((title) => event(title, "2026-11-25", "2026-11-26", { allDay: true }));
+  const page = await goodnightPage({ calendar: async () => calendar([{ date: "2026-11-25", events: allDay }]), office: () => office(true, true), leave }, false, now);
+  assert.deepEqual([page.tomorrow.items.map((item) => item.title), page.tomorrow.more], [["Away day", "Birthday", "Leave by 06:59"], 1]);
+  assert.equal(page.line, "Night. Tomorrow's an office day: leave by 06:59.");
+});
+
 test("goodnight goes by the train picked for the day, today's and tomorrow's, and by the usual one when none is", async () => {
   const days = () => office(true, true);
   const chosen = () => [{ day: "2026-11-24", train: "07:29" }, { day: "2026-11-25", train: "08:04" }];
