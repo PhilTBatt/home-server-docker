@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { newSaveKey, saveKeyHeader } from "./save-key.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -224,6 +225,7 @@ function input(id) {
 let shownView = null;
 /** @type {string | null} */
 let editing = null;
+let saveKey = "";
 /** @type {MediaStream | null} */
 let stream = null;
 /** @type {number | null} */
@@ -247,11 +249,12 @@ function editSheet() {
  * @param {string} path
  * @param {string} method
  * @param {unknown} [body]
+ * @param {string} [key]
  * @returns {Promise<{ status: number, reply: unknown }>}
  */
-async function ask(path, method, body) {
+async function ask(path, method, body, key) {
   /** @type {RequestInit} */
-  const init = body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const init = body === undefined ? { method } : { method, headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body) };
   const response = await fetch(`/api/parts${path}`, init);
   /** @type {unknown} */
   const reply = await response.json().catch(() => null);
@@ -345,6 +348,7 @@ async function countPart(id, by) {
  */
 function openForm(existing, code) {
   editing = existing === null ? null : existing.id;
+  saveKey = newSaveKey();
   part("parts-form-title").textContent = existing === null ? "New part" : `Edit ${existing.name}`;
   part("parts-remove").hidden = existing === null;
   part("parts-save").textContent = existing === null ? "Add to the drawer" : "Save";
@@ -396,7 +400,7 @@ async function save() {
   const made = partBody(inputs, editing === null);
   if ("problem" in made) return say(made.problem);
   try {
-    const { status, reply } = editing === null ? await ask("", "POST", made.body) : await ask(`/${editing}`, "PATCH", made.body);
+    const { status, reply } = editing === null ? await ask("", "POST", made.body, saveKey) : await ask(`/${editing}`, "PATCH", made.body);
     if (status !== 200 && status !== 201) return say(`Couldn't save it: ${errorText(reply, status)}.`);
     if (isObject(reply)) takeView(reply.view);
     closeForm();

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { sentLately } from "../../sent-again.js";
 import { cutWhole, unseenCharacters } from "../../unseen.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { createFileStore, type FileStore } from "../workshop/files.js";
@@ -22,7 +23,7 @@ export type ModelLibrary = {
   get(id: string): Promise<LibraryModel | null>;
   find(link: string): Promise<LibraryModel | null>;
   nextName(as: string): { id: string; name: string; as: string } | null;
-  adopt(taken: { id: string; name: string; as: string }, about: LibraryAbout): Promise<LibraryModel>;
+  adopt(taken: { id: string; name: string; as: string }, about: LibraryAbout, once?: boolean): Promise<LibraryModel>;
   add(data: Buffer | AsyncIterable<Buffer | Uint8Array>, as: string, about: LibraryAbout): Promise<LibraryModel>;
   describe(id: string, about: Partial<LibraryAbout>): Promise<LibraryModel | null>;
   remove(id: string): Promise<boolean>;
@@ -274,7 +275,7 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
       taken.set(name, now().getTime());
       return { id, name, as: label };
     },
-    adopt(given, told) {
+    adopt(given, told, once = false) {
       return inTurn(async () => {
         try {
           const kind = kindOf(given.as);
@@ -283,6 +284,12 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
           if (before.some((model) => model.id === given.id)) throw new LibraryRefused("broken", "That model is already in the library");
           if ((await roomOf(before)).full) throw new LibraryRefused("full", libraryFullSays);
           const facts = await checked(given.name, kind.kind);
+          const again = once ? before.find((model) => model.files.length === 1 && model.files[0].as === given.as && model.files[0].sha256 === facts.sha256 && sentLately(model.added, now().getTime())) : undefined;
+          if (again !== undefined && (await files.has(again.files[0].name))) {
+            await files.remove(given.name).catch(() => false);
+            options.note?.({ event: "sent again", id: again.id }, "a model that was already kept was sent again, so it wasn't kept twice");
+            return again;
+          }
           const blank: LibraryModel = { id: given.id, title: titleFrom(given.as), author: null, licence: told.origin === "shared" ? sharedLicence : ownLicence, source: null, ref: null, origin: told.origin, added: now().toISOString(), remixOf: null, files: [{ name: given.name, as: given.as, kind: kind.kind, bytes: facts.bytes, sha256: facts.sha256, sliced: kind.sliced || facts.sliced, plates: facts.plates }], picture: facts.plates.length > 0 ? "plate" : null };
           const model = about(told, blank);
           await write([...before, model]);

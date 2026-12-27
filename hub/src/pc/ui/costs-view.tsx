@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { newSaveKey } from "../../../save-key.js";
 import { budgetOps, costLines, dealWordsOf, haveOps, totalsOf, watchRequest, type CostLine } from "../costs.js";
 import { createDealsClient, readPrices, startPriceLoop, type DealsClient, type Reading } from "../deals-client.js";
 import { kindNames, type Build, type Have, type Op, type Part } from "../model.js";
@@ -98,11 +99,12 @@ function PartRow({ part, line, reading, apply, prefix, watching, onWatch }: { pa
 
 function WatchForm({ part, watching, reading, client, onChange, onDone }: { part: Part; watching: Watching; reading: Reading; client: DealsClient; onChange: (next: Watching | null) => void; onDone: (words: string) => void }) {
   const drawer = "off" in reading.prices ? [] : reading.prices.live.drawer;
+  const [saveKey] = useState(newSaveKey);
   const save = async () => {
     const request = watchRequest(part, drawer, watching.words, watching.top);
     if ("problem" in request) return onChange({ ...watching, problem: request.problem });
     onChange({ ...watching, busy: true, problem: null });
-    const reply = await client.watch(request);
+    const reply = await client.watch(request, saveKey);
     if (!reply.ok) return onChange({ ...watching, busy: false, problem: `Not saved: ${reply.words}` });
     onDone(`${request.words}${reading.drawerWords === null ? "" : ` ${reading.drawerWords}`}`);
   };

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { phoneTap, printerFromPhone, printerOff } from "../printer/routes.js";
 import { mostSpools, idPattern, positionPattern, readEdit, readFields, type Stock, type StockResult } from "./stock.js";
 import { guestView, type FilamentView } from "./view.js";
@@ -70,7 +71,9 @@ export const filamentRoutes: FastifyPluginAsync<FilamentRouteOptions> = async (a
     if (refused(request, reply, true) || stock === undefined) return reply;
     const fields = readFields(request.body);
     if (fields === null) return reply.code(400).send(filamentShape);
-    return answer(reply, await stock.add(fields), 201);
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
+    return answer(reply, await stock.add(fields, own), 201);
   });
 
   app.put<{ Params: { id: string } }>("/spools/:id", { bodyLimit: filamentBodyLimit }, async (request, reply) => {

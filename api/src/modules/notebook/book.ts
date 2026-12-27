@@ -131,7 +131,7 @@ export function searchEntries(entries: readonly NotebookEntry[], query: string, 
 export type Notebook = {
   list(): Promise<NotebookEntry[]>;
   get(id: string): Promise<NotebookEntry | null>;
-  add(draft: NotebookDraft, at: Date): Promise<NotebookEntry>;
+  add(draft: NotebookDraft, at: Date, own?: string): Promise<NotebookEntry>;
   addPhoto(id: string, bytes: Buffer): Promise<{ photo: string; entry: NotebookEntry; dropped: number }>;
   photo(photo: string): Promise<Buffer | null>;
   sent(id: string, at: Date): Promise<NotebookEntry>;
@@ -186,11 +186,17 @@ export function createNotebook(options: { folder?: string; note?: NotebookNote; 
   return {
     list: () => inTurn(async () => [...(await loaded())].reverse()),
     get: (id) => inTurn(async () => (await loaded()).find((entry) => entry.id === id) ?? null),
-    add: (draft, at) =>
+    add: (draft, at, own) =>
       inTurn(async () => {
         const before = await writable();
+        const mine = own === undefined ? undefined : before.find((entry) => entry.id === own);
+        if (mine !== undefined) {
+          const again: NotebookEntry = { ...mine, kind: draft.kind, title: draft.title, notes: draft.notes };
+          await save(before.map((entry) => (entry.id === own ? again : entry)));
+          return again;
+        }
         if (before.length >= mostEntries) throw new NotebookRefused("full");
-        let id = makeId(6);
+        let id = own ?? makeId(6);
         while (before.some((entry) => entry.id === id)) id = makeId(6);
         const entry: NotebookEntry = { id, kind: draft.kind, title: draft.title, notes: draft.notes, at: at.toISOString(), photos: [], sentAt: null };
         await save([...before, entry]);

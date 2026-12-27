@@ -103,7 +103,7 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
       const given = taken.get(request);
       if (given === undefined) return reply.code(400).send(libraryKind);
       try {
-        const model = await library.adopt(given, { origin: request.headers["shared-from"] === "share" ? "shared" : "own" });
+        const model = await library.adopt(given, { origin: request.headers["shared-from"] === "share" ? "shared" : "own" }, true);
         const printer: HandedOn | null = !model.files[0].sliced ? null : request.caller === "login" ? await options.sliced(model) : { ready: false, line: notFromPhoneLine };
         return reply.code(201).send({ model: shownModel(model), ...(printer === null ? {} : { printer }) });
       } catch (error) {

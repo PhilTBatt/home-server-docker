@@ -235,11 +235,11 @@ test("budget and have changes are the model's own ops, from what Phil types, and
  * @param {Record<string, unknown | ((body: unknown) => unknown)>} replies
  */
 function fakeHub(replies) {
-  /** @type {{ method: string, path: string, body: unknown }[]} */
+  /** @type {{ method: string, path: string, body: unknown, saveKey?: string }[]} */
   const asked = [];
   /** @type {import("./src/pc/deals-client.js").Ask} */
-  const ask = async (method, path, body) => {
-    asked.push({ method, path, body });
+  const ask = async (method, path, body, saveKey) => {
+    asked.push({ method, path, body, saveKey });
     const reply = replies[path];
     if (reply === undefined) return { status: 404, json: { error: "not here" } };
     if (reply === null) return null;
@@ -399,6 +399,7 @@ test("guard: no live price ever reaches the build's ops, the drawer entry, or st
     const sent = hub.asked.filter((one) => one.method !== "GET");
     assert.equal(sent.length, 1);
     assert.deepEqual([sent[0].method, sent[0].path], ["POST", "/api/parts"]);
+    assert.match(sent[0].saveKey ?? "", /^[0-9a-f]{32}$/, "so saving it again is the same part");
     for (const price of seen) assert.ok(!JSON.stringify(sent[0].body).includes(price), JSON.stringify(sent[0].body));
     await client.readPrices(dealsClient);
     assert.deepEqual(spy.touched, [], "no storage was touched");
@@ -415,6 +416,20 @@ test("guard: the page's code has no way to keep a price: no storage, cookie or c
   const writes = [...source.matchAll(/asked\(ask, "(GET|POST|PUT|PATCH|DELETE)"|asked\(ask, request\.method, `([^`]*)`/g)].map((one) => one[1] ?? one[2]);
   assert.deepEqual(writes, ["GET", "GET", "GET", "GET", "GET", "/api/parts${request.path}"]);
   for (const word of ["buy", "bid", "offer", "message", "/snooze", "/check"]) assert.ok(!new RegExp(`/api/[^"\`]*${word}`).test(source), word);
+});
+
+test("the key a watched part is saved with goes to the hub in the save-key header, and a read has none", async () => {
+  /** @type {RequestInit[]} */
+  const sent = [];
+  const was = globalThis.fetch;
+  globalThis.fetch = /** @type {typeof fetch} */ (async (_path, init) => (sent.push(init ?? {}), new Response("{}")));
+  try {
+    await client.askHub("POST", "/api/parts", { name: "LED" }, "0123456789abcdef0123456789abcdef");
+    await client.askHub("GET", "/api/parts");
+  } finally {
+    globalThis.fetch = was;
+  }
+  assert.deepEqual(sent.map((init) => new Headers(init.headers).get("save-key")), ["0123456789abcdef0123456789abcdef", null]);
 });
 
 test("the costs styles use only pc-cost classes, and every button and field is at least 44 px", () => {

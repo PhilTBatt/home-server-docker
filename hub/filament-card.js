@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { newSaveKey, saveKeyHeader } from "./save-key.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -324,6 +325,7 @@ let cardSheets = null;
 let shown = null;
 /** @type {string | null} */
 let editing = null;
+let saveKey = "";
 let leftAsOpened = "";
 let removeAsked = false;
 
@@ -333,6 +335,7 @@ let removeAsked = false;
  */
 function openSpool(from, spool) {
   editing = spool?.id ?? null;
+  saveKey = newSaveKey();
   removeAsked = false;
   part("filament-sheet-title").textContent = spool === null ? "New spool" : `${spool.colour.name} ${spool.type}`;
   input("filament-type").value = spool?.type ?? "PLA";
@@ -447,11 +450,12 @@ export async function loadFilament() {
  * @param {string} url
  * @param {"POST" | "PUT" | "DELETE"} method
  * @param {unknown} [body]
+ * @param {string} [key]
  * @returns {Promise<{ ok: true, reply: unknown } | { ok: false, says: string }>}
  */
-async function send(url, method, body) {
+async function send(url, method, body, key) {
   try {
-    const response = await fetch(url, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    const response = await fetch(url, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body) }) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     return response.ok ? { ok: true, reply } : { ok: false, says: `Couldn't keep that: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.` };
@@ -479,12 +483,12 @@ async function save() {
   const { gramsLeft: _left, ...untouched } = read.fields;
   const fields = editing !== null && input("filament-grams-left").value === leftAsOpened ? untouched : read.fields;
   const where = /** @type {HTMLSelectElement} */ (part("filament-where")).value;
-  const before = shown?.spools.find((one) => one.id === editing) ?? null;
   const button = /** @type {HTMLButtonElement} */ (part("filament-save"));
   button.disabled = true;
-  const kept = editing === null ? await send("/api/filament/spools", "POST", read.fields) : idPattern.test(editing) ? await send(`/api/filament/spools/${editing}`, "PUT", fields) : { ok: /** @type {const} */ (false), says: "That spool has gone." };
+  const kept = editing === null ? await send("/api/filament/spools", "POST", read.fields, saveKey) : idPattern.test(editing) ? await send(`/api/filament/spools/${editing}`, "PUT", fields) : { ok: /** @type {const} */ (false), says: "That spool has gone." };
   const made = kept.ok && isObject(kept.reply) && isObject(kept.reply.spool) && typeof kept.reply.spool.id === "string" && idPattern.test(kept.reply.spool.id) ? kept.reply.spool.id : null;
-  const moved = kept.ok && made !== null && where !== whereOf(before) && (where === "box" || where === "out" || positionPattern.test(where)) ? await place(made, where) : kept;
+  const now = kept.ok && isObject(kept.reply) && isObject(kept.reply.spool) ? /** @type {Spool} */ (/** @type {unknown} */ (kept.reply.spool)) : null;
+  const moved = kept.ok && made !== null && where !== whereOf(now) && (where === "box" || where === "out" || positionPattern.test(where)) ? await place(made, where) : kept;
   button.disabled = false;
   if (!moved.ok) {
     status.textContent = moved.says;

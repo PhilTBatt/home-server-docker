@@ -39,7 +39,7 @@ export type Stock = {
   damaged(): boolean;
   spools(): Spool[];
   box(): BoxKept;
-  add(fields: SpoolFields): Promise<StockResult<Spool>>;
+  add(fields: SpoolFields, own?: string): Promise<StockResult<Spool>>;
   edit(id: string, fields: SpoolEdit): Promise<StockResult<Spool>>;
   remove(id: string): Promise<StockResult<true>>;
   putOn(id: string, position: string | null): Promise<StockResult<Spool>>;
@@ -326,6 +326,14 @@ export function createStock(options: StockOptions): Stock {
     spool.uses = [{ ...use, left }, ...spool.uses].slice(0, mostUses);
   }
 
+  function rewritten(spool: Spool, fields: SpoolEdit): Spool {
+    const before = spool.gramsLeft;
+    const left = fields.gramsLeft ?? Math.min(before, fields.gramsNew);
+    Object.assign(spool, { type: fields.type, colour: fields.colour, brand: fields.brand, pricePence: fields.pricePence, bought: fields.bought, shop: fields.shop, gramsNew: fields.gramsNew });
+    if (left !== before) used(spool, { at: stamp(), print: null, grams: null, pence: null, why: "by hand" }, left);
+    return copy(spool);
+  }
+
   function take(spool: Spool, print: string, wanted: number | null, why: UseWhy): void {
     const grams = wanted === null ? null : Math.min(wanted, mostGrams);
     used(spool, { at: stamp(), print, grams, pence: grams === null ? null : penceFor(grams, spool), why }, grams === null ? spool.gramsLeft : tenth(Math.max(0, spool.gramsLeft - grams)));
@@ -356,10 +364,12 @@ export function createStock(options: StockOptions): Stock {
     damaged: () => bad,
     spools: () => kept.spools.map(copy),
     box: () => ({ ...kept.box }),
-    add: (fields) =>
+    add: (fields, own) =>
       change((file) => {
+        const mine = own === undefined ? undefined : file.spools.find((one) => one.id === own);
+        if (mine !== undefined) return { next: file, value: rewritten(mine, mine.uses.some((use) => use.print !== null) ? { ...fields, gramsLeft: null } : fields) };
         if (file.spools.length >= mostSpools) return "full";
-        let id = (options.newId ?? (() => randomBytes(4).toString("hex")))();
+        let id = own ?? (options.newId ?? (() => randomBytes(4).toString("hex")))();
         while (!idPattern.test(id) || file.spools.some((one) => one.id === id)) id = randomBytes(4).toString("hex");
         const at = stamp();
         const spool: Spool = { id, ...fields, boxed: true, since: at, on: null, toldOut: false, added: at, uses: [] };
@@ -368,12 +378,7 @@ export function createStock(options: StockOptions): Stock {
     edit: (id, fields) =>
       change((file) => {
         const spool = file.spools.find((one) => one.id === id);
-        if (spool === undefined) return "none";
-        const before = spool.gramsLeft;
-        const left = fields.gramsLeft ?? Math.min(before, fields.gramsNew);
-        Object.assign(spool, { type: fields.type, colour: fields.colour, brand: fields.brand, pricePence: fields.pricePence, bought: fields.bought, shop: fields.shop, gramsNew: fields.gramsNew });
-        if (left !== before) used(spool, { at: stamp(), print: null, grams: null, pence: null, why: "by hand" }, left);
-        return { next: file, value: copy(spool) };
+        return spool === undefined ? "none" : { next: file, value: rewritten(spool, fields) };
       }),
     remove: (id) =>
       change((file) => {

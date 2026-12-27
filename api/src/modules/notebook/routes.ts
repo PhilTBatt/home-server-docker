@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { isEntryId, isNotebookKind, isPhotoId, mostQuery, NotebookFileBad, NotebookRefused, notebookKinds, readNotes, readTitle, searchEntries, searchWords, type Notebook, type NotebookEntry, type NotebookKind } from "./book.js";
 import { notebookNote } from "./brain.js";
 import { mostPhotoBytes } from "./jpeg.js";
@@ -81,8 +82,10 @@ export const notebookRoutes: FastifyPluginAsync<{ notebook?: Notebook; brain?: (
     const title = readTitle(body.title);
     const notes = readNotes(body.notes);
     if (!isNotebookKind(body.kind) || title === null || notes === null) return reply.code(400).send(entryShape);
+    const own = saveIdOf(request, 12);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     try {
-      const entry = await notebook.add({ kind: body.kind, title, notes }, now());
+      const entry = await notebook.add({ kind: body.kind, title, notes }, now(), own);
       app.log.info({ notebook: { id: entry.id, kind: entry.kind } }, "logged a lab notebook entry");
       return reply.code(201).send({ entry });
     } catch (error) {

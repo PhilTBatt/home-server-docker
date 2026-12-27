@@ -1,8 +1,10 @@
 // @ts-check
 
 import { draftFrom, mostPhotos, photoQuality, photoSize } from "./notebook.js";
+import { newSaveKey, saveKeyHeader } from "./save-key.js";
 
 const unreached = "the API couldn't be reached";
+export const sameEntryMs = 12 * 60 * 60_000;
 
 /**
  * @param {string} id
@@ -64,6 +66,8 @@ export function wireLogSomething(sheets, log) {
   const brain = /** @type {HTMLInputElement} */ (byId("notebook-brain"));
   const save = /** @type {HTMLButtonElement} */ (byId("notebook-save"));
   const saveStatus = byId("worklog-status");
+  /** @type {{ key: string, words: string, at: number, closed: boolean } | null} */
+  let unanswered = null;
 
   photos.addEventListener("change", () => {
     const count = photos.files?.length ?? 0;
@@ -81,8 +85,11 @@ export function wireLogSomething(sheets, log) {
     save.disabled = true;
     formStatus.textContent = "Saving...";
     const files = [...(photos.files ?? [])].slice(0, mostPhotos);
+    const words = JSON.stringify(draft.body);
+    const key = unanswered === null || (unanswered.closed && (unanswered.words !== words || Date.now() - unanswered.at > sameEntryMs)) ? newSaveKey() : unanswered.key;
+    unanswered = { key, words, at: Date.now(), closed: false };
     try {
-      const response = await fetch("/api/notebook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft.body) });
+      const response = await fetch("/api/notebook", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: key }, body: words });
       if (!response.ok) {
         formStatus.textContent = `Couldn't save it: ${await reasonOf(response)}.`;
         return;
@@ -90,6 +97,7 @@ export function wireLogSomething(sheets, log) {
       /** @type {{ entry?: { id?: unknown } }} */
       const answer = await response.json();
       const id = typeof answer.entry?.id === "string" ? answer.entry.id : "";
+      unanswered = null;
       let kept = 0;
       const problems = [];
       for (const [index, file] of files.entries()) {
@@ -120,6 +128,10 @@ export function wireLogSomething(sheets, log) {
     } finally {
       save.disabled = false;
     }
+  });
+
+  sheet.addEventListener("close", () => {
+    if (unanswered !== null) unanswered.closed = true;
   });
 
   plus.addEventListener("click", () => {

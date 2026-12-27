@@ -173,7 +173,7 @@ export class CodeTaken extends Error {
 export type Drawer = {
   view(): Promise<PartsView>;
   lookup(code: string): Promise<Part | null>;
-  add(fields: PartFields, at: Date): Promise<Part>;
+  add(fields: PartFields, at: Date, own?: string): Promise<Part>;
   change(id: string, fields: PartFields, at: Date): Promise<Part | null>;
   count(id: string, by: number, at: Date): Promise<Part | null>;
   remove(id: string): Promise<boolean>;
@@ -234,17 +234,18 @@ export function createDrawer(options: { file?: string; note?: PartsNote; save?: 
     lookup(code) {
       return inTurn(async () => codeOwner(await loaded(), code, null) ?? null);
     },
-    add(fields, at) {
+    add(fields, at, own) {
       return inTurn(async () => {
         const before = await writable();
-        if (before.length >= mostParts) throw new PartsFull();
-        const taken = fields.code === undefined || fields.code === null ? undefined : codeOwner(before, fields.code, null);
+        const mine = own === undefined ? undefined : before.find((part) => part.id === own);
+        if (mine === undefined && before.length >= mostParts) throw new PartsFull();
+        const taken = fields.code === undefined || fields.code === null ? undefined : codeOwner(before, fields.code, mine?.id ?? null);
         if (taken !== undefined) throw new CodeTaken(taken);
-        let id = newId();
-        while (before.some((part) => part.id === id)) id = newId();
+        let id = own ?? newId();
+        while (mine === undefined && before.some((part) => part.id === id)) id = newId();
         const stamp = at.toISOString();
-        const part: Part = { id, name: fields.name ?? "Part", code: fields.code ?? null, count: fields.count ?? 1, want: fields.want ?? null, place: fields.place ?? null, deal: fields.deal ?? null, added: stamp, changed: stamp };
-        await keep([...before, part]);
+        const part: Part = { id, name: fields.name ?? "Part", code: fields.code ?? null, count: fields.count ?? 1, want: fields.want ?? null, place: fields.place ?? null, deal: fields.deal ?? null, added: mine?.added ?? stamp, changed: stamp };
+        await keep(mine === undefined ? [...before, part] : before.map((one) => (one.id === id ? part : one)));
         return part;
       });
     },

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { sameBytes, sentLately } from "../../sent-again.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { createFileStore, type FileStore, type StoredFile } from "../workshop/files.js";
 import { mostFileName, sliced as slicedEnding } from "./commands.js";
@@ -151,6 +152,12 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
       const file: PrintFile = { id, title: words, sendAs: sendNameOf(words), at: stored.at, bytes: stored.bytes, plates: read.sliced.plates, ...(own ? { own: true as const } : {}) };
       try {
         const manifest = await current(stored.name);
+        for (const one of manifest.files) {
+          if (one.id === id || one.title !== words || one.bytes !== stored.bytes || (one.own === true) !== own || !sentLately(one.at, Date.parse(stored.at))) continue;
+          if (!(await sameBytes(join(folder, fileNameOf(one.id)), join(folder, stored.name)).catch(() => false))) continue;
+          await store.remove(stored.name).catch(() => false);
+          return { ok: true, file: one };
+        }
         await keepManifest({ ...manifest, files: [file, ...manifest.files.filter((one) => one.id !== id)] });
       } catch {
         await store.remove(stored.name).catch(() => false);

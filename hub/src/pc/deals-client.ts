@@ -1,8 +1,9 @@
+import { saveKeyHeader } from "../../save-key.js";
 import { partsDealsWords, type DrawerEntry, type Live, type PriceRow, type Prices, type WatchedSearch, type WatchRequest } from "./costs.js";
 
 export type Failure = { ok: false; why: "login" | "offline" | "refused" | "gone" | "odd"; words: string };
 export type Reply<T> = { ok: true; value: T } | Failure;
-export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
+export type Ask = (method: string, path: string, body?: unknown, saveKey?: string) => Promise<{ status: number; json: unknown } | null>;
 export type Features = Readonly<Record<string, unknown>>;
 export type Reading = { prices: Prices; drawerWords: string | null; drawerFailed: string | null };
 
@@ -106,9 +107,9 @@ function errorOf(json: unknown): string {
   return words === null ? "the hub said no" : words;
 }
 
-export const askHub: Ask = async (method, path, body) => {
+export const askHub: Ask = async (method, path, body, saveKey) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json", ...(saveKey === undefined ? {} : { [saveKeyHeader]: saveKey }) }, body: body === undefined ? undefined : JSON.stringify(body) });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {
@@ -116,8 +117,8 @@ export const askHub: Ask = async (method, path, body) => {
   }
 };
 
-async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null): Promise<Reply<T>> {
-  const reply = await ask(method, path, body);
+async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null, saveKey?: string): Promise<Reply<T>> {
+  const reply = await ask(method, path, body, saveKey);
   if (reply === null) return { ok: false, why: "offline", words: offlineWords };
   if (reply.status === 401) return { ok: false, why: "login", words: loginWords };
   if (reply.status === 404) return { ok: false, why: "gone", words: errorOf(reply.json) };
@@ -135,7 +136,7 @@ export function createDealsClient(ask: Ask = askHub) {
     searches: () => asked(ask, "GET", "/api/deals/searches", undefined, readSearches),
     page: () => asked(ask, "GET", "/api/deals/page", undefined, readRows),
     drawer: () => asked(ask, "GET", "/api/parts", undefined, readDrawer),
-    watch: (request: WatchRequest) => asked(ask, request.method, `/api/parts${request.path}`, request.body, (json) => (isObject(json) ? readDrawer(json.view) : null)),
+    watch: (request: WatchRequest, saveKey: string) => asked(ask, request.method, `/api/parts${request.path}`, request.body, (json) => (isObject(json) ? readDrawer(json.view) : null), saveKey),
   };
 }
 

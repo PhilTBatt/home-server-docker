@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { CodeTaken, mostChange, mostParts, PartsFileBad, PartsFull, readCode, readFields, shownPart, type Drawer, type Part } from "./drawer.js";
 
 export const partsOff = { error: "The parts drawer is switched off" };
@@ -48,9 +49,11 @@ export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date 
     if (drawer === undefined) return reply.code(404).send(partsOff);
     const read = readFields(request.body, true);
     if ("problem" in read) return reply.code(400).send({ error: read.problem });
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     let part: Part;
     try {
-      part = await drawer.add(read.fields, now());
+      part = await drawer.add(read.fields, now(), own);
     } catch (error) {
       return refused(reply, error, "add");
     }

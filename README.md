@@ -2667,6 +2667,8 @@ Entries live in `api/data/notebook/entries.json` and photos in `api/data/noteboo
 - `POST /notebook` with exactly `{ "kind", "title", "notes" }` logs one; `POST /notebook/<id>/photos` with an `image/jpeg` body adds a photo; `POST /notebook/<id>/brain` sends it to the inbox once; changing or deleting one, or a photo of it, is the Log's route, `/workshop-log/notebook/<id>` ("The workshop log", below).
 - `GET /notebook/photos/<id>` gives a photo: the hub's token, or the wall's (the page that shows them needs it), never in guest mode.
 
+**Saved once.** If the signal drops just as you save a log entry, a part or a spool, saving it again keeps one, not two. The phone sends a key it made up in a `save-key` header (32 characters, each 0 to 9 or a to f) with `POST /notebook`, `POST /parts` and `POST /filament/spools`, and the same key again until the hub has answered; the hub makes the new thing's id from that key, so it knows it again even after a restart, and puts in whatever was typed last. The Log's form keeps your words when you shut it: saved again unchanged within 12 hours it's the same entry, and with other words, or later, it's a new one. A different thing gets a key of its own, so two spools just the same are still two. Only the phone's login has its key read. A model has no key: the same file under the same name, sent again within a day, is the one already kept, on the hub and in the printer's list.
+
 Jarvis and Claude Code read and search it with `get_lab_notebook` ("Jarvis, when did I print the Pico case?", "what did I find about servo jitter?"); nothing but the phone writes to it.
 
 ### Goodnight
