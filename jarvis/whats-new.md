@@ -243,6 +243,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26: Your controller can work away from home now. Set it up again with your phone's or your laptop's hotspot as its second Wi-Fi, turn the relay on, and it finds me from anywhere.
 - 2026-12-26: Once drive mode is switched on, you can drive the robot with your own controller. Hold A and use the joystick. Its little screen says who's driving, how close things are and why it's stopped.
 - 2026-12-26: Your controller's little screen shows the same menu as the wall now, moves as you press, and doesn't cut long names in half. Quick taps aren't lost when you're far away.
+- 2026-12-26: Your 3DS can drive the robot once drive mode is switched on. What the robot sees is on the top screen, and the map and a big Stop are on the bottom. Add a gadget on your phone and pick Handheld for its key.
+- 2026-12-26: On the 3DS, Start opens a menu where you can switch on turning by tilting. Then you lean the whole console left or right to turn the robot.
 
 ## Already told
 

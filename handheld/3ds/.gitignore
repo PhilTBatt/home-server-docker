@@ -1,0 +1,6 @@
+build/
+*.3dsx
+*.smdh
+*.elf
+test/out/
+__pycache__/
