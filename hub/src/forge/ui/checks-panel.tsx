@@ -35,12 +35,13 @@ function useChecks(context: FgContext): Seen {
     }, checkAfterMs);
     return () => clearTimeout(wait);
   }, [design, forge, built === null]);
+  const all = [...context.tried, ...checks];
   const { id, rev } = context.state.doc;
   const unsaved = context.unsaved;
   useEffect(() => {
     if (id === null || unsaved || busy || checks.length === 0 || context.readOnly) return;
-    void askHub("PUT", `/api/forge/designs/${id}/checks`, { rev, checks: sendable(checks) });
-  }, [id, rev, unsaved, busy, checks]);
+    void askHub("PUT", `/api/forge/designs/${id}/checks`, { rev, checks: sendable(all) });
+  }, [id, rev, unsaved, busy, checks, context.tried.map((one) => one.say).join("|")]);
   return { checks, busy, pick, setPick };
 }
 

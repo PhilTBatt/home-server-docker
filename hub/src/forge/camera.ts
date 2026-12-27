@@ -70,15 +70,15 @@ export function pan(cam: Cam, dx: number, dy: number, screen: Screen): Cam {
   return { ...cam, target: [Math.max(-400, Math.min(400, moved[0])), Math.max(-400, Math.min(400, moved[1])), Math.max(-50, Math.min(400, moved[2]))] };
 }
 
-export function fit(min: V3, max: V3, screen: Screen, clear: number = screen.height, cam: Cam = startCam): Cam {
+export function fit(min: V3, max: V3, screen: Screen, clear: number = screen.height, cam: Cam = startCam, least = 55, side = 0): Cam {
   const centre: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
-  const radius = Math.max(55, length(sub(max, min)) / 2);
-  const room = Math.min(screen.width / screen.height, Math.max(0.2, clear / screen.height));
+  const radius = Math.max(least, length(sub(max, min)) / 2);
+  const room = Math.min(Math.max(0.2, (screen.width - side) / screen.height), Math.max(0.2, clear / screen.height));
   const dist = Math.max(nearest, Math.min(farthest, (radius / (Math.tan(rad(fov) / 2) * room)) * 1.08));
   const framed: Cam = { ...cam, target: centre, dist };
-  const down = ((screen.height - clear) / 2) * pixelSize(framed, centre, screen);
-  const { up } = basis(framed);
-  return { ...framed, target: sub(centre, scale(up, down)) };
+  const size = pixelSize(framed, centre, screen);
+  const { up, right } = basis(framed);
+  return { ...framed, target: add(sub(centre, scale(up, ((screen.height - clear) / 2) * size)), scale(right, (side / 2) * size)) };
 }
 
 export function onPlane(ray: Ray, height: number): V3 | null {

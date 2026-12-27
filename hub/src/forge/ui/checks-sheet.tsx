@@ -1,10 +1,11 @@
 import { groupNames, groupOrder, summaryOf, type Check } from "../checks.js";
 import { Sheet } from "./sheet.js";
+import type { Offer } from "./studio.js";
 
 const marks = { fine: "✓", problem: "✕", unknown: "?" } as const;
 const tones = { fine: "fits", problem: "no", unknown: "unknown" } as const;
 
-export function ChecksSheet({ checks, busy, onShow, onClose }: { checks: readonly Check[]; busy: boolean; onShow: (check: Check) => void; onClose: () => void }) {
+export function ChecksSheet({ checks, offers = [], busy, onShow, onClose }: { checks: readonly Check[]; offers?: readonly Offer[]; busy: boolean; onShow: (check: Check) => void; onClose: () => void }) {
   const summary = summaryOf(checks);
   return (
     <Sheet title="Checks" onClose={onClose}>
@@ -13,7 +14,8 @@ export function ChecksSheet({ checks, busy, onShow, onClose }: { checks: readonl
       </p>
       {groupOrder.map((group) => {
         const mine = checks.filter((one) => one.group === group);
-        if (mine.length === 0) return null;
+        const more = offers.filter((one) => one.group === group);
+        if (mine.length === 0 && more.length === 0) return null;
         return (
           <section key={group}>
             <h3 class="fg-sheet-head">{groupNames[group]}</h3>
@@ -35,6 +37,14 @@ export function ChecksSheet({ checks, busy, onShow, onClose }: { checks: readonl
                 </li>
               ))}
             </ul>
+            {more.map((one) => (
+              <div class="fg-offer" key={one.go}>
+                <span>{one.say}</span>
+                <button type="button" class="fg-pill" data-offer={group} onClick={one.run}>
+                  {one.go}
+                </button>
+              </div>
+            ))}
           </section>
         );
       })}

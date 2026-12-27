@@ -130,7 +130,7 @@ test("what the phone's checks found goes to Jarvis and Claude for the version it
   await as("login", "POST", "/forge/designs", { name: "Example hook", design: example() });
   await as("login", "PUT", "/forge/open", { id: "00000001" });
   assert.equal((await as("jarvis", "GET", "/forge/open")).json().checks, null, "not checked yet is null, never an empty pass");
-  const checks = [{ id: "bed", group: "print", answer: "fine", say: "It fits the bed: 40 by 12 by 4 mm of 256 by 256 by 256." }, { id: "walls-arm", group: "print", answer: "problem", say: "Example arm has a wall thinner than 0.8 mm." }];
+  const checks = [{ id: "bed", group: "print", answer: "fine", say: "It fits the bed: 40 by 12 by 4 mm of 256 by 256 by 256." }, { id: "walls-arm", group: "print", answer: "problem", say: "Example arm has a wall thinner than 0.8 mm." }, { id: "snap-arm", group: "snap", answer: "unknown", say: "Example arm, held at the left side and pushed by 2 kg: it'd probably hold 2 kg, only just. It'd take 3 to 9 kg to break it. Rough, and not for holding a person up." }];
   assert.deepEqual((await as("login", "PUT", "/forge/designs/00000001/checks", { rev: 1, checks })).json(), { kept: true });
   assert.deepEqual((await as("jarvis", "GET", "/forge/open")).json().checks, checks);
   assert.deepEqual((await as("login", "PUT", "/forge/designs/00000001/checks", { rev: 7, checks })).json(), { kept: false }, "checks for another version aren't kept");

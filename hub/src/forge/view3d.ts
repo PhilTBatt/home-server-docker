@@ -1,5 +1,7 @@
 import { Vector3, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, DirectionalLight, EdgesGeometry, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhongMaterial, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, WebGLRenderer } from "three";
 import { eye, farthest, fov, pixelSize, type Cam, type Screen } from "./camera.js";
+import { arrowOf, heatOf } from "./breakwords.js";
+import type { Look } from "./breaking.js";
 import type { Drawn } from "./engine.js";
 import type { Handle } from "./handles.js";
 import { bed } from "./model.js";
@@ -8,6 +10,7 @@ import type { Box3, Guide } from "./snap.js";
 
 export type PartLook = { id: string; colour: string; drawn: Drawn; pose: Mat };
 export type Lit = { box: Box3; tone: "problem" | "unknown" | "show" };
+export type Strain = { id: string; pose: Mat; look: Look | null; kg: number; drawn: number; held: readonly Float32Array[]; push: Float32Array | null; at: V3 | null; way: V3 | null; long: number; inwards: boolean; yaw: number | null };
 export type RendererLike = Pick<WebGLRenderer, "setPixelRatio" | "setClearColor" | "setSize" | "render" | "dispose" | "forceContextLoss">;
 export type View3d = {
   setParts(parts: readonly PartLook[]): void;
@@ -17,6 +20,7 @@ export type View3d = {
   setHandles(handles: readonly Handle[], active: string | null): void;
   setGuides(guides: readonly Guide[], through: V3 | null): void;
   setLit(lit: readonly Lit[]): void;
+  setStrain(strain: Strain | null): void;
   setCam(cam: Cam): void;
   resize(width: number, height: number, ratio: number): void;
   render(): void;
@@ -104,6 +108,61 @@ export function createView3d(canvas: HTMLCanvasElement, make: (canvas: HTMLCanva
   const litLooks = { problem: new MeshBasicMaterial({ color: 0xff5a52, transparent: true, opacity: 0.38, depthWrite: false }), unknown: new MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: 0.34, depthWrite: false }), show: new MeshBasicMaterial({ color: 0x5fc8ff, transparent: true, opacity: 0.3, depthWrite: false }) };
   const unitBox = new BoxGeometry(1, 1, 1);
   let litMeshes: Mesh[] = [];
+  const bentLook = new MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 18, specular: 0x1c1c1c });
+  const heldLook = new MeshBasicMaterial({ color: 0x5fd4f4, transparent: true, opacity: 0.55, depthWrite: false });
+  const pushLook = new MeshBasicMaterial({ color: 0xf5d547, transparent: true, opacity: 0.5, depthWrite: false });
+  const arrowLook = new MeshBasicMaterial({ color: 0xf5d547, transparent: true, opacity: 1 });
+  arrowLook.depthTest = false;
+  for (const look of [heldLook, pushLook]) {
+    look.polygonOffset = true;
+    look.polygonOffsetFactor = -2;
+    look.polygonOffsetUnits = -2;
+  }
+  let strain: Strain | null = null;
+  let bentMesh: { mesh: Mesh; geometry: BufferGeometry; look: Look; places: Float32Array; colours: Float32Array } | null = null;
+  let gripMeshes: { mesh: Mesh; geometry: BufferGeometry }[] = [];
+  let arrow: { mesh: Mesh; geometry: BufferGeometry } | null = null;
+
+  const clearBent = () => {
+    if (bentMesh === null) return;
+    partsGroup.remove(bentMesh.mesh);
+    bentMesh.geometry.dispose();
+    bentMesh = null;
+  };
+  const clearGrip = () => {
+    for (const one of gripMeshes) {
+      overGroup.remove(one.mesh);
+      one.geometry.dispose();
+    }
+    gripMeshes = [];
+  };
+  const patchOf = (tris: Float32Array, look: MeshBasicMaterial, pose: Mat, order: number): { mesh: Mesh; geometry: BufferGeometry } => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(tris, 3));
+    const mesh = new Mesh(geometry, look);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.fromArray(pose);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    overGroup.add(mesh);
+    return { mesh, geometry };
+  };
+  const patch = (tris: Float32Array, look: MeshBasicMaterial, pose: Mat, order: number) => void gripMeshes.push(patchOf(tris, look, pose, order));
+  const carried = (next: Strain): V3 => {
+    const at = next.at as V3;
+    if (next.look === null) return at;
+    const { positions, moves } = next.look;
+    let best = 0;
+    let far = Infinity;
+    for (let one = 0; one < positions.length; one += 3) {
+      const off = ((positions[one] as number) - at[0]) ** 2 + ((positions[one + 1] as number) - at[1]) ** 2 + ((positions[one + 2] as number) - at[2]) ** 2;
+      if (off < far) {
+        far = off;
+        best = one;
+      }
+    }
+    return [0, 1, 2].map((k) => (at[k] as number) + (moves[best + k] as number) * next.kg * next.drawn) as V3;
+  };
 
   const tint = (one: Shown, id: string) => {
     one.material.color.set(one.colour);
@@ -123,6 +182,10 @@ export function createView3d(canvas: HTMLCanvasElement, make: (canvas: HTMLCanva
       const size = handlePx * px * (handle.id === "lift" ? 1.15 : 1);
       mesh.scale.set(size, size, size);
     }
+  };
+
+  const hidden = () => {
+    for (const [id, one] of shown) one.mesh.visible = strain === null || strain.look === null || strain.id !== id;
   };
 
   return {
@@ -161,6 +224,7 @@ export function createView3d(canvas: HTMLCanvasElement, make: (canvas: HTMLCanva
         one.mesh.matrix.fromArray(part.pose);
         tint(one, part.id);
       }
+      hidden();
     },
     setPoses(poses) {
       for (const [id, pose] of Object.entries(poses)) shown.get(id)?.mesh.matrix.fromArray(pose);
@@ -220,6 +284,47 @@ export function createView3d(canvas: HTMLCanvasElement, make: (canvas: HTMLCanva
         return mesh;
       });
     },
+    setStrain(next) {
+      const same = strain !== null && next !== null && strain.held === next.held && strain.push === next.push && strain.pose === next.pose && (strain.look === null) === (next.look === null);
+      strain = next;
+      hidden();
+      plate.visible = next === null || next.look === null;
+      if (next === null || next.look === null) clearBent();
+      else {
+        if (bentMesh === null || bentMesh.look !== next.look) {
+          clearBent();
+          const geometry = new BufferGeometry();
+          const places = Float32Array.from(next.look.positions);
+          const colours = new Float32Array(places.length);
+          geometry.setAttribute("position", new BufferAttribute(places, 3));
+          geometry.setAttribute("normal", new BufferAttribute(next.look.normals, 3));
+          geometry.setAttribute("color", new BufferAttribute(colours, 3));
+          geometry.setIndex(new BufferAttribute(next.look.indices, 1));
+          const mesh = new Mesh(geometry, bentLook);
+          mesh.matrixAutoUpdate = false;
+          mesh.frustumCulled = false;
+          partsGroup.add(mesh);
+          bentMesh = { mesh, geometry, look: next.look, places, colours };
+        }
+        const { mesh, geometry, look, places, colours } = bentMesh;
+        mesh.matrix.fromArray(next.pose);
+        const by = next.kg * next.drawn;
+        for (let at = 0; at < places.length; at += 1) places[at] = (look.positions[at] as number) + (look.moves[at] as number) * by;
+        for (let at = 0; at < look.near.length; at += 1) heatOf((look.near[at] as number) * next.kg, colours, at * 3);
+        for (const name of ["position", "color"]) geometry.getAttribute(name).needsUpdate = true;
+      }
+      if (!same) {
+        clearGrip();
+        if (next !== null) for (const tris of next.held) patch(tris, heldLook, next.pose, 6);
+        if (next !== null && next.look === null && next.push !== null) patch(next.push, pushLook, next.pose, 7);
+      }
+      if (arrow !== null) {
+        overGroup.remove(arrow.mesh);
+        arrow.geometry.dispose();
+        arrow = null;
+      }
+      if (next !== null && next.at !== null && next.way !== null) arrow = patchOf(arrowOf(carried(next), next.way, next.long, next.inwards), arrowLook, next.pose, 11);
+    },
     setCam(next) {
       cam = next;
       const from = eye(next);
@@ -245,8 +350,11 @@ export function createView3d(canvas: HTMLCanvasElement, make: (canvas: HTMLCanva
       }
       shown.clear();
       guideShape?.dispose();
+      clearBent();
+      clearGrip();
+      arrow?.geometry.dispose();
       for (const thing of [plateShape, gridShape, roomShape, roomEdges, ball, unitBox]) thing.dispose();
-      for (const thing of [plateLook, gridLook, roomLook, handleLook, handleHot, liftLook, guideLook, litLooks.problem, litLooks.unknown, litLooks.show]) thing.dispose();
+      for (const thing of [plateLook, gridLook, roomLook, handleLook, handleHot, liftLook, guideLook, litLooks.problem, litLooks.unknown, litLooks.show, bentLook, heldLook, pushLook, arrowLook]) thing.dispose();
       live.forceContextLoss();
       live.dispose();
     },

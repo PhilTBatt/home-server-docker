@@ -94,7 +94,56 @@ The checks run in the worker 350 ms after the last change (`hub/src/forge/checki
 
 Couldn't confirm: how small a printed hole comes out on the A1, so the checks compare the hole as drawn; and any average print speed.
 
+**Will it snap**: the last check, and the only one that has to be told something first. Try it in the checks list, or Will it snap? on a picked part, opens it over the bed.
+- *Held and pushed*: blue is where it's held (any number of faces, or the inside of a screw hole), yellow is where it's pushed, and the first guess is made from the shape: screw holes if there are any, else the back of whatever cups the load. Change lets him tap other faces. It's pushed into the face to begin with; Away and Sideways change that, and On one spot puts it all where he tapped, about as wide as a strap.
+- *What it shows*: the part bending as it's pushed, drawn bigger than life with how much bigger said, and coloured grey, yellow, red by how near the low end of the range each place is. The slider goes from 100 g to 25 kg with something everyday beside it, and moves the picture without working anything out again, since the sum is a straight line in the load.
+- *The answer* is fine at up to half the low end, can't tell from there to the low end, and a problem past it, with the range, the weakest place in words, the three ways up it could be printed, and one change that would help. A part so floppy that it'd bend by more than a tenth of its length before it broke gets no range at all: it's too much for it past half its length, and can't tell before that.
+- *Folding*: something tall and thin pushed on its end, like a ruler stood up and leaned on, bows out sideways and folds long before the plastic breaks. When that comes first the answer says so with its own range, the picture shows which way it'd bow (not how far), and all of it goes red together. It takes it that nothing steadies the part where it's pushed, so a post with a shelf resting on it may do better.
+- *Closing it* stops the sum. Nothing more is worked out until it's opened again, and then it starts afresh. The last answer stays in the checks list until the part changes.
+- *One part at a time*: a joint between two parts can't be worked out, and it says to join them if they're really one piece.
+- **Never for anything that holds a person up, or that could hurt someone if it broke.** That's on the check, above the answer, and it goes with the answer to Jarvis.
+
+How the sum is done is under "Will it snap, underneath" below.
+
 The phone hands what it found to the hub (`PUT /forge/designs/:id/checks { rev, checks }`, the login only, held in memory for that version) so Jarvis and Claude Code can read it from `GET /forge/open`. `checks: null` there means the phone hasn't checked this version.
+
+## Will it snap, underneath
+Record 0349 says why it's done this way. All of it is in the phone's worker.
+
+- **`faces.ts`** groups a mesh's triangles into the faces a finger means (a flat side, a round one, the whole wall of a hole), finds the one that was tapped, names it in words and makes the first guess. A tap is kept in the part's own frame, so moving, turning or resizing the part keeps it.
+- **`breaking.ts`** cuts the part into bricks from slices of the real solid, about 10,000 for a solid part and never under about 0.8 mm. The number each way is chosen so that flat faces fall on the edges of bricks where they can. Each brick is as stiff as what's in it: two walls of 0.42 mm, 0.8 mm of top and bottom, and infill counting for as much of the stiffness as there is of it, which is what beams printed for the purpose were found to do.
+- **`bricks.ts`** balances the forces: ordinary linear elasticity on eight-cornered bricks with extra bending shapes (Wilson's incompatible modes), so one brick is enough across a thin strip. All the bricks are alike, so their stiffness splits into eight 3 by 3 blocks and nothing big is stored. It's solved by conjugate gradients, sped up by doing it on coarser and coarser bricks first (multigrid).
+- **From stress to breaking.** What's looked at is the outside of the part: every brick at least half full that has the outside, or a brick less than half full, beside it. How thick the walls are next to a brick doesn't come into it, so an arm on a big plate, where the bricks are bigger than its walls, isn't passed over. At each corner of those bricks there are two tests: how hard the plastic is pulled or sheared, against its strength along the layers, and how hard the layers are pulled or sheared apart, against the bond between them. What counts is the stress averaged over about a millimetre, not at the very tip of a sharp corner, where a sum on paper has no limit: that's what was found for printed PLA with notches, and it's why the answer hardly changes with the size of the bricks. The low end takes PLA's strength pulled straight (39 MPa along, 17 across) less a fifth, since a print at home isn't a test piece, and lets the very surface go to one and a half times that. The high end takes its strength bent (76 and 68, measured on the usual 4 mm bar, so 58 and 52 once averaged the same way), or its best pulled (59 and 35) when nothing in the part is being squashed.
+- **From stress to folding** (`foldOf` in `bricks.ts`). A squeeze along a thin part makes it easier to push sideways, and at some load it takes nothing at all: that's when it folds. The sum has the stress in every brick already, so it works out how much each one gives way and finds the smallest load that cancels the part's stiffness, along with the shape it'd fold into (the usual linear buckling sum, by Lanczos steps on the same bricks). It covers a post, a strut inside a bracket and a flat hook turning over sideways alike. It's done on the coarse go; if folding comes within about three times of breaking it's done on the fine one too, and if those two differ by more than 1.6 times it can't tell. The low end takes a fifth off and the high end adds a quarter, since nothing printed at home is quite straight or quite as stiff as the sheet says. Both are guesses.
+- **Too thin to say.** Wherever the stress is within 60% of the worst, the real thickness is measured through the solid. A sloping skin under three bricks thick, or a level one that doesn't fall on whole bricks, can't be told: those are where the bricks were found to be out by two or more.
+- **Too much to hold.** A part with more than 40,000 triangles, or a thin frame spread over so much space that its box would take more than 4 million bricks, can't be told, and it says why. Measured in Node, a hook took about 80 MB on top, a pegboard of 46,000 triangles 200 to 290 MB and one of 190,000 over 600 MB; how much a phone's tab can take isn't known, so the line is a guess on the safe side. A pegboard with 280 holes in the studio is 28,000 triangles.
+- **Two goes.** It's done once with about 4,000 bricks and once with 10,000, and the range is widened by however much they differ. More than 1.6 times, and it can't tell.
+- **Which way up** uses the one sum three times, with the layers turned. The stresses don't change with it, only what the layers can take. Turn it that way is only offered for a design of one part; otherwise it's for the slicer.
+- **The change that would help** (`stronger.ts`): more walls, each size a quarter bigger, an outline 1 mm fatter or its corners rounded are each tried with the quick sum. The one that gains most for its plastic is done again with the fine sum, and that's the gain it's offered with. One that closes up a hole is thrown away. Nothing is offered under 1.15 times.
+
+**Against the textbook** (`hub/forge-snap.test.js`, which holds each of these to 15% or better):
+
+| Case | How far it bends | The pull at its worst |
+|---|---|---|
+| A beam held at one end, four sizes, 522 to 9,750 bricks | 1 to 2% under | 2 to 8% over |
+| The same, one brick thick | 2% under | |
+| A plate with a hole pulled along (Heywood's factor) | | 5% under |
+| Two round hooks (Winkler's curved beam) | | 9 to 10% over |
+
+| Case | The load that folds it |
+|---|---|
+| A solid post 4 by 4 by 150 mm pushed on its end (Euler, 0.64 kg) | within 1% |
+| One 8 by 8 by 200 mm (Euler, 5.75 kg) | within 1% |
+| A strip 30 by 2 by 80 mm on its end (Euler, 2.1 kg) | 4% over |
+| A blade 100 by 12 by 2 mm pushed on its edge, which turns over sideways (Timoshenko, 1.0 kg) | 7% over |
+
+With two walls and infill the posts fold at 0.57 and 3.6 kg. The same 12 mm arm stood on plates of 60, 150 and 220 mm gives a low end of 2.7, 2.3 and 2.2 kg, and on one of 200 by 150 by 20 mm it can't tell: the test holds the first three within 30% of each other.
+
+**What it leaves out:** knocks and drops, months under load, heat (PLA goes soft near 55 °C), a poor print, how a screw really bites, and the part's own weight. Folding is for the part as a whole: one thin wall wrinkling by itself between the lines of infill isn't seen. It treats a part as equally stiff every way; Bambu's sheet has it a fifth less stiff across the layers, and trying that moved the range by 7% at most and how far it bends by up to a quarter. Printed PLA held under a steady pull was seen creeping within an hour from about 7.5 MPa in its weakest direction, so past that the check says that a load left on it may slowly give. That test was on a tougher PLA than his.
+
+**Figures**, each page opened on 25 Dec 2026 and held in `hub/src/forge/screws.ts`: Bambu's PLA Basic sheet, linked above (pulled 39 and 35 MPa, bent 76 and 68, stiffness 2,680 MPa, on solid pieces dried at 55 °C first); [Prusament's PLA sheet](https://www.matterhackers.com/r/xFvGl8) (17 MPa between layers, 59 at best pulled); [Portera and others, 2018](https://par.nsf.gov/servlets/purl/10087301) (infill); [Ahmed and Susmel, 2018](https://eprints.whiterose.ac.uk/138308/1/KT_3D-printed%20PLA_Accepted.pdf) (notches in printed PLA, within about 20%); [a creep test on printed tough PLA, 2023](https://link.springer.com/article/10.1007/s11665-023-08278-6). Guesses: the fifth taken off for a print at home, how much PLA narrows as it stretches (0.35), 0.8 mm of solid top and bottom, and the fifth off and quarter on for folding.
+
+**Not checked:** no part has been broken to see. The figures are for new PLA in a cool room.
 
 ## Machines
 Parts that move, worked out from shape alone. Nothing here falls, bounces or has weight: that's the robotics studio's.
@@ -156,7 +205,7 @@ A shelf of real mechanisms (⋯, Take things apart; also a button on an empty de
 | Ratchet spanner | clicks round one way, locks the other |
 | Camshaft and valve | the lobe's nose pushes the valve open and its spring shuts it |
 
-The list is a pick. Not made, and said so on the shelf: a differential (no bevel gears yet), a ballpoint click and a retractable pencil (no cam cut round a cylinder), a zip (nothing here bends).
+The list is a pick. Not made, and said so on the shelf: a differential (no bevel gears yet), a ballpoint click and a retractable pencil (no cam cut round a cylinder), a zip (parts that move here don't bend).
 
 Any design that has a note, says how sure it is, or has parts that say what they do gets the **about bar** over the bed (`ui/shelf-panel.tsx`):
 - **Tap a part** and the bar says its name and what it does.
@@ -193,4 +242,5 @@ Tried here: the planetary gearbox saved as both kinds; the hub's own 3MF reader 
 Headless Chrome with touch, 412 by 860 at two pixels a point, under the Caddyfile's own policy with the one change for the worker (a stand-in server read the policy out of the Caddyfile), on 24 Dec 2026. No real phone, no real wall and no real Claude were used.
 - **From empty, by taps:** a wall hook with a screw hole that fits an M3 in 4 taps; a box with a lid that fits in 12; a pair of meshing gears that run in 5.
 - **Frame rate**, drawn in software with no graphics card (so a real phone should do better), with the gearbox on the bed (7 parts, 7,388 triangles): turning the view by touch 32 a second, 28 with the processor slowed four times and 25 slowed six times; with the gearbox running, 59, 24 and 24.
+- **Will it snap** (25 Dec 2026), on a hook, a shelf bracket with three screw holes and a thin plate, upright, on its side and 360 points wide: the answer came 1.4 to 2.8 seconds after Try it, and the change that would help 2 to 8 seconds after that. Slowed four times, the sum itself took 2.4 to 6.6 seconds, in the worker. The page kept drawing all the while: its longest gap between frames was 0.3 seconds, with the page slowed four times. Working out folding came later and adds about a tenth of a second to an ordinary part. Closed in the middle of a sum and then edited, a hook was drawn again in 0.1 to 0.2 seconds, three times over, and nothing from this check ran.
 - Ideas, the shelf, naming a thing, a photo, and Print it or show it were each driven by touch against the real routes with a stand-in for Jarvis answering.

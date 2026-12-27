@@ -15,4 +15,10 @@ declare module "three" {
   export interface BufferAttribute {
     array: ArrayLike<number>;
   }
+
+  export interface Material {
+    polygonOffset: boolean;
+    polygonOffsetFactor: number;
+    polygonOffsetUnits: number;
+  }
 }

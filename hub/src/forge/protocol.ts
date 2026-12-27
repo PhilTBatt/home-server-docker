@@ -1,3 +1,4 @@
+import type { Marks, SnapAsk, Snapped, Untold } from "./breaking.js";
 import type { Check } from "./checks.js";
 import type { Drawn } from "./engine.js";
 import type { Design } from "./model.js";
@@ -10,8 +11,11 @@ export type CheckReply = { kind: "checked"; checks: Check[]; ms: number };
 export type RunReply = { kind: "ran"; tape: Tape };
 export type DrawReply = { kind: "drawn"; parts: Drawn[]; stats: PartStat[]; problems: { id: string; problem: string }[] };
 export type ExportReply = { kind: "exported"; as: "stl" | "3mf"; bytes: Uint8Array; triangles: number; parts: number };
-export type Ask = { kind: "export"; design: Design; as: "stl" | "3mf" } | { kind: "build"; design: Design } | { kind: "check"; design: Design } | { kind: "run"; design: Design } | { kind: "draw"; design: Design };
-export type Answer = BuildReply | CheckReply | RunReply | DrawReply | ExportReply | { kind: "failed"; words: string };
+export type MarkReply = { kind: "marked"; marks: Marks };
+export type SnapReply = { kind: "snapped"; found: Snapped | Untold; ms: number };
+export type Ask = { kind: "mark"; design: Design; ask: SnapAsk } | { kind: "snap"; design: Design; ask: SnapAsk } | { kind: "export"; design: Design; as: "stl" | "3mf" } | { kind: "build"; design: Design } | { kind: "check"; design: Design } | { kind: "run"; design: Design } | { kind: "draw"; design: Design };
+export type Drop = { kind: "drop" };
+export type Answer = BuildReply | CheckReply | RunReply | DrawReply | ExportReply | MarkReply | SnapReply | { kind: "failed"; words: string };
 export type Envelope<T> = { id: number; body: T };
 
 export const workerFile = "dist/forge-worker.js";

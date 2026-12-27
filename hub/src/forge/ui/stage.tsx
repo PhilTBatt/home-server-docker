@@ -7,7 +7,7 @@ import { pick, type Pickable } from "../pick.js";
 import { boxOf, placed, translation, multiply, type Mat, type V3 } from "../pose.js";
 import type { BuildReply } from "../protocol.js";
 import { snapMove, type Box3, type Guide } from "../snap.js";
-import { createView3d, handleSpot, type Lit, type View3d } from "../view3d.js";
+import { createView3d, handleSpot, type Lit, type Strain, type View3d } from "../view3d.js";
 import type { Forge } from "../worker-client.js";
 
 export type Boxes = Readonly<Record<string, Box3>>;
@@ -19,8 +19,12 @@ export type StageProps = {
   forge: Forge;
   lit: readonly Lit[];
   faded?: readonly string[];
+  strain?: Strain | null;
+  playKey?: number;
+  fitOn?: { id: string; yaw: number | null } | null;
   fitKey: number;
   cover: number;
+  side: number;
   poses?: Readonly<Record<string, Mat>> | null;
   onTapPart: (id: string, at: V3 | null, facing: V3 | null) => void;
   onTapEmpty: () => void;
@@ -32,6 +36,7 @@ export type StageProps = {
 
 export const tapSlop = 7;
 export const handleReach = 22;
+export const bendMs = 700;
 export const no3d = "This phone's browser can't draw 3D here, so the design can't be shown. The sizes and the checks still work.";
 
 type Mode =
@@ -92,6 +97,7 @@ export function Stage(props: StageProps) {
   const fitted = useRef(-1);
   const wasEmpty = useRef(true);
   const known = useRef(new Set<string>());
+  const grown = useRef({ by: 1, turn: 0 });
 
   const draw = () => {
     if (pending.current) return;
@@ -123,6 +129,11 @@ export function Stage(props: StageProps) {
     target.dataset.spots = JSON.stringify({ parts, handles: grips });
   };
 
+  const showStrain = () => {
+    const strain = latest.current.strain ?? null;
+    view.current?.setStrain(strain === null ? null : { ...strain, drawn: strain.drawn * grown.current.by });
+  };
+
   const showAll = () => {
     const now = latest.current;
     const scene = view.current;
@@ -137,6 +148,7 @@ export function Stage(props: StageProps) {
     const active = mode.current.kind === "pull" ? mode.current.handle.id : mode.current.kind === "lift" ? "lift" : null;
     scene.setHandles(mode.current.kind === "move" ? [] : handles(), active);
     scene.setLit(now.lit);
+    showStrain();
     scene.setCam(cam.current);
     mark();
     draw();
@@ -191,21 +203,49 @@ export function Stage(props: StageProps) {
     else void run(props.design);
   }, [props.design, props.forge]);
 
-  useLayoutEffect(showAll, [shownKey, props.design, props.selected, props.picking, props.lit, props.poses, props.faded, props.readOnly]);
+  useLayoutEffect(showAll, [shownKey, props.design, props.selected, props.picking, props.lit, props.poses, props.faded, props.readOnly, props.strain]);
+
+  const look = props.strain?.look ?? null;
+  useEffect(() => {
+    if (look === null) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const mine = grown.current.turn + 1;
+    grown.current = { by: still ? 1 : 0, turn: mine };
+    let from: number | null = null;
+    const step = (time: number) => {
+      if (grown.current.turn !== mine || view.current === null) return;
+      from ??= time;
+      const share = Math.min(1, (time - from) / bendMs);
+      grown.current.by = 1 - (1 - share) ** 3;
+      showStrain();
+      view.current.render();
+      if (share < 1) requestAnimationFrame(step);
+    };
+    if (still) {
+      showStrain();
+      draw();
+    } else requestAnimationFrame(step);
+    return () => {
+      grown.current = { by: 1, turn: grown.current.turn + 1 };
+    };
+  }, [look, props.playKey]);
 
   const fitNow = () => {
-    const all = Object.values(boxes());
+    const mine = latest.current.fitOn;
+    const each = boxes();
+    const only = mine === undefined || mine === null ? undefined : each[mine.id];
+    const all = only === undefined ? Object.values(each) : [only];
     if (all.length === 0) cam.current = startCam;
     else {
-      const min: V3 = [Infinity, Infinity, 0];
-      const max: V3 = [-Infinity, -Infinity, 10];
+      const min: V3 = [Infinity, Infinity, only === undefined ? 0 : Infinity];
+      const max: V3 = [-Infinity, -Infinity, only === undefined ? 10 : -Infinity];
       for (const box of all) {
         for (let k = 0; k < 3; k += 1) {
           min[k] = Math.min(min[k] as number, box.min[k] as number);
           max[k] = Math.max(max[k] as number, box.max[k] as number);
         }
       }
-      cam.current = fit(min, max, screen.current, Math.max(160, screen.current.height - latest.current.cover), { ...startCam, yaw: cam.current.yaw, pitch: cam.current.pitch });
+      cam.current = fit(min, max, screen.current, Math.max(160, screen.current.height - latest.current.cover), { ...startCam, yaw: only === undefined ? cam.current.yaw : (mine?.yaw ?? cam.current.yaw), pitch: cam.current.pitch }, only === undefined ? 55 : 14, latest.current.side);
     }
     view.current?.setCam(cam.current);
     view.current?.setHandles(handles(), null);
@@ -228,7 +268,7 @@ export function Stage(props: StageProps) {
       const clear = screen.current.height - latest.current.cover;
       for (let corner = 0; corner < 8; corner += 1) {
         const at = project(cam.current, [(corner & 1 ? box.max[0] : box.min[0]) as number, (corner & 2 ? box.max[1] : box.min[1]) as number, (corner & 4 ? box.max[2] : box.min[2]) as number], screen.current);
-        if (at.depth <= 0 || at.x < 8 || at.x > screen.current.width - 8 || at.y < 8 || at.y > clear - 8) return true;
+        if (at.depth <= 0 || at.x < 8 || at.x > screen.current.width - latest.current.side - 8 || at.y < 8 || at.y > clear - 8) return true;
       }
       return false;
     });

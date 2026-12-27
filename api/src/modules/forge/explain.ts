@@ -10,7 +10,7 @@ export type CheckDesk = { put(id: string, rev: number, checks: SeenCheck[]): voi
 
 export const mostChecks = 60;
 export const checksShape = { error: `Send { rev, checks }: rev a whole number from 1, and up to ${mostChecks} checks, each { id, group, answer, say } in plain words` };
-const groups: readonly string[] = ["made", "print", "fit", "stand", "cost", "moves"];
+const groups: readonly string[] = ["made", "print", "fit", "stand", "snap", "cost", "moves"];
 const checkId = /^[a-z0-9:.|_-]{1,60}$/;
 const sayPattern = /^[A-Za-z0-9 .,:;'()/%+°×²³?!&_-]{1,300}$/u;
 

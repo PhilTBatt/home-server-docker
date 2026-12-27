@@ -1,5 +1,6 @@
+import type { SnapAsk } from "./breaking.js";
 import type { Design } from "./model.js";
-import { engineFailed, workerFile, type Answer, type Ask, type Envelope } from "./protocol.js";
+import { engineFailed, workerFile, type Answer, type Ask, type Drop, type Envelope } from "./protocol.js";
 
 export type WorkerLike = { postMessage(message: unknown): void; terminate(): void; onmessage: ((event: { data: unknown }) => void) | null; onerror: ((event: unknown) => void) | null };
 export type Forge = ReturnType<typeof createForge>;
@@ -27,11 +28,21 @@ export function createForge(start: () => WorkerLike = () => new Worker(workerFil
     worker = made;
     return made;
   };
-  const ask = (body: Ask): Promise<Answer> =>
+  const ask = (body: Ask, stop?: AbortSignal): Promise<Answer> =>
     new Promise((done) => {
       const id = next;
       next += 1;
+      const dropped = () => {
+        if (!waiting.delete(id)) return;
+        worker?.postMessage({ id, body: { kind: "drop" } } satisfies Envelope<Drop>);
+        done({ kind: "failed", words: "Stopped." });
+      };
       waiting.set(id, done);
+      if (stop?.aborted === true) {
+        waiting.delete(id);
+        return done({ kind: "failed", words: "Stopped." });
+      }
+      stop?.addEventListener("abort", dropped, { once: true });
       try {
         live().postMessage({ id, body } satisfies Envelope<Ask>);
       } catch {
@@ -42,6 +53,8 @@ export function createForge(start: () => WorkerLike = () => new Worker(workerFil
     build: (design: Design) => ask({ kind: "build", design }),
     check: (design: Design) => ask({ kind: "check", design }),
     run: (design: Design) => ask({ kind: "run", design }),
+    mark: (design: Design, about: SnapAsk, stop?: AbortSignal) => ask({ kind: "mark", design, ask: about }, stop),
+    snap: (design: Design, about: SnapAsk, stop?: AbortSignal) => ask({ kind: "snap", design, ask: about }, stop),
     draw: (design: Design) => ask({ kind: "draw", design }),
     file: (design: Design, as: "stl" | "3mf") => ask({ kind: "export", design, as }),
     ask,

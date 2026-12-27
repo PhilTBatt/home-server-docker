@@ -588,3 +588,303 @@
 .fg-out-row[hidden] {
   display: none;
 }
+
+.fg-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--chosen-line);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.fg-check-list + .fg-offer {
+  margin-top: 8px;
+}
+
+.fg-snap {
+  gap: 10px;
+  max-height: max(54%, min(100%, 320px));
+}
+
+.fg-snap-low {
+  max-height: max(34%, min(100%, 240px));
+}
+
+.fg-snap .fg-inspector-top {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  flex: 0 0 auto;
+  margin: 0 -14px;
+  padding: 2px 6px 2px 14px;
+  background: #0f1828;
+}
+
+.fg-snap-never {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warm);
+  border-radius: 4px 10px 10px 4px;
+  background: rgba(255, 159, 90, 0.09);
+  color: #ffd2b3;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.fg-snap-picking {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fg-snap-picking p {
+  margin: 0;
+}
+
+.fg-snap-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.fg-snap-note {
+  margin: 0;
+  color: #fbeea4;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.fg-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.fg-verdict.fg-tone-fits {
+  border-color: var(--mint);
+}
+
+.fg-verdict.fg-tone-unknown {
+  border-color: var(--yellow);
+}
+
+.fg-verdict.fg-tone-no {
+  border-color: var(--warm);
+}
+
+.fg-verdict strong {
+  font-size: 1.12rem;
+}
+
+.fg-verdict span {
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.fg-load {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.fg-load-words {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.fg-load-words strong {
+  display: inline-block;
+  min-width: 3.6em;
+  color: var(--text);
+  font-size: 1.12rem;
+}
+
+.fg-load input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--yellow);
+  touch-action: pan-y;
+}
+
+.fg-heat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fg-heat-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #9aa8bb, #f6d443 50%, #ff4a38);
+}
+
+.fg-heat-words {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.fg-snap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fg-snap-row .fg-pill {
+  padding: 0 12px;
+  font-size: 0.9rem;
+}
+
+.fg-snap-bend {
+  flex: 1 1 10em;
+  margin: 0;
+}
+
+.fg-grips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.fg-grip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.3;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.fg-grip-held {
+  border-left-color: var(--accent);
+}
+
+.fg-grip-push {
+  border-left-color: var(--yellow);
+}
+
+.fg-grip-go {
+  margin-top: auto;
+  color: var(--accent);
+  font-size: 0.86rem;
+}
+
+.fg-snap-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.fg-snap-block .fg-sheet-head {
+  margin: 8px 0 8px;
+}
+
+.fg-snap-block .fg-muted,
+.fg-snap-more .fg-muted {
+  margin: 0 0 8px;
+}
+
+.fg-ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.fg-way {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.fg-way strong {
+  font-size: 0.82rem;
+}
+
+.fg-way-best {
+  border-color: var(--mint);
+}
+
+.fg-way-picture {
+  display: block;
+  width: 104px;
+  max-width: 100%;
+  height: 84px;
+}
+
+.fg-way-tag {
+  color: var(--mint);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.fg-snap-go {
+  margin-top: 8px;
+}
+
+.fg-snap-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+
+.fg-snap-more .fg-snap-label {
+  margin: 10px 0 6px;
+}
+
+.fg-offer[hidden],
+.fg-snap-picking[hidden],
+.fg-verdict[hidden],
+.fg-load[hidden],
+.fg-heat[hidden],
+.fg-heat-words[hidden],
+.fg-snap-row[hidden],
+.fg-grips[hidden],
+.fg-grip[hidden],
+.fg-ways[hidden],
+.fg-way[hidden],
+.fg-way-picture[hidden] {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .fg-snap,
+  .fg-snap-low {
+    max-height: none;
+  }
+}

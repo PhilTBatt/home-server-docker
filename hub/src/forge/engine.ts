@@ -13,6 +13,7 @@ export type Solid3 = {
   isEmpty(): boolean;
   numTri(): number;
   volume(): number;
+  genus(): number;
   surfaceArea(): number;
   boundingBox(): { min: V3; max: V3 };
   calculateNormals(minSharpAngle?: number): Solid3;

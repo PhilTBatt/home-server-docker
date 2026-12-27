@@ -1,9 +1,11 @@
+import { marksOf, snapping, tooFine } from "./forge/breaking.js";
 import { checkDesign, type Wasm2 } from "./forge/checking.js";
 import { createEngine, type Built, type Engine, type Wasm } from "./forge/engine.js";
 import { fileOf, mostExportBytes, trianglesIn } from "./forge/export.js";
 import { readDesign } from "./forge/model.js";
 import { runDesign } from "./forge/running.js";
-import { engineFailed, engineFile, wasmFile, type Answer, type Ask, type Envelope } from "./forge/protocol.js";
+import { engineFailed, engineFile, wasmFile, type Answer, type Ask, type Drop, type Envelope } from "./forge/protocol.js";
+import { snapLimits } from "./forge/screws.js";
 
 type Scope = { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent) => void) | null; location: { href: string } };
 const scope = self as unknown as Scope;
@@ -23,7 +25,9 @@ function started(): Promise<Engine> {
   return engine;
 }
 
-async function answer(ask: Ask): Promise<{ body: Answer; transfer: Transferable[] }> {
+const breath = () => new Promise<void>((done) => setTimeout(done, 0));
+
+async function answer(ask: Ask, stopped: () => boolean): Promise<{ body: Answer; transfer: Transferable[] } | null> {
   let made: Engine;
   try {
     made = await started();
@@ -42,6 +46,29 @@ async function answer(ask: Ask): Promise<{ body: Answer; transfer: Transferable[
       if (trianglesIn(lumps) * 50 > mostExportBytes) return { body: { kind: "failed", words: "This design is too detailed to save as one model file." }, transfer: [] };
       const bytes = fileOf(ask.as, lumps);
       return { body: { kind: "exported", as: ask.as, bytes, triangles: trianglesIn(lumps), parts: lumps.length }, transfer: [bytes.buffer as ArrayBuffer] };
+    } finally {
+      alone.free();
+    }
+  }
+  if (ask.kind === "mark" || ask.kind === "snap") {
+    const one = read.design.parts.filter((part) => part.id === ask.ask.part);
+    const alone = made.build({ ...read.design, parts: one, joints: [], links: [], drive: [] }, null);
+    try {
+      const part = alone.parts[0];
+      if (part === undefined) return { body: { kind: "failed", words: alone.problems[0]?.problem ?? "That part isn't there any more." }, transfer: [] };
+      if (part.triangles > snapLimits.detail) return { body: { kind: "failed", words: tooFine }, transfer: [] };
+      if (ask.kind === "mark") return { body: { kind: "marked", marks: marksOf(part, ask.ask) }, transfer: [] };
+      const steps = snapping(part, ask.ask, () => made.draw(part));
+      let step = steps.next();
+      while (step.done !== true) {
+        await breath();
+        if (stopped()) {
+          steps.return({ cant: "" });
+          return null;
+        }
+        step = steps.next();
+      }
+      return { body: { kind: "snapped", found: step.value, ms: performance.now() - from }, transfer: [] };
     } finally {
       alone.free();
     }
@@ -69,14 +96,20 @@ async function answer(ask: Ask): Promise<{ body: Answer; transfer: Transferable[
 }
 
 let queue: Promise<void> = Promise.resolve();
+const waiting = new Set<number>();
 scope.onmessage = (event: MessageEvent) => {
-  const { id, body } = event.data as Envelope<Ask>;
+  const { id, body } = event.data as Envelope<Ask | Drop>;
+  if (body.kind === "drop") return void waiting.delete(id);
+  waiting.add(id);
   queue = queue.then(async () => {
+    if (!waiting.has(id)) return;
     try {
-      const done = await answer(body);
-      scope.postMessage({ id, body: done.body }, done.transfer);
+      const done = await answer(body, () => !waiting.has(id));
+      if (done !== null) scope.postMessage({ id, body: done.body }, done.transfer);
     } catch {
       scope.postMessage({ id, body: { kind: "failed", words: "That shape couldn't be worked out." } });
+    } finally {
+      waiting.delete(id);
     }
   });
 };

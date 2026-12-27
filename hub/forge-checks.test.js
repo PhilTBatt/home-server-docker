@@ -137,7 +137,7 @@ test("something whose weight is outside its base would tip, one near the edge on
 
 test("every figure a check leans on has a page that was opened, and the checks free everything they make", () => {
   for (const [key, entry] of Object.entries(screws.sources)) assert.match(entry.url, /^https:\/\//, key);
-  assert.deepEqual(Object.keys(screws.sources).sort(), ["a1", "clearance", "iso", "pico", "pla", "tap"]);
+  assert.deepEqual(Object.keys(screws.sources).sort(), ["a1", "bond", "clearance", "corner", "creep", "infill", "iso", "pico", "pla", "tap"]);
   assert.deepEqual([screws.pico.long, screws.pico.wide, screws.pico.holeD, screws.pico.holesWide, screws.pico.holesLong], [51, 21, 2.1, 11.4, 47]);
   const caseFile = source("./circuits/boards/cases/filament-box.scad");
   assert.match(caseFile, /^board_length = 51;$/m);

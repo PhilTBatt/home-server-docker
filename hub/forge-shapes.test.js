@@ -141,6 +141,11 @@ test("the camera's ray goes through the point it was aimed at, a tap picks the n
     const at = camera.project(fitted, corner, screen);
     assert.ok(at.x > 0 && at.x < 412 && at.y > 0 && at.y < 360, `${corner} is in the clear part of the screen: ${Math.round(at.x)}, ${Math.round(at.y)}`);
   }
+  const wide = { width: 732, height: 412 };
+  for (const side of [352, 532]) for (const corner of [[-30, -20, 0], [100, 20, 25], [100, -20, 0], [-30, 20, 25]]) {
+    const at = camera.project(camera.fit([-30, -20, 0], [100, 20, 25], wide, 412, { ...camera.startCam, yaw: -90 }, 14, side), corner, wide);
+    assert.ok(at.x > 0 && at.x < wide.width - side && at.y > 0 && at.y < 412, `${corner} isn't under a panel at the side: ${Math.round(at.x)}, ${Math.round(at.y)}`);
+  }
   assert.equal(camera.orbit(cam, 0, 10000).pitch, 89);
   assert.equal(camera.zoom(cam, 0.0001).dist, camera.nearest);
 });

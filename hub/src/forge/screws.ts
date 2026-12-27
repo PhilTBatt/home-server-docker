@@ -6,13 +6,17 @@ export type Source = { name: string; url: string };
 export type Hole = { part: string; d: number; at: V3; axis: V3; long: number };
 export type Pocket = { part: string; size: V3; at: V3 };
 
-export const sources: Readonly<Record<"clearance" | "tap" | "pico" | "a1" | "pla" | "iso", Source>> = {
+export const sources: Readonly<Record<"clearance" | "tap" | "pico" | "a1" | "pla" | "iso" | "bond" | "infill" | "creep" | "corner", Source>> = {
   clearance: { name: "Machinery's Handbook, 31st edition, table 7: clearance holes for metric machine screws", url: "https://online.flippingbook.com/view/954046886/360" },
   iso: { name: "ISO 273:1979, clearance holes for bolts and screws", url: "https://www.iso.org/standard/4183.html" },
   tap: { name: "Accu: ISO metric thread dimensions, tapping drill sizes", url: "https://accu-components.com/au/p/117-iso-metric-thread-dimensions" },
   pico: { name: "Raspberry Pi Pico product brief: physical specifications", url: "https://datasheets.raspberrypi.com/pico/pico-product-brief.pdf" },
   a1: { name: "Bambu Lab A1 technical specification", url: "https://cdn.shopify.com/s/files/1/0635/8247/0318/files/A1_Spec_EN_1.pdf" },
   pla: { name: "Bambu PLA Basic technical data sheet", url: "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu_PLA_Basic_Technical_Data_Sheet.pdf" },
+  bond: { name: "Prusament PLA technical data sheet: the bond between layers", url: "https://www.matterhackers.com/r/xFvGl8" },
+  infill: { name: "Portera and others, 2018: how infill changes the stiffness of printed PLA beams", url: "https://par.nsf.gov/servlets/purl/10087301" },
+  corner: { name: "Ahmed and Susmel, 2018: how printed PLA breaks at a notch", url: "https://eprints.whiterose.ac.uk/138308/1/KT_3D-printed%20PLA_Accepted.pdf" },
+  creep: { name: "Printed tough PLA held under a steady pull for an hour, 2023", url: "https://link.springer.com/article/10.1007/s11665-023-08278-6" },
 };
 
 export const screws: readonly Screw[] = [
@@ -26,6 +30,12 @@ export const screws: readonly Screw[] = [
 export const pico = { long: 51, wide: 21, thick: 1, holeD: 2.1, holesWide: 11.4, holesLong: 47, clearance: 0.25 } as const;
 export const nozzle = 0.4;
 export const filament = { d: 1.75, density: 1.24 } as const;
+export const plastic = { along: { pull: 39, most: 59, bend: 76 }, across: { pull: 17, most: 35, bend: 68 }, bendOver: 1.5, home: 0.8, barEase: 0.76, sharp: 1.3, young: 2680, poisson: 0.35, line: 0.42, skin: 0.8, infill: 0.15, creeps: 7.5 } as const;
+export const snapLimits = { brick: 0.8, cells: 10000, quick: 4000, sliver: 0.12, half: 0.5, strap: 10, steps: 90, spread: 1.6, thin: 1.9, sloping: 3, hot: 0.6, looks: 20, kept: 0.88, drawn: 24000, ease: 0.6, far: 8, soon: 3, detail: 40000, grid: 4e6 } as const;
+
+export function foldsSoon(at: number, breaks: number): boolean {
+  return at * plastic.home < breaks * snapLimits.soon;
+}
 
 export type HoleFit = { answer: "fine" | "unknown"; say: string; screw: string | null };
 

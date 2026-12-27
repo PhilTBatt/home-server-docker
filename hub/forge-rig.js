@@ -11,6 +11,16 @@ export async function bundled(file) {
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 }
 
+/**
+ * @param {string} contents
+ * @returns {Promise<any>}
+ */
+export async function bundledText(contents) {
+  const resolveDir = new URL(".", import.meta.url).pathname;
+  const built = await build({ stdin: { contents, resolveDir, loader: "tsx" }, bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: resolveDir });
+  return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+}
+
 /** @type {Promise<any> | null} */
 let loaded = null;
 
