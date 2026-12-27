@@ -899,7 +899,7 @@ const solutions = {
         r.go(0.5);
         assert.equal(r.state.reached, 0);
         assert.doesNotMatch(r.state.text, /found \[104\]/);
-        r.edit([{ op: "connect", from: "a25", to: "a6" }]);
+        r.edit([{ op: "connect", from: "i25", to: "a6" }]);
         r.play();
         r.go(0.5);
         assert.match(r.state.text, /found \[104\]\r\nacc 0\.0 0\.0 0\.0/);
@@ -1032,7 +1032,7 @@ Object.assign(solutions, {
         r.play();
         r.go(1.5);
         assert.equal(r.state.reached, 0);
-        r.edit([{ op: "connect", from: "b6", to: "b34", colour: "blue" }]);
+        r.edit([{ op: "connect", from: "b6", to: "b30", colour: "blue" }]);
         assert.equal(r.circuit.wires.some((/** @type {any} */ wire) => wire.id === "w6"), true);
         r.play();
         r.go(2.5);
@@ -1068,7 +1068,7 @@ Object.assign(solutions, {
         r.play();
         r.go(2.5);
         assert.equal(r.state.reached, 0);
-        r.edit([{ op: "connect", from: "d3", to: "d32", colour: "black" }]);
+        r.edit([{ op: "connect", from: "b3", to: "d32", colour: "black" }]);
         r.play();
         r.go(2.5);
       },
@@ -1345,7 +1345,7 @@ test("the guides' code runs on the simulated Pico without an error", () => {
   for (const id of ["pad", "lights", "glove"]) {
     const lesson = course.lessonById(id);
     const r = bench(lesson);
-    if (id === "glove") r.edit([{ op: "connect", from: "a25", to: "a6" }]);
+    if (id === "glove") r.edit([{ op: "connect", from: "i25", to: "a6" }]);
     r.code(lesson.guide.code);
     r.go(2);
     assert.equal(r.state.error, null, id);

@@ -35,6 +35,7 @@ import {
   sameView,
   shownWhole,
   startHole,
+  stripPath,
   toWorld,
   visibleWorld,
   wirePath,
@@ -140,10 +141,10 @@ function BoardLayer({ board, holes }: { board: Board; holes: string }) {
       <rect x={plastic.x} y={8 * pitch + 2} width={plastic.width} height="1.4" fill="#c4bca6" />
       <rect x={plastic.x} y={9 * pitch - 3.4} width={plastic.width} height="1.4" fill="#f7f2e4" />
       <g stroke-width="1.7" stroke-linecap="round">
-        <line x1="12" y1={-11} x2={railEnd} y2={-11} stroke="#d9382e" />
-        <line x1="12" y1={pitch + 11} x2={railEnd} y2={pitch + 11} stroke="#2f63c9" />
-        <line x1="12" y1={16 * pitch - 11} x2={railEnd} y2={16 * pitch - 11} stroke="#d9382e" />
-        <line x1="12" y1={17 * pitch + 11} x2={railEnd} y2={17 * pitch + 11} stroke="#2f63c9" />
+        <line x1="12" y1={-11} x2={railEnd} y2={-11} stroke="#2f63c9" />
+        <line x1="12" y1={pitch + 11} x2={railEnd} y2={pitch + 11} stroke="#d9382e" />
+        <line x1="12" y1={16 * pitch - 11} x2={railEnd} y2={16 * pitch - 11} stroke="#2f63c9" />
+        <line x1="12" y1={17 * pitch + 11} x2={railEnd} y2={17 * pitch + 11} stroke="#d9382e" />
       </g>
       <defs>
         <pattern id={holes} x={pitch / 2} y={pitch / 2} width={pitch} height={pitch} patternUnits="userSpaceOnUse">
@@ -181,7 +182,7 @@ function BoardLayer({ board, holes }: { board: Board; holes: string }) {
         ))}
       </g>
       <g class="cs-board-word" font-size="10" text-anchor="middle">
-        {[0, 16].map((row) => (
+        {[1, 17].map((row) => (
           <g fill="#d9382e">
             <text x="5.5" y={row * pitch + 3.5}>
               +
@@ -191,7 +192,7 @@ function BoardLayer({ board, holes }: { board: Board; holes: string }) {
             </text>
           </g>
         ))}
-        {[1, 17].map((row) => (
+        {[0, 16].map((row) => (
           <g fill="#2f63c9">
             <text x="5.5" y={row * pitch + 3.5}>
               −
@@ -257,10 +258,10 @@ function paintBoard(context: CanvasRenderingContext2D, board: Board, every: bool
   context.lineWidth = 1.7;
   context.lineCap = "round";
   for (const [y, hue] of [
-    [-11, "#d9382e"],
-    [pitch + 11, "#2f63c9"],
-    [16 * pitch - 11, "#d9382e"],
-    [17 * pitch + 11, "#2f63c9"],
+    [-11, "#2f63c9"],
+    [pitch + 11, "#d9382e"],
+    [16 * pitch - 11, "#2f63c9"],
+    [17 * pitch + 11, "#d9382e"],
   ] as const) {
     context.strokeStyle = hue;
     context.beginPath();
@@ -287,10 +288,10 @@ function paintBoard(context: CanvasRenderingContext2D, board: Board, every: bool
   }
   context.font = `600 10px ${font}`;
   for (const [row, mark, hue] of [
-    [0, "+", "#d9382e"],
-    [16, "+", "#d9382e"],
-    [1, "−", "#2f63c9"],
-    [17, "−", "#2f63c9"],
+    [1, "+", "#d9382e"],
+    [17, "+", "#d9382e"],
+    [0, "−", "#2f63c9"],
+    [16, "−", "#2f63c9"],
   ] as const) {
     context.fillStyle = hue;
     context.fillText(mark, 5.5, row * pitch + 3.5);
@@ -300,18 +301,11 @@ function paintBoard(context: CanvasRenderingContext2D, board: Board, every: bool
 
 function NetsLayer({ circuit }: { circuit: Circuit }) {
   const nets = netsOf(circuit);
-  const columns = columnsOf(circuit.board);
   return (
     <g class="cs-nets" fill="none" stroke-linecap="round" stroke-width="12" stroke-opacity="0.4" pointer-events="none">
       {[...nets].map(([strip, net]) => {
         const hue = netHues[net % netHues.length] as string;
-        if (/^[tb][pn]$/.test(strip)) {
-          const y = holePoint(`${strip}1`).y;
-          return <path key={strip} d={`M${pitch} ${y}H${columns * pitch}`} stroke={hue} />;
-        }
-        const column = Number(strip.slice(0, -1));
-        const x = column * pitch;
-        return <path key={strip} d={strip.endsWith("t") ? `M${x} ${3 * pitch}V${7 * pitch}` : `M${x} ${10 * pitch}V${14 * pitch}`} stroke={hue} />;
+        return <path key={strip} d={stripPath(strip, circuit.board)} stroke={hue} />;
       })}
     </g>
   );
@@ -406,14 +400,6 @@ function WireShape({ wire, faint = false }: { wire: Wire; faint?: boolean }) {
       <circle cx={to.x} cy={to.y} r="3.1" fill="#c3c9d0" stroke="#6f7780" stroke-width="0.7" />
     </g>
   );
-}
-
-function stripPath(hole: Hole, board: Board): string {
-  const strip = stripOf(hole);
-  const y = holePoint(hole).y;
-  if (/^[tb][pn]$/.test(strip)) return `M${pitch} ${y}H${columnsOf(board) * pitch}`;
-  const x = holePoint(hole).x;
-  return strip.endsWith("t") ? `M${x} ${3 * pitch}V${7 * pitch}` : `M${x} ${10 * pitch}V${14 * pitch}`;
 }
 
 function ringsAt(holes: readonly Hole[], hue: string) {
@@ -1358,7 +1344,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
   const startMark =
     wireFrom !== null ? (
       <g>
-        <path d={stripPath(wireFrom, board)} fill="none" stroke="#5fd4f4" stroke-opacity="0.35" stroke-width="12" stroke-linecap="round" />
+        <path d={stripPath(stripOf(wireFrom), board)} fill="none" stroke="#5fd4f4" stroke-opacity="0.35" stroke-width="12" stroke-linecap="round" />
         <circle cx={holePoint(wireFrom).x} cy={holePoint(wireFrom).y} r="7.4" fill="#5fd4f4" fill-opacity="0.25" stroke="#1aa7d0" stroke-width="2" />
         <circle cx={holePoint(wireFrom).x} cy={holePoint(wireFrom).y} r="2.6" fill="#1aa7d0" />
       </g>

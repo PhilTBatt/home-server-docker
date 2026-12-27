@@ -77,7 +77,7 @@ test("the parts come first, then a wire's step takes the wire's colour, its pins
   assert.equal(((await page(walkAt("room", 3))).tabs[3]?.body as LookBody).tone, "stone", "a black wire isn't drawn in black words");
   assert.equal((await page(walkAt("room", 2))).under, "Building the room board.", "and it only says the phone turns it when it has");
   const room = (walkAt("room", 2).draw as { circuit: Circuit }).circuit;
-  assert.deepEqual([endLabel(room, "b33"), endLabel(room, "bn3"), endLabel(room, "a60")], ["SCL", "− rail", "a60"]);
+  assert.deepEqual([endLabel(room, "b31"), endLabel(room, "bn3"), endLabel(room, "a60")], ["SCL", "− rail", "a60"]);
 });
 
 test("a wire asked for by its colour is lit instead of the step's own, even one that isn't in yet", () => {

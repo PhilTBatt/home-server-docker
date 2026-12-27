@@ -1743,7 +1743,7 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
 }
 
 function stripWords(strip: string): string {
-  const rails: Record<string, string> = { tp: "the top + rail", tn: "the top − rail", bp: "the bottom + rail", bn: "the bottom − rail" };
+  const rails: Record<string, string> = { tp: "the bottom + rail", tn: "the bottom − rail", bp: "the top + rail", bn: "the top − rail" };
   const rail = rails[strip];
   if (rail !== undefined) return rail;
   const match = /^(\d+)([tb])$/.exec(strip);

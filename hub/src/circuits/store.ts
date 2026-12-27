@@ -1,5 +1,5 @@
 import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, oneOnly, readCircuit, stripOf, taken, nextId, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
-import { holeNamed, rowNames, splitHole, stripName, type Hit } from "./geometry.js";
+import { holeNamed, rowNames, splitHole, stripName, underPico, type Hit } from "./geometry.js";
 import { capitalised, labelNames, ohmsWords, faradsWords, partLabel, valueWords } from "./words.js";
 import { isGadget } from "./gadget-parts.js";
 import { retryAfter, retryDelay } from "../studio/autosave.js";
@@ -123,9 +123,10 @@ function candidates(kind: Kind, board: Board, hole: Hole): (Hole[] | null)[] | s
   if (split === null) return wontFit;
   const onRail = split.rowIndex < 2 || split.rowIndex > 11;
   const turns = (order: readonly Turn[]) => order.map((turn) => footprint(kind, board, hole, turn));
-  if (shape === "flex") return onRail ? [...turns([0, 1, 2, 3]), ...[...(split.rowIndex < 2 ? "abcde" : "jihgf")].map((row) => [hole, `${row}${split.column}`])] : turns([0, 1, 2, 3]);
+  const toGap = turns(split.rowIndex < 7 ? [0, 1, 2, 3] : [0, 3, 2, 1]);
+  if (shape === "flex") return onRail ? [...toGap, ...[...(split.rowIndex < 2 ? "jihgf" : "abcde")].map((row) => [hole, `${row}${split.column}`])] : toGap;
   if (shape === "lead") {
-    if (onRail && (kind === "battery" || kind === "supply")) return [split.rowIndex < 2 ? [`tp${split.column}`, `tn${split.column}`] : [`bp${split.column}`, `bn${split.column}`]];
+    if (onRail && (kind === "battery" || kind === "supply")) return [split.rowIndex < 2 ? [`bp${split.column}`, `bn${split.column}`] : [`tp${split.column}`, `tn${split.column}`]];
     return turns([0, 2, 1, 3]);
   }
   if (shape === "row") return onRail ? "It can't sit on a power rail" : turns([0, 2]);
@@ -168,7 +169,8 @@ export function place(state: StudioState, kind: Kind, hole: Hole): StudioState {
 export function freeOnStrip(circuit: Circuit, hole: Hole, ignore: readonly Hole[] = [], avoid: readonly Hole[] = []): Hole | null {
   const free = freeOf(circuit, ignore);
   const open = (one: Hole) => free(one) && !avoid.includes(one);
-  if (open(hole)) return hole;
+  const hidden = underPico(circuit);
+  if (open(hole) && !hidden.has(hole)) return hole;
   const split = splitHole(hole);
   if (split === null) return null;
   const strip = stripOf(hole);
@@ -179,7 +181,7 @@ export function freeOnStrip(circuit: Circuit, hole: Hole, ignore: readonly Hole[
     const from = split.rowIndex <= 6 ? 2 : 7;
     for (let index = from; index < from + 5; index += 1) choices.push({ hole: `${rowNames[index]}${split.column}`, gap: Math.abs(index - split.rowIndex) });
   }
-  const best = choices.filter((choice) => open(choice.hole)).sort((left, right) => left.gap - right.gap)[0];
+  const best = choices.filter((choice) => open(choice.hole)).sort((left, right) => Number(hidden.has(left.hole)) - Number(hidden.has(right.hole)) || left.gap - right.gap)[0];
   return best?.hole ?? null;
 }
 
@@ -304,9 +306,10 @@ export function turnSpot(circuit: Circuit, id: string): Spot {
   if (shape !== "flex") return { at: turnedRigid(part), problem: null };
   const free = freeOf(circuit, part.at);
   const now = turnOf(part, circuit.board);
-  const start = now === null ? 3 : now;
+  const toGap = /^(b|[f-j]\d)/.test(part.at[0] as Hole) ? 1 : 3;
+  const start = now === null ? 4 - toGap : now;
   for (let step = 1; step <= 4; step += 1) {
-    const turn = ((start + step) % 4) as Turn;
+    const turn = ((start + step * toGap) % 4) as Turn;
     if (turn === now) continue;
     const at = footprint(part.kind, circuit.board, part.at[0] as Hole, turn);
     if (at !== null && at.every(free)) return { at, problem: null };

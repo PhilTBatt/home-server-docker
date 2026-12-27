@@ -77,7 +77,25 @@ function seeded(seed: number): () => number {
   };
 }
 
-function paintPico(pen: CanvasRenderingContext2D, region: readonly [number, number, number, number], pinOneLow: boolean): void {
+function lettered(pen: CanvasRenderingContext2D, words: string, [x, y]: readonly [number, number], turned: boolean): void {
+  pen.save();
+  pen.translate(x, y);
+  if (turned) pen.rotate(Math.PI);
+  pen.fillText(words, 0, 0);
+  pen.restore();
+}
+
+function pinName(pen: CanvasRenderingContext2D, words: string, [x, y]: readonly [number, number], inward: number, gap: number, turned: boolean): void {
+  pen.save();
+  pen.translate(x, y);
+  pen.rotate(turned ? -Math.PI / 2 : Math.PI / 2);
+  const ahead = turned ? -inward : inward;
+  pen.textAlign = ahead > 0 ? "left" : "right";
+  pen.fillText(words, ahead * gap, 0);
+  pen.restore();
+}
+
+function paintPico(pen: CanvasRenderingContext2D, region: readonly [number, number, number, number], turned: boolean): void {
   const [left, top, width, height] = region;
   const scale = width / 51;
   const at = (forward: number, across: number): [number, number] => [left + (forward + 25.5) * scale, top + (across + 10.5) * scale];
@@ -89,38 +107,29 @@ function paintPico(pen: CanvasRenderingContext2D, region: readonly [number, numb
   picoPinNames.forEach((name, index) => {
     const first = index < 20;
     const forward = first ? 24.13 - 2.54 * index : -24.13 + 2.54 * (index - 20);
-    const across = (first === pinOneLow ? -1 : 1) * 8.89;
-    const [x, y] = at(forward, across);
-    pen.save();
-    pen.translate(x, y);
-    pen.rotate(Math.PI / 2);
-    pen.textAlign = across < 0 ? "left" : "right";
-    pen.fillText(name, across < 0 ? 1.05 * scale : -1.05 * scale, 0);
-    pen.restore();
+    const across = (first ? -1 : 1) * 8.89;
+    pinName(pen, name, at(forward, across), first ? 1 : -1, 1.05 * scale, turned);
     if (index === 0 || index === 19 || index === 20 || index === 39) {
       pen.font = `600 ${Math.round(0.8 * scale)}px system-ui, sans-serif`;
       pen.textAlign = "center";
-      const [nx, ny] = at(forward + (index === 0 || index === 39 ? -1.3 : 1.3), across * 1.12);
-      pen.fillText(String(index + 1), nx, ny);
+      lettered(pen, String(index + 1), at(forward + (index === 0 || index === 39 ? -1.3 : 1.3), across * 1.12), turned);
       pen.font = `600 ${Math.round(0.95 * scale)}px system-ui, sans-serif`;
     }
   });
   pen.lineWidth = Math.max(1, 0.14 * scale);
   pen.beginPath();
-  const [cx, cy] = at(24.13, (pinOneLow ? -1 : 1) * 6.4);
+  const [cx, cy] = at(24.13, -6.4);
   pen.arc(cx, cy, 0.45 * scale, 0, Math.PI * 2);
   pen.fill();
   pen.font = `700 ${Math.round(1.1 * scale)}px system-ui, sans-serif`;
   pen.textAlign = "center";
-  const [kx, ky] = at(12.5, (pinOneLow ? 1 : -1) * 1.1);
-  pen.fillText("BOOTSEL", kx, ky);
+  lettered(pen, "BOOTSEL", at(12.5, -4.55), turned);
   pen.font = `800 ${Math.round(1.9 * scale)}px system-ui, sans-serif`;
-  const [px, py] = at(-17.5, 0);
-  pen.fillText("PICO", px, py);
+  lettered(pen, "PICO", at(-17.5, 0), turned);
   pen.restore();
 }
 
-function paintImu(pen: CanvasRenderingContext2D, region: readonly [number, number, number, number], pinsLow: boolean): void {
+function paintImu(pen: CanvasRenderingContext2D, region: readonly [number, number, number, number], turned: boolean): void {
   const [left, top, width] = region;
   const scale = width / 21;
   const at = (forward: number, across: number): [number, number] => [left + (forward + 10.5) * scale, top + (across + 7.8) * scale];
@@ -128,23 +137,12 @@ function paintImu(pen: CanvasRenderingContext2D, region: readonly [number, numbe
   pen.fillStyle = "#eef2fb";
   pen.textBaseline = "middle";
   pen.font = `600 ${Math.round(0.95 * scale)}px system-ui, sans-serif`;
-  const side = pinsLow ? -1 : 1;
-  imuPinNames.forEach((name, index) => {
-    const [x, y] = at(-8.89 + 2.54 * index, side * 6.2);
-    pen.save();
-    pen.translate(x, y);
-    pen.rotate(Math.PI / 2);
-    pen.textAlign = side < 0 ? "left" : "right";
-    pen.fillText(name, side < 0 ? 1.0 * scale : -1.0 * scale, 0);
-    pen.restore();
-  });
+  imuPinNames.forEach((name, index) => pinName(pen, name, at(-8.89 + 2.54 * index, 6.2), -1, scale, turned));
   pen.textAlign = "center";
   pen.font = `700 ${Math.round(1.2 * scale)}px system-ui, sans-serif`;
-  const [gx, gy] = at(0.5, -side * 5.2);
-  pen.fillText("GY-521", gx, gy);
+  lettered(pen, "GY-521", at(0.5, -5.2), turned);
   pen.font = `600 ${Math.round(0.9 * scale)}px system-ui, sans-serif`;
-  const [mx, my] = at(0.5, -side * 3.4);
-  pen.fillText("MPU-6050", mx, my);
+  lettered(pen, "MPU-6050", at(0.5, -3.4), turned);
   pen.restore();
 }
 

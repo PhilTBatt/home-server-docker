@@ -27,7 +27,7 @@ export type Hit =
   | { what: "hole"; hole: Hole }
   | { what: "nothing" };
 
-export const rowNames: readonly string[] = ["tp", "tn", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "bp", "bn"];
+export const rowNames: readonly string[] = ["bn", "bp", "j", "i", "h", "g", "f", "e", "d", "c", "b", "a", "tn", "tp"];
 const rowHeights: readonly number[] = [0, 1, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 16, 17];
 const holePattern = /^(tp|tn|bp|bn|[a-j])([1-9][0-9]?)$/;
 export const noCover: Cover = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -134,6 +134,19 @@ function clamp(value: number, least: number, most: number): number {
 
 export const breakouts: readonly Part["kind"][] = ["imu", "sht", "lux", "pir", "bme", "veml", "oled", "dial"];
 
+export const pinsOnTop: readonly Part["kind"][] = ["bme", "oled", "dial"];
+
+export function liesBelow(part: Part): boolean {
+  const turned = holeAt(part.at[0] as Hole).x > holeAt(part.at[part.at.length - 1] as Hole).x;
+  return turned !== pinsOnTop.includes(part.kind);
+}
+
+function breakoutSize(part: Part): Size {
+  if (part.kind === "oled") return { width: 120, height: 98 };
+  if (part.kind === "dial") return { width: 82, height: 82 };
+  return { width: (part.at.length - 1) * pitch + 22, height: part.kind === "imu" ? 74 : 54 };
+}
+
 export const kitBodies: Readonly<Record<string, Size>> = { joystick: { width: 70, height: 64 }, keypad: { width: 84, height: 86 }, lcd: { width: 176, height: 68 }, servo: { width: 76, height: 60 }, sonar: { width: 92, height: 44 } };
 
 export function bodyOf(part: Part, spot?: Point): Body {
@@ -158,16 +171,9 @@ export function bodyOf(part: Part, spot?: Point): Body {
   if (kind === "pot") return { shape: "box", x: middle.x - 27, y: middle.y - 17, width: 54, height: 34 };
   if (kind === "npn") return { shape: "box", x: middle.x - 23, y: middle.y - 14, width: 46, height: 23 };
   if (kind === "nmos") return { shape: "box", x: middle.x - 28, y: middle.y - 12, width: 56, height: 21 };
-  if (kind === "imu") {
-    const left = Math.min(first.x, last.x);
-    return { shape: "box", x: left - 11, y: first.y - 64, width: 7 * pitch + 22, height: 74 };
-  }
-  if (kind === "oled") return { shape: "box", x: middle.x - 60, y: first.y - 88, width: 120, height: 98 };
-  if (kind === "dial") return { shape: "box", x: middle.x - 41, y: first.y - 72, width: 82, height: 82 };
-  if (kind === "bme" || kind === "veml") return { shape: "box", x: Math.min(first.x, last.x) - 11, y: first.y - 44, width: (points.length - 1) * pitch + 22, height: 54 };
-  if (kind === "sht" || kind === "lux" || kind === "pir") {
-    const left = Math.min(first.x, last.x);
-    return { shape: "box", x: left - 11, y: first.y - 44, width: (points.length - 1) * pitch + 22, height: 54 };
+  if (breakouts.includes(kind)) {
+    const { width, height } = breakoutSize(part);
+    return { shape: "box", x: middle.x - width / 2, y: liesBelow(part) ? first.y - 10 : first.y + 10 - height, width, height };
   }
   if (kind === "pico") {
     const xs = points.map((point) => point.x);
@@ -334,6 +340,15 @@ export function coveredHoles(circuit: Circuit): Hole[] {
   });
 }
 
+export function underPico(circuit: Circuit): Set<Hole> {
+  const hidden = new Set<Hole>();
+  for (const part of circuit.parts) {
+    if (part.kind !== "pico") continue;
+    for (const column of new Set(part.at.map((hole) => splitHole(hole)?.column ?? 0))) for (const row of ["d", "e", "f", "g"]) hidden.add(`${row}${column}`);
+  }
+  return hidden;
+}
+
 export function fitBox(circuit: Circuit): Box {
   let box = grown(boardBox(circuit.board), 6);
   const spots = offBoardSpots(circuit);
@@ -493,11 +508,18 @@ function stripRank(strip: string): number {
 export function stripName(hole: Hole): string {
   const split = splitHole(hole);
   if (split === null) return hole;
-  if (split.row === "tp") return "the top + rail";
-  if (split.row === "tn") return "the top − rail";
-  if (split.row === "bp") return "the bottom + rail";
-  if (split.row === "bn") return "the bottom − rail";
-  return `column ${split.column} (${split.rowIndex <= 6 ? "a–e" : "f–j"})`;
+  if (split.row === "tp") return "the bottom + rail";
+  if (split.row === "tn") return "the bottom − rail";
+  if (split.row === "bp") return "the top + rail";
+  if (split.row === "bn") return "the top − rail";
+  return `column ${split.column} (${split.row <= "e" ? "a–e" : "f–j"})`;
+}
+
+export function stripPath(strip: string, board: Board): string {
+  if (/^[tb][pn]$/.test(strip)) return `M${pitch} ${holePoint(`${strip}1`).y}H${columnsOf(board) * pitch}`;
+  const column = strip.slice(0, -1);
+  const [from, to] = (strip.endsWith("t") ? ["e", "a"] : ["j", "f"]).map((row) => holePoint(`${row}${column}`)) as [Point, Point];
+  return `M${from.x} ${from.y}V${to.y}`;
 }
 
 export function leastScale(board: Board, size: Size): number {
@@ -618,7 +640,7 @@ export const holeKeys: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp"
 
 export function keyStep(hole: Hole, key: string, board: Board): Hole {
   const split = splitHole(hole);
-  if (split === null) return holeNamed(2, 1, board) ?? hole;
+  if (split === null) return "a1";
   const columns = columnsOf(board);
   let row = split.rowIndex;
   let column = Math.min(columns, Math.max(1, split.column));

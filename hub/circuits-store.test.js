@@ -61,11 +61,11 @@ test("a part picks a turn that fits, is free and joins two different strips; a b
 test("two taps make a wire in the next colour; a taken hole gives the nearest free one on the same strip; same-strip and full rows are refused in words", () => {
   let state = placed(store.initialState(), "resistor", "c8");
   state = store.tapHole(state, "c8");
-  assert.deepEqual([state.wireFrom, state.selected, store.hintOf(state)], ["b8", null, "Tap the hole for the wire's other end (from b8)"]);
+  assert.deepEqual([state.wireFrom, state.selected, store.hintOf(state)], ["d8", null, "Tap the hole for the wire's other end (from d8)"]);
   assert.equal(store.tapHole(state, "c8").wireFrom, null, "tapping the start again cancels");
   assert.equal(store.tapHole(state, "e8").say, store.alreadyJoined);
   state = store.tapHole(state, "tp2");
-  assert.deepEqual(state.circuit.wires, [{ id: "w1", from: "b8", to: "tp2", colour: "red" }]);
+  assert.deepEqual(state.circuit.wires, [{ id: "w1", from: "d8", to: "tp2", colour: "red" }]);
   state = store.tapHole(store.tapHole(state, "c12"), "tn9");
   state = store.tapHole(store.tapHole(state, "f1"), "f2");
   state = store.tapHole(store.tapHole(state, "g1"), "g2");
@@ -75,7 +75,20 @@ test("two taps make a wire in the next colour; a taken hole gives the nearest fr
   full = store.tapHole(store.tapHole(full, "e30"), "j1");
   assert.equal(store.tapHole(full, "a30").say, "Column 30 (a–e) is full", "a strip is named by its column and half, never as a row");
   assert.equal(store.tapHole(store.tapHole(full, "j2"), "c30").say, "Column 30 (a–e) is full");
-  assert.equal(store.fullWords("tn4"), "The top − rail is full");
+  assert.equal(store.fullWords("tn4"), "The bottom − rail is full");
+});
+
+test("tapping a Pico's pin starts the wire beside the Pico, never in a hole its own board covers", () => {
+  const state = placed(store.initialState(), "pico", "c1");
+  assert.equal(state.circuit.parts[0].at[0], "c1");
+  for (const [pin, first, second] of [["c20", "b20", "a20"], ["c1", "b1", "a1"], ["h20", "i20", "j20"], ["h5", "i5", "j5"]]) {
+    const one = store.tapHole(store.tapHole(state, pin), "a30");
+    assert.equal(one.circuit.wires[0].from, first, pin);
+    const two = store.tapHole(store.tapHole(one, pin), "b30");
+    assert.equal(two.circuit.wires[1].from, second, `${pin} again`);
+    assert.equal(store.tapHole(state, `${pin === "c20" || pin === "c1" ? "d" : "g"}${pin.slice(1)}`).wireFrom, first, "a covered hole gives the open one joined to it");
+  }
+  assert.equal(store.tapHole(placed(store.initialState(), "resistor", "c20"), "c20").wireFrom, "d20", "with no Pico there, that hole is open");
 });
 
 test("tapping selects parts and wires, toggles, and tapping nothing lets go", () => {
@@ -85,7 +98,7 @@ test("tapping selects parts and wires, toggles, and tapping nothing lets go", ()
   state = store.tap(state, { what: "part", id: "led1" });
   assert.deepEqual([state.selected, state.brief], [{ what: "part", id: "led1" }, false]);
   assert.equal(store.tap(state, { what: "part", id: "led1" }).selected, null);
-  assert.equal(store.tap(state, { what: "leg", part: "led1", leg: 0, hole: "c8" }).wireFrom, "b8");
+  assert.equal(store.tap(state, { what: "leg", part: "led1", leg: 0, hole: "c8" }).wireFrom, "d8");
 });
 
 test("fields, turn, swap and bin each make one step; a slider drag merges into one; bad values are refused with the range in words", () => {
@@ -256,7 +269,7 @@ test("every starter is a valid circuit, electrically sensible, with a name the h
     const battery = circuit.parts.find((/** @type {any} */ part) => part.kind === "battery");
     if (battery) {
       batteries += 1;
-      assert.deepEqual([node(battery.at[0]), node(battery.at[1])], ["tp", "tn"], `${starter.name}: the battery sits on the top rails`);
+      assert.deepEqual([node(battery.at[0]), node(battery.at[1])], ["tp", "tn"], `${starter.name}: the battery sits on the bottom rails`);
       assert.notEqual(find(node(battery.at[0])), find(node(battery.at[1])), `${starter.name}: plus and minus aren't shorted, even with every button pressed`);
     } else {
       assert.ok(circuit.parts.some((/** @type {any} */ part) => part.kind === "pico"), `${starter.name}: a starter without a battery is powered by a Pico`);

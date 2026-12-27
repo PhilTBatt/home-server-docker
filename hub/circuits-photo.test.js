@@ -64,7 +64,7 @@ test("the words Phil sees are built here from fixed templates, each saying how s
     { words: "I can't find bat1 on the board (sure)", tone: "bad" },
     { words: "I can't see row j", tone: "blind" },
     { words: "I can't see column 17", tone: "blind" },
-    { words: "I can't see the top plus rail", tone: "blind" },
+    { words: "I can't see the bottom plus rail", tone: "blind" },
   ]);
 });
 

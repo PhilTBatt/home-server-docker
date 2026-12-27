@@ -344,7 +344,7 @@ test("nothing live is held or poked: the relay's signal wire, the light's cut le
   assert.match(check("kit-power-board").works, /take the battery off its clip and lift the power board out/);
   assert.ok(check("kit-lcd").wiring.some((/** @type {string} */ line) => line.startsWith("A through a 220 ohm resistor to VBUS (pin 40).")));
   assert.match(check("kit-temperature").read.join(" "), /With the flat face towards you and the legs pointing down, from the left: supply, output, ground\./);
-  assert.match(kit.clearFirst, /on these checks' boards 5 V is the top one and 3\.3 V the bottom one, but some starters differ\.$/);
+  assert.match(kit.clearFirst, /on these checks' boards 5 V is the bottom one and 3\.3 V the top one, but some starters differ\.$/);
 });
 
 test("a part is checked on the pin its gadget uses: the buzz disc on the pad's, the light on the room box's", () => {

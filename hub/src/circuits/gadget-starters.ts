@@ -195,12 +195,12 @@ export const gadgetStarters: readonly GadgetStarter[] = [
     name: "Light meter",
     about: "A VEML7700 on GP4 and GP5 prints the light in lux once a second, with the maker's correction for bright light worked in.",
     circuit: made(
-      [{ id: "veml1", kind: "veml", at: ["a30", "a31", "a32", "a33", "a34"], set: 0.5 }],
+      [{ id: "veml1", kind: "veml", at: ["a34", "a33", "a32", "a31", "a30"], set: 0.5 }],
       [
-        { id: "w3", from: "e30", to: "bp30", colour: "red" },
+        { id: "w3", from: "e34", to: "bp34", colour: "red" },
         { id: "w4", from: "e32", to: "bn32", colour: "black" },
-        { id: "w5", from: "b7", to: "b33", colour: "yellow" },
-        { id: "w6", from: "b6", to: "b34", colour: "blue" },
+        { id: "w5", from: "b7", to: "b31", colour: "yellow" },
+        { id: "w6", from: "b6", to: "b30", colour: "blue" },
       ],
       lightCode,
     ),

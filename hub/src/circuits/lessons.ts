@@ -1689,8 +1689,8 @@ export const lessons: readonly Lesson[] = [
     steps: [
       {
         id: "close",
-        say: "A circuit is a loop: out of the battery's plus, through things, back to its minus. This one stops at the LED. Press play: nothing. Now wire column 12, the LED's right leg, to the top minus rail and watch closely.",
-        hint: "Any hole from a to e in column 12: those five are joined underneath, which lesson 3 shows. Then to any hole on the top minus rail.",
+        say: "A circuit is a loop: out of the battery's plus, through things, back to its minus. This one stops at the LED. Press play: nothing. Now wire column 12, the LED's right leg, to the bottom minus rail and watch closely.",
+        hint: "Any hole from a to e in column 12: those five are joined underneath, which lesson 3 shows. Then to any hole on the bottom minus rail.",
         points: { hole: "a12" },
         done: (seen) => reading(seen, "led1")?.state === "burnt",
       },
@@ -1796,15 +1796,15 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "gap",
-        say: "The green LED is in row d; its resistor and ground wire are in row j. Same columns, but the centre gap cuts every column in two: a to e is one strip, f to j another. Move the LED down to rows f to j, then run it. It stays dark until the next step.",
+        say: "The green LED is in row d; its resistor and ground wire are in row j. Same columns, but the centre gap cuts every column in two: a to e is one strip, f to j another. Move the LED up to rows f to j, then run it. It stays dark until the next step.",
         hint: "Move the LED so it sits from g20 to g24.",
         points: { part: "led2" },
         done: (seen) => live(seen) && isLit(seen, "led1") && (part(seen, "led2")?.at ?? []).every((hole) => /^[f-j]/.test(hole)),
       },
       {
         id: "rails",
-        say: "The green LED is fed from the bottom rails, and those are joined to nothing. A rail is one conductor along the whole board, but the top pair and the bottom pair are strangers. Join plus to plus and minus to minus.",
-        hint: "Two wires: any top plus hole to any bottom plus hole, and the same for minus.",
+        say: "The green LED is fed from the top rails, and those are joined to nothing. A rail is one conductor along the whole board, but the top pair and the bottom pair are strangers. Join plus to plus and minus to minus.",
+        hint: "Two wires: any bottom plus hole to any top plus hole, and the same for minus.",
         points: { part: "led2" },
         done: (seen) => isLit(seen, "led1") && isLit(seen, "led2") && clean(seen),
       },
@@ -1881,7 +1881,7 @@ export const lessons: readonly Lesson[] = [
         ["j5", "j26", "red"],
         ["j30", "j18", "black"],
         ["a20", "a22", "yellow"],
-        ["g24", "g18", "black"],
+        ["g24", "i18", "black"],
       ],
       countCode,
     ),
@@ -2132,7 +2132,7 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "own-supply",
-        say: "For full brightness the strip needs its own supply, on the top rails: move the strip's 5 V lead to the plus rail. Data is a voltage, so both ends must agree where 0 V is; that is why the grounds are joined. LEVEL back to 255, and size the supply for 1.8 A.",
+        say: "For full brightness the strip needs its own supply, on the bottom rails: move the strip's 5 V lead to the plus rail. Data is a voltage, so both ends must agree where 0 V is; that is why the grounds are joined. LEVEL back to 255, and size the supply for 1.8 A.",
         hint: "Move the strip's first lead to tp29. Tap the supply and choose 2 A. Studio only: on a bench, 1.8 A never goes through a breadboard.",
         points: { part: "px1" },
         done: (seen) => coding(seen) && clean(seen) && part(seen, "px1")?.count === 30 && allPixels(seen, "px1", (pixel) => total(pixel) >= 700) && ampsOf(seen, "usb1") >= 1.5,
@@ -2173,7 +2173,7 @@ export const lessons: readonly Lesson[] = [
       {
         id: "ground",
         say: "Four keys, each from a pin to ground, each pin pulled up inside the chip. Run it and press them in turn. Three report and one says nothing: key 4 has no way to ground. Give it one, then press it.",
-        hint: "A wire from a37 to the top minus rail.",
+        hint: "A wire from a37 to the bottom minus rail.",
         points: { part: "btn4" },
         done: (seen) => coding(seen) && inOrder(linesOf(seen), ["key 4 down", "key 4 up"]),
       },
@@ -2276,11 +2276,11 @@ export const lessons: readonly Lesson[] = [
     board: "half",
     start: circuit(
       "half",
-      [pico(), { id: "imu1", kind: "imu", at: ["b22", "b23", "b24", "b25", "b26", "b27", "b28", "b29"] }, button("btn1", 21)],
+      [pico(), { id: "imu1", kind: "imu", at: ["j22", "j23", "j24", "j25", "j26", "j27", "j28", "j29"] }, button("btn1", 21)],
       [
-        ["a22", "j5", "red"],
-        ["a23", "a18", "black"],
-        ["a24", "a7", "yellow"],
+        ["i22", "j5", "red"],
+        ["i23", "j18", "black"],
+        ["i24", "a7", "yellow"],
         ["j21", "j20", "green"],
       ],
       gloveCode,
@@ -2289,8 +2289,8 @@ export const lessons: readonly Lesson[] = [
       {
         id: "wake",
         say: "I2C is two wires, clock and data, each pulled up as in lesson 4; chips only ever pull them low. Data is missing: wire SDA, column 25, to GP4 in column 6. The chip powers up asleep and reads zeros: write 0 to register 0x6B. Flat, it reads about 0, 0, 1 g.",
-        hint: "A wire from a25 to a6. Then, before the loop: bus.writeto_mem(ADDR, 0x6B, b\"\\x00\")",
-        points: { hole: "a25" },
+        hint: "A wire from i25 to a6. Then, before the loop: bus.writeto_mem(ADDR, 0x6B, b\"\\x00\")",
+        points: { hole: "i25" },
         done: (seen) =>
           coding(seen) &&
           linesOf(seen).some((line) => {
@@ -2367,9 +2367,9 @@ export const lessons: readonly Lesson[] = [
     steps: [
       {
         id: "bus",
-        say: "Two of these sensors share I2C: SCL, the clock, and SDA, the data. Yellow SCL is in. Run the code: it calls every address and nobody answers. Then wire SDA, from GP4 in column 6 to the SHT40's SDA in column 34, and run it again.",
-        hint: "A wire from b6 to b34. The light sensor's SDA already follows on from column 34.",
-        points: { hole: "b34" },
+        say: "Two of these sensors share I2C: SCL, the clock, and SDA, the data. Yellow SCL is in. Run the code: it calls every address and nobody answers. Then wire SDA, from GP4 in column 6 to the SHT40's SDA in column 30, and run it again.",
+        hint: "A wire from b6 to b30. The light sensor's SDA already follows on from column 30.",
+        points: { hole: "b30" },
         done: (seen) => found(seen, "['0x23', '0x44']"),
       },
       {
@@ -2425,7 +2425,7 @@ export const lessons: readonly Lesson[] = [
       {
         id: "ground",
         say: "The SHT40 has 3.3 V, clock and data, and no way back: its GND goes nowhere, so no current flows and it stays asleep. Run the code: the scan finds nobody. Then wire a Pico GND, column 3, to the sensor's GND in column 32, and run it again.",
-        hint: "A wire from d3 to d32. 0x44 is the SHT40's address.",
+        hint: "A wire from b3 to d32. 0x44 is the SHT40's address.",
         points: { hole: "d32" },
         done: (seen) => found(seen, "['0x44']"),
       },

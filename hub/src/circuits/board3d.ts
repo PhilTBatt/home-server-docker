@@ -1,5 +1,5 @@
 import { canDraw3d } from "./can-3d.js";
-import { resistorBands } from "./geometry.js";
+import { pinsOnTop, resistorBands } from "./geometry.js";
 import { catalogue, columnsOf, holeAt, holesOf, picoPins, type Board, type Circuit, type Hole, type Part } from "./model.js";
 
 export { canDraw3d };
@@ -542,7 +542,6 @@ function pico(make: Maker, part: Part): void {
   const under = boardTop + 2.6;
   const deck = under + 1;
   const spot = (forward: number, across: number, y: number): Vec => plus(plus(high(centre, y), times(along, forward)), times(side, across));
-  const pinSide = dot(minus(spots[0] as Vec, centre), sideOf(along)) < 0 ? -1 : 1;
   make.add(part.id, "body", "box", high(centre, under + 0.5), [51, 1, 21], "#1e7a3c", "gloss", { turn });
   for (const row of [spots.slice(0, 20), spots.slice(20)]) make.add(part.id, "header", "box", high(mean(row), boardTop + 0.1 + 1.25), [50.8, 2.5, 2.5], ink, "matte", { turn });
   pins(make, part, spots, deck);
@@ -550,22 +549,22 @@ function pico(make: Maker, part: Part): void {
   make.add(part.id, "mouth", "box", spot(25.5 + 1.31, 0, deck + 1.35), [0.06, 1.5, 6.2], "#0b0d10", "matte", { turn });
   make.add(part.id, "chip", "box", spot(-3.5, 0, deck + 0.45), [7, 0.9, 7], "#141416", "gloss", { turn });
   make.add(part.id, "dot", "cylinder", spot(-0.9, -2.6, deck + 0.92), [0.7, 0.04, 0.7], "#5a5d63", "matte");
-  make.add(part.id, "flash", "box", spot(7.5, 2.2, deck + 0.35), [4, 0.7, 3], "#141416", "gloss", { turn });
+  make.add(part.id, "flash", "box", spot(7.5, -2.2, deck + 0.35), [4, 0.7, 3], "#141416", "gloss", { turn });
   make.add(part.id, "key", "box", spot(12.5, -1.9, deck + 0.6), [4.4, 1.2, 3.4], "#d9d6cc", "gloss", { turn });
   make.add(part.id, "key", "cylinder", spot(12.5, -1.9, deck + 1.35), [1.8, 0.3, 1.8], "#f4f2ea", "gloss");
   make.add(part.id, "lamp", "box", spot(20.3, -6.2, deck + 0.3), [1.4, 0.6, 0.9], "#35b04c", "gloss", { turn });
-  make.add(part.id, "crystal", "box", spot(-11.5, 2.3, deck + 0.4), [3.2, 0.8, 2.5], "#c9ced6", "metal", { turn });
-  for (const [forward, across] of [[2.5, -3], [3.8, 3], [-9.5, -3.1], [-13.5, -1], [15.5, 3], [17.2, 3]] as const) make.add(part.id, "bit", "box", spot(forward, across, deck + 0.25), [1, 0.5, 0.6], "#b08a5a", "matte", { turn });
+  make.add(part.id, "crystal", "box", spot(-11.5, -2.3, deck + 0.4), [3.2, 0.8, 2.5], "#c9ced6", "metal", { turn });
+  for (const [forward, across] of [[2.5, -3], [3.8, 3], [-9.5, 3.1], [-13.5, 1], [15.5, 3], [17.2, 3]] as const) make.add(part.id, "bit", "box", spot(forward, across, deck + 0.25), [1, 0.5, 0.6], "#b08a5a", "matte", { turn });
   for (const across of [-2.54, 0, 2.54]) make.add(part.id, "pad", "cylinder", spot(-24.2, across, deck + 0.08), [1.5, 0.16, 1.5], gold, "metal");
   const print = deck + 0.04;
   const right = sideOf(along);
   const corner = (forward: number, across: number): Vec => plus(plus(high(centre, print), times(along, forward)), times(right, across));
-  make.add(part.id, "print", "decal", high(centre, print), [51, 0, 21], "#ffffff", "matte", { text: pinSide < 0 ? "pico-a" : "pico-b", spots: [corner(-25.5, -10.5), corner(25.5, -10.5), corner(-25.5, 10.5)] });
+  make.add(part.id, "print", "decal", high(centre, print), [51, 0, 21], "#ffffff", "matte", { text: along[0] < 0 ? "pico-a" : "pico-b", spots: [corner(-25.5, -10.5), corner(25.5, -10.5), corner(-25.5, 10.5)] });
 }
 
 function imu(make: Maker, part: Part): void {
   const row = rowOf(make, part);
-  const inward: Vec = [0, 0, row.centre[2] < 0 ? 1 : -1];
+  const inward = times(row.side, -1);
   const turn = yaw(row.along);
   const under = boardTop + 2.6;
   const deck = under + 1.2;
@@ -583,12 +582,12 @@ function imu(make: Maker, part: Part): void {
   const print = deck + 0.04;
   const right = sideOf(row.along);
   const corner = (forward: number, across: number): Vec => plus(plus(high(middle, print), times(row.along, forward)), times(right, across));
-  make.add(part.id, "print", "decal", high(middle, print), [21, 0, 15.6], "#ffffff", "matte", { text: dot(minus(row.centre, middle), right) < 0 ? "imu-a" : "imu-b", spots: [corner(-10.5, -7.8), corner(10.5, -7.8), corner(-10.5, 7.8)] });
+  make.add(part.id, "print", "decal", high(middle, print), [21, 0, 15.6], "#ffffff", "matte", { text: row.along[0] < 0 ? "imu-a" : "imu-b", spots: [corner(-10.5, -7.8), corner(10.5, -7.8), corner(-10.5, 7.8)] });
 }
 
 function breakout(make: Maker, part: Part): void {
   const row = rowOf(make, part);
-  const inward: Vec = [0, 0, row.centre[2] < 0 ? 1 : -1];
+  const inward = times(row.side, pinsOnTop.includes(part.kind) ? 1 : -1);
   const turn = yaw(row.along);
   const under = boardTop + 2.6;
   const deck = under + 1.2;
@@ -879,14 +878,14 @@ function boardSolids(make: Maker): void {
   const z = (row: number): number => (row - 8.5) * pitchMm;
   const long = (columns - 1) * pitchMm + 3;
   make.add(null, "channel", "flat", [0, boardTop, 0], [width, 0, 2.8], "#bdb6a4", "matte");
-  for (const [row, colour] of [[-0.62, "#d9382e"], [1.62, "#2f6fe0"], [15.38, "#d9382e"], [17.62, "#2f6fe0"]] as const) make.add(null, "rail", "flat", [0, boardTop, z(row)], [long, 0, 0.38], colour, "matte");
+  for (const [row, colour] of [[-0.62, "#2f6fe0"], [1.62, "#d9382e"], [15.38, "#2f6fe0"], [17.62, "#d9382e"]] as const) make.add(null, "rail", "flat", [0, boardTop, z(row)], [long, 0, 0.38], colour, "matte");
   make.add(null, "holes", "holes", [0, boardTop, 0], [1.16, 0, 1.16], "#16171a", "matte", { spots: holesOf(board).map((hole) => holeSpot(board, hole)) });
   const x = (column: number): number => (column - (columns + 1) / 2) * pitchMm;
   for (let column = 1; column <= columns; column += 1) {
     if (column !== 1 && column % 5 !== 0) continue;
     for (const row of [2.05, 14.95]) make.add(null, "mark", "flat", [x(column), boardTop, z(row)], [2.2, 0, 1.5], "#7d776a", "matte", { text: String(column) });
   }
-  "abcdefghij".split("").forEach((letter, index) => {
+  "jihgfedcba".split("").forEach((letter, index) => {
     const row = index < 5 ? 3 + index : 5 + index;
     for (const column of [-0.05, columns + 1.05]) make.add(null, "mark", "flat", [x(column), boardTop, z(row)], [1.5, 0, 1.5], "#7d776a", "matte", { text: letter });
   });

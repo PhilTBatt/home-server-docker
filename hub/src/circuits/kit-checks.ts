@@ -10,7 +10,7 @@ export const runWords = "Run on my Pico, on the Code tab, sends this to your boa
 export const whichPico = "The studio simulates the original Pico, and yours has Wi-Fi and may be a Pico 2 W: something can pass in Play and still differ on the real board.";
 export const notHere = "The studio can't simulate this one, so its board shows only the Pico. Go by the words.";
 export const onBoard = "Wired up on the studio's board too, so you can try it with Play first.";
-export const clearFirst = "First unplug the Pico's USB lead and take off every wire from the last check, the rails too. Keep 5 V (VBUS) and 3.3 V on rails of their own: on these checks' boards 5 V is the top one and 3.3 V the bottom one, but some starters differ.";
+export const clearFirst = "First unplug the Pico's USB lead and take off every wire from the last check, the rails too. Keep 5 V (VBUS) and 3.3 V on rails of their own: on these checks' boards 5 V is the bottom one and 3.3 V the top one, but some starters differ.";
 
 const picoAt = footprint("pico", "full", "c1", 0) as Hole[];
 
@@ -40,7 +40,7 @@ function fromStarter(id: string, code: string): Circuit {
   return { ...found.circuit, code };
 }
 
-const fiveOnTop = (circuit: Circuit): Circuit => ({ ...circuit, wires: circuit.wires.map((wire) => ({ ...wire, from: wire.from.replace(/^bp/, "tp"), to: wire.to.replace(/^bp/, "tp") })) });
+const fiveOnTp = (circuit: Circuit): Circuit => ({ ...circuit, wires: circuit.wires.map((wire) => ({ ...wire, from: wire.from.replace(/^bp/, "tp"), to: wire.to.replace(/^bp/, "tp") })) });
 
 const on3v3: readonly Wired[] = [["j5", "bp5", "red"], ["j3", "bn3", "black"]];
 
@@ -262,7 +262,7 @@ const senses: readonly Written[] = [
     wiring: [`VCC to ${v3}.`, `GND to ${gnd}.`, `SDA to ${pin("GP4")}.`, `SCL to ${pin("GP5")}.`],
     works: "It says answers at 0x68, then x, y and z. Lying flat, z is about 1.0 and the others about 0. Tip it on its side and the 1.0 moves to another letter.",
     trouble: ["Nothing answers: check SDA and SCL aren't swapped. Its pins may arrive loose in the bag, and then it needs soldering first.", "Still nothing: some want 5 V, and then their SDA and SCL can be too much for the Pico. Unplug the Pico. Take SDA and SCL off it, take VCC's wire right off 3V3(OUT), and only then run VCC to VBUS. Plug in and measure those two pins against GND with a meter. Unplug, and join them again only if both read 3.4 V or less."],
-    circuit: withPico([{ id: "imu1", kind: "imu", at: ["a30", "a31", "a32", "a33", "a34", "a35", "a36", "a37"] }], [...on3v3, ["e30", "bp30", "red"], ["e31", "bn31", "black"], ["b7", "c32", "yellow"], ["b6", "b33", "blue"]], kitCode.tilt),
+    circuit: withPico([{ id: "imu1", kind: "imu", at: ["a37", "a36", "a35", "a34", "a33", "a32", "a31", "a30"] }], [...on3v3, ["e37", "bp37", "red"], ["e36", "bn36", "black"], ["b7", "c35", "yellow"], ["b6", "b34", "blue"]], kitCode.tilt),
   },
   {
     id: "kit-damp",
@@ -313,7 +313,7 @@ const lights: readonly Written[] = [
     wiring: [`VSS to ${gnd}.`, `VDD to ${v5}.`, `V0 through a 2.2 kilohm resistor to ${gnd}. Or use a potentiometer: its ends to VDD and VSS, its middle to V0.`, `RS to ${pin("GP10")}.`, `RW to ${gnd}.`, `E to ${pin("GP11")}.`, "D0, D1, D2 and D3 stay empty.", `D4 to ${pin("GP12")}.`, `D5 to ${pin("GP13")}.`, `D6 to ${pin("GP14")}.`, `D7 to ${pin("GP15")}.`, `A through a 220 ohm resistor to ${v5}. The studio's board is drawn without it: fit it all the same.`, `K to ${gnd}.`],
     works: "It says Circuit studio on the top line and counts on the bottom one.",
     trouble: ["Lit but blank, or a row of solid blocks: it's the contrast. Turn the potentiometer, or try another resistor on V0.", "Blocks on the top row only: the code isn't reaching it. Check RS, E and D4 to D7."],
-    circuit: fiveOnTop(fromStarter("lcd-screen", kitCode.lcd)),
+    circuit: fiveOnTp(fromStarter("lcd-screen", kitCode.lcd)),
   },
   {
     id: "kit-matrix",
@@ -440,7 +440,7 @@ const gadgets: readonly Written[] = [
     wiring: [`VCC (or +) to ${v3}.`, `GND (or -) to ${gnd}.`, `OUT to ${pin("GP15")}.`],
     works: "It says movement when you wave and still about two seconds after you stop.",
     trouble: ["It never says movement: give it half a minute after power, then wave closer."],
-    circuit: withPico([{ id: "pir1", kind: "pir", at: ["a30", "a31", "a32"], set: 0 }], [...on3v3, ["e30", "bp30", "red"], ["b20", "b31", "green"], ["e32", "bn32", "black"]], kitCode.smallMotion),
+    circuit: withPico([{ id: "pir1", kind: "pir", at: ["a32", "a31", "a30"], set: 0 }], [...on3v3, ["e32", "bp32", "red"], ["b20", "b31", "green"], ["e30", "bn30", "black"]], kitCode.smallMotion),
   },
   {
     id: "kit-switch-board",

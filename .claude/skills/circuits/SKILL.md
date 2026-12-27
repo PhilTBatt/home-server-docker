@@ -27,7 +27,7 @@ Call `get_circuit` before answering anything about the circuit, and again before
 - **Holes** are a row and a column: `c12`. A half board has columns 1 to 30, a full one 1 to 63.
 - **Strips.** In each column, `a` to `e` are joined, and `f` to `j` are joined. Call them the way the studio does: "column 12 (a-e)" and "column 12 (f-j)".
 - **The centre gap.** Nothing crosses between `e` and `f`. Buttons and the Pico straddle it, so each leg lands in its own strip.
-- **Rails.** `tp` and `tn` (top plus and minus) and `bp` and `bn` (bottom), plus a column: `tp7`. Each rail is one strip along the whole board. The four rails are separate: the top and bottom rails join only through a wire, and a rail is powered only if something connects it to a supply.
+- **Rails.** `tp` and `tn` (plus and minus, beside row `a`) and `bp` and `bn` (plus and minus, beside row `j`), plus a column: `tp7`. With column 1 on the left, as the studio draws it and as a real board is made, row `j` is at the top and row `a` at the bottom, so `tp` and `tn` are the bottom rails and `bp` and `bn` the top ones. Each rail is one strip along the whole board. The four rails are separate: the top and bottom rails join only through a wire, and a rail is powered only if something connects it to a supply.
 - **One thing per hole**: one leg or one wire end. To join something onto a leg, use a free hole in the same strip.
 - **Leg order is the order of `at`.** Get it wrong and the part goes in backwards. An LED is `a k`, with `a` the plus side. The full list is in `board.md`.
 - **Footprints:**
@@ -126,7 +126,7 @@ Answer from `get_circuit`'s numbers, never from a guess, and say which numbers y
   - a leg alone in its strip;
   - both legs in one strip (shorted out);
   - something trying to cross the gap;
-  - a rail nothing powers, or the top rail assumed joined to the bottom one;
+  - a rail nothing powers, or the rails beside row `a` assumed joined to the ones beside row `j`;
   - a button that's up (hub numbers);
   - a switch set the other way (`set` 0 joins `c` to `a`, 1 joins `c` to `b`);
   - a transistor with nothing driving its base, or its emitter not to ground;

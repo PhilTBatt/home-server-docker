@@ -204,6 +204,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25: In the Design studio, drag any part of a machine and the whole machine moves and still works. A size's box takes letters too, so you can type a sum like wall times 2.
 - 2026-12-25: Add to a project is in the Circuit studio's menu now, as it is in the other three. Put the circuit you have open in something you're making, or start a new project with it.
 - 2026-12-25: Putting patches in says which step it's on, what that step usually takes and about how long is left. A download that drops is tried again, and never called a failed test. Only you can run it.
+- 2026-12-25: The breadboard in the circuit studio is drawn the way round a real one is now: with 1 on the left, row j is at the top and row a at the bottom. It was a mirror image before. Your saved circuits still mean the same.
 
 ## Already told
 

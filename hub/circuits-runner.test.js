@@ -669,8 +669,8 @@ test("a pot feeds an ADC pin the voltage its wiper is at", () => {
   near(adc(), 3.3 * 0.2, 0.005, "most of the way");
   near(running.probe("10b"), 3.3 * 0.2, 0.005, "probe");
   assert.equal(runner.plainStrip(running.frame(), "10b"), "Column 10 (f–j) is at 0.66 V.");
-  assert.equal(runner.plainStrip(running.frame(), "tn"), "The top − rail is at 0 V.");
-  assert.equal(runner.plainStrip(running.frame(), "bp"), "Nothing is plugged into the bottom + rail.");
+  assert.equal(runner.plainStrip(running.frame(), "tn"), "The bottom − rail is at 0 V.");
+  assert.equal(runner.plainStrip(running.frame(), "bp"), "Nothing is plugged into the top + rail.");
   assert.equal(running.probe("bp"), 0);
 });
 
@@ -971,7 +971,7 @@ test("when the solver gives up the frame says so, zeroes the readings and recove
   assert.ok(Object.values(frame.strips).every((volts) => volts === 0));
   assert.deepEqual(runner.whyNot(circuit, frame), [sentence]);
   assert.deepEqual(runner.plainReading(circuit, frame, "r1"), { title: "Resistor r1", lines: [sentence] });
-  assert.equal(runner.plainStrip(frame, "tp"), `No reading for the top + rail: ${sentence}`);
+  assert.equal(runner.plainStrip(frame, "tp"), `No reading for the bottom + rail: ${sentence}`);
   assert.equal(running.probe("tp"), 0);
   assert.ok(live.readFrame(JSON.parse(JSON.stringify(runner.toLiveFrame("0123abcd", 1, true, null, frame)))));
   broken = false;

@@ -46,7 +46,7 @@ test("a pin's facts come from the Pico's own list: what it is, where to find it,
   const wire = (id: string) => room.wires.find((one) => one.id === id) as Circuit["wires"][number];
   assert.deepEqual(wireFacts(room, wire("w1"), "power"), [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]);
   assert.deepEqual(wireFacts(room, wire("w5"), "clock"), [["Pin 7", "GP5 in code"], ["Find it", "7th from the USB, a side"], ["Carries", "the clock"]]);
-  assert.deepEqual(wireFacts(room, wire("w3"), "air-power"), [["From", "e30, the temperature sensor"], ["To", "bp30, the plus rail"]]);
+  assert.deepEqual(wireFacts(room, wire("w3"), "air-power"), [["From", "e34, the temperature sensor"], ["To", "bp34, the plus rail"]]);
   for (const one of room.wires) assert.equal(wireFacts(room, one, "x").some(([name]) => name === "Not"), one.id === "w1", "only pin 36 warns of pin 40");
 });
 

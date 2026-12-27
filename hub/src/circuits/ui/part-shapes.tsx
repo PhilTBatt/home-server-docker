@@ -1,9 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { catalogue, picoPins, type Hole, type LedColour, type Part, type WireColour } from "../model.js";
-import { bodyOf, coveredHoles, holePoint, resistorBands, type Point } from "../geometry.js";
+import { bodyOf, coveredHoles, holePoint, liesBelow, resistorBands, type Point } from "../geometry.js";
 import type { KitShow } from "../kit-types.js";
 import { valueWords } from "../words.js";
-import { GadgetShape } from "./gadget-shapes.js";
+import { GadgetShape, PinNames } from "./gadget-shapes.js";
 import { KitShape, kitLeadStarts } from "./kit-shapes.js";
 
 export type Decoration = { glow?: number; burnt?: boolean; pressed?: boolean; spin?: number; note?: string; rgb?: readonly number[]; smoking?: boolean; sounding?: boolean; spinning?: number; warn?: boolean; screen?: string; kit?: KitShow };
@@ -376,12 +376,12 @@ function Pico({ part, decoration }: { part: Part; decoration: Decoration | null 
       <rect x={body.x + 3} y={body.y + 3} width={body.width - 6} height={body.height - 6} rx="2" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="1" />
       <rect x={usbX} y={middle - 17} width="20" height="34" rx="2" fill="#c6ccd3" stroke="#878f98" stroke-width="0.9" />
       <rect x={usbX + (usbLeft ? 2 : 12)} y={middle - 12} width="6" height="24" rx="1" fill="#9aa2ab" />
-      <rect x={start + along * 46 - 7} y={middle - 28} width="14" height="11" rx="1.5" fill="#f1f3f5" stroke="#9aa2ab" stroke-width="0.6" />
-      <circle cx={start + along * 46} cy={middle - 22.5} r="3.2" fill="#30343a" />
-      {lit > 0 ? <circle cx={start + along * 30} cy={middle + 22} r={8 + 14 * lit} fill="url(#cs-glow-green)" opacity={0.4 + 0.6 * lit} /> : null}
-      <rect x={start + along * 30 - 3} y={middle + 20} width="6" height="4" rx="0.8" fill={lit > 0 ? "#d9ffe0" : "#4f8f5c"} />
+      <rect x={start + along * 46 - 7} y={middle + along * 22.5 - 5.5} width="14" height="11" rx="1.5" fill="#f1f3f5" stroke="#9aa2ab" stroke-width="0.6" />
+      <circle cx={start + along * 46} cy={middle + along * 22.5} r="3.2" fill="#30343a" />
+      {lit > 0 ? <circle cx={start + along * 30} cy={middle + along * 22} r={8 + 14 * lit} fill="url(#cs-glow-green)" opacity={0.4 + 0.6 * lit} /> : null}
+      <rect x={start + along * 30 - 3} y={middle + along * 22 - 2} width="6" height="4" rx="0.8" fill={lit > 0 ? "#d9ffe0" : "#4f8f5c"} />
       <rect x={start + along * 150 - 19} y={middle - 19} width="38" height="38" rx="2" fill="#15171b" stroke="#000" stroke-width="0.8" />
-      <circle cx={start + along * 150 - 13} cy={middle + 13} r="1.6" fill="#3a3f47" />
+      <circle cx={start + along * 150 - 13} cy={middle + along * 13} r="1.6" fill="#3a3f47" />
       <rect x={start + along * 88 - 9} y={middle - 6} width="18" height="12" rx="1" fill="#15171b" />
       <rect x={start + along * 228 - 6} y={middle - 9} width="12" height="18" rx="1" fill="#b9c0c8" stroke="#7d858e" stroke-width="0.6" />
       <text class="cs-silk" x={start + along * 300} y={middle + 3} text-anchor="middle" font-size="9" fill="#e4f3e7" fill-opacity="0.9">
@@ -421,9 +421,11 @@ function Imu({ part }: { part: Part }) {
   const points = part.at.map(holePoint);
   const row = (points[0] as Point).y;
   const centre = body.x + body.width / 2;
+  const below = liesBelow(part);
+  const far = body.y + body.height;
   const under = [...new Set(coveredHoles({ v: 1, board: "full", parts: [part], wires: [], code: "" }).map((hole) => holePoint(hole).y))].sort((left, right) => left - right);
-  const edges = [body.y - 6, ...under, row - 13];
-  let gap = { from: body.y, to: body.y + 26 };
+  const edges = below ? [row + 13, ...under, far + 6] : [body.y - 6, ...under, row - 13];
+  let gap = below ? { from: far - 26, to: far } : { from: body.y, to: body.y + 26 };
   for (let index = 1; index < edges.length; index += 1) {
     const from = (edges[index - 1] as number) + 6;
     const to = (edges[index] as number) - 6;
@@ -437,18 +439,12 @@ function Imu({ part }: { part: Part }) {
       <circle cx={body.x + 5.5} cy={chipY + chip / 2} r="3.4" fill="#e9e2cf" stroke="#9fb7dd" stroke-width="1" />
       <circle cx={body.x + body.width - 5.5} cy={chipY + chip / 2} r="3.4" fill="#e9e2cf" stroke="#9fb7dd" stroke-width="1" />
       <rect x={centre - chip / 2} y={chipY} width={chip} height={chip} rx="1.2" fill="#14161a" stroke="#000" stroke-width="0.7" />
-      <circle cx={centre - chip / 2 + 3} cy={chipY + 3} r="1.1" fill="#444a53" />
+      <circle cx={below ? centre + chip / 2 - 3 : centre - chip / 2 + 3} cy={below ? chipY + chip - 3 : chipY + 3} r="1.1" fill="#444a53" />
       <rect x={body.x + 3} y={row - 6} width={body.width - 6} height="12" rx="1.5" fill="#17191d" />
       {points.map((point) => (
         <circle cx={point.x} cy={point.y} r="3.1" fill="#d8b24a" stroke="#8f7426" stroke-width="0.6" />
       ))}
-      <g class="cs-pin-label" font-size="4.2" fill="#eaf2ff">
-        {points.map((point, index) => (
-          <text transform={`translate(${point.x + 1.5} ${row - 6.1}) rotate(-90)`} text-anchor="start">
-            {imuNames[index]}
-          </text>
-        ))}
-      </g>
+      <PinNames points={points} names={imuNames} below={below} />
     </g>
   );
 }
@@ -466,6 +462,8 @@ function Breakout({ part }: { part: Part }) {
   const points = part.at.map(holePoint);
   const row = (points[0] as Point).y;
   const centre = body.x + body.width / 2;
+  const below = liesBelow(part);
+  const dome = below ? body.y + body.height - 17 : body.y + 17;
   const names = catalogue[part.kind].legs;
   const moving = part.kind === "pir" && part.set === 1;
   return (
@@ -473,13 +471,13 @@ function Breakout({ part }: { part: Part }) {
       <rect x={body.x} y={body.y} width={body.width} height={body.height} rx="3.5" fill={look.fill} stroke={look.edge} stroke-width="1" />
       {part.kind === "pir" ? (
         <g>
-          <circle cx={centre} cy={body.y + 17} r="13" fill={moving ? "#ffe2b0" : "#f3f1ea"} stroke={moving ? "#e08a1e" : "#b9b6aa"} stroke-width={moving ? 2 : 1} />
-          <circle cx={centre} cy={body.y + 17} r="6" fill="none" stroke="#b9b6aa" stroke-width="0.8" />
+          <circle cx={centre} cy={dome} r="13" fill={moving ? "#ffe2b0" : "#f3f1ea"} stroke={moving ? "#e08a1e" : "#b9b6aa"} stroke-width={moving ? 2 : 1} />
+          <circle cx={centre} cy={dome} r="6" fill="none" stroke="#b9b6aa" stroke-width="0.8" />
         </g>
       ) : (
         <g>
-          <rect x={centre - 7} y={body.y + 5} width="14" height="11" rx="1.2" fill={part.kind === "lux" ? "#e9e2cf" : "#f4f5f6"} stroke="#000" stroke-width="0.7" />
-          <text class="cs-pin-label" x={centre} y={body.y + 24} text-anchor="middle" font-size="5.6" fill="#eaf2ff">
+          <rect x={centre - 7} y={below ? body.y + body.height - 16 : body.y + 5} width="14" height="11" rx="1.2" fill={part.kind === "lux" ? "#e9e2cf" : "#f4f5f6"} stroke="#000" stroke-width="0.7" />
+          <text class="cs-pin-label" x={centre} y={below ? body.y + body.height - 18.4 : body.y + 24} text-anchor="middle" font-size="5.6" fill="#eaf2ff">
             {look.word}
           </text>
         </g>
@@ -488,13 +486,7 @@ function Breakout({ part }: { part: Part }) {
       {points.map((point) => (
         <circle cx={point.x} cy={point.y} r="3.1" fill="#d8b24a" stroke="#8f7426" stroke-width="0.6" />
       ))}
-      <g class="cs-pin-label" font-size="4.2" fill="#eaf2ff">
-        {points.map((point, index) => (
-          <text transform={`translate(${point.x + 1.5} ${row - 6.1}) rotate(-90)`} text-anchor="start">
-            {(names[index] ?? "").toUpperCase()}
-          </text>
-        ))}
-      </g>
+      <PinNames points={points} names={names} below={below} />
     </g>
   );
 }

@@ -747,7 +747,7 @@ function wireFrom(circuit, from) {
 }
 
 const partIn = { bme: "bme1", veml: "veml1", oled: "oled1", dial: "dial1" };
-const powerHole = { bme: "e30", veml: "e30", oled: "e31", dial: "e31" };
+const powerHole = { bme: "e30", veml: "e34", oled: "e31", dial: "e31" };
 const groundHole = { bme: "e31", veml: "e32", oled: "e30", dial: "e30" };
 
 test("each starter is wired right: no warning, no fault, and the part on the bus at its own address", () => {
@@ -831,7 +831,7 @@ test("power and ground the wrong way round says so, and the part stays off the b
 });
 
 test("a part with no power really doesn't answer: the scan is empty and the starter stops with the firmware's own error", () => {
-  const unpowered = changed(starter("light-meter").circuit, (draft) => void (draft.wires = draft.wires.filter((wire) => wire.from !== "e30")));
+  const unpowered = changed(starter("light-meter").circuit, (draft) => void (draft.wires = draft.wires.filter((wire) => wire.from !== "e34")));
   const run = bench(unpowered, `${i2cHead}print("scan", i2c.scan())\n`);
   run.go(0.3);
   assert.match(run.state.text, /scan \[\]/);
@@ -1017,7 +1017,7 @@ test("each part is drawn with its pin names, the screen with its picture and the
   assert.equal(path?.props.d, "M0 0h128v1h-128z");
   const group = lit.find((one) => one.tag === "g" && typeof one.props.transform === "string" && one.props.transform.includes("scale"));
   const body = geometry.bodyOf(screen);
-  assert.equal(group?.props.transform, `translate(${body.x + body.width / 2 - 52} ${body.y + 7}) scale(0.8125)`, "128 dots across the 104-wide glass");
+  assert.equal(group?.props.transform, `translate(${body.x + body.width / 2 - 52} ${body.y + 39}) scale(0.8125)`, "128 dots across the 104-wide glass, the right way up below its pins");
   assert.ok(textOf(shapes.GadgetShape({ part: { ...partOf(starter("dial-board").circuit, "dial1"), value: 0x35 }, screen: null })).includes("0x35"));
 });
 

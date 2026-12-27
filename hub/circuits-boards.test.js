@@ -494,19 +494,19 @@ test("every wire in the board starters keeps its id and colour, for the build wa
   assert.deepEqual(wires("room-board"), [
     "w1 red j5-bp5",
     "w2 black j3-bn3",
-    "w3 red e30-bp30",
+    "w3 red e34-bp34",
     "w4 black e32-bn32",
-    "w5 yellow b7-b33",
-    "w6 blue b6-b34",
-    "w7 red e37-bp37",
-    "w8 black e39-bn39",
-    "w9 yellow c33-c40",
-    "w10 blue c34-c41",
-    "w11 red e46-bp46",
-    "w12 black e48-bn48",
-    "w13 green d20-d47",
+    "w5 yellow b7-b31",
+    "w6 blue b6-b30",
+    "w7 red e42-bp42",
+    "w8 black e40-bn40",
+    "w9 yellow c31-c39",
+    "w10 blue c30-c38",
+    "w11 red e48-bp48",
+    "w12 black e46-bn46",
+    "w13 green b20-d47",
   ]);
-  assert.deepEqual(wires("filament-box-board"), ["w1 red j5-e30", "w2 black d3-d32", "w3 yellow b7-b33", "w4 blue e6-e34"]);
+  assert.deepEqual(wires("filament-box-board"), ["w1 red j5-e34", "w2 black b3-d32", "w3 yellow b7-b31", "w4 blue b6-e30"]);
   assert.deepEqual(wires("door-board"), ["w1 yellow b19-b30", "w2 black b18-b31"]);
   assert.deepEqual(wires("window-board"), ["w1 green b19-b30", "w2 black b18-b31"]);
   assert.deepEqual(wires("doorway-board"), ["w1 yellow b19-b30", "w2 black b18-b31", "w3 orange j20-e36", "w4 purple j18-e37", "w5 red j5-e38", "w6 white j19-e39", "w7 green j13-e40"]);

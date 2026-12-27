@@ -160,7 +160,7 @@ test("on a half board the parts on flying leads go beside it, on the side their 
   const stacked = wallLayout(two, screen);
   const ys = ["bat1", "bat2", "usb1"].map((id) => /** @type {Point} */ (stacked.spots.get(id)).y).sort((a, b) => a - b);
   assert.ok(ys[1] - ys[0] >= 38 && ys[2] - ys[1] >= 38, `stacked ${ys}`);
-  assert.ok(ys[2] + 19 <= 370, "and kept beside the board");
+  assert.ok(ys[2] + 17 <= 370, "and kept beside the board");
   const plain = { ...circuit, parts: circuit.parts.filter((part) => part.kind !== "battery" && part.kind !== "strip") };
   assert.deepEqual([wallLayout(plain, screen).sides, wallLayout(plain, screen).shown], [false, plain]);
   const full = { ...circuit, board: "full" };
@@ -175,7 +175,7 @@ test("readouts are the frame's own numbers: an LED's current above it and a lead
   assert.deepEqual(got.map((one) => [one.key, one.text, one.tone]), [["led1", "21 mA", "lit"], ["px1", "20 mA", "lit"]]);
   assert.deepEqual([got[1].x, got[1].y], [680, 250 + 12 + 14]);
   const led = got[0];
-  assert.ok(led.y < 5 * 20, "above the LED");
+  assert.ok(led.y < 12 * 20, "above the LED");
   const burnt = { ...frame, parts: frame.parts.map((one) => (one.id === "led1" ? { ...one, state: "burnt", light: 0 } : one)) };
   assert.deepEqual(readoutsOf(circuit, burnt, spots).map((one) => one.key), ["px1"]);
   assert.deepEqual(readoutsOf(circuit, null, spots), []);
@@ -203,8 +203,8 @@ test("the Pico's pins show their level on the board under their names: every out
   ];
   const got = pinBadgesOf(pico, { ...frame, parts: [], faults: [], pins });
   assert.deepEqual(got.map((one) => [one.key, one.text, one.mode, one.high]), [["gp1", "0", "in", false], ["gp15", "1", "out", true], ["gp16", "0", "out", false], ["gp14", "40%", "out", false]]);
-  const top = /** @type {{ y: number }} */ (got.find((one) => one.key === "gp15"));
-  const bottom = /** @type {{ y: number }} */ (got.find((one) => one.key === "gp16"));
+  const top = /** @type {{ y: number }} */ (got.find((one) => one.key === "gp16"));
+  const bottom = /** @type {{ y: number }} */ (got.find((one) => one.key === "gp15"));
   assert.deepEqual([top.y, bottom.y], [5 * 20 + 38, 12 * 20 - 38], "inside the Pico, under the printed names");
   assert.deepEqual(pinBadgesOf(pico, null), []);
   assert.deepEqual(pinBadgesOf(circuit, frame), []);

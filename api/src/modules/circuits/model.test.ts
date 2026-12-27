@@ -140,15 +140,15 @@ test("holes, grid positions and strips follow the board", () => {
   assert.ok(isHole("full", "a63"));
   assert.ok(!isHole("full", "a64"));
   assert.ok(!isHole("half", 12 as unknown as string));
-  assert.deepEqual(holeAt("tp7"), { x: 7, y: 0 });
-  assert.deepEqual(holeAt("tn7"), { x: 7, y: 1 });
-  assert.deepEqual(holeAt("a1"), { x: 1, y: 3 });
-  assert.deepEqual(holeAt("e12"), { x: 12, y: 7 });
-  assert.deepEqual(holeAt("f12"), { x: 12, y: 10 });
-  assert.deepEqual(holeAt("j63"), { x: 63, y: 14 });
-  assert.deepEqual(holeAt("bp2"), { x: 2, y: 16 });
-  assert.deepEqual(holeAt("bn2"), { x: 2, y: 17 });
-  assert.deepEqual(holeAt("b3"), { x: 3, y: 4 });
+  assert.deepEqual(holeAt("tp7"), { x: 7, y: 17 });
+  assert.deepEqual(holeAt("tn7"), { x: 7, y: 16 });
+  assert.deepEqual(holeAt("a1"), { x: 1, y: 14 });
+  assert.deepEqual(holeAt("e12"), { x: 12, y: 10 });
+  assert.deepEqual(holeAt("f12"), { x: 12, y: 7 });
+  assert.deepEqual(holeAt("j63"), { x: 63, y: 3 });
+  assert.deepEqual(holeAt("bp2"), { x: 2, y: 1 });
+  assert.deepEqual(holeAt("bn2"), { x: 2, y: 0 });
+  assert.deepEqual(holeAt("b3"), { x: 3, y: 13 });
   for (const row of ["a", "b", "c", "d", "e"]) assert.equal(stripOf(`${row}12`), "12t");
   for (const row of ["f", "g", "h", "i", "j"]) assert.equal(stripOf(`${row}12`), "12b");
   assert.equal(stripOf("tp1"), "tp");
@@ -381,13 +381,13 @@ test("code with an invisible or control character is refused, never cleaned", ()
 test("footprint gives a flex part its second leg four holes away", () => {
   assert.deepEqual(footprint("resistor", "half", "a5", 0), ["a5", "a9"]);
   assert.deepEqual(footprint("resistor", "half", "a5", 2), ["a5", "a1"]);
-  assert.deepEqual(footprint("resistor", "half", "a5", 1), ["a5", "e5"]);
-  assert.deepEqual(footprint("resistor", "half", "e5", 3), ["e5", "a5"]);
-  assert.deepEqual(footprint("led", "half", "c5", 1), ["c5", "g5"]);
-  assert.deepEqual(footprint("led", "half", "tp5", 1), ["tp5", "c5"]);
-  assert.deepEqual(footprint("led", "half", "j5", 1), null);
-  assert.deepEqual(footprint("led", "half", "h5", 1), ["h5", "bn5"]);
-  assert.deepEqual(footprint("led", "half", "b5", 3), null);
+  assert.deepEqual(footprint("resistor", "half", "a5", 3), ["a5", "e5"]);
+  assert.deepEqual(footprint("resistor", "half", "e5", 1), ["e5", "a5"]);
+  assert.deepEqual(footprint("led", "half", "c5", 3), ["c5", "g5"]);
+  assert.deepEqual(footprint("led", "half", "tp5", 3), ["tp5", "c5"]);
+  assert.deepEqual(footprint("led", "half", "j5", 3), null);
+  assert.deepEqual(footprint("led", "half", "h5", 3), ["h5", "bn5"]);
+  assert.deepEqual(footprint("led", "half", "b5", 1), null);
   assert.deepEqual(footprint("led", "half", "tp5", 0), ["tp5", "tp9"]);
   assert.deepEqual(footprint("capacitor", "half", "a26", 0), ["a26", "a30"]);
   assert.equal(footprint("capacitor", "half", "a27", 0), null);
@@ -406,16 +406,16 @@ test("footprint gives a flex part its second leg four holes away", () => {
 });
 
 test("footprint lays an off-board part's leads out one hole apart", () => {
-  assert.deepEqual(footprint("battery", "half", "tp1", 1), ["tp1", "tn1"]);
+  assert.deepEqual(footprint("battery", "half", "tp1", 3), ["tp1", "tn1"]);
   assert.deepEqual(footprint("battery", "half", "tp1", 0), ["tp1", "tp2"]);
-  assert.deepEqual(footprint("supply", "half", "bn3", 3), ["bn3", "bp3"]);
+  assert.deepEqual(footprint("supply", "half", "bn3", 1), ["bn3", "bp3"]);
   assert.deepEqual(footprint("motor", "half", "a2", 2), ["a2", "a1"]);
   assert.equal(footprint("motor", "half", "a1", 2), null);
-  assert.equal(footprint("battery", "half", "tp1", 3), null);
-  assert.equal(footprint("battery", "half", "bn1", 1), null);
+  assert.equal(footprint("battery", "half", "tp1", 1), null);
+  assert.equal(footprint("battery", "half", "bn1", 3), null);
   assert.deepEqual(footprint("strip", "half", "a28", 0), ["a28", "a29", "a30"]);
   assert.equal(footprint("strip", "half", "a29", 0), null);
-  assert.deepEqual(footprint("strip", "half", "tn4", 1), ["tn4", "a4", "b4"]);
+  assert.deepEqual(footprint("strip", "half", "tn4", 3), ["tn4", "a4", "b4"]);
 });
 
 test("footprint keeps rigid parts in one row, forwards or turned right round", () => {

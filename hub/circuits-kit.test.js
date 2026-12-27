@@ -212,10 +212,10 @@ test("the joystick's two outputs follow the stick into the Pico's ADC pins and i
 });
 
 test("a joystick fed 5 V, or with an output on a pin that can't measure, is caught", () => {
-  const hot = bench(rewired("joystick", [{ op: "disconnect", id: "w2" }, { op: "connect", from: "b25", to: "j1" }]));
+  const hot = bench(rewired("joystick", [{ op: "disconnect", id: "w2" }, { op: "connect", from: "i25", to: "j1" }]));
   hot.go(0.3);
   assert.ok(faulted(hot, /^joy1 wired-wrong: Joystick joy1 is fed 5 V, so its outputs swing that high\..*Feed the joystick from 3V3\(OUT\)/), hot.faults().join("\n"));
-  const deaf = bench(rewired("joystick", [{ op: "disconnect", id: "w3" }, { op: "connect", from: "b26", to: "b20" }]));
+  const deaf = bench(rewired("joystick", [{ op: "disconnect", id: "w3" }, { op: "connect", from: "i26", to: "b20" }]));
   deaf.go(0.3);
   assert.ok(faulted(deaf, /^joy1 wired-wrong: Joystick joy1's VRx is on GP15, which can't measure a voltage\..*GP26, GP27 and GP28/), deaf.faults().join("\n"));
   const loose = bench(rewired("joystick", [{ op: "disconnect", id: "w5" }]));
@@ -303,15 +303,15 @@ test("a screen with RW off ground takes nothing and warns that it can push 5 V i
 test("every kit warning starts with a capital, ends with a full stop and names a rating the studio has", async () => {
   const { ratings } = await bundled("./src/circuits/ratings.ts");
   const wrong = [
-    rewired("joystick", [{ op: "disconnect", id: "w2" }, { op: "connect", from: "b25", to: "j1" }]),
-    rewired("joystick", [{ op: "disconnect", id: "w3" }, { op: "connect", from: "b26", to: "b20" }]),
+    rewired("joystick", [{ op: "disconnect", id: "w2" }, { op: "connect", from: "i25", to: "j1" }]),
+    rewired("joystick", [{ op: "disconnect", id: "w3" }, { op: "connect", from: "i26", to: "b20" }]),
     rewired("lcd-screen", [{ op: "remove", id: "r1" }]),
     rewired("lcd-screen", [{ op: "disconnect", id: "w7" }]),
     rewired("lcd-screen", [{ op: "disconnect", id: "w1" }, { op: "connect", from: "j5", to: "bp5" }]),
     rewired("servo-sweep", [{ op: "disconnect", id: "w2" }, { op: "connect", from: "b25", to: "j5" }]),
     rewired("distance-sensor", [{ op: "set", id: "r2", value: 100 }]),
     rewired("distance-sensor", [{ op: "set", id: "r2", value: 10000 }]),
-    rewired("distance-sensor", [{ op: "disconnect", id: "w1" }, { op: "connect", from: "b24", to: "j5" }]),
+    rewired("distance-sensor", [{ op: "disconnect", id: "w1" }, { op: "connect", from: "i24", to: "j5" }]),
   ];
   const seen = new Set();
   for (const circuit of wrong) {
@@ -485,7 +485,7 @@ test("the distance sensor answers a 10 microsecond trigger with an echo as long 
 });
 
 test("Echo wired straight to a Pico pin is caught: it says two resistors, a divider, are needed", () => {
-  const b = bench(rewired("distance-sensor", [{ op: "remove", id: "r1" }, { op: "remove", id: "r2" }, { op: "disconnect", id: "w3" }, { op: "disconnect", id: "w5" }, { op: "connect", from: "b26", to: "b20" }]));
+  const b = bench(rewired("distance-sensor", [{ op: "remove", id: "r1" }, { op: "remove", id: "r2" }, { op: "disconnect", id: "w3" }, { op: "disconnect", id: "w5" }, { op: "connect", from: "i26", to: "b20" }]));
   b.go(1);
   const fault = b.state.frame.faults.find((/** @type {any} */ one) => one.kind === "pin-over");
   assert.ok(fault, b.faults().join("\n"));
@@ -508,7 +508,7 @@ test("a divider that leaves too little, a sensor on 3.3 V and a trigger that's t
   assert.match(weak.state.text, /nothing in range/);
   assert.doesNotMatch(weak.state.text, /cm/);
   assert.ok(faulted(weak, /^dist1 wired-wrong: Distance sensor dist1's Echo only reaches GP15 at 0\.45 V\..*2 V or more/), weak.faults().join("\n"));
-  const low = bench(rewired("distance-sensor", [{ op: "disconnect", id: "w1" }, { op: "connect", from: "b24", to: "j5" }]));
+  const low = bench(rewired("distance-sensor", [{ op: "disconnect", id: "w1" }, { op: "connect", from: "i24", to: "j5" }]));
   low.go(1.5);
   assert.match(low.state.text, /nothing in range/);
   assert.doesNotMatch(low.state.text, /cm/);

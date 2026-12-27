@@ -35,41 +35,41 @@ circuit.parts[1].at = ["i2", "i3", "i4"];
 const phone = { width: 412, height: 780 };
 
 test("holes sit on a 20 unit pitch and the nearest hole is found by arithmetic, within the distance asked", () => {
-  assert.deepEqual([geometry.holePoint("a1"), geometry.holePoint("f30"), geometry.holePoint("bn2")], [{ x: 20, y: 60 }, { x: 600, y: 200 }, { x: 40, y: 340 }]);
+  assert.deepEqual([geometry.holePoint("a1"), geometry.holePoint("f30"), geometry.holePoint("bn2")], [{ x: 20, y: 280 }, { x: 600, y: 140 }, { x: 40, y: 0 }]);
   for (const hole of model.holesOf("full")) assert.equal(geometry.nearestHole(geometry.holePoint(hole), "full", 1), hole);
-  assert.equal(geometry.nearestHole({ x: 29, y: 151 }, "half", 30), "e1");
-  assert.equal(geometry.nearestHole({ x: 31, y: 171 }, "half", 31), "f2");
+  assert.equal(geometry.nearestHole({ x: 29, y: 189 }, "half", 30), "e1");
+  assert.equal(geometry.nearestHole({ x: 31, y: 169 }, "half", 31), "f2");
   assert.equal(geometry.nearestHole({ x: 31, y: 171 }, "half", 20), null, "the middle gap is further than 20 units from any hole");
-  assert.equal(geometry.nearestHole({ x: 9000, y: 60 }, "half", 1e6), "a30");
-  assert.deepEqual(geometry.splitHole("tp12"), { row: "tp", rowIndex: 0, column: 12 });
+  assert.equal(geometry.nearestHole({ x: 9000, y: 280 }, "half", 1e6), "a30");
+  assert.deepEqual(geometry.splitHole("tp12"), { row: "tp", rowIndex: 13, column: 12 });
   assert.equal(geometry.holeNamed(11, 31, "half"), null);
 });
 
 test("a tap resolves to the leg, part, wire or hole nearest the finger: parts win over the holes under them and row parts are picked whole", () => {
   const hit = (/** @type {number} */ x, /** @type {number} */ y, reach = 11) => geometry.hitTest({ x, y }, circuit, reach);
-  assert.deepEqual(hit(161, 99), { what: "leg", part: "r1", leg: 0, hole: "c8" });
-  assert.deepEqual(hit(200, 101), { what: "part", id: "r1" }, "c10 is under the resistor's body");
-  assert.deepEqual(hit(60, 262), { what: "part", id: "q1" }, "a transistor's leg hole picks the transistor");
-  assert.deepEqual(hit(20, 61), { what: "wire-end", id: "w1", end: "from", hole: "a1" });
+  assert.deepEqual(hit(161, 241), { what: "leg", part: "r1", leg: 0, hole: "c8" });
+  assert.deepEqual(hit(200, 239), { what: "part", id: "r1" }, "c10 is under the resistor's body");
+  assert.deepEqual(hit(60, 78), { what: "part", id: "q1" }, "a transistor's leg hole picks the transistor");
+  assert.deepEqual(hit(20, 279), { what: "wire-end", id: "w1", end: "from", hole: "a1" });
   assert.equal(hit(70, geometry.wireBend(circuit.wires[0]).y).what, "wire");
-  assert.deepEqual(hit(302, 322), { what: "hole", hole: "bp15" });
-  assert.deepEqual(hit(310, 150), { what: "part", id: "pico1" });
-  assert.deepEqual(hit(221, 99), { what: "leg", part: "pico1", leg: 0, hole: "c11" }, "a Pico pin starts a wire, its middle selects it");
+  assert.deepEqual(hit(302, 18), { what: "hole", hole: "bp15" });
+  assert.deepEqual(hit(310, 190), { what: "part", id: "pico1" });
+  assert.deepEqual(hit(221, 241), { what: "leg", part: "pico1", leg: 0, hole: "c11" }, "a Pico pin starts a wire, its middle selects it");
   assert.deepEqual(hit(-200, -300), { what: "nothing" });
-  assert.equal(geometry.partAt({ x: 200, y: 100 }, circuit), "r1");
-  assert.equal(geometry.partAt({ x: 200, y: 130 }, circuit), null);
-  const sensed = { v: 1, board: "half", parts: [{ id: "imu1", kind: "imu", at: ["b22", "b23", "b24", "b25", "b26", "b27", "b28", "b29"] }], wires: [], code: "" };
-  assert.equal(geometry.partAt({ x: 500, y: 60 }, sensed), "imu1", "the sensor's board lies over row a");
-  assert.deepEqual(geometry.hitTest({ x: 500, y: 60 }, sensed, 11), { what: "hole", hole: "a25" }, "a free hole under the sensor's board can still take a wire");
-  assert.deepEqual(geometry.hitTest({ x: 500, y: 80 }, sensed, 11), { what: "part", id: "imu1" }, "its own pin picks the sensor");
-  assert.deepEqual(geometry.hitTest({ x: 510, y: 50 }, sensed, 11), { what: "part", id: "imu1" }, "between holes it is the sensor");
+  assert.equal(geometry.partAt({ x: 200, y: 240 }, circuit), "r1");
+  assert.equal(geometry.partAt({ x: 200, y: 210 }, circuit), null);
+  const sensed = { v: 1, board: "half", parts: [{ id: "imu1", kind: "imu", at: ["b29", "b28", "b27", "b26", "b25", "b24", "b23", "b22"] }], wires: [], code: "" };
+  assert.equal(geometry.partAt({ x: 500, y: 280 }, sensed), "imu1", "the sensor's board lies over row a");
+  assert.deepEqual(geometry.hitTest({ x: 500, y: 280 }, sensed, 11), { what: "hole", hole: "a25" }, "a free hole under the sensor's board can still take a wire");
+  assert.deepEqual(geometry.hitTest({ x: 500, y: 260 }, sensed, 11), { what: "part", id: "imu1" }, "its own pin picks the sensor");
+  assert.deepEqual(geometry.hitTest({ x: 510, y: 290 }, sensed, 11), { what: "part", id: "imu1" }, "between holes it is the sensor");
 });
 
 test("off-board parts sit beyond the edge nearest their leads and never on top of each other", () => {
   const spots = geometry.offBoardSpots(circuit);
   const plastic = geometry.boardBox("half");
-  assert.ok(spots.get("bat1").y < plastic.y && spots.get("bat2").y < plastic.y);
-  assert.ok(spots.get("mot1").y > plastic.y + plastic.height);
+  assert.ok(spots.get("bat1").y > plastic.y + plastic.height && spots.get("bat2").y > plastic.y + plastic.height);
+  assert.ok(spots.get("mot1").y < plastic.y);
   assert.ok(Math.abs(spots.get("bat1").x - spots.get("bat2").x) >= 92);
   assert.equal(spots.has("r1"), false);
   const fit = geometry.fitBox(circuit);
@@ -140,8 +140,8 @@ test("every starter and lesson opens whole on a phone, upright or on its side, g
 test("the holes under the sensor board stay visible, so wires into them end in a hole you can see", () => {
   const glove = lessons.find((/** @type {any} */ one) => one.number === 13).start;
   const covered = geometry.coveredHoles(glove);
-  for (const column of [22, 25, 29]) assert.ok(covered.includes(`a${column}`) && covered.includes(`tn${column}`), `a${column} and tn${column} show through`);
-  assert.ok(!covered.includes("b22") && !covered.includes("a21") && !covered.includes("a30") && !covered.includes("tp22"), "its own pins and the holes beside it are drawn as usual");
+  for (const column of [22, 25, 29]) assert.ok(covered.includes(`bp${column}`) && covered.includes(`bn${column}`), `bp${column} and bn${column} show through`);
+  assert.ok(!covered.includes("j22") && !covered.includes("i22") && !covered.includes("bp21") && !covered.includes("bp30"), "its own pins and the holes beside it are drawn as usual");
   const tilt = starters.find((/** @type {any} */ one) => one.id === "tilt-sensor").circuit;
   assert.deepEqual(geometry.coveredHoles(tilt).filter((/** @type {string} */ hole) => hole.endsWith("33")).sort(), ["tn33", "tp33"]);
   assert.deepEqual(geometry.coveredHoles(starters[0].circuit), []);
@@ -171,8 +171,8 @@ test("the pan stops at the board's edge, a tap on one clear thing acts at any zo
   const far = geometry.clampView({ k: 2, x: 5000, y: 5000 }, "half", phone, geometry.noCover, bounds);
   assert.ok(bounds.x * 2 + far.x <= 24.01 && bounds.y * 2 + far.y <= 24.01, "at most 24 px of space past the edge");
   const reach = geometry.reachPx / 0.6;
-  assert.deepEqual(geometry.clearHit({ x: 170, y: 100 }, circuit, reach), { what: "part", id: "r1" });
-  assert.equal(geometry.clearHit({ x: 200, y: 100 }, circuit, reach), null, "the resistor and a Pico pin are both in reach: zoom first");
+  assert.deepEqual(geometry.clearHit({ x: 170, y: 240 }, circuit, reach), { what: "part", id: "r1" });
+  assert.equal(geometry.clearHit({ x: 200, y: 240 }, circuit, reach), null, "the resistor and a Pico pin are both in reach: zoom first");
   assert.equal(geometry.clearHit({ x: 600, y: 170 }, { ...circuit, parts: [], wires: [] }, reach), null, "only holes: zoom first");
   const nets = geometry.netsOf({ v: 1, board: "half", parts: [{ id: "led1", kind: "led", at: ["c5", "c7"], colour: "red" }, { id: "btn1", kind: "button", at: ["e10", "e12", "f10", "f12"] }], wires: [{ id: "w1", from: "a7", to: "a10", colour: "blue" }, { id: "w2", from: "tp1", to: "a5", colour: "red" }], code: "" });
   assert.equal(nets.get("7t"), nets.get("10t"), "a wire joins two strips into one net");
@@ -180,7 +180,7 @@ test("the pan stops at the board's edge, a tap on one clear thing acts at any zo
   assert.equal(nets.get("tp"), nets.get("5t"));
   assert.notEqual(nets.get("5t"), nets.get("7t"));
   assert.equal(nets.has("20t"), false, "an unused strip isn't shown");
-  assert.deepEqual([geometry.stripName("h12"), geometry.stripName("bp3")], ["column 12 (f–j)", "the bottom + rail"]);
+  assert.deepEqual([geometry.stripName("h12"), geometry.stripName("bp3")], ["column 12 (f–j)", "the top + rail"]);
 });
 
 test("the loupe floats above the finger, flips at the edges, never leaves the screen and shows at least 44 px a pitch", () => {

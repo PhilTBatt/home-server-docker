@@ -338,7 +338,7 @@ const ways = {
         r.play();
         r.go(0.5);
         assert.equal(r.reached, 0);
-        r.edit([{ op: "connect", from: "a25", to: "a6" }]);
+        r.edit([{ op: "connect", from: "i25", to: "a6" }]);
         r.code(r.circuit.code.replace('print("found", bus.scan())', 'print("found", bus.scan())\nbus.writeto_mem(ADDR, 0x6B, b"\\x00")'));
         r.go(0.5);
       },

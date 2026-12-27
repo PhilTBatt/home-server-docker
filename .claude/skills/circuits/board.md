@@ -40,9 +40,9 @@ All from `hub/src/circuits/model.ts` (the format, the catalogue and the Pico's p
 | `dial` (rotary encoder board) | `dial1` | `gnd 3v3 sda scl` | row | `value` 48 to 55, its I2C address, 0x30 to 0x37 (48) |
 
 **Footprints**
-- **Bends:** any two different holes at most 12 apart, counted on the grid. Columns count one each. Rows sit at `tp` 0, `tn` 1, `a` to `e` 3 to 7, `f` to `j` 10 to 14, `bp` 16 and `bn` 17. So `a30` to `j30` (11) fits, and `tp3` to `j3` (14) doesn't.
+- **Bends:** any two different holes at most 12 apart, counted on the grid. Columns count one each. Counted down from the top, rows sit at `bn` 0, `bp` 1, `j` to `f` 3 to 7, `e` to `a` 10 to 14, `tn` 16 and `tp` 17. So `a30` to `j30` (11) fits, and `tp3` to `j3` (14) doesn't.
 - **Leads:** any different holes, rails included.
-- **Row:** next-door columns of one row from `a` to `j`, never a rail, left to right in leg order or exactly reversed. The motion sensor takes 8 columns.
+- **Row:** next-door columns of one row from `a` to `j`, never a rail, left to right in leg order or exactly reversed. In row `a` put a sensor in reversed, so its board hangs off the edge instead of over the holes its wires need; a `bme`, an `oled` or a `dial` left to right. The motion sensor takes 8 columns.
 - **Button:** either `[eN, eN+2, fN, fN+2]`, or turned right round, `[fN, fN-2, eN, eN-2]`. `a1` and `b1` are always joined, and so are `a2` and `b2`. Pressed joins `a1` to `a2`, so column N to column N+2 (N-2 turned).
 - **Pico:** either `p1` to `p20` at `cN` to `cN+19` and `p21` to `p40` at `hN+19` back to `hN`, or turned right round, `p1` to `p20` at `hN` to `hN-19` and `p21` to `p40` at `cN-19` up to `cN`. On a half board, N runs from 1 to 11 the usual way round.
 

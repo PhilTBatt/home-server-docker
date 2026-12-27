@@ -49,7 +49,7 @@ test("the board's text alternative names every part with its value and holes, th
 test("a hole is read out with what's in it, its leg by name and the strip it's on", () => {
   assert.equal(words.holeSaid(circuit, "d12"), "d12: LED led1, + leg (long), on column 12 (a–e)");
   assert.equal(words.holeSaid(circuit, "c12"), "c12: resistor r1, leg 2, on column 12 (a–e)");
-  assert.equal(words.holeSaid(circuit, "tn15"), "tn15: black wire w1 to a15, on the top − rail");
+  assert.equal(words.holeSaid(circuit, "tn15"), "tn15: black wire w1 to a15, on the bottom − rail");
   assert.equal(words.holeSaid(circuit, "f21"), "f21: NPN q1, base, on column 21 (f–j)");
   assert.equal(words.holeSaid(circuit, "j30", "GP15"), "j30, GP15: empty, on column 30 (f–j)");
 });
@@ -58,14 +58,14 @@ test("arrow keys move one hole at a time across the rails and the centre gap, an
   const step = (/** @type {string} */ hole, /** @type {string} */ key, board = "half") => geometry.keyStep(hole, key, board);
   assert.equal(step("c8", "ArrowRight"), "c9");
   assert.equal(step("c8", "ArrowLeft"), "c7");
-  assert.equal(step("c8", "ArrowUp"), "b8");
-  assert.equal(step("c8", "ArrowDown"), "d8");
-  assert.equal(step("e8", "ArrowDown"), "f8", "across the centre gap");
-  assert.equal(step("a8", "ArrowUp"), "tn8", "onto the top rail");
-  assert.equal(step("tn8", "ArrowUp"), "tp8");
-  assert.equal(step("tp8", "ArrowUp"), "tp8", "the top edge holds");
-  assert.equal(step("j8", "ArrowDown"), "bp8");
-  assert.equal(step("bn8", "ArrowDown"), "bn8", "the bottom edge holds");
+  assert.equal(step("c8", "ArrowUp"), "d8");
+  assert.equal(step("c8", "ArrowDown"), "b8");
+  assert.equal(step("e8", "ArrowUp"), "f8", "across the centre gap");
+  assert.equal(step("a8", "ArrowDown"), "tn8", "onto the bottom rail");
+  assert.equal(step("tn8", "ArrowDown"), "tp8");
+  assert.equal(step("tp8", "ArrowDown"), "tp8", "the bottom edge holds");
+  assert.equal(step("j8", "ArrowUp"), "bp8");
+  assert.equal(step("bn8", "ArrowUp"), "bn8", "the top edge holds");
   assert.equal(step("a1", "ArrowLeft"), "a1");
   assert.equal(step("a30", "ArrowRight"), "a30", "a half board ends at 30");
   assert.equal(step("a30", "ArrowRight", "full"), "a31");
@@ -75,11 +75,11 @@ test("arrow keys move one hole at a time across the rails and the centre gap, an
   assert.equal(step("g17", "PageDown"), "g22");
   assert.equal(step("g28", "PageDown"), "g30");
   assert.equal(step("g3", "PageUp"), "g1");
-  assert.equal(step("a40", "ArrowDown"), "b30", "a hole off a half board comes back on");
+  assert.equal(step("a40", "ArrowUp"), "b30", "a hole off a half board comes back on");
   assert.equal(step("nonsense", "ArrowDown"), "a1");
   let hole = "a1";
   for (let turn = 0; turn < 100; turn += 1) hole = step(hole, ["ArrowRight", "ArrowDown"][turn % 2]);
-  assert.equal(hole, "bn30");
+  assert.equal(hole, "tp30");
   for (const key of geometry.holeKeys) assert.ok(/^(tp|tn|bp|bn|[a-j])\d+$/.test(step("e15", key)), key);
 });
 

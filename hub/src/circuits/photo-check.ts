@@ -38,7 +38,7 @@ const fields: Record<FindingKind, { needs: readonly Field[]; may: readonly Field
   "cant-see": { needs: ["row"], may: [] },
 };
 
-const rails: Record<string, string> = { tp: "the top plus rail", tn: "the top minus rail", bp: "the bottom plus rail", bn: "the bottom minus rail" };
+const rails: Record<string, string> = { tp: "the bottom plus rail", tn: "the bottom minus rail", bp: "the top plus rail", bn: "the top minus rail" };
 
 export const failureLines: Record<Failure, string> = {
   "claude-failed": "Claude couldn't be asked just now. The photo's gone; try again in a minute.",
@@ -217,7 +217,7 @@ export function rowBox(circuit: Circuit, row: string): Box {
   const half = pitch / 2;
   if (/^[0-9]+$/.test(row)) {
     const x = Number(row) * pitch;
-    return { x: x - half, y: holeAt(`a${row}`).y * pitch - half, width: pitch, height: (holeAt(`j${row}`).y - holeAt(`a${row}`).y + 1) * pitch };
+    return { x: x - half, y: holeAt(`j${row}`).y * pitch - half, width: pitch, height: (holeAt(`a${row}`).y - holeAt(`j${row}`).y + 1) * pitch };
   }
   const y = holeAt(`${row}1`).y * pitch;
   return { x: pitch - half, y: y - half, width: columns * pitch, height: pitch };

@@ -238,7 +238,7 @@ export function pressureOf(count: number): number {
 }
 
 const rails: readonly string[] = ["tp", "tn", "bp", "bn"];
-const rows: readonly string[] = ["tp", "tn", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "bp", "bn"];
+const rows: readonly string[] = ["bn", "bp", "j", "i", "h", "g", "f", "e", "d", "c", "b", "a", "tn", "tp"];
 const rowHeights: readonly number[] = [0, 1, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 16, 17];
 const holePattern = /^(tp|tn|bp|bn|[a-j])([1-9][0-9]?)$/;
 const partIdPattern = /^([a-z]{1,4})[1-9][0-9]{0,2}$/;

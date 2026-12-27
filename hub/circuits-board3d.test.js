@@ -99,11 +99,11 @@ test("the board is a real breadboard's size", () => {
     assert.equal(grid?.spots?.length, holes);
     for (const spot of grid?.spots ?? []) assert.ok(Math.abs(spot[0]) < width / 2 - 2 && Math.abs(spot[2]) < 27.5 - 2 && spot[1] === top);
     assert.equal(solids.filter((solid) => solid.role === "rail").length, 4);
-    assert.deepEqual(solids.filter((solid) => solid.role === "rail").map((solid) => solid.colour), ["#d9382e", "#2f6fe0", "#d9382e", "#2f6fe0"]);
+    assert.deepEqual(solids.filter((solid) => solid.role === "rail").map((solid) => solid.colour), ["#2f6fe0", "#d9382e", "#2f6fe0", "#d9382e"]);
   }
   same(lib.holeSpot("half", "a2"), [lib.holeSpot("half", "a1")[0] + 2.54, top, lib.holeSpot("half", "a1")[2]], "one pitch along");
-  assert.ok(Math.abs(lib.holeSpot("half", "f1")[2] - lib.holeSpot("half", "e1")[2] - 7.62) < 1e-9, "the channel is three pitches");
-  assert.ok(lib.holeSpot("half", "tp1")[2] < lib.holeSpot("half", "bn1")[2]);
+  assert.ok(Math.abs(lib.holeSpot("half", "e1")[2] - lib.holeSpot("half", "f1")[2] - 7.62) < 1e-9, "the channel is three pitches");
+  assert.ok(lib.holeSpot("half", "bn1")[2] < lib.holeSpot("half", "tp1")[2]);
 });
 
 test("every kind of part makes solids whose legs end exactly at their holes", () => {
@@ -190,7 +190,8 @@ test("fields change the shape: capacitor by value, switch by set, battery by vol
     const up = (down[2] - origin[2]) * (across[0] - origin[0]) - (down[0] - origin[0]) * (across[2] - origin[2]);
     assert.ok(up > 0, "and faces up, so the names read the right way round");
     const pinOneSide = (pinOne[0] - print.at[0]) * (down[0] - origin[0]) + (pinOne[2] - print.at[2]) * (down[2] - origin[2]);
-    assert.equal(print.text, pinOneSide < 0 ? "pico-a" : "pico-b", "the printing with pin 1 on that side");
+    assert.ok(pinOneSide < 0, "pin 1 is where the real one has it, looking down with the USB end up: on the left");
+    assert.equal(print.text, turn === 0 ? "pico-a" : "pico-b", "the words are turned to read from the front whichever way the USB points");
   }
   assert.deepEqual(lib.picoPinNames.slice(0, 3), ["GP0", "GP1", "GND"]);
   assert.equal(lib.picoPinNames.length, 40);
@@ -358,7 +359,7 @@ test("printed labels map onto their own part of the picture", () => {
 
 test("on a phone held upright the board turns to run up the screen when that shows it bigger", () => {
   const tall = { fov: 36, aspect: 412 / 915 };
-  for (const starter of lib.starters.slice(0, 2)) {
+  for (const starter of lib.starters.filter((/** @type {any} */ one) => ["pico-blink", "practice"].includes(one.id))) {
     /** @type {Solid[]} */
     const solids = lib.sceneOf(starter.circuit);
     const corners = lib.cornersOf(solids);

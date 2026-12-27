@@ -47,15 +47,16 @@ test("nothing is mirrored: the Pico's pin 1, its USB end and the plus rail are o
   const pico = scene.groups.find((/** @type {any} */ group) => group.id === "pico1");
   const spot = (/** @type {string} */ hole) => paint.toBench(board.holeSpot(room.board, hole));
   const [one, forty] = [spot("c1"), spot("h1")];
-  assert.ok(one[1] < forty[1], "row c is further from him than row h");
-  assert.ok(spot("bp5")[1] > spot("j5")[1] && spot("bp5")[0] === spot("j5")[0], "the bottom rail is nearest him");
+  assert.ok(one[1] > forty[1], "row c is nearer him than row h, as on a real board with column 1 on the left");
+  assert.ok(spot("bp5")[1] < spot("j5")[1] && spot("bp5")[0] === spot("j5")[0], "the rails beside row j are the far ones");
+  assert.ok(spot("tp5")[1] > spot("tn5")[1] && spot("tn5")[1] > spot("a5")[1], "and the plus rail beside row a is nearest him");
   assert.ok(pico.pads.some((/** @type {any} */ pad) => Math.abs(pad[0] - one[0]) < 0.01 && Math.abs(pad[1] - one[1]) < 2.6), "pin 1's pad is over c1");
   const run = scene.wires.find((/** @type {any} */ wire) => wire.id === "w1");
   assert.ok(near(run.path[0].slice(0, 2), spot("j5").slice(0, 2)) && near(run.path.at(-1).slice(0, 2), spot("bp5").slice(0, 2)));
   const { pen } = fake();
   pen.camera(0, 0.6, 5, 1250, 540);
   assert.ok(pen.project(spot("a1"))[0] < pen.project(spot("a60"))[0], "column 1 is on the left");
-  assert.ok(pen.project(spot("j1"))[1] > pen.project(spot("a1"))[1], "row j is lower on the screen");
+  assert.ok(pen.project(spot("j1"))[1] < pen.project(spot("a1"))[1], "row j is higher on the screen");
 });
 
 test("every face looks outwards, whichever way its part is turned, so none is drawn inside out", () => {
