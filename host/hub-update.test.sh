@@ -9,7 +9,18 @@ trap '[ -n "$work" ] && rm -rf "$work"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 
-mkdir "$work/bin"
+mkdir "$work/bin" "$work/refuse"
+cat > "$work/refuse/real" <<FAKE
+#!/bin/bash
+echo "\${0##*/} \$*" >> "$work/reached.log"
+echo "\${0##*/}: these tests never run the real one" >&2
+exit 1
+FAKE
+chmod +x "$work/refuse/real"
+touch "$work/reached.log"
+for one in sudo systemctl ssh scp; do ln -s real "$work/refuse/$one"; done
+export PATH="$work/refuse:$PATH"
+
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 if [[ "$*" == *" node -e "* ]]; then
@@ -576,8 +587,16 @@ output=$(update)
 check_has "the pad service is offered for /usr/local/bin as home-hub-pad" "Skipped. To install it later: sudo install host/pad.py /usr/local/bin/home-hub-pad" "$output"
 check_has "and its template service for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-pad@.service /etc/systemd/system/home-hub-pad@.service" "$output"
 change host/pad.py
-output=$(ANSWERS='y\ny\n' update)
+cat > "$work/bin/sudo" <<'FAKE'
+#!/bin/bash
+echo "sudo $*" >> "$SUDO_LOG"
+FAKE
+chmod +x "$work/bin/sudo"
+: > "$work/sudo.log"
+output=$(SUDO_LOG="$work/sudo.log" ANSWERS='y\ny\n' update)
+rm "$work/bin/sudo"
 check_has "and once it's in, it says the one running is still the old one, and how to restart it" 'Installed. The old one runs until it'"'"'s restarted: sudo systemctl restart home-hub-pad@$USER.service' "$output"
+check "and that's the one thing it installed" "sudo install host/pad.py /usr/local/bin/home-hub-pad" "$(cat "$work/sudo.log")"
 
 with_hub() {
   mkdir -p "$work/laptop/hub/src"
@@ -1241,6 +1260,8 @@ evolver_repos
 change robots/src/main.ts
 output=$(DOCKER_FAIL="compose build robots" ANSWERS='y\n' update)
 check "if the evolver's image can't be built, it stops there and the running one is left" "1|docker compose build robots" "$?|$(docker_log)"
+
+check "nothing here asked for the real sudo, systemctl, ssh or scp, which would have changed the server" "" "$(cat "$work/reached.log")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

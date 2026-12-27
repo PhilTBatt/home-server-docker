@@ -108,7 +108,7 @@ check "a different healthcheck is caught" "its healthcheck isn't its own script 
 
 update="$repo/host/hub-update.sh"
 check "an update builds the evolver's image when its folder changes, before anything running is touched, and starts the new one" "1|1" "$(grep -c "if grep -q '^robots/' <<< \"\$changed\"; then steps+=(\"docker compose build robots\"); fi" "$update")|$(grep -c "if grep -q '^robots/' <<< \"\$changed\"; then steps+=(\"docker compose up -d robots\"); fi" "$update")"
-check "its build comes before the first step that starts anything" "yes" "$(awk '/docker compose build robots/ { build = NR } /docker compose up -d"\)/ && !up { up = NR } END { print (build > 0 && up > 0 && build < up) ? "yes" : "no" }' "$update")"
+check "its build comes before the first step that starts anything" "yes" "$(awk '/docker compose build robots/ && !build { build = NR } /docker compose up -d"\)/ && !up { up = NR } END { print (build > 0 && up > 0 && build < up) ? "yes" : "no" }' "$update")"
 check "git ignores what npm and the build leave in its folder" "2" "$(grep -c -x -e 'robots/node_modules/' -e 'robots/dist/' "$repo/.gitignore")"
 check "its Dockerfile pulls the same pinned Node image as the API's, twice" "2" "$(grep -c -F "$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$repo/api/Dockerfile" | head -n 1)" "$repo/robots/Dockerfile")"
 
