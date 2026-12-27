@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { backlogMs, buttonName, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote } from "./gadgets-card.js";
+import { backlogMs, buttonName, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
 import { iconNames } from "./icons.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -143,6 +143,37 @@ test("only moves that suit a press are offered for a press and only ones that su
   assert.deepEqual(pagesFrom({ pages: [{ id: "train", title: "Your trains", listed: false }, { id: "Bad Id", title: "x" }, { id: "sky", title: "a\u202eb" }, { id: "sky", title: "The sky" }] }), [{ id: "sky", name: "The sky" }]);
   assert.deepEqual(scenesFrom({ scenes: [{ id: "film", name: "film" }, { id: "Not One", name: "x" }, { id: "reading", name: "" }] }), [{ id: "film", name: "film" }]);
   assert.deepEqual([pagesFrom(null), scenesFrom({ scenes: "none" })], [[], []]);
+});
+
+test("a long list of moves is easy to look down: what you do on the wall first, with Back and Home there, then pages, the room and Jarvis, and a kind from a newer hub still shows, last", () => {
+  const more = [...table.moves, ...["up", "down", "left", "right"].map((way) => ({ id: `menu-${way}`, name: `Move the highlight ${way}`, suits: ["press"], group: "tv", there: true })), { id: "all-of-it", name: "Everything you can do with it", suits: ["press", "hold"], group: "tv", there: true }, { id: "what-buttons-do", name: "What every button does here", suits: ["press", "hold"], group: "tv", there: true }];
+  const under = underHeadings([{ id: "later", name: "Later", suits: ["press"], group: "garden", there: true }, ...more.filter((move) => !table.moves.slice(5, 8).includes(/** @type {any} */ (move)))]).map(([heading, list]) => [heading, list.map((move) => move.name)]);
+  assert.deepEqual(under, [
+    ["On the wall", ["Back", "Home", "Close the menu", "Move the highlight up", "Move the highlight down", "Move the highlight left", "Move the highlight right", "Everything you can do with it", "What every button does here"]],
+    ["Pages and tabs", ["Next page", "Previous page", "Open a page"]],
+    ["Rooms and music", ["Set a room scene", "Lights off", "Dim the lights to", "Start a timer"]],
+    ["Jarvis", ["Hold to talk", "Jarvis louder"]],
+    ["garden", ["Later"]],
+  ]);
+  assert.deepEqual(underHeadings([]), []);
+});
+
+test("the Game pad says which button shows what every button does, only while that's true of every controller that's in", async () => {
+  const shows = { ...defaults, view: { press: { move: "what-buttons-do" } } };
+  const line = "Press the View button (two squares) on the pad and the wall shows what every button does.";
+  assert.equal(helpLine({ ...pad, buttons: shows }), line);
+  assert.equal(helpLine({ ...pad, buttons: { y: { press: { move: "what-buttons-do" } } } }), "Press Y on the pad and the wall shows what every button does.");
+  assert.equal(helpLine(pad), "", "an older hub, or one where he's given View something else to do");
+  assert.equal(helpLine({ ...desk, buttons: { k1: { press: { move: "what-buttons-do" } } } }), "");
+  const [cable, air] = [{ ...byCable, buttons: shows }, { ...byAir, buttons: shows }];
+  assert.equal(helpLine({ ...several, pads: [cable, air] }), line);
+  assert.equal(helpLine({ ...several, pads: [cable, byAir] }), line, "one that's unplugged doesn't count");
+  assert.equal(helpLine({ ...several, pads: [cable, { ...byAir, connected: 1 }] }), "");
+  assert.equal(helpLine({ ...several, pads: [cable], plain: true }), "", "nor when a nameless one would do something else");
+  assert.equal(helpLine({ ...several, pads: [{ ...byCable, connected: 0, buttons: shows }] }), line);
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...several, pads: [cable, air] }] } });
+  assert.equal(row(page).querySelectorAll("p")[1].textContent, line);
+  assert.equal([row(page, 1), row(page, 2)].some((one) => one.textContent.includes(line)), false, "said once, not on every card");
 });
 
 test("the list under the drawing has the buttons that do something, the ones he's changed, and any the pad has sent that the drawing hasn't got; a gadget with no drawing lists them all", () => {
@@ -335,9 +366,9 @@ test("tapping a button opens a sheet with what a press does and what a hold does
   assert.equal(page.text("gadgets-usual"), `Default: ${nothingSays}.`);
   assert.equal(page.shown("gadgets-one-default"), false);
   const options = (/** @type {string} */ id) => page.byId(id).querySelectorAll("option").map((/** @type {any} */ one) => one.textContent);
-  assert.deepEqual(options("gadgets-press"), [nothingSays, "Next page", "Previous page", "Back", "Home", "Open a page", "Pick what's highlighted (isn't here yet)", "Menu: up (isn't here yet)", "Menu: down (isn't here yet)", "Close the menu (isn't here yet)", "Set a room scene", "Lights off", "Dim the lights to", "Start a timer", "Hold to talk", "Jarvis louder"]);
+  assert.deepEqual(options("gadgets-press"), [nothingSays, "Back", "Home", "Pick what's highlighted (isn't here yet)", "Menu: up (isn't here yet)", "Menu: down (isn't here yet)", "Close the menu (isn't here yet)", "Next page", "Previous page", "Open a page", "Set a room scene", "Lights off", "Dim the lights to", "Start a timer", "Hold to talk", "Jarvis louder"]);
   assert.deepEqual(options("gadgets-hold"), ["Nothing more", "Back", "Home", "Open a page", "Set a room scene", "Lights off", "Dim the lights to", "Start a timer", "Hold to talk"]);
-  assert.deepEqual(page.byId("gadgets-press").querySelectorAll("optgroup").map((/** @type {any} */ one) => one.label), ["The wall", "The menu on the TV", "The house", "Jarvis"]);
+  assert.deepEqual(page.byId("gadgets-press").querySelectorAll("optgroup").map((/** @type {any} */ one) => one.label), ["On the wall", "Pages and tabs", "Rooms and music", "Jarvis"]);
   assert.deepEqual([page.byId("gadgets-press").value, page.byId("gadgets-hold").value, page.shown("gadgets-press-with"), page.shown("gadgets-hold-with")], ["", "", false, false]);
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(style, /\ninput,\nselect,\ntextarea \{\n  display: block;/, "a form's boxes set their own display, which beats the hidden attribute");

@@ -213,6 +213,7 @@ function eachReply() {
     "/api/gadgets/moves": fixture("gadgets-card", "table"),
     "/api/gadgets/bluetooth": () => ({ ...fixture("gadgets-bluetooth", "fromTheApi"), at: new Date().toISOString() }),
     "/api/gadgets/pico": fixture("gadgets-pico", "kinds"),
+    "/api/controls/order": { order: ["favourites", "pages", "music", "lights", "scenes", "timer", "jarvis"], off: [] },
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
     "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },
     "/api/projects/making": { guest: false, damaged: false, projects: [{ id: "0a0b0c0d", name: "Walker", next: { text: "Order the servos", at: away(-hour) }, notes: "Four legs", made: away(-3 * day), changed: away(-hour), links: [{ kind: "circuit", id: "0a1b2c3d", name: "Night light", at: away(-2 * day), here: true }, { kind: "model", id: "000000aa", name: "Cable clip v3", at: away(-day), here: true }] }, { id: "0a0b0c0e", name: "Desk lamp", next: null, notes: "", made: away(-5 * day), changed: away(-4 * day), links: [] }], most: { projects: 60, links: 200, name: 60, next: 200, notes: 4000 } },

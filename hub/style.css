@@ -7913,6 +7913,55 @@ dialog::backdrop {
   font-size: 1rem;
 }
 
+.gm-fold {
+  margin-top: 16px;
+}
+
+.gm-list {
+  margin: 10px 0;
+}
+
+.gm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+}
+
+.gm-row > .gp-tick {
+  flex: 1;
+  min-width: 0;
+}
+
+.gm-row > .rl-button {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 0.85rem;
+}
+
+.gm-said {
+  min-height: 1.45em;
+}
+
+.gm-note {
+  margin-top: 12px;
+}
+
+@media (max-width: 345px) {
+  .gm-row {
+    gap: 6px;
+    padding: 6px 6px 6px 8px;
+  }
+
+  .gm-row > .gp-tick {
+    gap: 8px;
+  }
+
+  .gm-row > .rl-button {
+    padding: 0 6px;
+  }
+}
+
 .gp-tick {
   display: flex;
   align-items: center;

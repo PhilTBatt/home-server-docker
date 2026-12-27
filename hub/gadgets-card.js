@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
 import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
@@ -23,7 +24,9 @@ export const backlogMs = 1000;
 export const justNowMs = 120_000;
 export const joinCommand = "bash host/pad.sh join";
 export const kindNames = /** @type {Record<string, string>} */ ({ pad: "a game pad" });
-export const groupNames = /** @type {Record<string, string>} */ ({ wall: "The wall", tv: "The menu on the TV", house: "The house", jarvis: "Jarvis" });
+export const groupNames = /** @type {Record<string, string>} */ ({ tv: "On the wall", wall: "Pages and tabs", house: "Rooms and music", jarvis: "Jarvis" });
+export const stepsBack = ["close", "home"];
+export const everyButton = "what-buttons-do";
 export const goneFromWall = "not on the wall now";
 export const joinsAgain = ["pad"];
 export const takesLabels = /** @type {Record<string, string>} */ ({ page: "Which page", scene: "Which scene", playlist: "Which playlist", minutes: "How many minutes (1 to 180)", percent: "What percent (0 to 100)" });
@@ -317,6 +320,16 @@ const partName = (/** @type {string} */ id) => picoRead?.reply?.parts.find((one)
 export function offered(moves, never, how, kind = "", button = "") {
   const refused = new RegExp(`(^|-)(${never.length === 0 ? "\\b\\B" : never.join("|")})(-|$)`);
   return moves.filter((move) => move.suits.includes(how) && !refused.test(move.id) && move.notFor?.includes(kind) !== true && !(isTag(button) && move.notFor?.includes("tag") === true) && (move.takes === undefined || move.takes in takesLabels));
+}
+
+/**
+ * @param {Move[]} list
+ * @returns {[string, Move[]][]}
+ */
+export function underHeadings(list) {
+  const headingOf = (/** @type {Move} */ move) => (stepsBack.includes(move.id) ? groupNames.tv : (groupNames[move.group] ?? move.group));
+  const headings = [...new Set([...Object.values(groupNames), ...list.map(headingOf)])];
+  return headings.map((heading) => /** @type {[string, Move[]]} */ ([heading, list.filter((move) => headingOf(move) === heading)])).filter(([, under]) => under.length > 0);
 }
 
 /**
@@ -799,11 +812,10 @@ function fillMoves(box, how, now) {
   none.value = "";
   const list = offered(moves, never, suitOf(how), editing?.gadget.kind, editing?.button);
   const words = (/** @type {Move} */ move) => (how === "turn" ? turnWords({ move: move.id }, moves) : move.name);
-  const groups = list.map((move) => move.group).filter((group, at, all) => all.indexOf(group) === at);
-  box.replaceChildren(none, ...groups.map((group) => {
+  box.replaceChildren(none, ...underHeadings(list).map(([heading, under]) => {
     const set = document.createElement("optgroup");
-    set.label = groupNames[group] ?? group;
-    set.append(...list.filter((move) => move.group === group).map((move) => {
+    set.label = heading;
+    set.append(...under.map((move) => {
       const option = made("option", "", move.there ? words(move) : `${words(move)} (isn't here yet)`);
       option.value = move.id;
       return option;
@@ -1185,11 +1197,27 @@ function picoWords(gadget, now, off) {
 
 /**
  * @param {Gadget} gadget
+ * @returns {string}
+ */
+export function helpLine(gadget) {
+  if (gadget.kind !== "pad" || gadget.pad !== undefined) return "";
+  const pads = gadget.pads ?? [];
+  const here = pads.filter((one) => one.connected > 0);
+  const cards = [...(pads.length === 0 || gadget.plain === true ? [gadget] : []), ...(here.length > 0 ? here : pads)];
+  const found = Object.keys(cards[0].buttons).find((button) => cards.every((card) => card.buttons[button]?.press?.move === everyButton));
+  if (found === undefined) return "";
+  const name = nameOn(gadget, found);
+  return `Press ${name.length === 1 ? name : `the ${name}`} on the pad and the wall shows what every button does.`;
+}
+
+/**
+ * @param {Gadget} gadget
  * @returns {HTMLElement[]}
  */
 function padsNotes(gadget) {
-  if (gadget.pads === undefined || gadget.pads.length === 0) return [];
-  return [eachItsOwnSays, ...(gadget.padsFull === true ? [padsFullSays] : []), ...(gadget.plain === true ? [plainSays] : [])].map((text) => made("p", "small", text));
+  const help = helpLine(gadget);
+  const own = gadget.pads === undefined || gadget.pads.length === 0 ? [] : [eachItsOwnSays, ...(gadget.padsFull === true ? [padsFullSays] : []), ...(gadget.plain === true ? [plainSays] : [])];
+  return [...(help === "" ? [] : [help]), ...own].map((text) => made("p", "small", text));
 }
 
 /**
@@ -1417,7 +1445,8 @@ function clearSaid() {
 
 export async function loadGadgets() {
   clearSaid();
-  const read = await readGadgets();
+  const [read] = await Promise.all([readGadgets(), loadMenuOrder()]);
+  showMenuOrder(lastReply !== null && lastReply.guest !== true);
   readSoon();
   return read;
 }
@@ -1499,6 +1528,7 @@ export function showGadgetsCard(opener, readAgain, sensors = false) {
   wired = true;
   sheets = opener;
   again = readAgain;
+  wireMenuOrder();
   wireBluetooth(away);
   wireBoards(opener, () => void (boardsAt = Date.now()), (id, from) => void addAgain(id, from));
   wirePico({
