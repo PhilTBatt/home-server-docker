@@ -3,7 +3,8 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import type { CodeResult, OpenResult, Projector, PowerResult, ProjectorStatus } from "./projector.js";
-import { alreadyBusy, badCode, codeTimedOut, noSuchTv, notPairing, openHubOff, pairingFailed, projector, projectorOff, tvsOff, wrongCode, type TvRemotes } from "./routes.js";
+import { createTvGate, type TvShut } from "./lg.js";
+import { alreadyBusy, badCode, codeTimedOut, lgGuest, lgLocked, lgPairsByPhone, noProjector, noSuchTv, notPairing, openHubOff, pairingFailed, projector, projectorOff, tvsOff, wrongCode, type TvRemotes } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 
@@ -175,4 +176,82 @@ test("closing the API lets go of every TV too", async () => {
   await app.ready();
   await app.close();
   assert.deepEqual([main.calls, tv.calls], [["close"], ["close"]]);
+});
+
+function withLg(overrides: Parameters<typeof fake>[0] = {}, caller: "login" | "jarvis" | "hub" = "login", main = true) {
+  const projectorFake = fake();
+  const lg = fake(overrides);
+  const den = fake({ power: { refused: "No." } });
+  let shut: TvShut = null;
+  const gate = createTvGate();
+  gate.use(() => shut);
+  const app = Fastify();
+  app.addHook("onRequest", async (request) => {
+    request.caller = caller;
+  });
+  app.register(projector, { prefix: "/projector", features: allOn, projector: main ? projectorFake.remote : undefined, tvs: { list: [{ id: "bedroom", name: "bedroom", kind: "lg", gate, remote: lg.remote }, { id: "den", name: "den", remote: den.remote }], open: { url: wall } } });
+  return { app, lg, den, main: projectorFake, lock: (next: TvShut) => void (shut = next) };
+}
+
+test("an LG TV is in the same list and on the same routes, marked as one, and the others are listed as before", async () => {
+  const { app, lg, den } = withLg({ open: { sent: true, told: true } });
+  const listed = (await app.inject({ method: "GET", url: "/projector/tvs" })).json();
+  assert.deepEqual(listed.tvs.map((tv: { id: string; kind?: string }) => [tv.id, tv.kind]), [["projector", undefined], ["bedroom", "lg"], ["den", undefined]]);
+  assert.equal("kind" in listed.tvs[2], false);
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/pair" })).statusCode, 202);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/open" })).json(), { opened: true, told: true });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/power", payload: { on: true } })).json(), { sent: true, was: false, on: true });
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/forget" })).json(), { forgotten: true });
+  assert.deepEqual(lg.calls, ["pair", ["open", wall], ["power", true], "forget"]);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/den/open" })).json(), { opened: true });
+  assert.deepEqual(den.calls, [["open", wall]]);
+});
+
+test("an LG TV's refusal carries a sentence for Jarvis to say, and an Android one's is as it was", async () => {
+  const { app } = withLg({ power: { refused: "The bedroom TV isn't on yet" }, open: { refused: "The bedroom TV isn't on yet" } });
+  for (const [path, payload] of [["power", { on: true }], ["open", {}]] as const) {
+    const response = await app.inject({ method: "POST", url: `/projector/tvs/bedroom/${path}`, payload });
+    assert.deepEqual([response.statusCode, response.json()], [409, { error: "The bedroom TV isn't on yet", say: "The bedroom TV isn't on yet." }]);
+  }
+  const den = await app.inject({ method: "POST", url: "/projector/tvs/den/power", payload: { on: true } });
+  assert.deepEqual([den.statusCode, den.json()], [409, { error: "No." }]);
+});
+
+test("in a lockdown or guest mode every one of an LG TV's routes is refused before it's reached, and the list still reads", async () => {
+  const { app, lg, den, lock } = withLg();
+  for (const [how, status, said] of [["locked", 423, lgLocked], ["guest", 409, lgGuest]] as const) {
+    lock(how);
+    for (const [path, payload] of [["pair", {}], ["pair/code", { code: "abc123" }], ["power", { on: true }], ["open", {}], ["forget", {}]] as const) {
+      const response = await app.inject({ method: "POST", url: `/projector/tvs/bedroom/${path}`, payload });
+      assert.deepEqual([response.statusCode, response.json()], [status, said], `${how} ${path}`);
+    }
+    assert.equal((await app.inject({ method: "GET", url: "/projector/tvs" })).statusCode, 200);
+    assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/den/open" })).statusCode, 200, "an Android TV's routes are as they were");
+  }
+  assert.deepEqual([lg.calls, den.calls], [[], [["open", wall], ["open", wall]]]);
+});
+
+test("Jarvis's token may switch an LG TV and open the wall on it, and never pairs or forgets one; an Android one is as before", async () => {
+  const { app, lg, den } = withLg({}, "jarvis");
+  for (const path of ["pair", "forget"]) {
+    const response = await app.inject({ method: "POST", url: `/projector/tvs/bedroom/${path}` });
+    assert.deepEqual([response.statusCode, response.json()], [403, lgPairsByPhone], path);
+  }
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/power", payload: { on: false } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/open" })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/den/pair" })).statusCode, 202);
+  assert.deepEqual([lg.calls, den.calls], [[["power", false], ["open", wall]], ["pair"]]);
+});
+
+test("with TVs and no projector, the TVs work, the list has only them, and the projector's own routes say there isn't one", async () => {
+  const { app, main } = withLg({}, "login", false);
+  const listed = (await app.inject({ method: "GET", url: "/projector/tvs" })).json();
+  assert.deepEqual(listed.tvs.map((tv: { id: string }) => tv.id), ["bedroom", "den"]);
+  assert.equal((await app.inject({ method: "POST", url: "/projector/tvs/bedroom/open" })).statusCode, 200);
+  for (const [method, url] of [["GET", "/projector"], ["POST", "/projector/pair"], ["POST", "/projector/pair/code"], ["POST", "/projector/power"], ["POST", "/projector/forget"]] as const) {
+    const response = await app.inject({ method, url, payload: method === "POST" ? {} : undefined });
+    assert.deepEqual([response.statusCode, response.json()], [404, noProjector], url);
+  }
+  assert.deepEqual((await app.inject({ method: "POST", url: "/projector/tvs/projector/open" })).json(), noSuchTv);
+  assert.deepEqual(main.calls, []);
 });

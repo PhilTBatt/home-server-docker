@@ -84,6 +84,7 @@ export async function tvAction(token: string | null, word: TvWord, signal: Abort
     if (status === 404 && fields.error === "There's no TV with that name in PROJECTOR_TVS") return { say: `I don't know a TV called ${word.name}.`, note: "the hub only knows the TVs named in PROJECTOR_TVS in api/.env" };
     if (status === 404 && fields.error === "Opening the hub on a TV is switched off (PROJECTOR_OPEN_HUB)") return { say: failed(problem, offInHubWhy), note: "opening the hub on a TV is off, so set PROJECTOR_OPEN_HUB=on in api/.env and restart the hub" };
     if (status === 404 && (fields.error === "The projector is switched off" || typeof fields.error === "string" && fields.error.startsWith("No TVs are set up"))) return { say: failed(problem, offInHubWhy), note: tvsOffNote };
+    if ((status === 409 || status === 423) && typeof fields.say === "string") return { say: failed(problem, errorOf({ error: fields.say }, status)) };
     return { say: failed(problem, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: failed(problem, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };

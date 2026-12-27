@@ -630,7 +630,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   if (wall.pins === true && !features.wall) notAllowed.push("WALL_PINS (on needs WALL_TOKEN set too)");
   const loginOriginCheck = readChoice("LOGIN_ORIGIN_CHECK", ["off", "on"] as const, false) === "on";
   const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on", ...(loginOriginCheck ? { originCheck: true } : {}) };
-  const projectorHost = read("PROJECTOR_HOST", features.projector);
+  const projectorHost = read("PROJECTOR_HOST", features.projector && read("PROJECTOR_TVS", false).trim() === "");
   if (projectorHost !== "" && !privateIPv4(projectorHost)) notAllowed.push("PROJECTOR_HOST (the projector's own address on your home network, like 192.168.1.23: an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x)");
   const projector: ProjectorSettings = { host: projectorHost, power: readChoice("PROJECTOR_POWER", projectorPowers, false) };
   const morningAtText = read("MORNING_AT", features.morning);
@@ -657,7 +657,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const hubHostname = readHubHostname(env.HUB_HOSTNAME);
   if (hubHostname === "bad") notAllowed.push("HUB_HOSTNAME (your server's short hostname as `hostname -s` prints it, the short name before any dot: 1 to 63 of a to z, 0 to 9 and -, not starting or ending with -)");
   const tvList = readTvs(read("PROJECTOR_TVS", false), privateIPv4);
-  if (tvList === null) notAllowed.push("PROJECTOR_TVS (up to 4 TVs as name@address separated by commas, like bedroom@192.168.1.31: a name of 1 to 4 words of a to z and 0 to 9, up to 24 characters, not projector, not starting with the and not ending in tv, then each TV's own private IPv4 address, each name and address once)");
+  if (tvList === null) notAllowed.push("PROJECTOR_TVS (up to 4 TVs as name@address separated by commas, like bedroom@192.168.1.31, or lg:bedroom@192.168.1.31 for an LG TV: a name of 1 to 4 words of a to z and 0 to 9, up to 24 characters, not projector, not starting with the and not ending in tv, then each TV's own private IPv4 address, each name and address once)");
   else if (tvList.length > 0 && !features.projector) notAllowed.push("PROJECTOR_TVS (needs PROJECTOR=on too)");
   else if (tvList.some((tv) => tv.host === projectorHost)) notAllowed.push("PROJECTOR_TVS (a TV can't have the projector's own address, PROJECTOR_HOST)");
   const openHubOn = readChoice("PROJECTOR_OPEN_HUB", ["off", "on"] as const, false) === "on";

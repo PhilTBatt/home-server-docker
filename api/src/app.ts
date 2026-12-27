@@ -639,7 +639,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const withDeckbuilder = options.config.deckbuilder === undefined ? withDogs : { ...withDogs, deckbuilder: true };
   const withSounds = options.config.houseSounds?.on === true ? { ...withDeckbuilder, houseSounds: true } : withDeckbuilder;
   const withParts = options.config.parts === undefined ? withSounds : { ...withSounds, parts: true };
-  const shownFeatures = options.config.projectorTvs === undefined || !options.config.features.projector ? withParts : { ...withParts, tvs: true };
+  const withTvs = options.config.projectorTvs === undefined || !options.config.features.projector ? withParts : { ...withParts, tvs: true };
+  const shownFeatures = withTvs === withParts || options.config.projector.host !== "" ? withTvs : { ...withTvs, tvsOnly: true };
   app.register(system, { prefix: "/system", features: shownFeatures, moreProblems, doctor, backupStaleDays: options.config.backupExpected?.staleDays });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
@@ -687,6 +688,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(nightlyRoutes, { prefix: "/chores", nightly });
   app.register(morning, { prefix: "/morning", features: options.config.features, morning: options.config.features.morning ? options.morning : undefined, nightly: nightly === undefined ? undefined : (now) => nightly.view(now) });
   app.register(projector, { prefix: "/projector", features: options.config.features, projector: options.config.features.projector ? options.projector : undefined, tvs: options.config.projectorTvs === undefined ? undefined : { list: options.tvs ?? [], open: options.config.projectorTvs.open } });
+  for (const tv of options.tvs ?? []) tv.gate?.use(() => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null));
   const screenSettings = features.projector ? options.config.screens : undefined;
   app.register(screensRoute, { prefix: "/screens", page: screenSettings === undefined ? undefined : () => screensPage(screenSettings, options.config.projectorTvs?.list ?? [], pairedFrom(options.projector, options.tvs)) });
   app.register(chores, { prefix: "/chores", features: options.config.features, chores: options.config.features.chores ? options.chores : undefined, phoneFlipsByPage: options.config.settings?.flip === true });

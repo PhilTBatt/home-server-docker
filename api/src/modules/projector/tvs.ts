@@ -1,4 +1,4 @@
-export type Tv = { id: string; name: string; host: string };
+export type Tv = { id: string; name: string; host: string; kind?: "lg" };
 
 export type TvOpen = { url: string; screens?: readonly string[] };
 
@@ -9,6 +9,7 @@ export const mostTvs = 4;
 export const mostTvNameChars = 24;
 export const defaultWallHost = "hub.home";
 
+const lgPattern = /^\s*lg:/i;
 const namePattern = /^[a-z0-9]+(?: [a-z0-9]+){0,3}$/;
 export const tvIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+){0,3}$/;
 
@@ -31,10 +32,11 @@ export function readTvs(value: string, validHost: (host: string) => boolean): Tv
   for (const entry of entries) {
     const at = entry.lastIndexOf("@");
     if (at < 1) return null;
-    const name = readTvName(entry.slice(0, at));
+    const lg = lgPattern.test(entry);
+    const name = readTvName(entry.slice(0, at).replace(lgPattern, ""));
     const host = entry.slice(at + 1).trim();
     if (name === null || !validHost(host)) return null;
-    tvs.push({ id: tvIdOf(name), name, host });
+    tvs.push({ id: tvIdOf(name), name, host, ...(lg ? { kind: "lg" as const } : {}) });
   }
   if (new Set(tvs.map((tv) => tv.id)).size !== tvs.length || new Set(tvs.map((tv) => tv.host)).size !== tvs.length) return null;
   return tvs;

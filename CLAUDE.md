@@ -30,6 +30,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | talk, phone, inbox, shared, changes, recent, cantdo | `phone.md` |
 | settings, chores, sessions | `settings-and-chores.md` |
 | projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi, sensors | `house.md` |
+| projector, its LG TVs (`lg:` in `PROJECTOR_TVS`) | `lg-tv.md` |
 | gadgets | `gadgets.md` |
 | gadgets on a Pico: the link, the parts, updates over Wi-Fi, running code | `gadgets-pico.md` |
 | the room box (its sensors, tags and lamp), and reading sensors back | `room-box.md` |

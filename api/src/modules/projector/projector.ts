@@ -8,15 +8,15 @@ export type ProjectorPower = (typeof projectorPowers)[number];
 
 export type ProjectorSettings = { host: string; power: ProjectorPower };
 
-export type Busy = "asking" | "code" | "sending";
+export type Busy = "asking" | "code" | "ok" | "sending";
 
-export type ProjectorStatus = { paired: boolean; pairedAt: string | null; busy: Busy | null; on: boolean | null; onSeenAt: string | null; problem: string | null };
+export type ProjectorStatus = { paired: boolean; pairedAt: string | null; busy: Busy | null; on: boolean | null; onSeenAt: string | null; problem: string | null; wakes?: boolean };
 
 export type CodeResult = "paired" | "wrong code" | "not pairing" | "timed out" | "failed";
 
 export type PowerResult = { sent: true; was: boolean | null; on: boolean | null } | { sent: false; on: boolean } | { refused: string };
 
-export type OpenResult = { sent: true } | { refused: string };
+export type OpenResult = { sent: true; told?: boolean } | { refused: string };
 
 export type Projector = {
   start(): Promise<void>;

@@ -85,6 +85,18 @@ test("an unknown TV, the switches being off, a refusal and no hub each say so, w
   assert.match((await tvAction("t", { kind: "power", id: "den", name: "den", on: true }, signal, "http://127.0.0.1:9")).note ?? "", /couldn't reach the hub/);
 });
 
+test("when the hub gives a refusal as a sentence to say, as it does for an LG TV, he says that and not that there was an error", async () => {
+  for (const status of [409, 423]) {
+    const hub = await standIn(() => ({ status, body: { error: "The den TV isn't on yet", say: "The den TV isn't on yet." } }));
+    assert.deepEqual(await tvAction("t", { kind: "open", id: "den", name: "den" }, signal, hub.url), { say: "I couldn't open the hub on the den TV. The den TV isn't on yet." });
+    assert.deepEqual(await tvAction("t", { kind: "power", id: "den", name: "den", on: true }, signal, hub.url), { say: "I couldn't switch the den TV on. The den TV isn't on yet." });
+    await hub.close();
+  }
+  const odd = await standIn(() => ({ status: 409, body: { error: "No.", say: 7 } }));
+  assert.match((await tvAction("t", { kind: "open", id: "den", name: "den" }, signal, odd.url)).say, /The hub gave an error/);
+  await odd.close();
+});
+
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 const on = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_TVS: "on" };
 

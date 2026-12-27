@@ -9,7 +9,7 @@ import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
 import { pairOpenLine, pairOpenSeconds, pairOpenTickMs, pairRefusedCount, readPairOpen } from "./pair-open.js";
 import { busyCheckMs, forgetConfirmMs, isProjectorView, powerLine, projectorLine, projectorShows } from "./projector-card.js";
-import { isTvsView, openedLine, otherTvs, tvThing, tvTitle } from "./tvs-card.js";
+import { isTvsView, openedLine, openedWords, otherTvs, tvLine, tvThing, tvTitle, waitingWords } from "./tvs-card.js";
 import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
@@ -205,6 +205,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [deckbuilder]
  * @property {boolean} [parts]
  * @property {boolean} [tvs]
+ * @property {boolean} [tvsOnly]
  * @property {boolean} [canvas]
  * @property {boolean} [canvasPages]
  * @property {boolean} [deliveries]
@@ -2929,7 +2930,7 @@ function showHome(features) {
   showMakeCard({ open: openThing, says: (line) => levels.says("workshop", line) });
   showMakingCard({ sheets, open: openThing, all: () => levels.down({ page: "projects", view: "making" }), kinds: () => pieceKinds.filter((kind) => (kind === "design" ? pageOf("forge") !== null : kind === "robot" ? pageOf("robots") !== null : kind !== "repo" || knownFeatures?.projects === true)) });
   spotifyCard.hidden = features.spotify !== true;
-  projectorCard.hidden = features.projector !== true;
+  projectorCard.hidden = features.projector !== true || features.tvsOnly === true;
   tvsCard.hidden = features.tvs !== true;
   if (features.tvs !== true) projectorOpenHub.hidden = true;
   castCard.hidden = features.cast !== true;
@@ -3809,8 +3810,9 @@ async function tvPost(path, body, failed, state) {
 /**
  * @param {string} id
  * @param {string} name
+ * @param {"lg" | undefined} kind
  */
-function tvRow(id, name) {
+function tvRow(id, name, kind) {
   const known = tvRows.get(id);
   if (known !== undefined) return known;
   const row = document.createElement("div");
@@ -3864,6 +3866,7 @@ function tvRow(id, name) {
   const powerTo = async (/** @type {boolean} */ want) => {
     on.disabled = true;
     off.disabled = true;
+    state.textContent = waitingWords(kind, thing, want ? "on" : "off") ?? state.textContent;
     const reply = await tvPost(`${id}/power`, { on: want }, want ? "Couldn't switch it on" : "Couldn't switch it off", state);
     on.disabled = false;
     off.disabled = false;
@@ -3875,9 +3878,10 @@ function tvRow(id, name) {
   off.addEventListener("click", () => powerTo(false));
   open.addEventListener("click", async () => {
     open.disabled = true;
+    state.textContent = waitingWords(kind, thing, "open") ?? state.textContent;
     const reply = await tvPost(`${id}/open`, {}, "Couldn't open the hub", state);
     open.disabled = false;
-    if (reply !== null) say(openedLine);
+    if (reply !== null) say(openedWords(reply));
   });
   pair.addEventListener("click", async () => {
     pair.disabled = true;
@@ -3936,9 +3940,9 @@ async function loadTvs() {
   }
   let checkAgain = false;
   for (const tv of others) {
-    const parts = tvRow(tv.id, tv.name);
+    const parts = tvRow(tv.id, tv.name, tv.kind);
     const shows = projectorShows(tv);
-    if (tv.busy !== null || Date.now() >= parts.heldUntil) parts.state.textContent = projectorLine(tv, (at) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), tvThing(tv.name));
+    if (tv.busy !== null || Date.now() >= parts.heldUntil) parts.state.textContent = tvLine(tv, (at) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
     parts.power.hidden = !shows.power;
     parts.on.disabled = tv.busy !== null;
     parts.off.disabled = tv.busy !== null;

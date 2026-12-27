@@ -32,7 +32,7 @@ export const cardRules = {
   "playtime-card": (on) => on.playTime === true,
   "commute-card": (on) => on.commute === true,
   "wrapped-card": (on) => on.wrapped === true,
-  "projector-card": (on) => on.projector === true,
+  "projector-card": (on) => on.projector === true && on.tvsOnly !== true,
   "tvs-card": (on) => on.tvs === true,
   "cast-card": (on) => on.cast === true,
   "phrases-card": (on) => on.phrases === true,

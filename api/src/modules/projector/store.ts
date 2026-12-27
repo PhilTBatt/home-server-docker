@@ -3,11 +3,13 @@ import { join } from "node:path";
 
 export type Pairing = { key: string; cert: string; pairedAt: string };
 
-export type PairingStore = {
-  load(): Promise<Pairing | "missing" | "unreadable" | null>;
-  save(pairing: Pairing): Promise<void>;
+export type KeptStore<T> = {
+  load(): Promise<T | "missing" | "unreadable" | null>;
+  save(pairing: T): Promise<void>;
   forget(): Promise<void>;
 };
+
+export type PairingStore = KeptStore<Pairing>;
 
 export const pairingFileName = "remote.json";
 export const mostPemChars = 8_000;
@@ -33,6 +35,10 @@ export function readPairing(text: string): Pairing | null {
 }
 
 export function createPairingStore(folder = "/projector", now: () => number = () => Date.now(), fileName = pairingFileName): PairingStore {
+  return createKeptStore(readPairing, folder, now, fileName);
+}
+
+export function createKeptStore<T>(read: (text: string) => T | null, folder: string, now: () => number, fileName: string): KeptStore<T> {
   const file = join(folder, fileName);
   return {
     async load() {
@@ -43,7 +49,7 @@ export function createPairingStore(folder = "/projector", now: () => number = ()
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
         return "unreadable";
       }
-      const pairing = readPairing(text);
+      const pairing = read(text);
       if (pairing === null) await rename(file, `${file}.bad-${now()}`).catch(() => {});
       return pairing;
     },

@@ -800,6 +800,17 @@ test("more TVs and opening the hub on them are left out unless set, and each nee
   assert.throws(() => readConfig({ ...complete, PROJECTOR_OPEN_HUB: "yes" }), /PROJECTOR_OPEN_HUB \(off or on\)/);
 });
 
+test("an LG TV is a TV with lg: in front, on the home network only, and with any TV set the projector's own address may be left out", () => {
+  const bedroom = { id: "bedroom", name: "bedroom", host: "192.168.1.31", kind: "lg" };
+  assert.deepEqual(readConfig({ ...complete, PROJECTOR_TVS: "lg:bedroom@192.168.1.31,den@192.168.1.32" }).projectorTvs?.list, [bedroom, { id: "den", name: "den", host: "192.168.1.32" }]);
+  const alone = readConfig({ ...complete, PROJECTOR_HOST: undefined, PROJECTOR_TVS: "lg:bedroom@192.168.1.31", PROJECTOR_OPEN_HUB: "on" });
+  assert.deepEqual([alone.projector.host, alone.projectorTvs?.list, alone.projectorTvs?.open?.url], ["", [bedroom], "https://hub.home/wall.html"]);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_TVS: "lg:bedroom@8.8.8.8" }), /PROJECTOR_TVS \(up to 4 TVs .*lg:bedroom@192\.168\.1\.31 for an LG TV/);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_TVS: "lg:bedroom@192.168.1.23" }), /can't have the projector's own address/);
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_HOST: undefined, PROJECTOR_TVS: " " }), { message: "Missing settings in api/.env: PROJECTOR_HOST" });
+  assert.throws(() => readConfig({ ...complete, PROJECTOR_HOST: "8.8.8.8", PROJECTOR_TVS: "lg:bedroom@192.168.1.31" }), /PROJECTOR_HOST \(the projector's own address/);
+});
+
 test("SCREEN_PROFILES is left out unless set to a list, isn't a switch chore, needs PROJECTOR, and puts ?screen= on the hub's link only for screens with a profile", () => {
   assert.equal("screens" in readConfig(complete), false);
   assert.equal("screens" in readConfig({ ...complete, SCREEN_PROFILES: "off" }), false);

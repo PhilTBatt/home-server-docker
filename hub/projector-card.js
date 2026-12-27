@@ -4,7 +4,7 @@
  * @typedef {object} ProjectorView
  * @property {boolean} paired
  * @property {string | null} pairedAt
- * @property {"asking" | "code" | "sending" | null} busy
+ * @property {"asking" | "code" | "ok" | "sending" | null} busy
  * @property {boolean | null} on
  * @property {string | null} onSeenAt
  * @property {string | null} problem
@@ -30,7 +30,7 @@ export function isProjectorView(reply) {
     isObject(reply) &&
     typeof reply.paired === "boolean" &&
     (reply.pairedAt === null || typeof reply.pairedAt === "string") &&
-    (reply.busy === null || ["asking", "code", "sending"].includes(String(reply.busy))) &&
+    (reply.busy === null || ["asking", "code", "ok", "sending"].includes(String(reply.busy))) &&
     (reply.on === null || typeof reply.on === "boolean") &&
     (reply.onSeenAt === null || (typeof reply.onSeenAt === "string" && Number.isFinite(Date.parse(reply.onSeenAt)))) &&
     (reply.problem === null || typeof reply.problem === "string")
@@ -58,7 +58,7 @@ export function projectorLine(view, timeOf, thing = "the projector") {
  * @returns {{ power: boolean, pair: boolean, code: boolean, forget: boolean, pairWords: string, checkAgain: boolean }}
  */
 export function projectorShows(view) {
-  const pairing = view.busy === "asking" || view.busy === "code";
+  const pairing = view.busy === "asking" || view.busy === "code" || view.busy === "ok";
   return { power: view.paired && !pairing, pair: !pairing, code: view.busy === "code", forget: view.paired && !pairing, pairWords: view.paired ? "Pair again" : "Pair", checkAgain: view.busy !== null };
 }
 

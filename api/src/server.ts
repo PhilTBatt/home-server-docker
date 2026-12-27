@@ -232,14 +232,14 @@ const sessions = config.features.sessions
     })
   : undefined;
 
-const projector = config.features.projector
+const projector = config.features.projector && config.projector.host !== ""
   ? projectorFor(config.projector, {
       info: (fields, message) => app.log.info(fields, message),
       warn: (fields, message) => app.log.warn(fields, message),
     }, events)
   : undefined;
 
-const tvs = projector !== undefined && config.projectorTvs !== undefined
+const tvs = config.projectorTvs !== undefined
   ? tvsFor(config.projectorTvs, {
       info: (fields, message) => app.log.info(fields, message),
       warn: (fields, message) => app.log.warn(fields, message),
