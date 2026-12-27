@@ -7,12 +7,12 @@ import { lookAgainMs, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
  * @typedef {{ x: number, y: number }} Point
  * @typedef {"arming" | "opening" | "recording"} Hold
  * @typedef {"idle" | "sending" | "waiting" | "answered" | "failed"} Asking
- * @typedef {{ hold: Hold | null, asking: Asking, heard: string | null, heardAt: number, said: string | null, saidAt: number, speaking: boolean }} TalkShown
+ * @typedef {{ hold: Hold | null, asking: Asking, heard: string | null, heardAt: number, said: string | null, saidAt: number, speaking: boolean, question: { id: string, asks: number, can: boolean } | null }} TalkShown
  * @typedef {{ stop(): Int16Array<ArrayBuffer> | null, drop(): void }} Recording
  * @typedef {{ wake(): Promise<void>, record(): Promise<Recording>, play(wav: ArrayBuffer): Promise<void>, hush(): void }} TalkSound
- * @typedef {{ id: string, state: "waiting" | "taken" | "heard" | "asking" | "answered" | "failed", heard: string | null, text: string | null, question: string | null, asks: number, voiceComing: boolean, voice: boolean, voices?: number }} TalkView
- * @typedef {{ offered: () => boolean, on: () => boolean, sound: TalkSound, ask: (address: string, init?: RequestInit) => Promise<Response>, later: (run: () => void, ms: number) => () => void, now: () => number, changed: () => void, buzz?: () => void }} TalkDeps
- * @typedef {{ shown(): TalkShown, wake(): void, down(point: Point): void, move(point: Point): void, up(): void, cancel(): void }} CastTalk
+ * @typedef {{ id: string, state: "waiting" | "taken" | "heard" | "asking" | "answered" | "failed", heard: string | null, text: string | null, question: string | null, asks: number, button?: boolean, voiceComing: boolean, voice: boolean, voices?: number }} TalkView
+ * @typedef {{ offered: () => boolean, on: () => boolean, sound: TalkSound, ask: (address: string, init?: RequestInit) => Promise<Response>, later: (run: () => void, ms: number) => () => void, now: () => number, changed: () => void, buzz?: () => void, button?: () => boolean }} TalkDeps
+ * @typedef {{ shown(): TalkShown, wake(): void, down(point: Point): void, hold(): boolean, move(point: Point): void, up(): void, cancel(): void, quiet(): void, answer(yes: boolean): Promise<{ status: number, body: unknown }> }} CastTalk
  */
 
 export const talkRate = 16_000;
@@ -34,6 +34,7 @@ export const notReached = "Couldn't reach the API.";
 export const notChecked = "Couldn't check on Jarvis.";
 export const noAnswer = "Jarvis couldn't answer.";
 export const gaveUp = "Stopped waiting: Jarvis took longer than 7 minutes.";
+export const notAsking = "Jarvis isn't asking that any more";
 export const cantAnswerHere = "That needs a yes or no, which the wall can't give while it's cast: ask from the hub app.";
 
 /**
@@ -94,7 +95,7 @@ export function saidUpTo(text, pieces) {
  * @returns {TalkShown}
  */
 export function freshTalk() {
-  return { hold: null, asking: "idle", heard: null, heardAt: 0, said: null, saidAt: 0, speaking: false };
+  return { hold: null, asking: "idle", heard: null, heardAt: 0, said: null, saidAt: 0, speaking: false, question: null };
 }
 
 /**
@@ -139,6 +140,7 @@ export function startCastTalk(deps) {
   /** @type {Recording | null} */
   let recording = null;
   let stopTimer = () => {};
+  let byButton = false;
   /**
    * @param {Partial<TalkShown>} change
    */
@@ -181,7 +183,7 @@ export function startCastTalk(deps) {
   /**
    * @param {string} words
    */
-  const fail = (words) => set({ asking: "failed", said: words, saidAt: deps.now(), speaking: false });
+  const fail = (words) => set({ asking: "failed", said: words, saidAt: deps.now(), speaking: false, question: null });
 
   /**
    * @param {number} ask
@@ -253,8 +255,11 @@ export function startCastTalk(deps) {
       if (view.heard !== null && shown.heard === null) set({ heard: view.heard, heardAt: deps.now() });
       if (view.state === "asking" && view.asks !== asks) {
         asks = view.asks;
-        set({ said: `${view.question ?? ""} ${cantAnswerHere}`.trim(), saidAt: deps.now() });
+        const can = view.button === true;
+        const here = deps.button?.() === true;
+        set({ said: here && can ? (view.question ?? "") : `${view.question ?? ""} ${cantAnswerHere}`.trim(), saidAt: deps.now(), question: { id, asks, can } });
       }
+      if (view.state !== "asking" && shown.question !== null) set({ question: null });
       if (view.state === "failed") return fail(view.text ?? noAnswer);
       if (view.state === "answered") {
         const first = shown.asking !== "answered";
@@ -320,8 +325,8 @@ export function startCastTalk(deps) {
     recording = one;
     startedAt = deps.now();
     stopTimer = deps.later(() => void finish(mine), talkMostMs - talkMarginMs);
-    deps.buzz?.();
-    set({ hold: "recording", asking: "idle", heard: null, said: null, speaking: false });
+    if (!byButton) deps.buzz?.();
+    set({ hold: "recording", asking: "idle", heard: null, said: null, speaking: false, question: null });
   };
 
   return {
@@ -333,9 +338,19 @@ export function startCastTalk(deps) {
       if (shown.hold !== null) return cancel();
       if (!deps.on()) return;
       const mine = ++attempt;
+      byButton = false;
       origin = point;
       stopTimer = deps.later(() => void arm(mine), holdArmMs);
       shown = { ...shown, hold: "arming" };
+    },
+    hold() {
+      if (shown.hold !== null || !deps.on()) return false;
+      const mine = ++attempt;
+      byButton = true;
+      origin = null;
+      shown = { ...shown, hold: "arming" };
+      void arm(mine);
+      return true;
     },
     move(point) {
       if (shown.hold !== null && origin !== null && Math.hypot(point.x - origin.x, point.y - origin.y) > holdSlidePx) cancel();
@@ -345,6 +360,19 @@ export function startCastTalk(deps) {
       else cancel();
     },
     cancel,
+    async answer(yes) {
+      const question = shown.question;
+      if (question === null || (yes && !question.can)) return { status: 409, body: { error: notAsking } };
+      const response = await deps.ask(`${talkAddress}/${encodeURIComponent(question.id)}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yes, asks: question.asks }) });
+      const body = await response.json().catch(() => null);
+      if (response.ok && shown.question === question) set({ question: null });
+      return { status: response.status, body };
+    },
+    quiet() {
+      asked++;
+      deps.sound.hush();
+      if (shown.asking !== "idle" || shown.speaking) set({ asking: "idle", speaking: false, question: null });
+    },
   };
 }
 

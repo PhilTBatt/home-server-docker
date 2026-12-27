@@ -218,6 +218,71 @@ test("the same wall starts on the phone for touching, on a cast screen, and wher
   fine(bare);
 });
 
+test("a controller on the phone that's casting works the wall there: the highlight at once, his own buttons, the hub asked with the phone's login, and nothing before Start or with the page behind another", async () => {
+  const names = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "ls", "rs", "dpad-up", "dpad-down", "dpad-left", "dpad-right", "xbox"];
+  const held = (/** @type {string[]} */ ...down) => ({ id: "Example pad (STANDARD GAMEPAD Vendor: 0000)", mapping: "standard", connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: names.map((name) => ({ pressed: down.includes(name), value: down.includes(name) ? 1 : 0 })) });
+  const pads = { now: /** @type {unknown[]} */ ([null]) };
+  /** @type {any[]} */
+  const sent = [];
+  const buttons = { a: { press: { move: "pick" } }, "dpad-right": { press: { move: "menu-right" } }, y: { press: { move: "music-next" } }, rb: { press: { move: "next-tab" } } };
+  const wall = await openWall({ search: "?cast=1", picture: { ...newLook, cast: true }, looks, pads, replies: { "/api/controls/pad": (/** @type {any} */ ask) => (ask.method === "GET" ? { buttons, by: { kind: "pad", buttons: { a: { press: "pick" } }, names: {} } } : (sent.push(ask.body), { ok: true })) } });
+  await wall.pass(second);
+  const press = async (/** @type {string} */ name) => {
+    pads.now = [held(name)];
+    await wall.pass(50, 16);
+    pads.now = [held()];
+    await wall.pass(50, 16);
+  };
+  await press("dpad-right");
+  assert.deepEqual([ringNow(wall), wall.asked("/api/controls/pad")], [null, 0], "nothing's read before Start");
+  Object.defineProperty(wall.page, "fullscreenElement", { value: wall.page.documentElement, configurable: true });
+  await wall.pass(3 * second);
+  assert.equal(wall.shown("wcast"), false);
+  assert.match(stripNow(wall), /while the wall's in front/);
+  await press("dpad-right");
+  assert.equal(ringNow(wall), ringAt(300));
+  await press("a");
+  assert.equal(frameNow(wall)?.tab.id, "server");
+  await press("y");
+  assert.deepEqual(sent, [{ ago: 0, run: "music-next" }]);
+  await press("rb");
+  assert.deepEqual(sent.length, 2, "with no tab further along the hub turns the page");
+  assert.equal(sent[1].run, "next-page");
+  pads.now = [null];
+  await wall.pass(50, 16);
+  assert.match(stripNow(wall), /gone quiet/);
+  Object.defineProperty(wall.page, "hidden", { value: true, configurable: true });
+  pads.now = [held("y")];
+  await wall.pass(second);
+  assert.equal(sent.length, 2);
+  assert.equal(wall.asks.some((/** @type {any} */ ask) => ask.path.startsWith("/api/controls/pad?name=Example%20pad")), true, "asked for by the pad's own name, without the rest");
+  fine(wall);
+});
+
+test("a controller on a phone that isn't logged in still moves the highlight, says to log in for the rest, and never loses the wall its place; one failed read of the buttons is tried again soon", async () => {
+  const names = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "ls", "rs", "dpad-up", "dpad-down", "dpad-left", "dpad-right", "xbox"];
+  const held = (/** @type {string[]} */ ...down) => ({ id: "Example pad", mapping: "standard", connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: names.map((name) => ({ pressed: down.includes(name), value: down.includes(name) ? 1 : 0 })) });
+  for (const [status, words] of /** @type {const} */ ([[401, /Log in to the hub app/], [502, /hasn't said what your buttons do yet/]])) {
+    const pads = { now: /** @type {unknown[]} */ ([held()]) };
+    const hub = { status: /** @type {number} */ (status) };
+    const buttons = { "dpad-right": { press: { move: "menu-right" } } };
+    const wall = await openWall({ search: "?cast=1", picture: { ...newLook, cast: true }, looks, pads, replies: { "/api/controls/pad": () => (hub.status === 200 ? { buttons } : replied(hub.status, { error: "no" })) } });
+    Object.defineProperty(wall.page, "fullscreenElement", { value: wall.page.documentElement, configurable: true });
+    await wall.pass(5 * second);
+    pads.now = [held("dpad-right")];
+    await wall.pass(50, 16);
+    assert.match(stripNow(wall), words);
+    assert.equal(wall.shown("login"), false);
+    pads.now = [held()];
+    hub.status = 200;
+    await wall.pass(status === 401 ? 61 * second : 4 * second);
+    pads.now = [held("dpad-right")];
+    await wall.pass(50, 16);
+    assert.equal(ringNow(wall), ringAt(300), String(status));
+    fine(wall);
+  }
+});
+
 test("Jarvis shows each thing he's doing, muted, asleep at bedtime, off, and with guests", async () => {
   const wall = await openWall();
   for (const [activity, words] of [["heard", "Heard you"], ["listening", "Listening"], ["thinking", "Thinking"], ["looking", "Looking it up"], ["speaking", "Speaking"], ["done", "Done"], ["needs", "Needs you"], ["waiting", "Waiting"]]) {

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { GadgetsSetUp } from "../gadgets/setup.js";
 import type { Gadget } from "../gadgets/gadgets.js";
+import { kindDefaults, type ButtonSet } from "../gadgets/defaults.js";
 import type { RunAsk, RunDone } from "../gadgets/moves.js";
 import type { MenuGroup } from "../gadgets/tv-moves.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
@@ -9,7 +10,8 @@ import { askWords, type PadAsks } from "./asks.js";
 import { menuOf, type Menu, type MenuParts } from "./menu.js";
 import { createMissed, type Missed } from "./missed.js";
 import { createMenuOrder, usualOrder, type MenuOrderStore } from "./order.js";
-import { controlsRoutes, noScreen, phoneGadget, type Favourites } from "./routes.js";
+import { createTwice, padHereRoutes } from "./pad-here.js";
+import { controlsLocked, controlsPhoneOnly, controlsRoutes, controlsWallOff, noScreen, phoneGadget, type Favourites } from "./routes.js";
 import { byOf, createControls, type Controls, type StepDo, type WallControls } from "./steps.js";
 
 export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "menu-down": "down", "menu-left": "left", "menu-right": "right", pick: "choose", close: "back", "menu-close": "back", menu: "menu", "all-of-it": "all", "what-buttons-do": "buttons", "tell-me-more": "more" };
@@ -44,6 +46,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   const controls = createControls({ stir: () => wiring.desk.stir() });
   const order = createMenuOrder({ file: wiring.orderFile, note: (line) => app.log.warn({ controls: { event: "order" } }, line) });
   const missed = createMissed({ file: wiring.missedFile, note: (line) => app.log.warn({ controls: { event: "missed" } }, line) });
+  const twice = createTwice(now);
   const { gadgets } = wiring;
   const menu = () => menuOf({ ...wiring.menu, order: order.now, guest: wiring.guest });
   const allowed = () => menuOf({ ...wiring.menu, order: () => usualOrder, guest: wiring.guest });
@@ -87,6 +90,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   gadgets.onScreen({
     first(ask) {
       const what = screenDos[ask.move.id];
+      if (what === undefined && (ask.how === "press" || ask.how === "hold") && toldKinds.includes(ask.gadget.kind) && twice.already("service", ask.move.id)) return Promise.resolve({ ok: true, said: "" });
       if (what === undefined || ask.how === "let-go" || ask.how === "lost") return null;
       if (controls.lead(now()) === null && controls.seenLately(now(), screenAwayMs)) return { ok: false, why: "nothing there", said: noScreen.error };
       if (what === "more" && gadgets.wallNow()?.at().more === false && controls.drawer(now()) === null) return null;
@@ -100,10 +104,33 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   });
   gadgets.menuUp(() => controls.drawer(now()) !== null || wiring.tvUp());
 
+  const buttonsFor = (name: string | null): Record<string, ButtonSet> => {
+    const pads = gadgets.gadgets.list().filter((one) => one.kind === "pad");
+    const all = pads.flatMap((gadget) => (gadgets.presses.padsOf(gadget)?.pads ?? []));
+    const own = name === null ? undefined : all.find((pad) => pad.name === name || (pad.name !== null && name.startsWith(`${pad.name} (`)));
+    return own?.buttons ?? (all.length === 1 ? all[0].buttons : pads.length > 0 ? gadgets.presses.buttonsOf(pads[0]) : { ...kindDefaults.pad.buttons });
+  };
+
   app.addHook("onReady", async () => {
     await Promise.all([order.load(), missed.load()]);
   });
   app.register(controlsRoutes, { prefix: wiring.prefix, on: wiring.on, controls, wall: gadgets.wallNow, runner: runnerOf, menu, allowed, order, missed, pageThere: wiring.pageThere, favourites: wiring.favourites, step: (what, gadget, button) => step(what, gadget, button, { by: { kind: "touch", buttons: {} } }), moved: (name) => told(name, true), origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now });
+
+  app.register(padHereRoutes, {
+    prefix: wiring.prefix,
+    on: wiring.on,
+    gadget: phoneGadget,
+    twice,
+    runner: runnerOf,
+    buttonsFor,
+    answer: (id, yes, press) => (asking()?.id === id ? (wiring.asks as PadAsks).answer(yes, press) : null),
+    moved: told,
+    locked: wiring.locked,
+    now,
+    offWords: controlsWallOff,
+    callerWords: controlsPhoneOnly,
+    lockedWords: controlsLocked,
+  });
 
   return {
     controls,

@@ -103,7 +103,7 @@ import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voi
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { tellOpened } from "./wall-opened.js";
 import { moreQuery, moreWord, refusedFrom } from "./wall-menu.js";
-import { newScreenId, remoteCodes, remoteKeys, screenQuery } from "./wall-controls.js";
+import { glyphs, isBy, newScreenId, remoteCodes, remoteKeys, screenQuery } from "./wall-controls.js";
 import { createWallControls } from "./wall-controls-show.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
@@ -114,6 +114,8 @@ import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, is
 import { isClaudePageDrawer } from "./wall-preact.js";
 import { pageViews, preactFolder } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
+import { createPadHand, padSays } from "./wall-cast-pad.js";
+import { padHere } from "./pad-sticks.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
@@ -232,6 +234,7 @@ const castTalk = startCastTalk({
     carriedOn(render);
   },
   buzz: () => void navigator.vibrate?.(15),
+  button: () => castPad.here,
 });
 const pairCode = byId("pair-code");
 const pairMessage = byId("login-message");
@@ -2935,7 +2938,7 @@ function controlPutBack() {
  */
 async function askControls(path, init = {}) {
   const response = await fetch(`/api/controls/${path}`, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs), ...init });
-  if (refused(response)) return { status: 401, body: null };
+  if (!path.startsWith("pad") && refused(response)) return { status: 401, body: null };
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 
@@ -2967,11 +2970,96 @@ const controls = createWallControls({
   later: (run, ms) => void setTimeout(run, ms),
   still: () => stillNow(stillMotion.matches, state.picture),
   locked: () => lockedDown(state.picture, state.jarvis),
+  ...(casting.asked ? { answer: (/** @type {string} */ id, /** @type {boolean} */ yes) => (id === talkQuestion()?.id ? castTalk.answer(yes) : askPad({ answer: id, yes })) } : {}),
 });
 
 const musicRuns = [{ title: "Play or pause", run: "music-play-pause" }, { title: "Next song", run: "music-next" }, { title: "Previous song", run: "music-previous" }];
 const pageKeptMs = 120_000;
 const deafMs = 25_000;
+
+const padButtonsEveryMs = 60_000;
+const padButtonsAgainMs = 3_000;
+/** @type {{ buttons: import("./wall-cast-pad.js").Buttons | null, askedAt: number, name: string, seen: boolean, here: boolean, login: boolean }} */
+const castPad = { buttons: null, askedAt: -Infinity, name: "", seen: false, here: false, login: false };
+
+/**
+ * @param {Record<string, unknown>} body
+ * @returns {Promise<{ status: number, body: unknown }>}
+ */
+function askPad(body) {
+  return askControls("pad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ago: 0, ...body }) });
+}
+
+/** @returns {{ id: string, can: boolean } | null} */
+function talkQuestion() {
+  const question = castTalk.shown().question;
+  return question === null || !castPad.here ? null : { id: `${question.id}/${question.asks}`, can: question.can && state.picture?.mode !== "guest" };
+}
+
+/** @param {{ status: number, body: unknown }} got */
+function padRefused(got) {
+  if (got.status >= 200 && got.status < 300) return;
+  if (got.status === 401) return controls.say(padLogin);
+  const error = /** @type {{ error?: unknown } | null} */ (got.body)?.error;
+  controls.say(typeof error === "string" ? error : got.status === 404 ? "The hub needs its update for that" : "The hub couldn't do that just now");
+}
+
+const padLogin = "Log in to the hub app on this phone, then a controller can do that";
+const padAway = () => controls.say("The hub isn't answering");
+
+const padHand = createPadHand({
+  buttons: () => castPad.buttons ?? {},
+  now: () => Date.now(),
+  step: (what) => controls.press(what, { press: null, device: "pad", here: true }),
+  tab: (way) => newLook.covers() && newLook.show.beside(way),
+  nothing: (button) => controls.say(castPad.buttons === null ? (castPad.login ? padLogin : "One moment: the hub hasn't said what your buttons do yet") : `${glyphs[button] ?? "That button"} does nothing yet: the Gadgets page sets it`),
+  run: (ref) => {
+    if (ref.move === "stop-talking") castTalk.quiet();
+    const move = ref.move === "next-tab" ? "next-page" : ref.move === "previous-tab" ? "previous-page" : ref.move;
+    askPad({ run: move, ...(ref.with === undefined ? {} : { with: ref.with }) }).then(padRefused, padAway);
+  },
+  talk: {
+    down: () => {
+      if (!castTalk.hold()) return controls.say(talkOffered(location.search, state.picture) ? "This browser can't hear you here" : "Talking through the phone is switched off");
+      askPad({ talk: true }).then((got) => {
+        if (/** @type {{ twice?: unknown } | null} */ (got.body)?.twice === true) castTalk.cancel();
+      }, () => undefined);
+    },
+    up: () => castTalk.up(),
+    drop: () => castTalk.cancel(),
+  },
+});
+
+/** @param {string} name */
+function readPadButtons(name) {
+  castPad.askedAt = Date.now();
+  castPad.name = name;
+  askControls(`pad?name=${encodeURIComponent(name)}`).then((got) => {
+    const read = /** @type {{ buttons?: unknown, by?: unknown } | null} */ (got.body);
+    castPad.login = got.status === 401;
+    if (got.status !== 200 || typeof read?.buttons !== "object" || read.buttons === null) return;
+    castPad.buttons = /** @type {import("./wall-cast-pad.js").Buttons} */ (read.buttons);
+    if (isBy(read.by)) controls.own(read.by);
+  }, () => undefined);
+}
+
+function castPadTick() {
+  requestAnimationFrame(castPadTick);
+  if (document.hidden || state.picture === null || !castShade.hidden || !login.hidden || !setup.hidden) return padHand.drop();
+  const pad = padHere();
+  const here = pad !== null && pad.mapping === "standard";
+  if (here !== castPad.here || (pad !== null && !castPad.seen)) {
+    const says = padSays({ supported: "getGamepads" in navigator, pad, before: castPad.seen });
+    castPad.here = here;
+    castPad.seen ||= pad !== null;
+    if (says !== null) controls.say(says);
+  }
+  controls.asks(talkQuestion());
+  if (!here) return padHand.drop();
+  const name = pad.id.replace(/\s*\(.*$/, "").slice(0, 60);
+  if (name !== castPad.name || Date.now() - castPad.askedAt > (castPad.buttons === null && !castPad.login ? padButtonsAgainMs : padButtonsEveryMs)) readPadButtons(name);
+  padHand.see(pad);
+}
 
 const missedRunMs = 2_000;
 const missedLast = { page: "", why: "", at: -Infinity };
@@ -6248,6 +6336,7 @@ window.addEventListener("pointerdown", (event) => {
 });
 window.addEventListener("pointermove", (event) => castTalk.move({ x: event.clientX, y: event.clientY }));
 window.addEventListener("pointerup", () => castTalk.up());
+if (casting.asked) castPadTick();
 window.addEventListener("pointercancel", () => castTalk.cancel());
 window.addEventListener("contextmenu", (event) => {
   if (document.body.classList.contains("wcast-talk")) event.preventDefault();

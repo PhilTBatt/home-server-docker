@@ -184,6 +184,20 @@ test("in the app: a question Jarvis reports can be answered by a press, he's han
   await app.close();
 });
 
+test("a controller joined to the phone counts as a pad, held to the same list, the same half second and the same guests", async () => {
+  const phone = { gadget: { id: "phone", kind: "pad" as const } };
+  const { state, told, asks, show } = rig();
+  assert.equal((await asks.answer(true, { ...phone, madeAt: state.now })).said, askWords.notShown);
+  show();
+  assert.equal((await asks.answer(true, { ...phone, madeAt: state.now - askGraceMs })).said, askWords.tooSoon);
+  assert.deepEqual([await asks.answer(true, { ...phone, madeAt: state.now }), told], [{ ok: true, said: askWords.yes }, ["yes a"]]);
+  const door = rig({ asked: { counts: "voice", from: "room", ms: null, id: a, button: false } });
+  door.show();
+  assert.equal((await door.asks.answer(true, { ...phone, madeAt: door.state.now })).said, askWords.needsHim);
+  const guests = rig({ guest: true });
+  assert.equal((await guests.asks.answer(true, { ...phone, madeAt: guests.state.now })).said, askWords.guests);
+});
+
 test("a question's answer is kept in memory only, and given nowhere but in the controls' own files", async () => {
   const root = fileURLToPath(new URL("../../../src/", import.meta.url));
   const files = (await readdir(root, { recursive: true })).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));

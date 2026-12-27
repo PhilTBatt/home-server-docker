@@ -250,7 +250,7 @@ function pen() {
 }
 
 /**
- * @param {{ picture?: Record<string, unknown>, jarvis?: Record<string, unknown>, details?: Record<string, unknown>, looks?: Record<string, unknown>, replies?: Record<string, import("./page-rig.js").Reply>, search?: string, away?: boolean, locked?: boolean, refused?: boolean, stored?: Record<string, string>, built?: boolean, build?: Promise<void> }} [options]
+ * @param {{ picture?: Record<string, unknown>, jarvis?: Record<string, unknown>, details?: Record<string, unknown>, looks?: Record<string, unknown>, replies?: Record<string, import("./page-rig.js").Reply>, search?: string, away?: boolean, locked?: boolean, refused?: boolean, stored?: Record<string, string>, built?: boolean, build?: Promise<void>, pads?: { now: unknown[] } }} [options]
  */
 export async function openWall(options = {}) {
   const hub = new StandInHub(wallPicture(options.picture));
@@ -296,7 +296,7 @@ export async function openWall(options = {}) {
       MutationObserver: StandInObserver,
       ResizeObserver: StandInObserver,
       Audio: StandInSound,
-      navigator: { vibrate: () => true },
+      navigator: { vibrate: () => true, ...(options.pads === undefined ? {} : { getGamepads: () => /** @type {{ now: unknown[] }} */ (options.pads).now }) },
     },
     replies: { ...hub.replies(), "./dist/wall-look-view.js": () => new Response(null, { status: preact.built ? 200 : 404 }), ...options.replies },
     otherwise: (/** @type {import("./page-rig.js").Ask} */ ask) => hub.otherwise(ask.path),

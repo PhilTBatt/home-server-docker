@@ -244,7 +244,7 @@ test("a timer picked in the menu starts, a favourite is put first, and a guest's
 test("nobody else reaches the menu or the asks, and odd asks are refused", async () => {
   const it = await sofa();
   for (const headers of [hub, jarvis, fromServer(it.pad.token)]) {
-    for (const [method, url] of [["GET", "/controls/menu"], ["POST", "/controls/do"], ["POST", "/controls/press"], ["GET", "/controls/order"], ["PUT", "/controls/order"], ["POST", "/controls/missed"]] as const) {
+    for (const [method, url] of [["GET", "/controls/menu"], ["POST", "/controls/do"], ["POST", "/controls/press"], ["GET", "/controls/order"], ["PUT", "/controls/order"], ["GET", "/controls/pad"], ["POST", "/controls/missed"]] as const) {
       const answer = await it.app.inject({ method, url, headers, ...(method === "GET" ? {} : { payload: { do: "up" } }) });
       assert.ok([401, 403].includes(answer.statusCode), `${method} ${url} ${answer.statusCode}`);
     }

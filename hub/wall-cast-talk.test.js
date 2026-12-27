@@ -33,7 +33,7 @@ function view(more) {
 }
 
 /**
- * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], lookFails?: boolean, look?: () => Response | Promise<Response> }} [options]
+ * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], button?: boolean, lookFails?: boolean, look?: () => Response | Promise<Response> }} [options]
  */
 function rig(options = {}) {
   let now = 1_000_000;
@@ -85,6 +85,7 @@ function rig(options = {}) {
         if (options.look !== undefined) return options.look();
         return json(200, views.length > 1 ? views.shift() : views[0]);
       }
+      if (address.endsWith("/answer")) return json(200, { ok: true });
       const part = Number(new URL(address, "https://hub.home").searchParams.get("part"));
       return new Response(new Uint8Array([part]), { status: 200 });
     },
@@ -96,6 +97,7 @@ function rig(options = {}) {
     now: () => now,
     changed: () => void changes++,
     buzz: () => void did.push("buzz"),
+    button: () => options.button === true,
   });
   /**
    * @param {number} ms
@@ -420,6 +422,43 @@ test("a yes or no he needs is shown with where to answer it, since the cast wall
   talk.up();
   await pass(talkPollMs);
   assert.equal(talk.shown().said, `Turn the projector off? ${cantAnswerHere}`);
+});
+
+test("with a controller on the phone a question on the short list is answered from it, once, for that question, and one that isn't on it only with a no", async () => {
+  const asking = (/** @type {object} */ more) => view({ state: "asking", heard: "lights on", question: "Turn the lights on?", asks: 1, ...more });
+  const { talk, hold, pass, asks } = rig({ button: true, views: [asking({ button: true })] });
+  await hold(2_000);
+  talk.up();
+  await pass(talkPollMs);
+  assert.deepEqual([talk.shown().said, talk.shown().question], ["Turn the lights on?", { id, asks: 1, can: true }]);
+  assert.equal((await talk.answer(true)).status, 200);
+  assert.deepEqual(asks.filter((ask) => ask.address === `${talkAddress}/${id}/answer`).map((ask) => ask.init?.body), ['{"yes":true,"asks":1}']);
+  assert.equal(talk.shown().question, null);
+  assert.equal((await talk.answer(true)).status, 409, "the same press again answers nothing");
+  const door = rig({ button: true, views: [asking({ question: "Unlock the door?" })] });
+  await door.hold(2_000);
+  door.talk.up();
+  await door.pass(talkPollMs);
+  assert.deepEqual([door.talk.shown().said, door.talk.shown().question?.can], [`Unlock the door? ${cantAnswerHere}`, false]);
+  assert.equal((await door.talk.answer(true)).status, 409);
+  assert.equal(door.asks.some((ask) => ask.address.endsWith("/answer")), false);
+  assert.equal((await door.talk.answer(false)).status, 200);
+});
+
+test("a controller's trigger opens the microphone at once with no shake, lets go to send, and says no when talking isn't on", async () => {
+  const { talk, did, pass, asks } = rig({ views: [view({ state: "taken" })] });
+  assert.equal(talk.hold(), true);
+  await pass(0);
+  assert.equal(talk.shown().hold, "recording");
+  assert.equal(did.includes("buzz"), false);
+  assert.equal(talk.hold(), false, "one at a time");
+  await pass(1_000);
+  talk.up();
+  await pass(0);
+  assert.equal(asks.filter((ask) => ask.address === talkAddress).length, 1);
+  talk.quiet();
+  assert.deepEqual([talk.shown().asking, did.at(-1)], ["idle", "hush"]);
+  assert.equal(rig({ on: false }).talk.hold(), false);
 });
 
 test("a new hold hushes the last answer and stops following it", async () => {

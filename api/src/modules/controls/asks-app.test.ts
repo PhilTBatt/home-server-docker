@@ -45,6 +45,7 @@ async function asked() {
       const up = await send("up");
       return down.said === "" ? up : down;
     },
+    pad: (payload: object, who: object = { cookies: phone, headers: page }) => app.inject({ method: "POST", url: "/controls/pad", ...who, payload }),
     async end() {
       going = false;
       await he;
@@ -74,6 +75,41 @@ test("A on a pad says yes to the question the TV is showing and B says no, but n
   await pause(askGraceMs);
   assert.equal((await one.press("a")).said, askWords.needsHim);
   assert.deepEqual([(await one.press("b")).said, one.handed.at(-1)?.what], [askWords.no, "no"]);
+  assert.equal(one.handed.length, 2);
+  await one.end();
+});
+
+test("a controller joined to the phone answers too, by the same list and the same half second; its trackpad's taps stay for the page, and no other credential does", { timeout: 60_000 }, async () => {
+  const one = await asked();
+  const first = await one.question(true);
+  await one.show(first);
+  await pause(askGraceMs);
+  for (const [who, as] of [["the hub's token", { headers: hub }], ["Jarvis's", { headers: jarvis }], ["the wall's", { headers: wall }], ["nobody", {}]] as const) {
+    for (const [url, payload] of [["/controls/pad", { ago: 0, answer: first, yes: true }], ["/controls/press", { do: "choose" }], ["/controls/do", { screen: "screen0001", press: null, run: "pick" }]] as const) {
+      const reply = await one.app.inject({ method: "POST", url, ...as, payload });
+      assert.ok(reply.statusCode >= 400, `${who} at ${url}: ${reply.statusCode}`);
+    }
+  }
+  assert.equal(one.handed.length, 0);
+  assert.equal((await one.pad({ ago: 0, answer: idOf(99), yes: true })).statusCode, 409, "another question's answer isn't this one's");
+  assert.equal((await one.pad({ ago: 1_000, answer: first, yes: true })).json().error, askWords.tooSoon);
+  assert.deepEqual((await one.pad({ ago: 0, answer: first, yes: true })).json(), { ok: true, said: askWords.yes });
+  const door = await one.question(false);
+  await one.show(door);
+  await pause(askGraceMs);
+  assert.equal((await one.pad({ ago: 0, answer: door, yes: true })).json().error, askWords.needsHim);
+  assert.equal((await one.pad({ ago: 0, answer: door, yes: false })).statusCode, 200);
+  const last = await one.question(true);
+  await one.show(last);
+  await pause(askGraceMs);
+  assert.equal((await one.app.inject({ method: "POST", url: "/controls/press", cookies: phone, headers: page, payload: { do: "choose" } })).statusCode, 200);
+  assert.deepEqual(one.handed.map((ask) => [ask.what, ask.question]), [["yes", first], ["no", door]], "a tap on the trackpad is for what's highlighted");
+  const guests = await one.question(true);
+  await one.show(guests);
+  await one.modes.set({ mode: "guest", by: "phone", until: null }, new Date());
+  await pause(askGraceMs);
+  assert.equal((await one.look()).controls.ask, undefined);
+  assert.equal((await one.pad({ ago: 0, answer: guests, yes: true })).statusCode, 409);
   assert.equal(one.handed.length, 2);
   await one.end();
 });
