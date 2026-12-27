@@ -6,6 +6,7 @@ paths:
   - "hub/gadgets-pico.js"
   - "hub/gadgets-pico.test.js"
   - "hub/gadgets-shapes.js"
+  - "host/bluetooth-setup.sh"
 ---
 
 # Gadgets
@@ -76,3 +77,4 @@ paths:
 - On the page `cardsOf` turns a gadget with `pads` into the Game pad's row and a view per controller (`pad` is its id), `cardId` keys every map and `buttonsAt` adds `?pad=`: a new per-gadget map or button call goes through those two.
 - `home-hub-pad@.service` is as tight as the scout's unit bar what a pad needs: `DevicePolicy=closed` with `DeviceAllow=char-input r` in place of `PrivateDevices` (which would hide the pad), no capability at all, `IPAddressAllow=localhost`, `RestrictAddressFamilies=AF_INET AF_INET6`, `ProtectHome=tmpfs` with only the token's folder, `/var/lib/home-hub` and the Docker socket out of reach. `bash host/pad.test.sh` holds each line, runs `systemd-analyze verify` and compares its `security` score with the scout's when systemd-analyze is there, and runs `host/pad.test.py`, which feeds real event bytes through pipes in a made-up `/dev/input` (`HOME_HUB_PAD_ROOT`, with `ioctl/eventN` standing in for `EVIOCGABS` and `EVIOCGKEY`) to a stand-in hub that checks every request against the contract. `host/pad.sh` is run from the folder and installed nowhere.
 - The pad service holds only its gadget token, in `~/.local/state/home-hub/pad/token` (mode 600, folder 700, written by `bash host/pad.sh join` through a spare file and a rename, bound read-only into the unit as a folder so a new join is seen with no restart). It never reads `API_TOKEN`: `host/pad.sh join` reads it with `setting` and hands it to `pad.py join` on its input, never as an argument or in the environment. `Hub` refuses any address but `http://localhost` or `http://127.0.0.1`. Its log lines are fixed words and counts: never a button, a pad's name, the hub's `said`, or a token.
+- `host/bluetooth-setup.sh` is the only thing that changes the server's own files for Bluetooth, run by hand with sudo. Nothing the hub can reach runs it, and no `sudo` rule may be made for the runner.
