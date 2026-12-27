@@ -5,7 +5,7 @@ import { bootFile, hubName, type Manifest } from "./pico.js";
 export const setupName = "gadget-setup.py";
 export const firstFiles = ["gadget_link.py", "gadget_main.py", "gadget_update.py"] as const;
 export const firstSlot = "a";
-export type SetupAsk = { wifiName: string; wifiPassword: string; address: string };
+export type SetupAsk = { wifiName: string; wifiPassword: string; address: string; otherWifiName?: string; otherWifiPassword?: string };
 
 function plain(value: unknown, least: number, most: number): string | null {
   if (typeof value !== "string" || value.length < least || Buffer.byteLength(value, "utf8") > most) return null;
@@ -15,15 +15,22 @@ function plain(value: unknown, least: number, most: number): string | null {
 export function readSetupAsk(body: unknown): SetupAsk | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const ask = body as Record<string, unknown>;
-  if (Object.keys(ask).sort().join(",") !== "address,wifiName,wifiPassword") return null;
+  const names = Object.keys(ask).sort().join(",");
+  const two = names === "address,otherWifiName,otherWifiPassword,wifiName,wifiPassword";
+  if (!two && names !== "address,wifiName,wifiPassword") return null;
   const wifiName = plain(ask.wifiName, 1, 32);
   const wifiPassword = plain(ask.wifiPassword, 0, 63);
   if (wifiName === null || wifiPassword === null || typeof ask.address !== "string" || !privateIPv4(ask.address)) return null;
-  return { wifiName, wifiPassword, address: ask.address };
+  if (!two) return { wifiName, wifiPassword, address: ask.address };
+  const otherWifiName = plain(ask.otherWifiName, 1, 32);
+  const otherWifiPassword = plain(ask.otherWifiPassword, 0, 63);
+  if (otherWifiName === null || otherWifiPassword === null) return null;
+  return { wifiName, wifiPassword, address: ask.address, otherWifiName, otherWifiPassword };
 }
 
 export function secretsText(ask: SetupAsk, more: { server: string; token: string; root: string; since: number }): string {
-  const lines: [string, string | number][] = [["WIFI_NAME", ask.wifiName], ["WIFI_PASSWORD", ask.wifiPassword], ["HUB", hubName], ["SERVER", more.server], ["ADDRESS", ask.address], ["TOKEN", more.token], ["ROOT", more.root], ["SINCE", more.since]];
+  const other: [string, string][] = ask.otherWifiName === undefined ? [] : [["OTHER_WIFI_NAME", ask.otherWifiName], ["OTHER_WIFI_PASSWORD", ask.otherWifiPassword ?? ""]];
+  const lines: [string, string | number][] = [["WIFI_NAME", ask.wifiName], ["WIFI_PASSWORD", ask.wifiPassword], ...other, ["HUB", hubName], ["SERVER", more.server], ["ADDRESS", ask.address], ["TOKEN", more.token], ["ROOT", more.root], ["SINCE", more.since]];
   return `${lines.map(([name, value]) => `${name} = ${JSON.stringify(value)}`).join("\n")}\nGADGET = True\n`;
 }
 

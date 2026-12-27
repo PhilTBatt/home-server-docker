@@ -33,7 +33,7 @@ export function bench(code, more) {
   pico.boot();
   while (pico.state() !== "ready") pico.advance(0.005);
   heard.length = 0;
-  const state = { text: "", ended: false, error: /** @type {string | null} */ (null), faults: /** @type {string[]} */ ([]), led: /** @type {number[]} */ ([]), took: 0 };
+  const state = { text: "", ended: false, error: /** @type {string | null} */ (null), faults: /** @type {string[]} */ ([]), led: /** @type {number[]} */ ([]), light: 0, took: 0 };
   let taken = 0;
   let level = 0;
   const drain = () => {
@@ -42,6 +42,7 @@ export function bench(code, more) {
       if (event.type === "frame") {
         state.text += event.text;
         for (const pin of event.pins) {
+          if (pin.gpio === 13) state.light = pin.duty ?? 0;
           if (pin.gpio === 25 && pin.level !== level) {
             level = pin.level;
             state.led.push(event.time);
@@ -71,6 +72,10 @@ export function bench(code, more) {
     },
     /** @param {boolean} gone */
     drop: (gone) => pico.setHubReply(gone ? 3 : 0),
+    /** @param {number} reply */
+    reply: (reply) => pico.setHubReply(reply),
+    /** @param {number} gpio @param {0 | 1} level */
+    input: (gpio, level) => pico.setInput(gpio, level),
     lines: () => state.text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("would post") && !line.startsWith("hub said")),
     posts: () => files.hubPosts(state.text.replace(/\r/g, "")),
   };

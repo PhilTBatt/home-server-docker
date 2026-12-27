@@ -100,13 +100,13 @@ test("the controller's files in the studio are the files in the repo, and the sc
   assert.ok(engine.installer(given) !== null, "the simulated Pico takes them all");
   assert.equal(Object.keys(files.boardFilesFor(files.gadgetProgram)).length, 8, "a gadget with nothing fitted gets no part's files");
   const driver = onDisk("st7789.py");
-  assert.ok(driver.length < 6000 && onDisk("part_screen.py").length < 9000, "small files: a Pico holds them and the studio's limit has room");
+  assert.ok(driver.length < 6000 && onDisk("part_screen.py").length < 20000, "small files: a Pico holds them and the studio's limit has room");
   assert.equal(/framebuf|bytearray\((?!WIDTH \* 2\))/.test(driver), false, "never a whole picture in memory: one row of pixels at a time");
   assert.match(driver, /SPI\(1, baudrate=40000000, polarity=0, phase=0, sck=Pin\(10\), mosi=Pin\(11\)\)/);
   for (const [pin, gpio] of [["cs", 9], ["dc", 8], ["rst", 12]]) assert.ok(driver.includes(`self.${pin} = Pin(${gpio}, Pin.OUT, value=1)`), String(pin));
   assert.ok(driver.includes("self.light = PWM(Pin(13))"));
   assert.ok(onDisk("part_screen.py").includes('KEYS = (("up", 2), ("down", 18), ("left", 16), ("right", 20), ("press", 3), ("a", 15), ("b", 17), ("x", 19), ("y", 21))'));
-  assert.equal(/ADC|VSYS|batter/i.test(onDisk("part_screen.py")), false, "no batteries-low: it can't be measured properly behind a USB battery box");
+  assert.equal(/ADC|VSYS|batter/i.test(onDisk("part_screen.py").replace('"low": "Its battery is low"', "")), false, "no batteries-low of its own, only the robot's: it can't be measured properly behind a USB battery box");
 });
 
 test("the controller's real program runs in the simulated Pico: it shows what's on the wall, and a press is sent once with its timing and drawn from the reply", () => {

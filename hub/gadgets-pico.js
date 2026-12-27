@@ -261,15 +261,23 @@ export function isHomeAddress(text) {
  * @param {string} name
  * @param {string} password
  * @param {string} address
- * @returns {{ wifiName: string, wifiPassword: string, address: string } | string}
+ * @param {string} [otherName]
+ * @param {string} [otherPassword]
+ * @returns {{ wifiName: string, wifiPassword: string, address: string, otherWifiName?: string, otherWifiPassword?: string } | string}
  */
-export function setupAsk(name, password, address) {
+export function setupAsk(name, password, address, otherName = "", otherPassword = "") {
   if (name.trim() === "") return "Type your Wi-Fi's name, exactly as your phone shows it.";
   if (bytes(name) > mostWifiBytes || hidden.test(name)) return "A Wi-Fi's name is up to 32 characters, with nothing hidden in it.";
   if (bytes(password) > mostPasswordBytes || hidden.test(password)) return "A Wi-Fi's password is up to 63 characters, with nothing hidden in it.";
   if (password !== "" && bytes(password) < 8) return "A Wi-Fi's password is at least 8 characters.";
   if (!isHomeAddress(address.trim())) return "The server's address is four numbers with dots between, and at home it starts 192.168, 10 or 172.";
-  return { wifiName: name, wifiPassword: password, address: address.trim() };
+  const home = { wifiName: name, wifiPassword: password, address: address.trim() };
+  if (otherName.trim() === "") return otherPassword === "" ? home : "Type the hotspot's name too, or clear its password.";
+  if (otherName === name) return "The hotspot has the same name as your Wi-Fi at home. Give one of them another name, or leave the hotspot out.";
+  if (bytes(otherName) > mostWifiBytes || hidden.test(otherName)) return "A hotspot's name is up to 32 characters, with nothing hidden in it.";
+  if (bytes(otherPassword) > mostPasswordBytes || hidden.test(otherPassword)) return "A hotspot's password is up to 63 characters, with nothing hidden in it.";
+  if (otherPassword !== "" && bytes(otherPassword) < 8) return "A hotspot's password is at least 8 characters.";
+  return { ...home, otherWifiName: otherName, otherWifiPassword: otherPassword };
 }
 
 const newPico = ["If this Pico is new, put MicroPython on it first: the first four steps under Setup in any build guide, like ", "lesson 20's", " in the circuit studio."];
@@ -470,9 +478,38 @@ export async function addAgain(id, from) {
   if (added !== null) showSetup(added, null);
 }
 
+const wifiBoxes = ["gadgets-wifi-name", "gadgets-wifi-password", "gadgets-address", "gadgets-other-name", "gadgets-other-password"];
+
 function forgetWifi() {
-  for (const id of ["gadgets-wifi-name", "gadgets-wifi-password", "gadgets-address"]) /** @type {HTMLInputElement} */ (part(id)).value = "";
+  for (const id of wifiBoxes) /** @type {HTMLInputElement} */ (part(id)).value = "";
+  /** @type {HTMLDetailsElement} */ (part("gadgets-other")).open = false;
   hidePassword(true);
+}
+
+function addOtherWifi() {
+  const box = made("details", "fold");
+  box.id = "gadgets-other";
+  const field = (/** @type {string} */ id, /** @type {string} */ words, /** @type {number} */ most) => {
+    const label = made("label", "", words);
+    label.htmlFor = id;
+    const input = made("input", "");
+    input.id = id;
+    input.type = "text";
+    input.maxLength = most;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "none");
+    input.setAttribute("autocorrect", "off");
+    return [label, input];
+  };
+  const inside = made("div", "");
+  inside.append(
+    ...field("gadgets-other-name", "Your hotspot's name", mostWifiBytes),
+    ...field("gadgets-other-password", "Your hotspot's password", mostPasswordBytes),
+    made("p", "small gp-under", "Your phone's or your laptop's hotspot, on 2.4 GHz. The gadget tries your Wi-Fi at home first, then this one, and goes back home by itself. Leave both empty if it never leaves the house."),
+  );
+  box.append(made("summary", "", "A second Wi-Fi, for away from home"), inside);
+  part("gadgets-wifi-show").after(box);
 }
 
 const canMask = () => globalThis.CSS?.supports?.("-webkit-text-security", "disc") === true;
@@ -481,9 +518,11 @@ const canMask = () => globalThis.CSS?.supports?.("-webkit-text-security", "disc"
  * @param {boolean} masked
  */
 function hidePassword(masked) {
-  const box = /** @type {HTMLInputElement} */ (part("gadgets-wifi-password"));
-  box.classList.toggle("gp-masked", masked);
-  box.type = masked && !canMask() ? "password" : "text";
+  for (const id of ["gadgets-wifi-password", "gadgets-other-password"]) {
+    const box = /** @type {HTMLInputElement} */ (part(id));
+    box.classList.toggle("gp-masked", masked);
+    box.type = masked && !canMask() ? "password" : "text";
+  }
   const show = part("gadgets-wifi-show");
   show.textContent = masked ? "Show the password" : "Hide the password";
   show.setAttribute("aria-pressed", String(!masked));
@@ -508,6 +547,7 @@ export function showSetup(gadget, from) {
   part("gadgets-setup-status").textContent = "";
   part("gadgets-setup-again").hidden = !isSetUp(gadget);
   sayFile(gadget.kind);
+  part("gadgets-other").hidden = now?.kinds.find((kind) => kind.id === gadget.kind)?.parts.length === 0;
   showRoot(now?.rootThere === true);
   showPane("gadgets-setup-form", `Set up ${gadget.name}`);
   hands?.open(from);
@@ -536,12 +576,13 @@ async function makeFile(event) {
   const gadget = working;
   const status = part("gadgets-setup-status");
   const value = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (part(id)).value;
-  const ask = setupAsk(value("gadgets-wifi-name"), value("gadgets-wifi-password"), value("gadgets-address"));
+  const ask = setupAsk(value("gadgets-wifi-name"), value("gadgets-wifi-password"), value("gadgets-address"), value("gadgets-other-name"), value("gadgets-other-password"));
   if (typeof ask === "string") {
     status.textContent = ask;
     return;
   }
   if (ask.wifiPassword === "" && !window.confirm("No password? Leave it empty only if your Wi-Fi really has none.")) return;
+  if (ask.otherWifiPassword === "" && !window.confirm("No password for the hotspot? Leave it empty only if it really has none.")) return;
   const go = /** @type {HTMLButtonElement} */ (part("gadgets-setup-go"));
   go.disabled = true;
   const reply = await hands.change("POST", `/api/gadgets/${gadget.id}/setup`, status, "Couldn't make the file", ask);
@@ -762,6 +803,7 @@ export function forgetPico() {
  */
 export function wirePico(given) {
   hands = given;
+  addOtherWifi();
   part("gadgets-add").addEventListener("click", () => showAdd(part("gadgets-add")));
   part("gadgets-add-kind").addEventListener("change", kindPicked);
   part("gadgets-add-form").addEventListener("submit", (event) => void addGadget(/** @type {SubmitEvent} */ (event)));

@@ -24,6 +24,13 @@ WAIT = 4
 MOST = 8192
 PIECE = 512
 REJOIN = 20000
+TURNS = 10000
+SETTLE = 1000
+HOMEWARD = 300000
+BUSY = 30000
+FAINT = -80
+RELAY = 8443
+DOOR = 3
 AGAIN = 60000
 LOOKING = 20
 DATED = 1024
@@ -35,6 +42,7 @@ WORDS = {
     "no-time": "Can't get the time",
     "no-hub": "Can't find the hub",
     "not-hub": "That isn't my hub: set me up again",
+    "not-relay": "The relay here isn't passing on my hub",
     "refused": "The hub refused my token: set me up again",
     "cable": "On the cable, but the hub isn't answering",
     "ok": "Connected",
@@ -52,6 +60,11 @@ timed = False
 doubted = None
 joining = None
 wide_at = None
+net = 0
+looked = None
+busy = None
+stranger = None
+through = None
 waiting = None
 beats = 0
 boot = None
@@ -152,22 +165,51 @@ def idle(ms):
         nap(100)
 
 
+def nets():
+    home = (secrets.WIFI_NAME, secrets.WIFI_PASSWORD)
+    other = getattr(secrets, "OTHER_WIFI_NAME", "")
+    return (home, (other, getattr(secrets, "OTHER_WIFI_PASSWORD", ""))) if other else (home,)
+
+
+def away():
+    return net > 0 or at == DOOR
+
+
+def choose(which):
+    global net, at, wide_at, looked
+    if which != net:
+        at = DOOR if which == through else kept_place()
+        wide_at = None
+    net = which
+    looked = time.ticks_ms()
+    wlan.connect(*nets()[which])
+
+
+def gone():
+    return len(nets()) > 1 and wlan.status() < 0
+
+
 def join(tries=None):
     global state
     wlan.active(True)
     wait = 1
     while not wlan.isconnected() and not wired():
         close()
-        print("joining Wi-Fi")
-        wlan.connect(secrets.WIFI_NAME, secrets.WIFI_PASSWORD)
-        for _ in range(20):
+        for which in range(len(nets())):
+            print("joining the other Wi-Fi" if which else "joining Wi-Fi")
+            choose(which)
+            for _ in range(20):
+                if wlan.isconnected() or wired():
+                    break
+                flash(250)
+                idle(250)
+                if gone():
+                    break
             if wlan.isconnected() or wired():
                 break
-            flash(250)
-            idle(250)
-        if not wlan.isconnected() and not wired():
             state = "no-wifi"
             wlan.disconnect()
+        else:
             if tries is not None:
                 tries -= 1
                 if tries < 1:
@@ -179,19 +221,47 @@ def join(tries=None):
     return True
 
 
+def homeward():
+    global looked, joining
+    if lately(looked, HOMEWARD) or lately(busy, BUSY):
+        return
+    looked = time.ticks_ms()
+    try:
+        found = patiently(wlan.scan)
+    except OSError as problem:
+        print("couldn't look for home's Wi-Fi:", problem)
+        return
+    home = secrets.WIFI_NAME.encode()
+    if any(one[0] == home and one[3] > FAINT for one in found):
+        print("home's Wi-Fi is back")
+        close()
+        joining = time.ticks_ms()
+        try:
+            wlan.disconnect()
+            choose(0)
+        except OSError as problem:
+            print("couldn't join the Wi-Fi:", problem)
+
+
 def joined():
     global state, joining
     if wlan.isconnected():
         joining = None
-        return True
+        if net:
+            homeward()
+        return wlan.isconnected()
     state = "no-wifi"
     close()
-    if not lately(joining, REJOIN):
+    two = len(nets()) > 1
+    if not lately(joining, TURNS if two and net == 0 else REJOIN) or (net == 0 and gone() and not lately(joining, SETTLE)):
+        which = 0 if joining is None else (net + 1) % len(nets())
         joining = time.ticks_ms()
-        print("the Wi-Fi went, joining again")
+        print("the Wi-Fi went, joining the other one" if which else "the Wi-Fi went, joining again")
         try:
             wlan.active(True)
-            wlan.connect(secrets.WIFI_NAME, secrets.WIFI_PASSWORD)
+            if two:
+                wlan.disconnect()
+            choose(which)
         except OSError as problem:
             print("couldn't join the Wi-Fi:", problem)
     return False
@@ -209,7 +279,7 @@ at = kept_place()
 
 
 def keep_place():
-    if at == kept_place():
+    if at == DOOR or at == kept_place():
         return
     try:
         with open(PLACE + ".new", "w") as file:
@@ -224,6 +294,15 @@ def spots():
     found = (server, server + ".local" if server else "", getattr(secrets, "ADDRESS", ""))
     order = [(at + n) % 3 for n in range(3)]
     return [(n, found[n]) for n in order if found[n]]
+
+
+def ways():
+    usual = [(n, place, PORT) for n, place in spots()]
+    gate = wlan.ifconfig()[2]
+    if not gate or gate == "0.0.0.0":
+        return usual
+    door = [(DOOR, gate, RELAY)]
+    return door + usual if at == DOOR else usual + door
 
 
 def reach(place, port):
@@ -318,19 +397,25 @@ def close():
 
 
 def find():
-    global line, at, wide_at
+    global line, at, wide_at, stranger, through
     wrong = None
-    for n, place in spots()[:1 if lately(wide_at, AGAIN) else 3]:
+    every = ways()
+    if lately(wide_at, AGAIN):
+        every = every[-1:] if net and at != DOOR else every[:1]
+    for n, place, port in every:
+        if n == DOOR and wrong is not None and not net:
+            break
         feed()
         try:
-            sock = reach(place, PORT)
+            sock = reach(place, port)
         except OSError:
             continue
         feed()
         try:
             line = patiently(lambda: context.wrap_socket(sock, server_hostname=secrets.HUB))
         except ValueError as problem:
-            wrong = n
+            if wrong is None or n != DOOR:
+                wrong = n
             sock.close()
             print("not my hub:", str(problem).strip())
             continue
@@ -339,15 +424,17 @@ def find():
             continue
         at = n
         wide_at = None
+        through = net if n == DOOR else None if through == net else through
         keep_place()
         return True
-    if wrong is not None:
+    stranger = wrong
+    if wrong is not None and wrong != DOOR:
         at = wrong
         wide_at = None
         return None
     if not lately(wide_at, AGAIN):
         wide_at = time.ticks_ms()
-    return False
+    return None if wrong == DOOR and net else False
 
 
 def connect():
@@ -376,7 +463,7 @@ def connect():
         fresh = True
         state = "ok"
         return True
-    state = "no-hub" if met is False else "not-hub" if timed else "no-time"
+    state = "no-hub" if met is False else "no-time" if not timed else "not-relay" if stranger == DOOR else "not-hub"
     gc.collect()
     return False
 
@@ -466,6 +553,7 @@ def exchange(method, path, body, into):
 
 
 def ask(method, path, body=None):
+    global busy
     if cable and cable.takes(path):
         status, reply = cable.ask(path, body() if callable(body) else body)
         if wired() or body is not None:
@@ -474,9 +562,12 @@ def ask(method, path, body=None):
     if not data:
         return status, None
     try:
-        return status, json.loads(data)
+        reply = json.loads(data)
     except ValueError:
         return status, None
+    if path[:6] == "/drive" and isinstance(reply, dict) and reply.get("on") is True:
+        busy = time.ticks_ms()
+    return status, reply
 
 
 def fetch(path, into):
@@ -484,7 +575,8 @@ def fetch(path, into):
 
 
 def press(button, action, ago=0, steps=None):
-    global boot, count
+    global boot, count, busy
+    busy = time.ticks_ms()
     if boot is None:
         boot = binascii.hexlify(os.urandom(8)).decode()
     count += 1

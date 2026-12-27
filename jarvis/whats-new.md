@@ -240,6 +240,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26: The drive screen has a menu. Swap the view, change the top speed, say if the robot has two wheels or three, and spin one wheel at a time to see it's wired the right way round.
 - 2026-12-26: Once drive mode's switched on, you can drive a pretend robot round a made-up room, with nothing built. You see through its eyes or from the corner of the room, and you can make its signal drop or tip it over to see what happens.
 - 2026-12-26: I can walk you through building a robot on wheels, from the first wheel turning in your hand to driving it at a wall and watching it stop. No printer and no soldering. Say walk me through the robot board.
+- 2026-12-26: Your controller can work away from home now. Set it up again with your phone's or your laptop's hotspot as its second Wi-Fi, turn the relay on, and it finds me from anywhere.
+- 2026-12-26: Once drive mode is switched on, you can drive the robot with your own controller. Hold A and use the joystick. Its little screen says who's driving, how close things are and why it's stopped.
+- 2026-12-26: Your controller's little screen shows the same menu as the wall now, moves as you press, and doesn't cut long names in half. Quick taps aren't lost when you're far away.
 
 ## Already told
 

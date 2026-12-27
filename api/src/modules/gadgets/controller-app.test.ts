@@ -65,7 +65,7 @@ test("the screen part is one line: its two files and the cable's are in what a c
 
 test("what goes to a screen is plain letters its font has, cut to fit, and the list is capped", async () => {
   assert.equal(plainWords("  Phil\u2019s caf\u00e9 \u2014 5\u00a0a\u2011side \u{1F600}\u200b\n", 40), "Phil's cafe - 5 aside");
-  assert.equal(plainWords("The workbench and everything on it", mostScreenTitle), "The workbench and ev");
+  assert.equal(plainWords("The workbench and everything on it", 20), "The workbench and ev");
   const groups = Array.from({ length: 5 }, (_, g) => ({ name: `Group ${g}`, entries: Array.from({ length: 30 }, (_, e) => ({ id: `p${String.fromCharCode(97 + g)}${String.fromCharCode(97 + e)}`, title: `A page with quite a long name ${g}-${e}` })) }));
   const made = screenMenu(groups, "pcj");
   const flat = made.menu.flatMap(([, titles]) => titles);
