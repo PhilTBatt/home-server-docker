@@ -5,7 +5,7 @@ import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
 import { full } from "./wall-look-fixtures/home.js";
 import { look as homeLook } from "./wall-look-home.js";
 import { Pen } from "./wall-look-pen.js";
-import { canPaint, createStage, loadingMs, settlingMs } from "./wall-look-stage.js";
+import { canPaint, createStage, heldAgainMs, loadingMs, settlingMs } from "./wall-look-stage.js";
 import { paceLooked, stepKeptMs } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-stage.js").Scene} Scene */
@@ -71,6 +71,76 @@ test("a drawing that rests has no loop, and one that moves runs about sixteen a 
   moving.stage.show(scene({ look: drawing({}) }));
   moving.clock.pass(4_000);
   assert.ok(moving.frames() > 45 && moving.frames() < 70, String(moving.frames()));
+});
+
+/** @param {number} each how long the page is kept busy after a picture's own sums are done */
+function busyScreen(each, more = {}) {
+  /** @type {any} */
+  const rig = { clock: null };
+  const made = staged({ ask: (/** @type {() => void} */ run) => rig.clock.ask(run), ...more });
+  rig.clock = made.clock;
+  const look = drawing({ paint: () => void (rig.owes = each) });
+  const pass = (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 16) {
+      if (rig.owes > 0) {
+        made.clock.move(rig.owes);
+        gone += rig.owes;
+        rig.owes = 0;
+      }
+      made.clock.pass(16);
+    }
+  };
+  return { ...made, look, pass };
+}
+
+test("where filling a picture in keeps the page busy, a resting page leaves it free as long again before the next, so a press is heard sooner", () => {
+  const quick = busyScreen(0);
+  quick.stage.show(scene({ look: quick.look }));
+  quick.pass(4_000);
+  assert.ok(quick.frames() > 45, String(quick.frames()));
+  const slow = busyScreen(70);
+  slow.stage.show(scene({ look: slow.look }));
+  slow.pass(1_000);
+  const before = slow.frames();
+  slow.pass(4_000);
+  const each = 4_000 / (slow.frames() - before);
+  assert.ok(each >= 135 && each <= 200, `one every ${each} ms`);
+  assert.equal(slow.stage.step(), 0);
+});
+
+test("the time it leaves free on purpose is never taken for a slow screen", () => {
+  const { stage, pass, look } = busyScreen(75);
+  stage.show(scene({ look }));
+  pass(settlingMs + 60_000);
+  assert.equal(stage.step(), 0, "it takes 75 ms a picture, which was never slow enough to draw less");
+  const truly = busyScreen(260);
+  truly.stage.show(scene({ look: truly.look }));
+  truly.pass(settlingMs + 60_000);
+  assert.ok(truly.stage.step() > 0);
+});
+
+test("held after a press, a resting page draws nothing till it's let go, but a page that opens is drawn at once and never waits", () => {
+  let held = false;
+  const { stage, clock, frames } = staged({ held: () => held });
+  stage.show(scene({ look: drawing({}) }));
+  clock.pass(1_000);
+  held = true;
+  const before = frames();
+  clock.pass(1_000);
+  assert.equal(frames(), before);
+  stage.show(scene({ look: drawing({}), tab: "outside", body: full.home.tabs[1].body }));
+  clock.pass(700);
+  assert.ok(frames() > before + 8, "the change itself is drawn, held or not");
+  clock.pass(1_500);
+  const settled = frames();
+  clock.pass(1_000);
+  assert.equal(frames(), settled);
+  stage.show(scene({ look: drawing({}), tab: "outside", body: { ...full.home.tabs[1].body, big: "5°, dry" } }));
+  clock.pass(200);
+  assert.equal(frames(), settled + 1, "new words for the page that's up are drawn too");
+  held = false;
+  clock.pass(heldAgainMs + 200);
+  assert.ok(frames() > settled, "and it carries on by itself");
 });
 
 test("a change draws both, then settles, and a second change part way starts from what was coming", () => {

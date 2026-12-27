@@ -10,11 +10,12 @@ import { changeMs, paceAfter, startPace, stepKeptMs } from "./wall-look.js";
 /** @typedef {import("./wall-look-pen.js").LookSpot} LookSpot */
 /** @typedef {{ key: string, page: LookPage, tab: string, body: LookBody, look: Look | null, flip: boolean, pick: string | null }} Scene */
 /** @typedef {{ still: boolean, dim: boolean, awake: boolean, spin?: number, turn?: { yaw: number, pitch: number, zoom: number } | null }} Mood */
-/** @typedef {{ now: () => number, ask: (run: () => void) => number, cancel: (id: number) => void, makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, stepped?: (step: number) => void, failed?: (key: string) => void, later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void }} StageParts */
+/** @typedef {{ now: () => number, ask: (run: () => void) => number, cancel: (id: number) => void, makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, held?: () => boolean, stepped?: (step: number) => void, failed?: (key: string) => void, later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void }} StageParts */
 
 const restGap = 62;
 const changeGap = 31;
 const frameMs = 17;
+export const heldAgainMs = 50;
 const barelyBegun = 0.3;
 const spinLeast = 0.002;
 export const settlingMs = 3_000;
@@ -76,6 +77,8 @@ export function createStage(context, parts, firstStep = 0) {
   let changedAt = -Infinity;
   let drawnAt = -Infinity;
   let cost = 0;
+  let busy = 0;
+  let waited = 0;
   let frame = 0;
   /** @type {unknown} */
   let timer = null;
@@ -216,6 +219,9 @@ export function createStage(context, parts, firstStep = 0) {
     parts.stepped?.(step);
   };
 
+  /** @returns {number} */
+  const gapNow = () => (from !== null ? Math.max(changeGap, cost * 3) : Math.max(restGap, cost * 3, busy * 2));
+
   const loop = () => {
     frame = 0;
     const now = parts.now();
@@ -225,18 +231,26 @@ export function createStage(context, parts, firstStep = 0) {
     }
     if (step > 0 && now - steppedAt >= stepKeptMs) stepTo(0);
     const changing = from !== null;
-    if (owed || (moving() && now - drawnAt >= Math.max(changing ? changeGap : restGap, cost * 3))) {
+    if (!owed && !changing && parts.held?.() === true) {
+      going = false;
+      return rest(heldAgainMs);
+    }
+    if (owed || (moving() && now - drawnAt >= gapNow())) {
       owed = false;
-      const gap = now - drawnAt;
+      const gap = now - drawnAt - waited;
       drawnAt = now;
       draw();
       const took = parts.now() - now;
       cost = cost * 0.8 + took * 0.2;
+      parts.ask(() => {
+        busy = busy * 0.5 + Math.max(0, parts.now() - now - frameMs) * 0.5;
+      });
       if (going && !still() && now - startedAt >= settlingMs) judge({ cost: took, gap, changing });
       going = moving();
     }
+    waited = from === null ? Math.max(0, gapNow() - Math.max(restGap, cost * 3, busy + frameMs)) : 0;
     if (owed) wake();
-    else if (moving()) rest(drawnAt + Math.max(from !== null ? changeGap : restGap, cost * 3) - parts.now() - frameMs);
+    else if (moving()) rest(drawnAt + gapNow() - parts.now() - frameMs);
   };
 
   /** @param {number} ms */
