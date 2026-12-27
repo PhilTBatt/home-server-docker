@@ -2,12 +2,12 @@ import type { Gadget } from "./gadgets.js";
 import { isNever, moveOf, neverSaid, type MoveEntry, type MoveRef, type RunAsk, type RunDone } from "./moves.js";
 
 export type Refusal = Extract<RunDone, { ok: false }>;
-export type Level = { word: string; step: number; least: number; everyMs: number; read: () => Promise<number | Refusal>; shut?: () => Refusal | null };
+export type Level = { word: string; step: number; least: number; everyMs: number; read: () => Promise<number | Refusal>; setBy?: readonly string[]; shut?: () => Refusal | null };
 export type Levels = Readonly<Record<string, Level>>;
 export type Ran = { done: RunDone; move: MoveEntry | null };
 export type Turned = Ran & { level?: number; told: boolean };
 export type TurnRun = (gadget: Gadget, button: string, ref: MoveRef, how: RunAsk["how"]) => Promise<Ran>;
-export type Turns = { turn(gadget: Gadget, button: string, ref: MoveRef, steps: number): Promise<Turned> };
+export type Turns = { turn(gadget: Gadget, button: string, ref: MoveRef, steps: number): Promise<Turned>; pressed(id: string): void };
 
 export const levelFreshMs = 4000;
 export const nudgeEveryMs = 250;
@@ -28,7 +28,7 @@ export function createTurns(options: { run: TurnRun; levels: () => Levels; now: 
     state.busy = true;
     let ran: Ran;
     try {
-      ran = await run(state.last.gadget, state.last.button, { move: id, with: level }, "press");
+      ran = await run(state.last.gadget, state.last.button, { move: id, with: level }, "turn");
     } finally {
       state.busy = false;
       state.sentAt = now();
@@ -69,7 +69,7 @@ export function createTurns(options: { run: TurnRun; levels: () => Levels; now: 
         held.delete(move.id);
         return { done: shut, move, told: true };
       }
-      if (state !== undefined && state.failed !== null) {
+      if (state !== undefined && state.failed !== null && now() - state.touched <= levelFreshMs) {
         const failed = state.failed;
         state.timer?.();
         held.delete(move.id);
@@ -99,6 +99,9 @@ export function createTurns(options: { run: TurnRun; levels: () => Levels; now: 
         return { ...ran, told: true };
       }
       return { done: { ok: true, said: saidOf(dial, level) }, move, level, told: true };
+    },
+    pressed(id) {
+      for (const level of held.keys()) if (options.levels()[level]?.setBy?.includes(id) === true) held.delete(level);
     },
   };
 }

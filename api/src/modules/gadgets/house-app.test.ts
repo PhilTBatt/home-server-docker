@@ -221,7 +221,7 @@ test("only a playlist's own address is kept on a button or played: anything else
   }
   await pad.app.close();
   const asked: string[] = [];
-  const run = houseRunner(async (method, url) => (asked.push(`${method} ${url}`), { code: 200, body: {} }), { guest: () => false });
+  const run = houseRunner(async (method, url) => (asked.push(`${method} ${url}`), { code: 200, body: {} }), { guest: () => false, lit: { ids: [] } });
   const move = moveOf("music-playlist");
   assert.ok(move !== null);
   const press = (what: string) => run({ move, how: "press", with: what, button: "lt", gadget: { id: "pad-1", name: "Sofa pad", kind: "pad", addedAt: "2026-12-24T10:00:00.000Z", tokenAt: "2026-12-24T10:00:00.000Z" } });

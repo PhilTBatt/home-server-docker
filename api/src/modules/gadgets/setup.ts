@@ -68,8 +68,9 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     return { code: reply.statusCode, body: typeof body === "object" && body !== null ? body : {} };
   };
   runners.register("wall", wallRunner(() => wallDoes, { tabs: wiring.tabs, guest: wiring.guest }));
-  runners.register("house", houseRunner(ask, { guest: wiring.guest, now: clock === undefined ? undefined : () => clock().getTime() }));
-  const levels = houseLevels(ask, { guest: wiring.guest });
+  const lit = { ids: [] };
+  runners.register("house", houseRunner(ask, { guest: wiring.guest, lit, now: clock === undefined ? undefined : () => clock().getTime() }));
+  const levels = houseLevels(ask, { guest: wiring.guest, lit });
   const presses = createPresses({ saved, runners, locked: wiring.locked, levels: () => levels, now: clock === undefined ? undefined : () => clock().getTime(), later: wiring.parts?.later, note: (facts) => app.log.info({ gadgets: { event: "press", ...facts } }, "a gadget's button did something") });
   const cable = createCable({ on: wiring.pico?.on === true, off: picoOff, gadgets, now: clock === undefined ? undefined : () => clock().getTime() });
   gadgets.watch((id) => {

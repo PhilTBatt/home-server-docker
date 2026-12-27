@@ -9,7 +9,7 @@ import { pretendWiz } from "../lights/stand-in.js";
 import { createSavedButtons } from "./buttons.js";
 import { kindButtons, kindDefaults } from "./defaults.js";
 import type { Gadget } from "./gadgets.js";
-import { houseLevels, houseRunner, notInGuestSaid } from "./house-moves.js";
+import { houseLevels, houseRunner, lightsEveryMs, noLightAnswers, notInGuestSaid } from "./house-moves.js";
 import { createRunners, moveOf, withFits, type RunAsk, type RunDone } from "./moves.js";
 import { gadgetOptions, optionsFor, optionsOff, optionsShape, readOptions } from "./options.js";
 import { gadgetParts, kindParts } from "./pico.js";
@@ -105,10 +105,10 @@ test("a turn reads the level once, moves it by the steps, sends it through the s
   const r = rig();
   await r.saved.load();
   assert.deepEqual(await r.turn(2), { ok: true, did: "lights-dim", said: "Lights 60%", again: null, hold: null, holding: false, level: 60 });
-  assert.deepEqual([r.ran, r.reads.length], [["lights-dim:press:60"], 1]);
+  assert.deepEqual([r.ran, r.reads.length], [["lights-dim:turn:60"], 1]);
   await r.pass(200);
   assert.equal((await r.turn(-3)).level, 45);
-  assert.deepEqual([r.ran, r.reads.length], [["lights-dim:press:60", "lights-dim:press:45"], 1], "the level it holds is fresh, so it isn't read again");
+  assert.deepEqual([r.ran, r.reads.length], [["lights-dim:turn:60", "lights-dim:turn:45"], 1], "the level it holds is fresh, so it isn't read again");
   await r.pass(levelFreshMs + 1);
   assert.equal((await r.turn(1)).level, 55, "after a pause it asks what the lights are at now");
   assert.equal(r.reads.length, 2);
@@ -123,16 +123,16 @@ test("a spun dial is one send and then the last level, never one a click, and th
   const seen = [];
   for (let click = 0; click < 12; click += 1) seen.push((await r.turn(1)).level);
   assert.deepEqual(seen, [55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 100, 100]);
-  assert.deepEqual(r.ran, ["lights-dim:press:55"], "eleven more clicks inside the gap sent nothing yet");
+  assert.deepEqual(r.ran, ["lights-dim:turn:55"], "eleven more clicks inside the gap sent nothing yet");
   await r.pass(150);
-  assert.deepEqual(r.ran, ["lights-dim:press:55", "lights-dim:press:100"]);
+  assert.deepEqual(r.ran, ["lights-dim:turn:55", "lights-dim:turn:100"]);
   await r.pass(1000);
   assert.equal((await r.turn(5)).level, 100);
   assert.equal(r.ran.length, 2, "already at the top: nothing to send");
   for (let click = 0; click < 30; click += 1) await r.turn(-20);
   assert.equal((await r.turn(-20)).level, 1, "the lights' dimmer stops at 1, as the move itself does");
   await r.pass(150);
-  assert.equal(r.ran[r.ran.length - 1], "lights-dim:press:1");
+  assert.equal(r.ran[r.ran.length - 1], "lights-dim:turn:1");
   assert.ok(r.ran.length <= 4);
   const quiet = rig();
   await quiet.saved.load();
@@ -190,8 +190,9 @@ test("guests arriving while the music's dial is being turned stop it at the next
     asked.push(`${method} ${url}${payload === undefined ? "" : ` ${JSON.stringify(payload)}`}`);
     return { code: 200, body: method === "GET" ? { playing: true, device: { volumePercent: 40 } } : {} };
   };
-  const levels = houseLevels(ask, { guest: () => guests.here });
-  const house = houseRunner(ask, { guest: () => guests.here });
+  const lit = { ids: [] };
+  const levels = houseLevels(ask, { guest: () => guests.here, lit });
+  const house = houseRunner(ask, { guest: () => guests.here, lit });
   const r = rig({ answer: (one) => house(one), levels: { "music-volume": levels["music-volume"] } });
   await r.saved.load();
   assert.equal((await r.turn(1, "dial-2")).level, 44);
@@ -206,8 +207,8 @@ test("guests arriving while the music's dial is being turned stop it at the next
   assert.equal(asked.filter((one) => one.startsWith("GET")).length, 2);
 });
 
-async function padApp(settings: Record<string, string> = {}, more: { locked?: boolean } = {}) {
-  const wiz = pretendWiz();
+async function padApp(settings: Record<string, string> = {}, more: { locked?: boolean; pilots?: Parameters<typeof pretendWiz>[0] } = {}) {
+  const wiz = pretendWiz(more.pilots);
   const config = readConfig({ ...fewest, ...settings });
   const made = await gadgetsApp({ ...on, ...settings }, { ...more, room: config.room?.lights == null ? undefined : roomParts(config, { wiz: wiz.ask }).room });
   const added = await made.gadgets.add({ name: "Desk pad", kind: "shortcuts" }, new Date());
@@ -218,7 +219,8 @@ async function padApp(settings: Record<string, string> = {}, more: { locked?: bo
     assert.equal(reply.statusCode, 200, reply.body);
     return reply.json();
   };
-  return { ...made, wiz, send, token: added.token, id: added.gadget.id };
+  const set = async (button: string, to: object) => assert.equal((await made.app.inject({ method: "PUT", url: `/gadgets/${added.gadget.id}/buttons/${button}`, ...tap, payload: to })).statusCode, 200);
+  return { ...made, wiz, send, set, token: added.token, id: added.gadget.id };
 }
 
 test("on the real app the first dial dims the room's lights and its press switches them, through the lights' own routes", async () => {
@@ -252,6 +254,58 @@ test("on the real app the first dial dims the room's lights and its press switch
   const locked = await padApp(bulbs, { locked: true });
   assert.equal((await locked.send("dial-1", "turn", { steps: 1 })).why, "locked");
   await locked.app.close();
+});
+
+test("turning the lights dial changes only the lights that are on, and brings them all on only when none is", async () => {
+  const { app, wiz, send, set } = await padApp(bulbs, { pilots: { "192.168.1.50": { state: false, dimming: 100, temp: 2700 }, "192.168.1.51": { state: true, dimming: 40, temp: 2700 } } });
+  const pilots = () => ["192.168.1.50", "192.168.1.51"].map((host) => [wiz.bulbs.get(host)?.pilot.state, wiz.bulbs.get(host)?.pilot.dimming]);
+  const down = await send("dial-1", "turn", { steps: -1 });
+  assert.deepEqual([down.ok, down.said, pilots()], [true, "Lights 35%", [[false, 100], [true, 35]]], "the big light stays off");
+  await set("key-1", { press: { move: "lights-dim", with: 50 } });
+  assert.deepEqual([(await send("key-1")).ok, pilots()], [true, [[true, 50], [true, 50]]], "a key set to dim the lights is still all of them, as saying it is");
+  const both = await send("dial-1", "turn", { steps: 1 });
+  assert.deepEqual([both.said, pilots()], ["Lights 55%", [[true, 55], [true, 55]]]);
+  wiz.unplug("192.168.1.50");
+  await new Promise((resolve) => setTimeout(resolve, lightsEveryMs));
+  assert.deepEqual([(await send("dial-1", "turn", { steps: 1 })).ok, pilots()[1]], [true, [true, 60]], "one that stops answering part way through doesn't stop the other");
+  wiz.unplug("192.168.1.51");
+  assert.equal((await send("key-1")).ok, false);
+  const none = await send("dial-1", "turn", { steps: 1 });
+  assert.deepEqual([none.ok, none.said], [false, noLightAnswers.said]);
+  await app.close();
+});
+
+test("a turn straight after a press that set the lights starts from what the press left, so the dial's own press turns them off for good", async () => {
+  const { app, wiz, send } = await padApp(bulbs, { pilots: { "192.168.1.50": { state: false, dimming: 100, temp: 2700 }, "192.168.1.51": { state: true, dimming: 40, temp: 2700 } } });
+  const lit = () => ["192.168.1.50", "192.168.1.51"].map((host) => wiz.bulbs.get(host)?.pilot.state);
+  assert.equal((await send("dial-1", "turn", { steps: -1 })).level, 35);
+  assert.equal((await send("dial-1")).said, "Lights off");
+  const slipped = await send("dial-1", "turn", { steps: -1 });
+  assert.deepEqual([slipped.said, slipped.level, lit()], ["Lights off", 0, [false, false]]);
+  await app.close();
+  const r = rig({ levels: { "lights-dim": { setBy: ["lights-switch"] } } });
+  await r.saved.load();
+  await r.turn(1);
+  await r.turn(1);
+  await r.presses.press(pad, { boot: "bootbootboot", n: 1000, ago: 5, button: "dial-1", action: "down" });
+  await r.pass(1000);
+  assert.deepEqual(r.ran, ["lights-dim:turn:55", "lights-switch:press"], "nor is a level still waiting to be sent sent after it");
+  const levels = houseLevels(async () => ({ code: 200, body: {} }), { guest: () => false, lit: { ids: [] } });
+  for (const [id, level] of Object.entries(levels)) for (const move of [id, "scene"]) assert.ok(level.setBy?.includes(move), `${move} sets what ${id} holds`);
+});
+
+test("a send that failed behind an earlier answer is told on the next turn only while it's fresh, and a later turn starts again", async () => {
+  let refuse = false;
+  const r = rig({ answer: () => (refuse ? { ok: false, why: "nothing there", said: noLightAnswers.said } : { ok: true, said: "fine" }) });
+  await r.saved.load();
+  await r.turn(1);
+  refuse = true;
+  await r.turn(1);
+  await r.pass(150);
+  refuse = false;
+  await r.pass(60 * 60_000);
+  const later = await r.turn(1);
+  assert.deepEqual([later.ok, later.level, r.reads.length, r.ran.length], [true, 55, 2, 3], "an hour on it reads the lights and moves them");
 });
 
 test("a key set to a page that isn't there any more quietly does nothing and says so, and the other keys carry on", async () => {

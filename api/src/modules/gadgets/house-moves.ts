@@ -8,7 +8,8 @@ export type HouseAsk = (method: "GET" | "POST", url: string, payload?: object) =
 export const notInGuestSaid = "That isn't available in guest mode.";
 export const guestRefusedMoves: readonly string[] = ["music-play-pause", "music-next", "music-previous", "music-volume", "music-playlist", "timer"];
 
-type SeenLight = { on?: unknown; brightness?: unknown; answering?: unknown };
+export type Lit = { ids: string[] };
+type SeenLight = { id?: unknown; on?: unknown; brightness?: unknown; answering?: unknown };
 export const lightsEveryMs = 150;
 export const musicEveryMs = 500;
 export const oddPlaylist = "There's no playlist on that button that the hub can play: choose one on the phone";
@@ -24,21 +25,22 @@ function anyOn(body: object): boolean {
   return lightsOf(body).some((light) => light.on === true);
 }
 
-export function houseLevels(ask: HouseAsk, options: { guest: () => boolean }): Levels {
+export function houseLevels(ask: HouseAsk, options: { guest: () => boolean; lit: Lit }): Levels {
   return {
     "lights-dim": {
-      word: "Lights", step: 5, least: 1, everyMs: lightsEveryMs,
+      word: "Lights", step: 5, least: 1, everyMs: lightsEveryMs, setBy: ["scene", "lights-on", "lights-off", "lights-switch", "lights-dim"],
       read: async () => {
         const lights = await ask("GET", "/lights");
         if (lights.code !== 200) return doneOf("Lights", lights, options.guest()) as Refusal;
         const seen = lightsOf(lights.body);
         if (seen.length === 0) return { ok: false, why: "nothing there", said: lightsNone.error };
         if (seen.every((light) => light.answering === false)) return noLightAnswers;
+        options.lit.ids = seen.flatMap((light) => (light.on === true && typeof light.id === "string" ? [light.id] : []));
         return seen.reduce((most, light) => (light.on === true && typeof light.brightness === "number" ? Math.max(most, light.brightness) : most), 0);
       },
     },
     "music-volume": {
-      word: "Music", step: 4, least: 0, everyMs: musicEveryMs,
+      word: "Music", step: 4, least: 0, everyMs: musicEveryMs, setBy: ["scene", "music-volume"],
       shut: () => (options.guest() ? { ok: false, why: "guest", said: notInGuestSaid } : null),
       read: async () => {
         const playing = await ask("GET", "/spotify/playing");
@@ -50,11 +52,12 @@ export function houseLevels(ask: HouseAsk, options: { guest: () => boolean }): L
   };
 }
 
-export function houseRunner(ask: HouseAsk, options: { guest: () => boolean; now?: () => number }): Runner {
+export function houseRunner(ask: HouseAsk, options: { guest: () => boolean; lit: Lit; now?: () => number }): Runner {
   const now = options.now ?? (() => Date.now());
   const done = async (name: string, method: "GET" | "POST", url: string, payload?: object): Promise<RunDone> => doneOf(name, await ask(method, url, payload), options.guest());
-  const setLights = async (name: string, change: object): Promise<RunDone> => {
-    const answer = await ask("POST", "/lights/set", { target: "all", ...change });
+  const setLights = async (name: string, change: object, targets: readonly string[] = ["all"]): Promise<RunDone> => {
+    const answers = await Promise.all(targets.map((target) => ask("POST", "/lights/set", { target, ...change })));
+    const answer = answers.find((one) => one.code === 200 && ((one.body as { changed?: unknown[] }).changed?.length ?? 0) > 0) ?? answers[0];
     const { changed, silent } = answer.body as { changed?: unknown; silent?: unknown };
     return answer.code === 200 && Array.isArray(changed) && changed.length === 0 && Array.isArray(silent) && silent.length > 0 ? noLightAnswers : doneOf(name, answer, options.guest());
   };
@@ -71,7 +74,7 @@ export function houseRunner(ask: HouseAsk, options: { guest: () => boolean; now?
     if (run.move.id === "scene") return setScene(String(amount));
     if (run.move.id === "lights-on") return setLights(name, { on: true });
     if (run.move.id === "lights-off") return setLights(name, { on: false });
-    if (run.move.id === "lights-dim") return setLights(`Lights to ${String(amount)} percent`, { brightness: Math.max(1, Number(amount)) });
+    if (run.move.id === "lights-dim") return setLights(`Lights to ${String(amount)} percent`, { brightness: Math.max(1, Number(amount)) }, run.how === "turn" && options.lit.ids.length > 0 ? options.lit.ids : undefined);
     if (run.move.id === "music-next") return done(name, "POST", "/spotify/next", {});
     if (run.move.id === "music-previous") return done(name, "POST", "/spotify/previous", {});
     if (run.move.id === "music-volume") return done(`Music to ${String(amount)} percent`, "POST", "/spotify/volume", { percent: amount });

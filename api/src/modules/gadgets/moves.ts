@@ -83,7 +83,7 @@ export function runsAny(kind: GadgetKind): boolean {
 
 export const whys = ["guest", "locked", "switched off", "nothing there", "repeat", "late", "never", "failed"] as const;
 export type Why = (typeof whys)[number];
-export type RunAsk = { move: MoveEntry; how: "press" | "hold" | "again" | "let-go" | "lost"; with?: string | number; gadget: Gadget; button: string };
+export type RunAsk = { move: MoveEntry; how: "press" | "hold" | "again" | "let-go" | "lost" | "turn"; with?: string | number; gadget: Gadget; button: string };
 export type RunDone = { ok: true; said: string; holding?: true; live?: () => boolean; end?: (how: "let-go" | "lost") => Promise<RunDone> } | { ok: false; said: string; why: Why };
 export type Runner = (ask: RunAsk) => Promise<RunDone>;
 

@@ -140,6 +140,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
     const move = moveOf(ref.move);
     if (barredFor(gadget.kind, ref.move, button)) return { done: { ok: false, why: "never", said: barredSaid(gadget.kind, ref.move) }, move: null };
     if (move === null || (move.takes !== undefined && ref.with === undefined)) return { done: { ok: false, why: "nothing there", said: moveGone }, move: null };
+    if (how !== "turn") turns.pressed(move.id);
     try {
       return { done: await options.runners.of(move.group)({ move, how, gadget, button, ...(ref.with === undefined ? {} : { with: ref.with }) }), move };
     } catch {
