@@ -65,6 +65,12 @@ def load(mine):
 
 
 def early(mine):
+    if mine is not None and "nunchuk" in mine.get("parts", []):
+        link.guard()
+        try:
+            __import__("part_nunchuk").early(link, mine)
+        except Exception as problem:
+            print("the Nunchuk isn't up yet:", problem)
     if mine is None or "screen" not in mine.get("parts", []):
         return
     link.guard()

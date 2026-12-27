@@ -12,6 +12,7 @@ export type OptionSet = Record<string, boolean>;
 export const gadgetOptions: readonly GadgetOption[] = [
   { id: "buzz", name: "Buzz once when a press worked and twice when it was refused", part: "buzz", start: true },
   { id: "shifted", name: "The small screen's picture sits two dots to one side (an SH1106 screen)", part: "oled", start: false },
+  { id: "tilt", name: "Tilting the Nunchuk drives (off: its thumb stick does it all)", part: "nunchuk", start: true },
 ];
 
 export const optionsFileName = "gadget-options.json";

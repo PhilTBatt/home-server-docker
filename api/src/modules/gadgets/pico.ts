@@ -27,7 +27,7 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "run", name: "Run from the studio", files: ["part_run.py"], kinds: ["test"] },
   { id: "wheels", name: "Wheels", files: ["part_wheels.py", "drive_mix.py"], kinds: ["robot", "test"] },
   { id: "sweep", name: "Sweeping distance sensor", files: ["part_sweep.py"], kinds: ["robot", "test"] },
-  { id: "nunchuk", name: "Nunchuk", files: ["part_nunchuk.py", "nunchuk.py", "drive_mix.py"], kinds: ["nunchuk", "test"] },
+  { id: "nunchuk", name: "Nunchuk", files: ["part_nunchuk.py", "nunchuk.py", "nunchuk_usb.py", "drive_mix.py"], kinds: ["nunchuk", "test"] },
 ];
 
 export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box", doorboard: "Door board", windowboard: "Window board", test: "Test board", robot: "Robot", nunchuk: "Nunchuk", camera: "Camera board", handheld: "Handheld" };

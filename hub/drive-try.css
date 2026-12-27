@@ -1,0 +1,139 @@
+.try-page {
+  min-height: 100dvh;
+}
+
+.try-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 14px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+
+.try-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.try-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 6px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left));
+}
+
+.try-says {
+  min-height: 5.4rem;
+}
+
+.try-says h2 {
+  font-size: clamp(1.25rem, 4.5vw, 1.7rem);
+  line-height: 1.25;
+}
+
+.try-says p,
+.try-hub {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.try-hub:empty {
+  display: none;
+}
+
+.try-mat {
+  position: relative;
+  height: 52vh;
+  min-height: 230px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--accent);
+  overflow: hidden;
+}
+
+.try-robot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.try-tilt {
+  justify-self: start;
+}
+
+.try-tilt[hidden] {
+  display: none;
+}
+
+.try-does {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.try-does li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.try-does li > :last-child {
+  color: var(--muted);
+  text-align: right;
+}
+
+.try-does li.on {
+  border-color: var(--accent);
+  background: var(--chosen);
+}
+
+.try-does li.on > :last-child {
+  color: var(--text);
+}
+
+.try-raw {
+  margin: 0;
+  overflow-x: auto;
+  font: 0.8rem/1.5 var(--mono);
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 860px) {
+  .try-main {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  .try-says {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+
+  .try-mat {
+    grid-row: 2 / span 4;
+    height: min(62vh, 560px);
+  }
+
+  .try-does {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

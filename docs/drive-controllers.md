@@ -1,0 +1,136 @@
+# Controllers, and the Nunchuk
+
+Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the keyboard, two sticks on a touch screen, or the phone's own tilt. You can put one down and pick up another half way. One rule covers all of them: **it only moves while you're holding the button to go.** Let go and it stops.
+
+`hub/drive-try.html` is the page to try one on. It says what it thinks you're holding, draws a robot that moves as you do, and lists that controller's buttons, lighting each as you use it. Nothing on that page moves the real robot.
+
+**Nobody has tried the Nunchuk half of this on real parts yet.** It's been run on a simulated Pico with made-up wires, and in Chrome with made-up controllers. The steps below are in the order that finds a fault soonest.
+
+## What does what
+| | Hold to drive | Forwards and back | Lean, or slide | Turn | Next view | Slower, faster | Menu | Leave |
+|---|---|---|---|---|---|---|---|---|
+| Nunchuk | Z | push it, pull it | lean it | thumb stick, or twist | tap C | hold C, stick down or up | hold C for a second | |
+| Xbox controller | right trigger | left stick | left stick | right stick | Y | LB, RB | Menu | B |
+| Keyboard | Space | W, S | Q, E | A, D | V | - and = | M | Esc |
+| Touch | a thumb on the left stick | left stick | left stick | right stick | on the drive page | in the menu | on the drive page | on the drive page |
+| The phone's tilt | a thumb on the left stick | tilt it | tilt it | right stick | on the drive page | in the menu | on the drive page | on the drive page |
+
+- On two wheels it can't slide, so leaning steers it.
+- What you're holding wins. If two are held, the first keeps it until you let go.
+- A button that's already down when a controller is first seen doesn't count until you've let it go once.
+- If you go to another tab or window, it stops there and then.
+- With the phone's tilt, however you're holding it as your thumb lands is level.
+
+## The Nunchuk
+It's a thumb stick, two buttons and a tilt sensor, on four wires. A Pico reads it and is a controller in one of two ways, and picks by itself:
+
+- **Plugged into a laptop or phone by its USB lead,** it's a game controller for that device. Nothing to install, and it needs no Wi-Fi.
+- **On its own power** (a charger, a power bank, batteries), it's a gadget on your Wi-Fi, and drives whichever screen you're watching.
+
+A TV or the server counts as a computer too: plugged into one of those, it's their game controller and not on the Wi-Fi.
+
+### What you need
+- A Nunchuk, and a Pico WH with MicroPython on it.
+- A breadboard for the Pico to sit in. Every hole in one short row is joined, so a second wire for the same pin goes in the hole beside the first.
+- Four jumper wires with a pin on both ends: one end goes in the Nunchuk's plug, the other in the breadboard. (With the Pico not in a breadboard, you'd want a socket on that end, to push onto its pins.)
+- A USB lead that carries data. One that only charges looks the same and won't work for the USB way.
+
+### 1. Try the page first
+Open `https://hub.home/drive-try.html` on your laptop, click the page, hold Space and press W.
+
+**You should see:** "You're using the keyboard", and the drawn robot going forwards while Space is down.
+
+### 2. The wiring
+Pull the Pico's lead out before you move a wire, every time.
+
+Look into the end of the Nunchuk's plug. There are two rows of three holes, and a notch in the middle of one long side. **Turn it so the notch is on the left:**
+
+```
+        +----------+
+   GND  |  o    o  |  SDA
+        +          |
+  notch  > .    .  |        the middle two aren't used
+        +          |
+   SCL  |  o    o  |  3.3 V
+        +----------+
+```
+
+| Hole, notch on the left | What it is | Pico pin | Counting round the Pico |
+|---|---|---|---|
+| top left | ground | GND | 8 |
+| bottom left | SCL, the clock | GP5 | 7 |
+| top right | SDA, the data | GP4 | 6 |
+| bottom right | power, 3.3 V | 3V3(OUT) | 36 |
+
+- **Check the notch before the power goes on.** The other way up, power and ground swap over, and that can kill the Nunchuk.
+- **Never 5 V.** VBUS and VSYS, at the end by the USB socket, are too much for it.
+- **Don't trust the wire colours.** If you cut the lead or buy a copy, the same colour can be a different wire. In one pair that was opened and compared, red was 3.3 V in the real one and *ground* in the copy (https://raw.org/software/drivers/nintendo-nunchuk-driver/). Go by the hole in the plug, and check each cut wire against it with the multimeter's beep.
+- The plug's drawing is from https://www.espruino.com/Wii.
+
+### 3. Is it there?
+In Thonny, in the Shell at the bottom:
+
+```python
+from machine import I2C, Pin
+[hex(one) for one in I2C(0, sda=Pin(4), scl=Pin(5), freq=100000).scan()]
+```
+
+This asks every address on those two wires who's there.
+
+**You should see:** `['0x52']`. That's the Nunchuk.
+
+- `[]`: nobody answered. Check the notch, then that each wire is pushed right in, then that GP4 and GP5 aren't swapped.
+- `[]` with the wires right: add a 4.7 k resistor from GP4's row to 3V3's, and another from GP5's row to 3V3's. Some Nunchuks have them inside and some don't.
+
+### 4. Make it a gadget
+On the phone: Gadgets, Add a gadget, Nunchuk. The rest is the same as any other gadget, and is in the README under "Gadgets you built from a Pico". It needs `PICO_GADGETS` on.
+
+**You should see:** Heard just now under it on the Gadgets page, after two or three minutes. It fetches the Nunchuk's part by itself in that time and restarts once.
+
+### 5. Plug it into the laptop
+Pull its lead out and put it back. **Hold the Nunchuk the way you'll drive with it, upright like a plane's stick, and keep it still for the first five seconds:** that's when it learns what level is. Then open the try-it page, and press and let go of Z once. A browser doesn't show a controller at all until something on it has been pressed.
+
+**You should see:** "You're holding a Nunchuk, plugged into this device". Push it forwards and "Forwards and back" lights up. Hold Z as well and the drawn robot goes.
+
+- Nothing at all: press and let go of Z again, with the page clicked first. Then try another lead.
+- It drifts by itself: it wasn't still, or not upright, at the start. Pull the lead out and in, or unplug the Nunchuk and put it back.
+- Forwards goes backwards: say so. The directions come from other people's measurements, and nobody has held yours.
+
+Then the same on the phone, with a USB-C lead or adaptor that takes the Pico's lead.
+
+### 6. On its own
+Plug it into a charger or a power bank. Some power banks switch off after half a minute because a Pico takes so little: use another, or a charger. Three AA cells work too, to VSYS (39) and GND (38). **Take the cells out before the USB lead goes in:** the two together can push current back into them (the Pico W's datasheet says to use a diode if you want both).
+
+Turn drive mode on, open the try-it page, and hold C for a second.
+
+**You should see:** the menu open on the drive screen, and "You're holding a Nunchuk, over the Wi-Fi" on the try-it page. Nothing moves while the menu's open, so this is the safe way to look at it. Hold C again to shut it. After that, Z drives.
+
+### 7. Twist, if you want it
+Without this, the thumb stick turns the robot. With it, twisting does too, and the stick still works. Add either one and the Pico finds it by itself at the next start:
+
+- **A Wii MotionPlus** between the Nunchuk and the wires. The Nunchuk plugs into it, and your four wires go into its plug, notch on the left as before. No soldering.
+- **The kit's MPU-6050** beside it on the breadboard, a wire each from the same four rows: VCC to 3V3, GND to GND, SCL to GP5, SDA to GP4. Its pins probably need soldering.
+
+Hold it against the Nunchuk any way round. It works out which way is up from how it moves, so it doesn't have to be straight, but it does have to move with the Nunchuk. With the MotionPlus, push, pull and lean it both ways for a few seconds first: until it has seen it lean two ways it can't tell a twist from a tilt, and it leaves the turning to the stick.
+
+**You should see:** on the try-it page, "Turn" lights up when you twist it without touching the thumb stick, and doesn't when you only lean it. If it never does, pull the Pico's lead out, check the wires, and start it again: it only looks for one as the Nunchuk starts.
+
+### Without tilt
+On the Gadgets page, the Nunchuk has "Tilting the Nunchuk drives". Turned off, the thumb stick does forwards, back and turning, and it can be held any way up. It takes effect the next time the Pico starts.
+
+### If a program on it goes wrong
+Hold C while you plug it in, and keep holding for five seconds. It leaves the USB part out, so the Pico is only the ordinary serial port Thonny knows. Thonny can still talk to it either way: press Stop, then do what you want straight after, because a gadget's watchdog starts it again about 8 seconds later.
+
+## What it does when something's odd
+- The Nunchuk stops answering (a wire pulled, a bad joint): it lets go within a fifth of a second, looks for it twice a second, and takes level again when it's back. Z has to be let go before it counts again.
+- The wires say all noughts or all ones: that's no Nunchuk, so it's never read as Z held.
+- The Pico hangs while it's plugged in with Z held: every message over USB carries a beat, and a page that hasn't seen it change for 0.3 seconds lets go.
+- It's picked up a whole other way from how it started (more than 60 degrees): the moment you press Z, how you're holding it is level. So it doesn't shoot off.
+- Its Wi-Fi goes, or the hub: nothing arrives, the hub forgets it after 0.3 seconds, and the robot stops.
+
+## For whoever works on it
+- `hub/drive-sticks.js` is the only place a page reads a controller. `createSticks({ send, ageMs, surface })`: the page's own `send` posts one message and gives back the hub's answer, or `null` if it failed. It slows the driving as the picture gets old (`calm`, from `ageMs`), so the page doesn't. `tilt()` asks for the phone's tilt, from a tap, and answers whether it's on. `stop()` turns it off again.
+- Over USB the Pico is a game controller called "Home Hub Nunchuk": sixteen buttons and four axes, 48 bits, on its third interface, with MicroPython's own serial port left as it was. X is the lean, Y the push (up is forwards), Z the turning, Rz the beat. Button 8 is Z held, 7 next view, 12 the menu, 14 slower, 15 faster.
+- Those buttons and axes were picked because every browser can be read from them. Chrome numbers a controller it doesn't know in three ways: by its usage on Windows and a Mac (six axes, the beat sixth), in order on Linux (four axes), and through Android's own names on a phone (four axes, seventeen buttons or more, with buttons 3, 6 and 13 left out or moved). From Chrome's own source, `device/gamepad` in https://github.com/chromium/chromium.
+- The tilt's signs are Dolphin's (`IMUAccelerometer.cpp` and `MotionPlus.cpp` in https://github.com/dolphin-emu/dolphin) and agree with the readings on https://wiibrew.org/wiki/Wiimote/Extension_Controllers/Nunchuck : a lean to the right and a tilt forwards both make their number bigger.
+- A MotionPlus has no sense of down, so its up is learnt: `Axis` in `nunchuk.py` compares how the Nunchuk's tilt changes with what the MotionPlus says at the same moment. The MPU-6050 has its own, and uses that.

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#080c13">
+    <title>Try a controller</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="drive-try.css">
+    <script type="module" src="drive-try.js"></script>
+  </head>
+  <body class="try-page">
+    <header class="try-head">
+      <h1>Try a controller</h1>
+      <a class="try-back" href="drive.html">Back to driving</a>
+    </header>
+    <main class="try-main">
+      <section class="try-says">
+        <h2 id="try-who" role="status">Starting</h2>
+        <p id="try-hint"></p>
+      </section>
+      <div id="try-mat" class="try-mat">
+        <canvas id="try-robot" class="try-robot" role="img" aria-label="A drawn robot that moves as you do"></canvas>
+      </div>
+      <button id="try-tilt" class="try-tilt" type="button" hidden>Tilt this phone instead</button>
+      <ul id="try-does" class="try-does"></ul>
+      <p id="try-hub" class="try-hub"></p>
+      <details class="fold">
+        <summary><span class="fold-words"><span class="fold-name">Raw numbers</span></span></summary>
+        <pre id="try-raw" class="try-raw"></pre>
+      </details>
+    </main>
+  </body>
+</html>

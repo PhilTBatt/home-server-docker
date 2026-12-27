@@ -1,0 +1,453 @@
+// @ts-check
+import { bend, bootWord, buttons, calm, clamp, smooth, sticksOf as wholeSticks, tidy, times } from "./drive-shared.js";
+import { sticksOf } from "./pad-sticks.js";
+
+/**
+ * @typedef {import("./drive-shared.js").Sticks} Sticks
+ * @typedef {import("./drive-shared.js").SticksKind} Kind
+ * @typedef {keyof typeof buttons} ButtonName
+ * @typedef {{ kind: Kind, name: string, go: boolean, drive: number, slide: number, spin: number, buttons: number }} Held
+ * @typedef {Held & { key: string, quiet?: boolean }} Reading
+ * @typedef {{ id: string, index: number, mapping: string, axes: readonly number[], buttons: readonly { pressed: boolean, value: number }[] }} Pad
+ * @typedef {[number, number, number]} Three
+ * @typedef {{ up: Three, right: Three, ahead: Three }} Level
+ * @typedef {{ x: number, y: number, held: boolean }} Thumb
+ * @typedef {{ menu?: boolean } | null | undefined} Answer
+ */
+
+export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, againMs: 250, lostMs: 2000, beatOldMs: 300, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3 });
+export const kindNames = Object.freeze({ nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "This phone's tilt", controller: "My controller", handheld: "Handheld" });
+export const unknownPad = "A controller this browser doesn't know";
+
+/** @type {Readonly<Record<string, keyof typeof keyWays | ButtonName>>} */
+export const keyDoes = Object.freeze({ Space: "go", KeyW: "ahead", KeyS: "back", KeyQ: "left", KeyE: "right", KeyA: "turnLeft", KeyD: "turnRight", KeyV: "swap", Minus: "slower", Equal: "faster", KeyM: "menu", Escape: "leave" });
+export const keyWays = Object.freeze({ go: 0, ahead: 0, back: 0, left: 0, right: 0, turnLeft: 0, turnRight: 0 });
+const padDoes = Object.freeze(/** @type {[number, number][]} */ ([[3, buttons.swap], [9, buttons.menu], [4, buttons.slower], [5, buttons.faster], [1, buttons.leave]]));
+const nunchukAt = Object.freeze(/** @type {Record<"computer" | "phone", { go: number, does: [number, number][] }>} */ ({
+  computer: { go: 7, does: [[6, buttons.swap], [11, buttons.menu], [13, buttons.slower], [14, buttons.faster]] },
+  phone: { go: 5, does: [[4, buttons.swap], [9, buttons.menu], [10, buttons.slower], [11, buttons.faster]] },
+}));
+const typing = "input, textarea, select, [contenteditable]";
+
+/** @param {readonly number[]} a @param {readonly number[]} b @returns {number} */
+const dot = (a, b) => (a[0] ?? 0) * (b[0] ?? 0) + (a[1] ?? 0) * (b[1] ?? 0) + (a[2] ?? 0) * (b[2] ?? 0);
+/** @param {Three} a @param {Three} b @returns {Three} */
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** @param {Three} a @returns {Three} */
+const unit = (a) => {
+  const size = Math.sqrt(dot(a, a));
+  return size > 0 ? [a[0] / size, a[1] / size, a[2] / size] : [0, 0, 1];
+};
+/** @param {Three} a @param {Three} along @returns {Three} */
+const without = (a, along) => {
+  const much = dot(a, along);
+  return [a[0] - much * along[0], a[1] - much * along[1], a[2] - much * along[2]];
+};
+
+/** @param {number} beta @param {number} gamma @param {number} angle @returns {Three} */
+export function upOf(beta, gamma, angle) {
+  const b = (beta * Math.PI) / 180, g = (gamma * Math.PI) / 180, a = (angle * Math.PI) / 180;
+  const x = -Math.cos(b) * Math.sin(g), y = Math.sin(b);
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), Math.cos(b) * Math.cos(g)];
+}
+
+/** @param {Three} at @returns {Level} */
+export function levelOf(at) {
+  const up = unit(at);
+  const right = without([1, 0, 0], up);
+  if (dot(right, right) > 0.1) return { up, right: unit(right), ahead: cross(up, unit(right)) };
+  const ahead = unit(without([0, 1, 0], up));
+  return { up, right: cross(ahead, up), ahead };
+}
+
+/** @param {Level} level @param {Three} up @returns {{ fore: number, lean: number }} */
+export function tiltOf(level, up) {
+  const high = dot(up, level.up);
+  return { fore: (Math.atan2(-dot(up, level.ahead), high) * 180) / Math.PI, lean: (Math.atan2(-dot(up, level.right), high) * 180) / Math.PI };
+}
+
+/** @param {string} id @returns {boolean} */
+export const isNunchuk = (id) => /nunchuk/i.test(id);
+
+/** @param {string} id @returns {string} */
+export function padName(id) {
+  if (/xbox|xinput|045e/i.test(id)) return "Xbox controller";
+  if (/dualsense|dualshock|playstation|054c/i.test(id)) return "PlayStation controller";
+  return kindNames.pad;
+}
+
+/** @param {readonly { pressed: boolean }[]} down @param {readonly [number, number][]} does @returns {number} */
+const bitsOf = (down, does) => does.reduce((all, [at, bit]) => (down[at]?.pressed === true ? all | bit : all), 0);
+
+/** @param {Pad} pad @returns {Omit<Held, "kind" | "name">} */
+export function readNunchuk(pad) {
+  const at = pad.buttons.length > 16 ? nunchukAt.phone : nunchukAt.computer;
+  return { go: pad.buttons[at.go]?.pressed === true, drive: tidy(-(pad.axes[1] ?? 0)), slide: tidy(pad.axes[0] ?? 0), spin: tidy(pad.axes[2] ?? 0), buttons: bitsOf(pad.buttons, at.does) };
+}
+
+/** @param {Pad} pad @param {boolean} was @returns {Omit<Held, "kind" | "name">} */
+export function readPad(pad, was) {
+  const { left, right, rt } = sticksOf(pad);
+  return { go: rt > (was ? sticksRules.goOut : sticksRules.goIn), drive: tidy(-left.y), slide: tidy(left.x), spin: tidy(right.x), buttons: bitsOf(pad.buttons, padDoes) };
+}
+
+/** @param {ReadonlySet<string>} down @returns {Omit<Held, "kind" | "name">} */
+export function readKeys(down) {
+  const has = (/** @type {string} */ name) => Number(down.has(name));
+  const pressed = Object.entries(buttons).reduce((all, [name, bit]) => (down.has(name) ? all | bit : all), 0);
+  return { go: down.has("go"), drive: has("ahead") - has("back"), slide: has("right") - has("left"), spin: has("turnRight") - has("turnLeft"), buttons: pressed };
+}
+
+/** @param {number} x @param {number} y @returns {{ x: number, y: number }} */
+export function thumbOf(x, y) {
+  const far = Math.hypot(x, y);
+  const much = bend(Math.min(far, 1), sticksRules.thumbDead, 1);
+  return far === 0 ? { x: 0, y: 0 } : { x: tidy((x / far) * much), y: tidy((y / far) * much) };
+}
+
+/**
+ * @param {HTMLElement} surface
+ * @param {Document} page
+ */
+function drawThumbs(surface, page) {
+  const look = {
+    ring: { position: "absolute", bottom: "5%", height: "min(36vmin, 168px, 90%)", aspectRatio: "1", borderRadius: "50%", border: "2px solid currentColor", background: "rgb(0 0 0 / 0.25)", opacity: "0.55", touchAction: "none", userSelect: "none", boxSizing: "border-box", zIndex: "2" },
+    knob: { position: "absolute", left: "29%", top: "29%", width: "42%", height: "42%", borderRadius: "50%", background: "currentColor", pointerEvents: "none" },
+  };
+  const off = new AbortController();
+  if (page.defaultView?.getComputedStyle(surface).position === "static") surface.style.position = "relative";
+  const make = (/** @type {"left" | "right"} */ side, /** @type {string} */ label) => {
+    const ring = page.createElement("div");
+    const knob = page.createElement("div");
+    ring.className = `drive-thumb drive-thumb-${side}`;
+    ring.setAttribute("role", "img");
+    ring.setAttribute("aria-label", label);
+    Object.assign(ring.style, look.ring, { [side]: "max(5%, 16px)" });
+    Object.assign(knob.style, look.knob);
+    ring.append(knob);
+    surface.append(ring);
+    /** @type {Thumb} */
+    const thumb = { x: 0, y: 0, held: false };
+    let id = -1, fromX = 0, fromY = 0;
+    const show = () => {
+      ring.style.opacity = thumb.held ? "0.9" : "0.55";
+      knob.style.transform = `translate(${thumb.x * 70}%, ${thumb.y * 70}%)`;
+    };
+    const drop = () => {
+      id = -1;
+      Object.assign(thumb, { x: 0, y: 0, held: false });
+      show();
+    };
+    const on = (/** @type {string} */ type, /** @type {(event: PointerEvent) => void} */ run) => ring.addEventListener(type, /** @type {EventListener} */ (/** @type {unknown} */ (run)), { signal: off.signal });
+    on("pointerdown", (event) => {
+      event.preventDefault();
+      if (id !== -1) return;
+      id = event.pointerId;
+      ring.setPointerCapture?.(id);
+      [fromX, fromY] = [event.clientX, event.clientY];
+      Object.assign(thumb, { x: 0, y: 0, held: true });
+      show();
+    });
+    on("pointermove", (event) => {
+      if (event.pointerId !== id) return;
+      const far = Math.max(1, ring.clientWidth * 0.42);
+      const x = (event.clientX - fromX) / far, y = (event.clientY - fromY) / far;
+      const most = Math.max(1, Math.hypot(x, y));
+      Object.assign(thumb, { x: x / most, y: y / most });
+      show();
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) on(type, (event) => event.pointerId === id && drop());
+    on("contextmenu", (event) => event.preventDefault());
+    return { thumb, drop, ring };
+  };
+  const left = make("left", "Left stick: hold it to go, push it to drive");
+  const right = make("right", "Right stick: push it to turn");
+  return {
+    left: left.thumb,
+    right: right.thumb,
+    drop() {
+      left.drop();
+      right.drop();
+    },
+    remove() {
+      off.abort();
+      left.ring.remove();
+      right.ring.remove();
+    },
+  };
+}
+
+/**
+ * @param {{ send: (sticks: Sticks) => Promise<Answer> | Answer, ageMs?: () => number | null, surface?: HTMLElement | null }} parts
+ * @param {{ page?: Window & typeof globalThis, now?: () => number }} [around]
+ */
+export function createSticks({ send, ageMs = () => null, surface = null }, { page = window, now = () => performance.now() } = {}) {
+  const rules = sticksRules;
+  const boot = bootWord();
+  /** @type {Set<string>} */
+  const down = new Set();
+  /** @type {Map<string, { free: boolean, was: boolean, before: number }>} */
+  const gates = new Map();
+  /** @type {Map<string, { beat: number, at: number }>} */
+  const beats = new Map();
+  /** @type {Map<string, { still: boolean, buttons: number }>} */
+  const hands = new Map();
+  /** @type {Map<number, number>} */
+  const waiting = new Map();
+  /** @type {ReturnType<typeof drawThumbs> | null} */
+  let thumbs = null;
+  /** @type {AbortController | null} */
+  let running = null;
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  let timer;
+  /** @type {Reading | null} */
+  let mine = null;
+  /** @type {Sticks | null} */
+  let sent = null;
+  /** @type {Answer} */
+  let answer = null;
+  let n = 0, sentAt = -Infinity, failedAt = -Infinity, flying = 0, flight = 0, held = 0, typed = false;
+  /** @type {{ on: boolean, up: Three | null, smooth: Three | null, at: number, level: Level | null }} */
+  const lean = { on: false, up: null, smooth: null, at: 0, level: null };
+
+  const matches = (/** @type {string} */ query) => page.matchMedia?.(query).matches === true;
+  const awake = () => page.document.visibilityState === "visible" && page.document.hasFocus();
+  const padsHere = () => /** @type {Pad[]} */ ([...(page.navigator.getGamepads?.() ?? [])].filter((pad) => pad !== null && pad.connected !== false));
+
+  /** @param {Pad} pad @returns {boolean} */
+  function fresh(pad) {
+    const key = `pad-${pad.index}`, beat = pad.axes.at(-1) ?? 0, was = beats.get(key);
+    if (was === undefined || was.beat !== beat) beats.set(key, { beat, at: now() });
+    return was !== undefined && now() - (beats.get(key)?.at ?? 0) <= rules.beatOldMs;
+  }
+
+  /** @returns {Reading[]} */
+  function read() {
+    /** @type {Reading[]} */
+    const all = [];
+    const none = { go: false, drive: 0, slide: 0, spin: 0, buttons: 0 };
+    for (const pad of padsHere()) {
+      const key = `pad-${pad.index}`;
+      if (isNunchuk(pad.id)) {
+        const heard = fresh(pad);
+        all.push({ key, kind: "nunchuk", name: kindNames.nunchuk, ...(heard ? readNunchuk(pad) : none), quiet: !heard });
+      }
+      if (!isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true) });
+    }
+    all.push({ key: "keys", kind: "keys", name: kindNames.keys, ...readKeys(down) });
+    if (thumbs !== null) {
+      const { left, right } = thumbs;
+      const push = thumbOf(left.x, left.y);
+      const spin = thumbOf(right.x, right.y).x;
+      if (!left.held) lean.level = null;
+      else if (lean.on && lean.level === null && lean.smooth !== null) lean.level = levelOf(lean.smooth);
+      const tilt = lean.level === null || lean.smooth === null ? null : tiltOf(lean.level, lean.smooth);
+      if (lean.on) all.push({ key: "thumbs", kind: "tilt", name: kindNames.tilt, go: left.held && tilt !== null, drive: bend(tilt?.fore ?? 0, rules.tiltDead, rules.tiltFull), slide: bend(tilt?.lean ?? 0, rules.tiltDead, rules.tiltFull), spin, buttons: 0 });
+      else all.push({ key: "thumbs", kind: "touch", name: kindNames.touch, go: left.held, drive: tidy(-push.y), slide: push.x, spin, buttons: 0 });
+    }
+    for (const key of gates.keys()) if (!all.some((one) => one.key === key)) gates.delete(key);
+    for (const key of beats.keys()) if (!all.some((one) => one.key === key)) beats.delete(key);
+    return all.map((one) => {
+      if (one.key === "keys" || one.key === "thumbs" || one.quiet === true) return one;
+      const gate = gates.get(one.key) ?? { free: false, was: false, before: one.buttons };
+      gate.was = one.go;
+      if (!one.go) gate.free = true;
+      gate.before &= one.buttons;
+      gates.set(one.key, gate);
+      return { ...one, go: one.go && gate.free, buttons: one.buttons & ~gate.before };
+    });
+  }
+
+  /** @param {Reading} one @returns {boolean} */
+  function taken(one) {
+    const was = hands.get(one.key);
+    const far = Math.max(Math.abs(one.drive), Math.abs(one.slide), Math.abs(one.spin));
+    const still = far < rules.pushRest || (far < rules.pushStart && was?.still === true);
+    hands.set(one.key, { still, buttons: one.buttons });
+    return was !== undefined && ((was.still && !still) || (one.buttons & ~was.buttons) !== 0);
+  }
+
+  function pick() {
+    const all = read();
+    const same = all.find((one) => one.key === mine?.key) ?? null;
+    const picked = all.filter((one) => !one.quiet).filter(taken);
+    if (same?.go) mine = same;
+    else mine = all.find((one) => one.go) ?? picked[0] ?? same;
+    const bits = all.reduce((every, one) => every | one.buttons, 0);
+    for (const bit of Object.values(buttons)) if ((bits & bit) !== 0 && (held & bit) === 0) tap(bit);
+    held = bits;
+  }
+
+  /** @param {number} bit */
+  function tap(bit) {
+    waiting.set(bit, Math.min(rules.mostWaiting, (waiting.get(bit) ?? 0) + 1));
+  }
+
+  function nextButtons() {
+    let out = 0;
+    for (const bit of Object.values(buttons)) {
+      const more = waiting.get(bit) ?? 0;
+      if (((sent?.buttons ?? 0) & bit) !== 0) {
+        if (more === 0 && (held & bit) !== 0) out |= bit;
+      } else if (more > 0) {
+        out |= bit;
+        waiting.set(bit, more - 1);
+      }
+    }
+    return out;
+  }
+
+  /** @param {boolean} go */
+  function post(go) {
+    n += 1;
+    const much = go ? calm(ageMs()) : 1;
+    sent = wholeSticks({ boot, n, kind: mine?.kind ?? (matches("(any-pointer: coarse)") ? "touch" : "keys"), go, drive: (mine?.drive ?? 0) * much, slide: (mine?.slide ?? 0) * much, spin: (mine?.spin ?? 0) * much, buttons: nextButtons() });
+    sentAt = now();
+    const number = (flight += 1);
+    flying = number;
+    const message = sent;
+    const back = (/** @type {Answer} */ said, /** @type {boolean} */ worked) => {
+      if (flying !== number) return;
+      flying = 0;
+      answer = worked ? said : null;
+      if (!worked) failedAt = now();
+      if (running !== null) step();
+    };
+    new Promise((done) => done(send(message))).then((said) => back(/** @type {Answer} */ (said), said !== null && said !== undefined), () => back(null, false));
+  }
+
+  function step() {
+    if (!awake()) forget();
+    pick();
+    const at = now();
+    if (flying !== 0 && at - sentAt < rules.lostMs) return;
+    const go = mine?.go === true;
+    const tapped = [...waiting.values()].some((more) => more > 0);
+    const busy = go || held !== 0 || tapped || (answer?.menu === true && Math.abs(mine?.drive ?? 0) >= rules.menuPush);
+    const changed = tapped || go !== (sent?.go ?? false);
+    const letGo = sent?.go === true && !go;
+    const wait = letGo ? 0 : at - failedAt < rules.againMs ? rules.againMs : changed ? rules.soonMs : busy ? times.sticksEveryMs : rules.restMs;
+    if (at - sentAt >= wait) post(go);
+  }
+
+  function forget() {
+    down.clear();
+    thumbs?.drop();
+    gates.clear();
+    hands.clear();
+    waiting.clear();
+    held = 0;
+    if (mine !== null) mine = { ...mine, go: false, drive: 0, slide: 0, spin: 0, buttons: 0 };
+    if (sent?.go === true) post(false);
+  }
+
+  function letKeysGo() {
+    down.clear();
+    step();
+  }
+
+  /** @param {KeyboardEvent} event */
+  function pressed(event) {
+    if (event.key === "Meta") return letKeysGo();
+    const does = keyDoes[event.code];
+    if (does === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/** @type {Element | null} */ (event.target)?.closest?.(typing)) return;
+    if (event.code === "Space") event.preventDefault();
+    if (event.repeat) return;
+    typed = true;
+    down.add(does);
+    step();
+  }
+
+  /** @param {KeyboardEvent} event */
+  function released(event) {
+    if (event.key === "Meta") return letKeysGo();
+    const does = keyDoes[event.code];
+    if (does === undefined || !down.delete(does)) return;
+    if (event.code === "Space") event.preventDefault();
+    step();
+  }
+
+  /** @param {DeviceOrientationEvent} event */
+  function leaned(event) {
+    if (typeof event.beta !== "number" || typeof event.gamma !== "number") return;
+    lean.up = upOf(event.beta, event.gamma, page.screen?.orientation?.angle ?? 0);
+    const at = now();
+    const share = 1 - 0.8 ** (clamp(at - lean.at, 1, 100) / rules.tiltEveryMs);
+    const was = lean.smooth, to = lean.up;
+    lean.smooth = was === null ? to : [smooth(was[0], to[0], share), smooth(was[1], to[1], share), smooth(was[2], to[2], share)];
+    lean.at = at;
+  }
+
+  function straighten() {
+    page.removeEventListener("deviceorientation", leaned);
+    Object.assign(lean, { on: false, up: null, smooth: null, level: null });
+  }
+
+  return {
+    start() {
+      if (running !== null) return;
+      running = new AbortController();
+      const { signal } = running;
+      page.addEventListener("keydown", pressed, { signal });
+      page.addEventListener("keyup", released, { signal });
+      for (const type of ["blur", "pagehide"]) page.addEventListener(type, forget, { signal });
+      page.document.addEventListener("visibilitychange", () => page.document.visibilityState !== "visible" && forget(), { signal });
+      if (surface !== null && matches("(any-pointer: coarse)")) thumbs = drawThumbs(surface, page.document);
+      timer = setInterval(step, rules.pollMs);
+      step();
+    },
+    stop() {
+      if (running === null) return;
+      forget();
+      running.abort();
+      running = null;
+      clearInterval(timer);
+      straighten();
+      thumbs?.remove();
+      thumbs = null;
+      mine = null;
+    },
+    /** @returns {Held | null} */
+    now() {
+      if (mine === null) return null;
+      const { key: _, quiet: __, ...rest } = mine;
+      return rest;
+    },
+    /** @returns {{ kind: Kind, name: string }[]} */
+    there() {
+      /** @type {{ kind: Kind, name: string }[]} */
+      const all = padsHere().map((pad) => (isNunchuk(pad.id) ? { kind: "nunchuk", name: kindNames.nunchuk } : { kind: "pad", name: pad.mapping === "standard" ? padName(pad.id) : unknownPad }));
+      if (typed || matches("(any-pointer: fine)")) all.push({ kind: "keys", name: kindNames.keys });
+      if (surface !== null && matches("(any-pointer: coarse)")) all.push(lean.on ? { kind: "tilt", name: kindNames.tilt } : { kind: "touch", name: kindNames.touch });
+      return all;
+    },
+    /** @returns {Promise<boolean>} */
+    async tilt() {
+      if (lean.on) return true;
+      const sensor = /** @type {{ requestPermission?: () => Promise<string> } | undefined} */ (/** @type {unknown} */ (page.DeviceOrientationEvent));
+      if (sensor === undefined || !page.isSecureContext || surface === null) return false;
+      try {
+        if (typeof sensor.requestPermission === "function" && (await sensor.requestPermission()) !== "granted") return false;
+      } catch {
+        return false;
+      }
+      page.addEventListener("deviceorientation", leaned);
+      const until = now() + rules.sensorMs;
+      while (lean.up === null && now() < until) await new Promise((done) => setTimeout(done, 20));
+      if (lean.up === null) {
+        straighten();
+        return false;
+      }
+      lean.on = true;
+      return true;
+    },
+    /** @param {ButtonName} name */
+    press(name) {
+      const bit = buttons[name];
+      if (bit === undefined) return;
+      tap(bit);
+      if (running !== null) step();
+    },
+  };
+}

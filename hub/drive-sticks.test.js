@@ -1,0 +1,533 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test, { mock } from "node:test";
+import { buttons, calm, times } from "./drive-shared.js";
+import { createSticks, isNunchuk, kindNames, levelOf, padName, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
+
+/** @typedef {import("./drive-shared.js").Sticks} Sticks */
+const { swap, menu, slower, faster, leave } = buttons;
+const example = JSON.parse(readFileSync(new URL("./drive-examples.json", import.meta.url), "utf8")).sticks[0].body;
+
+class Thing extends EventTarget {
+  /** @type {Record<string, string>} */
+  style = {};
+  clientWidth = 100;
+  className = "";
+  /** @type {Thing[]} */
+  inside = [];
+  /** @param {string} name @param {string} value */
+  setAttribute(name, value) {
+    Object.assign(this, { [name]: value });
+  }
+  /** @param {Thing[]} more */
+  append(...more) {
+    this.inside.push(...more);
+    for (const one of more) one.remove = () => void (this.inside = this.inside.filter((other) => other !== one));
+  }
+  remove() {}
+}
+
+/** @param {Partial<{ pads: any[], coarse: boolean, fine: boolean, angle: number, sensor: any }>} [has] */
+function openPage(has = {}) {
+  mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1000 });
+  const page = /** @type {any} */ (new EventTarget());
+  const pads = has.pads ?? [];
+  const seen = { focus: true };
+  page.document = Object.assign(new EventTarget(), { visibilityState: "visible", hasFocus: () => seen.focus, createElement: () => new Thing() });
+  page.navigator = { getGamepads: () => pads };
+  page.matchMedia = (/** @type {string} */ query) => ({ matches: query.includes("coarse") ? has.coarse === true : has.fine !== false });
+  page.screen = { orientation: { angle: has.angle ?? 0 } };
+  page.isSecureContext = true;
+  page.DeviceOrientationEvent = "sensor" in has ? has.sensor : class {};
+  const surface = new Thing();
+  /** @type {{ at: number, body: Sticks }[]} */
+  const sent = [];
+  const hub = { takes: 0, fails: false, menu: false, age: /** @type {number | null} */ (null), over: 0, flying: 0, most: 0 };
+  const send = async (/** @type {Sticks} */ body) => {
+    sent.push({ at: Date.now(), body });
+    if (hub.flying > 0) hub.over += 1;
+    hub.flying += 1;
+    hub.most = Math.max(hub.most, hub.flying);
+    if (hub.takes > 0) await new Promise((done) => setTimeout(done, hub.takes));
+    hub.flying -= 1;
+    if (hub.fails) throw new Error("no hub");
+    return { v: 1, on: true, menu: hub.menu };
+  };
+  const sticks = createSticks({ send, ageMs: () => hub.age, surface: /** @type {any} */ (surface) }, { page, now: () => Date.now() });
+  const go = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 5) {
+      mock.timers.tick(5);
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    }
+  };
+  const key = (/** @type {string} */ code, /** @type {boolean} */ on, more = {}) => {
+    const event = Object.assign(new Event(on ? "keydown" : "keyup", { cancelable: true }), { code, repeat: false, ...more });
+    page.dispatchEvent(event);
+    return event;
+  };
+  const touch = (/** @type {number} */ which, /** @type {string} */ type, x = 0, y = 0, id = which + 1) => surface.inside[which]?.dispatchEvent(Object.assign(new Event(type), { pointerId: id, clientX: x, clientY: y }));
+  const last = () => /** @type {{ at: number, body: Sticks }} */ (sent.at(-1)).body;
+  return { page, pads, seen, surface, sent, hub, sticks, go, key, touch, last };
+}
+
+/** @param {string} id @param {number} axes @param {number} count @param {string} [mapping] */
+const padOf = (id, axes, count, mapping = "") => ({ id, index: 0, connected: true, mapping, axes: Array.from({ length: axes }, () => 0), buttons: Array.from({ length: count }, () => ({ pressed: false, value: 0 })) });
+/** @param {any} pad @param {number} at @param {boolean} on */
+const press = (pad, at, on) => Object.assign(pad.buttons[at], { pressed: on, value: Number(on) });
+const xbox = () => padOf("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", 4, 17, "standard");
+
+test.afterEach(() => mock.timers.reset());
+
+test("the keyboard does what the contract's table says, and only while it's a drive key by itself", async () => {
+  const { sticks, go, key, last, sent, page } = openPage();
+  sticks.start();
+  await go(40);
+  assert.deepEqual([sticks.now(), sent.length, last().go], [null, 1, false]);
+  const space = key("Space", true);
+  assert.equal(space.defaultPrevented, true, "the page doesn't scroll or press a button");
+  for (const [code, what, value] of /** @type {[string, "drive" | "slide" | "spin", number][]} */ ([["KeyW", "drive", 1], ["KeyS", "drive", -1], ["KeyE", "slide", 1], ["KeyQ", "slide", -1], ["KeyD", "spin", 1], ["KeyA", "spin", -1]])) {
+    key(code, true);
+    await go(120);
+    assert.deepEqual([last().kind, last().go, last().drive, last().slide, last().spin], ["keys", true, 0, 0, 0].with(["drive", "slide", "spin"].indexOf(what) + 2, value), code);
+    key(code, false);
+  }
+  for (const [code, bit] of /** @type {[string, number][]} */ ([["KeyV", swap], ["Minus", slower], ["Equal", faster], ["KeyM", menu], ["Escape", leave]])) {
+    const from = sent.length;
+    key(code, true);
+    key(code, false);
+    await go(200);
+    assert.deepEqual(sent.slice(from).map((one) => one.body.buttons).filter(Boolean), [bit], code);
+  }
+  key("KeyW", true, { ctrlKey: true });
+  key("KeyS", true, { repeat: true });
+  await go(100);
+  assert.equal(last().drive, 0);
+  const typed = Object.assign(new Event("keydown", { cancelable: true }), { code: "KeyW", repeat: false });
+  Object.defineProperty(typed, "target", { value: { closest: () => ({}) } });
+  page.dispatchEvent(typed);
+  await go(100);
+  assert.equal(last().drive, 0, "a letter typed in a box is a letter");
+  key("MetaLeft", true, { key: "Meta" });
+  await go(40);
+  assert.equal(last().go, false, "a Mac says nothing about keys let go while Command's down, so they all are");
+  key("MetaLeft", false, { key: "Meta" });
+  key("Space", false);
+  await go(40);
+  assert.equal(last().go, false);
+  assert.deepEqual(sticks.now(), { kind: "keys", name: "Keyboard", go: false, drive: 0, slide: 0, spin: 0, buttons: 0 });
+});
+
+test("an Xbox pad does what the contract's table says, and a trigger already held when it's first seen waits to be let go", async () => {
+  const pad = xbox();
+  press(pad, 7, true);
+  press(pad, 3, true);
+  const { sticks, go, last, sent } = openPage({ pads: [pad] });
+  sticks.start();
+  await go(300);
+  assert.equal(sent.some((one) => one.body.go || one.body.buttons !== 0), false);
+  press(pad, 7, false);
+  press(pad, 3, false);
+  await go(60);
+  Object.assign(pad.buttons[7], { value: 0.3 });
+  await go(100);
+  assert.equal(last().go, false, "a trigger barely touched is nothing");
+  press(pad, 7, true);
+  pad.axes.splice(0, 4, 0.05, -1, 0, 0);
+  await go(100);
+  assert.deepEqual([last().kind, last().go], ["pad", true]);
+  assert.ok(last().drive > 0.99 && Math.abs(last().slide) < 0.1);
+  pad.axes.splice(0, 4, 1, 0, -1, 0);
+  await go(100);
+  assert.deepEqual([last().drive, last().slide, last().spin], [0, 1, -1]);
+  pad.axes.splice(0, 4, 0.09, 0.09, 0.09, 0.09);
+  await go(100);
+  assert.deepEqual([last().drive, last().slide, last().spin], [0, 0, 0], "a worn stick at rest");
+  for (const [at, bit] of /** @type {[number, number][]} */ ([[3, swap], [4, slower], [5, faster], [9, menu], [1, leave]])) {
+    const from = sent.length;
+    press(pad, at, true);
+    await go(120);
+    press(pad, at, false);
+    await go(120);
+    const bits = sent.slice(from).map((one) => one.body.buttons);
+    assert.deepEqual([...new Set(bits)].filter(Boolean), [bit]);
+    assert.equal(bits.filter((one, i) => one === bit && bits[i - 1] !== bit).length, 1, "one press");
+  }
+  assert.equal(sticks.now()?.name, "Xbox controller");
+});
+
+test("the Nunchuk's Pico plugged in is read the same whichever way a browser numbers it, and one that stops talking lets go", async () => {
+  const computer = [7, 6, 11, 13, 14], phone = [5, 4, 9, 10, 11];
+  const layouts = /** @type {[string, number, number, number, number[]][]} */ ([
+    ["Home Hub Nunchuk (Vendor: 2e8a Product: 0005)", 6, 16, 5, computer],
+    ["MicroPython Home Hub Nunchuk (Vendor: 2e8a Product: 0005)", 4, 16, 3, computer],
+    ["MicroPython Home Hub Nunchuk (Vendor: 2e8a Product: 0005)", 4, 17, 3, phone],
+    ["MicroPython Home Hub Nunchuk (Vendor: 2e8a Product: 0005)", 4, 19, 3, phone],
+  ]);
+  for (const [id, axes, count, beat, [z = 0, ...rest]] of layouts) {
+    const pad = padOf(id, axes, count);
+    assert.equal(isNunchuk(id), true);
+    const { sticks, go, last, sent } = openPage({ pads: [pad] });
+    let beating = true;
+    const alive = async (/** @type {number} */ ms) => {
+      for (let gone = 0; gone < ms; gone += 40) {
+        if (beating) pad.axes[beat] = pad.axes[beat] === 1 ? -1 : (pad.axes[beat] ?? 0) + 0.5;
+        await go(40);
+      }
+    };
+    press(pad, z, true);
+    sticks.start();
+    await alive(200);
+    assert.equal(sent.some((one) => one.body.go), false, "held as it was plugged in");
+    press(pad, z, false);
+    await alive(80);
+    press(pad, z, true);
+    pad.axes.splice(0, 3, -0.2, -0.6, 0.3);
+    await alive(120);
+    const { kind, go: held, drive, slide, spin } = last();
+    assert.deepEqual([kind, held, drive, slide, spin], ["nunchuk", true, 0.6, -0.2, 0.3], `${axes} axes and ${count} buttons`);
+    for (const [i, bit] of [swap, menu, slower, faster].entries()) {
+      const from = sent.length, at = rest[i] ?? 0;
+      press(pad, at, true);
+      await alive(120);
+      press(pad, at, false);
+      await alive(120);
+      assert.deepEqual([...new Set(sent.slice(from).map((one) => one.body.buttons))].filter(Boolean), [bit]);
+    }
+    beating = false;
+    const stuck = Date.now();
+    await alive(480);
+    const stopped = sent.find((one) => one.at > stuck && !one.body.go);
+    assert.ok(stopped !== undefined && stopped.at - stuck <= sticksRules.beatOldMs + 100, "the Pico hung with Z held");
+    assert.equal(last().drive, 0);
+    beating = true;
+    await alive(120);
+    assert.equal(last().go, true, "a hiccup is over as soon as it talks again");
+    sticks.stop();
+    mock.timers.reset();
+  }
+  assert.deepEqual(readNunchuk(padOf("Nunchuk", 4, 16)), { go: false, drive: 0, slide: 0, spin: 0, buttons: 0 });
+});
+
+test("two sticks on the glass: a thumb on the left one is go wherever it lands, the right one turns, and they're there only where there's a touch screen", async () => {
+  const bare = openPage({ coarse: false });
+  bare.sticks.start();
+  assert.equal(bare.surface.inside.length, 0);
+  assert.deepEqual(bare.sticks.there(), [{ kind: "keys", name: "Keyboard" }]);
+  bare.sticks.stop();
+  mock.timers.reset();
+
+  const { sticks, surface, go, touch, last, sent } = openPage({ coarse: true, fine: false });
+  sticks.start();
+  assert.equal(surface.inside.length, 2);
+  assert.deepEqual(sticks.there(), [{ kind: "touch", name: "Touch" }]);
+  await go(40);
+  touch(0, "pointerdown", 77, 13);
+  await go(60);
+  assert.deepEqual([last().kind, last().go, last().drive, last().slide], ["touch", true, 0, 0], "no jump as it lands off the middle");
+  touch(0, "pointermove", 77, 13 - 60);
+  await go(60);
+  assert.deepEqual([last().drive, last().slide], [1, 0]);
+  touch(0, "pointermove", 77 + 21, 13);
+  await go(60);
+  assert.ok(last().slide > 0.15 && last().slide < 0.5, `half way is gentle: ${last().slide}`);
+  touch(1, "pointerdown", 10, 10);
+  touch(1, "pointermove", -60, 10);
+  await go(60);
+  assert.equal(last().spin, -1);
+  touch(0, "pointerup", 0, 0, 99);
+  await go(60);
+  assert.equal(last().go, true, "another finger lifting isn't this one");
+  touch(0, "pointercancel");
+  await go(20);
+  assert.equal(last().go, false);
+  touch(1, "pointerdown", 0, 0, 5);
+  await go(300);
+  assert.equal(last().go, false, "the right stick alone never moves it");
+  sticks.stop();
+  assert.equal(surface.inside.length, 0);
+  assert.equal(sent.at(-1)?.body.go, false);
+});
+
+test("a phone's own tilt: a thumb on the left stick is go, how it's held then is level, and it's gone when there's no sensor", async () => {
+  for (const [sensor, coarse] of [[undefined, true], [class {}, true], [class { static requestPermission = async () => "denied"; }, true]]) {
+    const { sticks, go } = openPage({ coarse: Boolean(coarse), sensor });
+    sticks.start();
+    const asked = sticks.tilt();
+    await go(1200);
+    assert.equal(await asked, false);
+    assert.equal(sticks.there().some((one) => one.kind === "tilt"), false);
+    sticks.stop();
+    mock.timers.reset();
+  }
+  const { sticks, page, go, touch, last } = openPage({ coarse: true, sensor: class {} });
+  sticks.start();
+  const lean = async (/** @type {number} */ beta, /** @type {number} */ gamma) => {
+    for (let i = 0; i < 30; i += 1) {
+      page.dispatchEvent(Object.assign(new Event("deviceorientation"), { beta, gamma }));
+      await go(16);
+    }
+  };
+  const asked = sticks.tilt();
+  await lean(40, 5);
+  assert.equal(await asked, true);
+  assert.deepEqual(sticks.there().at(-1), { kind: "tilt", name: kindNames.tilt });
+  assert.equal(last().go, false, "tilting by itself never moves it");
+  touch(0, "pointerdown");
+  await lean(40, 5);
+  assert.deepEqual([last().kind, last().go, last().drive, last().slide], ["tilt", true, 0, 0], "however it's held is level");
+  await lean(20, 5);
+  assert.ok(last().drive > 0.25 && last().drive < 0.4, `20 degrees forwards ${last().drive}`);
+  touch(0, "pointerup");
+  await go(40);
+  assert.equal(last().go, false);
+  assert.equal(await sticks.tilt(), true, "asked again, it's still on");
+  sticks.stop();
+  sticks.start();
+  assert.equal(sticks.there().at(-1)?.kind, "touch", "stopped and started, it's the sticks again");
+});
+
+test("tilt is read from how it was held, whichever way up the phone or the screen is", () => {
+  for (const [angle, over] of /** @type {[number, (fore: number, lean: number) => [number, number]][]} */ ([[0, (f, l) => [-f, l]], [90, (f, l) => [l, f]], [270, (f, l) => [-l, -f]]])) {
+    const flat = levelOf(upOf(0, 0, angle));
+    const push = tiltOf(flat, upOf(...over(20, 0), angle));
+    const side = tiltOf(flat, upOf(...over(0, 20), angle));
+    assert.deepEqual([push.fore, push.lean, side.fore, side.lean].map((one) => Math.round(one) + 0), [20, 0, 0, 20], `screen at ${angle}`);
+  }
+  const upright = levelOf(upOf(90, 0, 0));
+  assert.equal(Math.round(tiltOf(upright, upOf(70, 0, 0)).fore), 20);
+  const side = levelOf([1, 0, 0]);
+  assert.ok([side.right, side.ahead].flat().every(Number.isFinite));
+});
+
+test("20 a second while something's held, 2 a second otherwise, one on its way at a time, and every message is whole", async () => {
+  const { sticks, go, key, sent, hub } = openPage();
+  sticks.start();
+  await go(5000);
+  assert.ok(sent.length >= 10 && sent.length <= 11, `${sent.length} in five seconds at rest`);
+  let from = sent.length;
+  key("Space", true);
+  await go(2000);
+  assert.ok(sent.length - from >= 36 && sent.length - from <= 41, `${sent.length - from} in two seconds held`);
+  hub.takes = 230;
+  from = sent.length;
+  await go(2000);
+  assert.equal(hub.most, 1);
+  assert.ok(sent.length - from >= 8 && sent.length - from <= 10, "a slow hub gets the newest, never a queue");
+  sent.forEach(({ body }, i) => {
+    assert.deepEqual(Object.keys(body), Object.keys(example));
+    assert.deepEqual([body.v, body.n, body.boot], [1, i + 1, sent[0]?.body.boot]);
+  });
+  assert.match(sent[0]?.body.boot ?? "", /^[0-9a-f]{8}$/);
+  hub.takes = 0;
+  await go(300);
+  from = sent.length;
+  key("Space", false);
+  assert.equal(sent.length, from + 1, "let go is said there and then");
+  assert.equal(sent.at(-1)?.body.go, false);
+});
+
+test("a page that's hidden or loses the focus lets go straight away, even with one on its way, and what's still held has to be let go first", async () => {
+  for (const how of ["blur", "hidden", "quiet"]) {
+    const pad = xbox();
+    const { sticks, go, key, sent, page, seen, hub, last } = openPage({ pads: [pad] });
+    sticks.start();
+    await go(40);
+    press(pad, 7, true);
+    pad.axes[1] = -1;
+    await go(100);
+    hub.takes = 700;
+    await go(60);
+    assert.equal(last().go, true);
+    const from = sent.length;
+    if (how === "hidden") page.document.visibilityState = "hidden";
+    else seen.focus = false;
+    if (how === "blur") page.dispatchEvent(new Event("blur"));
+    if (how === "hidden") page.document.dispatchEvent(new Event("visibilitychange"));
+    if (how === "quiet") await go(20);
+    assert.deepEqual([sent.length, last().go, last().drive], [from + 1, false, 0], how);
+    await go(900);
+    assert.equal(hub.over, 1, "only the one that couldn't wait");
+    hub.takes = 0;
+    await go(1000);
+    assert.equal(sent.slice(from).some((one) => one.body.go), false);
+    page.document.visibilityState = "visible";
+    seen.focus = true;
+    key("Space", true, { repeat: true });
+    await go(300);
+    assert.equal(last().go, false, "still held from before");
+    press(pad, 7, false);
+    await go(40);
+    press(pad, 7, true);
+    await go(60);
+    assert.equal(last().go, true);
+    sticks.stop();
+    assert.equal(last().go, false, "and stopping it lets go too");
+    mock.timers.reset();
+  }
+});
+
+test("what's being held wins, and going from one to another half way never lets go and never makes up a value", async () => {
+  const pad = xbox();
+  const { sticks, go, key, touch, sent } = openPage({ pads: [pad], coarse: true });
+  sticks.start();
+  await go(40);
+  press(pad, 7, true);
+  pad.axes[1] = -1;
+  await go(200);
+  key("Space", true);
+  key("KeyS", true);
+  await go(200);
+  assert.equal(sticks.now()?.kind, "pad", "the first one held keeps it");
+  const from = sent.length;
+  press(pad, 7, false);
+  await go(200);
+  assert.deepEqual([sticks.now()?.kind, sticks.now()?.drive], ["keys", -1]);
+  touch(0, "pointerdown");
+  await go(60);
+  key("Space", false);
+  await go(200);
+  assert.equal(sticks.now()?.kind, "touch");
+  assert.deepEqual([...new Set(sent.slice(from).map((one) => `${one.body.kind} ${one.body.go} ${one.body.drive}`))], ["keys true -1", "touch true 0"]);
+  pad.buttons = [];
+  press(Object.assign(pad, xbox()), 7, true);
+  touch(0, "pointerup");
+  await go(100);
+  assert.equal(sticks.now()?.kind, "pad", "back to the pad, held all along");
+  press(pad, 7, false);
+  key("Space", true);
+  await go(60);
+  press(pad, 7, true);
+  await go(60);
+  assert.equal(sticks.now()?.kind, "keys", "and the pad doesn't take it off the keys either");
+});
+
+test("a controller that drops off and comes back with its trigger held waits to be let go, like any other", async () => {
+  const pad = xbox();
+  const { sticks, go, pads, sent } = openPage({ pads: [pad] });
+  sticks.start();
+  await go(40);
+  press(pad, 7, true);
+  await go(100);
+  assert.equal(sent.at(-1)?.body.go, true);
+  pads.splice(0);
+  await go(40);
+  assert.equal(sent.at(-1)?.body.go, false, "gone is let go");
+  const from = sent.length;
+  press(pad, 9, true);
+  pads.push(pad);
+  await go(700);
+  assert.equal(sent.slice(from).some((one) => one.body.go || one.body.buttons !== 0), false);
+  press(pad, 7, false);
+  await go(40);
+  press(pad, 7, true);
+  await go(60);
+  assert.equal(sent.at(-1)?.body.go, true);
+});
+
+test("a Nunchuk put down on the desk, leaning all the time, never takes the menu's highlight from what's in his hand", async () => {
+  const nunchuk = padOf("Home Hub Nunchuk", 6, 16);
+  nunchuk.axes[1] = -1;
+  const { sticks, go, key, hub, last } = openPage({ pads: [nunchuk] });
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 40) {
+      nunchuk.axes[5] = nunchuk.axes[5] === 1 ? -1 : (nunchuk.axes[5] ?? 0) + 0.5;
+      await go(40);
+    }
+  };
+  sticks.start();
+  await alive(200);
+  assert.equal(sticks.now(), null, "lying there isn't being held");
+  key("Space", true);
+  await alive(80);
+  key("Space", false);
+  hub.menu = true;
+  await alive(600);
+  assert.deepEqual([last().kind, last().drive], ["keys", 0]);
+  key("KeyS", true);
+  await alive(120);
+  assert.deepEqual([last().kind, last().drive], ["keys", -1]);
+  key("KeyS", false);
+  nunchuk.axes[1] = 0;
+  await alive(120);
+  nunchuk.axes[1] = -0.6;
+  await alive(120);
+  assert.deepEqual([last().kind, last().drive], ["nunchuk", 0.6], "picked up and pushed, it has it");
+});
+
+test("a tap on something drawn is one press, two quick ones are two, and none is lost to a slow hub", async () => {
+  const { sticks, go, sent, hub, key } = openPage();
+  hub.takes = 180;
+  sticks.start();
+  await go(200);
+  for (let i = 0; i < 3; i += 1) sticks.press("faster");
+  key("KeyV", true);
+  key("KeyV", false);
+  await go(2000);
+  const rises = (/** @type {number} */ bit) => sent.filter((one, i) => (one.body.buttons & bit) !== 0 && ((sent[i - 1]?.body.buttons ?? 0) & bit) === 0).length;
+  assert.deepEqual([rises(faster), rises(swap), rises(menu)], [3, 1, 0]);
+  sticks.press(/** @type {any} */ ("nothing"));
+  key("KeyM", true);
+  await go(1500);
+  assert.equal(rises(menu), 1, "held down is one press");
+  sticks.press("menu");
+  await go(1500);
+  assert.equal(rises(menu), 2, "and a tap on the screen while it's held is another");
+});
+
+test("an old picture slows it down, the menu's highlight is quick, a hub that can't be reached isn't hammered, and it comes back by itself", async () => {
+  const { sticks, go, key, sent, hub, last } = openPage();
+  sticks.start();
+  hub.age = 800;
+  key("Space", true);
+  key("KeyW", true);
+  await go(100);
+  assert.equal(last().drive, calm(800));
+  assert.equal(sticks.now()?.drive, 1, "what's held is still what's held");
+  key("Space", false);
+  hub.menu = true;
+  await go(600);
+  assert.equal(last().drive, 1, "the highlight isn't slowed");
+  let from = sent.length;
+  await go(1000);
+  assert.ok(sent.length - from > 12, "quick while the menu's open");
+  hub.menu = false;
+  hub.fails = true;
+  key("Space", true);
+  await go(100);
+  from = sent.length;
+  await go(2000);
+  assert.ok(sent.length - from <= 9, `${sent.length - from} tries in two seconds`);
+  hub.fails = false;
+  await go(400);
+  from = sent.length;
+  await go(1000);
+  assert.ok(sent.length - from >= 18);
+});
+
+test("a hub that never answers doesn't hold the next message up for good", async () => {
+  const { sticks, go, key, sent, hub } = openPage();
+  hub.takes = 60000;
+  sticks.start();
+  await go(100);
+  key("Space", true);
+  await go(sticksRules.lostMs + 100);
+  assert.equal(sent.length, 2);
+  assert.equal(sent.at(-1)?.body.go, true);
+});
+
+test("everything joined to the device is named in plain words, and one whose buttons nobody knows never drives", async () => {
+  const strange = padOf("Generic USB Joystick (Vendor: 0079 Product: 0006)", 5, 12);
+  const { sticks, go, sent } = openPage({ pads: [xbox(), padOf("Home Hub Nunchuk", 6, 16), strange, null] });
+  assert.deepEqual(sticks.there(), [{ kind: "pad", name: "Xbox controller" }, { kind: "nunchuk", name: "Nunchuk" }, { kind: "pad", name: unknownPad }, { kind: "keys", name: "Keyboard" }]);
+  assert.deepEqual([padName("DualSense Wireless Controller"), padName("Pro Controller")], ["PlayStation controller", "Controller"]);
+  assert.deepEqual(thumbOf(0.05, 0.05), { x: 0, y: 0 });
+  sticks.start();
+  await go(100);
+  strange.axes[1] = -1;
+  for (const at of [1, 3, 7]) press(strange, at, true);
+  await go(600);
+  assert.deepEqual([sticks.now(), sent.some((one) => one.body.go || one.body.buttons !== 0)], [null, false]);
+  assert.equal(sticksRules.restMs, 500);
+  assert.equal(times.sticksEveryMs, 50);
+});

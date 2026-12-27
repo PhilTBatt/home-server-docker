@@ -232,6 +232,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25 JARVIS_TVS: Say open the hub on the bedroom TV and I can do it on your LG now, in its own browser, no casting. On and off too, though waking it from off is the part nobody has tried yet. Let me in once from your phone first, and press OK on the TV.
 - 2026-12-25 JARVIS_HUB_ACTIONS: When I ask before doing something and the TV shows A and B, A on the controller is yes and B is no. It's only for safe things: doors, the printer, restarts, deleting and spending still need your voice or your phone.
 - 2026-12-26 DRIVE_MODE: Say drive mode and I'll put your robot's view on the wall. Hold the right trigger to drive, and let go to stop. Say stop drive mode, or turn the camera off, and it all stops.
+- 2026-12-26: There's a page to try a controller on. It says what you're holding, draws a robot that moves as you do, and lights each button as you press it. An Xbox controller, a Nunchuk, the keyboard, the screen or your phone's own tilt.
+- 2026-12-26: A Wii Nunchuk on a Pico is a controller now. Plug it into a laptop or phone and it's a game controller, or run it off a battery and it's on the Wi-Fi. Hold it like a plane's stick, and hold Z to go. Nobody has tried it on a real one yet.
 
 ## Already told
 

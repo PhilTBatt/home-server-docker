@@ -1,0 +1,257 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { bench, files, onDisk } from "./circuits-pico-bench.js";
+import { gadget, hold, wires } from "./drive-nunchuk-rig.js";
+import { buttons, times } from "./drive-shared.js";
+import { readNunchuk } from "./drive-sticks.js";
+
+const example = JSON.parse(readFileSync(new URL("./drive-examples.json", import.meta.url), "utf8")).sticks[0].body;
+
+/** @param {import("./drive-nunchuk-rig.js").Seen[]} seen @param {number} at */
+const near = (seen, at) => seen.reduce((best, one) => (Math.abs(one.at - at) < Math.abs(best.at - at) ? one : best));
+/** @param {import("./drive-nunchuk-rig.js").Seen[]} seen */
+const taps = (seen) => seen.flatMap((one) => one.taps);
+/** @param {import("./drive-nunchuk-rig.js").Seen[]} seen @param {"drive" | "slide" | "spin"} what @param {number} from @param {number} to */
+const most = (seen, what, from, to) => seen.filter((one) => one.at >= from && one.at < to).map((one) => one[what]).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+
+const everything = `
+def move(now):
+    fore = lean(now, 2, 25) + lean(now, 3, -60)
+    x = 1 if between(now, 5.2, 5.6) else 0
+    y = 1 if between(now, 8.1, 8.3) else -1 if between(now, 8.5, 8.7) else 0
+    c = between(now, 6, 6.2) or between(now, 6.5, 7.7) or between(now, 7.9, 8.9)
+    return fore, lean(now, 4, 25), 0, x, y, c, now > 1.5 and not between(now, 5.7, 5.9)
+bus, pad = play(move, 9.1`;
+
+for (const [name, more] of Object.entries({ "a real one held upright": "", "a copy held flat, with its own middle and reach, that answers slowly": ", copy=True, grip=wires.FLAT" })) {
+  test(`${name}: pushing drives, leaning slides, the thumb stick turns, Z is held to go, and C taps, holds and changes the speed`, () => {
+    const run = hold(`${everything}${more})\nprint([data for address, data in bus.log[:3]])`);
+    assert.equal(run.error, null, run.error ?? "");
+    const { seen } = run;
+    assert.equal(run.said[0], "[b'\\xf0U', b'\\xfb\\x00', b'\\xf0U']", "started without the encryption");
+    assert.equal(seen.some((one) => one.go && one.at < 1.5), false);
+    assert.deepEqual([near(seen, 1.7).go, near(seen, 5.8).go, near(seen, 6.1).go], [true, false, true]);
+    assert.ok(near(seen, 2.5).drive > 0.35 && near(seen, 2.5).drive < 0.6, `push ${near(seen, 2.5).drive}`);
+    assert.equal(near(seen, 3.5).drive, -1);
+    assert.ok(near(seen, 4.5).slide > 0.35 && near(seen, 4.5).slide < 0.6, `lean ${near(seen, 4.5).slide}`);
+    assert.ok(Math.abs(most(seen, "slide", 1.5, 3.9)) < 0.05 && Math.abs(most(seen, "drive", 4.05, 9)) < 0.05, "one doesn't leak into the other");
+    assert.equal(near(seen, 5.4).spin, 1);
+    assert.equal(most(seen, "spin", 1.5, 5), 0);
+    assert.deepEqual(taps(seen), [1, 2, 8, 4]);
+  });
+}
+
+const crooked = `
+def move(now):
+    fore = lean(now, 2, 25) + lean(now, 4, -20) + lean(now, 5, 20)
+    side = lean(now, 3, 25) + lean(now, 5.5, -20)
+    return fore, side, 90 * ease(now, 7, 7.8) - 90 * ease(now, 8.4, 9.2), 0, 0, False, now > 1.5
+mount = wires.times(wires.turn(0, 40), wires.turn(2, 70))
+bus, pad = play(move, 9.4, mount=mount`;
+
+for (const [name, more] of Object.entries({ "a MotionPlus in its lead": "plus=True", "an MPU-6050 on its wires": "gyro=True" })) {
+  test(`${name}, held against it crooked: twisting it turns the robot the same way, and leaning it doesn't`, () => {
+    const run = hold(`${crooked}, ${more})\nprint(pad.plus, pad.gyro, [data for address, data in bus.log if address == 0x53])`);
+    assert.equal(run.error, null, run.error ?? "");
+    assert.equal(run.said[0], more === "plus=True" ? "True None [b'\\xf0U', b'\\xfe\\x05']" : "False 104 [b'\\xf0U']");
+    assert.ok(most(run.seen, "spin", 7, 8) > 0.4, `clockwise ${most(run.seen, "spin", 7, 8)}`);
+    assert.ok(most(run.seen, "spin", 8.4, 9.3) < -0.4, `the other way ${most(run.seen, "spin", 8.4, 9.3)}`);
+    assert.ok(Math.abs(most(run.seen, "spin", 1.5, 6.8)) < 0.08, `leaning only ${most(run.seen, "spin", 1.5, 6.8)}`);
+    assert.ok(near(run.seen, 2.5).drive > 0.35 && near(run.seen, 3.5).slide > 0.35);
+  });
+}
+
+test("one that drops out half way lets go within a fifth of a second, comes back by itself, and Z has to be let go before it counts again", () => {
+  const run = hold(`
+def move(now):
+    return 25 if now > 1.6 else 0, 0, 0, 0, 0, False, now > 1.4 and not between(now, 6.4, 6.6)
+def change(now, bus):
+    bus.gone = between(now, 2.5, 4)
+play(move, 7.5, change=change, every=50)
+`);
+  assert.equal(run.error, null, run.error ?? "");
+  assert.deepEqual([near(run.seen, 2.4).go, near(run.seen, 2.4).drive > 0.3], [true, true]);
+  for (const one of run.seen.filter(({ at }) => at > 2.7 && at < 4)) assert.deepEqual([one.go, one.drive, one.there], [false, 0, false], `at ${one.at}`);
+  assert.equal(near(run.seen, 5).there, true);
+  assert.equal(run.seen.some((one) => one.go && one.at > 2.7 && one.at < 6.5), false, "still held from before");
+  assert.deepEqual([near(run.seen, 7.2).go, near(run.seen, 7.2).drive], [true, 0], "level is taken again from how it's held now");
+});
+
+test("wires that say nothing sensible are no Nunchuk, one picked up a whole other way takes that as level, and its tilt can be turned off", () => {
+  const run = hold(`
+class Stuck(wires.Wires):
+    def readfrom_into(self, address, into):
+        into[:] = bytes([self.word] * 6)
+for word in (0, 255):
+    bus = Stuck(lambda at: (0, 0, 0, 0, 0, False, False))
+    bus.word = word
+    held = nunchuk.Held(nunchuk.Nunchuk(bus))
+    was = time.ticks_ms()
+    goes = []
+    while time.ticks_diff(time.ticks_ms(), was) < 1500:
+        held.step(time.ticks_ms())
+        goes.append(held.go)
+        time.sleep_ms(10)
+    print("stuck", word, any(goes), held.pad.level)
+def picked(now):
+    return (0 if now < 1.2 else 90) + lean(now, 2, 25), 0, 0, 0, 0, False, now > 1.6
+play(picked, 2.7)
+print("next")
+def stick(now):
+    return lean(now, 1.5, 30), 25, 0, 0, 1 if between(now, 2, 2.5) else 0, between(now, 2.2, 2.3) or between(now, 2.8, 2.9), now > 1.3
+play(stick, 3, tilts=False, every=50)
+one, both, little = nunchuk.Axis(), nunchuk.Axis(), nunchuk.Axis()
+for _ in range(20):
+    one.learn([0, 0, 1], [60, 0, 0], [0, 60, 0], 50)
+    for axis, ms in ((both, 50), (little, 2)):
+        axis.learn([0, 0, 1], [60, 0, 0], [0, 60, 0], ms)
+        axis.learn([0, 0, 1], [0, 60, 0], [0, 0, 60], ms)
+print("learnt", one.up, little.up, both.up)
+`);
+  assert.equal(run.error, null, run.error ?? "");
+  assert.deepEqual(run.said, ["stuck 0 False None", "stuck 255 False None", "next", "learnt None None [1.0, 0.0, 0.0]"], "leaning one way only, or hardly at all, teaches it nothing");
+  const cut = run.seen.findIndex((one, i) => i > 0 && one.at < /** @type {any} */ (run.seen[i - 1]).at);
+  const picked = run.seen.slice(0, cut), stick = run.seen.slice(cut);
+  assert.equal(near(picked, 1.8).go, true);
+  assert.ok(Math.abs(most(picked, "drive", 1.65, 1.95)) < 0.05, "it doesn't shoot off");
+  assert.ok(near(picked, 2.5).drive > 0.35);
+  assert.deepEqual([most(stick, "drive", 1.3, 1.95), most(stick, "slide", 0, 3)], [0, 0]);
+  assert.equal(near(stick, 2.4).drive, 1);
+  assert.equal(near(stick, 2.25).drive, 1, "a tap of C while the stick's pushed doesn't stop it");
+  assert.deepEqual(taps(stick), [1, 1]);
+});
+
+test("a message the USB wouldn't take is tried again, and one still on its way is never doubled", () => {
+  const run = hold(`
+import nunchuk_usb
+class Line:
+    def __init__(self):
+        self.says = [False, OSError(16), True]
+        self.sent = 0
+    def submit_xfer(self, end, what):
+        self.sent += 1
+        say = self.says.pop(0) if self.says else True
+        if isinstance(say, OSError):
+            raise say
+        return say
+class Quiet(nunchuk_usb.Usb):
+    def __init__(self):
+        pass
+usb = Quiet()
+for name, value in (("busy", False), ("end", 131), ("sent", 0), ("last", None), ("beat", 0), ("tap", 0), ("tapped", None), ("device", Line())):
+    setattr(usb, name, value)
+held = nunchuk.Held(None)
+print([usb.tell(now, held) for now in (200, 400, 600, 800)], usb.device.sent, usb.busy)
+usb.done(131, 0, 6)
+print(usb.tell(1000, held), usb.device.sent)
+usb.done(131, 0, 6)
+now = time.ticks_ms()
+later = time.ticks_add(now, 1 << 28)
+usb.open, usb.frame, usb.looked, usb.heard, usb.sent, usb.tapped = True, -1, later, later, later, later
+held.taps.append(1)
+print(usb.there(now), usb.tell(now, held), usb.tap)
+usb.heard, usb.looked = later, now
+print(usb.there(now))
+`, ["nunchuk_usb.py"]);
+  assert.equal(run.error, null, run.error ?? "");
+  assert.deepEqual(run.said, ["[False, False, True, False] 3 True", "True 4", "True True 1", "False"], "and it's the same after days without a computer, when the clock has gone round");
+});
+
+test("a message held up on its way says how it's held as it goes, not how it was", () => {
+  const run = hold(`
+import part_nunchuk
+sent = []
+class Slow:
+    def joined(self):
+        return True
+    def feed(self):
+        pass
+    def ask(self, method, path, body):
+        if len(sent) == 6:
+            time.sleep_ms(1500)
+        sent.append(body())
+        return 200, {"menu": False}
+began = time.ticks_ms()
+bus = wires.Wires(lambda now: (30, 0, 0, 0, 0, False, 1300 < time.ticks_diff(now, began) < 2500))
+part_nunchuk.start(Slow(), {"bus0": bus})
+part_nunchuk.names["chosen"] = True
+while len(sent) < 9:
+    part_nunchuk.step(time.ticks_ms())
+    time.sleep_ms(4)
+print([one["go"] for one in sent], [one["n"] for one in sent])
+`, ["part_nunchuk.py"]);
+  assert.equal(run.error, null, run.error ?? "");
+  const [goes = "", counts] = (run.said.at(-1) ?? "").split("] [");
+  const said = goes.slice(1).split(", ");
+  assert.ok(said.slice(0, 6).includes("True"), goes);
+  assert.deepEqual(said.slice(6), ["False", "False", "False"], "Z was let go while the sixth waited");
+  assert.equal(counts, "1, 2, 3, 4, 5, 6, 7, 8, 9]");
+});
+
+/** @param {string} move @param {(run: ReturnType<typeof bench>) => void} look */
+function overWifi(move, look) {
+  const run = bench(gadget(move), { "drive_mix.py": files.boardShared["drive_mix.py"], "nunchuk.py": files.boardShared["nunchuk.py"], "part_nunchuk.py": files.boardShared["part_nunchuk.py"], "wires.py": wires });
+  look(run);
+}
+
+test("on its own battery it's a gadget: whole messages, 20 a second while it's held and 2 when it isn't, let go at once, and a tap is a tap", () => {
+  overWifi(`
+def move(now):
+    return lean(now, 8, 25), 0, 0, 0, 0, between(now, 10, 10.2), between(now, 7.5, 9.6)
+`, (run) => {
+    /** @type {{ at: number, body: any }[]} */
+    const sent = [];
+    const note = () => {
+      for (const post of run.posts().slice(sent.length)) sent.push({ at: run.state.took, body: post.body });
+      return false;
+    };
+    run.until(() => run.state.text.includes("began"), 10);
+    const began = run.state.took;
+    for (let gone = 0; gone < 11.5; gone += 0.05) run.until(note, 0.05);
+    assert.equal(run.state.error, null, run.state.error ?? "");
+    const all = sent.map((one) => one.body);
+    for (const [i, one] of all.entries()) {
+      assert.deepEqual(Object.keys(one).sort(), Object.keys(example).sort());
+      assert.deepEqual([one.v, one.kind, one.n, one.boot, /^[0-9a-f]{8}$/.test(one.boot)], [1, "nunchuk", i + 1, all[0].boot, true]);
+      for (const share of [one.drive, one.slide, one.spin]) assert.ok(share >= -1 && share <= 1);
+    }
+    const goes = sent.filter((one) => one.body.go);
+    const first = /** @type {any} */ (goes[0]).at, last = /** @type {any} */ (goes.at(-1)).at;
+    const rate = goes.length / (last - first);
+    assert.ok(rate > 10 && rate <= 1000 / times.sticksEveryMs + 0.5, `${rate} a second held`);
+    const rest = sent.filter((one) => one.at > began + 4.5 && one.at < first - 0.1);
+    const slow = (rest.length - 1) / (/** @type {any} */ (rest.at(-1)).at - /** @type {any} */ (rest[0]).at);
+    assert.ok(slow > 1.5 && slow <= 2.3, `${slow} a second at rest`);
+    const after = /** @type {any} */ (sent[sent.findIndex((one) => one.body.go && one.at === last) + 1]);
+    assert.ok(after.at - last <= 0.2 && after.body.go === false, "let go is said at once");
+    assert.ok(Math.max(...all.map((one) => one.drive)) > 0.35);
+    assert.deepEqual(all.filter((one) => one.buttons !== 0).map((one) => one.buttons), [1]);
+    assert.ok(!run.state.text.includes("USB:") || run.state.text.includes("no game controller over USB"), "it goes on without the USB part's file");
+  });
+});
+
+test("the Pico's files for it are the ones in the repo, and none of them touches the certificate, the token or Ctrl+C", () => {
+  for (const name of ["nunchuk.py", "nunchuk_usb.py", "part_nunchuk.py"]) {
+    assert.equal(files.boardShared[name], onDisk(name));
+    assert.doesNotMatch(onDisk(name), /secrets|TOKEN|kbd_intr|KeyboardInterrupt|BaseException|except:|#/);
+  }
+  assert.match(onDisk("gadget_main.py"), /__import__\("part_nunchuk"\)\.early\(link, mine\)/);
+  assert.doesNotMatch(onDisk("nunchuk_usb.py"), /BUILTIN_NONE/);
+});
+
+test("the page reads each button the Pico sends, by the number a computer gives it and by the one Android does", () => {
+  const found = /^GO, SWAP, MENU, SLOWER, FASTER = (.+)$/m.exec(onDisk("nunchuk_usb.py"));
+  const sent = (found?.[1] ?? "").split(", ").map((one) => Number(one.replace("1 << ", "")));
+  assert.equal(sent.length, 5);
+  const android = /** @type {Record<number, number>} */ ({ 0: 0, 1: 1, 3: 2, 4: 3, 6: 4, 7: 5, 8: 6, 9: 7, 10: 8, 11: 9, 12: 16, 13: 10, 14: 11 });
+  const read = (/** @type {number} */ at, /** @type {number} */ count) => {
+    const seen = readNunchuk({ id: "Nunchuk", index: 0, mapping: "", axes: [0, 0, 0, 0], buttons: Array.from({ length: count }, (_, i) => ({ pressed: i === at, value: Number(i === at) })) });
+    return seen.go ? "go" : seen.buttons;
+  };
+  const want = ["go", buttons.swap, buttons.menu, buttons.slower, buttons.faster];
+  assert.deepEqual(sent.map((at) => read(at, 16)), want);
+  assert.deepEqual(sent.map((at) => read(android[at] ?? -1, 17)), want);
+  assert.ok(sent.every((at) => ![8, 9].includes(at)), "never a trigger: on the server's pad service the right one can be hold to talk");
+});
