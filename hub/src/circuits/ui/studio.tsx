@@ -8,7 +8,7 @@ import { toLiveFrame, type RunFrame } from "../runner.js";
 import { createHub, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { holePoint, noCover, type Box, type Cover, type Hit } from "../geometry.js";
 import { trayMark, type DrawerPart } from "../owned.js";
-import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type StudioState } from "../store.js";
+import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type Doc, type StudioState } from "../store.js";
 import { starters, type Starter } from "../starters.js";
 import { createBeeper, type Beeper } from "./beep.js";
 import { Board3dLazy } from "./board3d-lazy.js";
@@ -57,6 +57,7 @@ export type StudioProps = {
   decorate?: BoardViewProps["decorate"];
   readOnly?: boolean;
   onRun?: (controller: RunController) => void;
+  project?: (doc: Doc) => ComponentChildren;
 };
 
 export const views: StudioView[] = [
@@ -176,7 +177,7 @@ function failWords(failure: Failure): string {
   return `Couldn't save: ${failure.words}. Still trying.`;
 }
 
-export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun }: StudioProps) {
+export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun, project }: StudioProps) {
   const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
   const first = useMemo(boot, []);
   const [state, setState] = useState<StudioState>(first.state);
@@ -202,7 +203,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [loggedOut, setLoggedOut] = useState(false);
   const [sending, setSending] = useState(false);
   const asked = useMemo(() => (typeof location === "undefined" ? null : askedPlace(location.hash)), []);
-  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "wall" | null>(asked?.sheet ?? null);
+  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | null>(asked?.sheet ?? null);
   const [guide, setGuide] = useState<{ lesson: string; back: "lessons" | null } | null>(asked === null || asked.guide === null ? null : { lesson: asked.guide, back: null });
   const [menu, setMenu] = useState(false);
   const [showJoined, setShowJoined] = useState(false);
@@ -1041,6 +1042,14 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
               }
             : undefined
         }
+        onProject={
+          project !== undefined && lesson === null
+            ? () => {
+                setMenu(false);
+                setSheet("project");
+              }
+            : undefined
+        }
         onWall={
           state.doc.id !== null && lesson === null
             ? () => {
@@ -1330,6 +1339,11 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
             setMarksFrame((before) => ({ key: (before?.key ?? 0) + 1, box }));
           }}
         />
+      ) : null}
+      {sheet === "project" && project !== undefined ? (
+        <Sheet title="Add to a project" onClose={() => setSheet(null)}>
+          {project(state.doc)}
+        </Sheet>
       ) : null}
       {sheet === "wall" ? <WallSheet what="circuit" id={state.doc.id} unsaved={dirty} prefix="cs" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
       {sheet === "needs" ? <NeedsSheet circuit={state.circuit} name={state.doc.name} drawer={drawer} onClose={() => setSheet(null)} /> : null}

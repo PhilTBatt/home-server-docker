@@ -127,6 +127,16 @@ test("the page checks the hub's answer itself: anything outside the fixed shape 
   for (const wrong of [null, {}, { check: "../x" }, { check: 5 }]) assert.equal(photo.readCheckId(wrong), null);
 });
 
+test("the phone knows every way the hub ends a photo, guests and a lockdown among them, and says it went nowhere", () => {
+  const server = readFileSync(new URL("../api/src/modules/circuits/photo.ts", import.meta.url), "utf8");
+  const words = /export const jarvisFailures = (\[[^\]]*\]) as const;/.exec(server)?.[1] ?? "[]";
+  assert.deepEqual([...JSON.parse(words), "no-jarvis"].sort(), [...photo.failureWords].sort());
+  for (const why of ["guest", "locked"]) {
+    assert.deepEqual(photo.readPhotoView({ state: "failed", why }, circuit), { state: "failed", why });
+    assert.match(photo.failureLines[why], /before the photo went to Claude, so it was dropped unsent\.$/);
+  }
+});
+
 test("every failure has fixed words, and a refusal's words are the hub's own, cleaned and cut", () => {
   assert.deepEqual(Object.keys(photo.failureLines).sort(), [...photo.failureWords].sort());
   for (const words of Object.values(photo.failureLines)) assert.match(String(words), /^[A-Z].*[.?]$/);

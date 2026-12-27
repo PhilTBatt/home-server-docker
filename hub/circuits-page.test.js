@@ -129,6 +129,24 @@ test("a build guide opens from the lesson list or its address, never by starting
   assert.match(studio, /askedPlace\(location\.hash\)/);
 });
 
+test("the Code tab never cuts a program short: one that's too long puts back what was there and says why, in the card an error uses", () => {
+  const code = sources.get("src/circuits/ui/code-panel.tsx") ?? "";
+  assert.doesNotMatch(code, /codeChars|\.slice\(0, limits/);
+  assert.match(code, /const no = codeRefused\(latest\.current, next, element\?\.selectionEnd\);\s*setRefused\(no\?\.words \?\? null\);\s*if \(no !== null\) \{\s*if \(element === null \|\| element\.value === latest\.current\) return;\s*element\.value = latest\.current;\s*element\.setSelectionRange\(no\.at, no\.at\);\s*return;\s*\}/);
+  assert.match(code, /const told = refused === null && hushed !== errorKey && !typingHere \? talk : null;/, "it comes before an error that's still up");
+  assert.match(code, /\{refused !== null \|\| told !== null \? \(\s*<div class="cs-code-fault" role="alert">\s*\{told === null \? \([^]*?\{refused\}[^]*?aria-label="Hide this" onClick=\{\(\) => setRefused\(null\)\}/, "in the one box there is for it");
+  assert.equal([...code.matchAll(/setHushed\(null\);\s*setRefused\(null\);/g)].length, [...code.matchAll(/setHushed\(null\);/g)].length, "Play, Restart, Run on my Pico and going to a line bring back the error's card");
+});
+
+test("the ⋯ menu has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
+  const bar = sources.get("src/circuits/ui/top-bar.tsx") ?? "";
+  const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
+  assert.match(bar, /\{props\.onProject !== undefined \? \(\s*<button type="button" class="cs-menu-item" role="menuitem" onClick=\{props\.onProject\}>\s*<ProjectIcon \/>\s*<span>Add to a project<\/span>/);
+  assert.match(studio, /onProject=\{\s*project !== undefined && lesson === null\s*\? \(\) => \{\s*setMenu\(false\);\s*setSheet\("project"\);/);
+  assert.match(studio, /\{sheet === "project" && project !== undefined \? \(\s*<Sheet title="Add to a project" onClose=\{\(\) => setSheet\(null\)\}>\s*\{project\(state\.doc\)\}\s*<\/Sheet>/);
+  assert.match(entry, /<Studio project=\{\(doc\) => <AddToProject thing=\{doc\.id === null \? null : \{ kind: "circuit", id: doc\.id, name: doc\.name \}\} \/>\} \/>/);
+});
+
 test("no words on the studio's page are under 12px, drawings aside, and its menu opens over everything on the board", () => {
   const drawn = /^\.cs-(?:dg|sch|d3|board)/;
   const small = allRules.flatMap(({ selectors, body }) => {

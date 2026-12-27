@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
@@ -184,6 +184,20 @@ test("while the saved designs can't be read, a design in a project can't be told
   assert.deepEqual([project.links[0].name, project.links[0].here, await seen()], ["Leg shape", null, [null, true]]);
   await writeFile(forgeFile, JSON.stringify({ designs: [], open: null }));
   assert.deepEqual(await seen(), [false, false]);
+});
+
+test("while the circuits' file can't be read a project keeps each circuit's name and doesn't say it's gone, and says so again only once it can look", async () => {
+  const { tap, read, file, circuits } = await hub();
+  const saved = join(dirname(dirname(file)), "circuits.json");
+  await writeFile(saved, "{");
+  const [, { project: made }] = await tap("POST", "", { name: "Walker", thing: { kind: "circuit", id: "0000000a", name: "Night light" } });
+  assert.deepEqual(made.links.map((one: { name: string; here: boolean | null }) => [one.name, one.here]), [["Night light", null]]);
+  assert.deepEqual([(await read()).projects[0].links[0].here, await read("/things?kind=circuit")], [null, { guest: false, kind: "circuit", things: [], more: 0, off: true }]);
+  assert.equal(await readFile(saved, "utf8"), "{");
+  await writeFile(saved, JSON.stringify({ circuits: [], open: null, lessons: [] }));
+  assert.equal((await read()).projects[0].links[0].here, false, "now it's known to be gone");
+  const { id } = await circuits.add("Night light", { v: 1, board: "half", parts: [], wires: [], code: "" }, "phone", at(1));
+  assert.deepEqual((await read("/things?kind=circuit")).things, [{ id, name: "Night light", changed: at(1).toISOString() }]);
 });
 
 test("the print list, both books of the Log and the open bench are things too", async () => {

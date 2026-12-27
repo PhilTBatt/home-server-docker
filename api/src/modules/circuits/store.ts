@@ -115,6 +115,7 @@ export class Stale extends Error {
 
 export type CircuitStore = {
   list(): Promise<CircuitsView>;
+  things(): Promise<{ id: string; name: string; changed: string }[]>;
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
   add(name: string, circuit: Circuit, by: By, at: Date): Promise<Saved>;
@@ -183,6 +184,9 @@ export function createCircuitStore(options: { file?: string; note?: CircuitsNote
   return {
     list() {
       return inTurn(async () => circuitsView(await loaded()));
+    },
+    things() {
+      return inTurn(async () => (await writable()).circuits.map((one) => ({ id: one.id, name: one.name, changed: one.changed })));
     },
     get(id) {
       return inTurn(async () => (await loaded()).circuits.find((one) => one.id === id) ?? null);

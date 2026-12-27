@@ -215,10 +215,12 @@ test("a file that can't be read shows empty, refuses every change without touchi
   await assert.rejects(store.setOpen("0000000a"), CircuitsFileBad);
   await assert.rejects(store.ops("0000000a", [{ op: "remove", id: "r1" }], "jarvis", at), CircuitsFileBad);
   await assert.rejects(store.setLessons(["first-led"]), CircuitsFileBad);
+  await assert.rejects(store.things(), CircuitsFileBad, "a project is told it couldn't look, not that there's nothing there");
   assert.equal(await readFile(file, "utf8"), bad);
   assert.deepEqual(notes, [["bad file", "the saved circuits' file couldn't be read, so it shows empty and changes nothing until it's fixed"]]);
   await writeFile(file, fileOf([saved()], "0000000a"));
   assert.equal((await store.list()).open, "0000000a");
+  assert.deepEqual(await store.things(), [{ id: "0000000a", name: saved().name, changed: saved().changed }]);
   assert.equal((await store.save("0000000a", { name: "Example fixed" }, 1, "phone", later))?.rev, 2);
   const other = join(dir, "other.json");
   await writeFile(other, "{");

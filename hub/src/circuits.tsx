@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { arrive } from "./circuits/ui/back.js";
 import { openAsked } from "./opened-from-app.js";
+import { AddToProject } from "./projects/add-to-project.js";
 import { Studio } from "./circuits/ui/studio.js";
 
 const app = document.getElementById("cs-app");
@@ -9,5 +10,5 @@ openAsked(window, { kept: "cs-unsaved", lesson: "cs-lesson", open: "/api/circuit
 arrive(window);
 if (app !== null) {
   if (waiting !== null) waiting.hidden = true;
-  render(<Studio />, app);
+  render(<Studio project={(doc) => <AddToProject thing={doc.id === null ? null : { kind: "circuit", id: doc.id, name: doc.name }} />} />, app);
 }

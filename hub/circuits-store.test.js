@@ -221,6 +221,18 @@ test("names follow the hub's rule, free names count up, and code is cleaned the 
   assert.ok(!("problem" in model.readCircuit({ ...model.emptyCircuit(), code: cleaned })));
 });
 
+test("a program too long to keep is refused whole and says by how much, never cut, and the cursor goes back to where it was", () => {
+  const most = model.limits.codeChars;
+  const full = "x".repeat(most);
+  assert.equal(store.codeRefused("", full), null);
+  assert.deepEqual(store.codeRefused("", `${full}yz`), { words: "Not put in: a program here can be 12,000 characters at most, and that would make it 12,002. Nothing here has changed.", at: 0 });
+  assert.equal(store.codeRefused("", `${"x\r\n".repeat(most / 2)}`), null, "what's cleaned out of it doesn't count");
+  assert.equal(store.codeRefused("", `${full}\u200b\u0007`), null);
+  const before = `${"a".repeat(6000)}${"b".repeat(5990)}`;
+  const pasted = (/** @type {number} */ from, /** @type {number} */ to, /** @type {string} */ words) => store.codeRefused(before, before.slice(0, from) + words + before.slice(to), from + words.length)?.at;
+  assert.deepEqual([pasted(6000, 6000, "c".repeat(20)), pasted(3000, 3000, "a".repeat(20)), pasted(before.length, before.length, "b".repeat(20)), pasted(6000, 6005, "c".repeat(20)), pasted(0, 0, "a".repeat(20))], [6000, 3000, before.length, 6000, 0]);
+});
+
 test("every starter is a valid circuit, electrically sensible, with a name the hub will take", () => {
   assert.deepEqual(starters.map((/** @type {any} */ one) => one.name), ["One LED", "Two LEDs, one switch", "Light-up button", "Dimmer", "Charge a capacitor", "Transistor switch", "Pico blink", "Button and LED", "Fading LED", "Rainbow strip", "Tilt sensor", "Night light", "Weather sensor", "Light meter", "Small screen", "Dial", "Joystick", "Keypad", "LCD screen", "Servo sweep", "Distance sensor", "Room sensor board", "Filament box board", "Door board", "Window board", "Doorway board", "Room box"]);
   let batteries = 0;

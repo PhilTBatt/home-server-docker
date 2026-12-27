@@ -1256,7 +1256,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   if (features.wall) app.register(wallOpenedRoutes, { prefix: "/wall/opened", tabs: { desk, hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), picked: (at) => slideShow?.takenOver(at) }, opens: appOpens, there: wallThere, guest: () => guestNow(), failed: () => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted") });
   const circuitStore = options.circuits ?? createCircuitStore({ file: options.circuitsFile, note: (facts, line) => app.log.warn({ circuits: facts }, line) });
   const circuitLive = createLive();
-  app.register(circuitRoutes, { prefix: "/circuits", store: circuitStore, live: circuitLive, photo: { on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow() } });
+  app.register(circuitRoutes, { prefix: "/circuits", store: circuitStore, live: circuitLive, photo: { on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true } });
   const pcBuilds = options.pc ?? createPcStore({ file: options.pcFile, note: (facts, line) => app.log.warn({ pc: facts }, line) });
   app.register(pcRoutes, { prefix: "/pc", store: pcBuilds });
   const forgeDesigns = options.forge ?? createForgeStore({ file: options.forgeFile, note: (facts, line) => app.log.warn({ forge: facts }, line) });
@@ -1267,7 +1267,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const workshopLogSet = setUpWorkshopLog(app, { prefix: "/workshop-log", config: options.config, printer: printerSet.parts, filament: filamentSet.parts, library: modelLibrary, printList, notebook, brain: notebookToBrain, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dir: options.workshopLogDir });
   const printsKept = printerSet.parts?.prints;
   const thingReads: ThingReads = {
-    circuit: async () => (await circuitStore.list()).circuits,
+    circuit: () => circuitStore.things(),
     pc: () => pcBuilds.things(),
     design: () => forgeDesigns.things(),
     robot: () => robotSet.store.things(),

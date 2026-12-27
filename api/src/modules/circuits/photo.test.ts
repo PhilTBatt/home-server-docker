@@ -97,7 +97,7 @@ test("one photo at a time: a second is refused until the first is answered, fail
   assert.ok("check" in desk.add(photo(), example(), 1005));
 });
 
-test("the photo's bytes are gone the moment Jarvis takes them, and after 90 seconds if he never does", () => {
+test("the photo's bytes are gone the moment Jarvis takes them, after 90 seconds if he never does, and when guests or a lockdown drop it", () => {
   const desk = createPhotoDesk();
   const added = desk.add(photo(500), example(), 0);
   assert.ok("check" in added);
@@ -105,6 +105,7 @@ test("the photo's bytes are gone the moment Jarvis takes them, and after 90 seco
   const taken = desk.take(10);
   assert.equal(taken?.bytes.length, 500);
   assert.deepEqual(desk.held(), { checks: 1, bytes: 0, today: 1 });
+  assert.equal(desk.drop("guest", 15), false, "a photo Jarvis already has isn't dropped");
   assert.equal(desk.fail(added.check, "too-slow", 20), "done");
 
   const second = desk.add(photo(300), example(), 1000);
@@ -115,16 +116,26 @@ test("the photo's bytes are gone the moment Jarvis takes them, and after 90 seco
   assert.equal(desk.held().bytes, 0);
   assert.equal(desk.take(1000 + photoWaitMs + 1), null, "nothing to take after the timeout");
   assert.deepEqual(desk.view(second.check, 1000 + photoWaitMs + 2), { state: "failed", why: "no-jarvis" });
+
+  for (const [at, why] of [[500_000, "guest"], [600_000, "locked"]] as const) {
+    const third = desk.add(photo(200), example(), at);
+    assert.ok("check" in third);
+    assert.equal(desk.drop(why, at + 1), true);
+    assert.equal(desk.held().bytes, 0);
+    assert.equal(desk.take(at + 2), null);
+    assert.deepEqual(desk.view(third.check, at + 3), { state: "failed", why });
+    assert.equal(desk.drop(why, at + 4), false);
+  }
 });
 
-test("after a take or a timeout nothing in the desk still points at the photo, so the memory can be freed", async () => {
+test("after a take, a timeout or a drop nothing in the desk still points at the photo, so the memory can be freed", async () => {
   setFlagsFromString("--expose-gc");
   const collect = runInNewContext("gc") as () => void;
   const desks: PhotoDesk[] = [];
   const refs: WeakRef<Buffer>[] = [];
   const ids: string[] = [];
   (() => {
-    for (const way of ["take", "timeout"] as const) {
+    for (const way of ["take", "timeout", "drop"] as const) {
       const desk = createPhotoDesk();
       const bytes = Buffer.allocUnsafeSlow(256 * 1024).fill(3);
       refs.push(new WeakRef(bytes));
@@ -132,7 +143,8 @@ test("after a take or a timeout nothing in the desk still points at the photo, s
       assert.ok("check" in added);
       ids.push(added.check);
       if (way === "take") assert.equal(desk.take(5)?.bytes.length, bytes.length);
-      else desk.sweep(photoWaitMs);
+      else if (way === "timeout") desk.sweep(photoWaitMs);
+      else desk.drop("locked", 5);
       desks.push(desk);
     }
   })();
@@ -140,8 +152,8 @@ test("after a take or a timeout nothing in the desk still points at the photo, s
     await new Promise((resolve) => setTimeout(resolve, 5));
     collect();
   }
-  assert.deepEqual(refs.map((ref) => ref.deref() === undefined), [true, true]);
-  assert.deepEqual(desks.map((desk) => desk.held().checks), [1, 1], "the checks themselves are still there, without their photos");
+  assert.deepEqual(refs.map((ref) => ref.deref() === undefined), [true, true, true]);
+  assert.deepEqual(desks.map((desk) => desk.held().checks), [1, 1, 1], "the checks themselves are still there, without their photos");
   assert.equal(desks[0]?.answer(ids[0] ?? "", { sure: "high", board: "seen", findings: [] }, 10), "done");
 });
 
@@ -198,6 +210,23 @@ test("at most 20 photos in a day, counted when sent, and the count starts again 
   assert.deepEqual(desk.add(photo(), example(), day + 1000), { refused: "day" });
   assert.equal(desk.held().today, mostChecksADay);
   assert.ok("check" in desk.add(photo(), example(), day + 24 * 3_600_000));
+});
+
+test("the day's photos start again at midnight here, in summer as in winter, and not at 1 in the morning", () => {
+  for (const [day, midnight] of [["summer", Date.UTC(2026, 6, 14, 23)], ["winter", Date.UTC(2026, 11, 16)]] as const) {
+    const desk = createPhotoDesk();
+    const sent = (at: number) => {
+      const added = desk.add(photo(), example(), at);
+      if ("refused" in added) return added.refused;
+      desk.take(at + 1);
+      desk.fail(added.check, "claude-failed", at + 2);
+      return desk.held().today;
+    };
+    for (let count = 1; count <= mostChecksADay; count++) assert.equal(sent(midnight - 600_000 + count * 10), count, day);
+    assert.equal(sent(midnight - 1000), "day", `${day}: a second before midnight`);
+    assert.equal(sent(midnight), 1, `${day}: midnight`);
+    assert.equal(sent(midnight + 3_600_000), 2, `${day}: 1 in the morning is the same day`);
+  }
 });
 
 test("waiting for work ends when a photo comes, when the time's up or when the caller goes", async () => {

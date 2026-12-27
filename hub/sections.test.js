@@ -90,7 +90,7 @@ test("a page that opens on its own goes back to the page of the app its door is 
 test("a page whose tile opens a file has no page of its own in the app, and that file goes back to the tab its tile is on, or to the Workshop", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
   const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "pc.html": "./src/pc/ui/top-bar.tsx", "forge.html": "./src/forge/ui/top-bar.tsx", "robots.html": "./src/robots/ui/top-bar.tsx" };
-  const toWorkshop = ["robots.html", "forge.html"];
+  const toWorkshop = ["circuits.html", "forge.html", "robots.html"];
   const away = pages.filter((one) => one.file !== undefined);
   assert.deepEqual(away.map((one) => one.file), Object.keys(backs), "a new one goes in this list, with the file that holds its link back");
   for (const one of away) {

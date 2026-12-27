@@ -1,8 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clockTime, codeBits, errorLine, friendlyError, keyEdit, keyRow, lineCount, placeOf, type Edit, type Serial } from "../code-edit.js";
-import { limits } from "../model.js";
-import { cleanCode } from "../store.js";
+import { cleanCode, codeRefused } from "../store.js";
 import { CloseIcon, DownIcon, PauseIcon, PlayIcon, RedoIcon, UndoIcon, UpIcon } from "./icons.js";
 import { realNote } from "../real-pico.js";
 import { RealPicoButton, useRealPico } from "./real-pico.js";
@@ -70,6 +69,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   const { controller, snap } = props;
   const [text, setText] = useState(props.code);
   const [hushed, setHushed] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const [printsOpen, setPrintsOpen] = useState(printsOpenAtFirst);
   const [flash, setFlash] = useState<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -97,10 +97,18 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
     props.onCode(clean);
   };
   const change = (next: string, place: { start: number; end: number } | null = null) => {
-    const held = next.length > limits.codeChars ? next.slice(0, limits.codeChars) : next;
+    const element = area.current;
+    const no = codeRefused(latest.current, next, element?.selectionEnd);
+    setRefused(no?.words ?? null);
+    if (no !== null) {
+      if (element === null || element.value === latest.current) return;
+      element.value = latest.current;
+      element.setSelectionRange(no.at, no.at);
+      return;
+    }
     caret.current = place;
-    setText(held);
-    latest.current = held;
+    setText(next);
+    latest.current = next;
     if (pending.current !== null) clearTimeout(pending.current);
     pending.current = window.setTimeout(push, pushAfterMs);
   };
@@ -182,6 +190,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
     if (look === null) return;
     goToLine(look.line);
     setHushed(null);
+    setRefused(null);
     controller.looked();
   }, [look?.at]);
   const stopped = real.showing ? real.error : snap.pico.error;
@@ -253,6 +262,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   const reads = /\binput\s*\(|\bstdin\b/.test(snap.pico.ranCode ?? text);
   const sendWhy = status === "loading" ? "Wait for the program to start." : snap.running && snap.pico.ranCode !== null ? "The program has finished. Tap Restart to run it again, then type to it here." : "Press Play to run the program, then type to it here.";
   const talk = stopped === null ? (real.showing && real.words.bad && real.words.more !== "" ? { plain: real.words.more, raw: "" } : null) : friendlyError(stopped, ran ?? text);
+  const told = refused === null && hushed !== errorKey && !typingHere ? talk : null;
   const hideWhileSending = (element: HTMLElement | null) => {
     if (element !== null) element.style.display = typingHere ? "none" : "";
   };
@@ -297,6 +307,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
           onClick={() => {
             push();
             setHushed(null);
+            setRefused(null);
             real.hide();
             if (snap.running) controller.pause();
             else controller.play();
@@ -310,6 +321,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
           onRun={() => {
             push();
             setHushed(null);
+            setRefused(null);
             foldPrints(true);
             real.run(cleanCode(latest.current));
           }}
@@ -325,6 +337,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
             onClick={() => {
               push();
               setHushed(null);
+              setRefused(null);
               controller.runCode();
             }}
           >
@@ -386,26 +399,37 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
           </button>
         ) : null}
       </div>
-      {talk !== null && hushed !== errorKey && !typingHere ? (
+      {refused !== null || told !== null ? (
         <div class="cs-code-fault" role="alert">
-          <div class="cs-code-fault-top">
-            {errorAt !== null ? (
-              <button type="button" class="cs-pill cs-code-line" aria-label={`Go to line ${errorAt}`} onClick={() => goToLine(errorAt)}>
-                Line {errorAt}
+          {told === null ? (
+            <div class="cs-code-fault-top">
+              <p class="cs-code-plain">{refused}</p>
+              <button type="button" class="cs-round cs-small" aria-label="Hide this" onClick={() => setRefused(null)}>
+                <CloseIcon />
               </button>
-            ) : null}
-            <p class="cs-code-plain">{talk.plain === null ? "Your code stopped with an error." : <Words text={talk.plain} />}</p>
-            <button type="button" class="cs-round cs-small" aria-label="Hide the error" onClick={() => setHushed(errorKey)}>
-              <CloseIcon />
-            </button>
-          </div>
-          {talk.raw !== "" ? <p class="cs-code-raw">{talk.raw}</p> : null}
-          {stopped !== null && !asRan && ran !== null ? <p class="cs-code-raw-note">That was before your latest edits.</p> : null}
-          {stopped === null && real.words.go !== null ? (
-            <a class="cs-pill cs-code-go" href={real.words.go.href}>
-              {real.words.go.words}
-            </a>
-          ) : null}
+            </div>
+          ) : (
+            <>
+              <div class="cs-code-fault-top">
+                {errorAt !== null ? (
+                  <button type="button" class="cs-pill cs-code-line" aria-label={`Go to line ${errorAt}`} onClick={() => goToLine(errorAt)}>
+                    Line {errorAt}
+                  </button>
+                ) : null}
+                <p class="cs-code-plain">{told.plain === null ? "Your code stopped with an error." : <Words text={told.plain} />}</p>
+                <button type="button" class="cs-round cs-small" aria-label="Hide the error" onClick={() => setHushed(errorKey)}>
+                  <CloseIcon />
+                </button>
+              </div>
+              {told.raw !== "" ? <p class="cs-code-raw">{told.raw}</p> : null}
+              {stopped !== null && !asRan && ran !== null ? <p class="cs-code-raw-note">That was before your latest edits.</p> : null}
+              {stopped === null && real.words.go !== null ? (
+                <a class="cs-pill cs-code-go" href={real.words.go.href}>
+                  {real.words.go.words}
+                </a>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
       <div ref={hideWhileSending} class="cs-keys" role="toolbar" aria-label="Keys for code">

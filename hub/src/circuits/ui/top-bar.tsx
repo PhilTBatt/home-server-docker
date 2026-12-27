@@ -1,7 +1,7 @@
 import { shortStatus, type SaveStatus } from "../../studio/autosave.js";
 import { menuMove, useMenu } from "../../studio/menu.js";
 import { stepsToApp, useBack } from "./back.js";
-import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, RedoIcon, TickIcon, UndoIcon, WallIcon } from "./icons.js";
+import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, ProjectIcon, RedoIcon, TickIcon, UndoIcon, WallIcon } from "./icons.js";
 
 export { menuMove };
 export type { SaveStatus };
@@ -25,6 +25,7 @@ export type TopBarProps = {
   onChecks: () => void;
   onPhoto?: (() => void) | undefined;
   onClearMarks?: (() => void) | undefined;
+  onProject?: (() => void) | undefined;
   onWall?: (() => void) | undefined;
   onView: (id: string) => void;
 };
@@ -42,7 +43,7 @@ export function TopBar(props: TopBarProps) {
   const short = shortStatus(props.status);
   return (
     <header class="cs-top">
-      <a class="cs-round cs-back" href="/#more" aria-label="Back to the hub" onClick={goBack}>
+      <a class="cs-round cs-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon />
       </a>
       <button type="button" class="cs-name" aria-label={`${props.name}: ${short}. Saved circuits`} onClick={props.onName}>
@@ -106,6 +107,12 @@ export function TopBar(props: TopBarProps) {
               <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onClearMarks}>
                 <CloseIcon />
                 <span>Clear marks</span>
+              </button>
+            ) : null}
+            {props.onProject !== undefined ? (
+              <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onProject}>
+                <ProjectIcon />
+                <span>Add to a project</span>
               </button>
             ) : null}
             {props.onWall !== undefined ? (

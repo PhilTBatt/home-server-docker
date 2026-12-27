@@ -168,7 +168,7 @@ test("opened from the app, the arrow goes back to it, over any step the studio a
   alone.settle();
   assert.deepEqual([alone.state(), stepsToApp(alone.state())], [{ over: true }, null]);
   const bar = readFileSync(new URL("./src/circuits/ui/top-bar.tsx", import.meta.url), "utf8");
-  assert.match(bar, /href="\/#more" aria-label="Back to the hub" onClick=\{goBack\}/);
+  assert.match(bar, /href="\/#workshop" aria-label="Back to the hub" onClick=\{goBack\}/);
   assert.match(bar, /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
   assert.match(readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8"), /arrive\(window\);\s*if \(app !== null\)/);
 });

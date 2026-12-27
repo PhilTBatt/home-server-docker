@@ -4,17 +4,20 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
+import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createLoginSessions } from "../auth/sessions.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
+import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { madeJpeg } from "../notebook/stand-in.js";
 import { hubSettings } from "../settings/registry.js";
 import type { Circuit } from "./model.js";
-import { mostChecksADay } from "./photo.js";
-import { circuitMovedOn, dayIsFull, noCircuitForPhoto, noSuchCheck, notABoardPhoto, nothingToCompare, oneAtATime, photoForJarvis, photoFromPhone, photoGuest, photoOff, photoReaders, whichCircuit, answerShape, checkNotOpen } from "./photo-routes.js";
+import { createPhotoDesk, mostChecksADay } from "./photo.js";
+import { circuitMovedOn, dayIsFull, noCircuitForPhoto, noSuchCheck, notABoardPhoto, nothingToCompare, oneAtATime, photoForJarvis, photoFromPhone, photoGuest, photoLocked, photoOff, photoReaders, photoSweepMs, photoRoutes, whichCircuit, answerShape, checkNotOpen } from "./photo-routes.js";
+import { createCircuitStore } from "./store.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -56,14 +59,15 @@ function listening() {
 async function appWith(env: Record<string, string> = on, options: { stream?: Writable; guest?: boolean } = {}) {
   const folder = await mkdtemp(join(tmpdir(), "circuits-photo-"));
   const file = join(folder, "circuits.json");
-  const config = readConfig({ ...fewest, ...env, ...(options.guest === true ? { MODES: "on" } : {}) });
-  const modes = options.guest === true ? createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} }) : undefined;
-  if (modes !== undefined) {
-    await modes.load(new Date());
-    await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
-  }
+  const config = readConfig({ ...fewest, ...env, MODES: "on", LOCKDOWN: "on" });
+  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await modes.load(new Date());
+  const guest = async (here: boolean) => void (await modes.set({ mode: here ? "guest" : "normal", until: null, by: "phone" }, new Date()));
+  if (options.guest === true) await guest(true);
+  const lock = { on: false };
+  const lockdown = { locked: () => lock.on, view: () => ({}) } as unknown as Lockdown;
   const sessionsFolder = await mkdtemp(join(tmpdir(), "circuits-photo-sessions-"));
-  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, circuitsFile: file, loginSessions: createLoginSessions({ file: join(sessionsFolder, "sessions.json") }), ...(modes === undefined ? {} : { modes }) });
+  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, circuitsFile: file, loginSessions: createLoginSessions({ file: join(sessionsFolder, "sessions.json") }), modes, lockdown });
   const loggedIn = config.login.sessions === true ? (await app.inject({ method: "POST", url: "/auth/login", payload: { token: fewest.API_TOKEN } })).cookies.find((one) => one.name === "hub_session")?.value : undefined;
   if (config.login.sessions === true) assert.ok(loggedIn, "the phone logged in");
   const phone: Record<string, string> = loggedIn === undefined ? tokenCookie : { hub_session: loggedIn };
@@ -75,7 +79,7 @@ async function appWith(env: Record<string, string> = on, options: { stream?: Wri
   const next = () => app.inject({ url: "/circuits/photo-check/next", headers: jarvis });
   const answer = (check: string, payload: object, headers: Record<string, string> = jarvis) => app.inject({ method: "POST", url: `/circuits/photo-check/${check}/answer`, headers, payload });
   const read = (check: string) => app.inject({ url: `/circuits/photo-check/${check}`, cookies: phone });
-  return { app, folder, file, id, send, next, answer, read, phone };
+  return { app, folder, file, id, send, next, answer, read, phone, guest, lock };
 }
 
 test("CIRCUITS_PHOTO_CHECK is left out unless on, needs a login per device and Jarvis's own token, takes only on or off and is a desk setting", () => {
@@ -224,16 +228,95 @@ test("the twenty-first photo in a day is refused in fixed words", async () => {
   assert.deepEqual([over.statusCode, over.json()], [429, dayIsFull]);
 });
 
-test("in guest mode no photo is sent", async () => {
-  const { send, next } = await appWith(on, { guest: true });
+test("in guest mode no photo is sent, and one already waiting is dropped unsent when guests come before Jarvis does", async () => {
+  const { send, next, read, guest } = await appWith(on, { guest: true });
   const reply = await send();
   assert.deepEqual([reply.statusCode, reply.json()], [409, photoGuest]);
   assert.equal((await next()).statusCode, 204);
+  await guest(false);
+  const check = (await send()).json().check as string;
+  await guest(true);
+  const taken = await next();
+  assert.deepEqual([taken.statusCode, taken.body], [204, ""]);
+  assert.deepEqual((await read(check)).json(), { state: "failed", why: "guest" });
+});
+
+test("while the hub is locked down no photo is sent, and one already waiting is dropped unsent, never handed to Jarvis", async () => {
+  const { send, next, read, lock } = await appWith();
+  lock.on = true;
+  const refused = await send();
+  assert.deepEqual([refused.statusCode, refused.json()], [423, photoLocked]);
+  assert.equal((await next()).statusCode, 204);
+  lock.on = false;
+  const check = (await send()).json().check as string;
+  lock.on = true;
+  const taken = await next();
+  assert.deepEqual([taken.statusCode, taken.body], [204, ""]);
+  assert.deepEqual((await read(check)).json(), { state: "failed", why: "locked" });
+  lock.on = false;
+  assert.equal((await next()).statusCode, 204, "it's gone, not held for later");
+});
+
+test("a lockdown or guests that come while Jarvis is already waiting for a photo stop the hand-over too", async () => {
+  for (const why of ["locked", "guest"] as const) {
+    const state = { shut: false };
+    const desk = createPhotoDesk();
+    const app = Fastify();
+    app.decorateRequest("caller", "jarvis");
+    photoRoutes(app, createCircuitStore({ file: join(tmpdir(), "no-such-folder", "circuits.json") }), { on: true, origins: [], desk, locked: () => why === "locked" && state.shut, guest: () => why === "guest" && state.shut });
+    const waiting = app.inject({ url: "/photo-check/next" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    state.shut = true;
+    const added = desk.add({ bytes: Buffer.alloc(8), width: 2, height: 3 }, example(), Date.now());
+    assert.ok("check" in added);
+    assert.deepEqual([(await waiting).statusCode, desk.held().bytes], [204, 0], why);
+    assert.deepEqual(desk.view(added.check, Date.now()), { state: "failed", why });
+    await app.close();
+  }
+});
+
+test("a photo waiting through a lockdown nobody asked in is gone when it's over, not handed over then", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const state = { shut: false };
+  const desk = createPhotoDesk();
+  const app = Fastify();
+  app.decorateRequest("caller", "jarvis");
+  photoRoutes(app, createCircuitStore({ file: join(tmpdir(), "no-such-folder", "circuits.json") }), { on: true, origins: [], desk, waitMs: 1, locked: () => state.shut });
+  assert.ok("check" in desk.add({ bytes: Buffer.alloc(8), width: 2, height: 3 }, example(), Date.now()));
+  t.mock.timers.tick(photoSweepMs);
+  assert.equal(desk.held().bytes, 8, "it waits as it did while nothing's locked");
+  state.shut = true;
+  t.mock.timers.tick(photoSweepMs);
+  state.shut = false;
+  assert.deepEqual([desk.held().bytes, (await app.inject({ url: "/photo-check/next" })).statusCode], [0, 204]);
+  await app.close();
+});
+
+test("the phone hears that its photo was dropped on its next look, without Jarvis asking for it, and the hub lets go of it then", async () => {
+  const { app, send, read, lock, guest } = await appWith();
+  for (const [why, shut] of [["locked", async (now: boolean) => void (lock.on = now)], ["guest", guest]] as const) {
+    const check = (await send()).json().check as string;
+    assert.deepEqual((await read(check)).json(), { state: "waiting" });
+    await shut(true);
+    assert.equal((await app.inject({ url: `/circuits/photo-check/${check}`, headers: hub })).statusCode, 403);
+    assert.deepEqual((await read(check)).json(), { state: "failed", why });
+    await shut(false);
+  }
+});
+
+test("Jarvis can end a photo he's taken as guest or locked, when that came after he took it, and the phone is told so", async () => {
+  const { send, next, answer, read } = await appWith();
+  for (const why of ["guest", "locked"]) {
+    const check = (await send()).json().check as string;
+    assert.equal((await next()).statusCode, 200);
+    assert.deepEqual((await answer(check, { failed: why })).json(), { done: true, kept: false });
+    assert.deepEqual((await read(check)).json(), { state: "failed", why });
+  }
 });
 
 test("the log has ids, counts and sizes only, and nothing is written anywhere but the saved circuits' own file", async () => {
   const { lines, stream } = listening();
-  const { folder, file, send, next, answer, read } = await appWith(on, { stream });
+  const { folder, file, send, next, answer, read, guest, lock } = await appWith(on, { stream });
   const before = await readFile(file, "utf8");
   const check = (await send()).json().check as string;
   await next();
@@ -243,13 +326,22 @@ test("the log has ids, counts and sizes only, and nothing is written anywhere bu
   await next();
   await answer(again, { answer: { sure: "low", board: "seen", findings: [{ kind: "wrong-way-round", part: "nope", sure: "low" }] } });
   await send({ payload: Buffer.from("EXAMPLE-NOT-A-PHOTO") });
+  await send();
+  lock.on = true;
+  await next();
+  await next();
+  lock.on = false;
+  await send();
+  await guest(true);
+  await next();
   const text = lines.join("");
   const noted = lines.map((line) => JSON.parse(line) as { msg: string; photoCheck?: Record<string, unknown> }).filter((line) => line.photoCheck !== undefined);
-  assert.deepEqual(noted.map((line) => line.msg), ["a photo of the board is waiting for Jarvis", "Jarvis took a photo of the board", "Jarvis answered a photo of the board", "a photo of the board is waiting for Jarvis", "Jarvis took a photo of the board", "Jarvis answered a photo of the board"]);
+  assert.deepEqual(noted.map((line) => line.msg), ["a photo of the board is waiting for Jarvis", "Jarvis took a photo of the board", "Jarvis answered a photo of the board", "a photo of the board is waiting for Jarvis", "Jarvis took a photo of the board", "Jarvis answered a photo of the board", "a photo of the board is waiting for Jarvis", "a photo of the board was dropped unsent: lockdown", "a photo of the board is waiting for Jarvis", "a photo of the board was dropped unsent: guest mode"]);
   const clean = cleanJpeg(madeJpeg({ scan, comment: true }))?.bytes ?? Buffer.alloc(0);
   assert.deepEqual(noted[0]?.photoCheck, { id: check, bytes: clean.length, dropped: 2, width: 2, height: 3, parts: 3, wires: 2, today: 1 });
   assert.deepEqual(noted[2]?.photoCheck, { id: check, ended: "answered", findings: 1 });
   assert.deepEqual(noted[5]?.photoCheck, { id: again, ended: "bad answer", findings: 0 });
+  assert.deepEqual([noted[7]?.photoCheck, noted[9]?.photoCheck], [{ ended: "locked" }, { ended: "guest" }]);
   assert.doesNotMatch(text, /EXAMPLE-PICTURE|EXAMPLE-NOT|led1|wrong-way-round|nope|secret/);
   assert.ok(!text.includes(clean.toString("base64").slice(0, 24)));
   assert.deepEqual(await readdir(folder), ["circuits.json"]);

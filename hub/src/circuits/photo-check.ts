@@ -4,7 +4,7 @@ import { holePoint, pitch, type Box } from "./geometry.js";
 export const sureWords = ["high", "medium", "low"] as const;
 export const boardWords = ["seen", "partly", "not-seen"] as const;
 export const findingKinds = ["missing-part", "extra-part", "wrong-hole", "wrong-way-round", "missing-wire", "extra-wire", "wrong-value", "cant-see"] as const;
-export const failureWords = ["claude-failed", "bad-answer", "too-slow", "no-jarvis"] as const;
+export const failureWords = ["claude-failed", "bad-answer", "too-slow", "no-jarvis", "guest", "locked"] as const;
 export const mostFindings = 20;
 export const photoLongSide = 1600;
 export const photoQuality = 0.85;
@@ -45,6 +45,8 @@ export const failureLines: Record<Failure, string> = {
   "bad-answer": "Claude's answer wasn't in the shape this page takes, so none of it is shown. The photo's gone; try another.",
   "too-slow": "That took too long, so it was stopped. The photo's gone; try again.",
   "no-jarvis": "Jarvis didn't pick the photo up within a minute and a half, so it was dropped. Is he running?",
+  guest: "Guest mode came on before the photo went to Claude, so it was dropped unsent.",
+  locked: "The hub was locked down before the photo went to Claude, so it was dropped unsent.",
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {

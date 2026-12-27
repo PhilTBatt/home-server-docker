@@ -5,7 +5,7 @@ A place on the phone to build a robot from parts, drop it under gravity, give it
 Everything in it is a simulation, and says so. The motors are held to real hobby parts' datasheet figures, so what walks on screen is something a desk could plausibly hold, but nothing here is a promise that it will.
 
 ## Where it is
-- **Phone**: More, then Robotics studio under Your things. `robots.html?from=app&open=<id>` opens one saved robot. If that one's gone, the studio says so and which robot it's showing instead. Its back arrow goes to the Workshop.
+- **Phone**: More, then Workshop, then Robotics studio on Make. `robots.html?from=app&open=<id>` opens one saved robot. If that one's gone, the studio says so and which robot it's showing instead. Its back arrow goes to the Workshop.
 - **Wall**: "show me the robots" opens Robot evolution, with a run's robots learning to walk and its family tree a tab away. The studio's ⋯ menu has Watch runs on the TV and Drive it on the TV. Both are under "On the TV" below.
 - **Jarvis and Claude Code**: `get_robot`, `get_robot_run`, `start_robot_run`, `stop_robot_run`, and for Jarvis `show_robot_run`.
 

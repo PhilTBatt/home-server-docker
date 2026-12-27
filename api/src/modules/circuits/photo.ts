@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { londonDayOf } from "../rtt/clock.js";
 import { columnsOf, isHole, type Circuit, type Part, type Wire } from "./model.js";
 
 export const photoWaitMs = 90_000;
@@ -11,7 +12,7 @@ export const checkIdPattern = /^[0-9a-f]{16}$/;
 export const sureWords = ["high", "medium", "low"] as const;
 export const boardWords = ["seen", "partly", "not-seen"] as const;
 export const findingKinds = ["missing-part", "extra-part", "wrong-hole", "wrong-way-round", "missing-wire", "extra-wire", "wrong-value", "cant-see"] as const;
-export const jarvisFailures = ["claude-failed", "bad-answer", "too-slow"] as const;
+export const jarvisFailures = ["claude-failed", "bad-answer", "too-slow", "guest", "locked"] as const;
 export const failureWords = [...jarvisFailures, "no-jarvis"] as const;
 
 export type Sure = (typeof sureWords)[number];
@@ -97,6 +98,7 @@ type Entry = { id: string; bytes: Buffer | null; width: number; height: number; 
 export type PhotoDesk = {
   add(photo: { bytes: Buffer; width: number; height: number }, circuit: Circuit, at: number): Added;
   take(at: number): Taken | null;
+  drop(why: "guest" | "locked", at: number): boolean;
   answer(id: string, answer: unknown, at: number): Changed | "bad answer";
   fail(id: string, why: Failure, at: number): Changed;
   view(id: string, at: number): PhotoView | null;
@@ -104,10 +106,6 @@ export type PhotoDesk = {
   sweep(at: number): void;
   held(): { checks: number; bytes: number; today: number };
 };
-
-function dayOf(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
-}
 
 export function createPhotoDesk(): PhotoDesk {
   let entry: Entry | null = null;
@@ -138,7 +136,7 @@ export function createPhotoDesk(): PhotoDesk {
     add(photo, circuit, at) {
       sweep(at);
       if (entry !== null && (entry.state === "waiting" || entry.state === "taken")) return { refused: "busy" };
-      if (day.date !== dayOf(at)) day = { date: dayOf(at), count: 0 };
+      if (day.date !== londonDayOf(at)) day = { date: londonDayOf(at), count: 0 };
       if (day.count >= mostChecksADay) return { refused: "day" };
       day.count += 1;
       entry = { id: randomBytes(8).toString("hex"), bytes: photo.bytes, width: photo.width, height: photo.height, circuit: comparedOf(circuit), at, state: "waiting", answer: null, why: null };
@@ -153,6 +151,12 @@ export function createPhotoDesk(): PhotoDesk {
       entry.state = "taken";
       entry.at = at;
       return { id: entry.id, bytes, width: entry.width, height: entry.height, circuit: entry.circuit };
+    },
+    drop(why, at) {
+      sweep(at);
+      if (entry === null || entry.state !== "waiting") return false;
+      end(entry, why, at);
+      return true;
     },
     answer(id, answer, at) {
       sweep(at);

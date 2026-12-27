@@ -526,8 +526,23 @@ export function setCode(state: StudioState, text: string): StudioState {
   return commit(state, { ...state.circuit, code }, {}, null, { label: "a change to the code" });
 }
 
+function tidyCode(text: string): string {
+  return text.replace(/\r\n?/g, "\n").replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/gu, "");
+}
+
 export function cleanCode(text: string): string {
-  return text.replace(/\r\n?/g, "\n").replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/gu, "").slice(0, limits.codeChars);
+  return tidyCode(text).slice(0, limits.codeChars);
+}
+
+export function codeRefused(before: string, next: string, caret = next.length): { words: string; at: number } | null {
+  if (next.length <= limits.codeChars) return null;
+  const long = tidyCode(next).length;
+  if (long <= limits.codeChars) return null;
+  const end = before.length - next.length + caret;
+  let at = 0;
+  while (at < end && before[at] === next[at]) at += 1;
+  const count = (many: number) => many.toLocaleString("en-GB");
+  return { words: `Not put in: a program here can be ${count(limits.codeChars)} characters at most, and that would make it ${count(long)}. Nothing here has changed.`, at };
 }
 
 export function readName(text: string): string | null {
