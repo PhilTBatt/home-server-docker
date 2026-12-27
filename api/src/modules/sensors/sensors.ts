@@ -38,13 +38,16 @@ export type Sensors = {
   onReading(listener: (reading: Reading) => void): () => void;
   view(now: Date): BoardView[];
   recent(boardId: string, now: Date, minutes: number): Recent | null;
+  told(boardId: string): string | null;
+  tell(boardId: string, since: string): void;
   tick(now: Date): Promise<void>;
   kept(): { items: number; oldest: string | null };
   forget(): Promise<void>;
 };
 
 type Open = { at: number; temp: number; temps: number; humidity: number; humidities: number; pressure: number; pressures: number };
-type Held = { last: Latest | null; steps: Step[]; open: Open | null; takenAt: number; recent: Point[] };
+type Kept = { last: Latest | null; steps: Step[]; told?: string };
+type Held = Kept & { open: Open | null; takenAt: number; recent: Point[] };
 
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const isStamp = (value: unknown): value is string => typeof value === "string" && stamp.test(value) && Number.isFinite(Date.parse(value));
@@ -53,6 +56,7 @@ const numberOrNull = (value: unknown, range: readonly [number, number]) => value
 
 const latestKeys = ["at,board,humidity,light,motion,open,temp", "at,board,humidity,light,motion,open,pressure,temp"];
 const stepKeys = ["at,humidity,temp", "at,humidity,pressure,temp"];
+const keptKeys = ["last,steps", "last,steps,told"];
 
 function isLatest(value: unknown, id: string): value is Latest {
   if (!isRecord(value) || !latestKeys.includes(Object.keys(value).sort().join(","))) return false;
@@ -66,7 +70,7 @@ function isStep(value: unknown): value is Step {
   return isRecord(value) && stepKeys.includes(Object.keys(value).sort().join(",")) && isStamp(value.at) && numberOrNull(value.temp, tempRange) && numberOrNull(value.humidity, humidityRange) && numberOrNull(value.pressure ?? null, pressureRange);
 }
 
-export function readKept(text: string): Map<string, { last: Latest | null; steps: Step[] }> | null {
+export function readKept(text: string): Map<string, Kept> | null {
   if (text.length > mostFileBytes) return null;
   let parsed: unknown;
   try {
@@ -75,11 +79,11 @@ export function readKept(text: string): Map<string, { last: Latest | null; steps
     return null;
   }
   if (!isRecord(parsed) || Object.keys(parsed).sort().join(",") !== "boards,v" || parsed.v !== 1 || !isRecord(parsed.boards)) return null;
-  const found = new Map<string, { last: Latest | null; steps: Step[] }>();
+  const found = new Map<string, Kept>();
   for (const [id, one] of Object.entries(parsed.boards)) {
-    if (!boardIdPattern.test(id) || !isRecord(one) || Object.keys(one).sort().join(",") !== "last,steps") return null;
+    if (!boardIdPattern.test(id) || !isRecord(one) || !keptKeys.includes(Object.keys(one).sort().join(",")) || !(one.told === undefined || isStamp(one.told))) return null;
     if (!(one.last === null || isLatest(one.last, id)) || !Array.isArray(one.steps) || one.steps.length > mostSteps || !one.steps.every(isStep)) return null;
-    found.set(id, { last: one.last === null ? null : { ...(one.last as Latest), pressure: (one.last as Latest).pressure ?? null }, steps: (one.steps as Step[]).map((step) => ({ ...step, pressure: step.pressure ?? null })) });
+    found.set(id, { last: one.last === null ? null : { ...(one.last as Latest), pressure: (one.last as Latest).pressure ?? null }, steps: (one.steps as Step[]).map((step) => ({ ...step, pressure: step.pressure ?? null })), ...(one.told === undefined ? {} : { told: one.told }) });
   }
   return found;
 }
@@ -135,7 +139,7 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         options.note?.({ event: "bad store", count: 0 }, "the kept sensor readings couldn't be read, so they start again from nothing");
         return;
       }
-      for (const [id, one] of kept) if (known(id) !== null) held.set(id, { last: one.last, steps: one.steps, open: null, takenAt: Number.NEGATIVE_INFINITY, recent: [] });
+      for (const [id, one] of kept) if (known(id) !== null) held.set(id, { ...one, open: null, takenAt: Number.NEGATIVE_INFINITY, recent: [] });
     },
     take(post, now) {
       const board = known(post.board);
@@ -220,6 +224,13 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
       const one = held.get(boardId);
       return one === undefined || known(boardId) === null ? null : recentOf(one.recent, now.getTime(), minutes);
     },
+    told: (boardId) => held.get(boardId)?.told ?? null,
+    tell(boardId, since) {
+      const one = held.get(boardId);
+      if (one === undefined) return;
+      one.told = since;
+      dirty = true;
+    },
     tick: (now) => inTurn(async () => {
       const at = now.getTime();
       const stepAt = Math.floor(at / stepMs) * stepMs;
@@ -230,7 +241,7 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
       }
       if (!dirty || file === null) return;
       dirty = false;
-      const boards = Object.fromEntries([...held].map(([id, one]) => [id, { last: one.last, steps: one.steps }]));
+      const boards = Object.fromEntries([...held].map(([id, one]) => [id, { last: one.last, steps: one.steps, ...(one.told === undefined ? {} : { told: one.told }) }]));
       try {
         await save(file, `${JSON.stringify({ v: 1, boards })}\n`);
       } catch {

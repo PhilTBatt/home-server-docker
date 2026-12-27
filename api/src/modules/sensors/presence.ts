@@ -3,6 +3,7 @@ import type { Mode } from "../modes/modes.js";
 import { quietAfterMs, type Reading, type Sensors } from "./sensors.js";
 
 export const mostMoves = 1_000_000_000;
+export const stillMovingMs = 4 * 60_000;
 export const asleepModes: readonly Mode[] = ["bedtime", "away"];
 export type Presence = { moved: number; empty: boolean };
 export type WallPresence = { onReading(reading: Reading): void; tick(now: Date): void; view(now: Date): Presence | null; stop(): void };
@@ -12,6 +13,7 @@ export function createWallPresence(deps: PresenceDeps): WallPresence {
   let moved = 0;
   let board: string | null = null;
   let lastMoveAt: number | null = null;
+  let countedAt = 0;
   let empty = false;
   const acts = () => {
     const mode = deps.mode();
@@ -35,7 +37,10 @@ export function createWallPresence(deps: PresenceDeps): WallPresence {
       return;
     }
     lastMoveAt = at;
-    if (reading.changed.motion || empty) moved = (moved + 1) % mostMoves;
+    if (reading.changed.motion || empty || at - countedAt >= stillMovingMs) {
+      moved = (moved + 1) % mostMoves;
+      countedAt = at;
+    }
     if (!empty) return;
     empty = false;
     if (!acts()) return;

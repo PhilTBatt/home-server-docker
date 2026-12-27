@@ -334,7 +334,7 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   const ends: ((record: PrintRecord) => void)[] = [];
   const costs = createPrintCosts({ pencePerKwh: 27 });
   const pings: string[] = [];
-  const facts = { shut: false, humidity: 45 as number | null };
+  const facts = { shut: false, humidity: 45 as number | null, silent: false };
   const parts = createFilamentParts({
     settings: { dryHumidity: 20, lowGrams: 250 },
     printer: { costs, link: { view: () => ({ printer: printerWith({ external: { type: "PETG", colour: "#FFFFFF", bambu: false, remain: "unknown", active: true } }) }) } as never, prints: { current: () => null, onStart: (listener: (record: PrintRecord) => void) => void starts.push(listener), onLayer: () => () => undefined, onEnd: (listener: (record: PrintRecord) => void) => void ends.push(listener) } as never },
@@ -344,7 +344,10 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
     dealsDir: null,
     now: () => clock.now,
     newId: () => "0000000a",
-    send: async (note) => void pings.push(note.title),
+    send: async (note) => {
+      if (facts.silent) throw new Error("ntfy didn't answer");
+      pings.push(note.title);
+    },
   });
   await parts.ready();
   await parts.stock.add({ ...white, type: "PETG" });
@@ -369,10 +372,18 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   await parts.tick();
   assert.deepEqual(pings, [], "nothing while the hub is locked down");
   facts.shut = false;
+  facts.silent = true;
+  await parts.tick();
+  assert.deepEqual([pings, parts.stock.box().told], [[], false], "a ping that couldn't be sent isn't counted as sent");
+  facts.silent = false;
   await parts.tick();
   await parts.tick();
   assert.deepEqual(pings, ["Filament box is damp"]);
   clock.now += 168 * hourMs;
+  facts.silent = true;
+  await parts.tick();
+  assert.equal(pings.length, 1);
+  facts.silent = false;
   await parts.tick();
   await parts.tick();
   assert.deepEqual(pings, ["Filament box is damp", "Time to dry a spool"]);

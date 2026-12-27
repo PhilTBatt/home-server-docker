@@ -50,7 +50,7 @@ export type Stock = {
   uncounted(): Uncounted[];
   count(print: string, id: string | null): Promise<StockResult<Spool | null>>;
   onCounted(listener: (print: string) => void): () => void;
-  mark(change: { box?: BoxKept; toldOut?: readonly string[] }): Promise<boolean>;
+  mark(change: { box?: BoxKept; toldOut?: readonly string[]; told?: boolean }): Promise<boolean>;
   costOf(print: string): number | null;
   spoolsOf(print: string): Spool[];
   onChange(listener: (spools: Spool[]) => void): () => void;
@@ -459,7 +459,7 @@ export function createStock(options: StockOptions): Stock {
     },
     async mark(marks) {
       const done = await change((file) => {
-        for (const spool of file.spools) if (marks.toldOut?.includes(spool.id)) spool.toldOut = true;
+        for (const spool of file.spools) if (marks.toldOut?.includes(spool.id)) spool.toldOut = marks.told ?? true;
         return { next: { ...file, box: marks.box ?? file.box }, value: true };
       });
       return done.ok;

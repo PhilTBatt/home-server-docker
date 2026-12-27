@@ -55,7 +55,7 @@ test("motion in the room is a sign for the wall, and a room with no movement for
   sensors.take({ board: "room", uptime: 1, readings: { temp: 20, motion: true } }, at(0));
   assert.deepEqual(presence.view(at(0)), { moved: 1, empty: false });
   sensors.take({ board: "room", uptime: 61, readings: { temp: 20, motion: true } }, at(1));
-  assert.deepEqual(presence.view(at(1)), { moved: 1, empty: false }, "still moving isn't a new sign");
+  assert.deepEqual(presence.view(at(1)), { moved: 1, empty: false }, "still moving a minute later isn't a new sign");
   for (let minute = 2; minute <= 21; minute++) {
     sensors.take({ board: "room", uptime: minute * 60, readings: { temp: 20, motion: false } }, at(minute));
     presence.tick(at(minute));
@@ -67,6 +67,23 @@ test("motion in the room is a sign for the wall, and a room with no movement for
   sensors.take({ board: "room", uptime: 9999, readings: { temp: 20, motion: true } }, at(22.5));
   assert.deepEqual(presence.view(at(22.5)), { moved: 2, empty: false });
   assert.deepEqual(events, [["room.emptied", {}], ["room.stirred", {}]]);
+});
+
+test("a sensor that never stops saying something's moving still gives the wall a sign every few minutes, inside the shortest time before it rests", async () => {
+  const { sensors, sink, locked, mode } = await house();
+  const presence = createWallPresence({ sensors, minutes: 20, locked, mode, events: sink });
+  let signs = 0;
+  let last = -1;
+  let since = 0;
+  for (let minute = 0; minute <= 60; minute++) {
+    sensors.take({ board: "room", uptime: minute * 60 + 1, readings: { motion: true } }, at(minute));
+    const now = presence.view(at(minute))?.moved ?? -1;
+    since = now === last ? since + 1 : 0;
+    if (now !== last) signs += 1;
+    last = now;
+    assert.ok(since < 5, `minute ${minute}: ${since} minutes with no sign, and WALL_STANDBY can be 5`);
+  }
+  assert.equal(signs, 16);
 });
 
 test("the wall rule does nothing in bedtime or away mode or in lockdown, lets a board that's gone quiet decide nothing, and ignores every other board", async () => {
@@ -134,6 +151,13 @@ test("the door opening after dark turns the room's bulbs on, once, only when the
   await door(false, 10);
   assert.equal(await door(true, 11), "light", "not knowing whether it's dark is a no");
   assert.equal(lit.sets.length, 1);
+  dark = true;
+  await door(false, 12);
+  assert.equal(await door(true, 72), "not opened", "a door opened some time in the hour its board was cut off hasn't opened just now");
+  await door(false, 73);
+  assert.equal(await door(true, 74), "lit", "the next real opening counts again");
+  lit.sets.length = 0;
+  lit.now.set("desk", { on: false, answering: true, role: "lamp" });
   sensors.take({ board: "room-window", uptime: 1, readings: { open: false } }, at(11));
   const heard: Parameters<typeof rule.onReading>[0][] = [];
   sensors.onReading((reading) => heard.push(reading));
@@ -222,6 +246,34 @@ test("a window open ten minutes while it's colder outside than the setting sends
   assert.equal(openForMs, 600_000);
   assert.equal(windowNote(at(0), -2.6, true).title, "A window's open and it's cold out");
   assert.equal(windowNote(at(0), -2.6, true).message, "Open since 18:00, and it's -3\u00b0C outside.");
+});
+
+test("an opening he's been pinged about isn't pinged again when its board goes quiet and comes back, or when the hub restarts", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "sensor-told-"));
+  const { boards, events, sink, locked } = await house();
+  const file = join(dir, "readings.json");
+  const sent: Notification[] = [];
+  const begin = async () => {
+    const sensors = createSensors({ boards, file });
+    await sensors.load();
+    return { sensors, rule: createWindowCold({ sensors, outside: () => 2, below: 8, send: async (note) => void sent.push(note), locked, events: sink }) };
+  };
+  const says = (sensors: Awaited<ReturnType<typeof begin>>["sensors"], open: boolean, minute: number) => sensors.take({ board: "room-window", uptime: minute * 60, readings: { open } }, at(minute));
+  const first = await begin();
+  for (const [open, minute] of [[false, 0], [true, 1], [true, 11]] as const) says(first.sensors, open, minute);
+  assert.equal(await first.rule.tick(at(11)), 1);
+  assert.equal(await first.rule.tick(at(20)), 0, "gone quiet");
+  says(first.sensors, true, 30);
+  assert.equal(await first.rule.tick(at(30)), 0, "back, and still the same opening");
+  await first.sensors.tick(at(31));
+  const after = await begin();
+  says(after.sensors, true, 32);
+  assert.equal(await after.rule.tick(at(32)), 0, "the hub restarted, and still the same opening");
+  says(after.sensors, false, 33);
+  says(after.sensors, true, 34);
+  says(after.sensors, true, 44);
+  assert.equal(await after.rule.tick(at(44)), 1, "shut and opened again is a new one");
+  assert.deepEqual([sent.length, events.length], [2, 2]);
 });
 
 test("no ping when it isn't cold, when the temperature isn't known, in lockdown, or from a window not heard from; a ping that couldn't be sent is tried again", async () => {

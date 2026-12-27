@@ -101,6 +101,25 @@ test("the hold: a setting by hand outlasts the same mode being sent again and a 
   }
 });
 
+test("a change made while the strip is flashing starts from its own colour and brightness, never the flash's", async () => {
+  const strip = await pretendStrip();
+  const lights = createLights({ url: strip.url, later: () => () => {} });
+  try {
+    const light = createStripLight({ url: strip.url, lights });
+    lights.mode("normal");
+    lights.flash("needs", true);
+    await lights.settled();
+    assert.equal((strip.state.seg as { fx: number }[])[0].fx, 1, "it's flashing");
+    assert.deepEqual(await light.read(), { on: true, brightness: 50, warmth: null, colour: "other" });
+    assert.equal(await light.set({ on: false }), true);
+    assert.equal(await light.set({ on: true }), true);
+    assert.deepEqual(strip.got.at(-1), { ...lookBody("normal"), tt: 4 }, "switched off in a flash and on again, it's as it was");
+  } finally {
+    lights.stop();
+    strip.server.close();
+  }
+});
+
 test("every strip gets the mode colours, flashes and party look unchanged, and a strip that's unplugged doesn't stop the others", async () => {
   const one = await pretendStrip();
   const two = await pretendStrip();

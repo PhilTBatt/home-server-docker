@@ -16,6 +16,7 @@ export const defaultWindMinutes = 30;
 export const mostWakeMinutes = 60;
 export const mostWindMinutes = 120;
 export const wakeTickMs = 20_000;
+export const bedtimeLateMinutes = 1;
 export const lowest = 10;
 export const wakeWarmth = 100;
 export const lookDays = 8;
@@ -97,6 +98,8 @@ export function createWakeLight(options: { settings: WakeSettings; room: Room; m
     return { key: `${londonNow(new Date(now.getTime() + left * 60_000)).day}:wind`, progress: 1 - left / settings.windMinutes };
   };
 
+  const bedtimeDue = (now: Date): boolean => options.bedtimeFrom !== null && (londonNow(now).minutes + now.getUTCSeconds() / 60 - options.bedtimeFrom + 1440) % 1440 < bedtimeLateMinutes;
+
   async function send(fade: Active, level: (start: number) => number, more: { warmth?: number }): Promise<void> {
     await room.setEach(fade.lights.map((one) => ({ light: one.light, change: { brightness: level(one.start), ...more } })), "fade");
   }
@@ -137,7 +140,7 @@ export function createWakeLight(options: { settings: WakeSettings; room: Room; m
     }
     const found = mode !== null && windModes.includes(mode) ? windNow(now) : null;
     if (found === null) {
-      if (active?.kind === "wind") end(active.key, "over");
+      if (active?.kind === "wind" && !(mode !== null && windModes.includes(mode) && bedtimeDue(now))) end(active.key, "over");
       return;
     }
     if (stopped.includes(found.key)) return;

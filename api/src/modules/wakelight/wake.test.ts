@@ -159,6 +159,17 @@ test("towards bedtime the bulbs that are on dim to their lowest, and go off when
   assert.deepEqual(sent(), done);
 });
 
+test("the bulbs go off at bedtime even when the mode changes a little after the minute it's set for", async () => {
+  const { wake, world, lights } = rig({ lights: [fake("big", "ceiling", { on: true, brightness: 80, warmth: 30, colour: null })] });
+  world.mode = "normal";
+  await wake.tick(at("2026-12-21T22:29:45Z"));
+  await wake.tick(at("2026-12-21T22:30:05Z"));
+  assert.deepEqual(lights[0].sets, [{ brightness: 11 }], "the mode's own check, every 30 seconds, hasn't come round yet");
+  world.mode = "bedtime";
+  await wake.tick(at("2026-12-21T22:30:25Z"));
+  assert.deepEqual(lights[0].sets.at(-1), { on: false });
+});
+
 test("the dimming stops at a change by hand, doesn't start in bedtime, guest or away mode, and without bedtime mode starting leaves the lights low", async () => {
   const by = (mode: string) => {
     const made = rig({ lights: [fake("big", "ceiling", { on: true, brightness: 80, warmth: 30, colour: null })] });

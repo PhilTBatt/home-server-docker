@@ -1,5 +1,5 @@
 import { cappedJson } from "../../capped.js";
-import { solidEffect, statePath, waitMs, type Lights, type Rgb, type WledBody } from "../wled/lights.js";
+import { blinkEffect, flashColours, solidEffect, statePath, waitMs, type Lights, type Rgb, type WledBody } from "../wled/lights.js";
 import { turnsOn, type LightAdapter, type LightChange, type LightState } from "./adapter.js";
 import { colourOf, otherColour, palette, whiteOf, whiteWarmthOf } from "./palette.js";
 
@@ -23,6 +23,12 @@ export function readStripState(reply: unknown): Seen | null {
   const colour: unknown = first.col[0];
   if (!Array.isArray(colour) || colour.length < 3 || colour.length > 4 || !colour.every(byte)) return null;
   return { on: reply.on, bri: reply.bri, colour: [colour[0], colour[1], colour[2]] };
+}
+
+export function flashOn(reply: unknown): boolean {
+  const seen = readStripState(reply);
+  if (seen === null || (reply as { seg: { fx?: unknown }[] }).seg[0].fx !== blinkEffect) return false;
+  return Object.values(flashColours).some((colour) => colour.every((part, i) => part === seen.colour[i]));
 }
 
 export function seenOf(body: WledBody): Seen {
@@ -59,7 +65,8 @@ export function createStripLight(options: { url: string; lights: Lights; fetcher
         await response.body?.cancel().catch(() => undefined);
         return null;
       }
-      return readStripState(await cappedJson(response, mostStateBytes));
+      const reply = await cappedJson(response, mostStateBytes);
+      return flashOn(reply) ? seenOf(options.lights.resting()) : readStripState(reply);
     } catch {
       return null;
     }

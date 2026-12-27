@@ -2,7 +2,7 @@ import type { EventSink } from "../events/feed.js";
 import type { Room } from "../lights/room.js";
 import type { Mode } from "../modes/modes.js";
 import { asleepModes } from "./presence.js";
-import type { Reading, Sensors } from "./sensors.js";
+import { quietAfterMs, type Reading, type Sensors } from "./sensors.js";
 
 export type DoorLights = { onReading(reading: Reading): Promise<"lit" | "not opened" | "held" | "light" | "on already" | "silent" | "busy">; stop(): void };
 export type DoorLightsDeps = { sensors: Pick<Sensors, "onReading">; room: Pick<Room, "lights" | "list" | "set">; dark: (now: Date) => boolean | null; locked: () => boolean; mode: () => Mode | null; events?: EventSink; log?: (facts: { event: "lit"; changed: number; silent: number }) => void };
@@ -12,6 +12,7 @@ export function createDoorLights(deps: DoorLightsDeps): DoorLights {
 
   async function onReading(reading: Reading) {
     if (reading.role !== "door" || !reading.changed.open || reading.readings.open !== true || reading.before?.open?.now !== false) return "not opened";
+    if (reading.at.getTime() - Date.parse(reading.before.at) > quietAfterMs) return "not opened";
     const mode = deps.mode();
     if (deps.locked() || (mode !== null && asleepModes.includes(mode))) return "held";
     if (deps.dark(reading.at) !== true) return "light";

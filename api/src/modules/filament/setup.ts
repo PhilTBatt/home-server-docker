@@ -58,9 +58,12 @@ export function createFilamentParts(options: FilamentPartsOptions): FilamentPart
       await loading;
       const step = climateStep(now(), stock.spools(), stock.box(), reading(), options.settings.dryHumidity);
       if (!step.boxChanged && step.out.length === 0) return;
-      if (!(await stock.mark({ box: step.box, toldOut: step.out.map((spool) => spool.id) }))) return;
-      const notes = [step.damp ? dampNotification(options.settings.dryHumidity) : null, outNotification(step.out)];
-      for (const note of notes) if (note !== null) void options.send?.(note).catch(() => undefined);
+      const toldOut = step.out.map((spool) => spool.id);
+      if (!(await stock.mark({ box: step.box, toldOut }))) return;
+      const sent = async (note: Notification | null) => note === null || options.send === undefined || (await options.send(note).then(() => true, () => false));
+      const [damp, out] = await Promise.all([sent(step.damp ? dampNotification(options.settings.dryHumidity) : null), sent(outNotification(step.out))]);
+      if (!damp) await stock.mark({ box: { ...stock.box(), told: false } });
+      if (!out) await stock.mark({ toldOut, told: false });
     } finally {
       ticking = false;
     }
