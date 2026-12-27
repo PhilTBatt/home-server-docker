@@ -83,7 +83,7 @@ ask() {
 }
 
 run() {
-  (umask 022 && cd "$work" && PATH="$work/bin:${RUN_PATH:-$PATH}" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" TMUX_LOG="$work/tmux.log" bash "${RUNNER:-$script}" 2>&1)
+  (umask 022 && cd "$work" && PATH="$work/bin:${RUN_PATH:-$PATH}" HOME="${RUN_HOME:-$work/home}" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" TMUX_LOG="$work/tmux.log" bash "${RUNNER:-$script}" 2>&1)
 }
 
 result() {
@@ -1292,6 +1292,597 @@ check "run by hand with nothing asked for, it writes it too, so the hub knows a 
 ask "$id1" rebuild-api
 run > /dev/null
 check "and pruning old results leaves it" "yes" "$([ -s "$can" ] && echo yes)"
+
+mkdir -p "$work/btbin"
+cat > "$work/btbin/bluetoothctl" <<'FAKE'
+#!/bin/bash
+shopt -s nullglob
+most=""
+if [ "$1" = --timeout ]; then most="$2"; shift 2; fi
+echo "${most:+--timeout }$*" >> "$BT/log"
+alive() { [ -s "$BT/$1" ] && kill -0 "$(cat "$BT/$1")" 2> /dev/null; }
+get() { sed -n "s/^$2=//p" "$BT/devices/$1" 2> /dev/null | tail -n 1; }
+put() { echo "$2=$3" >> "$BT/devices/$1"; }
+near() { [ "$(get "$1" Air)" = yes ] && alive scan && [ $(($(date +%s%N) / 1000000 - $(cat "$BT/scan.at"))) -ge "$(get "$1" After)" ]; }
+there() { [ -f "$BT/devices/$1" ] && { [ "$(get "$1" Paired)" = yes ] || near "$1"; }; }
+missing() { there "$1" || { echo "Device $1 not available"; exit 1; }; }
+hold() {
+  held="$BT/$1"
+  date +%s%N | cut -c 1-13 > "$held.at"
+  echo $$ > "$held"
+  trap ': > "$held"; exit 0' TERM INT
+  for _ in $(seq 1 $(($2 * 20))); do sleep 0.05; done
+  : > "$held"
+}
+[ -s "$BT/hangs" ] && exec sleep 100
+[ "$1" = info ] && [ -s "$BT/info-hangs" ] && exec sleep 100
+[ "$1" = info ] && [ -s "$BT/info-slow" ] && sleep "$(cat "$BT/info-slow")"
+[ -s "$BT/silent" ] && { echo "No default controller available"; exit 1; }
+case "$1" in
+  show)
+    printf 'Controller 00:00:5E:00:53:01 (public)\n\tManufacturer: 0x0002 (2)\n\tName: home-server\n\tAlias: home-server\n\tPowered: %s\n\tDiscoverable: no\n' "$(cat "$BT/powered")"
+    if [ -s "$BT/pairable" ] || alive agent; then printf '\tPairable: yes\n'; else printf '\tPairable: no\n'; fi
+    ;;
+  power)
+    [ ! -s "$BT/power-hangs" ] || { echo yes > "$BT/hangs"; exec sleep 100; }
+    if grep -qx 1 "$HOME_HUB_BLUETOOTH_ROOT"/sys/class/rfkill/rfkill[12]/soft || [ -s "$BT/stuck" ]; then echo "Failed to set power on: org.bluez.Error.Failed"; exit 1; fi
+    echo yes > "$BT/powered"
+    echo "Changing power on succeeded"
+    ;;
+  pairable) if [ "$2" = on ]; then echo on > "$BT/pairable"; else : > "$BT/pairable"; fi; echo "Changing pairable $2 succeeded" ;;
+  agent) [ -n "$most" ] || exit 0; [ -s "$BT/no-agent" ] && exit 0; hold agent "$most" ;;
+  scan)
+    [ -n "$most" ] || exit 0
+    if [ -s "$BT/scan-dies" ]; then sleep 0.3; exit 1; fi
+    if [ -s "$BT/scan-short" ]; then most=$(cat "$BT/scan-short"); : > "$BT/scan-short"; fi
+    hold scan "$most"
+    ;;
+  devices)
+    for file in "$BT/devices"/*; do
+      address=${file##*/}
+      there "$address" || continue
+      [ "$2" != Paired ] || [ "$(get "$address" Paired)" = yes ] || continue
+      printf '\033[1;30mDevice %s %b\033[0m\n' "$address" "$(get "$address" Name)"
+    done
+    ;;
+  info)
+    missing "$2"
+    printf 'Device %s (public)\n' "$2"
+    if [ -n "$(get "$2" Name)" ]; then printf '\tName: %b\n\tAlias: %b\n' "$(get "$2" Name)" "$(get "$2" Name)"; else printf '\tAlias: %s\n' "${2//:/-}"; fi
+    for field in Class Appearance Icon Paired Bonded Trusted Connected; do
+      value=$(get "$2" "$field")
+      [ -z "$value" ] || printf '\t%s: %b\n' "$field" "$value"
+    done
+    printf '\tUUID: Human Interface Device    (00001812-0000-1000-8000-00805f9b34fb)\n'
+    if near "$2" && [ -n "$(get "$2" RSSI)" ]; then printf '\tRSSI: 0xffffffff (%s)\n' "$(get "$2" RSSI)"; fi
+    ;;
+  pair)
+    missing "$2"
+    alive scan || { echo "Device $2 not available"; exit 1; }
+    echo "Attempting to pair with $2"
+    if [ -n "$(get "$2" Slow)" ]; then echo yes > "$BT/pairing"; sleep "$(get "$2" Slow)"; fi
+    if [ "$(get "$2" Paired)" = yes ]; then echo "Failed to pair: org.bluez.Error.AlreadyExists"; exit 1; fi
+    if [ -n "$(get "$2" Fails)" ]; then
+      echo "Failed to pair: org.bluez.Error.$(get "$2" Fails)"
+      [ "$(get "$2" Once)" != yes ] || put "$2" Fails ""
+      exit 1
+    fi
+    printf '[\033[0;93mCHG\033[0m] Device %s Connected: yes\n' "$2"
+    put "$2" Paired yes
+    if { [ -s "$BT/pairable" ] || alive agent; } && [ "$(get "$2" Loose)" != yes ]; then put "$2" Bonded yes; else put "$2" Bonded no; fi
+    [ "$(get "$2" Apart)" = yes ] || put "$2" Connected yes
+    [ -z "$(get "$2" Turns)" ] || put "$2" Icon "$(get "$2" Turns)"
+    [ ! -s "$BT/pair-breaks" ] || echo yes > "$BT/info-hangs"
+    echo "Pairing successful"
+    ;;
+  trust) missing "$2"; put "$2" Trusted yes; echo "Changing $2 trust succeeded" ;;
+  connect)
+    missing "$2"
+    [ "$(get "$2" Apart)" != yes ] || { echo "Failed to connect: org.bluez.Error.Failed br-connection-create-socket"; exit 1; }
+    put "$2" Connected yes
+    echo "Connection successful"
+    ;;
+  remove)
+    missing "$2"
+    [ ! -s "$BT/keeps" ] || { echo "Failed to remove device: org.bluez.Error.Failed"; exit 1; }
+    for field in Paired Bonded Trusted Connected; do put "$2" "$field" no; done
+    [ "$(get "$2" Shy)" != yes ] || put "$2" Air no
+    [ ! -s "$BT/remove-breaks" ] || echo yes > "$BT/info-hangs"
+    echo "Device has been removed"
+    ;;
+  *) echo "Invalid command in menu main: $1"; exit 1 ;;
+esac
+FAKE
+cat > "$work/btbin/systemctl" <<'FAKE'
+#!/bin/bash
+[ ! -s "$BT/stopped" ]
+FAKE
+cat > "$work/btbin/busctl" <<'FAKE'
+#!/bin/bash
+[ ! -s "$BT/refuses" ] || { echo "Call failed: Access denied" >&2; exit 1; }
+FAKE
+cat > "$work/btbin/curl" <<'FAKE'
+#!/bin/bash
+cat > /dev/null
+n=$(($(cat "$BT/asked" 2> /dev/null || echo 0) + 1))
+echo "$n" > "$BT/asked"
+if [ "$n" -gt "$(cat "$BT/open-for" 2> /dev/null || echo 1)" ]; then echo '{"locked":true}'; else echo '{"locked":false}'; fi
+FAKE
+chmod +x "$work/btbin/"*
+
+pad_a=00:00:5E:00:53:A1
+pad_b=00:00:5E:00:53:B2
+headset=00:00:5E:00:53:C3
+handset=00:00:5E:00:53:D4
+beacon=00:00:5E:00:53:E5
+state="$work/hub/chores/results/bluetooth.json"
+step="$work/hub/chores/results/bluetooth-step.json"
+bt_turn=0
+
+bluetooth() {
+  local one
+  fresh
+  bt_turn=$((bt_turn + 1))
+  export BT="$work/bt.$bt_turn"
+  bt_home="$work/home.$bt_turn"
+  bt_sys="$BT/root"
+  mkdir -p "$bt_home" "$BT/devices" "$bt_sys/etc/bluetooth" "$bt_sys/sys/class/bluetooth/hci0"
+  for one in 0 1 2; do
+    mkdir -p "$bt_sys/sys/class/rfkill/rfkill$one"
+    echo bluetooth > "$bt_sys/sys/class/rfkill/rfkill$one/type"
+    echo 0 > "$bt_sys/sys/class/rfkill/rfkill$one/soft"
+    echo 0 > "$bt_sys/sys/class/rfkill/rfkill$one/hard"
+  done
+  echo wlan > "$bt_sys/sys/class/rfkill/rfkill0/type"
+  echo 1 > "$bt_sys/sys/class/rfkill/rfkill0/soft"
+  main_conf '[General]\n#Privacy = off\nPrivacy = device\nJustWorksRepairing = confirm\n\n[LE]\n'
+  echo yes > "$BT/powered"
+  : > "$BT/log"
+}
+
+main_conf() {
+  printf "$1" > "$bt_sys/etc/bluetooth/main.conf"
+}
+
+soft() {
+  echo 1 > "$bt_sys/sys/class/rfkill/rfkill$1/soft"
+}
+
+device() {
+  local address="$1"
+  shift
+  printf '%s\n' Air=yes After=0 Paired=no Bonded=no Trusted=no Connected=no "$@" > "$BT/devices/$address"
+}
+
+a_pad() {
+  local address="$1"
+  shift
+  device "$address" "Name=Example Pad" Appearance='0x03c4 (964)' Icon=input-gaming RSSI=-55 "$@"
+}
+
+crowd() {
+  device "$headset" "Name=Example Headset" Class='0x00240404 (2360324)' Icon=audio-headset RSSI=-30
+  device "$handset" "Name=Somebody's phone" Class='0x005a020c (5898764)' Icon=phone RSSI=-20
+  device "$beacon" RSSI=-80
+}
+
+bt_run() {
+  RUN_PATH="${BT_PATH:-$work/btbin:$PATH}" HOME_HUB_BLUETOOTH_ROOT="$bt_sys" HOME_HUB_BLUETOOTH_SEARCH="${SEARCH:-20}" HOME_HUB_BLUETOOTH_PAUSE="${PAUSE:-0.05}" HOME_HUB_BLUETOOTH_LIMIT="${LIMIT:-}" RUN_HOME="$bt_home" run
+}
+
+in_json() {
+  python3 -I -c 'import json, sys
+value = json.load(open(sys.argv[1]))
+for key in sys.argv[2].split("."):
+    value = value[int(key)] if key.isdigit() else value[key]
+print(json.dumps(value))' "$1" "$2" 2> /dev/null
+}
+
+no_address() {
+  check "$1: no device's address is in a result, its output or the log, with colons, dashes or nothing between" "0" "$({ cat "$work/hub/chores/results/"*.json "$work/hub/chores/results/"*.out; echo "$2"; } | tr -d ':_-' | grep -ci '00005e0053')"
+}
+
+nothing_left() {
+  sleep 0.2
+  check "$1: nothing is left looking, or ready to pair with whoever asks" "||" "$(cat "$BT/scan" 2> /dev/null)|$(cat "$BT/agent" 2> /dev/null)|$(cat "$BT/pairable" 2> /dev/null)"
+}
+
+pairs() {
+  ask "$id1" bluetooth-pair
+  output=$(bt_run)
+}
+
+bluetooth
+a_pad "$pad_a" Paired=yes Bonded=yes Trusted=yes Connected=yes
+device "$headset" "Name=Example Headset" Icon=audio-headset Paired=yes Connected=yes
+ask "$id1" bluetooth-look
+output=$(bt_run)
+check "a look says Bluetooth is on and nothing needs setting up" "true []" "$(in_json "$state" on) $(in_json "$state" needs)"
+check "and names the paired controller, whether it's connected, and nothing else that's paired" '1 "Example Pad" true' "$(in_json "$state" pads | grep -o '"id"' | wc -l) $(in_json "$state" pads.0.name) $(in_json "$state" pads.0.connected)"
+pad_id=$(in_json "$state" pads.0.id | tr -d '"')
+check "a controller goes by an id the server makes up" "12" "$(printf '%s' "$pad_id" | tr -cd '0-9a-f' | wc -c)"
+check "which the address alone doesn't give away" "no" "$([ "$pad_id" = "$(printf '%s' "$pad_a" | sha256sum | cut -c 1-12)" ] && echo yes || echo no)"
+check "because its secret is made on the server and is only its owner's" "600 700" "$(stat -c %a "$bt_home/.local/state/home-hub/bluetooth/key" "$bt_home/.local/state/home-hub/bluetooth" | paste -sd ' ')"
+check "what it found is only its owner's to read" "600" "$(stat -c %a "$state")"
+check_has "the request ends well" '"job":"bluetooth-look","state":"done","exit":0' "$(result "$id1")"
+no_address "a look" "$output"
+check "a look never searches, pairs, connects, forgets or turns anything on" "0" "$(grep -cE '^(--timeout )?(scan|pair|pairable|trust|connect|remove|power|agent)( |$)' "$BT/log")"
+ask "$id2" bluetooth-look
+bt_run > /dev/null
+check "the same controller has the same id next time" "$pad_id" "$(in_json "$state" pads.0.id | tr -d '"')"
+
+needs() {
+  ask "$id1" bluetooth-look
+  bt_run > /dev/null
+  check "$1" "$2" "$(in_json "$state" needs)"
+}
+bluetooth
+echo no > "$BT/powered"
+soft 1
+needs "one of the two Bluetooth switches off in software is named, and the Wi-Fi's own switch isn't counted" '["switch"]'
+bluetooth
+echo 1 > "$bt_sys/sys/class/rfkill/rfkill2/hard"
+needs "a switch off by a key or a slider is told apart, since no command turns it on" '["hard"]'
+bluetooth
+mv "$bt_sys/sys/class/bluetooth" "$BT/none"
+echo nfc | tee "$bt_sys/sys/class/rfkill/rfkill1/type" > "$bt_sys/sys/class/rfkill/rfkill2/type"
+needs "a server with no Bluetooth that Linux can see says so" '["hardware"]'
+bluetooth
+echo yes > "$BT/stopped"
+needs "Ubuntu's Bluetooth service not running is named" '["service"]'
+bluetooth
+echo yes > "$BT/silent"
+needs "a service that has no Bluetooth to offer isn't answering" '["quiet"]'
+bluetooth
+echo yes | tee "$BT/silent" > "$BT/refuses"
+needs "and one that refuses this user is told apart" '["refused"]'
+for lines in '[General]\nPrivacy = device\n' '[General]\n#Privacy = device\n#JustWorksRepairing = confirm\n' '[LE]\nPrivacy = device\nJustWorksRepairing = confirm\n' '[General]\nPrivacy = device\nJustWorksRepairing = confirm\nPrivacy = off\n' '[General]\nPrivacy = device\nJustWorksRepairing = never\n'; do
+  bluetooth
+  main_conf "$lines"
+  needs "the two lines an Xbox pad needs aren't both there ($(printf "$lines" | paste -sd '/'))" '["lines"]'
+done
+for lines in '[General]\nJustWorksRepairing=always\nPrivacy=device\n' '[Policy]\nAutoEnable=true\n [General] \n  Privacy  =  device  \r\n\tJustWorksRepairing = confirm\n'; do
+  bluetooth
+  main_conf "$lines"
+  needs "however they're written, the two lines count ($(printf "$lines" | tr -d '\r' | paste -sd '/'))" '[]'
+done
+if command -v bluetoothctl > /dev/null; then
+  echo "bluez is installed here, so what the runner says without it wasn't checked"
+else
+  bluetooth
+  mv "$bt_sys/etc/bluetooth/main.conf" "$BT/none"
+  BT_PATH="$PATH" needs "bluez not being installed is named" '["bluez"]'
+  ask "$id1" bluetooth-pair
+  BT_PATH="$PATH" bt_run > /dev/null
+  check "and then nothing can be paired, in words" '"ended" "needs"' "$(in_json "$step" step) $(in_json "$step" said)"
+fi
+
+bluetooth
+echo no > "$BT/powered"
+ask "$id1" bluetooth-on
+output=$(bt_run)
+check "Bluetooth is turned on" 'true "ended" "on"' "$(in_json "$state" on) $(in_json "$step" step) $(in_json "$step" said)"
+check_has "and the request ends well" '"job":"bluetooth-on","state":"done","exit":0' "$(result "$id1")"
+bluetooth
+echo no > "$BT/powered"
+soft 2
+ask "$id1" bluetooth-on
+bt_run > /dev/null
+check "with a switch off it isn't tried, and says what's missing" 'false "needs" ["switch"] 0' "$(in_json "$state" on) $(in_json "$step" said) $(in_json "$state" needs) $(grep -c power "$BT/log")"
+bluetooth
+echo no > "$BT/powered"
+echo yes > "$BT/stuck"
+ask "$id1" bluetooth-on
+bt_run > /dev/null
+check "and one that won't turn on says so" 'false "off"' "$(in_json "$state" on) $(in_json "$step" said)"
+
+bluetooth
+crowd
+a_pad "$pad_a" After=400
+pairs
+check "a controller asking to pair is found, paired and connected" '"ended" "paired" "Example Pad" 1' "$(in_json "$step" step) $(in_json "$step" said) $(in_json "$step" name) $(in_json "$step" found)"
+check "the answer names this request, and the controller by its id" "\"$id1\" $(in_json "$state" pads.0.id)" "$(in_json "$step" id) $(in_json "$step" pad)"
+check "in the order it has to be: something answering for pairing and a search, both held open, then paired while it still looks, then trusted, then connected" "--timeout agent on|--timeout scan on|pair $pad_a|trust $pad_a|connect $pad_a" "$(grep -E '^(--timeout )?(agent|scan|pair|trust|connect) ' "$BT/log" | paste -sd '|')"
+check "so it comes back by itself, with a key the server keeps" "Bonded=yes Trusted=yes Connected=yes" "$(for field in Bonded Trusted Connected; do grep "^$field=" "$BT/devices/$pad_a" | tail -n 1; done | paste -sd ' ')"
+check "the headset, the phone and the thing with no kind beside it are never paired, trusted, connected or forgotten" "0" "$(grep -cE "^(pair|trust|connect|remove) ($headset|$handset|$beacon)" "$BT/log")"
+check "they're counted" "3" "$(in_json "$step" others)"
+check "and never named, anywhere" "0" "$({ find "$work/hub/chores/results" -type f -exec cat {} +; echo "$output"; } | grep -ciE 'headset|phone|somebody')"
+check_has "the request ends well" '"job":"bluetooth-pair","state":"done","exit":0' "$(result "$id1")"
+check_has "and says its limit" '"limitSeconds":300}' "$(result "$id1")"
+no_address "pairing" "$output"
+nothing_left "after pairing"
+
+for kind in 'Class=0x00002508 (9480)' 'Class=0x00000504 (1284)' 'Appearance=0x03c3 (963)' 'Icon=input-gaming'; do
+  bluetooth
+  device "$pad_a" "Name=Example Pad" "$kind"
+  pairs
+  check "one of its kinds saying it's a controller is enough, and it needn't say how near it is ($kind)" '"paired"' "$(in_json "$step" said)"
+done
+bluetooth
+at=10
+for kind in 'Icon=input-keyboard' 'Class=0x00000540 (1344)' 'Class=0x000005c8 (1480)' 'Class=0x0000050c (1292)' 'Class=0x00000408 (1032)' 'Appearance=0x03c1 (961)' 'Appearance=0x0040 (64)'; do
+  at=$((at + 1))
+  device "00:00:5E:00:53:$at" "Name=Xbox Wireless Controller" "$kind" RSSI=-10
+done
+a_pad "$pad_a" 'Class=0x00000540 (1344)'
+a_pad "$pad_b" 'Appearance=0x03c1 (961)' 'Class=0x00002508 (9480)'
+SEARCH=5 pairs
+check "a controller's name isn't enough, and nor is saying it's a controller one way and a keyboard another: a keyboard, a mouse, a remote, a headset and a phone by that name are only counted" '"nothing" 9 0' "$(in_json "$step" said) $(in_json "$step" others) $(grep -c '^pair ' "$BT/log")"
+
+bluetooth
+at=10
+for name in 'x\n\tIcon: input-gaming' 'x\n\tAlias: y\n\tIcon: input-gaming' 'x\n\tClass: 0x00002508 (9480)' 'x\n\tAppearance: 0x03c4 (964)' 'x\n\tAlias: y\n\tAppearance: 0x03c4 (964)\n\tIcon: input-gaming\n\tPaired: no' 'Icon: input-gaming'; do
+  at=$((at + 1))
+  device "00:00:5E:00:53:$at" "Name=$name" RSSI=-10
+done
+a_pad "$pad_a" 'Name=two\nlines'
+SEARCH=5 pairs
+check "nor is a name with a line break in it that writes itself a line saying so: a name that isn't one line is never paired, whatever else is true of it" '"nothing" 7 0' "$(in_json "$step" said) $(in_json "$step" others) $(grep -c '^pair ' "$BT/log")"
+
+bluetooth
+a_pad "$pad_a" RSSI=-70 "Name=Far Pad"
+a_pad "$pad_b" RSSI=-40 "Name=Near Pad"
+pairs
+check "of two asking at once the nearest is paired, and it says there were two" '"paired" "Near Pad" 2 0' "$(in_json "$step" said) $(in_json "$step" name) $(in_json "$step" found) $(grep -c "^pair $pad_a" "$BT/log")"
+
+bluetooth
+crowd
+a_pad "$pad_a" Paired=yes Bonded=yes Connected=yes
+a_pad "$pad_b" "Name=Other Pad" Paired=yes Bonded=yes Connected=no Air=no
+SEARCH=8 pairs
+check "with no controller found it says so, with how many other things were near" '"ended" "nothing" 3 null' "$(in_json "$step" step) $(in_json "$step" said) $(in_json "$step" others) $(in_json "$step" name)"
+check "nothing was paired, and one that's connected already and one that's switched off are both left as they were" "0" "$(grep -cE '^(pair|remove) ' "$BT/log")"
+check_has "the request says it didn't work" '"state":"done","exit":77' "$(result "$id1")"
+no_address "nothing found" "$output"
+nothing_left "after nothing was found"
+check "left to itself it looks for a minute" "60" "$(sed -n -E 's/^bt_search="\$\{HOME_HUB_BLUETOOTH_SEARCH:-([0-9]+)\}"$/\1/p' "$script")"
+
+bluetooth
+a_pad "$pad_a" Fails=AuthenticationFailed
+pairs
+check "a controller that refuses to pair is tried three times, then says so" '"refused" "Example Pad" 3 0' "$(in_json "$step" said) $(in_json "$step" name) $(grep -c '^pair ' "$BT/log") $(grep -cE '^(trust|connect)' "$BT/log")"
+no_address "a refusal" "$output"
+nothing_left "after a refusal"
+bluetooth
+a_pad "$pad_a" Fails=ConnectionAttemptFailed Once=yes
+pairs
+check "one that misses the first try is tried again" '"paired" 2' "$(in_json "$step" said) $(grep -c '^pair ' "$BT/log")"
+bluetooth
+a_pad "$pad_a" Fails=ConnectionAttemptFailed
+pairs
+check "and one that never answers has gone quiet, not refused" '"gone"' "$(in_json "$step" said)"
+
+bluetooth
+a_pad "$pad_a" Paired=yes Bonded=yes Trusted=yes Connected=no
+pairs
+check "a controller that's paired already but asking again, its light flashing, is forgotten and paired afresh" "\"paired\" true remove $pad_a|pair $pad_a" "$(in_json "$step" said) $(in_json "$step" again) $(grep -E '^(remove|pair) ' "$BT/log" | paste -sd '|')"
+bluetooth
+a_pad "$pad_a" Paired=yes Bonded=yes Connected=no Shy=yes
+SEARCH=6 pairs
+check "if it isn't seen again after that, it says it was forgotten" '"forgotten" "Example Pad" []' "$(in_json "$step" said) $(in_json "$step" name) $(in_json "$state" pads)"
+bluetooth
+a_pad "$pad_a" Turns=input-keyboard
+pairs
+check "one that turns out to be something else once it's paired is forgotten again, and not named" "\"other\" null remove $pad_a 0" "$(in_json "$step" said) $(in_json "$step" name) $(grep '^remove' "$BT/log") $(grep -cE '^(trust|connect)' "$BT/log")"
+bluetooth
+a_pad "$pad_a" Loose=yes
+pairs
+check "one that pairs without leaving a key, so it could never come back, is forgotten again" "\"loose\" remove $pad_a" "$(in_json "$step" said) $(grep '^remove' "$BT/log")"
+bluetooth
+echo yes > "$BT/no-agent"
+a_pad "$pad_a"
+pairs
+check "the server is made ready to keep a key even when nothing is left answering for pairing" '"paired"' "$(in_json "$step" said)"
+nothing_left "and it's put back after"
+bluetooth
+echo on > "$BT/pairable"
+a_pad "$pad_a"
+pairs
+check "a server that was always ready to pair is left as it was" "on" "$(cat "$BT/pairable")"
+bluetooth
+a_pad "$pad_a" Apart=yes
+pairs
+check "one that pairs and doesn't connect says so" '"apart"' "$(in_json "$step" said)"
+
+bluetooth
+a_pad "$pad_a"
+SEARCH=1 PAUSE=1 pairs
+check "one that's seen just as the minute runs out is still paired" '"paired"' "$(in_json "$step" said)"
+bluetooth
+echo 1 > "$BT/scan-short"
+a_pad "$pad_a" After=300
+pairs
+check "a search that stops early is started again" '"paired"' "$(in_json "$step" said)"
+bluetooth
+echo yes > "$BT/scan-dies"
+pairs
+check "and one that keeps stopping is given up on, in words" '"stopped" 4' "$(in_json "$step" said) $(grep -c 'scan on' "$BT/log")"
+bluetooth
+echo no > "$BT/powered"
+a_pad "$pad_a"
+pairs
+check "Bluetooth that's off is turned on first" 'true "paired"' "$(in_json "$state" on) $(in_json "$step" said)"
+bluetooth
+echo no > "$BT/powered"
+soft 1
+a_pad "$pad_a"
+pairs
+check "with a switch off nothing is looked for" '"needs" 0' "$(in_json "$step" said) $(grep -c 'scan on' "$BT/log")"
+bluetooth
+main_conf '[General]\n'
+a_pad "$pad_a"
+pairs
+check "the two lines missing doesn't stop another make of controller pairing" '"paired" ["lines"]' "$(in_json "$step" said) $(in_json "$state" needs)"
+
+for name in '00-00-5E-00-53-A1' 'Pad 00:00:5E:00:53:A1' '00005e0053a1' '!?*'; do
+  bluetooth
+  a_pad "$pad_a" "Name=$name"
+  pairs
+  check "a name that's an address, or nothing that can be read, isn't used ($name)" '"A controller with no name"' "$(in_json "$step" name)"
+  no_address "a name that's an address" "$output"
+done
+bluetooth
+a_pad "$pad_a" "Name=Pad\"},{\"x\":\"\$(id)\\\\ \`id\` $(printf 'n%.0s' {1..60})"
+pairs
+check "a name with anything else in it is plain letters by the time it's kept, and 40 at most" "\"Padx(id) id $(printf 'n%.0s' {1..28})\"" "$(in_json "$step" name)"
+
+bluetooth
+a_pad "$pad_a"
+printf 'CHORES=on\nLOCKDOWN=on\nAPI_TOKEN=made-up\n' > "$work/hub/api/.env"
+pairs
+check "a lockdown that starts while it looks stops it before anything is paired" '"locked" 0' "$(in_json "$step" said) $(grep -c '^pair ' "$BT/log")"
+nothing_left "after a lockdown"
+bluetooth
+printf 'CHORES=on\nLOCKDOWN=on\nAPI_TOKEN=made-up\n' > "$work/hub/api/.env"
+started=$SECONDS
+SEARCH=60 pairs
+check "and it doesn't look on for the rest of the minute" '"locked" yes' "$(in_json "$step" said) $([ $((SECONDS - started)) -lt 25 ] && echo yes)"
+
+stop_midway() {
+  local main tries
+  bt_run > /dev/null 2>&1 &
+  for tries in $(seq 1 100); do
+    [ ! -s "$BT/$1" ] || break
+    sleep 0.05
+  done
+  main=$(pgrep -f "^bash ${RUNNER:-$script}\$" | head -n 1)
+  kill "-$2" "$main"
+  wait 2> /dev/null
+  for tries in $(seq 1 80); do
+    [ -s "$BT/scan" ] || [ -s "$BT/agent" ] || break
+    sleep 0.05
+  done
+}
+for signal in TERM KILL; do
+  bluetooth
+  ask "$id1" bluetooth-pair
+  stop_midway scan "$signal" 2> /dev/null
+  nothing_left "the runner stopped with $signal while it looks"
+done
+bluetooth
+a_pad "$pad_a" Slow=8
+ask "$id1" bluetooth-pair
+stop_midway pairing TERM 2> /dev/null
+check "the runner stopped while it's pairing ends the search at once, without waiting for the controller to answer" "|" "$(cat "$BT/scan")|$(cat "$BT/agent")"
+for tries in $(seq 1 100); do
+  pgrep -f "^bash ${RUNNER:-$script}\$" > /dev/null || break
+  sleep 0.2
+done
+check "and what it was pairing isn't trusted, connected or forgotten behind its back" "0" "$(grep -cE '^(trust|connect|remove)' "$BT/log")"
+nothing_left "and once that's over"
+
+bluetooth
+echo yes > "$BT/hangs"
+started=$SECONDS
+needs "a Bluetooth service that never answers is said not to be answering" '["quiet"]'
+check "and isn't waited for long" "yes" "$([ $((SECONDS - started)) -lt 40 ] && echo yes)"
+
+ends_inside() {
+  check "$1" "yes" "$([ "$(in_json "$work/hub/chores/results/$id1.json" seconds)" -le "$2" ] && echo yes)"
+}
+many() {
+  local at
+  for at in $(seq 10 49); do device "00:00:5E:00:53:$at" "$@"; done
+}
+bluetooth
+echo yes > "$BT/info-hangs"
+a_pad "$pad_a" Paired=yes Bonded=yes Connected=yes
+LIMIT=12 needs "a service that stops answering part-way through a look is said not to be answering, never that nothing's paired" '["quiet"]'
+ends_inside "inside its limit" 12
+bluetooth
+echo 1 > "$BT/info-slow"
+many Icon=input-gaming Paired=yes
+LIMIT=16 needs "one that answers too slowly to get through the list is stopped in time" '["quiet"]'
+ends_inside "so it never keeps the runner past its limit" 16
+bluetooth
+echo 1 > "$BT/info-slow"
+many Icon=phone
+SEARCH=2 pairs
+check "a search is a minute at most even when each thing nearby takes a while to ask about" '"nothing"' "$(in_json "$step" said)"
+ends_inside "and isn't finished off one by one" 20
+bluetooth
+a_pad "$pad_a"
+echo yes > "$BT/info-hangs"
+LIMIT=16 SEARCH=2 pairs
+check "a service that stops answering while it looks isn't taken for nothing being there" '"unanswered" 0' "$(in_json "$step" said) $(grep -c '^pair ' "$BT/log")"
+ends_inside "and lets the runner go in time" 16
+nothing_left "after a service that stopped answering"
+bluetooth
+a_pad "$pad_a"
+echo yes > "$BT/pair-breaks"
+LIMIT=30 pairs
+check "nor is one that stops before what was paired could be checked: it's forgotten if it can be, and never trusted" "\"unanswered\" remove $pad_a 0" "$(in_json "$step" said) $(grep '^remove' "$BT/log") $(grep -cE '^(trust|connect)' "$BT/log")"
+bluetooth
+echo no > "$BT/powered"
+echo yes > "$BT/power-hangs"
+ask "$id1" bluetooth-on
+LIMIT=12 bt_run > /dev/null
+check "one that stops answering as Bluetooth is turned on says that, not that it wouldn't turn on" '"needs" ["quiet"]' "$(in_json "$step" said) $(in_json "$state" needs)"
+ends_inside "in time" 12
+for how in info-hangs remove-breaks; do
+  bluetooth
+  a_pad "$pad_a" Paired=yes Connected=yes
+  ask "$id1" bluetooth-look
+  bt_run > /dev/null
+  pad_id=$(in_json "$state" pads.0.id | tr -d '"')
+  echo yes > "$BT/$how"
+  ask "$id1" "bluetooth-forget-$pad_id"
+  LIMIT=16 bt_run > /dev/null
+  check "and Forget says it isn't known what became of it, never that it's gone or was never there ($how)" '"unanswered"' "$(in_json "$step" said)"
+  ends_inside "in time" 16
+done
+check "left to themselves the jobs stop asking 50 seconds before their limits, which leaves time to finish" "50" "$(sed -n -E 's/^  local most="\$\{bt_limit:-\$limit\}" spare=([0-9]+)$/\1/p' "$script")"
+
+bluetooth
+a_pad "$pad_a" Paired=yes Connected=yes
+a_pad "$pad_b" Paired=yes "Name=Other Pad"
+device "$headset" "Name=Example Headset" Icon=audio-headset Paired=yes
+ask "$id1" bluetooth-look
+bt_run > /dev/null
+pad_id=$(in_json "$state" pads.1.id | tr -d '"')
+ask "$id2" "bluetooth-forget-$pad_id"
+output=$(bt_run)
+check "Forget takes the one controller with that id and leaves the rest" "\"away\" \"Other Pad\" \"Example Pad\" remove $pad_b" "$(in_json "$step" said) $(in_json "$step" name) $(in_json "$state" pads.0.name) $(grep '^remove' "$BT/log")"
+no_address "forgetting" "$output"
+ask "$id1" "bluetooth-forget-$pad_id"
+bt_run > /dev/null
+check "a second time there's nothing by that id, and it says so" '"unknown" 1' "$(in_json "$step" said) $(grep -c '^remove' "$BT/log")"
+headset_id=$(printf '%s %s' "$(cat "$bt_home/.local/state/home-hub/bluetooth/key")" "$headset" | sha256sum | cut -c 1-12)
+ask "$id2" "bluetooth-forget-$headset_id"
+bt_run > /dev/null
+check "and a paired thing that isn't a controller can't be forgotten from here" '"unknown" 1' "$(in_json "$step" said) $(grep -c '^remove' "$BT/log")"
+echo yes > "$BT/keeps"
+ask "$id1" "bluetooth-forget-$(in_json "$state" pads.0.id | tr -d '"')"
+bt_run > /dev/null
+check "one the server won't let go of says so" '"kept"' "$(in_json "$step" said)"
+
+for job in 'bluetooth-forget-' "bluetooth-forget-$pad_a" 'bluetooth-forget-0123456789ab;id' 'bluetooth-forget-0123456789AB' 'bluetooth-forget-0123456789abc' 'bluetooth-forget-*' 'bluetooth-pair x' "bluetooth-pair-$pad_a" 'bluetooth-off' 'bluetooth' 'bluetooth-connect' ' bluetooth-pair'; do
+  bluetooth
+  ask "$id1" "$job"
+  bt_run > /dev/null
+  check_has "\"$job\" isn't a job" '"state":"refused","why":"that job isn'"'"'t on the runner'"'"'s list"' "$(result "$id1")"
+  check "and touches nothing" "" "$(cat "$BT/log")"
+done
+for job in bluetooth-look bluetooth-on bluetooth-pair bluetooth-forget-0123456789ab; do
+  bluetooth
+  printf 'SESSIONS=on\n' > "$work/hub/api/.env"
+  ask "$id1" "$job"
+  bt_run > /dev/null
+  check_has "$job needs CHORES=on, as every job does" "chores are switched off" "$(result "$id1")"
+  check "and touches nothing without it" "" "$(cat "$BT/log")"
+done
+unset BT
+
+bt_ts="$here/../api/src/modules/gadgets/bluetooth.ts"
+hub_words() {
+  sed -n -E "s/^export const $1 = \[(.*)\] as const;$/\1/p" "$bt_ts" | grep -oE '[a-z]+' | LC_ALL=C sort -u | paste -sd ' '
+}
+check "the hub's four jobs are the runner's" "forget $(hub_words bluetoothAsks)" "$(sed -n -E 's/^    bluetooth-([a-z]+)(-\*)?\)$/\1/p' "$script" | LC_ALL=C sort -u | paste -sd ' ')"
+check "every way it can end is one the hub knows, and the hub knows no other" "$(hub_words bluetoothEnds)" "$({ grep -oE '(bt_finish|bt_tell ended) [a-z]+' "$script" | awk '{ print $NF }'; grep -oE 'why=[a-z]+' "$script" | cut -d= -f2; } | LC_ALL=C sort -u | paste -sd ' ')"
+check "and so is everything that can be missing" "$(hub_words bluetoothNeeds)" "$(grep -oE 'needs\+=\([a-z]+\)' "$script" | sed -E 's/.*\((.*)\)/\1/' | LC_ALL=C sort -u | paste -sd ' ')"
+check "and every step" "$(hub_words bluetoothSteps)" "$(grep -oE 'bt_tell [a-z]+' "$script" | awk '{ print $2 }' | LC_ALL=C sort -u | paste -sd ' ')"
+check "the hub waits longer for pairing than the runner's limit and the time it may wait to be picked up" "yes" "$([ $(($(sed -n -E 's/^export const mostFollowMs = ([0-9]+) \* 60_000;$/\1/p' "$bt_ts") * 60)) -gt $(($(sed -n -E 's/^    bluetooth-pair\) echo ([0-9]+) ;;$/\1/p' "$script") + $(sed -n -E 's/^stale_seconds=([0-9]+)$/\1/p' "$script"))) ] && echo yes)"
+check "nothing in the runner asks for root" "0" "$(grep -cE '(^|[^a-z])(sudo|su|pkexec|doas)( |$)' "$script")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

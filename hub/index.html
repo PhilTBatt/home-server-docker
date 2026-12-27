@@ -1888,6 +1888,19 @@
           </div>
           <p id="gadgets-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
           <ul id="gadgets-list" class="rl-list"></ul>
+          <details id="gadgets-bluetooth" class="fold gp-bt" hidden>
+            <summary><span class="fold-words"><span class="fold-name">Bluetooth controllers</span><span id="gadgets-bt-sub" class="fold-sub"></span></span></summary>
+            <div>
+              <p id="gadgets-bt-now" class="gp-bt-line"></p>
+              <ul id="gadgets-bt-pads" class="rl-list"></ul>
+              <div id="gadgets-bt-needs" class="gp-update" hidden></div>
+              <p id="gadgets-bt-how" class="small gp-bt-line" hidden>Hold the pair button on it, the small one on an Xbox pad's top edge, until its light flashes fast. Then tap Pair.</p>
+              <button id="gadgets-bt-go" class="primary" type="button" hidden>Pair a controller</button>
+              <button id="gadgets-bt-look" class="rl-button gp-back" type="button" hidden>Look again</button>
+              <p id="gadgets-bt-said" class="gp-bt-line" aria-live="polite"></p>
+              <p class="small gp-bt-line">An Xbox pad remembers one Bluetooth device at a time, so pairing it with your phone un-pairs it from the server, and the other way round.</p>
+            </div>
+          </details>
           <button id="gadgets-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a gadget</button>
           <p id="gadgets-full" class="small" hidden>That's as many gadgets as the hub keeps. Remove one to add another.</p>
           <p id="gadgets-pico-off" class="small" hidden>Gadgets you build from a Pico are switched off. To use them, set <span class="gp-command">PICO_GADGETS</span> to <span class="gp-command">on</span> in <span class="gp-command">api/.env</span> on the server, then in ~/docker run <span class="gp-command">docker compose up -d --wait api</span>. A game pad doesn't need it.</p>

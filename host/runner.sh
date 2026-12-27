@@ -13,6 +13,28 @@ stale_seconds=120
 watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
 restart_services="homepage kuma jellyfin qbittorrent prowlarr sonarr radarr byparr seerr beszel beszel-agent"
 restart_settle="${HOME_HUB_RESTART_SETTLE:-20}"
+bt_root="${HOME_HUB_BLUETOOTH_ROOT:-}"
+bt_search="${HOME_HUB_BLUETOOTH_SEARCH:-60}"
+bt_pause="${HOME_HUB_BLUETOOTH_PAUSE:-1}"
+bt_limit="${HOME_HUB_BLUETOOTH_LIMIT:-}"
+bt_ends=0
+bt_last=0
+bt_hangs=0
+bt_list=""
+bt_said=""
+bt_scan=""
+bt_agent=""
+bt_name=""
+bt_pad=""
+bt_found=0
+bt_others=0
+bt_again=false
+bt_on=false
+bt_stuck=no
+bt_held=""
+bt_chosen=""
+bt_scans=0
+bt_shut=no
 switches="DAILY_SUMMARY DEALS TRAIN_ALERTS CHORES SESSIONS SPOTIFY TALK PROJECTOR MORNING SWITCHES"
 apply_both="MORNING GOODNIGHT RECAP WRAPPED TRAIN_ALERTS WATCHERS_TRAINS JARVIS_LIGHT WALL_GLOW_STATES WALL_LOW_POWER WALL_SURFACES WALL_CITY_STANDBY WALL_MAP WALL_ROOM_TWIN WALL_GAME_CARD NFC SPOTIFY LIBRARY PARTY_LIGHTS WLED NETWORK_ADGUARD DAILY_SUMMARY SERVER_BESZEL HEALTH_KUMA ROADMAP DEALS BENCH_CAMERA TRAIN_JOURNEYS TRAIN_DIAGRAM TRAIN_MAP_LINE RAIL_RADAR TRAINS_HOME TRAINS_CHANGE_WATCH MEDIA_JELLYFIN MEDIA_QBIT MEDIA_RADARR MEDIA_SONARR MEDIA_SEERR"
 apply_off_only="REMINDERS_LATER GOOGLE_CALENDAR GMAIL RECAP_SUNDAY DIARY DOG_LOG FORECAST_HERE TALK PATTERNS EXPLAIN TEACH TIMINGS HOUSE_SOUNDS GADGETS_TALK_BUTTON WAND WALL_VOICE WALL_PINS WALL_TRACKPAD WALL_CAST_TALK MUSIC_BARS WALL_PROJECTS_BRAIN WALL_MAP_MARKS GUEST_WIFI MISSION SHARED DECK LIBRARY_PLAY LIBRARY_PHONE LIBRARY_YOUTUBE LIBRARY_YOUTUBE_SUBS STEAM XBOX ACHIEVEMENTS GAMES_FRIENDS FOOTBALL PARTY DEVICES DEVICES_PING EXPLORER ROOM_TWIN PROJECTOR PROJECTOR_OPEN_HUB NETWORK_TAILSCALE NOTIFY_BATCH WATCHERS_ACT UPDATE_WATCH API_QUIET_LOGS NIGHTLY_TESTS CANVAS MCP_CANVAS CANVAS_PICTURES CANVAS_PAGES CANVAS_JARVIS_PAGES SESSIONS GITHUB PROJECTS_BRAIN DEALS_PAGE PARTS_DEALS DECKBUILDER DELIVERIES DAY_MAP DAY_MAP_MUSIC TRAMS TRAM_TIMETABLE TRAIN_EXPLORER TRAIN_SHARE RAIL_STATIONS REACH_MAP DISRUPTIONS LEAVE_PLANNER PLANES WALL_DAY_MAP LOCATION WHO_HOME MEDIA_REQUESTS MCP_PLACES LOCATION_HOME"
@@ -73,8 +95,15 @@ limit_for() {
     echo 240
     return
   fi
+  if [[ "$1" =~ ^bluetooth-forget-[0-9a-f]{12}$ ]]; then
+    echo 90
+    return
+  fi
   case "$1" in
     runner-can) echo 30 ;;
+    bluetooth-look) echo 90 ;;
+    bluetooth-on) echo 90 ;;
+    bluetooth-pair) echo 300 ;;
     image-digests) echo 120 ;;
     rebuild-api) echo 900 ;;
     run-tests) echo 2400 ;;
@@ -514,6 +543,456 @@ restart_job() {
   echo "$service is running again"
 }
 
+bt_begin() {
+  local most="${bt_limit:-$limit}" spare=50
+  if [ $((most / 2)) -lt "$spare" ]; then spare=$((most / 2)); fi
+  bt_ends=$((SECONDS + most - spare))
+  bt_last=$((SECONDS + most - spare / 4))
+}
+
+bt() {
+  local most="$1" left=$((bt_ends - SECONDS)) raw status
+  shift
+  bt_said=""
+  if [ "$left" -lt 1 ]; then
+    bt_hangs=$((bt_hangs + 1))
+    return 124
+  fi
+  if [ "$most" -gt "$left" ]; then most=$left; fi
+  raw=$(timeout --kill-after=2 "$most" bluetoothctl "$@" < /dev/null 2>&1 9>&-)
+  status=$?
+  if [ "$status" = 124 ] || [ "$status" = 137 ]; then bt_hangs=$((bt_hangs + 1)); else bt_hangs=0; fi
+  bt_said=$(LC_ALL=C sed -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/[\x01\x02\r]//g' <<< "$raw")
+  return "$status"
+}
+
+bt_field() {
+  local line got=""
+  while IFS= read -r line; do
+    if [[ "$line" == $'\t'"$1: "* ]]; then got="${line#*: }"; fi
+  done <<< "$bt_said"
+  printf '%s' "$got"
+}
+
+bt_devices() {
+  bt 10 devices "$@"
+  bt_list=$(LC_ALL=C sed -n -E 's/^Device (([0-9A-F]{2}:){5}[0-9A-F]{2})( .*)?$/\1/p' <<< "$bt_said" | LC_ALL=C sort -u | head -n 300)
+}
+
+bt_one_line_name() {
+  local line named=no aliases=0
+  while IFS= read -r line; do
+    if [ "$named" = yes ] && [[ "$line" != $'\tAlias: '* ]]; then return 1; fi
+    named=no
+    if [[ "$line" == $'\tName: '* ]]; then named=yes; fi
+    if [[ "$line" == $'\tAlias: '* ]]; then aliases=$((aliases + 1)); fi
+  done <<< "$bt_said"
+  [ "$aliases" -le 1 ]
+}
+
+bt_is_pad() {
+  local icon class look sure=2
+  bt_one_line_name || return 1
+  icon=$(bt_field Icon)
+  if [ -n "$icon" ]; then
+    [ "$icon" = input-gaming ] || return 1
+    sure=0
+  fi
+  if [[ "$(bt_field Class)" =~ ^0x([0-9a-fA-F]{1,8}) ]]; then
+    class=$((16#${BASH_REMATCH[1]}))
+    if [ "$class" -ne 0 ]; then
+      [ $((class & 0x1fc0)) -eq $((0x0500)) ] && { [ $(((class & 0x3c) >> 2)) -eq 1 ] || [ $(((class & 0x3c) >> 2)) -eq 2 ]; } || return 1
+      sure=0
+    fi
+  fi
+  if [[ "$(bt_field Appearance)" =~ ^0x([0-9a-fA-F]{1,4}) ]]; then
+    look=$((16#${BASH_REMATCH[1]}))
+    if [ "$look" -ne 0 ]; then
+      [ "$look" -eq $((0x03c3)) ] || [ "$look" -eq $((0x03c4)) ] || return 1
+      sure=0
+    fi
+  fi
+  return "$sure"
+}
+
+bt_strength() {
+  if [[ "$(bt_field RSSI)" =~ (-?[0-9]{1,4})\)?$ ]]; then printf '%s' "${BASH_REMATCH[1]}"; fi
+}
+
+bt_called() {
+  local name
+  name=$(bt_field Name | LC_ALL=C tr -cd "A-Za-z0-9 ._()+&'-" | sed -E 's/ +/ /g; s/^ //' | head -c 40)
+  if [[ "$name" =~ ([0-9A-Fa-f]{2}[-._\ ]?){5}[0-9A-Fa-f]{2} ]]; then name=""; fi
+  printf '%s' "${name:-A controller with no name}"
+}
+
+bt_id() {
+  local file="$HOME/.local/state/home-hub/bluetooth/key" key
+  key=$(head -c 65 -- "$file" 2> /dev/null)
+  if ! [[ "$key" =~ ^[0-9a-f]{64}$ ]]; then
+    key=$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')
+    ( umask 077 && mkdir -p -- "${file%/*}" && printf '%s\n' "$key" > "$file.tmp" && mv -f -- "$file.tmp" "$file" ) || return 1
+  fi
+  printf '%s %s' "$key" "$1" | sha256sum | cut -c 1-12
+}
+
+bt_write() {
+  ( umask 077 && rm -f -- "$results/.$1.tmp" && printf '%s\n' "$2" > "$results/.$1.tmp" ) && mv -f -- "$results/.$1.tmp" "$results/$1"
+}
+
+bt_tell() {
+  local said=null name=null pad=null
+  [ -z "${2:-}" ] || said="\"$2\""
+  [ -z "$bt_name" ] || name="\"$bt_name\""
+  [ -z "$bt_pad" ] || pad="\"$bt_pad\""
+  bt_write bluetooth-step.json "{\"id\":\"$id\",\"step\":\"$1\",\"said\":$said,\"name\":$name,\"pad\":$pad,\"found\":$bt_found,\"others\":$bt_others,\"again\":$bt_again}"
+}
+
+bt_lines() {
+  local conf="$bt_root/etc/bluetooth/main.conf"
+  [ -r "$conf" ] || return 0
+  LC_ALL=C awk '
+    /^[ \t]*\[/ { here = ($0 ~ /^[ \t]*\[General\][ \t\r]*$/); next }
+    here && /^[ \t]*(Privacy|JustWorksRepairing)[ \t]*=/ {
+      key = $0; sub(/^[ \t]*/, "", key); sub(/[ \t]*=.*$/, "", key)
+      value = $0; sub(/^[^=]*=[ \t]*/, "", value); sub(/[ \t\r]*$/, "", value)
+      got[key] = value
+    }
+    END { exit !(got["Privacy"] == "device" && (got["JustWorksRepairing"] == "confirm" || got["JustWorksRepairing"] == "always")) }' "$conf"
+}
+
+bt_refused() {
+  local said
+  said=$(LC_ALL=C timeout --kill-after=2 6 busctl --system --timeout=4 call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>&1 > /dev/null < /dev/null 9>&-)
+  [[ "$said" == *"ccess denied"* || "$said" == *AccessDenied* || "$said" == *"Rejected send message"* ]]
+}
+
+bluetooth_look() {
+  local one kind there=no soft=no hard=no slow=no on=false address pads="" list="" count=0 needs=()
+  for one in "$bt_root"/sys/class/rfkill/*; do
+    kind=$(cat "$one/type" 2> /dev/null)
+    [ "$kind" = bluetooth ] || continue
+    there=yes
+    if [ "$(cat "$one/soft" 2> /dev/null)" = 1 ]; then soft=yes; fi
+    if [ "$(cat "$one/hard" 2> /dev/null)" = 1 ]; then hard=yes; fi
+  done
+  for one in "$bt_root"/sys/class/bluetooth/hci*; do if [ -e "$one" ]; then there=yes; fi; done
+  if [ "$there" = no ]; then needs+=(hardware); fi
+  if [ "$hard" = yes ]; then needs+=(hard); fi
+  if [ "$soft" = yes ]; then needs+=(switch); fi
+  if ! command -v bluetoothctl > /dev/null; then
+    needs+=(bluez)
+  elif [ "$there" = yes ] && ! timeout --kill-after=2 5 systemctl is-active --quiet bluetooth.service 2> /dev/null; then
+    needs+=(service)
+  elif [ "$there" = yes ]; then
+    if bt 8 show; then
+      if [ "$(bt_field Powered)" = yes ]; then on=true; fi
+      bt_devices Paired
+      [ "$bt_hangs" = 0 ] || slow=yes
+      for address in $bt_list; do
+        bt 8 info "$address"
+        [ "$bt_hangs" = 0 ] || slow=yes
+        [ "$bt_hangs" = 0 ] && bt_is_pad && [ "$count" -lt 16 ] || continue
+        count=$((count + 1))
+        if [ "$(bt_field Connected)" = yes ]; then kind=true; else kind=false; fi
+        pads+="{\"id\":\"$(bt_id "$address")\",\"name\":\"$(bt_called)\",\"connected\":$kind},"
+      done
+      if [ "$slow" = yes ]; then needs+=(quiet); fi
+    elif [ "$soft" = no ] && [ "$hard" = no ]; then
+      if bt_refused; then needs+=(refused); else needs+=(quiet); fi
+    fi
+  fi
+  if ! bt_lines; then needs+=(lines); fi
+  for one in "${needs[@]}"; do list+="\"$one\","; done
+  bt_on="$on"
+  bt_stuck=no
+  for one in "${needs[@]}"; do if [ "$one" != lines ]; then bt_stuck=yes; fi; done
+  bt_write bluetooth.json "{\"at\":\"$(now)\",\"on\":$on,\"needs\":[${list%,}],\"pads\":[${pads%,}]}" || { echo "couldn't write what the server's Bluetooth says"; return 72; }
+  echo "looked at the server's Bluetooth: on $on, $count controller(s) paired, ${#needs[@]} thing(s) to set up"
+}
+
+bluetooth_on() {
+  bluetooth_look || return
+  if [ "$bt_stuck" = yes ]; then
+    bt_tell ended needs
+    echo "Bluetooth can't be turned on until what's missing is set up"
+    return 77
+  fi
+  if [ "$bt_on" = false ]; then
+    bt 15 power on
+    bluetooth_look || return
+  fi
+  if [ "$bt_stuck" = yes ]; then
+    bt_tell ended needs
+    echo "the server's Bluetooth stopped answering while it was being turned on"
+    return 77
+  fi
+  if [ "$bt_on" = true ]; then
+    bt_tell ended on
+    echo "Bluetooth is on"
+    return 0
+  fi
+  bt_tell ended off
+  echo "Bluetooth didn't turn on"
+  return 77
+}
+
+bt_quiet() {
+  local one
+  for one in "$bt_scan" "$bt_agent"; do
+    if [ -n "$one" ]; then kill "$one" 2> /dev/null; wait "$one" 2> /dev/null; fi
+  done
+  bt_scan=""
+  bt_agent=""
+  if [ "$bt_shut" = yes ]; then bt 8 pairable off; fi
+  bt_shut=no
+}
+
+bt_finish() {
+  bt_ends=$bt_last
+  bt_quiet
+  bluetooth_look > /dev/null
+  bt_tell ended "$1"
+  echo "$2"
+}
+
+bt_hold() {
+  local most="$1"
+  shift
+  timeout --kill-after=2 "$((most + 5))" bluetoothctl --timeout "$most" "$@" < /dev/null > /dev/null 2>&1 9>&- &
+  bt_held=$!
+  ( while [ -d "/proc/$$" ] && [ -d "/proc/$bt_held" ]; do sleep 1; done; [ -d "/proc/$$" ] || kill "$bt_held" ) < /dev/null > /dev/null 2>&1 9>&- &
+}
+
+bt_scanning() {
+  if [ -n "$bt_scan" ] && kill -0 "$bt_scan" 2> /dev/null; then return 0; fi
+  bt_scans=$((bt_scans + 1))
+  [ "$bt_scans" -le 4 ] || return 1
+  bt_hold $((bt_search + 90)) scan on
+  bt_scan=$bt_held
+}
+
+bt_find() {
+  local ends=$((SECONDS + bt_search)) settled=0 turn=0 address before best="" most strength verdict
+  local -A old=() known=() looks=() away=() pads=()
+  if [ "$ends" -gt "$bt_ends" ]; then ends=$bt_ends; fi
+  bt_devices
+  for address in $bt_list; do old[$address]=yes; done
+  while [ "$SECONDS" -lt "$ends" ]; do
+    [ -d "/proc/$$" ] || return 90
+    turn=$((turn + 1))
+    if [ $((turn % 5)) = 0 ] && [ "$(lock_state)" = locked ]; then return 91; fi
+    bt_scanning || return 92
+    best=""
+    most=-999
+    before="$bt_found $bt_others"
+    bt_devices
+    for address in $bt_list; do
+      [ "$SECONDS" -lt "$ends" ] || break
+      [ "${known[$address]:-}" != other ] || continue
+      if [ "${looks[$address]:-0}" -ge 6 ] && [ -z "${known[$address]:-}" ]; then continue; fi
+      bt 8 info "$address" || continue
+      strength=$(bt_strength)
+      [ -n "$strength" ] || [ -z "${old[$address]:-}" ] || continue
+      bt_is_pad
+      verdict=$?
+      if [ "$verdict" != 0 ]; then
+        if [ -z "${looks[$address]:-}" ]; then bt_others=$((bt_others + 1)); fi
+        looks[$address]=$((${looks[$address]:-0} + 1))
+        if [ "$verdict" = 1 ]; then known[$address]=other; fi
+        continue
+      fi
+      if [ -n "${looks[$address]:-}" ]; then
+        bt_others=$((bt_others - 1))
+        unset "looks[$address]"
+      fi
+      if [ "$(bt_field Paired)" = yes ]; then
+        [ "$(bt_field Connected)" != yes ] || continue
+        away[$address]=$((${away[$address]:-0} + 1))
+        if [ "${away[$address]}" -ge 5 ] && [ "${#pads[@]}" = 0 ]; then
+          bt_name=$(bt_called)
+          bt_again=true
+          bt 10 remove "$address"
+          unset "away[$address]" "old[$address]"
+        fi
+        continue
+      fi
+      known[$address]=pad
+      pads[$address]=yes
+      bt_found=${#pads[@]}
+      if [ -z "$best" ] || [ "${strength:--998}" -gt "$most" ]; then
+        best=$address
+        most=${strength:--998}
+      fi
+    done
+    if [ "$before" != "$bt_found $bt_others" ]; then bt_tell looking; fi
+    if [ -n "$best" ]; then
+      settled=$((settled + 1))
+      if [ "$settled" -ge 3 ]; then
+        bt_chosen=$best
+        return 0
+      fi
+    fi
+    sleep "$bt_pause"
+  done
+  if [ -n "$best" ]; then
+    bt_chosen=$best
+    return 0
+  fi
+  [ "$bt_hangs" = 0 ] || return 94
+  return 93
+}
+
+bluetooth_pair() {
+  local address status why="" tries=0
+  bluetooth_look || return
+  if [ "$bt_stuck" = no ] && [ "$bt_on" = false ]; then
+    bt 15 power on
+    bluetooth_look > /dev/null || return
+  fi
+  if [ "$bt_stuck" = yes ]; then
+    bt_tell ended needs
+    echo "a controller can't be paired until what's missing is set up"
+    return 77
+  fi
+  if [ "$bt_on" = false ]; then
+    bt_tell ended off
+    echo "Bluetooth didn't turn on, so nothing was looked for"
+    return 77
+  fi
+  trap bt_quiet EXIT
+  trap 'exit 143' TERM INT HUP
+  bt_tell looking
+  bt_hold $((bt_search + 240)) agent on
+  bt_agent=$bt_held
+  for tries in 1 2 3 4 5; do
+    bt 8 show
+    [ "$(bt_field Pairable)" != yes ] || break
+    sleep "$bt_pause"
+  done
+  tries=0
+  if [ "$(bt_field Pairable)" = no ]; then
+    bt_shut=yes
+    bt 8 pairable on
+  fi
+  bt_find
+  case $? in
+    0) ;;
+    90) exit 143 ;;
+    91) bt_finish locked "the hub was locked down, so it stopped looking"; return 77 ;;
+    92) bt_finish stopped "the server's Bluetooth kept stopping the search"; return 77 ;;
+    94) bt_finish unanswered "the server's Bluetooth stopped answering while it looked"; return 77 ;;
+    *)
+      if [ "$bt_again" = true ]; then
+        bt_finish forgotten "a controller that was already paired was forgotten to pair it afresh, and then wasn't seen again"
+      else
+        bt_finish nothing "no controller was found: $bt_others other thing(s) nearby"
+      fi
+      return 77
+      ;;
+  esac
+  address=$bt_chosen
+  bt_name=$(bt 8 info "$address"; bt_called)
+  bt_pad=$(bt_id "$address")
+  bt_tell pairing
+  while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    [ -d "/proc/$$" ] || exit 143
+    if [ "$(lock_state)" != open ]; then
+      bt_finish locked "the hub is locked down, or couldn't say it isn't, so nothing was paired"
+      return 77
+    fi
+    bt_scanning || { why=stopped; break; }
+    if bt 8 info "$address" && bt_is_pad; then
+      bt 40 pair "$address"
+      status=$?
+      if { [ "$status" = 0 ] && [[ "$bt_said" == *"Pairing successful"* ]]; } || [[ "$bt_said" == *org.bluez.Error.AlreadyExists* ]]; then
+        why=""
+        break
+      fi
+      if [[ "$bt_said" == *org.bluez.Error.Authentication* ]]; then why=refused; else why=gone; fi
+    elif [ "$bt_hangs" != 0 ]; then
+      why=unanswered
+    else
+      why=gone
+    fi
+    sleep "$bt_pause"
+  done
+  [ -d "/proc/$$" ] || exit 143
+  if [ -n "$why" ]; then
+    bt_finish "$why" "a controller was found but it didn't pair, in $tries tries"
+    return 77
+  fi
+  bt 8 info "$address"
+  if [ "$bt_hangs" != 0 ]; then
+    bt 15 remove "$address"
+    bt_finish unanswered "the server's Bluetooth stopped answering before what was paired could be checked"
+    return 77
+  fi
+  if ! bt_is_pad; then
+    bt 15 remove "$address"
+    bt_name=""
+    bt_pad=""
+    bt_finish other "what was paired turned out not to be a game controller, so it was forgotten again"
+    return 77
+  fi
+  if [ "$(bt_field Bonded)" = no ]; then
+    bt 15 remove "$address"
+    bt_finish loose "it paired but the server wasn't given a key to keep, so it was forgotten again"
+    return 77
+  fi
+  if [ -n "$bt_scan" ]; then
+    kill "$bt_scan" 2> /dev/null
+    wait "$bt_scan" 2> /dev/null
+    bt_scan=""
+  fi
+  bt_tell connecting
+  bt 10 trust "$address"
+  bt 25 connect "$address"
+  for tries in 1 2 3 4 5 6 7 8; do
+    bt 8 info "$address"
+    [ "$(bt_field Connected)" != yes ] || break
+    sleep "$bt_pause"
+  done
+  if [ "$(bt_field Connected)" = yes ]; then
+    bt_finish paired "paired a controller, and it's connected"
+  else
+    bt_finish apart "paired a controller, but it isn't connected"
+  fi
+}
+
+bluetooth_forget() {
+  local address missed=no
+  bt_devices Paired
+  [ "$bt_hangs" = 0 ] || missed=yes
+  for address in $bt_list; do
+    bt 8 info "$address"
+    [ "$bt_hangs" = 0 ] || missed=yes
+    [ "$bt_hangs" = 0 ] && bt_is_pad || continue
+    [ "$(bt_id "$address")" = "$1" ] || continue
+    bt_name=$(bt_called)
+    bt_pad=$1
+    bt 15 remove "$address"
+    bt 8 info "$address"
+    if [ "$bt_hangs" != 0 ]; then
+      missed=yes
+      break
+    fi
+    if [ "$(bt_field Paired)" = yes ]; then
+      bt_finish kept "the controller couldn't be forgotten"
+      return 77
+    fi
+    bt_finish away "forgot a controller"
+    return 0
+  done
+  if [ "$missed" = yes ]; then
+    bt_finish unanswered "the server's Bluetooth stopped answering, so what became of it isn't known"
+    return 77
+  fi
+  bt_finish unknown "no paired controller goes by that id"
+  return 77
+}
+
 write_can() {
   local service list=""
   for service in $restart_services; do list+="\"$service\","; done
@@ -567,6 +1046,22 @@ run_job() {
       ;;
     runner-can)
       write_can && echo "wrote which apps this runner can restart"
+      ;;
+    bluetooth-look)
+      bt_begin
+      bluetooth_look
+      ;;
+    bluetooth-on)
+      bt_begin
+      bluetooth_on
+      ;;
+    bluetooth-pair)
+      bt_begin
+      bluetooth_pair
+      ;;
+    bluetooth-forget-*)
+      bt_begin
+      bluetooth_forget "${1#bluetooth-forget-}"
       ;;
     session-start-*)
       session_job start "${1#session-start-}"

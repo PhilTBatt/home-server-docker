@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
 import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
@@ -780,6 +781,7 @@ function stopOne(id) {
 
 export function stopGadgets() {
   clearTimeout(soon);
+  stopBluetooth();
   for (const id of [...watching.keys()]) stopOne(id);
 }
 
@@ -1422,7 +1424,7 @@ export async function loadGadgets() {
 
 async function readGadgets() {
   const status = part("gadgets-load");
-  const [list, table, kinds, boards] = await Promise.all([read("/api/gadgets"), read("/api/gadgets/moves"), readKinds(), readBoards()]);
+  const [list, table, kinds, boards, bluetooth] = await Promise.all([read("/api/gadgets"), read("/api/gadgets/moves"), readKinds(), readBoards(), readBluetooth()]);
   const failed = "said" in list ? list.said : "said" in table ? table.said : null;
   if (failed !== null) {
     if ("said" in list && list.status === 423) emptied();
@@ -1433,7 +1435,7 @@ async function readGadgets() {
     sayLoad(status, "Couldn't read the API's reply.");
     return false;
   }
-  const lesser = kinds ?? boards;
+  const lesser = kinds ?? boards ?? bluetooth;
   if (lesser === null) clearLoad(status);
   else sayLoad(status, lesser);
   moves = table.reply.moves;
@@ -1475,6 +1477,7 @@ function emptied() {
   part("gadgets-list").replaceChildren();
   for (const id of ["gadgets-asking", "gadgets-empty", "gadgets-guest", "gadgets-add", "gadgets-full", "gadgets-pico-off"]) part(id).hidden = true;
   emptyBoards();
+  emptyBluetooth();
   boardsAt = Number.NEGATIVE_INFINITY;
   picoRead = null;
   picoNow(null);
@@ -1496,6 +1499,7 @@ export function showGadgetsCard(opener, readAgain, sensors = false) {
   wired = true;
   sheets = opener;
   again = readAgain;
+  wireBluetooth(away);
   wireBoards(opener, () => void (boardsAt = Date.now()), (id, from) => void addAgain(id, from));
   wirePico({
     change,

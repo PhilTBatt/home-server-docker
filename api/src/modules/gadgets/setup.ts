@@ -2,6 +2,7 @@ import { dirname, join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PersonalStore } from "../privacy/stores.js";
 import type { WallDoes } from "../wall/routes.js";
+import type { PadHeard, PadService } from "./bluetooth.js";
 import { createSavedButtons, type SavedButtons } from "./buttons.js";
 import { createCable } from "./cable.js";
 import type { ButtonSet } from "./defaults.js";
@@ -43,6 +44,8 @@ export type GadgetsSetUp = {
   saved: SavedButtons;
   refusedWords: RefusedWords;
   lamp(lamp: Lamp | undefined): void;
+  padsHeard(): PadHeard[];
+  padService(): PadService;
 };
 
 export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring): Promise<GadgetsSetUp> {
@@ -89,6 +92,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, cable, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
   app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, cable, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
+  const padGadgets = () => gadgets.list().filter((gadget) => gadget.kind === "pad");
   return {
     gadgets,
     presses,
@@ -105,5 +109,12 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     screen: (of) => void (screenOf = of),
     lamp: (lamp) => pico.lamp(lamp),
     testReadings: pico.testReadings,
+    padsHeard: () =>
+      padGadgets().flatMap((gadget) => {
+        const { heardAt, from } = presses.heard(gadget.id);
+        const own: PadHeard[] = pads.shown(gadget.id).pads.map((pad) => ({ name: pad.name, at: pad.heardAt, connected: pad.connected > 0 }));
+        return from === null && heardAt !== null ? [...own, { name: null, at: heardAt, connected: false }] : own;
+      }),
+    padService: () => (padGadgets().length === 0 ? "none" : padGadgets().some((gadget) => pads.shown(gadget.id).told === true) ? "on" : "quiet"),
   };
 }

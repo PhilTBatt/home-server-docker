@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { switchKeys } from "../../config.js";
+import { isBluetoothJob } from "../gadgets/bluetooth.js";
 import { isImageJob } from "../imagewatch/images.js";
 import { isRestartJob } from "./restart.js";
 
@@ -108,7 +109,7 @@ export function readResult(id: string, text: string): Omit<ChoreResult, "output"
   if (!isObject(parsed) || parsed.id !== id) return null;
   const state = (["running", "done", "refused"] as const).find((one) => one === parsed.state);
   if (state === undefined) return null;
-  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job) || isRestartJob(parsed.job)) ? parsed.job : null;
+  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job) || isRestartJob(parsed.job) || isBluetoothJob(parsed.job)) ? parsed.job : null;
   return {
     id,
     state,

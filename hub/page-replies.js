@@ -211,6 +211,7 @@ function eachReply() {
     "/api/parts": fixture("parts-card", "fixture"),
     "/api/gadgets": fixture("gadgets-card", "fromTheApi"),
     "/api/gadgets/moves": fixture("gadgets-card", "table"),
+    "/api/gadgets/bluetooth": () => ({ ...fixture("gadgets-bluetooth", "fromTheApi"), at: new Date().toISOString() }),
     "/api/gadgets/pico": fixture("gadgets-pico", "kinds"),
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
     "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },

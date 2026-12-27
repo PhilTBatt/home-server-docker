@@ -318,6 +318,7 @@ import { sensorsStore } from "./modules/sensors/privacy.js";
 import { sensorsWallPage } from "./modules/sensors/page.js";
 import { boardAllowed, boardPostRoute, loadedSensors, type SensorParts } from "./modules/sensors/setup.js";
 import type { WallPresence } from "./modules/sensors/presence.js";
+import { setUpBluetooth } from "./modules/gadgets/bluetooth-routes.js";
 import { setUpGadgets, type GadgetParts } from "./modules/gadgets/setup.js";
 import { lampOf } from "./modules/gadgets/lamp.js";
 import { doorRefused, throughDoor } from "./modules/gadgets/reach.js";
@@ -965,6 +966,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     tiles: async () => ((await pageDetails.health?.()) as HealthPage | undefined)?.groups.flatMap((group) => group.tiles) ?? null,
     log: { info: (fields, message) => app.log.info({ restarts: fields }, message), warn: (fields, message) => app.log.warn({ restarts: fields }, message) },
   }));
+  setUpBluetooth(app, { prefix: "/gadgets", dir: features.chores && options.chores !== undefined ? restartsDir : null, origins: ownOrigins(options.config.hubHostname), guest: guestNow, locked: () => lockdownStore?.locked() === true, heard: gadgetSet.padsHeard, service: gadgetSet.padService, now: options.gadgets?.now });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow(), binnedPage) : undefined,
     train: trainsShown === undefined ? undefined : async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day),

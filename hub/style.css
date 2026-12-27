@@ -7916,6 +7916,32 @@ dialog::backdrop {
   bottom: calc(154px + env(safe-area-inset-bottom, 0px));
 }
 
+.gp-bt {
+  margin-top: 18px;
+}
+
+.gp-bt .rl-list {
+  gap: 0;
+  padding: 0;
+}
+
+.gp-bt-line {
+  margin: 10px 0;
+}
+
+.gp-bt-line:empty {
+  display: none;
+}
+
+.gp-paired {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.gp-paired .rl-name {
+  font-weight: 600;
+}
+
 .gp-boards {
   margin-top: 24px;
   padding-top: 16px;

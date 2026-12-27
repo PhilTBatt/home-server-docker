@@ -144,8 +144,8 @@ fi
 for try in 1 2 3 4 5; do
   timeout --kill-after=2 10 bluetoothctl power on > /dev/null 2>&1 < /dev/null
   if timeout --kill-after=2 10 bluetoothctl show 2> /dev/null < /dev/null | grep -q '^[[:space:]]*Powered: yes'; then
-    echo "Bluetooth is on. README's \"Pairing by hand\" has how to pair a controller."
-    if [ "$changed" = yes ]; then echo "A controller that was paired before this should be removed and paired again."; fi
+    echo "Bluetooth is on. Pair a controller from the phone: More, Gadgets, Bluetooth controllers."
+    if [ "$changed" = yes ]; then echo "A controller that was paired before this should be forgotten there and paired again."; fi
     exit 0
   fi
   [ "$try" = 5 ] || sleep "${HOME_HUB_BLUETOOTH_PAUSE:-2}"

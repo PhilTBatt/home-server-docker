@@ -123,8 +123,8 @@ check "the file is as readable as it was" "640" "$(stat -c %a "$conf")"
 check "the file as it was is kept beside it" "$(printf '%s' "$shipped" | sha256sum)" "$(sha256sum < "$kept")"
 check "a rule turns only Bluetooth's switches on as the server starts, and never again after, so they can still be turned off" 'ACTION=="add", SUBSYSTEM=="rfkill", ATTR{type}=="bluetooth", ATTR{soft}="0"' "$(cat "$rule")"
 check "the service is started with the new file, the rule is read, and Bluetooth is turned on" "udevadm control --reload|systemctl enable --now bluetooth|systemctl restart bluetooth|bluetoothctl power on|bluetoothctl show" "$(paste -sd '|' "$SERVER/ran")"
-check_has "it says it's on" "Bluetooth is on." "$output"
-check_has "and that one paired before has to be paired again" "removed and paired again" "$output"
+check_has "it says it's on" "Bluetooth is on. Pair a controller from the phone" "$output"
+check_has "and that one paired before has to be paired again" "forgotten there and paired again" "$output"
 was=$(everything)
 : > "$SERVER/ran"
 setup
@@ -205,6 +205,12 @@ echo yes > "$SERVER/no-restart"
 setup
 check "a service that won't restart is one too" "1" "$status"
 check_has "and says so" "didn't restart" "$output"
+
+server
+setup
+one_file=$(sed -n -E 's/^conf="\$root(.*)"$/\1/p' "$script")
+check "the runner looks in the same file" "$one_file" "$(sed -n -E 's/^  local conf="\$bt_root(.*)"$/\1/p' "$here/runner.sh")"
+check "and is satisfied by what this writes" "yes" "$(eval "$(sed -n '/^bt_lines() {/,/^}/p' "$here/runner.sh")"; bt_root="$SERVER" bt_lines && echo yes)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
