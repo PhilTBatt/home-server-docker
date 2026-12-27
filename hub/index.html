@@ -188,9 +188,31 @@
         <div id="view-wall-trackpad" class="stack view" hidden>
           <section id="trackpad-card" class="card" aria-labelledby="trackpad-heading" hidden>
             <h2 id="trackpad-heading" class="card-label">Trackpad</h2>
-            <p class="small">Swipe left or right for the next or previous page in the same folder as the one on the wall, up to go up a level, down to close the page.</p>
-            <div id="trackpad-pad" class="trackpad-pad" aria-label="Swipe here to move the pages on the wall"></div>
-            <p id="trackpad-status" class="small" aria-live="polite"></p>
+            <div id="trackpad-pad" class="trackpad-pad" role="group" aria-label="Swipe pad for the wall. Buttons that do the same are below it.">
+              <p class="trackpad-lead">Swipe to move, tap to choose</p>
+              <p class="small">Keep dragging to go further. Two fingers left or right change the page.</p>
+            </div>
+            <div class="trackpad-row">
+              <button id="trackpad-back" type="button">Back<span class="trackpad-hold">Hold for Home</span></button>
+              <button type="button" data-do="menu">Menu</button>
+              <button type="button" data-do="more">Tell me more</button>
+              <button type="button" data-do="all">What can I do?</button>
+            </div>
+            <p id="trackpad-status" class="small trackpad-status" aria-live="polite"></p>
+            <details class="fold">
+              <summary><span class="fold-words"><span class="fold-name">Buttons instead of swipes</span><span class="fold-sub">The same moves, one tap each</span></span></summary>
+              <div class="trackpad-keys">
+                <button type="button" data-do="previous">Previous page</button>
+                <button type="button" data-do="up">Up</button>
+                <button type="button" data-do="next">Next page</button>
+                <button type="button" data-do="left">Left</button>
+                <button type="button" data-do="choose">Choose</button>
+                <button type="button" data-do="right">Right</button>
+                <button type="button" data-do="home">Home</button>
+                <button type="button" data-do="down">Down</button>
+                <button type="button" data-do="back">Back</button>
+              </div>
+            </details>
           </section>
         </div>
         <div id="view-wall-screens" class="stack view" hidden>

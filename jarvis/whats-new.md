@@ -218,6 +218,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25: If the hub restarts or the Wi-Fi drops while I'm watching you build, your phone comes back to the same step by itself. A button in the right holes gets a that's it from me now, too.
 - 2026-12-25: When I check a print, look at a photo of your PC, your wiring or a box of old bits, or design you a model, you get the answer now. The newer Claude thinks before it answers, and I was throwing its answer away.
 - 2026-12-25: A controller works the wall like a console now. The D-pad moves a highlight, A chooses, B goes back a page and held goes Home, Menu has your favourites, music and lights, and View says what each button does. The TV's remote works too.
+- 2026-12-25 WALL_TRACKPAD: The trackpad on your phone works the wall like a controller now. Swipe to move the highlight, keep dragging down a long list, tap to choose, and there are buttons for back, the menu and what you can do.
 - 2026-12-25: You can pair a game controller with the server from your phone. On the Gadgets page open Bluetooth controllers, hold the pad's pair button till its light flashes, and tap Pair a controller. It needs one set-up on the server first.
 
 ## Already told
