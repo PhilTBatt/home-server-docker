@@ -72,6 +72,7 @@ import { benchFollowsInARow, benchLookingSay, guestBenchNote, withBench, type Be
 import { benchDoes, type BenchWord } from "./benchcam-words.js";
 import { pieceDoes, pieceWordIn, type PieceWord } from "./piece-words.js";
 import { printerDoes, printerWordIn, type PrinterWord } from "./printer-words.js";
+import { driveDoes, driveNotYoursSay, driveTimedSay, driveWordIn, type DriveWord } from "./drive-words.js";
 import { designDoes, designWordIn, type DesignWord } from "./design-words.js";
 import { officeDoes, officeWordIn, saidDay, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
@@ -428,6 +429,7 @@ export type ChatDeps = {
   buildWalk?: BuildWalk;
   bench?: Bench;
   printer?: (word: PrinterWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  drive?: (word: DriveWord, signal: AbortSignal) => Promise<CodeWordReply>;
   design?: (word: DesignWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
@@ -487,7 +489,7 @@ export type WallWords = { page(id: string, signal: AbortSignal, by?: "words" | "
 
 export const neverMindNote = "left there, so nothing was asked";
 
-export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "wakeLight" | "scenes" | "printer" | "lockdown" | "lockdownYes" | "thinking" | "photos" | "email" | "setPhrase">;
+export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "wakeLight" | "scenes" | "printer" | "drive" | "lockdown" | "lockdownYes" | "thinking" | "photos" | "email" | "setPhrase">;
 
 export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; phraseTool?: ChatDeps["phraseTool"]; philSaid?: ChatDeps["philSaid"]; outside?: ChatDeps["outside"]; factsChange?: () => string | null | Promise<string | null> } & HubParts;
 
@@ -2104,6 +2106,16 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.favouritePages(favouriteWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const driveWord = state.questions === null && deps.drive !== undefined ? driveWordIn(sent.heard.text) : null;
+  if (driveWord !== null && deps.drive !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    const starts = driveWord.kind === "on";
+    const refused = !starts ? null : state.guest ? notInGuestSay : heldForGuest(state) ? guestHeldSay : state.routineStep?.itself === true ? driveTimedSay : deps.voices !== undefined && voice?.owner !== true && voiced(sent.heard) ? driveNotYoursSay : null;
+    await sayLine(deps, state, refused !== null ? { say: refused } : await deps.drive(driveWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
   const printerWord = state.questions === null && deps.printer !== undefined ? printerWordIn(sent.heard.text) : null;
@@ -3787,6 +3799,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (buildWord !== null) return { does: buildDoes(buildWord) };
   const favouriteWord = deps.favouritePages === undefined ? null : favouriteWordIn(text);
   if (favouriteWord !== null) return { does: favouriteDoes(favouriteWord) };
+  const driveWord = deps.drive === undefined ? null : driveWordIn(text);
+  if (driveWord !== null) return { does: driveDoes(driveWord), ...(driveWord.kind === "on" ? {} : { asks: true }) };
   const printerWord = deps.printer === undefined ? null : printerWordIn(text);
   if (printerWord !== null) return { does: printerDoes(printerWord) };
   const printWord = deps.printList === undefined ? null : printWordIn(text);

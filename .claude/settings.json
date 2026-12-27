@@ -79,7 +79,8 @@
       "mcp__hub__stop_door",
       "mcp__hub__add_to_project",
       "mcp__hub__start_robot_run",
-      "mcp__hub__stop_robot_run"
+      "mcp__hub__stop_robot_run",
+      "mcp__hub__stop_drive_mode"
     ],
     "allow": [
       "mcp__hub__get_status",
@@ -182,6 +183,7 @@
       "mcp__hub__get_football",
       "mcp__hub__get_connections",
       "mcp__hub__get_diagnostics",
+      "mcp__hub__get_drive_mode",
       "mcp__hub__show_on_wall",
       "mcp__hub__save_research_report",
       "mcp__hub__get_wall_answers",

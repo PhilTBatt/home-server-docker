@@ -19,7 +19,7 @@ test("every set phrase is in exactly one group, so a new one has to be given a g
 });
 
 test("the ones only Phil can say, and the ones that need his yes, are the ones he chose", () => {
-  assert.deepEqual([...phraseWays.never].sort(), ["cant-do-clear", "conversation", "favourite-add", "favourite-remove", "forget-page", "guest-off", "guest-on", "keep-page", "list-clear", "lockdown", "lockdown-undo", "page-mode", "review-bin", "routine", "routine-run-after-all", "stop-listening"]);
+  assert.deepEqual([...phraseWays.never].sort(), ["cant-do-clear", "conversation", "drive-on", "favourite-add", "favourite-remove", "forget-page", "guest-off", "guest-on", "keep-page", "list-clear", "lockdown", "lockdown-undo", "page-mode", "review-bin", "routine", "routine-run-after-all", "stop-listening"]);
   assert.deepEqual([...phraseWays.asks].sort(), ["away", "away-until", "day-off"]);
 });
 
@@ -84,7 +84,7 @@ test("with the hub's email reader off the email phrases are none of his: not on 
 
 test("the list goes in his instructions, since the engine cuts a tool's description at 4,096 characters, and both stay small and name no settings", () => {
   const list = phrasesListed(phraseList(everything));
-  assert.ok(list.length > 4_096 && list.length < 10_500, String(list.length));
+  assert.ok(list.length > 4_096 && list.length < 10_600, String(list.length));
   assert.ok(phraseToolDescription.length < 4_096, String(phraseToolDescription.length));
   for (const line of phraseList(everything)) assert.ok(!phraseToolDescription.includes(line) && list.includes(`\n- ${line}`), line);
   assert.ok(!/JARVIS_|WALL_/.test(list + phraseToolDescription), "no setting names in them");

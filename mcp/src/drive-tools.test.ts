@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
+import type { ApiGet, ApiPost } from "./api.js";
+import { driveActionTools, driveReadTools, driveTold, getDriveModeTool, stopDriveModeTool, whyStopped } from "./drive-tools.js";
+import { buildServer } from "./tools.js";
+
+type Reply = { id: number; result?: { tools?: Array<{ name: string; description: string }>; content?: Array<{ text: string }>; isError?: boolean } };
+
+const look = {
+  v: 1, n: 4183, on: true, want: "real",
+  robot: { id: "robot-1", name: "Robot\u202e", pretend: false, there: true, ageMs: 1400, backMs: 35 },
+  driver: { id: "nunchuk-1", name: "Nunchuk", kind: "nunchuk", go: true, drive: 0.62, slide: -0.2, spin: 0 },
+  stopped: null, setup: { wheels: "two", top: 60, trim: [1, 2, 3], flip: [false, false, false] }, menu: false, view: "bedroom-shelf",
+  cameras: [{ id: "robot", name: "Robot", kind: "phone", live: true, ageMs: 70 }, { id: "bedroom-shelf", name: "Bedroom shelf", kind: "board", live: false, ageMs: null }],
+  wheels: [0.41, 0.42], at: { x: 123, y: -456, turn: 85 }, battery: null, echoes: [{ i: 51, a: -30, mm: 789, at: { x: 123, y: -456, turn: 85 }, ageMs: 120 }],
+};
+
+async function served(actions: boolean, only?: readonly string[]) {
+  const calls: string[] = [];
+  const get: ApiGet = async (path) => {
+    calls.push(`GET ${path}`);
+    return look;
+  };
+  const post: ApiPost = async (path, body) => {
+    calls.push(`POST ${path} ${JSON.stringify(body)}`);
+    return { on: false };
+  };
+  const [client, serverSide] = InMemoryTransport.createLinkedPair();
+  const waiting = new Map<number, (reply: Reply) => void>();
+  client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
+  await buildServer(get, post, actions, get, async () => assert.fail("nothing is deleted"), only === undefined ? {} : { only: new Set(only) }).connect(serverSide);
+  await client.start();
+  let nextId = 1;
+  const request = (method: string, params: Record<string, unknown> = {}) => {
+    const id = nextId++;
+    return new Promise<Reply>((resolve) => {
+      waiting.set(id, resolve);
+      void client.send({ jsonrpc: "2.0", id, method, params });
+    });
+  };
+  await request("initialize", { protocolVersion: LATEST_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } });
+  await client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const tools = (await request("tools/list")).result?.tools ?? [];
+  return { calls, names: tools.map((tool) => tool.name), call: async (name: string) => (await request("tools/call", { name, arguments: {} })).result?.content?.[0].text ?? "" };
+}
+
+test("what's told is whether it's on, who's driving and why it's still, and never a place, a stick, what was heard or a camera's name", async () => {
+  const { call, calls } = await served(false);
+  const text = await call("get_drive_mode");
+  assert.deepEqual(JSON.parse(text), {
+    on: true, want: "real", robot: { name: "Robot", pretend: false, there: true, heardSecondsAgo: 1 }, driver: { name: "Nunchuk", kind: "nunchuk", holding: true },
+    stopped: null, why: null, menu: false, cameras: { ready: 2, sending: 1 }, wheels: "two", top: 60,
+  });
+  assert.doesNotMatch(text, /123|456|789|0\.62|shelf/i);
+  assert.deepEqual(calls, ["GET /drive"]);
+});
+
+test("each reason for standing still is said in words, an empty look says so plainly, and an odd answer is a problem and not a guess", () => {
+  for (const [stopped, why] of Object.entries(whyStopped)) assert.deepEqual([(driveTold({ ...look, stopped }) as { why: string }).why, (driveTold({ ...look, stopped }) as { stopped: string }).stopped], [why, stopped]);
+  assert.deepEqual(Object.keys(whyStopped), ["off", "no-robot", "quiet", "near", "tipped", "low", "menu", "let-go"]);
+  assert.deepEqual(driveTold({ on: false, want: "real", robot: null, driver: null, stopped: "off", setup: {}, menu: false, cameras: [] }), { on: false, want: "real", robot: null, driver: null, stopped: "off", why: "drive mode is off", menu: false, cameras: { ready: 0, sending: 0 }, wheels: null, top: null });
+  for (const odd of [null, "on", [], {}, { on: "yes" }]) assert.deepEqual(driveTold(odd), { problem: "the hub's answer about drive mode couldn't be read" });
+});
+
+test("Claude Code can stop it and nothing it has starts it, drives it or sees through it", async () => {
+  const acting = await served(true);
+  assert.deepEqual(acting.names.filter((name) => /drive/.test(name)).sort(), [...driveReadTools, ...driveActionTools].sort());
+  assert.equal(await acting.call("stop_drive_mode"), '{"on":false}');
+  assert.deepEqual(acting.calls, ["POST /drive/stop {}"]);
+  const reading = await served(false);
+  assert.deepEqual(reading.names.filter((name) => /drive/.test(name)), driveReadTools);
+  const source = ["tools.ts", "drive-tools.ts", "robots-tools.ts"].map((name) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8")).join("\n");
+  assert.deepEqual([...new Set([...source.matchAll(/["'`](\/drive[^"'`]*)["'`]/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/stop"]);
+  for (const { description } of [getDriveModeTool, stopDriveModeTool]) assert.ok(description.length < 1500);
+});
+
+test("Jarvis's copy has the read and not the stop, which he does by his own words", async () => {
+  const { names } = await served(true, ["get_drive_mode"]);
+  assert.deepEqual(names, ["get_drive_mode"]);
+});

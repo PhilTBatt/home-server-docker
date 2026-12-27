@@ -153,6 +153,7 @@ export type Config = {
   lights?: true;
   printer?: true;
   emailReader?: true;
+  driveMode?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;

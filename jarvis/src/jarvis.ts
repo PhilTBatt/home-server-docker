@@ -65,6 +65,7 @@ import { onPieceWord } from "./piece-words.js";
 import { stepsDesk, stepsLook, stepsModel, watchPieces } from "./pieces-steps.js";
 import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
+import { onDriveWord } from "./drive-words.js";
 import { onDesignWord } from "./design-words.js";
 import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
 import { forgeGateOn } from "./forge-tools.js";
@@ -325,6 +326,7 @@ try {
       lights: his.lights === true ? (word, signal) => lightAction(config.hubToken, word, signal) : undefined,
       scenes: his.lights === true ? (word, signal) => sceneAction(config.hubToken, word, signal) : undefined,
       printer: his.printer === true ? (word, signal) => onPrinterWord(config.hubToken, word, signal) : undefined,
+      drive: his.driveMode === true ? (word, signal) => onDriveWord(config.hubToken, word, signal) : undefined,
       wakeLight: his.lights === true && !guest ? (signal) => wakeLightAsk(config.hubToken, signal) : undefined,
       lockdown: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
       lockdownYes: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },

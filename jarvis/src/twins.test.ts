@@ -18,9 +18,9 @@ const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
 const onAt = (config: Config): string[] => twins.filter((twin) => Boolean(config[twin.field])).map((twin) => twin.hub);
 
-test("each of the 21 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
+test("each of the 22 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
   const config = readConfig(his);
-  assert.equal(twins.length, 21);
+  assert.equal(twins.length, 22);
   assert.deepEqual(onAt(config), [], "none of them is read from his settings");
   assert.deepEqual(onAt(withHub(config, allOff)), []);
   assert.deepEqual(onAt(withHub(config, allOn)), followedNames);
@@ -51,7 +51,7 @@ test("the hub's switch isn't enough where he needs something of his own: the hub
 test("a line left for any of them changes nothing, whatever it says, and he says which can go and which switch it follows", () => {
   const plain = readConfig(his);
   const renamed = twins.flatMap((twin) => (twin.was === undefined ? [] : [twin.was]));
-  assert.deepEqual(twins.filter((twin) => twin.was === undefined).map((twin) => twin.hub), ["EMAIL_READER"], "the one he never had a line for");
+  assert.deepEqual(twins.filter((twin) => twin.was === undefined).map((twin) => twin.hub), ["EMAIL_READER", "DRIVE_MODE"], "the two he never had a line for");
   const registry = readFileSync(new URL("../../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
   for (const value of ["on", "off", " ", "maybe later"]) assert.deepEqual(readConfig({ ...his, ...Object.fromEntries(renamed.map((name) => [name, value])) }), plain, JSON.stringify(value));
   assert.equal(followedLine({ ...his, JARVIS_LISTS: "  " }), null);
@@ -116,7 +116,7 @@ test("his words follow too: each phrase is listed only while every one of the hu
   const listed = (hub: HubFeatures) => phrasesNow(offeredBy(withHub(readConfig(his), hub))).map((view) => view.id);
   const everyOne = listed(allOn);
   const none = listed(allOff);
-  for (const [key, ids] of [["printer", ["printer-status", "printer-what", "printer-when", "printer-light", "printer-needs"]], ["lights", ["lights-power", "room-scene"]], ["lists", ["list-add", "list-read", "list-remove", "list-clear"]], ["wallPins", ["keep-up", "let-go"]], ["trackpad", ["up-a-level"]], ["lockdown", ["lockdown", "lockdown-yes"]], ["morning", ["morning-up"]], ["dogLog", ["dogs-fed"]], ["emailReader", ["email-important", "email-question", "email-reply", "email-send", "email-gone"]]] as const) {
+  for (const [key, ids] of [["driveMode", ["drive-on", "drive-off", "drive-cameras-off"]], ["printer", ["printer-status", "printer-what", "printer-when", "printer-light", "printer-needs"]], ["lights", ["lights-power", "room-scene"]], ["lists", ["list-add", "list-read", "list-remove", "list-clear"]], ["wallPins", ["keep-up", "let-go"]], ["trackpad", ["up-a-level"]], ["lockdown", ["lockdown", "lockdown-yes"]], ["morning", ["morning-up"]], ["dogLog", ["dogs-fed"]], ["emailReader", ["email-important", "email-question", "email-reply", "email-send", "email-gone"]]] as const) {
     for (const id of ids) {
       assert.ok(everyOne.includes(id), id);
       assert.ok(!none.includes(id), id);

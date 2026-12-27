@@ -35,6 +35,7 @@ import { registerCircuitActions, registerCircuitReads } from "./circuit-tools.js
 import { registerPcActions, registerPcReads } from "./pc-tools.js";
 import { registerForgeActions, registerForgeReads } from "./forge-tools.js";
 import { registerRobotActions, registerRobotReads, registerRobotWall } from "./robots-tools.js";
+import { registerDriveActions, registerDriveReads } from "./drive-tools.js";
 import { registerTrainLinesTools } from "./train-lines-tools.js";
 import { registerReportTool } from "./report-tool.js";
 
@@ -1254,6 +1255,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerMakingReads(server, get);
   registerTrainLinesTools(server, get, post, wallPages);
   registerRobotReads(server, get);
+  registerDriveReads(server, get);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
   if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
   if (wallPages && voiceMore) server.registerTool(wallBackTool.name, { description: wallBackTool.description }, async () => asText(await post("/wall/page/back", { by: "jarvis" })));
@@ -1489,6 +1491,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerRestartActions(server, post);
   registerMakingActions(server, post);
   registerRobotActions(server, get, post);
+  registerDriveActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");
   if (!wallPages) registerPinActions(server, post);
   if (!wallPages) registerMapTools(server, post, "claude", places);

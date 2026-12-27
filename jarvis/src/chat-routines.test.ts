@@ -5,6 +5,7 @@ import type { AnswerSpeech } from "./answer-speech.js";
 import { beginLine, endLine } from "./brain-questions.js";
 import { notInGuestSay, openQuestionMs, openQuestionOverNote, runChat, type ChatDeps, type NewChat } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
+import { driveNotYoursSay, driveTimedSay, type DriveWord } from "./drive-words.js";
 import { alarmAskSay, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeState } from "./modes.js";
 import type { PageMode } from "./page-mode.js";
@@ -166,13 +167,14 @@ function routineChat(options: { routine?: Routine; held?: string | null; refuse?
       starts.push({ kind: "routine note", line });
       await settled();
     },
-    async say(text: string, follow = false) {
+    async say(text: string, by: EarsVoice | boolean = false) {
+      const follow = by === true;
       if (follow) await new Promise((resolve) => setTimeout(resolve, 20));
       await settled();
       id++;
       wake.push({ kind: "wake", id, ...(follow ? { follow: true as const } : {}) });
       await settled();
-      wake.push({ kind: "done", id, answer: done(text), textMs: 10 });
+      wake.push({ kind: "done", id, answer: done(text, typeof by === "boolean" ? undefined : by), textMs: 10 });
       await settled();
     },
     async mode(mode: ModeState["mode"]) {
@@ -495,4 +497,58 @@ test("from the phone, skipping asks first and then goes to the hub, like his oth
   assert.deepEqual(chat.phoned[0], ["ask", phoneWordQuestion("skip heading out today", "skip a routine that was due to start itself today")]);
   assert.deepEqual([skips(chat), chat.phoned.at(-1)], [1, ["reply", "Heading out won't start today. Say do run it to put it back."]]);
   await chat.end();
+});
+
+function driving() {
+  const words: string[] = [];
+  return { words, more: { drive: async (word: DriveWord) => (words.push(word.kind), { say: `Drive: ${word.kind}.` }) } };
+}
+
+test("drive mode's words are his code's in the room, and a routine Phil names can start it, but one that starts itself can only stop it", limit, async () => {
+  const steps: Routine = { ...heading, steps: ["drive mode", "stop drive mode"] };
+  const { words, more } = driving();
+  const chat = routineChat({ routine: steps, more });
+  await chat.say("Enter drive mode.");
+  await chat.say("Turn the camera off.");
+  assert.deepEqual([words.splice(0), chat.order.splice(0), chat.asked], [["on", "camera off"], ["Drive: on.", "Drive: camera off."], []]);
+  await chat.say("Heading out");
+  assert.deepEqual(words.splice(0), ["on", "off"]);
+  chat.later(talkedWithinMs + 1);
+  await chat.due();
+  assert.deepEqual([words, chat.order.includes(driveTimedSay)], [["off"], true]);
+  await chat.end();
+});
+
+test("with guests here drive mode isn't started and still stops", limit, async () => {
+  const { words, more } = driving();
+  const chat = routineChat({ more });
+  await chat.mode("guest");
+  await chat.say("Drive mode.");
+  assert.deepEqual([words, chat.order.at(-1)], [[], notInGuestSay]);
+  await chat.say("Stop drive mode.");
+  assert.deepEqual([words, chat.order.at(-1), chat.asked], [["off"], "Drive: off.", []]);
+  await chat.end();
+});
+
+test("a voice that isn't his can stop drive mode and never start it", limit, async () => {
+  const { words, more } = driving();
+  const chat = routineChat({ voices: true, more });
+  await chat.say("Drive mode.", { who: null, owner: false, score: 0.2 });
+  await chat.say("Drive mode.");
+  assert.deepEqual([words, chat.order.splice(0), chat.asked], [[], [driveNotYoursSay, driveNotYoursSay], []]);
+  await chat.say("Stop drive mode.", { who: null, owner: false, score: 0.2 });
+  await chat.say("Drive mode.", { who: "Phil", owner: true, score: 0.9 });
+  assert.deepEqual([words, chat.order], [["off", "on"], ["Drive: off.", "Drive: on."]]);
+  await chat.end();
+});
+
+test("from the phone, starting drive mode asks first, and stopping it or the camera happens at once", limit, async () => {
+  for (const [said, kind, asks] of [["enter drive mode", "on", true], ["stop drive mode", "off", false], ["turn the camera off", "camera off", false]] as const) {
+    const { words, more } = driving();
+    const chat = routineChat({ phone: said, more });
+    await chat.fromPhone();
+    assert.deepEqual([words, chat.phoned.some((one) => one[0] === "ask"), chat.phoned.at(-1), chat.asked], [[kind], asks, ["reply", `Drive: ${kind}.`], []], said);
+    if (asks) assert.deepEqual(chat.phoned[0], ["ask", phoneWordQuestion(said, "turn drive mode on and put it on the wall")]);
+    await chat.end();
+  }
 });
