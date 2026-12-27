@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Check } from "../checks.js";
 import { askHub } from "../api.js";
+import type { Design } from "../model.js";
 import { screws } from "../screws.js";
 import { pickTool } from "../store.js";
 import type { FgContext, FgPanel } from "./studio.js";
 
 export const checkAfterMs = 350;
+const none: readonly Check[] = [];
 type Seen = { checks: readonly Check[]; busy: boolean; pick: string | null; setPick: (id: string | null) => void };
 
 export function sendable(checks: readonly Check[]): { id: string; group: string; answer: string; say: string }[] {
@@ -13,25 +15,27 @@ export function sendable(checks: readonly Check[]): { id: string; group: string;
 }
 
 function useChecks(context: FgContext): Seen {
-  const [checks, setChecks] = useState<readonly Check[]>([]);
+  const [found, setFound] = useState<{ of: Design | null; opened: number; checks: readonly Check[] }>({ of: null, opened: -1, checks: none });
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const turn = useRef(0);
   const { design, forge, built } = context;
+  const { opened } = context.state;
+  const checks = found.opened === opened ? found.checks : none;
   useEffect(() => {
+    const mine = turn.current + 1;
+    turn.current = mine;
     if (design.parts.length === 0) {
-      setChecks([]);
+      setFound({ of: design, opened, checks: none });
       setBusy(false);
       return;
     }
-    const mine = turn.current + 1;
-    turn.current = mine;
     setBusy(true);
     const wait = window.setTimeout(async () => {
       const answer = await forge.check(design);
       if (turn.current !== mine) return;
       setBusy(false);
-      if (answer.kind === "checked") setChecks(answer.checks);
+      if (answer.kind === "checked") setFound({ of: design, opened, checks: answer.checks });
     }, checkAfterMs);
     return () => clearTimeout(wait);
   }, [design, forge, built === null]);
@@ -39,9 +43,9 @@ function useChecks(context: FgContext): Seen {
   const { id, rev } = context.state.doc;
   const unsaved = context.unsaved;
   useEffect(() => {
-    if (id === null || unsaved || busy || checks.length === 0 || context.readOnly) return;
+    if (id === null || unsaved || found.of !== design || checks.length === 0 || context.readOnly) return;
     void askHub("PUT", `/api/forge/designs/${id}/checks`, { rev, checks: sendable(all) });
-  }, [id, rev, unsaved, busy, checks, context.tried.map((one) => one.say).join("|")]);
+  }, [id, rev, unsaved, design, found, context.tried.map((one) => one.say).join("|")]);
   return { checks, busy, pick, setPick };
 }
 

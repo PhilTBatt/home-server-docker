@@ -1,4 +1,4 @@
-import { envOf, evalNum, type Design, type Joint, type Num, type RodLink } from "./model.js";
+import { envOf, evalNum, shifted, type Design, type Joint, type Num, type Op, type RodLink } from "./model.js";
 import { about, along, apply, identity, multiply, placed, translation, type Mat, type V3 } from "./pose.js";
 
 export type Values = Record<string, number>;
@@ -19,6 +19,26 @@ export function restOf(design: Design): Moves {
 export function limitsOf(design: Design, joint: Joint): { min: number; max: number } {
   const n = numbersOf(design);
   return { min: joint.min === null ? -Infinity : n(joint.min), max: joint.max === null ? Infinity : n(joint.max) };
+}
+
+export function workingWith(design: Design, id: string): string[] {
+  const partOf = (joint: string | null) => design.joints.find((one) => one.id === joint)?.part ?? null;
+  const ties = [...design.joints.map((joint) => [joint.part, joint.on]), ...design.links.map((link) => (link.kind === "rod" ? [link.from.part, link.to.part, link.rod] : [partOf(link.from), partOf(link.to), partOf(link.frame)]))];
+  const found = new Set([id]);
+  for (let before = 0; before < found.size; ) {
+    before = found.size;
+    for (const tie of ties) if (tie.some((one) => one !== null && found.has(one))) for (const one of tie) if (one !== null) found.add(one);
+  }
+  return design.parts.map((part) => part.id).filter((one) => found.has(one));
+}
+
+export function dragOps(design: Design, id: string, to: [Num, Num, Num]): Op[] {
+  const n = numbersOf(design);
+  const held = design.parts.find((part) => part.id === id);
+  if (held === undefined) return [];
+  const by = to.map((one, k) => n(one) - n(held.at[k] as Num));
+  const along = workingWith(design, id);
+  return design.parts.filter((part) => along.includes(part.id)).map((part) => ({ op: "move", id: part.id, at: part === held ? to : (part.at.map((one, k) => shifted(one, by[k] as number, n(one))) as [Num, Num, Num]) }));
 }
 
 export function between(from: V3, to: V3): Mat {

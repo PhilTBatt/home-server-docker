@@ -4,6 +4,7 @@ import { assemblyOps, jointOps, machines, meshOps, toothed, type MachineId } fro
 import type { Axis, Design } from "../model.js";
 import { posesOf, ratioWords, restOf, type Values } from "../motion.js";
 import type { Mat, V3 } from "../pose.js";
+import { takenBoxes } from "../roughly.js";
 import type { Tape } from "../running.js";
 import { applied, pickTool, refuse } from "../store.js";
 import { PlayIcon } from "./icons.js";
@@ -222,7 +223,7 @@ function MachinesBody(props: FgContext & { onClose: () => void }) {
     const machine = machines.find((one) => one.id === id);
     if (machine === undefined) return;
     const made = machine.make();
-    const boxes = Object.values(props.boxes);
+    const boxes = takenBoxes(design, props.boxes);
     const right = boxes.length === 0 ? 0 : Math.max(...boxes.map((box) => box.max[0] as number)) + 45;
     const ops = assemblyOps(design, made, [Math.round(right), 0, 0]);
     props.edit((before) => applied(before, ops, { label: `added a ${machine.name.toLowerCase()}`, say: made.say }));

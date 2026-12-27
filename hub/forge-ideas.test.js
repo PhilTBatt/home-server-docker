@@ -38,6 +38,29 @@ test("the two designs Claude is shown as examples are real: the strict reader ta
   gearsBuilt.free();
 });
 
+test("the turn Claude is told to give the second of two gears never jams them, whatever teeth they have and whichever way it lies", () => {
+  const said = /Put the second straight along \+x from the first and leave the first's turn at 0: then the second's turn about z is (.+?) degrees if its own number of teeth is even, and (\d+) if it's odd .+? In any other direction, d degrees round from \+x, it is (.+?)\. There is no gravity/.exec(format.forgeFormat);
+  assert.ok(said, "the guide says how to turn it");
+  const [, even, odd, anywhere] = said;
+  const run = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ d, /** @type {number} */ first, /** @type {number} */ second) => {
+    const apart = (1.5 * (a + b)) / 2;
+    const at = [apart * Math.cos((d * Math.PI) / 180), apart * Math.sin((d * Math.PI) / 180), 0];
+    const gear = (/** @type {string} */ id, /** @type {number} */ teeth, /** @type {number[]} */ where, /** @type {number} */ turn) => ({ ...part(id, { kind: "gear", teeth, module: 1.5, h: 4, bore: 2 }, where), turn: [0, 0, turn] });
+    const joint = (/** @type {string} */ id, /** @type {number[]} */ where) => ({ id: `${id}-turn`, part: id, on: null, kind: "turn", at: where, axis: "z", min: null, max: null, spring: "none", free: false });
+    const { design, problem } = model.readDesign({ ...model.emptyDesign(), parts: [gear("a", a, [0, 0, 0], first), gear("b", b, at, second)], joints: [joint("a", [0, 0, 0]), joint("b", at)], links: [{ kind: "ratio", from: "a-turn", to: "b-turn", ratio: -a / b, frame: null }], drive: [{ joint: "a-turn", by: "motor", from: 0, to: 45, rpm: 30 }] });
+    assert.equal(problem, undefined);
+    const built = engine.build(design);
+    const { stop } = running.runDesign(built, design);
+    built.free();
+    return stop?.say ?? "runs";
+  };
+  for (const [a, b] of [[16, 32], [16, 15], [15, 16], [15, 21], [9, 7]]) {
+    assert.equal(run(a, b, 0, 0, b % 2 === 0 ? /** @type {number} */ (model.evalNum(even.replace("teeth", "b"), { b })) : Number(odd)), "runs", `${a} and ${b} teeth`);
+    for (const [d, first] of [[0, 0], [90, 0], [137, 11], [-60, 4]]) assert.equal(run(a, b, d, first, model.evalNum(anywhere.replaceAll("teethA", "a").replaceAll("teethB", "b").replaceAll("turnA", "first"), { a, b, d, first })), "runs", `${a} and ${b} teeth, ${d} degrees round`);
+  }
+  assert.match(run(16, 15, 0, 0, 180 / 15), /in each other's way before it starts/, "half a tooth jams an odd gear");
+});
+
 test("what Claude is told about the format matches the reader: its op names, its colours and its limits", () => {
   assert.deepEqual(format.forgeOps, [...model.opNames]);
   assert.deepEqual(format.forgeColours, [...model.colours]);

@@ -40,7 +40,7 @@ export function TopBar(props: TopBarProps) {
   const short = shortStatus(props.status);
   return (
     <header class="fg-top">
-      <a class="fg-round fg-back" href="/#more" aria-label="Back to the hub" onClick={goBack}>
+      <a class="fg-round fg-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon />
       </a>
       <button type="button" class="fg-name" aria-label={`${props.name}: ${short}. Saved designs`} onClick={props.onName}>

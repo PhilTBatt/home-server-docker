@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
+import { londonDayOf } from "../rtt/clock.js";
 import { applyOps, readDesign, readName, readOps, readWords, type Design, type Op } from "./model.js";
 
 export const ideasWaitMs = 90_000;
@@ -57,10 +58,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function keysAre(value: Record<string, unknown>, keys: string): boolean {
   return Object.keys(value).sort().join(",") === keys;
-}
-
-function dayOf(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
 }
 
 export function forModel(design: Design): Design {
@@ -223,7 +220,7 @@ export function createIdeasDesk(options: { most?: number; file?: string; save?: 
         if (now === null || !now.nodes.some((node) => node.id === asking.from)) return { refused: "no such take" };
         if (now.nodes.length + takesEach > mostNodes) return { refused: "tree full" };
       }
-      if (day.date !== dayOf(at)) day = { date: dayOf(at), count: 0 };
+      if (day.date !== londonDayOf(at)) day = { date: londonDayOf(at), count: 0 };
       if (day.count >= most) return { refused: "day" };
       day.count += 1;
       failed = null;
@@ -325,7 +322,7 @@ export function createIdeasDesk(options: { most?: number; file?: string; save?: 
       const now = await loaded();
       return {
         jarvis: at - seen < jarvisSeenMs,
-        today: day.date === dayOf(at) ? day.count : 0,
+        today: day.date === londonDayOf(at) ? day.count : 0,
         most,
         work: work === null ? null : { id: work.id, kind: work.asking.kind, state: work.state === "waiting" ? "waiting" : "working" },
         done: done === null ? null : { id: done.id, ...done.result },

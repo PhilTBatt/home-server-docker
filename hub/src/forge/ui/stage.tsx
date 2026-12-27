@@ -3,6 +3,7 @@ import { alongLine, fit, onPlane, orbit, pan, pixelSize, project, rayAt, startCa
 import type { Drawn } from "../engine.js";
 import { handlesOf, pullOps, type Handle } from "../handles.js";
 import { bed, colourHex, envOf, evalNum, type Design, type Num, type Op } from "../model.js";
+import { dragOps, workingWith } from "../motion.js";
 import { pick, type Pickable } from "../pick.js";
 import { boxOf, placed, translation, multiply, type Mat, type V3 } from "../pose.js";
 import type { BuildReply } from "../protocol.js";
@@ -42,8 +43,8 @@ export const no3d = "This phone's browser can't draw 3D here, so the design can'
 type Mode =
   | { kind: "idle" }
   | { kind: "orbit"; part: string | null; hit: V3 | null; facing: V3 | null; x: number; y: number; moved: boolean }
-  | { kind: "move"; id: string; grab: V3; facing: V3; start: V3; box: Box3; moved: boolean; x: number; y: number; at: V3; guides: Guide[] }
-  | { kind: "lift"; id: string; from: number; start: V3; box: Box3; at: V3 }
+  | { kind: "move"; id: string; going: string[]; grab: V3; facing: V3; start: V3; box: Box3; moved: boolean; x: number; y: number; at: V3; guides: Guide[] }
+  | { kind: "lift"; id: string; going: string[]; from: number; start: V3; box: Box3; at: V3 }
   | { kind: "pull"; id: string; handle: Handle; from: number; done: number; design: Design }
   | { kind: "pinch"; span: number; midX: number; midY: number };
 
@@ -52,6 +53,19 @@ export function restPose(design: Design, id: string): Mat | null {
   if (part === undefined) return null;
   const env = envOf(design);
   return placed(part.at.map((one) => evalNum(one, env) ?? 0) as V3, part.turn.map((one) => evalNum(one, env) ?? 0) as V3);
+}
+
+function restsOf(design: Design, ids: readonly string[], by: V3): Record<string, Mat> {
+  return Object.fromEntries(ids.flatMap((id) => {
+    const rest = restPose(design, id);
+    return rest === null ? [] : [[id, multiply(translation(by), rest)]];
+  }));
+}
+
+export function dragged(design: Design, id: string, to: [Num, Num, Num]): { ops: Op[]; more: { label?: string; say?: string } } {
+  const ops = dragOps(design, id, to);
+  const name = design.parts.find((part) => part.id === id)?.name ?? id;
+  return { ops, more: ops.length < 2 ? {} : { label: `moved ${name} and what works with it`, say: `${ops.length === 2 ? "Both parts" : `All ${ops.length} parts`} moved together. To move just one, tap More under its name and type its place.` } };
 }
 
 export function boxesOf(design: Design, drawn: ReadonlyMap<string, Drawn>, poses?: Readonly<Record<string, Mat>> | null): Record<string, Box3> {
@@ -317,7 +331,7 @@ export function Stage(props: StageProps) {
       if (part !== undefined && box !== undefined) {
         if (grabbed.id === "lift") {
           const env = envOf(now.design);
-          mode.current = { kind: "lift", id: part.id, from: alongLine(ray, grabbed.at, [0, 0, 1]), start: part.at.map((one) => evalNum(one, env) ?? 0) as V3, box, at: part.at.map((one) => evalNum(one, env) ?? 0) as V3 };
+          mode.current = { kind: "lift", id: part.id, going: workingWith(now.design, part.id), from: alongLine(ray, grabbed.at, [0, 0, 1]), start: part.at.map((one) => evalNum(one, env) ?? 0) as V3, box, at: part.at.map((one) => evalNum(one, env) ?? 0) as V3 };
         } else {
           const dir: V3 = [0, 0, 0];
           dir[grabbed.axis] = grabbed.sign;
@@ -334,7 +348,7 @@ export function Stage(props: StageProps) {
       if (part !== undefined && box !== undefined) {
         const env = envOf(now.design);
         const start = part.at.map((one) => evalNum(one, env) ?? 0) as V3;
-        mode.current = { kind: "move", id: hit.id, grab: hit.point, facing: hit.normal, start, box, moved: false, x: at.x, y: at.y, at: start, guides: [] };
+        mode.current = { kind: "move", id: hit.id, going: workingWith(now.design, hit.id), grab: hit.point, facing: hit.normal, start, box, moved: false, x: at.x, y: at.y, at: start, guides: [] };
         return;
       }
     }
@@ -377,12 +391,11 @@ export function Stage(props: StageProps) {
       current.moved = true;
       const shift: V3 = [on[0] - current.grab[0], on[1] - current.grab[1], 0];
       const moving: Box3 = { min: [(current.box.min[0] as number) + shift[0], (current.box.min[1] as number) + shift[1], current.box.min[2] as number], max: [(current.box.max[0] as number) + shift[0], (current.box.max[1] as number) + shift[1], current.box.max[2] as number] };
-      const others = Object.entries(boxes()).filter(([id]) => id !== current.id).map(([, box]) => box);
+      const others = Object.entries(boxes()).filter(([id]) => !current.going.includes(id)).map(([, box]) => box);
       const snapped = snapMove(moving, others, Math.max(1, 7 * pixelSize(cam.current, current.grab, screen.current)), [0, 1]);
       current.at = [rounded(current.start[0] + shift[0] + snapped.shift[0]), rounded(current.start[1] + shift[1] + snapped.shift[1]), current.start[2]];
       current.guides = snapped.guides;
-      const rest = restPose(now.design, current.id);
-      if (rest !== null) preview.current = { [current.id]: multiply(translation([current.at[0] - current.start[0], current.at[1] - current.start[1], 0]), rest) };
+      preview.current = restsOf(now.design, current.going, [current.at[0] - current.start[0], current.at[1] - current.start[1], 0]);
       view.current?.setPoses(preview.current);
       view.current?.setGuides(snapped.guides, [(moving.min[0] as number) + snapped.shift[0] + ((moving.max[0] as number) - (moving.min[0] as number)) / 2, (moving.min[1] as number) + snapped.shift[1] + ((moving.max[1] as number) - (moving.min[1] as number)) / 2, moving.min[2] as number]);
       if (first) view.current?.setHandles([], null);
@@ -394,11 +407,10 @@ export function Stage(props: StageProps) {
       const along = alongLine(ray, [((current.box.min[0] as number) + (current.box.max[0] as number)) / 2, ((current.box.min[1] as number) + (current.box.max[1] as number)) / 2, current.box.max[2] as number], [0, 0, 1]);
       const dz = along - current.from;
       const moving: Box3 = { min: [current.box.min[0] as number, current.box.min[1] as number, (current.box.min[2] as number) + dz], max: [current.box.max[0] as number, current.box.max[1] as number, (current.box.max[2] as number) + dz] };
-      const others = Object.entries(boxes()).filter(([id]) => id !== current.id).map(([, box]) => box);
+      const others = Object.entries(boxes()).filter(([id]) => !current.going.includes(id)).map(([, box]) => box);
       const snapped = snapMove(moving, others, Math.max(1, 7 * pixelSize(cam.current, current.start, screen.current)), [2]);
       current.at = [current.start[0], current.start[1], rounded(current.start[2] + dz + snapped.shift[2])];
-      const rest = restPose(now.design, current.id);
-      if (rest !== null) preview.current = { [current.id]: multiply(translation([0, 0, current.at[2] - current.start[2]]), rest) };
+      preview.current = restsOf(now.design, current.going, [0, 0, current.at[2] - current.start[2]]);
       view.current?.setPoses(preview.current);
       view.current?.setGuides(snapped.guides, [((moving.min[0] as number) + (moving.max[0] as number)) / 2, ((moving.min[1] as number) + (moving.max[1] as number)) / 2, moving.min[2] as number]);
       now.onSay(`${rounded((current.box.min[2] as number) + (current.at[2] - current.start[2]))} mm off the bed${snapped.guides.length > 0 ? " · snapped" : ""}`);
@@ -439,6 +451,10 @@ export function Stage(props: StageProps) {
       return;
     }
     mode.current = { kind: "idle" };
+    const drop = (id: string, to: [Num, Num, Num]) => {
+      const made = dragged(now.design, id, to);
+      now.onOps(made.ops, made.more);
+    };
     if (current.kind === "orbit") {
       if (current.moved) return;
       if (current.part !== null) now.onTapPart(current.part, current.hit, current.facing);
@@ -452,7 +468,7 @@ export function Stage(props: StageProps) {
       }
       const part = now.design.parts.find((one) => one.id === current.id);
       endPreview();
-      if (part !== undefined && (current.at[0] !== current.start[0] || current.at[1] !== current.start[1])) now.onOps([{ op: "move", id: current.id, at: [typeof part.at[0] === "string" ? part.at[0] : current.at[0], typeof part.at[1] === "string" ? part.at[1] : current.at[1], part.at[2]] as [Num, Num, Num] }], {});
+      if (part !== undefined && (current.at[0] !== current.start[0] || current.at[1] !== current.start[1])) drop(current.id, [typeof part.at[0] === "string" ? part.at[0] : current.at[0], typeof part.at[1] === "string" ? part.at[1] : current.at[1], part.at[2]]);
       else now.onSay(null);
       showAll();
       return;
@@ -460,7 +476,7 @@ export function Stage(props: StageProps) {
     if (current.kind === "lift") {
       const part = now.design.parts.find((one) => one.id === current.id);
       endPreview();
-      if (part !== undefined && current.at[2] !== current.start[2] && typeof part.at[2] !== "string") now.onOps([{ op: "move", id: current.id, at: [part.at[0], part.at[1], current.at[2]] }], {});
+      if (part !== undefined && current.at[2] !== current.start[2] && typeof part.at[2] !== "string") drop(current.id, [part.at[0], part.at[1], current.at[2]]);
       else now.onSay(part !== undefined && typeof part.at[2] === "string" ? "Its height is worked out from sizes: change those instead." : null);
       showAll();
       return;

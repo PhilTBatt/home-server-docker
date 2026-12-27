@@ -179,6 +179,19 @@ test("a model of a real thing must say how sure it is and what's left out", asyn
   assert.deepEqual([done.kind, done.name, done.design.sure, done.design.note], ["thing", "Example lock", "guess", "Example: one pin where a real one has five."]);
 });
 
+test("the day's asks start again at midnight on Phil's clock, summer and winter", async () => {
+  for (const [last, next] of [["2026-07-10T22:59:00.000Z", "2026-07-10T23:01:00.000Z"], ["2026-12-10T23:59:00.000Z", "2026-12-11T00:01:00.000Z"]] as const) {
+    const { as, clock } = await build({ most: 1 });
+    const today = async () => (await as("login", "GET", "/forge/ideas")).json().today;
+    clock.at = Date.parse(last) - ideasWaitMs;
+    assert.equal((await as("login", "POST", "/forge/ideas/thing", { request: "Example lock" })).statusCode, 202);
+    clock.at = Date.parse(last);
+    assert.deepEqual([await today(), (await as("login", "POST", "/forge/ideas/thing", { request: "Example lock" })).statusCode], [1, 429], last);
+    clock.at = Date.parse(next);
+    assert.deepEqual([await today(), (await as("login", "POST", "/forge/ideas/thing", { request: "Example lock" })).statusCode], [0, 202], next);
+  }
+});
+
 test("the daily cap counts every ask, waiting work ends when Jarvis never comes or is too slow, and guest mode drops it unsent", async () => {
   const { as, clock, shut, desk } = await build({ most: 2 });
   const one = await as("login", "POST", "/forge/ideas/thing", { request: "Example lock" });

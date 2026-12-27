@@ -76,7 +76,7 @@ export function Inspector({ design, part, box, actions, onSize }: { design: Desi
       ) : null}
       <div class="fg-numrows">
         {rows.map((row) => (
-          <NumberRow key={row.key} name={row.key} label={row.label} value={row.value} env={env} onSet={(value) => actions.ops([{ op: "set", id: part.id, path: row.path, key: row.key, value }])} />
+          <NumberRow key={row.key} name={row.key} label={row.label} value={row.value} env={env} sums onSet={(value) => actions.ops([{ op: "set", id: part.id, path: row.path, key: row.key, value }])} />
         ))}
         {rows.length === 0 ? <p class="fg-muted">This is {part.shape.kind === "cut" ? "a shape with pieces cut away" : "several shapes in one"}: change it through Sizes in the ⋯ menu, or Undo to before it was put together.</p> : null}
       </div>
@@ -111,7 +111,7 @@ export function Inspector({ design, part, box, actions, onSize }: { design: Desi
         <>
           <div class="fg-numrows">
             {["Left to right", "Front to back", "Off the bed"].map((label, axis) => (
-              <NumberRow key={label} name={`at.${axis}`} label={label} value={part.at[axis] as Num} env={env} onSet={(value) => setAt(axis, value)} />
+              <NumberRow key={label} name={`at.${axis}`} label={label} value={part.at[axis] as Num} env={env} sums onSet={(value) => setAt(axis, value)} />
             ))}
           </div>
           <div class="fg-actions">

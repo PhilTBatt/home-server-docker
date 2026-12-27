@@ -807,6 +807,25 @@ function numbers(vec: Vec, env: Env): [number, number, number] | null {
   return read.some((one) => one === null) ? null : (read as [number, number, number]);
 }
 
+export function shifted(value: Num, by: number, worth: number): Num {
+  if (Math.abs(by) < 1e-9) return value;
+  if (typeof value === "number") return Number((value + by).toFixed(4));
+  const tail = /^(.*[a-z0-9_)])\s*([+-])\s*(\d+(?:\.\d+)?)$/.exec(value);
+  const extra = Number(((tail === null ? 0 : Number(`${tail[2] as string}${tail[3] as string}`)) + by).toFixed(4));
+  const sum = `${tail === null ? value : (tail[1] as string)}${extra === 0 ? "" : `${extra < 0 ? "-" : "+"}${Math.abs(extra)}`}`;
+  return sum.length > limits.expr ? Number((worth + by).toFixed(4)) : sum;
+}
+
+function carried(spot: Vec, was: Vec, is: Vec, env: Env): Vec {
+  return spot.map((one, k) => {
+    if (one === was[k]) return is[k];
+    const here = evalNum(one, env);
+    const before = evalNum(was[k] as Num, env);
+    const after = evalNum(is[k] as Num, env);
+    return here === null || before === null || after === null ? one : shifted(one, after - before, here);
+  }) as Vec;
+}
+
 function intoFrame(design: Design, into: Part, other: Part): Shape | Problem {
   const env = envOf(design);
   const a = numbers(into.at, env);
@@ -828,6 +847,7 @@ function applyOne(design: Design, op: Op): Step | Problem {
   if ("id" in op && op.op !== "unjoint" && part === undefined) return { problem: `There's no part called '${op.id}'.` };
   const swapPart = (next: Part): Design => ({ ...design, parts: design.parts.map((one) => (one.id === next.id ? next : one)) });
   const mine = part as Part;
+  const end = (one: RodLink["from"], at: Vec): RodLink["from"] => (one.part === mine.id ? { ...one, at: carried(one.at, mine.at, at, env) } : one);
   switch (op.op) {
     case "size": {
       const old = design.sizes.find((one) => one.name === op.name);
@@ -851,7 +871,7 @@ function applyOne(design: Design, op: Op): Step | Problem {
       return { design: { ...design, parts: design.parts.filter((one) => one.id !== op.id), joints, links, drive: design.drive.filter((phase) => !gone.has(phase.joint)) }, made: [], words: [`Took away ${mine.name}${gone.size > 0 ? " and its joints" : ""}.`] };
     }
     case "move":
-      return { design: swapPart({ ...mine, at: op.at }), made: [], words: [`Moved ${mine.name} to ${op.at.map((one) => said(one, env)).join(", ")}.`] };
+      return { design: { ...swapPart({ ...mine, at: op.at }), joints: design.joints.map((joint) => (joint.part === mine.id ? { ...joint, at: carried(joint.at, mine.at, op.at, env) } : joint)), links: design.links.map((link) => (link.kind === "rod" ? { ...link, from: end(link.from, op.at), to: end(link.to, op.at) } : link)) }, made: [], words: [`Moved ${mine.name} to ${op.at.map((one) => said(one, env)).join(", ")}.`] };
     case "turn":
       return { design: swapPart({ ...mine, turn: op.turn }), made: [], words: [`Turned ${mine.name} to ${op.turn.map((one) => said(one, env)).join(", ")} degrees.`] };
     case "shape":

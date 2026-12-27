@@ -17,9 +17,12 @@ export type Solid3 = {
   surfaceArea(): number;
   boundingBox(): { min: V3; max: V3 };
   calculateNormals(minSharpAngle?: number): Solid3;
-  getMesh(): { numProp: number; vertProperties: Float32Array; triVerts: Uint32Array };
+  getMesh(): { numProp: number; vertProperties: Float32Array; triVerts: Uint32Array; runIndex: Uint32Array; runOriginalID: Uint32Array };
   minGap(other: Solid3, searchLength: number): number;
   windingNumber(points: number[][]): number[];
+  rayCast(origin: number[], endpoint: number[]): { distance: number; crossing: number }[];
+  asOriginal(): Solid3;
+  originalID(): number;
   slice(height?: number): Flat;
   project(): Flat;
   trimByPlane(normal: number[], offset?: number): Solid3;

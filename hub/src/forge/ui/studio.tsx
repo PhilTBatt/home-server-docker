@@ -39,6 +39,7 @@ export const panels: FgPanel[] = [breakPanel, checksPanel, shelfPanel, machinesP
 
 const keepKey = "fg-unsaved";
 const lookEveryMs = 5000;
+export const missedWords = { gone: "The design you asked for isn't there any more.", unsaved: "The design you asked for has to wait until this one's saved.", failed: "The design you asked for couldn't be opened just now." } as const;
 
 function kept(): StudioState | null {
   const read = readKept(keepKey, fromKept);
@@ -163,7 +164,8 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         return;
       }
       setListing(list.value.designs);
-      if (wantedId !== null && wantedId !== now.current.doc.id && list.value.designs.some((one) => one.id === wantedId)) {
+      let missed: string | null = wantedId === null || list.value.designs.some((one) => one.id === wantedId) || (now.current.doc.id === wantedId && isDirty(now.current)) ? null : missedWords.gone;
+      if (wantedId !== null && wantedId !== now.current.doc.id && missed === null) {
         if (isDirty(now.current)) await saveNow();
         const got = isDirty(now.current) ? null : await hub.get(wantedId);
         if (!live) return;
@@ -174,6 +176,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
           setLoaded(true);
           return;
         }
+        missed = got === null ? missedWords.unsaved : got.why === "gone" ? missedWords.gone : missedWords.failed;
       }
       const here = now.current;
       if (!isDirty(here)) {
@@ -190,6 +193,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
           setState((state) => openDesign(state, { id: null, name: newName(list.value.designs.map((one) => one.name)), rev: 0 }, emptyDesign()));
         } else setState((state) => renamed(state, freeName(state.doc.name, list.value.designs.map((one) => one.name))));
       }
+      if (missed !== null) setState((state) => ({ ...state, say: `${missed} ${state.design.parts.length === 0 ? "Here's an empty one." : `This is '${state.doc.name}'.`}` }));
       setLoaded(true);
     })();
     return () => {
@@ -418,7 +422,9 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
 
   const onAdd = (id: MakerId) => {
     const made = newPartOps(now.current.design, id, boxes);
-    setState((before) => applied(before, made.ops, { selected: made.id }));
+    const after = applied(now.current, made.ops, { selected: made.id });
+    now.current = after;
+    setState(after);
   };
 
   useEffect(() => {
@@ -562,7 +568,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
             <p class="fg-line fg-line-bad" role="alert">
               <span>{line}</span>
               {loggedOut ? (
-                <a class="fg-pill" href="/#more">
+                <a class="fg-pill" href="/#forge">
                   Log in
                 </a>
               ) : null}

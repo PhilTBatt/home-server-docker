@@ -1,19 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { evalNum, limits, type Env, type Num } from "../model.js";
 
-export type NumberRowProps = { label: string; value: Num; env: Env; unit?: string; least?: number; onSet: (value: Num) => void; name?: string };
+export type NumberRowProps = { label: string; value: Num; env: Env; unit?: string; least?: number; onSet: (value: Num) => void; name?: string; sums?: boolean };
 
 export function readTyped(text: string, env: Env): { value: Num } | { problem: string } {
-  const typed = text.trim().replace(",", ".");
+  const typed = text.trim();
   if (typed === "") return { problem: "Type a number." };
-  if (/^-?\d*\.?\d+$/.test(typed)) {
-    const number = Number(typed);
+  const plain = typed.replace(",", ".");
+  if (/^-?\d*\.?\d+$/.test(plain)) {
+    const number = Number(plain);
     return Number.isFinite(number) && Math.abs(number) <= limits.span ? { value: number } : { problem: `That's past ${limits.span} mm.` };
   }
   if (typed.length > limits.expr) return { problem: `A sum can be up to ${limits.expr} characters.` };
-  const worked = evalNum(typed, env);
-  if (worked === null) return { problem: "That isn't a number or a sum of your sizes." };
-  return { value: typed };
+  const sum = /\b(min|max)\b/.test(typed) ? typed : typed.replace(/(\d),(\d)/g, "$1.$2");
+  if (evalNum(sum, env) === null) return { problem: "That isn't a number or a sum of your sizes." };
+  return { value: sum };
 }
 
 export function shown(value: Num, env: Env): string {
@@ -22,16 +23,25 @@ export function shown(value: Num, env: Env): string {
   return worked === null ? value : `${Number(worked.toFixed(2))}`;
 }
 
-export function NumberRow({ label, value, env, unit = "mm", onSet, name }: NumberRowProps) {
+export function NumberRow({ label, value, env, unit = "mm", onSet, name, sums = false }: NumberRowProps) {
   const [text, setText] = useState<string | null>(null);
+  const [letters, setLetters] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const swapping = useRef(false);
   useLayoutEffect(() => {
     if (text !== null) {
       field.current?.focus({ preventScroll: true });
       field.current?.select();
     }
   }, [text !== null]);
+  useLayoutEffect(() => {
+    if (!letters) return;
+    swapping.current = true;
+    field.current?.blur();
+    swapping.current = false;
+    field.current?.focus({ preventScroll: true });
+  }, [letters]);
   const save = () => {
     if (text === null) return;
     const read = readTyped(text, env);
@@ -40,6 +50,7 @@ export function NumberRow({ label, value, env, unit = "mm", onSet, name }: Numbe
       return;
     }
     setText(null);
+    setLetters(false);
     setProblem(null);
     if (read.value !== value) onSet(read.value);
   };
@@ -67,7 +78,12 @@ export function NumberRow({ label, value, env, unit = "mm", onSet, name }: Numbe
       <label class="fg-numrow-label" for={`fg-num-${name ?? label}`}>
         {label}
       </label>
-      <input ref={field} id={`fg-num-${name ?? label}`} class="fg-number fg-numrow-field" inputMode={sum ? "text" : "decimal"} enterKeyHint="done" autoComplete="off" spellcheck={false} aria-invalid={problem !== null} value={text} onInput={(event) => setText((event.target as HTMLInputElement).value)} onBlur={save} />
+      <input ref={field} id={`fg-num-${name ?? label}`} class="fg-number fg-numrow-field" inputMode={sum || letters ? "text" : "decimal"} enterKeyHint="done" autoComplete="off" autoCapitalize="none" spellcheck={false} aria-invalid={problem !== null} value={text} onInput={(event) => setText((event.target as HTMLInputElement).value)} onBlur={() => (swapping.current ? undefined : save())} />
+      {sums && !sum && !letters ? (
+        <button type="button" class="fg-pill fg-numrow-letters" aria-label="Type letters, for a sum like wall*2" onMouseDown={(event) => event.preventDefault()} onClick={() => setLetters(true)}>
+          abc
+        </button>
+      ) : null}
       <button type="submit" class="fg-pill fg-main fg-numrow-set">
         Set
       </button>

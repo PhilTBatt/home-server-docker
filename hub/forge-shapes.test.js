@@ -12,6 +12,9 @@ const picking = await bundled("./src/forge/pick.ts");
 const pose = await bundled("./src/forge/pose.ts");
 const sketch = await bundled("./src/forge/ui/sketch-sheet.tsx");
 const rows = await bundled("./src/forge/ui/number-row.tsx");
+const roughly = await bundled("./src/forge/roughly.ts");
+const machineSet = await bundled("./src/forge/machines.ts");
+const shelf = await bundled("./src/forge/shelf.ts");
 const { createEngine } = await bundled("./src/forge/engine.ts");
 const engine = createEngine(await manifold());
 
@@ -47,6 +50,34 @@ test("every shape in the tray makes a design that reads, and lands beside what's
   assert.deepEqual([second.id, second.ops[0].part.at], ["box-2", [28, 0, 0]]);
   const third = makers.newPartOps(after(model.emptyDesign(), first.ops), "cylinder", { box: boxOf([-10, -10, 0], [10, 10, 20]), "box-2": boxOf([18, -10, 0], [38, 10, 20]) });
   assert.deepEqual(third.ops[0].part.at, [-28, 0, 0]);
+});
+
+test("where everything sits is known without the engine, so a shape added while it's busy still gets a place of its own", () => {
+  const all = [...machineSet.machines.map((/** @type {any} */ one) => machineSet.assemblyDesign(model.emptyDesign(), one.make())), ...shelf.things.map((/** @type {any} */ one) => one.make())];
+  all.push({ ...model.emptyDesign(), sizes: [{ name: "wide", value: 30 }], parts: [...makers.makers.map((/** @type {any} */ one) => part(one.id, one.shape)), { ...part("turned", { kind: "box", size: ["wide", 10, 4], at: [5, 0, 2], turn: [0, 0, 90] }, [40, "wide/2", 3]), turn: [0, 90, 0] }, part("row", { kind: "repeat", count: 5, step: [12, 0, -1], of: { kind: "cylinder", r: 4, h: 9 } }), part("ring", { kind: "ring", count: 6, around: "z", of: { kind: "box", size: [4, 4, 4], at: [20, 0, 0] } }), part("fan", { kind: "ring", count: 3, around: "x", sweep: 90, of: { kind: "box", size: [4, 4, 4], at: [0, 20, 0] } }), part("inner", { kind: "gear", teeth: 30, module: 1, h: 4, bore: 0, inside: true })] });
+  let checked = 0;
+  for (const design of all) {
+    const built = engine.build(design);
+    const rough = roughly.roughBoxes(design);
+    built.parts.forEach((/** @type {any} */ made, /** @type {number} */ at) => {
+      const turned = model.evalNum(design.parts[at].turn[2], model.envOf(design)) % 90 !== 0 || /ring|fan|turned/.test(made.id);
+      for (let k = 0; k < 3; k += 1) {
+        assert.ok(rough[at].min[k] <= made.min[k] + 0.01 && rough[at].max[k] >= made.max[k] - 0.01, `${made.id} is inside its rough box: ${JSON.stringify(rough[at])} and ${made.min} to ${made.max}`);
+        if (!turned && !JSON.stringify(design.parts[at].shape).includes('"turn"')) assert.ok(rough[at].max[k] - rough[at].min[k] < made.max[k] - made.min[k] + 1, `${made.id} is no bigger than it has to be`);
+      }
+      checked += 1;
+    });
+    built.free();
+  }
+  assert.ok(checked > 40);
+  let design = after(model.emptyDesign(), makers.newPartOps(model.emptyDesign(), "gear", {}).ops);
+  for (const id of ["gear", "text", "cam", "extrude", "gear"]) design = after(design, makers.newPartOps(design, id, {}).ops);
+  const built = engine.build(design);
+  for (const a of built.parts) for (const b of built.parts) if (a !== b) assert.ok(a.min[0] > b.max[0] || a.max[0] < b.min[0], `${a.id} is clear of ${b.id}`);
+  built.free();
+  const moved = after(design, [{ op: "move", id: "gear", at: [100, 0, 0] }]);
+  const stale = { gear: boxOf([-17, -17, 0], [17, 17, 6]) };
+  assert.notDeepEqual(makers.newPartOps({ ...moved, parts: [moved.parts[0]] }, "box", stale).ops[0].part.at, [0, 0, 0], "a place that's only just been left isn't used until the engine has caught up");
 });
 
 test("Hollow names the sizes and leaves walls of the thickness asked for, and the lid it makes drops in with the gap all round", () => {
@@ -92,6 +123,9 @@ test("pulling a face changes the one size behind it, keeps the opposite face sti
   assert.deepEqual(handles.pullOps(design, box, "x+", -100).ops[0].value, 0.5, "never smaller than half a millimetre");
   assert.match(handles.pullOps(design, sum, "x+", 5).problem, /worked out from 'tall\*2'/);
   assert.deepEqual(handles.pullOps(design, cut, "x+", 5).ops[0], { op: "set", id: "cut", path: [0], key: "size.0", value: 45 }, "a cut shape is pulled by what it was cut from");
+  const door = { ...design, parts: [part("post", { kind: "cylinder", r: 4, h: 40 }, [-18, 0, 0]), part("door", { kind: "box", size: [30, 4, 40] })], joints: [{ id: "hinge", part: "door", on: "post", kind: "turn", at: [-18, 0, 0], axis: "z", min: 0, max: 90, spring: "none", free: false }] };
+  const pulled = after(door, handles.pullOps(door, door.parts[1], "x+", 10).ops);
+  assert.deepEqual([pulled.parts[1].at, pulled.joints[0].at], [[5, 0, 0], [-18, 0, 0]], "a door made wider still turns about the post it hangs on");
   const grips = handles.handlesOf(design, box, boxOf([-20, -15, 0], [20, 15, 20]));
   assert.deepEqual(grips.map((/** @type {any} */ one) => one.id), ["lift", "x+", "x-", "y+", "y-", "z+"]);
   assert.deepEqual(grips[1].at, [20, 0, 10]);
@@ -154,6 +188,8 @@ test("a typed size is a number or a sum of sizes and nothing else, and an outlin
   const env = { wall: 2 };
   assert.deepEqual(rows.readTyped(" 12,5 ", env), { value: 12.5 });
   assert.deepEqual(rows.readTyped("wall*2", env), { value: "wall*2" });
+  for (const [typed, value] of [["min(4, 6)", "min(4, 6)"], ["max(wall*3,2)", "max(wall*3,2)"], ["wall*2,5", "wall*2.5"], ["1,5*(wall+0,25)", "1.5*(wall+0.25)"]]) assert.deepEqual(rows.readTyped(typed, env), { value }, typed);
+  for (const typed of ["min(1,2,3)", "min(1,5, 2)", "1,2,3"]) assert.match(rows.readTyped(typed, env).problem, /isn't a number or a sum/, `${typed} could mean two things`);
   assert.match(rows.readTyped("thick*2", env).problem, /isn't a number or a sum of your sizes/);
   assert.match(rows.readTyped("alert(1)", env).problem, /isn't a number/);
   assert.match(rows.readTyped("", env).problem, /Type a number/);

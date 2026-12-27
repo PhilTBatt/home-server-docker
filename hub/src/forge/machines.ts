@@ -187,6 +187,14 @@ function mod(value: number, by: number): number {
   return ((value % by) + by) % by;
 }
 
+function ratioOps(design: Design, from: string, to: string, ratio: number): Op[] {
+  const at = design.links.findIndex((link) => link.kind === "ratio" && ((link.from === from && link.to === to) || (link.from === to && link.to === from)));
+  const old = design.links[at];
+  if (old === undefined || old.kind !== "ratio") return [{ op: "link", link: { kind: "ratio", from, to, ratio: Number(ratio.toFixed(6)), frame: null } }];
+  const link = { ...old, ratio: Number((old.from === from ? ratio : 1 / ratio).toFixed(6)) };
+  return evalNum(old.ratio, envOf(design)) === link.ratio ? [] : [{ op: "unlink", at }, { op: "link", link }];
+}
+
 export function meshOps(design: Design, moverId: string, otherId: string): { ops: Op[]; say: string } | { problem: string } {
   const env = envOf(design);
   const n = (value: Num) => evalNum(value, env) ?? 0;
@@ -236,8 +244,7 @@ export function meshOps(design: Design, moverId: string, otherId: string): { ops
       ops.push({ op: "joint", joint: jointA });
     } else ops.push({ op: "joint", joint: { ...jointA, at } });
     if (jointB.kind !== "turn" || jointB.axis !== "z" || jointA.axis !== "z") return { problem: "One of them already moves another way: take that joint away first, then mesh them." };
-    const linkedAlready = design.links.some((link) => link.kind === "ratio" && ((link.from === jointA?.id && link.to === jointB?.id) || (link.from === jointB?.id && link.to === jointA?.id)));
-    if (!linkedAlready) ops.push({ op: "link", link: { kind: "ratio", from: jointB.id, to: jointA.id, ratio: Number((-zB / zA).toFixed(6)), frame: null } });
+    ops.push(...ratioOps(design, jointB.id, jointA.id, -zB / zA));
     if (design.drive.length === 0) ops.push({ op: "drive", drive: [{ joint: jointB.id, by: "motor", from: 0, to: 720, rpm: 30 }], back: false });
     const times = zB / zA;
     return { ops, say: `Meshed: ${apart} mm between centres. For each turn of ${other.name}, ${mover.name} turns ${times === 1 ? "once" : times === 2 ? "twice" : `${Number(times.toFixed(2))} times`} the other way. Press Run.` };
@@ -271,7 +278,7 @@ export function meshOps(design: Design, moverId: string, otherId: string): { ops
   } else ops.push({ op: "joint", joint: { ...jointA, at } });
   if (jointB.kind !== "slide") return { problem: `${other.name} already moves another way: take that joint away first.` };
   const sign = quarter === 0 || quarter === 1 ? 1 : -1;
-  if (!design.links.some((link) => link.kind === "ratio" && link.from === jointA?.id && link.to === jointB?.id)) ops.push({ op: "link", link: { kind: "ratio", from: jointA.id, to: jointB.id, ratio: Number(((sign * Math.PI * mA * zA) / 360).toFixed(6)), frame: null } });
+  ops.push(...ratioOps(design, jointA.id, jointB.id, (sign * Math.PI * mA * zA) / 360));
   if (design.drive.length === 0) ops.push({ op: "drive", drive: [{ joint: jointA.id, by: "hand", from: -90, to: 90, rpm: 20 }], back: true });
   return { ops, say: `Meshed: each turn of ${mover.name} slides ${other.name} ${Number((Math.PI * mA * zA).toFixed(1))} mm. Press Run.` };
 }

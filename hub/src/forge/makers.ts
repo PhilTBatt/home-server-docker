@@ -1,5 +1,6 @@
 import { colours, envOf, evalNum, freeId, freeName, type Colour, type Design, type Num, type Op, type Part, type Shape } from "./model.js";
 import type { V3 } from "./pose.js";
+import { takenBoxes } from "./roughly.js";
 import { freeSpot, type Box3 } from "./snap.js";
 
 export type MakerId = "box" | "cylinder" | "sphere" | "cone" | "wedge" | "extrude" | "text" | "gear" | "rack" | "ratchet" | "cam";
@@ -38,7 +39,7 @@ export function nextColour(design: Design): Colour {
 export function newPartOps(design: Design, makerId: MakerId, boxes: Readonly<Record<string, Box3>>): { ops: Op[]; id: string } {
   const maker = makers.find((one) => one.id === makerId) ?? (makers[0] as Maker);
   const id = freeId(design, maker.id === "sphere" ? "ball" : maker.id === "extrude" ? "outline" : maker.id === "text" ? "letters" : maker.id);
-  const at: V3 = freeSpot(maker.size, Object.values(boxes));
+  const at: V3 = freeSpot(maker.size, takenBoxes(design, boxes));
   if (maker.id === "extrude") {
     at[0] -= 15;
     at[1] -= 22;

@@ -45,6 +45,7 @@ export function planetary(): Design {
         p("carrier", "Carrier", "green", [0, 0, "9+2*gap"], carrier, "The output: its three pins sit in the planets, so it turns as they walk round. One turn for every four of the sun."),
       ],
       joints: [
+        j("ring-held", "ring", "base", "fixed", [0, 0, 3], "z"),
         j("sun-turn", "sun", "base", "turn", [0, 0, 0], "z"),
         j("carrier-turn", "carrier", "base", "turn", [0, 0, 0], "z"),
         ...angles.map((angle, at) => j(`planet-${names[at]}-turn`, `planet-${names[at]}`, "carrier", "turn", [...spot(angle), 0] as V3, "z")),

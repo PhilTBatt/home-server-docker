@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyOps, designProblem, emptyDesign, envOf, evalNum, limits, namesIn, opNames, readDesign, readOp, solidKinds, type Design, type Part, type Shape } from "./model.js";
+import { applyOps, designProblem, emptyDesign, envOf, evalNum, limits, namesIn, opNames, readDesign, readOp, shifted, solidKinds, type Design, type Part, type RodLink, type Shape, type Vec } from "./model.js";
 
 function part(id: string, shape: Shape, at: Part["at"] = [0, 0, 0]): Part {
   return { id, name: `Example ${id}`, colour: "grey", at, turn: [0, 0, 0], shape, does: "" };
@@ -63,6 +63,26 @@ test("joints, links and drive steps must name things that are there, and joints 
   assert.match(designProblem({ ...base, joints: [...base.joints, { ...base.joints[0]!, id: "two" }] }) ?? "", /has two joints moving it/);
   assert.match(designProblem({ ...base, drive: [{ joint: "gone", by: "hand", from: 0, to: 1, rpm: 1 }] }) ?? "", /names a joint that isn't there/);
   assert.match(designProblem({ ...base, links: [{ kind: "ratio", from: "spin", to: "spin", ratio: 2, frame: null }] }) ?? "", /joins a joint to itself/);
+});
+
+test("moving a part takes the point it turns about and its rod's ends with it, sums and all, and leaves every other part's where it was", () => {
+  const parts = ["base", "arm", "slide"].map((id, at) => part(id, { kind: "box", size: [10, 10, 10] }, [at * 20, 0, 0]));
+  const joint = (id: string, part: string, kind: "turn" | "slide", at: Vec) => ({ id, part, on: "base", kind, at, axis: "z" as const, min: null, max: null, spring: "none" as const, free: false });
+  const start: Design = { ...emptyDesign(), sizes: [{ name: "arm", value: 30 }], parts, joints: [joint("arm-turn", "arm", "turn", [20, "arm/2", "gap-2"]), joint("slide-slide", "slide", "slide", [40, 0, 0])], links: [{ kind: "rod", from: { part: "arm", at: [22, 1, 5] }, to: { part: "slide", at: [40, 0, 5] }, solve: "slide-slide", rod: null }] };
+  const moved = (at: Vec, from = start): Design => {
+    const done = applyOps(from, [{ op: "move", id: "arm", at }]);
+    assert.ok(!("problem" in done), "problem" in done ? done.problem : "");
+    return done.design;
+  };
+  const spots = (design: Design) => [design.joints[0]?.at, (design.links[0] as RodLink).from.at];
+  const once = moved([25, -3.5, 2]);
+  assert.deepEqual(spots(once), [[25, "arm/2-3.5", "gap"], [27, -2.5, 7]]);
+  assert.deepEqual([once.joints[1], (once.links[0] as RodLink).to, once.parts[0], once.parts[2]], [start.joints[1], (start.links[0] as RodLink).to, start.parts[0], start.parts[2]]);
+  assert.deepEqual(spots(moved([25, 3.5, 2], once)), [[25, "arm/2+3.5", "gap"], [27, 4.5, 7]], "one number is kept on the end of a sum, however often it's moved");
+  assert.deepEqual(spots(moved([20, 0, 0], once)), spots(start));
+  assert.deepEqual(spots(moved(["arm*2", 0, 0]))[0], ["arm*2", "arm/2", "gap-2"], "a part that turns about its own middle still does when its place becomes a sum");
+  const long = `${"arm-arm+".repeat(7)}arm`;
+  assert.deepEqual([shifted(long, 1.25, 30), shifted("arm*-3", 1, 0), shifted("2-.5", 1, 0), shifted("(arm-3)", 2, 0), shifted(3, 0.1 + 0.2, 3)], [31.25, "arm*-3+1", "2-.5+1", "(arm-3)+2", 3.3]);
 });
 
 test("changes go through one checked door: each is read strictly, applied in order, and all or none", () => {

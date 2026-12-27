@@ -45,12 +45,28 @@ test("a plain box on the bed passes every check, each in a plain sentence, with 
 });
 
 test("too big for the bed, off its edge and below it are each a problem with the place", () => {
-  assert.match(one(check([part("long", { kind: "box", size: [300, 20, 10] })]), "bed").say, /^It's 300 by 20 by 10 mm, and the bed takes 256 by 256 by 256: it won't fit in one print/);
+  assert.equal(one(check([part("long", { kind: "box", size: [400, 20, 10] })]), "bed").say, "It's 400 by 20 by 10 mm, and the bed takes 256 by 256 by 256: it won't fit in one print, whichever side it sits on and however it's turned.");
   const off = one(check([part("box", { kind: "box", size: [40, 30, 20] }, [120, 0, 0])]), "bed");
   assert.deepEqual([off.answer, off.parts, off.at.max[0]], ["problem", ["box"], 140]);
   assert.match(off.say, /^Example box sticks out past the edge of the bed\. It all fits if it's moved back on/);
   const under = one(check([part("box", { kind: "box", size: [40, 30, 20] }, [0, 0, -3])]), "under-box");
   assert.equal(under.say, "Example box goes 3 mm below the bed: lift it so its underside is at 0.");
+});
+
+test("something too big as it lies isn't said to never fit when turning it, standing it on another side or moving its parts closer does it", () => {
+  const bed = (/** @type {any[]} */ ...parts) => one(check(parts), "bed").say;
+  const box = (/** @type {string} */ id, /** @type {number[]} */ size, /** @type {number[]} */ at = [0, 0, 0]) => part(id, { kind: "box", size }, at);
+  assert.equal(bed(box("rail", [300, 20, 10])), "It's 300 by 20 by 10 mm as it is, and the bed takes 256 by 256 by 256. It does fit corner to corner, turned about 45 degrees on the bed: turn it before you print it.");
+  assert.equal(bed(box("pole", [20, 20, 300])), "It's 20 by 20 by 300 mm as it is, and the bed takes 256 by 256 by 256. It does fit on another of its sides, turned about 45 degrees on the bed: turn it before you print it.");
+  assert.equal(bed(box("board", [300, 240, 10])), "It's 300 by 240 by 10 mm as it is, and the bed takes 256 by 256 by 256. It does fit on another of its sides, turned about 45 degrees on the bed: turn it before you print it.");
+  assert.equal(bed(box("a", [100, 20, 10], [-90, 0, 0]), box("b", [100, 20, 10], [90, 0, 0])), "Laid out like this it's 280 by 20 by 10 mm, and the bed takes 256 by 256 by 256. Each part fits by itself: move them closer together, or print them in more than one go.");
+  assert.equal(bed(box("a", [100, 20, 10]), box("rail", [300, 20, 10], [0, 60, 0])).split(" as it is")[0], "Example rail is 300 by 20 by 10 mm");
+  assert.match(bed(box("a", [300, 300, 300]), box("rail", [300, 20, 10], [0, 200, 0]), box("b", [257, 257, 257], [300, 0, 0])), /^Example a is 300 by 300 by 300 mm, .*however it's turned\. Nor will Example b\.$/);
+  assert.equal(one(check([box("plate", [256, 256, 256])]), "bed").answer, "fine");
+  const rail = (/** @type {number} */ long) => checking.turnToFit([[0, 0], [long, 0], [long, 20], [0, 20]]);
+  assert.deepEqual([rail(256), rail(342), rail(343)], [0, 45, null], "342 mm is as long as a 20 mm rail can be corner to corner");
+  const leaning = [[0, 0], [340, 0], [340, 20], [0, 20]].map(([x, y]) => [x * Math.cos(0.35) - y * Math.sin(0.35), x * Math.sin(0.35) + y * Math.cos(0.35)]);
+  assert.equal(Math.round(checking.turnToFit(leaning)), 25, "one that lies 20 degrees round already needs 25 more, not 45");
 });
 
 test("a ball has no flat face to sit on, and a part in mid air floats, but a part resting on another doesn't", () => {
@@ -74,6 +90,29 @@ test("an overhang past 45 degrees is a problem when it's big and a can't-tell wh
   const slope = check([part("slope", { kind: "extrude", h: 20, outline: [[0, 0], [10, 0], [30, 20], [20, 20]], turn: [90, 0, 0] })]);
   assert.equal(one(slope, "overhang").answer, "fine");
   assert.equal(one(check([part("cone", { kind: "cone", r: 10, top: 0, h: 15 })]), "overhang").answer, "fine");
+});
+
+test("a thing that flares out straight from the bed is said to hang out, by as much of it as is past the first few layers", () => {
+  const cup = (/** @type {number} */ top) => check([part("cup", { kind: "cone", r: 8, top, h: 12 })]);
+  assert.equal(one(cup(19), "overhang").answer, "fine", "under 45 degrees all the way");
+  const flared = one(cup(30), "overhang-cup");
+  assert.deepEqual([flared.answer, flared.at.min[2].toFixed(1), one(cup(30), "overhang")], ["problem", "0.8", undefined]);
+  assert.match(flared.say, /^Example cup has 29(\.\d)? cm² hanging out past 45 degrees/);
+  const [whole] = checking.overhangsOf({ numProp: 3, vertProperties: new Float32Array([0, 0, 5, 0, 10, 5, 10, 0, 5]), triVerts: new Uint32Array([0, 1, 2]), runIndex: new Uint32Array([0, 3]), runOriginalID: new Uint32Array([0]) });
+  assert.equal(whole.area, 50);
+  const slope = (/** @type {number} */ from) => checking.overhangsOf({ numProp: 3, vertProperties: new Float32Array([0, 0, 0, 0, 10, 0, 20, 0, 10]), triVerts: new Uint32Array([0, 1, 2]), runIndex: new Uint32Array([0, 3]), runOriginalID: new Uint32Array([0]) }, null, from);
+  assert.deepEqual([slope(0)[0].area.toFixed(3), slope(5)[0].area.toFixed(3), slope(10)], [(100 * Math.hypot(1, 0.5)).toFixed(3), (25 * Math.hypot(1, 0.5)).toFixed(3), []]);
+});
+
+test("a plate across posts hangs out everywhere a post isn't, wherever the posts are, and one held all over needs nothing", () => {
+  const on = (/** @type {number[][]} */ ...posts) => check([...posts.map((at, k) => part(`post-${k}`, { kind: "box", size: [6, 6, 20] }, [...at, 0])), part("plate", { kind: "box", size: [90, 90, 4] }, [0, 0, 20])]);
+  for (const posts of [[[15, 15], [-15, -15]], [[-15, 15], [15, -15]], [[40, 0], [-40, 0]]]) {
+    const hang = one(on(...posts), "overhang-plate");
+    assert.match(hang?.say ?? "", /^Example plate has 80\.3 cm² hanging out past 45 degrees/, JSON.stringify(posts));
+  }
+  const held = (/** @type {number} */ wide) => check([part("block", { kind: "box", size: [90, 90, 20] }), part("plate", { kind: "box", size: [wide, 90, 4] }, [0, 0, 20.2])]);
+  assert.equal(one(held(90), "overhang").answer, "fine");
+  assert.match(one(held(91), "overhang-plate").say, /small overhang past 45 degrees \(90 mm²\)/, "half a millimetre proud each side");
 });
 
 test("a wall thinner than two nozzle widths is found whichever way it faces, and a wedge's sharp edge isn't called one", () => {
@@ -122,6 +161,37 @@ test("holes are held against real screws: a clearance hole is fine, an odd size 
   assert.equal(one(check([pocket(21.5)]), "pocket-case").say, "A Pico (51 by 21 mm) drops into Example case with 0.25 mm to spare each side.");
   assert.deepEqual([one(check([pocket(21.1)]), "pocket-case").answer, /a Pico is 51 by 21, and wants 0\.25 mm of room each side/.test(one(check([pocket(21.1)]), "pocket-case").say)], ["problem", true]);
   assert.equal(one(check([part("case", { kind: "cut", of: [{ kind: "box", size: [60, 40, 8] }, { kind: "box", size: [30, 30, 8], at: [0, 0, 2] }] })]), "pocket-case"), undefined, "a pocket that isn't the Pico's size is nobody's business");
+});
+
+test("a screw is only said to pass through a hole that goes right through, and a hole that misses the part isn't one", () => {
+  const block = (/** @type {any[]} */ ...cuts) => check([part("block", { kind: "cut", of: [{ kind: "box", size: [30, 30, 12] }, ...cuts] })]).filter((/** @type {any} */ each) => /^(hole|pico)-/.test(each.id));
+  const hole = (/** @type {number} */ d, /** @type {number} */ h, /** @type {number[]} */ at, more = {}) => ({ kind: "cylinder", r: d / 2, h, at, ...more });
+  const through = "Example block has a 3.4 mm hole: an M3 screw passes through (the normal fit).";
+  const says = (/** @type {any[]} */ ...cuts) => block(...cuts).map((/** @type {any} */ each) => each.say);
+  assert.deepEqual(says(hole(3.4, 14, [0, 0, -1])), [through]);
+  assert.deepEqual(says(hole(3.4, 12, [0, 0, 0])), [through], "cut exactly as deep as the block");
+  assert.deepEqual(says(hole(3.4, 40, [-20, 5, 6], { turn: [0, 90, 0] })), [through], "sideways");
+  const [stops] = block(hole(3.4, 10, [0, 0, 7]));
+  assert.deepEqual([stops.answer, stops.say, stops.id], ["unknown", "Example block has a 3.4 mm hole that stops part way, 5 mm deep: an M3 screw goes in (the normal fit), but not right through.", "hole-block:3.40:stops"]);
+  assert.deepEqual(says(hole(3.4, 10, [80, 0, 0]), hole(3.4, 10, [0, 0, 30])), [], "beside it, and above it");
+  assert.deepEqual(says(hole(3.4, 5, [0, 0, 3])), [], "shut in, with no way out");
+  assert.deepEqual(says(hole(3.4, 14, [0, 0, -1]), hole(3.4, 10, [0, 0, 30])), [through], "one cut that misses isn't counted with the hole it's in line with");
+  assert.deepEqual(says(hole(3.4, 14, [-8, 0, -1]), hole(3.4, 14, [8, 0, -1]), hole(3.4, 6, [0, 8, 8]), hole(3.4, 5, [0, -8, 8]), hole(3.4, 5, [90, 0, 0])), ["Example block has 2 holes of 3.4 mm: an M3 screw passes through (the normal fit).", "Example block has 2 holes of 3.4 mm that stop part way, 4 mm deep: an M3 screw goes in (the normal fit), but not right through."]);
+  assert.deepEqual(says(hole(3.4, 8, [0, 0, -1]), hole(3.4, 8, [0, 0, 6])), ["Example block has 2 holes of 3.4 mm: an M3 screw passes through (the normal fit)."], "two cuts that meet in the middle go right through");
+  assert.deepEqual(says(hole(3.4, 14, [0, 0, -1]), hole(6.5, 5, [0, 0, 9])).map((/** @type {string} */ say) => say.split(",")[0]), ["Example block has a 3.4 mm hole: an M3 screw passes through (the normal fit).", "Example block has a 6.5 mm hole that stops part way"], "a recess for the screw's head stops, and the hole under it doesn't");
+  const box = [{ kind: "box", size: [26, 26, 12], at: [0, 0, 2] }];
+  assert.deepEqual(says(...box, hole(3.4, 6, [-18, 0, 7], { turn: [0, 90, 0] })), [through], "through one wall of a hollow box, with the other wall behind it");
+  assert.deepEqual(block({ kind: "repeat", count: 2, step: [47, 0, 0], at: [-23.5, -5.7, 40], of: { kind: "repeat", count: 2, step: [0, 11.4, 0], of: { kind: "cylinder", r: 1.2, h: 5 } } }), [], "four holes in thin air aren't the Pico's");
+});
+
+test("how far outside its base the weight sits is measured to the nearest of the base, whichever way it leans", () => {
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  for (const hull of [square, [...square].reverse(), [...square.slice(2), ...square.slice(0, 2)]]) {
+    const margin = (/** @type {number} */ x, /** @type {number} */ y) => Number(checking.insideHull([x, y], hull).toFixed(3));
+    assert.deepEqual([margin(5, 5), margin(2, 6), margin(13, 5), margin(-3, 5), margin(5, 14), margin(5, -4), margin(13, 14), margin(-3, -4)], [5, 2, -3, -3, -4, -4, -5, -5]);
+  }
+  const flag = (/** @type {number} */ x, /** @type {number} */ y) => one(check([part("flag", { kind: "join", of: [{ kind: "box", size: [10, 10, 40] }, { kind: "box", size: [x === 0 ? 10 : 60, y === 0 ? 10 : 60, 10], at: [x * 30, y * 30, 30] }] })]), "stand-flag").say;
+  assert.equal(new Set([flag(1, 0), flag(-1, 0), flag(0, 1), flag(0, -1)]).size, 1);
 });
 
 test("something whose weight is outside its base would tip, one near the edge only just stands", () => {

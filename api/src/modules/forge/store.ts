@@ -238,7 +238,7 @@ export function createForgeStore(options: { file?: string; note?: ForgeNote; sav
       });
     },
     things() {
-      return inTurn(async () => (await loaded()).designs.map((one) => ({ id: one.id, name: one.name, changed: one.changed })));
+      return inTurn(async () => (await writable()).designs.map((one) => ({ id: one.id, name: one.name, changed: one.changed })));
     },
     kept() {
       return inTurn(async () => {

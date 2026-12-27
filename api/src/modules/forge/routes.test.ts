@@ -8,7 +8,7 @@ import type { Caller } from "../../caller.js";
 import { namesNote, openReaders } from "./explain.js";
 import { emptyDesign, type Design } from "./model.js";
 import { forgeFileBad, forgeFull, forgeOwn, forgeRoutes, nameShape, noSuchDesign, opsCallers, opsShape, phoneWrites, staleDesign } from "./routes.js";
-import { createForgeStore, mostDesigns, readForgeFile } from "./store.js";
+import { createForgeStore, ForgeFileBad, mostDesigns, readForgeFile } from "./store.js";
 
 const start = Date.parse("2026-12-24T12:00:00.000Z");
 const callers: readonly Caller[] = ["login", "hub", "jarvis", "wall", "deckbuilder", "location", "none"];
@@ -119,6 +119,7 @@ test("a full list and a bad file both refuse to save, and the log holds ids and 
   await writeFile(broken, "{ not json");
   const bad = await build({ file: broken });
   assert.deepEqual((await bad.as("login", "GET", "/forge/designs")).json().designs, []);
+  await assert.rejects(bad.store.things(), ForgeFileBad, "a project asking which designs there are is told it can't be known");
   const refused = await bad.as("login", "POST", "/forge/designs", { name: "Example", design: example() });
   assert.deepEqual([refused.statusCode, refused.json()], [409, forgeFileBad]);
   assert.equal(await readFile(broken, "utf8"), "{ not json");

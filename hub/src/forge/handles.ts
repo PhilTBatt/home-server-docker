@@ -102,6 +102,7 @@ export function pullOps(design: Design, part: Part, id: HandleId, delta: number)
     if (typeof part.at[axis] === "string") return { ops, value: next, key: pull.key };
     at[axis] = Math.round(((at[axis] as number) + change * pull.shift) * 100) / 100;
     ops.push({ op: "move", id: part.id, at: part.at.map((one, k) => (k === axis ? (at[axis] as number) : one)) as [Num, Num, Num] });
+    for (const joint of design.joints) if (joint.part === part.id) ops.push({ op: "joint", joint });
   }
   return { ops, value: next, key: pull.key };
 }

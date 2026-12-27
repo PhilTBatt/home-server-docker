@@ -119,7 +119,8 @@ async function hub(lines: string[] = []) {
   const circuits = createCircuitStore({ file: join(dir, "circuits.json") });
   const library = createModelLibrary({ dir });
   const file = join(dir, "projects", "making.json");
-  const app = await buildApp({ logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } as never, loginSessions: testSessions(), config, modes, lockdown, circuits, modelLibrary: library, pcFile: join(dir, "pc.json"), workshopLogDir: dir, printListFile: join(dir, "print-list.json"), notebook: createNotebook({ folder: join(dir, "notebook") }), makingFile: file });
+  const forgeFile = join(dir, "forge.json");
+  const app = await buildApp({ logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } as never, loginSessions: testSessions(), config, modes, lockdown, circuits, modelLibrary: library, forgeFile, pcFile: join(dir, "pc.json"), workshopLogDir: dir, printListFile: join(dir, "print-list.json"), notebook: createNotebook({ folder: join(dir, "notebook") }), makingFile: file });
   const tap = async (method: "POST" | "PUT" | "DELETE", url: string, payload?: object, who: object = { headers: own, cookies: testPhone }) => {
     const reply = await app.inject({ method, url: `/projects/making${url}`, ...who, ...(payload === undefined ? {} : { payload }) });
     return [reply.statusCode, reply.json()] as [number, any];
@@ -129,7 +130,7 @@ async function hub(lines: string[] = []) {
     await circuits.add(name, { v: 1, board: "half", parts: [], wires: [], code: null } as never, "phone", new Date(when));
     return (await circuits.list()).circuits.find((one) => one.name === name)?.id as string;
   };
-  return { app, circuits, library, state, modes, file, tap, read, board };
+  return { app, circuits, library, state, modes, file, forgeFile, tap, read, board };
 }
 
 test("from the phone a project is started, changed, filled, emptied and deleted, and each thing in it says its name now and whether it's still there", async () => {
@@ -173,6 +174,16 @@ test("while the saved robots can't be read, a project's robots aren't said to ha
   assert.deepEqual(await here(), [null, null]);
   await writeFile(file, good);
   assert.deepEqual(await here(), [true, false]);
+});
+
+test("while the saved designs can't be read, a design in a project can't be told to be there or not, and one that's gone still is", async () => {
+  const { tap, read, forgeFile } = await hub();
+  await writeFile(forgeFile, "not json");
+  const { project } = (await tap("POST", "", { name: "Walker", thing: { kind: "design", id: "0123abcd", name: "Leg shape" } }))[1];
+  const seen = async () => [(await read()).projects[0].links[0].here, (await read("/things?kind=design")).off];
+  assert.deepEqual([project.links[0].name, project.links[0].here, await seen()], ["Leg shape", null, [null, true]]);
+  await writeFile(forgeFile, JSON.stringify({ designs: [], open: null }));
+  assert.deepEqual(await seen(), [false, false]);
 });
 
 test("the print list, both books of the Log and the open bench are things too", async () => {

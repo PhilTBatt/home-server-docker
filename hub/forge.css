@@ -1145,7 +1145,7 @@
 
 .fg-numrow-edit {
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) minmax(90px, 1.4fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 1.4fr) repeat(2, auto);
   border-color: var(--accent);
 }
 
@@ -1159,6 +1159,12 @@
 }
 
 .fg-numrow-set {
+  grid-column-end: -1;
+  min-height: 44px;
+}
+
+.fg-numrow-letters {
+  min-width: 44px;
   min-height: 44px;
 }
 

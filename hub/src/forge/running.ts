@@ -33,14 +33,16 @@ export function runDesign(built: Built, design: Design, clock: () => number = ()
   const ridersOf = new Map<string, string[]>();
   for (const part of design.parts) {
     const chain: string[] = [];
+    let moves = false;
     let at: string | null = part.id;
     for (let depth = 0; at !== null && depth < 64; depth += 1) {
       const joint = byPart.get(at);
       if (joint === undefined) break;
       chain.push(joint.id);
+      moves ||= joint.kind !== "fixed";
       at = joint.on;
     }
-    if (chain.length > 0) moving.add(part.id);
+    if (moves) moving.add(part.id);
     for (const id of chain) ridersOf.set(id, [...(ridersOf.get(id) ?? []), part.id]);
   }
   for (const link of design.links) if (link.kind === "rod" && link.rod !== null) moving.add(link.rod);

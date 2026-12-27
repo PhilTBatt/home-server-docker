@@ -8,8 +8,10 @@ const motion = await bundled("./src/forge/motion.ts");
 const pose = await bundled("./src/forge/pose.ts");
 const machines = await bundled("./src/forge/machines.ts");
 const running = await bundled("./src/forge/running.ts");
+const shelf = await bundled("./src/forge/shelf.ts");
 const checking = await bundled("./src/forge/checking.ts");
 const panel = await bundled("./src/forge/ui/machines-panel.tsx");
+const { dragged } = await bundled("./src/forge/ui/stage.tsx");
 const { createEngine } = await bundled("./src/forge/engine.ts");
 const wasm = await manifold();
 const engine = createEngine(wasm);
@@ -111,6 +113,32 @@ test("a gear meshed with a rack slides it without the teeth touching, and the re
   assert.deepEqual(motion.ratioWords(design), ["Each turn of Example gear moves Example rack 84.8 mm."]);
 });
 
+test("meshing again after the teeth change puts the new ratio in, whichever way round the pair was linked", () => {
+  const pair = (/** @type {any} */ gear, /** @type {any} */ other) => read({ ...model.emptyDesign(), parts: [part("other", { module: 1.5, h: 6, ...other }), part("gear", { kind: "gear", teeth: 18, module: 1.5, h: 6, bore: 2.6, ...gear }, [0, 40, 0])] });
+  const mesh = (/** @type {any} */ design) => {
+    const meshed = machines.meshOps(design, "gear", "other");
+    assert.equal(meshed.problem, undefined);
+    return model.applyOps(design, meshed.ops).design;
+  };
+  const set = (/** @type {any} */ design, /** @type {string} */ id, /** @type {string} */ key, /** @type {number} */ value) => model.applyOps(design, [{ op: "set", id, path: [], key, value }]).design;
+  const rack = { kind: "rack", teeth: 20, back: 4 };
+  let design = mesh(pair({}, rack));
+  close(design.links[0].ratio, (Math.PI * 1.5 * 18) / 360, 1e-6);
+  design = mesh(set(set(design, "gear", "module", 2), "other", "module", 2));
+  assert.equal(design.links.length, 1);
+  close(design.links[0].ratio, (Math.PI * 2 * 18) / 360, 1e-6);
+  assert.equal(run(design).tape.stop, null);
+  const backwards = { ...design, links: [{ kind: "ratio", from: "other-slide", to: "gear-turn", ratio: 9, frame: null }] };
+  const turned = mesh(backwards);
+  assert.deepEqual([turned.links.length, turned.links[0].from], [1, "other-slide"]);
+  close(turned.links[0].ratio, 360 / (Math.PI * 2 * 18), 1e-6);
+  const gears = mesh(pair({}, { kind: "gear", teeth: 36, bore: 2.6 }));
+  assert.equal(gears.links[0].ratio, -2);
+  const fewer = { ...gears, parts: gears.parts.map((/** @type {any} */ one) => (one.id === "other" ? { ...one, shape: { ...one.shape, teeth: 27 } } : one)) };
+  assert.deepEqual([mesh(fewer).links.map((/** @type {any} */ link) => link.ratio), run(mesh(fewer)).tape.stop], [[-1.5], null]);
+  assert.equal(machines.meshOps(gears, "gear", "other").ops.some((/** @type {any} */ op) => op.op === "link" || op.op === "unlink"), false, "nothing changed, so the link is left alone");
+});
+
 test("the hinge folds flat, the block slides its rail, and the crank turns a slider back and forth by twice its throw", () => {
   const hinge = run(made("hinge"));
   assert.deepEqual([hinge.tape.stop, hinge.of("leaf-b-turn")[hinge.tape.frames.length - 1]], [null, -180]);
@@ -136,6 +164,40 @@ test("a sprung follower rides the cam out and back by its lift, and is never pus
   close(Math.min(...travel), -0.2, 0.2);
   for (let at = 1; at < travel.length; at += 1) assert.ok(travel[at] - travel[at - 1] <= running.pushMost.slide + 1e-6, `pushed ${travel[at] - travel[at - 1]} mm in one step`);
   assert.deepEqual([running.pushMost.turn, running.pushMost.slide], [6, 0.8]);
+});
+
+test("a machine dragged by any of its parts goes as one and still works, and a part whose place is typed takes its own turning point", () => {
+  for (const { id } of machines.machines) {
+    const before = made(id);
+    const drag = (/** @type {any} */ one) => motion.dragOps(before, one.id, [one.at[0] + 31.5, one.at[1] - 12, one.at[2]]);
+    for (const one of before.parts) assert.deepEqual(drag(one), drag(before.parts[0]), `${id} by ${one.id}`);
+    const after = model.applyOps(before, drag(before.parts[0])).design;
+    assert.deepEqual(after.parts.map((/** @type {any} */ one, /** @type {number} */ at) => [0, 1].map((k) => Number((one.at[k] - before.parts[at].at[k]).toFixed(3)))), before.parts.map(() => [31.5, -12]));
+    assert.equal(run(after).tape.stop?.say, id === "ratchet" ? "It stops here: Ratchet wheel hits Pawl." : undefined, id);
+  }
+  for (const thing of shelf.things) {
+    const design = thing.make();
+    for (const one of design.parts) assert.equal(motion.workingWith(design, one.id).length, design.parts.length, `${thing.id} by ${one.id}`);
+  }
+  const lifted = model.applyOps(made("crank"), motion.dragOps(made("crank"), "crank-base", [0, 0, 5])).design;
+  assert.deepEqual([lifted.parts.map((/** @type {any} */ one) => one.at[2]), lifted.links[0].from.at, run(lifted).tape.stop], [[5, "3+gap+5", "3+gap+5", "7+2*gap+5"], [12, 0, 13], null]);
+  const two = read({ ...model.emptyDesign(), parts: [part("base", { kind: "box", size: [60, 60, 4] }), part("door", { kind: "box", size: [30, 2, 30] }, [0, 0, 4]), part("loose", { kind: "box", size: [5, 5, 5] }, [50, 50, 0])], joints: [joint("door-turn", "door", "base", "turn", [-15, 0, 4], "z")] });
+  assert.deepEqual([motion.workingWith(two, "door"), motion.workingWith(two, "base"), motion.workingWith(two, "loose")], [["base", "door"], ["base", "door"], ["loose"]]);
+  const typed = model.applyOps(two, [{ op: "move", id: "door", at: [7, 3, 4] }]).design;
+  assert.deepEqual([typed.joints[0].at, typed.parts[0].at], [[-8, 3, 4], [0, 0, 0]]);
+  assert.deepEqual(model.applyOps(two, [{ op: "move", id: "base", at: [7, 3, 0] }]).design.joints[0].at, [-15, 0, 4], "typing the base's place moves the base and nothing else");
+  assert.deepEqual(dragged(two, "loose", [60, 50, 0]), { ops: [{ op: "move", id: "loose", at: [60, 50, 0] }], more: {} });
+  assert.equal(dragged(two, "door", [1, 0, 4]).more.say, "Both parts moved together. To move just one, tap More under its name and type its place.");
+  assert.equal(dragged(made("crank"), "rod", [1, 0, 4]).more.label, "moved Connecting rod and what works with it");
+});
+
+test("a part fixed to something still is as still as it is, and one fixed to something that moves goes with it", () => {
+  const design = { ...model.emptyDesign(), parts: [part("base", { kind: "box", size: [60, 60, 4] }), part("rim", { kind: "box", size: [60, 4, 8] }, [0, 28, 3]), part("arm", { kind: "box", size: [40, 4, 4] }, [0, 0, 5]), part("knob", { kind: "box", size: [4, 4, 4] }, [18, 0, 9])], joints: [joint("rim-held", "rim", "base", "fixed", [0, 0, 0], "z"), joint("arm-turn", "arm", "rim", "turn", [0, 0, 0], "z"), joint("knob-held", "knob", "arm", "fixed", [0, 0, 0], "z")], drive: [{ joint: "arm-turn", by: "hand", from: 0, to: 45, rpm: 20 }] };
+  assert.equal(run(design).tape.stop, null, "the rim is sunk into the base it's fixed to, and neither moves");
+  const stopped = run({ ...design, parts: [...design.parts, part("post", { kind: "box", size: [4, 4, 20] }, [14, 14, 0])] }).tape.stop;
+  assert.equal(stopped.say, "It stops here: Example arm hits Example post.");
+  const knob = run({ ...design, parts: [...design.parts, part("bar", { kind: "box", size: [4, 4, 4] }, [13, 13, 9.5])] }).tape.stop;
+  assert.equal(knob.say, "It stops here: Example knob hits Example bar.");
 });
 
 test("the ratchet clicks round one way with the pawl riding over each tooth, and jams when it's turned back", () => {
