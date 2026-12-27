@@ -8,7 +8,7 @@ import { londonNow } from "../trains/alerts.js";
 export const patchesDir = "/data/patches";
 export const patchesCaps = { tail: 64 * 1024, small: 16 * 1024, waiting: 20, inShown: 8, asked: 30, askedWords: 140 } as const;
 export const waitingWhys = ["ready", "builds on", "needs another", "clashes", "fails a test", "damaged", "part in"] as const;
-export const runResults = ["ok", "jarvis", "put back", "rebuild failed", "tests failed", "bad setting", "adds an ignored file", "nothing fitted"] as const;
+export const runResults = ["ok", "jarvis", "put back", "rebuild failed", "tests failed", "download failed", "bad setting", "adds an ignored file", "nothing fitted"] as const;
 
 export type WaitingWhy = (typeof waitingWhys)[number];
 export type RunResult = (typeof runResults)[number];

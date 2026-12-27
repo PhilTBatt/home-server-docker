@@ -184,7 +184,7 @@ test("the container is built from its own folder on the API's pinned Node image,
   const dockerfile = read("../robots/Dockerfile");
   const apiImage = /^FROM (\S+)/m.exec(read("../api/Dockerfile"))?.[1];
   assert.deepEqual([...dockerfile.matchAll(/^FROM (\S+)/gm)].map(([, image]) => image), [apiImage, apiImage]);
-  assert.match(dockerfile, /RUN npm ci\n/);
+  assert.match(dockerfile, /^RUN npm ci && npx esbuild --version \|\| \(npm ci && npx esbuild --version\)$/m, "an esbuild whose own package never arrived is asked for once more, and never kept as a finished step");
   assert.match(dockerfile, /COPY --from=build \/app\/dist \.\/dist\nUSER node\nCMD \["node", "\/app\/dist\/main\.js"\]\n$/);
   const server = read("../robots/src/main.ts");
   assert.doesNotMatch(server, /^import (?!type)[^;]*(work|physics|rapier)/m, "only the worker loads Rapier, so the idle server stays small");

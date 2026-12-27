@@ -11,6 +11,7 @@ min_mem_mb=${PATCHES_MIN_MEM_MB:-300}
 state="$store/.state"
 log="$data/log.jsonl"
 numbers="$data/numbers.tsv"
+failures="$store/.failures"
 data_most=16777216
 node_image=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 doubled_long_ago=0020
@@ -304,7 +305,7 @@ clean_up() {
     git worktree remove --force "$trial" 2> /dev/null || rm -rf "$trial"
   done
   git worktree prune 2> /dev/null
-  rm -rf "$store/.unpacked" "$store/.failures" "$state.new"
+  rm -rf "$store/.unpacked" "$state.new"
 }
 
 unsaved() {
@@ -579,17 +580,38 @@ suite_command() {
 }
 
 whole_output() {
-  sed -E "s/ 2>&1 \| grep -E \"\^ℹ \([a-z|]+\)\"('?)$/ 2>\&1\1/" <<< "$1"
+  sed -E "s/(npm ci[^&|>]*) > \/dev\/null 2>&1 &&/\1 2>\&1 \&\&/; s/ 2>&1 \| grep -E \"\^ℹ \([a-z|]+\)\"('?)$/ 2>\&1\1/" <<< "$1"
 }
 
 keep_failure() {
-  [ -n "${failures:-}" ] || return 0
-  mkdir -p "$failures"
-  grep -v '^✔' <<< "$2" | tail -n 400 | tail -c 60000 > "$failures/${1//\//-}.txt"
+  (umask 077 && mkdir -p "$failures" && grep -v '^✔' <<< "$2" | tail -n 400 | tail -c 60000 > "$failures/${1//\//-}.txt")
+}
+
+where_failures() {
+  local file
+  [ -n "$(find "$1" -maxdepth 1 -name '*.txt' -print -quit 2> /dev/null)" ] || return 0
+  say "What was printed is kept until the next apply. To read the end of it:"
+  for file in "$1"/*.txt; do say "  tail -n 40 ${file#"$root"/}"; done
+}
+
+counted() {
+  grep -q '^ℹ tests ' <<< "$1"
+}
+
+never_arrived() {
+  local package
+  package=$(sed -nE 's/.*Unable to resolve (@[a-z0-9-]+\/[a-z0-9-]+)\. .*/\1/p' <<< "$1" | head -n 1)
+  if [ -n "$package" ]; then echo "$package"
+  elif grep -qE '^npm error (network |code (E(CONN[A-Z]+|TIMEDOUT|SOCKETTIMEDOUT|NOTFOUND|AI_AGAIN|NETUNREACH|HOSTUNREACH|PIPE|INTEGRITY|429|5[0-9][0-9])|ERR_[A-Z_]+)$)' <<< "$1"; then
+    package=$(sed -nE 's#^npm error .*https?://[^/ ]+/((@[a-z0-9._-]+/)?[a-z0-9._-]+)(/-/[^ ]*)?( .*)?$#\1#p' <<< "$1" | head -n 1)
+    echo "${package:-one of the packages}"
+  fi
 }
 
 run_suites() {
-  local where="$1" changed="$2" part command out failed=""
+  local where="$1" changed="$2" part command out failed="" lost
+  undelivered=""
+  missing_here=""
   [ "${PATCHES_TESTS:-yes}" = yes ] || { say "Tests were skipped (PATCHES_TESTS=no)."; return 0; }
   trap 'trap - INT; clean_up; echo; say "Stopped while the tests were running: nothing was changed."; exit 130' INT
   for part in api ears mcp jarvis hub; do
@@ -602,12 +624,27 @@ run_suites() {
     fi
     say "  Testing $part..."
     out=$(cd "$where" && bash -c "$(whole_output "$command")" 2>&1 9>&-)
+    if ! counted "$out" && ! grep -qE '^ *✖ |error TS[0-9]' <<< "$out"; then
+      lost=$(never_arrived "$out")
+      say "  $part: it stopped before its tests began${lost:+ ($lost never arrived)}, so that's being run once more..."
+      out=$(cd "$where" && bash -c "$(whole_output "$command")" 2>&1 9>&-)
+    fi
+    lost=""
+    counted "$out" || lost=$(never_arrived "$out")
     if grep -q '^ℹ fail 0$' <<< "$out" && grep -q '^ℹ tests [1-9]' <<< "$out"; then
       say "  $part: $(grep '^ℹ tests' <<< "$out" | head -n 1 | sed 's/^ℹ //'), none failed."
+    elif [ -n "$lost" ] && [[ "$command" == *"npm ci "* ]]; then
+      say "  $part: a download failed twice ($lost never arrived), so its tests didn't run."
+      keep_failure "$part" "$out"
+      [[ ", $undelivered, " == *", $lost, "* ]] || undelivered+="${undelivered:+, }$lost"
+    elif [ -n "$lost" ]; then
+      say "  $part: $lost is missing from $part/node_modules, where an earlier install left it out, so its tests couldn't start. Put it back with: docker run --rm -u node -v \"\$PWD/$part:/app\" -w /app $node_image npm ci"
+      keep_failure "$part" "$out"
+      missing_here+="$part "
     else
-      say "  $part: failed."
+      say "  $part: failed$(counted "$out" || echo " before its tests were counted")."
       grep -E '^ℹ (tests|pass|fail|cancelled)' <<< "$out" | head -n 6 | sed 's/^/    /'
-      grep -E '^ *✖ ' <<< "$out" | grep -vE '^✖ failing tests' | LC_ALL=C sort -u | head -n 8 | cut -c1-200 | cat -v | sed 's/^ */    failed: /'
+      grep -E '^ *✖ |error TS[0-9]' <<< "$out" | grep -vE '^✖ failing tests' | LC_ALL=C sort -u | head -n 8 | cut -c1-200 | cat -v | sed 's/^ */    failed: /'
       keep_failure "$part" "$out"
       failed+="$part "
     fi
@@ -639,7 +676,8 @@ run_suites() {
     fi
   fi
   trap - INT
-  [ -z "$failed" ]
+  [ -z "$failed" ] || return 1
+  [ -z "$undelivered$missing_here" ] || return 2
 }
 
 went_in=()
@@ -654,7 +692,8 @@ fix_why=""
 fix_changed=""
 fix_answer=""
 claude=""
-failures=""
+undelivered=""
+missing_here=""
 interrupted=no
 job_phase=""
 job_did=""
@@ -1280,21 +1319,25 @@ try_waiting() {
 }
 
 mend_tests() {
-  local trial="$1" before="$2" at failed_parts again
+  local trial="$1" before="$2" at failed_parts again went
   [ ${#built_on[@]} -gt 0 ] || return 1
   fix_why=""
   for ((at = 1; at <= most_fix_tries; at++)); do
     fix_ready || return 1
-    failed_parts=$(find "$failures" -name '*.txt' -printf '%f\n' 2> /dev/null | sed 's/\.txt$//')
+    failed_parts=$(find "$failures" -maxdepth 1 -name '*.txt' -printf '%f\n' 2> /dev/null | sed 's/\.txt$//')
     say "  Claude Code is looking at what failed, in a copy, on your plan (try $at of $most_fix_tries, up to $((fix_seconds / 60)) minutes)..."
     fix_tests "$trial" "$before" || continue
     again=$(printf '%s\n' "$fix_changed"; sed -n 's|^\([a-z]*\)$|\1/again|p; s|^host-\(.*\)\.test\.sh$|host/\1.sh|p' <<< "$failed_parts")
-    rm -rf "$failures"
+    rm -f "$failures"/*.txt
     say "  Testing that:"
-    if run_suites "$trial" "$again"; then
+    run_suites "$trial" "$again"
+    went=$?
+    if [ "$went" -eq 0 ]; then
       say "  That passes. Testing everything that changed once more, now that it's in:"
-      run_suites "$trial" "$(git -C "$trial" diff --name-only "$before" HEAD)" && return 0
+      run_suites "$trial" "$(git -C "$trial" diff --name-only "$before" HEAD)"
+      went=$?
     fi
+    [ "$went" -eq 1 ] || return "$went"
     fix_why="a test still failed after it"
   done
   return 1
@@ -1319,10 +1362,11 @@ apply() {
   guards
   resume
   clean_up
+  rm -rf "$failures"
   load_batches
   load_subjects
   order_batches
-  local name todo=() missing
+  local name todo=() missing went
   for name in "${ordered[@]:-}"; do
     [ -n "$name" ] || continue
     case "$(batch_state "$name")" in
@@ -1342,29 +1386,45 @@ apply() {
   while :; do
     try_waiting "$before" "$started" || return 1
     say "Testing what changed, in the copy:"
-    failures="$store/.failures"
-    rm -rf "$failures"
-    run_suites "$trial" "$changed" && break
-    if mend_tests "$trial" "$before"; then
+    run_suites "$trial" "$changed"
+    went=$?
+    [ "$went" -ne 0 ] || break
+    if [ "$went" -eq 1 ]; then
+      mend_tests "$trial" "$before"
+      went=$?
+    fi
+    if [ "$went" -eq 0 ]; then
       tip=$(git -C "$trial" rev-parse HEAD)
       changed=$(git diff --name-only "$before" "$tip")
       break
+    fi
+    if [ "$went" -eq 2 ]; then
+      if [ -n "$undelivered" ]; then say "A download failed twice: $undelivered never arrived, so not every test could run. No test failed. Nothing was changed. Check the internet and run it again."
+      else say "No test failed, but not every test could run, since a package they need isn't here (above). Nothing was changed. Put it back, then run it again."
+      fi
+      where_failures "$failures"
+      record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"download failed\",\"seconds\":$(($(date +%s) - started))}"
+      clean_up
+      return 1
     fi
     local last_built=""
     for name in "${built_on[@]}"; do last_built="$name"; done
     if [ -z "$last_built" ] || [ ${#went_in[@]} -eq 1 ]; then
       for name in "${went_in[@]}"; do left_kind[$name]="fails a test"; done
       say "A test failed, so nothing was changed. Paste the lines above into a chat."
+      where_failures "$failures"
       record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"tests failed\",\"fixTries\":$fix_tries,\"seconds\":$(($(date +%s) - started))}"
       clean_up
       return 1
     fi
     set_aside[$last_built]="its patches go on, but a test fails once they're built on what went in since it was made (the lines above say which). Paste them into a chat to have it rebuilt on $(git rev-parse --short HEAD)."
     say "Trying again without $last_built, since it had to be built on top and a test fails with it in."
+    (umask 077 && mkdir -p "$failures/$last_built" && mv "$failures"/*.txt "$failures/$last_built/") 2> /dev/null
+    where_failures "$failures/$last_built"
     clean_up
     load_batches > /dev/null
   done
-  rm -rf "$failures"
+  rmdir "$failures" 2> /dev/null
   if [ ${#unsafe_undo[@]} -gt 0 ]; then say "These change how saved data is written, so undo can't put their data back: ${unsafe_undo[*]}"; fi
   local outside
   outside=$(outside_containers "$(git -c core.quotePath=false diff --name-only --no-renames "$before" "$tip")")
@@ -1407,7 +1467,7 @@ apply() {
   for name in "${went_in[@]}"; do job_zips+=("$(basename "${batch_zip[$name]}")"); done
   move_on apply "$before" "$tip" || { forget_job; clean_up; stop "Couldn't move this repo on to the tried copy. Nothing was changed."; }
   finish_job "$started" "\"batches\":${#went_in[@]},\"builtOn\":${#built_on[@]},\"leftOut\":${#left_out[@]},\"fixed\":${#fixed[@]},\"fixTries\":$fix_tries,"
-  local went=$?
+  went=$?
   clean_up
   return "$went"
 }

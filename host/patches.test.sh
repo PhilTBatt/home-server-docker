@@ -414,6 +414,89 @@ deliver lights
 output=$(run apply --yes)
 check "with nothing in host changed, no host test runs" "0||no" "$?|$(host_tests)|$(grep -q 'Testing host/' <<< "$output" && echo yes || echo no)"
 
+cat > "$work/api-suite" << 'FAKE'
+echo ran >> "$WORK/api-runs"
+sed -n "$(wc -l < "$WORK/api-runs")p;\$p" "$WORK/api-says" | head -n 1 | tr '~' '\n'
+FAKE
+no_package='Error: Unable to resolve @typescript/typescript-linux-x64. Either your platform is unsupported, or you are missing the package on disk.'
+no_network='npm error code ECONNRESET~npm error network request to https://registry.npmjs.org/zod/-/zod-4.6.7.tgz failed, reason: socket hang up'
+all_pass='ℹ tests 3~ℹ pass 3~ℹ fail 0'
+with_suite() {
+  fresh
+  rm -f "$work/api-runs"
+  printf '%s\n' "${@:2}" > "$work/api-says"
+  sed -i "s#^git ls-files -z api .*#git ls-files -z api > /dev/null \&\& bash $work/api-suite $1#" "$server/README.md"
+  git -C "$server" commit -q -a --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+  begin_batch lights
+  add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+  end_batch
+  deliver lights
+}
+kept_there() {
+  (cd "$server/patches" && find .failures -type f -printf '%m %p\n' 2> /dev/null | LC_ALL=C sort | paste -sd' ')
+}
+
+with_suite "npm ci -q" "$no_package" "$all_pass"
+output=$(run apply --yes)
+check "a suite that stopped before its tests began, because npm left a package out, is run once more, and the batch goes in when it passes" "0|41: the start|42: the lights dim|2" "$?|$(subjects)|$(wc -l < "$work/api-runs")"
+check_has "saying so" "  api: it stopped before its tests began (@typescript/typescript-linux-x64 never arrived), so that's being run once more...
+  api: tests 3, none failed." "$output"
+check "with nothing kept" "" "$(kept_there)"
+
+with_suite "npm ci -q" "$no_package"
+output=$(run apply --yes)
+check "when the package is dropped twice nothing goes in, and it isn't run a third time" "1|41: the start||2" "$?|$(subjects)|$(cat "$work/calls")|$(wc -l < "$work/api-runs")"
+check_has "it's said to be a download, not a test" "A download failed twice: @typescript/typescript-linux-x64 never arrived, so not every test could run. No test failed. Nothing was changed. Check the internet and run it again." "$output"
+check_lacks "with nothing to paste into a chat" "Paste the lines above" "$output"
+check "the log says it in fixed words, and the batch isn't said to fail a test" '"result":"download failed"|"why":"ready"' "$(grep -o '"result":"[a-z ]*"' "$server/api/data/patches/log.jsonl")|$(grep -o '"why":"[a-z ]*"' "$server/api/data/patches/waiting.json")"
+with_suite "npm ci -q" "$no_network"
+output=$(run apply --yes)
+check_has "a package npm couldn't fetch at all is told the same way" "A download failed twice: zod never arrived, so not every test could run." "$output"
+with_suite "npm ci -q" "npm error code EUSAGE~npm error \`npm ci\` can only install packages when your package.json and package-lock.json are in sync."
+output=$(run apply --yes)
+check "but packages that don't match their lock file aren't called a download" "1|0|1" "$?|$(grep -c 'download failed' <<< "$output")|$(grep -c '  api: failed before its tests were counted.' <<< "$output")"
+
+with_suite "npm test" "$no_package"
+output=$(run apply --yes)
+check "a package missing from the folder a suite borrows isn't called a download, and he's told how to put it back" "1|41: the start" "$?|$(subjects)"
+check_has "with the command" "  api: @typescript/typescript-linux-x64 is missing from api/node_modules, where an earlier install left it out, so its tests couldn't start. Put it back with: docker run --rm -u node -v \"\$PWD/api:/app\" -w /app node:26-alpine@sha256:$(sed -n 's/^node_image=node:26-alpine@sha256://p' "$here/patches.sh") npm ci" "$output"
+check_has "and that no test failed" "No test failed, but not every test could run, since a package they need isn't here (above). Nothing was changed. Put it back, then run it again." "$output"
+
+with_suite "npm ci -q" "✖ the lights dim (2ms)~ℹ tests 3~ℹ pass 2~ℹ fail 1" "$all_pass"
+output=$(run apply --yes)
+check "a suite that fails with a count is a test that failed, and is never quietly run again" "1|41: the start|1" "$?|$(subjects)|$(wc -l < "$work/api-runs")"
+check_has "he's told where the rest of it is and how to read it" "A test failed, so nothing was changed. Paste the lines above into a chat.
+What was printed is kept until the next apply. To read the end of it:
+  tail -n 40 patches/.failures/api.txt" "$output"
+check "only he can read it" "700|600 .failures/api.txt" "$(stat -c %a "$server/patches/.failures")|$(kept_there)"
+check "and it's what the suite printed" "✖ the lights dim (2ms)" "$(head -n 1 "$server/patches/.failures/api.txt")"
+run list > /dev/null
+run note "one failed" > /dev/null
+run stats > /dev/null
+run fit > /dev/null
+check "listing, a note, the counts and the fit check leave it there" "600 .failures/api.txt" "$(kept_there)"
+output=$(run apply --yes)
+check "and the next apply clears it before it starts" "0|" "$?|$(kept_there)"
+
+with_suite "npm ci -q" "src/lights.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'." "$all_pass"
+output=$(run apply --yes)
+check "code that doesn't compile gives no count, but it isn't a download, so it isn't run again" "1|41: the start|1" "$?|$(subjects)|$(wc -l < "$work/api-runs")"
+check_has "and the line that doesn't is shown" "    failed: src/lights.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'." "$output"
+
+with_suite "npm ci -q" "✔ the lights brighten (1ms)~✖ the lights dim (2ms)~Killed" "$all_pass"
+output=$(run apply --yes)
+check "nor is one that had already shown a failing test when it was cut off, though it gives no count, so that test isn't lost" "1|41: the start|1" "$?|$(subjects)|$(wc -l < "$work/api-runs")"
+check_has "and that test is named" "the lights dim (2ms)" "$(grep '^    failed: ' <<< "$output")"
+
+with_suite "npm ci -q" "$no_package"
+begin_batch heating
+add_patch warmer "the heating warms" 'echo three >> jarvis/code.txt' no jarvis
+end_batch
+deliver heating
+output=$(run apply --yes)
+check "with two batches waiting, a dropped download leaves neither of them out, since it's neither's fault" "1|41: the start|heating.zip lights.zip|0" "$?|$(subjects)|$(ls "$server/patches" | grep zip | paste -sd' ')|$(grep -c 'Trying again without' <<< "$output")"
+
 fresh
 begin_batch lights
 add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
@@ -978,6 +1061,8 @@ output=$(fix_run apply --yes --fix)
 check "when three tries don't mend it, the batch that had to be built on is left out, the tests run again without it, and the other goes in" "0|41: the start|42: the lights dim|3|one two|one" "$?|$(subjects)|$(cat "$home/count")|$(paste -sd' ' "$server/api/code.txt")|$(cat "$server/jarvis/code.txt")"
 check_has "saying which" "Trying again without heating, since it had to be built on top and a test fails with it in." "$output"
 check_has "and what to do about it" "heating: its patches go on, but a test fails once they're built on what went in since it was made" "$output"
+check "what its tests printed is kept under its name" "600 .failures/heating/api.txt" "$(kept_there)"
+check_has "and he's told where" "  tail -n 40 patches/.failures/heating/api.txt" "$output"
 check "its zip stays waiting and the other's doesn't" "heating.zip" "$(ls "$server/patches" | grep zip)"
 check "its numbers aren't kept" "dimmer|lights" "$(cut -f1 "$server/api/data/patches/numbers.tsv" | paste -sd'|')"
 two_that_clash 'echo two >> api/code.txt' "$breaks"
@@ -1061,9 +1146,9 @@ for how in --fix --no-fix; do
   echo "$both" > "$home/does"
   output=$(SUITE_SAYS="$work/suite-says" fix_run apply --yes "$how")
   if [ "$how" = --fix ]; then
-    check "the tests of what Claude Code wrote run with no network, bar the API's, which has to fetch its packages" "docker run --rm --init -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm --network none --init -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
+    check "the tests of what Claude Code wrote run with no network, bar the API's, which has to fetch its packages" "docker run --rm --init -i -u node made-up sh -c npm ci 2>&1 && npm test 2>&1|docker run --rm --network none --init -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
   else
-    check "the tests' whole output is read, so a failing test can be named, and an ordinary batch's tests run as README has them" "docker run --rm --init -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm --init -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
+    check "the tests' whole output is read, npm's own too, so a failing test or a dropped download can be named, and an ordinary batch's tests run as README has them" "docker run --rm --init -i -u node made-up sh -c npm ci 2>&1 && npm test 2>&1|docker run --rm --init -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
   fi
 done
 check "README's own test commands still end the way the script cuts them" "5" "$(sed -n '/^### Running the tests on the server/,$p' "$here/../README.md" | grep '^git ls-files -z ' | grep -cE " 2>&1 \| grep -E \"\^ℹ \([a-z|]+\)\"'$")"

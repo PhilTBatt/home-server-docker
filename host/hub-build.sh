@@ -29,7 +29,19 @@ base=(docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u 
 install=("${base[@]}" -v "$PWD/hub/node_modules:/hub/node_modules")
 build=("${base[@]}" --network none -v "$PWD/hub/node_modules:/hub/node_modules:ro")
 
-"${install[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund || exit 1
+install_packages() {
+  "${install[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund && "${build[@]}" "$image" npx --no-install esbuild --version > /dev/null
+}
+
+trap 'exit 130' INT
+if ! install_packages; then
+  echo "That didn't install (what went wrong is above), so it's being tried once more..."
+  if ! install_packages; then
+    echo "The pages' packages couldn't be installed, and that was tried twice, so hub/dist wasn't changed. What went wrong is above: if it's about the network, check the internet. Then run: bash host/hub-build.sh" >&2
+    exit 1
+  fi
+fi
+trap - INT
 if [ "$watch" = yes ]; then
   mkdir -p hub/dist || exit 1
   echo "Watching hub/src: every save rebuilds hub/dist. Stop it with Ctrl+C."

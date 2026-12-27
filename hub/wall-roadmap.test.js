@@ -69,6 +69,9 @@ test("with nothing waiting it's the plan's next, and with no plan either it says
   assert.deepEqual(view.columns.map((column) => column.id), ["waiting", "asked", "went"], "no empty plan columns while the plan isn't read");
   const stopped = roadmapView({ ...off, patches: { ...quiet.patches, trouble: { result: "tests failed", at: "2026-12-18T15:00:00Z" } } });
   assert.deepEqual([stopped.sub, stopped.tone], ["The last run stopped: a test failed \u00b7 Last in: 506 to 515, 18 Dec", "warn"]);
+  const dropped = { ...off, patches: { ...quiet.patches, trouble: { result: "download failed", at: "2026-12-25T15:00:00Z" } } };
+  assert.ok(isRoadmapPage(dropped), "a run a dropped download stopped doesn't blank the page");
+  assert.equal(roadmapView(dropped).sub, "The last run stopped: a download failed \u00b7 Last in: 506 to 515, 18 Dec");
   const many = roadmapView({ ...busy, patches: { ...busy.patches, asked: Array.from({ length: 12 }, (_, at) => ({ on: "2026-12-18", words: `thing ${at}` })) } });
   assert.deepEqual([many.columns[1].count, many.columns[1].items.length, many.columns[1].more], ["12", roadmapItemsShown, `and ${12 - roadmapItemsShown} more`]);
 });

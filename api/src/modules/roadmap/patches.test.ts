@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { askedWords, createPatches, noPatches, patchesCaps, readAsked, readRuns, readWaiting, waitingWhys } from "./patches.js";
+import { askedWords, createPatches, noPatches, patchesCaps, readAsked, readRuns, readWaiting, runResults, waitingWhys } from "./patches.js";
 import { askedByJarvis, askedFull, askedNone, askedNotSaved, askedShape, roadmapGuest } from "./routes.js";
 
 const tip = (letter: string) => letter.repeat(40);
@@ -126,6 +126,13 @@ test("a full list and a failed save are said", async () => {
 test("the script's words for why a batch waits are the ones the hub reads", async () => {
   const script = await readFile(join(import.meta.dirname, "..", "..", "..", "..", "host", "patches.sh"), "utf8");
   for (const why of waitingWhys) assert.ok(script.includes(`"${why}"`), why);
+});
+
+test("every word the script writes for how a run ended is one the hub reads, so a run that stopped is never left out", async () => {
+  const script = await readFile(join(import.meta.dirname, "..", "..", "..", "..", "host", "patches.sh"), "utf8");
+  const written = [...script.matchAll(/\\"result\\":\\"([a-z ]+)\\"/g), ...script.matchAll(/\bresult="?([a-z]+(?: [a-z]+)*)"?(?=;|$| )/gm)].map(([, word]) => word);
+  assert.ok(written.includes("download failed") && written.includes("put back"), "both ways it writes one were found");
+  assert.deepEqual([...new Set(written)].filter((word) => !(runResults as readonly string[]).includes(word)), []);
 });
 
 test("only Jarvis's token, or the hub's he uses without his own, adds to what was asked for or takes the last off: the phone's login is refused and the list is as it was, and the wall's token never gets in", async () => {

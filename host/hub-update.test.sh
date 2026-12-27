@@ -12,10 +12,20 @@ export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME
 mkdir "$work/bin"
 cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
+if [[ "$*" == *" node -e "* ]]; then
+  echo "asks what never arrived in $(sed -n 's/^run --rm -u node --network none -v \([^ ]*\):\/app:ro -w \/app .*/\1/p' <<< "$*")" >> "$DOCKER_LOG"
+  [ ! -s "${NEVER_ARRIVED:-/dev/null}" ] || { head -n 1 "$NEVER_ARRIVED"; sed -i 1d "$NEVER_ARRIVED"; }
+  exit 0
+fi
 echo "docker $*" >> "$DOCKER_LOG"
 if [ "$*" = "compose images -q api" ]; then echo sha256:0123abcd; exit 0; fi
 if [ -n "${FAKE_WRITE:-}" ] && [[ "$*" == *" npm test"* ]]; then echo planted > "$FAKE_WRITE"; fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
+if [ -n "${DOCKER_WAITS:-}" ] && [[ "$*" == *"$DOCKER_WAITS"* ]]; then
+  if [ -n "${DOCKER_DEAF:-}" ]; then trap '' INT; else trap 'echo "npm error signal SIGINT"; exit 1' INT; fi
+  touch "$DOCKER_LOG.waiting"
+  for _ in $(seq 50); do sleep 0.1 & wait $!; done
+fi
 if [ -n "${RUN_NPM:-}" ] && [[ "$*" == *" -w /repo/mcp "*" npm test" ]]; then
   cd "$(sed -n 's/.* -v \([^ ]*\):\/repo\/mcp .*/\1/p' <<< "$*")" || exit 1
   for one in test posttest; do
@@ -100,6 +110,11 @@ in_node() {
   echo "docker run --rm -u node -v $work/server/$1:/app -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm $2"
 }
 
+installs() {
+  in_node "$1" ci
+  echo "asks what never arrived in $work/server/$1"
+}
+
 mcp_tests() {
   echo "docker run --rm -u node -v $work/server/mcp:/repo/mcp -v $work/server/.claude/settings.json:/repo/.claude/settings.json:ro -v $work/server/.claude/skills/wall:/repo/.claude/skills/wall:ro -v $work/server/api/src/built-in.ts:/repo/api/src/built-in.ts:ro -v $work/server/api/src/config.ts:/repo/api/src/config.ts:ro -v $work/server/api/src/modules/system/shown.ts:/repo/api/src/modules/system/shown.ts:ro -v $work/server/api/src/app.ts:/repo/api/src/app.ts:ro -v $work/server/api/src/unseen.ts:/repo/api/src/unseen.ts:ro -v $work/server/api/src/modules/robots/goals.ts:/repo/api/src/modules/robots/goals.ts:ro -v $work/server/api/src/modules/robots/routes.ts:/repo/api/src/modules/robots/routes.ts:ro -w /repo/mcp node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm test"
 }
@@ -108,7 +123,7 @@ fresh_repos
 change mcp/src/server.ts
 output=$(update)
 check "a change in mcp/ rebuilds and tests the copy Jarvis runs, then Claude Code's MCP image" \
-  "$(in_node mcp ci)
+  "$(installs mcp)
 $(mcp_tests)
 docker compose build mcp" "$(docker_log)"
 check_has "the steps are listed before they run" "  $(mcp_tests)" "$output"
@@ -254,7 +269,7 @@ fresh_repos
 change jarvis/package-lock.json
 update > /dev/null
 check "a change to Jarvis's packages reinstalls them, then runs the engine check" \
-  "$(in_node jarvis ci)
+  "$(installs jarvis)
 $(in_node jarvis "run engine-check")" "$(docker_log)"
 
 fresh_repos
@@ -265,10 +280,10 @@ check "with everything changed, each step runs once, the quick ones first" \
 docker compose up -d
 docker compose up --wait api
 docker compose restart caddy
-$(in_node mcp ci)
+$(installs mcp)
 $(mcp_tests)
 docker compose build mcp
-$(in_node jarvis ci)
+$(installs jarvis)
 $(in_node jarvis "run engine-check")" "$(docker_log)"
 
 fresh_repos
@@ -285,10 +300,47 @@ change jarvis/package-lock.json
 output=$(DOCKER_FAIL="npm ci" update)
 status=$?
 check "a failed install stops the update" "1" "$status"
-check "before the engine check runs" "$(in_node jarvis ci)" "$(docker_log)"
+check "once it's been tried twice, and before the engine check runs" "$(in_node jarvis ci)
+$(in_node jarvis ci)" "$(docker_log)"
+check_has "in words that don't blame a test or claim to know why" "jarvis's packages couldn't be installed, and that was tried twice. No test failed. What npm said is above: if it's about the network, check the internet." "$output"
 check_has "and says what to run once it's fixed" "Once it's fixed, run these yourself:
   $(in_node jarvis ci)
   $(in_node jarvis "run engine-check")" "$output"
+
+fresh_repos
+change mcp/src/server.ts
+echo @typescript/typescript-linux-x64 > "$work/never-arrived"
+output=$(NEVER_ARRIVED="$work/never-arrived" update)
+status=$?
+check "when npm says an install worked but a package never arrived, it's installed once more and the update carries on" "0|$(installs mcp)
+$(installs mcp)
+$(mcp_tests)
+docker compose build mcp" "$status|$(docker_log)"
+check_has "naming the package" "npm said that worked, but @typescript/typescript-linux-x64 never arrived, and mcp won't run without it.
+Installing mcp's packages once more..." "$output"
+fresh_repos
+change mcp/src/server.ts
+printf '@typescript/typescript-linux-x64\n@typescript/typescript-linux-x64\n' > "$work/never-arrived"
+output=$(NEVER_ARRIVED="$work/never-arrived" update)
+status=$?
+check "when it's still not there it stops, before a test can fail for want of it" "1|$(installs mcp)
+$(installs mcp)" "$status|$(docker_log)"
+check_has "saying it was a download and not a test" "A download failed twice: @typescript/typescript-linux-x64. No test failed. Check the internet." "$output"
+
+for deaf in "" yes; do
+  fresh_repos
+  change mcp/src/server.ts
+  git -C "$work/server" pull -q
+  before=$(git -C "$work/server" rev-parse HEAD~1)
+  rm -f "$work/docker.log.waiting"
+  (cd "$work/server" && PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" DOCKER_WAITS="npm ci" DOCKER_DEAF="$deaf" exec setsid --wait env --default-signal=INT bash host/hub-update.sh --since "$before") > "$work/stopped.out" 2>&1 < /dev/null &
+  stopping=$!
+  for _ in $(seq 300); do [ -e "$work/docker.log.waiting" ] && break; sleep 0.1; done
+  kill -INT -- "-$(pgrep -f "^bash host/hub-update.sh --since $before\$" | head -n 1)"
+  wait "$stopping"
+  went=$?
+  check "Ctrl+C while packages are being installed stops there, and isn't taken for a download to try again${deaf:+, though npm paid it no heed and finished}" "1|1|0|0" "$went|$(grep -c 'npm ci' "$work/docker.log")|$(grep -c -e 'npm test' -e 'compose build' "$work/docker.log")|$(grep -c -e 'once more' -e 'tried twice' "$work/stopped.out")"
+done
 
 fresh_repos
 mkdir -p "$work/laptop/host"
@@ -518,6 +570,7 @@ with_hub() {
 in_api="docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u node -v $work/server/hub:/hub:ro -w /hub"
 built_hub="docker compose images -q api
 $in_api -v $work/server/hub/node_modules:/hub/node_modules sha256:0123abcd npm ci --ignore-scripts --no-audit --no-fund
+$in_api --network none -v $work/server/hub/node_modules:/hub/node_modules:ro sha256:0123abcd npx --no-install esbuild --version
 $in_api --network none -v $work/server/hub/node_modules:/hub/node_modules:ro -v <a new folder>:/hub/dist sha256:0123abcd npm run build"
 
 fresh_repos

@@ -348,6 +348,49 @@ if [ ${#watched[@]} -gt 0 ] && [ -z "$since" ]; then
   fi
 fi
 
+never_arrived='const { existsSync, readFileSync } = require("node:fs");
+const here = { os: process.platform, cpu: process.arch, libc: process.report.getReport().header.glibcVersionRuntime ? "glibc" : "musl" };
+for (const [path, one] of Object.entries(JSON.parse(readFileSync("package-lock.json", "utf8")).packages)) {
+  if (one.optional && (one.os || one.cpu) && Object.keys(here).every((key) => !one[key] || one[key].includes(here[key])) && !existsSync(path)) console.log(path.split("node_modules/").at(-1));
+}'
+
+not_installed() {
+  docker run --rm -u node --network none -v "$PWD/$1:/app:ro" -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 node -e "$never_arrived" 2> /dev/null | paste -sd' ' | cat -v
+}
+
+run_step() {
+  local part lost try
+  if [[ "$1" != *" npm ci" ]]; then
+    $1
+    return
+  fi
+  part=$(sed -n 's/.* -v .*\/\([a-z]*\):\/app .*/\1/p' <<< "$1")
+  for try in 1 2; do
+    lost=""
+    if $1; then
+      lost=$(not_installed "$part")
+      [ -n "$lost" ] || return 0
+      echo "npm said that worked, but $lost never arrived, and $part won't run without it."
+    fi
+    [ "$stopped" = no ] || return 1
+    [ "$try" = 2 ] || echo "Installing $part's packages once more..."
+  done
+  if [ -n "$lost" ]; then echo "A download failed twice: $lost. No test failed. Check the internet."
+  else echo "$part's packages couldn't be installed, and that was tried twice. No test failed. What npm said is above: if it's about the network, check the internet."
+  fi
+  return 1
+}
+
+run_or_stop() {
+  local went
+  stopped=no
+  [[ "$1" != *" npm ci" ]] || trap 'stopped=yes' INT
+  run_step "$1" && [ "$stopped" = no ]
+  went=$?
+  trap - INT
+  return "$went"
+}
+
 [ -n "$since" ] || git merge --ff-only --no-overwrite-ignore --quiet "$after" || exit 1
 bash host/code-counts.sh 2> /dev/null || true
 trap warn_strays EXIT
@@ -355,7 +398,7 @@ pages=built
 for i in "${!steps[@]}"; do
   echo
   echo "Running: ${steps[$i]}"
-  if ! ${steps[$i]}; then
+  if ! run_or_stop "${steps[$i]}"; then
     if [ "${steps[$i]}" = "bash host/hub-build.sh" ]; then
       pages=failed
       continue

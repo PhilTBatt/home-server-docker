@@ -2,7 +2,7 @@
 
 export const roadmapStates = ["ok", "missing", "failed", "off"];
 export const waitingWhys = /** @type {Record<string, string>} */ ({ ready: "ready to go in", "builds on": "ready, built on what's in", "needs another": "needs another batch first", clashes: "clashes, needs a chat", "fails a test": "fails a test, needs a chat", damaged: "damaged, send it again", "part in": "part in, needs a chat" });
-export const troubleWords = /** @type {Record<string, string>} */ ({ "put back": "it was put back by itself", "rebuild failed": "the rebuild failed", "tests failed": "a test failed", "bad setting": "a setting was wrong", "adds an ignored file": "it would have written over a file of yours", "nothing fitted": "nothing fitted" });
+export const troubleWords = /** @type {Record<string, string>} */ ({ "put back": "it was put back by itself", "rebuild failed": "the rebuild failed", "tests failed": "a test failed", "download failed": "a download failed", "bad setting": "a setting was wrong", "adds an ignored file": "it would have written over a file of yours", "nothing fitted": "nothing fitted" });
 export const roadmapSectionIds = ["planned", "progress", "built", "applied"];
 export const roadmapMostItems = 40;
 export const roadmapItemsShown = 7;

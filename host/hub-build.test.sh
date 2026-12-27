@@ -15,6 +15,12 @@ if [ "$*" = "compose images -q api" ]; then
   exit 0
 fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
+if [ -n "${DOCKER_WAITS:-}" ] && [[ "$*" == *"$DOCKER_WAITS"* ]]; then
+  trap 'exit 1' INT
+  touch "$DOCKER_LOG.waiting"
+  for _ in $(seq 50); do sleep 0.1 & wait $!; done
+fi
+if [ -s "${FAIL_ONCE:-/dev/null}" ] && [[ "$*" == *"$(cat "$FAIL_ONCE")"* ]]; then : > "$FAIL_ONCE"; exit 1; fi
 if [[ "$*" == *" npm run build"* ]]; then
   out=$(sed -n 's/.* -v \([^ ]*\):\/hub\/dist .*/\1/p' <<< "$*")
   [ -n "${FAKE_EMPTY:-}" ] && exit 0
@@ -76,12 +82,14 @@ build() {
 base="docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u node -v $work/docker/hub:/hub:ro -w /hub"
 install="$base -v $work/docker/hub/node_modules:/hub/node_modules sha256:0123abcd npm ci --ignore-scripts --no-audit --no-fund"
 run="$base --network none -v $work/docker/hub/node_modules:/hub/node_modules:ro"
+whole="$run sha256:0123abcd npx --no-install esbuild --version"
 
 fresh
 output=$(build)
 check "it builds" "0" "$?"
 check "with the API's own image, found by asking Compose, installing the pinned packages without their install scripts (only node_modules writable), then building with no network into a folder of its own outside hub/, as the node user with the hub folder read-only" "docker compose images -q api
 $install
+$whole
 $run -v <a new folder>:/hub/dist sha256:0123abcd npm run build" "$(sed -E 's# -v /[^ ]*:/hub/dist # -v <a new folder>:/hub/dist #' "$work/docker.log")"
 check_lacks "never into hub/ itself, where Caddy serves what's there" "-v $work/docker/hub/dist:/hub/dist" "$(cat "$work/docker.log")"
 check "what it built is copied into hub/dist" "built|css" "$(cat "$work/docker/hub/dist/wall-room.js")|$(cat "$work/docker/hub/dist/assets/a.css")"
@@ -93,6 +101,7 @@ fresh
 output=$(build --watch)
 check "the watch installs, then runs the watch with a terminal so Ctrl+C stops it, writing straight into hub/dist (so only watch code you've read)" "docker compose images -q api
 $install
+$whole
 $run -v $work/docker/hub/dist:/hub/dist -it sha256:0123abcd npm run watch" "$(cat "$work/docker.log")"
 check_has "and says how to stop it" "Stop it with Ctrl+C." "$output"
 
@@ -105,8 +114,31 @@ check_has "and says how to start the API" "Start the API with: docker compose up
 fresh
 output=$(DOCKER_FAIL="npm ci" build)
 check "a failed install stops it" "1" "$?"
-check "before the build" "docker compose images -q api
+check "once it's been tried twice, before the build" "docker compose images -q api
+$install
 $install" "$(cat "$work/docker.log")"
+check_has "saying so" "The pages' packages couldn't be installed, and that was tried twice, so hub/dist wasn't changed. What went wrong is above: if it's about the network, check the internet. Then run: bash host/hub-build.sh" "$output"
+
+fresh
+echo "esbuild --version" > "$work/fail-once"
+output=$(FAIL_ONCE="$work/fail-once" build)
+check "an install npm calls fine, but that left esbuild's own package out, is done once more and the build carries on" "0|docker compose images -q api
+$install
+$whole
+$install
+$whole
+$run -v <a new folder>:/hub/dist sha256:0123abcd npm run build" "$?|$(sed -E 's# -v /[^ ]*:/hub/dist # -v <a new folder>:/hub/dist #' "$work/docker.log")"
+fresh
+output=$(DOCKER_FAIL="esbuild --version" build)
+check "and when it's still missing, nothing is built and hub/dist is left alone" "1|0|no" "$?|$(grep -c 'npm run build' "$work/docker.log")|$([ -e "$work/docker/hub/dist" ] && echo yes || echo no)"
+fresh
+rm -f "$work/docker.log.waiting"
+(cd "$work" && PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" API_IMAGE=sha256:0123abcd DOCKER_WAITS="npm ci" exec setsid --wait env --default-signal=INT bash docker/host/hub-build.sh) > "$work/stopped.out" 2>&1 < /dev/null &
+stopping=$!
+for _ in $(seq 300); do [ -e "$work/docker.log.waiting" ] && break; sleep 0.1; done
+kill -INT -- "-$(pgrep -f '^bash docker/host/hub-build.sh$' | while read -r one; do [ "$(readlink "/proc/$one/cwd")" = "$work/docker" ] && echo "$one"; done | head -n 1)"
+wait "$stopping"
+check "Ctrl+C while they're being installed stops there, and isn't taken for a package that didn't arrive" "130|1|" "$?|$(grep -c ' npm ci ' "$work/docker.log")|$(cat "$work/stopped.out")"
 
 fresh
 output=$(DOCKER_FAIL="npm run build" build)

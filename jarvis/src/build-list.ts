@@ -39,7 +39,7 @@ type Went = { name: string | null; first: number; last: number; at: string };
 type Seen = { seenAt: string | null; waiting: Waiting[]; went: Went[]; trouble: { result: string } | null; asked: { words: string }[]; next: { title: string } | null };
 
 const whys: Readonly<Record<string, string>> = { ready: "ready", "builds on": "ready", "needs another": "waiting for another one first", clashes: "clashing, so it needs a chat", "fails a test": "failing a test, so it needs a chat", damaged: "damaged, so it needs sending again", "part in": "only part in, so it needs a chat" };
-const troubles: Readonly<Record<string, string>> = { "put back": "it put itself back", "rebuild failed": "the rebuild failed", "tests failed": "a test failed", "bad setting": "a setting was wrong", "adds an ignored file": "it would have written over a file of yours", "nothing fitted": "nothing fitted" };
+const troubles: Readonly<Record<string, string>> = { "put back": "it put itself back", "rebuild failed": "the rebuild failed", "tests failed": "a test failed", "download failed": "a download failed", "bad setting": "a setting was wrong", "adds an ignored file": "it would have written over a file of yours", "nothing fitted": "nothing fitted" };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

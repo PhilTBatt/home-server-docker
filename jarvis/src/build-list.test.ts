@@ -26,6 +26,7 @@ test("his own words for what's waiting, what went in, what's next, adding and ta
 test("what's waiting is said by name with why each is waiting, as of the last time the script ran", () => {
   assert.equal(waitingSaid(seen(), now), "2 batches are waiting: heating first, 2 patches, clashing, so it needs a chat; lights, one patch, ready.");
   assert.equal(waitingSaid(seen({ waiting: [patches.waiting[1]], trouble: { result: "tests failed", at: "2026-12-18T14:00:00Z" } }), now), "One batch is waiting: lights, one patch, ready. The last run stopped because a test failed.");
+  assert.match(waitingSaid(seen({ trouble: { result: "download failed", at: "2026-12-18T14:00:00Z" } }), now), / The last run stopped because a download failed\.$/);
   assert.equal(waitingSaid(seen({ waiting: [] }), now), "Nothing was waiting when you last ran the script, today. The last in was patches 506 to 515, review highs, yesterday.");
   assert.equal(waitingSaid(seen({ seenAt: null, waiting: [] }), now), notSeenSay);
   assert.match(waitingSaid(seen({ waiting: Array.from({ length: 5 }, () => patches.waiting[1]) }), now), /^5 batches are waiting: .*; and 2 more\.$/);
