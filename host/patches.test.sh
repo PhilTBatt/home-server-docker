@@ -7,6 +7,7 @@ work=$(mktemp -d) || exit 1
 trap '[ -n "$work" ] && rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+unset SSH_CONNECTION TMUX STY
 
 passed=0
 failed=0
@@ -212,6 +213,18 @@ check_has "the same batch again is seen as in, by its subjects in git's history"
 output=$(run apply --yes)
 check "applying it again does nothing" "0|41: the start|42: the lights dim|43: the lights brighten" "$?|$(subjects)"
 check_has "and says it's already in" "Already in: lights, as 42 to 43." "$output"
+check_lacks "with nothing to put in, it says nothing about a connection dropping, even over SSH" "tmux" "$(SSH_CONNECTION="192.0.2.9 50000 192.0.2.1 22" run apply --yes)"
+
+fresh
+begin_batch kettle
+add_patch boil "the kettle boils" 'echo two >> api/code.txt'
+end_batch
+deliver kettle
+check_has "over SSH with nothing keeping the window, it says before the tests how to be safe from a dropped connection" "run tmux new -A -s patches" "$(SSH_CONNECTION="192.0.2.9 50000 192.0.2.1 22" run apply --no-fix < /dev/null)"
+check_lacks "inside tmux it doesn't" "tmux new" "$(SSH_CONNECTION="192.0.2.9 50000 192.0.2.1 22" TMUX=/tmp/tmux-1000/default,1,0 run apply --no-fix < /dev/null)"
+check_lacks "nor at the server's own keyboard" "tmux new" "$(run apply --no-fix < /dev/null)"
+check_lacks "nor with the tests off, when it's quick" "tmux new" "$(PATCHES_TESTS=no SSH_CONNECTION="192.0.2.9 50000 192.0.2.1 22" run apply --no-fix < /dev/null)"
+check "and none of those four put anything in" "41: the start" "$(subjects)"
 
 fresh
 begin_batch lights

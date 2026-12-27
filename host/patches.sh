@@ -1611,6 +1611,11 @@ mend_tests() {
   return 1
 }
 
+warn_of_a_drop() {
+  [ "${PATCHES_TESTS:-yes}" = yes ] && [ -n "${SSH_CONNECTION:-}" ] && [ -z "${TMUX:-}${STY:-}" ] || return 0
+  say "This can take a while, and it stops if your connection to the server drops. To be safe from that, press Ctrl+C now, run tmux new -A -s patches, and start it again in there. The same line brings you back to it if you're cut off."
+}
+
 apply() {
   local yes=no option
   [ -t 0 ] && fixing=yes
@@ -1648,6 +1653,7 @@ apply() {
     clean_up
     return 0
   fi
+  warn_of_a_drop
   local started before trial tip changed
   local kept asked_at
   started=$(date +%s)
