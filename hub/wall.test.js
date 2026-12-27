@@ -972,6 +972,77 @@ test("the workbench stays on the wall for as long as the hub keeps it up, and a 
   fine(wall);
 });
 
+test("the hub starting again never puts Leave now or Good morning away, and Back still does after it", async () => {
+  const ups = { leave: { picture: newLook, home: { leave: lookPage("leave", ["howlong"]) } }, morning: { picture: { ...newLook, morning: { phase: "up", at: "08:05", snoozedUntil: null } }, home: { morning: lookPage("morning", ["today"]) } } };
+  for (const [id, { picture, home }] of Object.entries(ups)) {
+    const wall = await openWall({ picture, looks });
+    await wall.pass(second);
+    await wall.see(() => wall.hub.back());
+    await wall.see(() => wall.hub.back());
+    wall.hub.looks.home = lookHome(home);
+    await wall.pass(31 * second);
+    assert.equal(frameNow(wall)?.page.id, id);
+    wall.hub.away = true;
+    await wall.pass(15 * second);
+    Object.assign(wall.hub, { away: false, seq: 1, opens: 0, backs: 0 });
+    await wall.pass(40 * second);
+    assert.equal(frameNow(wall)?.page.id, id, "its counts begin again at nothing, and that isn't a Back");
+    await wall.see(() => wall.hub.back());
+    await wall.pass(second);
+    assert.equal(frameNow(wall)?.page.id, "home");
+    fine(wall);
+  }
+});
+
+test("Good morning put away stays away as the hour's window ends, by the remote or by word, and comes up again another day", async () => {
+  const picture = (/** @type {string} */ phase) => ({ ...newLook, morning: { phase, at: "08:05", snoozedUntil: null } });
+  const home = lookHome({ morning: lookPage("morning", ["today"]) });
+  const wall = await openWall({ picture: picture("up"), looks: { ...looks, home } });
+  await wall.pass(second);
+  await wall.key("Escape");
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  Object.assign(wall.hub.picture, picture("over"));
+  await wall.pass(31 * second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  wall.hub.daysOn = 7;
+  Object.assign(wall.hub.picture, picture("up"));
+  await wall.pass(31 * second);
+  assert.equal(frameNow(wall)?.page.id, "morning", "the same weekday a week on is another morning");
+  fine(wall);
+  const late = await openWall({ picture: picture("over"), looks: { ...looks, home } });
+  await late.pass(second);
+  assert.equal(frameNow(late)?.page.id, "morning");
+  await late.see(() => late.hub.back());
+  await late.pass(second);
+  assert.equal(frameNow(late)?.page.id, "home", "a Back after the hour is one too");
+  fine(late);
+});
+
+test("Leave now put away stays away while the station's name comes and goes, and comes up again for the same train the next day", async () => {
+  const leaveFor = (/** @type {string} */ name) => {
+    const page = lookPage("leave", ["howlong", "theway"]);
+    return lookHome({ leave: { ...page, tabs: page.tabs.map((tab) => (tab.id === "theway" ? { ...tab, body: { ...tab.body, draw: { kind: "way", end: "train", name, time: "07:44" } } } : tab)) } });
+  };
+  const wall = await openWall({ picture: newLook, looks: { ...looks, home: leaveFor("Elmfield") } });
+  await wall.pass(second);
+  await wall.key("Escape");
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  for (const name of ["The station", "Elmfield"]) {
+    wall.hub.looks.home = leaveFor(name);
+    await wall.pass(31 * second);
+    assert.equal(frameNow(wall)?.page.id, "home", name);
+  }
+  wall.hub.looks.home = lookHome();
+  wall.hub.daysOn = 1;
+  await wall.pass(31 * second);
+  wall.hub.looks.home = leaveFor("Elmfield");
+  await wall.pass(31 * second);
+  assert.equal(frameNow(wall)?.page.id, "leave");
+  fine(wall);
+});
+
 test("a page the hub has no new drawing for keeps its old one in the new look, and one with neither says it can't be read", async () => {
   const wall = await openWall({ picture: newLook, details: detailsFor(ownPages), looks: { home: looks.home } });
   await wall.pass(second);

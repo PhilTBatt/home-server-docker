@@ -1,5 +1,6 @@
 // @ts-check
 import { heldTurn, keptLook, leaveKeyOf, lookFor, momentOf, standbyPage, talkingNow } from "./wall-look.js";
+import { londonDayOf } from "./wall-fireflies.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, stepPicked, stepsByPhone } from "./wall-look-places.js";
 import { createLookShow } from "./wall-look-show.js";
@@ -199,13 +200,16 @@ export function createWallLook(parts) {
       const ringing = at.connected ? ringingOf(at.jarvis) : null;
       const ring = ringing === null ? null : ringPage({ ...ringing, sinceMs: now - at.jarvisAt }, now);
       const talk = talkingNow(activity) && at.jarvis?.running === true ? talkPage({ ...at.jarvis, sinceMs: now - at.jarvisAt }, now) : null;
-      const morningKey = home?.morning === null || home === null ? "" : `${at.picture?.day ?? ""}/${at.picture?.morning?.phase ?? ""}`;
-      const upNow = at.picture?.morning?.phase === "up";
+      const date = at.picture === null ? "" : londonDayOf(at.picture.at);
+      const phase = at.picture?.morning?.phase === "over" ? "up" : (at.picture?.morning?.phase ?? "");
+      const morningKey = home?.morning === null || home === null ? "" : `${date}/${phase}`;
+      const upNow = phase === "up";
       if (morningKey !== "") morningWas = morningKey;
       const seenBacks = Number(/** @type {any} */ (at.jarvis)?.backs ?? -1);
-      if (upNow && morningKey !== "" && (page !== null || home?.leave || (backs !== -1 && seenBacks !== -1 && seenBacks !== backs))) putAway = morningKey;
-      leaveUp = home?.leave ? leaveKeyOf(home.leave) : "";
-      if (leaveUp !== "" && covering && show.now()?.page === "leave" && backs !== -1 && seenBacks !== -1 && seenBacks !== backs) leavePut = leaveUp;
+      const backed = backs !== -1 && seenBacks > backs;
+      if (upNow && morningKey !== "" && (page !== null || home?.leave || backed)) putAway = morningKey;
+      leaveUp = home?.leave ? `${date}/${leaveKeyOf(home.leave)}` : "";
+      if (leaveUp !== "" && covering && show.now()?.page === "leave" && backed) leavePut = leaveUp;
       backs = seenBacks;
       const moment = momentOf({ locked: false, ringing: ring !== null, opened: page !== null, activity: talk === null ? null : activity, showing: false, morning: morningKey !== "" && putAway !== morningKey, leave: leaveUp !== "" && leaveUp !== leavePut, resting: at.resting, bedtime: at.bedtime, guest });
       const asleep = moment === "standby" || (moment === "night" && !home?.night);

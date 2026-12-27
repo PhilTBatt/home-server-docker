@@ -6,7 +6,7 @@ import { full } from "./wall-look-fixtures/home.js";
 import { look as homeLook } from "./wall-look-home.js";
 import { Pen } from "./wall-look-pen.js";
 import { canPaint, createStage, loadingMs, settlingMs } from "./wall-look-stage.js";
-import { paceLooked } from "./wall-look.js";
+import { paceLooked, stepKeptMs } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-stage.js").Scene} Scene */
 
@@ -194,6 +194,27 @@ test("slow frames step it down to a still picture and it's told so, but not in t
   kept.stage.show(scene({ look: slow }));
   kept.clock.pass(2_000);
   assert.equal(kept.frames(), 1, "a screen that needed it starts still");
+});
+
+test("a screen that was slow once isn't kept still for ever: a week on it tries everything again, and steps down again if it's still slow", () => {
+  let slow = true;
+  const made = staged();
+  const drawn = drawing({ paint: () => made.clock.move(slow ? 90 : 1) });
+  made.stage.show(scene({ look: drawn }));
+  made.clock.pass(60_000);
+  assert.equal(made.stage.step(), 3);
+  slow = false;
+  made.clock.move(stepKeptMs - 120_000);
+  made.stage.show(scene({ look: drawn, tab: "outside" }));
+  made.clock.pass(10_000);
+  assert.equal(made.stage.step(), 3, "not before the week's up");
+  made.clock.move(120_000);
+  made.stage.show(scene({ look: drawn }));
+  made.clock.pass(60_000);
+  assert.deepEqual([made.stage.step(), made.stage.pen.grains, made.clock.waiting() > 0], [0, 1, true]);
+  slow = true;
+  made.clock.pass(60_000);
+  assert.equal(made.stage.step(), 3);
 });
 
 test("with no grains left, a drawing that breaks up fades out and the next one in, and they're never both there", () => {

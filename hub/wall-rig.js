@@ -103,6 +103,7 @@ export class StandInHub {
     this.locked = false;
     this.refused = false;
     this.picture = picture;
+    this.daysOn = 0;
     /** @type {string[]} */
     this.privateNow = [];
     /** @type {Record<string, unknown>} */
@@ -170,7 +171,7 @@ export class StandInHub {
   /** @returns {Record<string, (ask: import("./page-rig.js").Ask, signal?: AbortSignal | null) => unknown>} */
   replies() {
     return {
-      "/api/wall": async (_ask, signal) => (await this.answers(signal)) ?? (this.locked ? wallPicture({ items: [], lockdown: true, at: new Date().toISOString() }) : { ...this.picture, at: new Date().toISOString() }),
+      "/api/wall": async (_ask, signal) => (await this.answers(signal)) ?? (this.locked ? wallPicture({ items: [], lockdown: true, at: new Date().toISOString() }) : { ...this.picture, at: new Date(Date.now() + this.daysOn * 86_400_000).toISOString() }),
       "/api/wall/jarvis": async (ask, signal) => {
         const after = Number(new URLSearchParams(ask.path.split("?")[1]).get("after"));
         const before = await this.answers(signal);

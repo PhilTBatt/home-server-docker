@@ -128,7 +128,7 @@ export function momentOf(now) {
 /** @param {LookPage} page @returns {string} */
 export function leaveKeyOf(page) {
   const way = page.tabs.find((tab) => tab.id === "theway")?.body?.draw;
-  if (isObject(way) && typeof way.name === "string" && typeof way.time === "string") return `${String(way.end)}/${way.name}/${way.time}`;
+  if (isObject(way) && typeof way.name === "string" && typeof way.time === "string") return `${String(way.end)}/${way.end === "train" ? "" : way.name}/${way.time}`;
   return `${page.id}/${page.tabs[0]?.body?.kick ?? ""}`;
 }
 

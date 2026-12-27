@@ -1,7 +1,7 @@
 // @ts-check
 import { ease, lookTall, lookTheme, lookWide, Pen } from "./wall-look-pen.js";
 import { askingAgain, nothingThere } from "./wall-look-things.js";
-import { changeMs, paceAfter, startPace } from "./wall-look.js";
+import { changeMs, paceAfter, startPace, stepKeptMs } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -69,6 +69,7 @@ export function createStage(context, parts, firstStep = 0) {
   let startedAt = -Infinity;
   let owed = true;
   let step = firstStep;
+  let steppedAt = parts.now();
   let atRest = startPace(step);
   let atChange = startPace(step);
   /** @type {LookSpot[]} */
@@ -181,15 +182,21 @@ export function createStage(context, parts, firstStep = 0) {
     }
   };
 
+  /** @param {number} to */
+  const stepTo = (to) => {
+    step = to;
+    steppedAt = parts.now();
+    atRest = startPace(step);
+    atChange = startPace(step);
+  };
+
   /** @param {{ cost: number, gap: number, changing: boolean }} drawn */
   const judge = (drawn) => {
     const { pace, stepped } = paceAfter(drawn.changing ? atChange : atRest, drawn);
     if (drawn.changing) atChange = pace;
     else atRest = pace;
     if (!stepped) return;
-    step = pace.step;
-    atRest = startPace(step);
-    atChange = startPace(step);
+    stepTo(pace.step);
     owed = true;
     parts.stepped?.(step);
   };
@@ -201,6 +208,7 @@ export function createStage(context, parts, firstStep = 0) {
       going = false;
       return;
     }
+    if (step > 0 && now - steppedAt >= stepKeptMs) stepTo(0);
     const changing = from !== null;
     if (owed || (moving() && now - drawnAt >= Math.max(changing ? changeGap : restGap, cost * 3))) {
       owed = false;
