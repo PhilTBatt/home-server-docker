@@ -32,3 +32,16 @@ export const lookFiles = {
 
 /** @type {Record<string, () => Promise<{ look: import("./wall-look-pen.js").Look }>>} */
 export const lookPages = Object.fromEntries(Object.entries(lookFiles).map(([id, file]) => [id, () => import(file)]));
+
+export const aheadMs = 700;
+
+/** @param {{ pages: (() => Promise<unknown>)[], later: (run: () => void, ms: number) => unknown, may: () => boolean }} parts */
+export function readAhead({ pages, later, may }) {
+  const left = [...pages];
+  const next = () => {
+    if (left.length === 0) return;
+    if (!may()) return void later(next, aheadMs);
+    void /** @type {() => Promise<unknown>} */ (left.shift())().then(() => later(next, aheadMs), () => undefined);
+  };
+  later(next, aheadMs);
+}

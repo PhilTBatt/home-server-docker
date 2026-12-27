@@ -815,6 +815,26 @@ test("in the new look Home, every page of it and each of its tabs are drawn ther
   fine(wall);
 });
 
+test("a wall that was in the new look opens in it, before the hub has said a word, and nothing of the old one shows while the page loads", async () => {
+  const kept = "home-hub-wall-look-last";
+  const hung = { "/api/wall": () => new Promise(() => {}) };
+  const again = await openWall({ picture: newLook, looks, stored: { [kept]: "new" }, replies: hung });
+  await again.pass(second);
+  assert.deepEqual([frameNow(again)?.page.id, pageNow(again), again.is("starting")], ["home", ["lk-on"], false], "the picture hasn't come and it's there already");
+  fine(again);
+  const first = await openWall({ picture: newLook, looks });
+  await first.pass(second);
+  assert.equal(first.stored.get(kept), "new", "the first time it's remembered");
+  fine(first);
+  const back = await openWall({ looks, stored: { [kept]: "new" } });
+  await back.pass(second);
+  assert.deepEqual([back.stored.has(kept), pageNow(back)], [false, []], "a hub set back to the old look has it from its first answer");
+  fine(back);
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  assert.match(html, /<body class="phase-daytime starting">/);
+  assert.match(readFileSync(new URL("./wall-look.css", import.meta.url), "utf8"), /body\.starting #stage > \* \{\s+visibility: hidden;/);
+});
+
 test("in the old look a tab opens its old page, and one that never had an old page is drawn in the new look, then goes with it", async () => {
   const old = { ...ownPages, ...builtPages };
   const wall = await openWall({ details: detailsFor(old), looks });

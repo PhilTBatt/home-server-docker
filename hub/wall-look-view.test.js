@@ -48,6 +48,41 @@ test("the frame is the drawer the wall looks for", () => {
   assert.equal(isLookDrawer({}), false);
 });
 
+test("told the same thing again it draws nothing, and anything new, or a frame put away and back, is drawn", () => {
+  let writes = 0;
+  /** @returns {any} */
+  const node = () => {
+    /** @type {any} */
+    const one = { childNodes: [], style: { setProperty: () => void writes++ }, nodeType: 1, localName: "div", ownerDocument: null, addEventListener() {}, setAttribute: () => void writes++, removeAttribute: () => void writes++, insertBefore: (/** @type {any} */ child) => (writes++, one.childNodes.push(child), (child.parentNode = one), child), removeChild: () => void writes++, remove: () => void writes++ };
+    return one;
+  };
+  const had = /** @type {any} */ (globalThis).document;
+  /** @type {any} */ (globalThis).document = { createElement: node, createElementNS: node, createTextNode: (/** @type {string} */ data) => ({ nodeType: 3, data }) };
+  try {
+    const holder = node();
+    holder.ownerDocument = /** @type {any} */ (globalThis).document;
+    const wrote = (/** @type {() => void} */ run) => {
+      writes = 0;
+      run();
+      return writes > 0;
+    };
+    const one = view();
+    let built = 0;
+    const counted = (/** @type {any} */ more) => Object.defineProperty({ ...one, ...more }, "page", { enumerable: true, get: () => (built++, one.page) });
+    const draws = (/** @type {any} */ more) => {
+      built = 0;
+      views.drawFrame(holder, counted(more), acts);
+      return built > 4;
+    };
+    assert.equal(wrote(() => views.drawFrame(holder, one, acts)), true);
+    assert.deepEqual([draws({}), draws({ notes: [] }), draws({ clock: "18:25" }), draws({ clock: "18:25" }), draws({ clock: "18:25", caption: { text: "Hi", colour: "#fff" } })], [false, false, true, false, true]);
+    views.forgetFrame(holder);
+    assert.equal(draws({ clock: "18:25", caption: { text: "Hi", colour: "#fff" } }), true);
+  } finally {
+    /** @type {any} */ (globalThis).document = had;
+  }
+});
+
 test("the title, the line under it, the clock, the panel and the tabs are real words and buttons", () => {
   const frame = drawn({});
   assert.deepEqual(["lk-title", "lk-under", "lk-clock", "lk-kick", "lk-big", "lk-sub"].map((name) => all(frame, name)[0].text), ["Home", "Tuesday evening", "18:24", "Next, 19:00", "Leave in 16 min", "It’s dry till nine."]);

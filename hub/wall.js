@@ -118,7 +118,8 @@ import { showPin } from "./wall-pin-show.js";
 import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
 import { createWallLook } from "./wall-look-wall.js";
-import { lookScale, soonTimer } from "./wall-look.js";
+import { keepLook, lastLook, lookScale, soonTimer } from "./wall-look.js";
+import { lookPages, readAhead } from "./wall-look-pages.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -5618,6 +5619,7 @@ async function followPicture(signal) {
       if (!isPicture(sent)) throw new Error("the hub's reply wasn't a picture");
       const picture = calmPicture(sent, profileFor(sent, screenId));
       newLook.took(picture);
+      keepLook(() => window.localStorage, picture);
       const look = modeLook(picture);
       const shownItems = lookedPicture(picture, look, pages.privateNow).items;
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
@@ -6472,10 +6474,13 @@ if (server3dOn) {
   });
 }
 buildRays();
+newLook.took(/** @type {WallPicture} */ (/** @type {unknown} */ (lastLook(() => window.localStorage))));
 fitStage();
 carriedOn(render);
 start();
+document.body.classList.remove("starting");
 setInterval(render, tickMs);
+if (!touching) readAhead({ pages: Object.values(lookPages), later: (run, ms) => setTimeout(run, ms), may: () => newLook.covers() && !document.hidden && newLook.show.stage?.changing() !== true });
 
 if (new URLSearchParams(window.location.search).get("debug") === "1") {
   fps.hidden = false;

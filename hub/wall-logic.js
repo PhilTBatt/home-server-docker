@@ -283,10 +283,12 @@ export function bedtimeLine(picture) {
   return parts.join(" · ");
 }
 
+const clockWords = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/London" });
+
 /**
  * @param {Date} now
  * @returns {string}
  */
 export function londonClock(now) {
-  return now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/London" });
+  return clockWords.format(now);
 }

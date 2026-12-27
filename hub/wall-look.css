@@ -52,6 +52,10 @@
   display: none;
 }
 
+body.starting #stage > * {
+  visibility: hidden;
+}
+
 #stage.lk-on > :not(#look):not(.pointer):not(.bubble):not(.trail):not(.fit-chip):not(.wd-drop):not(.wd-land):not(.wd-listen):not(.hd-layer):not(.wg-glow):not(.wr-note):not(.pad-said):not(.kp-pin):not(.pg):not(.ps-show) {
   display: none !important;
 }

@@ -7,7 +7,7 @@ import { noiseFrom } from "./wall-look-pen.js";
 
 const radians = Math.PI / 180;
 export const faceSize = 512;
-export const rowsAtOnce = 24;
+export const rowsAtOnce = 12;
 const mostKept = 24;
 
 /** @type {[number, number, number, number, number][]} */

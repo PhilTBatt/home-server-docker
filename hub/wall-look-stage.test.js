@@ -153,6 +153,31 @@ test("a failed body, no drawing and a draw that doesn't fit are never painted", 
   assert.equal(canPaint(scene({ body: { ...body, draw: { thing: "rocket" } } })), false);
 });
 
+test("whether a drawing can be drawn is checked once for what it's given, not for every picture, and again for anything new", () => {
+  let checks = 0;
+  const look = drawing({ fits: (tab, draw) => { checks++; return draw.good === true && tab !== "odd"; } });
+  const { stage, clock, frames } = staged();
+  const body = { ...full.home.tabs[0].body, draw: { good: true } };
+  stage.show(scene({ look, body }));
+  clock.pass(3_000);
+  assert.ok(frames() > 30);
+  assert.equal(checks, 1);
+  stage.show(scene({ look, body, tab: "odd" }));
+  clock.pass(200);
+  assert.equal(checks, 2, "another tab is asked again");
+  const bad = { ...body, draw: { good: false } };
+  stage.show(scene({ look, body: bad }));
+  clock.pass(3_000);
+  const once = checks;
+  clock.pass(3_000);
+  assert.equal(checks, once);
+  /** @type {string[]} */
+  const painted = [];
+  stage.show(scene({ look: drawing({ paint: () => void painted.push("other") }), body: bad }));
+  clock.pass(300);
+  assert.ok(painted.length > 0, "and another drawing given the same thing is asked for itself");
+});
+
 test("a drawing whose file is still on its way leaves its place empty, not grey, and one that never comes goes grey", () => {
   const { stage, clock, frames, calls } = staged();
   stage.show(scene({ look: null }));

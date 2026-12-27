@@ -20,6 +20,7 @@ export const mostTabs = 41;
 export const overKeptMs = 10_000;
 const lookKey = "home-hub-wall-look";
 const stepKey = "home-hub-wall-look-step";
+const lastKey = "home-hub-wall-look-last";
 
 /** @param {unknown} value @returns {value is Record<string, any>} */
 function isObject(value) {
@@ -82,6 +83,27 @@ export function keptLook(asked, storage) {
     return storage.getItem(lookKey);
   } catch {
     return null;
+  }
+}
+
+/** @param {() => Pick<Storage, "getItem">} storage @returns {{ look?: "new" }} */
+export function lastLook(storage) {
+  try {
+    return storage().getItem(lastKey) === "new" ? { look: "new" } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** @param {() => Pick<Storage, "getItem" | "setItem" | "removeItem">} storage @param {unknown} picture */
+export function keepLook(storage, picture) {
+  try {
+    const now = isObject(picture) && picture.look === "new";
+    if (now === (lastLook(storage).look === "new")) return;
+    if (now) storage().setItem(lastKey, "new");
+    else storage().removeItem(lastKey);
+  } catch {
+    return;
   }
 }
 
@@ -271,6 +293,14 @@ const letterWidths = [[0.3, "’'.,:;l!iI|j\u00a0"], [0.44, "()1frt-‑“”"],
 /** @param {string} word @returns {number} */
 export function wordWide(word) {
   return Array.from(word).reduce((sum, letter) => sum + (letterWidths.find(([, letters]) => letters.includes(letter))?.[0] ?? (letter.charCodeAt(0) > 0x2e80 ? 1.05 : 0.66)), 0);
+}
+
+/** @template {{ notes: unknown[], caption: { text: string, colour: string, hint?: string | null } | null }} T @param {T | undefined} was @param {T} now @returns {boolean} */
+export function sameFrame(was, now) {
+  if (was === undefined || was.notes.length !== now.notes.length || (was.caption === null) !== (now.caption === null)) return false;
+  if (!was.notes.every((note, i) => note === now.notes[i])) return false;
+  if (was.caption !== null && now.caption !== null && (was.caption.text !== now.caption.text || was.caption.colour !== now.caption.colour || was.caption.hint !== now.caption.hint)) return false;
+  return [...new Set([...Object.keys(was), ...Object.keys(now)])].every((key) => key === "notes" || key === "caption" || /** @type {any} */ (was)[key] === /** @type {any} */ (now)[key]);
 }
 
 /** @param {string} big @returns {number} */

@@ -1,7 +1,7 @@
 import { render } from "preact";
 import type { LookBody, LookPage, LookTab, LookWords } from "../wall-look-pen.js";
 import { lookColours } from "../wall-look-pen.js";
-import { barTabs, barWide, fit, panelSizes, type LookNote } from "../wall-look.js";
+import { barTabs, barWide, fit, panelSizes, sameFrame, type LookNote } from "../wall-look.js";
 
 export type FrameView = {
   page: LookPage;
@@ -161,10 +161,16 @@ export function Frame({ view, acts }: { view: FrameView; acts: FrameActs }) {
   );
 }
 
+const up = new WeakMap<HTMLElement, { view: FrameView; acts: FrameActs }>();
+
 export function drawFrame(holder: HTMLElement, view: FrameView, acts: FrameActs): void {
+  const was = up.get(holder);
+  if (was?.acts.tab === acts.tab && was.acts.more === acts.more && sameFrame(was.view, view)) return;
+  up.set(holder, { view, acts });
   render(<Frame view={view} acts={acts} />, holder);
 }
 
 export function forgetFrame(holder: HTMLElement): void {
+  up.delete(holder);
   render(null, holder);
 }

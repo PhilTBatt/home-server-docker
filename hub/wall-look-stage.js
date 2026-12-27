@@ -45,6 +45,20 @@ export function canPaint(scene) {
   }
 }
 
+/** @returns {(scene: Scene) => boolean} */
+function checkedOnce() {
+  /** @type {WeakMap<object, Map<string, { look: Look, good: boolean }>>} */
+  const checked = new WeakMap();
+  return (scene) => {
+    const { look, tab, body } = scene;
+    if (look === null || body.draw === null || body.state === "failed") return false;
+    const tabs = checked.get(body.draw) ?? new Map();
+    checked.set(body.draw, tabs);
+    if (tabs.get(tab)?.look !== look) tabs.set(tab, { look, good: canPaint(scene) });
+    return tabs.get(tab).good;
+  };
+}
+
 /**
  * @param {CanvasRenderingContext2D} context
  * @param {StageParts} parts
@@ -52,6 +66,7 @@ export function canPaint(scene) {
  */
 export function createStage(context, parts, firstStep = 0) {
   const pen = new Pen(context, parts.makeCanvas);
+  const fits = checkedOnce();
   /** @type {Scene | null} */
   let scene = null;
   /** @type {Scene | null} */
@@ -85,7 +100,7 @@ export function createStage(context, parts, firstStep = 0) {
   /** @param {Scene} one @param {number} t @param {string} was @param {number} e @param {number} a */
   const paint = (one, t, was, e, a) => {
     const f = frameOf(one, t, was, e, a);
-    if (canPaint(one) && !broken.has(sceneKey(one))) {
+    if (fits(one) && !broken.has(sceneKey(one))) {
       try {
         /** @type {Look} */ (one.look).paint(pen, f);
         return;
@@ -96,7 +111,7 @@ export function createStage(context, parts, firstStep = 0) {
     }
     pen.scatter = 0;
     if (one.look === null && one.body.draw !== null && one.body.state !== "failed" && parts.now() - Math.max(changedAt, startedAt) < loadingMs) return;
-    if (one.body.state === "failed" || broken.has(sceneKey(one)) || (one.look !== null && one.body.draw !== null && !canPaint(one))) {
+    if (one.body.state === "failed" || broken.has(sceneKey(one)) || (one.look !== null && one.body.draw !== null && !fits(one))) {
       pen.bare = true;
       try {
         if (one.look?.bare) one.look.bare(pen, f);
@@ -131,7 +146,7 @@ export function createStage(context, parts, firstStep = 0) {
     const was = from;
     const changing = p < 1 && was !== null;
     pen.ground(changing ? was.body.tone : scene.body.tone, scene.body.tone, changing ? e : 1);
-    const same = changing && was.look === scene.look && was.key === scene.key && canPaint(was) && canPaint(scene);
+    const same = changing && was.look === scene.look && was.key === scene.key && fits(was) && fits(scene);
     const cont = same ? /** @type {Look} */ (scene.look).cont : 0;
     if (!changing) paint(scene, t, scene.tab, 1, 1);
     else if (cont === 2 && pen.grains === 0) {
@@ -156,7 +171,7 @@ export function createStage(context, parts, firstStep = 0) {
     pen.scatter = 0;
     pen.bare = false;
     try {
-      spots = canPaint(scene) && !broken.has(sceneKey(scene)) && scene.look?.spots !== undefined ? scene.look.spots(frameOf(scene, t, scene.tab, 1, 1)) : [];
+      spots = fits(scene) && !broken.has(sceneKey(scene)) && scene.look?.spots !== undefined ? scene.look.spots(frameOf(scene, t, scene.tab, 1, 1)) : [];
     } catch {
       spots = [];
     }
@@ -174,7 +189,7 @@ export function createStage(context, parts, firstStep = 0) {
   const moving = () => {
     if (scene === null || still()) return false;
     if (from !== null || spin !== (mood.spin ?? 0)) return true;
-    if (!canPaint(scene) || broken.has(sceneKey(scene)) || scene.look?.rests === undefined) return true;
+    if (!fits(scene) || broken.has(sceneKey(scene)) || scene.look?.rests === undefined) return true;
     try {
       return !scene.look.rests(frameOf(scene, 0, scene.tab, 1, 1));
     } catch {

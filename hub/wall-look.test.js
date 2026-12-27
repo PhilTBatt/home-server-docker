@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import * as leaves from "./wall-look-fixtures/leave.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { barTabs, barWide, bigRoom, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepStep, keptLook, keptStep, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
+import { barTabs, barWide, bigRoom, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, oldPageFor } from "./wall-look-places.js";
 
@@ -106,6 +106,42 @@ test("the look is what this address says, then what this browser kept, then what
   assert.equal(keptLook("", kept), "new");
   assert.equal(keptLook("?look=usual", kept), null);
   assert.equal(keptLook("?look=new", { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); }, removeItem: () => undefined }), null);
+});
+
+test("a screen remembers the look the hub last gave it, so it starts in that one, and nothing's kept for a wall in its old look", () => {
+  const kept = memory();
+  const storage = () => kept;
+  assert.deepEqual(lastLook(storage), {});
+  keepLook(storage, { look: "new" });
+  assert.equal(lookFor({ picture: lastLook(storage), asked: "", kept: null }), "new", "before the hub has said anything");
+  assert.equal(lookFor({ picture: lastLook(storage), asked: "?look=old", kept: null }), "old", "what this screen was asked for still wins");
+  assert.equal(keptLook("", kept), null, "it's never taken for his own choice");
+  for (const old of [{}, null, { look: "odd" }]) {
+    keepLook(storage, { look: "new" });
+    keepLook(storage, old);
+    assert.deepEqual([lastLook(storage), kept.getItem("home-hub-wall-look-last")], [{}, null]);
+  }
+  let writes = 0;
+  keepLook(() => ({ getItem: () => "new", setItem: () => void writes++, removeItem: () => void writes++ }), { look: "new" });
+  assert.equal(writes, 0, "the same answer every 30 seconds writes nothing");
+  const shut = () => { throw new Error("no"); };
+  keepLook(shut, { look: "new" });
+  assert.deepEqual(lastLook(shut), {});
+});
+
+test("two frames are the same only when every part of them is", () => {
+  const note = { tone: "bad", what: "Backup failed", since: "at 03:00" };
+  /** @type {any} */
+  const one = { page: {}, tab: {}, body: {}, clock: "18:24", more: false, notes: [note], caption: { text: "Hi", colour: "#fff", hint: null }, picked: null };
+  assert.equal(sameFrame(undefined, one), false);
+  assert.equal(sameFrame(one, { ...one, notes: [note], caption: { ...one.caption } }), true);
+  const others = { page: {}, tab: {}, body: {}, clock: "18:25", more: true, notes: [{ ...note }], caption: { ...one.caption, hint: "Say yes" }, picked: {}, something: "new" };
+  for (const [key, value] of Object.entries(others)) {
+    assert.equal(sameFrame(one, { ...one, [key]: value }), false, key);
+    assert.equal(sameFrame({ ...one, [key]: value }, one), false, key);
+  }
+  for (const caption of [null, { ...one.caption, text: "Ho" }, { ...one.caption, colour: "#000" }]) assert.equal(sameFrame(one, { ...one, caption }), false);
+  for (const [was, now] of [[[], [note]], [[note], []], [[note, note], [note]]]) assert.equal(sameFrame({ ...one, notes: was }, { ...one, notes: now }), false);
 });
 
 test("slow frames step the drawing down, quick ones don't, and the step is kept a week", () => {
