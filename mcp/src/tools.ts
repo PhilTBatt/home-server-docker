@@ -30,6 +30,7 @@ import { registerGuideActions } from "./guide-tools.js";
 import { registerWorkshopLogReads } from "./workshop-log-tools.js";
 import { registerPrinterActions, registerPrinterReads } from "./printer-tools.js";
 import { registerDesignActions, registerDesignReads } from "./design-tools.js";
+import { registerBenchAsk } from "./benchcam-tools.js";
 import { registerCircuitActions, registerCircuitReads } from "./circuit-tools.js";
 import { registerPcActions, registerPcReads } from "./pc-tools.js";
 import { registerForgeActions, registerForgeReads } from "./forge-tools.js";
@@ -1068,7 +1069,7 @@ function firstTools(server: McpServer, first: ReadonlySet<string>): void {
   server.registerTool = marked as unknown as typeof server.registerTool;
 }
 
-export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; first?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; doorClose?: boolean; hearingFolder?: string };
+export type ServerOptions = { slowPost?: ApiPost; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; first?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; doorClose?: boolean; hearingFolder?: string };
 
 export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, options: ServerOptions = {}): McpServer {
   const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, first, hidden, mapMarks = false, morning = false, doorClose = false, hearingFolder } = options;
@@ -1240,6 +1241,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerPrinterReads(server, get);
   registerDesignReads(server, get);
   registerCircuitReads(server, get);
+  if (only !== undefined) registerBenchAsk(server, options.slowPost ?? post);
   registerPcReads(server, get);
   registerForgeReads(server, get);
   registerLightReads(server, get);

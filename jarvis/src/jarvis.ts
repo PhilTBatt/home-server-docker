@@ -126,6 +126,8 @@ import { homeFirst, houseVoice, linesSaying, lostVoice, spareKokoro, tellNoVoice
 import { createElevenLabs } from "./elevenlabs.js";
 import type { OnlineVoiceControl } from "./online-voice.js";
 import { createOnlineVoice, fileOnlineVoice, type OnlineVoiceMade } from "./online-voice-book.js";
+import { benchLook, benchLookDesk, benchLookModel, watchBenchLooks } from "./benchcam-look.js";
+import { askForBench, benchEars, benchHub, createBench, type Bench } from "./benchcam.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createYesListen } from "./spoken-yes.js";
 import { conversation } from "./conversation.js";
@@ -471,6 +473,7 @@ try {
   if (config.hubToken !== null) void watchForge({ desk: forgeDesk(config.hubToken), look: forgeLook({ apiKey: config.apiKey, prices: pricesPerMTok[forgeModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchVoiceDesk({ desk: voiceDesk(config.hubToken), uses: config.voice, engine: () => speaker?.engine ?? null, online: onlineVoice, words: saidWords, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchPrintLooks({ desk: printWatchDesk(config.hubToken), look: printWatchLook({ apiKey: config.apiKey, prices: pricesPerMTok[printWatchModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
+  if (config.hubToken !== null) void watchBenchLooks({ desk: benchLookDesk(config.hubToken), look: benchLook({ apiKey: config.apiKey, prices: pricesPerMTok[benchLookModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
@@ -487,14 +490,21 @@ try {
   const cutIn = stopOnCutIn(speeches, quieting?.cut);
   const pageModeOn = config.pageMode === true && pageMaker !== undefined && config.hubToken !== null && earsCall !== null && config.ears === "wake";
   const follow = config.ears === "wake" ? createFollowAsk() : undefined;
+  const benchToken = config.hubToken;
+  const buildWalk = benchToken === null ? undefined : createBuildWalk(benchToken, { opened: async (signal) => bench?.open() !== true && (await askForBench(benchToken, signal)) });
+  const bench: Bench | undefined = benchToken === null ? undefined : createBench({ hub: benchHub(benchToken), walk: buildWalk, signal: closing.signal });
   const yesCall = earsCall;
   const yesListen = follow === undefined || yesCall === null ? undefined : createYesListen({ follow, ...(hold === undefined ? {} : { lend: () => hold.lend() }), cancel: (id) => void yesCall("POST", `/recording/cancel?id=${id}`, earsQuickMs).catch(() => {}) });
   const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: turnCheck({ apiKey: config.apiKey, model: chatModel }), speaking: () => hold?.active() ?? false, timed: follows.includes("timings") }), (event) => {
     cutIn(event);
-    if (event.kind === "status") shown?.muted(mutedFrom(event.line));
+    if (event.kind === "status") {
+      shown?.muted(mutedFrom(event.line));
+      bench?.heard(benchEars(event.line));
+    }
     return yesListen?.take(event) === true;
   });
   const followSeconds = config.followUp;
+  if (wake === undefined || followSeconds === null) bench?.heard("yes");
   const once = askClaudeOnce({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel], skipThinking: config.skipThinking === true });
   const pageModeToken = config.hubToken;
   const modeMaker = pageMaker;
@@ -604,7 +614,8 @@ try {
     favouritePages: config.hubToken === null ? undefined : (word, signal) => onFavouriteWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
-    buildWalk: config.hubToken === null ? undefined : createBuildWalk(config.hubToken),
+    buildWalk,
+    bench,
     design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,

@@ -1,0 +1,187 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { build } from "esbuild";
+import { createHoldTalk, holdWords, talkLeastMs } from "./talk-hold.js";
+
+const built = await build({ entryPoints: [new URL("./src/benchcam/talk.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: new URL(".", import.meta.url).pathname });
+const T = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+const rest = async () => {
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+};
+
+/** @param {{ refuse?: string }} [over] */
+function microphone(over = {}) {
+  const seen = { asked: 0, stopped: 0, posts: /** @type {any[]} */ ([]), port: /** @type {any} */ (null) };
+  const wire = { connect: () => {}, disconnect: () => {} };
+  Object.assign(globalThis, {
+    window: { isSecureContext: true },
+    AudioWorkletNode: class {
+      constructor() {
+        this.port = { onmessage: null };
+        seen.port = this.port;
+      }
+      connect() {}
+      disconnect() {}
+    },
+    fetch: async (/** @type {string} */ path, /** @type {any} */ init) => {
+      seen.posts.push([path, init.method, init.body.byteLength, init.headers]);
+      return { status: 202, json: async () => ({ id: "t1" }) };
+    },
+  });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      mediaDevices: {
+        getUserMedia: async () => {
+          seen.asked += 1;
+          if (over.refuse !== undefined) throw Object.assign(new Error("no"), { name: over.refuse });
+          return { getTracks: () => [{ stop: () => (seen.stopped += 1) }] };
+        },
+      },
+    },
+  });
+  const context = () => /** @type {any} */ ({ sampleRate: 16_000, audioWorklet: { addModule: async () => {} }, createMediaStreamSource: () => wire, createGain: () => ({ ...wire, gain: { value: 1 } }), destination: {} });
+  return { seen, context };
+}
+
+/** @param {any} mic @param {Record<string, any>} [over] */
+function parts(mic, over = {}) {
+  /** @type {string[]} */
+  const said = [];
+  /** @type {string[]} */
+  const sent = [];
+  /** @type {boolean[]} */
+  const lit = [];
+  const hold = createHoldTalk({ context: mic.context, asleep: () => false, lookAgain: () => {}, open: (words) => said.push(words), say: (words) => said.push(words), recording: (on) => lit.push(on), extra: async () => ({ headers: { "talk-pointing": "x" } }), sent: (id) => sent.push(id), unsent: () => {}, ...over });
+  return { hold, said, sent, lit };
+}
+
+test("held, it records; let go, it sends once and lets the microphone go", async () => {
+  const mic = microphone();
+  const { hold, said, sent, lit } = parts(mic);
+  const real = performance.now;
+  let now = 1_000;
+  performance.now = () => now;
+  try {
+    await hold.start();
+    assert.deepEqual([mic.seen.asked, said.at(-1), lit.at(-1)], [1, holdWords.listening, true]);
+    mic.seen.port.onmessage({ data: new Float32Array(1_600) });
+    now += talkLeastMs + 1;
+    await hold.finish();
+  } finally {
+    performance.now = real;
+  }
+  assert.deepEqual([sent, mic.seen.stopped, lit.at(-1)], [["t1"], 1, false]);
+  assert.deepEqual(mic.seen.posts.map(([path, method, size]) => [path, method, size]), [["/api/talk", "POST", 3_200]]);
+  assert.equal(mic.seen.posts[0][3]["talk-pointing"], "x");
+});
+
+test("a brush of the button, one let go before the microphone's ready, and one dropped send nothing and keep nothing open", async () => {
+  const quick = microphone();
+  const first = parts(quick);
+  await first.hold.start();
+  await first.hold.finish();
+  assert.deepEqual([first.said.at(-1), quick.seen.posts.length, quick.seen.stopped], [holdWords.short, 0, 1]);
+  const early = microphone();
+  const second = parts(early);
+  const starting = second.hold.start();
+  void second.hold.finish();
+  await starting;
+  assert.equal(early.seen.posts.length, 0);
+  assert.equal(early.seen.asked - early.seen.stopped, 0, "whatever was opened was let go");
+  const gone = microphone();
+  const third = parts(gone);
+  await third.hold.start();
+  third.hold.drop();
+  assert.deepEqual([gone.seen.stopped, third.hold.holding(), gone.seen.posts.length], [1, false, 0]);
+});
+
+test("with Jarvis away, no secure page or the microphone refused it never records, and says why", async () => {
+  const mic = microphone();
+  const away = parts(mic, { asleep: () => true });
+  await away.hold.start();
+  assert.deepEqual([away.said, mic.seen.asked], [[holdWords.asleep], 0]);
+  const refused = microphone({ refuse: "NotAllowedError" });
+  const no = parts(refused);
+  await no.hold.start();
+  assert.equal(no.said.at(-1), holdWords.refused);
+  assert.equal(no.hold.holding(), false);
+  const plain = microphone();
+  /** @type {any} */ (globalThis).window.isSecureContext = false;
+  const bare = parts(plain);
+  await bare.hold.start();
+  assert.deepEqual([bare.said, plain.seen.asked], [[holdWords.insecure], 0]);
+});
+
+function follower() {
+  const mic = microphone();
+  /** @type {any[]} */
+  const views = [];
+  /** @type {any[]} */
+  const asked = [];
+  /** @type {(() => void)[]} */
+  const waiting = [];
+  const answers = { status: { status: 200, json: { jarvis: true } }, talk: /** @type {any} */ (null) };
+  const talk = T.createBenchTalk({
+    ask: async (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body) => {
+      asked.push([method, path, body]);
+      return path === "/api/talk/status" ? answers.status : method === "POST" ? { status: 200, json: null } : answers.talk;
+    },
+    sound: async (/** @type {string} */ path) => (asked.push(["GET", path]), null),
+    context: mic.context,
+    later: (/** @type {() => void} */ work) => (waiting.push(work), () => {}),
+    now: () => 0,
+    changed: (/** @type {any} */ view) => views.push(view),
+  });
+  return { talk, views, asked, waiting, answers, mic };
+}
+
+test("his answer comes back to the bench: what he heard, what he says, a yes or no he needs, and his voice", async () => {
+  const { talk, asked, waiting, answers, mic } = follower();
+  await talk.status();
+  assert.equal(talk.view().asleep, false);
+  const real = performance.now;
+  let now = 0;
+  performance.now = () => now;
+  try {
+    talk.start();
+    await rest();
+    mic.seen.port.onmessage({ data: new Float32Array(1_600) });
+    now = 1_000;
+    talk.finish();
+    await rest();
+  } finally {
+    performance.now = real;
+  }
+  assert.equal(talk.view().words, T.stateWords.waiting);
+  const next = async (/** @type {any} */ reply) => {
+    answers.talk = { status: 200, json: { id: "t1", voice: false, voiceComing: false, asks: 0, heard: null, text: null, question: null, ...reply } };
+    waiting.pop()?.();
+    await rest();
+  };
+  await next({ state: "asking", heard: "add a resistor", question: "Add it to the list?", asks: 2 });
+  assert.deepEqual([talk.view().heard, talk.view().question], ["add a resistor", "Add it to the list?"]);
+  await talk.answer(true);
+  assert.deepEqual(asked.at(-1), ["POST", "/api/talk/t1/answer", JSON.stringify({ yes: true, asks: 2 })]);
+  assert.equal(talk.view().question, "");
+  await next({ state: "answered", heard: "add a resistor", text: "Done.", voices: 1, voiceComing: true });
+  assert.equal(talk.view().answer, "Done.");
+  assert.ok(asked.some((one) => one[1] === "/api/talk/t1/voice?part=0"));
+  await next({ state: "answered", heard: "add a resistor", text: "Done.", voices: 1 });
+  assert.equal(talk.view().over, true);
+  assert.equal(waiting.length, 0, "and it stops looking");
+});
+
+test("an odd answer is looked for again, one that's gone is given up on, and leaving the page drops it all", async () => {
+  assert.equal(T.readTalk({ state: "dancing", asks: 0 }), null);
+  assert.equal(T.readTalk(null), null);
+  assert.equal(T.readTalk({ state: "answered", asks: 0, text: `x\u202e${"y".repeat(3_000)}`, voices: 900 }).voices, 60);
+  assert.ok(T.readTalk({ state: "answered", asks: 0, text: "y".repeat(3_000) }).text.length <= 1_200);
+  const { talk, answers } = follower();
+  answers.status = { status: 200, json: { jarvis: false } };
+  await talk.status();
+  assert.equal(talk.view().asleep, true);
+  talk.drop();
+  assert.deepEqual([talk.view().words, talk.view().answer, talk.view().recording], ["", "", false]);
+});

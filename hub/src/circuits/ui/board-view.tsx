@@ -71,7 +71,7 @@ export type BoardViewProps = {
   run?: BoardRun;
   keepInView?: string | null;
   flash?: BoardFlash | null;
-  focus?: { names: readonly string[]; key: number } | null;
+  focus?: { names: readonly string[]; key: number; near?: boolean } | null;
   frameBox?: { key: number; box: Box } | null;
 };
 
@@ -99,6 +99,7 @@ const rasterMost = 6e6;
 const everyColumnPx = 28;
 const rulerEveryPx = 22;
 const rulerBand = 18;
+const nearColumns = 16;
 const netHues: readonly string[] = ["#e5484d", "#2f7de1", "#1f9d63", "#e09b13", "#8e4ec6", "#0d9eb5", "#d6409f", "#6e7f1a", "#c2581b", "#5b5bd6"];
 let boards = 0;
 
@@ -378,6 +379,11 @@ function focusBox(circuit: Circuit, focus: readonly string[], spots: ReadonlyMap
     box = box === null ? next : { x: Math.min(box.x, next.x), y: Math.min(box.y, next.y), width: Math.max(box.x + box.width, next.x + next.width) - Math.min(box.x, next.x), height: Math.max(box.y + box.height, next.y + next.height) - Math.min(box.y, next.y) };
   }
   return box;
+}
+
+export function focusedView(view: View, box: Box, near: boolean, board: Board, size: Size, cover: Cover, bounds?: Box): View {
+  const beside = near ? Math.max(pitch, (nearColumns * pitch - box.width) / 2) : pitch;
+  return framed(near ? { ...view, k: Number.MAX_VALUE } : view, { x: box.x - beside, y: box.y - pitch, width: box.width + 2 * beside, height: box.height + 2 * pitch }, board, size, cover, bounds);
 }
 
 function order(part: Part): number {
@@ -788,7 +794,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
     if (!ready || focus === null || focus.names.length === 0) return;
     const box = focusBox(circuit, focus.names, spots);
     if (box === null) return;
-    const target = framed(view.current, { x: box.x - pitch, y: box.y - pitch, width: box.width + 2 * pitch, height: box.height + 2 * pitch }, board, size.current, cover, bounds);
+    const target = focusedView(view.current, box, focus.near === true, board, size.current, cover, bounds);
     if (!sameView(target, view.current)) {
       fitted.current = false;
       glide(target);

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
 import { createEars, type Ears } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
-import { alreadyListening, alreadyMarked, endShape, noSuchWake, earsHandler, earsPort, followWithinMs, notAsking, notTakenAtAll, notTakenYet, stillSending, startEarsServer, takenWithinMs, tokenMatches, wakeOffError, type WakeApi } from "./server.js";
+import { alreadyHeard, alreadyListening, alreadyMarked, endShape, noSuchWake, earsHandler, earsPort, followWithinMs, notAsking, notTakenAtAll, notTakenYet, stillSending, startEarsServer, takenWithinMs, tokenMatches, wakeOffError, type WakeApi } from "./server.js";
 
 const token = "t".repeat(64);
 
@@ -115,6 +115,28 @@ test("stop and cancel can name the recording: a bad number is 400, a newer one's
   assert.deepEqual([ended.status, ended.body.error, ended.body.state, ended.body.lastId], [409, "that recording has already ended", "recording", 1]);
   const cancelled = await call("POST", "/recording/cancel?id=2");
   assert.deepEqual([cancelled.status, cancelled.body.lastId, cancelled.body.last.reason], [200, 2, "asked to cancel"]);
+  await closed(server);
+});
+
+test("a cancel that only means it if nobody has spoken leaves alone a recording someone's speaking in, one that's over and one it didn't name", async () => {
+  const heard = { now: false };
+  const { server, ears, call } = await serve(createEars({ microphone: "pretend", record: () => ({ ...quickRecording(), speechHeard: () => heard.now }), log: () => {} }));
+  ears.unmute();
+  assert.equal((await call("POST", "/recording/start")).body.id, 1);
+  for (const path of ["/recording/cancel?unheard=1", "/recording/cancel?id=2&unheard=1"]) {
+    const other = await call("POST", path);
+    assert.deepEqual([other.status, other.body.error, other.body.state], [409, alreadyHeard, "recording"], path);
+  }
+  heard.now = true;
+  const speaking = await call("POST", "/recording/cancel?id=1&unheard=1");
+  assert.deepEqual([speaking.status, speaking.body.error, speaking.body.state], [409, alreadyHeard, "recording"], "he's still being heard");
+  heard.now = false;
+  const quiet = await call("POST", "/recording/cancel?id=1&unheard=1");
+  assert.deepEqual([quiet.status, quiet.body.state, quiet.body.last.reason], [200, "idle", "asked to cancel"]);
+  assert.equal((await call("POST", "/recording/cancel?id=1&unheard=1")).status, 409, "it's over");
+  heard.now = true;
+  await call("POST", "/recording/start");
+  assert.equal((await call("POST", "/recording/cancel?id=2")).status, 200, "without it, a cancel is a cancel");
   await closed(server);
 });
 

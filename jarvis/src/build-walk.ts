@@ -27,6 +27,8 @@ export const walkFailedSay = "I couldn't reach the walk-through.";
 export const walkGuestSay = "A walk-through starts from your phone while guests are here.";
 export const walkMineNoneSay = "No circuit's open on your phone, so there's nothing to build. Open one in the circuit studio first.";
 export const walkResumeNoneSay = "There's no build to pick up. Say walk me through and a board's name, or help me build my circuit.";
+export const walkWatchSay = "Your phone's asking if I can watch.";
+export const walkLastSay = "That was the last step.";
 export const walkNoPcSay = "There's no PC build open. Open one in the PC studio on your phone.";
 export const walkLockedSay = "The house is locked down, so there's no walk-through.";
 
@@ -89,28 +91,50 @@ function words(fields: Record<string, unknown>): string | null {
   return typeof fields.say === "string" && fields.say.length > 0 && fields.say.length <= 600 ? fields.say.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ") : null;
 }
 
+export function onBoard(open: unknown): boolean {
+  const { guide, board } = (typeof open === "object" && open !== null ? open : {}) as { guide?: unknown; board?: unknown };
+  return typeof guide === "string" && !/^(?:pc|case|model)-/.test(guide) && board !== null;
+}
+
+function isModel(open: unknown): boolean {
+  const guide = typeof open === "object" && open !== null ? (open as { guide?: unknown }).guide : null;
+  return typeof guide === "string" && guide.startsWith("model-");
+}
+
 function atHome(open: unknown, say: string): { home?: true } {
   const { guide, title } = (typeof open === "object" && open !== null ? open : {}) as { guide?: unknown; title?: unknown };
   return typeof guide === "string" && /^(?:circuit|drawn|model)-/.test(guide) && typeof title === "string" && title !== "" && say.includes(title) ? { home: true } : {};
 }
 
+function keyOf(open: unknown): { key?: number } {
+  const key = typeof open === "object" && open !== null ? (open as { key?: unknown }).key : null;
+  return typeof key === "number" && Number.isSafeInteger(key) && key >= 0 ? { key } : {};
+}
+
+export type WalkReply = CodeWordReply & { key?: number };
 export type BuildWalk = {
   wordIn(said: string): WalkWord | null;
   known(): boolean;
+  seeable?(): boolean;
+  began?(): void;
   asking(): boolean;
-  act(word: WalkWord, signal: AbortSignal): Promise<CodeWordReply | null>;
+  act(word: WalkWord, signal: AbortSignal, told?: number): Promise<WalkReply | null>;
   close(): void;
 };
 
-export function createBuildWalk(token: string, deps: { now?: () => number; url?: string } = {}): BuildWalk {
+export function createBuildWalk(token: string, deps: { now?: () => number; url?: string; opened?: (signal: AbortSignal) => Promise<boolean> } = {}): BuildWalk {
   const now = deps.now ?? (() => Date.now());
   const url = deps.url ?? hubApiUrl;
   const headers = { Authorization: `Bearer ${token}`, "content-type": "application/json" };
   let open = false;
+  let seeable = true;
   let asking: { colour: WalkColour; at: number } | null = null;
 
   async function send(path: string, method: "POST" | "DELETE", body: unknown, signal: AbortSignal): Promise<{ status: number; fields: Record<string, unknown> }> {
-    return hubAsk(path, body === undefined ? { method, headers: { Authorization: headers.Authorization } } : { method, headers, body: JSON.stringify(body) }, signal, url);
+    const reply = await hubAsk(path, body === undefined ? { method, headers: { Authorization: headers.Authorization } } : { method, headers, body: JSON.stringify(body) }, signal, url);
+    const at = reply.fields.open;
+    if (typeof at === "object" && at !== null) seeable = onBoard(at) || isModel(at);
+    return reply;
   }
 
   return {
@@ -120,8 +144,10 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
       return asking !== null && now() - asking.at <= walkAskMs && /[a-z0-9]/i.test(said) ? { kind: "pick", colour: asking.colour, said: said.replace(/\s+/g, " ").trim().slice(0, 80) } : null;
     },
     known: () => open,
+    seeable: () => seeable,
+    began: () => void ([open, seeable] = [true, true]),
     asking: () => asking !== null,
-    async act(word, signal) {
+    async act(word, signal, told) {
       asking = null;
       try {
         if (word.kind === "start" || word.kind === "mine" || word.kind === "resume") {
@@ -129,7 +155,8 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
           const say = words(fields);
           if (status === 201 && say !== null) {
             open = true;
-            return { say, ...atHome(fields.open, say) };
+            const watch = deps.opened !== undefined && onBoard(fields.open) && (await deps.opened(signal).catch(() => false));
+            return { say: watch ? `${say} ${walkWatchSay}` : say, ...keyOf(fields.open), ...atHome(fields.open, say) };
           }
           if (status === 404 && word.kind !== "start") return { say: word.kind === "mine" ? walkMineNoneSay : walkResumeNoneSay };
           if (status === 404 && word.kind === "start" && word.his === true) return null;
@@ -140,7 +167,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
           if (status === 423) return { say: walkLockedSay };
           return { say: failed(walkFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
         }
-        const asked = word.kind === "stop" ? await send("/guides/open", "DELETE", undefined, signal) : word.kind === "without" ? await send("/guides/open/without", "POST", { said: word.said }, signal) : word.kind === "move" ? await send("/guides/open/move", "POST", word.to === "step" ? { to: "step", step: word.step } : { to: word.to }, signal) : await send("/guides/open/show", "POST", { colour: word.colour, ...(word.kind === "pick" ? { pick: word.said } : {}) }, signal);
+        const asked = word.kind === "stop" ? await send("/guides/open", "DELETE", undefined, signal) : word.kind === "without" ? await send("/guides/open/without", "POST", { said: word.said }, signal) : word.kind === "move" ? await send("/guides/open/move", "POST", word.to === "step" ? { to: "step", step: word.step } : { to: word.to, ...(word.to === "next" && told !== undefined ? { key: told } : {}) }, signal) : await send("/guides/open/show", "POST", { colour: word.colour, ...(word.kind === "pick" ? { pick: word.said } : {}) }, signal);
         if (asked.status === 404) {
           open = false;
           return null;
@@ -155,7 +182,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
         const again = typeof asked.fields.ask === "object" && asked.fields.ask !== null;
         if (word.kind === "pick" && again) return null;
         if (word.kind === "show" && again) asking = { colour: word.colour, at: now() };
-        return { say, ...atHome(asked.fields.open, say) };
+        return { say, ...(word.kind === "move" && word.to !== "where" ? keyOf(asked.fields.open) : {}), ...atHome(asked.fields.open, say) };
       } catch (error) {
         return open || walkStarts(word) ? { say: failed(walkFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` } : null;
       }

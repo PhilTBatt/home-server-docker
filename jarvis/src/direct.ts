@@ -89,6 +89,12 @@ function readingError(error: unknown): string {
   return "The connection dropped mid-answer";
 }
 
+export function answerTextOf(content: unknown): string | null {
+  if (!Array.isArray(content)) return null;
+  const said = (content as ({ type?: unknown; text?: unknown } | null)[]).filter((block) => block?.type !== "thinking" && block?.type !== "redacted_thinking");
+  return said.length === 1 && said[0]?.type === "text" && typeof said[0].text === "string" ? said[0].text : null;
+}
+
 export function firstTextOf(body: unknown): string {
   const content = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : null;
   const blocks = Array.isArray(content) ? (content as ({ type?: unknown; text?: unknown } | null)[]) : [];

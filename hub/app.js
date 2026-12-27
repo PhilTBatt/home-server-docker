@@ -2,8 +2,9 @@
 import { dropEarly, takeEarly } from "./first-reads.js";
 import { createThinkAloud, thinkPanel } from "./think-aloud.js";
 import { createPhotoIn } from "./photo-in.js";
-import { lookAgainMs, onArrival, playWords, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
+import { lookAgainMs, onArrival, playWords, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
+import { askMicrophone, canHold, createHoldTalk, holdWords, listenTo, microphoneWords, readyWorklet } from "./talk-hold.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
 import { pairOpenLine, pairOpenSeconds, pairOpenTickMs, pairRefusedCount, readPairOpen } from "./pair-open.js";
@@ -101,6 +102,7 @@ import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
 import { createUses } from "./uses-card.js";
+import { createBenchDoor, isBusy } from "./benchcam-door.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -244,6 +246,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [wand]
  * @property {boolean} [touch]
  * @property {boolean} [hands]
+ * @property {boolean} [benchCamera]
  * @property {boolean} [cast]
  * @property {boolean} [pairWindow]
  * @property {boolean} [stationBoards]
@@ -712,17 +715,14 @@ const talkTaps = byId("talk-taps");
 const talkThink = /** @type {HTMLButtonElement} */ (byId("talk-think"));
 /** @type {{ on: boolean, key: string | null, timer: number | undefined, run: number }} */
 const tapping = { on: false, key: null, timer: undefined, run: 0 };
-const talkRate = 16_000;
-const talkMostMs = 30_000;
-const talkLeastMs = 400;
 const talkPollMs = 700;
 const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
 const changesSettleMs = 1_500;
 const askingWords = "Jarvis is asking:";
 const gaveUpWords = "Stopped waiting: Jarvis took longer than 7 minutes.";
-/** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null, pointing: string | null }} */
-const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], pointing: null, settled: null };
+/** @type {{ asks: number, late: string, misses: number, context: AudioContext | null, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null }} */
+const talking = { asks: 0, late: "", misses: 0, context: null, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], settled: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -1984,9 +1984,12 @@ function guestsChanged() {
   refreshHome();
 }
 
+const benchDoor = createBenchDoor({ says: (line) => levels.says("benchcam", line, line !== null), ask: (path) => fetch(path), go: () => levels.down({ page: "benchcam", view: null }), busy: () => isBusy(document), now: () => Date.now(), kept: () => window.sessionStorage ?? null });
+
 function watchMode() {
   if (document.hidden) return;
   void kept.askLock((input, init) => fetch(input, init));
+  void benchDoor.look();
   loadedAt.delete("mode");
   void loadCard("mode");
 }
@@ -2959,6 +2962,8 @@ function showHome(features) {
   wandAsk.hidden = features.talk !== true;
   byId("touch-wall").hidden = features.touch !== true;
   byId("hands-link").hidden = features.hands !== true;
+  benchDoor.show(features);
+  void benchDoor.look();
   if (features.spotify !== true) nowPlaying.hidden = true;
   const moved = levels.refresh();
   if (!counting) countShown(levels.now(), "tab");
@@ -4308,19 +4313,6 @@ function stopVoice() {
   talking.live = false;
 }
 
-function releaseMicrophone() {
-  if (talking.node !== null) talking.node.port.onmessage = null;
-  talking.source?.disconnect();
-  talking.node?.disconnect();
-  talking.mute?.disconnect();
-  for (const track of talking.stream?.getTracks() ?? []) track.stop();
-  talking.stream = null;
-  talking.source = null;
-  talking.node = null;
-  talking.mute = null;
-  talkButton.classList.remove("recording");
-}
-
 /**
  * @param {string} status
  */
@@ -4367,35 +4359,21 @@ function showThinkButton() {
  * @returns {Promise<import("./think-aloud.js").Microphone>}
  */
 async function thinkMicrophone(onSound, onEnded) {
-  if (!window.isSecureContext || navigator.mediaDevices?.getUserMedia === undefined || typeof AudioWorkletNode === "undefined") throw new Error("Talking needs the secure address: open https://hub.home on this phone.");
+  if (!canHold()) throw new Error(holdWords.insecure);
   wakeSound();
   const context = /** @type {AudioContext} */ (talking.context);
-  if (!talking.worklet) {
-    await context.audioWorklet.addModule("talk-worklet.js");
-    talking.worklet = true;
-  }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch((error) => {
-    throw new Error(error instanceof Error && error.name === "NotAllowedError" ? "The microphone isn't allowed: allow it for hub.home in the browser's site settings." : `Couldn't start the microphone: ${error instanceof Error ? error.message : String(error)}.`);
+  await readyWorklet(context);
+  const stream = await askMicrophone().catch((error) => {
+    throw new Error(microphoneWords(error));
   });
-  const source = context.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(context, "talk-recorder");
-  const mute = context.createGain();
-  mute.gain.value = 0;
-  node.port.onmessage = (event) => onSound(event.data);
-  source.connect(node);
-  node.connect(mute);
-  mute.connect(context.destination);
-  for (const track of stream.getTracks()) track.addEventListener("ended", onEnded);
+  const microphone = listenTo(context, stream, onSound);
+  for (const track of microphone.tracks) track.addEventListener("ended", onEnded);
   talkButton.classList.add("recording");
   navigator.vibrate?.(15);
   return {
-    rate: context.sampleRate,
+    rate: microphone.rate,
     stop() {
-      node.port.onmessage = null;
-      source.disconnect();
-      node.disconnect();
-      mute.disconnect();
-      for (const track of stream.getTracks()) track.stop();
+      microphone.stop();
       talkButton.classList.remove("recording");
     },
     wake: wakeSound,
@@ -4467,127 +4445,42 @@ async function askTyped(text) {
   }
 }
 
+const hold = createHoldTalk({
+  context() {
+    wakeSound();
+    return /** @type {AudioContext} */ (talking.context);
+  },
+  asleep: () => talkButton.classList.contains("asleep"),
+  lookAgain: () => void loadTalkStatus(),
+  open: openTalk,
+  say: (words) => void (talkStatus.textContent = words),
+  recording: (on) => void talkButton.classList.toggle("recording", on),
+  async extra(pointing) {
+    /** @type {Record<string, string>} */
+    const headers = pointing === null ? {} : { "talk-pointing": pointing };
+    if (!photoIn.has()) return { headers };
+    const photo = await photoIn.key();
+    return "why" in photo ? photo : { headers: { ...headers, "talk-photo": photo.key }, sent: () => photoIn.forget() };
+  },
+  sent(id) {
+    talkButton.classList.remove("asleep");
+    talking.id = id;
+    talking.since = Date.now();
+    talkStatus.textContent = "Waiting for Jarvis to pick it up...";
+    talking.pollTimer = setTimeout(pollTalk, talkPollMs);
+  },
+  unsent(status) {
+    if (status === 503) talkButton.classList.add("asleep");
+  },
+});
+
 /**
  * @param {string | null} [pointing]
  */
 async function startTalking(pointing = null) {
-  if (talking.holding) return;
-  talking.holding = true;
-  talking.pointing = pointing;
-  const attempt = ++talking.attempt;
-  const current = () => talking.attempt === attempt && talking.holding;
+  if (hold.holding()) return;
   clearTalk();
-  if (!window.isSecureContext || navigator.mediaDevices?.getUserMedia === undefined || typeof AudioWorkletNode === "undefined") {
-    talking.holding = false;
-    openTalk("Talking needs the secure address: open https://hub.home on this phone.");
-    return;
-  }
-  if (talkButton.classList.contains("asleep")) {
-    talking.holding = false;
-    openTalk("Jarvis isn't running on the server right now, so there's no one to hear it.");
-    loadTalkStatus();
-    return;
-  }
-  openTalk("Getting the microphone...");
-  /** @type {MediaStream | null} */
-  let stream = null;
-  try {
-    wakeSound();
-    const context = /** @type {AudioContext} */ (talking.context);
-    if (!talking.worklet) {
-      await context.audioWorklet.addModule("talk-worklet.js");
-      talking.worklet = true;
-    }
-    if (!current()) {
-      if (talking.attempt === attempt) talkStatus.textContent = "Hold the button while you talk, then let go.";
-      return;
-    }
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    if (!current()) {
-      for (const track of stream.getTracks()) track.stop();
-      if (talking.attempt === attempt) talkStatus.textContent = "The microphone's ready: hold the button while you talk, then let go.";
-      return;
-    }
-    const source = context.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(context, "talk-recorder");
-    const mute = context.createGain();
-    mute.gain.value = 0;
-    talking.chunks = [];
-    node.port.onmessage = (event) => {
-      if (talking.node === node) talking.chunks.push(event.data);
-    };
-    source.connect(node);
-    node.connect(mute);
-    mute.connect(context.destination);
-    Object.assign(talking, { stream, source, node, mute, startedAt: performance.now() });
-    talking.stopTimer = setTimeout(() => {
-      if (talking.attempt === attempt) finishTalking();
-    }, talkMostMs - 250);
-    talkButton.classList.add("recording");
-    navigator.vibrate?.(15);
-    talkStatus.textContent = "Listening: let go to send.";
-  } catch (error) {
-    for (const track of stream?.getTracks() ?? []) track.stop();
-    if (talking.attempt !== attempt) return;
-    talking.holding = false;
-    releaseMicrophone();
-    const name = error instanceof Error ? error.name : "";
-    talkStatus.textContent = name === "NotAllowedError" ? "The microphone isn't allowed: allow it for hub.home in the browser's site settings." : `Couldn't start the microphone: ${error instanceof Error ? error.message : String(error)}.`;
-  }
-}
-
-async function finishTalking() {
-  if (!talking.holding) return;
-  talking.holding = false;
-  clearTimeout(talking.stopTimer);
-  const context = talking.context;
-  if (talking.node === null || context === null) return;
-  const chunks = talking.chunks;
-  talking.chunks = [];
-  const heldMs = performance.now() - talking.startedAt;
-  releaseMicrophone();
-  if (heldMs < talkLeastMs) {
-    talkStatus.textContent = "Hold the button while you talk, then let go.";
-    return;
-  }
-  if (chunks.length === 0) {
-    talkStatus.textContent = "Nothing was recorded: the browser hadn't let the page use sound yet. Hold the button again.";
-    return;
-  }
-  const pcm = toPcm16(chunks, context.sampleRate, talkRate);
-  talkStatus.textContent = "Sending...";
-  try {
-    /** @type {Record<string, string>} */
-    const headers = { "Content-Type": "application/octet-stream" };
-    if (talking.pointing !== null) headers["talk-pointing"] = talking.pointing;
-    const withPhoto = photoIn.has();
-    if (withPhoto) {
-      const photo = await photoIn.key();
-      if ("why" in photo) {
-        talkStatus.textContent = photo.why;
-        return;
-      }
-      headers["talk-photo"] = photo.key;
-    }
-    talking.pointing = null;
-    const response = await fetch("/api/talk", { method: "POST", headers, body: pcm.buffer });
-    /** @type {unknown} */
-    const reply = await response.json().catch(() => null);
-    if (response.status !== 202 || !isObject(reply) || typeof reply.id !== "string") {
-      const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
-      talkStatus.textContent = `Couldn't send it: ${error}.`;
-      if (response.status === 503) talkButton.classList.add("asleep");
-      return;
-    }
-    talkButton.classList.remove("asleep");
-    if (withPhoto) photoIn.forget();
-    talking.id = reply.id;
-    talking.since = Date.now();
-    talkStatus.textContent = "Waiting for Jarvis to pick it up...";
-    talking.pollTimer = setTimeout(pollTalk, talkPollMs);
-  } catch {
-    talkStatus.textContent = "Couldn't reach the API.";
-  }
+  await hold.start(pointing);
 }
 
 /**
@@ -4798,7 +4691,7 @@ function holdTalk() {
 }
 
 function letTalkGo() {
-  if (!think.letGo()) finishTalking();
+  if (!think.letGo()) void hold.finish();
 }
 
 talkButton.addEventListener("pointerdown", (event) => {
@@ -5445,7 +5338,7 @@ function finishWandAsk() {
   if (!wand.asking) return;
   wand.asking = false;
   wandAsk.classList.remove("recording");
-  finishTalking();
+  void hold.finish();
   wandGesture("hold-end");
 }
 

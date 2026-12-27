@@ -5,7 +5,7 @@ export type KeepVoice = { owner: boolean } | undefined;
 export type KeepEnd = "silence" | "words" | "guest" | "bedtime" | "cap" | "ears";
 export type KeepStep = { listenMs: number } | { ended: KeepEnd };
 export type KeepListeningOptions = { silenceMs: number; capMs: number; ownerOnly: boolean };
-export type KeepStart = { hold?: () => () => void; capped?: () => void };
+export type KeepStart = { hold?: () => () => void; capped?: () => void; stays?: () => boolean };
 
 export type KeepListening = {
   readonly options: KeepListeningOptions;
@@ -25,6 +25,7 @@ export function keepListening(options: KeepListeningOptions): KeepListening {
   let quietMs = 0;
   let lastWindowMs = 0;
   let hold: (() => () => void) | null = null;
+  let stays: (() => boolean) | null = null;
   let release: (() => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const stop = (why: KeepEnd): void => {
@@ -35,6 +36,7 @@ export function keepListening(options: KeepListeningOptions): KeepListening {
     release?.();
     release = null;
     hold = null;
+    stays = null;
   };
   const miss = (heardMs: number): void => {
     quietMs += Math.min(Math.max(0, heardMs), lastWindowMs);
@@ -56,6 +58,7 @@ export function keepListening(options: KeepListeningOptions): KeepListening {
       quietMs = 0;
       lastWindowMs = 0;
       hold = how.hold ?? null;
+      stays = how.stays ?? null;
       renew();
       timer = setTimeout(() => {
         if (!on) return;
@@ -80,6 +83,7 @@ export function keepListening(options: KeepListeningOptions): KeepListening {
     },
     next() {
       if (!on) return { ended: endedBy ?? "silence" };
+      if (stays?.() === true) quietMs = 0;
       const left = options.silenceMs - quietMs;
       if (left < keepWindowLeastMs) {
         stop("silence");

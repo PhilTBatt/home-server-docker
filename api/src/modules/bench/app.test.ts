@@ -86,7 +86,7 @@ test("only the phone's own page turns it freely, Jarvis by steps and only while 
     assert.equal((await as({}, url, payload)).statusCode, 401, url);
   }
   assert.ok(wallTokenRoutes.has(benchLookRead));
-  assert.deepEqual([...wallTokenRoutes].filter((route) => route.includes("/bench")), [benchLookRead]);
+  assert.deepEqual([...wallTokenRoutes].filter((route) => /\/bench(?:\/|$)/.test(route)), [benchLookRead]);
   let busy = 0;
   for (let one = 0; one < 40; one += 1) busy += (await phone("/bench/look", { seq: 10 + one, yaw: one, pitch: 40, zoom: 1 })).statusCode === 429 ? 1 : 0;
   assert.ok(busy > 0 && benchLooksBusy.error.includes("30"));

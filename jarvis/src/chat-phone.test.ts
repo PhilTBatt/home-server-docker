@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import type { Bench } from "./benchcam.js";
+import { benchWordIn } from "./benchcam-words.js";
 import type { JournalStore } from "./changes-told.js";
 import type { RecentSaid } from "./recent.js";
 import { changeId, type ChangeView, type Done, type HubStep } from "./journal.js";
@@ -580,6 +582,16 @@ test("a code word from the phone is asked about on the phone first, then run, an
   assert.deepEqual(chat.asked, [], "nothing to Claude");
   assert.deepEqual(chat.spoken, [], "nothing in the room");
   assert.ok(chat.output().includes("(a code word from the phone: asking you there first whether to tell you the time)"), chat.output());
+  await chat.end();
+});
+
+test("on the bench, holding the phone's button and saying done or is that right just does it, with no yes to tap first", { timeout: 5_000 }, async () => {
+  const acted: string[] = [];
+  const bench: Bench = { events: (async function* () {})(), wordIn: benchWordIn, open: () => true, listens: () => 20, heard: () => {}, waiting: () => null, take: () => null, saying: () => {}, told: () => undefined, onDanger: () => {}, drop: () => {}, takes: () => true, acts: () => true, act: async (word, how) => (acted.push(`${word.kind === "ask" ? word.ask : word.kind} ${how.waits}`), { say: "That matches the drawing, as far as I can see." }), walked: () => {}, asked: () => {}, note: async () => null };
+  const chat = phoneChat({ words: true, heard: "Is that right?", answers: [], extra: { bench } });
+  await chat.record();
+  assert.deepEqual([acted, chat.calls.filter((call) => call[0] === "ask"), chat.asked, chat.spoken], [["step true"], [], [], []]);
+  assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "That matches the drawing, as far as I can see.", true]);
   await chat.end();
 });
 

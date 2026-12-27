@@ -311,3 +311,21 @@ test("a recording dropped because ears was muted part-way says that, not that a 
   assert.deepEqual(heardFrom(answer(200, { state: "muted", lastId: 4 }), 10, true, 5), { ok: false, why: mutedMidWhy });
   assert.deepEqual(heardFrom(answer(200, { state: "idle", lastId: 6 }), 10, true, 5), { ok: false, why: movedOnWhy });
 });
+
+test("dropping a recording only if nobody has spoken asks ears just that, and only a yes from ears counts", async () => {
+  const paths: string[] = [];
+  let status = 200;
+  const talk = startTalk({
+    call: async (method, path) => {
+      paths.push(`${method} ${path}`);
+      if (status === 0) throw new Error("fetch failed");
+      return { status, state: "idle", reason: null, error: null, seconds: null, last: null };
+    },
+  });
+  assert.equal(await talk.dropUnheard?.(7), true);
+  for (const refused of [409, 410, 404, 500, 0]) {
+    status = refused;
+    assert.equal(await talk.dropUnheard?.(7), false, String(refused));
+  }
+  assert.deepEqual([...new Set(paths)], ["POST /recording/cancel?id=7&unheard=1"]);
+});

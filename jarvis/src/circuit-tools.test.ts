@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { actionHook, closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import { runChat, type ChatDeps } from "./chat.js";
-import { changeCircuitText, circuitAskingWhy, circuitKinds, circuitLedColours, circuitNoYesTools, circuitOddChange, circuitOps, circuitReadTools, circuitWireColours, createCircuitGate, isCircuitTool, mostCircuitOps, ownTextTools, toolFinder } from "./circuit-tools.js";
+import { benchTool, changeCircuitText, circuitAskingWhy, circuitKinds, circuitLedColours, circuitNoYesTools, circuitOddChange, circuitOps, circuitReadTools, circuitWireColours, createCircuitGate, isCircuitTool, mostCircuitOps, ownTextTools, toolFinder } from "./circuit-tools.js";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubReadTools, hubServerFor, isHubAction, needsHubYes, notDoneNote, toolSearch } from "./hub-tools.js";
 import { changingTools, isChangingTool } from "./journal.js";
 import { brainToolNames } from "./look-up-tool.js";
@@ -54,7 +54,7 @@ test("the gate asks until Phil himself has just spoken, and once anything but hi
   assert.equal(gate.asks(), false);
   assert.deepEqual(ownTextTools, brainToolNames, "the brain's tools, as the look-up gate names them");
   assert.equal(toolFinder, toolSearch, "looking up one of his own tools, by the name the engine gives it");
-  for (const tool of ["change_circuit", "get_circuit", toolFinder, ...brainToolNames]) gate.saw(tool);
+  for (const tool of ["change_circuit", "get_circuit", toolFinder, benchTool, ...brainToolNames]) gate.saw(tool);
   assert.equal(gate.asks(), false, "his own notes, his own circuit and a change's own reply aren't outside text");
   gate.spoke(false);
   assert.equal(gate.asks(), true, "a question that isn't Phil's own words");

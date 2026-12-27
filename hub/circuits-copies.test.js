@@ -32,3 +32,12 @@ for (const name of copied) {
     assert.ok(hub.equals(api), `hub/src/circuits/${name}.ts and api/src/modules/circuits/${name}.ts differ: copy the hub's over the API's`);
   });
 }
+
+for (const name of ["flat", "types", "words"]) {
+  test(`the bench's ${name}.ts is the same file in the hub and the API, byte for byte`, () => {
+    const hub = readFileSync(new URL(`./src/benchcam/${name}.ts`, import.meta.url));
+    const api = readFileSync(new URL(`../api/src/modules/benchcam/${name}.ts`, import.meta.url));
+    assert.ok(hub.length > 0, `hub/src/benchcam/${name}.ts is empty`);
+    assert.ok(hub.equals(api), `hub/src/benchcam/${name}.ts and api/src/modules/benchcam/${name}.ts differ: copy the hub's over the API's`);
+  });
+}

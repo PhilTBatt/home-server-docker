@@ -13,6 +13,8 @@ export const followWithinMs = { least: 1_000, most: 20_000 };
 
 export const notTakenYet = "no Jarvis chat has taken the recording yet, so there's nothing to send it to. Press again in a moment";
 
+export const alreadyHeard = "someone has started speaking, or it has just ended, so it wasn't cancelled";
+
 export const notTakenAtAll = "no Jarvis chat took the recording, so it was dropped. A chat needs JARVIS_EARS=wake, and one started before the talk button was added needs starting again";
 
 export const takenWithinMs = claimMs + 1_000;
@@ -173,6 +175,7 @@ export function earsHandler(ears: Ears, token: string, wake?: WakeApi, timing = 
     const named = query.get("id");
     const id = named === null ? undefined : whole(named, 1);
     if (id === null) return send(response, 400, { error: "id must be a recording's number, from 1" });
+    if (path === "/recording/cancel" && query.get("unheard") === "1" && (id === undefined || ears.current()?.id !== id || ears.view().state !== "recording" || ears.speechHeard())) return send(response, 409, { error: alreadyHeard, ...known() });
     const stopped = await (path === "/recording/stop" ? ears.stop(id) : ears.cancel(id));
     return stopped.ok ? send(response, 200, { seconds: stopped.seconds, ...stopped.view, lastId: ears.lastId() }) : send(response, stopped.gone === true ? 410 : 409, { error: stopped.error, ...known() });
   };

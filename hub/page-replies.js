@@ -223,6 +223,7 @@ function eachReply() {
     "/api/opens": (/** @type {{ method: string }} */ ask) => (ask.method === "POST" ? new Response(null, { status: 204 }) : fixture("uses-card", "view")),
     "/api/spotify/playing": { playing: true, item: { name: "A song title", by: ["An artist"] }, device: { name: "the desk speaker" } },
     "/api/talk/status": { jarvis: true, taps: false, notMe: false },
+    "/api/benchcam": { open: false, mode: null, camera: "off", trouble: null, step: null, waiting: false, saw: null, wrongSoFar: [], looks: { on: false, usedToday: 0, most: 60, thisBuild: 0 }, wanted: false },
     "/api/talk/answers": { taps: true, key: null, answers: [] },
     "/api/wand/state": { seq: 1, pointing: null },
     "/api/wall/pages": { pages: [{ id: "train", title: "Your trains", private: false }, { id: "weather", title: "The weather", private: false }, { id: "mail", title: "Your email", private: true }] },

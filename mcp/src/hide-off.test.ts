@@ -154,7 +154,7 @@ test("asking the API: one GET /system/features, and when it can't be read every 
 });
 
 test("every mapped tool is one the MCP server has, and each maps to a feature the hub lists", async () => {
-  const names = new Set([...(await served(claudeCode)).names, ...(await served(jarvisSide)).names]);
+  const names = new Set([...(await served(claudeCode)).names, ...(await served(jarvisSide)).names, ...(await served({ only: new Set(["bench_ask"]) })).names]);
   for (const [tool, feature] of Object.entries(toolFeatures)) {
     assert.ok(names.has(tool), `${tool} is mapped but the MCP server has no such tool`);
     assert.ok(everyFeature.includes(feature), `${tool} maps to ${feature}, which isn't a feature here`);

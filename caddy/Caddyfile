@@ -50,8 +50,11 @@
 	header @robots_wall Content-Security-Policy "connect-src 'self'" "connect-src 'none'"
 	header @robots_wall Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"
 	header @robots_wall X-Frame-Options SAMEORIGIN
-	@robots_holder path /wall.html
-	header @robots_holder Content-Security-Policy "frame-src " "frame-src 'self' "
+}
+
+(benchcam) {
+	@benchcam path /dist/benchcam-worker.js
+	header @benchcam Content-Security-Policy "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'"
 }
 
 http://home.home {
@@ -156,6 +159,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		import forge_engine
 		import robots_page
 		import robots_wall
+		import benchcam
 		@tiny path /tiny/*
 		header @tiny Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"
 		header @tiny X-Frame-Options SAMEORIGIN

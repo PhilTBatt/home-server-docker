@@ -14,6 +14,7 @@ paths:
   - "hub/bench-*.js"
   - "hub/src/bench/**"
   - ".claude/skills/circuits/**"
+  - "jarvis/src/benchcam-look.ts"
 ---
 
 # The circuit studio
@@ -62,3 +63,4 @@ paths:
 - Nothing in the Code tab cuts a program: `change` in `ui/code-panel.tsx` asks `codeRefused` first and puts back what was there. The slice in `cleanCode` is only a backstop.
 - The studio's way back is `/#workshop`, in `ui/top-bar.tsx`; `hub/sections.test.js`, `hub/circuits-back.test.js` and two lines of `host/fit.test.sh` name it by its text. The 401's link stays `/#circuits`, which opens the studio again after the login.
 - `list()` in the API's `store.ts` shows empty while the file can't be read, so what only wants to know whether a circuit is there asks `things()`, which throws.
+- The closer look from the bench (`jarvis/src/benchcam-look.ts`, record 0351): the same model constant, switch and key path as `wiring-check.ts`, with its own request, instruction and strict reader. Its board geometry (`flatRows`, `flatHeights`, the margin) must be `hub/src/benchcam/flat.ts`'s: `benchcam-look.test.ts` reads the API's copy. Never weaken `agrees` to make an answer pass: a wrong tick is worse than can't tell. Any reader of an answer from this model goes through `answerTextOf` (`jarvis/src/direct.ts`), since it always thinks first and its thinking counts towards `max_tokens`.

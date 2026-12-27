@@ -583,6 +583,20 @@ function chipSaid(digits: string): string {
 const tailSaid = (tail: string | undefined) => (tail === undefined || tail === "" ? "" : ` ${tail === "X3D" ? "X three D" : /^super$/i.test(tail) ? "super" : spelt(tail.toUpperCase())}`);
 const exact: Readonly<Record<string, string>> = { NVMe: "N V M E", PCIe: "P C I E", "M.2": "M dot two", I2C: "I squared C", I2S: "I squared S", "H.264": "H two six four", "H.265": "H two six five", IMDb: "I M D B", JSON: "jason", JPEG: "jay-peg", JPG: "jay-peg", iOS: "I O S", macOS: "mac O S", "C++": "C plus plus", "R&D": "R and D", OAuth: "oh auth" };
 
+const pinNames: Readonly<Record<string, string>> = { GND: "ground", VIN: "V I N", VBUS: "V bus", VSYS: "V sys", ADDR: "address", SDA: "S D A", XDA: "X D A", "3Vo": "three V O" };
+
+const pins: readonly Rule[] = [
+  [/(?<![\p{L}\p{N}_-])(GND|VIN|VBUS|VSYS|ADDR|SDA|XDA|3Vo)(?![\p{L}\p{N}_-]| number\b)/gu, ([, name]) => pinNames[String(name)] as string],
+  [/(?<![\p{L}\p{N}_-])GP(\d{1,2})(?![\p{L}\p{N}_-]|\.\d)/gu, ([, pin]) => `G P ${cardinal(Number(pin))}`],
+];
+
+const holes: readonly Rule[] = [
+  [/(?<![\p{L}\p{N}_.#/-])([a-j])([1-9]\d?) ?[-\u2013\u2014] ?([a-j])([1-9]\d?)(?![\p{L}\p{N}_/-]|\.\d)/gu, ([, row, from, last, to]) => `${String(row).toUpperCase()} ${cardinal(Number(from))} to ${String(last).toUpperCase()} ${cardinal(Number(to))}`],
+  [/(?<![\p{L}\p{N}_.#/-])([a-j]|[tb][pn])([1-9]\d?)(?![\p{L}\p{N}_/-]|\.\d)/gu, ([, row, column]) => `${spelt(String(row).toUpperCase())} ${cardinal(Number(column))}`],
+  [/\b([Rr]ow) ([b-hj]|[ai](?=\s*(?:[,.;:!?)]|$)|\s+(?:is|to|and|or)\b))(?![\p{L}\p{N}'\u2019]|\.\p{L})/gu, ([, word, row]) => `${word} ${String(row).toUpperCase()}`],
+  [/\b([Rr]ows) ([a-j]) (to|and) ([a-j])(?![\p{L}\p{N}'\u2019]|\.\p{L})/gu, ([, word, from, join, to]) => `${word} ${String(from).toUpperCase()} ${join} ${String(to).toUpperCase()}`],
+];
+
 const models: readonly Rule[] = [
   [/(?<![\w.-])(NVMe|PCIe|M\.2|I2C|I2S|H\.26[45]|IMDb|JSON|JPE?G|iOS|macOS|C\+\+|OAuth)(?![\p{L}\p{N}])/gu, ([, name]) => exact[String(name)]],
   [/\b(RTX|GTX|RX|GT|Arc|Radeon|GeForce) ?(\d{3,4})(?: ?(Ti|SUPER|Super|XTX|XT|GRE))?(?: ?(Ti|SUPER|Super))?(?![\p{L}\p{N}])/gu, ([, name, digits, tail, more]) => `${acronymSaid(String(name))} ${inPairs(String(digits))}${tailSaid(tail)}${tailSaid(more)}`],
@@ -745,7 +759,7 @@ const compared: readonly Rule[] = [
   [new RegExp(String.raw`(?<![\p{L}\p{N}.,/-])(${number})( ?)(%|k|K|M|bn|mm|cm|km|kg|g|ml|GB|MB|TB|V|mA|W|p)(\s?[-\u2013\u2014]\s?)(?=(${number}) ?\3(?![\p{L}\p{N}])(.{0,40}))`, "gsu"), ([, value, gap, unit, dash, next, after]) => `${value}${gap}${unit}${dashSaid(value, next, dash, after)}`],
 ];
 
-const inOrder: readonly Rule[] = [...compared, ...sizesFirst, ...roman, ...names, ...shorts, ...dates, ...decades, ...times, ...codes, ...pers, ...money, ...measures, ...models, ...pairs, ...tidyParts, ...years, ...symbols, ...leftOver];
+const inOrder: readonly Rule[] = [...compared, ...sizesFirst, ...roman, ...names, ...shorts, ...dates, ...decades, ...times, ...codes, ...pers, ...money, ...measures, ...pins, ...models, ...holes, ...pairs, ...tidyParts, ...years, ...symbols, ...leftOver];
 
 export function saidProperly(text: string, words: readonly SaidWord[] = starterWords): string {
   if (text.trim() === "") return text;

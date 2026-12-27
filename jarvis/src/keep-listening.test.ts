@@ -19,6 +19,21 @@ function holds() {
   };
 }
 
+test("while something says to stay, no quiet and no other voice ends it, and once it stops the quiet counts from there", () => {
+  let staying = true;
+  const keep = keepListening({ silenceMs: 20_000, capMs: 60_000, ownerOnly: true });
+  keep.start({ stays: () => staying });
+  for (let window = 0; window < 5; window++) {
+    assert.deepEqual(keep.next(), { listenMs: 20_000 });
+    if (window % 2 === 0) keep.quiet();
+    else keep.take(other, 20_000);
+  }
+  assert.deepEqual(keep.next(), { listenMs: 20_000 });
+  staying = false;
+  keep.quiet();
+  assert.deepEqual(keep.next(), { ended: "silence" });
+});
+
 test("each window is as long as ears allows or the quiet left, in whole seconds, and silence across windows ends it", () => {
   assert.equal(earsWindowMostMs, 20_000);
   const keep = keepListening({ silenceMs: 50_000, capMs: 60_000, ownerOnly: false });

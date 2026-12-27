@@ -1,3 +1,4 @@
+import { benchDroppedSay, benchLookingSay } from "./benchcam.js";
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -26,6 +27,8 @@ const keptFile = /^[0-9a-f]{64}\.pcm$/;
 
 export function instantLineList(): readonly string[] {
   return [
+    benchLookingSay,
+    benchDroppedSay,
     phoneWordDoneSay,
     phoneWordNoSay,
     phoneWordUnansweredSay,

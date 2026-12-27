@@ -60,7 +60,7 @@ export type CameraDesk = {
   endedWhy(session: string): Ended;
   owns(owner: string): boolean;
   open(): boolean;
-  is(session: string): boolean;
+  is(session: unknown): boolean;
   seen(post: SeenPost, at: number): SeenReply | null;
   keepFrame(jpeg: Buffer, at: number): boolean;
   frame(at: number): Buffer | null;

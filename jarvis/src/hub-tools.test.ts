@@ -37,7 +37,7 @@ test("an MCP server started by Jarvis himself gets the token and the actions set
 
 test("Jarvis knows the hub's read tools and actions by name, Spotify's among them, and accepts the actions only when they're on", () => {
   assert.equal(new Set(hubReadTools).size, hubReadTools.length, "each read tool once");
-  for (const tool of hubReadTools) assert.match(tool, /^(?:get|search)_[a-z_]+$/, "a read tool only gets or searches");
+  for (const tool of hubReadTools) assert.match(tool, /^(?:(?:get|search)_[a-z_]+|bench_ask)$/, "a read tool only gets or searches, or looks through the bench's camera");
   for (const tool of [...hubMusicReadTools, ...trainReadTools, ...railRadarReadTools, ...reachReadTools, ...trainLinesReadTools]) assert.ok(hubReadTools.includes(tool), tool);
   assert.ok(hubReadTools.every((tool) => !isHubAction(tool) && !hubNoYesTools.includes(tool)), "no read tool is an action or changes anything");
   assert.deepEqual(hubMusicReadTools, ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
@@ -503,7 +503,7 @@ test("a lookup that's called off stops waiting for the hub", async () => {
 
 test("the hub's tools that ask eBay live are left out of Jarvis's read tools, so his questions can't use up the deal watcher's daily calls", () => {
   for (const tool of ["get_deal_search_cuts", "lookup_deal_categories", "lookup_deal_details", "explain_deal_listing"]) assert.ok(!hubReadTools.includes(tool), tool);
-  assert.ok(hubReadTools.every((tool) => tool.startsWith("get_") || tool === "search_media" || tool === "search_library" || tool === "search_youtube" || tool === "search_hub" || tool === "search_models"));
+  assert.ok(hubReadTools.every((tool) => tool.startsWith("get_") || tool === "search_media" || tool === "search_library" || tool === "search_youtube" || tool === "search_hub" || tool === "search_models" || tool === "bench_ask"));
   assert.equal(new Set(hubReadTools).size, hubReadTools.length);
 });
 

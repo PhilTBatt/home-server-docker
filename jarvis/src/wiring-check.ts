@@ -1,10 +1,10 @@
-import { messagesUrl } from "./direct.js";
+import { answerTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { answerCost, type Prices } from "./prices.js";
 import { pause } from "./wake.js";
 
 export const wiringModel = "claude-opus-5-5";
-export const wiringTokens = 900;
+export const wiringTokens = 6_000;
 export const wiringLookMs = 55_000;
 export const wiringNextMs = 30_000;
 export const wiringSendMs = 12_000;
@@ -226,11 +226,9 @@ export function wiringLook(settings: WiringLookSettings): WiringLook {
       totals.cacheWrite += count(used.cache_creation_input_tokens);
       totals.cacheRead += count(used.cache_read_input_tokens);
       totals.output += count(used.output_tokens);
-      const content = parsed.content;
-      if (parsed.stop_reason !== "end_turn" || !Array.isArray(content) || content.length !== 1) return ended(null, "bad-answer");
-      const block = content[0] as unknown;
-      if (!isObject(block) || block.type !== "text" || typeof block.text !== "string") return ended(null, "bad-answer");
-      const answer = readWiringAnswer(block.text, request.circuit);
+      const text = parsed.stop_reason === "end_turn" ? answerTextOf(parsed.content) : null;
+      if (text === null) return ended(null, "bad-answer");
+      const answer = readWiringAnswer(text, request.circuit);
       return answer === null ? ended(null, "bad-answer") : ended(answer, null);
     }
     return ended(null, "claude-failed");

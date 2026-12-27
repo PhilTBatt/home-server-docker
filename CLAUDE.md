@@ -43,6 +43,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | opens, deck | `hub-pages.md` |
 | voice (Jarvis's voice on the phone) | `jarvis-voice.md` |
 | circuits, guides, bench | `circuits.md`, then `docs/circuits.md` |
+| benchcam, and the phone's Build with Jarvis page | `benchcam.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | forge (the Design studio) | `forge.md`, then `docs/forge.md` |
 | robots | `robots.md`, then `docs/robots.md` |

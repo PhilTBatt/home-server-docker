@@ -1,4 +1,4 @@
-import { holeAt, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
+import { catalogue, holeAt, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
 import type { BenchAsk, BenchLine, Danger, Ended, LookAnswer, LookFailure, LookFinding, Pointed, SeeTrouble, StepNow, StepVerdict } from "./types.js";
 
 export type Told = { say: string; kind: BenchLine["kind"]; wrong: string | null };
@@ -23,10 +23,10 @@ export const lookDayFull = "I've used up today's closer looks. Check it against 
 export const lookingCloser = "I can't quite tell. I'll take a closer look.";
 export const askReplaced = "You asked me something else, so I've left that one.";
 export const noFinger = "I can't see your finger on a hole. Put the tip right on it.";
-export const noPointer = "Your phone didn't say where your finger is. Is the bench page still open?";
-export const noPicture = "Your phone didn't send me a picture. Is the bench page still open?";
+export const noPointer = "Your phone didn't say where your finger is. Is Build with Jarvis still open on it?";
+export const noPicture = "Your phone didn't send me a picture. Is Build with Jarvis still open on it?";
 export const notFoundYet = "I haven't found the board yet. Tap the corner holes your phone asks for.";
-export const cameraNotOn = "The bench camera isn't on. Open the bench on your phone and tap Start.";
+export const cameraNotOn = "The bench camera isn't on. Open Build with Jarvis on your phone and tap Start.";
 export const waitingNow = "I'll wait for you.";
 export const carryingOn = "Right, carrying on.";
 export const finishedBuild = "That's the last step done. It's going in the workshop log.";
@@ -40,7 +40,7 @@ export const somethingOff = "Something doesn't match the drawing, but I can't sa
 export const noBoardInPicture = "I can't see the board in that picture. Point the phone at it and ask me again.";
 export const unknownThing = "I can't tell what that is. Hold it closer, with something plain behind it.";
 export const notYet = "That's not quite there yet. Check it against the picture on the TV.";
-export const comeToBench = "Open the bench on your phone and tap Start, and I'll watch.";
+export const comeToBench = "Open Build with Jarvis on your phone and tap Start, and I'll watch.";
 export const holdOn = "Say carry on when it's sorted.";
 export const pieceAsks: Readonly<Partial<Record<BenchAsk, string>>> = {
   point: "I can't follow a finger on a printed model. Hold the piece up on its own and ask: where does this go?",
@@ -106,32 +106,32 @@ export const endings: Readonly<Record<Ended, string>> = {
 
 export const nouns: Readonly<Record<Kind, string>> = {
   battery: "battery",
-  supply: "USB supply",
+  supply: "5 volt supply",
   resistor: "resistor",
-  pot: "knob",
+  pot: "potentiometer",
   led: "LED",
   capacitor: "capacitor",
-  button: "push button",
+  button: "button",
   switch: "slide switch",
   diode: "diode",
   npn: "transistor",
-  nmos: "power transistor",
+  nmos: "MOSFET",
   motor: "motor",
   buzzer: "buzzer",
-  ldr: "light-dependent resistor",
+  ldr: "light-sensing resistor",
   pico: "Pico",
   strip: "LED strip",
-  imu: "motion sensor",
+  imu: "tilt sensor",
   sht: "temperature sensor",
   lux: "light sensor",
-  pir: "movement sensor",
+  pir: "motion sensor",
   joystick: "joystick",
   keypad: "keypad",
   lcd: "LCD screen",
   servo: "servo",
   sonar: "distance sensor",
   reed: "door contact",
-  beam: "break beam",
+  beam: "beam pair",
   bme: "air sensor",
   veml: "light sensor",
   oled: "small screen",
@@ -215,6 +215,13 @@ export function wireWords(circuit: Circuit | null, id: string): string {
   return alike > 1 ? `the ${wire.colour} wire from ${placeWords(wire.from)} to ${placeWords(wire.to)}` : `the ${wire.colour} wire`;
 }
 
+const eitherWay: readonly Kind[] = ["resistor", "button", "ldr", "reed", "pot", "switch"];
+const firstLeads: Readonly<Partial<Record<Kind, string>>> = { pico: "Pin 1", keypad: "Its row 1 lead", lcd: "Its number 1 lead", strip: "Its 5 volt lead", beam: "The sender's red lead", servo: "Its brown lead", battery: "Its red lead", supply: "Its red lead", motor: "Its red lead" };
+
+function facing(at: readonly Hole[]): string {
+  return Number(columnOf(at[0] as Hole)) < Number(columnOf(at[1] as Hole)) ? "the bottom rails" : "the top rails";
+}
+
 export function wayRound(kind: Kind | null, at: readonly Hole[]): string {
   const first = at[0];
   const second = at[1];
@@ -222,9 +229,10 @@ export function wayRound(kind: Kind | null, at: readonly Hole[]): string {
   if (kind === "led" || kind === "capacitor") return `The long leg goes in ${placeWords(first)}.`;
   if (kind === "diode") return `The end with the stripe goes in ${placeWords(second)}.`;
   if (kind === "buzzer") return `The leg marked plus goes in ${placeWords(first)}.`;
-  if (kind === "servo") return `Its brown lead goes in ${placeWords(first)}.`;
-  if (kind === "battery" || kind === "supply" || kind === "motor") return `Its red lead goes in ${placeWords(first)}.`;
-  return kind === "resistor" || kind === "button" || kind === "ldr" || kind === "reed" || kind === null ? "" : `Its first leg goes in ${placeWords(first)}.`;
+  if (kind === "npn") return `Its flat face goes towards ${facing(at)}.`;
+  if (kind === "nmos") return `Its printed face goes towards ${facing(at)}.`;
+  if (kind === null || eitherWay.includes(kind)) return "";
+  return `${firstLeads[kind] ?? `Its ${(catalogue[kind].legs[0] as string).toUpperCase()} pin`} goes in ${placeWords(first)}.`;
 }
 
 export function briefStep(step: Pick<StepNow, "kind" | "mark" | "need" | "say">): string {
@@ -233,6 +241,7 @@ export function briefStep(step: Pick<StepNow, "kind" | "mark" | "need" | "say">)
   const holes = step.mark?.holes ?? [];
   if (step.kind !== "part" || step.need === null || holes.length === 0 || (holes.length > 4 && holes.length !== 40 && !inARow(holes))) return step.say;
   const kind = step.need.kind;
+  if (kind === "npn" || kind === "nmos") return step.say;
   const way = Object.hasOwn(nouns, kind) ? wayRound(kind as Kind, holes) : "";
   return `${capital(step.need.name)}: ${holesWords(holes)}.${way === "" ? "" : ` ${way}`}`;
 }

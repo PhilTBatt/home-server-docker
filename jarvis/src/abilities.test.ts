@@ -19,6 +19,7 @@ test("he only says he can do what's switched on, here and at the hub", () => {
     assert.ok(!whatHeCanDo(on, new Set(hubAbilityNames.filter((one) => one !== name))).includes(says), `without ${name}`);
   }
   assert.ok(!whatHeCanDo({ ...on, hubActions: false }, everything).some((one) => one.startsWith("downloads") || one.startsWith("running")), "nothing that changes things without his actions");
+  assert.deepEqual([everything, new Set(hubAbilityNames.filter((one) => one !== "benchCamera")), null].map((hub) => whatHeCanDo(on, hub).filter((one) => one.startsWith("walking him through")).map((one) => one.includes("camera"))), [[true], [false], [false]], "he only says he can watch with the bench camera switched on");
   assert.ok(!whatHeCanDo({ ...on, web: "ask" }, everything).includes("looking something up on the web"));
   const { research: _, ...withoutResearch } = on;
   assert.ok(all.includes("researching something properly in the background") && !whatHeCanDo(withoutResearch, everything).some((one) => one.startsWith("researching")));

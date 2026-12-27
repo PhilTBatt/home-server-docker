@@ -1,7 +1,7 @@
 import { shortStatus, type SaveStatus } from "../../studio/autosave.js";
 import { menuMove, useMenu } from "../../studio/menu.js";
 import { stepsToApp, useBack } from "./back.js";
-import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, ProjectIcon, RedoIcon, TickIcon, UndoIcon, WallIcon } from "./icons.js";
+import { BackIcon, BoardsIcon, BuildIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, ProjectIcon, RedoIcon, TickIcon, UndoIcon, WallIcon } from "./icons.js";
 
 export { menuMove };
 export type { SaveStatus };
@@ -21,6 +21,7 @@ export type TopBarProps = {
   onMenu: (open: boolean) => void;
   onJoined: () => void;
   onNeeds: () => void;
+  onBuild?: (() => void) | undefined;
   onLessons: () => void;
   onChecks: () => void;
   onPhoto?: (() => void) | undefined;
@@ -89,6 +90,12 @@ export function TopBar(props: TopBarProps) {
               <ListIcon />
               <span>What you'd need</span>
             </button>
+            {props.onBuild !== undefined ? (
+              <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onBuild}>
+                <BuildIcon />
+                <span>Build it for real</span>
+              </button>
+            ) : null}
             <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onLessons}>
               <LessonIcon />
               <span>Lessons</span>

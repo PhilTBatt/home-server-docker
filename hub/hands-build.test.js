@@ -54,7 +54,7 @@ test("the worker is the hub's own built file, a module, never a blob, and everyt
   assert.equal(page.split("await import(").length, 2);
 });
 
-test("the build puts the hand tracker in a chunk of its own that nothing loads up front, and no page of the wall or the phone app can reach it", async () => {
+test("the build puts the hand tracker in a chunk of its own that nothing loads up front, and only the hand page and the bench camera's worker can reach it", async () => {
   const entries = readdirSync(new URL("./src/", import.meta.url)).filter((name) => name.endsWith(".tsx")).map((name) => `src/${name}`);
   assert.ok(entries.includes("src/hands-tracker.tsx") && entries.includes("src/hands-worker.tsx"));
   const built = await build({ entryPoints: entries, bundle: true, splitting: true, format: "esm", target: "es2020", minify: true, legalComments: "none", chunkNames: "chunk-[hash]", outdir: "out", write: false, logLevel: "silent", absWorkingDir: here });
@@ -85,7 +85,11 @@ test("the build puts the hand tracker in a chunk of its own that nothing loads u
   const upFront = (/** @type {{ name: string, text: string }} */ file) => [file, ...statics(file)].reduce((sum, one) => sum + one.text.length, 0);
   assert.ok(upFront(tracker) < 6_000, `the page's side of the tracker is ${upFront(tracker)} bytes`);
   assert.ok(upFront(worker) < 20_000, `the worker starts with ${upFront(worker)} bytes before the library`);
-  const others = files.filter((file) => !file.name.startsWith("chunk-") && file.name !== "hands-worker.js" && file.name !== "hands-tracker.js");
+  const bench = files.find((file) => file.name === "benchcam-worker.js");
+  assert.ok(bench !== undefined && reach(bench).has(library[0].name), "the bench camera's worker can get it, the first time a finger's asked about");
+  assert.doesNotMatch(bench.text, /blob:|createObjectURL/);
+  const others = files.filter((file) => !file.name.startsWith("chunk-") && !["hands-worker.js", "hands-tracker.js", "benchcam-worker.js"].includes(file.name));
+  assert.ok(others.some((file) => file.name === "benchcam.js"), "and its page is one of the ones that can't");
   assert.ok(others.length > 25);
   for (const entry of others) {
     const reached = reach(entry);

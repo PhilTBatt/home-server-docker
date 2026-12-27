@@ -90,11 +90,12 @@ door_line="	header @hands_page Content-Security-Policy \"connect-src 'self'\" \"
 forge_line="	header @forge_engine Content-Security-Policy \"script-src 'self'\" \"script-src 'self' 'wasm-unsafe-eval'\""
 robots_line="	header @robots Content-Security-Policy \"script-src 'self'\" \"script-src 'self' 'wasm-unsafe-eval'\""
 robots_wall_line="	header @robots_wall Content-Security-Policy \"script-src 'self'\" \"script-src 'self' 'wasm-unsafe-eval'\""
-check "no policy allows inline code or eval, apart from the four lines that let the hand page's tracker, the Design studio's shape engine and the robotics studio's physics, on its own page and in the wall's frame, compile WebAssembly, which is still not eval" "0|4" "$(grep -E "unsafe-inline|unsafe-eval|unsafe-hashes|'strict-dynamic'" "$caddyfile" | grep -vxF "$hands_line" | grep -vxF "$forge_line" | grep -vxF "$robots_line" | grep -cvxF "$robots_wall_line")|$(grep -c 'unsafe' "$caddyfile")"
+bench_line="	header @benchcam Content-Security-Policy \"script-src 'self'\" \"script-src 'self' 'wasm-unsafe-eval'\""
+check "no policy allows inline code or eval, apart from the five lines that let the hand page's tracker, the Design studio's shape engine, the robotics studio's physics, on its own page and in the wall's frame, and the bench camera's tracker compile WebAssembly, which is still not eval" "0|5" "$(grep -E "unsafe-inline|unsafe-eval|unsafe-hashes|'strict-dynamic'" "$caddyfile" | grep -vxF "$hands_line" | grep -vxF "$forge_line" | grep -vxF "$robots_line" | grep -vxF "$robots_wall_line" | grep -cvxF "$bench_line")|$(grep -c 'unsafe' "$caddyfile")"
 check "no policy lets the page load from anywhere but itself, apart from framing the sandbox's pages" "0" "$(grep -E '^		Content-Security-Policy' "$caddyfile" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE 'https?:|wss?:|\*|data:|blob:')"
 check "and no line that touches a policy anywhere in the file names another place, apart from the one that lets the hand page reach a sensor program on the same computer" "0" "$(grep 'Content-Security-Policy' "$caddyfile" | grep -vxF "$door_line" | sed 's/; frame-src https:\/\/sandbox\.home"$/"/' | grep -cE '[a-z]+://|wss?:|\*|data:|blob:')"
 check "the only frame from another site the hub may hold is the sandbox's, named once" "1" "$(grep -oE 'frame-src [^;"]*' "$caddyfile" | grep -cx 'frame-src https://sandbox.home')"
-check "and no other site's policy names a frame source: it's named only in the hub's own header and the two lines that let the tiny AI's two holders and the wall frame the hub's own files" "3|2|1" "$(grep -c 'frame-src' "$caddyfile")|$(grep -c 'frame-src' <<< "$secure")|$(grep -cF 'header @robots_holder Content-Security-Policy "frame-src "' "$caddyfile")"
+check "and no other site's policy names a frame source: it's named only in the hub's own header and the one line that lets the tiny AI's two holders frame the hub's own files" "2|2" "$(grep -c 'frame-src' "$caddyfile")|$(grep -c 'frame-src' <<< "$secure")"
 
 hub="$repo/hub"
 check "the hub's pages have no script written inside them, which the policy would block" "0" "$(grep -hiE '<script' "$hub"/*.html | grep -civ ' src=')"
@@ -211,18 +212,17 @@ check "the sensor's address is this computer's own loopback address and one port
 check "only the page is given it, never the worker or anything else: its matcher names /hands.html alone" "1|1" "$(grep -c '@hands_page' <<< "$(snippet hands_on | grep 'path')")|$(grep -cx '	@hands_page path /hands.html' "$caddyfile")"
 check "and the page's script is told the same address" "1" "$(grep -cxF "export const doorAddress = \"$door_address\";" "$hub/hands-door.js")"
 check "the rule it rewrites is in the site's policy exactly once, so the rewrite gives the hub's own policy with that one word added and nothing else changed" "1|$hands_policy" "$(grep -o "script-src 'self'" <<< "$policy" | grep -c .)|$(sed "s/script-src 'self'/script-src 'self' 'wasm-unsafe-eval'/g" <<< "$policy")"
-check "that word is written four times in the whole file, in that snippet, the Design studio's and the robotics studio's two, never in the site's own header" "4|0" "$(grep -c "'wasm-unsafe-eval'" "$caddyfile")|$(grep -c 'wasm' <<< "$secure")"
+check "that word is written five times in the whole file, in that snippet, the Design studio's, the robotics studio's two and the bench camera's, never in the site's own header" "5|0" "$(grep -c "'wasm-unsafe-eval'" "$caddyfile")|$(grep -c 'wasm' <<< "$secure")"
 check "the robotics studio's snippet gives the word to its page and its evolving worker and nothing else, with the same rewrite and no other line" "	@robots path /robots.html /dist/robots-worker.js|$robots_line" "$(snippet robots_page | paste -sd '|')"
 check "it's imported once, in the hub's own site after the hand page's and the Design studio's, with no switch since the studio has none" "1|		import robots_page" "$(grep -c 'import robots_page' "$caddyfile")|$(grep -A2 -x '		import hands_{$HANDS:off}' "$caddyfile" | tail -n 1)"
 robots_wall_frame="	header @robots_wall Content-Security-Policy \"frame-ancestors 'none'\" \"frame-ancestors 'self'\""
 robots_wall_quiet="	header @robots_wall Content-Security-Policy \"connect-src 'self'\" \"connect-src 'none'\""
-robots_holder_line="	header @robots_holder Content-Security-Policy \"frame-src \" \"frame-src 'self' \""
 robots_wall_policy="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'none'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; frame-src https://sandbox.home"
-check "the page that moves the robots on the wall is the one file its snippet names: it may compile WebAssembly, reach nothing at all, and be framed by the hub's own pages only, with X-Frame-Options to match, and wall.html alone may hold it" "	@robots_wall path /robots-wall.html|$robots_wall_line|$robots_wall_quiet|$robots_wall_frame|	header @robots_wall X-Frame-Options SAMEORIGIN|	@robots_holder path /wall.html|$robots_holder_line" "$(snippet robots_wall | paste -sd '|')"
+check "the page that moves the robots on the wall is the one file its snippet names: it may compile WebAssembly, reach nothing at all, and be framed by the hub's own pages only, with X-Frame-Options to match; the wall may hold it by the tiny AI's holder line below" "	@robots_wall path /robots-wall.html|$robots_wall_line|$robots_wall_quiet|$robots_wall_frame|	header @robots_wall X-Frame-Options SAMEORIGIN" "$(snippet robots_wall | paste -sd '|')"
 check "it's imported once, straight after the studio's own" "1|		import robots_wall" "$(grep -c 'import robots_wall' "$caddyfile")|$(grep -A1 -x '		import robots_page' "$caddyfile" | tail -n 1)"
 check "so that page gets the hub's own policy with those three words changed and nothing else, and the wall's own page is never allowed WebAssembly" "$robots_wall_policy|0" "$(sed -e "s/script-src 'self'/script-src 'self' 'wasm-unsafe-eval'/" -e "s/connect-src 'self'/connect-src 'none'/" -e "s/frame-ancestors 'none'/frame-ancestors 'self'/" <<< "$policy")|$(snippet robots_wall | grep '@robots_holder' | grep -c wasm)"
 check "both addresses are files the hub has: the page, and the worker the build makes from hub/src" "2" "$(ls "$hub/hands.html" "$hub/src/hands-worker.tsx" 2> /dev/null | grep -c .)"
-check "the hand snippet's two lines, the Design studio's one, the robotics studio's one and its wall frame's four, and the tiny AI's two below are the only places a policy is touched outside the site's header block" "11|2|1|1|4|2" "$(grep -c 'Content-Security-Policy' "$caddyfile")|$(snippet hands_on | grep -c 'Content-Security-Policy')|$(snippet forge_engine | grep -c 'Content-Security-Policy')|$(snippet robots_page | grep -c 'Content-Security-Policy')|$(snippet robots_wall | grep -c 'Content-Security-Policy')|$(grep -c '^		header @tiny\(_holder\)\{0,1\} Content-Security-Policy ' <<< "$secure")"
+check "the hand snippet's two lines, the Design studio's one, the robotics studio's one and its wall frame's three, the bench camera's one and the tiny AI's two below are the only places a policy is touched outside the site's header block" "11|2|1|1|3|1|2" "$(grep -c 'Content-Security-Policy' "$caddyfile")|$(snippet hands_on | grep -c 'Content-Security-Policy')|$(snippet forge_engine | grep -c 'Content-Security-Policy')|$(snippet robots_page | grep -c 'Content-Security-Policy')|$(snippet robots_wall | grep -c 'Content-Security-Policy')|$(snippet benchcam | grep -c 'Content-Security-Policy')|$(grep -c '^		header @tiny\(_holder\)\{0,1\} Content-Security-Policy ' <<< "$secure")"
 check "the Design studio's snippet lets WebAssembly be compiled in its shape engine's worker, that one address and no other, by the same rewrite of the script rule, so forge.html itself keeps the hub's own policy" "	@forge_engine path /dist/forge-worker.js
 $forge_line" "$(snippet forge_engine)"
 check "the hub's https site imports it once, with no switch, straight after the hand page's, and nothing else in the file does" "		import forge_engine|1|1" "$(grep -A4 -x '	handle {' <<< "$secure" | sed -n 5p)|$(grep -cF 'forge_engine' <<< "$secure")|$(grep -cE '^[[:space:]]*import forge_engine' "$caddyfile")"
@@ -233,6 +233,43 @@ check "no handle names the hand page, which the lab's rehearsal would read as a 
 for value in off on; do
   check "with HANDS=$value, the import names a snippet the file has" "1" "$(grep -cx "($(sed -n 's/^[[:space:]]*import hands_{\$HANDS:off}$/hands_/p' "$caddyfile")$value) {" "$caddyfile")"
 done
+check "the bench camera's worker gets the same one word, that one address and no other, by the same rewrite, so benchcam.html itself keeps the hub's own policy" "	@benchcam path /dist/benchcam-worker.js
+$bench_line" "$(snippet benchcam)"
+check "its import takes no setting, straight after the robotics studio's, once, and nowhere else in the file" "		import benchcam|1|1" "$(grep -A8 -x '	handle {' <<< "$secure" | sed -n 8p)|$(grep -cE '^[[:space:]]*import benchcam$' <<< "$secure")|$(grep -cE '^[[:space:]]*import benchcam' "$caddyfile")"
+check "its address is a file the build makes from hub/src, and the page that starts it is the hub's own" "2" "$(ls "$hub/benchcam.html" "$hub/src/benchcam-worker.tsx" 2> /dev/null | grep -c .)"
+check "and it isn't given the hand page's way to a sensor program, or any other place to reach" "0" "$(snippet benchcam | grep -cE 'connect-src|ws:|https?:')"
+check "no line sends a Permissions-Policy, which would have to allow the camera on the bench camera's page by name" "0" "$(grep -ci 'permissions-policy' "$caddyfile")"
+policy_of() {
+  local hands="$1" path="$2" now="$policy" matcher="" line words from to paths
+  while IFS= read -r line; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in
+      "@"*" path "*) words=($line); eval "paths_${words[0]#@}=\"\${words[*]:2}\"" ;;
+      "header @"*" Content-Security-Policy "*)
+        matcher="${line#header @}"; matcher="${matcher%% *}"
+        from="$(cut -d'"' -f2 <<< "$line")"; to="$(cut -d'"' -f4 <<< "$line")"
+        paths="paths_$matcher"
+        [[ " ${!paths} " == *" $path "* ]] && now="${now//"$from"/$to}" ;;
+    esac
+  done < <(snippet "hands_$hands"; snippet forge_engine; snippet robots_page; snippet benchcam)
+  printf '%s' "$now"
+}
+others=0
+for file in "$hub"/*.html "$hub"/src/*.tsx; do
+  case "$file" in
+    *.html) path="/${file##*/}" ;;
+    *) path="/dist/$(basename "$file" .tsx).js" ;;
+  esac
+  for value in off on; do
+    case "$value $path" in
+      *" /dist/benchcam-worker.js"|*" /dist/forge-worker.js"|*" /robots.html"|*" /dist/robots-worker.js") check "$path with HANDS=$value: the hub's policy and that one word" "$hands_policy" "$(policy_of "$value" "$path")" ;;
+      "on /hands.html"|"on /dist/hands-worker.js") ;;
+      *) [ "$(policy_of "$value" "$path")" = "$policy" ] || { others=$((others + 1)); echo "  $path with HANDS=$value has another policy"; } ;;
+    esac
+  done
+done
+check "no snippet changes the hub's own policy for any other page or script, with HANDS on and off" "0" "$others"
+check "and the hand page and its worker get only what they had" "$door_policy|$hands_policy" "$(policy_of on /hands.html)|$(policy_of on /dist/hands-worker.js)"
 check "Caddy gets HANDS from the top-level .env, off unless it's set" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } $0 == "      HANDS: ${HANDS:-off}" { print name }' "$repo/docker-compose.yaml" | grep -x 'caddy')"
 check "and no other service is given it" "$hands_services|$hands_services" "$(grep -cxF '      HANDS: ${HANDS:-off}' "$repo/docker-compose.yaml")|$(grep -c 'HANDS' "$repo/docker-compose.yaml")"
 if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
@@ -259,7 +296,7 @@ check "that last line is the only place in the file that lets another site's pag
 check "the rule it rewrites is in the site's policy exactly once, so the folder gets the hub's own policy with that one word changed and nothing else, inline code and outside addresses still refused" "1|$tiny_policy" "$(grep -o "frame-ancestors 'none'" <<< "$policy" | grep -c .)|$(sed "s/frame-ancestors 'none'/frame-ancestors 'self'/" <<< "$policy")"
 check "only the phone's page for it and the wall may frame the hub's own files: its matcher names /tiny.html and /wall.html alone, and its line adds 'self' to the site's frame rule, keeping the sandbox" "		@tiny_holder path /tiny.html /wall.html|$tiny_holder_line" "$(grep -A1 -x '		@tiny_holder path /tiny.html /wall.html' <<< "$secure" | paste -sd '|')"
 check "the frame rule it rewrites is in the site's policy exactly once, so that page gets the hub's own policy with 'self' added to what it may frame and nothing else changed" "1|$holder_policy" "$(grep -o 'frame-src ' <<< "$policy" | grep -c .)|$(sed "s/frame-src /frame-src 'self' /" <<< "$policy")"
-check "both are in the handle that serves the hub's files, after its six imports, and the two matchers are used nowhere else in the file" "		import hands_{\$HANDS:off}|		@tiny path /tiny/*|4|2|4|2" "$(grep -A7 -x '	handle {' <<< "$secure" | sed -n '4p;8p' | paste -sd '|')|$(grep -c '@tiny ' "$caddyfile")|$(grep -c '@tiny_holder' "$caddyfile")|$(grep -c '@tiny ' <<< "$handle_block")|$(grep -c '@tiny_holder' <<< "$handle_block")"
+check "both are in the handle that serves the hub's files, after its seven imports, and the two matchers are used nowhere else in the file" "		import hands_{\$HANDS:off}|		@tiny path /tiny/*|4|2|4|2" "$(grep -A8 -x '	handle {' <<< "$secure" | sed -n '4p;9p' | paste -sd '|')|$(grep -c '@tiny ' "$caddyfile")|$(grep -c '@tiny_holder' "$caddyfile")|$(grep -c '@tiny ' <<< "$handle_block")|$(grep -c '@tiny_holder' <<< "$handle_block")"
 check "and the site's own header still refuses frames everywhere but there and the page that moves the robots" "		X-Frame-Options \"DENY\"|0" "$(grep -x '		X-Frame-Options "DENY"' <<< "$secure")|$(grep -c 'X-Frame-Options' <<< "$(grep -v -e '^		X-Frame-Options "DENY"$' -e '^		header @tiny X-Frame-Options SAMEORIGIN$' -e '^	header @robots_wall X-Frame-Options SAMEORIGIN$' "$caddyfile")")"
 check "the folder and the two pages are files the hub has" "3" "$(ls -d "$hub/tiny/index.html" "$hub/tiny.html" "$hub/wall.html" 2> /dev/null | grep -c .)"
 check "and the map's own folder isn't hidden, so the file and its fonts are served" "0" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cE ' map( |$)| tiles( |$)| fonts( |$)')"

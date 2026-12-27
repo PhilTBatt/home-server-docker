@@ -6,7 +6,8 @@ export const phraseWays = {
   tools: ["list-remove", "reminder-cancel", "reminder-stop", "that-phone"],
   after: ["teach", "quiz", "brain-questions", "server-explain", "research-findings", "email-important", "email-question", "email-reply"],
   never: ["lockdown", "lockdown-undo", "routine", "routine-run-after-all", "guest-on", "guest-off", "stop-listening", "forget-page", "cant-do-clear", "list-clear", "review-bin", "keep-page", "conversation", "page-mode", "favourite-add", "favourite-remove"],
-  none: ["tab-name", "say-that-word", "walk-next", "walk-back", "walk-again", "walk-where", "walk-step", "walk-apart", "walk-together", "walk-later", "walk-without", "walk-mine", "walk-resume", "walk-show", "walk-stop", "quiz-stop", "not-going", "work-off", "work-home", "alarm-yes", "alarm-no", "lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
+  bench: ["walk-next", "walk-back", "walk-again", "walk-where", "walk-step", "walk-later", "walk-without", "bench-point", "bench-step", "bench-see", "bench-board", "bench-part", "bench-piece", "bench-where", "bench-why", "bench-wait", "bench-carry-on", "bench-dropped", "bench-done"],
+  none: ["tab-name", "say-that-word", "walk-apart", "walk-together", "walk-mine", "walk-resume", "walk-show", "walk-stop", "quiz-stop", "not-going", "work-off", "work-home", "alarm-yes", "alarm-no", "lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
 } as const satisfies Record<string, readonly string[]>;
 export type PhraseWay = keyof typeof phraseWays;
 
@@ -33,11 +34,11 @@ function idsOf(said: string, off: readonly string[]): string[] {
 
 export function wayOf(said: string, off: readonly string[] = []): PhraseWay | null {
   const ways = new Set(idsOf(said, off).map(wayOfId));
-  return (["never", "asks", "tools", "after", "does", "none"] as const).find((way) => ways.has(way)) ?? null;
+  return (["never", "asks", "tools", "after", "does", "bench", "none"] as const).find((way) => ways.has(way)) ?? null;
 }
 
 export function changesThings(said: string, off: readonly string[] = []): boolean {
-  const ids = idsOf(said, off).filter((id) => wayOfId(id) !== "none");
+  const ids = idsOf(said, off).filter((id) => wayOfId(id) !== "none" && wayOfId(id) !== "bench");
   return ids.length === 0 || ids.some((id) => !freeAfterOutside.includes(id));
 }
 

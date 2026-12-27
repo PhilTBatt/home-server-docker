@@ -53,10 +53,15 @@ test("a recording becomes 16-bit sound at the rate asked for, averaged down and 
   assert.equal(toPcm16([], 48_000, 16_000).length, 0);
 });
 
-test("the phone page and the cast wall make their recordings with the same code", () => {
+test("the phone page, the bench camera's page and the cast wall make their recordings with the same code", () => {
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   const castTalk = readFileSync(new URL("./wall-cast-talk.js", import.meta.url), "utf8");
-  assert.match(app, /const pcm = toPcm16\(chunks, context\.sampleRate, talkRate\);/);
-  assert.doesNotMatch(app, /function toPcm16/);
+  const hold = readFileSync(new URL("./talk-hold.js", import.meta.url), "utf8");
+  const bench = readFileSync(new URL("./src/benchcam/talk.ts", import.meta.url), "utf8");
+  assert.match(hold, /const pcm = toPcm16\(sound, rate, talkRate\);/);
+  for (const text of [app, bench]) {
+    assert.match(text, /createHoldTalk\(\{/);
+    assert.doesNotMatch(text, /function toPcm16|new AudioWorkletNode|getUserMedia\(|audioWorklet/, "neither opens the microphone for itself");
+  }
   assert.match(castTalk, /toPcm16\(chunks, sound\.sampleRate, talkRate\)/);
 });

@@ -153,3 +153,9 @@ export const CameraIcon = () => (
     <circle cx="12" cy="13" r="3.2" />
   </Icon>
 );
+
+export const BuildIcon = () => (
+  <Icon>
+    <path d="M15 5a4 4 0 0 0-4.6 5.4L4 16.8a1.7 1.7 0 0 0 0 2.4l.8.8a1.7 1.7 0 0 0 2.4 0l6.4-6.4A4 4 0 0 0 19 9l-3 1-2-2z" />
+  </Icon>
+);

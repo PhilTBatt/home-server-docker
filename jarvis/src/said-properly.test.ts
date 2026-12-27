@@ -315,6 +315,29 @@ test("model names, letters and words made of letters", () => {
   ]);
 });
 
+test("a breadboard's holes, a Pico's pins and a part's value are said the way someone reading them out would, never as one odd word", () => {
+  for (const [written, said] of [
+    ["Blue wire from c14 to h20.", "Blue wire from C fourteen to H twenty."],
+    ["Red wire from j5, the Pico's 3V3 pin, to bp5 on the bottom plus rail.", "Red wire from J five, the Pico's three V three pin, to B P five on the bottom plus rail."],
+    ["Black wire from a12 to tn12.", "Black wire from A twelve to T N twelve."],
+    ["It's in tp5.", "It's in T P five."],
+    ["a8 to c9.", "A eight to C nine."],
+    ["That looks like it's in c6, and it wants c5. Check it.", "That looks like it's in C six, and it wants C five. Check it."],
+    ["The light sensor goes in a37 to a42, VIN in column 37.", "The light sensor goes in A thirty-seven to A forty-two, V I N in column thirty-seven."],
+    ["Yellow wire from b7, which is GP5, to b33, the sensor's SCL.", "Yellow wire from B seven, which is G P five, to B thirty-three, the sensor's S C L."],
+    ["GP4 meets SDA, and GP0 is free.", "G P four meets S D A, and G P zero is free."],
+    ["GND to GND, never VBUS or VSYS.", "ground to ground, never V bus or V sys."],
+    ["3V3 to ground must not beep.", "three V three to ground must not beep."],
+    ["The 220 \u03a9 resistor goes in i5 and i9.", "The two hundred and twenty ohm resistor goes in I five and I nine."],
+    ["I can't see row a. Rows f to j are clear, and row c.", "I can't see row A. Rows F to J are clear, and row C."],
+    ["Print it on a4 paper.", "Print it on A four paper."],
+    ["The pins run VIN, 3Vo, GND and XDA.", "The pins run V I N, three V O, ground and X D A."],
+    ["Put it across a12-a15, or c14 \u2013 c18.", "Put it across A twelve to A fifteen, or C fourteen to C eighteen."],
+  ] as const) assert.equal(saidProperly(written), said, written);
+  for (const same of ["He can row a boat, three in a row e.g. now.", "Put the plug in h264-b5 or the file f-a5."]) assert.ok(!/ [A-J] (?:boat|five)|row E/.test(saidProperly(same)), saidProperly(same));
+  assert.equal(saidProperly("Your car's VIN number is on the door."), "Your car's VIN number is on the door.");
+});
+
 test("patches, files and hashes", () => {
   all([
     ["That's patch 646.", "That's patch six four six."],

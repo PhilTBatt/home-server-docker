@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createBuildWalk, walkAgainWords, walkApartWords, walkBackWords, walkColours, walkDoes, walkFailedSay, walkGuestSay, walkLaterWords, walkLockedSay, walkMineNoneSay, walkMineWords, walkNextWords, walkResumeNoneSay, walkResumeWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkTogetherWords, walkWhereWords, walkWithoutWords, walkWordIn } from "./build-walk.js";
+import { createBuildWalk, walkAgainWords, walkApartWords, walkBackWords, walkColours, walkDoes, walkFailedSay, walkGuestSay, walkLaterWords, walkLockedSay, walkMineNoneSay, walkMineWords, walkNextWords, walkResumeNoneSay, walkResumeWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkTogetherWords, walkWatchSay, walkWhereWords, walkWithoutWords, walkWordIn } from "./build-walk.js";
 import { codeWordIn } from "./code-words.js";
 import { buildWordIn } from "./build-list.js";
 import { nextWords, pauseWords, previousWords, showControlIn } from "./show-words.js";
@@ -140,6 +140,49 @@ test("his own circuit, the one on his phone and the build he stopped each open w
   await fake.close();
 });
 
+test("next step carries the number of the step he was last told, and what comes back says which step it's about", async () => {
+  const replies = [{ open: { key: 7 }, say: "Step 2 of 19. Red wire." }, { open: { key: 7 }, say: "That's it. Red wire.", late: true }, { open: { key: 8 }, say: "The room board, step 2 of 19. Done when: it's in." }, { open: { key: "x" }, say: "Step 1." }];
+  const fake = await hub(() => ({ status: 200, body: replies.shift() }));
+  const walk = createBuildWalk("test-token-0123456789", { url: fake.url });
+  assert.deepEqual(await walk.act({ kind: "move", to: "next" }, signal), { say: "Step 2 of 19. Red wire.", key: 7 });
+  assert.deepEqual(await walk.act({ kind: "move", to: "next" }, signal, 3), { say: "That's it. Red wire.", key: 7 });
+  assert.deepEqual(await walk.act({ kind: "move", to: "where" }, signal, 7), { say: "The room board, step 2 of 19. Done when: it's in." }, "where am I doesn't tell him the step");
+  assert.deepEqual(await walk.act({ kind: "move", to: "back" }, signal, 8), { say: "Step 1." });
+  assert.deepEqual(fake.asked.map((one) => one.body), [{ to: "next" }, { to: "next", key: 3 }, { to: "where" }, { to: "back" }]);
+  await fake.close();
+});
+
+test("starting a build on a breadboard asks the phone if he can watch, and says so when it's been asked; one with no breadboard never does", async () => {
+  let [guide, board, there]: [string, string | null, boolean] = ["room", "half", true];
+  let asked = 0;
+  const fake = await hub(() => ({ status: 201, body: { open: { guide, title: "The build", step: 1, board }, say: "Step 1." } }));
+  const walk = createBuildWalk("test-token-0123456789", { url: fake.url, opened: async () => (asked++, there) });
+  const start = async () => (await walk.act({ kind: "start", name: "x" }, signal))?.say;
+  assert.equal(await start(), `Step 1. ${walkWatchSay}`);
+  there = false;
+  assert.equal(await start(), "Step 1.", "nobody's there to be asked, or the bench camera's off");
+  there = true;
+  for (const [next, on] of [["strips", null], ["door-opener", null], ["pc-build", null], ["case-room", null], ["model-0a1b2c3d", null]] as const) {
+    [guide, board] = [next, on];
+    assert.equal(await start(), "Step 1.", next);
+  }
+  assert.equal(asked, 2);
+  await fake.close();
+});
+
+test("he knows when what's open is a PC, a case or something with no breadboard, which the bench camera can't check", async () => {
+  let [guide, board]: [string, string | null] = ["pc-build", null];
+  const fake = await hub(() => ({ status: 201, body: { open: { guide, title: "The build", step: 1, board }, say: "Step 1." } }));
+  const walk = createBuildWalk("test-token-0123456789", { url: fake.url });
+  assert.equal(walk.seeable?.(), true, "nothing's known yet, as when the build was opened on the phone");
+  for (const [next, on, seeable] of [["pc-build", null, false], ["circuit-0a1b2c3d", "half", true], ["case-room", null, false], ["model-0a1b2c3d", null, true], ["room", "half", true], ["strips", null, false]] as const) {
+    [guide, board] = [next, on];
+    await walk.act({ kind: "start", name: "x" }, signal);
+    assert.equal(walk.seeable?.(), seeable, next);
+  }
+  await fake.close();
+});
+
 test("two wires of one colour: he says which two and asks, the next thing said is the answer once, and anything that doesn't choose goes on as if never asked", async () => {
   const fake = await hub((asked) => {
     const body = asked.body as { colour?: string; pick?: string } | null;
@@ -179,6 +222,7 @@ test("a guest's hub, a lockdown, an unknown name and a silent hub each get one p
   assert.deepEqual(await walk.act({ kind: "move", to: "next" }, signal), { say: walkLockedSay });
   status = 404;
   assert.match((await walk.act({ kind: "start", name: "kettle board" }, signal))?.say ?? "", /^I've no walk-through by that name\. I have the room, filament box, door, window and doorway boards, the light strips, the door opener, the shortcut pad, the controller and the room box, and a case for each board\.$/);
+  assert.equal(await walk.act({ kind: "start", name: "doorbell", his: true }, signal), null, "a circuit he hasn't drawn yet goes on to Claude, who can help him design it");
   status = 500;
   assert.match((await walk.act({ kind: "start", name: "room board" }, signal))?.say ?? "", new RegExp(`^${walkFailedSay.replace(".", "\\.")}`));
   await fake.close();

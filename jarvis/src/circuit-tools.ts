@@ -5,6 +5,7 @@ export const circuitLedColours = ["red", "yellow", "green", "blue", "white"];
 export const circuitWireColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"];
 export const circuitOps = ["add", "set", "move", "connect", "disconnect", "remove"];
 export const toolFinder = "ToolSearch";
+export const benchTool = "bench_ask";
 export const mostCircuitOps = 8;
 export const circuitAskingWhy = "He's asking because words that aren't yours, from outside the house, have come into this chat";
 export const ownTextTools = ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files"];
@@ -30,7 +31,7 @@ export function createCircuitGate(): CircuitGate {
       open = own && !outside;
     },
     saw(tool) {
-      if (tool !== undefined && (circuitNoYesTools.includes(tool) || circuitReadTools.includes(tool) || ownTextTools.includes(tool) || tool === toolFinder)) return;
+      if (tool !== undefined && (circuitNoYesTools.includes(tool) || circuitReadTools.includes(tool) || ownTextTools.includes(tool) || tool === toolFinder || tool === benchTool)) return;
       outside = true;
       open = false;
     },

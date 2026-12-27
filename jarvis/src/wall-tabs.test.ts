@@ -150,7 +150,7 @@ test("where a tab's name already means something to him, the old meaning is what
   assert.ok(all.length > 60);
   const others = [...new Set(inTurn)].filter((name): name is MatcherName => Object.hasOwn(matchers, name) && name !== "openTabOf" && name !== "codeWordIn");
   const taken = [...new Set(tabs.flatMap((said) => others.filter((name) => caught(name, said) !== null).map((name) => `${said}: ${name}`)))].sort();
-  assert.deepEqual(taken, ["Carry on: moreNewsIn", "Tomorrow: dayAnswerOf", "What's new: whatsNewIn"]);
+  assert.deepEqual(taken, ["Carry on: bench.wordIn", "Carry on: moreNewsIn", "Tomorrow: dayAnswerOf", "What's new: whatsNewIn"]);
   const words = tabs.flatMap((said) => { const word = codeWordIn(said, true, true, true, pages, true, true, true); return word === null || word.kind === "page" ? [] : [`${said}: ${word.kind}`]; });
   assert.deepEqual(words, ["Carry on: show control"]);
 });

@@ -29,7 +29,7 @@ test("a full tick from the phone is read as it is, and one key more, one less or
 
 test("starting, asking and waiting take only their own words, and what he said is cleaned and cut", () => {
   assert.deepEqual([readStart({ mode: "board" }), readStart({ mode: "piece", take: true })], [{ mode: "board", take: false }, { mode: "piece", take: true }]);
-  for (const value of [{}, { mode: "film" }, { mode: "board", take: "yes" }, { mode: "board", record: true }]) assert.equal(readStart(value), null);
+  for (const value of [{}, { mode: "film" }, { mode: "solder" }, { mode: "board", take: "yes" }, { mode: "board", record: true }]) assert.equal(readStart(value), null);
   assert.deepEqual(readAsk({ ask: "why", said: "  why isn't\u202e it\nlit?  " }), { ask: "why", said: "why isn't it lit?" });
   assert.equal(readAsk({ ask: "why", said: "x".repeat(900) })?.said?.length, 300);
   for (const value of [{}, { ask: "sing" }, { ask: "why", said: 3 }, { ask: "why", more: 1 }]) assert.equal(readAsk(value), null);

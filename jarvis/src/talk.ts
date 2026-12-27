@@ -14,6 +14,7 @@ export type Talk = {
   start(signal?: AbortSignal): Promise<Started>;
   send(signal?: AbortSignal, wake?: HeardBy, id?: number | null): Promise<Sent>;
   drop(signal?: AbortSignal, id?: number | null): Promise<string | null>;
+  dropUnheard?(id: number, signal?: AbortSignal): Promise<boolean>;
 };
 
 export type TalkDeps = { call: EarsCall; now?: () => number; wait?: (ms: number) => Promise<void>; pollMs?: number; waitMs?: number; wake?: boolean };
@@ -118,6 +119,10 @@ export function startTalk(deps: TalkDeps): Talk {
       } catch (error) {
         return reasonOf(error);
       }
+    },
+    async dropUnheard(id, signal) {
+      const answer = await deps.call("POST", `/recording/cancel?id=${id}&unheard=1`, earsQuickMs, signal).catch(() => null);
+      return answer?.status === 200;
     },
   };
 }

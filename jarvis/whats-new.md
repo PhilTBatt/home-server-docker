@@ -209,6 +209,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25 JARVIS_HUB_TOOLS: If you haven't got a part the build needs, tell me. I work out what else in your parts drawer would do without burning anything out, or say nothing would.
 - 2026-12-25 JARVIS_HUB_TOOLS: Say help me build my circuit, and I'll walk you through whatever is open in the circuit studio. Stop halfway, and carry on with the build picks up at the same step another day.
 - 2026-12-25: Stop a build half way and it's the first button on the Build walk-through card on your phone's My room page. It opens at the step you'd got to.
+- 2026-12-25 JARVIS_FOLLOW_UP: Once the bench camera's switched on, open Build with Jarvis on your phone and I say each step as you build, then listen for your answer, no Hey Jarvis needed. Say hang on, that's done, or that one's fiddly, do another first.
+- 2026-12-25 JARVIS_HUB_TOOLS: While I'm watching you build, put a finger on a hole and ask is it this one, and I'll say which hole that is and which way to move. Ask why do I need that one, and I'll answer from the circuit.
+- 2026-12-25: While I'm watching you build, ask is that right, what's this part, or why isn't it lighting up, and I take a closer look through your phone. It goes to Claude and costs a few cents, so it's off until you switch the photo check on.
 
 ## Already told
 
@@ -298,3 +301,6 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-15: The phone app's rebuilt. The bar is Home, Media, Wall and More, with me in the middle, and Home is live tiles: your next train, reminders, the weather, the bins and more. Tap one for its page. The old Server tab is More, the wand and trackpad are under Wall, and tapping a notification opens the page it's about. It counts which parts you open, never what's on them, so you can ask me what you actually use. The Deck, Dogs, Football and Party cards are gone.
 - 2026-12-24: There's a Robotics studio on your phone (More, then Robotics studio): build a robot from parts, drop it under gravity with motors no stronger than real servos, and breed it to walk. Long runs go to the server and wait while I'm talking. Ask me to evolve your robot to go far, to show you generation 40, or why that one fell over, and say show me the robots for its family tree on the wall. I ask before I start or stop a run.
 - 2026-12-25: Say show me the tiny AI, and the wall shows a very small AI making up a dinosaur story, with every part of it lit up as it picks each word. Say keep the tiny AI up and it goes on writing.
+- 2026-12-25: Open Workshop on your phone, then Build with Jarvis, and I take you through a real build a step at a time, with the holes ringed on the drawing. With the bench camera switched on, stand the phone over your breadboard and press Start: I ring the holes on your own board and tick what I can see is right.
+- 2026-12-25: On that page, put your finger on a hole and tap Is it this one? Your phone works out which hole it is and tells you which way to move, for nothing.
+- 2026-12-25: The circuit studio's menu has Build it for real. It takes whatever you've drawn, a lesson's board too, and I guide you through building it.

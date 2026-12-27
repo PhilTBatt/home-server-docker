@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { kinds, type Kind } from "../circuits/model.js";
+import { starters } from "../circuits/starters.js";
+import { plainName } from "../guides/looks.js";
+import { guideFrom } from "../guides/make.js";
 import { benchCircuit, benchGuide, nothingWrong } from "./test-rig.js";
 import { asks, dangers, sures, troubleKinds, unsureKinds } from "./read.js";
 import type { BenchAsk, Ended, LookAnswer, LookFailure, LookFinding, StepNow } from "./types.js";
@@ -197,8 +200,27 @@ test("holding something up says what it looks like and where this build uses it"
 
 test("every part the studio knows has a plain name here, and every trouble says what to do about it", () => {
   assert.deepEqual(Object.keys(words.nouns).sort(), [...kinds].sort());
-  for (const kind of kinds) assert.match(words.nouns[kind as Kind], /^[A-Za-z -]{3,30}$/);
+  for (const kind of kinds) assert.match(words.nouns[kind as Kind], /^[A-Za-z5 -]{3,30}$/);
+  for (const kind of kinds) assert.equal(words.nouns[kind as Kind], plainName(kind as Kind), `${kind} has one name, in a step and in what's said about it`);
   for (const trouble of troubleKinds) assert.ok(words.troubles[trouble].split(/[.,] /).length > 1, trouble);
   for (const why of failures) assert.ok(words.failures[why].length > 10);
   assert.equal(benchGuide.steps.length, 8);
+});
+
+test("a part on leads spread over the board isn't called one hole to another: its step is said whole, and a check says to go by the drawing", () => {
+  const spread = ["a24", "a25", "tp3", "b9", "c12"];
+  assert.deepEqual([words.holesWords(["a24", "a25", "a26", "a27", "a28"]), words.holesWords(["a28", "a27", "a26", "a25", "a24"]), words.holesWords(spread)], ["a24 to a28", "a28 to a24", "the holes in the drawing"]);
+  const stick = { kind: "part" as const, need: { kind: "joystick" as const, name: "joystick", look: "A thumb stick." }, say: "The joystick stays off the board.", mark: { holes: spread, wire: null, part: "joy1" } };
+  assert.equal(words.briefStep(stick), stick.say);
+  assert.equal(words.doItYourself(stick), "Check it's in the holes in the drawing, then say next step.");
+  assert.equal(words.wayRound("servo", ["a24", "a25", "a26"]), "Its brown lead goes in a24.");
+});
+
+test("which way round is said by something he can see on the part, never by a first leg he can't", () => {
+  assert.deepEqual([words.wayRound("npn", ["h16", "h17", "h18"]), words.wayRound("npn", ["h18", "h17", "h16"]), words.wayRound("nmos", ["c30", "c31", "c32"])], ["Its flat face goes towards the bottom rails.", "Its flat face goes towards the top rails.", "Its printed face goes towards the bottom rails."]);
+  assert.deepEqual([words.wayRound("imu", ["a37", "a36"]), words.wayRound("sht", ["a34", "a33"]), words.wayRound("oled", ["a30", "a31"]), words.wayRound("pico", ["c1", "c2"]), words.wayRound("keypad", ["j24", "j25"]), words.wayRound("strip", ["tp1", "a1", "a5"])], ["Its VCC pin goes in a37.", "Its VIN pin goes in a34.", "Its GND pin goes in a30.", "Pin 1 goes in c1.", "Its row 1 lead goes in j24.", "Its 5 volt lead goes in the bottom plus rail."]);
+  assert.deepEqual([words.wayRound("switch", ["c10", "c11", "c12"]), words.wayRound("pot", ["d8", "d9", "d10"])], ["", ""], "either way round");
+  for (const kind of kinds) assert.doesNotMatch(words.wayRound(kind as Kind, ["a10", "a11", "a12"]), /first leg/, kind);
+  const step = guideFrom((starters.find((one) => one.id === "transistor-switch") as (typeof starters)[number]).circuit, { id: "starter-transistor-switch", title: "Switch" }).steps.find((one) => one.part === "q1");
+  assert.equal(words.briefStep({ kind: "part", mark: step?.mark ?? null, need: step?.need ?? null, say: step?.say ?? "" }), step?.say, "the print and the flat face are said every time");
 });

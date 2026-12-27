@@ -42,6 +42,7 @@ import { Sheet } from "./sheet.js";
 import { PhotoCheckSheet, PhotoMarks, usePhotoCheck } from "./photo-check.js";
 import { marksBox, type Mark } from "../photo-check.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
+import { BuildSheet } from "./build-door.js";
 import { capitalised, partLabel } from "../words.js";
 import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 
@@ -203,7 +204,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [loggedOut, setLoggedOut] = useState(false);
   const [sending, setSending] = useState(false);
   const asked = useMemo(() => (typeof location === "undefined" ? null : askedPlace(location.hash)), []);
-  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | null>(asked?.sheet ?? null);
+  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | "build" | null>(asked?.sheet ?? null);
   const [guide, setGuide] = useState<{ lesson: string; back: "lessons" | null } | null>(asked === null || asked.guide === null ? null : { lesson: asked.guide, back: null });
   const [menu, setMenu] = useState(false);
   const [showJoined, setShowJoined] = useState(false);
@@ -1068,6 +1069,14 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           setSheet("needs");
           void hub.drawer().then(setDrawer);
         }}
+        onBuild={
+          state.circuit.parts.length > 0
+            ? () => {
+                setMenu(false);
+                setSheet("build");
+              }
+            : undefined
+        }
         onView={setViewId}
       />
       {usable.length > 1 ? (
@@ -1346,6 +1355,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         </Sheet>
       ) : null}
       {sheet === "wall" ? <WallSheet what="circuit" id={state.doc.id} unsaved={dirty} prefix="cs" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
+      {sheet === "build" ? <BuildSheet circuit={state.circuit} name={lesson?.title ?? state.doc.name} id={lesson === null ? state.doc.id : null} save={saveNow} onClose={() => setSheet(null)} /> : null}
       {sheet === "needs" ? <NeedsSheet circuit={state.circuit} name={state.doc.name} drawer={drawer} onClose={() => setSheet(null)} /> : null}
       {politeLine}
       {urgentLine}
