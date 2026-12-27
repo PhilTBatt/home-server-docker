@@ -170,7 +170,7 @@ export function createRuns(options: { newId?: () => string } = {}): Runs {
         end(told.state === "cut" && mine.stop ? "stopped" : told.state, now);
         return { run: null, stop: false };
       }
-      return { run: null, stop: false };
+      return { run: null, stop: told.state === "running" };
     },
     file(gadget, name, now) {
       tidy(now);

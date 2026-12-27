@@ -356,6 +356,27 @@ test("the small pieces: who may start a run, what a board may say, and the limit
   assert.deepEqual(runs.readings(0, 30), { board: null, minutes: 10, running: false, dropped: 0, readings: [] }, "ten minutes is as far back as it goes");
 });
 
+test("a program still going on a run the hub has ended is told to stop: stopped just as the board fetched it, or gone quiet and back", () => {
+  const board = "test-1";
+  const idle = { run: null, state: "idle" as const, seq: 0, text: "", dropped: 0, error: null };
+  const runs = createRuns();
+  const going = (run: string, seq: number, now: number) => runs.heard(board, { ...idle, run, state: "running", seq }, now, false);
+  runs.heard(board, idle, 0, false);
+  const first = runs.start(board, blink, 0);
+  assert.equal(runs.heard(board, idle, 0, false).run?.id, first);
+  assert.notEqual(runs.file(board, `code-${first}`, 0), null, "the board has it");
+  assert.equal(runs.stop(0), "cleared");
+  assert.deepEqual(going(first, 1, 10), { run: null, stop: true });
+  assert.equal(runs.view(0, 10)?.state, "stopped", "what the phone says is what happens");
+  assert.deepEqual(runs.heard(board, { ...idle, run: first, state: "stopped" }, 20, false), { run: null, stop: false }, "and once it has stopped it's left alone");
+  const second = runs.start(board, blink, 100);
+  runs.heard(board, idle, 100, false);
+  assert.deepEqual(going(second, 1, 100), { run: null, stop: false });
+  assert.equal(runs.view(0, 100 + quietMs)?.state, "cut");
+  assert.deepEqual(going(second, 2, 100 + 60_000), { run: null, stop: true });
+  assert.equal(runs.view(0, 100 + 60_000)?.state, "cut");
+});
+
 test("the notes on the hub's own files name every part a gadget can be fitted with, by the name the file has it under", async () => {
   const notes = await readFile(new URL("../../../data/README.md", import.meta.url), "utf8");
   const listed = /`gadget-parts\.json`.*?a list of part names \(([^)]*)\)/.exec(notes)?.[1].split(", ");
