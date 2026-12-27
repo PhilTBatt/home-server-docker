@@ -20,7 +20,7 @@ export type KitShow = {
 };
 
 export const emptyKit: KitSetting = { keypads: [], lcds: [], sonars: [], servos: [] };
-export const kitMost = { keypads: 2, lcds: 2, sonars: 4, servos: 6 } as const;
+export const kitMost = { keypads: 2, lcds: 2, sonars: 4, servos: 12 } as const;
 export const keypadKeys: readonly string[] = ["1", "2", "3", "A", "4", "5", "6", "B", "7", "8", "9", "C", "*", "0", "#", "D"];
 export const lcdFacts = { columns: 16, rows: 2, memory: 40, busyNanos: 37000, slowNanos: 1520000, customFrom: 0xe000 } as const;
 export const sonarFacts = { triggerNanos: 10000, startNanos: 460000, microsPerCm: 58.3, lostMicros: 38000, nearestCm: 2, furthestCm: 400 } as const;

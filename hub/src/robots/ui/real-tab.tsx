@@ -1,11 +1,15 @@
-import { motorSources, plaSource } from "../sources.js";
+import { motorSources, plaSource, pulseSources } from "../sources.js";
 import { useState } from "preact/hooks";
+import { createHub as createCircuits } from "../../circuits/api.js";
+import { readKept } from "../../studio/autosave.js";
 import type { Robot } from "../model.js";
 import { fixed, grip, motors, pla } from "../parts.js";
-import { centring, leftOut, microPython, partsList, pulseSource, safety, tuning, walkThrough, wiringOf } from "../real.js";
+import { wiredUp } from "../circuit.js";
+import { hasUnsaved, keptCircuitKey, openWiring, unsavedWords, type Outcome, type Which } from "../open-wiring.js";
+import { centringOf, leftOut, microPython, partsList, safety, tuning, walkThrough, wiringOf } from "../real.js";
 import { Note, Panel } from "./bits.js";
 
-export type RealProps = { robot: Robot; name: string; onPrint: (robot: Robot, name: string) => Promise<string>; say: (words: string) => void };
+export type RealProps = { robot: Robot; robotId: string | null; dirty: boolean; name: string; onPrint: (robot: Robot, name: string) => Promise<string>; say: (words: string) => void };
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -16,8 +20,26 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export function RealTab({ robot, name, onPrint, say }: RealProps) {
+export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps) {
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [asked, setAsked] = useState<Extract<Outcome, { did: "ask" }> | null>(null);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const wired = wiredUp(robot);
+  const toStudio = async (which: Which): Promise<void> => {
+    setTrouble(null);
+    setAsked(null);
+    if ("problem" in wired) return setTrouble(`The Circuit studio can't take this one: ${wired.problem}`);
+    if (robotId === null || dirty) return say("It saves a moment after your last change. Try again once it says Saved.");
+    if (readKept(keptCircuitKey, hasUnsaved) === true) return setTrouble(unsavedWords);
+    setOpening(true);
+    const got = await openWiring(createCircuits(), { id: robotId, name }, wired.circuit, which);
+    setOpening(false);
+    if (got.did === "ask") return setAsked(got);
+    if (got.did === "failed") return setTrouble(got.words.endsWith(".") ? got.words : `${got.words}.`);
+    say(got.words);
+    location.assign(`circuits.html?from=app&open=${got.id}`);
+  };
   const wiring = wiringOf(robot);
   const code = microPython(robot);
   const used = [...new Set(robot.joints.flatMap((joint) => (joint.motor === null ? [] : [joint.motor])))];
@@ -47,6 +69,45 @@ export function RealTab({ robot, name, onPrint, say }: RealProps) {
         <Note tone="warn">{wiring.amps.says}</Note>
       </Panel>
       <Panel title="Wiring">
+        <div class="rb-row">
+          <button type="button" class="rb-pill rb-main" data-wiring disabled={opening || "problem" in wired} onClick={() => void toStudio(null)}>
+            {opening ? "Opening…" : "Open the wiring in the Circuit studio"}
+          </button>
+        </div>
+        {asked === null ? null : (
+          <>
+            <Note tone="warn">{asked.words}</Note>
+            <div class="rb-row">
+              <button type="button" class="rb-pill" data-wiring-his disabled={opening} onClick={() => void toStudio("his")}>
+                Open mine as it is
+              </button>
+              <button type="button" class="rb-pill" data-wiring-fresh disabled={opening} onClick={() => void toStudio("fresh")}>
+                Make a new one beside it
+              </button>
+            </div>
+          </>
+        )}
+        {trouble === null ? null : <Note tone="warn">{trouble}</Note>}
+        {"problem" in wired ? (
+          <Note tone="warn">{`The Circuit studio can't take this one: ${wired.problem}`}</Note>
+        ) : (
+          <>
+            <Note>The whole circuit, with its brain in the Pico. Press play there and the servos move the way its brain moves them. Changes you make there are never written over.</Note>
+            {wired.left.length === 0 ? null : (
+              <>
+                <h4 class="rb-sub">Not on that board</h4>
+                <ul class="rb-list">
+                  {wired.left.map((line) => (
+                    <li>{line}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {wired.notes.map((line) => (
+              <Note>{line}</Note>
+            ))}
+          </>
+        )}
         <ul class="rb-list">
           {wiring.pins.map((pin) => (
             <li>
@@ -60,7 +121,9 @@ export function RealTab({ robot, name, onPrint, say }: RealProps) {
             <li>{line}</li>
           ))}
         </ul>
-        <Note>The circuit studio has no servo part yet, so this wiring can't be opened there as a circuit.</Note>
+        {wiring.short.map((line) => (
+          <Note tone="warn">{line}</Note>
+        ))}
       </Panel>
       <Panel title="Its brain, as MicroPython">
         <textarea class="rb-code" readOnly aria-label="MicroPython for a real Pico" value={code}></textarea>
@@ -68,12 +131,16 @@ export function RealTab({ robot, name, onPrint, say }: RealProps) {
           <button type="button" class="rb-pill" onClick={() => void copy(code).then((done) => say(done ? "Copied the program." : "Couldn't copy: select it and copy by hand."))}>
             Copy it
           </button>
-          <button type="button" class="rb-pill" onClick={() => void copy(centring).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it."))}>
+          <button type="button" class="rb-pill" onClick={() => void copy(centringOf(robot)).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it."))}>
             Copy the centring program
           </button>
         </div>
         <p class="rb-source">
-          <a href={pulseSource} rel="noreferrer noopener" target="_blank">The pulse widths are the SG90 sheet's</a>
+          {"The pulse widths are "}
+          <a href={pulseSources.wide} rel="noreferrer noopener" target="_blank">what M5Stack gives for its SG90</a>
+          {". "}
+          <a href={pulseSources.narrow} rel="noreferrer noopener" target="_blank">Another SG90 sheet</a>
+          {" says 1 ms and 2 ms for the same two ends, so try yours in the air first."}
         </p>
       </Panel>
       <Panel title="Putting it together">

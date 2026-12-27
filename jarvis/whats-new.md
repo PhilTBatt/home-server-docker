@@ -199,6 +199,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: There's a Robotics studio on your phone, in the Workshop. Build a robot from parts, drop it under gravity and breed it to walk. Ask me to evolve your robot to go far, or why that one fell over.
 - 2026-12-25: You can drive a robot from the Robotics studio on the TV with your game controller: Drive it on the TV in its menu, or tell me to let you drive your robot.
 - 2026-12-25: Say show me the robots, and a run's robots walk across the TV, the best of each generation in turn, with how far each got. The family tree is one tab away.
+- 2026-12-25: In the Robotics studio, For real opens your robot's wiring in the Circuit studio as a running circuit. Press play and its servos move. If you change that circuit, it's never written over.
 
 ## Already told
 

@@ -9,3 +9,4 @@ export const motorSources: Readonly<Record<MotorId, string>> = {
 export const plaSource = "https://cdn.shopify.com/s/files/1/0380/5149/files/Bambu_PLA_Basic_Technical_Data_Sheet.pdf";
 export const plaAlso = "https://www.matterhackers.com/r/xFvGl8";
 export const picoSource = "https://datasheets.raspberrypi.com/pico/pico-product-brief.pdf";
+export const pulseSources = { wide: "https://docs.m5stack.com/en/accessory/SG90_Servo", narrow: motorSources.sg90 };

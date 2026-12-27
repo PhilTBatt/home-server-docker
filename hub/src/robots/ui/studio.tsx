@@ -5,8 +5,8 @@ import { keepIn, readKept, retryDelay, saveAfterMs, saveStatus, useSaveNews } fr
 import { createHub, uploadModel, type Hub } from "../api.js";
 import type { Challenge } from "../challenges.js";
 import { flat, type Scene } from "../goals.js";
-import { isPrinted, readName, readRobot, sensorParts, type Part, type Robot } from "../model.js";
-import { imuAt, sensesTo } from "../pico-bridge.js";
+import { isPrinted, readName, readRobot, type Part, type Robot } from "../model.js";
+import { createSenseFeed, imuOf, type SenseFeed } from "../pico-bridge.js";
 import { emptyRobot, starters } from "../starters.js";
 import { stlName, stlOf } from "../stl.js";
 import * as store from "../store.js";
@@ -97,6 +97,7 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
   const [attempt, setAttempt] = useState(0);
   const [pico, setPico] = useState<{ state: string; text: string; error: string | null } | null>(null);
   const picoClient = useRef<PicoClient | null>(null);
+  const senseFeed = useRef<SenseFeed | null>(null);
   const now = useRef({ state, doc });
   now.current = { state, doc };
 
@@ -229,7 +230,8 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
           setPico((before) => (before === null ? before : { ...before, state: next }));
           if (next === "ready" && !started) {
             started = true;
-            if (sensorParts(now.current.state.robot).some((part) => part.kind === "tilt")) picoClient.current?.setImu(imuAt);
+            const imu = imuOf(now.current.state.robot);
+            if (imu !== null) picoClient.current?.setImu(imu);
             picoClient.current?.run(brain.source);
           }
         },
@@ -252,6 +254,13 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
         setPlaying(true);
       })
       .catch(() => (picoAsk.current === asked ? setPico({ state: "off", text: "", error: "The simulated Pico's files didn't load." }) : undefined));
+  };
+
+  const sensed = (senses: readonly number[]): void => {
+    const client = picoClient.current;
+    if (client === null || client.state() !== "running") return;
+    if (senseFeed.current?.pico !== client || senseFeed.current.robot !== state.robot) senseFeed.current = createSenseFeed(state.robot, client);
+    senseFeed.current.feed(senses);
   };
 
   const change = (next: State): void => {
@@ -303,7 +312,7 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
           </button>
         ))}
       </nav>
-      <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} pins={() => picoClient.current?.pins() ?? []} onSenses={(senses) => (picoClient.current === null ? undefined : sensesTo(state.robot, picoClient.current, senses))} onTap={tapped} />
+      <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} pins={() => picoClient.current?.pins() ?? []} onSenses={sensed} onTap={tapped} />
       <div class="rb-controls" role="toolbar" aria-label="Play">
         <button type="button" class={`rb-pill rb-play${playing ? " rb-on" : ""}`} aria-pressed={playing ? "true" : "false"} data-play onClick={() => setPlaying(!playing)}>
           {playing ? "Pause" : "Play"}
@@ -351,7 +360,7 @@ export function Studio({ open, hub = createHub(), project }: { open: string | nu
         ) : null}
         {tab === "evolve" ? <EvolveTab robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words) => (setWatch({ robots, label: words, scene: flat }), setRunKey(runKey + 1), setPlaying(true))} onTake={(robot, words) => (setWatch(null), setPlaying(false), change(store.replace(state, robot, words)), say(`Your robot ${words}. Undo puts it back.`))} onOpenRobot={(id) => void openSaved(id)} say={say} /> : null}
         {tab === "challenges" ? <ChallengesTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onWatch={(challenge: Challenge) => (setWatch({ robots: [state.robot], label: challenge.name, scene: challenge.scene }), setRunKey(runKey + 1), setPlaying(true))} onPrint={print} say={say} /> : null}
-        {tab === "real" ? <RealTab robot={state.robot} name={doc.name} onPrint={print} say={say} /> : null}
+        {tab === "real" ? <RealTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} name={doc.name} onPrint={print} say={say} /> : null}
       </div>
       {sheet?.kind === "add" ? <AddSheet robot={state.robot} pad={sheet.pad} onAdd={(kind) => (setSheet(null), edit((before) => store.add(before, sheet.pad, kind)))} onClose={() => setSheet(null)} /> : null}
       {sheet?.kind === "starters" ? <StartersSheet onPick={(starter) => fresh(starter.robot)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}

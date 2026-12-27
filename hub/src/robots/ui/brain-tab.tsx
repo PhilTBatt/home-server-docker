@@ -1,6 +1,6 @@
 import { motorNames } from "../brain.js";
 import { defaultHidden, emptyNet, limits, netShape, stillBrain, type Brain, type Robot, type Wave } from "../model.js";
-import { starterFor } from "../pico-bridge.js";
+import { outOfDate, pinWords, starterFor } from "../pico-bridge.js";
 import { Choice, Note, Panel, Slide } from "./bits.js";
 
 export type BrainProps = {
@@ -72,6 +72,9 @@ export function BrainTab(props: BrainProps) {
           ) : null}
           {brain.kind === "code" ? (
             <Panel title="Your own MicroPython">
+              {outOfDate(robot).map((line) => (
+                <Note tone="warn">{line}</Note>
+              ))}
               <textarea class="rb-code" aria-label="MicroPython" spellcheck={false} autoCapitalize="off" autoComplete="off" maxLength={limits.source} value={brain.source} onInput={(event) => props.onCode((event.target as HTMLTextAreaElement).value)}></textarea>
               <div class="rb-row">
                 {props.pico === null || props.pico.state === "off" ? (
@@ -87,7 +90,12 @@ export function BrainTab(props: BrainProps) {
               </div>
               {props.pico !== null && props.pico.error !== null ? <Note tone="warn">{props.pico.error}</Note> : null}
               {props.pico !== null && props.pico.text !== "" ? <pre class="rb-print">{props.pico.text}</pre> : null}
-              <Note>It runs on the circuit studio's simulated Pico. Servo signals are read from GP0 upwards, one pin a motor, at 50 Hz: 1500 µs is the middle, 1000 and 2000 the ends. A tilt sensor answers as an MPU-6050 on GP16 and GP17, a touch switch pulls GP20 low, and here the distance sensor is a voltage on GP26. Evolution can't change code.</Note>
+              <Note>It runs on the circuit studio's simulated Pico, with this robot on these pins. A servo wants 50 pulses a second: 1500 µs is the middle, 500 and 2500 are 90 degrees either way. A turning servo stops at 1500 and is flat out at 1000 and 2000. Evolution can't change code.</Note>
+              <ul class="rb-list">
+                {pinWords(robot).map((line) => (
+                  <li>{line}</li>
+                ))}
+              </ul>
             </Panel>
           ) : null}
         </>

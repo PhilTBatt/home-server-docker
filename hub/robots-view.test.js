@@ -133,26 +133,23 @@ test("the real-world list, wiring and safety say what the brief asks: own supply
   assert.ok(real.tuning.length >= 4 && real.walkThrough(robot).length === 7);
 });
 
-test("the brain comes out as MicroPython for a real Pico: one PWM pin a motor at 50 Hz, the datasheet's pulse widths, and the same numbers", () => {
+test("the brain comes out as MicroPython for a real Pico: one PWM pin a servo at 50 Hz, pulse widths he can change, and the same numbers", () => {
   const robot = copy(starters[1].robot);
   robot.brain = { kind: "pattern", hz: 1.5, waves: [{ amp: 0.25, phase: 1, mid: -0.5 }, { amp: 0, phase: 0, mid: 0.75 }] };
   const code = real.microPython(robot);
-  for (const line of ["LOW_US, MID_US, HIGH_US = 1000, 1500, 2000", "HZ = 1.5", "    (0, True, 0, 0),", "    (1, True, 0, 0),", "    (0.25, 1, -0.5),", "    (0, 0, 0.75),", "for p in pwms: p.freq(50)", "    time.sleep_ms(20)"]) assert.ok(code.includes(line), line);
+  for (const line of ["LOW_US, MID_US, HIGH_US = 500, 1500, 2500", "SPIN_US = 500", "HZ = 1.5", "    (0, True, -1, 1),  # axlel", "    (1, True, -1, 1),  # axler", "    (0.25, 1, -0.5),", "    (0, 0, 0.75),", "for p in pwms: p.freq(50)", "    time.sleep_ms(20)"]) assert.ok(code.includes(line), line);
   const legs = copy(starters[0].robot);
   legs.parts.push({ id: "tilt1", kind: "tilt", at: [0, 26, 0], size: [21, 3, 16], axis: "y", grams: null, ref: null });
   legs.joints.push({ id: "jt", a: "pico", b: "tilt1", at: [0, 25, 0], axis: "z", kind: "fixed", motor: null, min: 0, max: 0 });
   legs.brain = model.emptyNet(legs, 2);
   legs.brain.weights[0] = 0.5;
   const net = real.microPython(legs);
-  assert.ok(net.includes("i2c = I2C(0, sda=Pin(16), scl=Pin(17), freq=400000)") && net.includes("W1 = [") && net.includes("    [0.5, 0, 0, 0, 0],") && net.includes("    (0, False, -60, 60),"));
+  assert.ok(net.includes("i2c0 = I2C(0, sda=Pin(16), scl=Pin(17), freq=400000)") && net.includes("W1 = [") && net.includes("    [0.5, 0, 0, 0, 0],") && net.includes("    (0, False, -60, 60),"));
   assert.equal(real.microPython({ ...robot, brain: { kind: "code", source: "print(1)" } }), "print(1)");
   assert.equal(bridge.commandOf(robot, 0, 1500 / 20000), 0);
   assert.equal(bridge.commandOf(robot, 0, 2000 / 20000), 1);
   assert.equal(bridge.commandOf(robot, 0, 0), 0, "no signal is no command");
-  assert.ok(Math.abs(bridge.commandOf(starters[0].robot, 0, (1500 + (30 / 90) * 500) / 20000) - 0.5) < 1e-9, "30 degrees is half of a servo that swings 60 each way");
-  const sent = [];
-  bridge.sensesTo(legs, { setMotion: (/** @type {any} */ motion) => sent.push(motion), setInput: () => sent.push("input"), setAdc: () => sent.push("adc") }, [0.5, 0]);
-  assert.ok(Math.abs(sent[0].ax - Math.sin(Math.PI / 4)) < 1e-9 && sent.length === 1);
+  assert.ok(Math.abs(bridge.commandOf(starters[0].robot, 0, (1500 + (30 / 90) * 1000) / 20000) - 0.5) < 1e-9, "30 degrees is half of a servo that swings 60 each way");
 });
 
 test("a printed part goes out as an STL the library can measure, and a model's weight comes from its volume", () => {

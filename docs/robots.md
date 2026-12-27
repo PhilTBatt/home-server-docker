@@ -32,10 +32,10 @@ A simulated servo gets 70% of its stall torque and a turning motor 90%, and neve
 
 ## The tabs
 - **Build**: tap a part, then a pad on it, to add another there; mirrored parts are added in pairs. Set a joint's range, a part's size, a weight. Press play to drop it under gravity, drive each motor by hand with a slider, slow it down, leave a trail. Undo, redo, autosave and the saved list are the shared studio's.
-- **Brain**: a pattern (one wave a motor), a net, or MicroPython that runs on the Circuit studio's simulated Pico with the robot's servos and sensors as its pins.
+- **Brain**: a pattern (one wave a motor), a net, or MicroPython that runs on the Circuit studio's simulated Pico with the robot's servos and sensors as its pins. An older program gets a note above it saying what to change: a servo's ends used to be 1000 and 2000 µs, so asking for 30 degrees now gives 15; a distance sensor used to be a voltage, which now always reads 0; and a TT motor used to have one pin. It's spotted by the old numbers in the text, so sums you wrote your own way can be missed. Your program is never changed for you.
 - **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it, stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, and two lines' bests can race.
 - **Challenges**: seven, each with its rules and a board of your tries and the evolver's. The top three can go to the print list. A design's strength is an estimate with a range, from PLA's sheet figures, and says what it leaves out.
-- **For real**: the parts list, the printed parts sent to the model library as STL, the wiring as a pin table, the brain as MicroPython, how to put it together and centre the servos, what the simulator leaves out, what to try when it walks worse than on screen, and how to keep it safe.
+- **For real**: the parts list, the printed parts sent to the model library as STL, the wiring as a pin table and as a circuit, the brain as MicroPython, how to put it together and centre the servos, what the simulator leaves out, what to try when it walks worse than on screen, and how to keep it safe.
 
 ### Goals
 Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy. Each is a score worked out from one simulated run (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.
@@ -51,7 +51,12 @@ The container has no ports, no folders, no settings and no way out to the networ
 ## From the screen to a real robot
 The For real tab is honest about the gap. What the simulator leaves out: gear backlash and flex, a servo's torque falling as it speeds up, the battery sagging under load, wires and their weight, feet slipping on a real floor, and anything bending. Safety is on the page and not optional: power from USB or AA cells only, never a loose lithium cell; servos on their own supply, never the Pico's 3V3 pin; a common ground; and a supply sized from the stall currents above.
 
-The wiring can't yet open in the Circuit studio, because that studio has no servo part. It's a pin table here until it does.
+### Its wiring in the Circuit studio
+Open the wiring in the Circuit studio, on For real, puts the robot on a full breadboard there: the Pico, a servo for each motor, the sensors, four AA cells for the motors with every ground joined, and its brain as the Pico's code (`hub/src/robots/circuit.ts`). Press play and each servo's horn turns as far as that joint does on screen.
+- **Not on that board**, and the page says so by name: TT motors (they need a driver board, which that studio hasn't got), a second tilt sensor (it holds one), a fifth distance sensor (it works four at once), and anything there's no room or no pin left for. A turning servo is drawn as an ordinary one, whose horn leans further the faster it would turn.
+- **It's a saved circuit called "<robot> wiring"**, brought up to date each time you open it as long as you haven't changed it. If you have, yours opens as it is, and if the robot has changed as well you're asked whether to open yours or have a new one made beside it. Yours is never written over. How it knows: the first line of its code holds the robot's id and a print of the circuit as it was made (the decision record "A robot's wiring is a circuit of its own").
+- **Pins come from one place**, `pinsOf` in `hub/src/robots/pins.ts`: the pin list, the MicroPython, the simulated Pico and the circuit all ask it. Motors start at GP0, one pin a servo and two a TT motor. The first two tilt sensors share GP16 and GP17 and answer at 0x68 and 0x69 (the second's AD0 goes to 3V3), and two more go on the Pico's other bus. The first distance sensor has GP18 and GP19, touch switches start at GP20, and the rest take what's left. What a Pico has no pin for is named and not wired.
+- **Pulse widths**: 0.5 ms and 2.5 ms are a servo's two ends, 90 degrees each way, as the Circuit studio has it and as [M5Stack gives for its SG90](https://docs.m5stack.com/en/accessory/SG90_Servo). [Another SG90 sheet](https://tams.informatik.uni-hamburg.de/lehre/2023ss/vorlesung/es/doc/sg90.pdf) says 1 and 2 ms for the same two ends, so try a real one in the air first: `LOW_US` and `HIGH_US` in the program are the numbers to change.
 
 ## On the TV
 ### Watching them learn to walk
@@ -91,12 +96,11 @@ Found by the review on 24 Dec and left for a later round:
 - Two devices editing the same robot: the later save wins, with only a passing "couldn't save" on the way.
 - A run in the page ("Evolve here") is lost if you leave the Evolve tab while it's going.
 - Edits made offline show as saved after a reload until the next change.
-- Two tilt or two distance sensors share the same pins in the wiring and the MicroPython, and a fourth touch switch is given a pin a Pico doesn't have.
+- The simulated Pico has one tilt sensor and works four distance sensors, so a second tilt reads as level there and a fifth distance sees nothing, in both studios.
 - The phone reads a run's summary less strictly than it reads a robot.
 - A drive uses the robot as it was when you pressed the button. Start it again after changing it.
 
 ## Not built yet
 - A stop of its own in the show-off tour.
-- The wiring as a Circuit studio starter (needs a servo part there).
 - A robot on the wall's workbench.
 - Racing on the TV, a second controller, and a robot learning from how you drive it.
