@@ -22,6 +22,7 @@ import { reachWorking } from "./wall-reach.js";
 
 export const pageShownMs = 120_000;
 export const pageLongestMs = 43_200_000;
+const keptLongerMs = 1_000;
 export const bubbleReach = 28;
 export const trailMs = 450;
 export const trailMost = 6;
@@ -109,6 +110,18 @@ export function stillOpen(opened, now) {
 }
 
 /**
+ * @param {Opened} opened
+ * @param {{ ageMs: number, shownMs?: number }} page
+ * @param {number} now
+ * @returns {Opened}
+ */
+function asLongAsHub(opened, page, now) {
+  const { shownMs: _was, ...rest } = opened.page;
+  const fresh = { ...opened, page: { ...rest, ageMs: page.ageMs - Math.max(0, now - opened.seenAt), ...(page.shownMs === undefined ? {} : { shownMs: page.shownMs }) } };
+  return pageLeftMs(fresh, now) - pageLeftMs(opened, now) > keptLongerMs ? fresh : opened;
+}
+
+/**
  * @param {Opened | null} opened
  * @param {PageView} view
  * @param {Seen} seen
@@ -120,6 +133,7 @@ export function fromHub(opened, view, seen, now) {
   if (seen.backs !== null && view.backs !== seen.backs) next = null;
   if (view.page !== null && (seen.opens === null || view.opens !== seen.opens)) next = { page: view.page, seenAt: now, here: false };
   else if (view.page === null && next !== null && !next.here) next = null;
+  else if (view.page !== null && next !== null && !next.here) next = asLongAsHub(next, view.page, now);
   if (next !== null && next.here && view.privateNow.includes(next.page.id)) next = null;
   return { opened: next, seen: { opens: view.opens, backs: view.backs } };
 }

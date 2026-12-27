@@ -93,7 +93,7 @@ async function hubWith(lines: Record<string, string>, mode = "normal") {
     projects: { read: () => ({ source: { state: "ok", why: null }, at, projects: [] }), refresh: async () => {}, start: () => {}, stop: () => {} },
     projectsNext: { read: async () => ({ state: "ok", steps: {} }) },
     diagnostics: { since: () => ran, fresh: async () => ran, latest: () => ran },
-    devices: { page: async () => ({ kind: "devices", counts: { known: 2, online: 1, newToday: 0, named: 2 }, devices: [] }) },
+    devices: { page: async () => ({ kind: "devices", counts: { known: 2, online: 1, newToday: 0, named: 2 }, scout: { state: "ok" }, devices: [] }) },
     houseMap: { page: async () => ({ kind: "house", rooms: [], placed: [] }) },
     monthTally: { add: async () => {}, view: async () => ({ since: "2026-12-18", whole: false, counts: { mornings: 0, trains: 0, reminders: 0, bins: 0 } }), kept: async () => ({ items: 0, oldest: null }), forget: async () => {} },
   } as object;

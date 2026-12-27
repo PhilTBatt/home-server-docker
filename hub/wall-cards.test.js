@@ -85,6 +85,18 @@ test("a page the hub opens shows at once, even over one opened here, and a repea
   assert.equal(newer.opened?.page.id, "server");
 });
 
+test("a page the hub keeps up for longer stays up here for as long, and one it has said nothing new about keeps its time", () => {
+  const hubPage = { id: "bench", title: "The workbench", by: /** @type {const} */ ("wand"), ageMs: 0 };
+  const first = fromHub(null, view({ page: hubPage, opens: 1 }), { opens: null, backs: null }, 1000);
+  const same = fromHub(first.opened, view({ page: { ...hubPage, ageMs: 19_500 }, opens: 1 }), first.seen, 21_000);
+  assert.equal(same.opened, first.opened);
+  const longer = fromHub(first.opened, view({ page: { ...hubPage, ageMs: 100_000, shownMs: 220_000 }, opens: 1 }), first.seen, 101_000);
+  assert.deepEqual([pageLeftMs(longer.opened, 101_000), openKey(longer.opened)], [120_000, openKey(first.opened)], "it's the same opening, only longer");
+  const answer = fromHub(null, view({ page: { ...hubPage, id: "server", shownMs: 20_000 }, opens: 2 }), longer.seen, 200_000);
+  const tab = fromHub(answer.opened, view({ page: { ...hubPage, id: "server", ageMs: 0 }, opens: 2 }), answer.seen, 215_000);
+  assert.equal(pageLeftMs(tab.opened, 215_000), 120_000, "a tab picked gives a short one the usual two minutes");
+});
+
 test("back closes whatever's open, the hub's or one opened here, and the hub's page closing closes only its own", () => {
   const mine = /** @type {import("./wall-cards.js").Opened} */ (openHere(deals, [], 0));
   assert.equal(fromHub(mine, view({ backs: 1 }), { opens: 0, backs: 0 }, 10).opened, null);

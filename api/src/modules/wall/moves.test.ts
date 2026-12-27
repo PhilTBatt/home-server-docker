@@ -258,10 +258,19 @@ test("up from a page opens its folder, then every page, then stops; left and rig
 
 test("in guest mode a private page is stepped over and not counted, and going up to a private list of pages is refused as opening it would be", async () => {
   const bare = await hubWith();
+  await bare.modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  const forGuests: string[] = [];
+  for (const id of bare.opens) if ((await bare.open(id)).statusCode === 200) forGuests.push(id);
   const alwaysPrivate = readConfig(env).wall.privatePages;
-  const shownToGuests = (id: string) => bare.inFolderOf(id).filter((one) => !isPrivate(alwaysPrivate, one));
-  const pair = shownToGuests(bare.opens.find((id) => walkedOnto(id) && !isPrivate(alwaysPrivate, id) && shownToGuests(id).length === 2) ?? "");
+  assert.ok(bare.opens.some((id) => walkedOnto(id) && !isPrivate(alwaysPrivate, id) && !forGuests.includes(id)), "one that isn't private by name has nothing on it for guests");
+  const shownToGuests = (id: string) => bare.inFolderOf(id).filter((one) => forGuests.includes(one));
+  const pair = shownToGuests(bare.opens.find((id) => walkedOnto(id) && forGuests.includes(id) && shownToGuests(id).length === 2) ?? "");
   const [first, second, third] = shownToGuests(bare.opens.find((id) => walkedOnto(id) && shownToGuests(id).length >= 3) ?? "");
+  for (const start of forGuests.filter(walkedOnto)) {
+    await bare.open(start);
+    const beside = await bare.move("next");
+    assert.ok(beside.statusCode === 409 || forGuests.includes(beside.json().open), `${start}: ${beside.body}`);
+  }
   await bare.app.close();
   assert.ok(third !== undefined && pair.length === 2, "a folder of three or more and a folder of two");
   const { app, modes, move, open, onWall } = await hubWith({ WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });
@@ -381,4 +390,27 @@ test("with nothing beside, the trackpad's answer says which swipe goes on from t
   assert.deepEqual(nothingBesideAt({ open: "pages", folder: null }), { error: "There's nothing beside this to move to: swipe down to close it" });
   assert.deepEqual([nothingBesideAt({ open: null, folder: null }), nothingBesideAt({ open: "pages", folder: "server" })], [nothingBeside, nothingBeside]);
   assert.equal(atTheTop.error, "That's the top: the map of every page is already up");
+});
+
+test("with guests here, a swipe or a page sent from the phone never says it opened one that has nothing on it for them", async () => {
+  const { app, modes, open, onWall } = await hubWith({ WAND: "on" });
+  await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  let seq = 0;
+  const gesture = async (body: object) => {
+    await new Promise((done) => setTimeout(done, 110));
+    return app.inject({ method: "POST", url: "/wand/gesture", headers: hub, payload: { seq: ++seq, ...body } });
+  };
+  assert.equal((await open("settings")).statusCode, 403);
+  const sent = await gesture({ kind: "flick-up", page: "settings" });
+  assert.deepEqual([sent.statusCode, sent.json(), await onWall()], [403, privateInGuest, null]);
+  const swiped: string[] = [];
+  while (new Set(swiped).size === swiped.length) {
+    const said = (await gesture({ kind: "swipe", way: "next" })).json().open;
+    assert.equal(await onWall(), said);
+    swiped.push(said);
+  }
+  assert.ok(swiped.length > 3);
+  const kept = await gesture({ kind: "flick-up", page: "server" });
+  assert.deepEqual([kept.statusCode, await onWall()], [200, "server"]);
+  await app.close();
 });

@@ -192,7 +192,7 @@ test("the store keeps one set of marks until its time is up, hides Phil's own pl
   assert.equal(marks.details(0, false), null);
   const seq = marks.put("jarvis", "Trip", [{ shape: { kind: "pin", at: [-1.235, 54.123] }, own: true }, { shape: { kind: "pin", at: [madeUpTown.lon, madeUpTown.lat] }, own: false }], 1_000, 60);
   assert.deepEqual(marks.details(2_000, false), { by: "jarvis", title: "Trip", seq, shapes: [{ kind: "pin", at: [-1.235, 54.123] }, { kind: "pin", at: [madeUpTown.lon, madeUpTown.lat] }], held: 0 });
-  assert.deepEqual(marks.details(2_000, true), { by: "jarvis", title: "Trip", seq, shapes: [{ kind: "pin", at: [madeUpTown.lon, madeUpTown.lat] }], held: 1 });
+  assert.deepEqual(marks.details(2_000, true), { by: "jarvis", title: null, seq, shapes: [{ kind: "pin", at: [madeUpTown.lon, madeUpTown.lat] }], held: 1 });
   assert.deepEqual(marks.state(31_000), { showing: true, by: "jarvis", title: "Trip", marks: 2, leftSeconds: 30 });
   assert.equal(marks.details(61_000, false), null);
   assert.deepEqual(marks.state(61_000), { showing: false, by: null, title: null, marks: 0, leftSeconds: 0 });
@@ -273,15 +273,16 @@ test("guest mode: Phil's places are refused, coordinates still go up, marks from
   const mode = { now: "normal" };
   const env = { ...marksOn, MODES: "on", LOCATION: "on", LOCATION_TOKEN: locationToken };
   const app = await appWith(env, mode);
-  const mixed = ask([{ kind: "pin", at: { place: "Example Home" } }, { kind: "pin", at: madeUpTown }], { places: true });
+  const mixed = ask([{ kind: "pin", at: { place: "Example Home" } }, { kind: "pin", at: madeUpTown }], { places: true, title: "Out and back" });
   assert.equal((await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: mixed })).statusCode, 200);
   mode.now = "guest";
   const details = (await app.inject({ method: "GET", url: "/wall/pages/map", cookies: { wall_token: wallToken } })).json().details;
   assert.deepEqual(details.marks.shapes, [{ kind: "pin", at: [madeUpTown.lon, madeUpTown.lat] }]);
-  assert.equal(details.marks.held, 1);
+  assert.deepEqual([details.marks.held, details.marks.title], [1, null]);
   const refused = await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: mixed });
   assert.equal(refused.statusCode, 403);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: ask([{ kind: "pin", at: madeUpTown }]) })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: ask([{ kind: "pin", at: madeUpTown }], { title: "A day out" }) })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/map", cookies: { wall_token: wallToken } })).json().details.marks.title, "A day out");
   await app.close();
   const shut = await appWith({ ...env, WALL_PRIVATE_PAGES: "map" }, { now: "guest" });
   const privateReply = await shut.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: ask([{ kind: "pin", at: madeUpTown }]) });

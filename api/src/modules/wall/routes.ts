@@ -7,7 +7,7 @@ import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPatter
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
 import { cardOnlyPages, hiddenLook, isPageBy, isPageSeconds, isPrivate, isPrivateTab, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, privateIdsOf, privateNames, resolvePage, shownMsOf, tabsOf, usualShownMs, wallPages, type PageBy } from "./pages.js";
-import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, oldPagesOf, openingTab, pageOf, placeHidden, readsHidden, tabThere, titleOfPlace, titleOfTab, type OpenPlace, type PageParts } from "./places.js";
+import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, nothingLeft, oldPagesOf, openingTab, pageOf, placeHidden, readsHidden, tabThere, titleOfPlace, titleOfTab, type OpenPlace, type PageParts } from "./places.js";
 import { homeTabs, phoneMoment, stationTabs } from "./tabs.js";
 import { ringKeptMs, type Ringing } from "./phone-page.js";
 import { answeredBodyLimit, type Answered } from "./answered.js";
@@ -120,7 +120,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const shut = () => placeHidden(options.settings.privatePages, options.mode?.() ?? null, (id) => desk.hides?.(id, now()) === true);
   const hidden = (id: string) => shut().name(id);
   const binned = (id: string) => options.binned?.(pageOf(id)) === true;
-  const gone = (id: string) => hidden(id) || binned(id);
+  const gone = (id: string) => hidden(id) || binned(id) || nothingLeft(pageOf(id), options.pageDetails, shut());
   const privateIds = desk.hides === undefined ? privateIdsOf(options.settings.privatePages) : [...new Set([...privateIdsOf(options.settings.privatePages), ...cardOnlyPages])];
   const show = options.show;
   const lockedNow = () => options.locked?.() === true;
@@ -414,7 +414,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
       app.log.info({ page: { id: name, by: body.by, refused: "binned" } }, "a binned page wasn't opened on the wall");
       return { code: 409, body: pageBinned };
     }
-    if (hidden(name)) {
+    if (hidden(name) || nothingLeft(page, options.pageDetails, shut())) {
       app.log.info({ page: { id: name, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
       return { code: 403, body: privateInGuest };
     }

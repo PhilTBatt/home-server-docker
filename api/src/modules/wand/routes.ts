@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { shownMsOf, usualShownMs } from "../wall/pages.js";
-import { nameOf, nameThere, pageOf, placeHidden, titleOfPlace } from "../wall/places.js";
+import { nameOf, nameThere, nothingLeft, pageOf, placeHidden, titleOfPlace } from "../wall/places.js";
 import { pageBinned, privateInGuest, readPageDetails } from "../wall/routes.js";
 import { createWand, nextPage, notSwiped, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
@@ -66,7 +66,8 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     const page = pageOfPointing(pointing);
     return page !== null && hidden(page) ? null : pointing;
   };
-  const swipeable = (id: string) => !notSwiped.includes(id) && !hidden(id) && !binned(id) && nameThere(id, options.pageDetails);
+  const notForGuests = (id: string) => hidden(id) || nothingLeft(pageOf(id), options.pageDetails, shut());
+  const swipeable = (id: string) => !notSwiped.includes(id) && !notForGuests(id) && !binned(id) && nameThere(id, options.pageDetails);
   const pageNow = (at: number) => {
     const page = options.desk.view(at).page;
     return page === null || page.ageMs >= shownMsOf(page) || shut().open(page) ? null : page;
@@ -89,7 +90,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     const swiped = gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
     if (swiped === null) return reply.code(409).send(noPageToSwipe);
     if (gesture.kind === "flick-up" && gesture.page !== undefined && binned(gesture.page)) return reply.code(409).send(pageBinned);
-    const taken = kept.gesture(swiped === undefined ? gesture : { ...gesture, page: swiped }, at, (given) => given.page !== undefined && hidden(given.page));
+    const taken = kept.gesture(swiped === undefined ? gesture : { ...gesture, page: swiped }, at, (given) => given.page !== undefined && notForGuests(given.page));
     if (taken === "busy") return reply.code(429).send(tooManyGestures);
     if (taken === "shut") {
       privateShut++;

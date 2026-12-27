@@ -99,6 +99,20 @@ test("a stop whose source is off, failing or empty is left out, and the rest clo
   assert.deepEqual(waiting.stops.map((stop) => stop.id), ["hello"], "no weather yet and nothing blocked: both left out");
 });
 
+test("with nothing looking at the network just now, the house stop counts what the network page can see or is left out, never 0 things", async () => {
+  const quiet = { ...devices, scout: { ...devices.scout, state: "stale" as const, why: "The network check has gone quiet" }, counts: { ...devices.counts, online: 0 } };
+  const counted = await showMumPage(["hello", "house"], sources({ devices: async () => quiet }));
+  assert.deepEqual([counted.stops[1].big, counted.stops[1].dots], ["1", 1]);
+  const unseen = { ...network, devices: network.devices.map((one) => ({ ...one, online: null })) };
+  for (const read of [undefined, async () => unseen]) assert.deepEqual((await showMumPage(["hello", "house"], sources({ devices: async () => quiet, network: read }))).stops.map((stop) => stop.id), ["hello"]);
+});
+
+test("the fun fact says how long AdGuard's count really covers", async () => {
+  const line = async (statsHours: number | null) => (await showMumPage(["hello", "fact"], sources({ network: async () => ({ ...network, adguard: { ...network.adguard, statsHours } }) }))).stops[1].line;
+  assert.equal(await line(7 * 24), "This house blocked 1,284 ads and trackers in the last 7 days.");
+  for (const hours of [24, null]) assert.equal(await line(hours), "This house blocked 1,284 ads and trackers in the last day.");
+});
+
 test("only the stops asked for are read", async () => {
   const asked: string[] = [];
   await showMumPage(["hello", "music"], sources({ weather: () => (asked.push("weather"), weather), devices: async () => (asked.push("devices"), devices), network: async () => (asked.push("network"), network), containers: async () => (asked.push("containers"), beszel), sky: () => (asked.push("sky"), sky) }));

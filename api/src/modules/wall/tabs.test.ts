@@ -250,6 +250,15 @@ test("in guest mode every private tab is refused by every name it has, to open, 
   assert.deepEqual(await up(), ["server", "server"], "the city is still theirs");
 });
 
+test("a page with nothing left to show guests is refused in guest mode, never opened empty", async () => {
+  const { open, up, mode } = await tabsApp({ details: { connections: async () => ({}), remember: async () => ({}) } });
+  for (const page of ["settings", "calendar"]) assert.equal((await open(page))[0], 200, page);
+  mode.now = "guest";
+  for (const page of ["settings", "calendar"]) assert.deepEqual(await open(page), [403, privateInGuest], `${page} has only private tabs here: no guest Wi-Fi, no Google`);
+  assert.equal(await up(), null);
+  for (const page of ["server", "how", "music"]) assert.equal((await open(page))[0], 200, page);
+});
+
 test("in lockdown there's no page, no tab of Home's and no ringing phone", async () => {
   const { look, watch, desk, clock, lock } = await tabsApp();
   desk.pickHomeTab("outside", clock.at);

@@ -948,6 +948,30 @@ test("Back puts Leave now away for what it was for, by the remote or by word, an
   }
 });
 
+test("the workbench stays on the wall for as long as the hub keeps it up, and a tab picked on a page that came with an answer keeps that one too", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.open("bench", "The workbench", { by: "wand" }));
+  const bench = /** @type {{ at: number, shownMs?: number }} */ (wall.hub.page);
+  for (let gone = 0; gone < 5 * minute; gone += 10 * second) {
+    bench.shownMs = Date.now() - bench.at + 2 * minute;
+    await wall.pass(10 * second);
+  }
+  assert.equal(frameNow(wall)?.page.id, "bench");
+  await wall.see(() => wall.hub.back());
+  await wall.see(() => wall.hub.open("server", "The server", { by: "jarvis", shownMs: 20 * second, tab: "server" }));
+  await wall.pass(10 * second);
+  await wall.see(() => {
+    Object.assign(/** @type {object} */ (wall.hub.page), { tab: "memory", at: Date.now(), shownMs: undefined });
+    wall.hub.moved();
+  });
+  await wall.pass(minute);
+  assert.equal(frameNow(wall)?.tab.id, "memory");
+  await wall.pass(minute + 5 * second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  fine(wall);
+});
+
 test("a page the hub has no new drawing for keeps its old one in the new look, and one with neither says it can't be read", async () => {
   const wall = await openWall({ picture: newLook, details: detailsFor(ownPages), looks: { home: looks.home } });
   await wall.pass(second);

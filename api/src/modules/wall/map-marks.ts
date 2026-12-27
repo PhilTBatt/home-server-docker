@@ -289,7 +289,7 @@ export function createMapMarks(): MapMarks {
       const now = live(at);
       if (now === null) return null;
       const shown = now.marks.filter((one) => !(guest && one.own));
-      return { by: now.by, title: now.title, seq: now.seq, shapes: shown.map((one) => structuredClone(one.shape)), held: now.marks.length - shown.length };
+      return { by: now.by, title: shown.length < now.marks.length ? null : now.title, seq: now.seq, shapes: shown.map((one) => structuredClone(one.shape)), held: now.marks.length - shown.length };
     },
     state(at) {
       const now = live(at);

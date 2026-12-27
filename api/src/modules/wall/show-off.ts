@@ -7,7 +7,7 @@ import type { BrainView } from "./brain.js";
 import type { CodeCounts } from "./code-counts.js";
 import { cityNow, growthPage, type CityBuilding } from "./growth.js";
 import type { MonthView } from "./month-tally.js";
-import { caught, count, laidOut, mostCount, wordsToSay } from "./show-mum.js";
+import { caught, count, laidOut, lastDays, mostCount, wordsToSay } from "./show-mum.js";
 import type { DecisionRecord } from "./timeline.js";
 
 export const showOffStops = ["hello", "galaxy", "sky", "city", "built", "month", "live"] as const;
@@ -133,8 +133,7 @@ export function tilesOf(month: MonthView | null, answers: number | null, network
     add("bins", month.counts.bins, "bin night remembered", "bin nights remembered", when);
   }
   if (network !== null && network.adguard.state === "ok" && network.adguard.blocked !== null) {
-    const days = Math.round((network.adguard.statsHours ?? 24) / 24);
-    add("blocked", network.adguard.blocked, "ad or tracker blocked", "ads and trackers blocked", days <= 1 ? "in the last day" : `in the last ${days} days`);
+    add("blocked", network.adguard.blocked, "ad or tracker blocked", "ads and trackers blocked", lastDays(network.adguard.statsHours));
   }
   return tiles.slice(0, mostTiles);
 }

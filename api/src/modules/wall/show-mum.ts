@@ -64,7 +64,7 @@ function weatherGlance(page: WeatherPage): Glance | null {
 }
 
 function houseGlance(online: number | null): Glance | null {
-  if (online === null) return null;
+  if (online === null || online === 0) return null;
   return { title: "The house", line: "Every light is a thing on the home network.", big: String(online), small: online === 1 ? "thing on the network now" : "things on the network now", dots: Math.min(online, mostDots) };
 }
 
@@ -82,12 +82,17 @@ function skyGlance(sky: SkySummary): Glance {
   return { title: "The sky", line: `Tonight's moon: ${sky.moon.phase}, ${lit}% lit. ${planetWords}`, big: `${lit}%`, small: "of the moon lit", dots: 0 };
 }
 
+export function lastDays(hours: number | null): string {
+  const days = Math.round((hours ?? 24) / 24);
+  return days <= 1 ? "in the last day" : `in the last ${days} days`;
+}
+
 function factGlance(page: NetworkPage): Glance | null {
   if (page.adguard.state !== "ok") return null;
   const blocked = count(page.adguard.blocked);
   if (blocked === null || blocked === 0) return null;
   const shown = blocked.toLocaleString("en-GB");
-  return { title: "A fun fact", line: `This house blocked ${shown} ads and trackers in the last day.`, big: shown, small: "ads and trackers blocked", dots: 0 };
+  return { title: "A fun fact", line: `This house blocked ${shown} ads and trackers ${lastDays(page.adguard.statsHours)}.`, big: shown, small: "ads and trackers blocked", dots: 0 };
 }
 
 export function wordsToSay(words: readonly { page: string; say: string }[], pagesOn: (id: string) => boolean, most: number): string[] {
@@ -125,7 +130,7 @@ export async function showMumPage(stops: readonly TourStop[], sources: MumSource
   const [devices, network, containers] = await Promise.all([wants("house") ? settled(sources.devices) : null, wants("house") || wants("fact") ? settled(sources.network) : null, wants("server") ? settled(sources.containers) : null]);
   const weather = wants("weather") ? caught(sources.weather) : null;
   const sky = wants("sky") ? caught(sources.sky) : null;
-  const online = devices !== null ? count(devices.counts.online) : network !== null && network.devices.length > 0 ? count(network.devices.filter((one) => one.online === true).length) : null;
+  const online = devices?.scout.state === "ok" ? count(devices.counts.online) : network !== null && network.devices.length > 0 ? count(network.devices.filter((one) => one.online === true).length) : null;
   const glances: Record<TourStop, () => Glance | null> = {
     hello: () => ({ title: "Hello", line: "Hello! I'm Jarvis. I was built right here at home. Want to see what I can do?", big: null, small: null, dots: 0 }),
     weather: () => (weather === null ? null : weatherGlance(weather)),

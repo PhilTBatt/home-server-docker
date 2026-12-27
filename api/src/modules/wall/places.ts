@@ -76,6 +76,11 @@ export function openingTab(place: PagePlace, asked: string, parts: PageParts | u
   return tabs.find((tab) => usable(tab.id))?.id ?? place.tab ?? undefined;
 }
 
+export function nothingLeft(page: string, parts: PageParts | undefined, hidden: PlaceHidden): boolean {
+  const tabs = tabsOf(page);
+  return tabs.some((tab) => hidden.tab(page, tab.id)) && !tabs.some((tab) => tabThere(tab.id, parts) && !hidden.tab(page, tab.id));
+}
+
 export function placeHidden(privatePages: readonly string[], mode: string | null, also: (id: string) => boolean = () => false): PlaceHidden & { name(id: string): boolean; open(open: OpenPlace): boolean } {
   const named = hiddenNow(privatePages, mode);
   const page = (id: string) => named(id) || also(id);
