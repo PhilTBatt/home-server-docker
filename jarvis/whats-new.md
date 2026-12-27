@@ -234,6 +234,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26 DRIVE_MODE: Say drive mode and I'll put your robot's view on the wall. Hold the right trigger to drive, and let go to stop. Say stop drive mode, or turn the camera off, and it all stops.
 - 2026-12-26: There's a page to try a controller on. It says what you're holding, draws a robot that moves as you do, and lights each button as you press it. An Xbox controller, a Nunchuk, the keyboard, the screen or your phone's own tilt.
 - 2026-12-26: A Wii Nunchuk on a Pico is a controller now. Plug it into a laptop or phone and it's a game controller, or run it off a battery and it's on the Wi-Fi. Hold it like a plane's stick, and hold Z to go. Nobody has tried it on a real one yet.
+- 2026-12-26: With drive mode on, any old phone or laptop can be the robot's eyes, or a camera watching your room. Open the camera page on it, tap Robot or Room, then Get it ready. It says Live in big letters while it's sending, and Stop ends it at once.
+- 2026-12-26: On the room's camera, drag across anything you don't want seen. It's painted out on that phone before the picture leaves it, so not even the hub has it. I never see any of the pictures.
 
 ## Already told
 

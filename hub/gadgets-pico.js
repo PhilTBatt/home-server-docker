@@ -26,12 +26,39 @@ export const buildLessons = /** @type {Record<string, { id: string, number: numb
   windowboard: { id: "window-sensor", number: 17, title: "Build the window board, and break it" },
 });
 
+export const ownFiles = /** @type {Record<string, { makes: string, holds: string, where: string, steps: string[], more: string }>} */ ({
+  camera: {
+    makes: "This makes one file, camera_key.h, which goes beside the camera's program on your laptop. Open this page in the laptop's browser and the file lands where you need it.",
+    holds: "The file's ready. It holds your Wi-Fi's password and this camera's key, and it's gone from here once you close this.",
+    where: "Then, on the laptop",
+    steps: [
+      "Move camera_key.h into the esp32 folder, beside esp32.ino and eye.h. If there's one there already, replace it.",
+      "Plug the camera board in by the USB socket on its base. Open esp32.ino in the Arduino IDE, choose AI Thinker ESP32-CAM as the board, and pick its port.",
+      "Press Upload. When it says Hard resetting, the board starts by itself.",
+      "Its small red light winks every three seconds once it's ready, and stays on the whole time it's sending. An even blink means it can't reach your Wi-Fi or the hub yet.",
+      "Delete camera_key.h from the laptop, and the Arduino IDE's own copy of it (the long version says where). Both have your Wi-Fi's password in them.",
+    ],
+    more: "The long version, with what to install first and which buttons to press, is docs/drive-cameras.md in the hub's repo.",
+  },
+  handheld: {
+    makes: "This makes one file, home-hub-drive.json, for the console's SD card. The console has its own Wi-Fi settings, so the Wi-Fi you type here isn't put in it.",
+    holds: "The file's ready. It holds this console's key, and it's gone from here once you close this.",
+    where: "Then, on the SD card",
+    steps: [
+      "Copy home-hub-drive.json onto the console's SD card, into the folder docs/drive-3ds.md says. If there's one there already, replace it.",
+      "Put the card back in the console and start the hub's app on it.",
+      "Delete home-hub-drive.json from the laptop, and from your phone if you saved it there. Whoever has it can drive the robot and see through its cameras.",
+    ],
+    more: "The long version is docs/drive-3ds.md in the hub's repo.",
+  },
+});
+
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const wordShape = /^[a-z]{1,20}$/;
 const idShape = /^[a-z0-9-]{1,24}$/;
 const versionShape = /^[0-9a-f]{12}$/;
-const fileShape = /^[a-z-]{1,40}\.py$/;
+const fileShape = /^(?:[a-z-]{1,40}\.py|camera_key\.h|home-hub-drive\.json)$/;
 const mostFile = 200_000;
 const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadgets-file", "gadgets-fitted-form", "gadgets-token"];
 
@@ -261,6 +288,7 @@ export function guideLine(kind) {
  * @returns {(Node | string)[]}
  */
 function guideBits(kind) {
+  if (Object.hasOwn(ownFiles, kind)) return [ownFiles[kind].more];
   const line = guideLine(kind);
   const lesson = buildLessons[kind];
   const at = line.indexOf("the build guide of");
@@ -307,6 +335,21 @@ let working = null;
 /** @type {{ text: string, name: string, saved: boolean, gadget: PicoGadget } | null} */
 let file = null;
 let named = "";
+/** @type {{ words: string[], steps: Element[] } | null} */
+let usual = null;
+
+/**
+ * @param {string} kind
+ */
+function sayFile(kind) {
+  const steps = /** @type {HTMLElement} */ (part("gadgets-file").querySelector(".gp-steps"));
+  const lines = [part("gadgets-setup-form").querySelector("p"), part("gadgets-file").querySelector("p"), part("gadgets-file").querySelector("h3")];
+  usual ??= { words: lines.map((line) => line?.textContent ?? ""), steps: [...steps.children] };
+  const own = Object.hasOwn(ownFiles, kind) ? ownFiles[kind] : null;
+  const words = own === null ? usual.words : [own.makes, own.holds, own.where];
+  lines.forEach((line, at) => line?.replaceChildren(words[at]));
+  steps.replaceChildren(...(own === null ? usual.steps : own.steps.map((step) => made("li", "", step))));
+}
 
 /**
  * @param {string} id
@@ -464,6 +507,7 @@ export function showSetup(gadget, from) {
   forgetWifi();
   part("gadgets-setup-status").textContent = "";
   part("gadgets-setup-again").hidden = !isSetUp(gadget);
+  sayFile(gadget.kind);
   showRoot(now?.rootThere === true);
   showPane("gadgets-setup-form", `Set up ${gadget.name}`);
   hands?.open(from);
@@ -519,7 +563,8 @@ async function makeFile(event) {
   file = { name: reply.name, text: reply.text, saved: false, gadget };
   part("gadgets-file-saved").textContent = "";
   part("gadgets-file-guide").replaceChildren(...guideBits(gadget.kind));
-  part("gadgets-file-again").hidden = !isSetUp(gadget);
+  part("gadgets-file-again").hidden = !isSetUp(gadget) || Object.hasOwn(ownFiles, gadget.kind);
+  part("gadgets-file-save").textContent = `Save ${file.name}`;
   showPane("gadgets-file", `${gadget.name}'s file`);
   await hands.reload();
 }

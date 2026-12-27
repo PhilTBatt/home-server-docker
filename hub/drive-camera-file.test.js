@@ -1,0 +1,61 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { ownFiles, setupName } from "./gadgets-pico.js";
+import { pageReplies } from "./page-replies.js";
+import { openPage } from "./page-rig.js";
+
+const api = (/** @type {string} */ name) => readFileSync(new URL(`../api/src/modules/gadgets/${name}`, import.meta.url), "utf8");
+const { "/api/gadgets": fromTheApi } = /** @type {any} */ (pageReplies());
+const names = { camera: "camera_key.h", handheld: "home-hub-drive.json" };
+const kinds = {
+  kinds: [{ id: "controller", name: "Controller", parts: ["screen"] }, { id: "camera", name: "Camera board", parts: [] }, { id: "handheld", name: "Handheld", parts: [] }],
+  parts: [{ id: "screen", name: "Screen", kinds: ["controller"] }],
+  options: [],
+  rootThere: true,
+};
+const at = "2026-12-14T08:05:00.000Z";
+const gadget = (/** @type {string} */ kind, /** @type {string[]} */ parts) => ({ id: `${kind}-1`, name: `My ${kind}`, kind, parts, addedAt: "2026-12-13T19:00:00.000Z", tokenAt: at, heardAt: null, from: null, seen: [], changed: [], defaults: {}, inMenu: {}, names: [], buttons: {}, labels: {}, version: "2d277845a096" });
+const all = [gadget("camera", []), gadget("handheld", []), gadget("controller", ["screen"])];
+const steps = (/** @type {any} */ page) => page.byId("gadgets-file").querySelectorAll("li").map((/** @type {any} */ one) => one.textContent);
+
+test("a camera board and a handheld are given a file of their own, with their own words for where it goes and none about a Pico", async () => {
+  const setups = Object.fromEntries(all.map(({ id, kind }) => [`POST /api/gadgets/${id}/setup`, { id, name: /** @type {Record<string, string>} */ (names)[kind] ?? setupName, text: "made up", version: "2d277845a096" }]));
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "/api/gadgets": { ...fromTheApi, gadgets: all }, "/api/gadgets/pico": kinds, ...setups } });
+  await page.open("gadgets");
+  const setUp = async (/** @type {number} */ place) => {
+    const button = page.byId("gadgets-list").children[place].querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === "Set it up again");
+    await page.click(button);
+    const makes = page.byId("gadgets-setup-form").querySelector("p").textContent;
+    for (const [id, value] of [["gadgets-wifi-name", "made-up wifi"], ["gadgets-wifi-password", "made up words"], ["gadgets-address", "192.168.50.2"]]) page.byId(id).value = value;
+    page.byId("gadgets-setup-form").requestSubmit();
+    await page.settle();
+    const seen = { makes, shown: page.shown("gadgets-file"), status: page.text("gadgets-setup-status"), holds: page.byId("gadgets-file").querySelector("p").textContent, where: page.byId("gadgets-file").querySelector("h3").textContent, steps: steps(page), more: page.text("gadgets-file-guide"), save: page.text("gadgets-file-save"), again: page.shown("gadgets-file-again") };
+    page.byId("gadgets-sheet").close();
+    await page.settle();
+    return seen;
+  };
+  const pico = await setUp(2);
+  for (const [place, kind] of [[0, "camera"], [1, "handheld"]]) {
+    const own = ownFiles[kind];
+    const seen = await setUp(Number(place));
+    assert.deepEqual(seen, { makes: own.makes, shown: true, status: "", holds: own.holds, where: own.where, steps: own.steps, more: own.more, save: `Save ${/** @type {Record<string, string>} */ (names)[kind]}`, again: false }, String(kind));
+    assert.doesNotMatch(JSON.stringify(seen), /Thonny|MicroPython|Pico|gadget-setup/);
+  }
+  assert.deepEqual(await setUp(2), pico, "and a Pico's own words come back after them");
+  assert.equal(pico.save, `Save ${setupName}`);
+  assert.match(pico.steps[0], /Thonny/);
+});
+
+test("the names are the ones the hub gives, the words name them, and what holds a password says so", () => {
+  for (const [kind, name] of Object.entries(names)) {
+    assert.ok(api(`${kind}-file.ts`).includes(`name: "${name}"`), kind);
+    const own = ownFiles[kind];
+    for (const words of [own.makes, own.steps[0], own.steps[own.steps.length - 1]]) assert.ok(words.includes(name), words);
+  }
+  assert.match(ownFiles.camera.holds, /Wi-Fi's password/);
+  assert.match(api("camera-file.ts"), /WIFI_PASSWORD/);
+  assert.doesNotMatch(ownFiles.handheld.holds, /Wi-Fi/);
+  assert.doesNotMatch(api("handheld-file.ts"), /wifi/i);
+});

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#080c13">
+    <title>Camera</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="drive-camera.css">
+    <script type="module" src="drive-camera.js"></script>
+  </head>
+  <body id="dc-page" class="dc-page">
+    <video id="dc-video" class="dc-video" muted playsinline aria-hidden="true"></video>
+    <main class="dc-main">
+      <header id="dc-head" class="dc-head">
+        <h1>Use this device as a camera</h1>
+        <a class="dc-back" href="/#workshop">Back to the hub</a>
+      </header>
+      <section id="dc-on" class="dc-on" aria-live="polite" hidden>
+        <p id="dc-word" class="dc-word">Ready</p>
+        <p id="dc-who" class="dc-who"></p>
+        <p id="dc-on-line" class="dc-line"></p>
+        <p id="dc-login" class="dc-line" hidden><a class="dc-back" href="/" target="_blank" rel="noopener noreferrer">Open the hub to log in</a></p>
+        <p id="dc-awake" class="small" hidden></p>
+      </section>
+      <section id="dc-from" class="dc-from">
+        <h2 id="dc-from-title">What's it looking from?</h2>
+        <div class="segments" role="group" aria-labelledby="dc-from-title">
+          <button id="dc-robot" class="segment" type="button" aria-pressed="false">Robot</button>
+          <button id="dc-room" class="segment" type="button" aria-pressed="false">Room</button>
+          <button id="dc-other" class="segment" type="button" aria-pressed="false">Another name</button>
+        </div>
+        <div id="dc-name-box" hidden>
+          <label for="dc-name">Your name for it</label>
+          <input id="dc-name" type="text" maxlength="24" autocomplete="off">
+        </div>
+      </section>
+      <canvas id="dc-picture" class="dc-picture" role="img" aria-label="What's sent" hidden></canvas>
+      <section id="dc-tools" class="dc-tools" hidden>
+        <div id="dc-hide">
+          <p>Drag across anything you don't want seen. It's cut out here, before the picture's sent.</p>
+          <div class="pair">
+            <button id="dc-box-last" type="button">Undo the last one</button>
+            <button id="dc-box-all" type="button">Show it all</button>
+          </div>
+          <label for="dc-zoom">Zoom</label>
+          <input id="dc-zoom" class="rl-slider" type="range" min="1" max="4" step="0.1" value="1">
+        </div>
+        <div id="dc-lens-box" hidden>
+          <label for="dc-lens">Which camera. Pick the one that sees the most.</label>
+          <select id="dc-lens"></select>
+        </div>
+        <button id="dc-turn" class="dc-wide" type="button">Turn the picture</button>
+      </section>
+      <p id="dc-line" class="dc-line" aria-live="polite"></p>
+      <button id="dc-go" class="primary" type="button">Turn the camera on</button>
+      <div id="dc-acts" class="dc-acts" hidden>
+        <button id="dc-stop" class="dc-stop" type="button">Stop</button>
+        <button id="dc-again" class="primary" type="button" hidden>Use this one instead</button>
+        <button id="dc-change" class="dc-wide" type="button">Change it</button>
+      </div>
+    </main>
+  </body>
+</html>
