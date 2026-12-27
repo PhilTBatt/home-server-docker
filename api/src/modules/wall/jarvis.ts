@@ -113,6 +113,7 @@ export type JarvisDesk = {
   report(report: JarvisReport, at: number): number;
   tellRows?(rows: readonly Row[]): void;
   view(at: number): JarvisView;
+  asking?(at: number): YesAsked | null;
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   openPage(id: string, by: PageBy, at: number, forMs?: number, tab?: string): number;
   pickTab(tab: string, at: number): boolean;
@@ -231,6 +232,9 @@ export function createJarvisDesk(): JarvisDesk {
         ...(rows.length === 0 ? {} : { rows: rows.map(([name, value]): Row => [name, value]) }),
         ...(report.yes === undefined || yesAt === null ? {} : { yes: yesView(report.yes, at - yesAt) }),
       };
+    },
+    asking(at) {
+      return running(at) && kept.report.yes !== undefined ? { ...kept.report.yes } : null;
     },
     openPage(id, by, at, forMs = usualShownMs(id), tab) {
       const place = placeOf(id, tab);

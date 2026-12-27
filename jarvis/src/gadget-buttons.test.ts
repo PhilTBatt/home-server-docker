@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import type { ButtonYes } from "./button-yes.js";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
 import { buttonFreshMs, buttonLiveMs, buttonNextMs, buttonOutcomes, buttonWhats, lookingAsk, buttonsBackNote, buttonsOldEarsNote, buttonsOldHubNote, buttonsRefusedNote, buttonsUnreachableNote, buttonsUnreadNote, mostHoldMs, onGadgetButton, outcomeOfPress, readButtonReply, watchGadgetButtons, type ButtonChat, type ButtonOutcome, type ButtonReply, type GadgetButtons, type GadgetEvent } from "./gadget-buttons.js";
 
@@ -14,7 +15,7 @@ const b = "00000000000000bb";
 const answer = (status: number, more: Partial<EarsAnswer> = {}): EarsAnswer => ({ status, state: null, reason: null, error: null, seconds: null, last: null, ...more });
 const refused = (error: string) => answer(409, { error });
 
-function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true; tell?: (id: string, outcome: ButtonOutcome) => number | Error } = {}) {
+function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true; yes?: Pick<ButtonYes, "press">; tell?: (id: string, outcome: ButtonOutcome) => number | Error } = {}) {
   const closing = new AbortController();
   const clock = { now: 1_000_000 };
   const replies: (ButtonReply | Error)[] = [];
@@ -44,6 +45,7 @@ function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true;
       return got;
     },
     ears: more.noEars === true ? null : ears,
+    yes: more.yes,
     signal: closing.signal,
     now: () => clock.now,
     wait: async () => {},
@@ -52,7 +54,7 @@ function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true;
   void (async () => {
     for await (const event of buttons.events) events.push(event);
   })();
-  const hub = async (ask: { id: string; what: string; talk?: string | null } | null, live: string | null = null, talkOn: unknown = true) => {
+  const hub = async (ask: { id: string; what: string; talk?: string | null; question?: string } | null, live: string | null = null, talkOn: unknown = true) => {
     replies.push({ status: 200, fields: { ask: ask === null ? null : { talk: null, ...ask }, live, ...(talkOn === "left out" ? {} : { talkOn }) } });
     wake();
     await settled();
@@ -72,8 +74,8 @@ function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true;
 }
 
 test("the lists match the hub's, and nothing Jarvis can be handed or can answer is an unmute", { timeout: 10_000 }, async () => {
-  assert.deepEqual([...buttonWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking"]);
-  assert.deepEqual([...buttonOutcomes], ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed"]);
+  assert.deepEqual([...buttonWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"]);
+  assert.deepEqual([...buttonOutcomes], ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed", "late", "refused"]);
   const hubDesk = await readFile(new URL("../../api/src/modules/gadgets/jarvis-desk.ts", import.meta.url), "utf8");
   assert.ok(hubDesk.includes(`export const jarvisWhats = [${buttonWhats.map((what) => `"${what}"`).join(", ")}] as const;`));
   assert.ok(hubDesk.includes(`export const jarvisOutcomes = [${buttonOutcomes.map((outcome) => `"${outcome}"`).join(", ")}] as const;`));
@@ -90,6 +92,26 @@ test("the hub's answer is read strictly: an id, one of the fixed things to do, a
   assert.deepEqual(readButtonReply({ ask: { id: a, what: "tap", talk: null, text: "say this" }, live: null, talkOn: true }), { ask: { id: a, what: "tap", talk: null }, live: null, talkOn: true }, "anything more is left behind");
   for (const word of [undefined, false, "true", "on", 1, null, {}]) assert.equal(readButtonReply({ ask: null, live: null, talkOn: word })?.talkOn, false, `only the hub's plain yes switches hold to talk on, not ${JSON.stringify(word)}`);
   for (const bad of [{}, { ask: null }, { ask: null, live: "x" }, { ask: { id: "A", what: "talk", talk: null }, live: null }, { ask: { id: a, what: "unmute", talk: null }, live: null }, { ask: { id: a, what: "talk", talk: null }, live: null }, { ask: { id: a, what: "talk", talk: b }, live: null }, { ask: { id: a, what: "mute", talk: a }, live: null }, { ask: [a], live: null }, { ask: "talk", live: null }]) assert.equal(readButtonReply(bad as Record<string, unknown>), null, JSON.stringify(bad));
+});
+
+test("a yes or a no names the question it's for, and is handed on only with one: anything else in its place is unreadable", { timeout: 10_000 }, async () => {
+  const live = { live: null, talkOn: false };
+  for (const what of ["yes", "no"]) {
+    assert.deepEqual(readButtonReply({ ask: { id: a, what, talk: null, question: b, text: "say this" }, ...live }), { ask: { id: a, what, talk: null, question: b }, ...live });
+    for (const question of [undefined, null, "", "B", `${b}0`, [b], 1]) assert.equal(readButtonReply({ ask: { id: a, what, talk: null, question }, ...live }), null, `${what} ${JSON.stringify(question)}`);
+    assert.equal(readButtonReply({ ask: { id: a, what, talk: a, question: b }, ...live }), null);
+  }
+  assert.deepEqual(readButtonReply({ ask: { id: a, what: "mute", talk: null, question: b }, ...live })?.ask, { id: a, what: "mute", talk: null });
+  const pressed: string[] = [];
+  const { hub, told, earsCalls, events, end } = rig({ yes: { press: async (what, question, tell) => void pressed.push(`${what} ${question} ${await tell("done")}`) } });
+  await hub({ id: a, what: "yes", question: b });
+  await hub({ id: b, what: "no", question: a });
+  assert.deepEqual([pressed, told, earsCalls, events], [[`yes ${b} true`, `no ${a} true`], [`${a} done`, `${b} done`], [], []], "straight to the question that's waiting: no microphone, and nothing left in the chat's queue");
+  await end();
+  const without = rig();
+  await without.hub({ id: a, what: "yes", question: b });
+  assert.deepEqual(without.told, [`${a} late`], "a chat that asks no questions this way says there's none");
+  await without.end();
 });
 
 test("what ears says to a press becomes one of the fixed words, and its own words go no further", { timeout: 10_000 }, () => {

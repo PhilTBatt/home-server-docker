@@ -41,11 +41,13 @@ export const mostRowValue = 30;
 export const mostRows = 3;
 
 export type YesCounts = "voice" | "typed" | "phone";
-export type YesAsked = { counts: YesCounts; from: "room" | "phone"; ms: number | null };
+export type YesAsked = { counts: YesCounts; from: "room" | "phone"; ms: number | null; id?: string; button?: boolean };
 export type YesView = { say: string; counts: string; ms: number | null; ageMs: number; from: "room" | "phone" };
 export const mostYesMs = 120_000;
-export const takesFromJarvis = ["using", "yes"] as const;
+export const takesFromJarvis = ["using", "yes", "button"] as const;
+export const askIdPattern = /^[0-9a-f]{16}$/;
 
+const buttonCounts: Record<YesCounts, string> = { voice: "in your voice or on a controller", typed: "typed or on a controller", phone: "only on your phone" };
 const yesWords: Record<YesCounts, { say: string; counts: string }> = {
   voice: { say: "“yes, go ahead”", counts: "only in your voice" },
   typed: { say: "type yes where he runs", counts: "typed, not spoken" },
@@ -93,17 +95,19 @@ export function readUsing(value: unknown): Using[] | { refused: string } {
 }
 
 export function readYes(value: unknown): YesAsked | null | { refused: string } {
-  const refused = { refused: `yes must be null or an object with counts (voice, typed or phone), from (room or phone) and ms, null or 1 to ${mostYesMs}` };
+  const refused = { refused: `yes must be null or an object with counts (voice, typed or phone), from (room or phone) and ms, null or 1 to ${mostYesMs}, and for a question from the room id, 16 of 0 to 9 and a to f, with button, whether a button may say yes to it` };
   if (value === null) return null;
-  if (!isRecord(value) || !only(value, ["counts", "from", "ms"])) return refused;
-  const { counts, from, ms } = value;
+  if (!isRecord(value) || !only(value, ["counts", "from", "ms", "id", "button"])) return refused;
+  const { counts, from, ms, id, button } = value;
   if ((counts !== "voice" && counts !== "typed" && counts !== "phone") || (from !== "room" && from !== "phone") || (counts === "phone") !== (from === "phone")) return refused;
   if (ms !== null && (typeof ms !== "number" || !Number.isInteger(ms) || ms < 1 || ms > mostYesMs)) return refused;
-  return { counts, from, ms };
+  if (id === undefined && button === undefined) return { counts, from, ms };
+  if (from !== "room" || typeof id !== "string" || !askIdPattern.test(id) || typeof button !== "boolean") return refused;
+  return { counts, from, ms, id, button };
 }
 
 export function yesView(yes: YesAsked, ageMs: number): YesView {
-  return { ...yesWords[yes.counts], ms: yes.ms, ageMs: Math.max(0, ageMs), from: yes.from };
+  return { say: yesWords[yes.counts].say, counts: yes.button === true ? buttonCounts[yes.counts] : yesWords[yes.counts].counts, ms: yes.ms, ageMs: Math.max(0, ageMs), from: yes.from };
 }
 
 export function sameUsing(a: readonly Using[] | undefined, b: readonly Using[] | undefined): boolean {
@@ -111,7 +115,7 @@ export function sameUsing(a: readonly Using[] | undefined, b: readonly Using[] |
 }
 
 export function sameYes(a: YesAsked | null | undefined, b: YesAsked | null | undefined): boolean {
-  return (a ?? null) === (b ?? null) || (a != null && b != null && a.counts === b.counts && a.from === b.from && a.ms === b.ms);
+  return (a ?? null) === (b ?? null) || (a != null && b != null && a.counts === b.counts && a.from === b.from && a.ms === b.ms && a.id === b.id && a.button === b.button);
 }
 
 export function guestUsing(rows: readonly Using[]): Using[] {

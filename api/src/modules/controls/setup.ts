@@ -5,6 +5,7 @@ import type { RunAsk, RunDone } from "../gadgets/moves.js";
 import type { MenuGroup } from "../gadgets/tv-moves.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs, shownMsOf } from "../wall/pages.js";
+import { askWords, type PadAsks } from "./asks.js";
 import { menuOf, type Menu, type MenuParts } from "./menu.js";
 import { createMissed, type Missed } from "./missed.js";
 import { createMenuOrder, usualOrder, type MenuOrderStore } from "./order.js";
@@ -15,6 +16,7 @@ export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "m
 export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", used: "" };
 export const toldKinds: readonly Gadget["kind"][] = ["pad", "controller"];
 export const notTold: readonly string[] = ["talk"];
+export const touchButton = "touch";
 export const usedNowMs = 2_000;
 export const screenAwayMs = 10 * 60_000;
 
@@ -25,6 +27,7 @@ export type ControlsWiring = {
   desk: JarvisDesk;
   tvUp: () => boolean;
   menu: Omit<MenuParts, "order" | "guest">;
+  asks?: PadAsks;
   pageThere: (id: string) => boolean;
   favourites: () => Favourites;
   origins: readonly string[];
@@ -44,6 +47,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   const { gadgets } = wiring;
   const menu = () => menuOf({ ...wiring.menu, order: order.now, guest: wiring.guest });
   const allowed = () => menuOf({ ...wiring.menu, order: () => usualOrder, guest: wiring.guest });
+  const asking = () => (wiring.guest() || wiring.locked() ? null : (wiring.asks?.view() ?? null));
 
   const keepPage = (at: number) => {
     const open = wiring.desk.view(at).page;
@@ -52,8 +56,17 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   const step = (what: StepDo, gadget: Gadget, button: string, more: { by?: Parameters<Controls["press"]>[0]["by"]; ago?: number } = {}): Promise<RunDone> | null => {
     const at = now();
     if (controls.lead(at) === null) return null;
+    const madeAt = at - (more.ago ?? 0);
+    const asks = wiring.asks;
+    if (asks !== undefined && button !== touchButton && asking() !== null && (what === "choose" || what === "back")) {
+      if (asks.showing()) return asks.answer(what === "choose", { gadget, madeAt });
+      if (what === "choose") {
+        controls.press({ do: "used", from: null, at, ...(more.by === undefined ? {} : { by: more.by }) });
+        return Promise.resolve({ ok: false, why: "nothing there", said: askWords.again });
+      }
+    }
     keepPage(at);
-    controls.press({ do: what, from: { gadget: { id: gadget.id, kind: gadget.kind, name: gadget.name }, button }, at: at - (more.ago ?? 0), ...(more.by === undefined ? {} : { by: more.by }) });
+    controls.press({ do: what, from: { gadget: { id: gadget.id, kind: gadget.kind, name: gadget.name }, button }, at: madeAt, ...(more.by === undefined ? {} : { by: more.by }) });
     return Promise.resolve({ ok: true, said: stepSaid[what] });
   };
   const told = (name: string | undefined, away: boolean) => {
@@ -99,11 +112,12 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     menu,
     wall: {
       polled(screen, at) {
+        if (screen.says.ask !== null && controls.lead(at) === screen.id) wiring.asks?.shown(screen.says.ask, at);
         const left = controls.polled(screen.id, screen.says, at);
         if (screen.says.usedMs !== null && screen.says.usedMs < usedNowMs && controls.lead(at) === screen.id) keepPage(at);
         return left;
       },
-      view: (id, at) => controls.view(id, at, null),
+      view: (id, at) => controls.view(id, at, asking()),
     },
     async drawn() {
       const open = controls.drawer(now());

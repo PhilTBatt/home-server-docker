@@ -180,8 +180,36 @@ test("a yes says how it counts, starts its time when he starts listening, and is
   wall.close();
 });
 
-test("what the hub takes is read from its answer, and only the two words he knows", async () => {
-  const bodies = ['{"seq":4,"takes":["yes","using","more"]}', '{"seq":5}', "not json", '{"takes":"using"}'];
+test("a question's id and whether a button may answer it go only to a hub that takes them, and after a refusal the plain yes goes again without them", async () => {
+  const asked = { counts: "voice", from: "room", ms: null, id: "00000000000000a1", button: true } as const;
+  const older = wallFor(() => ["using", "yes"]);
+  await older.wall.ready();
+  const pending = older.wall.chat.answer();
+  let say: (answer: string) => void = () => undefined;
+  const waiting = pending.asking(new Promise<string>((done) => (say = done)), { ...asked });
+  await settled();
+  assert.deepEqual(older.last().yes, { counts: "voice", from: "room", ms: null });
+  say("yes");
+  await waiting;
+  older.wall.close();
+  let old = false;
+  const { wall, last, refused, notes } = wallFor(() => (old ? ["using", "yes"] : ["using", "yes", "button"]), (report) => old && report.yes !== undefined && "id" in report.yes);
+  await wall.ready();
+  const answer = wall.chat.answer();
+  const next = answer.asking(new Promise<string>((done) => (say = done)), { ...asked });
+  await settled();
+  assert.deepEqual(last().yes, asked);
+  old = true;
+  answer.yesListening?.(10_000);
+  await settled();
+  assert.deepEqual([refused.length, last().yes, notes], [1, { counts: "voice", from: "room", ms: 10_000 }, []]);
+  say("yes");
+  await next;
+  wall.close();
+});
+
+test("what the hub takes is read from its answer, and only the three words he knows", async () => {
+  const bodies = ['{"seq":4,"takes":["yes","using","button","more"]}', '{"seq":5}', "not json", '{"takes":"using"}'];
   const server = createServer((_request, response) => response.setHeader("content-type", "application/json").end(bodies.shift()));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const send = hubWall("the-token", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
@@ -189,7 +217,7 @@ test("what the hub takes is read from its answer, and only the two words he know
   try {
     const got = [];
     for (let i = 0; i < 4; i++) got.push(await send(report, new AbortController().signal));
-    assert.deepEqual(got, [["using", "yes"], [], [], []]);
+    assert.deepEqual(got, [["using", "yes", "button"], [], [], []]);
   } finally {
     server.close();
   }

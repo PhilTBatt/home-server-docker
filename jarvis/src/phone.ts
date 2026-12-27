@@ -179,7 +179,7 @@ export type PhoneDesk = {
   heard(id: string, text: string, signal: AbortSignal): Promise<void>;
   reply(id: string, text: string, voice: boolean, signal: AbortSignal): Promise<void>;
   failed(id: string, text: string, signal: AbortSignal): Promise<void>;
-  ask(id: string, question: string, signal: AbortSignal): Promise<void>;
+  ask(id: string, question: string, signal: AbortSignal, button?: boolean): Promise<void>;
   answer(id: string, signal: AbortSignal): Promise<"yes" | "no" | null>;
   withdraw(id: string, signal: AbortSignal): Promise<void>;
   voice(id: string, wav: Uint8Array<ArrayBuffer>, signal: AbortSignal, part?: number): Promise<void>;
@@ -278,8 +278,8 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
     async failed(id, text, signal) {
       await sent(`/talk/${id}/failed`, { text }, signal);
     },
-    async ask(id, question, signal) {
-      await sent(`/talk/${id}/ask`, { question }, signal);
+    async ask(id, question, signal, button) {
+      await sent(`/talk/${id}/ask`, { question, ...(button === true ? { button } : {}) }, signal);
     },
     async answer(id, signal) {
       const { status, fields } = await hubAsk(`/talk/${id}/answer`, { headers: auth }, signal, url);
@@ -442,13 +442,13 @@ export async function phoneVoice(engine: SpeechEngine, text: string, signal: Abo
   return count;
 }
 
-export async function askOnPhone(parts: Pick<PhoneParts, "desk" | "askPollMs" | "askMs" | "wait">, id: string, question: string, signal: AbortSignal): Promise<string | null> {
+export async function askOnPhone(parts: Pick<PhoneParts, "desk" | "askPollMs" | "askMs" | "wait">, id: string, question: string, signal: AbortSignal, button?: boolean): Promise<string | null> {
   if (!fitsPhone(question)) return null;
   const wait = parts.wait ?? pause;
   const within = AbortSignal.any([signal, AbortSignal.timeout(parts.askMs ?? 60_000)]);
   let settled = false;
   try {
-    await parts.desk.ask(id, phoneQuestion(question), within);
+    await parts.desk.ask(id, phoneQuestion(question), within, button);
     while (!within.aborted) {
       await wait(parts.askPollMs ?? askPollMs, within);
       if (within.aborted) break;

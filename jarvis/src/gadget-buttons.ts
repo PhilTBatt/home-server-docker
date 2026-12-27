@@ -1,19 +1,20 @@
 import { earsQuickMs, earsStopMs, type EarsAnswer, type EarsCall } from "./ears-client.js";
 import { createEvents } from "./events.js";
+import type { ButtonYes } from "./button-yes.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { volumeStep, type VolumeWord } from "./volumes.js";
 import { pause } from "./wake.js";
 
-export const buttonWhats = ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking"] as const;
+export const buttonWhats = ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"] as const;
 export type ButtonWhat = (typeof buttonWhats)[number];
-export const buttonOutcomes = ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed"] as const;
+export const buttonOutcomes = ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed", "late", "refused"] as const;
 export type ButtonOutcome = (typeof buttonOutcomes)[number];
-export type ButtonAsk = { id: string; what: ButtonWhat; talk: string | null };
+export type ButtonAsk = { id: string; what: ButtonWhat; talk: string | null; question?: string };
 export type ButtonWord = "stop-talking" | "louder" | "quieter" | "looking";
 export type GadgetEvent = { kind: "gadget button"; id: string; what: ButtonWord; at: number } | { kind: "gadget note"; line: string };
 export type ButtonReply = { status: number; fields: Record<string, unknown> };
 export type GadgetButtons = { events: AsyncIterable<GadgetEvent>; done(id: string, outcome: ButtonOutcome, level?: number | null): Promise<boolean>; holding(): string | null; closed: Promise<void> };
-export type ButtonDeps = { ask: (signal: AbortSignal, ms: number) => Promise<ButtonReply>; tell: (id: string, outcome: ButtonOutcome, level: number | null, signal: AbortSignal) => Promise<number>; ears: EarsCall | null; signal: AbortSignal; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; oldHubMs?: number };
+export type ButtonDeps = { ask: (signal: AbortSignal, ms: number) => Promise<ButtonReply>; tell: (id: string, outcome: ButtonOutcome, level: number | null, signal: AbortSignal) => Promise<number>; ears: EarsCall | null; yes?: Pick<ButtonYes, "press">; signal: AbortSignal; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; oldHubMs?: number };
 
 export const buttonNextMs = 30_000;
 export const buttonLiveMs = 3_000;
@@ -47,11 +48,12 @@ export function readButtonReply(fields: Record<string, unknown>): { ask: ButtonA
   if (live !== null && (typeof live !== "string" || !buttonIdPattern.test(live))) return null;
   if (ask === null) return { ask: null, live, talkOn };
   if (typeof ask !== "object" || ask === undefined || Array.isArray(ask)) return null;
-  const { id, what, talk } = ask as Record<string, unknown>;
+  const { id, what, talk, question } = ask as Record<string, unknown>;
   const known = buttonWhats.find((name) => name === what);
   if (typeof id !== "string" || !buttonIdPattern.test(id) || known === undefined) return null;
   if (talk !== null && talk !== id) return null;
   if ((known === "talk") !== (talk === id)) return null;
+  if (known === "yes" || known === "no") return typeof question === "string" && buttonIdPattern.test(question) ? { ask: { id, what: known, talk: null, question }, live, talkOn } : null;
   return { ask: { id, what: known, talk: talk === null ? null : id }, live, talkOn };
 }
 
@@ -134,6 +136,7 @@ export function watchGadgetButtons(deps: ButtonDeps): GadgetButtons {
   };
   const press = async (ask: ButtonAsk, live: string | null, talkOn: boolean): Promise<void> => {
     const ears = deps.ears;
+    if (ask.what === "yes" || ask.what === "no") return deps.yes === undefined || ask.question === undefined ? void (await tell(ask.id, "late")) : deps.yes.press(ask.what, ask.question, async (outcome) => (await tell(ask.id, outcome)) === 200);
     if (ask.what === "looking") {
       const state = ears === null ? null : await ears("GET", "/state", earsQuickMs).catch(() => null);
       if (state?.state === "muted") return void (await tell(ask.id, "muted"));

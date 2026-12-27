@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 
-export const jarvisWhats = ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking"] as const;
+export const jarvisWhats = ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"] as const;
 export type JarvisWhat = (typeof jarvisWhats)[number];
-export const jarvisOutcomes = ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed"] as const;
+export const jarvisOutcomes = ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed", "late", "refused"] as const;
 export type JarvisOutcome = (typeof jarvisOutcomes)[number];
 export const deskOutcomes = ["not there", "not picked up", "no answer", "full", "shut"] as const;
 export type DeskOutcome = (typeof deskOutcomes)[number];
 export type DeskAnswer = { outcome: JarvisOutcome | DeskOutcome; level: number | null; talk: string | null };
-export type JarvisAsk = { id: string; what: JarvisWhat; talk: string | null };
+export type JarvisAsk = { id: string; what: JarvisWhat; talk: string | null; question?: string };
 export type Handed = { ask: JarvisAsk | null; live: string | null };
 
 export const pickUpMs = 2_000;
@@ -24,7 +24,7 @@ export const deskIdPattern = /^[0-9a-f]{16}$/;
 export type NextAsk = { mic?: boolean; gone?: AbortSignal };
 
 export type JarvisDesk = {
-  ask(what: JarvisWhat, still?: () => boolean, withinMs?: number): Promise<DeskAnswer>;
+  ask(what: JarvisWhat, still?: () => boolean, withinMs?: number, question?: string): Promise<DeskAnswer>;
   end(talk: string): Promise<JarvisOutcome | "no answer" | "ended">;
   next(waitMs: number, asked?: NextAsk): Promise<Handed>;
   back(id: string): boolean;
@@ -33,7 +33,7 @@ export type JarvisDesk = {
   waiting(): number;
 };
 
-type Item = { id: string; what: JarvisWhat; talk: string | null; at: number; pickUp: number; taken: boolean; took(): void; untook(): void; settle(outcome: JarvisOutcome | DeskOutcome, level?: number | null): void };
+type Item = { id: string; what: JarvisWhat; talk: string | null; question?: string; at: number; pickUp: number; taken: boolean; took(): void; untook(): void; settle(outcome: JarvisOutcome | DeskOutcome, level?: number | null): void };
 
 export function createJarvisDesk(options: { now?: () => number; later?: (ms: number, work: () => void) => () => void; newId?: () => string; shut?: () => boolean } = {}): JarvisDesk {
   const now = options.now ?? (() => Date.now());
@@ -67,10 +67,11 @@ export function createJarvisDesk(options: { now?: () => number; later?: (ms: num
   };
 
   return {
-    ask(what, still = () => true, withinMs) {
+    ask(what, still = () => true, withinMs, question) {
       const at = now();
       const straight = (outcome: JarvisOutcome | DeskOutcome): Promise<DeskAnswer> => Promise.resolve({ outcome, level: null, talk: null });
       if (shut()) return straight("shut");
+      if ((what === "yes" || what === "no") !== (question !== undefined && deskIdPattern.test(question))) return straight("failed");
       if (!there("any")) return straight("not there");
       if (micWhats.includes(what) && !there("mic")) return straight("no chat");
       if (what === "talk" && liveNow() !== null) return straight("already");
@@ -97,7 +98,7 @@ export function createJarvisDesk(options: { now?: () => number; later?: (ms: num
           cancel();
           cancel = later(Math.max(0, at + pickUp - now()), () => settle("not picked up"));
         };
-        items.push({ id, what, talk, at, pickUp, taken: false, took, untook, settle });
+        items.push({ id, what, talk, ...(question === undefined ? {} : { question }), at, pickUp, taken: false, took, untook, settle });
         if (talk !== null) live = { talk, still, stop: later(mostHoldMs, () => drop(talk)) };
         stir();
       });
@@ -135,7 +136,7 @@ export function createJarvisDesk(options: { now?: () => number; later?: (ms: num
           if (item !== undefined) {
             item.taken = true;
             item.took();
-            return { ask: { id: item.id, what: item.what, talk: item.talk }, live: liveNow() };
+            return { ask: { id: item.id, what: item.what, talk: item.talk, ...(item.question === undefined ? {} : { question: item.question }) }, live: liveNow() };
           }
           const more = until - now();
           if (more <= 0) return { ask: null, live: was };

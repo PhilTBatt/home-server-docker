@@ -61,6 +61,23 @@ test("a yes or no only answers the question it says it's for: one for an earlier
   await app.close();
 });
 
+test("the phone is told when a controller's button may say yes to the question, and only while it's asked: nothing said, or an older Jarvis, means it may not", async () => {
+  const { app } = buildApp();
+  const id = await taken(app);
+  const asked = (payload: Record<string, unknown>) => app.inject({ method: "POST", url: `/talk/${id}/ask`, headers: { "x-test-caller": "jarvis" }, payload });
+  assert.equal((await asked({ question: "Scan the library?", button: "yes" })).statusCode, 400);
+  assert.equal((await asked({ question: "Scan the library?", button: true })).statusCode, 200);
+  assert.equal(((await view(app, id)) as { button?: boolean }).button, true);
+  await answer(app, id, { yes: true, asks: 1 });
+  assert.equal("button" in (await view(app, id)), false, "gone with the question");
+  for (const payload of [{ question: "Open the door?", button: false }, { question: "Open the door?" }]) {
+    assert.equal((await asked(payload)).statusCode, 200);
+    assert.equal("button" in (await view(app, id)), false, JSON.stringify(payload));
+    await answer(app, id, { yes: false, asks: (await view(app, id)).asks });
+  }
+  await app.close();
+});
+
 test("an answer that doesn't say which question it's for is refused, as an old copy of the page would send it, and nothing is answered", async () => {
   const { app } = buildApp();
   const id = await taken(app);

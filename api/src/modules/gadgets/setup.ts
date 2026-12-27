@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PersonalStore } from "../privacy/stores.js";
+import type { PadAsks } from "../controls/asks.js";
 import type { WallDoes } from "../wall/routes.js";
 import type { PadHeard, PadService } from "./bluetooth.js";
 import { createSavedButtons, type SavedButtons } from "./buttons.js";
@@ -26,7 +27,7 @@ import { gadgetsRoutes } from "./routes.js";
 import type { ScreenOf } from "./screen.js";
 import { wallRunner } from "./wall-moves.js";
 
-export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; partsFile?: string; root?: () => Promise<string | null>; later?: (ms: number, work: () => void) => () => void };
+export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; partsFile?: string; root?: () => Promise<string | null>; later?: (ms: number, work: () => void) => () => void; asks?: (asks: PadAsks) => void };
 export type GadgetsWiring = { prefix: string; parts?: GadgetParts; origins: readonly string[]; guest: () => boolean; locked: () => boolean; tabs: () => boolean; as: () => string; pico?: PicoWiring };
 export type GadgetsSetUp = {
   gadgets: Gadgets;

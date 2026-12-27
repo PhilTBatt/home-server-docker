@@ -317,3 +317,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-25: While I take you through putting a printed model together, the workbench on the TV shows the piece to add lifted off, the right way up, with a dashed outline where it goes.
 - 2026-12-25: On your phone, open More, then Health, and tap Check the speed. It times your taps, a press on its way to the wall, and each of the wall's pages, so you can see which bit's slow.
 - 2026-12-25 JARVIS_TVS: Say open the hub on the bedroom TV and I can do it on your LG now, in its own browser, no casting. On and off too, though waking it from off is the part nobody has tried yet. Let me in once from your phone first, and press OK on the TV.
+- 2026-12-25 JARVIS_HUB_ACTIONS: When I ask before doing something and the TV shows A and B, A on the controller is yes and B is no. It's only for safe things: doors, the printer, restarts, deleting and spending still need your voice or your phone.

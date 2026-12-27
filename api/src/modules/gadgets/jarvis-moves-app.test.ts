@@ -4,6 +4,7 @@ import { request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { askGraceMs, type PadAsks } from "../controls/asks.js";
 import { hubSettings } from "../settings/registry.js";
 import { createSavedButtons } from "./buttons.js";
 import { jarvisOutcomes, pressWithinMs, type JarvisAsk, type JarvisDesk } from "./jarvis-desk.js";
@@ -521,19 +522,28 @@ function routesOf(printed: string): [string, string][] {
 }
 
 test("only a gadget's own press can ask Jarvis to listen: the hub's token, Jarvis's, the wall's, the phone and nobody at all are sent to every route the API has and none of them puts anything on his desk", { timeout: 30_000 }, async () => {
-  const { app, join: joined } = await gadgetsApp({ ...on, WALL_TRACKPAD: "on", TALK: "on" });
+  let asks: PadAsks | undefined;
+  const { app, join: joined } = await gadgetsApp({ ...on, WALL_TRACKPAD: "on", TALK: "on" }, { asks: (made) => (asks = made) });
   const { token, id } = await joined();
+  const question = "00000000000000aa";
+  const askHim = async () => {
+    const reply = await app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "needs", muted: false, heard: null, said: null, yes: { counts: "voice", from: "room", ms: null, id: question, button: true } } });
+    assert.equal(reply.statusCode, 200);
+    asks?.shown(question, Date.now() - askGraceMs);
+  };
   await app.ready();
   const he = fakeJarvis(app, () => ({ outcome: "failed" }));
   const routes = routesOf(app.printRoutes({ commonPrefix: false }));
   assert.ok(routes.length > 300, `only ${routes.length} routes were read from printRoutes`);
   const urlOf = (path: string) => path.replace(/:id\b/g, id).replace(/:button\b/g, "rt").replace(/:[A-Za-z]+/g, "0").replace(/\*/g, "x");
-  const payload = { boot: "bootbootboot", n: 1, ago: 0, button: "rt", action: "held", move: "talk", what: "talk", text: "hold to talk", press: { move: "talk" }, hold: { move: "talk" }, outcome: "listening" };
+  const payload = { boot: "bootbootboot", n: 1, ago: 0, button: "rt", action: "held", move: "talk", what: "talk", text: "hold to talk", press: { move: "talk" }, hold: { move: "talk" }, outcome: "listening", yes: true, answer: "yes", question, asks: 1, do: "choose", screen: "screen01", run: "pick" };
   const callers: [string, object][] = [["the hub's token", { headers: hub }], ["Jarvis's token", { headers: jarvis }], ["the wall's token", { headers: wall }], ["nobody", {}], ["the phone", { cookies: phone, headers: page }]];
   const handed: string[] = [];
   let sent = 0;
   for (const [who, as] of callers) {
+    await askHim();
     for (const [method, path] of routes) {
+      if (sent % 100 === 0) await askHim();
       if (path === "/gadgets/presses" || (who === "the phone" && path.startsWith("/auth"))) continue;
       const asking = app.inject({ method: method as never, url: urlOf(path), ...as, ...(method === "GET" || method === "DELETE" ? {} : { payload }) });
       const reply = await Promise.race([asking, pause(400).then(() => null)]);
@@ -544,6 +554,7 @@ test("only a gadget's own press can ask Jarvis to listen: the hub's token, Jarvi
   assert.ok(sent > 1500, `${sent} requests were sent`);
   await pause(300);
   assert.deepEqual([handed, he.asks, he.lives.filter((live) => live !== null)], [[], [], []], "nothing but a gadget's press reaches his desk");
+  assert.deepEqual(asks?.view(), { id: question, can: true }, "and the question he was asking is still up, with no yes or no given for him");
   for (const headers of [hub, jarvis, wall, {}]) {
     const reply = await app.inject({ method: "POST", url: "/gadgets/presses", headers, payload: { boot: "bootbootboot", n: 1, ago: 0, button: "rt", action: "held" } });
     assert.ok(reply.statusCode === 403 || reply.statusCode === 401, String(reply.statusCode));
@@ -597,7 +608,8 @@ test("the desk is only made and only asked in the gadgets' own files, nothing th
   assert.deepEqual(using(/createJarvisDesk\(/), ["jarvis-desk.ts", "jarvis-moves.ts"]);
   assert.deepEqual(using(/desk\.ask\(/), ["jarvis-moves.ts"]);
   assert.deepEqual(using(/\.press\(gadget, /), ["press-routes.ts"]);
-  assert.equal((texts["jarvis-moves.ts"].match(/desk\.ask\(/g) ?? []).length, 2, "the runner's two asks are the only ones");
+  assert.equal((texts["jarvis-moves.ts"].match(/desk\.ask\(/g) ?? []).length, 3, "the runner's two asks and the answer to his question are the only ones");
+  assert.match(texts["jarvis-moves.ts"], /tell: async \(answer: "yes" \| "no", question: string\) => \(await desk\.ask\(answer, undefined, pressWithinMs, question\)\)\.outcome/);
   assert.equal(/app\.(get|post|put|delete)[^\n]*\n(?:(?!\n  }\);)[\s\S])*desk\.ask\(/.test(texts["jarvis-moves.ts"]), false, "no route asks the desk");
   for (const name of ["jarvis-desk.ts", "jarvis-moves.ts"]) {
     assert.doesNotMatch(texts[name], /node:fs|writeFile|saveAtomically|appendFile/, `${name} keeps nothing on disk`);
@@ -607,5 +619,6 @@ test("the desk is only made and only asked in the gadgets' own files, nothing th
   assert.equal((appText.match(/setUpJarvisMoves\(/g) ?? []).length, 1);
   assert.match(appText, /const jarvisMoves = setUpJarvisMoves\(app, /);
   assert.deepEqual(appText.match(/[A-Za-z.]+\((?:"jarvis", )?jarvisMoves\)/g), ['gadgetSet.register("jarvis", jarvisMoves)', "tvSet.looking(jarvisMoves)"], "his runner goes to the gadgets' buttons and to the TV's Tell me more, and nowhere else");
-  assert.equal((appText.match(/\bjarvisMoves\b/g) ?? []).length, 3);
+  assert.match(appText, /const padAsks = createPadAsks\(\{[^\n]* tell: jarvisMoves\.tell, /, "and the way to answer him goes to the asks and nowhere else");
+  assert.equal((appText.match(/\bjarvisMoves\b/g) ?? []).length, 4);
 });

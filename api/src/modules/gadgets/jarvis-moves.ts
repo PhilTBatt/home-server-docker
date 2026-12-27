@@ -15,7 +15,7 @@ export const muteNoChat = "No Jarvis chat is listening for the wake word, so the
 export const pressLate = `Jarvis didn't get to that within ${pressWithinMs / 1000} seconds, so the press was dropped and nothing happened`;
 export const muteLate = `Jarvis took the mute but didn't answer within ${pressWithinMs / 1000} seconds. Mute acts before it answers, so he may be muted all the same`;
 
-const refusals: Record<Exclude<DeskAnswer["outcome"], "listening" | "sent" | "done" | "nothing" | "most" | "least">, { why: Why; said: string }> = {
+const refusals: Record<Exclude<DeskAnswer["outcome"], "listening" | "sent" | "done" | "nothing" | "most" | "least" | "late" | "refused">, { why: Why; said: string }> = {
   "not there": { why: "nothing there", said: "Jarvis isn't running in the room, so nothing happened" },
   "not picked up": { why: "nothing there", said: `Jarvis didn't pick that up within ${pickUpMs / 1000} seconds, so it was dropped` },
   "no answer": { why: "failed", said: "Jarvis didn't answer in time, so the press was dropped and nothing is listening" },
@@ -40,6 +40,8 @@ const worked: Record<JarvisWhat, Partial<Record<JarvisOutcome, string>>> = {
   louder: { done: "Jarvis louder", most: "That's as loud as he goes" },
   quieter: { done: "Jarvis quieter", least: "That's as quiet as he goes" },
   looking: { done: "Asked Jarvis what's on the wall" },
+  yes: {},
+  no: {},
 };
 
 export const lookingRefusals: Partial<Record<DeskAnswer["outcome"], string>> = {
@@ -124,9 +126,12 @@ export const jarvisDeskRoutes: FastifyPluginAsync<{ desk: JarvisDesk; talkOn: ()
 
 export type JarvisMovesWiring = { prefix: string; talkOn: boolean; guest: () => boolean; locked: () => boolean; still: (gadgetId: string) => boolean; parts?: { waitMs?: number; later?: (ms: number, work: () => void) => () => void; now?: () => Date } };
 
-export function setUpJarvisMoves(app: FastifyInstance, wiring: JarvisMovesWiring): Runner {
+export type JarvisMoves = Runner & { tell: (answer: "yes" | "no", question: string) => Promise<DeskAnswer["outcome"]> };
+
+export function setUpJarvisMoves(app: FastifyInstance, wiring: JarvisMovesWiring): JarvisMoves {
   const clock = wiring.parts?.now;
   const desk = createJarvisDesk({ shut: wiring.locked, later: wiring.parts?.later, now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(jarvisDeskRoutes, { prefix: wiring.prefix, desk, talkOn: () => wiring.talkOn, waitMs: wiring.parts?.waitMs });
-  return jarvisRunner({ desk, talkOn: () => wiring.talkOn, guest: wiring.guest, locked: wiring.locked, still: wiring.still });
+  const runner = jarvisRunner({ desk, talkOn: () => wiring.talkOn, guest: wiring.guest, locked: wiring.locked, still: wiring.still });
+  return Object.assign(runner, { tell: async (answer: "yes" | "no", question: string) => (await desk.ask(answer, undefined, pressWithinMs, question)).outcome });
 }

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { JarvisAsk } from "../gadgets/jarvis-desk.js";
+import { fromServer, gadgetsApp, hub, jarvis, page, phone, wall } from "../gadgets/test-app.js";
+import { askGraceMs, askWords } from "./asks.js";
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const idOf = (n: number) => n.toString(16).padStart(16, "0");
+
+async function asked() {
+  const { app, join, modes } = await gadgetsApp({ TALK: "on" });
+  const { token } = await join();
+  const handed: JarvisAsk[] = [];
+  let going = true;
+  const he = (async () => {
+    while (going) {
+      const { ask } = (await app.inject({ url: "/gadgets/jarvis/next?mic=no", headers: jarvis })).json() as { ask: JarvisAsk | null };
+      if (ask === null) continue;
+      handed.push(ask);
+      await app.inject({ method: "POST", url: `/gadgets/jarvis/${ask.id}/done`, headers: jarvis, payload: { outcome: "done" } });
+    }
+  })();
+  let made = 0;
+  let n = 0;
+  const polls: Promise<unknown>[] = [];
+  const look = async (query = "") => (await app.inject({ url: `/wall/jarvis?screen=screen0001${query}`, headers: wall })).json() as { seq: number; controls: { ask?: { id: string; can: boolean } } };
+  return {
+    app,
+    modes,
+    handed,
+    look,
+    async question(button: boolean) {
+      const id = idOf(++made);
+      await app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "needs", muted: false, heard: null, said: null, yes: { counts: "voice", from: "room", ms: null, id, button } } });
+      return id;
+    },
+    async show(id: string) {
+      const { seq } = await look();
+      polls.push(app.inject({ url: `/wall/jarvis?after=${seq}&screen=screen0001&ask=${id}`, headers: wall }));
+      await pause(20);
+    },
+    async press(button: string) {
+      const send = async (action: string) => (await app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(token), payload: { boot: "bootbootboot", n: ++n, ago: 0, button, action } })).json() as { ok: boolean; said: string };
+      const down = await send("down");
+      const up = await send("up");
+      return down.said === "" ? up : down;
+    },
+    async end() {
+      going = false;
+      await he;
+      await app.close();
+      await Promise.all(polls);
+    },
+  };
+}
+
+test("A on a pad says yes to the question the TV is showing and B says no, but not in its first half second and never to one that isn't on his list", { timeout: 60_000 }, async () => {
+  const one = await asked();
+  const first = await one.question(true);
+  assert.deepEqual((await one.look()).controls.ask, { id: first, can: true });
+  const woken = await one.look("&step=0&after=-1");
+  assert.equal((await one.press("a")).said, askWords.again, "the first press of a controller nobody has touched yet brings the question up");
+  const next = (await one.look("&step=0&after=-1")) as unknown as { controls: { n: number; by: { kind: string } | null; steps: { do: string }[] } };
+  assert.deepEqual([(woken.controls as { by?: unknown }).by ?? null, next.controls.by?.kind, next.controls.steps.map((step) => step.do)], [null, "pad", ["used"]], "the screen hears a pad's in use, so it draws the question");
+  assert.equal((await one.press("b")).said, "Back", "and before it's drawn, B is the page's own Back, not a no he couldn't see");
+  assert.equal(one.handed.length, 0);
+  await one.show(first);
+  assert.equal((await one.press("a")).said, askWords.tooSoon);
+  await pause(askGraceMs);
+  assert.deepEqual([(await one.press("a")).said, one.handed.map((ask) => [ask.what, ask.question])], [askWords.yes, [["yes", first]]]);
+  assert.equal((await one.look()).controls.ask, undefined);
+  const door = await one.question(false);
+  await one.show(door);
+  await pause(askGraceMs);
+  assert.equal((await one.press("a")).said, askWords.needsHim);
+  assert.deepEqual([(await one.press("b")).said, one.handed.at(-1)?.what], [askWords.no, "no"]);
+  assert.equal(one.handed.length, 2);
+  await one.end();
+});

@@ -1,3 +1,4 @@
+import { askSentences } from "../controls/asks.js";
 import { lightsNone, lightsOff } from "../lights/routes.js";
 import { scenesGuest, scenesNoSuch, scenesOff } from "../scenes/routes.js";
 import { noDevice, notFound, playlistGone } from "../spotify/client.js";
@@ -22,6 +23,7 @@ export const elseSaid = "That didn't work just now";
 export const ownSentences: ReadonlySet<string> = new Set([
   ...[lightsNone, lightsOff, scenesGuest, scenesNoSuch, scenesOff, atTheTop, besideInFolder, besideTheMap, noOtherTab, nothingBeside, nothingOpen, noSuchStation, notAProject, notRinging, pageBinned, pageByCardOnly, pageGone, pageSwitchedOff, privateInGuest].map((one) => one.error),
   ...jarvisRefusals,
+  ...askSentences,
   ...[noDevice, notFound, playlistGone, notSignedIn, switchedOffError, noLightAnswers.said, notInGuestSaid, noVolume, oddPlaylist, neverSaid, moveGone, nothingSet, turnSaid, menuEmpty, moreOldLook, screenOld, wallNotUp, offSaid, spotifySaid, elseSaid],
 ]);
 

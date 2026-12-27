@@ -47,6 +47,8 @@ test("the hub's desk takes a recording with its id, sends Jarvis's words as JSON
   await desk.reply("00000000000000a1", "Hi.", true, signal);
   await desk.failed("00000000000000a1", "Oops.", signal);
   await desk.ask("00000000000000a1", "Sure?", signal);
+  await desk.ask("00000000000000a1", "Scan?", signal, true);
+  await desk.ask("00000000000000a1", "Door?", signal, false);
   assert.equal(await desk.answer("00000000000000a1", signal), "yes");
   await desk.voice("00000000000000a1", wavOf(new Uint8Array(4), 24_000), signal);
   await desk.voice("00000000000000a1", wavOf(new Uint8Array(6), 24_000), signal, 3);
@@ -60,6 +62,8 @@ test("the hub's desk takes a recording with its id, sends Jarvis's words as JSON
       ["POST", "/talk/00000000000000a1/reply", "Bearer a-token", "application/json", { text: "Hi.", voice: true }],
       ["POST", "/talk/00000000000000a1/failed", "Bearer a-token", "application/json", { text: "Oops." }],
       ["POST", "/talk/00000000000000a1/ask", "Bearer a-token", "application/json", { question: "Sure?" }],
+      ["POST", "/talk/00000000000000a1/ask", "Bearer a-token", "application/json", { question: "Scan?", button: true }],
+      ["POST", "/talk/00000000000000a1/ask", "Bearer a-token", "application/json", { question: "Door?" }],
       ["GET", "/talk/00000000000000a1/answer", "Bearer a-token", null, 0],
       ["POST", "/talk/00000000000000a1/voice", "Bearer a-token", "audio/wav", 48],
       ["POST", "/talk/00000000000000a1/voice?part=3", "Bearer a-token", "audio/wav", 50],

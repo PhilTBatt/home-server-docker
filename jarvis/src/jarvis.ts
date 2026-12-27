@@ -68,6 +68,8 @@ import { onPrinterWord } from "./printer-words.js";
 import { onDesignWord } from "./design-words.js";
 import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
 import { forgeGateOn } from "./forge-tools.js";
+import { buttonGateOn } from "./button-may.js";
+import { createButtonYes } from "./button-yes.js";
 import { designDesk, designLook, designModel, watchDesigns } from "./model-design.js";
 import { emailModel } from "./email-asks.js";
 import { emailDesk, emailLook, watchEmail } from "./email-desk.js";
@@ -253,6 +255,7 @@ try {
   const circuitGate = config.hubToken !== null && config.hubActions ? createCircuitGate() : undefined;
   const pcGate = config.hubToken !== null && config.hubActions ? createPcGate() : undefined;
   const forgeGate = pcGate === undefined ? undefined : forgeGateOn(pcGate);
+  const buttonYes = config.hubToken === null ? undefined : createButtonYes(pcGate === undefined ? undefined : buttonGateOn(pcGate));
   const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.hubActions ? { doorClose: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }), ...(pcGate === undefined ? {} : { pcGate }), ...(forgeGate === undefined ? {} : { forgeGate }) };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
@@ -540,6 +543,7 @@ try {
     describe: hub === undefined ? undefined : describeWithHub(hub.token),
     circuits: circuitGate,
     pc: pcGate,
+    buttonYes,
     speak:
       speaking === null
         ? undefined
@@ -585,7 +589,7 @@ try {
     earsGuests: guestDoor(config.ears, earsCall),
     sessions: config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
     achievements: config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
-    gadgetButtons: config.hubToken !== null ? watchGadgetButtons({ ask: askHubForButtons(config.hubToken, earsCall !== null && config.ears === "wake"), tell: tellHubButtonDone(config.hubToken), ears: config.ears === "wake" ? earsCall : null, signal: closing.signal }) : undefined,
+    gadgetButtons: config.hubToken !== null ? watchGadgetButtons({ ask: askHubForButtons(config.hubToken, earsCall !== null && config.ears === "wake"), tell: tellHubButtonDone(config.hubToken), ears: config.ears === "wake" ? earsCall : null, yes: buttonYes, signal: closing.signal }) : undefined,
     printNews: config.hubToken !== null ? watchPrints({ ask: askHubForPrints(config.hubToken), signal: closing.signal }) : undefined,
     tour: pageWords !== undefined && config.hubToken !== null ? createTourVoice({ ask: askHubForTour(config.hubToken), signal: closing.signal }) : undefined,
     recap: config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,

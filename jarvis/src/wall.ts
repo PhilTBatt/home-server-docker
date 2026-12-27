@@ -19,7 +19,7 @@ export const mostSiteChars = 64;
 export const mostSearches = 99;
 export const lookUpLingerMs = 20_000;
 export const usingLingerMs = 20_000;
-export const wallExtras = ["using", "yes"] as const;
+export const wallExtras = ["using", "yes", "button"] as const;
 export const heldMostMs = 600_000;
 export const sitePattern = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 
@@ -33,7 +33,7 @@ export type WallCard = { site: string; state: SiteState };
 export type WallLookUp = { step: WallLookUpStep; searches: number; cards: WallCard[] };
 export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp; answers?: string[]; using?: Using[]; yes?: WallYes };
 export type WallExtra = (typeof wallExtras)[number];
-export type WallYes = { counts: "voice" | "typed" | "phone"; from: "room" | "phone"; ms: number | null };
+export type WallYes = { counts: "voice" | "typed" | "phone"; from: "room" | "phone"; ms: number | null; id?: string; button?: boolean };
 export type SpokenPiece = { text: string; ms: number };
 export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>, how?: WallYes): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void; looking?(tool: string): void; looked?(tool: string, ok: boolean | null): void; yesListening?(ms: number | null): void };
 export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; forgetWords?(): void; quiet: WallChat };
@@ -207,9 +207,10 @@ export function createWall(deps: WallDeps): Wall {
     timer.unref?.();
     bookTimer = timer;
   };
-  const extras = (): Pick<WallReport, WallExtra> => {
+  const extras = (): Pick<WallReport, "using" | "yes"> => {
     const using = book?.list() ?? [];
-    return { ...(takes.includes("using") && using.length > 0 ? { using } : {}), ...(takes.includes("yes") && yes !== null ? { yes: { ...yes } } : {}) };
+    const { id, button, ...plain } = yes ?? {};
+    return { ...(takes.includes("using") && using.length > 0 ? { using } : {}), ...(takes.includes("yes") && yes !== null ? { yes: takes.includes("button") ? { ...yes } : (plain as WallYes) } : {}) };
   };
   const dropLookUp = () => {
     if (lookUpTimer !== null) clearTimeout(lookUpTimer);

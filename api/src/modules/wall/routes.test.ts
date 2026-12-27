@@ -45,7 +45,7 @@ test("Jarvis's report is kept and read back", async () => {
   const { app, clock } = await buildApp();
   const posted = await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "listening", muted: false, heard: null, said: null } });
   assert.equal(posted.statusCode, 200);
-  assert.deepEqual(posted.json(), { seq: 1, takes: ["using", "yes"] });
+  assert.deepEqual(posted.json(), { seq: 1, takes: ["using", "yes", "button"] });
   clock.at += 100;
   const read = await app.inject({ method: "GET", url: "/wall/jarvis" });
   assert.equal(read.statusCode, 200);

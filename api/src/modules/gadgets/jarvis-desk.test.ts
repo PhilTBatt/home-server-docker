@@ -35,7 +35,7 @@ function rig(more: { shut?: () => boolean } = {}) {
 
 test("the timings are the ones the record gives, and nothing on the lists can unmute", { timeout: 5_000 }, () => {
   assert.deepEqual([pickUpMs, answerMs, endAnswerMs, mostHoldMs, liveEveryMs, mostWaiting], [2_000, 3_500, 1_500, 30_000, 1_000, 4]);
-  assert.deepEqual([...jarvisWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking"]);
+  assert.deepEqual([...jarvisWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"]);
   for (const word of [...jarvisWhats, ...jarvisOutcomes, ...deskOutcomes]) assert.doesNotMatch(word, /unmute|listen again|start listening/);
 });
 
@@ -45,6 +45,22 @@ test("with Jarvis not asking, a press is refused at once and nothing waits for h
   assert.deepEqual([desk.waiting(), desk.live()], [0, null]);
   await pass(60_000);
   assert.deepEqual(await desk.next(0), { ask: null, live: null }, "nothing was saved up for when he came back");
+});
+
+test("a yes or a no is handed on with the id of the question it's for, and one with none, or a question on any other word, goes nowhere", { timeout: 5_000 }, async () => {
+  const { desk } = rig();
+  const question = "00000000000000aa";
+  await desk.next(0, { mic: false });
+  for (const [what, id] of [["yes", undefined], ["no", "not an id"], ["mute", question], ["talk", question]] as const) assert.deepEqual(await desk.ask(what, undefined, pressWithinMs, id), { outcome: "failed", level: null, talk: null }, what);
+  assert.equal(desk.waiting(), 0);
+  for (const [what, outcome] of [["yes", "refused"], ["no", "late"]] as const) {
+    const pressed = desk.ask(what, undefined, pressWithinMs, question);
+    const { ask } = await desk.next(25_000, { mic: false });
+    assert.deepEqual(ask, { id: ask?.id, what, talk: null, question });
+    assert.notEqual(ask?.id, question);
+    assert.equal(desk.done(ask?.id as string, outcome, null), true);
+    assert.equal((await pressed).outcome, outcome);
+  }
 });
 
 test("a press is handed to Jarvis while he's asking, with only its id and what to do, and his answer comes back once", { timeout: 5_000 }, async () => {

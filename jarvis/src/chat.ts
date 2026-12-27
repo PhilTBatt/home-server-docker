@@ -38,6 +38,7 @@ import { morningAnswers, reminderAnswers, tappedAnswerNote, withTapAnswers, type
 import { askOnPhone, carryOnIn, DeskRefused, phoneAnswer, phoneCutEnd, phoneCutNote, withPhoneCut, phoneGoneNote, phoneVoiceCutNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, withPhoneTag, withPointing, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceNote, type PhoneEvent, type PhoneParts } from "./phone.js";
 import { achievementSay, guestAchievementsNote, type AchievementEvent, type AchievementNews } from "./achievement-news.js";
 import { onGadgetButton, type GadgetButtons, type GadgetEvent } from "./gadget-buttons.js";
+import { orPressed, pressedNote, type ButtonYes } from "./button-yes.js";
 import { guestPrintNote, printSay, whyPrint, type PrintEvent, type PrintNews } from "./print-news.js";
 import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type RecapNews } from "./recap-news.js";
 import { tourPageId, whyTour, type TourEvent, type TourVoice } from "./tour-voice.js";
@@ -365,7 +366,8 @@ export type ChatDeps = {
   recordNewChat?: (lastRequestTokens: number | null) => Promise<void>;
   newChat?: () => Promise<NewChat>;
   confirm?: (prompt: string, signal: AbortSignal) => Promise<string | null>;
-  askYes?: (question: string, signal: AbortSignal) => Promise<string | null>;
+  askYes?: (question: string, signal: AbortSignal, button?: boolean) => Promise<string | null>;
+  buttonYes?: ButtonYes;
   spokenYes?: SpokenYes;
   answered?: (result: { text: string } | { error: string }) => void;
   recent?: (said: RecentSaid) => void;
@@ -1035,7 +1037,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   const voiceYes = deps.spokenYes !== undefined && heard !== undefined && deps.fromPhone !== true && deps.askYes === undefined ? deps.spokenYes : undefined;
   const byVoice = voiceYes !== undefined && heard?.voice !== undefined;
   const how: WallYes = deps.fromPhone === true ? { counts: "phone", from: "phone", ms: confirmMs } : { counts: byVoice ? "voice" : "typed", from: "room", ms: null };
-  const answerer =
+  const answerer: ChatDeps["askYes"] =
     deps.askYes ??
     (typedYes === undefined ? undefined : voiceYes === undefined ? (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal) : (question: string, signal: AbortSignal) => voiceOrTyped(deps, voiceYes, question, speech ?? undefined, earlier, typedYes, signal, byVoice ? (ms) => shown?.yesListening?.(ms) : undefined));
   const confirm = (tool: string, input: unknown): Promise<boolean> => {
@@ -1048,8 +1050,10 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       show(newLine());
       const question = deps.describe === undefined ? actionQuestion(tool, input) : await deps.describe(tool, input, asking.signal).catch(() => actionQuestion(tool, input));
       if (asking.signal.aborted) return false;
-      const answering = answerer(question, AbortSignal.any([asking.signal, hidden.signal]));
-      const typed = await (shown?.asking(answering, how) ?? answering).catch(() => null);
+      const button = deps.fromPhone === true ? undefined : deps.buttonYes?.open(shortName(tool), input);
+      const may = deps.buttonYes?.may(shortName(tool), input) === true;
+      const answering = orPressed(button, AbortSignal.any([asking.signal, hidden.signal]), (stopped) => answerer(question, stopped, may), () => show(`${newLine()}  (${pressedNote})\n`));
+      const typed = await (shown?.asking(answering, button === undefined ? how : { ...how, id: button.id, button: may }) ?? answering).catch(() => null);
       if (asking.signal.aborted) return false;
       const yes = typed !== null && typed.trim().toLowerCase() === "yes";
       show(`  (${yes ? confirmNotes.yes : typed === null ? confirmNotes.none : confirmNotes.no})\n`);
@@ -3714,9 +3718,9 @@ async function askFromPhone(deps: ChatDeps, state: ChatState, phone: NonNullable
     fromPhone: true,
     speak: undefined,
     wall: deps.wall?.quiet,
-    askYes: (question, asking) => {
+    askYes: (question, asking, button) => {
       deps.write(`  (${printable(phoneAskingNote(question))})\n`);
-      return askOnPhone(phone, id, question, asking);
+      return askOnPhone(phone, id, question, asking, button);
     },
     answered: (got) => (outcome.got = got),
   };

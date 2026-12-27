@@ -324,6 +324,7 @@ import { lampOf } from "./modules/gadgets/lamp.js";
 import { doorRefused, throughDoor } from "./modules/gadgets/reach.js";
 import { createTv, menuList } from "./modules/gadgets/tv-moves.js";
 import { setUpJarvisMoves } from "./modules/gadgets/jarvis-moves.js";
+import { createPadAsks } from "./modules/controls/asks.js";
 import { controllerScreen } from "./modules/gadgets/screen.js";
 import { binnedDesk, createPageReview, type PageReview } from "./modules/pagereview/review.js";
 import { pageReviewStore } from "./modules/pagereview/privacy.js";
@@ -1090,6 +1091,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }), trail);
   const dealPick = createFolderPick();
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(shownDesk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
+  const padAsks = createPadAsks({ asking: (at) => desk.asking?.(at) ?? null, tell: jarvisMoves.tell, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, now: options.wallNow });
+  options.gadgets?.asks?.(padAsks);
   const holds: Partial<Record<string, HoldOpen>> = {
     pages: () => folderPick?.hold(() => desk.view(Date.now()).opens) ?? null,
     departures: () => stationBoards?.hold() ?? null,
@@ -1243,6 +1246,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     gadgets: gadgetSet,
     desk,
     tvUp: tvSet.up,
+    asks: padAsks,
     menu: {
       pages: async (guest) => (options.config.wall.look === "new" ? lookListed(guest).groups : [{ name: "Home", tone: "next" as const, pages: [{ id: "home", title: "Home" }] }, ...pageFavourites.menu().folders.map((folder) => ({ name: folder.title, tone: "civic" as const, pages: folder.pages }))]),
       favourites: () => pageFavourites.menu().favourites,

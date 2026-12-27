@@ -229,7 +229,9 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     if (!fromJarvis(request.caller)) return reply.code(403).send(askedByJarvis);
     const question = readText(request.body, "question");
     if (question === null) return reply.code(400).send({ error: "question must be what Jarvis wants a yes or no to" });
-    return answered(reply, desk.ask(request.params.id, question, now()), "Jarvis can only ask while he's working on it");
+    const button = (request.body as Record<string, unknown>).button;
+    if (button !== undefined && typeof button !== "boolean") return reply.code(400).send({ error: "button must be true or false: whether a controller's button may say yes to it" });
+    return answered(reply, desk.ask(request.params.id, question, now(), button === true), "Jarvis can only ask while he's working on it");
   });
 
   app.get<IdParams>("/:id/answer", quiet, async (request, reply) => {
