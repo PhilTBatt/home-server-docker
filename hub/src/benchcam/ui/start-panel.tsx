@@ -1,6 +1,6 @@
 import type { Kept, Written } from "../api.js";
 import type { Choice } from "../camera.js";
-import { askingStepsWords, askStepsWords, byHandWords, cameraOffWords, emptyWords, noClaudeWords, pieceReadyWords, practiceReadyWords, readyWords, sendsStepsWords } from "../page-words.js";
+import { askingStepsWords, askStepsWords, byHandWords, cameraOffWords, claudeSees, emptyWords, noClaudeWords, partsFirstWords, pieceReadyWords, practiceReadyWords, readyWords, sendsStepsWords } from "../page-words.js";
 import { pieceTip, propSteps, propTip, screenTip } from "../prop.js";
 import type { Session } from "../session.js";
 
@@ -10,11 +10,14 @@ export type StartPanelProps = StartActions & { session: Session; builds: Kept[];
 export const hubDoor = "/#home";
 export const modelsDoor = "/#workshop/models";
 
-function PickBuild({ builds, written }: { builds: Kept[]; written: Written[] }) {
+function PickBuild({ builds, written, onAgain }: { builds: Kept[]; written: Written[]; onAgain: () => void }) {
+  const same = (event: Event) => {
+    if ((event.currentTarget as HTMLAnchorElement).getAttribute("href") === location.hash) onAgain();
+  };
   return (
     <div class="bc-list">
       {builds.slice(0, 3).map((build) => (
-        <a key={build.id} class="bc-door" href={`#resume=${build.id}`}>
+        <a key={build.id} class="bc-door" href={`#resume=${build.id}`} onClick={same}>
           <strong>Carry on: {build.title}</strong>
           <span>
             You were at step {build.step} of {build.of}
@@ -34,7 +37,7 @@ function PickBuild({ builds, written }: { builds: Kept[]; written: Written[] }) 
           <summary>The build guides</summary>
           <div class="bc-list">
             {written.map((guide) => (
-              <a key={guide.id} class="bc-door" href={`#guide=${guide.id}`}>
+              <a key={guide.id} class="bc-door" href={`#guide=${guide.id}`} onClick={same}>
                 <strong>{guide.title}</strong>
                 <span>{guide.steps} steps</span>
               </a>
@@ -104,7 +107,7 @@ export function StartPanel({ session, builds, written, choices, camera, stepless
       <section class="bc-card" aria-label="Pick something to build">
         <h2 class="bc-big">Pick something to build</h2>
         <p class="bc-plain" role={over === "" ? undefined : "status"}>{over !== "" ? over : words === "" ? emptyWords : words}</p>
-        <PickBuild builds={builds} written={written} />
+        <PickBuild builds={builds} written={written} onAgain={onAgain} />
       </section>
     );
   }
@@ -121,7 +124,7 @@ export function StartPanel({ session, builds, written, choices, camera, stepless
           Log in on the hub
         </a>
       ) : plan === null ? (
-        <PickBuild builds={builds} written={written} />
+        <PickBuild builds={builds} written={written} onAgain={onAgain} />
       ) : (
         <>
           {kept !== null && phase === "ready" ? (
@@ -137,6 +140,7 @@ export function StartPanel({ session, builds, written, choices, camera, stepless
           </button>
         </>
       )}
+      {plan !== null && plan.step === 1 && !login && !piece && !practice ? <p class="bc-plain">{partsFirstWords}</p> : null}
       {plan !== null && !login ? <p class="bc-plain">{piece ? pieceTip : practice ? screenTip : propTip}</p> : null}
       {plan !== null && !login && !piece && !practice ? <PropSteps /> : null}
       {choices.length > 1 ? (
@@ -151,7 +155,7 @@ export function StartPanel({ session, builds, written, choices, camera, stepless
           </select>
         </label>
       ) : null}
-      <p class="bc-small">The picture is worked on in this phone. Your hub is only sent it while a TV is showing it, holds the newest one and forgets it a few seconds later.</p>
+      <p class="bc-small">The picture is worked on in this phone. Your hub is only sent it while a TV is showing it, holds the newest one and forgets it a few seconds later.{claude ? ` ${claudeSees(piece)}` : ""}</p>
     </section>
   );
 }

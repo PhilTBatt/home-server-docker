@@ -31,24 +31,32 @@ test("a half-done build is kept in one private file, newest first, one per build
   assert.deepEqual((await readdir(join(file, ".."))).filter((name) => name !== "bench-builds.json"), [], "nothing half-written is left behind");
 });
 
-test("a damaged file is never written over: nothing is listed or kept, he's told once in the log, and only Forget starts it again", async () => {
+test("a damaged file is kept to one side as .bad and he starts again, told once in the log, and Forget clears both", async () => {
   const file = await fresh();
   await mkdir(join(file, ".."), { recursive: true });
-  await writeFile(file, '{"builds":[{"id":"oops"}]}');
+  const cut = JSON.stringify({ builds: [build()] }).slice(0, 300);
+  await writeFile(file, cut);
   const lines: string[] = [];
   const store = createBuildStore({ file, note: (_facts, line) => void lines.push(line) });
   assert.deepEqual(await store.list(), []);
-  assert.equal(await store.keep(build()), false);
-  await store.drop("circuit-0a1b2c3d");
-  assert.equal(await readFile(file, "utf8"), '{"builds":[{"id":"oops"}]}');
-  assert.equal(lines.length, 1);
-  assert.equal(await store.damaged(), true);
+  assert.equal(await readFile(`${file}.bad`, "utf8"), cut);
+  assert.deepEqual([await store.keep(build()), (await store.list()).length, await store.damaged(), lines.length], [true, 1, false, 1], "from then on his place is kept as it always was");
   const walk = createWalk();
   walk.start("door");
   const row = buildsStore(store, walk, file);
-  assert.equal((await row.count(new Date())).items, null);
+  assert.deepEqual([(await row.count(new Date())).items, (await row.count(new Date())).bytes], [1, cut.length + (await stat(file)).size]);
   assert.equal(await row.forget?.(new Date()), "forgot");
-  assert.deepEqual([await readFile(file, "utf8"), await store.damaged(), await store.keep(build()), walk.open()], ['{"builds":[]}\n', false, true, null]);
+  assert.deepEqual([await readdir(join(file, "..")), await readFile(file, "utf8"), walk.open()], [["bench-builds.json"], '{"builds":[]}\n', null]);
+});
+
+test("a file that can't be read at all is never written over: nothing is listed or kept and he's told once in the log", async () => {
+  const file = await fresh();
+  await mkdir(file, { recursive: true });
+  const lines: string[] = [];
+  const store = createBuildStore({ file, note: (_facts, line) => void lines.push(line) });
+  assert.deepEqual([await store.list(), await store.keep(build()), await store.damaged(), lines.length], [[], false, true, 1]);
+  await store.drop("circuit-0a1b2c3d");
+  assert.deepEqual([(await stat(file)).isDirectory(), (await buildsStore(store, createWalk(), file).count(new Date())).items], [true, null]);
 });
 
 test("the reader takes only what it wrote", () => {

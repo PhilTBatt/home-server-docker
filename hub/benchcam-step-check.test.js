@@ -83,6 +83,12 @@ test("a wire that only passes over the right holes, the wrong colour, or a secon
   assert.equal(verdict([wire("d5", "h11", "white")], step("d5", "h11", "white")).kind, "unsure");
 });
 
+test("two wires the same colour that cross, or meet partway, are never a tick, though the right two holes are filled", () => {
+  for (const [colour, to, from, end] of [["red", "h20", "c12", "i12"], ["blue", "h20", "e12", "f12"], ["black", "h20", "d12", "g14"], ["red", "d20", "d12", "b12"]]) {
+    assert.deepEqual(verdict([wire("d5", to, colour), wire(from, end, colour, 0)], step("d5", to, colour)), { kind: "unsure", why: "crossing" }, `${colour}, d5 to ${to} with ${from} to ${end}`);
+  }
+});
+
 test("nothing new is nothing, whatever the light's done", () => {
   assert.deepEqual(verdict([], step("d5", "h11", "red")), { kind: "nothing" });
   assert.deepEqual(verdict([], step("d5", "h11", "black"), { light: 0.55, slope: 0.5 }), { kind: "nothing" });
@@ -220,6 +226,38 @@ test("only a resistor, a button and the Pico can ever tick: every other part in 
       for (const how of [{ strokes: dots, slabs: [] }, { strokes: dots, slabs }]) assert.notEqual(verdict(how.strokes, { kind: "part", need: { kind, name: "", look: "", value: null }, mark: { holes: at, wire: null, part: "one" } }, { circuit: built, slabs: how.slabs }).kind, "ticked", `${kind}, ${colour}`);
     }
   }
+});
+
+const whole = {
+  ...circuit,
+  parts: [
+    { id: "btn1", kind: "button", at: ["e14", "e16", "f14", "f16"] },
+    { id: "pico1", kind: "pico", at: [..."ch"].flatMap((row) => Array.from({ length: 20 }, (_, index) => `${row}${row === "c" ? index + 1 : 20 - index}`)) },
+  ],
+};
+/** @param {string} id @param {any[]} slabs @param {any[]} [strokes] */
+const seated = (id, slabs, strokes = []) => {
+  const part = /** @type {any} */ (whole.parts.find((one) => one.id === id));
+  return verdict(strokes, { kind: "part", need: { kind: part.kind, name: "", look: "", value: null }, mark: { holes: part.at, wire: null, part: id } }, { circuit: whole, slabs });
+};
+
+test("a Pico ticks with its USB end the right way, says so when it's turned round, and is never a tick with that end not seen", () => {
+  const green = { x0: -0.54, y0: 4.37, x1: 19.54, y1: 12.63, colour: paints.green };
+  const chip = { x0: 8.1, y0: 7.1, x1: 10.9, y1: 9.9, colour: paints.black };
+  /** @param {number} x0 */
+  const plug = (x0) => ({ x0, y0: 7.1, x1: x0 + 2.2, y1: 9.9, colour: /** @type {Rgb} */ ([190, 192, 196]) });
+  assert.deepEqual(seated("pico1", [plug(-1.05), chip, green]), { kind: "ticked" });
+  assert.deepEqual(seated("pico1", [plug(17.85), chip, green]), { kind: "wrong", what: "way-round", hole: null, want: null, colour: null });
+  assert.equal(seated("pico1", [chip, green]).kind, "unsure");
+});
+
+test("a button ticks with its dark cap seen, and a block with no cap over the same four holes never does", () => {
+  const legs = ["14", "16"].map((column) => ({ line: [spotIn({ columns: 30 }, `e${column}`), spotIn({ columns: 30 }, `f${column}`)], thick: 0.13, colour: paints.silver }));
+  const cap = { line: [{ x: 14, y: 8.5 }, { x: 14.001, y: 8.5 }], thick: 0.69, colour: paints.black };
+  const [plate, rim] = [{ x0: 12.95, y0: 7.45, x1: 15.05, y1: 9.55, colour: paints.silver }, { x0: 12.82, y0: 7.32, x1: 15.18, y1: 9.68, colour: paints.black }];
+  assert.deepEqual(seated("btn1", [plate, rim], [...legs, cap]), { kind: "ticked" });
+  for (const colour of ["black", "blue", "beige", "silver", "red"]) assert.equal(seated("btn1", [{ x0: 12.7, y0: 6.7, x1: 15.3, y1: 10.3, colour: paints[colour] }]).kind, "unsure", `a plain ${colour} block`);
+  assert.equal(seated("btn1", [rim], [...legs, cap]).kind, "unsure", "a button that's black all over is left to him");
 });
 
 test("the bands of a resistor are worked out for both the four and the five ring kinds", () => {

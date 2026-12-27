@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { saveAtomically } from "../auth/sessions.js";
 import type { Circuit } from "../circuits/model.js";
 import { readLookAnswer, type LookedWith } from "./read.js";
 import type { LookAnswer, LookFailure, LookFlat, LookPiece, LookPost, LookSince, StepNow } from "./types.js";
@@ -6,6 +8,7 @@ import type { LookAnswer, LookFailure, LookFlat, LookPiece, LookPost, LookSince,
 export const lookHeldMs = 90_000;
 export const lookWorkMs = 90_000;
 export const mostLooksADay = 60;
+export const looksFile = "/data/bench-looks.json";
 
 export type LookCount = { spend(at: number): boolean; today(at: number): number; most: number };
 export type LookAsked = { ask: LookPost["ask"]; request: string | null; itself: boolean; guide: string | null; place: string | null; step: StepNow | null; flat: LookFlat | null; since: LookSince | null; piece: LookPiece | null };
@@ -29,8 +32,24 @@ function dayOf(at: number): string {
   return new Date(at).toISOString().slice(0, 10);
 }
 
-export function createLookCount(most = mostLooksADay): LookCount {
-  let day = { date: "", count: 0 };
+type Day = { date: string; count: number };
+
+export function readLooksDay(text: string): Day {
+  const [, date, count] = /^\{"date":"(\d{4}-\d{2}-\d{2})","count":(\d{1,4})\}\n?$/.exec(text) ?? [];
+  return date === undefined ? { date: "", count: 0 } : { date, count: Number(count) };
+}
+
+function keptDay(file: string): Day {
+  try {
+    return readLooksDay(readFileSync(file, "utf8"));
+  } catch {
+    return { date: "", count: 0 };
+  }
+}
+
+export function createLookCount(most = mostLooksADay, file?: string): LookCount {
+  let day: Day = file === undefined ? { date: "", count: 0 } : keptDay(file);
+  let saving: Promise<unknown> = Promise.resolve();
   return {
     most,
     today: (at) => (day.date === dayOf(at) ? day.count : 0),
@@ -38,6 +57,8 @@ export function createLookCount(most = mostLooksADay): LookCount {
       if (day.date !== dayOf(at)) day = { date: dayOf(at), count: 0 };
       if (day.count >= most) return false;
       day.count += 1;
+      const text = `${JSON.stringify(day)}\n`;
+      if (file !== undefined) saving = saving.then(() => saveAtomically(file, text)).catch(() => undefined);
       return true;
     },
   };

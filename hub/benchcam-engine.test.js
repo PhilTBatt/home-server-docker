@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
 
@@ -40,7 +41,8 @@ function rig(over = {}) {
     seen.asked.push([method, path, body]);
     if (path === "/api/benchcam/seen") seen.posts.push(body);
     if (path === "/api/benchcam/stop") seen.stopped += 1;
-    return answers[/** @type {keyof typeof answers} */ (`${method} ${path}`)] ?? null;
+    const answer = answers[/** @type {keyof typeof answers} */ (`${method} ${path}`)] ?? null;
+    return typeof answer === "function" ? answer(body) : answer;
   });
   const camera = { width: 1920, height: 1080, zoom: { least: 1, most: 8, step: 0.1, now: 2 }, torch: true, choices: [], using: "back", setZoom: async () => undefined, setTorch: async (/** @type {boolean} */ on) => on, close: () => (seen.closed += 1) };
   const bench = E.createBench({
@@ -167,9 +169,14 @@ test("with no camera to be had, over plain http, in an old browser, with guests 
     await bench.begin(null);
     assert.deepEqual([bench.view().session.phase, bench.view().session.plan, bench.view().eye], ["ready", { title: "One LED", step: 2, of: 9 }, eye]);
   }
-  const known = rig({ answers: { "GET /api/system/features": { status: 200, json: { talk: true, benchCamera: false } } } });
-  await known.bench.begin(null);
-  assert.deepEqual([known.bench.view().eye.kind, known.seen.asked.some((/** @type {any} */ one) => one[1].startsWith("/api/benchcam"))], ["off", false], "and nothing's asked of the bench at all");
+  for (const json of [{ talk: true }, { talk: true, benchCamera: false }]) {
+    const known = rig({ answers: { "GET /api/system/features": { status: 200, json } } });
+    await known.bench.begin(null);
+    assert.deepEqual([known.bench.view().eye.kind, known.seen.asked.some((/** @type {any} */ one) => one[1].startsWith("/api/benchcam"))], ["off", false], "and nothing's asked of the bench at all: the hub leaves what's off out of its features");
+  }
+  const silent = rig({ answers: { "GET /api/system/features": null } });
+  await silent.bench.begin(null);
+  assert.equal(silent.bench.view().eye.kind, "there", "with no word on what's on, the bench is asked");
 });
 
 test("pictures are dropped, never queued: the next one waits for the worker's answer, and a worker that hangs is given up on", async () => {
@@ -276,6 +283,121 @@ test("a printed model's look is the picture beside its drawing, and one with no 
   bare.answers["POST /api/guides/open"] = { status: 201, json: { open: { guide: "model-lamp", title: "Lamp", step: 1, of: 3, kind: "piece", board: null } } };
   await bare.bench.write();
   assert.deepEqual([wrote, bare.bench.view().stepless, bare.bench.view().session.phase, bare.bench.view().piece], [1, false, "ready", true]);
+  assert.equal(bare.bench.view().claude, true, "and with the switch on, the start page still knows to say what Claude is sent");
+});
+
+test("a hub that takes a request and never answers is given up on, in every request the bench camera and the circuit studio make", async () => {
+  const was = globalThis.fetch;
+  /** @type {any[]} */
+  const waits = [];
+  globalThis.fetch = /** @type {any} */ ((/** @type {string} */ path, /** @type {any} */ init) => new Promise((_done, fail) => (waits.push(path), init.signal.addEventListener("abort", () => fail(init.signal.reason)))));
+  try {
+    assert.deepEqual([await E.askHub("POST", "/api/benchcam/seen", {}, 20), waits], [null, ["/api/benchcam/seen"]]);
+  } finally {
+    globalThis.fetch = was;
+  }
+  for (const name of ["benchcam/api.ts", "benchcam/send-frame.ts", "benchcam/send-look.ts", "benchcam/send-photo.ts", "circuits/api.ts"]) {
+    const asks = readFileSync(new URL(`./src/${name}`, import.meta.url), "utf8").split("await fetch(").slice(1);
+    assert.ok(asks.length > 0, name);
+    for (const ask of asks) assert.match(ask.split("\n")[0], /signal: AbortSignal\.timeout\(/, name);
+  }
+  assert.ok(E.askMs < 15_000, "sooner than the hub gives the phone up");
+});
+
+test("one stuck request doesn't outlive Stop: Start again gets its step", async () => {
+  const stuck = () => new Promise(() => undefined);
+  const { bench, seen, answers } = await started(rig());
+  answers["POST /api/benchcam/seen"] = stuck;
+  seen.timers.get(E.postEveryMs)();
+  await rest();
+  const before = seen.posts.length;
+  bench.press("done");
+  await rest();
+  assert.equal(seen.posts.length, before, "nothing more goes out while one's on its way");
+  bench.stop();
+  answers["POST /api/benchcam/seen"] = { status: 200, json: reply };
+  bench.start();
+  await rest();
+  seen.timers.get(E.postEveryMs)();
+  await rest();
+  assert.deepEqual([seen.posts.length > before, bench.view().session.step?.id], [true, "w1"]);
+});
+
+test("a hub that's restarted in the middle of a build has the same build opened again where he was, before the camera's told it's on", async () => {
+  const gone = { status: 404, json: { error: "The bench camera isn't on.", ended: "none" } };
+  const kept = [{ id: "circuit-0a1b2c3d", title: "Another", step: 3, of: 9 }, { id: "starter-one-led", title: "One LED", step: 2, of: 9 }];
+  const after = async (/** @type {Record<string, any>} */ more) => {
+    const { bench, seen, answers } = await started(rig());
+    seen.timers.get(E.postEveryMs)();
+    await rest();
+    Object.assign(answers, { "POST /api/benchcam/seen": gone, "GET /api/guides": { status: 200, json: { open: null, builds: kept } }, "POST /api/guides/open": { status: 201, json: {} } }, more);
+    const from = seen.asked.length;
+    seen.timers.get(E.postEveryMs)();
+    await rest();
+    return { bench, seen, answers, asked: seen.asked.slice(from).map((/** @type {any} */ one) => [one[0], one[1], one[2]?.resume ?? null]) };
+  };
+  const seenPost = ["POST", "/api/benchcam/seen", null];
+  const start = ["POST", "/api/benchcam/start", null];
+  const listing = ["GET", "/api/guides", null];
+  const one = await after({});
+  assert.deepEqual(one.asked, [seenPost, listing, ["POST", "/api/guides/open", "starter-one-led"], start]);
+  one.answers["POST /api/benchcam/seen"] = { status: 200, json: reply };
+  one.seen.timers.get(E.postEveryMs)();
+  await rest();
+  assert.deepEqual([one.bench.view().session.phase, one.bench.view().session.step.id, one.seen.closed], ["running", "w1", 0], "the camera never went off");
+  const other = { open: { guide: "circuit-0a1b2c3d", title: "Another", step: 1, of: 9, kind: "part", board: "half" }, builds: kept };
+  assert.deepEqual((await after({ "GET /api/guides": { status: 200, json: other } })).asked, [seenPost, listing, start], "a build he's opened since is never swapped for the old one");
+  assert.deepEqual((await after({ "GET /api/guides": { status: 200, json: { open: null, builds: [kept[0]] } } })).asked, [seenPost, listing, start], "and one that's finished isn't opened again");
+  const quiet = await after({ "POST /api/benchcam/seen": { status: 404, json: { error: "x", ended: "quiet" } } });
+  assert.deepEqual(quiet.asked, [seenPost, start], "a phone that only dropped off for a bit just joins again");
+});
+
+test("a slow way back to the hub starts one session, not one on top of another", async () => {
+  const { bench, seen, answers } = await started(rig());
+  /** @type {(value: any) => void} */
+  let come = () => undefined;
+  answers["POST /api/benchcam/seen"] = { status: 404, json: { error: "x", ended: "quiet" } };
+  answers["POST /api/benchcam/start"] = () => new Promise((done) => (come = done));
+  const starts = () => seen.asked.filter((/** @type {any} */ one) => one[1] === "/api/benchcam/start").length;
+  const had = starts();
+  for (let turn = 0; turn < 5; turn += 1) {
+    seen.timers.get(E.postEveryMs)();
+    await rest();
+  }
+  assert.equal(starts(), had + 1);
+  answers["POST /api/benchcam/seen"] = { status: 200, json: reply };
+  come({ status: 200, json: { session: "s2" } });
+  await rest();
+  seen.timers.get(E.postEveryMs)();
+  await rest();
+  assert.deepEqual([seen.posts.at(-1).session, bench.view().session.phase], ["s2", "running"]);
+});
+
+test("a build that's finished isn't still offered as half done, and one closed half way is offered, without the page being opened again", async () => {
+  const half = { id: "starter-one-led", title: "One LED", step: 5, of: 9 };
+  const rigged = rig();
+  rigged.answers["GET /api/guides"].json.builds = /** @type {any} */ ([half]);
+  const { bench, seen, answers } = await started(rigged);
+  assert.deepEqual(bench.view().builds, [half]);
+  answers["GET /api/guides"] = { status: 200, json: { open: /** @type {any} */ (null), builds: [] } };
+  answers["POST /api/benchcam/seen"] = { status: 200, json: { ...reply, step: { ...step, step: 9 } } };
+  seen.timers.get(E.postEveryMs)();
+  await rest();
+  answers["POST /api/benchcam/seen"] = { status: 200, json: { ...reply, step: null } };
+  bench.press("done");
+  await rest();
+  bench.photo(false);
+  await rest();
+  assert.deepEqual([bench.view().session.phase, bench.view().session.plan, bench.view().builds], ["stopped", null, []]);
+  const closed = await started(rig());
+  closed.answers["GET /api/guides"] = { status: 200, json: { open: /** @type {any} */ (null), builds: /** @type {any} */ ([half]) } };
+  closed.answers["POST /api/benchcam/seen"] = { status: 200, json: { ...reply, step: null } };
+  closed.seen.timers.get(E.postEveryMs)();
+  await rest();
+  assert.deepEqual([closed.bench.view().session.words, closed.bench.view().builds], [E.closedWords, [half]]);
+  closed.answers["GET /api/guides"] = /** @type {any} */ (null);
+  await closed.bench.begin(null);
+  assert.deepEqual(closed.bench.view().builds, [half], "a hub that's away takes nothing off the list");
 });
 
 test("the photo goes to this build's own new entry in the log and no other", async () => {

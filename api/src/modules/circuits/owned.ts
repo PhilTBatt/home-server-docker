@@ -227,6 +227,10 @@ export function counts(count: number): string {
   return `${count} ×`;
 }
 
+export function alsoNeeded(kinds: number): string {
+  return kinds === 0 ? "" : "You'll also want a multimeter, and a cheap one is fine: there's a check with it before any power goes in.";
+}
+
 export function needsSummary(rows: readonly Marked[] | null, kinds: number): string {
   if (rows === null) return `${kinds === 1 ? "One kind" : `${kinds} kinds`} of part.`;
   const have = rows.filter((row) => row.match.how === "sure").length;

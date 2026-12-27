@@ -8,12 +8,12 @@ import type { BenchAsk, BenchMode, Need, SeenPost, SeenReply, StepKind, StepMark
 
 export type Wanted = { circuit: string } | { starter: string } | { guide: string } | { model: string } | { resume: true | string };
 export type Eye = { kind: "there" | "off" | "guest" | "cannot"; words: string };
-export type Opening = { ok: true; plan: Plan | null; guide: string | null; board: Board | null; mode: BenchMode; builds: Kept[]; written: Written[]; talk: boolean; eye: Eye } | { ok: false; words: string; login: boolean; why: string | null; claude?: boolean };
+export type Opening = { ok: true; plan: Plan | null; guide: string | null; board: Board | null; mode: BenchMode; builds: Kept[]; written: Written[]; talk: boolean; claude: boolean; eye: Eye } | { ok: false; words: string; login: boolean; why: string | null; claude?: boolean };
 export type Kept = { id: string; title: string; step: number; of: number };
 export type Written = { id: string; title: string; steps: number };
 export type Started = { ok: true; session: string } | { ok: false; status: number; words: string; taken: boolean };
 export type Posted = { ok: true; reply: SeenReply } | { ok: false; status: number; words: string; taken: boolean; ended: string | null };
-export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
+export type Ask = (method: string, path: string, body?: unknown, ms?: number) => Promise<{ status: number; json: unknown } | null>;
 
 const stepKinds: readonly StepKind[] = ["part", "wire", "check", "look", "power", "words", "piece"];
 const asks: readonly BenchAsk[] = ["point", "step", "board", "part", "where", "why", "see", "piece"];
@@ -149,9 +149,13 @@ function readWritten(value: unknown): Written[] {
   }).slice(0, 20);
 }
 
-export const askHub: Ask = async (method, path, body) => {
+export const askMs = 8_000;
+export const openMs = 45_000;
+export const guestLookMs = 10_000;
+
+export const askHub: Ask = async (method, path, body, ms = askMs) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(ms), headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {
@@ -206,21 +210,34 @@ export function createBenchHub(ask: Ask = askHub) {
         const { status, words } = errorOf(listing);
         return { ok: false, words, login: status === 401, why: null };
       }
-      const talk = features !== null && good(features.status) && isObject(features.json) && features.json.talk === true;
-      const eye = isObject(features?.json) && features.json.benchCamera === false ? eyeOff : eyeOf(await ask("GET", "/api/benchcam"));
+      const switches = features !== null && good(features.status) && isObject(features.json) ? features.json : {};
+      const talk = switches.talk === true;
+      const claude = switches.circuitsPhotoCheck === true;
+      const known = features !== null && good(features.status) && isObject(features.json);
+      const eye = known && switches.benchCamera !== true ? eyeOff : eyeOf(await ask("GET", "/api/benchcam"));
       const builds = readKept(listing.json.builds);
       const written = readWritten(listing.json.guides);
       const seen = planOf(listing.json.open);
       const further = wanted !== null && "resume" in wanted && builds.some((one) => one.id === seen?.guide && one.step > seen.plan.step);
-      if (wanted === null || (!further && isSame(wanted, seen?.guide ?? null))) return { ok: true, plan: seen?.plan ?? null, guide: seen?.guide ?? null, board: seen?.board ?? null, mode: seen?.mode ?? "board", builds, written, talk, eye };
-      const opened = await ask("POST", "/api/guides/open", wanted);
+      if (wanted === null || (!further && isSame(wanted, seen?.guide ?? null))) return { ok: true, plan: seen?.plan ?? null, guide: seen?.guide ?? null, board: seen?.board ?? null, mode: seen?.mode ?? "board", builds, written, talk, claude, eye };
+      const opened = await ask("POST", "/api/guides/open", wanted, openMs);
       if (opened === null || !good(opened.status) || !isObject(opened.json)) {
         const { status, words } = errorOf(opened);
-        const claude = features !== null && good(features.status) && isObject(features.json) && features.json.circuitsPhotoCheck === true;
         return { ok: false, words, login: status === 401, why: isObject(opened?.json) ? text(opened.json.why, 30) : null, claude };
       }
       const now = planOf(opened.json.open);
-      return now === null ? { ok: false, words: oddWords, login: false, why: null } : { ok: true, plan: now.plan, guide: now.guide, board: now.board, mode: now.mode, builds, written, talk, eye };
+      return now === null ? { ok: false, words: oddWords, login: false, why: null } : { ok: true, plan: now.plan, guide: now.guide, board: now.board, mode: now.mode, builds, written, talk, claude, eye };
+    },
+    async builds(): Promise<Kept[] | null> {
+      const listing = await ask("GET", "/api/guides");
+      return listing !== null && good(listing.status) && isObject(listing.json) ? readKept(listing.json.builds) : null;
+    },
+    async again(guide: string | null, plan: Plan | null): Promise<void> {
+      const listing = plan === null ? null : await ask("GET", "/api/guides");
+      if (plan === null || listing === null || !good(listing.status) || !isObject(listing.json) || planOf(listing.json.open) !== null) return;
+      const same = readKept(listing.json.builds).filter((one) => one.title === plan.title);
+      const kept = same.find((one) => one.id === guide) ?? same.find((one) => one.of === plan.of);
+      if (kept !== undefined) await ask("POST", "/api/guides/open", { resume: kept.id }, openMs);
     },
     async start(mode: BenchMode, take: boolean): Promise<Started> {
       const reply = await ask("POST", "/api/benchcam/start", take ? { mode, take: true } : { mode });

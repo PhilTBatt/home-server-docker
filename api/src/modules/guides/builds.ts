@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { readCircuit, type Circuit } from "../circuits/model.js";
@@ -83,23 +83,30 @@ export function createBuildStore(options: { file?: string; note?: BuildsNote; sa
     queue = next.catch(() => undefined);
     return next;
   };
+  const unread = (event: string): Build[] => {
+    if (!bad) options.note?.({ event }, "the half-done builds' file couldn't be read, so none can be carried on and nothing is saved over it");
+    bad = true;
+    return [];
+  };
   const loaded = async (): Promise<Build[]> => {
     if (held !== null) return held;
     let text: string | null = null;
-    let unreadable = false;
     try {
       text = await readFile(file, "utf8");
     } catch (error) {
-      unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return unread("unreadable");
     }
     const read = text === null ? [] : readBuildsFile(text);
-    if (unreadable || read === null) {
-      if (!bad) options.note?.({ event: unreadable ? "unreadable" : "bad file" }, "the half-done builds' file couldn't be read, so none can be carried on and nothing is saved over it");
-      bad = true;
-      return [];
+    if (read === null) {
+      try {
+        await rename(file, `${file}.bad`);
+      } catch {
+        return unread("bad file");
+      }
+      options.note?.({ event: "bad file" }, "the half-done builds' file wasn't the right shape, so it's kept as .bad and they start again");
     }
     bad = false;
-    held = read;
+    held = read ?? [];
     return held;
   };
   const put = async (builds: Build[]): Promise<boolean> => {
@@ -125,6 +132,7 @@ export function createBuildStore(options: { file?: string; note?: BuildsNote; sa
     forget: () =>
       inTurn(async () => {
         await save(file, `${JSON.stringify({ builds: [] })}\n`);
+        await rm(`${file}.bad`, { force: true });
         held = [];
         bad = false;
         options.note?.({ event: "forgotten" }, "every half-done build was forgotten");
@@ -146,7 +154,7 @@ export function buildsStore(store: BuildStore, walk: Pick<Walk, "drop">, file = 
     place: "disk",
     async count() {
       const builds = await store.list().catch(() => null);
-      return { items: builds === null || (await store.damaged()) ? null : builds.length, unit: "builds", bytes: await bytesOn([file]), oldest: builds?.[builds.length - 1]?.at ?? null };
+      return { items: builds === null || (await store.damaged()) ? null : builds.length, unit: "builds", bytes: await bytesOn([file, `${file}.bad`]), oldest: builds?.[builds.length - 1]?.at ?? null };
     },
     async forget() {
       walk.drop();

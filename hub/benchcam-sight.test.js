@@ -84,6 +84,16 @@ test("taps a whole column out still give the right columns, and any four corner-
   assert.ok(other !== null && furthest(other, plain, view) < 0.08);
 });
 
+test("taps that go round the board the wrong way, as in a mirror, are never taken, and the same ones on an upside down board are", () => {
+  const near = taps(plain, view, 0.3, 0.2);
+  /** @param {string[]} at */
+  const tapped = (at) => sight.findBoard(grey, width, height, Object.fromEntries(corners.map((hole, index) => [hole, near[/** @type {string} */ (at[index])]])), "half");
+  assert.equal(tapped(["a30", "a1", "j1", "j30"]), null, "left for right");
+  assert.equal(tapped(["j1", "j30", "a30", "a1"]), null, "top for bottom");
+  assert.ok(tapped(corners) !== null);
+  assert.ok(tapped(["j30", "j1", "a1", "a30"]) !== null, "turned half round");
+});
+
 test("a Pico over one end leaves the other to count from, and with both ends hidden he won't guess", () => {
   const covered = { ...plain, slabs: [pico] };
   const found = sight.findBoard(picture(covered, view), width, height, taps(covered, view, 0.6, 0.4), "half");

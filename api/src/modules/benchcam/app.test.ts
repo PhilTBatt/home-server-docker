@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -15,7 +15,7 @@ import { createModes } from "../modes/modes.js";
 import type { Notification } from "../notify/notifier.js";
 import { madeJpeg } from "../notebook/stand-in.js";
 import { hubSettings } from "../settings/registry.js";
-import { benchAskers, benchCircuitReaders, benchForJarvis, benchFrameRead, benchFromPhone, benchGuest, benchLocked, benchLooker, benchPictures, benchTaken, lookHeader, mostFrameBytes, mostLookBytes, notYourBench } from "./routes.js";
+import { benchOff, benchAskers, benchCircuitReaders, benchForJarvis, benchFrameRead, benchFromPhone, benchGuest, benchLocked, benchLooker, benchPictures, benchTaken, lookHeader, mostFrameBytes, mostLookBytes, notYourBench, sessionHeader } from "./routes.js";
 import { flatSize, lookScale } from "./flat.js";
 import { benchNote } from "./setup.js";
 import { nothingWrong } from "./test-rig.js";
@@ -32,7 +32,7 @@ const secret = Buffer.from("EXAMPLE-PICTURE-OF-A-DESK-0123456789", "latin1");
 const squared = flatSize("half", lookScale.half);
 const picture = madeJpeg({ width: squared.width, height: squared.height, scan: secret, comment: true });
 
-type Made = { settings?: Record<string, string>; guest?: boolean; locked?: boolean; stream?: Writable };
+type Made = { settings?: Record<string, string>; guest?: boolean; locked?: boolean; stream?: Writable; looked?: string };
 const apps: { close(): Promise<unknown> }[] = [];
 after(async () => {
   for (const app of apps) await app.close();
@@ -42,11 +42,13 @@ async function made(options: Made = {}) {
   const settings: Record<string, string> = { ...fewest, ...sessionsOn, MODES: "on", LOCKDOWN: "on", BENCH_CAMERA: "on", ...options.settings };
   const config = readConfig(settings);
   const folder = await mkdtemp(join(tmpdir(), "bench-app-"));
+  const benchLooksFile = join(folder, "bench-looks.json");
+  if (options.looked !== undefined) await writeFile(benchLooksFile, options.looked);
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const lockdown = createLockdown({ file: lockdownPath(folder) });
   await lockdown.load();
-  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, modes, lockdown, circuitsFile: join(folder, "circuits.json"), benchBuildsFile: join(folder, "builds.json"), workshopLogDir: folder, loginSessions: config.login.sessions === true ? testSessions() : undefined });
+  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, modes, lockdown, circuitsFile: join(folder, "circuits.json"), benchBuildsFile: join(folder, "builds.json"), benchLooksFile, workshopLogDir: folder, loginSessions: config.login.sessions === true ? testSessions() : undefined });
   apps.push(app);
   const cookies = config.login.sessions === true ? testPhone : { hub_token: fewest.API_TOKEN };
   const phone = { headers: own, cookies };
@@ -269,7 +271,7 @@ test("a look goes to Jarvis once with only what it needs, his answer is checked,
   for (const payload of [{}, { failed: "his own words" }, { answer: nothingWrong, failed: "too-slow" }, { say: "hello" }]) assert.equal((await answer(payload)).statusCode, 400);
   const done = await answer({ answer: { ...nothingWrong, verdict: "wrong", findings: [{ kind: "wrong-way-round", part: "pico1", sure: "high" }] } });
   assert.deepEqual([done.statusCode, done.json()], [200, { done: true, kept: true }]);
-  assert.deepEqual((await waiting).json(), { say: "The Pico looks the wrong way round. Its first leg goes in c1.", did: "looked", kind: "wrong" });
+  assert.deepEqual((await waiting).json(), { say: "The Pico looks the wrong way round. Pin 1 goes in c1.", did: "looked", kind: "wrong" });
   assert.equal((await answer({ failed: "too-slow" })).statusCode, 404, "answered once");
   assert.deepEqual((await seen()).json().looks, { on: true, usedToday: 1, most: 60, thisBuild: 1 });
   assert.equal((await look({}, madeJpeg({ scan: Buffer.alloc(mostLookBytes, 1) }))).statusCode, 413);
@@ -358,10 +360,30 @@ test("another phone is told the bench is in use and can take it over, and only t
   assert.equal((await frame(first)).statusCode, 204);
   assert.equal((await start(first)).statusCode, 200, "the same phone just starts again");
   assert.deepEqual((await seen(first, session)).json(), { error: words.endings.taken, ended: "taken" });
+  for (const late of [await app.inject({ method: "POST", url: "/benchcam/stop", headers: own, cookies: first, payload: { session } }), await app.inject({ method: "PUT", url: "/benchcam/frame", headers: { ...own, "content-type": "image/jpeg", "benchcam-session": session }, cookies: first, payload: picture })]) assert.deepEqual([late.statusCode, late.json()], [404, benchOff], "the window it was taken from can't stop the new one or put its picture there");
+  assert.equal((await frame(first)).statusCode, 204, "and the new one is still on");
   assert.equal((await start(second, { take: true })).statusCode, 200);
   assert.equal((await frame(first)).statusCode, 409);
   assert.equal((await frame(second)).statusCode, 204);
   for (const payload of [{}, { mode: "film" }, { mode: "board", record: true }]) assert.equal((await app.inject({ method: "POST", url: "/benchcam/start", headers: own, cookies: first, payload })).statusCode, 400);
+});
+
+test("a camera session that's over, on the same phone, can't stop the one that took its place or put a picture in it, however late its goodbye comes", async () => {
+  const { app, phone, cookies, start, seen, build } = await made();
+  await build();
+  const stop = (payload: object) => app.inject({ method: "POST", url: "/benchcam/stop", ...phone, payload });
+  const frameFrom = (session: string) => app.inject({ method: "PUT", url: "/benchcam/frame", headers: { ...own, "content-type": "image/jpeg", [sessionHeader]: session }, cookies, payload: picture });
+  const first = (await start()).json().session;
+  await seen();
+  const second = (await start()).json().session;
+  assert.notEqual(first, second);
+  for (const session of [first, "", 1, { toString: 1 }]) assert.equal((await stop({ session })).statusCode, 404);
+  assert.equal((await frameFrom(first)).statusCode, 404);
+  assert.equal((await app.inject({ url: "/benchcam/frame", headers: wall })).statusCode, 404, "nothing of the old one's is on the TV");
+  assert.equal((await seen()).statusCode, 200, "the new one is still going");
+  assert.equal((await frameFrom(second)).statusCode, 204);
+  assert.equal((await stop({ session: second })).statusCode, 204);
+  assert.equal((await seen()).json().ended, "stopped");
 });
 
 test("with no login per device the bench still works, and the hub's token kept in a cookie is what counts as the phone", async () => {
@@ -383,6 +405,24 @@ test("before Jarvis has a token of his own the hub's stands in for his words, bu
   assert.equal((await app.inject({ method: "POST", url: "/benchcam/wait", headers: hub, payload: { on: true } })).statusCode, 200);
   assert.deepEqual((await app.inject({ url: "/benchcam/look/next", headers: hub })).json(), benchLooker);
   assert.deepEqual((await app.inject({ url: "/benchcam/frame", headers: hub })).json(), benchPictures);
+});
+
+test("starting the camera puts the build back on the TV when the TV has moved on, opens it no second time, and shows nothing with no build open", async () => {
+  const { app, phone, start, build } = await made();
+  const up = async () => {
+    const { page, opens } = (await app.inject({ url: "/wall/jarvis", headers: wall })).json();
+    return [page?.id ?? null, opens];
+  };
+  await start();
+  assert.deepEqual(await up(), [null, 0]);
+  await build();
+  assert.deepEqual(await up(), ["bench", 1]);
+  await start();
+  assert.deepEqual(await up(), ["bench", 1], "it's up already, so it doesn't open again");
+  await app.inject({ method: "POST", url: "/wall/page/back", ...phone, payload: { by: "wand" } });
+  assert.deepEqual(await up(), [null, 1]);
+  assert.equal((await start()).statusCode, 200);
+  assert.deepEqual(await up(), ["bench", 2]);
 });
 
 test("Jarvis can ask the phone to open the bench, which starts nothing: one notification, and a flag the open hub page reads", async () => {
@@ -438,4 +478,10 @@ test("nothing of a picture, or of what he asked, reaches the log", async () => {
   assert.match(log, /"ended":"bad answer"/);
   assert.doesNotMatch(log, /EXAMPLE|base64/);
   assert.ok(!log.includes(taken.photo.slice(0, 40)));
+});
+
+test("a hub that's restarted goes on from the looks it had already asked for today", async () => {
+  const { start, seen } = await made({ looked: `${JSON.stringify({ date: new Date().toISOString().slice(0, 10), count: 41 })}\n` });
+  await start();
+  assert.equal((await seen()).json().looks.usedToday, 41);
 });

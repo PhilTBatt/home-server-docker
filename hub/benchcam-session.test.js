@@ -211,6 +211,20 @@ test("unsure twice, two seconds apart, gets one closer look by itself, and only 
   }
 });
 
+test("once it's looked by itself at a step it never does again there, however often he can't tell, and the next step gets its own", () => {
+  const m = watching();
+  const tell = (/** @type {number} */ now, id = "w1") => m.send({ on: "verdict", now, id, verdict: unsure, words: "Can't tell." });
+  tell(10_000);
+  assert.deepEqual(tell(13_000), ["post", "look"]);
+  m.send({ on: "looked", now: 14_000, ok: false, words: "", cannot: null });
+  for (const now of [17_000, 20_000, 23_000]) assert.deepEqual(tell(now), ["post"], `at ${now}, after a look that failed`);
+  m.send({ on: "posted", now: 24_000, sent: S.emptyOutbox, reply: reply({ line: { n: 4, say: "I still can't tell." } }) });
+  for (const now of [27_000, 30_000, 33_000]) assert.deepEqual(tell(now), ["post"], `at ${now}, after an answer`);
+  m.send({ on: "posted", now: 34_000, sent: S.emptyOutbox, reply: reply({ step: step({ key: 2, id: "w2" }) }) });
+  assert.deepEqual(tell(37_000, "w2"), ["post"]);
+  assert.deepEqual(tell(40_000, "w2"), ["post", "look"]);
+});
+
 test("asked by voice with no board in view, the hub is told so at once, and Claude is never told an ask's own code was said", () => {
   const m = watching();
   m.send({ on: "posted", now: 2_000, sent: S.emptyOutbox, reply: reply({ ask: { id: "b64f0438f1feba10", ask: "step" }, looks: { on: true, usedToday: 0, most: 60, thisBuild: 0 } }) });
@@ -340,6 +354,9 @@ test("with the hub away it says so and keeps watching for a minute, then turns t
   const gone = { on: "refused", now: 2_000, status: 404, sent: S.emptyOutbox, words: "The bench camera isn't on.", taken: false, ended: "none" };
   for (let count = 0; count < S.mostRestarts; count += 1) assert.deepEqual(again.send(gone), ["restart"]);
   assert.deepEqual(again.send(gone), ["close"], "but not for ever");
+  const stuck = watching();
+  stuck.send(gone);
+  assert.deepEqual([stuck.state().awayAt, stuck.send({ on: "clock", now: 2_000 + S.awayMs })], [2_000, ["close"]], "a restart that never gets there is a hub that's away, so the camera goes off after a minute too");
 });
 
 test("the last step done asks once about a photo for the log, with the camera still on, and it goes off either way", () => {

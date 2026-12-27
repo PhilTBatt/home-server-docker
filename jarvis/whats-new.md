@@ -215,6 +215,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25 JARVIS_HUB_TOOLS: Printed something in several pieces? Open it in your models and tap Put it together, or say help me put the phone stand together. I'll take you through it a piece at a time, on the workbench on the wall.
 - 2026-12-25: No parts to hand? Open the practice board on your laptop, in the circuit studio's menu. I guide you, you press a key to fit each piece, right or wrong on purpose. With the bench camera on, point your phone at it and I'll try to catch it.
 - 2026-12-25: Once designing is switched on, you can print a stand that holds your phone over the desk, and a tray that shows me where your breadboard is with no taps. Both are under Start from a board case. Measure your phone in its case first.
+- 2026-12-25: If the hub restarts or the Wi-Fi drops while I'm watching you build, your phone comes back to the same step by itself. A button in the right holes gets a that's it from me now, too.
 
 ## Already told
 

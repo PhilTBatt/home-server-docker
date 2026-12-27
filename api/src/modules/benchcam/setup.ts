@@ -3,7 +3,7 @@ import type { Walk } from "../guides/walk.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { createCameraDesk, type CameraDesk } from "./desk.js";
-import { createLookCount, type LookCount } from "./looks.js";
+import { createLookCount, mostLooksADay, type LookCount } from "./looks.js";
 import { cameraRoutes, type BenchPieces } from "./routes.js";
 import type { LookAnswer, LookPiece } from "./types.js";
 import { createWalkLink } from "./walk-link.js";
@@ -25,6 +25,7 @@ export type CameraSetup = {
   on: boolean;
   walk: Walk;
   looksOn: boolean;
+  looksFile?: string;
   jarvisToken: boolean;
   origins: readonly string[];
   guest: () => boolean;
@@ -34,12 +35,13 @@ export type CameraSetup = {
   pieces?: BenchPieces & { says(answer: LookAnswer, piece: LookPiece): string };
   send?: (notification: Notification) => Promise<void>;
   changed?: () => void;
+  showWall?: () => void;
   now?: () => number;
 };
 export type Bench = { desk: CameraDesk; looks: LookCount };
 
 export function setUpBenchCamera(app: FastifyInstance, options: CameraSetup): Bench {
-  const looks = createLookCount();
+  const looks = createLookCount(mostLooksADay, options.looksFile);
   const now = options.now ?? (() => Date.now());
   const desk = createCameraDesk({ link: createWalkLink(options.walk), looksOn: options.looksOn, count: looks, pieceSays: options.pieces?.says, changed: options.changed, now });
   options.whenLocked?.(() => desk.end("locked", now()));
@@ -57,6 +59,7 @@ export function setUpBenchCamera(app: FastifyInstance, options: CameraSetup): Be
     pieces: options.pieces,
     buzz: send === undefined ? undefined : () => send(benchNote).then(() => true, () => false),
     ticked: options.changed,
+    showWall: options.showWall,
     now,
   });
   return { desk, looks };

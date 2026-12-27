@@ -6,7 +6,7 @@ import type { Walk, WalkView } from "../guides/walk.js";
 
 export type WallGoes = { places: GuidePieces["places"]; steps: PieceGoes[] };
 export type WallBuild = { kind: StepKind; need: Need | null; mark: StepMark | null; goes?: WallGoes } & BenchOnWall;
-export type BuildOnWall = { read(guest: boolean): WallBuild | null; look(): void; moves(): number };
+export type BuildOnWall = { read(guest: boolean, shows?: boolean): WallBuild | null; look(): void; moves(): number };
 
 export const wallNeedMost = 60;
 export const wallLookMost = 160;
@@ -26,10 +26,9 @@ const toldOf = ({ live, note, saw }: BenchOnWall): string => JSON.stringify([liv
 
 export function createBuildOnWall(parts: { walk: Pick<Walk, "open" | "place">; glance: (wanted: boolean) => BenchGlance | null; changed: () => void; now?: () => number }): BuildOnWall {
   const now = parts.now ?? (() => Date.now());
-  let wanted = false;
   let told = toldOf(noBench);
   let moves = 0;
-  const bench = benchOnWall(() => parts.glance(wanted));
+  const bench = benchOnWall(() => parts.glance(false));
   const goesNow = (): { goes?: WallGoes } => {
     const guide = parts.walk.place()?.guide ?? null;
     const steps = guide?.steps.flatMap((step) => step.goes ?? []) ?? [];
@@ -38,12 +37,11 @@ export function createBuildOnWall(parts: { walk: Pick<Walk, "open" | "place">; g
   const walking = (): WalkView | null => (parts.walk.place()?.source.what === "walk" ? parts.walk.open() : null);
 
   return {
-    read(guest) {
+    read(guest, shows = true) {
       const open = walking();
       if (open === null) return null;
-      wanted = true;
       const seen = guest ? noBench : bench(now(), open.key, open.board);
-      wanted = false;
+      if (shows && seen.live !== null) parts.glance(true);
       return { kind: open.kind, need: plainNeed(open.need), mark: open.mark, live: seen.live, note: seen.note, saw: seen.saw === null ? null : { ...seen.saw, say: plain(seen.saw.say, wallSawMost) }, ...goesNow() };
     },
     look() {

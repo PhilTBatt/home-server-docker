@@ -66,6 +66,7 @@ export function createBench(deps: BenchDeps) {
   let lookingSince: number | null = null;
   let posting = false;
   let postAgain = false;
+  let restarting = false;
   let circuit: { key: string; circuit: Circuit | null } | null = null;
   let frameMs = 0;
   let size = { width: 0, height: 0 };
@@ -85,6 +86,14 @@ export function createBench(deps: BenchDeps) {
     session = next.state;
     if (session !== was) changed();
     for (const effect of next.effects) enact(effect);
+    if (was.plan !== null && session.plan === null && session.phase === "stopped") void relist();
+  }
+
+  async function relist(): Promise<void> {
+    const kept = await deps.hub.builds();
+    if (kept === null || session.plan !== null) return;
+    builds = kept;
+    changed();
   }
 
   function sendStep(carried: boolean): void {
@@ -96,7 +105,7 @@ export function createBench(deps: BenchDeps) {
   function enact(effect: Effect): void {
     if (effect.do === "open") void open(effect.take);
     else if (effect.do === "close") close();
-    else if (effect.do === "restart") void restart();
+    else if (effect.do === "restart") void restart(effect.reopen);
     else if (effect.do === "post") void post();
     else if (effect.do === "sound") deps.sound();
     else if (effect.do === "step") sendStep(effect.carried);
@@ -144,6 +153,9 @@ export function createBench(deps: BenchDeps) {
 
   function close(): void {
     run += 1;
+    posting = false;
+    postAgain = false;
+    restarting = false;
     for (const stop of stops) stop();
     stops = [];
     camera?.close();
@@ -200,13 +212,17 @@ export function createBench(deps: BenchDeps) {
     else void held?.release();
   }
 
-  async function restart(): Promise<void> {
+  async function restart(reopen: boolean): Promise<void> {
+    restarting = true;
     const mine = run;
-    const started = await deps.hub.start(mode, false);
+    if (reopen) await deps.hub.again(guide, session.plan);
+    const started = run === mine ? await deps.hub.start(mode, false) : null;
     if (run !== mine) {
-      if (started.ok) void deps.hub.stop(started.session);
+      if (started?.ok === true) void deps.hub.stop(started.session);
       return;
     }
+    restarting = false;
+    if (started === null) return;
     if (!started.ok) {
       if (started.status === 0 || started.status >= 500) return;
       shutEye(started, true);
@@ -236,7 +252,7 @@ export function createBench(deps: BenchDeps) {
   }
 
   async function post(): Promise<void> {
-    if (id === null || session.phase !== "running") return;
+    if (id === null || session.phase !== "running" || restarting) return;
     if (posting) {
       postAgain = true;
       return;
@@ -245,10 +261,10 @@ export function createBench(deps: BenchDeps) {
     const mine = run;
     const sent = session.outbox;
     const answer = await deps.hub.seen(postOf(session, id));
+    if (run !== mine) return;
     posting = false;
     const again = postAgain;
     postAgain = false;
-    if (run !== mine) return;
     if (answer.ok) {
       const had = circuit?.key ?? null;
       dispatch({ on: "posted", now: deps.now(), sent, reply: answer.reply });
@@ -316,7 +332,7 @@ export function createBench(deps: BenchDeps) {
       const opening = await deps.hub.open(wanted);
       if (wantedNow !== wanted) return null;
       stepless = !opening.ok && opening.why === "no steps" && wanted !== null && "model" in wanted;
-      claude = !opening.ok && opening.claude === true;
+      claude = opening.claude === true;
       if (!opening.ok) {
         dispatch({ on: "shut", words: opening.words, login: opening.login });
         return null;

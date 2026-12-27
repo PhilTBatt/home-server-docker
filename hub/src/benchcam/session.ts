@@ -56,7 +56,7 @@ export type Session = {
 export type Effect =
   | { do: "open"; take: boolean }
   | { do: "close" }
-  | { do: "restart" }
+  | { do: "restart"; reopen: boolean }
   | { do: "post" }
   | { do: "sound" }
   | { do: "step"; step: StepNow | null; carried: boolean }
@@ -291,7 +291,7 @@ function refused(state: Session, event: Extract<SessionEvent, { on: "refused" }>
   }
   if (status === 401) return ended(state, words, { login: true });
   if (event.ended === "taken") return ended(state, takenWords, { taken: true });
-  if (status === 404 && restartable.includes(event.ended) && state.restarted < mostRestarts) return { state: { ...state, restarted: state.restarted + 1 }, effects: [{ do: "restart" }] };
+  if (status === 404 && restartable.includes(event.ended) && state.restarted < mostRestarts) return { state: { ...state, restarted: state.restarted + 1, awayAt: state.awayAt ?? now }, effects: [{ do: "restart", reopen: event.ended !== "quiet" }] };
   if (status === 400) return same({ ...state, outbox: { verdict: state.outbox.verdict === sent.verdict ? null : state.outbox.verdict, tapped: state.outbox.tapped[0] === sent.tapped[0] ? state.outbox.tapped.slice(1) : state.outbox.tapped, answer: state.outbox.answer === sent.answer ? null : state.outbox.answer } });
   return ended(state, taken ? takenWords : words, { taken });
 }

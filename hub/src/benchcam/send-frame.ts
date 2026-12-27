@@ -2,6 +2,7 @@ export type Picture = { data: Uint8ClampedArray; width: number; height: number }
 
 export const framePath = "/api/benchcam/frame";
 export const sessionHeader = "benchcam-session";
+export const frameSendMs = 8_000;
 export const mostFrameBytes = 400_000;
 export const frameQualities: readonly number[] = [0.72, 0.5, 0.3];
 
@@ -21,7 +22,7 @@ export async function sendFrame(picture: Picture, session: string): Promise<numb
   try {
     const jpeg = await jpegOf(picture, frameQualities, mostFrameBytes);
     if (jpeg === null) return 413;
-    const reply = await fetch(framePath, { method: "PUT", credentials: "same-origin", cache: "no-store", headers: { "content-type": "image/jpeg", [sessionHeader]: session }, body: jpeg });
+    const reply = await fetch(framePath, { method: "PUT", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(frameSendMs), headers: { "content-type": "image/jpeg", [sessionHeader]: session }, body: jpeg });
     return reply.status;
   } catch {
     return 0;

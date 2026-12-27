@@ -268,4 +268,7 @@ test("his step by hand has the words in full, only the buttons that do something
   assert.match(wordsIn(panel({ step: H.readWalk({ ...view, step: 1 }).step }, { kept })), /Carry on from step\s+5/);
   assert.doesNotMatch(wordsIn(panel({}, { kept })), /Carry on from/);
   assert.match(wordsIn(panel({ step: null })), /Getting your step/);
+  const first = { step: H.readWalk({ ...view, step: 1 }).step };
+  assert.match(wordsIn(panel(first)), /Get the parts out first, and a multimeter/);
+  for (const [over, props] of /** @type {[any, any][]} */ ([[{}, {}], [first, { kept }], [{ step: { ...first.step, board: null } }, {}]])) assert.doesNotMatch(wordsIn(panel(over, props)), /Get the parts out/);
 });

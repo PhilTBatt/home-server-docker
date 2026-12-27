@@ -154,9 +154,9 @@ test("what the look found is said worst first, with where it is and where it goe
 
 test("a look at a step he's gone past says which part it means, and is never said about the one he's on", () => {
   const told = (answer: Partial<LookAnswer>, step: StepNow, ask: Exclude<BenchAsk, "point"> = "step") => words.lookedWords({ ...nothingWrong, ...answer }, { ask, step, circuit: benchCircuit, past: true });
-  assert.deepEqual([told({}, wire).say, told({}, led).say], ["The green wire matches the drawing, as far as I can see.", "The red LED matches the drawing, as far as I can see."]);
-  assert.equal(told({ board: "partly" }, led).say, "What I can see of the red LED matches the drawing, but I can't see all of it.");
-  for (const unsure of [{ sure: "low" }, { verdict: "cant-tell" }, { board: "not-seen", verdict: "cant-tell" }, { findings: [{ kind: "cant-see", row: "12", sure: "high" }] }] as Partial<LookAnswer>[]) assert.equal(told(unsure, led).say, "I couldn't tell about the red LED, so check that one against the drawing.", JSON.stringify(unsure));
+  assert.deepEqual([told({}, wire).say, told({}, led).say], ["Back on step 5. The green wire matches the drawing, as far as I can see.", `Back on step ${led.step}. The red LED matches the drawing, as far as I can see.`], "or the same part again sounds like the one in his hand");
+  assert.equal(told({ board: "partly" }, led).say, `Back on step ${led.step}. What I can see of the red LED matches the drawing, but I can't see all of it.`);
+  for (const unsure of [{ sure: "low" }, { verdict: "cant-tell" }, { board: "not-seen", verdict: "cant-tell" }, { findings: [{ kind: "cant-see", row: "12", sure: "high" }] }] as Partial<LookAnswer>[]) assert.equal(told(unsure, led).say, `Back on step ${led.step}. I couldn't tell about the red LED, so check that one against the drawing.`, JSON.stringify(unsure));
   assert.equal(told({ verdict: "wrong", findings: [{ kind: "wrong-hole", wire: "w3", hole: "f23", sure: "high" }] }, wire).say, "Back on step 5. The green wire looks like it's in f23, and it wants f24. Check it.");
   assert.equal(told({}, wire, "board").say, `${words.matchesDrawing} ${words.meterFirst}`, "the whole board is still the whole board");
 });

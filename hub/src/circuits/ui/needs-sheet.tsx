@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Circuit } from "../model.js";
-import { counts, marked, missingList, needsOf, needsSummary, type DrawerPart } from "../owned.js";
+import { alsoNeeded, counts, marked, missingList, needsOf, needsSummary, type DrawerPart } from "../owned.js";
 import { Sheet } from "./sheet.js";
 
 type Copied = { at: "idle" } | { at: "done"; words: string } | { at: "by-hand"; text: string };
@@ -80,6 +80,7 @@ export function NeedsSheet({ circuit, drawer, name, onClose }: { circuit: Circui
           </li>
         ))}
       </ul>
+      <p class="cs-muted">{alsoNeeded(needs.length)}</p>
     </Sheet>
   );
 }

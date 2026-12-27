@@ -5,6 +5,11 @@ export const pieceReadyWords = "Prop your phone so the pieces on your desk are i
 export const askStepsWords = "Ask Claude for the steps";
 export const askingStepsWords = "Claude's writing the steps...";
 export const sendsStepsWords = "This sends Claude drawings of the pieces, with their names and sizes. It takes a minute or so.";
+export const partsFirstWords = "Get the parts out first, and a multimeter for the check before the power. The list is under What you'd need, in the circuit studio's menu.";
+export function claudeSees(piece: boolean): string {
+  const what = piece ? "It's everything the camera sees." : "It's the board and a little round it, or everything the camera sees when you ask what a part is or where it goes.";
+  return `Closer looks are on, so Claude is sent a picture when you ask for one, and by itself when I can't be sure, at most once each time you get to a step. ${what}`;
+}
 export const noClaudeWords = "Claude writing the steps is switched off on the server, with the photo check. You can write them yourself in Your models.";
 export const practiceReadyWords = "Start the practice on the laptop first. Then prop this phone so the board on its screen fills the picture, and press Start.";
 export const showDrawingWords = "Show the drawing of the whole board";
@@ -20,6 +25,7 @@ export const byHandWords = "Just the steps, no camera";
 export const cameraBackWords = "Use the camera";
 export const handFinishedWords = "That's it built, and it's in your workshop log. You can add a photo from Log on the Workshop page.";
 export const handClosedWords = "This build is closed.";
+export const guestPutAwayWords = "Guest mode's on, so your own builds are hidden until it's over. The build guides below still work.";
 export const noDrawingWords = "This step has no drawing.";
 export const cameraOnWords = "The camera's on";
 export const cameraOffWords = "The camera's off";
@@ -55,6 +61,10 @@ export const slowWords = "This phone is working hard. Close other tabs if the ri
 
 export function stepWords(step: Pick<StepNow, "step" | "of"> | null): string {
   return step === null ? "" : `Step ${step.step} of ${step.of}`;
+}
+
+export function overWords(over: string, guest: boolean): string {
+  return guest && over !== handFinishedWords ? guestPutAwayWords : over;
 }
 
 export function cornerWords(hole: string): string {

@@ -1,6 +1,7 @@
 import { isObject } from "./api.js";
 
 export const logPath = "/api/workshop-log";
+export const photoSendMs = 30_000;
 export const photoSide = 1_600;
 export const photoQuality = 0.85;
 export const freshMs = 10 * 60_000;
@@ -26,11 +27,11 @@ async function stillOf(picture: ImageBitmap): Promise<Blob | null> {
 
 export async function sendPhoto(picture: ImageBitmap, guide: string | null, title: string, now: number): Promise<boolean> {
   try {
-    const listing = await fetch(logPath, { credentials: "same-origin", cache: "no-store" });
+    const listing = await fetch(logPath, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(photoSendMs) });
     const id = listing.ok ? entryFor(await listing.json(), guide, title, now) : null;
     const jpeg = id === null ? null : await stillOf(picture);
     if (id === null || jpeg === null) return false;
-    const reply = await fetch(`${logPath}/${id}/photos`, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "image/jpeg" }, body: jpeg });
+    const reply = await fetch(`${logPath}/${id}/photos`, { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(photoSendMs), headers: { "content-type": "image/jpeg" }, body: jpeg });
     return reply.ok;
   } catch {
     return false;

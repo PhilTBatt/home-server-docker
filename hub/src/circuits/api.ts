@@ -88,9 +88,11 @@ function errorOf(json: unknown): string {
 
 export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
 
+export const askMs = 30_000;
+
 export const askHub: Ask = async (method, path, body) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(askMs), headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { doneMost, sayMost, shortMost, type Guide } from "../guides/guides.js";
 import { createWalk, pieceCantWaitSay } from "../guides/walk.js";
 import { boxLaidOut, platesOf3mf } from "./fixtures.js";
-import { createLookCount, mostLooksADay as looksADay } from "../benchcam/looks.js";
+import { createLookCount, mostLooksADay as looksADay, readLooksDay } from "../benchcam/looks.js";
 import { createStepsDesk, stepsFailureKeptMs, stepsFailureSays, stepsWaitMs, stepsWorkMs, type StepsAsk } from "./desk.js";
 import { buildGuide, howWords, modelOfGuide, mostNamed, severalWords, sizeWords, stepShorts, stopName, theName, together } from "./guide.js";
 import type { Builds } from "./builds.js";
@@ -118,6 +118,18 @@ test("sixty pictures a day go to Claude, and the count starts again the next day
   const day = Date.parse("2026-12-23T12:00:00Z");
   for (let i = 0; i < looksADay; i++) assert.equal(count.spend(day), true);
   assert.deepEqual([count.spend(day), count.today(day), count.spend(day + 86_400_000), count.today(day + 86_400_000)], [false, 60, true, 1]);
+});
+
+test("a hub that restarts doesn't hand out the day's sixty again, and a count file it can't make sense of is only a fresh start", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "looks-")), "bench-looks.json");
+  const day = Date.parse("2026-12-23T12:00:00Z");
+  const count = createLookCount(3, file);
+  assert.deepEqual([count.spend(day), count.spend(day)], [true, true]);
+  for (let tries = 0; tries < 200 && createLookCount(3, file).today(day) !== 2; tries++) await new Promise((done) => setTimeout(done, 5));
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+  const after = createLookCount(3, file);
+  assert.deepEqual([after.today(day), after.spend(day), after.spend(day), after.today(day + 86_400_000)], [2, true, false, 0]);
+  for (const odd of ["", "{}", '{"date":"2026-12-23","count":-1}', '{"date":"2026-12-23","count":1,"more":1}', "[]"]) assert.deepEqual(readLooksDay(odd), { date: "", count: 0 }, odd);
 });
 
 test("the walk-through made from the steps has every one of his words, and each says which piece to pick up", () => {

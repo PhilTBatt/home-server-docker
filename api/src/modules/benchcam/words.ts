@@ -527,8 +527,8 @@ export function lookedWords(answer: LookAnswer, at: LookedAt): Told {
   if (answer.verdict === "wrong" && answer.board !== "not-seen") return { say: `${back}${somethingOff}`, kind: "unsure", wrong: null };
   const right = answer.verdict === "right" && answer.sure !== "low" && answer.board !== "not-seen";
   if (gone !== null) {
-    if (!right || blind.length > 0) return { say: `I couldn't tell about ${stepThing(gone)}, so check that one against the drawing.`, kind: "unsure", wrong: null };
-    return { say: answer.board === "partly" ? `What I can see of ${stepThing(gone)} matches the drawing, but I can't see all of it.` : stepMatches(gone), kind: "step", wrong: null };
+    if (!right || blind.length > 0) return { say: `${back}I couldn't tell about ${stepThing(gone)}, so check that one against the drawing.`, kind: "unsure", wrong: null };
+    return { say: `${back}${answer.board === "partly" ? `What I can see of ${stepThing(gone)} matches the drawing, but I can't see all of it.` : stepMatches(gone)}`, kind: "step", wrong: null };
   }
   if (answer.board === "not-seen") return { say: noBoardInPicture, kind: "unsure", wrong: null };
   if (at.circuit === null && at.ask !== "joint" && answer.verdict === "right") return { say: noDrawing, kind: "unsure", wrong: null };

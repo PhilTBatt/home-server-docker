@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { cleanJpeg } from "../notebook/jpeg.js";
 import { fromOwnPage } from "../settings/flip.js";
 import type { CameraDesk, LookRefused } from "./desk.js";
-import { exactly, lookPattern, mutedWords, readAsk, readFailed, readLookHeader, readSeen, readStart, readWait } from "./read.js";
+import { exactly, isObject, lookPattern, mutedWords, readAsk, readFailed, readLookHeader, readSeen, readStart, readWait } from "./read.js";
 import type { AskReply, BenchNow, CircuitNow, LookPiece, LookTaken, SeenGone, WantedReply } from "./types.js";
 import { lookCircuit } from "./walk-link.js";
 import { cameraNotOn, endings, failures, lookBusy, lookDayFull, lookOff, noDrawing, noStepOpen, troubles } from "./words.js";
@@ -15,6 +15,7 @@ export const lookNextWaitMs = 25_000;
 export const sweepMs = 1_000;
 export const hubPageMs = 60_000;
 export const lookHeader = "bench-look";
+export const sessionHeader = "benchcam-session";
 
 export const benchFromPhone = { error: "Only the phone's own login, from the hub's own page, runs the bench camera: never Jarvis, the wall, Claude Code or the hub's token" };
 export const benchPictures = { error: "The bench camera's picture is shown on the phone and the wall only: never to Jarvis, Claude Code or the hub's token" };
@@ -66,6 +67,7 @@ export type CameraRouteOptions = {
   pieces?: BenchPieces;
   buzz?: () => Promise<boolean>;
   ticked?: () => void;
+  showWall?: () => void;
   now?: () => number;
 };
 
@@ -135,11 +137,13 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
 
   app.get("/circuit", gate((request) => request.caller === "login", benchCircuitReaders), async (): Promise<CircuitNow> => desk.circuit());
 
+
   app.post("/start", { ...byPhone, bodyLimit: 1024 }, async (request, reply) => {
     const asked = readStart(request.body);
     if (asked === null) return reply.code(400).send(startShape);
     const started = desk.start(asked.mode, await options.ownerOf(request), asked.take, now());
     if ("refused" in started) return reply.code(409).send(benchTaken);
+    if (options.openGuide() !== null) options.showWall?.();
     app.log.info({ bench: { event: "started", mode: asked.mode } }, "the bench camera was started from the phone");
     return started;
   });
@@ -156,6 +160,7 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
   app.post("/stop", { ...byPhone, bodyLimit: 1024 }, async (request, reply) => {
     if (!desk.open()) return reply.code(404).send(benchOff);
     if (!desk.owns(await options.ownerOf(request))) return reply.code(409).send(notYourBench);
+    if (exactly(request.body, ["session"]) && !desk.is(request.body.session)) return reply.code(404).send(benchOff);
     desk.stop(now());
     app.log.info({ bench: { event: "stopped" } }, "the bench camera was stopped from the phone");
     return reply.code(204).send();
@@ -164,6 +169,8 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
   app.put("/frame", { ...byPhone, bodyLimit: mostFrameBytes }, async (request, reply) => {
     if (!desk.open()) return reply.code(404).send(benchOff);
     if (!desk.owns(await options.ownerOf(request))) return reply.code(409).send(notYourBench);
+    const from = request.headers[sessionHeader];
+    if (from !== undefined && !desk.is(from)) return reply.code(404).send(benchOff);
     const clean = Buffer.isBuffer(request.body) ? cleanJpeg(request.body) : null;
     if (clean === null) return reply.code(415).send(notABenchPicture);
     return desk.keepFrame(clean.bytes, now()) ? reply.code(204).send() : reply.code(404).send(benchOff);

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pickedCamera } from "../../../hands-page.js";
 import { useBack } from "../../studio/back.js";
-import { createBenchHub, wantedIn } from "../api.js";
+import { createBenchHub, guestLookMs, wantedIn } from "../api.js";
 import { createByHand, emptyHand, modelOf, type HandView } from "../by-hand.js";
 import { cameraKey, cantOpen, openCamera } from "../camera.js";
 import { createBench, type Bench, type BenchView } from "../engine.js";
-import { cameraOnWords, offlineWords } from "../page-words.js";
+import { cameraOnWords, offlineWords, overWords } from "../page-words.js";
 import { onBoard, screenOf } from "../session.js";
 import { openPieces, writePieces } from "../pieces.js";
 import { sendJpeg } from "../send-look.js";
@@ -172,6 +172,12 @@ export function BenchPage() {
       bench.stop();
     };
   }, [bench, talk, hand]);
+  const guestsOnly = session.phase === "empty" && view.eye.kind === "guest";
+  useEffect(() => {
+    if (!guestsOnly) return;
+    const timer = window.setInterval(() => (document.hidden ? undefined : void bench.begin(null)), guestLookMs);
+    return () => window.clearInterval(timer);
+  }, [guestsOnly, bench]);
   useEffect(() => {
     if (!byHand) return;
     hand.start();
@@ -243,7 +249,7 @@ export function BenchPage() {
         {byHand ? (
           <HandPanel hand={hand} view={handView} kept={view.kept} talk={view.talk ? talk : null} talkView={talkView} />
         ) : !running ? (
-          <StartPanel session={session} builds={view.builds} written={view.written} choices={choices} camera={pickedCamera(choices, camera?.using ?? "", stored(cameraKey))} stepless={view.stepless} claude={view.claude} piece={view.piece} practice={view.practice} kept={view.kept} writing={view.writing} over={session.plan === null ? (handView.over?.words ?? "") : ""} onStart={start} onAgain={() => void bench.begin(wantedIn(location.hash))} onCamera={(id) => bench.pick(id)} onWrite={() => void bench.write()} onHand={() => setAlone(true)} />
+          <StartPanel session={session} builds={view.builds} written={view.written} choices={choices} camera={pickedCamera(choices, camera?.using ?? "", stored(cameraKey))} stepless={view.stepless} claude={view.claude} piece={view.piece} practice={view.practice} kept={view.kept} writing={view.writing} over={session.plan === null ? overWords(handView.over?.words ?? "", view.eye.kind === "guest") : ""} onStart={start} onAgain={() => void bench.begin(wantedIn(location.hash))} onCamera={(id) => bench.pick(id)} onWrite={() => void bench.write()} onHand={() => setAlone(true)} />
         ) : screenOf(session) === "photo" ? (
           <PhotoPanel session={session} onPhoto={(yes) => bench.photo(yes)} />
         ) : finding ? (

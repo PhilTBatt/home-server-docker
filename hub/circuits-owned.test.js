@@ -161,6 +161,8 @@ test("the needs sheet sums up what's in the drawer and copies only what's missin
   const rows = owned.marked(circuit, drawer);
   assert.equal(owned.needsSummary(rows, needs.length), "You have 2 of 7 kinds. 2 more might be in your drawer.");
   assert.equal(owned.needsSummary(null, needs.length), "7 kinds of part.");
+  assert.match(owned.alsoNeeded(needs.length), /multimeter.*before any power/, "the build stops for a meter check, so he hears of it before he starts");
+  assert.equal(owned.alsoNeeded(0), "");
   assert.equal(owned.needsSummary(rows.filter((/** @type {any} */ row) => row.match.how === "sure"), 2), "You have everything this circuit uses.");
   const list = owned.missingList(rows, needs, "Two LEDs");
   assert.equal(

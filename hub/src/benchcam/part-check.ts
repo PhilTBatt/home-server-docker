@@ -131,8 +131,8 @@ function buttonVerdict(look: PartLook): StepVerdict {
   const lean = leanAt(look.now.eye, middle.x, middle.y);
   const [cx, cy] = [middle.x + lean.x * 1.8, middle.y + lean.y * 1.8];
   const cap = countIn(look.now, cx - 0.35, cy - 0.35, cx + 0.35, cy + 0.35, (r, g, b, at) => look.mask[at] === 1 && Math.max(r, g, b) < 0.4);
-  const body = countIn(look.now, cx - 0.9, cy - 0.9, cx + 0.9, cy + 0.9, (_r, _g, _b, at) => look.mask[at] === 1);
-  return cap > 0.6 && body > 0.6 ? { kind: "ticked" } : unsure("covered");
+  const corners = [-0.88, 0.88].flatMap((x) => [-0.88, 0.88].map((y) => countIn(look.now, cx + x - 0.12, cy + y - 0.12, cx + x + 0.12, cy + y + 0.12, silver)));
+  return cap > 0.6 && corners.filter((corner) => corner > 0.6).length >= 3 ? { kind: "ticked" } : unsure("covered");
 }
 
 function shifted(look: PartLook, legs: readonly HoleSeen[]): StepVerdict {

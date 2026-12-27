@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { Eye, Kept } from "../api.js";
 import { canWait, type ByHand, type HandView } from "../by-hand.js";
-import { cameraBackWords, cameraOffWords, stepWords, switchDoor, turnOnWords } from "../page-words.js";
+import { cameraBackWords, cameraOffWords, partsFirstWords, stepWords, switchDoor, turnOnWords } from "../page-words.js";
 import type { BenchTalk, TalkView } from "../talk.js";
 import { byTouch } from "../words.js";
 import { StepWords } from "./step-panel.js";
@@ -57,6 +57,7 @@ export function handBody({ hand, view, kept, talk, talkView }: HandPanelProps) {
         </a>
       ) : null}
       <StepWords step={step} line={byTouch(step.say)} />
+      {step.step === 1 && step.board !== null && kept === null ? <p class="bc-small">{partsFirstWords}</p> : null}
       <p class={`bc-said bc-said-${note?.tone ?? "plain"}`} role="status" hidden={note === null}>
         {note?.words}
       </p>

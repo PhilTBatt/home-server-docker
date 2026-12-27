@@ -798,7 +798,7 @@ test("an answer that comes back after the step has moved is about the step it wa
   const out = send("step");
   rig.judge({ kind: "ticked" });
   answer(out, nothingWrong);
-  assert.equal((await right)?.say, "The 470 ohm resistor matches the drawing, as far as I can see.", "never said about the LED, which nothing has looked at");
+  assert.equal((await right)?.say, "Back on step 1. The 470 ohm resistor matches the drawing, as far as I can see.", "never said about the LED, which nothing has looked at");
   assert.equal(stepNow(rig), "led1");
   const wrong = rig.desk.ask("step", null, "voice", rig.at())?.reply;
   const led = send("step");
