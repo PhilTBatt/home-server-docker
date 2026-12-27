@@ -1,3 +1,5 @@
+import { lowOf } from "./order.js";
+
 export type Spot = [number, number, number];
 type Vec = readonly [number, number, number];
 export type StudioSolid = { id: string; part: string | null; role: string; kind: string; at: Vec; size: Vec; colour: string; axis?: Vec | "x" | "y" | "z"; turn?: number; path?: Vec[]; spots?: Vec[] };
@@ -210,7 +212,7 @@ export function outlined(outline: Outline): Painted {
       }
     }
     for (const layer of piece.layers) for (const loop of layer.loops) for (let i = 0; i < loop.length; i += 2) reach(group, layerSpot(outline, loop, i, layer.z));
-    if (piece.layers.length > 0) group.min[2] = 0;
+    if (piece.layers.length > 0) group.min[2] = lowOf(piece);
     return group;
   });
   for (const group of groups) levelled(group);

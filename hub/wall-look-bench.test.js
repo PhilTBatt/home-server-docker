@@ -130,6 +130,63 @@ test("a model sits on the printer's bed at its real size, 1 cm a square, and one
   assert.ok(!painted([piece("p1")], undefined).some((one) => one.c === "civic"), "a board's case isn't on the bed");
 });
 
+/** @param {any} outline @param {Partial<any>} [more] */
+function paintedModel(outline, more = {}) {
+  const page = /** @type {any} */ (structuredClone(fixtures.caselid));
+  const body = page.tabs.find((/** @type {any} */ tab) => tab.id === "bench").body;
+  body.draw = { ...body.draw, id: "made up stack", key: 1, apart: false, lit: { parts: [], joins: [] }, placed: { parts: outline.pieces.map((/** @type {any} */ piece) => piece.id), joins: [] }, foot: [], names: {}, outline, ...more };
+  const { pen } = fake();
+  /** @type {{ q: number[][], c: string }[]} */
+  const areas = [];
+  pen.area = (/** @type {any} */ q, /** @type {any} */ c) => void areas.push({ q: q.map((/** @type {any} */ at) => [...at]), c });
+  drawing.look.paint(pen, frame(page));
+  return { areas, pen };
+}
+const slab = (/** @type {number[]} */ zs, /** @type {number[]} */ [x, y, X, Y]) => zs.map((z) => ({ z, loops: [[x, y, X, y, X, Y, x, Y]] }));
+const solidPiece = (/** @type {string} */ id, /** @type {string} */ colour, /** @type {any[]} */ layers) => ({ id, name: id, colour, boxes: [], layers, high: layers.at(-1).z });
+
+test("a lid is drawn on top of its box and only as deep as it is, whichever of them comes first", () => {
+  const lid = solidPiece("p1", "#ff0000", slab([50, 60], [0, 0, 100, 100]));
+  const box = solidPiece("p2", "#00ff00", slab([10, 40], [0, 0, 100, 100]));
+  for (const pieces of [[lid, box], [box, lid]]) {
+    const { areas, pen } = paintedModel({ size: [100, 100, 60], pieces });
+    assert.equal(areas.at(-1)?.c, "#ff0000", "the lid's top is painted last");
+    const bed = pen.project([50, 50, 0])[1];
+    const reds = areas.slice(areas.findLastIndex((one) => one.c === "#00ff00") + 1);
+    assert.ok(reds.length >= 8 && reds.every((one) => one.q.every((at) => at[1] < bed - 30 * pen.view.q * pen.view.S)), "none of its sides reach down to the bed");
+  }
+});
+
+test("pieces side by side are painted furthest first however high they are, and one inside another a slice at a time", () => {
+  const tall = solidPiece("p1", "#ff0000", slab([40, 80], [0, 60, 40, 100]));
+  const low = solidPiece("p2", "#00ff00", slab([5, 10], [0, 0, 40, 40]));
+  for (const pieces of [[tall, low], [low, tall]]) {
+    const { areas } = paintedModel({ size: [40, 100, 80], pieces });
+    const order = areas.map((one) => one.c).filter((c) => c === "#ff0000" || c === "#00ff00");
+    assert.deepEqual(order, ["#ff0000", "#ff0000", "#00ff00", "#00ff00"], "the tall one's behind");
+  }
+  const cup = solidPiece("p1", "#ff0000", slab([20, 40], [0, 0, 100, 100]));
+  const pin = solidPiece("p2", "#00ff00", slab([10, 30], [30, 30, 60, 60]));
+  const { areas } = paintedModel({ size: [100, 100, 40], pieces: [cup, pin] });
+  assert.deepEqual(areas.map((one) => one.c).filter((c) => c === "#ff0000" || c === "#00ff00"), ["#00ff00", "#ff0000", "#00ff00", "#ff0000"]);
+});
+
+test("the next plate of a model is drawn, not the last one again, though it has the same name and as many slices", () => {
+  const plate = (/** @type {number[]} */ size) => ({ size, pieces: [solidPiece("p1", "#ff0000", slab([(size[2] ?? 0) / 2, size[2] ?? 0], [0, 0, size[0] ?? 0, size[1] ?? 0]))] });
+  const wide = (/** @type {any} */ { areas }) => {
+    const top = areas.filter((/** @type {any} */ one) => one.c === "#ff0000").at(-1).q;
+    return Math.hypot(top[1][0] - top[0][0], top[1][1] - top[0][1]) / Math.hypot(top[2][0] - top[1][0], top[2][1] - top[1][1]);
+  };
+  const first = wide(paintedModel(plate([60, 20, 30])));
+  const next = wide(paintedModel(plate([20, 60, 80]), { key: 2 }));
+  assert.ok(first > 1.5 && next < 0.7, `${first}, then ${next}`);
+});
+
+test("a model is seen from the side the phone shows it from", () => {
+  const { pen } = paintedModel({ size: [40, 40, 40], pieces: [solidPiece("p1", "#ff0000", slab([20, 40], [0, 0, 40, 40]))] });
+  assert.ok(Math.atan2(pen.view.s, pen.view.c) > 0.5, "its right side is towards you");
+});
+
 test("two names never sit on each other or off the picture, however close the things they name are", () => {
   const ys = drawing.spaced([500, 501, 502, 503, 840, 845, 850, 300], 60, 230, 850);
   const sorted = [...ys].sort((a, b) => a - b);

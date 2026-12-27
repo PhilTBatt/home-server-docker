@@ -9,7 +9,8 @@ import { buildOf, noPicture, noteWords, type Build } from "./build.js";
 import { liveRests, liveShare, paintLive, stillWaiting } from "./live.js";
 import { boardTall, targetOf, wideOf, type Box } from "./marks.js";
 import { stripLeft, stripWide, type Drawer, type Strip } from "./need.js";
-import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, layerSpot, loopArea, outlined, painted, wireNames, type Group, type Outline, type Painted, type Run, type Spot } from "./paint.js";
+import { furthestFirst, slicesOf, type Slice } from "./order.js";
+import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, layerSpot, loopArea, outlined, painted, wireNames, type Group, type Outline, type OutlinePiece, type Painted, type Run, type Spot } from "./paint.js";
 import { noteOn, paintStrip, stripOf } from "./strip.js";
 
 type Lit = { parts: string[]; joins: string[] };
@@ -46,7 +47,7 @@ const changeSeconds = 1.3;
 const homes: Record<Made["what"], { yaw: number; pitch: number; apartYaw: number; apartPitch: number }> = {
   circuit: { yaw: -0.42, pitch: 0.6, apartYaw: -0.42, apartPitch: 0.5 },
   pc: { yaw: -0.46, pitch: 0.24, apartYaw: -0.84, apartPitch: 0.42 },
-  outline: { yaw: -0.5, pitch: 0.56, apartYaw: -0.5, apartPitch: 0.5 },
+  outline: { yaw: 0.61, pitch: 0.56, apartYaw: 0.61, apartPitch: 0.5 },
 };
 
 export const plainPiece = "#8c97a3";
@@ -184,8 +185,15 @@ const state = {
   driftAt: 0,
 };
 
+const shapes = new WeakMap<object, unknown>();
+
+function shapeOf(outline: Outline): unknown {
+  if (!shapes.has(outline)) shapes.set(outline, [outline.size, outline.bed ?? 0, outline.pieces.map((piece) => [piece.id, piece.colour, piece.high, piece.boxes.length, piece.layers.map((layer) => [layer.z, ...layer.loops.map((loop) => loop.length + (loop[0] ?? 0))])])]);
+  return shapes.get(outline);
+}
+
 function sceneFor(draw: Draw): Made | null {
-  const from = JSON.stringify([draw.thing, draw.id, draw.circuit ?? draw.build ?? null, draw.outline?.pieces.map((piece) => [piece.id, piece.colour, piece.layers.length]) ?? null]);
+  const from = JSON.stringify([draw.thing, draw.id, draw.circuit ?? (draw.thing === "pc" ? draw.build : null) ?? null, isOutline(draw.outline) ? shapeOf(draw.outline) : null]);
   if (state.sceneFor !== from) {
     state.sceneFor = from;
     state.scene = made(draw);
@@ -280,56 +288,57 @@ function ground(pen: Pen, box: [number, number, number, number], a: number, z: n
   for (let y = box[1]; y <= box[3] + 0.01; y += step) pen.line([pen.project([box[0], y, z]), pen.project([box[2], y, z])], "grid", 1, a, { flat: 1 });
 }
 
+type Laid = Slice & { by: Spot; tone: string; a: number; near: number };
+
 function layered(pen: Pen, made: Made, s: Look3, quick: boolean): void {
   const outline = made.outline;
   if (outline === null) return;
-  const { yaw } = { yaw: Math.atan2(pen.view.s, pen.view.c) };
-  const near = (id: string) => {
-    const group = made.painted.groups.find((one) => one.id === id);
-    if (group === undefined) return 0;
-    const by = offsetOf(made, id, s.apart);
-    return pen.project([(group.min[0] + group.max[0]) / 2, (group.min[1] + group.max[1]) / 2, by[2] * 3])[2];
-  };
-  const order = outline.pieces.map((piece, index) => ({ piece, index })).sort((p, q) => near(p.piece.id) - near(q.piece.id));
-  for (const { piece, index } of order) {
-    if (piece.layers.length === 0) continue;
-    const by = offsetOf(made, piece.id, s.apart);
-    const c = piece.colour === plainPiece && outline.pieces.length > 1 ? (pieceTones[index % pieceTones.length] as string) : lift(piece.colour);
-    const a = s.a * mix(0.3, 1, focus("parts", piece.id, s));
-    let under = 0;
-    const last = piece.layers.length - 1;
-    for (const [at, layer] of piece.layers.entries()) {
-      if (quick && at % 3 !== 0 && at !== last) continue;
-      const foot = under;
-      under = layer.z;
-      for (const loop of layer.loops) {
-        const outside = loopArea(loop) > 0;
-        const top = Array.from({ length: loop.length / 2 }, (_, i) => moved(layerSpot(outline, loop, i * 2, layer.z), by));
-        const q = top.map((at) => pen.project(at));
-        if (!outside) {
-          pen.area(q, lookTheme.deep, a * 0.85);
-          pen.line(q, c, 1.2, a * 0.35, { shut: 1, flat: 1 });
-          continue;
-        }
-        for (let i = 0; i < top.length; i += 1) {
-          const u = top[i] as Spot;
-          const v = top[(i + 1) % top.length] as Spot;
-          const nx = -(v[1] - u[1]);
-          const ny = v[0] - u[0];
-          const near = nx * Math.sin(yaw) + ny * Math.cos(yaw);
-          if (near <= 0) continue;
-          const long = Math.hypot(nx, ny) || 1;
-          const down = layer.z - foot;
-          const quad = [pen.project(u), pen.project(v), pen.project([v[0], v[1], v[2] - down]), pen.project([u[0], u[1], u[2] - down])];
-          const tint = pen.blend(lookTheme.deep, pen.shade(pen.colour(c), 0.7 + (0.35 * near) / long - (0.15 * nx) / long), 0.5);
-          pen.area(quad, tint, a);
-          if (!quick) pen.line(quad, tint, 1, a, { shut: 1, flat: 1 });
-        }
-        pen.area(q, lookTheme.deep, a);
-        pen.area(q, c, a * 0.42);
-        pen.line(q, c, at === last ? 2.4 : 1.2, a * (at === last ? 0.95 : 0.4), { shut: 1, flat: 1 });
-      }
+  const toward: Spot = [pen.view.s * pen.view.q, pen.view.c * pen.view.q, pen.view.p];
+  const boxes = made.painted.groups.flatMap((group) => {
+    const index = outline.pieces.findIndex((piece) => piece.id === group.id);
+    const by = offsetOf(made, group.id, s.apart);
+    return (outline.pieces[index]?.layers.length ?? 0) === 0 ? [] : [{ id: group.id, index, by, min: moved(group.min, by), max: moved(group.max, by) }];
+  });
+  for (const together of furthestFirst(boxes, toward)) {
+    const slices = boxes.filter((one) => together.includes(one.id)).flatMap(({ id, index, by, min, max }): Laid[] => {
+      const piece = outline.pieces[index] as OutlinePiece;
+      const tone = piece.colour === plainPiece && outline.pieces.length > 1 ? (pieceTones[index % pieceTones.length] as string) : lift(piece.colour);
+      const near = (min[0] + max[0]) * toward[0] + (min[1] + max[1]) * toward[1];
+      return slicesOf(piece, quick).map((slice) => ({ ...slice, by, tone, a: s.a * mix(0.3, 1, focus("parts", id, s)), near }));
+    });
+    if (together.length > 1) slices.sort((one, other) => one.z + one.by[2] - other.z - other.by[2] || one.near - other.near);
+    for (const slice of slices) sliced(pen, outline, slice, quick);
+  }
+}
+
+function sliced(pen: Pen, outline: Outline, { z, foot, loops, last, by, tone, a }: Laid, quick: boolean): void {
+  const { s: turned, c: straight } = pen.view;
+  for (const loop of loops) {
+    const outside = loopArea(loop) > 0;
+    const top = Array.from({ length: loop.length / 2 }, (_, i) => moved(layerSpot(outline, loop, i * 2, z), by));
+    const q = top.map((at) => pen.project(at));
+    if (!outside) {
+      pen.area(q, lookTheme.deep, a * 0.85);
+      pen.line(q, tone, 1.2, a * 0.35, { shut: 1, flat: 1 });
+      continue;
     }
+    for (let i = 0; i < top.length; i += 1) {
+      const u = top[i] as Spot;
+      const v = top[(i + 1) % top.length] as Spot;
+      const nx = -(v[1] - u[1]);
+      const ny = v[0] - u[0];
+      const near = nx * turned + ny * straight;
+      if (near <= 0) continue;
+      const long = Math.hypot(nx, ny) || 1;
+      const down = z - foot;
+      const quad = [pen.project(u), pen.project(v), pen.project([v[0], v[1], v[2] - down]), pen.project([u[0], u[1], u[2] - down])];
+      const tint = pen.blend(lookTheme.deep, pen.shade(pen.colour(tone), 0.7 + (0.35 * near) / long - (0.15 * nx) / long), 0.5);
+      pen.area(quad, tint, a);
+      if (!quick) pen.line(quad, tint, 1, a, { shut: 1, flat: 1 });
+    }
+    pen.area(q, lookTheme.deep, a);
+    pen.area(q, tone, a * 0.42);
+    pen.line(q, tone, last ? 2.4 : 1.2, a * (last ? 0.95 : 0.4), { shut: 1, flat: 1 });
   }
 }
 
