@@ -27,7 +27,7 @@ export const ledHues: Readonly<Record<LedColour, { fill: string; rim: string; le
   white: { fill: "#eef2f5", rim: "#98a2ab", lens: "#ffffff" },
 };
 
-const bandHues: Readonly<Record<string, string>> = {
+export const bandHues: Readonly<Record<string, string>> = {
   black: "#1b1b1b",
   brown: "#7a4a21",
   red: "#d8372d",

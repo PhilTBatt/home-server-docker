@@ -9,7 +9,7 @@ export const doneMost = 100;
 export const wallTauMs = 70;
 export const padKeys = 4;
 
-export type AskedPlace = { sheet: "lessons"; guide: null } | { sheet: "guide"; guide: string };
+export type AskedPlace = { sheet: "lessons" | "practice"; guide: null } | { sheet: "guide"; guide: string };
 
 export type LessonRun = {
   lesson: string;
@@ -45,6 +45,7 @@ const restingPins: readonly PinReport[] = Array.from({ length: 30 }, (_, gpio) =
 
 export function askedPlace(hash: string): AskedPlace | null {
   if (hash === "#lessons") return { sheet: "lessons", guide: null };
+  if (hash === "#practice") return { sheet: "practice", guide: null };
   const id = /^#guide\/([a-z0-9-]{1,32})$/.exec(hash)?.[1];
   if (id === undefined) return null;
   return lessonById(id)?.guide === undefined ? { sheet: "lessons", guide: null } : { sheet: "guide", guide: id };

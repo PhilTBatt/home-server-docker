@@ -2,6 +2,7 @@
 paths:
   - "hub/circuits.html"
   - "hub/src/circuits/**"
+  - "hub/src/benchcam/prop.ts"
   - "api/src/modules/circuits/**"
   - "hub/src/wall-circuit-view.tsx"
   - "jarvis/src/circuit-tools.ts"
@@ -64,3 +65,4 @@ paths:
 - The studio's way back is `/#workshop`, in `ui/top-bar.tsx`; `hub/sections.test.js`, `hub/circuits-back.test.js` and two lines of `host/fit.test.sh` name it by its text. The 401's link stays `/#circuits`, which opens the studio again after the login.
 - `list()` in the API's `store.ts` shows empty while the file can't be read, so what only wants to know whether a circuit is there asks `things()`, which throws.
 - The closer look from the bench (`jarvis/src/benchcam-look.ts`, record 0351): the same model constant, switch and key path as `wiring-check.ts`, with its own request, instruction and strict reader. Its board geometry (`flatRows`, `flatHeights`, the margin) must be `hub/src/benchcam/flat.ts`'s: `benchcam-look.test.ts` reads the API's copy. Never weaken `agrees` to make an answer pass: a wrong tick is worse than can't tell. Any reader of an answer from this model goes through `answerTextOf` (`jarvis/src/direct.ts`), since it always thinks first and its thinking counts towards `max_tokens`.
+- The practice board (`hub/src/circuits/practice.ts`, `ui/practice.tsx`, `circuits-practice.css`, starter `practice`, last in the list; "The practice board" in `docs/circuits.md`) is the studio's own screen for pointing the phone at, at `#practice` (`askedPlace`). Its steps are the hub's one walk, never a copy, and it must never show the phone the answer: no ring, no words from the step, not even its short name, nothing within `around` holes of the board (`readOpenWalk` drops the words, and a test holds it). Every wrong way must land in unused holes and join something different (`hub/circuits-practice.test.js`). It opens the walk only on a press, and closes it only from the screen that was used to fit things. It works with the bench camera switched off, and must then never say a phone is checking (`newsSaid`).

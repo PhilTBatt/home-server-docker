@@ -213,6 +213,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25 JARVIS_HUB_TOOLS: While I'm watching you build, put a finger on a hole and ask is it this one, and I'll say which hole that is and which way to move. Ask why do I need that one, and I'll answer from the circuit.
 - 2026-12-25: While I'm watching you build, ask is that right, what's this part, or why isn't it lighting up, and I take a closer look through your phone. It goes to Claude and costs a few cents, so it's off until you switch the photo check on.
 - 2026-12-25 JARVIS_HUB_TOOLS: Printed something in several pieces? Open it in your models and tap Put it together, or say help me put the phone stand together. I'll take you through it a piece at a time, on the workbench on the wall.
+- 2026-12-25: No parts to hand? Open the practice board on your laptop, in the circuit studio's menu. I guide you, you press a key to fit each piece, right or wrong on purpose. With the bench camera on, point your phone at it and I'll try to catch it.
 
 ## Already told
 

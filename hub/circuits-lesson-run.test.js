@@ -531,9 +531,10 @@ test("the list of lessons has a Build guide button beside every lesson with one,
 
 test("the studio opens at its lessons or at any lesson's build guide by address, whether it's finished or not, and at nothing else", () => {
   assert.deepEqual(lessonRun.askedPlace("#lessons"), { sheet: "lessons", guide: null });
+  assert.deepEqual(lessonRun.askedPlace("#practice"), { sheet: "practice", guide: null });
   for (const lesson of course.lessons) assert.deepEqual(lessonRun.askedPlace(`#guide/${lesson.id}`), lesson.guide === undefined ? { sheet: "lessons", guide: null } : { sheet: "guide", guide: lesson.id }, lesson.id);
   for (const gone of ["#guide/nope", "#guide/kit-led"]) assert.deepEqual(lessonRun.askedPlace(gone), { sheet: "lessons", guide: null }, gone);
-  for (const odd of ["", "#", "#guide", "#guide/", "#guide/Room Box", "#guide/../x", `#guide/${"a".repeat(33)}`, "#lessons/room-box"]) assert.equal(lessonRun.askedPlace(odd), null, odd);
+  for (const odd of ["", "#", "#guide", "#guide/", "#guide/Room Box", "#guide/../x", "#practice/x", `#guide/${"a".repeat(33)}`, "#lessons/room-box"]) assert.equal(lessonRun.askedPlace(odd), null, odd);
 });
 
 test("progress is a list of finished ids and nothing else; a kept lesson is checked before it is trusted", () => {

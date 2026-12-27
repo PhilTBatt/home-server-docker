@@ -247,7 +247,7 @@ test("a program too long to keep is refused whole and says by how much, never cu
 });
 
 test("every starter is a valid circuit, electrically sensible, with a name the hub will take", () => {
-  assert.deepEqual(starters.map((/** @type {any} */ one) => one.name), ["One LED", "Two LEDs, one switch", "Light-up button", "Dimmer", "Charge a capacitor", "Transistor switch", "Pico blink", "Button and LED", "Fading LED", "Rainbow strip", "Tilt sensor", "Night light", "Weather sensor", "Light meter", "Small screen", "Dial", "Joystick", "Keypad", "LCD screen", "Servo sweep", "Distance sensor", "Room sensor board", "Filament box board", "Door board", "Window board", "Doorway board", "Room box"]);
+  assert.deepEqual(starters.map((/** @type {any} */ one) => one.name), ["One LED", "Two LEDs, one switch", "Light-up button", "Dimmer", "Charge a capacitor", "Transistor switch", "Pico blink", "Button and LED", "Fading LED", "Rainbow strip", "Tilt sensor", "Night light", "Weather sensor", "Light meter", "Small screen", "Dial", "Joystick", "Keypad", "LCD screen", "Servo sweep", "Distance sensor", "Room sensor board", "Filament box board", "Door board", "Window board", "Doorway board", "Room box", "Practice board"]);
   let batteries = 0;
   for (const starter of starters) {
     const read = model.readCircuit(starter.circuit);

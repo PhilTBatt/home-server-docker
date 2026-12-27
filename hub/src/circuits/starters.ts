@@ -5,6 +5,7 @@ import { gadgetStarters } from "./gadget-starters.js";
 export type Starter = { id: string; name: string; about: string; circuit: Circuit };
 
 const picoAt = footprint("pico", "full", "c1", 0) as Hole[];
+export const practiceStarter = "practice";
 
 export const boardParts: Readonly<Record<string, readonly Part[]>> = {
   room: [
@@ -754,5 +755,25 @@ export const starters: readonly Starter[] = [
     name: "Room box",
     about: "A BME280, a VEML7700 and a small motion sensor on one Pico, run by the room box's own program. It prints what it would post.",
     circuit: { ...board("room-box"), code: roomBoxCode },
+  },
+  {
+    id: practiceStarter,
+    name: "Practice board",
+    about: "The Pico's 3V3 lights a red LED through 330 Ω, with no program: a short one to try building with Jarvis, on a screen or for real.",
+    circuit: {
+      v: 1,
+      board: "half",
+      parts: [
+        { id: "pico1", kind: "pico", at: [...picoAt] },
+        { id: "r1", kind: "resistor", at: ["bp21", "h21"], value: 330 },
+        { id: "led1", kind: "led", at: ["f21", "f23"], colour: "red" },
+      ],
+      wires: [
+        { id: "w1", from: "j5", to: "bp5", colour: "red" },
+        { id: "w2", from: "j13", to: "bn13", colour: "black" },
+        { id: "w3", from: "j23", to: "bn23", colour: "black" },
+      ],
+      code: "",
+    },
   },
 ];

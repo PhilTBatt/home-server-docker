@@ -24,6 +24,7 @@ export type TopBarProps = {
   onBuild?: (() => void) | undefined;
   onLessons: () => void;
   onChecks: () => void;
+  onPractice: () => void;
   onPhoto?: (() => void) | undefined;
   onClearMarks?: (() => void) | undefined;
   onProject?: (() => void) | undefined;
@@ -103,6 +104,10 @@ export function TopBar(props: TopBarProps) {
             <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onChecks}>
               <TickIcon />
               <span>Kit checks</span>
+            </button>
+            <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onPractice}>
+              <BoardsIcon />
+              <span>Practice board</span>
             </button>
             {props.onPhoto !== undefined ? (
               <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onPhoto}>

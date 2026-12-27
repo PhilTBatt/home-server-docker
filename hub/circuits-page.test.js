@@ -5,7 +5,7 @@ import test from "node:test";
 
 const html = readFileSync(new URL("./circuits.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("./circuits.css", import.meta.url), "utf8");
-const sheetNames = ["circuits.css", "circuits-run.css", "circuits-code.css", "circuits-sheets.css", "circuits-photo.css"];
+const sheetNames = ["circuits.css", "circuits-run.css", "circuits-code.css", "circuits-sheets.css", "circuits-photo.css", "circuits-practice.css"];
 const sheets = new Map(sheetNames.map((name) => [name, readFileSync(new URL(`./${name}`, import.meta.url), "utf8")]));
 const hubCss = readFileSync(new URL("./style.css", import.meta.url), "utf8");
 const entry = readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8");
