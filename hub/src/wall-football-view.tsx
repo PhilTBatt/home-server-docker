@@ -43,7 +43,7 @@ export function FootballPage({ view }: { view: FootballPageView }) {
         {view.standing === "" ? null : <span class="fb-standing">{view.standing}</span>}
         <span class="fb-kicker fb-gap">Next</span>
         {view.hero === null ? (
-          <span class="fb-empty">No fixtures known yet.</span>
+          <span class="fb-empty">{view.none.next}</span>
         ) : (
           <div class="fb-hero">
             <span class="fb-against">{view.hero.against}</span>
@@ -55,14 +55,14 @@ export function FootballPage({ view }: { view: FootballPageView }) {
           <Row key={`u${i}`} row={row} />
         ))}
         <span class="fb-kicker fb-gap">Lately</span>
-        {view.recent.length === 0 ? <span class="fb-empty">Nothing played yet.</span> : null}
+        {view.recent.length === 0 ? <span class="fb-empty">{view.none.recent}</span> : null}
         {view.recent.map((row, i) => (
           <Row key={`r${i}`} row={row} />
         ))}
       </section>
       <section class="fb-round" aria-label={view.round.title}>
         <span class="fb-kicker">{view.round.title}</span>
-        {view.round.rows.length === 0 ? <span class="fb-empty">No matches known yet.</span> : null}
+        {view.round.rows.length === 0 ? <span class="fb-empty">{view.none.round}</span> : null}
         {view.round.rows.map((row, i) => (
           <Row key={`m${i}`} row={row} />
         ))}

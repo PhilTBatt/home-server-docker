@@ -14,7 +14,7 @@ import { createRobotStore } from "./store.js";
 import type { Driving } from "./drive.js";
 import { fakeEvolver, fakeScore, ids, outcomeOf, walker } from "./test-kit.js";
 import { wallTabs } from "../wall/tabs.js";
-import { championsOf, createRobotWall, familyOf, familyTab, mostFamilyNodes, mostGenes, mostWalks, robotsLook, runBody, shownWalks, walkedWords, walkOf, wallPageId, wallSays } from "./wall.js";
+import { championsOf, createRobotWall, familyOf, familyTab, mostFamilyNodes, mostGenes, mostWalks, robotsLook, runBody, shownWalks, walkedWords, walkOf, wallPageId, wallSays, type Held } from "./wall.js";
 
 const start = new Date("2026-12-24T03:00:00.000Z");
 
@@ -52,14 +52,14 @@ test("the family tree the wall draws is the run's own: every dot a robot that be
 
 test("the page says what the run is doing in the hub's own words, with its generation, best and seed, and nothing at all to a guest", async () => {
   const run = evolved(20);
-  const body = runBody(recordOf(run, { state: "running" }), null, false);
+  const body = runBody(recordOf(run, { state: "running" }), null, null);
   assert.deepEqual([body.kick, body.big, body.state, body.tone], ["Evolving now", "Go far, Walker", "ok", "watch"]);
   assert.deepEqual(body.rows.map((row) => row[0]), ["Generation", "Best", "Seed"]);
   assert.deepEqual([body.rows[0][1], body.rows[2][1]], ["20 of 20", String(defaults.seed)]);
-  assert.equal(runBody(recordOf(run, { state: "running" }), null, true).kick, "Waiting while Jarvis talks");
-  assert.deepEqual(["done", "stopped", "failed"].map((state) => runBody(recordOf(run, { state: state as RunRecord["state"] }), null, false).kick), ["Finished", "Stopped", "Stopped with a fault"]);
-  assert.match(runBody(recordOf(run), 7, false).sub, /^Up to generation 7\./);
-  const waiting = runBody(recordOf(begin(walker(), defaults), { state: "running" }), null, false);
+  assert.equal(runBody(recordOf(run, { state: "running" }), null, "paused").kick, "Waiting while Jarvis talks");
+  assert.deepEqual(["done", "stopped", "failed"].map((state) => runBody(recordOf(run, { state: state as RunRecord["state"] }), null, null).kick), ["Finished", "Stopped", "Stopped with a fault"]);
+  assert.match(runBody(recordOf(run), 7, null).sub, /^Up to generation 7\./);
+  const waiting = runBody(recordOf(begin(walker(), defaults), { state: "running" }), null, null);
   assert.deepEqual([waiting.state, waiting.draw], ["empty", null]);
 
   const wall = createRobotWall();
@@ -81,6 +81,18 @@ test("the page says what the run is doing in the hub's own words, with its gener
   assert.doesNotMatch(JSON.stringify(guest), /Walker|Newer|Go far/);
   const none = await robotsLook({ runs: { list: async () => [] }, wall: createRobotWall(), going: () => null, paused: () => false })(ask);
   assert.deepEqual([none.tabs[0].body?.state, none.tabs[0].body?.big], ["empty", "No runs yet"]);
+});
+
+test("a run that ended with nothing scored has no first generation on its way, and one whose evolver isn't answering isn't evolving", async () => {
+  const bare = begin(walker(), defaults);
+  const said = (state: RunRecord["state"], held: Held = null) => { const body = runBody(recordOf(bare, { state }), null, held); return [body.kick, body.sub]; };
+  assert.deepEqual(said("stopped"), ["Stopped", "It ended before any robot was scored."]);
+  assert.deepEqual(said("failed"), ["Stopped with a fault", "It ended before any robot was scored."]);
+  assert.deepEqual(said("running"), ["Evolving now", "Nothing has been scored yet. The first generation is on its way."]);
+  assert.deepEqual(said("running", "down"), ["Waiting for the evolver", "Nothing has been scored yet, and the evolver isn't answering."]);
+  const record = recordOf(evolved(3), { id: "0000000a", state: "running" });
+  const kick = async (down: boolean, going: string | null) => (await robotsLook({ runs: { list: async () => [record] }, wall: createRobotWall(), going: () => going, paused: () => true, down: () => down })({ tab: null, guest: false, now: start, picked: null })).tabs.map((tab) => tab.body?.kick);
+  assert.deepEqual([await kick(false, "0000000a"), await kick(true, "0000000a")], [["Waiting while Jarvis talks", "Waiting while Jarvis talks"], ["Waiting for the evolver", "Waiting for the evolver"]]);
 });
 
 test("POST /robots/wall picks what the page shows and opens it, for the phone, the hub's token and Jarvis; never for a guest or a locked hub, and never anything but a run's id and a generation", async () => {

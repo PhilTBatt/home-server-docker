@@ -57,6 +57,6 @@ export function setUpRobots(app: FastifyInstance, options: RobotSetUp): RobotSet
     const going = runner.active();
     if (going !== null) await runner.stop(going);
   };
-  const look = robotsLook({ runs, wall, going: () => runner.active(), paused: () => runner.status().paused, driving: () => drive.current() });
+  const look = robotsLook({ runs, wall, going: () => runner.active(), paused: () => runner.status().paused, down: () => runner.status().down, driving: () => drive.current() });
   return { store, runs, runner, evolver, drive, personal: robotsPersonal(store, runs, async () => (drive.stop("shut"), await stop(), await kept.forget()), parts.file, parts.folder, parts.controlsFile), wall, look };
 }

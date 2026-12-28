@@ -5,12 +5,13 @@ export const roundRowsShown = 10;
 export const recentShown = 5;
 export const upcomingShown = 1;
 export const tableRowsShown = 20;
+export const notRead = "Not read yet.";
 
 /**
  * @typedef {import("./football.js").FootballView} FootballView
  * @typedef {import("./football.js").FootballRowShown} FootballRowShown
  * @typedef {{ pos: string, tla: string, name: string, played: string, gd: string, points: string, ours: boolean }} FootballTableLine
- * @typedef {{ title: string, kicker: string, hero: { against: string, venue: string, when: string, note: string } | null, upcoming: FootballRowShown[], recent: FootballRowShown[], standing: string, round: { title: string, rows: FootballRowShown[], more: string }, table: { locked: boolean, note: string, rows: FootballTableLine[] }, note: string, credit: string }} FootballPageView
+ * @typedef {{ title: string, kicker: string, hero: { against: string, venue: string, when: string, note: string } | null, upcoming: FootballRowShown[], recent: FootballRowShown[], standing: string, none: { next: string, recent: string, round: string }, round: { title: string, rows: FootballRowShown[], more: string }, table: { locked: boolean, note: string, rows: FootballTableLine[] }, note: string, credit: string }} FootballPageView
  */
 
 /**
@@ -28,7 +29,7 @@ export function footballPageView(page) {
           when: `${first.day} \u00b7 ${first.time}`,
           note: first.provisional ? "Time to be confirmed" : "",
         };
-  const standing = page.standing === null ? (page.table.locked ? "Position hidden until you've watched it" : "") : `${ordinal(page.standing.position)} \u00b7 ${page.standing.points} points from ${page.standing.played}`;
+  const standing = page.standing === null ? (page.table.locked && page.table.why !== "unread" ? "Position hidden until you've watched it" : "") : `${ordinal(page.standing.position)} \u00b7 ${page.standing.points} points from ${page.standing.played}`;
   const rows = page.round.matches.map(matchShown);
   return {
     title: page.team?.short ?? "Football",
@@ -37,6 +38,7 @@ export function footballPageView(page) {
     upcoming: page.next.slice(1, 1 + upcomingShown).map(matchShown),
     recent: page.recent.slice(0, recentShown).map(matchShown),
     standing,
+    none: page.at === null ? { next: notRead, recent: notRead, round: notRead } : { next: "No fixtures known yet.", recent: "Nothing played yet.", round: "No matches known yet." },
     round: { title: page.round.matchday === null ? "This round" : `Matchday ${page.round.matchday}`, rows: rows.slice(0, roundRowsShown), more: rows.length > roundRowsShown ? `and ${rows.length - roundRowsShown} more` : "" },
     table: page.table.locked
       ? { locked: true, note: tableNote(page.table), rows: [] }

@@ -159,3 +159,16 @@ test("wall.html links the sheet and gives Preact its own box, and wall.js draws 
   assert.ok(detailPages.includes("football"));
   assert.ok(pageGroups.find((group) => group.name === "Around the house")?.ids.includes("football"));
 });
+
+test("football that's never been read says so, never that nothing's been played or that he has to watch something first", async () => {
+  const never = { ...locked, at: null, source: { state: "failed", why: "football-data.org hasn't been read yet" }, next: [], recent: [], round: { matchday: null, matches: [] }, standing: null, table: { locked: true, why: "unread", waiting: 0, unlocksAt: null, unlocks: "" } };
+  assert.equal(isFootballPage(never), true);
+  const view = footballPageView(never);
+  assert.deepEqual([view.standing, view.none], ["", { next: "Not read yet.", recent: "Not read yet.", round: "Not read yet." }]);
+  const { FootballPage } = await views();
+  const drawn = JSON.stringify(tree(FootballPage({ view })));
+  assert.deepEqual([drawn.split("Not read yet.").length - 1, /Nothing played|known yet|you've watched/.test(drawn)], [3, false]);
+  const read = footballPageView({ ...never, at: "2026-07-01T09:45:00.000Z", source: { state: "ok", why: null } });
+  assert.deepEqual([read.standing, read.none.recent], ["", "Nothing played yet."], "out of season it's been read and there's none");
+  assert.equal(footballPageView({ ...never, table: { ...never.table, why: "unwatched", waiting: 1 } }).standing, "Position hidden until you've watched it");
+});

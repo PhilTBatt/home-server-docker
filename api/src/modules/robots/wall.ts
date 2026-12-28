@@ -15,7 +15,7 @@ export type FamilyDraw = { look: "family"; gens: number; upto: number; lanes: nu
 export type Walked = { id: string; gen: number; until: number; brain: number[]; body: number[]; said: string; fell: string; out: Outcome };
 export type WalkDraw = { look: "walk"; run: string; going: boolean; gens: number; from: number; base: Robot; settings: Settings; walks: Walked[] };
 export type DriveDraw = { look: "drive"; key: string; robot: Robot; controls: Controls; gait: Gait | null };
-export type RobotLookParts = { runs: Pick<RunStore, "list">; wall: RobotWall; going: () => string | null; paused: () => boolean; driving?: () => Driving | null };
+export type RobotLookParts = { runs: Pick<RunStore, "list">; wall: RobotWall; going: () => string | null; paused: () => boolean; down?: () => boolean; driving?: () => Driving | null };
 export type WallOpened = "opened" | "private" | "binned" | "off";
 export const wallSays: Readonly<Record<WallOpened, string>> = { opened: "It's on the wall.", private: "It's ready, but that page is private while guests are here.", binned: "It's ready, but you've put the Robot evolution page away.", off: "The wall is switched off, so there's nowhere to show it." };
 
@@ -115,20 +115,27 @@ export function walkOf(record: Pick<RunRecord, "id" | "run" | "base">, upto: num
   return { look: "walk", run: record.id, going: going && upto === null, gens, from: upto !== null ? walks.length - 1 : going ? Math.max(0, walks.length - 2) : 0, base: record.base, settings, walks };
 }
 
-function stateWords(record: RunRecord, paused: boolean): string {
-  if (record.state === "running") return paused ? "Waiting while Jarvis talks" : "Evolving now";
+export type Held = "paused" | "down" | null;
+
+function stateWords(record: RunRecord, held: Held): string {
+  if (record.state === "running") return held === "down" ? "Waiting for the evolver" : held === "paused" ? "Waiting while Jarvis talks" : "Evolving now";
   return record.state === "done" ? "Finished" : record.state === "stopped" ? "Stopped" : "Stopped with a fault";
 }
 
-export function runBody(record: RunRecord, generation: number | null, paused: boolean): LookBody {
+function unscored(record: RunRecord, held: Held): LookBody {
+  const sub = record.state !== "running" ? "It ended before any robot was scored." : held === "down" ? "Nothing has been scored yet, and the evolver isn't answering." : "Nothing has been scored yet. The first generation is on its way.";
+  return emptyBody({ kick: stateWords(record, held), big: record.name, sub, tone: "watch" });
+}
+
+export function runBody(record: RunRecord, generation: number | null, held: Held): LookBody {
   const goal = goalOf(record.run.settings.goal);
   const unit = goal?.unit ?? "";
   const best = bestNode(record.run);
   const draw = familyOf(record, generation);
-  if (best === null || draw === null) return emptyBody({ kick: stateWords(record, paused), big: record.name, sub: "Nothing has been scored yet. The first generation is on its way.", tone: "watch" });
+  if (best === null || draw === null) return unscored(record, held);
   const upto = generation === null ? null : draw.upto;
   return bodyOf({
-    kick: stateWords(record, paused),
+    kick: stateWords(record, held),
     big: record.name,
     sub: upto === null ? `${goal?.name ?? "A goal"}, bred from ${record.robotName}. Each dot is a robot that beat its branch's best; the bright line is the family of the best one.` : `Up to generation ${upto}. Each dot is a robot that beat its branch's best.`,
     tone: "watch",
@@ -146,15 +153,15 @@ export function exploringWords(generation: number | null, going: boolean): strin
   return `${generation !== null ? `The best robot there was by generation ${generation}.` : going ? "The best robot so far. A better one sets off as soon as it's found." : "The best robot each time a better one was found, from the first generation to the last."} ${how}`;
 }
 
-export function walkBody(record: RunRecord, generation: number | null, going: boolean, paused: boolean): LookBody {
+export function walkBody(record: RunRecord, generation: number | null, going: boolean, held: Held): LookBody {
   const goal = goalOf(record.run.settings.goal);
   const best = bestNode(record.run);
   const draw = walkOf(record, generation, going);
-  if (best === null || draw === null) return emptyBody({ kick: stateWords(record, paused), big: record.name, sub: "Nothing has been scored yet. The first generation is on its way.", tone: "watch" });
+  if (best === null || draw === null) return unscored(record, held);
   const explores = record.run.settings.goal === "explore";
   const sub = explores ? exploringWords(generation, going) : generation !== null ? `The best robot there was by generation ${generation}, doing just what it did in the run.` : going ? "The best robot so far, doing just what it did in the run. A better one walks as soon as it's found." : `The best robot each time a better one was found, from the first generation to the last, doing just what it did in the run.`;
   return bodyOf({
-    kick: stateWords(record, paused),
+    kick: stateWords(record, held),
     big: record.name,
     sub,
     tone: "watch",
@@ -188,7 +195,7 @@ export function robotsLook(parts: RobotLookParts): LookReader {
     const record = asked ?? all.find((one) => one.id === going) ?? [...all].sort((a, b) => b.changed.localeCompare(a.changed))[0] ?? null;
     if (record === null) return page(emptyBody({ kick: wallPageTitle, big: "No runs yet", sub: "Start one in the Robotics studio on your phone, or say “evolve my robot”.", tone: "watch" }), "Robots bred on the server");
     const generation = asked === null ? null : shown.generation;
-    const paused = record.id === going && parts.paused();
-    return page(walkBody(record, generation, record.id === going, paused), `${goalOf(record.run.settings.goal)?.name ?? "A run"}, from the Robotics studio`, runBody(record, generation, paused), record.run.settings.goal === "explore" ? "Learning to explore" : undefined);
+    const held = record.id !== going ? null : parts.down?.() === true ? "down" : parts.paused() ? "paused" : null;
+    return page(walkBody(record, generation, record.id === going, held), `${goalOf(record.run.settings.goal)?.name ?? "A run"}, from the Robotics studio`, runBody(record, generation, held), record.run.settings.goal === "explore" ? "Learning to explore" : undefined);
   };
 }
