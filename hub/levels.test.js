@@ -1,6 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { cardRules, isTab, pages } from "./sections.js";
@@ -21,6 +22,15 @@ function where(page) {
  */
 function tiles(page) {
   return [...new Set(page.page.querySelectorAll("[data-page]").map((/** @type {any} */ one) => one.dataset.page))];
+}
+
+/**
+ * @param {Awaited<ReturnType<typeof openPage>>} page
+ */
+async function openTalkBox(page) {
+  for (const type of ["pointerdown", "pointerup"]) page.byId("talk").dispatchEvent(pageEvent(type, { pointerId: 1 }));
+  await page.settle();
+  assert.equal(page.byId("talk-sheet").hidden, false);
 }
 
 test("the bar is the same four tabs and the talk button whatever is switched on, and a tab shows its page and marks its button", async () => {
@@ -334,6 +344,64 @@ test("a card that waits for its first answer shows its line when there isn't one
   off.replies["/api/calendar"] = offline;
   await off.pass(31 * 60_000, 60_000);
   assert.equal(off.shown("calendar-card"), false);
+});
+
+test("back shuts the talk box before it leaves the page under it, and never leaves the app with it open", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), talk: true }, replies: pageReplies() });
+  const talk = () => openTalkBox(page);
+  const at = () => [page.view.location.hash, page.byId("talk-sheet").hidden, page.view.history.at];
+  await talk();
+  assert.deepEqual(at(), ["", false, 1]);
+  await page.back();
+  assert.deepEqual(at(), ["", true, 0], "on Home it shuts, and the app's still there");
+  await talk();
+  await page.click("talk-close");
+  await page.pass(5);
+  assert.deepEqual(at(), ["", true, 0], "Close leaves nothing behind in the phone's history");
+
+  await talk();
+  await page.open("travel");
+  await page.click(page.page.querySelector('#segments-travel [data-view="plan"]'));
+  await page.pass(5);
+  assert.deepEqual(at(), ["#travel/plan", false, 2], "it stays up while he looks round");
+  await page.back();
+  assert.deepEqual(at(), ["#travel/plan", true, 1]);
+  await page.back();
+  assert.deepEqual(at(), ["", true, 0]);
+
+  await page.open("travel");
+  await talk();
+  await page.click(page.page.querySelector("#page-travel .page-back"));
+  for (let step = 0; step < 4; step++) await page.pass(5);
+  assert.deepEqual(at(), ["", false, 1], "the page's own back goes up with the box still open");
+  await page.open("media");
+  await page.pass(5);
+  assert.deepEqual(at(), ["#media", false, 1]);
+  await page.back();
+  assert.deepEqual(at(), ["#media", true, 0]);
+});
+
+test("a sheet over the talk box, or one that's open when Jarvis asks something, shuts first, and each back shuts one thing", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), talk: true }, replies: pageReplies() });
+  const open = () => [page.byId("talk-sheet").hidden, page.byId("mode-sheet").open, page.view.history.at];
+  await openTalkBox(page);
+  await page.click("mode-pill");
+  assert.deepEqual(open(), [false, true, 2]);
+  await page.back();
+  assert.deepEqual(open(), [false, false, 1]);
+  await page.back();
+  assert.deepEqual(open(), [true, false, 0]);
+  await page.click("mode-pill");
+  await openTalkBox(page);
+  assert.deepEqual(open(), [false, true, 2]);
+  await page.back();
+  assert.deepEqual(open(), [false, false, 1], "the sheet he can see goes first, not the box under it");
+  await page.click("mode-pill");
+  await page.click("talk-close");
+  await page.pass(5);
+  assert.deepEqual(open(), [true, true, 1], "shutting the box leaves the sheet up");
+  await page.back();
+  assert.deepEqual(open(), [true, false, 0]);
 });
 
 test("the Circuit studio's tile is in the Workshop and opens the studio straight away, with the Workshop under it, and its own page in the app is gone", async () => {

@@ -7,7 +7,7 @@ import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, t
  * @typedef {import("./sections.js").Route} Route
  * @typedef {import("./sections.js").Flags} Flags
  * @typedef {"tab" | "down" | "up" | "view" | "still"} Move
- * @typedef {{ level: number, close: () => void }} Over
+ * @typedef {{ level: number, close: () => void, stays: boolean }} Over
  */
 
 const slowBackMs = 600;
@@ -23,6 +23,8 @@ export function createLevels(deps) {
   let level = 0;
   /** @type {Over[]} */
   const overs = [];
+  /** @type {Over[]} */
+  let returning = [];
   /** @type {(() => void)[]} */
   const steps = [];
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -216,21 +218,42 @@ export function createLevels(deps) {
     deps.shown(route, move);
   };
 
+  /** @returns {Over[]} */
+  const takeStaying = () => {
+    const staying = overs.filter((one) => one.stays);
+    overs.splice(0, overs.length, ...overs.filter((one) => !one.stays));
+    return staying;
+  };
+
+  /** @param {Over[]} staying */
+  const putStaying = (staying) => {
+    for (const one of staying) {
+      push(now, true);
+      one.level = level;
+      overs.push(one);
+    }
+  };
+
   /** @param {string} id */
   const toTab = (id) => {
     const route = settle({ page: id, view: null });
+    const staying = takeStaying();
     closeOvers(0);
     if (level > 0) goBack(level);
     put(route, 0);
     show(route, "tab");
+    putStaying(staying);
   };
 
+  /** @returns {Over[]} */
   const leaveOvers = () => {
     const lowest = overs[0]?.level;
-    if (lowest === undefined) return;
+    if (lowest === undefined) return [];
+    const staying = takeStaying();
     closeOvers(lowest - 1);
     goBack(level - lowest + 1);
     level = lowest - 1;
+    return staying;
   };
 
   /**
@@ -256,23 +279,27 @@ export function createLevels(deps) {
     if (leaves(route, false)) return;
     if (tile === undefined) tapped.delete(route.page);
     else tapped.set(route.page, tile);
-    leaveOvers();
+    const staying = leaveOvers();
     push(route, false);
     show(route, "down");
+    putStaying(staying);
   };
 
   /** @param {string} id */
   const toView = (id) => {
     const route = settle({ page: now.page, view: id });
     if (route.view === now.view) return;
-    leaveOvers();
+    const staying = leaveOvers();
     put(route, level);
     show(route, "view");
+    putStaying(staying);
   };
 
   const up = () => {
-    if (level > 0) next(() => history.back());
-    else toTab(pageOf(now.page)?.tab ?? "home");
+    returning = leaveOvers();
+    if (level > 0) return next(() => history.back());
+    toTab(pageOf(now.page)?.tab ?? "home");
+    putStaying(returning.splice(0));
   };
 
   /** @returns {boolean} */
@@ -293,11 +320,15 @@ export function createLevels(deps) {
 
   window.addEventListener("popstate", () => {
     if (goingBack !== null) return wentBack();
+    const staying = returning.splice(0);
     const state = /** @type {{ level?: unknown, over?: unknown } | null} */ (history.state);
     const at = typeof state?.level === "number" ? state.level : null;
     if (at === null) deps.linked(location.hash);
     const route = settle(routeFrom(location.hash));
-    if (at === null || pageOf(route.page)?.file !== undefined) closeOvers(0);
+    if (at === null || pageOf(route.page)?.file !== undefined) {
+      closeOvers(0);
+      for (const one of staying) one.close();
+    }
     if (leaves(route, true)) return;
     if (at === null) {
       put(route, level + 1);
@@ -309,15 +340,16 @@ export function createLevels(deps) {
     level = at;
     if (state?.over === true && !overs.some((one) => one.level === at)) {
       closeOvers(at);
+      returning = staying;
       return next(() => history.back());
     }
-    if (closeOvers(at) && route.page === now.page && route.view === now.view) return;
-    show(route, at < was ? "up" : "down");
+    if (!closeOvers(at) || route.page !== now.page || route.view !== now.view) show(route, at < was ? "up" : "down");
+    putStaying(staying);
   });
 
   return {
     down,
-    leaveOvers,
+    leaveOvers: () => void leaveOvers(),
     tab: toTab,
     view: toView,
     up,
@@ -351,7 +383,7 @@ export function createLevels(deps) {
      */
     over(close) {
       push(now, true);
-      const one = { level, close };
+      const one = { level, close, stays: false };
       overs.push(one);
       return () => {
         if (!overs.includes(one)) return;
@@ -359,6 +391,25 @@ export function createLevels(deps) {
         overs.pop();
         goBack(level - one.level + 1);
         level = one.level - 1;
+      };
+    },
+    /**
+     * @param {() => void} close
+     * @returns {() => void}
+     */
+    beside(close) {
+      const lowest = overs[0]?.level ?? level + 1;
+      push(now, true);
+      for (const one of overs) one.level += 1;
+      const one = { level: lowest, close, stays: true };
+      overs.unshift(one);
+      return () => {
+        const at = overs.indexOf(one);
+        if (at === -1) return;
+        overs.splice(at, 1);
+        for (const above of overs.slice(at)) above.level -= 1;
+        goBack(1);
+        level -= 1;
       };
     },
     /**

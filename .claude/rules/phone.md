@@ -20,6 +20,7 @@ paths:
   - "hub/think-aloud.js"
   - "hub/ask-ends.js"
   - "hub/ask-ends.test.js"
+  - "hub/levels.js"
   - "hub/think-aloud.test.js"
   - "jarvis/src/think-aloud.ts"
   - "jarvis/src/ask-once.ts"
@@ -67,3 +68,4 @@ paths:
 - `TALK_PHOTO` also covers the parts box on the Parts drawer page (`hub/parts-box.js`, record 0341, see the deals and parts rules): a second thing that sends a photo to Claude on the same yes, with its own route, daily limit and spend kind. It shows only when `features.parts` and `features.talkPhoto` are both true, and its ticks start empty.
 - What the phone shows with guests here: a card is in `guestCards` (`hub/sections.js`) and its route answers `guest: true` with nothing in it. Where only the phone should be told that (`/playtime`, `/expiry`, `/catch-up`, `/events`), the route takes `guest: guestOnPhone` (`app.ts`): the phone's login gets the guests' answer and the hub's token, Claude Code and Jarvis read what they always did. The events feed gives a login the `room` events only. `hub/guest-mode.test.js` holds every route with a guest's answer to a card or a reason. A thing hidden from the page is never written over from it: `PUT /projects/<owner>/<repo>/next` is a 409 in guest mode, since the page shows no next step then.
 - Every request the phone's pages make to `/api/` ends by itself (`endAsks` in `hub/ask-ends.js`, called once before anything else, on `settings.html`, `switches.html`, `page-review.html`, `google.html` and `spotify.html` too): `readMostMs` for a read, `sendMostMs` for a save, nothing for a file (a `Blob`). One that may honestly take longer passes a `signal` of its own (`within` in `hub/kept.js`), never a longer shared limit. `loadCard` never reads a card again while its last read is still out, or the older one's failure would be dropped each time and never said. A card with nothing to show yet gets one Loading... line under it (`saysNothingYet` in `app.js`), never on Home.
+- The talk box is a step of the phone's history (`levels.beside`, through `talkShown` in `app.js`, the one way to show or hide it): it goes under any sheet that's open, stays up as he moves between pages, and back shuts it before it leaves the page. Never set `talkSheet.hidden` anywhere else, or its step is left behind and back needs two presses.

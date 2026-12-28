@@ -826,6 +826,7 @@ function showView(loggedIn) {
   if (!loggedIn) leaveTalk();
   if (!loggedIn) void kept.forget();
   if (!loggedIn) levels.leaveOvers();
+  if (!loggedIn) talkAway = null;
   if (!loggedIn) stopScan();
   if (!loggedIn) void emailPage.load(false);
   if (!loggedIn) stopGadgets();
@@ -842,6 +843,7 @@ function showView(loggedIn) {
     opensTimer = setInterval(sendWaiting, sendEveryMs);
     modeTimer = setInterval(watchMode, modeEveryMs);
     levels.start();
+    if (!talkSheet.hidden) talkShown(true);
     backToTalk();
     if (leaveAsked.onMyWay) {
       leaveAsked.onMyWay = false;
@@ -4406,7 +4408,7 @@ function showTaps(key, answers, question) {
     clearTalk();
     openTalk(askingWords);
   }
-  if (key === null && talkStatus.textContent === askingWords) talkSheet.hidden = true;
+  if (key === null && talkStatus.textContent === askingWords) talkShown(false);
   talkTaps.replaceChildren(...(key === null ? [] : answerButtons(document, answers, (answer) => sendTap(key, answer))));
   talkTaps.hidden = key === null || answers.length === 0;
   drawAsked();
@@ -4423,7 +4425,7 @@ function followTalk(id, words = "Waiting for Jarvis to pick it up...") {
   drawAsked();
   talking.id = id;
   talking.since = Date.now();
-  talkSheet.hidden = false;
+  talkShown(true);
   talkStatus.textContent = words;
   talking.pollTimer = setTimeout(pollTalk, talkPollMs);
 }
@@ -4478,11 +4480,28 @@ function stopVoice() {
   talking.live = false;
 }
 
+/** @type {(() => void) | null} */
+let talkAway = null;
+
+/**
+ * @param {boolean} on
+ */
+function talkShown(on) {
+  talkSheet.hidden = !on;
+  if (on) {
+    talkAway ??= levels.beside(closeTalk);
+    return;
+  }
+  const away = talkAway;
+  talkAway = null;
+  away?.();
+}
+
 /**
  * @param {string} status
  */
 function openTalk(status) {
-  talkSheet.hidden = false;
+  talkShown(true);
   talkStatus.textContent = status;
 }
 
@@ -4552,7 +4571,7 @@ const think = createThinkAloud({
   draw(view, full, open) {
     drawThink(view);
     talkSheet.classList.toggle("thinks", full);
-    if (open) talkSheet.hidden = false;
+    if (open) talkShown(true);
     showThinkButton();
   },
   follow: (id, words) => followTalk(id, words),
@@ -4961,7 +4980,7 @@ function closeTalk() {
   photoIn.forget();
   clearTalk();
   talking.again = null;
-  talkSheet.hidden = true;
+  talkShown(false);
 }
 talkClose.addEventListener("click", closeTalk);
 talkOpen.addEventListener("click", () => {
