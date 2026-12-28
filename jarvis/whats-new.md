@@ -279,6 +279,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Your Xbox controller can wear that little screen and be read over its cable. A picks, B goes back, X is the menu and Y is Home, all changeable on your phone. Its reader's lines need changing first, and nobody's tried a real controller.
 - 2026-12-28: With your Xbox controller on Bluetooth and on the clip-on's cable at once, a press still only counts once.
 - 2026-12-28: There's a case to print for the clip-on that sits on your Xbox controller. Open the Design studio, tap the design's name, then Controller clip-on case. Nobody has printed it yet, so it starts with the sizes to measure.
+- 2026-12-28: Say walk me through the clip-on and I'll take you through building it, wire by wire, with what you should see at each step.
 
 ## Already told
 

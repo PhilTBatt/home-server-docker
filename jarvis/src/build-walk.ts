@@ -38,6 +38,7 @@ export const walkLockedSay = "The hub's locked down, so there's no walk-through.
 const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z']+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam|case|pad|controller|box))$/;
 const startingPc = /^(?:walk|take|talk|guide) me through (?:building )?(?:my |the )(?:pc|computer)(?: build)?$/;
 const startingRobot = /^(?:(?:walk|take|talk|guide) me through (?:building |wiring(?: up)? )?|(?:let's|lets|let us|help me) (?:build|wire(?: up)?) )(?:the |my )((?:little )?robot)$/;
+const startingClip = /^(?:(?:walk|take|talk|guide) me through (?:building |wiring(?: up)? )?|(?:let's|lets|let us|help me) (?:build|wire(?: up)?) )(?:the |my )(?:(?:xbox )?controller(?:'s)? )?clip[- ]?on(?: screen)?(?: for (?:the |my )?(?:xbox )?controller)?$/;
 const puttingBack = /^(?:help me |let's |lets |let us )?put (?:the |my )?((?:[a-z']+ ){0,3}case|pc|computer) together$/;
 const stepNumbers: readonly string[] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty one", "twenty two", "twenty three", "twenty four"];
 const stepping = /^(?:(?:go|jump|skip|take me|move) (?:on |back |straight )?to |show me |put up )?step (?:number )?([a-z]+(?:[ -][a-z]+)?|[0-9]{1,2})$/;
@@ -81,6 +82,7 @@ export function walkWordIn(said: string): WalkWord | null {
   if (startingPc.test(request)) return { kind: "start", name: "pc" };
   const robot = startingRobot.exec(request)?.[1];
   if (robot !== undefined) return { kind: "start", name: robot };
+  if (startingClip.test(request)) return { kind: "start", name: "clip on" };
   const back = puttingBack.exec(request)?.[1];
   if (back !== undefined) return { kind: "start", name: back === "computer" ? "pc" : back };
   if (walkMineWords.includes(request)) return { kind: "mine" };

@@ -79,12 +79,21 @@ Kind `clipon`, with the parts `wire` (`part_wire.py`) and `follow`. The controll
 
 All of them are changed on its card on the Gadgets page, like any other gadget's. The sticks themselves don't come down the wire. A button that does nothing says so on the small screen for 3 seconds. It can't say yes to Jarvis (only a game pad or the handheld controller can).
 
+### Building it
+Say "walk me through the clip-on" and Jarvis takes you through it a step at a time on the wall, with what to see at each one. The case is in the Design studio, and [`clip-on-case.md`](clip-on-case.md) has the sizes to measure.
+
+The screen is wired as above, to the first Pico. Then three wires between the two:
+
 | Reader (the second Pico) | Clip-on (the first) | |
 |---|---|---|
-| The pin its program sends on | 2, GP1 | what's held down, 115200, 3.3 V |
-| Any GND | Any GND | without it the wire means nothing |
+| 1, GP0, or the pin its program sends on | 2, GP1 | what's held down, 115200, 3.3 V |
+| 3, GND | 3, GND | without it the wire means nothing |
+| 40, VBUS | 40, VBUS | 5 V, for the reader and the controller |
 
-The clip-on only listens. Its GP0 is left as an input, so a wire put on the wrong one of the two harms nothing.
+- **Power goes into the first Pico's socket**, from a phone charger. The reader's own socket is where the controller goes: an adapter that turns micro-USB into a full size USB socket (sold as OTG), then the controller's USB-C lead.
+- **The second Pico must never be plugged into a computer while its power wire is on.** Its pin 40 would be joined to the computer's 5 volts and the charger's at once. Take that wire off at both ends first.
+- Put the reader's program on it before anything's wired.
+- The clip-on only listens. Its GP0 is left as an input, so the signal wire on pin 1 by mistake harms nothing. On pin 3, ground, it shorts the reader's output: pull the power and move it. The 5 V wire one pin out can kill a Pico.
 
 ### What counts as a press, and as letting go
 The reader's lines as they are now don't say when the last button is let go: that change is an empty line, and it isn't sent. So the same line twice could be a second press, or the first one repeated. A wire can't be allowed to guess, so:

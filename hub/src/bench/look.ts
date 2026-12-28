@@ -623,12 +623,13 @@ function diagram(pen: Pen, draw: Draw, a: number): void {
   }
 }
 
-export const mostWalks = 12;
+export const mostWalks = 14;
+const leastWalk = 53;
 
 function nothing(pen: Pen, draw: Draw, a: number): void {
   pen.lamp(1262, 520, 460, "jarvis", 0.12 * a);
   const walks = (draw.walks ?? []).slice(0, mostWalks);
-  const high = Math.min(84, 640 / Math.max(1, walks.length));
+  const high = Math.min(84, Math.max(leastWalk, 640 / Math.max(1, walks.length)));
   const top = 540 - (walks.length * high) / 2;
   walks.forEach((one, index) => {
     const y = top + index * high;
