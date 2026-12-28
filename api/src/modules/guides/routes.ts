@@ -10,7 +10,7 @@ import { isLesson, lessonGuide, readLessonAsk } from "./lessons.js";
 import { circuitsUnread, noSuchGuide, type GuideDesk, type OpenAnswer, type OpenAsk } from "./open.js";
 import { isColour, moves, nothingOpen, type By, type Move, type Moved, type Walk, type WalkView } from "./walk.js";
 
-export const lockedSay = "The house is locked down, so no walk-through is open";
+export const lockedSay = "The hub's locked down, so no walk-through is open";
 export const guestSay = "Guest mode is on, so only the phone starts a walk-through";
 export const guestBuildSay = "Guest mode is on, so your own builds stay hidden until it's off";
 export const openShape = { error: "Send one of guide (its name), circuit (a saved one's id, or open for the one open in the studio), starter, model, lesson and step (their numbers), or resume: true" };

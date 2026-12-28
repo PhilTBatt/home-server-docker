@@ -33,7 +33,7 @@ export const walkResumeNoneSay = "There's no build to pick up. Say walk me throu
 export const walkWatchSay = "Your phone's asking if I can watch.";
 export const walkLastSay = "That was the last step.";
 export const walkNoPcSay = "There's no PC build open. Open one in the PC studio on your phone.";
-export const walkLockedSay = "The house is locked down, so there's no walk-through.";
+export const walkLockedSay = "The hub's locked down, so there's no walk-through.";
 
 const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z']+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam|case|pad|controller|box))$/;
 const startingPc = /^(?:walk|take|talk|guide) me through (?:building )?(?:my |the )(?:pc|computer)(?: build)?$/;

@@ -335,7 +335,7 @@ test("the camera goes off by itself, with the reason: hidden, 20 quiet minutes, 
   assert.deepEqual(busy.send({ on: "clock", now: 1_000 + S.idleMs }), [], "hands moving over the board is something happening");
   const refusals = [
     [{ status: 401, words: S.loginWords, taken: false, ended: null }, S.loginWords],
-    [{ status: 423, words: "The house is locked down.", taken: false, ended: null }, "The house is locked down."],
+    [{ status: 423, words: "The hub's locked down.", taken: false, ended: null }, "The hub's locked down."],
     [{ status: 409, words: "The hub's in guest mode.", taken: false, ended: null }, "The hub's in guest mode."],
     [{ status: 404, words: "Another phone has the bench now.", taken: false, ended: "taken" }, S.takenWords],
     [{ status: 404, words: "Guest mode's on, so the camera's off.", taken: false, ended: "guest" }, "Guest mode's on, so the camera's off."],

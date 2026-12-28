@@ -229,7 +229,7 @@ test("it opens the hub's one walk, says why when it can't, and asks for nothing 
     ["DELETE", "/api/guides/open", undefined],
     ["GET", "/api/benchcam/", undefined],
   ]);
-  for (const [status, error] of [[423, "The house is locked down, so no walk-through is open"], [409, "Guest mode is on, so the bench is put away"]]) {
+  for (const [status, error] of [[423, "The hub's locked down, so no walk-through is open"], [409, "Guest mode is on, so the bench is put away"]]) {
     answer = { status, json: { error } };
     assert.deepEqual(await hub.eye(), { ok: false, words: `${error}.`, login: false, away: false });
   }

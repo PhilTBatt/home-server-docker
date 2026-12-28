@@ -186,10 +186,10 @@ test("the last Done finishes the build, which is what puts it in the workshop lo
   closed.seen.timers[0].work();
   await rest();
   assert.equal(closed.hand.view().over.words, H.handClosedWords);
-  const locked = rig({ "GET /api/guides/open": { status: 423, json: { error: "The house is locked down, so no walk-through is open" } } });
+  const locked = rig({ "GET /api/guides/open": { status: 423, json: { error: "The hub's locked down, so no walk-through is open" } } });
   locked.hand.start();
   await rest();
-  assert.deepEqual(locked.hand.view().over, { words: "The house is locked down, so no walk-through is open.", login: false });
+  assert.deepEqual(locked.hand.view().over, { words: "The hub's locked down, so no walk-through is open.", login: false });
 });
 
 test("a step whose words are too long for the wall's drawing keeps the board he was just looking at, and never another build's or another drawing's", async () => {

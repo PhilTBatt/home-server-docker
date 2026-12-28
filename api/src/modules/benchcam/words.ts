@@ -91,7 +91,7 @@ export const failures: Readonly<Record<LookFailure, string>> = {
   "too-slow": "That look took too long, so I've dropped it. Ask me again.",
   "no-jarvis": "Jarvis isn't there to take a closer look.",
   guest: "I don't look through the camera while guests are here.",
-  locked: "The house is locked down, so I've stopped looking.",
+  locked: "The hub's locked down, so I've stopped looking.",
 };
 
 export const endings: Readonly<Record<Ended, string>> = {
@@ -100,7 +100,7 @@ export const endings: Readonly<Record<Ended, string>> = {
   quiet: "I've lost your phone, so the camera's off.",
   taken: "Another phone has the bench now.",
   guest: "Guest mode's on, so the camera's off.",
-  locked: "The house is locked down, so the camera's off.",
+  locked: "The hub's locked down, so the camera's off.",
   none: "The bench camera isn't on.",
 };
 

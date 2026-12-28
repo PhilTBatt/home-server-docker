@@ -379,7 +379,7 @@ test("a look that comes back after the bench shut, or as the house locks down, i
   end();
   const again = await rig();
   await again.bench.act({ kind: "ask", ask: "step" }, room, signal);
-  again.fake.asks[0]?.answer({ status: 423, fields: { error: "locked", say: "The house is locked down, so the camera's off." } });
+  again.fake.asks[0]?.answer({ status: 423, fields: { error: "locked", say: "The hub's locked down, so the camera's off." } });
   await pause(10);
   assert.deepEqual([again.bench.take(), again.bench.open()], [null, false]);
   again.end();

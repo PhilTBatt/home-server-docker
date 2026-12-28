@@ -469,7 +469,7 @@ test("what's already open isn't started again, something else is, and the hub aw
   const other = rig({ answers: { "POST /api/guides/open": { status: 201, json: { open: { guide: "circuit-0a1b2c3d", title: "Mine", step: 1, of: 4, kind: "part", board: "full" } } } } });
   await other.bench.begin({ circuit: "0a1b2c3d" });
   assert.deepEqual([other.bench.view().session.plan.title, other.bench.view().session.board], ["Mine", "full"]);
-  for (const [answer, words, login] of /** @type {[any, string, boolean][]} */ ([[null, E.unreachableWords, false], [{ status: 401, json: null }, E.loginWords, true], [{ status: 423, json: { error: "The house is locked down, so no walk-through is open" } }, "The house is locked down, so no walk-through is open.", false], [{ status: 500, json: "?" }, E.oddWords, false]])) {
+  for (const [answer, words, login] of /** @type {[any, string, boolean][]} */ ([[null, E.unreachableWords, false], [{ status: 401, json: null }, E.loginWords, true], [{ status: 423, json: { error: "The hub's locked down, so no walk-through is open" } }, "The hub's locked down, so no walk-through is open.", false], [{ status: 500, json: "?" }, E.oddWords, false]])) {
     const { bench } = rig({ answers: { "GET /api/guides": answer } });
     await bench.begin(null);
     assert.deepEqual([bench.view().session.phase, bench.view().session.words, bench.view().session.login], ["shut", words, login]);

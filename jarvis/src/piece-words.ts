@@ -9,7 +9,7 @@ export const pieceThisWords = ["help me put it together", "let's put it together
 export const pieceNamedWords = ["help me put the phone stand together", "let's put the hinge box together", "how does the phone stand go together", "how do i put the lamp together"];
 export const pieceFailedSay = "I couldn't get the steps for that.";
 export const pieceGuestSay = "The hub's in guest mode, so your models stay hidden.";
-export const pieceLockedSay = "The house is locked down, so there's no building just now.";
+export const pieceLockedSay = "The hub's locked down, so there's no building just now.";
 export const pieceNameMost = 80;
 
 const asking = [
