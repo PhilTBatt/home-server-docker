@@ -273,10 +273,12 @@ function house(saved = {}) {
 
 /** @type {{ t: number, orbit: any }[]} */
 const drawn = [];
+/** @type {number[][]} */
+const sizes = [];
 const makeScreen = () => {
   /** @type {any} */
   let film = null;
-  return { drawer: {}, load: (/** @type {any} */ next) => (film = next), size() {}, draw: (/** @type {number} */ t, /** @type {any} */ orbit) => (drawn.push({ t, orbit }), film.at(t, { aspect: 2 })), close() {} };
+  return { drawer: {}, load: (/** @type {any} */ next) => (film = next), size: (/** @type {number[]} */ ...size) => sizes.push(size), draw: (/** @type {number} */ t, /** @type {any} */ orbit) => (drawn.push({ t, orbit }), film.at(t, { aspect: 2 })), lost: () => false, close() {} };
 };
 const getFilm = async (/** @type {string} */ path) => {
   if (path === "explainer/lock.json") return JSON.parse(JSON.stringify(lockFilm));
@@ -294,7 +296,7 @@ async function studio(t, home, more = {}) {
   await unmount();
   session.clear();
   Object.assign(past, { states: [{ app: true }], at: 0, went: [] });
-  drawn.length = 0;
+  drawn.length = sizes.length = 0;
   page.visibilityState = "visible";
   const root = new Thing("main");
   mounted.push(root);
@@ -472,12 +474,13 @@ test("a film that can't be fetched, or whose file is wrong, says so on the shelf
   assert.equal(past.at, 0, "and Back goes to the workshop");
 });
 
-test("a browser that can't draw 3D shows the words on their own, every one", async (t) => {
+test("a browser that can't draw 3D shows the words on their own, every one, and offers no video", async (t) => {
   const root = await studio(t, house(), { makeScreen: () => null });
   await tap(root, "How a lock knows its key");
   assert.match(String(text(root, "xp-trouble")), /can't draw 3D here/);
   for (const words of saysOf(lockFilm)) assert.ok(String(text(root, "xp-trouble")).includes(words), words);
   assert.deepEqual([offers(root, "Play"), up(root, "xp-caption"), up(root, "xp-steps")], [false, false, false]);
+  assert.equal((await items(root)).includes("Save it as a video"), false);
 });
 
 test("guests see the films that come with the hub and nothing of his, and nothing of his is asked for", async (t) => {
@@ -487,7 +490,7 @@ test("guests see the films that come with the hub and nothing of his, and nothin
   assert.deepEqual([names(root, "xp-card").length, names(root, "xp-row-button"), offers(root, "Make one")], [1, [], false]);
   assert.match(root.textContent, /Guest mode is on, so your own films stay hidden until it's off\./);
   await tap(root, "How a lock knows its key", 200);
-  assert.deepEqual(await items(root), ["About this film"]);
+  assert.deepEqual(await items(root), ["Save it as a video", "About this film"]);
   await pass(25_000, 500);
   assert.deepEqual([...new Set(home.asked)].sort(), ["GET /api/explainer"]);
 });
@@ -988,6 +991,16 @@ test("the phone's Back closes one thing at a time, the newest first, and only th
   assert.deepEqual([up(root, "xp-player"), text(root, "xp-title"), past.at], [false, "Explainers", 0]);
   await phoneBack();
   assert.deepEqual(past.went, [-1]);
+});
+
+test("closing the video window gives the picture its size back", async (t) => {
+  const root = await studio(t, house());
+  await tap(root, "How a lock knows its key", 100);
+  await menu(root, "Save it as a video");
+  assert.match(root.textContent, /Save it as a video/);
+  sizes.push([1920, 944, 1]);
+  await tap(root, "Close");
+  assert.deepEqual(sizes.at(-1), [400, 200, 1]);
 });
 
 test("About says what's made up and where the facts are from", async (t) => {

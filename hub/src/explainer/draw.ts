@@ -611,5 +611,6 @@ export function createDrawer(canvas: HTMLCanvasElement, options: { keep?: boolea
       renderer.dispose();
       renderer.forceContextLoss();
     },
+    lost: () => gl.isContextLost(),
   };
 }

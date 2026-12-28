@@ -22,10 +22,11 @@ import { Player, type Held } from "./player.js";
 import { AboutSheet, BinSheet, MakeSheet, NameSheet, PasteSheet, type Choices } from "./sheets.js";
 import { Shelf } from "./shelf.js";
 import { TopBar, type Item } from "./top-bar.js";
+import { VideoSheet } from "./video-sheet.js";
 
 export type StudioProps = { open: string | null; hub?: Hub; maker?: Maker; get?: Get; designs?: ReturnType<typeof designHub>; pieces?: typeof fetchPieces; ask?: (path: string) => Promise<unknown>; makeScreen?: typeof createScreen };
 type Open = { source: "built" | "mine" | "loose"; id: string; ready: Ready; begin: boolean };
-type Sheet = "make" | "paste" | "about" | "bin" | "name" | null;
+type Sheet = "make" | "paste" | "about" | "bin" | "name" | "video" | null;
 type Step = { by: string; label?: string; explanation: Explanation };
 
 const reduced = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -64,6 +65,7 @@ export function Studio(props: StudioProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [news, setNews] = useState("");
   const [choices, setChoices] = useState<Choices>(noChoices);
+  const [drawn, setDrawn] = useState(true);
   const [steps, setSteps] = useState<{ past: Step[]; future: Step[]; merge: string | null }>({ past: [], future: [], merge: null });
   const held = useRef<Held | null>(null);
   const keeper = useRef<Keeper | null>(null);
@@ -288,6 +290,7 @@ export function Studio(props: StudioProps) {
 
   const items: Item[] = open === null ? [] : [
     ...(open.source === "built" ? (guest ? [] : [{ id: "copy", name: "Make a copy to change" }]) : [{ id: "edit", name: editing ? "Just watch it" : "Change it" }, { id: "name", name: "Its name" }]),
+    ...(drawn ? [{ id: "video", name: "Save it as a video" }] : []),
     { id: "about", name: "About this film" },
     ...(guest ? [] : [{ id: "file", name: "Copy its file" }]),
     ...(open.source === "mine" ? [{ id: "bin", name: "Bin it" }] : []),
@@ -341,7 +344,7 @@ export function Studio(props: StudioProps) {
         </main>
       ) : (
         <main class={editing ? "xp-work xp-changing" : "xp-work"}>
-          <Player ready={open.ready} words={words} stillSteps={reduced()} begin={open.begin} wide={wide} plain={editing || wide} onWords={() => setWords(!words)} onWide={() => setWide(!wide)} onHeld={(next) => (held.current = next)} onTold={(told: Told) => setMoment(told.moment)} onTurned={setTurned} makeScreen={props.makeScreen} />
+          <Player ready={open.ready} words={words} stillSteps={reduced()} begin={open.begin} wide={wide} plain={editing || wide} onWords={() => setWords(!words)} onWide={() => setWide(!wide)} onHeld={(next) => (held.current = next)} onDrawn={setDrawn} onTold={(told: Told) => setMoment(told.moment)} onTurned={setTurned} makeScreen={props.makeScreen} />
           {editing && film !== null ? (
             <aside class="xp-side" aria-label="Change it">
               <div class="xp-row xp-side-top">
@@ -417,6 +420,10 @@ export function Studio(props: StudioProps) {
         close();
         void look();
       })()} /> : null}
+      {sheet === "video" && open !== null && held.current !== null ? <VideoSheet film={open.ready.film} screen={held.current.screen} words={words} onClose={() => {
+        setSheet(null);
+        held.current?.still();
+      }} /> : null}
     </div>
   );
 }

@@ -5,10 +5,11 @@ import test from "node:test";
 import { check } from "./explainer-check.mjs";
 import { bundledText, source } from "./forge-rig.js";
 
-const { layout, tieOf, wrapped, createOverlay, rectOn, screens, fontFor, labelsIn, seen, basisOf, readExplanation, designFor, unpacked } = await bundledText(`
-export { layout, tieOf, wrapped, createOverlay, rectOn } from "./src/explainer/overlay.ts";
+const { layout, tieOf, wrapped, twoLines, paintCaption, createOverlay, rectOn, screens, fontFor, labelsIn, seen, basisOf, captions, captionMost, readExplanation, designFor, unpacked } = await bundledText(`
+export { layout, tieOf, wrapped, twoLines, paintCaption, createOverlay, rectOn } from "./src/explainer/overlay.ts";
 export { screens, fontFor, labelsIn } from "./src/explainer/check.ts";
 export { seen, basisOf } from "./src/explainer/lens.ts";
+export { captions, captionMost } from "./src/explainer/film.ts";
 export { readExplanation } from "./src/explainer/format.ts";
 export { designFor, unpacked } from "./src/explainer/worked.ts";
 `);
@@ -199,6 +200,40 @@ test("a label too long for one line wraps to two of about the same length, and o
   const [wide] = layout([{ key: "a", text: "Stays behind in the body", spots: [[200, 200], [200, 200], [200, 200]] }], [{ x: 150, y: 150, w: 100, h: 100 }], { width: 412, height: 470, font: 13 }, measureAt(13));
   assert.equal(wide.lines.length, 2);
   assert.equal(wide.lines.join(" "), "Stays behind in the body");
+});
+
+/** @param {string} text @param {Rect} box */
+const captionDrawn = (text, box) => {
+  /** @type {{ text: string, x: number, y: number, size: number }[]} */
+  const drawn = [];
+  const ctx = { font: "10px x", fillStyle: "", globalAlpha: 1, textAlign: "", textBaseline: "", save() {}, restore() {}, fillRect() {}, measureText: (/** @type {string} */ one) => ({ width: one.length * size() * 0.54 }), fillText: (/** @type {string} */ one, /** @type {number} */ x, /** @type {number} */ y) => drawn.push({ text: one, x, y, size: size() }) };
+  const size = () => Number(/([\d.]+)px/.exec(ctx.font)?.[1]);
+  paintCaption(ctx, text, box);
+  return drawn;
+};
+
+test("a caption is at most two lines, inside its strip, big enough to read, and says every word", () => {
+  const random = seeded(53);
+  const words = ["a", "pin", "the", "lid,", "spring;", "sideways", "ninety-nine", "it's", "stops.", "why?", "Then", "extraordinarily", "and"];
+  const texts = [...Array.from({ length: 120 }, () => {
+    let text = "";
+    while (text.length < 60 + random() * 200) text += `${text === "" ? "" : " "}${words[Math.floor(random() * words.length)]}`;
+    return text.slice(0, 280).trim();
+  }), ...builtIns.flatMap((id) => JSON.parse(source(`./explainer/${id}.json`)).moments.map((/** @type {any} */ one) => one.say))].flatMap((text) => captions(text).map((/** @type {string} */ one) => one.trim()));
+  assert.ok(texts.length > 200);
+  for (const box of [{ x: 0, y: 944, w: 1920, h: 136 }, { x: 0, y: 629, w: 1280, h: 91 }, { x: 0, y: 470, w: 720, h: 136 }]) for (const text of texts) {
+    const lines = captionDrawn(text, box);
+    assert.ok(lines.length === 1 || lines.length === 2, `${lines.length} lines: ${text}`);
+    assert.equal(lines.map((one) => one.text).join(" "), text);
+    for (const one of lines) {
+      assert.ok(one.text.length * one.size * 0.54 <= box.w * 0.95, `'${one.text}' is wider than its strip`);
+      assert.ok(one.size > box.h * (box.w < 1000 ? 0.15 : 0.2), `'${one.text}' is drawn at ${one.size}`);
+      assert.ok(one.y - one.size / 2 >= box.y && one.y + one.size / 2 <= box.y + box.h);
+    }
+  }
+  const longest = twoLines("x".repeat(20) + " " + "y".repeat(captionMost - 21), 400, measureAt(10));
+  assert.deepEqual(longest.map((/** @type {string} */ one) => one[0]), ["x", "y"]);
+  assert.deepEqual([captionDrawn("", { x: 0, y: 0, w: 100, h: 20 }), twoLines("One line", 400, measureAt(10))], [[], ["One line"]]);
 });
 
 test("words on their way keep inside the picture at either end, and are left alone when they go right out of it", async () => {

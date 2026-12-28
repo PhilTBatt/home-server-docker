@@ -7,13 +7,13 @@ import { createScreen, noOrbit, pacer, steps, type Orbit, type Screen } from "..
 import { BeforeIcon, NextIcon, PauseIcon, PlayIcon, WideIcon, WordsIcon } from "./icons.js";
 
 export type Seen = { yaw: number; pitch: number; zoom: number };
-export type Held = { player: Player; orbit: () => Orbit; front: () => void };
-export type PlayerProps = { ready: Ready; words: boolean; stillSteps: boolean; begin: boolean; wide: boolean; plain: boolean; onWords: () => void; onWide: () => void; onHeld: (held: Held | null) => void; onTold: (told: Told) => void; onTurned: (turned: boolean) => void; makeScreen?: typeof createScreen };
+export type Held = { player: Player; screen: Screen; orbit: () => Orbit; front: () => void; still: () => void };
+export type PlayerProps = { ready: Ready; words: boolean; stillSteps: boolean; begin: boolean; wide: boolean; plain: boolean; onWords: () => void; onWide: () => void; onHeld: (held: Held | null) => void; onDrawn: (drawn: boolean) => void; onTold: (told: Told) => void; onTurned: (turned: boolean) => void; makeScreen?: typeof createScreen };
 
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const zoomed = (zoom: number) => Math.max(0.3, Math.min(3, zoom));
 
-export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, onWide, onHeld, onTold, onTurned, makeScreen = createScreen }: PlayerProps) {
+export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, onWide, onHeld, onDrawn, onTold, onTurned, makeScreen = createScreen }: PlayerProps) {
   const film: Film = ready.film;
   const picture = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -42,6 +42,7 @@ export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, 
   useEffect(() => {
     if (canvas.current === null || over.current === null) return;
     const screen = makeScreen(canvas.current, over.current);
+    onDrawn(screen !== null);
     if (screen === null) {
       setTrouble("This browser can't draw 3D here, so these are the words on their own.");
       return;
@@ -83,15 +84,23 @@ export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, 
       },
     }, stillSteps);
     now.player = player;
-    const box = picture.current.getBoundingClientRect();
-    now.screen.size(box.width, box.height, Math.min(2, window.devicePixelRatio || 1));
+    const fit = () => {
+      const box = picture.current?.getBoundingClientRect();
+      if (box !== undefined) now.screen.size(box.width, box.height, Math.min(2, window.devicePixelRatio || 1));
+    };
+    fit();
     onHeld({
       player,
+      screen: now.screen,
       orbit: () => now.orbit,
       front: () => {
         if (now.easing !== null) cancelAnimationFrame(now.easing);
         now.easing = null;
         now.orbit = noOrbit;
+      },
+      still: () => {
+        fit();
+        paint(now.shown, false, 0);
       },
     });
     if (before === undefined || was === null) {

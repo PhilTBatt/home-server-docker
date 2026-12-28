@@ -80,7 +80,7 @@ export function createScreen(canvas: HTMLCanvasElement, over: HTMLCanvasElement,
     size(width: number, height: number, ratio: number) {
       size = { width: Math.max(2, width), height: Math.max(2, height), ratio };
     },
-    draw(t: number, orbit: Orbit, quality: Quality, scale: number, shutter = 0) {
+    draw(t: number, orbit: Orbit, quality: Quality, scale: number, shutter = 0, title = false) {
       if (film === null || overlay === null) return null;
       const width = Math.max(2, Math.round(size.width * size.ratio * scale));
       const height = Math.max(2, Math.round(size.height * size.ratio * scale));
@@ -93,10 +93,11 @@ export function createScreen(canvas: HTMLCanvasElement, over: HTMLCanvasElement,
       } else ctx.clearRect(0, 0, wide, tall);
       const state = stateAt(t, orbit);
       const quiet = 1 - lookingRound(orbit);
-      const room: Room = { width: wide, height: tall, font: fontOf(wide, tall, size.ratio) };
+      const room: Room = { width: wide, height: tall, font: fontOf(wide, tall, size.ratio), title };
       overlay.paint(ctx, quiet >= 1 ? state : { ...state, tags: state.tags.map((tag) => ({ ...tag, shown: tag.shown * quiet })) }, room);
       return state;
     },
+    lost: () => drawer.lost(),
     close() {
       drawer.dispose();
       film = null;

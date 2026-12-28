@@ -139,7 +139,7 @@ Tap a film in Explainers. Play, pause, drag along the bar (it has a mark at each
 
 With movement turned down in the phone's settings, a film is a row of still pictures that change as the words finish.
 
-- **Two ways to draw.** The light one is a phone's: one pass, small shadows. The full one has finer shadows. A film starts with whichever suits the device and moves down a step when frames take longer than 24 ms, or back up after a while of quick ones (`pacer` in `screen.ts`). Stand still and it draws the picture again six times over, with soft light and a lens.
+- **Two ways to draw.** The light one is a phone's: one pass, small shadows. The full one has finer shadows. A film starts with whichever suits the device and moves down a step when frames take longer than 24 ms, or back up after a while of quick ones (`pacer` in `screen.ts`). Stand still and it draws the picture again six times over, with soft light and a lens. A video uses eight, and four where it's technical and holding still.
 - **It draws only when something changes.** Paused, hidden or on the list of films, nothing runs.
 
 ## Yours
@@ -153,12 +153,27 @@ With movement turned down in the phone's settings, a film is a row of still pict
 
 Saved films are kept on the server in `api/data/explainer.json`: 30 at most, each with its whole design in it, so changing the design afterwards doesn't change the film. Two devices can't write over each other: the second save is told what's there now. Guests can watch the built-in films and see none of yours, a lockdown closes yours to everyone, and Forget on "What the hub knows about me" removes them all.
 
+## Saving it as a video
+
+..., Save it as a video. It's made on the device, a frame at a time, at 1080p and 30 frames a second, so a slow laptop takes longer and the film is just as smooth. It has the words underneath if they're on, and no sound. Nothing is sent anywhere: the film is a file on that device.
+
+It uses the browser's own `VideoEncoder` ([WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)) and a small MP4 writer of our own (`mp4.ts`), so there's no new package. It only works over https, which `hub.home` is.
+
+| Browser | Video |
+|---|---|
+| Chrome and Edge; Samsung Internet | yes |
+| Firefox on a computer | yes |
+| Safari 16.4 and later | yes |
+| Firefox on Android, anything older | no: open the hub in Chrome instead |
+
+Checked in December 2026 from [caniuse](https://caniuse.com/webcodecs) and [MDN](https://developer.mozilla.org/en-US/docs/Web/API/VideoEncoder). Only Chrome on Linux has been tried, and the page checks what the browser can really do before it offers.
+
 ## How it's put together
 
 - `format.ts` is the file: its types, its limits and the one strict reader. Nothing in a file is ever run. A design inside one goes through the Design studio's own reader.
-- `film.ts` turns a file and the seconds each line takes into `at(t)`: where everything is at any moment. It's plain sums with no clock, no chance and no memory, which is why a film is the same every time. `lens.ts` is the camera.
+- `film.ts` turns a file and the seconds each line takes into `at(t)`: where everything is at any moment. It's plain sums with no clock, no chance and no memory, which is why a film is the same every time and a video can be drawn as slowly as it likes. `lens.ts` is the camera.
 - `worked.ts` holds what the runs came to. They're worked out from the solids by the Design studio's `runDesign`, on the device, or kept beside a built-in film in its `.kept.json` with a print of the design they were worked out from. If the design changes, the print doesn't match and they're worked out again. The same file holds how long each line takes to say, by moment, so change it with the words. A copy you've made of a built-in film uses the built-in one's runs for as long as the design is the same.
 - `prepare.ts` gets the shapes from the Design studio's worker, so the page itself never holds the shape engine.
 - `draw.ts` and `shaders.ts` draw. Metal, plastic and wood, the soft lights, the cut faces, the lines and the sweep from real to technical are all in one shader, so both looks are the same picture. A cut face is where the light meets the flat plane inside a solid, so it's right for any closed shape and costs nothing extra. `edges.ts` finds every sharp edge once, which gives metal its bright bevels and drawings their lines.
-- `overlay.ts` places labels: it tries every side for each, and keeps the arrangement that crosses nothing and covers nothing that matters. It draws on a flat canvas over the picture.
+- `overlay.ts` places labels: it tries every side for each, and keeps the arrangement that crosses nothing and covers nothing that matters. It draws on a flat canvas over the picture, the same one the video uses.
 - `check.ts` is what `hub/explainer-check.mjs` and the tests look for.

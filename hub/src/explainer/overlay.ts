@@ -67,7 +67,7 @@ function spread(wanted: { at: number; size: number }[], low: number, high: numbe
   return out;
 }
 
-export type Room = { width: number; height: number; font: number };
+export type Room = { width: number; height: number; font: number; title?: boolean };
 const sides = ["left", "right", "above", "below"] as const;
 
 export function layout(anchors: readonly Anchor[], matters: readonly Rect[], room: Room, measure: Measure): Placed[] {
@@ -383,6 +383,21 @@ export function createOverlay(film: Film) {
         ctx.fill();
       }
     }
+    if (room.title === true && state.beat.at === 0) {
+      const shown = Math.min(1, Math.max(0, (state.into - 0.5) / 0.7)) * Math.min(1, Math.max(0, (state.beat.seconds - 0.7 - state.into) / 0.6));
+      const lines = wrapped(film.explanation.name, width * 0.4, (text) => {
+        ctx.font = `600 ${font * 1.9}px ${family}`;
+        return ctx.measureText(text).width;
+      });
+      ctx.globalAlpha = shown;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      ctx.shadowBlur = font;
+      lines.forEach((line, k) => ctx.fillText(line, font * 2.4, font * (3.6 + k * 2.3)));
+      ctx.shadowBlur = 0;
+    }
     if (state.tags.some((tag) => tag.shown > 0)) {
       ctx.font = `600 ${font}px ${family}`;
       ctx.textBaseline = "middle";
@@ -438,4 +453,44 @@ export function createOverlay(film: Film) {
   }
 
   return { paint, placedFor };
+}
+
+export function twoLines(text: string, most: number, measure: Measure): string[] {
+  if (measure(text) <= most) return [text];
+  const words = text.split(" ");
+  let best: string[] = [text];
+  let least = Infinity;
+  for (let at = 1; at < words.length; at += 1) {
+    const two = [words.slice(0, at).join(" "), words.slice(at).join(" ")];
+    const wide = Math.max(measure(two[0] as string), measure(two[1] as string) * 0.985);
+    if (wide < least) {
+      least = wide;
+      best = two;
+    }
+  }
+  return best;
+}
+
+export function paintCaption(ctx: CanvasRenderingContext2D, text: string | null, box: Rect, shown = 1): void {
+  ctx.save();
+  ctx.fillStyle = "#070b14";
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+  if (text !== null && text !== "") {
+    let font = box.h * 0.29;
+    ctx.font = `500 ${font}px ${family}`;
+    const measure: Measure = (one) => ctx.measureText(one).width;
+    let lines = twoLines(text, box.w * 0.9, measure);
+    const wide = Math.max(...lines.map(measure));
+    if (wide > box.w * 0.94) {
+      font *= (box.w * 0.94) / wide;
+      ctx.font = `500 ${font}px ${family}`;
+      lines = twoLines(text, box.w * 0.94, measure);
+    }
+    ctx.globalAlpha = shown;
+    ctx.fillStyle = "#eef3fb";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    lines.forEach((line, k) => ctx.fillText(line, box.x + box.w / 2, box.y + box.h / 2 + (k - (lines.length - 1) / 2) * font * 1.3));
+  }
+  ctx.restore();
 }

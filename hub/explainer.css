@@ -738,6 +738,17 @@
   min-height: 44px;
 }
 
+.xp-going {
+  display: grid;
+  gap: 10px;
+}
+
+.xp-progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
 .xp-sheet-layer {
   position: fixed;
   z-index: 40;
@@ -818,6 +829,7 @@
 .xp-moment-head[hidden],
 .xp-moment-body[hidden],
 .xp-field[hidden],
+.xp-going[hidden],
 .xp-sheet-layer[hidden],
 .xp-sheet[hidden],
 .xp-sheet-top[hidden],
