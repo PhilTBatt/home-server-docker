@@ -1,6 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { bundled, manifold, part } from "./forge-rig.js";
 
 const model = await bundled("./src/forge/model.ts");
@@ -154,4 +158,80 @@ test("a part that comes out as nothing, or takes the design past the triangle li
   const heavy = engine.build(design(Array.from({ length: 30 }, (_one, at) => part(`g${at}`, { kind: "repeat", count: 12, step: [0, 0, 9], of: { kind: "gear", teeth: 120, module: 1, h: 8, bore: 2, at: [0, 0, 0] } }))));
   assert.ok(heavy.problems.length > 0 && /triangles/.test(heavy.problems[0].problem));
   heavy.free();
+});
+
+const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
+
+test("a worker that dies or stops answering ends what was waiting, says which, and the next ask starts a new one", { timeout: 20000 }, async () => {
+  const client = await bundled("./src/forge/worker-client.ts");
+  const words = await bundled("./src/forge/protocol.ts");
+  /** @type {any[]} */
+  const made = [];
+  const start = () => {
+    const one = { sent: /** @type {any[]} */ ([]), ended: false, onmessage: /** @type {any} */ (null), onerror: /** @type {any} */ (null), postMessage: (/** @type {any} */ message) => one.sent.push(message), terminate: () => (one.ended = true) };
+    made.push(one);
+    return one;
+  };
+  const forge = client.createForge(start, 60);
+  const first = forge.build({});
+  made[0].onerror({});
+  assert.deepEqual(await first, { kind: "failed", words: words.engineFailed }, "it never answered, so it never started");
+  const second = forge.build({});
+  assert.equal(made.length, 2);
+  made[1].onmessage({ data: { id: made[1].sent[0].id, body: { kind: "built" } } });
+  assert.deepEqual(await second, { kind: "built" });
+  const [check, run] = [forge.check({}), forge.run({})];
+  assert.deepEqual(await Promise.all([check, run]), [{ kind: "failed", words: words.engineStopped }, { kind: "failed", words: words.engineStopped }], "nothing said for too long");
+  assert.equal(made[1].ended, true);
+  const slow = forge.check({});
+  await wait(40);
+  const later = forge.run({});
+  made[2].onmessage({ data: { id: made[2].sent[0].id, body: { kind: "checked" } } });
+  assert.deepEqual(await slow, { kind: "checked" });
+  await wait(40);
+  assert.equal(made[2].ended, false, "one that's still answering is left to it");
+  made[1].onerror({});
+  assert.equal(made[2].ended, false, "and an old one's trouble isn't the new one's");
+  assert.deepEqual(await later, { kind: "failed", words: words.engineStopped });
+  const fresh = forge.build({});
+  made.at(-1).onerror({});
+  assert.deepEqual(await fresh, { kind: "failed", words: words.engineFailed }, "a new one that never answers never started, whatever the last one did");
+  assert.ok(client.quietMs >= 60_000);
+  const given = new AbortController();
+  const dropped = forge.snap({}, {}, given.signal);
+  const mine = made.length - 1;
+  given.abort();
+  assert.deepEqual(await dropped, { kind: "failed", words: "Stopped." });
+  await wait(100);
+  assert.equal(made[mine].ended, false, "with nothing waited for, being quiet isn't being stuck");
+  forge.stop();
+});
+
+test("a shape that breaks the engine doesn't break it for the next one: it starts afresh", { timeout: 20000 }, async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "forge-worker-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  copyFileSync(new URL("./node_modules/manifold-3d/manifold.js", import.meta.url), join(folder, "real.js"));
+  copyFileSync(new URL("./node_modules/manifold-3d/manifold.wasm", import.meta.url), join(folder, "forge-manifold.wasm"));
+  writeFileSync(join(folder, "package.json"), '{ "type": "module" }');
+  writeFileSync(join(folder, "forge-manifold.js"), 'import real from "./real.js"; export default async () => { const wasm = await real({ locateFile: () => new URL("forge-manifold.wasm", import.meta.url).pathname }); globalThis.engines = (globalThis.engines ?? 0) + 1; const { setup } = wasm; let dead = false; wasm.setup = () => { setup(); const { cube } = wasm.Manifold; wasm.Manifold.cube = (size, middle) => { dead ||= size[0] === 13; if (dead) throw new WebAssembly.RuntimeError("memory access out of bounds"); return cube(size, middle); }; }; return wasm; };');
+  /** @type {any} */
+  const world = globalThis;
+  /** @type {((message: any) => void)[]} */
+  const waiting = [];
+  Object.assign(world, { self: { location: { href: pathToFileURL(join(folder, "forge-worker.js")).href }, onmessage: null, postMessage: (/** @type {any} */ message) => waiting.shift()?.(message.body) } });
+  t.after(() => delete world.self);
+  await bundled("./src/forge-worker.tsx");
+  let id = 0;
+  const ask = (/** @type {any} */ body) => new Promise((/** @type {(body: any) => void} */ done) => {
+    waiting.push(done);
+    id += 1;
+    world.self.onmessage({ data: { id, body } });
+  });
+  const boxOf = (/** @type {number} */ wide) => design([part("a", { kind: "box", size: [wide, 20, 20] })]);
+  assert.equal((await ask({ kind: "build", design: boxOf(20) })).kind, "built");
+  assert.equal(world.engines, 1);
+  const broken = await ask({ kind: "check", design: boxOf(13) });
+  assert.deepEqual(broken, { kind: "failed", words: "That shape couldn't be worked out." }, "and not that the shape doesn't close up, which nothing showed");
+  const next = await ask({ kind: "build", design: boxOf(21) });
+  assert.deepEqual([next.kind, next.problems, next.parts.length, world.engines], ["built", [], 1, 2]);
 });

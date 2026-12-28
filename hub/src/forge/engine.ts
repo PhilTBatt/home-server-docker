@@ -253,7 +253,8 @@ export function createEngine(wasm: Wasm) {
         kept.push(world);
         for (const one of bin) if (one !== local) one.delete();
         kept.push(local);
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.name === "RuntimeError") throw error;
         for (const one of bin) {
           try {
             one.delete();

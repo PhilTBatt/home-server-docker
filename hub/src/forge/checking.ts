@@ -199,6 +199,13 @@ function wayToFit(one: Made, bin: { delete(): void }[]): { side: boolean; turn: 
 
 export type Wasm2 = { CrossSection: { union(all: Flat[]): Flat } };
 
+export function timeWords(minutes: number): string {
+  if (minutes < 50) return `${Math.max(5, Math.round(minutes / 5) * 5)} minutes`;
+  const quarters = Math.round(minutes / 15);
+  const hours = Math.floor(quarters / 4);
+  return `${hours === 1 ? "1 hour" : `${hours} hours`}${quarters % 4 === 0 ? "" : ` ${(quarters % 4) * 15} minutes`}`;
+}
+
 export function checkDesign(wasm: Wasm2, built: Built, design: Design): Check[] {
   const checks: Check[] = [];
   const parts = built.parts;
@@ -441,8 +448,7 @@ export function checkDesign(wasm: Wasm2, built: Built, design: Design): Check[] 
     const metres = used / (Math.PI * (filament.d / 2) ** 2) / 1000;
     const tall = Math.max(...parts.map((one) => one.max[2]));
     const minutes = (used / assumed.flow + (tall / assumed.layer) * assumed.perLayer) / 60;
-    const time = minutes < 50 ? `${Math.max(5, Math.round(minutes / 5) * 5)} minutes` : `${Number((Math.round(minutes / 15) / 4).toFixed(2))} hours`;
-    checks.push({ id: "estimate", group: "cost", answer: "unknown", say: `Roughly ${grams < 10 ? mm(grams) : whole(grams)} g of filament (about ${metres < 10 ? mm(metres) : whole(metres)} m) and around ${time}. A rough sum from its volume and surface, not a slice: it could be out by half.`, parts: [], at: null, lookUp: `Worked out for ${assumed.walls} walls, ${assumed.infill * 100}% infill and ${assumed.layer} mm layers in PLA.` });
+    checks.push({ id: "estimate", group: "cost", answer: "unknown", say: `Roughly ${grams < 10 ? mm(grams) : whole(grams)} g of filament (about ${metres < 10 ? mm(metres) : whole(metres)} m) and around ${timeWords(minutes)}. A rough sum from its volume and surface, not a slice: it could be out by half.`, parts: [], at: null, lookUp: `Worked out for ${assumed.walls} walls, ${assumed.infill * 100}% infill and ${assumed.layer} mm layers in PLA.` });
   } finally {
     for (const one of bin) {
       try {

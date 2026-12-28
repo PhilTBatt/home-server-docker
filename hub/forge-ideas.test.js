@@ -114,6 +114,15 @@ test("the phone asks the hub's own routes, says the hub's own words when refused
   assert.deepEqual(calls, ["GET /api/forge/ideas null", 'POST /api/forge/ideas/takes {"request":"Example hook","from":null}', 'POST /api/forge/ideas/change {"id":"0a1b2c3d","rev":2,"request":"Example thicker"}', 'POST /api/forge/ideas/thing {"request":"Example lock"}', `DELETE /api/forge/ideas/done/${work} null`, "DELETE /api/forge/ideas/tree null", "GET /api/forge/ideas/tree null"]);
 });
 
+test("being logged out is told apart from a hub that's away, so a request isn't said to be going for ever", async () => {
+  const replying = (/** @type {any} */ reply) => ideas.createIdeas(async () => reply);
+  assert.equal(await replying({ status: 401, json: { error: "x" } }).view(), "login");
+  assert.equal(await replying(null).view(), null);
+  assert.deepEqual(await replying({ status: 401, json: { error: "raw words" } }).takes("Example hook", null), { ok: false, words: "Log in on the hub's main page first, then come back." });
+  const going = { kind: "takes", state: "working" };
+  assert.deepEqual([ideas.workWords(going, null), ideas.workWords(going, ideas.lostWords)], [ideas.workingWords.takes, ideas.lostWords]);
+});
+
 test("pulled apart, every part moves away from the middle, none stays put, and at nought nothing moves", () => {
   const boxes = [
     { id: "base", min: [-20, -20, 0], max: [20, 20, 4] },

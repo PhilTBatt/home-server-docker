@@ -45,6 +45,8 @@ Manifold has no fillet, so rounding is done per solid, and edges where two solid
 ## The engine
 `hub/src/forge/engine.ts` turns a design into solids with Manifold (`createEngine(wasm)`), one per part, in the part's own frame, plus where it sits. It runs only in `hub/src/forge-worker.tsx`, which loads `dist/forge-manifold.js` and `dist/forge-manifold.wasm` by address (`postbuild` and `prewatch` in `hub/package.json` copy both out of `node_modules/manifold-3d/`), so no page's own file holds the engine. `worker-client.ts` is the page's side: one request at a time, a number on each.
 
+A worker that errors, or that has said nothing for two minutes with something waiting (`quietMs`), is ended: everything waiting is told so ("didn't start", or "stopped part way" if it had answered before), and the next ask starts a new one. Inside the worker, anything that breaks the engine itself (a `WebAssembly.RuntimeError`, like running out of memory) throws the engine away, so the next shape gets a fresh one rather than failing too.
+
 - A part whose shape and sizes haven't changed is kept from one build to the next (`keyOf`), and its mesh isn't sent again, so moving a part costs nothing.
 - A part that comes out as nothing, doesn't close up or would take the design past 240,000 triangles is left out and named; the rest still draw.
 - `outlines.ts` makes the gear, rack, ratchet and cam outlines and the block letters; `pose.ts` is the 4 by 4 maths. Neither imports anything.
@@ -66,7 +68,7 @@ How it's put together: `store.ts` is pure (every change is `applied`, through `a
 The policy: `(forge_engine)` in `caddy/Caddyfile` adds `'wasm-unsafe-eval'` for `/dist/forge-worker.js` only (record 0327); `forge.html` keeps the hub's own policy.
 
 ## Does it work?
-The checks run in the worker 350 ms after the last change (`hub/src/forge/checking.ts`, `checkDesign`), on the real solids. Each answers **fine**, **a problem** or **can't tell**, in one plain sentence, and Show me lights the place on the model. The chip in the top bar counts the problems and can't-tells. Nothing here is a slicer, and no slicer runs on the server.
+The checks run in the worker 350 ms after the last change (`hub/src/forge/checking.ts`, `checkDesign`), on the real solids. Each answers **fine**, **a problem** or **can't tell**, in one plain sentence, and Show me lights the place on the model. The chip in the top bar counts the problems and can't-tells; while a changed design is being checked it says so, never the last version's All fine. When the checks can't run (the engine didn't start, stopped part way or couldn't work the shape out) there's one can't-tell, "Not checked.", with why, and nothing is sent to the hub as found. Nothing here is a slicer, and no slicer runs on the server.
 
 **Will it print**
 - *Fits the bed*: everything inside 256 by 256 by 256 mm, and nothing below z 0. It only says a part won't fit in one print when it doesn't on any of three sides (as it lies, or a quarter turn about x or y), however it's turned on the bed. One that fits turned, or parts that only need to be closer together, are told so.

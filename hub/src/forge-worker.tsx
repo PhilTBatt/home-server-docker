@@ -107,6 +107,9 @@ scope.onmessage = (event: MessageEvent) => {
       const done = await answer(body, () => !waiting.has(id));
       if (done !== null) scope.postMessage({ id, body: done.body }, done.transfer);
     } catch {
+      engine = null;
+      last = null;
+      sent.clear();
       scope.postMessage({ id, body: { kind: "failed", words: "That shape couldn't be worked out." } });
     } finally {
       waiting.delete(id);

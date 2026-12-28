@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { childrenOf, createIdeas, groupOf, leftWords, mostRequest, mostThing, pathTo, photoQuality, photoSize, pollMs, waitingWords, workingWords, type IdeaDone, type IdeaNode, type IdeaTree, type Ideas, type IdeasView } from "../ideas.js";
+import { loginWords } from "../api.js";
+import { childrenOf, createIdeas, groupOf, leftWords, lostWords, mostMissed, mostRequest, mostThing, pathTo, photoQuality, photoSize, pollMs, workWords, type IdeaDone, type IdeaNode, type IdeaTree, type Ideas, type IdeasView } from "../ideas.js";
 import { undo } from "../store.js";
 import type { FgContext, FgPanel, FgSheet } from "./studio.js";
 import { Turning } from "./turning.js";
@@ -11,6 +12,7 @@ export type IdeasState = {
   tree: IdeaTree | null;
   at: string | null;
   note: string | null;
+  lost: string | null;
   changed: { words: string[]; steps: number; past: number } | null;
   busy: boolean;
   setAt(id: string | null): void;
@@ -32,13 +34,16 @@ export function useIdeasWith(ideas: Ideas | null): void {
 
 function useIdeas(props: FgContext): IdeasState {
   const ideas = useMemo(() => hubIdeas ?? createIdeas(), []);
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState<boolean | null>(null);
   const [view, setView] = useState<IdeasView | null>(null);
   const [tree, setTree] = useState<IdeaTree | null>(null);
   const [at, setAt] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [changed, setChanged] = useState<{ words: string[]; steps: number; past: number } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [lost, setLost] = useState<string | null>(null);
+  const missed = useRef(0);
+  const looking = useRef(0);
   const latest = useRef(props);
   latest.current = props;
   const seen = useRef<string | null>(null);
@@ -96,24 +101,37 @@ function useIdeas(props: FgContext): IdeasState {
   );
 
   const look = useCallback(async () => {
-    const got = await ideas.view();
+    looking.current += 1;
+    const got = await ideas.view().finally(() => (looking.current -= 1));
     if (got === "off") return setOn(false);
-    if (got === null) return;
+    if (got === null || got === "login") {
+      missed.current += 1;
+      if (got === "login") setLost(loginWords);
+      else if (missed.current >= mostMissed) setLost(lostWords);
+      return;
+    }
+    missed.current = 0;
+    setLost(null);
     setOn(true);
     setView(got);
     if (got.done !== null) land(got.done);
   }, [ideas, land]);
 
   useEffect(() => {
-    void look().then(() => loadTree(null));
-  }, [look, loadTree]);
+    void look();
+  }, [look]);
+
+  useEffect(() => {
+    if (on === true) void loadTree(null);
+  }, [on, loadTree]);
 
   const working = view?.work !== null && view !== null;
+  const following = working || on === null || (on && lost !== null);
   useEffect(() => {
-    if (!working) return;
-    const timer = setInterval(() => void look(), pollMs);
+    if (!following) return;
+    const timer = setInterval(() => (looking.current === 0 ? void look() : undefined), pollMs);
     return () => clearInterval(timer);
-  }, [working, look]);
+  }, [following, look]);
 
   const sent = async (asked: Promise<{ ok: true } | { ok: false; words: string }>) => {
     setAsking(true);
@@ -122,17 +140,19 @@ function useIdeas(props: FgContext): IdeasState {
     const reply = await asked;
     if (!reply.ok) setNote(reply.words);
     await look();
+    if (reply.ok && missed.current > 0) setLost((words) => words ?? lostWords);
     setAsking(false);
   };
 
   const state: IdeasState = {
-    on,
+    on: on === true,
     view,
     tree,
     at,
-    note: note ?? (view?.failed != null ? `${view.failed.says}.` : null),
+    note: note ?? (view?.failed != null ? `${view.failed.says.replace(/[.\s]+$/, "")}.` : null),
+    lost,
     changed,
-    busy: asking || working,
+    busy: asking || following,
     setAt,
     askTakes: (request, from) => sent(ideas.takes(request, from)),
     askChange: async (request) => {
@@ -165,7 +185,8 @@ function Status({ state }: { state: IdeasState }) {
   const work = state.view?.work ?? null;
   return (
     <div class="fg-ideas-status" role="status" aria-live="polite">
-      {work !== null ? <p class="fg-ideas-working">{work.state === "waiting" ? waitingWords : workingWords[work.kind]}</p> : null}
+      {work !== null ? <p class="fg-ideas-working">{workWords(work, state.lost)}</p> : null}
+      {work === null && state.lost !== null ? <p class="fg-ideas-note">{state.lost}</p> : null}
       {work === null && state.note !== null ? <p class="fg-ideas-note">{state.note}</p> : null}
     </div>
   );
@@ -175,7 +196,7 @@ function Take({ node, state, props }: { node: IdeaNode; state: IdeasState; props
   const tree = state.tree as IdeaTree;
   const grown = childrenOf(tree, node.id).length > 0;
   const open = async () => {
-    if (!(await props.settle())) return;
+    if (!(await props.settle())) return props.openSheet(null);
     props.replace(node.design, node.name);
     props.openSheet(null);
   };
@@ -410,7 +431,7 @@ export const ideasPanel: FgPanel = {
     const work = state.view?.work ?? null;
     return work === null ? null : (
       <p class="fg-ideas-strip" role="status">
-        {work.state === "waiting" ? waitingWords : workingWords[work.kind]}
+        {workWords(work, state.lost)}
       </p>
     );
   },

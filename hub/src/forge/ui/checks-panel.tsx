@@ -8,6 +8,10 @@ import type { FgContext, FgPanel } from "./studio.js";
 
 export const checkAfterMs = 350;
 const none: readonly Check[] = [];
+export function unchecked(why: string): Check {
+  return { id: "unchecked", group: "print", answer: "unknown", say: `Not checked. ${why}`, parts: [], at: null };
+}
+
 type Seen = { checks: readonly Check[]; busy: boolean; pick: string | null; setPick: (id: string | null) => void };
 
 export function sendable(checks: readonly Check[]): { id: string; group: string; answer: string; say: string }[] {
@@ -15,7 +19,7 @@ export function sendable(checks: readonly Check[]): { id: string; group: string;
 }
 
 function useChecks(context: FgContext): Seen {
-  const [found, setFound] = useState<{ of: Design | null; opened: number; checks: readonly Check[] }>({ of: null, opened: -1, checks: none });
+  const [found, setFound] = useState<{ of: Design | null; opened: number; checks: readonly Check[]; ran: boolean }>({ of: null, opened: -1, checks: none, ran: false });
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const turn = useRef(0);
@@ -26,7 +30,7 @@ function useChecks(context: FgContext): Seen {
     const mine = turn.current + 1;
     turn.current = mine;
     if (design.parts.length === 0) {
-      setFound({ of: design, opened, checks: none });
+      setFound({ of: design, opened, checks: none, ran: false });
       setBusy(false);
       return;
     }
@@ -35,7 +39,7 @@ function useChecks(context: FgContext): Seen {
       const answer = await forge.check(design);
       if (turn.current !== mine) return;
       setBusy(false);
-      if (answer.kind === "checked") setFound({ of: design, opened, checks: answer.checks });
+      setFound(answer.kind === "checked" ? { of: design, opened, checks: answer.checks, ran: true } : { of: design, opened, checks: [unchecked(answer.kind === "failed" ? answer.words : "It couldn't be worked out.")], ran: false });
     }, checkAfterMs);
     return () => clearTimeout(wait);
   }, [design, forge, built === null]);
@@ -43,7 +47,7 @@ function useChecks(context: FgContext): Seen {
   const { id, rev } = context.state.doc;
   const unsaved = context.unsaved;
   useEffect(() => {
-    if (id === null || unsaved || found.of !== design || checks.length === 0 || context.readOnly) return;
+    if (id === null || unsaved || !found.ran || found.of !== design || checks.length === 0 || context.readOnly) return;
     void askHub("PUT", `/api/forge/designs/${id}/checks`, { rev, checks: sendable(all) });
   }, [id, rev, unsaved, design, found, context.tried.map((one) => one.say).join("|")]);
   return { checks, busy, pick, setPick };

@@ -39,9 +39,19 @@ test("a plain box on the bed passes every check, each in a plain sentence, with 
   assert.equal(one(checks, "walls").say, "No wall is thinner than 0.8 mm, two widths of the nozzle.");
   assert.equal(one(checks, "stand").say, "It stands: its weight sits over its base.");
   const estimate = one(checks, "estimate");
-  assert.match(estimate.say, /^Roughly [\d.]+ g of filament \(about [\d.]+ m\) and around (\d+ minutes|[\d.]+ hours)\. A rough sum from its volume and surface, not a slice: it could be out by half\.$/);
+  assert.match(estimate.say, /^Roughly [\d.]+ g of filament \(about [\d.]+ m\) and around (\d+ minutes|1 hour|\d+ hours?( \d+ minutes)?)\. A rough sum from its volume and surface, not a slice: it could be out by half\.$/);
   assert.equal(estimate.group, "cost");
   assert.deepEqual(words.summaryOf(checks), { problems: 0, unknown: 0, fine: 5, words: "Everything checked is fine" });
+});
+
+test("a rough time is said as a person would, never 1 hours or 1.25 hours", () => {
+  assert.deepEqual([2, 48, 55, 62, 74, 90, 200].map(checking.timeWords), ["5 minutes", "50 minutes", "1 hour", "1 hour", "1 hour 15 minutes", "1 hour 30 minutes", "3 hours 15 minutes"]);
+});
+
+test("the rest is only called fine when something was", () => {
+  const each = (/** @type {string} */ answer) => ({ id: answer, group: "print", answer, say: "", parts: [], at: null });
+  assert.equal(words.summaryOf([each("unknown")]).words, "1 can't tell");
+  assert.equal(words.summaryOf([each("unknown"), each("fine")]).words, "1 can't tell, the rest fine");
 });
 
 test("too big for the bed, off its edge and below it are each a problem with the place", () => {

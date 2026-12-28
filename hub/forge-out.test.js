@@ -125,3 +125,16 @@ test("the phone saves the file under the design's id, puts it on the print list 
   assert.deepEqual(await hub.onWall(kept.value), { ok: false, words: "Example: guests are here" });
   assert.deepEqual([panel.outShown({ parts: [] }), panel.outShown({ parts: [1] })], [false, true]);
 });
+
+test("a hub that takes the model and never answers isn't waited on for ever", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const was = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ path, /** @type {any} */ init) => (sent.push([path, init.signal instanceof AbortSignal]), Promise.reject(new Error("no answer"))));
+  try {
+    assert.deepEqual(await out.createOut().onWall({ id: "m1", title: "Example hook" }), { ok: false, words: "The hub didn't answer." });
+  } finally {
+    globalThis.fetch = was;
+  }
+  assert.deepEqual(sent, [["/api/bench/show", true]]);
+});

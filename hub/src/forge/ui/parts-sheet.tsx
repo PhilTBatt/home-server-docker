@@ -6,7 +6,7 @@ import { Sheet } from "./sheet.js";
 export function PartsSheet({ design, boxes, selected, onPick, onClose }: { design: Design; boxes: Boxes; selected: string | null; onPick: (id: string) => void; onClose: () => void }) {
   return (
     <Sheet title="Parts" onClose={onClose}>
-      {design.parts.length === 0 ? <p class="fg-muted">Nothing on the bed yet. Tap a shape at the bottom to add one.</p> : null}
+      {design.parts.length === 0 ? <p class="fg-muted">Nothing on the bed yet. Tap a shape in the tray to add one.</p> : null}
       <ul class="fg-saved-list fg-sheets-first">
         {design.parts.map((part) => (
           <li key={part.id} class={`fg-saved fg-saved-card${part.id === selected ? " fg-saved-open" : ""}`}>

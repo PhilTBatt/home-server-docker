@@ -1,4 +1,4 @@
-import { askHub, type Ask } from "./api.js";
+import { askHub, loginWords, type Ask } from "./api.js";
 import { readDesign, readOps, type Design, type Op } from "./model.js";
 
 export type IdeaKind = "takes" | "change" | "thing" | "photo";
@@ -39,6 +39,8 @@ export const workingWords: Readonly<Record<IdeaKind, string>> = {
   thing: "Claude is building a model of it. It can take a couple of minutes.",
   photo: "Claude is looking at the photo and building a model. It can take a couple of minutes.",
 };
+export const lostWords = "The hub isn't answering, so there's no telling how Claude's getting on. This looks again by itself.";
+export const mostMissed = 3;
 export const waitingWords = "Waiting for Jarvis to pick it up.";
 export const guessWords = "My best guess at the insides";
 export const knownWords = "A well-known mechanism, simplified";
@@ -141,9 +143,14 @@ export function sureWords(design: Pick<Design, "sure">): string | null {
   return design.sure === "guess" ? guessWords : design.sure === "known" ? knownWords : null;
 }
 
+export function workWords(work: { kind: IdeaKind; state: "waiting" | "working" }, lost: string | null): string {
+  return lost ?? (work.state === "waiting" ? waitingWords : workingWords[work.kind]);
+}
+
 export function createIdeas(ask: Ask = askHub, send: SendPhoto = sendPhoto) {
   const words = (reply: { status: number; json: unknown } | null, fallback: string): string => {
     if (reply === null) return "The hub didn't answer.";
+    if (reply.status === 401) return loginWords;
     const said = isObject(reply.json) ? text(reply.json.error, 300) : null;
     return said ?? fallback;
   };
@@ -152,10 +159,11 @@ export function createIdeas(ask: Ask = askHub, send: SendPhoto = sendPhoto) {
     return reply !== null && reply.status === 202 ? { ok: true } : { ok: false, words: words(reply, "The hub wouldn't take that.") };
   };
   return {
-    async view(): Promise<IdeasView | "off" | null> {
+    async view(): Promise<IdeasView | "off" | "login" | null> {
       const reply = await ask("GET", "/api/forge/ideas");
       if (reply === null) return null;
       if (reply.status === 404) return "off";
+      if (reply.status === 401) return "login";
       return reply.status === 200 ? readView(reply.json) : null;
     },
     async tree(): Promise<IdeaTree | null | undefined> {

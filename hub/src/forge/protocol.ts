@@ -21,4 +21,5 @@ export type Envelope<T> = { id: number; body: T };
 export const workerFile = "dist/forge-worker.js";
 export const engineFile = "forge-manifold.js";
 export const wasmFile = "forge-manifold.wasm";
+export const engineStopped = "The shape engine stopped part way, so that wasn't worked out. It starts afresh with the next change.";
 export const engineFailed = "The shape engine didn't start. Check the hub is reachable and open the studio again.";

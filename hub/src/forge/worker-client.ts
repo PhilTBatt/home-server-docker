@@ -1,19 +1,33 @@
 import type { SnapAsk } from "./breaking.js";
 import type { Design } from "./model.js";
-import { engineFailed, workerFile, type Answer, type Ask, type Drop, type Envelope } from "./protocol.js";
+import { engineFailed, engineStopped, workerFile, type Answer, type Ask, type Drop, type Envelope } from "./protocol.js";
 
 export type WorkerLike = { postMessage(message: unknown): void; terminate(): void; onmessage: ((event: { data: unknown }) => void) | null; onerror: ((event: unknown) => void) | null };
+export const quietMs = 120_000;
 export type Forge = ReturnType<typeof createForge>;
 
-export function createForge(start: () => WorkerLike = () => new Worker(workerFile, { type: "module" }) as unknown as WorkerLike) {
+export function createForge(start: () => WorkerLike = () => new Worker(workerFile, { type: "module" }) as unknown as WorkerLike, quiet = quietMs) {
   let worker: WorkerLike | null = null;
+  let answered = false;
+  let watch: ReturnType<typeof setTimeout> | null = null;
   let next = 1;
   const waiting = new Map<number, (answer: Answer) => void>();
+  const unwatch = () => {
+    if (watch !== null) clearTimeout(watch);
+    watch = null;
+  };
   const fail = () => {
-    for (const done of waiting.values()) done({ kind: "failed", words: engineFailed });
+    const words = answered ? engineStopped : engineFailed;
+    const left = [...waiting.values()];
+    unwatch();
     waiting.clear();
     worker?.terminate();
     worker = null;
+    answered = false;
+    for (const done of left) done({ kind: "failed", words });
+  };
+  const listen = () => {
+    if (watch === null && waiting.size > 0) watch = setTimeout(fail, quiet);
   };
   const live = (): WorkerLike => {
     if (worker !== null) return worker;
@@ -22,9 +36,14 @@ export function createForge(start: () => WorkerLike = () => new Worker(workerFil
       const { id, body } = event.data as Envelope<Answer>;
       const done = waiting.get(id);
       waiting.delete(id);
+      answered = true;
+      unwatch();
+      listen();
       done?.(body);
     };
-    made.onerror = fail;
+    made.onerror = () => {
+      if (worker === made) fail();
+    };
     worker = made;
     return made;
   };
@@ -34,6 +53,7 @@ export function createForge(start: () => WorkerLike = () => new Worker(workerFil
       next += 1;
       const dropped = () => {
         if (!waiting.delete(id)) return;
+        if (waiting.size === 0) unwatch();
         worker?.postMessage({ id, body: { kind: "drop" } } satisfies Envelope<Drop>);
         done({ kind: "failed", words: "Stopped." });
       };
@@ -45,6 +65,7 @@ export function createForge(start: () => WorkerLike = () => new Worker(workerFil
       stop?.addEventListener("abort", dropped, { once: true });
       try {
         live().postMessage({ id, body } satisfies Envelope<Ask>);
+        listen();
       } catch {
         fail();
       }

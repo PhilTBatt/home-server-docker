@@ -112,8 +112,8 @@ const kept = new Map();
 Object.assign(globalThis, { document: page, HTMLElement: Thing, history: { state: null, pushState() {}, back() {} }, sessionStorage: { getItem: (/** @type {string} */ key) => kept.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => kept.set(key, value), removeItem: (/** @type {string} */ key) => kept.delete(key) } });
 Object.assign(globalThis, { window: Object.assign(Object.create(globalThis), listens, { visualViewport: null, innerHeight: 640, devicePixelRatio: 1, setTimeout, setInterval: () => 0, clearTimeout, clearInterval() {} }), requestAnimationFrame: (/** @type {() => void} */ work) => setTimeout(work, 0), cancelAnimationFrame: clearTimeout });
 
-const made = await build({ stdin: { contents: 'export { render, h } from "preact"; export { Studio } from "./src/forge/ui/studio.tsx"; export { NumberRow } from "./src/forge/ui/number-row.tsx"; export { emptyDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
-const { render, h, Studio, NumberRow, emptyDesign } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
+const made = await build({ stdin: { contents: 'export { render, h } from "preact"; export { Studio } from "./src/forge/ui/studio.tsx"; export { NumberRow } from "./src/forge/ui/number-row.tsx"; export { SizesSheet } from "./src/forge/ui/sizes-sheet.tsx"; export { useIdeasWith } from "./src/forge/ui/ideas-panel.tsx"; export { lostWords, waitingWords } from "./src/forge/ideas.ts"; export { emptyDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
+const { render, h, Studio, NumberRow, SizesSheet, useIdeasWith, lostWords, waitingWords, emptyDesign } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
 const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 const quiet = console.error;
 console.error = (...words) => (/WebGL/.test(String(words[0])) ? undefined : quiet(...words));
@@ -125,7 +125,7 @@ Object.assign(globalThis, {
     const id = /designs\/([0-9a-f]{8})\/checks$/.exec(path)?.[1];
     const body = sent?.body === undefined ? null : JSON.parse(sent.body);
     if (id !== undefined) told.push({ id, rev: body.rev, says: body.checks.map((/** @type {any} */ one) => one.say) });
-    return { status: 200, json: async () => ({}) };
+    return { status: path === "/api/forge/ideas" ? 404 : 200, json: async () => ({}) };
   },
 });
 
@@ -378,4 +378,182 @@ test("a line that stays, like the hub being away, never covers Run or Pull it ap
   await wait(200);
   assert.equal(root.find(classed("fg-sheet"))?.textContent, undefined);
   assert.equal(says(root), "This design hasn't saved yet, so it's staying open. Try again when it says Saved.");
+});
+
+const chipOf = (/** @type {Thing} */ root) => {
+  const chip = /** @type {Thing} */ (root.find(classed("fg-chip-checks")));
+  return [root.find(classed("fg-chip-short"))?.textContent, String(chip.attributes.class).split(" ")[1], chip.attributes["aria-label"]];
+};
+
+test("a changed design is never still called all fine while it's being checked again, nor when the checks couldn't run", { timeout: 20000 }, async (t) => {
+  told.length = 0;
+  /** @type {(answer: any) => void} */
+  let done = () => undefined;
+  const fine = { kind: "checked", checks: [{ id: "bed", group: "print", answer: "fine", say: "It fits the bed.", parts: [], at: null }] };
+  const check = (/** @type {any} */ design) => (design.parts.length === 1 ? Promise.resolve(fine) : new Promise((answer) => (done = answer)));
+  const save = async (/** @type {string} */ id, /** @type {number} */ rev) => ({ ok: true, value: { design: { id }, rev: rev + 1 } });
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }, { save }), forge: { build: () => new Promise(() => {}), check, stop() {} } });
+  await wait(500);
+  assert.deepEqual(chipOf(root), ["All fine", "fg-tone-fits", "Checks: Everything checked is fine"]);
+  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await wait(500);
+  assert.deepEqual(chipOf(root), ["…", "fg-tone-none", "Checks: Checking…"]);
+  done({ kind: "failed", words: "The shape engine stopped part way." });
+  await wait(1000);
+  assert.deepEqual(chipOf(root), ["1 ?", "fg-tone-unknown", "Checks: 1 can't tell"]);
+  tap(root, classed("fg-chip-checks"));
+  await wait(20);
+  const sheet = root.find(classed("fg-sheet"))?.textContent ?? "";
+  assert.match(sheet, /Not checked\. The shape engine stopped part way\./);
+  assert.doesNotMatch(sheet, /It fits the bed|rest fine/);
+  assert.equal(told.length, 1, "and the hub, and so Jarvis, isn't told this version has been checked");
+});
+
+const takesView = { jarvis: true, today: 1, most: 20, work: { id: "0123456789abcdef", kind: "takes", state: "waiting" }, done: null, failed: null, tree: null, photo: false };
+
+/** @param {import("node:test").TestContext} t @param {any} ideas @param {any} [props] @param {string} [open] */
+async function asksClaude(t, ideas, props = {}, open = "Ideas from Claude") {
+  const [set, clear] = [globalThis.setInterval, globalThis.clearInterval];
+  /** @type {(() => void) | null} */
+  let tick = null;
+  Object.assign(globalThis, { setInterval: (/** @type {() => void} */ work) => ((tick = work), 1), clearInterval: () => (tick = null) });
+  t.after(() => {
+    useIdeasWith(null);
+    Object.assign(globalThis, { setInterval: set, clearInterval: clear });
+  });
+  useIdeasWith({ tree: async () => null, ...ideas });
+  const root = await studio(t, { hub: hubWith({}), ...props });
+  tap(root, (one) => one.attributes["aria-label"] === "More");
+  await wait(20);
+  tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === open);
+  await wait(20);
+  return { root, sheet: () => /** @type {Thing} */ (root.find(classed("fg-ideas"))), look: async () => (tick?.(), await wait(10), tick !== null) };
+}
+
+test("one or two looks that miss aren't lost touch, three in a row are, on the sheet as well as over the bed, and what failed has one full stop", async (t) => {
+  /** @type {any} */
+  let now = takesView;
+  const { root, sheet, look } = await asksClaude(t, { view: async () => now });
+  const said = () => [root.find(classed("fg-ideas-strip"))?.textContent, sheet().find(classed("fg-ideas-working"))?.textContent];
+  for (const next of [null, null, takesView, null, null]) {
+    now = next;
+    await look();
+    assert.deepEqual(said(), [waitingWords, waitingWords]);
+  }
+  await look();
+  assert.deepEqual(said(), [lostWords, lostWords]);
+  now = { ...takesView, work: null, failed: { kind: "takes", says: "Claude couldn't draw that one." } };
+  await look();
+  assert.equal(sheet().find(classed("fg-ideas-note"))?.textContent, "Claude couldn't draw that one.");
+  assert.equal(await look(), false, "nothing's going, so it stops asking");
+});
+
+test("ideas from Claude, and the ones from before, turn up by themselves when the hub was away as the studio opened", async (t) => {
+  /** @type {any} */
+  let now = null;
+  const tree = { request: "A hook", nodes: [{ id: "n1", parent: null, name: "Take one", why: "Because", design: box("two") }] };
+  const { root, look } = await asksClaude(t, { view: async () => now, tree: async () => (now === null ? undefined : tree) }, {}, "Parts");
+  const item = async () => {
+    tap(root, (one) => one.attributes["aria-label"] === "More");
+    await wait(20);
+    return root.find((one) => one.attributes.role === "menuitem" && one.textContent === "Ideas from Claude");
+  };
+  assert.equal((await item())?.textContent, undefined);
+  tap(root, (one) => one.attributes["aria-label"] === "More");
+  assert.equal(await look(), true, "it goes on asking till it knows");
+  now = { ...takesView, work: null };
+  assert.equal(await look(), false);
+  (await item())?.fire("click");
+  await wait(20);
+  assert.match(String(root.find(classed("fg-ideas"))?.textContent), /Take one/);
+});
+
+test("ideas from Claude are asked about once at a time, however long the hub takes to answer", async (t) => {
+  let asked = 0;
+  /** @type {(value: any) => void} */
+  let answer = () => undefined;
+  const { look } = await asksClaude(t, { view: () => new Promise((done) => ((asked += 1), (answer = done))) }, {}, "Parts");
+  for (let turn = 0; turn < 5; turn += 1) await look();
+  assert.equal(asked, 1);
+  answer(null);
+  await wait(10);
+  await look();
+  assert.equal(asked, 2, "and again once it's had its answer");
+});
+
+test("ideas that are switched off aren't asked about again, even when the hub was away first", async (t) => {
+  /** @type {any} */
+  let now = null;
+  const { look } = await asksClaude(t, { view: async () => now }, {}, "Parts");
+  for (let turn = 0; turn < 3; turn += 1) assert.equal(await look(), true);
+  now = "off";
+  assert.equal(await look(), false);
+});
+
+test("a request the hub took but can't be asked about says so and keeps looking, and one it didn't take leaves his words in the box", async (t) => {
+  /** @type {any} */
+  let now = { ...takesView, work: null };
+  let took = false;
+  const thing = async () => (took ? { ok: true } : { ok: false, words: "The hub didn't answer." });
+  const { sheet, look } = await asksClaude(t, { view: async () => now, thing, change: thing }, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }) });
+  const field = (/** @type {string} */ id) => /** @type {Thing} */ (sheet().find((one) => one.attributes.id === id));
+  const ask = async (/** @type {string} */ id, /** @type {string} */ words) => {
+    field(id).fire("input", { value: words });
+    await wait(10);
+    field(id).parentNode?.fire("submit");
+    await wait(30);
+    return [field(id).attributes.value, sheet().find(classed("fg-ideas-note"))?.textContent];
+  };
+  assert.deepEqual(await ask("fg-ideas-thing", "A stapler"), ["A stapler", "The hub didn't answer."]);
+  assert.deepEqual(await ask("fg-ideas-change", "Make that 5 mm thicker"), ["Make that 5 mm thicker", "The hub didn't answer."]);
+  took = true;
+  now = null;
+  assert.deepEqual(await ask("fg-ideas-thing", "A stapler"), ["", lostWords]);
+  const go = () => sheet().find((one) => one.nodeName === "button" && one.textContent === "Change it")?.attributes.disabled === true;
+  assert.equal(go(), true, "nothing more is asked for till it's known how that one's getting on");
+  now = { ...takesView, work: null };
+  assert.equal(await look(), false);
+  assert.equal(go(), false);
+  assert.equal(sheet().find(classed("fg-ideas-note"))?.textContent, undefined);
+});
+
+test("opening one of Claude's takes over a design that can't save shuts the sheet, so why it's staying open can be read", async (t) => {
+  const tree = { request: "A hook", nodes: [{ id: "a1", parent: null, name: "Take one", why: "Because", design: box("two") }] };
+  const { root, sheet } = await asksClaude(t, { view: async () => ({ ...takesView, work: null }), tree: async () => tree }, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }, { save: async () => ({ ok: false, why: "offline", words: "the hub didn't answer" }) }) });
+  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await wait(20);
+  tap(sheet(), (one) => one.nodeName === "button" && one.textContent === "Open");
+  await wait(200);
+  assert.equal(root.find(classed("fg-ideas"))?.textContent, undefined);
+  assert.equal(says(root), "This design hasn't saved yet, so it's staying open. Try again when it says Saved.");
+});
+
+test("the words on an empty bed don't say the shapes are below, since they're beside it on a phone turned round", async (t) => {
+  const { root } = await asksClaude(t, { view: async () => "off" }, {}, "Parts");
+  assert.equal(root.find(classed("fg-line-start"))?.textContent, "Tap a shape to put it on the bed. Drag empty space to look round, pinch to zoom.");
+  assert.match(String(root.find(classed("fg-sheet"))?.textContent), /Nothing on the bed yet\. Tap a shape in the tray to add one\./);
+});
+
+test("what Claude's doing isn't said for good when the hub stops answering or he's logged out, and comes back by itself", { timeout: 20000 }, async (t) => {
+  t.after(() => useIdeasWith(null));
+  const view = { jarvis: true, today: 1, most: 20, work: { id: "0123456789abcdef", kind: "takes", state: "waiting" }, done: null, failed: null, tree: null, photo: false };
+  /** @type {any} */
+  let now = view;
+  useIdeasWith({ view: async () => now, tree: async () => null });
+  const root = await studio(t, { hub: hubWith({}) });
+  const strip = () => root.find(classed("fg-ideas-strip"))?.textContent;
+  await wait(100);
+  assert.equal(strip(), waitingWords);
+  now = "login";
+  await wait(1700);
+  assert.equal(strip(), "Log in on the hub's main page first, then come back.");
+  now = view;
+  await wait(1700);
+  assert.equal(strip(), waitingWords);
+  now = null;
+  await wait(4800);
+  assert.equal(strip(), lostWords);
+  now = { ...view, work: null };
+  await wait(1700);
+  assert.equal(strip(), undefined);
 });

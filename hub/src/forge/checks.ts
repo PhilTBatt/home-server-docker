@@ -18,6 +18,6 @@ export function summaryOf(checks: readonly Check[]): Summary {
   const unknown = judged.filter((one) => one.answer === "unknown").length;
   const fine = judged.filter((one) => one.answer === "fine").length;
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const words = judged.length === 0 ? "Nothing to check yet" : problems > 0 ? `${count(problems, "problem")}${unknown > 0 ? `, ${unknown} can't tell` : ""}` : unknown > 0 ? `${unknown} can't tell, the rest fine` : "Everything checked is fine";
+  const words = judged.length === 0 ? "Nothing to check yet" : problems > 0 ? `${count(problems, "problem")}${unknown > 0 ? `, ${unknown} can't tell` : ""}` : unknown > 0 ? `${unknown} can't tell${fine > 0 ? ", the rest fine" : ""}` : "Everything checked is fine";
   return { problems, unknown, fine, words };
 }

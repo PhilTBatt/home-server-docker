@@ -69,7 +69,8 @@ function chipOf(checks: readonly Check[], busy: boolean): Chip {
   const summary = summaryOf(checks);
   const judged = summary.problems + summary.unknown + summary.fine;
   const short = [summary.problems > 0 ? `${summary.problems} ✕` : "", summary.unknown > 0 ? `${summary.unknown} ?` : ""].filter((one) => one !== "").join(" ") || (judged === 0 ? "Checks" : "All fine");
-  return { words: busy ? "Checking…" : summary.words, short: busy && judged === 0 ? "…" : short, tone: summary.problems > 0 ? "no" : summary.unknown > 0 ? "unknown" : judged === 0 ? "none" : "fits" };
+  const waiting = busy && summary.problems + summary.unknown === 0;
+  return { words: busy ? "Checking…" : summary.words, short: waiting ? "…" : short, tone: summary.problems > 0 ? "no" : summary.unknown > 0 ? "unknown" : waiting || judged === 0 ? "none" : "fits" };
 }
 
 export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge, sheets: givenSheets = sheets, panels: givenPanels = panels, readOnly = false }: StudioProps) {
@@ -491,7 +492,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
 
   const hint = readOnly ? null : hintOf(state) || null;
   const blank = state.design.parts.length === 0;
-  const start = !readOnly && hint === null && state.selected === null && state.say === null && blank && loaded ? "Tap a shape below to put it on the bed. Drag empty space to look round, pinch to zoom." : null;
+  const start = !readOnly && hint === null && state.selected === null && state.say === null && blank && loaded ? "Tap a shape to put it on the bed. Drag empty space to look round, pinch to zoom." : null;
   const saveNews: SaveStatus = saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
   useSaveNews(saveNews, announce);
 
