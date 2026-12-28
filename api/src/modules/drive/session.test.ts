@@ -455,6 +455,8 @@ test("a picture nobody asked for isn't kept, one that was is shown once past the
   const seen = session.see("robot", -1);
   assert.deepEqual(typeof seen === "object" ? [seen.n, String(seen.bytes), seen.ageMs] : seen, [1, "two", 0]);
   assert.equal(session.see("robot", 1), "nothing new");
+  assert.equal(session.see("robot", 2), "nothing new", "a screen's second request asks one ahead, and waits for the picture after next");
+  assert.equal(typeof session.see("robot", 3), "object", "two ahead is a number from before a restart");
   assert.equal(typeof session.see("robot", 500), "object");
   skip(times.pictureForgetMs + 1);
   assert.equal(session.see("robot", -1), "nothing new", "an old one isn't given, even before it's tidied away");

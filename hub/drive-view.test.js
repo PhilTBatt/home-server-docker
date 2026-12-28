@@ -75,7 +75,7 @@ test("an old picture, one that hasn't come and no camera at all each say so, dri
 });
 
 test("a second request is always one picture ahead of the first", () => {
-  assert.deepEqual([nextAfter(-1, []), nextAfter(-1, [-1]), nextAfter(5, [5]), nextAfter(9, [5])], [-1, 0, 6, 9]);
+  assert.deepEqual([nextAfter(-1, []), nextAfter(-1, [-1]), nextAfter(5, [5]), nextAfter(9, [5]), nextAfter(5, [6]), nextAfter(5, [6, 5])], [-1, 0, 6, 9, 5, 7]);
 });
 
 test("two requests are on the go at once, the newest picture wins, and a late one is dropped and shut", async () => {

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { fakeClock } from "./drive-rig.js";
 import * as pages from "./drive-shared.js";
+import { createEyes, viewLanes } from "./drive-view.js";
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -63,4 +65,57 @@ test("what the hub's session shows is what a page can read, off, driving with an
   session.sticks(pad.id, pad.name, { ...sticks, n: 3, buttons: pages.buttons.menu });
   const menu = pages.readLook(JSON.parse(JSON.stringify(session.look())));
   assert.deepEqual([menu?.menu, menu?.stopped], [true, "menu"]);
+});
+
+test("a screen asks the hub for one picture at a time and waits for the next, however fast the hub answers", async () => {
+  const { clock, pass } = fakeClock();
+  const session = createSession({ now: clock.now });
+  session.start("real");
+  session.ready("robot", { v: 1, boot: "0a0a0a0a", name: "Robot", kind: "phone", after: -1 });
+  let asks = 0;
+  /** @type {Set<() => void>} */
+  const waiting = new Set();
+  const ask = async (/** @type {string} */ path, /** @type {RequestInit | undefined} */ init) => {
+    asks += 1;
+    const after = Number(path.split("after=")[1]);
+    const end = clock.now() + pages.times.pictureWaitMs;
+    let found = session.see("robot", after);
+    while (found === "nothing new" && clock.now() < end) {
+      await new Promise((done, failed) => {
+        const wake = () => {
+          waiting.delete(wake);
+          clock.unlater(timer);
+          done(undefined);
+        };
+        const timer = clock.later(wake, end - clock.now());
+        waiting.add(wake);
+        init?.signal?.addEventListener("abort", () => failed(new Error("aborted")));
+      });
+      found = session.see("robot", after, false);
+    }
+    await new Promise((done) => clock.later(() => done(undefined), 2));
+    return found === "nothing new" ? new Response(null, { status: 204 }) : new Response(new Blob([found.bytes]), { status: 200, headers: { "x-frame": String(found.n), "x-age-ms": String(found.ageMs) } });
+  };
+  const eyes = createEyes({ ask, clock, trips: { note() {}, least: () => 0 }, heard() {}, failed() {} });
+  eyes.watch([{ id: "robot", lanes: viewLanes, gapMs: 0 }]);
+  await pass(20);
+  const send = async (/** @type {number} */ count) => {
+    for (let sent = 0; sent < count; sent += 1) {
+      session.picture("robot", "0a0a0a0a", Buffer.from("a picture"));
+      for (const wake of [...waiting]) wake();
+      await pass(pages.limits.pictureEveryMs);
+    }
+  };
+  await send(3);
+  asks = 0;
+  await send(10);
+  assert.ok(eyes.shot("robot")?.n === 13 && asks <= 12, `${asks} asks for 10 pictures, the newest ${eyes.shot("robot")?.n}`);
+  asks = 0;
+  await pass(pages.times.pictureWaitMs * 2, 100);
+  assert.ok(asks <= 8, `${asks} asks while the camera's stuck`);
+  await send(3);
+  asks = 0;
+  await send(10);
+  assert.ok(eyes.shot("robot")?.n === 26 && asks <= 12, `${asks} asks for 10 pictures once it's back, the newest ${eyes.shot("robot")?.n}`);
+  eyes.watch([]);
 });

@@ -86,8 +86,9 @@ export function nextEye(look) {
 
 /** @param {number} newest @param {Iterable<number>} asking @returns {number} */
 export function nextAfter(newest, asking) {
+  const taken = new Set(asking);
   let after = newest;
-  for (const one of asking) after = Math.max(after, one + 1);
+  while (taken.has(after)) after += 1;
   return after;
 }
 

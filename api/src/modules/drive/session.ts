@@ -309,7 +309,7 @@ export function createSession(options: SessionOptions = {}): Session {
       if (eye === undefined || !seen(eye) || !wantedKind(eye) || !on) return "no such camera";
       if (asked) eye.wantedAt = now();
       told(id);
-      const past = after > eye.lastN ? -1 : after;
+      const past = after > eye.lastN + 1 ? -1 : after;
       const { picture } = eye;
       return picture === null || now() - picture.at > times.pictureForgetMs || picture.n <= past ? "nothing new" : { n: picture.n, bytes: picture.bytes, ageMs: now() - picture.at };
     },
