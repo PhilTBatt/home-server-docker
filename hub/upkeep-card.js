@@ -5,7 +5,7 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
  * @typedef {"fine" | "soon" | "due" | "overdue" | "when needed"} DueState
  * @typedef {{ id: string, title: string, state: DueState, snoozedUntil: string | null, interval: string, guess: boolean, steps: string[], link: string, doneAt: string | null, doneHours: number | null, hoursSince: number | null, daysSince: number | null, hoursLeft: number | null, daysLeft: number | null }} UpkeepTask
- * @typedef {{ guest?: true, hours: number, checked: boolean, note: string, tasks: UpkeepTask[] }} UpkeepReply
+ * @typedef {{ guest?: true, damaged?: true, hoursUnread?: true, hours: number, checked: boolean, note: string, tasks: UpkeepTask[] }} UpkeepReply
  * @typedef {{ id: string, title: string, chip: string, tone: "bad" | "warn" | "ok" | "quiet", when: string }} UpkeepRow
  */
 
@@ -14,6 +14,8 @@ export const upkeepMost = 40;
 export const upkeepWikiStart = "https://wiki.bambulab.com/";
 export const stateWords = /** @type {const} */ ({ fine: "Fine", soon: "Due soon", due: "Due", overdue: "Overdue", "when needed": "When needed" });
 export const allFineWords = "Nothing is due";
+export const damagedWords = "The hub can't read its note of when each job was done, so these count from when it last started and nothing can be marked. Forget Printer upkeep under What the hub knows about me to start again.";
+export const hoursUnreadWords = "Print hours can't be counted: the hub can't read its list of past prints";
 const tones = /** @type {const} */ ({ fine: "ok", soon: "warn", due: "bad", overdue: "bad", "when needed": "quiet" });
 const hiddenCharacters = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
@@ -69,7 +71,7 @@ function isTask(value) {
  * @returns {reply is UpkeepReply}
  */
 export function isUpkeepReply(reply) {
-  if (!isObject(reply) || (reply.guest !== undefined && reply.guest !== true) || typeof reply.hours !== "number" || !Number.isFinite(reply.hours) || reply.hours < 0) return false;
+  if (!isObject(reply) || [reply.guest, reply.damaged, reply.hoursUnread].some((one) => one !== undefined && one !== true) || typeof reply.hours !== "number" || !Number.isFinite(reply.hours) || reply.hours < 0) return false;
   return typeof reply.checked === "boolean" && words(reply.note, 240) && Array.isArray(reply.tasks) && reply.tasks.length <= upkeepMost && reply.tasks.every(isTask);
 }
 
@@ -98,12 +100,13 @@ export function upkeepRow(task) {
 
 /**
  * @param {UpkeepReply} reply
- * @returns {{ guest: boolean, count: string, hours: string, note: string, rows: UpkeepRow[] }}
+ * @returns {{ guest: boolean, damaged: string, count: string, hours: string, note: string, rows: UpkeepRow[] }}
  */
 export function upkeepView(reply) {
-  if (reply.guest === true) return { guest: true, count: "", hours: "", note: "", rows: [] };
+  if (reply.guest === true) return { guest: true, damaged: "", count: "", hours: "", note: "", rows: [] };
   const due = reply.tasks.filter((task) => (task.state === "due" || task.state === "overdue") && task.snoozedUntil === null).length;
-  return { guest: false, count: due === 0 ? allFineWords : due === 1 ? "1 job due" : `${due} jobs due`, hours: `${reply.hours} print hours so far`, note: reply.checked ? "" : `${reply.note}.`, rows: reply.tasks.map(upkeepRow) };
+  const unsure = reply.damaged === true || reply.hoursUnread === true;
+  return { guest: false, damaged: reply.damaged === true ? damagedWords : "", count: due === 0 ? (unsure ? "" : allFineWords) : due === 1 ? "1 job due" : `${due} jobs due`, hours: reply.hoursUnread === true ? hoursUnreadWords : `${reply.hours} print hours so far`, note: reply.checked ? "" : `${reply.note}.`, rows: reply.tasks.map(upkeepRow) };
 }
 
 /**
@@ -166,10 +169,11 @@ function openTask(from, task) {
  */
 export function showUpkeep(reply) {
   shown = reply;
+  if (reply.guest === true) /** @type {HTMLDialogElement} */ (part("upkeep-sheet")).close();
   const view = upkeepView(reply);
   part("upkeep-guest").hidden = !view.guest;
   part("upkeep-count").textContent = view.count;
-  for (const [id, text] of /** @type {const} */ ([["upkeep-hours", view.hours], ["upkeep-note", view.note]])) {
+  for (const [id, text] of /** @type {const} */ ([["upkeep-damaged", view.damaged], ["upkeep-hours", view.hours], ["upkeep-note", view.note]])) {
     part(id).textContent = text;
     part(id).hidden = text === "";
   }

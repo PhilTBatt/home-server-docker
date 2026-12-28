@@ -29,6 +29,7 @@ export const printFileMostBytes = 256 * 1024;
 export const printIdPattern = /^[0-9a-f]{8}$/;
 export const printModelPattern = /^[a-z0-9-]{1,40}$/;
 export const printListCouldNotRead = "the print list's file couldn't be read";
+export const printListBroken = "the print list's file is damaged";
 
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const most = { items: printItemsMost, text: printTextMost, note: printNoteMost, title: printTitleMost };
@@ -132,7 +133,7 @@ export function createPrintList(options: { file?: string; note?: PrintListNote; 
     if (kept === null) {
       if (!toldUnreadable) options.note?.({ event: "bad file" }, "the print list's file wasn't the right shape, so nothing is shown or changed until it's put right");
       toldUnreadable = true;
-      throw new Error(printListCouldNotRead);
+      throw new Error(printListBroken);
     }
     toldUnreadable = false;
     held = kept;

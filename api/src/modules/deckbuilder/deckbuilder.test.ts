@@ -218,7 +218,7 @@ test("lines that aren't runs are left out and counted, and a runs file that can'
   await mkdir(join(broken, "runs.jsonl"));
   const unreadable = createDeckbuilder({ dir: broken, note: (facts) => notes.push(String(facts.event)) });
   await assert.rejects(unreadable.post(sampleRun, at), RunsUnreadable);
-  assert.equal((await unreadable.view(null)).runs.runs, 0);
+  assert.deepEqual([(await unreadable.view(null)).runs.runs, (await unreadable.view(null)).unread], [0, true]);
   assert.deepEqual(notes, ["skipped", "unreadable"], "said once, not at every ask");
 });
 

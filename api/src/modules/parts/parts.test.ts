@@ -82,8 +82,9 @@ test("a full drawer refuses a new part, and a bad file shows empty and is never 
   await writeFile(bad, "{ not json");
   const notes: string[] = [];
   const drawer = createDrawer({ file: bad, note: (facts) => notes.push(String(facts.event)) });
-  assert.deepEqual((await drawer.view()).parts, []);
+  assert.deepEqual([(await drawer.view()).parts, (await drawer.view()).damaged], [[], true], "it says so, rather than looking as if nothing was ever put in");
   await assert.rejects(drawer.add({ name: "LED" }, at), PartsFileBad);
+  await assert.rejects(drawer.lookup("5012345678900"), PartsFileBad);
   await assert.rejects(drawer.remove("00000001"), PartsFileBad);
   assert.equal(await readFile(bad, "utf8"), "{ not json");
   assert.deepEqual(notes, ["bad file"]);
@@ -182,6 +183,7 @@ test("a bad file is a 409 that names it, a full drawer a 409 that says so, and a
   await writeFile(bad, "nope");
   const badApp = await server(createDrawer({ file: bad }));
   assert.deepEqual((await badApp.inject({ method: "POST", url: "/parts", payload: { name: "LED" } })).json(), partsFileBad);
+  assert.deepEqual((await badApp.inject({ method: "POST", url: "/parts/lookup", payload: { code: "5012345678900" } })).json(), partsFileBad);
   const full = join(dir, "full.json");
   await writeFile(full, JSON.stringify({ parts: Array.from({ length: mostParts }, (_, i) => part({ id: i.toString(16).padStart(8, "0") })) }));
   const fullApp = await server(createDrawer({ file: full }));

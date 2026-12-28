@@ -34,7 +34,7 @@ export type PrinterWatch = {
   costs?: PrintCosts;
 };
 export type PastPrint = PrintRecord & { startedClock: string; endedClock: string | null; cost: PrintCost | null };
-export type PastPrints = { at: string; guest?: true; hours: number; prints: PastPrint[] };
+export type PastPrints = { at: string; guest?: true; damaged?: true; hours: number; prints: PastPrint[] };
 
 export function pastPrints(records: readonly PrintRecord[], hours: number, now: number, costs?: PrintCosts): PastPrints {
   return { at: new Date(now).toISOString(), hours, prints: records.map((one) => ({ ...one, startedClock: clockOf(one.startedAt), endedClock: one.endedAt === null || one.unseenEnd === true ? null : clockOf(one.endedAt), cost: costs?.of(one) ?? null })) };
@@ -97,7 +97,8 @@ export const printerRoutes: FastifyPluginAsync<PrinterRouteOptions> = async (app
     reply.header("cache-control", "no-store");
     if (watch?.prints === undefined) return reply.code(404).send(printerOff);
     if (options.guest()) return { at: new Date(now()).toISOString(), guest: true, hours: 0, prints: [] } satisfies PastPrints;
-    return pastPrints(await watch.prints.list(), watch.prints.hours(), now(), watch.costs);
+    const past = pastPrints(await watch.prints.list(), watch.prints.hours(), now(), watch.costs);
+    return watch.prints.damaged() ? { ...past, damaged: true } : past;
   });
 
   app.get<{ Params: { id: string } }>("/prints/:id/frame", async (request, reply) => {

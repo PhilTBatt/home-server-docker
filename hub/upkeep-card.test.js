@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
-import { pageReplies } from "./page-replies.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { openPage } from "./page-rig.js";
 import { cardRules, guestCards, pages, sheets } from "./sections.js";
-import { allFineWords, isUpkeepReply, stateWords, upkeepEveryMs, upkeepRow, upkeepSheetView, upkeepView, whenWords } from "./upkeep-card.js";
+import { allFineWords, damagedWords, hoursUnreadWords, isUpkeepReply, stateWords, upkeepEveryMs, upkeepRow, upkeepSheetView, upkeepView, whenWords } from "./upkeep-card.js";
 
 const good = pageReplies()["/api/printer/upkeep"];
 const [rail, fans, plate] = good.tasks;
@@ -48,7 +49,7 @@ test("each job shows its state and when it's due, in hours or days, and the head
   assert.equal(upkeepView({ ...good, tasks: [snoozed, fans] }).count, allFineWords, "a snoozed job isn't counted");
   assert.equal(upkeepView({ ...good, tasks: [rail, { ...fans, state: "overdue" }] }).count, "2 jobs due");
   assert.equal(upkeepView({ ...good, checked: true }).note, "");
-  assert.deepEqual(upkeepView({ ...good, guest: true, tasks: [] }), { guest: true, count: "", hours: "", note: "", rows: [] });
+  assert.deepEqual(upkeepView({ ...good, guest: true, tasks: [] }), { guest: true, damaged: "", count: "", hours: "", note: "", rows: [] });
   assert.deepEqual(Object.keys(stateWords), ["fine", "soon", "due", "overdue", "when needed"]);
 });
 
@@ -64,4 +65,23 @@ test("the card is drawn with textContent and only ever reads the upkeep and post
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
   assert.deepEqual([...script.matchAll(/fetch\(([^,)]*)/g)].map((one) => one[1]), ['"/api/printer/upkeep"', "`/api/printer/upkeep/${id}/${what}`"]);
   assert.match(script, /if \(!\/\^\[a-z-\]\{1,20\}\$\/\.test\(id\) \|\| shown === null\) return;/);
+});
+
+test("a damaged note of what's been done, or past prints that can't be read, is said instead of nothing being due, and guests coming shut a job's sheet", async () => {
+  const hurt = upkeepView({ ...good, damaged: true, hoursUnread: true, tasks: good.tasks.map((/** @type {any} */ task) => ({ ...task, state: "fine", snoozedUntil: null })) });
+  assert.deepEqual([hurt.damaged, hurt.count, hurt.hours], [damagedWords, "", hoursUnreadWords]);
+  const fine = good.tasks.map((/** @type {any} */ task) => ({ ...task, state: "fine", snoozedUntil: null }));
+  assert.deepEqual([upkeepView({ ...good, tasks: fine }).count, upkeepView({ ...good, damaged: true, tasks: fine }).count, upkeepView({ ...good, hoursUnread: true, tasks: fine }).count], [allFineWords, "", ""]);
+  assert.equal(isUpkeepReply({ ...good, damaged: true, hoursUnread: true }), true);
+  assert.equal(isUpkeepReply({ ...good, damaged: "yes" }), false);
+  /** @type {any} */
+  let reply = { ...good, damaged: true };
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer/upkeep": () => reply } });
+  await page.open("workshop/filament");
+  assert.deepEqual([page.shown("upkeep-damaged"), page.text("upkeep-damaged")], [true, damagedWords]);
+  await page.click(page.byId("upkeep-rows").querySelector("button"));
+  assert.equal(page.byId("upkeep-sheet").open, true);
+  reply = { ...good, guest: true, tasks: [] };
+  await page.pass(61_000);
+  assert.equal(page.byId("upkeep-sheet").open, false);
 });

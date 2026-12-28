@@ -1179,8 +1179,8 @@
               <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
             </form>
           </dialog>
-          <label id="parts-filter-label" for="parts-filter">Find in the list</label>
-          <input id="parts-filter" type="search" autocomplete="off">
+          <label id="parts-filter-label" for="parts-filter" hidden>Find in the list</label>
+          <input id="parts-filter" type="search" autocomplete="off" hidden>
           <ul id="parts-list" class="parts-list"></ul>
           <p id="parts-status" class="small" aria-live="polite"></p>
         </section>
@@ -1491,6 +1491,7 @@
               <span id="upkeep-count" class="lists-count"></span>
             </div>
             <p id="upkeep-guest" class="small" hidden>The printer's upkeep is hidden while the hub's in guest mode.</p>
+            <p id="upkeep-damaged" class="small" hidden></p>
             <p id="upkeep-hours" class="small" hidden></p>
             <ul id="upkeep-rows" class="upkeep-rows"></ul>
             <p id="upkeep-note" class="small" hidden></p>

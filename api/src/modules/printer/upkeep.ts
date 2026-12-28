@@ -9,7 +9,7 @@ export type DueState = "fine" | "soon" | "due" | "overdue" | "when needed";
 export type TaskKept = { doneAt: string | null; doneHours: number | null; snoozedUntil: string | null; told: boolean };
 export type UpkeepFile = { v: 1; since: { at: string; hours: number }; tasks: Record<string, TaskKept> };
 export type TaskView = { id: string; title: string; state: DueState; snoozedUntil: string | null; interval: string; guess: boolean; steps: readonly string[]; link: string; doneAt: string | null; doneHours: number | null; hoursSince: number | null; daysSince: number | null; hoursLeft: number | null; daysLeft: number | null };
-export type UpkeepView = { at: string; guest?: true; hours: number; checked: boolean; note: string; tasks: TaskView[] };
+export type UpkeepView = { at: string; guest?: true; damaged?: true; hoursUnread?: true; hours: number; checked: boolean; note: string; tasks: TaskView[] };
 export type UpkeepBrief = { due: string[]; soon: string[] };
 export type Upkeep = {
   load(): Promise<void>;
@@ -19,10 +19,11 @@ export type Upkeep = {
   done(id: string): Promise<TaskView | null>;
   snooze(id: string): Promise<TaskView | null>;
   kept(): { items: number; oldest: string | null };
+  damaged(): boolean;
   forget(): Promise<void>;
   settled(): Promise<void>;
 };
-export type UpkeepOptions = { file: string; now: () => number; hours: () => number; send?: (notification: Notification) => Promise<void>; log?: (event: string) => void; save?: (file: string, text: string) => Promise<void>; tasks?: readonly UpkeepTask[] };
+export type UpkeepOptions = { file: string; now: () => number; hours: () => number; hoursKnown?: () => boolean; send?: (notification: Notification) => Promise<void>; log?: (event: string) => void; save?: (file: string, text: string) => Promise<void>; tasks?: readonly UpkeepTask[] };
 
 export const upkeepFileName = "upkeep.json";
 export const soonFrom = 0.8;
@@ -82,6 +83,7 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
   const ids = tasks.map((task) => task.id);
   let kept: UpkeepFile | null = null;
   let loaded = false;
+  let bad = false;
   let checkedAt: number | null = null;
   let turn: Promise<unknown> = Promise.resolve();
 
@@ -91,7 +93,10 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
     return next;
   }
 
+  const known = () => options.hoursKnown?.() !== false;
+
   function hoursNow(): number {
+    if (!known()) return Math.max(0, kept?.since.hours ?? 0, ...Object.values(kept?.tasks ?? {}).map((one) => one.doneHours ?? 0));
     const hours = options.hours();
     return hoursOk(hours) ? hours : 0;
   }
@@ -101,7 +106,7 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
   }
 
   async function persist(): Promise<boolean> {
-    if (kept === null) return false;
+    if (kept === null || bad) return false;
     try {
       await mkdir(dirname(options.file), { recursive: true, mode: 0o700 });
       await save(options.file, `${JSON.stringify(kept)}\n`);
@@ -165,13 +170,15 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
     async load() {
       await inTurn(async () => {
         let text: string | null = null;
+        let unreadable = false;
         try {
           text = await readFile(options.file, "utf8");
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") options.log?.("unreadable");
+          unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
         }
         const found = text === null ? null : readUpkeepFile(text, ids);
-        if (text !== null && found === null) options.log?.("unreadable");
+        bad = unreadable || (text !== null && found === null);
+        if (bad) options.log?.("unreadable");
         kept = found ?? fresh();
         loaded = true;
         if (found === null && text === null) await persist();
@@ -197,7 +204,7 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
       const note = upkeepNotification(newly.map((view) => view.title));
       if (note !== null) void options.send?.(note).catch(() => undefined);
     },
-    view: () => ({ at: new Date(now()).toISOString(), hours: hoursNow(), checked: intervalsChecked, note: intervalsNote, tasks: views() }),
+    view: () => ({ at: new Date(now()).toISOString(), ...(bad ? { damaged: true as const } : {}), ...(known() ? {} : { hoursUnread: true as const }), hours: hoursNow(), checked: intervalsChecked, note: intervalsNote, tasks: views() }),
     brief() {
       const all = views().filter((view) => view.snoozedUntil === null);
       return { due: all.filter((view) => view.state === "due" || view.state === "overdue").map((view) => view.title), soon: all.filter((view) => view.state === "soon").map((view) => view.title) };
@@ -205,9 +212,11 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
     done: (id) => change(id, () => ({ doneAt: new Date(now()).toISOString(), doneHours: hoursNow(), snoozedUntil: null, told: false })),
     snooze: (id) => change(id, (one) => ({ ...one, snoozedUntil: new Date(now() + snoozeMs).toISOString(), told: false })),
     kept: () => ({ items: kept === null ? 0 : Object.values(kept.tasks).filter((one) => one.doneAt !== null).length, oldest: kept?.since.at ?? null }),
+    damaged: () => bad,
     forget: () =>
       inTurn(async () => {
         await rm(options.file, { force: true });
+        bad = false;
         kept = fresh();
         checkedAt = null;
         await persist();

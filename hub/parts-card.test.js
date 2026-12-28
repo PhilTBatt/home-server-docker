@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { filtered, isPart, isPartsView, partBody, partDetail, pickCode, summaryText } from "./parts-card.js";
+import { damagedWords, filtered, isPart, isPartsView, partBody, partDetail, pickCode, summaryText, unreadWords } from "./parts-card.js";
 
 const fixture = {"parts":[{"id":"00000002","name":"ESP32 board","code":null,"count":2,"want":null,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":false},{"id":"00000001","name":"LED red 5mm","code":"5012345678900","count":3,"want":10,"place":"A3","deal":{"words":"red led 5mm","most":2.5},"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}],"kinds":2,"missing":1,"most":500};
 
@@ -72,4 +73,24 @@ test("an empty drawer has no search box, and it's there once there's a part to f
   page.replies["/api/parts"] = pageReplies()["/api/parts"];
   await page.pass(6 * 60_000, 60_000);
   assert.deepEqual(box(), [true, true]);
+});
+
+test("a drawer that couldn't be read stops saying it's loading, and one whose list is damaged says so instead of looking empty", async () => {
+  const { offline, openPage, replied } = await import("./page-rig.js");
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/parts": replied(500, { error: "The disk's full" }) } });
+  await page.open("parts");
+  assert.deepEqual([page.text("parts-summary"), page.text("parts-status"), page.shown("parts-filter")], [unreadWords, "Couldn't load the parts drawer: The disk's full.", false]);
+  page.replies["/api/parts"] = { parts: [], kinds: 0, missing: 0, most: 500, damaged: true };
+  await page.pass(31_000);
+  assert.deepEqual([page.text("parts-summary"), page.text("parts-status")], [damagedWords, ""]);
+  assert.match(damagedWords, / api\/data\/parts\.json on the server/, "where the file is on the server, not inside the container");
+  assert.equal(isPartsView({ parts: [], kinds: 0, missing: 0, most: 500, damaged: "yes" }), false);
+  page.replies["/api/parts"] = pageReplies()["/api/parts"];
+  await page.pass(31_000);
+  const summary = page.text("parts-summary");
+  page.replies["/api/parts"] = offline;
+  await page.pass(31_000);
+  assert.deepEqual([page.text("parts-summary"), page.text("parts-status")], [summary, "Couldn't reach the API."], "one that's been read stays, with why it isn't newer");
+  assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<label id="parts-filter-label" for="parts-filter" hidden>/);
 });

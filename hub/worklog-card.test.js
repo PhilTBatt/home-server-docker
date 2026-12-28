@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pageReplies } from "./page-replies.js";
 import { cardRules, guestCards, pages, sheets } from "./sections.js";
-import { bestLines, damagedWords, emptyWords, entryFacts, filamentWords, handDamagedWords, isLogReply, kindOf, linksFrom, logRow, logView, modelChoices, modelEdit, moneyWords, passes, tookWords, worklogEveryMs, worklogShownFirst } from "./worklog-card.js";
+import { bestLines, damagedWords, emptyWords, entryFacts, filamentWords, handDamagedWords, isLogReply, kindOf, linksFrom, logRow, logView, marksDamagedWords, modelChoices, modelEdit, moneyWords, passes, tookWords, worklogEveryMs, worklogShownFirst } from "./worklog-card.js";
 
 const good = pageReplies()["/api/workshop-log/all"];
 const [stand, blink, hook, board, servo] = good.rows;
@@ -74,6 +74,11 @@ test("what works best shows each line with the entries it counted, says what isn
   assert.deepEqual([logView(good, "worked").rows.map((row) => row.title), logView({ ...good, rows: [stand] }, "worked").none], [["Room sensor board"], "Nothing in the log fits that."]);
   const broken = (/** @type {boolean} */ log, /** @type {boolean} */ notebook) => logView({ ...good, count: 0, rows: [], damaged: { log, notebook } }, "all");
   assert.deepEqual([broken(false, false).empty, broken(true, false).empty, broken(true, false).damaged, broken(false, true).damaged, broken(true, true).damaged, logView({ ...good, count: 1 }, "all").count], [emptyWords, "", damagedWords, handDamagedWords, `${damagedWords} ${handDamagedWords}`, "1 entry"]);
+  const marks = logView({ ...good, damaged: { log: false, notebook: false, marks: true } }, "all");
+  assert.deepEqual([marks.damaged, marks.unmarked, marks.rows.length], [marksDamagedWords, "", 5], "marks that can't be read aren't marks he never made");
+  assert.equal(logView({ ...good, damaged: { log: false, notebook: true, marks: true } }, "all").damaged, handDamagedWords, "with none of them here there's nothing to say of their marks");
+  assert.equal(isLogReply({ ...good, damaged: { log: false, notebook: false, marks: "yes" } }), false);
+  assert.equal(logView({ ...good, count: 0, rows: [], damaged: { log: false, notebook: false, marks: true } }, "all").empty, emptyWords, "nothing's been logged, whatever can't be read of its marks");
   assert.deepEqual(logView({ ...good, guest: true, count: 0, rows: [] }, "all"), { guest: true, count: "", empty: "", damaged: "", rows: [], none: "", best: [], unmarked: "" });
 });
 

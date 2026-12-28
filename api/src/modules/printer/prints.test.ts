@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createPrintFiles, fileNameOf, filesFolder, manifestName, notKept, readManifest, sendNameOf, titleOf, unlistedLeftMs } from "./prints.js";
+import { createPrintFiles, fileNameOf, filesDamaged, filesFolder, manifestName, notKept, readManifest, sendNameOf, titleOf, unlistedLeftMs } from "./prints.js";
 import { printFilesStore } from "./privacy.js";
 import { lines } from "./sliced.js";
 import { slicedOf } from "./test-files.js";
@@ -94,4 +94,30 @@ test("a damaged list is read as empty rather than trusted, and the privacy page 
   assert.deepEqual([count.items, count.unit, (count.bytes ?? 0) > 500, typeof count.oldest], [1, "files", true, "string"]);
   assert.equal(await store.forget?.(new Date()), "forgot");
   assert.deepEqual([await readdir(join(dir, filesFolder)), await files.list(), (await store.count(new Date())).items], [[], [], 0]);
+});
+
+test("a list that can't be read never costs a file: nothing's cleared away, trimmed, added or written over until it's put right or forgotten", async () => {
+  const { dir, files } = await made({ mostFiles: 2 });
+  for (const title of ["one", "two"]) assert.ok((await files.receive(slicedOf(), title)).ok);
+  const good = await readFile(join(dir, manifestName), "utf8");
+  await writeFile(join(dir, manifestName), "{ broken");
+  const long = new Date(Date.parse("2026-12-30T10:00:00.000Z") - unlistedLeftMs);
+  const there = await readdir(join(dir, filesFolder));
+  for (const name of there) await utimes(join(dir, filesFolder, name), long, long);
+  assert.deepEqual([await files.list(), await files.damaged(), await files.get("00000001"), await files.running(), await files.remove("00000001")], [[], true, null, null, false]);
+  assert.deepEqual(await files.receive(slicedOf(), "three"), { ok: false, line: filesDamaged });
+  await files.setRunning({ id: "00000001", plate: 1, sendAs: "one.gcode.3mf", at: new Date().toISOString(), picture: true });
+  assert.deepEqual([(await readdir(join(dir, filesFolder))).sort(), await readFile(join(dir, manifestName), "utf8"), (await files.kept()).items], [there.sort(), "{ broken", 2]);
+  await writeFile(join(dir, manifestName), good);
+  assert.deepEqual([(await files.list()).map((one) => one.title), await files.damaged()], [["two", "one"], false], "put right, it's all there again");
+  await writeFile(join(dir, manifestName), "{ broken");
+  await files.forget();
+  assert.deepEqual([await files.damaged(), (await files.receive(slicedOf(), "afresh")).ok], [false, true]);
+  const stored = await files.store.put(files.newName(), slicedOf(), files.keep());
+  await writeFile(join(dir, manifestName), "{ broken");
+  assert.deepEqual(await files.taken(stored, "sent as it broke"), { ok: false, line: filesDamaged });
+  assert.equal((await readdir(join(dir, filesFolder))).includes(stored.name), false, "one that can't be listed isn't left behind");
+  await rm(join(dir, manifestName));
+  await mkdir(join(dir, manifestName));
+  assert.deepEqual([await files.list(), await files.damaged()], [[], true], "a list the hub isn't let open is no more an empty one than a broken one");
 });

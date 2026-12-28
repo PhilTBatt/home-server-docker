@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inPlace, isMakingReply, pieceKinds, pieceRow, piecesLine, thingsIn } from "./making.js";
-import { deleteWords, sureWords, swapMs, unsavedWords } from "./making-card.js";
+import { deleteWords, offWords, sureWords, swapMs, unsavedWords } from "./making-card.js";
 import { unreadWords } from "./open-thing.js";
 import { away, featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -179,6 +179,15 @@ test("Add something asks what sort, then which, leaves out what's in already, an
   await page.click(page.byId("pick-options").children[4]);
   await page.pass(swapMs + 20);
   assert.equal(page.text("making-sheet-status"), "They're all in this project already.");
+  await page.click("making-add");
+  await page.click(page.byId("pick-options").children[1]);
+  await page.pass(swapMs + 20);
+  assert.equal(page.text("making-sheet-status"), offWords, "a part that's off or can't be read isn't one with nothing in it");
+  page.replies["/api/projects/making/things?kind=robot"] = { guest: false, kind: "robot", things: [], more: 0, off: false };
+  await page.click("making-add");
+  await page.click(page.byId("pick-options").children[1]);
+  await page.pass(swapMs + 20);
+  assert.equal(page.text("making-sheet-status"), "There's none of those yet.");
 });
 
 test("a thing in a project opens where it lives, one that's gone doesn't, and Back comes back to the projects", async () => {

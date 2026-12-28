@@ -11,8 +11,9 @@ import { homeOf } from "../wall/folders.js";
 import { pageAbout } from "../wall/looking.js";
 import { sharedLatestShown, sharedPage, sharedPrintShown } from "./page.js";
 import { notForJarvis } from "../wall/routes.js";
-import { sharedFromPhone, sharedGuest, sharedNoSuch, sharedNotRead, sharedNotSaved, sharedOff, sharedReaders, sharedShape } from "./routes.js";
-import { createShared, hostOf, readShare, readSharedFile, sharedCouldNotRead, sharedHostPattern, sharedLink, sharedMost, sharedNeverHolds, sharedTextMost, sharedTitleMost, sharedWords, withoutTail } from "./shared.js";
+import { sharedDamaged, sharedFromPhone, sharedGuest, sharedNoSuch, sharedNotRead, sharedNotSaved, sharedOff, sharedReaders, sharedShape } from "./routes.js";
+import { sharedStore } from "./privacy.js";
+import { createShared, hostOf, readShare, readSharedFile, sharedBroken, sharedCouldNotRead, sharedHostPattern, sharedLink, sharedMost, sharedNeverHolds, sharedTextMost, sharedTitleMost, sharedWords, withoutTail } from "./shared.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -131,7 +132,7 @@ test("the list keeps the newest 100, a link shared again moves to the top keepin
   assert.equal((await createShared({ file }).view()).items.length, sharedMost, "and it's read back from the file after a restart");
 });
 
-test("a file of the wrong shape, or with a link or words the hub wouldn't have saved, is read as empty and never trusted", async () => {
+test("a file of the wrong shape, or with a link or words the hub wouldn't have saved, is never trusted, never shown as empty and never written over", async () => {
   const file = join(await folder(), "shared.json");
   const good = { id: "0123abcd", title: "A", text: null, link: "https://example.com/", print: false, at: "2026-12-08T10:00:00.000Z" };
   assert.deepEqual(readSharedFile(JSON.stringify({ items: [good] })), [good]);
@@ -139,7 +140,17 @@ test("a file of the wrong shape, or with a link or words the hub wouldn't have s
   assert.equal(readSharedFile(JSON.stringify({ items: [good, good] })), null);
   assert.equal(readSharedFile("not json"), null);
   await writeFile(file, JSON.stringify({ items: [{ ...good, link: "file:///etc/passwd" }] }));
-  assert.deepEqual((await createShared({ file }).view()).items, []);
+  const wrong = await readFile(file, "utf8");
+  const shared = createShared({ file });
+  await assert.rejects(shared.view(), { message: sharedBroken });
+  await assert.rejects(shared.add({ title: "After", text: null, link: null, print: false }, new Date("2026-12-08T12:00:00.000Z")), { message: sharedBroken });
+  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SHARED: "on" }), shared, sharedFile: file });
+  assert.deepEqual([(await app.inject({ url: "/shared", cookies: phone })).statusCode, (await app.inject({ url: "/shared", cookies: phone })).json()], [500, sharedDamaged]);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { text: "After", print: false } })).json(), sharedDamaged);
+  assert.match(sharedDamaged.error, new RegExp(sharedStore(shared).title), "what to forget is named as the privacy page names it");
+  assert.equal(await readFile(file, "utf8"), wrong, "what he shared is still there to put right");
+  await shared.clear();
+  assert.deepEqual((await shared.view()).items, []);
 });
 
 test("the wall's page is the newest things and the ones to print, with each link's site name only, never the whole address", () => {

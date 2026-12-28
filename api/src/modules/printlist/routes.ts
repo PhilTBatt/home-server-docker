@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { printAskedMost, printIdPattern, printItemsMost, printModelPattern, printNote, printNoteMost, printText, printTextMost, printTitle, printTitleMost, type PrintList } from "./printlist.js";
+import { printAskedMost, printIdPattern, printItemsMost, printListBroken, printModelPattern, printNote, printNoteMost, printText, printTextMost, printTitle, printTitleMost, type PrintList } from "./printlist.js";
 
 export const printListCallers = { error: "The print list is read and changed from the phone, with the hub's token or with Jarvis's, never by the wall or any other token" };
 export const printListGuest = { error: "The hub's in guest mode, so the print list isn't changed until that's off" };
@@ -11,6 +11,8 @@ export const printListNoSuch = { error: "Nothing on the print list has that id" 
 export const printListFull = { error: `The print list is full: it holds ${printItemsMost} things, so remove some first` };
 export const printListNotSaved = { error: "The print list couldn't be saved" };
 export const printListNotRead = { error: "The print list couldn't be read just now, so nothing was changed" };
+export const printListDamaged = { error: "The print list's file is damaged, so nothing on it is shown or changed. It's been left as it is: to start again, forget Your print list under What the hub knows about me" };
+const broken = (error: unknown) => (error instanceof Error && error.message === printListBroken ? printListDamaged : null);
 
 export type PrintListOptions = { list: PrintList; guest: () => boolean; locked: () => boolean; now?: () => Date };
 
@@ -41,8 +43,8 @@ export const printListRoutes: FastifyPluginAsync<PrintListOptions> = async (app,
     if (options.guest()) return { most: { items: printItemsMost, text: printTextMost, note: printNoteMost, title: printTitleMost }, items: [], guest: true };
     try {
       return await options.list.view();
-    } catch {
-      return reply.code(500).send(printListNotRead);
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? printListNotRead);
     }
   });
 
@@ -56,8 +58,8 @@ export const printListRoutes: FastifyPluginAsync<PrintListOptions> = async (app,
       const added = await options.list.add(text, note, now());
       if (added.result === "full") return reply.code(409).send(printListFull);
       return reply.code(added.result === "added" ? 201 : 200).send({ item: added.item, items: added.items, again: added.result === "again" });
-    } catch {
-      return reply.code(500).send(notSaved("add"));
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? notSaved("add"));
     }
   });
 
@@ -69,8 +71,8 @@ export const printListRoutes: FastifyPluginAsync<PrintListOptions> = async (app,
     try {
       const item = await options.list.tick(request.params.id, body.done, now());
       return item === null ? reply.code(404).send(printListNoSuch) : { item };
-    } catch {
-      return reply.code(500).send(notSaved("tick"));
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? notSaved("tick"));
     }
   });
 
@@ -83,8 +85,8 @@ export const printListRoutes: FastifyPluginAsync<PrintListOptions> = async (app,
     try {
       const item = await options.list.link(request.params.id, { id: body.id, title });
       return item === null ? reply.code(404).send(printListNoSuch) : { item };
-    } catch {
-      return reply.code(500).send(notSaved("link"));
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? notSaved("link"));
     }
   });
 
@@ -94,8 +96,8 @@ export const printListRoutes: FastifyPluginAsync<PrintListOptions> = async (app,
     try {
       const item = await options.list.link(request.params.id, null);
       return item === null ? reply.code(404).send(printListNoSuch) : { item };
-    } catch {
-      return reply.code(500).send(notSaved("unlink"));
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? notSaved("unlink"));
     }
   });
 
@@ -104,8 +106,8 @@ export const printListRoutes: FastifyPluginAsync<PrintListOptions> = async (app,
     if (!printIdPattern.test(request.params.id)) return reply.code(404).send(printListNoSuch);
     try {
       return (await options.list.remove(request.params.id)) ? { removed: true } : reply.code(404).send(printListNoSuch);
-    } catch {
-      return reply.code(500).send(notSaved("remove"));
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? notSaved("remove"));
     }
   });
 };

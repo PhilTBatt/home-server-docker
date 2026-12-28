@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { listAskedMost, listIdPattern, listItemsMost, listName, listNameMost, listsMost, listText, listTextMost, type Lists } from "./lists.js";
+import { listAskedMost, listIdPattern, listItemsMost, listName, listNameMost, listsBroken, listsMost, listText, listTextMost, type Lists } from "./lists.js";
 
 export const listsOff = { error: "Lists are switched off: set LISTS to on in api/.env" };
 export const listsCallers = { error: "Lists are read and changed from the phone, with the hub's token or with Jarvis's, never by the wall or any other token" };
@@ -11,6 +11,8 @@ export const listsFull = { error: `That list is full: it holds ${listItemsMost} 
 export const listsTooMany = { error: `There are already ${listsMost} lists, so clear one before starting another` };
 export const listsNotSaved = { error: "The lists couldn't be saved" };
 export const listsNotRead = { error: "The lists couldn't be read just now, so nothing was changed" };
+export const listsDamaged = { error: "The file your lists are in is damaged, so nothing on them is shown or changed. It's been left as it is: to start again, forget Your lists under What the hub knows about me" };
+const broken = (error: unknown) => (error instanceof Error && error.message === listsBroken ? listsDamaged : null);
 
 export const shoppingNames = ["grocery", "groceries", "food shopping", "food"];
 
@@ -38,8 +40,8 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
     if (options.guest()) return reply.header("cache-control", "no-store").send({ most: { lists: listsMost, items: listItemsMost, text: listTextMost }, lists: [], guest: true });
     try {
       return reply.header("cache-control", "no-store").send(await options.lists.view());
-    } catch {
-      return reply.code(500).send(listsNotRead);
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? listsNotRead);
     }
   });
 
@@ -57,9 +59,9 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
       if (added.result === "full") return reply.code(409).send(listsFull);
       if (added.result === "too many") return reply.code(409).send(listsTooMany);
       return reply.code(added.result === "added" ? 201 : 200).send({ list: name, item: added.item, items: added.items, again: added.result === "again" });
-    } catch {
+    } catch (error) {
       app.log.warn({ lists: { event: "not saved" } }, "the lists couldn't be saved");
-      return reply.code(500).send(listsNotSaved);
+      return reply.code(500).send(broken(error) ?? listsNotSaved);
     }
   });
 
@@ -72,8 +74,8 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
     if (!listIdPattern.test(request.params.id)) return reply.code(404).send(listsNoSuch);
     try {
       return (await options.lists.remove(name, request.params.id)) ? { removed: true } : reply.code(404).send(listsNoSuch);
-    } catch {
-      return reply.code(500).send(listsNotSaved);
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? listsNotSaved);
     }
   });
 
@@ -85,9 +87,9 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
     if (name === null) return reply.code(404).send(listsNoList);
     try {
       return { cleared: await options.lists.clear(name) };
-    } catch {
+    } catch (error) {
       app.log.warn({ lists: { event: "not cleared" } }, "a list couldn't be cleared");
-      return reply.code(500).send(listsNotSaved);
+      return reply.code(500).send(broken(error) ?? listsNotSaved);
     }
   });
 };

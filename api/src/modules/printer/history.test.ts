@@ -430,3 +430,27 @@ test("wired up: a print the stand-in runs posts started and finished or failed t
   await heated.parts.prints.settled();
   assert.deepEqual(hot.map((note) => [note.title, note.urgent, note.priority]), [["Print failed", true, 4]], "failed with the nozzle still told to heat is urgent");
 });
+
+test("a list that can't be read is never written over by the next print, which is still followed; putting it right or forgetting it starts the keeping again", async () => {
+  const on = await bench();
+  await run(on, "one");
+  const text = await readFile(join(on.dir, historyName), "utf8");
+  await writeFile(join(on.dir, historyName), "{ broken");
+  const after = await bench(on.dir);
+  assert.equal(after.prints.damaged(), true);
+  await run(after, "two");
+  assert.deepEqual([(await after.prints.list()).map((one) => one.name), await readFile(join(on.dir, historyName), "utf8")], [["two"], "{ broken"]);
+  assert.equal((await readdir(join(on.dir, framesFolder))).length, 2, "the older print's picture is left alone");
+  await writeFile(join(on.dir, historyName), text);
+  const right = await bench(on.dir);
+  assert.deepEqual([right.prints.damaged(), (await right.prints.list()).map((one) => one.name)], [false, ["one"]]);
+  await writeFile(join(on.dir, historyName), "{ broken");
+  const gone = await bench(on.dir);
+  await gone.prints.forget();
+  assert.equal(gone.prints.damaged(), false);
+  await run(gone, "three");
+  assert.equal(readHistory(await readFile(join(on.dir, historyName), "utf8"))?.prints[0].name, "three");
+  const shut = await mkdtemp(join(tmpdir(), "print-history-shut-"));
+  await mkdir(join(shut, historyName));
+  assert.equal((await bench(shut)).prints.damaged(), true, "a file the hub isn't let open is no more an empty list than a broken one");
+});

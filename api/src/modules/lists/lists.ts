@@ -29,6 +29,7 @@ export const listDefault = "shopping";
 export const listIdPattern = /^[0-9a-f]{8}$/;
 export const listNamePattern = /^[a-z0-9]+(?: [a-z0-9]+){0,2}$/;
 export const listsCouldNotRead = "the lists' file couldn't be read";
+export const listsBroken = "the lists' file is damaged";
 
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
@@ -131,7 +132,7 @@ export function createLists(options: { file?: string; note?: ListsNote; save?: (
     if (kept === null) {
       if (!toldUnreadable) options.note?.({ event: "bad file" }, "the lists' file wasn't the right shape, so nothing is shown or changed until it's put right");
       toldUnreadable = true;
-      throw new Error(listsCouldNotRead);
+      throw new Error(listsBroken);
     }
     toldUnreadable = false;
     held = kept;

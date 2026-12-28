@@ -10,9 +10,9 @@ import { askedWords, entryView, matches, type EntryView, type PrintFacts } from 
 export const logShows = ["boards", "prints", "simulations", "experiments"] as const;
 export type LogShow = (typeof logShows)[number];
 export type AllRow = { at: string; show: LogShow; worked: Worked | null; sentAt: string | null } & ({ book: "log"; entry: EntryView } | { book: "notebook"; entry: NotebookEntry });
-export type AllView = { at: string; guest?: true; damaged: { log: boolean; notebook: boolean }; count: number; counts: Record<LogShow, number>; rows: AllRow[]; more: number; best: Best; wrong: readonly string[]; most: { entries: number; photos: number; notes: number; handNotes: number }; brain: boolean; show: LogShow | null; asked: string | null };
+export type AllView = { at: string; guest?: true; damaged: { log: boolean; notebook: boolean; marks: boolean }; count: number; counts: Record<LogShow, number>; rows: AllRow[]; more: number; best: Best; wrong: readonly string[]; most: { entries: number; photos: number; notes: number; handNotes: number }; brain: boolean; show: LogShow | null; asked: string | null };
 export type AllAsked = { show: LogShow | null; words: readonly string[]; upto: number };
-export type Books = { log: readonly LogEntry[]; notebook: readonly NotebookEntry[]; facts: ReadonlyMap<string, PrintFacts>; worked: (notebookId: string) => Worked | null; sentAt: (logId: string) => string | null; damaged: { log: boolean; notebook: boolean }; brain: boolean; handNotes: number };
+export type Books = { log: readonly LogEntry[]; notebook: readonly NotebookEntry[]; facts: ReadonlyMap<string, PrintFacts>; worked: (notebookId: string) => Worked | null; sentAt: (logId: string) => string | null; damaged: { log: boolean; notebook: boolean; marks: boolean }; brain: boolean; handNotes: number };
 
 export const shownAtFirst = 60;
 export const shownAtMost = mostEntries * 2;
@@ -56,7 +56,7 @@ export function allView(now: number, books: Books, asked: AllAsked): AllView {
 }
 
 export function guestAll(now: number): AllView {
-  return { ...allView(now, { log: [], notebook: [], facts: new Map(), worked: () => null, sentAt: () => null, damaged: { log: false, notebook: false }, brain: false, handNotes: 0 }, { show: null, words: [], upto: 1 }), guest: true };
+  return { ...allView(now, { log: [], notebook: [], facts: new Map(), worked: () => null, sentAt: () => null, damaged: { log: false, notebook: false, marks: false }, brain: false, handNotes: 0 }, { show: null, words: [], upto: 1 }), guest: true };
 }
 
 const resultWords = { finished: "Finished", failed: "Failed", stopped: "Stopped", unknown: "Ended, not seen how" } as const;

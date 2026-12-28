@@ -17,6 +17,7 @@ export type PrintFiles = {
   taken(stored: StoredFile, title: unknown, own?: boolean): Promise<Taken>;
   receive(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>;
   list(): Promise<PrintFile[]>;
+  damaged(): Promise<boolean>;
   get(id: string): Promise<PrintFile | null>;
   path(id: string): string;
   picture(id: string, plate: number): Promise<Buffer | null>;
@@ -41,6 +42,7 @@ export const mostSendName = 40;
 export const unlistedLeftMs = 60_000;
 export const idPattern = /^[0-9a-f]{8}$/;
 export const notKept = "The file couldn't be kept";
+export const filesDamaged = "The hub can't read its list of sliced files, so none are shown, added or removed until Sliced files for the printer is forgotten on the privacy page or its file is put right";
 
 type Manifest = { v: 1; files: PrintFile[]; running: Running | null };
 
@@ -99,6 +101,7 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
   let turn: Promise<unknown> = Promise.resolve();
   let runningName: string | null = null;
   let lastRunning: Running | null = null;
+  let bad = false;
 
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
     const next = turn.then(work, work);
@@ -107,14 +110,16 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
   }
 
   async function load(): Promise<Manifest> {
-    let text: string;
+    let text: string | null = null;
+    let unreadable = false;
     try {
       text = await readFile(manifestFile, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { v: 1, files: [], running: null };
-      throw error;
+      unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
     }
-    return readManifest(text) ?? { v: 1, files: [], running: null };
+    const read = text === null ? null : readManifest(text);
+    bad = unreadable || (text !== null && read === null);
+    return read ?? { v: 1, files: [], running: null };
   }
 
   async function keepManifest(manifest: Manifest): Promise<void> {
@@ -124,6 +129,7 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
 
   async function current(spare: string | null = null): Promise<Manifest> {
     const manifest = await load();
+    if (bad) return manifest;
     const stored = await store.list();
     const there = new Set(stored.map((file) => file.name));
     const settled = now().getTime() - unlistedLeftMs;
@@ -152,6 +158,10 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
       const file: PrintFile = { id, title: words, sendAs: sendNameOf(words), at: stored.at, bytes: stored.bytes, plates: read.sliced.plates, ...(own ? { own: true as const } : {}) };
       try {
         const manifest = await current(stored.name);
+        if (bad) {
+          await store.remove(stored.name).catch(() => false);
+          return { ok: false, line: filesDamaged };
+        }
         for (const one of manifest.files) {
           if (one.id === id || one.title !== words || one.bytes !== stored.bytes || (one.own === true) !== own || !sentLately(one.at, Date.parse(stored.at))) continue;
           if (!(await sameBytes(join(folder, fileNameOf(one.id)), join(folder, stored.name)).catch(() => false))) continue;
@@ -172,6 +182,7 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
     newName: () => fileNameOf(newId()),
     taken,
     async receive(data, title) {
+      if (await files.damaged()) return { ok: false, line: filesDamaged };
       let stored: StoredFile;
       try {
         stored = await store.put(files.newName(), data, files.keep());
@@ -181,6 +192,11 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
       return taken(stored, title);
     },
     list: () => inTurn(async () => (await current()).files),
+    damaged: () =>
+      inTurn(async () => {
+        await load();
+        return bad;
+      }),
     get: (id) => inTurn(async () => (idPattern.test(id) ? ((await current()).files.find((file) => file.id === id) ?? null) : null)),
     path: (id) => join(folder, fileNameOf(id)),
     async picture(id, plate) {
@@ -212,13 +228,14 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
         const manifest = await current();
         runningName = running === null ? null : fileNameOf(running.id);
         lastRunning = running;
-        await keepManifest({ ...manifest, running });
+        if (!bad) await keepManifest({ ...manifest, running });
       }),
     keep: () => new Set(runningName === null ? [] : [runningName]),
     lastRunning: () => lastRunning,
     kept: () =>
       inTurn(async () => {
         const manifest = await current();
+        if (bad) return { items: (await store.list()).length, bytes: await store.bytes(), oldest: null };
         const oldest = manifest.files.reduce<string | null>((least, file) => (least === null || file.at < least ? file.at : least), null);
         return { items: manifest.files.length, bytes: await store.bytes(), oldest };
       }),

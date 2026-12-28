@@ -54,6 +54,7 @@ export type Prints = {
   hours(): number;
   news(after: number): PrintNews;
   kept(): Promise<{ items: number; oldest: string | null }>;
+  damaged(): boolean;
   forget(): Promise<void>;
 };
 export type HistoryOptions = { dir: string; frames: LastFrames; now?: () => number; newId?: () => string; save?: (file: string, text: string) => Promise<void>; sliced?: (name: string | null) => Promise<SlicedFacts | null>; quiet?: () => boolean; most?: number; log?: (event: string) => void };
@@ -175,6 +176,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   let running: PrintRecord | null = null;
   let ended: PrintRecord | null = null;
   let loaded = false;
+  let bad = false;
   let preparing = false;
   let openedAt: number | null = null;
   let first = true;
@@ -199,6 +201,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   }
 
   async function persist(): Promise<void> {
+    if (bad) return;
     const dropped = prints.length > most ? prints.slice(most) : [];
     prints = prints.slice(0, most);
     try {
@@ -269,7 +272,8 @@ export function createPrintHistory(options: HistoryOptions): Prints {
           running = open[0] ?? null;
           for (const stale of open.slice(1)) Object.assign(stale, { result: "unknown", endedAt: new Date(now()).toISOString(), unseenEnd: true });
           ended = running === null ? (prints.find((one) => one.result !== "running") ?? null) : null;
-          if (unreadable || (text !== null && read === null)) options.log?.("unreadable");
+          bad = unreadable || (text !== null && read === null);
+          if (bad) options.log?.("unreadable");
         } finally {
           loaded = true;
         }
@@ -354,8 +358,10 @@ export function createPrintHistory(options: HistoryOptions): Prints {
       return { seq, quiet, news: news.filter((one) => one.seq > after) };
     },
     kept: () => inTurn(async () => ({ items: prints.length, oldest: prints.reduce<string | null>((least, one) => (least === null || one.startedAt < least ? one.startedAt : least), null) })),
+    damaged: () => bad,
     forget: () =>
       inTurn(async () => {
+        bad = false;
         const keep = running;
         for (const one of prints) if (one !== keep) await options.frames.remove(one.id).catch(() => false);
         prints = keep === null ? [] : [keep];

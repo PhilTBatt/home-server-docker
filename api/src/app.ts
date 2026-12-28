@@ -1366,6 +1366,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     model: async () => (await modelLibrary.list()).map((one) => ({ id: one.id, name: one.title, changed: one.added })),
     print: async () => {
       await workshopLogSet.parts.ready();
+      if (printsKept?.damaged() === true || workshopLogSet.parts.log.damaged()) throw new Error("the past prints or the workshop log can't be read");
       const logged = new Map(workshopLogSet.parts.log.entries().flatMap((one) => (one.print === null ? [] : [[one.print.id, one] as const])));
       const kept = ((await printsKept?.list()) ?? []).map(printThing).map((one) => ({ ...one, name: logged.get(one.id)?.own === true ? (logged.get(one.id)?.title ?? one.name) : one.name }));
       return [...kept, ...[...logged].filter(([id]) => !kept.some((one) => one.id === id)).map(([id, one]) => ({ id, name: one.title, changed: one.at }))];
@@ -1376,7 +1377,11 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       if (workshopLogSet.parts.log.damaged() || (await notebook?.damaged()) === true) throw new Error("one of the Log's two books can't be read");
       return [...workshopLogSet.parts.log.entries().filter((one) => one.print === null).map((one) => ({ id: `log/${one.id}`, name: one.title, changed: one.at })), ...((await notebook?.list()) ?? []).map((one) => ({ id: `notebook/${one.id}`, name: one.title, changed: one.at }))];
     },
-    ...(projectsReader === undefined ? {} : { repo: async () => projectsReader.read().projects.map((one) => ({ id: projectKey(one.owner, one.name), name: one.name, changed: one.lastCommit?.at ?? one.pushedAt ?? new Date(0).toISOString() })) }),
+    ...(projectsReader === undefined ? {} : { repo: async () => {
+      const { source, projects } = projectsReader.read();
+      if (source.state !== "ok" && projects.length === 0) throw new Error("the projects haven't been read yet");
+      return projects.map((one) => ({ id: projectKey(one.owner, one.name), name: one.name, changed: one.lastCommit?.at ?? one.pushedAt ?? new Date(0).toISOString() }));
+    } }),
   };
   app.register(lastRoutes, { prefix: "/projects", reads: thingReads, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const guideSet: GuideSet = setUpGuides(app, { prefix: "/guides", circuits: circuitStore, drawer: () => partsDrawer, file: options.benchBuildsFile, model: modelForWalk(pieceParts.builds, () => guestNow()), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, finished: (guide) => void workshopLogSet.parts.built(guide).catch(() => undefined), changed: () => benchLook.stir(), others: (name) => bench.start(name), elsewhere: async (asked, caller) => (caller === "login" || benchUp() ? bench.move(asked, guestNow()) : null), openWall: (caller) => openBench?.(caller) ?? "off" });

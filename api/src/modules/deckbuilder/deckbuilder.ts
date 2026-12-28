@@ -6,7 +6,7 @@ import { readStoredRun, type Run, type StoredRun } from "./run.js";
 import { summarise, type Summary } from "./stats.js";
 
 export type TableState = { state: "ok" | "none" | "bad"; why: string | null; cards: number };
-export type DeckbuilderView = Summary & { table: TableState; skipped: number };
+export type DeckbuilderView = Summary & { table: TableState; skipped: number; unread?: true };
 export type Posted = { stored: boolean; runs: number };
 export type Tweaked = { card: Card } | { refused: string } | { missing: true } | { bad: string };
 export type DeckbuilderNote = (facts: Record<string, string | number>, line: string) => void;
@@ -134,7 +134,7 @@ export function createDeckbuilder(options: { dir?: string; note?: DeckbuilderNot
       return inTurn(async () => {
         const all = await loaded();
         const { table, cards } = await readTable();
-        return { ...summarise(all.slice(-mostRuns), cards, element), table, skipped };
+        return { ...summarise(all.slice(-mostRuns), cards, element), table, skipped, ...(unreadable ? { unread: true as const } : {}) };
       });
     },
     run(id) {

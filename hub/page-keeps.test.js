@@ -1,6 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { offWords } from "./making-card.js";
 import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -244,12 +245,12 @@ test("the answer to a tap in a sheet is brought into view, unless he's touched t
   };
   await pickRobot();
   await page.pass(1_000);
-  assert.equal(page.text("making-sheet-status"), "There's none of those yet.");
+  assert.equal(page.text("making-sheet-status"), offWords);
   assert.equal(document.scrolledInto?.id, "making-sheet-status");
   await pickRobot();
   page.byId("making-sheet").dispatchEvent(pageEvent("pointerdown"));
   await page.pass(1_000);
-  assert.deepEqual([page.text("making-sheet-status"), document.scrolledInto], ["There's none of those yet.", null]);
+  assert.deepEqual([page.text("making-sheet-status"), document.scrolledInto], [offWords, null]);
 });
 
 test("what a film or YouTube search found stays up while you look at it, and the shelves are back when you next open Media", async () => {

@@ -149,7 +149,7 @@ export function createLogParts(options: LogPartsOptions = {}): LogParts {
       await loading;
       if (marks.damaged()) await marks.load();
       const notebook = (await options.notebook?.list()) ?? [];
-      return allView(now(), { log: log.entries(), notebook, facts: await factsOf(), worked: marks.worked, sentAt: marks.sentAt, damaged: { log: log.damaged(), notebook: (await options.notebook?.damaged()) ?? false }, brain: options.brain === true, handNotes: mostHandNotes }, asked);
+      return allView(now(), { log: log.entries(), notebook, facts: await factsOf(), worked: marks.worked, sentAt: marks.sentAt, damaged: { log: log.damaged(), notebook: (await options.notebook?.damaged()) ?? false, marks: marks.damaged() }, brain: options.brain === true, handNotes: mostHandNotes }, asked);
     },
   };
 }

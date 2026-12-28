@@ -19,7 +19,7 @@ import { keyUntilSaved, photoSave, saveAnswered, saveKeyHeader } from "./save-ke
  * @typedef {{ fewest: number, filaments: BestRow[], kinds: BestRow[], builds: BestRow | null, picks: { type: string, line: string, brand: string | null, entries: string[] }[], unmarked: number }} Best
  * @typedef {"boards" | "prints" | "simulations" | "experiments"} Show
  * @typedef {{ at: string, show: Show, worked: Worked | null, sentAt: string | null } & ({ book: "log", entry: Entry } | { book: "notebook", entry: import("./notebook.js").NotebookEntry })} Row
- * @typedef {{ guest?: true, damaged: { log: boolean, notebook: boolean }, count: number, counts: Record<Show, number>, rows: Row[], more: number, best: Best, wrong: string[], brain: boolean, show: Show | null, asked: string | null }} LogReply
+ * @typedef {{ guest?: true, damaged: { log: boolean, notebook: boolean, marks?: boolean }, count: number, counts: Record<Show, number>, rows: Row[], more: number, best: Best, wrong: string[], brain: boolean, show: Show | null, asked: string | null }} LogReply
  * @typedef {"all" | "worked" | "not" | "unmarked"} Filter
  * @typedef {{ key: string, title: string, meta: string, chip: string, tone: "ok" | "warn" | "bad" | "quiet", picture: string | null, pictures: number }} LogRow
  * @typedef {{ line: string, counted: string[] }} BestLine
@@ -33,6 +33,7 @@ export const entryPattern = /^[0-9a-f]{12}$/;
 export const photoPattern = /^[0-9a-f]{12}-[0-9a-f]{8}$/;
 export const emptyWords = "Nothing logged yet. Each print gets an entry when it ends, and so does each board you build with a walk-through. Tap + for anything else.";
 export const damagedWords = "The hub couldn't read the prints and builds it logged itself, so those aren't here and can't be changed. Forget Your workshop log under What the hub knows about me to start them again.";
+export const marksDamagedWords = "The hub couldn't read which of the ones you logged by hand worked, so they show as not marked and can't be marked until its file is fixed.";
 export const handDamagedWords = "The hub couldn't read what you logged by hand, so none of that is here and nothing new is saved until its file is fixed.";
 export const showWords = /** @type {const} */ ({ boards: "Boards", prints: "Prints", simulations: "Simulations", experiments: "Experiments" });
 export const mostLogNotes = 600;
@@ -142,7 +143,7 @@ export function isRowReply(value) {
  * @returns {reply is LogReply}
  */
 export function isLogReply(reply) {
-  if (!isObject(reply) || (reply.guest !== undefined && reply.guest !== true) || !isObject(reply.damaged) || typeof reply.damaged.log !== "boolean" || typeof reply.damaged.notebook !== "boolean" || typeof reply.brain !== "boolean" || !numberOrNone(reply.count, 2000) || reply.count === null || !numberOrNone(reply.more, 2000) || reply.more === null) return false;
+  if (!isObject(reply) || (reply.guest !== undefined && reply.guest !== true) || !isObject(reply.damaged) || typeof reply.damaged.log !== "boolean" || typeof reply.damaged.notebook !== "boolean" || (reply.damaged.marks !== undefined && typeof reply.damaged.marks !== "boolean") || typeof reply.brain !== "boolean" || !numberOrNone(reply.count, 2000) || reply.count === null || !numberOrNone(reply.more, 2000) || reply.more === null) return false;
   const counts = reply.counts;
   if (!isObject(counts) || !Object.keys(showWords).every((show) => counts[show] !== null && numberOrNone(counts[show], 2000))) return false;
   const best = reply.best;
@@ -306,8 +307,8 @@ export function logView(reply, filter) {
   if (reply.guest === true) return { guest: true, count: "", empty: "", damaged: "", rows: [], none: "", best: [], unmarked: "" };
   const rows = reply.rows.filter((row) => passes(row, filter)).map(logRow);
   const unmarked = reply.best.unmarked;
-  const damaged = [...(reply.damaged.log ? [damagedWords] : []), ...(reply.damaged.notebook ? [handDamagedWords] : [])].join(" ");
-  return { guest: false, count: reply.count === 0 ? "" : `${reply.count} ${reply.count === 1 ? "entry" : "entries"}`, empty: reply.count === 0 && damaged === "" ? emptyWords : "", damaged, rows, none: reply.count > 0 && rows.length === 0 ? "Nothing in the log fits that." : "", best: bestLines(reply.best, reply.rows), unmarked: unmarked === 0 ? "" : `${unmarked} ${unmarked === 1 ? "entry isn't" : "entries aren't"} marked yet, so ${unmarked === 1 ? "it isn't" : "they aren't"} counted. Under ${reply.best.fewest} marked is too few to say.` };
+  const damaged = [...(reply.damaged.log ? [damagedWords] : []), ...(reply.damaged.notebook ? [handDamagedWords] : []), ...(reply.damaged.marks === true && !reply.damaged.notebook ? [marksDamagedWords] : [])].join(" ");
+  return { guest: false, count: reply.count === 0 ? "" : `${reply.count} ${reply.count === 1 ? "entry" : "entries"}`, empty: reply.count === 0 && !reply.damaged.log && !reply.damaged.notebook ? emptyWords : "", damaged, rows, none: reply.count > 0 && rows.length === 0 ? "Nothing in the log fits that." : "", best: bestLines(reply.best, reply.rows), unmarked: unmarked === 0 || reply.damaged.marks === true ? "" : `${unmarked} ${unmarked === 1 ? "entry isn't" : "entries aren't"} marked yet, so ${unmarked === 1 ? "it isn't" : "they aren't"} counted. Under ${reply.best.fewest} marked is too few to say.` };
 }
 
 /**

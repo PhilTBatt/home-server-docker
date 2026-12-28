@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
 import { pageEvent } from "./page-dom.js";
-import { pageReplies } from "./page-replies.js";
-import { isPastReply, lastKnownWords, namelessPrint, pastRow, pastShownFirst, resultWords, tookWords } from "./printer-card.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { filesDamagedWords, isPastReply, lastKnownWords, namelessPrint, pastDamagedWords, pastRow, pastShownFirst, resultWords, tookWords } from "./printer-card.js";
 import { firstTrustAsk, heldWords, lightUnknownWhy, speedIdleWhy, speedUnknownWhy, stillSentWords, trustAskFor, waitingReportWhy } from "./printer-card.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { busyWhy, cameraAddress, cameraEveryMs, cameraView, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
@@ -400,4 +400,30 @@ test("a Pause that couldn't reach the hub can be tapped again at once", async ()
   for (const path of ["POST /api/printer/pause", "/api/printer", "/api/printer/files", "/api/printer/prints", "/api/printer/watch"]) page.replies[path] = offline;
   await page.click("printer-pause");
   assert.deepEqual([page.text("printer-status"), page.byId("printer-pause").disabled], ["Couldn't reach the API.", false]);
+});
+
+test("damaged lists of sliced files and past prints are said as that, never as none yet, and no file can be sent to a list that can't take it", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer/files": { files: [], damaged: true }, "/api/printer/prints": { hours: 0, prints: [], damaged: true } } });
+  await page.open("workshop/print");
+  assert.deepEqual([page.text("printer-files-failed"), page.shown("printer-files-none"), page.byId("printer-file").disabled], [filesDamagedWords, false, true]);
+  assert.deepEqual([page.text("printer-past-failed"), page.shown("printer-past-none"), page.shown("printer-past-hours")], [pastDamagedWords, false, false]);
+  assert.deepEqual([isFilesReply({ files: [], damaged: "yes" }), isPastReply({ hours: 0, prints: [], damaged: "yes" })], [false, false]);
+  page.replies["/api/printer/prints"] = { hours: 3, prints: [], damaged: true };
+  await page.pass(31_000);
+  assert.equal(page.shown("printer-past-hours"), false, "hours counted from a list that can't be read aren't all of them");
+  page.replies["/api/printer/files"] = { files: [] };
+  page.replies["/api/printer/prints"] = { hours: 0, prints: [] };
+  await page.pass(31_000);
+  assert.deepEqual([page.shown("printer-files-failed"), page.shown("printer-files-none"), page.byId("printer-file").disabled, page.shown("printer-past-none")], [false, true, false, true]);
+  /** @type {(reply: Response) => void} */
+  let answer = () => {};
+  page.replies["POST /api/printer/files"] = () => new Promise((done) => (answer = done));
+  const input = page.byId("printer-file");
+  input.files = [new File(["x"], "hook.gcode.3mf")];
+  input.dispatchEvent(pageEvent("change"));
+  await page.pass(31_000);
+  assert.equal(input.disabled, true, "still on its way, however often the list's read");
+  answer(replied(409, { error: "no room" }));
+  await page.settle();
+  assert.equal(input.disabled, false);
 });

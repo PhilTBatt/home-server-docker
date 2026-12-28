@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +12,9 @@ import type { Notification } from "../notify/notifier.js";
 import { openCards, openSheets } from "../opens/ids.js";
 import { printerFromPhone, printerGuest, printerLocked, printerOff } from "./routes.js";
 import { liveRig, rigEnv } from "./test-rig.js";
-import { noSuchTask } from "./upkeep-routes.js";
+import { printerDir } from "./setup.js";
+import { noSuchTask, upkeepNotKept } from "./upkeep-routes.js";
+import { upkeepFileName } from "./upkeep.js";
 import { intervalsNote, upkeepTasks } from "./upkeep-tasks.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", PRIVACY: "on", PRIVACY_FORGET: "on" };
@@ -26,7 +28,8 @@ const day = 24 * 60 * 60_000;
 async function hubWith(lockdown?: Lockdown) {
   const pings: Notification[] = [];
   const clock = { now: Date.parse("2026-12-30T10:00:00.000Z") };
-  const rig = await liveRig("developer", { dir: await mkdtemp(join(tmpdir(), "upkeep-app-")), clock, send: async (note) => void pings.push(note) });
+  const dir = await mkdtemp(join(tmpdir(), "upkeep-app-"));
+  const rig = await liveRig("developer", { dir, clock, send: async (note) => void pings.push(note) });
   const config = readConfig({ ...fewest, ...rigEnv, ...(lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date(clock.now));
@@ -37,7 +40,7 @@ async function hubWith(lockdown?: Lockdown) {
     await rig.tick(1000);
     await rig.parts.upkeep.settled();
   };
-  return { app, rig, tap, pass, pings, clock };
+  return { app, rig, tap, pass, pings, clock, dir };
 }
 
 test("the upkeep list comes with the printer's switch: every job fine at first, due as days pass, pinged once, in the card's brief for Jarvis, and Done and Snooze from the phone", async () => {
@@ -93,4 +96,16 @@ test("anyone the printer's reads allow may read the upkeep; only the phone's own
   assert.deepEqual([(await off.inject({ url: "/printer/upkeep", headers: hub })).statusCode, (await off.inject({ url: "/printer/upkeep", headers: hub })).json()], [404, printerOff]);
   assert.equal((await off.inject({ method: "POST", url: "/printer/upkeep/fans/done", headers: own, cookies: phone, payload: {} })).statusCode, 404);
   await off.close();
+});
+
+test("a job marked while the hub can't save says so, not that there's no such job", async () => {
+  const { app, tap, dir } = await hubWith();
+  const file = join(printerDir(dir), upkeepFileName);
+  await rm(file, { force: true });
+  await mkdir(file);
+  const done = await tap("/printer/upkeep/fans/done");
+  assert.deepEqual([done.statusCode, done.json()], [500, upkeepNotKept]);
+  assert.equal((await app.inject({ url: "/printer/upkeep", cookies: phone })).json().tasks[0].doneAt, null, "and it isn't shown as done");
+  assert.deepEqual((await tap("/printer/upkeep/nonsense/done")).json(), noSuchTask);
+  await app.close();
 });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,13 @@ import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import { openSheets } from "../opens/ids.js";
 import { isJpeg } from "./camera.js";
+import { cameraPictures } from "./fixtures.js";
+import { historyName } from "./history.js";
+import { filesDamaged, manifestName } from "./prints.js";
+import { printerDir } from "./setup.js";
+import { slicedOf } from "./test-files.js";
+import { upkeepDamaged } from "./upkeep-routes.js";
+import { upkeepFileName } from "./upkeep.js";
 import { afterWrong, cameraCallers, noSuchPrint, printerGuest, printerLocked, printerOff } from "./routes.js";
 import { liveRig, rigEnv, type PrinterRig } from "./test-rig.js";
 
@@ -110,5 +117,45 @@ test("in guest mode past prints are blank, their pictures refused and no news is
   assert.ok(!news.body.includes("secret-print"));
   state.locked = true;
   for (const url of ["/printer/prints", `/printer/prints/${id}/frame`, "/printer/news"]) assert.deepEqual([(await app.inject({ url, cookies: phone })).statusCode, (await app.inject({ url, cookies: phone })).json()], [423, printerLocked], url);
+  await app.close();
+});
+
+test("lists that can't be read are said to be damaged, never empty; their files, timelapses and hours are left alone, and a change is refused in words", async () => {
+  const data = await mkdtemp(join(tmpdir(), "history-damaged-"));
+  const dir = printerDir(data);
+  await mkdir(join(dir, "files"), { recursive: true });
+  for (const name of [historyName, manifestName, upkeepFileName]) await writeFile(join(dir, name), "{ broken");
+  const sliced = join(dir, "files", "0000beef.gcode.3mf");
+  await writeFile(sliced, "one of his");
+  const long = new Date("2026-01-01T00:00:00.000Z");
+  await utimes(sliced, long, long);
+  const rig = await liveRig("cloud", { dir: data });
+  const config = readConfig({ ...fewest, ...rigEnv, PRIVACY: "on" });
+  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await modes.load(new Date("2026-12-30T10:00:00.000Z"));
+  const project = { id: "0a0b0c0d", name: "Walker", next: null, notes: "", made: "2026-12-24T10:00:00.000Z", changed: "2026-12-24T10:00:00.000Z", links: [{ kind: "print", id: "0123456789ab", name: "hallway-hook", at: "2026-12-24T10:00:00.000Z" }] };
+  await writeFile(join(data, "making.json"), JSON.stringify({ v: 1, projects: [project] }));
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, printer: rig.parts, makingFile: join(data, "making.json"), workshopLogDir: join(data, "log") });
+  await rig.parts.lapses.layer("0123456789ab", 1, 3, { jpeg: Buffer.from(cameraPictures[0], "base64"), at: rig.now() });
+  const lapse = await readdir(join(dir, "timelapses"));
+  assert.equal(lapse.length, 1);
+  await printOn(rig, "after");
+  for (let turn = 0; turn < 20; turn++) {
+    await rig.tick(100);
+    await rig.parts.lapses.kept();
+  }
+  const read = async (url: string) => (await app.inject({ url, cookies: phone })).json();
+  assert.deepEqual([(await read("/printer/prints")).damaged, (await read("/printer/files")).damaged, (await read("/printer/files")).files, (await read("/printer/upkeep")).damaged, (await read("/printer/upkeep")).hoursUnread], [true, true, [], true, true]);
+  assert.deepEqual(await Promise.all([historyName, manifestName, upkeepFileName].map((name) => readFile(join(dir, name), "utf8"))), ["{ broken", "{ broken", "{ broken"]);
+  assert.equal(await readFile(sliced, "utf8"), "one of his");
+  assert.equal((await read("/projects/making")).projects[0].links[0].here, null, "a print in a project isn't said to have gone");
+  for (const name of lapse) assert.ok((await readdir(join(dir, "timelapses"))).includes(name), "a timelapse whose print can't be looked up stays");
+  const own = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
+  const upload = await app.inject({ method: "POST", url: "/printer/files", headers: { ...own, "content-type": "application/octet-stream", "x-file-name": "hook.gcode.3mf" }, cookies: phone, payload: slicedOf() });
+  assert.deepEqual([upload.statusCode, upload.json()], [409, { error: filesDamaged }]);
+  const removed = await app.inject({ method: "DELETE", url: "/printer/files/0000beef", headers: own, cookies: phone });
+  assert.deepEqual([removed.statusCode, removed.json()], [409, { error: filesDamaged }]);
+  const done = await app.inject({ method: "POST", url: "/printer/upkeep/plate/done", headers: own, cookies: phone, payload: {} });
+  assert.deepEqual([done.statusCode, done.json()], [409, upkeepDamaged]);
   await app.close();
 });

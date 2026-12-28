@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -189,4 +189,38 @@ test("the A1's jobs: each has steps in the hub's own words, an honest interval a
   assert.deepEqual([by.fans, by["x-rail"], by["y-rails"], by.hotend, by["z-screws"], by.idlers, by.belts], [[null, 7], [null, 30], [null, 30], [null, 30], [null, 90], [null, 90], [null, null]]);
   assert.match(upkeepTasks.find((task) => task.id === "x-rail")?.steps.join(" ") ?? "", /oil here, not grease/);
   assert.match(upkeepTasks.find((task) => task.id === "z-screws")?.steps.join(" ") ?? "", /grease here, not oil/);
+});
+
+test("a damaged file is never written over, whatever's marked or comes due, until it's forgotten; and while past prints can't be read their hours are left as they were", async () => {
+  const on = await bench();
+  on.clock.hours = 45;
+  await on.upkeep.done("plate");
+  await writeFile(on.file, "{ not json");
+  const damaged = await on.again();
+  assert.deepEqual([damaged.upkeep.damaged(), damaged.upkeep.view().damaged, await damaged.upkeep.done("plate"), await damaged.upkeep.snooze("plate")], [true, true, null, null]);
+  await damaged.pass(400 * day);
+  assert.equal(await readFile(on.file, "utf8"), "{ not json");
+  await damaged.upkeep.forget();
+  assert.deepEqual([damaged.upkeep.damaged(), damaged.upkeep.view().damaged, (await damaged.upkeep.done("plate"))?.id], [false, undefined, "plate"]);
+
+  let known = true;
+  const clock = { now: start, hours: 45 };
+  const file = join(await mkdtemp(join(tmpdir(), "upkeep-hours-")), upkeepFileName);
+  const upkeep = createUpkeep({ file, now: () => clock.now, hours: () => clock.hours, hoursKnown: () => known, tasks: few });
+  clock.hours = 40;
+  await upkeep.load();
+  clock.hours = 45;
+  await upkeep.done("plate");
+  const kept = await readFile(file, "utf8");
+  known = false;
+  clock.hours = 0;
+  clock.now += checkEveryMs * 2;
+  upkeep.tick();
+  await upkeep.settled();
+  assert.deepEqual([await readFile(file, "utf8"), upkeep.view().hoursUnread, upkeep.view().hours], [kept, true, 45]);
+  const shut = join(await mkdtemp(join(tmpdir(), "upkeep-shut-")), upkeepFileName);
+  await mkdir(shut);
+  const unopened = createUpkeep({ file: shut, now: () => clock.now, hours: () => 0, tasks: few });
+  await unopened.load();
+  assert.equal(unopened.view().damaged, true, "a file the hub isn't let open is no more an empty one than a broken one");
 });

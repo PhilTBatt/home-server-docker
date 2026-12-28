@@ -1,10 +1,13 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { phoneTap, printerCallers, printerFromPhone, printerGuest, printerLocked, printerOff } from "./routes.js";
 import { intervalsChecked, intervalsNote } from "./upkeep-tasks.js";
-import type { Upkeep, UpkeepView } from "./upkeep.js";
+import type { TaskView, Upkeep, UpkeepView } from "./upkeep.js";
 
 export const upkeepBodyLimit = 1024;
 export const noSuchTask = { error: "The hub has no upkeep job with that name" };
+
+export const upkeepDamaged = { error: "The hub can't read its note of when each job was done, so nothing is marked until Printer upkeep is forgotten on the privacy page or its file is put right" };
+export const upkeepNotKept = { error: "The hub couldn't keep that" };
 
 export type UpkeepRouteOptions = { on: boolean; upkeep?: Upkeep; guest: () => boolean; locked: () => boolean; origins: readonly string[]; now?: () => number };
 
@@ -37,6 +40,13 @@ export const printerUpkeepRoutes: FastifyPluginAsync<UpkeepRouteOptions> = async
     return false;
   }
 
+  async function mark(reply: FastifyReply, on: Upkeep, id: string, how: (id: string) => Promise<TaskView | null>): Promise<unknown> {
+    if (!on.view().tasks.some((task) => task.id === id)) return reply.code(404).send(noSuchTask);
+    if (on.damaged()) return reply.code(409).send(upkeepDamaged);
+    const task = await how(id);
+    return task === null ? reply.code(500).send(upkeepNotKept) : { task, upkeep: on.view() };
+  }
+
   app.get("/upkeep", async (request, reply) => {
     reply.header("cache-control", "no-store");
     if (refused(request, reply, false) || upkeep === undefined) return reply;
@@ -46,13 +56,11 @@ export const printerUpkeepRoutes: FastifyPluginAsync<UpkeepRouteOptions> = async
 
   app.post<{ Params: { id: string } }>("/upkeep/:id/done", { bodyLimit: upkeepBodyLimit }, async (request, reply) => {
     if (refused(request, reply, true) || upkeep === undefined) return reply;
-    const task = /^[a-z-]{1,20}$/.test(request.params.id) ? await upkeep.done(request.params.id) : null;
-    return task === null ? reply.code(404).send(noSuchTask) : { task, upkeep: upkeep.view() };
+    return mark(reply, upkeep, request.params.id, upkeep.done);
   });
 
   app.post<{ Params: { id: string } }>("/upkeep/:id/snooze", { bodyLimit: upkeepBodyLimit }, async (request, reply) => {
     if (refused(request, reply, true) || upkeep === undefined) return reply;
-    const task = /^[a-z-]{1,20}$/.test(request.params.id) ? await upkeep.snooze(request.params.id) : null;
-    return task === null ? reply.code(404).send(noSuchTask) : { task, upkeep: upkeep.view() };
+    return mark(reply, upkeep, request.params.id, upkeep.snooze);
   });
 };

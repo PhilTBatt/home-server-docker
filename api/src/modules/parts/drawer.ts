@@ -8,7 +8,7 @@ import { loadTaps, mostTaps, tapsFileName, tapsText, type Tap } from "./taps.js"
 export type PartDeal = { words: string; most: number | null };
 export type Part = { id: string; name: string; code: string | null; count: number; want: number | null; place: string | null; deal: PartDeal | null; added: string; changed: string };
 export type ShownPart = Part & { missing: boolean };
-export type PartsView = { parts: ShownPart[]; kinds: number; missing: number; most: number };
+export type PartsView = { parts: ShownPart[]; kinds: number; missing: number; most: number; damaged?: true };
 export type PartFields = { name?: string; code?: string | null; count?: number; want?: number | null; place?: string | null; deal?: PartDeal | null };
 export type PartsNote = (facts: Record<string, string | number>, line: string) => void;
 export type PartsChanged = (parts: readonly Part[]) => Promise<void>;
@@ -236,10 +236,13 @@ export function createDrawer(options: { file?: string; note?: PartsNote; save?: 
   const codeOwner = (list: readonly Part[], code: string, not: string | null) => list.find((part) => part.id !== not && part.code !== null && part.code.toLowerCase() === code.toLowerCase());
   return {
     view() {
-      return inTurn(async () => partsView(await loaded()));
+      return inTurn(async () => {
+        const view = partsView(await loaded());
+        return bad ? { ...view, damaged: true } : view;
+      });
     },
     lookup(code) {
-      return inTurn(async () => codeOwner(await loaded(), code, null) ?? null);
+      return inTurn(async () => codeOwner(await writable(), code, null) ?? null);
     },
     add(fields, at, own) {
       return inTurn(async () => {

@@ -40,7 +40,12 @@ export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date 
     const body = request.body;
     const code = isObject(body) && Object.keys(body).join(",") === "code" ? readCode(body.code) : null;
     if (code === null) return reply.code(400).send(codeShape);
-    const part = await options.drawer.lookup(code);
+    let part: Part | null;
+    try {
+      part = await options.drawer.lookup(code);
+    } catch (error) {
+      return refused(reply, error, "look up");
+    }
     return reply.header("cache-control", "no-store").send({ part: part === null ? null : shownPart(part) });
   });
 

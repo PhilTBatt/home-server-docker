@@ -18,7 +18,7 @@ import { keyUntilSaved, saveAnswered, saveKeyHeader } from "./save-key.js";
  * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "first" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null, quiet?: import("./print-timing.js").Quiet | null }} PrinterReply
  * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
  * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, joined?: true, unseenEnd?: true, startedClock: string, endedClock: string | null, cost?: import("./printer-power.js").PrintCost | null }} PastPrint
- * @typedef {{ guest?: true, hours: number, prints: PastPrint[] }} PastReply
+ * @typedef {{ guest?: true, damaged?: true, hours: number, prints: PastPrint[] }} PastReply
  * @typedef {{ id: string, name: string, result: string, bad: boolean, when: string, picture: string | null, facts: string[] }} PastRow
  * @typedef {{ shown: boolean, watch: boolean, words: string, last: string | null, lastWords: string }} CameraView
  * @typedef {{ label: string, colour: string | null, words: string, active: boolean }} FilamentRow
@@ -26,7 +26,7 @@ import { keyUntilSaved, saveAnswered, saveKeyHeader } from "./save-key.js";
  * @typedef {{ label: string, words: string, state: Standing["state"] }} CanRow
  * @typedef {{ plate: number, minutes: number | null, grams: number | null, filaments: { id: number, type: string | null, colour: string | null, grams: number | null }[], picture: boolean }} FilePlate
  * @typedef {{ id: string, title: string, at: string, bytes: number, plates: FilePlate[] }} PrintFile
- * @typedef {{ files: PrintFile[], guest?: true }} FilesReply
+ * @typedef {{ files: PrintFile[], guest?: true, damaged?: true }} FilesReply
  * @typedef {{ shown: boolean, pause: { shown: boolean, off: boolean }, resume: { shown: boolean, off: boolean }, stop: { off: boolean }, light: { label: string, turnOn: boolean, off: boolean }, speed: { value: string, off: boolean }, why: string[], again: boolean }} ControlsView
  * @typedef {{ challenge: string, question: string, file: string, plate: number, minutes: number | null, grams: number | null, filament: string, options: string, check: string | null }} StartAsk
  * @typedef {{ guest: boolean, live: string, not: string, trust: boolean, trustWords: string, shown: boolean, tone: string, word: string, percent: string, stage: string, done: string, file: string, plate: string, layers: string, bar: number | null, temps: string[], filament: FilamentRow[], errors: FaultRow[], can: CanRow[], firmware: string }} PrinterCardView
@@ -67,6 +67,8 @@ export function trustAskFor(reply) {
   return reply !== null && reply.trust === "first" ? firstTrustAsk : trustAsk;
 }
 
+export const filesDamagedWords = "The hub can't read its list of sliced files, so none are shown and nothing can be added or removed. Forget Sliced files for the printer under What the hub knows about me to start again.";
+export const pastDamagedWords = "The hub can't read its list of past prints, so the older ones aren't here and new ones are only kept until it restarts. Forget Past prints under What the hub knows about me to start again.";
 export const pastShownFirst = 5;
 export const pastMost = 500;
 export const resultWords = /** @type {const} */ ({ running: "Printing now", finished: "Finished", failed: "Failed", stopped: "Stopped", unknown: "Ended while the hub wasn't watching" });
@@ -368,7 +370,7 @@ function isFilePlate(value) {
  * @returns {reply is FilesReply}
  */
 export function isFilesReply(reply) {
-  if (!isObject(reply) || !Array.isArray(reply.files) || reply.files.length > filesMost || (reply.guest !== undefined && reply.guest !== true)) return false;
+  if (!isObject(reply) || !Array.isArray(reply.files) || reply.files.length > filesMost || (reply.guest !== undefined && reply.guest !== true) || (reply.damaged !== undefined && reply.damaged !== true)) return false;
   return reply.files.every((file) => isObject(file) && typeof file.id === "string" && /^[0-9a-f]{8}$/.test(file.id) && typeof file.title === "string" && file.title !== "" && [...file.title].length <= 80 && !hiddenCharacters.test(file.title) && typeof file.bytes === "number" && file.bytes >= 0 && typeof file.at === "string" && Array.isArray(file.plates) && file.plates.length >= 1 && file.plates.length <= 36 && file.plates.every(isFilePlate));
 }
 
@@ -670,7 +672,7 @@ function isPastPrint(value) {
  * @returns {reply is PastReply}
  */
 export function isPastReply(reply) {
-  return isObject(reply) && (reply.guest === undefined || reply.guest === true) && typeof reply.hours === "number" && Number.isFinite(reply.hours) && reply.hours >= 0 && Array.isArray(reply.prints) && reply.prints.length <= pastMost && reply.prints.every(isPastPrint);
+  return isObject(reply) && (reply.guest === undefined || reply.guest === true) && (reply.damaged === undefined || reply.damaged === true) && typeof reply.hours === "number" && Number.isFinite(reply.hours) && reply.hours >= 0 && Array.isArray(reply.prints) && reply.prints.length <= pastMost && reply.prints.every(isPastPrint);
 }
 
 /**
@@ -722,6 +724,8 @@ export function pastRow(print) {
 let shownPast = null;
 let pastFailed = "";
 let filesFailed = "";
+let filesDamaged = false;
+let sendingFile = false;
 let pastAll = false;
 
 function showPast() {
@@ -740,9 +744,9 @@ function showPast() {
     return;
   }
   const hours = part("printer-past-hours");
-  hours.textContent = reply.hours > 0 ? `${reply.hours} hours printed in all` : "";
-  hours.hidden = reply.hours <= 0;
-  part("printer-past-none").hidden = reply.prints.length > 0;
+  hours.textContent = reply.damaged === true ? "" : reply.hours > 0 ? `${reply.hours} hours printed in all` : "";
+  hours.hidden = hours.textContent === "";
+  part("printer-past-none").hidden = reply.prints.length > 0 || reply.damaged === true;
   const more = part("printer-past-more");
   more.hidden = reply.prints.length <= pastShownFirst;
   more.textContent = pastAll ? "Show fewer" : `Show all ${reply.prints.length}`;
@@ -824,7 +828,8 @@ function showFiles() {
   part("printer-start-why").hidden = why === "";
   part("printer-start-again").hidden = !(reply.live && reply.can.start.state === "refused");
   const files = shownFiles ?? [];
-  part("printer-files-none").hidden = shownFiles === null || files.length > 0;
+  part("printer-files-none").hidden = shownFiles === null || files.length > 0 || filesDamaged;
+  /** @type {HTMLInputElement} */ (part("printer-file")).disabled = filesDamaged || sendingFile;
   part("printer-files-failed").textContent = filesFailed;
   part("printer-files-failed").hidden = filesFailed === "";
   const drawn = JSON.stringify([files, why]);
@@ -900,7 +905,8 @@ function takeFiles(got) {
   const reply = got?.ok === true ? got.reply : null;
   const good = isFilesReply(reply);
   if (good) shownFiles = reply.files;
-  filesFailed = good ? "" : unreadWords(got, "the sliced files");
+  filesDamaged = good && reply.damaged === true;
+  filesFailed = good ? (filesDamaged ? filesDamagedWords : "") : unreadWords(got, "the sliced files");
   showFiles();
   return good;
 }
@@ -913,7 +919,7 @@ function takePast(got) {
   const reply = got?.ok === true ? got.reply : null;
   const good = isPastReply(reply);
   if (good) shownPast = reply;
-  pastFailed = good ? "" : unreadWords(got, "the past prints");
+  pastFailed = good ? (reply.damaged === true ? pastDamagedWords : "") : unreadWords(got, "the past prints");
   showPast();
   return good;
 }
@@ -979,6 +985,7 @@ async function uploadFile(input) {
     input.value = "";
     return;
   }
+  sendingFile = true;
   input.disabled = true;
   status.textContent = `Sending ${file.name} to the hub…`;
   try {
@@ -989,6 +996,7 @@ async function uploadFile(input) {
   } catch {
     status.textContent = "Couldn't reach the API.";
   } finally {
+    sendingFile = false;
     input.disabled = false;
     input.value = "";
   }

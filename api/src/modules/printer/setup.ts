@@ -145,7 +145,7 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
   const power = plugConfig === undefined ? null : createPower({ plug: options.plug ?? (plugConfig.settings === null ? null : createShellyPlug({ settings: plugConfig.settings })), config: plugConfig, file: join(printerDir(options.dir), powerFileName), now, shut: options.shut, link: seen, heard: (field) => link?.heard(field) === true, sending: () => starter?.sending() === true, prints, events: options.events, log: (event) => options.log?.info?.({ printer: { event: `power: ${event}` } }, "printer power") });
   const costs = createPrintCosts({ pencePerKwh: plugConfig?.pencePerKwh ?? null });
   const upkeepFile = join(printerDir(options.dir), upkeepFileName);
-  const upkeep = createUpkeep({ file: upkeepFile, now, hours: () => prints.hours(), send: options.send, log: (event) => options.log?.warn?.({ printer: { event: `upkeep: ${event}` } }, "printer upkeep") });
+  const upkeep = createUpkeep({ file: upkeepFile, now, hours: () => prints.hours(), hoursKnown: () => !prints.damaged(), send: options.send, log: (event) => options.log?.warn?.({ printer: { event: `upkeep: ${event}` } }, "printer upkeep") });
   const quiet = link === null ? null : createQuiet({
     file: join(printerDir(options.dir), quietFileName),
     now,
@@ -171,7 +171,7 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
   });
 
   const lapses = createLapses({ dir: printerDir(options.dir), now });
-  const lapseTidy = () => prints.list().then((list) => lapses.tidy(new Set(list.map((one) => one.id)))).catch(() => []);
+  const lapseTidy = () => prints.list().then((list) => (prints.damaged() ? [] : lapses.tidy(new Set(list.map((one) => one.id))))).catch(() => []);
   prints.onLayer((record, layer) => void lapses.layer(record.id, layer, record.layers, camera?.latest() ?? null).catch(() => undefined));
   prints.onEnd((record) => void (async () => lapses.close(record.id, record.frame ? await frames.read(record.id) : null))().catch(() => undefined).then(lapseTidy));
 

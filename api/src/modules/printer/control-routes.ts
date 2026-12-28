@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { takesUploads, uploadRoute, uploadType } from "../workshop/upload.js";
 import { light, pause, resume, speed, speedNames, stop, type Command } from "./commands.js";
 import type { PrinterLink, Sent } from "./link.js";
-import { idPattern, mostBytes, mostFileBytes, mostFiles, type PrintFile, type PrintFiles } from "./prints.js";
+import { filesDamaged, idPattern, mostBytes, mostFileBytes, mostFiles, type PrintFile, type PrintFiles } from "./prints.js";
 import { phoneTap, printerCallers, printerFromPhone, printerGuest, printerLocked, printerOff } from "./routes.js";
 import type { Starter } from "./start.js";
 import { printerCard, type Facts } from "./view.js";
@@ -161,7 +161,8 @@ export const printerControlRoutes: FastifyPluginAsync<ControlOptions> = async (a
     if (refused(request, reply, "reader", false) || control === undefined) return reply;
     const most = { files: mostFiles, fileBytes: mostFileBytes, bytes: mostBytes };
     if (options.guest()) return { most, files: [], guest: true };
-    return { most, files: (await control.files.list()).map(shownFile) };
+    const files = (await control.files.list()).map(shownFile);
+    return (await control.files.damaged()) ? { most, files: [], damaged: true } : { most, files };
   });
 
   app.get<{ Params: { id: string; plate: string } }>("/files/:id/plates/:plate", async (request, reply) => {
@@ -175,6 +176,7 @@ export const printerControlRoutes: FastifyPluginAsync<ControlOptions> = async (a
   app.delete<{ Params: { id: string } }>("/files/:id", async (request, reply) => {
     if (refused(request, reply, "phone") || control === undefined) return reply;
     if (control.starter?.sending() === true) return reply.code(409).send({ error: "A print is being sent to the printer: wait until that's done" });
+    if (await control.files.damaged()) return reply.code(409).send({ error: filesDamaged });
     return (await control.files.remove(request.params.id)) ? { removed: true } : reply.code(404).send(noSuchFile);
   });
 
@@ -185,7 +187,12 @@ export const printerControlRoutes: FastifyPluginAsync<ControlOptions> = async (a
       mostBytes: mostFileBytes,
       name: () => control.files.newName(),
       keep: () => control.files.keep(),
-      refused: (request, reply) => refused(request, reply, "phone"),
+      async refused(request, reply) {
+        if (refused(request, reply, "phone")) return true;
+        if (!(await control.files.damaged())) return false;
+        void reply.code(409).header("connection", "close").send({ error: filesDamaged });
+        return true;
+      },
       async done(request, reply, file) {
         const said = request.headers[fileNameHeader];
         let title: string | null = null;

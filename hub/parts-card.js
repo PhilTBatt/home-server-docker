@@ -32,6 +32,7 @@ import { createFormKey, newSaveKey, saveKeyHeader } from "./save-key.js";
  * @property {number} kinds
  * @property {number} missing
  * @property {number} most
+ * @property {true} [damaged]
  */
 
 /**
@@ -57,6 +58,8 @@ const placePattern = /^[A-Za-z0-9][A-Za-z0-9 .:/_-]*$/;
 const wordsPattern = /^[A-Za-z0-9][A-Za-z0-9 .+/-]*$/;
 const idPattern = /^[0-9a-f]{8}$/;
 const countWaitMs = 10_000;
+export const damagedWords = "The drawer's list can't be read, so nothing in it is shown or changed until /data/parts.json on the server is fixed or removed.";
+export const unreadWords = "Not read yet.";
 const scanFormats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
 
 /**
@@ -111,7 +114,7 @@ export function isPart(value) {
  * @returns {reply is PartsView}
  */
 export function isPartsView(reply) {
-  return isObject(reply) && Array.isArray(reply.parts) && reply.parts.length <= 500 && reply.parts.every(isPart) && isWhole(reply.kinds, 0) && isWhole(reply.missing, 0) && isWhole(reply.most, 1);
+  return isObject(reply) && Array.isArray(reply.parts) && reply.parts.length <= 500 && reply.parts.every(isPart) && isWhole(reply.kinds, 0) && isWhole(reply.missing, 0) && isWhole(reply.most, 1) && (reply.damaged === undefined || reply.damaged === true);
 }
 
 /**
@@ -119,6 +122,7 @@ export function isPartsView(reply) {
  * @returns {string}
  */
 export function summaryText(view) {
+  if (view.damaged === true) return damagedWords;
   if (view.kinds === 0) return "Nothing in the drawer yet. Scan or type a part's code, or add one by hand.";
   const kinds = view.kinds === 1 ? "1 kind of part" : `${view.kinds} kinds of part`;
   return view.missing === 0 ? `${kinds}, none missing.` : `${kinds}, ${view.missing} missing.`;
@@ -324,21 +328,25 @@ function takeView(reply, before) {
   }
 }
 
+/**
+ * @param {string} problem
+ */
+function notRead(problem) {
+  if (shownView === null) part("parts-summary").textContent = unreadWords;
+  sayLoad(part("parts-status"), problem);
+  return false;
+}
+
 export async function loadParts() {
-  const line = part("parts-status");
   try {
     const { status, reply, before } = await ask("", "GET");
     const problem = status !== 200 ? `Couldn't load the parts drawer: ${errorText(reply, status)}.` : isPartsView(reply) ? null : "Couldn't read the API's reply.";
-    if (problem !== null) {
-      sayLoad(line, problem);
-      return false;
-    }
-    clearLoad(line);
+    if (problem !== null) return notRead(problem);
+    clearLoad(part("parts-status"));
     takeView(reply, before);
     return true;
   } catch {
-    sayLoad(line, "Couldn't reach the API.");
-    return false;
+    return notRead("Couldn't reach the API.");
   }
 }
 

@@ -28,6 +28,7 @@ export const sharedIdPattern = /^[0-9a-f]{8}$/;
 export const sharedHostPattern = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i;
 export const sharedNeverHolds = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 export const sharedCouldNotRead = "the shared things' file couldn't be read";
+export const sharedBroken = "the shared things' file is damaged";
 
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const linkInText = /https?:\/\/[^\s<>"']+/i;
@@ -181,10 +182,14 @@ export function createShared(options: { file?: string; note?: SharedNote; save?:
         throw new Error(sharedCouldNotRead);
       }
     }
-    toldUnreadable = false;
     const kept = text === null ? [] : readSharedFile(text);
-    if (kept === null) options.note?.({ event: "bad file" }, "the shared things' file wasn't the right shape, so the list starts empty");
-    list = kept ?? [];
+    if (kept === null) {
+      if (!toldUnreadable) options.note?.({ event: "bad file" }, "the shared things' file wasn't the right shape, so nothing is shown or changed until it's put right");
+      toldUnreadable = true;
+      throw new Error(sharedBroken);
+    }
+    toldUnreadable = false;
+    list = kept;
     options.note?.({ event: "loaded", items: list.length }, "the shared things were read");
     return list;
   };

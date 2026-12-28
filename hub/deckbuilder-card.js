@@ -50,6 +50,7 @@ import { createSeeAll } from "./see-all.js";
  * @property {string[]} versions
  * @property {{ state: "ok" | "none" | "bad", why: string | null, cards: number }} table
  * @property {number} skipped
+ * @property {true} [unread]
  */
 
 /**
@@ -160,7 +161,7 @@ export function isDeckbuilderView(reply) {
   if (!Array.isArray(reply.recent) || reply.recent.length > 10 || !reply.recent.every(isRecentRun)) return false;
   if (!Array.isArray(reply.versions) || !reply.versions.every((one) => isText(one, 32))) return false;
   const table = reply.table;
-  return isObject(table) && (table.state === "ok" || table.state === "none" || table.state === "bad") && (table.why === null || isText(table.why, 200)) && isCount(table.cards, 500) && isCount(reply.skipped, 1e6);
+  return isObject(table) && (table.state === "ok" || table.state === "none" || table.state === "bad") && (table.why === null || isText(table.why, 200)) && isCount(table.cards, 500) && isCount(reply.skipped, 1e6) && (reply.unread === undefined || reply.unread === true);
 }
 
 /**
@@ -185,6 +186,7 @@ export function rateText(rate) {
  * @returns {string}
  */
 export function headline(view) {
+  if (view.unread === true) return "The saved runs can't be read, so none are shown and new ones are refused until their file on the server is put right.";
   if (view.runs.runs === 0) return "No runs yet: the game sends one at the end of each run.";
   const all = `${view.runs.runs} run${view.runs.runs === 1 ? "" : "s"}, ${view.runs.won} won (${percent(view.runs.rate)})`;
   if (view.element === null) return all;
@@ -200,6 +202,14 @@ export function tableNote(view) {
   if (view.table.state === "none") return "No card table yet: add api/data/deckbuilder/cards.json on the server to name the cards.";
   if (view.table.state === "bad") return `The card table can't be read: ${view.table.why ?? "its file is bad"}.`;
   return null;
+}
+
+/**
+ * @param {DeckbuilderView} view
+ * @returns {string | null}
+ */
+export function skippedNote(view) {
+  return view.skipped === 0 ? null : view.skipped === 1 ? "1 line of the saved runs isn't counted: it isn't a run the hub can read, or it's one it already has." : `${view.skipped} lines of the saved runs aren't counted: they aren't runs the hub can read, or they're ones it already has.`;
 }
 
 /**
@@ -338,10 +348,10 @@ function showView(view) {
   deck.view = view;
   if (view.element === null || deck.allElements.length === 0) deck.allElements = view.elements;
   part("deckbuilder-summary").textContent = headline(view);
-  const note = tableNote(view);
+  const notes = [skippedNote(view), tableNote(view)].filter((one) => one !== null);
   const noteLine = part("deckbuilder-table");
-  noteLine.hidden = note === null;
-  noteLine.textContent = note ?? "";
+  noteLine.hidden = notes.length === 0;
+  noteLine.textContent = notes.join(" ");
   part("deckbuilder-element").textContent = deck.element === null ? "All elements" : `Element: ${deck.element}`;
   const list = part("deckbuilder-cards");
   list.replaceChildren(
@@ -490,18 +500,17 @@ async function saveEdit() {
 export async function loadDeckbuilder(element = deck.element) {
   if (deck.editing !== null && element === deck.element) return true;
   const status = part("deckbuilder-status");
+  const notRead = (/** @type {string} */ words) => {
+    if (deck.view === null) part("deckbuilder-summary").textContent = "Not read yet.";
+    sayLoad(status, words);
+    return false;
+  };
   try {
     const response = await fetch(element === null ? "/api/deckbuilder" : `/api/deckbuilder?element=${encodeURIComponent(element)}`);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) {
-      sayLoad(status, `Couldn't load the deckbuilder: ${errorText(reply, response.status)}.`);
-      return false;
-    }
-    if (!isDeckbuilderView(reply)) {
-      sayLoad(status, "Couldn't read the API's reply.");
-      return false;
-    }
+    if (!response.ok) return notRead(`Couldn't load the deckbuilder: ${errorText(reply, response.status)}.`);
+    if (!isDeckbuilderView(reply)) return notRead("Couldn't read the API's reply.");
     if (element !== deck.element) {
       closeEdit();
       deck.seeAll?.fewer();
@@ -511,8 +520,7 @@ export async function loadDeckbuilder(element = deck.element) {
     showView(reply);
     return true;
   } catch {
-    sayLoad(status, "Couldn't reach the API.");
-    return false;
+    return notRead("Couldn't reach the API.");
   }
 }
 

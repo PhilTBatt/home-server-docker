@@ -288,6 +288,26 @@ test("while the PC builds' file or either of the Log's books can't be read, a pr
   assert.deepEqual(await here(), [null, null, null]);
 });
 
+test("a print the log can't say anything of, or one of your repos before GitHub's list has been read, isn't said to have gone from a project", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "making-unread-"));
+  const file = join(dir, "projects", "making.json");
+  const link = (kind: string, id: string) => ({ kind, id, name: "Example thing", at: at(0).toISOString() });
+  await mkdir(join(dir, "projects"));
+  await writeFile(file, JSON.stringify({ v: 1, projects: [project("0a0b0c0d", "Walker", { links: [link("print", "0123456789ab"), link("repo", "example-user/alpha")] as Making["links"] })] }));
+  const state = { source: { state: "ok", why: null } as { state: "ok" | "reading" | "failed"; why: string | null }, projects: [] as never[] };
+  const projects = { read: () => ({ source: state.source, at: null, projects: state.projects }), stop: () => {} } as unknown as Parameters<typeof buildApp>[0]["projects"];
+  const here = async () => {
+    const app = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig({ ...fewest, LOCKDOWN: "off", MODES: "off", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" }), projects, modelsDir: dir, pcFile: join(dir, "pc.json"), workshopLogDir: dir, printListFile: join(dir, "print-list.json"), makingFile: file });
+    const reply = (await app.inject({ url: "/projects/making", cookies: testPhone })).json();
+    await app.close();
+    return reply.projects[0].links.map((one: { here: boolean | null }) => one.here);
+  };
+  assert.deepEqual(await here(), [false, false]);
+  state.source = { state: "failed", why: "GitHub didn't answer" };
+  await writeFile(join(dir, "workshop-log.json"), "not json");
+  assert.deepEqual(await here(), [null, null]);
+});
+
 test("the routes refuse the wall and anyone they don't know by themselves, whatever let the request through", async () => {
   const file = join(await mkdtemp(join(tmpdir(), "making-callers-")), "making.json");
   for (const caller of ["wall", "none"] as const) {

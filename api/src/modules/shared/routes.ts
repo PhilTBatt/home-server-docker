@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { saveIdOf, saveKeyBad } from "../../sent-again.js";
-import { readShare, sharedAskedMost, sharedIdPattern, sharedTextMost, sharedTitleMost, type Shared } from "./shared.js";
+import { readShare, sharedAskedMost, sharedBroken, sharedIdPattern, sharedTextMost, sharedTitleMost, type Shared } from "./shared.js";
 
 export const sharedOff = { error: "Sharing to the hub is switched off: set SHARED to on in api/.env" };
 export const sharedShape = { error: `Send { title, text, url, print }: at least one of title, text or url (each up to ${sharedAskedMost} characters as sent; the hub keeps ${sharedTitleMost} of a title and ${sharedTextMost} of the words), url an http or https address with no password in it, and print true or false` };
@@ -9,6 +9,8 @@ export const sharedReaders = { error: "The shared things are read from the phone
 export const sharedGuest = { error: "The hub's in guest mode, so nothing is shared to it until that's off" };
 export const sharedNotSaved = { error: "The shared things couldn't be saved" };
 export const sharedNotRead = { error: "The shared things couldn't be read just now, so nothing was changed" };
+export const sharedDamaged = { error: "The file your shared things are in is damaged, so none are shown or changed. It's been left as it is: to start again, forget Things you shared to the hub under What the hub knows about me" };
+const broken = (error: unknown) => (error instanceof Error && error.message === sharedBroken ? sharedDamaged : null);
 export const sharedNoSuch = { error: "No shared thing has that id" };
 export const sharedMarkShape = { error: "Send { print: true } or { print: false }" };
 
@@ -23,8 +25,8 @@ export const sharedRoutes: FastifyPluginAsync<SharedOptions> = async (app, optio
     try {
       const view = await options.shared.view();
       return reply.header("cache-control", "no-store").send(options.guest() ? { ...view, items: [], guest: true } : view);
-    } catch {
-      return reply.code(500).send(sharedNotRead);
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? sharedNotRead);
     }
   });
 
@@ -42,9 +44,9 @@ export const sharedRoutes: FastifyPluginAsync<SharedOptions> = async (app, optio
     try {
       const added = await options.shared.add(asked, now(), own);
       return reply.code(201).send({ item: added.item, dropped: added.dropped, again: added.again });
-    } catch {
+    } catch (error) {
       app.log.warn({ shared: { event: "not saved" } }, "the shared things couldn't be saved");
-      return reply.code(500).send(sharedNotSaved);
+      return reply.code(500).send(broken(error) ?? sharedNotSaved);
     }
   });
 
@@ -57,8 +59,8 @@ export const sharedRoutes: FastifyPluginAsync<SharedOptions> = async (app, optio
     try {
       const item = await options.shared.mark(request.params.id, (body as { print: boolean }).print);
       return item === null ? reply.code(404).send(sharedNoSuch) : { item };
-    } catch {
-      return reply.code(500).send(sharedNotSaved);
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? sharedNotSaved);
     }
   });
 
@@ -68,8 +70,8 @@ export const sharedRoutes: FastifyPluginAsync<SharedOptions> = async (app, optio
     if (!sharedIdPattern.test(request.params.id)) return reply.code(404).send(sharedNoSuch);
     try {
       return (await options.shared.remove(request.params.id)) ? { removed: true } : reply.code(404).send(sharedNoSuch);
-    } catch {
-      return reply.code(500).send(sharedNotSaved);
+    } catch (error) {
+      return reply.code(500).send(broken(error) ?? sharedNotSaved);
     }
   });
 

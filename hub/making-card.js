@@ -19,6 +19,7 @@ import { agoText } from "./projects.js";
 export const recentMost = 2;
 export const swapMs = 120;
 export const sureWords = "Tap again to delete it. The things in it stay where they are.";
+export const offWords = "Those can't be read just now, or that part of the hub is off.";
 export const deleteWords = "Delete this project";
 export const unsavedWords = halfTypedWords;
 /** @type {Readonly<Partial<Record<ThingKind, string>>>} */
@@ -343,6 +344,14 @@ function pickKind() {
 }
 
 /**
+ * @param {unknown} reply
+ * @returns {boolean}
+ */
+function isOff(reply) {
+  return typeof reply === "object" && reply !== null && "off" in reply && reply.off === true;
+}
+
+/**
  * @param {ThingKind} kind
  */
 async function pickThing(kind) {
@@ -358,7 +367,7 @@ async function pickThing(kind) {
   }
   const left = things.filter((one) => !holds(project, one));
   if (left.length === 0) {
-    status.textContent = things.length === 0 ? "There's none of those yet." : "They're all in this project already.";
+    status.textContent = things.length > 0 ? "They're all in this project already." : isOff(answer.reply) ? offWords : "There's none of those yet.";
     return;
   }
   const now = Date.now();
