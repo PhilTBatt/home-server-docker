@@ -203,9 +203,8 @@ export async function goodnightPage(sources: GoodnightSources, guest: boolean, n
   todayItems.sort(byTime);
   tomorrowItems.sort(byTime);
   const morning = tomorrowItems.filter((item) => item.minutes < noonMinutes);
-  const early = morning.slice(0, morningMost);
-  const leaving = morning.find((item) => item.kind === "leave");
-  if (leaving !== undefined && !early.includes(leaving)) early[morningMost - 1] = leaving;
+  const kept = [morning.find((item) => item.time !== null), morning.find((item) => item.kind === "leave")].filter((item) => item !== undefined);
+  const early = [...new Set([...kept, ...morning])].slice(0, morningMost).sort(byTime);
   const later = tomorrowItems.filter((item) => item.minutes >= noonMinutes);
   const timedEnds = tomorrowItems.filter((item) => item.kind === "event" && item.time !== null && item.end !== null).map((item) => item.end as number);
   const lastEnd = timedEnds.length === 0 ? null : Math.max(...timedEnds);

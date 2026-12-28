@@ -2142,7 +2142,8 @@ Reading it:
 - "Your usual train" means you didn't tap On my way, so the hub took the one you usually get. "How did you get on?" goes once you've told Jarvis the score.
 - **My commute** counts this month's trains, or last month's until this one has a journey. With today's ride on the map, each dot in the corner is one journey: green on time, amber late, grey not known. With a change, the train after it counts too, and makes its day late when it was. A train that was still only "Delayed" when it left the board isn't counted either way.
 - **What happened** shows six things at most, the worst first and then the newest, in the order they happened. Apps that stopped within ten minutes of each other are one. The hub starting and notes arriving are left out.
-- **Goodnight** says "I'll wake you" only when tomorrow's a morning day and not a day off, "Lights" only while they're fading, and "Held back" only at bedtime.
+- **Goodnight** says "I'll wake you" only when tomorrow's a morning day and not a day off, "Lights" only while they're fading, and "Held back" only at bedtime. A weekend or a bank holiday goes by its own name, never as a home day.
+- When your phone hasn't said where you are for over two hours, the page says when it last did instead of "you're still there" or "you haven't been anywhere yet". Your train in is "This morning" only once it's known you got it, and it goes from the day when you're seen to have stayed at home.
 - It's always private: with guests here the page isn't there at all. A part that can't be read says so on its own step.
 
 ### A spoken recap

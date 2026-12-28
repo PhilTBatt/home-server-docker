@@ -1,5 +1,7 @@
 import type { GoodnightPage, NightItem } from "../goodnight/goodnight.js";
 import type { MorningView } from "../morning/morning.js";
+import { addDays, londonMidnight } from "../google/calendar.js";
+import { namedDay } from "../google/holidays.js";
 import { clockMinutes, clockText, londonNow } from "../trains/alerts.js";
 import type { WakeView } from "../wakelight/wake.js";
 import { spanWords } from "./day-bits.js";
@@ -30,14 +32,24 @@ function tideItem(item: NightItem): TideItem {
   return { time: item.time ?? "All day", name: cut(item.kind === "leave" ? "Leave" : item.kind === "train" ? (item.title.endsWith("home") ? "Train home" : "Train") : item.title, tideNameMost), tone: toneFor(item) };
 }
 
-export function sleepWords(wakeAt: string, minutes: number): string | null {
-  const wake = clockMinutes(wakeAt) ?? 0;
-  const left = (wake - minutes + 1440) % 1440;
+export function minutesTill(clock: string, now: Date): number {
+  const { day, minutes } = londonNow(now);
+  const wanted = clockMinutes(clock) ?? 0;
+  const guess = londonMidnight(wanted > minutes ? day : addDays(day, 1)).getTime() + wanted * 60_000;
+  return Math.round((guess + (wanted - londonNow(new Date(guess)).minutes) * 60_000 - now.getTime()) / 60_000);
+}
+
+export function sleepWords(wakeAt: string, minutes: number, left = ((clockMinutes(wakeAt) ?? 0) - minutes + 1440) % 1440): string | null {
   return left === 0 || left > mostSleep ? null : `${spanWords(left)} if you go now`;
 }
 
+function offName(page: GoodnightPage): string | null {
+  const { date, office, weekday } = page.tomorrow;
+  return office === true ? null : (namedDay(date) ?? (["Saturday", "Sunday"].includes(weekday) ? weekday : null));
+}
+
 function dayLine(page: GoodnightPage): string | null {
-  const name = page.tomorrow.office === true ? "an office day" : page.tomorrow.office === false ? "a home day" : null;
+  const name = page.tomorrow.office === true ? "an office day" : (offName(page) ?? (page.tomorrow.office === false ? "a home day" : null));
   return name === null ? null : `Tomorrow’s ${name}.`;
 }
 
@@ -46,20 +58,21 @@ export function nightBody(from: NightFrom): LookBody {
   if (page === null) return failedBody("your evening");
   const minutes = londonNow(now).minutes;
   const late = minutes >= eveningFrom || minutes < nightEnds || from.bedtime;
-  const leave = page.tomorrow.items.find((item) => item.kind === "leave" && item.time !== null)?.time ?? null;
-  const first = page.tomorrow.first;
-  const said = [late ? dayLine(page) : null, wakeAt !== null ? `I’ll wake you at ${wakeAt}.` : leave !== null ? `Leave by ${leave}.` : first !== null ? `The first thing’s at ${first}.` : page.sources.calendar === "ok" ? "Nothing in the calendar." : null].filter(Boolean).join(" ");
+  const isGone = (time: string) => minutes < nightEnds && (clockMinutes(time) ?? 0) <= minutes;
+  const coming = [...page.tomorrow.items, ...(page.tomorrow.afternoon?.items ?? [])].filter((item) => (item.time === null ? item.note === null || /^(All day|maybe)/.test(item.note) : !isGone(item.time)));
+  const timed = coming.filter((item) => item.time !== null);
+  const leave = timed.find((item) => item.kind === "leave")?.time ?? null;
+  const first = page.tomorrow.first !== null && !isGone(page.tomorrow.first) ? page.tomorrow.first : (timed[0]?.time ?? null);
+  const said = [late ? dayLine(page) : null, wakeAt !== null ? `I’ll wake you at ${wakeAt}.` : leave !== null ? `Leave by ${leave}.` : first !== null ? `The first thing’s at ${first}.` : coming.length > 0 ? `${cut(coming[0].title, 40)}, all day.` : page.sources.calendar === "ok" ? "Nothing in the calendar." : null].filter(Boolean).join(" ");
   const fading = from.lights?.fading ?? null;
   const out = page.today.items.filter((item) => item.time !== null).slice(-tideMost).map(tideItem);
-  const coming = [...page.tomorrow.items, ...(page.tomorrow.afternoon?.items ?? [])];
-  const timed = coming.filter((item) => item.time !== null);
   const next = (timed.length === 0 ? coming : timed).slice(0, tideMost).map(tideItem);
   return bodyOf({
     kick: late ? "Goodnight" : "Tomorrow",
-    big: late ? "Sleep well" : page.tomorrow.office === true ? "Office day" : page.tomorrow.office === false ? "Home day" : page.tomorrow.weekday,
+    big: late ? "Sleep well" : page.tomorrow.office === true ? "Office day" : (offName(page) ?? (page.tomorrow.office === false ? "Home day" : page.tomorrow.weekday)),
     sub: page.sources.calendar === "failed" ? `${said}${said === "" ? "" : " "}I couldn’t read the calendar.` : said,
     rows: [
-      late && wakeAt !== null ? ["Sleep", sleepWords(wakeAt, minutes)] : null,
+      late && wakeAt !== null ? ["Sleep", sleepWords(wakeAt, minutes, minutesTill(wakeAt, now))] : null,
       ["Lights", fading !== null && fading.kind === "wind" ? "fading down" : null],
       ["Held back", from.bedtime && from.held !== null && from.held > 0 ? `${from.held} alert${from.held === 1 ? "" : "s"}` : null],
       wakeAt !== null && leave !== null ? ["Leave by", leave] : null,

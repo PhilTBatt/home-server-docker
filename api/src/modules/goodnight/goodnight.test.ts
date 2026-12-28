@@ -177,6 +177,14 @@ test("when to leave by is never cut from tomorrow by all-day things before it, o
   assert.equal(page.line, "Night. Tomorrow's an office day: leave by 06:59.");
 });
 
+test("nor is tomorrow's first thing with a time, whatever lasts all day before it", async () => {
+  const allDay = ["Away day", "Birthday", "Conference"].map((title) => event(title, "2026-11-25", "2026-11-26", { allDay: true }));
+  const dentist = event("Dentist", "2026-11-25T09:00:00.000Z", "2026-11-25T09:30:00.000Z");
+  const titles = async (more: Partial<GoodnightSources>) => (await goodnightPage({ calendar: async () => calendar([{ date: "2026-11-25", events: [...allDay, dentist] }]), ...more }, false, now)).tomorrow.items.map((item) => item.title);
+  assert.deepEqual(await titles({}), ["Away day", "Birthday", "Dentist"]);
+  assert.deepEqual(await titles({ office: () => office(true, true), leave }), ["Away day", "Birthday", "Leave by 06:59"]);
+});
+
 test("goodnight goes by the train picked for the day, today's and tomorrow's, and by the usual one when none is", async () => {
   const days = () => office(true, true);
   const chosen = () => [{ day: "2026-11-24", train: "07:29" }, { day: "2026-11-25", train: "08:04" }];

@@ -11,7 +11,7 @@ import type { GoodnightPage } from "../../goodnight/goodnight.js";
 import type { LeaveView } from "../../trains/leave.js";
 import type { LookAsk, LookPage } from "../types.js";
 import { gapWords, spanWords } from "../day-bits.js";
-import { sleepWords, wakesTomorrow } from "../day-night.js";
+import { minutesTill, sleepWords, wakesTomorrow } from "../day-night.js";
 import { beadsOf, neededWords, thingsOf } from "../day-things.js";
 import { daymapLook, startKey, type DaymapParts } from "./daymap.js";
 
@@ -104,7 +104,7 @@ test("in the middle of the day it opens at the bit he's in, counts it so far, an
   assert.deepEqual(plain(said(page, "The office")), ["The office", "5 h 38 so far", "You’re still there. Two things in your calendar.", [["Got there", "08:32"], ["In your calendar", "2"]]]);
   assert.equal(plain(said(page, "Lunch"))[2], "The only time you’ve left the office.");
   assert.deepEqual(plain(said(page, "Five-a-side")), ["Today at 19:00", "Five-a-side", "Leave by 18:40.", [["Ends", "20:00"], ["Coming", "9 of 10"]]]);
-  assert.equal(plain(said(await read(full("14:10"), "14:10"), "Five-a-side"))[2], "In five hours.");
+  assert.equal(plain(said(await read(full("14:10"), "14:10"), "Five-a-side"))[2], "In about five hours.");
 });
 
 test("a train that was only his usual one is said to be, a late one says how late, and a cancelled one is named", async () => {
@@ -118,6 +118,43 @@ test("before he's left, the train in is what to leave for", async () => {
   const page = await read(full("07:10", { leave: () => leave, commute: async () => commuteOf([]) }), "07:10");
   assert.deepEqual(plain(said(page, "Train in")), ["Your train in", "07:44", "Elmfield to City station, on time.", [["Leave by", "07:32"], ["Platform", "1"]]]);
   assert.equal(page.opens, "stopa");
+});
+
+test("a train nobody saw him get isn't one he got: it's still only his train, and it goes once he's seen to have stayed in", async () => {
+  const leave: LeaveView = { state: "waiting", day, usual: "07:44", train: "07:44", expected: "07:51", platform: "1", usualCancelled: false, leaveAt: "07:32", lastCall: null, stoppedBy: null, board: "live" };
+  const home: Stop[] = [["home", "Home", "00:00", null]];
+  const parts = (now: string, map: DaymapParts["map"] = async () => wholeOf(home, now, [])) => full(now, { map, leave: () => leave, commute: async () => commuteOf([]), calendar: async () => calendarOf() });
+  assert.deepEqual(plain(said(await read(parts("07:48"), "07:48"), "Train in")), ["Your train in", "07:44", "Elmfield to City station, 7 min late.", [["Leave by", "07:32"], ["Platform", "1"]]], "a late one can still be caught");
+  assert.deepEqual(plain(said(await read(parts("07:55"), "07:55"), "Train in")), ["Your train in", "07:44", "Elmfield to City station.", [["Platform", "1"]]]);
+  assert.equal(tabOf(await read(parts("08:20"), "08:20"), "Train in"), undefined);
+  assert.equal(said(await read(parts("11:00", undefined), "11:00"), "Train in")?.[0], undefined);
+  assert.equal(said(await read({ ...parts("11:00"), map: undefined }, "11:00"), "Train in")?.[0], "Your train in", "with no trail there's no telling, so nothing's claimed");
+});
+
+test("a phone that's gone quiet is said to have, and he's never said to be still somewhere on its old word", async () => {
+  const quietSince = (stops: Stop[], now: string | null, last: string | null) => {
+    const whole = wholeOf(stops, now, []);
+    return { ...whole, view: { ...whole.view, drawing: last === null ? [] : [{ m: 0, x: 1, y: 1, k: "walk" as const }, { m: minute(last), x: 1, y: 1, k: "walk" as const }] } };
+  };
+  const sub = async (stops: Stop[], now: string, last: string | null, name: string) => plain(said(await read({ map: async () => quietSince(stops, now, last), work: "work" }, now), name))?.[2];
+  const office: Stop[] = [["home", "Home", "00:00", "07:32"], ["work", "The office", "08:32", null]];
+  assert.equal(await sub(office, "13:00", "11:00", "The office"), "You\u2019re still there.");
+  assert.equal(await sub(office, "13:01", "11:00", "The office"), "Your phone last said so at 11:00.");
+  const home: Stop[] = [["home", "Home", "00:00", null]];
+  assert.equal(await sub(home, "16:00", "15:30", "Home"), "You haven\u2019t been anywhere yet.");
+  assert.equal(await sub(home, "16:00", "10:05", "Home"), "Your phone last said so at 10:05.");
+  assert.equal(await sub(home, "16:00", null, "Home"), "Your phone hasn\u2019t said where you are today.");
+  const gone = await read({ map: async () => quietSince(home, null, "10:05") }, "00:40", "2026-05-13");
+  assert.equal(said(gone, "Home")?.[2], "Your phone last said so at 10:05.", "nor did he stay in all day because it stopped");
+  assert.equal(gone.tabs[0].chip, "All day");
+});
+
+test("how long till something is only near when it's near, and something that lasts days says the day it ends", async () => {
+  const inWords = async (now: string, to: CalendarEvent) => plain(said(await read({ calendar: async () => calendarOf(to) }, now), to.title as string))?.[2];
+  assert.deepEqual([await inWords("16:00", football), await inWords("16:20", football), await inWords("17:56", football), await inWords("18:30", football)], ["In three hours.", "In about two and a half hours.", "In an hour.", "In 30 minutes."]);
+  const trip = event("Trip", "12:00", "12:00", { end: at("09:00", "2026-05-14").toISOString() });
+  assert.equal(await inWords("13:00", trip), "Till Thursday.");
+  assert.deepEqual(plain(said(await read({ calendar: async () => calendarOf(trip) }, "11:00"), "Trip"))?.[3], [["Ends", "Thursday"]]);
 });
 
 test("a day at home has no train, office or lunch, only what was on; nothing yet says the day's just starting", async () => {
@@ -138,6 +175,13 @@ test("another place he went is a bit of its own, and only the four that matter m
   assert.deepEqual(more.tabs.slice(0, 4).map((tab) => tab.id), ["stopa", "stopb", "stopc", "stopd"]);
 });
 
+test("hours away in the middle of an office day aren't counted as hours there, and a lunch is", async () => {
+  const split: Stop[] = [["home", "Home", "00:00", "08:00"], ["work", "The office", "09:20", "10:00"], ["shop", "The Old Mill", "10:50", "15:30"], ["work", "The office", "16:10", "17:00"], ["home", "Home", "18:00", null]];
+  assert.equal(plain(said(await read(full("21:40", { map: async () => wholeOf(split, "21:40", []) }), "21:40"), "The office"))?.[1], "1 h 30");
+  assert.equal(plain(said(await read(full("16:20", { map: async () => wholeOf(split, "16:20", []) }), "16:20"), "The office"))?.[1], "50 min so far");
+  assert.equal(plain(said(await read(full("21:40"), "21:40"), "The office"))?.[1], "9 hours");
+});
+
 test("the office is his longest weekday stay when no work place is set, and never at a weekend or for a short one", async () => {
   assert.equal((await read(full("21:40", { work: null }), "21:40")).tabs[1].name, "The office");
   const short: Stop[] = [["home", "Home", "00:00", "10:00"], ["shop", "The Old Mill", "10:20", "11:00"], ["home", "Home", "11:20", null]];
@@ -153,12 +197,15 @@ test("past midnight it's still the day just gone, whole, and it opens at goodnig
   asked.length = 0;
   const unseen = await read({ calendar: async () => null }, "00:40", "2026-05-13");
   assert.deepEqual([unseen.tabs[0].body?.big, unseen.tabs[0].body?.sub], ["A quiet one", "I didn’t see much of it."], "it never says he stayed in when it doesn't know");
+  assert.deepEqual([unseen.tabs[0].name, unseen.tabs[0].chip, unseen.tabs[0].body?.kick], ["Tuesday", "All day", "All day"], "a day that's over isn't today so far");
   await read(parts, "04:00", "2026-05-13");
   assert.deepEqual(asked, ["today", "2026-05-13", "2026-05-13"]);
 });
 
 test("with no trail the day is beads on a line; a trail that can't be read says so and the rest still shows", async () => {
   const none = await read(full("21:40", { map: undefined }), "21:40");
+  assert.match(tabOf(none, "What happened")?.body?.sub ?? "", /^Nothing to tell you yet\./);
+  assert.equal(tabOf(await read(full(null, { map: undefined }), "00:40", "2026-05-13"), "What happened")?.body?.sub, "Nothing to tell you about that day.");
   assert.ok(none.tabs.slice(0, -3).every((tab) => tab.body?.draw?.kind === "line" && Array.isArray(tab.body.draw.beads)));
   const lost = await read(full("21:40", { map: async () => { throw new Error("no disk"); } }), "21:40");
   assert.match(lost.tabs[0].body?.sub ?? "", /I can’t see where you’ve been today\./);
@@ -197,6 +244,12 @@ test("what happened joins apps that stopped together, leaves out the hub's own n
   assert.equal(tabOf(await read(full("21:40", { map: undefined }), "21:40"), "What happened")?.body?.state, "empty");
 });
 
+test("an app with a long name still says what's wrong with it", () => {
+  const names = beadsOf(thingsOf([hubEvent("container.unhealthy", "18:00", { name: "qbittorrent" }), hubEvent("container.unhealthy", "19:00", { name: "openwakeword" }), hubEvent("container.unhealthy", "20:00", { name: "api" }), hubEvent("container.stopped", "21:00", { name: "qbittorrent" })])).map((one) => one.name);
+  assert.deepEqual(names, ["qBittorr\u2026 unwell", "The wake\u2026 unwell", "The hub unwell", "qBittorre\u2026 down"]);
+  assert.ok(names.every((name) => name.length <= 16));
+});
+
 test("apps that only run while Jarvis does aren't down when he quits, and ones that should always be up still are", () => {
   const stopped = (names: string[]) => thingsOf(names.map((name) => hubEvent("container.stopped", "20:20", { name })));
   assert.deepEqual(stopped(["jarvis", "ears", "whisper", "kokoro", "openwakeword", "piper"]), []);
@@ -220,6 +273,39 @@ test("goodnight says tomorrow's kind of day and only wakes him when it will; sle
   assert.deepEqual([draw.out.map((one) => one.name), draw.in.map((one) => one.name)], [["Stand-up", "Train home"], ["Stand-up", "Dentist"]]);
   const quiet = plain(said(await read(full("14:10", { held: () => 3 }), "14:10"), "Goodnight"));
   assert.deepEqual(quiet, ["Tomorrow", "Home day", "The first thing’s at 09:30.", []], "in the afternoon it's about tomorrow, with no wake time, no sleep and nothing held");
+});
+
+test("goodnight calls a weekend or a holiday by its name, not a home day, unless he's in the office", async () => {
+  const tomorrow = async (date: string, weekday: string, office: boolean | null) => {
+    const page = night();
+    const parts = { goodnight: async () => ({ ...page, tomorrow: { ...page.tomorrow, date, weekday, office } }) };
+    return [said(await read(parts, "14:00"), "Goodnight")?.[1], String(said(await read(parts, "22:00"), "Goodnight")?.[2]).split(". ")[0]];
+  };
+  assert.deepEqual(await tomorrow("2026-05-16", "Saturday", false), ["Saturday", "Tomorrow\u2019s Saturday"]);
+  assert.deepEqual(await tomorrow("2027-01-01", "Friday", false), ["New Year\u2019s Day", "Tomorrow\u2019s New Year\u2019s Day"]);
+  assert.deepEqual(await tomorrow("2026-05-25", "Monday", false), ["Spring bank holiday", "Tomorrow\u2019s Spring bank holiday"]);
+  assert.deepEqual(await tomorrow("2026-05-16", "Saturday", true), ["Office day", "Tomorrow\u2019s an office day"]);
+  assert.deepEqual(await tomorrow("2026-05-14", "Thursday", false), ["Home day", "Tomorrow\u2019s a home day"]);
+  assert.deepEqual((await tomorrow("2026-05-14", "Thursday", null))[0], "Thursday");
+});
+
+test("tomorrow with only an all-day thing isn't empty, and past midnight what's gone or left over from last night isn't coming", async () => {
+  const page = night();
+  const item = (time: string | null, title: string, note: string | null = null) => ({ time, title, note, kind: "event" as const, done: false });
+  const read1 = async (items: ReturnType<typeof item>[], first: string | null, clock: string, on = day) => {
+    const body = tabOf(await read({ goodnight: async () => ({ ...page, tomorrow: { ...page.tomorrow, office: null, items, afternoon: null, first } }) }, clock, on), "Goodnight")?.body;
+    return [body?.sub, (body?.draw?.in as { time: string; name: string }[]).map((one) => `${one.time} ${one.name}`)];
+  };
+  assert.deepEqual(await read1([item(null, "Camping", "All day")], null, "21:40"), ["Camping, all day.", ["All day Camping"]]);
+  assert.deepEqual(await read1([], null, "21:40"), ["Nothing in the calendar.", []]);
+  const next = "2026-05-13";
+  assert.deepEqual(await read1([item(null, "Late film", "3 hours"), item("00:15", "Call home", "15 min"), item("09:30", "Dentist", "30 min")], "00:15", "00:40", next), ["The first thing\u2019s at 09:30.", ["09:30 Dentist"]]);
+  assert.deepEqual(await read1([item(null, "Late film", "3 hours")], null, "00:40", next), ["Nothing in the calendar.", []]);
+});
+
+test("the sleep left on the nights the clocks change is what he'll really get", () => {
+  const from = (iso: string) => minutesTill("06:30", new Date(iso));
+  assert.deepEqual([from("2027-03-27T23:00:00Z"), from("2026-10-24T22:00:00Z"), from("2026-05-12T22:00:00Z"), from("2026-05-13T00:30:00Z")], [390, 510, 450, 300]);
 });
 
 test("he's woken tomorrow only on a morning day that isn't a day off; past midnight that's this morning", () => {

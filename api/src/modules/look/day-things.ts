@@ -91,10 +91,15 @@ export function thingsOf(events: readonly HubEvent[], more: readonly Thing[] = [
   return [...things.map(({ at, name, tone, from, bad }) => ({ at, name, tone, from, bad })), ...stoppedThings(sorted), ...more].sort((a, b) => a.at - b.at);
 }
 
+function beadName(name: string): string {
+  const state = / (?:unwell|down)$/.exec(name)?.[0] ?? "";
+  return name.length <= beadNameMost ? name : `${cut(name.slice(0, name.length - state.length), beadNameMost - state.length)}${state}`;
+}
+
 export function beadsOf(things: readonly Thing[], most = beadsMost): Bead[] {
   const picked = [...things].sort((a, b) => Number(b.bad) - Number(a.bad) || b.at - a.at).slice(0, most).sort((a, b) => a.at - b.at);
   const worst = picked.filter((one) => one.bad).at(-1);
-  return picked.map((one) => ({ time: clockOf(one.at), name: cut(one.name, beadNameMost), tone: one.tone, on: one === worst }));
+  return picked.map((one) => ({ time: clockOf(one.at), name: beadName(one.name), tone: one.tone, on: one === worst }));
 }
 
 export function neededWords(things: readonly Thing[]): string {

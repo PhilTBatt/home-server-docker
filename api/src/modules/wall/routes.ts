@@ -113,7 +113,7 @@ export type WallDoes = {
   at(): { open: string | null; tab: string | null; folder: string | null; since?: number | null; more?: boolean | null };
 };
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; trail?: Trail; controls?: WallControls; speed?: () => object | null; menuPages?: () => readonly string[] }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; picksTab?: (page: string) => boolean; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; trail?: Trail; controls?: WallControls; speed?: () => object | null; menuPages?: () => readonly string[] }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -452,7 +452,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     }
     if (projectRef === null && page === "projects") options.projectPages?.shut();
     show?.takenOver(now());
-    desk.openPage(page, body.by, now(), seconds * 1000, openingTab(place, name, options.pageDetails, shut()));
+    desk.openPage(page, body.by, now(), seconds * 1000, openingTab(place, name, options.pageDetails, shut(), options.settings.look === "new" && options.picksTab?.(page) === true));
     if (typeof body.pick === "string") options.dealPick?.open(body.pick, desk.view(now()).opens);
     if (folder !== null) options.folders?.open(folder, desk.view(now()).opens);
     else if (page === "settings") options.folders?.shut();

@@ -67,12 +67,12 @@ export function fullPages(parts: PageParts): string[] {
   return wallPages.filter((page) => read(page.id) || wallTabs.some((tab) => tab.page === page.id && tab.was?.some(read) === true)).map((page) => page.id);
 }
 
-export function openingTab(place: PagePlace, asked: string, parts: PageParts | undefined, hidden: PlaceHidden): string | undefined {
+export function openingTab(place: PagePlace, asked: string, parts: PageParts | undefined, hidden: PlaceHidden, picksItself = false): string | undefined {
   const usable = (tab: string) => tabThere(tab, parts) && !hidden.tab(place.page, tab);
   if (asked !== place.page) return place.what ?? place.tab ?? undefined;
   const tabs = tabsOf(place.page);
   const first = place.tab ?? tabs[0]?.id;
-  if (first === undefined || usable(first)) return place.tab ?? undefined;
+  if (first === undefined || usable(first) || (picksItself && place.tab === null)) return place.tab ?? undefined;
   return tabs.find((tab) => usable(tab.id))?.id ?? place.tab ?? undefined;
 }
 

@@ -32,7 +32,7 @@ const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", priv
 const everyDetail = Object.fromEntries([...openOnlyPages, "phone"].map((id) => [id, async () => ({ kind: id })]));
 const ring: PhoneSettings = { ring: "repeat", seconds: 30 };
 
-type AppOptions = { privatePages?: string[]; mode?: string | null; locked?: boolean; details?: Record<string, () => Promise<unknown>>; tabsThere?: (page: string) => string[] | undefined; tabAt?: (page: string) => string | undefined; waitMs?: number };
+type AppOptions = { privatePages?: string[]; mode?: string | null; locked?: boolean; details?: Record<string, () => Promise<unknown>>; tabsThere?: (page: string) => string[] | undefined; tabAt?: (page: string) => string | undefined; picksTab?: (page: string) => boolean; look?: WallSettings["look"]; waitMs?: number };
 
 async function tabsApp(options: AppOptions = {}) {
   const clock = { at: 1_000_000 };
@@ -54,7 +54,7 @@ async function tabsApp(options: AppOptions = {}) {
     request.caller = who.caller;
   });
   const pageDetails = options.details ?? everyDetail;
-  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages, trackpad: true }, desk, now: () => clock.at, waitMs: options.waitMs ?? 40, mode: () => mode.now, locked: () => lock.on, pageDetails, folders: createFolderPick(), show, pins, ringing: () => ringingNow(watch.view(), ring), tabsThere: options.tabsThere, tabAt: options.tabAt, handed: (does) => void handed.push(does) });
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages, trackpad: true, ...(options.look === undefined ? {} : { look: options.look }) }, desk, now: () => clock.at, waitMs: options.waitMs ?? 40, mode: () => mode.now, locked: () => lock.on, pageDetails, folders: createFolderPick(), show, pins, ringing: () => ringingNow(watch.view(), ring), tabsThere: options.tabsThere, tabAt: options.tabAt, picksTab: options.picksTab, handed: (does) => void handed.push(does) });
   app.register(wallOpenedRoutes, { prefix: "/wall/opened", opens: { add: async (ids: Record<string, number>) => void counts.push(...Object.keys(ids)) } as unknown as Opens, there: () => true, guest: () => mode.now === "guest", now: () => clock.at, tabs: { desk, hides: () => hiddenLook(privatePages, mode.now), picked: (at) => show.takenOver(at) } });
   await app.ready();
   const post = async (url: string, payload: object) => {
@@ -358,6 +358,21 @@ test("a gadget's Home closes the page and shows the first of the tabs Home has n
   mode.now = "guest";
   await does.home("wand");
   assert.equal(await tab(), "outside", "a guest's first tab is the first a guest may see");
+});
+
+test("in the new look your day picks its own bit even with no map, and in the old one it's the first that's there", async () => {
+  const details = { today: async () => ({}), commute: async () => ({}), wifi: async () => ({}) };
+  const picksTab = (page: string) => page === "daymap" || page === "settings";
+  const now = await tabsApp({ details, picksTab, look: "new" });
+  await now.open("daymap");
+  assert.deepEqual(await now.up(), ["daymap", null], "the bit it is now, or goodnight at ten, not always the commute");
+  await now.open("commute");
+  assert.deepEqual(await now.up(), ["daymap", "commute"], "asked for by name it still opens");
+  await now.open("settings");
+  assert.deepEqual(await now.up(), ["settings", "switches"], "a page with a first tab of its own name is as it was");
+  const old = await tabsApp({ details, picksTab });
+  await old.open("daymap");
+  assert.deepEqual(await old.up(), ["daymap", "commute"]);
 });
 
 test("next tab and previous tab go round the tabs that are there now, on Home when nothing's open", async () => {
