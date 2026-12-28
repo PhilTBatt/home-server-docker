@@ -14,7 +14,7 @@ export const offersNote = "Found by the explorer. None of these are wired up yet
  * @typedef {import("./wall-devices-map.js").Span} Span
  * @typedef {{ id: string, name: string, seen: string, online: "on" | "off" | "unknown" }} AppRow
  * @typedef {{ id: string, name: string, line: string, spans: Span[] | null, nowPct: number | null, dayLabel: string }} AppFresh
- * @typedef {{ counts: string, fresh: AppFresh[], here: AppRow[], hereMore: AppRow[], moreLabel: string, away: AppRow[], empty: string }} DevicesAppView
+ * @typedef {{ counts: string, fresh: AppFresh[], here: AppRow[], hereMore: AppRow[], moreLabel: string, away: AppRow[], unknown: AppRow[], empty: string }} DevicesAppView
  * @typedef {{ word: string, note: string }} Offer
  * @typedef {{ id: string, name: string, kindLine: string, seenText: string, online: boolean, spans: Span[] | null, nowPct: number | null, dayLabel: string, yesterday: string, firstSeen: string, address: string, offers: Offer[], offersNote: string, suggestions: string[] }} DeviceDetail
  */
@@ -55,7 +55,8 @@ export function devicesAppView(page, options) {
   const row = (/** @type {Device} */ device) => ({ id: device.id, name: nameOf(device, guest), seen: rowSeen(device, guest, now), online: /** @type {"on" | "off" | "unknown"} */ (device.online === null ? "unknown" : device.online ? "on" : "off") });
   const freshIds = new Set(fresh.map((device) => device.id));
   const here = page.devices.filter((device) => device.online === true && !freshIds.has(device.id)).map(row);
-  const away = page.devices.filter((device) => device.online !== true).map(row);
+  const away = page.devices.filter((device) => device.online === false).map(row);
+  const unknown = page.devices.filter((device) => device.online === null).map(row);
   const hereMore = here.slice(hereShown);
   const awayCount = Math.max(0, page.counts.known - page.counts.online);
   return {
@@ -72,6 +73,7 @@ export function devicesAppView(page, options) {
     hereMore,
     moreLabel: hereMore.length === 0 ? "" : `Show ${hereMore.length} more: ${hereMore.slice(0, 3).map((one) => one.name).join(", ")}${hereMore.length > 3 ? " and others" : ""}`,
     away,
+    unknown,
     empty: page.devices.length === 0 ? (page.scout.state === "failed" ? "No devices yet: the scout hasn't looked." : "No devices seen yet.") : "",
   };
 }

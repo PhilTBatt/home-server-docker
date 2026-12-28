@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readExplorerPage } from "./wall-explorer.js";
-import { blipAt, blipsShown, canWords, rowsShown, sweepCentre, sweepTurns, sweepView, tagSide } from "./wall-explorer-sweep.js";
+import { blipAt, blipsShown, canWords, rowRoom, rowsShown, sweepCentre, sweepTurns, sweepView, tagRoom, tagSide, tagUses } from "./wall-explorer-sweep.js";
+import { wideOf } from "./wall-wrap.js";
 
 const now = Date.parse("2026-11-30T19:40:00.000Z");
 
@@ -74,9 +75,11 @@ test("no tag reaches the report on the right or Jarvis's caption at the bottom m
   for (let count = 1; count <= blipsShown; count++) {
     const boxes = Array.from({ length: count }, (_, i) => {
       const at = blipAt(i, count);
-      const left = at.side.endsWith("left") ? (at.side === "left" ? at.x - 164 : at.x - 138) : at.side === "right" ? at.x + 14 : at.x - 12;
-      const top = at.side === "left" || at.side === "right" ? at.y - 24 : at.side.startsWith("up") ? at.y - 12 - 46 : at.y + 12;
-      return { left, top, right: left + 150, bottom: top + 46 };
+      const wide = tagRoom.room + 22;
+      const tall = (at.side.includes("-") ? 3 : 4) * 17 + 10;
+      const left = at.side === "left" ? at.x - 14 - wide : at.side.endsWith("left") ? at.x + 12 - wide : at.side === "right" ? at.x + 14 : at.x - 12;
+      const top = at.side === "left" || at.side === "right" ? at.y - tall / 2 : at.side.startsWith("up") ? at.y - 12 - tall : at.y + 12;
+      return { left, top, right: left + wide, bottom: top + tall };
     });
     for (const box of boxes) {
       assert.ok(box.left >= 0 && box.right <= 690 && box.top >= 70, JSON.stringify(box));
@@ -106,5 +109,29 @@ test("nothing heard yet says so, and a failed look is marked", () => {
   const failed = page(seven);
   failed.looks.ssdp = { ...failed.looks.ssdp, state: "failed", why: "SSDP couldn't be asked" };
   assert.equal(sweepView(failed, { now }).lookState, "failed");
+  const both = (/** @type {"stale" | "failed"} */ state, /** @type {string | null} */ lastLooked) => ({ ...page([]), lastLooked, looks: { mdns: { ...page([]).looks.mdns, state, why: "x" }, ssdp: { ...page([]).looks.ssdp, state, why: "x" } } });
+  const said = (/** @type {import("./wall-explorer.js").ExplorerPage} */ one) => { const view = sweepView(one, { now }); return [view.status, view.heading, view.empty]; };
+  assert.deepEqual(said(page([])), ["Swept \u00b7 0 answered", "Nothing answered", "Nothing answered the explorer's questions."]);
+  for (const one of [both("failed", "2026-11-30T19:00:00.000Z"), both("stale", "2026-11-29T19:00:00.000Z"), both("failed", null)]) assert.doesNotMatch(said(one).join(" "), /answered/, "a sweep that didn't work never says nothing answered");
+  assert.deepEqual(said(both("stale", "2026-11-29T19:00:00.000Z")), ["Not swept lately", "Nothing fresh to show", "What it heard before is too old to show."]);
   assert.equal(canWords(heard(1, { uses: ["other"] })), "answers, nothing the hub uses yet");
+});
+
+test("no label is cut short: names take two lines, uses are kept whole or counted, and the report lists what fits and counts the rest", () => {
+  const all = /** @type {import("./wall-explorer.js").Use[]} */ (["cast", "speaker", "printer", "spotify", "media", "tv", "xbox"]);
+  const names = ["Printer in the workshop", "The big speaker by the kitchen window", "NoSpacesAtAllInThisDeviceNameWhichGoesOnForSixtyLetters0001", "NoSpacesAtAllInThisDeviceNameWhichGoesOnForSixtyLetters0002", "Caf\u00e9-\u00dcber na\u00efve \u{1f600} device", ...Array.from({ length: 15 }, (_, i) => `A very long name for a device in the corner of the living room ${i}`)];
+  const devices = names.map((name, i) => heard(i, { name, uses: i % 3 === 0 ? all : i % 3 === 1 ? ["speaker", "spotify"] : ["other"] }));
+  const view = sweepView(page(devices), { now });
+  assert.deepEqual(view.blips[0].nameLines, ["Printer in the", "workshop"]);
+  for (const blip of view.blips) {
+    assert.ok(blip.nameLines.length <= 2 && blip.canLines.length <= 2, blip.name);
+    if (blip.side.includes("-")) assert.ok(blip.nameLines.length + blip.canLines.length <= 3, "a label above or below the ring keeps clear of the heading and Jarvis's caption");
+    for (const line of [...blip.nameLines, ...blip.canLines]) assert.ok(wideOf(line, tagRoom.px) <= tagRoom.room, line);
+  }
+  assert.equal(new Set(view.blips.map((blip) => blip.nameLines.join(""))).size, view.blips.length, "each one can be told from the rest");
+  for (const row of view.rows) for (const line of row.nameLines) assert.ok(wideOf(line, rowRoom.px) <= rowRoom.room, line);
+  assert.ok(view.rows.length >= 4 && view.rows.length < rowsShown);
+  assert.equal(view.more, `and ${devices.length - view.rows.length} more in the hub app`);
+  assert.deepEqual([tagUses(heard(1, { uses: ["speaker", "spotify"] })), tagUses(heard(1, { uses: all })), tagUses(heard(1, { uses: ["other"] }))], [["Speaker", "Spotify Connect"], ["Cast \u00b7 Speaker", "Printer +4"], ["no use yet"]]);
+  assert.equal(sweepView(page(seven), { now }).rows.length, 7, "a houseful of ordinary names is listed whole");
 });

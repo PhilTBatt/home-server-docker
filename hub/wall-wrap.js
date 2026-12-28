@@ -1,7 +1,8 @@
 // @ts-check
 
 const widths = new Map([
-  ...[..."Iijl !',.:;|`\u2018\u2019\u00b7"].map((one) => /** @type {[string, number]} */ ([one, 34])),
+  ...[..."Iijl \u00a0"].map((one) => /** @type {[string, number]} */ ([one, 28])),
+  ...[..."!',.:;|`\u2018\u2019\u00b7"].map((one) => /** @type {[string, number]} */ ([one, 36])),
   ...[..."1frt()[]{}/\\-_^"].map((one) => /** @type {[string, number]} */ ([one, 47])),
   ...[..."abcdeghknopqsuvxyz"].map((one) => /** @type {[string, number]} */ ([one, 62])),
   ...[..."023456789\"#$&*+<=>?~\u201c\u201d"].map((one) => /** @type {[string, number]} */ ([one, 67])),
@@ -98,12 +99,13 @@ const lead = 6;
 
 /**
  * @param {string[]} names
- * @param {(text: string) => boolean} fits
+ * @param {(text: string) => boolean} whole
+ * @param {(text: string) => boolean} [fits]
  * @returns {string[]}
  */
-export function toldApart(names, fits) {
+export function toldApart(names, whole, fits = whole) {
   const letters = names.map((name) => [...name]);
-  const cut = names.map((name, i) => (fits(name) ? name : middleOut(letters[i], fits)));
+  const cut = names.map((name, i) => (whole(name) ? name : middleOut(letters[i], fits)));
   return cut.map((one, i) => {
     if (one === names[i]) return one;
     const twins = letters.filter((_, j) => cut[j] === one && names[j] !== names[i]);
@@ -118,5 +120,5 @@ export function toldApart(names, fits) {
  * @returns {string[][]}
  */
 export function wrappedNames(names, fit) {
-  return toldApart(names, (text) => wrapped(text, fit).length <= fit.most).map((name) => wrapped(name, fit));
+  return toldApart(names, (text) => wrapped(text, fit).length <= fit.most, (text) => filled(pieces(text), fit.px, fit.room).length <= fit.most).map((name) => wrapped(name, fit));
 }

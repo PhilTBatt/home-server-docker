@@ -31,6 +31,9 @@ test("a look that hasn't happened, failed or is stale says so in its own words",
   assert.equal(lookedWords(fixture, now), "Looked 20 min ago. mDNS: 4 answered \u00b7 SSDP: 3 answered. It asks once an hour.");
   assert.equal(lookedWords(waiting, now), "Not looked yet. mDNS: The explorer hasn't looked yet: it asks once an hour \u00b7 SSDP: python3 isn't installed on the server. It asks once an hour.");
   assert.match(lookedWords({ ...fixture, looks: { ...fixture.looks, mdns: { ...fixture.looks.mdns, cut: true } } }, now), /more than the hub keeps/);
+  const both = (/** @type {string} */ state, /** @type {string} */ why, /** @type {string | null} */ at) => ({ ...fixture, lastLooked: at, looks: { mdns: { ...waiting.looks.mdns, state, why, at }, ssdp: { ...waiting.looks.ssdp, state, why, at } } });
+  assert.equal(lookedWords(both("waiting", "The scout hasn't run yet: see home-hub-scout@<user>.timer", null), now), "The scout hasn't run yet: see home-hub-scout@<user>.timer.", "one reason for both is said once");
+  assert.equal(lookedWords(both("stale", "The explorer hasn't looked for a while: see home-hub-scout@<user>.timer", "2026-11-28T00:20:00.000Z"), now), "The explorer hasn't looked for a while: see home-hub-scout@<user>.timer. It last looked a day ago.");
 });
 
 test("odd devices are dropped and counted, an odd page is refused whole", () => {

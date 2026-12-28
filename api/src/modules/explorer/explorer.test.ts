@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Devices, DevicesPage } from "../devices/devices.js";
 import { createExplorer, explorerPage, lookStale, notLookedYet, type ExplorerPage } from "./explorer.js";
+import { scoutWhys } from "../devices/scout.js";
 
 const now = Date.parse("2026-11-29T12:30:00.000Z");
 const at = "2026-11-29T12:00:00.000Z";
@@ -78,6 +79,8 @@ test("before the explorer has looked each look says so; a failed look says why; 
   assert.deepEqual([old.looks.mdns.state, old.looks.mdns.why, old.devices.length], ["stale", lookStale, 0]);
   const broken = explorerPage({ state: "failed", why: "The scout's file isn't JSON" }, known, false, now);
   assert.deepEqual([broken.looks.mdns.why, broken.looks.ssdp.state, broken.devices], ["The scout's file isn't JSON", "failed", []]);
+  const never = explorerPage({ state: "failed", why: scoutWhys.notYet }, known, false, now);
+  assert.deepEqual([never.looks.mdns.state, never.looks.ssdp.state, never.looks.mdns.why], ["waiting", "waiting", scoutWhys.notYet], "a scout that hasn't run yet hasn't failed");
 });
 
 test("at most 40 devices are listed and the rest counted", () => {

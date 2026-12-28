@@ -9,8 +9,12 @@ function BlipAt({ blip, view }: { blip: Blip; view: SweepView }) {
     <div class="es-at" style={{ left: `${blip.x}px`, top: `${blip.y}px` }}>
       <span class={`es-blip${view.still ? " es-still" : ""}`} aria-hidden="true" style={moving}></span>
       <div class={`es-tag es-${blip.side}`}>
-        <span class="es-tag-name">{blip.name}</span>
-        <span class="es-tag-can">{blip.can}</span>
+        {blip.nameLines.map((line, i) => (
+          <span key={`n${i}`} class="es-tag-name">{line}</span>
+        ))}
+        {blip.canLines.map((line, i) => (
+          <span key={`c${i}`} class="es-tag-can">{line}</span>
+        ))}
       </div>
     </div>
   );
@@ -19,11 +23,13 @@ function BlipAt({ blip, view }: { blip: Blip; view: SweepView }) {
 function Row({ row }: { row: ReportRow }) {
   return (
     <div class="es-row">
-      <div class="es-row-words">
-        <span class="es-row-name">{row.name}</span>
+      {row.nameLines.map((line, i) => (
+        <span key={i} class="es-row-name">{line}</span>
+      ))}
+      <div class="es-row-uses">
         <span class="es-row-can">{row.can}</span>
+        {row.couldUse ? <span class="es-use">could use</span> : null}
       </div>
-      {row.couldUse ? <span class="es-use">could use</span> : null}
     </div>
   );
 }

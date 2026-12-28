@@ -363,6 +363,16 @@
   color: var(--warm);
 }
 
+.es-looked {
+  left: 900px;
+  right: 32px;
+  top: 538px;
+  bottom: auto;
+  font-size: 16px;
+  line-height: 20px;
+  white-space: normal;
+}
+
 .dm-more {
   position: absolute;
   right: 32px;
@@ -517,7 +527,6 @@
 
 .es-tag {
   position: absolute;
-  max-width: 150px;
   padding: 4px 10px;
   border-radius: 14px;
   border: 1px solid #2a3a52;
@@ -528,12 +537,14 @@
 
 .es-tag.es-right {
   left: 14px;
-  top: -24px;
+  top: 0;
+  transform: translateY(-50%);
 }
 
 .es-tag.es-left {
   right: 14px;
-  top: -24px;
+  top: 0;
+  transform: translateY(-50%);
   align-items: flex-end;
 }
 
@@ -561,11 +572,9 @@
 
 .es-tag-name,
 .es-tag-can {
-  max-width: 128px;
   font-size: 14px;
+  line-height: 17px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .es-tag-name {
@@ -616,33 +625,30 @@
 
 .es-row {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 0;
+  flex-direction: column;
+  padding: 4px 0 3px;
   border-top: 1px solid #1a2333;
 }
 
-.es-row-words {
+.es-row-uses {
+  margin-top: 3px;
   display: flex;
-  flex-direction: column;
-  min-width: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
 .es-row-name {
   font-size: 16px;
+  line-height: 19px;
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .es-row-can {
   font-size: 14px;
+  line-height: 17px;
   color: var(--soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .es-use {
@@ -664,7 +670,7 @@
 .es-empty {
   position: absolute;
   left: 32px;
-  top: 110px;
+  top: 92px;
   margin: 0;
   font-size: 16px;
   color: var(--soft);

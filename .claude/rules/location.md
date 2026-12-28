@@ -8,6 +8,11 @@ paths:
   - "api/src/modules/outings/**"
   - "api/src/modules/look/day-*.ts"
   - "api/src/modules/look/pages/daymap.ts"
+  - "api/src/modules/explorer/**"
+  - "hub/wall-explorer*.js"
+  - "hub/src/wall-explorer-view.tsx"
+  - "hub/house-*.js"
+  - "hub/home-devices*.js"
 ---
 
 # Where Phil is and the map of his day
@@ -17,3 +22,10 @@ paths:
 - `moves(kind, place)` counts each place's fresh (`freshMs`) arrivals and leavings that were posted (never a replayed one), in memory, whatever the mode or `LOCATION_HOME`; routines that start on a move read it (`movesFor` in `routines/starts.ts`), with place ids and names only as `lists-and-watchers.md` says. Never give it a time or position.
 - `api/src/modules/outings/` and `api/src/modules/daymap/way.ts`: when to leave for something in the calendar (record 0320), there with `LOCATION` and `GOOGLE_CALENDAR`, no switch. `daymap/way.ts` is the one place it touches the trail: `pastWay` turns the points between leaving home and arriving into minutes, metres, walked or not, and a shape in `draw.ts`'s box (whole numbers, no origin, no scale); nothing else of the trail comes out, so keep any new use of the trail there. The door-to-door time adds the bits inside each circle, which the day's visits leave out. `createOutings` matches events to places (`placeOf`: names and `words`, whole words, never `home`), takes the middle of the last five walks, and falls back on the straight line with `about: true`; rides only, or over an hour, means no leave time. `next` and `leaveNow` give nothing in guest mode, at bedtime or when `position().place` isn't `home`; `forDay` and `forEvent` give nothing to guests but don't look at where he is. A calendar that couldn't be read gives nothing, never a guess. `leaveNow` takes the train's `WallLeave` as it is and only picks between the two: the train's own rule stays in `trains/leave.ts` and `hub/wall-train.js`. Walks are held in memory for the London day and dropped when `forgotten()` moves. An outing carries a place's name and where the way goes: Leave now, Home and the calendar only, never a guest, never a log (counts only), never Jarvis. It never buzzes the phone: urgent sends need their own decision.
 - Your day's words (`look/day-bits.ts`): a stay with no end is only "still there" while the phone's been heard from in the last `quietAfter`, since a trail that stops and a phone that's lying still look the same: every new sentence about where he is now goes through `stillThere`. A train nobody saw him get (no journey, no ride) is "Your train in", never "This morning". Between two spells at work, more than `lunchMost` isn't time at work.
+
+## What's on the network, and the house map on the phone
+
+- A look that failed, is too old or can't be read is never "nothing answered": `sweptState` in `hub/wall-explorer.js` picks which, and `sweptWords` in `hub/wall-explorer-sweep.js` has the words for each. A scout that's never run is `waiting`, not `failed`.
+- Labels on What's out there go through `hub/wall-wrap.js` (`tagRoom`, `rowRoom`): two lines each and still told apart, uses whole or counted ("Printer +4"). A label above or below the ring has three lines at most, or it reaches the heading or Jarvis's caption; the last look's words sit under the report for the same reason. A test puts every number of labels on the ring at their biggest.
+- A device's `online` is null when the scout has stopped: on the phone that's its own group ("Can't tell if they're here"), never Away, and the More row doesn't say "0 devices here".
+- `nameSpots` in `hub/house-edit.js` places the names on the phone's house map: off each other, off other dots and on the plan, else none, counted by `hiddenNames`. The page's `home` is only the hub's mode, so the card says the mode.

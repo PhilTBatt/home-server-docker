@@ -4392,29 +4392,22 @@ dialog::backdrop {
   position: absolute;
   top: 11px;
   left: 0;
-  transform: translateX(-50%);
-  max-width: 96px;
   padding: 0 4px;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.75);
   font-size: 0.75rem;
+  line-height: 15px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
+}
+
+.hc-label-line {
+  display: block;
 }
 
 .hc-label.hc-up {
   top: auto;
   bottom: 11px;
-}
-
-.hc-label.hc-start {
-  transform: translateX(-12px);
-}
-
-.hc-label.hc-end {
-  transform: translateX(calc(-100% + 12px));
 }
 
 .hc-room-form {

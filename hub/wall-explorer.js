@@ -138,10 +138,22 @@ function lookWords(look, name) {
 
 /**
  * @param {ExplorerPage} page
+ * @returns {"ok" | "stale" | "failed" | "waiting"}
+ */
+export function sweptState(page) {
+  const states = [page.looks.mdns.state, page.looks.ssdp.state];
+  if (page.lastLooked === null && !states.includes("failed")) return "waiting";
+  return states.includes("ok") ? "ok" : states.includes("stale") ? "stale" : states.every((state) => state === "waiting") ? "waiting" : "failed";
+}
+
+/**
+ * @param {ExplorerPage} page
  * @param {number} now
  * @returns {string}
  */
 export function lookedWords(page, now) {
-  const when = page.lastLooked === null ? "Not looked yet." : `Looked ${agoWords(now - Date.parse(page.lastLooked))}.`;
-  return `${when} ${lookWords(page.looks.mdns, "mDNS")} \u00b7 ${lookWords(page.looks.ssdp, "SSDP")}. It asks once ${page.everyMinutes === 60 ? "an hour" : `every ${page.everyMinutes} minutes`}.`;
+  const { mdns, ssdp } = page.looks;
+  const last = page.lastLooked === null ? "" : `ooked ${agoWords(now - Date.parse(page.lastLooked)).replace("yesterday", "a day ago")}.`;
+  if (mdns.state !== "ok" && mdns.state === ssdp.state && mdns.why !== null && mdns.why === ssdp.why) return `${mdns.why}.${last === "" ? "" : ` It last l${last}`}`;
+  return `${last === "" ? "Not looked yet." : `L${last}`} ${lookWords(mdns, "mDNS")} \u00b7 ${lookWords(ssdp, "SSDP")}. It asks once ${page.everyMinutes === 60 ? "an hour" : `every ${page.everyMinutes} minutes`}.`;
 }

@@ -1,6 +1,6 @@
 import type { Devices } from "../devices/devices.js";
 import { defaultScoutPath, type DeviceKind } from "../devices/settings.js";
-import { readScoutParts, type ScoutParts } from "../devices/scout.js";
+import { readScoutParts, scoutWhys, type ScoutParts } from "../devices/scout.js";
 import { holdsAddress, withoutAddresses } from "../devices/track.js";
 import { mdnsUse, readMdns, readSsdp, ssdpUse, type MdnsPart, type SsdpPart } from "./read.js";
 import { explorerEveryMinutes, explorerFreshMs, mostShownDevices, useNotes, uses, type Use } from "./settings.js";
@@ -55,7 +55,7 @@ function ipOrder(ip: string): number {
 }
 
 export function explorerPage(read: ScoutParts, known: Map<string, Known>, guest: boolean, now: number): ExplorerPage {
-  const failed = (why: string): Look => ({ state: "failed", why, at: null, asked: 0, heard: 0, cut: false });
+  const failed = (why: string): Look => ({ state: why === scoutWhys.notYet ? "waiting" : "failed", why, at: null, asked: 0, heard: 0, cut: false });
   if (read.state === "failed") {
     return { kind: "explorer", guest, everyMinutes: explorerEveryMinutes, lastLooked: null, looks: { mdns: failed(read.why), ssdp: failed(read.why) }, counts: { devices: 0, services: 0, couldUse: 0 }, devices: [], more: 0 };
   }

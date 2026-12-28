@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { houseLine } from "./home-devices.js";
 import { deviceDetail, devicesAppView, hereShown, nameSuggestions, offersNote, onSince } from "./home-devices-app.js";
 
 const now = Date.parse("2026-11-30T19:40:00.000Z");
@@ -43,6 +44,17 @@ test("the list: a new device first, warm, to name now or later; then here now an
   assert.deepEqual(view.away, [{ id: "aaaaaaaaaaa3", name: "Printer", seen: "3 days ago", online: "off" }]);
   const later = devicesAppView(page([tv, fresh, printer]), { now, later: new Set(["aaaaaaaaaaa4"]) });
   assert.deepEqual([later.fresh, later.here.map((row) => row.name)], [[], ["Living room TV", "Unnamed device"]], "later moves it into here now");
+});
+
+test("when the scout has stopped it says it can't tell, never that anything's away", () => {
+  const stopped = { ...page([tv, printer].map((one) => ({ ...one, online: null }))), scout: { state: /** @type {const} */ ("stale"), why: "The scout hasn't looked for a while", at: "2026-11-30T12:00:00.000Z", ping: /** @type {const} */ ("ok"), pingWhy: null, answered: 4, others: [] } };
+  const view = devicesAppView(stopped, { now });
+  assert.deepEqual([view.here, view.away, view.counts], [[], [], "2 known \u00b7 here now not known"]);
+  assert.deepEqual(view.unknown.map((row) => [row.name, row.seen, row.online]), [["Living room TV", "not known", "unknown"], ["Printer", "not known", "unknown"]]);
+  assert.equal(houseLine(stopped).text, "Can't tell what's here now");
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /view\.unknown\.length > 0\) parts\.push\(group\("Can't tell if they're here", "muted", view\.unknown\)\);/);
+  assert.deepEqual(devicesAppView(page([tv, printer]), { now }).unknown, []);
 });
 
 test("here now shows seven, with a show-more line naming the rest", () => {
