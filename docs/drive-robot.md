@@ -195,7 +195,7 @@ Same Pico, same program. Once it's wired, tap **Menu**, **Two wheels**, then **T
 
 Power off first. Red to the plus rail and brown to the minus rail, as before. The sensor and its servo don't change. All three shafts point straight out from the robot's middle, and all three wheels are the same distance from it. There's no foot: three wheels stand by themselves. It needs a third FS90R.
 
-**A body and wheels for it:** `docs/printed-robot.md` has a rover to print, omni wheels included.
+**A body and wheels for it:** `docs/printed-robot.md` has a rover to print, omni wheels included, and a paper pattern for the same robot on card or a tub until then.
 
 **You should see, held in the air:** turning right, all three roll the same way, anticlockwise as you look at each wheel's face. Forwards, the front two turn and the back one doesn't.
 

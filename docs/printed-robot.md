@@ -4,7 +4,7 @@ A small sci-fi rover on three omni wheels, about 20 cm across. It goes any way w
 
 **Nothing here has been printed.** Every part was built, put together and turned in the computer, and sliced for an A1 to see that it would print. How well a real one fits, grips and holds is for the first one to say. So print one wheel first.
 
-A step at a time, on the wall or your phone: "walk me through the rover".
+A step at a time, on the wall or your phone: "walk me through the rover". No printer yet? Go to **For now, without a printer** below.
 
 ## Where it is
 On your phone: More, then Workshop, then the **Design studio**. Tap the three dots, then **Take things apart**.
@@ -215,6 +215,26 @@ Power on. Clear a metre all round and set the top speed to 20%.
 **When you've finished,** swing the left panel up and power off.
 
 **To change the motors' cells,** power off, take the phone out, turn it over and undo the battery door. The box stays put. **For the Pico's,** undo the roof, peel the small box off its tape, and lift it a centimetre, until it's level with the top of the breadboard. Slide it back over the breadboard as far as the wires let it, then up and out.
+
+## For now, without a printer
+The same robot on thick card, a lid or a takeaway tub, with [a paper pattern](printed-robot-template.pdf) to stick on it.
+
+**Print the pattern at 100%.** In the print box pick **Actual size** or 100%, never Fit to page. Then lay a ruler on the two lines marked 100 mm. If either isn't, it's been shrunk: change the setting and print it again.
+
+- **Page 1, three omni wheels.** The same places as the printed one. It needs three omni wheels about 60 mm across that fit an FS90R, bought or printed.
+- **Page 2, two wheels and a foot.** The one to build now, with two FS90R and the ordinary wheels they're sold with. It's the robot in `docs/drive-robot.md`, step 7.
+
+1. Tape the pattern to the card or the tub's floor, front to the front. Two layers of box card glued crosswise is stiff enough.
+2. Push a sharp pencil through each small circle. On a plastic tub, rest it on scrap wood and drill 4 mm holes. Never push towards your hand.
+3. Cut round the thick line. Page 1 needs card, or a lid or tub with a flat floor, about 20 cm across. Page 2 needs 13 by 19 cm.
+4. Turn it over. The servos go underneath, on their outlines, their widest side flat on foam tape. Slide each until its wheel's where the pattern says, then pull a cable tie through its four holes.
+5. Everything else goes on top, on its outline. The three AA box sits on the four AA box, stuck with foam tape.
+6. On page 2 the foot is a dome-headed bolt with a nut each side of the card. Turn the nuts until it's level: about 37 mm shows below.
+7. For the phone, fold a strip of card into a triangle, tape it on top of the battery boxes and hold the phone against it, on its side, with two elastic bands. Low is steady.
+
+**You should see:** it stands level and doesn't tip when you nudge it. Then carry on from `docs/drive-robot.md`, step 7's last check.
+
+Everything electric moves straight across to the printed one.
 
 ## How the wheel works
 An ordinary wheel only rolls one way. This one has twelve little rollers round its edge, lying across it. Rolling forwards, the wheel turns on them as if they were a tyre. Pushed sideways, the roller on the floor turns instead, so the wheel slides.

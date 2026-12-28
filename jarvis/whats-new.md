@@ -288,6 +288,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Tell Claude Code to make an explainer of how something works, a door handle say, or the design you've got open, and it draws the thing, looks up the facts and writes the film. You paste it into Explainers.
 - 2026-12-28: There's a rover to print in the Design studio: three omni wheels, your spare phone for eyes, and nine files for the A1 with no supports. Tap the three dots, then Take things apart. Nobody's printed one yet, so print one wheel first.
 - 2026-12-28: Say walk me through the rover and I'll take you through building it, from the first wheel to the floor.
+- 2026-12-28: No printer yet? There's a paper pattern for the same robot on card or a takeaway tub. Print it on A4 at full size, stick it down and cut round it. It's in the docs folder, with the printed robot's guide.
 
 ## Already told
 
