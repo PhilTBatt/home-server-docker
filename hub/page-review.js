@@ -1,5 +1,6 @@
 // @ts-check
 import { followGuests } from "./guests-come.js";
+import { endAsks } from "./ask-ends.js";
 import { copiedWords, draftsFrom, groupWords, groupsOf, guestWords, isGuestView, isReviewView, notCopiedWords, noteToSend, nothingToCopyWords, nothingUpWords, offWords, pageNow, pileWords, positionWords, progressWords, refusedWords, todoText } from "./page-review-view.js";
 import { loadWords } from "./settings-view.js";
 
@@ -16,6 +17,7 @@ function byId(id) {
   return element;
 }
 
+endAsks(globalThis);
 const message = byId("pr-message");
 const all = byId("pr-all");
 const position = byId("pr-position");

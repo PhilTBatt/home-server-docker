@@ -1,4 +1,5 @@
 // @ts-check
+import { endAsks } from "./ask-ends.js";
 import { openGaveUp } from "./open-retry.js";
 
 /**
@@ -31,6 +32,7 @@ function byId(id) {
   return element;
 }
 
+endAsks(globalThis);
 const message = byId("google-message");
 const controls = byId("google-controls");
 const accountList = byId("google-accounts");

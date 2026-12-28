@@ -71,6 +71,7 @@ export function trustAskFor(reply) {
 export const filesDamagedWords = "The hub can't read its list of sliced files, so none are shown and nothing can be added or removed. Forget Sliced files for the printer under What the hub knows about me to start again.";
 export const pastDamagedWords = "The hub can't read its list of past prints, so the older ones aren't here and new ones are only kept until it restarts. Forget Past prints under What the hub knows about me to start again.";
 export const tapWaitMs = 20_000;
+export const startWaitMs = 330_000;
 export const noAnswerWords = "The hub didn't answer in time, so look at the printer before you tap it again.";
 export const startLostWords = "The hub's answer was lost, so look at the printer before you start it again.";
 export const pastShownFirst = 5;
@@ -954,7 +955,7 @@ export async function loadPrintFiles() {
  */
 async function send(path, body, good, bad, control, lost = null) {
   const status = part("printer-status");
-  const signal = lost === null ? within(tapWaitMs) : undefined;
+  const signal = within(lost === null ? tapWaitMs : startWaitMs);
   if (control !== null) control.disabled = true;
   try {
     const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
@@ -963,7 +964,7 @@ async function send(path, body, good, bad, control, lost = null) {
     status.textContent = response.ok ? good : `${bad}: ${errorText(reply, response.status)}.`;
     return response.ok;
   } catch {
-    status.textContent = lost !== null ? lost : signal?.aborted === true ? noAnswerWords : "Couldn't reach the API.";
+    status.textContent = lost !== null ? lost : signal.aborted ? noAnswerWords : "Couldn't reach the API.";
     return false;
   } finally {
     if (control !== null) control.disabled = false;

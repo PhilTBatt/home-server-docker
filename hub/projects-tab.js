@@ -377,9 +377,9 @@ export function createProjectsTab(options) {
     async probe() {
       try {
         const response = await fetch("/api/projects");
-        return response.ok;
+        return response.status !== 404;
       } catch {
-        return false;
+        return true;
       }
     },
     /**

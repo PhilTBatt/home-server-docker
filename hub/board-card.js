@@ -390,7 +390,7 @@ function putAway() {
 export async function loadBoardNames(guests = false) {
   if (guests && byItself) putAway();
   try {
-    const response = await fetch("/api/stations", { cache: "no-store", signal: within(askMostMs) });
+    const response = await fetch("/api/stations", { cache: "no-store" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.status === 404) return true;

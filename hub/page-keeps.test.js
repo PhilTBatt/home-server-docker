@@ -260,15 +260,19 @@ test("what a film or YouTube search found stays up while you look at it, and the
   await page.open("media");
   const shelves = page.text("lib-shelves");
   const videos = page.text("lib-youtube-list");
+  /** @type {(reply: unknown) => void} */
+  let lateVideos = () => {};
+  page.replies["/api/library/youtube"] = () => new Promise((done) => (lateVideos = done));
   const late = await held(page, "/api/library");
-  const lateVideos = await held(page, "/api/library/youtube");
   for (const [box, form] of [["lib-search-text", "lib-search-form"], ["lib-youtube-text", "lib-youtube-form"]]) {
     page.byId(box).value = "found";
     page.byId(form).dispatchEvent(pageEvent("submit"));
     await page.settle();
   }
   await late(good["/api/library"]);
-  await lateVideos(good["/api/library/youtube"]);
+  page.replies["/api/library/youtube"] = good["/api/library/youtube"];
+  lateVideos(good["/api/library/youtube"]);
+  await page.settle();
   page.forget();
   for (let minute = 0; minute < 5; minute++) {
     assert.match(page.text("lib-shelves"), /A found film/);

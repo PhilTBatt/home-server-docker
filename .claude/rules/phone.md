@@ -18,6 +18,8 @@ paths:
   - "api/src/modules/inbox/**"
   - "api/src/modules/changes/**"
   - "hub/think-aloud.js"
+  - "hub/ask-ends.js"
+  - "hub/ask-ends.test.js"
   - "hub/think-aloud.test.js"
   - "jarvis/src/think-aloud.ts"
   - "jarvis/src/ask-once.ts"
@@ -64,3 +66,4 @@ paths:
 - A share isn't proof of who shared (`hub/share-worker.js`): the worker answers only a navigation, takes nothing when the referrer is another site's page (`fromAnotherSite`) or the form has a field outside `shareFields`, never caches a file that isn't `.3mf` or `.stl`, stamps the cached file (`shareAtHeader`) so `takeSharedFile` drops it after `shareKeepMs`, and `app.js` deletes the cache on log-out. A form can hide its referrer, so the Keep tap on `share.html`, with the name, size and the keep-it-only-if-you-shared-it line, stays the guard: never send a shared file without that tap.
 - `TALK_PHOTO` also covers the parts box on the Parts drawer page (`hub/parts-box.js`, record 0341, see the deals and parts rules): a second thing that sends a photo to Claude on the same yes, with its own route, daily limit and spend kind. It shows only when `features.parts` and `features.talkPhoto` are both true, and its ticks start empty.
 - What the phone shows with guests here: a card is in `guestCards` (`hub/sections.js`) and its route answers `guest: true` with nothing in it. Where only the phone should be told that (`/playtime`, `/expiry`, `/catch-up`, `/events`), the route takes `guest: guestOnPhone` (`app.ts`): the phone's login gets the guests' answer and the hub's token, Claude Code and Jarvis read what they always did. The events feed gives a login the `room` events only. `hub/guest-mode.test.js` holds every route with a guest's answer to a card or a reason. A thing hidden from the page is never written over from it: `PUT /projects/<owner>/<repo>/next` is a 409 in guest mode, since the page shows no next step then.
+- Every request the phone's pages make to `/api/` ends by itself (`endAsks` in `hub/ask-ends.js`, called once before anything else, on `settings.html`, `switches.html`, `page-review.html`, `google.html` and `spotify.html` too): `readMostMs` for a read, `sendMostMs` for a save, nothing for a file (a `Blob`). One that may honestly take longer passes a `signal` of its own (`within` in `hub/kept.js`), never a longer shared limit. `loadCard` never reads a card again while its last read is still out, or the older one's failure would be dropped each time and never said. A card with nothing to show yet gets one Loading... line under it (`saysNothingYet` in `app.js`), never on Home.

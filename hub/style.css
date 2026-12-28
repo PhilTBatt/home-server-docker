@@ -1398,6 +1398,10 @@ details details {
     linear-gradient(#1b2638, #1b2638) 0 36px / 42% 10px no-repeat;
 }
 
+.card-loading ~ .card-loading {
+  display: none;
+}
+
 .tab .hushed > :not(h2, dialog, .try-again) {
   display: none;
 }

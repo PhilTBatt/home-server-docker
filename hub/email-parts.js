@@ -1,5 +1,6 @@
 // @ts-check
 import { saysWhy } from "./email-view.js";
+import { askMostMs, within } from "./kept.js";
 
 /**
  * @typedef {{ ok: true, status: number, reply: unknown } | { ok: false, status: number, says: string }} Told
@@ -73,7 +74,7 @@ export function createEmailAsk(given) {
     /** @type {Response} */
     let response;
     try {
-      response = await fetch(`/api/email${path}`, body === undefined ? { cache: "no-store" } : { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      response = await fetch(`/api/email${path}`, body === undefined ? { cache: "no-store", ...(path === "" ? {} : { signal: within(askMostMs) }) } : { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     } catch {
       return { ok: false, status: 0, says: saysWhy(failing, 0, null) };
     }

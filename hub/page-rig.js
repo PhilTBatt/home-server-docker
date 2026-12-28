@@ -213,7 +213,7 @@ export async function openPage(options = {}) {
     const kept = key === undefined ? options.otherwise : replies[key];
     const reply = typeof kept === "function" ? await kept(one, init?.signal) : kept;
     if (reply === offline) throw new TypeError("fetch failed");
-    if (reply === silent) return new Promise(() => {});
+    if (reply === silent) return new Promise((_, refuse) => init?.signal?.addEventListener("abort", () => refuse(init.signal?.reason), { once: true }));
     if (reply === undefined) return replied(404, { error: "switched off" });
     return reply instanceof Response ? reply.clone() : replied(200, reply);
   };

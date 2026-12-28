@@ -8,7 +8,7 @@ import { featuresRetry, featuresRetryMs } from "./open-retry.js";
 import { isDealPageReply } from "./deals-worth.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
-import { offline, openPage, replied } from "./page-rig.js";
+import { offline, openPage, replied, silent } from "./page-rig.js";
 
 const talkId = "00000000000000a1";
 const talkPath = `/api/talk/${talkId}`;
@@ -404,6 +404,19 @@ test("Log in tapped twice sends one login, not two, and a wrong token twice coun
   page.byId("login-form").requestSubmit();
   await page.settle();
   assert.equal(page.asked("/api/auth/login", "POST"), 2, "and he can try again");
+});
+
+test("Log in says it's trying, and a hub that never answers gives the button back in seconds", async () => {
+  const page = await openPage({ features: {}, replies: { "/api/health": () => replied(401, {}), "/api/auth/login": silent } });
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.text("message"), "Logging in...");
+  await page.pass(16_000);
+  assert.equal(page.text("message"), "Couldn't reach the hub. Try again.");
+  page.replies["/api/auth/login"] = { ok: true };
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.text("message"), page.shown("login-form")], ["Logged in.", false]);
 });
 
 test("logging this phone out from the list of logins leaves nothing of Jarvis's answer, as Log out does, and logging out another one leaves it up", async () => {

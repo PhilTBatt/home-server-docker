@@ -1,5 +1,6 @@
 // @ts-check
 import { followGuests } from "./guests-come.js";
+import { endAsks } from "./ask-ends.js";
 import { findIn, foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
 import { createVoiceCard } from "./voice-card.js";
 import { voiceGroupId, withVoice } from "./voice-view.js";
@@ -16,6 +17,7 @@ function byId(id) {
   return element;
 }
 
+endAsks(globalThis);
 const message = byId("settings-message");
 const all = byId("settings-all");
 const query = /** @type {HTMLInputElement} */ (byId("settings-query"));

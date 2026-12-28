@@ -1,4 +1,5 @@
 // @ts-check
+import { endAsks } from "./ask-ends.js";
 import { openGaveUp } from "./open-retry.js";
 import { showDip } from "./spotify-dip.js";
 
@@ -30,6 +31,7 @@ function byId(id) {
   return element;
 }
 
+endAsks(globalThis);
 const message = byId("spotify-message");
 const controls = byId("spotify-controls");
 const signInButton = /** @type {HTMLButtonElement} */ (byId("spotify-sign-in"));

@@ -1,5 +1,6 @@
 // @ts-check
 import { followGuests } from "./guests-come.js";
+import { endAsks } from "./ask-ends.js";
 import { findIn, loadWords } from "./settings-view.js";
 import { applyAsk, askedBeforeWords, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, restoredWaiting, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords, whyWords } from "./switches-view.js";
 
@@ -18,6 +19,7 @@ function byId(id) {
   return element;
 }
 
+endAsks(globalThis);
 const message = byId("switches-message");
 const all = byId("switches-all");
 const query = /** @type {HTMLInputElement} */ (byId("switches-query"));

@@ -1,4 +1,5 @@
 // @ts-check
+import { endAsks } from "./ask-ends.js";
 import { dropEarly, takeEarly } from "./first-reads.js";
 import { createThinkAloud, thinkPanel } from "./think-aloud.js";
 import { createPhotoIn } from "./photo-in.js";
@@ -104,7 +105,7 @@ import { cardOn, cardRules, guestCardsOn, pageOf, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
-import { backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
+import { askMostMs, backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
 import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
@@ -492,6 +493,7 @@ function byId(id) {
   return element;
 }
 
+endAsks(globalThis);
 watchLogin(globalThis, loginGone);
 const message = byId("message");
 const loginForm = byId("login-form");
@@ -2370,7 +2372,7 @@ async function showCuts(id) {
   dealCuts.set(id, "counting");
   const counting = cutsRow(id);
   if (counting !== null) showCutsState(id, counting.button, counting.list);
-  const got = await fetchReply(`/api/deals/searches/${encodeURIComponent(id)}/cuts`, "Couldn't count them");
+  const got = await fetchReply(`/api/deals/searches/${encodeURIComponent(id)}/cuts`, "Couldn't count them", { signal: within(askMostMs) });
   const lines = "text" in got ? got.text : isDealCuts(got.reply) ? cutLines(got.reply) : "Couldn't read the API's reply.";
   if (Array.isArray(lines)) dealCuts.set(id, lines);
   else dealCuts.delete(id);
@@ -3116,6 +3118,19 @@ const cardLoads = {
 /** @type {Set<string>} */
 const cardsRead = new Set();
 
+/** @type {WeakMap<HTMLElement, HTMLElement>} */
+const loadingLines = new WeakMap();
+
+/**
+ * @param {HTMLElement} card
+ * @returns {boolean}
+ */
+function saysNothingYet(card) {
+  if (card.closest("#page-home") !== null) return false;
+  if (card.hidden) return true;
+  return !card.classList.contains("card") && ![...card.querySelectorAll("p, li, span")].some((one) => one.textContent === "Loading..." && one.closest("[hidden]") === null);
+}
+
 /**
  * @param {HTMLElement} card
  * @param {boolean} on
@@ -3124,6 +3139,11 @@ function waiting(card, on) {
   card.classList.toggle("waiting", on);
   if (on) card.setAttribute("aria-busy", "true");
   else card.removeAttribute("aria-busy");
+  loadingLines.get(card)?.remove();
+  if (!on || !saysNothingYet(card)) return;
+  const line = wordsIn("p", "small card-loading", "Loading...");
+  loadingLines.set(card, line);
+  card.after(line);
 }
 
 /**
@@ -3157,7 +3177,8 @@ async function loadCard(id, tapped = false) {
   const one = cardLoads[id];
   if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true) return;
   if (!tapped && one.busy?.() === true) return;
-  if (Date.now() - (loadedAt.get(id) ?? Number.NEGATIVE_INFINITY) < Math.max(one.every, leastEveryMs)) return loading.get(id);
+  const last = loadedAt.get(id);
+  if (last !== undefined && (loading.has(id) || Date.now() - last < Math.max(one.every, leastEveryMs))) return loading.get(id);
   loadedAt.set(id, Date.now());
   const read = readCard(id, one, tapped);
   loading.set(id, read);
@@ -5692,10 +5713,12 @@ loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (loggingIn) return;
   loggingIn = true;
+  message.textContent = "Logging in...";
   const response = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token: tokenInput.value }),
+    signal: within(controlMostMs),
   }).catch(() => null);
   loggingIn = false;
   if (response === null) {
