@@ -81,6 +81,40 @@ export function omniRover(): Robot {
   return { ...robot, brain: emptyNet(robot) };
 }
 
+export function printedRover(): Robot {
+  const made: Made = { parts: [], joints: [] };
+  const battery = fixed.battery.size;
+  const pico = fixed.pico.size;
+  const eye = fixed.distance.size;
+  const held = (id: string, kind: PartKind, at: Vec, size: Vec, grams: number | null): void => {
+    part(made, id, kind, at, size, "y", grams);
+    join(made, `j${id}`, "body", id, at);
+  };
+  part(made, "body", "plate", [-4, 0, 0], [112, 32, 68], "y", 125);
+  held("nose", "plate", [74, -7, 0], [44, 18, 52], 26);
+  held("sideleft", "plate", [-40, 0, -56], [44, 32, 44], 16);
+  held("sideright", "plate", [-40, 0, 56], [44, 32, 44], 16);
+  held("battery", "battery", [-2, -8.4, 0], [battery[0], battery[1], battery[2]], null);
+  held("usbcells", "weight", [20, 27.7, 0], [47, 17, 68], 89);
+  held("board", "weight", [-31, 23.8, 0], [55, 9, 83], 47);
+  held("pico", "pico", [-31, 32, 0], [pico[0], pico[1], pico[2]], null);
+  held("top", "plate", [-8, 37.5, 0], [98, 43, 96], 104);
+  held("roof", "plate", [-7, 60.5, 0], [84, 3, 88], 35);
+  held("hood", "plate", [70, 40.2, 0], [48, 3, 150], 15);
+  held("holder", "plate", [39, 58, 0], [5, 38, 159], 26);
+  held("phone", "weight", [47, 79, 0], [9, 72, 150], 170);
+  held("eye", "distance", [80, 22, 0], [eye[0], eye[1], eye[2]], null);
+  const wheels: [string, Axis, 1 | -1][] = [["left", "l", 1], ["right", "r", 1], ["back", "x", -1]];
+  for (const [name, axis, way] of wheels) {
+    const axle = axleOf(axis);
+    const out = (far: number): Vec => [Math.round(axle[0] * way * far * 10) / 10, 1, Math.round(axle[2] * way * far * 10) / 10 + 0];
+    part(made, `omni${name}`, "omni", out(omniMiddle), [25, 60, 60], axis, 41);
+    join(made, `motor${name}`, "body", `omni${name}`, out(omniMiddle - 12.5), "spin", axis, "fs90r");
+  }
+  const robot = finish(made);
+  return { ...robot, brain: emptyNet(robot) };
+}
+
 export function crawler(): Robot {
   const made: Made = { parts: [], joints: [] };
   part(made, "body", "plate", [0, 0, 0], [90, 6, 50]);
@@ -127,6 +161,7 @@ export const starters: readonly Starter[] = [
   { id: "crawler", name: "Crawler", say: "Two arms that drag a body along on its skid: two servos and nothing else.", robot: crawler() },
   { id: "arm", name: "Arm", say: "A turning base, a shoulder and an elbow, with a ball in a tray to throw.", robot: arm() },
   { id: "omni-rover", name: "Three-wheeled rover", say: "Three omni wheels, so it slides any way without turning, and a distance sensor. The one to teach to explore rooms.", robot: omniRover() },
+  { id: "printed-rover", name: "Printed rover", say: "The rover you can print, from the Design studio, with its real weight and your phone on it. It explores rooms too.", robot: printedRover() },
 ];
 
 export function emptyRobot(): Robot {

@@ -16,7 +16,9 @@ A robot is one small JSON object, version 1, in millimetres, grams and degrees, 
 - **A brain**: a pattern, a small neural net, or your own MicroPython.
 - Printed parts get their mass from their volume and PLA's density at 45% of solid (walls and infill together; a guess, and it says so). Bought parts have their own mass: a datasheet's where one was opened, a marked guess where not.
 
-Five starters: a four-legger (the one evolution learnt to walk first), a two-wheeler, a crawler, an arm and a three-wheeled rover. Or start from empty.
+Six starters: a four-legger (the one evolution learnt to walk first), a two-wheeler, a crawler, an arm, a three-wheeled rover and the printed rover. Or start from empty.
+
+**The Printed rover** is the one in `docs/printed-robot.md`, at its real size: 60 mm wheels 80 mm from the middle, the battery boxes, the panels and the phone each where they sit, 936 g with a 170 g phone. Its panels and body are plain boxes, since that's all this studio has. In a run of 100 generations of Explore a room it went from 15.6 to 31.7 points (seed 2).
 
 ### Omni wheels
 A wheel with rollers round its rim, so it drives along and slides sideways. Three of them, a third of a turn apart, move a robot any way without turning first. One goes on a side and turns itself to face straight out from the robot's middle: ahead, behind, to a side, or 60 degrees left or right of any of those (axis `l` and `r` in `model.ts`). The **Three-wheeled rover** has the measurements of the real one in `docs/drive-robot.md`: front left on GP0, front right on GP1, back on GP2, each 80 mm from the middle. Its battery and Pico hang underneath, so the top is free for a phone.
