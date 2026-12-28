@@ -1,7 +1,7 @@
 import { nextPage } from "../wand/wand.js";
 import { folderIds, guessedHome, homeOf } from "./folders.js";
 import { isPageBy, wallFolders, type PageBy } from "./pages.js";
-import { titleOfPlace } from "./places.js";
+import { homePage, pageOf, titleOfPlace } from "./places.js";
 
 export const moves = ["next", "previous", "up", "close", "nexttab", "previoustab"] as const;
 export type Move = (typeof moves)[number];
@@ -54,6 +54,12 @@ export function sideTarget(level: Level, way: "next" | "previous", canShow: (id:
   return beside(folderOrder(home.folder).filter((id) => id !== "pages" && (id === level.open || canShow(id))), level.open, way);
 }
 
+export function menuTarget(menu: readonly string[], open: string | null, way: "next" | "previous", canShow: (id: string) => boolean): string | null {
+  const page = open === null ? homePage : pageOf(open);
+  const here = menu.includes(page) ? page : homePage;
+  return beside(menu.filter((id) => id === here || id === homePage || canShow(id)), here, way);
+}
+
 export function upTarget(level: Level): string | "nothing" | "top" {
   if (level.open === null) return "nothing";
   if (level.open === "pages") return level.folder === null ? "top" : "pages";
@@ -61,5 +67,5 @@ export function upTarget(level: Level): string | "nothing" | "top" {
 }
 
 export function titleOfTarget(target: string): string {
-  return wallFolders.find((folder) => folder.id === target)?.title ?? titleOfPlace(target);
+  return target === homePage ? "Home" : (wallFolders.find((folder) => folder.id === target)?.title ?? titleOfPlace(target));
 }

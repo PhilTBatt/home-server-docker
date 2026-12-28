@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { shownMsOf, usualShownMs } from "../wall/pages.js";
 import { nameOf, nameThere, nothingLeft, pageOf, placeHidden, titleOfPlace } from "../wall/places.js";
-import { pageBinned, privateInGuest, readPageDetails } from "../wall/routes.js";
+import { pageBinned, privateInGuest, readPageDetails, type WallDoes } from "../wall/routes.js";
 import { createWand, nextPage, notSwiped, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
 export const wandOff = { error: "The wand is switched off" };
@@ -22,7 +22,7 @@ export const mostWaiting = 8;
 
 const quiet = { logLevel: "warn" as const };
 
-export type WandOptions = { on: boolean; touch?: boolean; hands?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; locked?: () => boolean; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number; binned?: (id: string) => boolean };
+export type WandOptions = { on: boolean; touch?: boolean; hands?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; locked?: () => boolean; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number; binned?: (id: string) => boolean; wall?: () => WallDoes | undefined; menu?: boolean };
 
 export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   const kept = options.wand ?? createWand();
@@ -87,7 +87,8 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     if ("refused" in gesture) return reply.code(400).send({ error: gesture.refused });
     if ((gesture.kind === "flick-up" || gesture.kind === "swipe") && options.locked?.() === true) return reply.code(423).send(wandLocked);
     const at = now();
-    const swiped = gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
+    const walked = gesture.kind === "swipe" && options.menu === true ? options.wall?.() : undefined;
+    const swiped = walked === undefined && gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
     if (swiped === null) return reply.code(409).send(noPageToSwipe);
     if (gesture.kind === "flick-up" && gesture.page !== undefined && binned(gesture.page)) return reply.code(409).send(pageBinned);
     const taken = kept.gesture(swiped === undefined ? gesture : { ...gesture, page: swiped }, at, (given) => given.page !== undefined && notForGuests(given.page));
@@ -95,6 +96,14 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     if (taken === "shut") {
       privateShut++;
       return reply.code(403).send(privateInGuest);
+    }
+    const opening = taken.kept ? walked?.move(gesture.way === "back" ? "previous" : "next", "wand") : undefined;
+    if (opening !== undefined) {
+      const answer = await opening;
+      if (answer.code !== 200) return reply.code(answer.code).send(answer.body);
+      opened++;
+      const { open, seconds } = answer.body as { open?: string; seconds?: number };
+      return { ...taken, ...(open === undefined ? {} : { open, seconds }) };
     }
     if (taken.kept && gesture.kind === "flick-up" && gesture.page !== undefined) {
       options.desk.openPage(gesture.page, "wand", at);

@@ -11,7 +11,7 @@ import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, nothingLeft, o
 import { homeTabs, phoneMoment, stationTabs } from "./tabs.js";
 import { ringKeptMs, type Ringing } from "./phone-page.js";
 import { answeredBodyLimit, type Answered } from "./answered.js";
-import { atTheTop, beside, moveCallers, movePhrases, moveShape, noOtherTab, nothingBesideAt, nothingOpen, readMove, sideTarget, tabMoves, titleOfTarget, trackpadOff, upTarget, type Move } from "./moves.js";
+import { atTheTop, beside, menuTarget, moveCallers, movePhrases, moveShape, noOtherTab, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, tabMoves, titleOfTarget, trackpadOff, upTarget, type Move } from "./moves.js";
 import { notSwiped } from "../wand/wand.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import { volumeNames, volumesBodyLimit, volumesCallers, volumesNotTaken, type JarvisVolumes } from "./jarvis-volumes.js";
@@ -112,7 +112,7 @@ export type WallDoes = {
   at(): { open: string | null; tab: string | null; folder: string | null; since?: number | null; more?: boolean | null };
 };
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; trail?: Trail; controls?: WallControls; speed?: () => object | null }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; trail?: Trail; controls?: WallControls; speed?: () => object | null; menuPages?: () => readonly string[] }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -484,6 +484,13 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return was;
   };
 
+  const goHome = (by: PageBy): { code: number; body: { open: string; seconds?: number } } => {
+    goBack(by);
+    const first = tabsNow(homePage)[0];
+    if (first !== undefined) desk.pickHomeTab(first, now());
+    return { code: 200, body: { open: homePage } };
+  };
+
   app.post("/page", { bodyLimit }, async (request, reply) => {
     const answer = await openAsked(typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {});
     return reply.code(answer.code).send(answer.body);
@@ -522,11 +529,13 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const { open, folder } = openNow(at);
     const level = { open, folder };
     const canShow = (id: string) => !notSwiped.includes(id) && !cardOnlyPages.includes(id) && !switchedOffPage(id) && !gone(id);
-    const target = asked.move === "up" ? upTarget(level) : sideTarget(level, asked.move === "next" ? "next" : "previous", canShow);
+    const way = asked.move === "previous" ? "previous" : "next";
+    const menu = options.menuPages?.();
+    const target = asked.move === "up" ? (menu === undefined || open === null ? upTarget(level) : open === "pages" ? "top" : "pages") : menu === undefined ? sideTarget(level, way, canShow) : menuTarget(menu, open, way, canShow);
     if (target === "nothing") return { code: 409, body: nothingOpen };
     if (target === "top") return { code: 409, body: atTheTop };
-    if (target === null) return { code: 409, body: nothingBesideAt(level) };
-    const opening = () => openAsked({ page: target, by: asked.by });
+    if (target === null) return { code: 409, body: menu === undefined ? nothingBesideAt(level) : nothingBeside };
+    const opening = async () => (target === homePage ? goHome(asked.by) : openAsked({ page: target, by: asked.by }));
     const answer = await (asked.move === "up" || options.trail === undefined ? opening() : options.trail.sideways(opening));
     if (!("open" in answer.body)) return answer;
     app.log.info({ move: { do: asked.move, by: asked.by, phrase, open: answer.body.open } }, "the wall's page was moved");
@@ -558,12 +567,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     back: stepBack,
     move: (move, by) => movePage({ move, by }),
     open: (body) => openAsked(body),
-    home: async (by) => {
-      goBack(by);
-      const first = tabsNow(homePage)[0];
-      if (first !== undefined) desk.pickHomeTab(first, now());
-      return { code: 200, body: { open: homePage } };
-    },
+    home: async (by) => goHome(by),
     at: () => {
       const at = now();
       const { view, open, tab, folder } = openNow(at);

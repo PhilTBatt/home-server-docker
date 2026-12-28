@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
+import { createPageReview } from "../pagereview/review.js";
 import { nextPage, notSwiped } from "../wand/wand.js";
 import { createBuiltPages } from "./built.js";
 import { createFolderPick, folderIds, guessedHome, homeOf } from "./folders.js";
-import { atTheTop, besideInFolder, besideTheMap, folderOrder, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
+import { atTheTop, besideInFolder, besideTheMap, folderOrder, menuTarget, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { cardOnlyPages, isPrivate, openOnlyPages, pageIds, pageShownMs, wallFolders, wallPages } from "./pages.js";
 import { createJarvisDesk } from "./jarvis.js";
 import { anotherPage, privateInGuest, wall as wallRoutes, wallReads } from "./routes.js";
@@ -188,8 +192,8 @@ test("the phone, the hub's token and Jarvis's token move the wall; the wall's ow
   await app.close();
 });
 
-test("left and right go round the open page's folder and no further, and a folder with one page has nothing beside it", async () => {
-  const { app, move, open, opens, canShow, inFolderOf, onWall } = await hubWith();
+test("in the old look left and right go round the open page's folder and no further, and a folder with one page has nothing beside it", async () => {
+  const { app, move, open, opens, canShow, inFolderOf, onWall } = await hubWith({ WALL_LOOK: "old" });
   const page = opens.find((id) => walkedOnto(id) && inFolderOf(id).length >= 3 && !inFolderOf(id).includes(nextPage(id, "next", canShow) ?? "")) ?? "";
   const inFolder = inFolderOf(page);
   const from = inFolder.indexOf(page);
@@ -213,8 +217,8 @@ test("left and right go round the open page's folder and no further, and a folde
   await app.close();
 });
 
-test("with nothing open next opens the touch swipe's first page and previous its last, and left and right find nothing at the list of every page", async () => {
-  const { app, move, open, opens, onWall } = await hubWith();
+test("in the old look, with nothing open next opens the touch swipe's first page and previous its last, and left and right find nothing at the list of every page", async () => {
+  const { app, move, open, opens, onWall } = await hubWith({ WALL_LOOK: "old" });
   const first = await move("next");
   assert.deepEqual([first.statusCode, first.json().open, first.json().phrase, first.json().title], [200, opens[0], "show-next", wallPages.find((page) => page.id === opens[0])?.title]);
   assert.equal(await onWall(), opens[0]);
@@ -231,8 +235,8 @@ test("with nothing open next opens the touch swipe's first page and previous its
   await app.close();
 });
 
-test("up from a page opens its folder, then every page, then stops; left and right stay inside the folder, and at a folder step to the next one", async () => {
-  const { app, move, open, opens, canShow } = await hubWith();
+test("in the old look up from a page opens its folder, then every page, then stops; left and right stay inside the folder, and at a folder step to the next one", async () => {
+  const { app, move, open, opens, canShow } = await hubWith({ WALL_LOOK: "old" });
   const page = opens.find((id) => id !== "pages" && folderOrder(homeOf(id)?.folder ?? "").filter(canShow).length >= 2);
   assert.ok(page !== undefined);
   const folder = homeOf(page)?.folder ?? "";
@@ -256,8 +260,8 @@ test("up from a page opens its folder, then every page, then stops; left and rig
   await app.close();
 });
 
-test("in guest mode a private page is stepped over and not counted, and going up to a private list of pages is refused as opening it would be", async () => {
-  const bare = await hubWith();
+test("in the old look, in guest mode a private page is stepped over and not counted, and going up to a private list of pages is refused as opening it would be", async () => {
+  const bare = await hubWith({ WALL_LOOK: "old" });
   await bare.modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const forGuests: string[] = [];
   for (const id of bare.opens) if ((await bare.open(id)).statusCode === 200) forGuests.push(id);
@@ -273,7 +277,7 @@ test("in guest mode a private page is stepped over and not counted, and going up
   }
   await bare.app.close();
   assert.ok(third !== undefined && pair.length === 2, "a folder of three or more and a folder of two");
-  const { app, modes, move, open, onWall } = await hubWith({ WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });
+  const { app, modes, move, open, onWall } = await hubWith({ WALL_LOOK: "old", WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   await open(first);
   assert.equal((await move("next")).json().open, third, "the private one is skipped");
@@ -286,6 +290,80 @@ test("in guest mode a private page is stepped over and not counted, and going up
   assert.equal(await onWall(), pair[0]);
   const up = await move("up");
   assert.deepEqual([up.statusCode, up.json()], [403, privateInGuest]);
+  await app.close();
+});
+
+test("in the wall's menu, next and previous step through its pages in its own order, round both ends and Home with them, and a page that isn't in it counts as Home", () => {
+  const menu = ["weather", "daymap", "home", "server", "settings"];
+  const all = () => true;
+  const walk = (from: string | null, way: "next" | "previous", canShow = all as (id: string) => boolean) => menu.map(() => (from = menuTarget(menu, from === "home" ? null : from, way, canShow)));
+  assert.deepEqual(walk(null, "next"), ["server", "settings", "weather", "daymap", "home"]);
+  assert.deepEqual(walk(null, "previous"), ["daymap", "weather", "settings", "server", "home"]);
+  assert.deepEqual([menuTarget(menu, "sensors", "next", all), menuTarget(menu, "sensors", "previous", all)], ["server", "daymap"], "opened by voice, and in nobody's menu");
+  assert.deepEqual([menuTarget(menu, "pages", "next", all), menuTarget(menu, "pages", "previous", all)], ["weather", "server"], "the list of every page is a tab of Settings");
+  assert.deepEqual(walk(null, "next", (id) => id !== "settings"), ["server", "weather", "daymap", "home", "server"], "one that wouldn't open is stepped over, or he'd be stuck beside it");
+  assert.equal(menuTarget(menu, "settings", "next", (id) => id !== "settings"), "weather", "and the open one keeps its place");
+  assert.equal(menuTarget(["home"], null, "next", all), null);
+  assert.equal(menuTarget(["home"], "sensors", "next", all), null);
+  assert.equal(titleOfTarget("home"), "Home");
+});
+
+test("next and previous page go through exactly what the wall's menu shows, in its order, for him, for guests, with one starred and one binned, and by voice the same", async () => {
+  const review = createPageReview({ file: join(await mkdtemp(join(tmpdir(), "moves-")), "review.json") });
+  const file = join(await mkdtemp(join(tmpdir(), "moves-")), "stars.json");
+  const config = readConfig(env);
+  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await modes.load(new Date());
+  const app = await buildApp({ logger: false, config, modes, pageReview: review, pageFavouritesFile: file });
+  const inMenu = async () => {
+    const { sections } = (await app.inject({ url: "/controls/menu", headers: wall })).json() as { sections: { id: string; items: { do: { open?: string } }[] }[] };
+    return (sections.find((one) => one.id === "pages")?.items ?? []).map((item) => item.do.open ?? "home");
+  };
+  const move = async (what: string, by = "words") => (await app.inject({ method: "POST", url: "/wall/page/move", headers: by === "words" ? jarvis : hub, payload: { move: what, by } })).json();
+  const onWall = async () => ((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page?.id as string | undefined) ?? "home";
+  const goesRound = async (why: string) => {
+    const menu = await inMenu();
+    assert.ok(menu.length >= 4, `${why}: ${menu.join(" ")}`);
+    await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "wand" } });
+    const from = menu.indexOf("home");
+    const onwards = [...menu.slice(from + 1), ...menu.slice(0, from + 1)];
+    for (const [way, order] of [["next", onwards], ["previous", [...onwards.slice(0, -1).reverse(), "home"]]] as const) {
+      const said: string[] = [];
+      const seen: string[] = [];
+      for (const _ of order) {
+        said.push((await move(way, said.length % 2 === 0 ? "words" : "wand")).open);
+        seen.push(await onWall());
+      }
+      assert.deepEqual([said, seen], [order, order], `${why}, ${way}`);
+    }
+  };
+  await goesRound("his");
+  for (const page of ["how", "security"]) assert.equal((await app.inject({ method: "POST", url: "/wall/favourites", headers: hub, payload: { page, on: true } })).statusCode, 200);
+  assert.deepEqual((await inMenu()).slice(0, 5), ["how", "ask", "security", "server", "home"], "the starred ones' groups come first");
+  await goesRound("two starred");
+  assert.equal((await review.sort("ask", "binned", null, new Date())).pile, "binned");
+  assert.ok(!(await inMenu()).includes("ask"));
+  await goesRound("one binned");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "robots", by: "words" } })).statusCode, 200);
+  const menu = await inMenu();
+  const after = await move("next");
+  assert.deepEqual([after.open, after.phrase, after.title], [menu[menu.indexOf("home") + 1], "show-next", wallPages.find((page) => page.id === after.open)?.title], "from a page that isn't in the menu, as from Home");
+  await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  assert.ok(!(await inMenu()).includes("security"));
+  assert.ok(!(await inMenu()).includes("settings"), "with no guest Wi-Fi there's nothing on Settings for a guest, so it isn't in their menu to be refused");
+  await goesRound("guests");
+  await app.close();
+});
+
+test("in the new look, which has no folders, up from a page is every page and says so, and then it's the top", async () => {
+  const { app, move, open, onWall } = await hubWith();
+  assert.deepEqual((await move("up")).json(), nothingOpen);
+  await open("server");
+  const up = await move("up");
+  assert.deepEqual([up.statusCode, up.json().open, up.json().title], [200, "pages", "Every page"]);
+  assert.equal(await onWall(), "settings");
+  const top = await move("up");
+  assert.deepEqual([top.statusCode, top.json()], [409, atTheTop]);
   await app.close();
 });
 
@@ -392,6 +470,24 @@ test("with nothing beside, the trackpad's answer says which swipe goes on from t
   assert.equal(atTheTop.error, "That's the top: the map of every page is already up");
 });
 
+test("a swipe on the wall you touch from the phone goes where the next page goes, Home and the ends included", async () => {
+  const { app, move, onWall } = await hubWith({ WAND: "on" });
+  let seq = 0;
+  const swipe = async (way: string) => {
+    await new Promise((done) => setTimeout(done, 110));
+    return (await app.inject({ method: "POST", url: "/wand/gesture", headers: hub, payload: { seq: ++seq, kind: "swipe", way } })).json().open;
+  };
+  const walked: string[] = [];
+  for (let most = 0; walked.at(-1) !== "home" && most < 40; most += 1) walked.push((await move("next")).json().open);
+  assert.ok(walked.length > 4 && walked.at(-1) === "home");
+  const swiped: string[] = [];
+  for (const _ of walked) swiped.push(await swipe("next"));
+  assert.deepEqual(swiped, walked);
+  assert.equal(await onWall(), null);
+  assert.deepEqual([await swipe("back"), await onWall()], [walked.at(-2), walked.at(-2)]);
+  await app.close();
+});
+
 test("with guests here, a swipe or a page sent from the phone never says it opened one that has nothing on it for them", async () => {
   const { app, modes, open, onWall } = await hubWith({ WAND: "on" });
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
@@ -406,7 +502,7 @@ test("with guests here, a swipe or a page sent from the phone never says it open
   const swiped: string[] = [];
   while (new Set(swiped).size === swiped.length) {
     const said = (await gesture({ kind: "swipe", way: "next" })).json().open;
-    assert.equal(await onWall(), said);
+    assert.equal((await onWall()) ?? "home", said);
     swiped.push(said);
   }
   assert.ok(swiped.length > 3);
