@@ -246,6 +246,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26 DRIVE_MODE: Your 3DS can drive the robot. What the robot sees is on the top screen, and the map and a big Stop are on the bottom. Add a gadget on your phone and pick Handheld for its key.
 - 2026-12-26 DRIVE_MODE: On the 3DS, Start opens a menu where you can switch on turning by tilting. Then you lean the whole console left or right to turn the robot.
 - 2026-12-27 JARVIS_HUB_TOOLS: Say show me lesson 3 step 4 and I put that step of the electronics lesson on the wall, with the board built up that far. Then say next step or go back. Ask on your phone and I give you a button that opens it there.
+- 2026-12-27 DRIVE_MODE: Plug your Nunchuk into your phone with drive mode open and the phone turns into just the controller, with a big Stop. Open drive mode on a bigger screen for the picture, and the robot slows down when that screen falls behind.
 
 ## Already told
 

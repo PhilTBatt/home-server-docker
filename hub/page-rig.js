@@ -18,7 +18,7 @@ registerHooks({
 });
 
 /**
- * @typedef {{ method: string, path: string, body: unknown, outlives?: boolean, saveKey?: string }} Ask
+ * @typedef {{ method: string, path: string, body: unknown, outlives?: boolean, saveKey?: string, screen?: string }} Ask
  * @typedef {unknown | ((ask: Ask, signal?: AbortSignal | null) => unknown)} Reply
  */
 
@@ -206,7 +206,8 @@ export async function openPage(options = {}) {
     const path = address.split("?")[0];
     const method = init?.method ?? "GET";
     const saveKey = new Headers(init?.headers).get("save-key");
-    const one = { method, path: address, ...(init?.keepalive === true ? { outlives: true } : {}), ...(saveKey === null ? {} : { saveKey }), body: typeof init?.body === "string" ? JSON.parse(init.body) : (init?.body ?? null) };
+    const screen = new Headers(init?.headers).get("x-screen");
+    const one = { method, path: address, ...(init?.keepalive === true ? { outlives: true } : {}), ...(saveKey === null ? {} : { saveKey }), ...(screen === null ? {} : { screen }), body: typeof init?.body === "string" ? JSON.parse(init.body) : (init?.body ?? null) };
     asks.push(one);
     const key = [`${method} ${address}`, `${method} ${path}`, address, path].find((name) => name in replies);
     const kept = key === undefined ? options.otherwise : replies[key];

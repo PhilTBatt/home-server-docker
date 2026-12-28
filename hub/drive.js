@@ -1,7 +1,7 @@
 // @ts-check
 import { clearMm, createMenu, createPusher, menuOf, setupAfter, spinOf, testMostMs } from "./drive-menu.js";
 import { bootWord, sticksOf, times } from "./drive-shared.js";
-import { createView, nextEye, troubleOf, troubleWords } from "./drive-view.js";
+import { againWords, createView, delayWords, nextEye, saysFor, slowFromMs, troubleOf, troubleWords } from "./drive-view.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Setup} Setup */
@@ -24,6 +24,8 @@ const modeEveryMs = 10_000;
 const aloneMs = 1500;
 const theirsMs = 1500;
 const knownMs = 1000;
+const handEveryMs = 200;
+const tapEndMs = 350;
 const closeSays = "Something's close in front, so it can't be tried here. Give it half a metre of room";
 
 /** @param {string} id @returns {any} */
@@ -39,6 +41,8 @@ const ready = part("drv-ready");
 const surface = part("drv-sticks");
 const opener = part("drv-open");
 const again = part("drv-again");
+const hand = part("drv-hand");
+const handBack = part("drv-hand-back");
 const menuBox = part("drv-menu");
 const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
@@ -54,6 +58,10 @@ let ownSent = 0;
 let hubHasGo = false;
 let goComing = false;
 let refusedAt = Infinity;
+let pictureHere = false;
+let stopping = false;
+/** @type {number | null} */
+let screenMs = null;
 /** @type {Trouble | null} */
 let trouble = null;
 let guests = false;
@@ -94,7 +102,7 @@ const view = createView({
     show();
   },
   hold: () => sticks?.now()?.kind ?? sticks?.there()[0]?.kind ?? null,
-  again: () => performance.now() - refusedAt > times.handOverMs,
+  again: heldOn,
 });
 
 /**
@@ -125,15 +133,17 @@ async function tell(path, body, method = "POST") {
   return false;
 }
 
-/** @param {Sticks} one @returns {Promise<any>} */
-async function send(one) {
+/** @param {Sticks} one @param {(reply: Response | null) => void} [came] @returns {Promise<any>} */
+async function send(one, came) {
   mine.add(`page-${one.boot}`);
   const stop = new AbortController();
   const late = setTimeout(() => stop.abort(), sendMostMs);
   try {
-    const reply = await ask("/api/drive/sticks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(one), keepalive: true, signal: stop.signal });
+    const reply = await ask("/api/drive/sticks", { method: "POST", headers: { "Content-Type": "application/json", "x-screen": view.screen }, body: JSON.stringify(one), keepalive: true, signal: stop.signal });
+    came?.(reply);
     return reply.ok ? await reply.json() : null;
   } catch {
+    came?.(null);
     return null;
   } finally {
     clearTimeout(late);
@@ -145,7 +155,10 @@ async function sendOwn(one) {
   const number = (ownSent += 1);
   if (!one.go) hubHasGo = false;
   goComing = one.go;
-  const got = await send(one);
+  const got = await send(one, (reply) => {
+    const ms = reply?.headers.get("x-sight-ms") ?? null;
+    if (number === ownSent) screenMs = ms === null ? null : Number(ms);
+  });
   if (number === ownSent) {
     goComing = false;
     hubHasGo = got !== null && one.go;
@@ -168,7 +181,19 @@ const tilting = () => {
   const kinds = touch ? (sticks?.there().map((one) => one.kind) ?? []) : [];
   return kinds.includes("tilt") ? true : kinds.includes("touch") ? false : null;
 };
-const sightMs = () => view.ageMs() ?? (view.look()?.view ? times.pictureForgetMs : null);
+const sightMs = () => (handUp() ? screenMs : view.ageMs()) ?? (view.look()?.view ? times.pictureForgetMs : null);
+
+function heldOn() {
+  return performance.now() - refusedAt > times.handOverMs;
+}
+
+function stopped() {
+  stopping = false;
+  show();
+}
+
+const plugged = () => touch && sticks?.plugged() === true;
+const handUp = () => plugged() && !pictureHere;
 
 function endPretend() {
   if (pretend === null) return;
@@ -215,16 +240,37 @@ function onLook(look) {
 }
 
 function show() {
+  if (stopping) return;
   const look = view.look();
   const away = guests || (trouble !== null && trouble !== "lost") || look === null || !look.on;
   if (ready.hidden === away) ready.hidden = !away;
   document.body.classList.toggle("drv-menu-up", !away && (menuUp || spinning));
-  surface.hidden = away || trouble !== null || !touch || menuUp || sticks === null;
+  if (!plugged()) pictureHere = false;
+  const up = !away && handUp();
+  hand.hidden = !up;
+  handBack.hidden = away || up || !plugged();
+  view.blind(up);
+  if (up) showHand(look);
+  surface.hidden = away || up || trouble !== null || !touch || menuUp || sticks === null;
   opener.hidden = away;
-  again.hidden = away || menuUp || performance.now() - aloneSince < aloneMs;
+  again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
   menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting()));
+}
+
+/** @param {Look} look */
+function showHand(look) {
+  const words = saysFor({ look, trouble, ageMs: 0, hold: "nunchuk", again: heldOn() });
+  const slow = screenMs !== null && screenMs > slowFromMs;
+  const sight = look.view === null ? "" : screenMs === null ? "No other screen is showing the picture, so it goes slowly. Open drive mode on the one you're watching" : slow ? `The screen you're watching is ${delayWords(screenMs)} behind, so it goes slower` : "";
+  for (const [id, says] of [["drv-hand-big", words.big || "Driving"], ["drv-hand-small", words.big === againWords ? "" : words.small], ["drv-hand-sight", sight]]) if (part(id).textContent !== says) part(id).textContent = says;
+}
+
+async function stopNow() {
+  sticks?.stop();
+  driving = false;
+  await tell("/stop", {});
 }
 
 /** @param {Look | null} look */
@@ -511,6 +557,30 @@ again.addEventListener("click", () => {
   again.blur();
   void start("pretend");
 });
+hand.addEventListener("contextmenu", (/** @type {Event} */ event) => event.preventDefault());
+part("drv-hand-stop").addEventListener("pointerdown", () => {
+  stopping = true;
+  void stopNow();
+});
+for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, () => {
+  if (stopping) setTimeout(stopped, tapEndMs);
+});
+part("drv-hand-stop").addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
+  if (event.key !== " ") return;
+  event.preventDefault();
+  event.stopPropagation();
+  void stopNow();
+});
+part("drv-hand-stop").addEventListener("click", () => isOn() && void stopNow());
+part("drv-hand-menu").addEventListener("click", () => void tell("/menu", { open: !menuUp }));
+for (const [id, here] of /** @type {[string, boolean][]} */ ([["drv-hand-picture", true], ["drv-hand-back", false]])) {
+  part(id).addEventListener("click", () => {
+    pictureHere = here;
+    screenMs = null;
+    show();
+  });
+}
+for (const type of ["gamepadconnected", "gamepaddisconnected"]) window.addEventListener(type, show);
 part("drv-start").addEventListener("click", () => void start("real"));
 part("drv-pretend").addEventListener("click", () => void start("pretend"));
 for (const [id, file] of Object.entries(pagesOf)) {
@@ -523,8 +593,11 @@ setInterval(() => {
   if (!document.hidden && (!isOn() || aloneSince !== Infinity)) show();
 }, readyEveryMs);
 setInterval(() => void askMode(), modeEveryMs);
+setInterval(() => {
+  if (!document.hidden && isOn() && (plugged() || !hand.hidden || !handBack.hidden)) show();
+}, handEveryMs);
 
-view.facts.append(opener);
+view.facts.append(handBack, opener);
 view.start();
 show();
 void stayAwake();

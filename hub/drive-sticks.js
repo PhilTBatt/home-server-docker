@@ -169,6 +169,14 @@ function drawThumbs(surface, page) {
       left.drop();
       right.drop();
     },
+    /** @param {boolean} on */
+    show(on) {
+      const display = on ? "" : "none";
+      if (left.ring.style.display === display) return;
+      left.drop();
+      right.drop();
+      for (const { ring } of [left, right]) ring.style.display = display;
+    },
     remove() {
       off.abort();
       left.ring.remove();
@@ -216,6 +224,8 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
   const awake = () => page.document.visibilityState === "visible" && page.document.hasFocus();
   const padsHere = () => /** @type {Pad[]} */ ([...(page.navigator.getGamepads?.() ?? [])].filter((pad) => pad !== null && pad.connected !== false));
 
+  const plugged = () => padsHere().some((pad) => isNunchuk(pad.id));
+
   /** @param {Pad} pad @returns {boolean} */
   function fresh(pad) {
     const key = `pad-${pad.index}`, beat = pad.axes.at(-1) ?? 0, was = beats.get(key);
@@ -244,7 +254,9 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
       if (!isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true), ...(silent(pad) ? { drive: 0, slide: 0, spin: 0 } : {}) });
     }
     all.push({ key: "keys", kind: "keys", name: kindNames.keys, ...readKeys(down) });
-    if (thumbs !== null) {
+    const bare = !plugged();
+    thumbs?.show(bare);
+    if (thumbs !== null && bare) {
       const { left, right } = thumbs;
       const push = thumbOf(left.x, left.y);
       const spin = thumbOf(right.x, right.y).x;
@@ -429,9 +441,10 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
       /** @type {{ kind: Kind, name: string }[]} */
       const all = padsHere().map((pad) => (isNunchuk(pad.id) ? { kind: "nunchuk", name: kindNames.nunchuk } : { kind: "pad", name: pad.mapping === "standard" ? padName(pad.id) : unknownPad }));
       if (typed || matches("(any-pointer: fine)")) all.push({ kind: "keys", name: kindNames.keys });
-      if (surface !== null && matches("(any-pointer: coarse)")) all.push(lean.on ? { kind: "tilt", name: kindNames.tilt } : { kind: "touch", name: kindNames.touch });
+      if (surface !== null && !plugged() && matches("(any-pointer: coarse)")) all.push(lean.on ? { kind: "tilt", name: kindNames.tilt } : { kind: "touch", name: kindNames.touch });
       return all;
     },
+    plugged,
     /** @returns {Promise<boolean>} */
     async tilt() {
       if (lean.on) return true;

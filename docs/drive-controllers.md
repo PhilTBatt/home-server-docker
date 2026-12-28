@@ -23,6 +23,8 @@ Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the 
 - **"Let go, then hold again"** means it was already held when something ended: the menu shut, the robot changed, or somebody else stopped driving.
 - The phone's tilt is off until you ask: **Steer by tilting it** in the drive page's menu, or **Tilt this phone instead** on the try page. However you're holding it as your thumb lands is level.
 
+- **With the Nunchuk plugged into a phone, the sticks on its screen and its tilt are off,** so a stray thumb can't drive. `drive-screen.md` says what the phone shows then.
+
 ## The Nunchuk
 It's a thumb stick, two buttons and a tilt sensor, on four wires. A Pico reads it and is a controller in one of two ways, and picks by itself:
 

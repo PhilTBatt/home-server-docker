@@ -448,6 +448,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
   let heardAt = -Infinity;
   let checkedAt = -Infinity;
   let running = false;
+  let blind = false;
   let frame = 0;
   /** @type {any} */
   let ticker = null;
@@ -631,7 +632,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
 
   /** @returns {Watched[]} */
   const wanted = () => {
-    if (look === null || !look.on || hidden() || (trouble === "lost" && clock.now() - troubleSince > lostAfterMs)) return [];
+    if (look === null || !look.on || blind || hidden() || (trouble === "lost" && clock.now() - troubleSince > lostAfterMs)) return [];
     const beside = nextEye(look);
     return [
       ...(look.view === null ? [] : [{ id: look.view, lanes: viewLanes, gapMs: 0 }]),
@@ -684,9 +685,10 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     wake();
   };
 
-  const eyes = createEyes({ ask, clock, trips, screen: bootWord(), heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
+  const screen = bootWord();
+  const eyes = createEyes({ ask, clock, trips, screen, heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
   const rest = () => {
-    if (!hidden()) return wake();
+    if (!blind && !hidden()) return wake();
     eyes.away();
     drawnPicture = "";
     drawnNext = "";
@@ -746,6 +748,13 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
       if (look !== null && now.n < look.n) return;
       looks.seen(now.n);
       take(now);
+    },
+    screen,
+    /** @param {boolean} on */
+    blind(on) {
+      if (blind === on) return;
+      blind = on;
+      rest();
     },
     stir() {
       changedAt = clock.now();

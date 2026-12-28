@@ -27,6 +27,20 @@ They fade back when nothing's changed for a few seconds.
 
 **The map** has the robot in the middle, pointing up, with rings at 25 and 50 cm. The edge is 1.2 metres away. The bright curves are what its sensor's hearing now: each is as wide as the sensor's beam, because it can't tell where in the beam the thing is. The dots are everything it's heard since it started, and the dashed line is the way it's come. It works out where it is from its own wheels, so the longer you drive, the more the map drifts. It's a sketch.
 
+## The Nunchuk on your phone, the picture on a bigger screen
+Open the drive page on both: the phone with the Nunchuk plugged into it, and a laptop on the TV or the TV itself. Nothing's cast. The hub sends the picture straight to the big screen.
+
+Once the Nunchuk's plugged into the phone and a button on it has been pressed, the phone turns into just a controller:
+- **No picture.** It asks the hub for none, so the big screen has the signal to itself. **Show the picture here** brings it back, and **Just the Nunchuk** puts it away.
+- **A big Stop.** It lets go the moment you touch it, then turns drive mode off everywhere. It stays there until your finger's off the glass, so the tap can't land on Start.
+- **No sticks on the glass,** with the picture showing or not, so a stray thumb can't drive. Pull the Nunchuk out and they're back.
+- **It slows by the screen you're watching,** not by the phone. If that screen's picture is over 250 ms behind, it drives slower and says why. With no other screen showing the picture it goes slowly, as it does whenever it can't see. With two showing, it goes by the one furthest behind. The hub can't tell which one you're looking at, so a wall in another room with the picture up counts as well. A screen that drops off the network counts as further and further behind for a minute, so close its page if you've finished with it.
+- **The menu's highlight moves on the phone,** not on the big screen, since the phone is what reads the Nunchuk.
+
+Keep that page in front with the phone's screen on. If it goes to the background or the phone locks, the robot stops.
+
+A 3DS's own picture isn't counted as a screen here.
+
 ## The menu
 The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but four things, which are for the screen in front of you: spinning a wheel (the hub can't tell the screen when it's been let go), Steer by tilting it, Use it as a camera and Try a controller.
 

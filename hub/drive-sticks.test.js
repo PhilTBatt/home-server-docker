@@ -249,6 +249,33 @@ test("two sticks on the glass: a thumb on the left one is go wherever it lands, 
   assert.equal(sent.at(-1)?.body.go, false);
 });
 
+test("the sticks on the glass go while the Nunchuk's plugged in, so a stray thumb can't drive, and one that was down is let go", async () => {
+  const { pads, surface, sticks, go, touch, last } = openPage({ coarse: true });
+  sticks.start();
+  await go(50);
+  touch(0, "pointerdown", 50, 50);
+  touch(0, "pointermove", 50, 0);
+  await go(100);
+  assert.deepEqual([last().kind, last().go, sticks.plugged()], ["touch", true, false]);
+  const pad = padOf("MicroPython Home Hub Nunchuk (Vendor: 2e8a Product: 0005)", 4, 17);
+  pads.push(pad);
+  await go(100);
+  assert.deepEqual([last().go, sticks.plugged(), surface.inside.map((one) => one.style.display)], [false, true, ["none", "none"]]);
+  assert.equal(sticks.there().some((one) => one.kind === "touch"), false);
+  touch(0, "pointerdown", 50, 50);
+  touch(0, "pointermove", 50, 0);
+  await go(200);
+  assert.equal(last().go, false);
+  touch(0, "pointerup");
+  pads.pop();
+  await go(600);
+  assert.deepEqual([last().go, surface.inside.map((one) => one.style.display)], [false, ["", ""]]);
+  touch(0, "pointerdown", 50, 50);
+  await go(100);
+  assert.deepEqual([last().kind, last().go], ["touch", true], "and they're back once it's pulled out");
+  sticks.stop();
+});
+
 test("a phone's own tilt: a thumb on the left stick is go, how it's held then is level, and it's gone when there's no sensor", async () => {
   for (const [sensor, coarse] of [[undefined, true], [class {}, true], [class { static requestPermission = async () => "denied"; }, true]]) {
     const { sticks, go } = openPage({ coarse: Boolean(coarse), sensor });
