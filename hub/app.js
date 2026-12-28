@@ -3023,7 +3023,7 @@ const cardLoads = {
   "nfc-card": { every: Number.POSITIVE_INFINITY, load: () => nfcTags.show(true) },
   "mode": { every: 0, load: () => loadMode(), host: "mode-sheet" },
   "train-card": { every: trainEveryMs, load: () => loadTrain() },
-  "board-card": { every: slowEveryMs, load: () => loadBoardNames() },
+  "board-card": { every: slowEveryMs, load: async () => (await loadCard("mode"), loadBoardNames(modeSeen === "guest")) },
   "lpl-card": { every: slowEveryMs, load: () => loadLeavePlan() },
   "reminders-card": { every: 0, load: () => loadReminders() },
   "lists-section": { every: 0, load: () => loadLists() },
@@ -3382,7 +3382,7 @@ async function loadCommute() {
       return item;
     }),
   );
-  byId("commute-note").textContent = `${view.reliable} ${view.note}`;
+  byId("commute-note").textContent = `${page.journeys.length > 5 ? `The list is the last 5 of ${page.journeys.length} journeys. ` : ""}${view.reliable} ${view.note}`;
 }
 
 async function loadPlayTime() {

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chosenView, isPlacesReply, isPlanReply, londonDay, planAskOf, planView } from "./leave-plan-card.js";
+import { pageReplies } from "./page-replies.js";
+import { offline, openPage } from "./page-rig.js";
 
 /** @returns {import("./leave-plan-card.js").PlanReply} */
 function sample() {
@@ -75,4 +77,52 @@ test("the card is on the Home tab, hidden until the hub says it's on, with its c
   assert.ok([...ours.matchAll(/^\.([a-z0-9-]+)/gm)].every((match) => match[1].startsWith("lpl-")));
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /showLeavePlan\(features\.leavePlan === true\);/);
+});
+
+test("Buzz me sets the plan that's on the screen, not one asked for since that never came", async () => {
+  const page = await openPage({ features: { trains: true, leavePlan: true }, replies: { ...pageReplies(), "/api/leave-plan": { places: [{ name: "Work", stop: "Alpha", walk: 4 }, { name: "Gym", stop: "Beta", walk: 2 }], chosen: [] }, "/api/leave-plan/when": sample(), "POST /api/leave-plan/set": { plan: { ...sample(), nudge: { ...sample().nudge, set: true } } } } });
+  await page.open("travel/plan");
+  page.byId("lpl-place").value = "Work";
+  page.byId("lpl-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.text("lpl-set"), "Buzz me for the 07:33");
+  page.byId("lpl-place").value = "Gym";
+  page.replies["/api/leave-plan/when"] = offline;
+  page.byId("lpl-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.text("lpl-status"), page.text("lpl-head")], ["The hub didn't answer.", "Leave at 07:16 for Work by 09:00 today"]);
+  await page.click("lpl-set");
+  assert.deepEqual(page.asks.filter((one) => one.path === "/api/leave-plan/set").map((one) => one.body.place), ["Work"]);
+});
+
+test("a hub that never answers is given up on, so nothing says it's working for good", async () => {
+  const hung = (/** @type {unknown} */ _ask, /** @type {AbortSignal | undefined} */ signal) => new Promise((_, fail) => signal?.addEventListener("abort", () => fail(signal.reason)));
+  const page = await openPage({ features: { trains: true, leavePlan: true, trainExplorer: true, trainShare: true }, replies: { ...pageReplies(), "/api/leave-plan": { places: [{ name: "Work", stop: "Alpha", walk: 4 }], chosen: [] }, "/api/leave-plan/when": hung, "/api/train-explorer/run": hung, "/api/train-share/link": hung } });
+  await page.click("tsh-share");
+  await page.open("travel/plan");
+  page.byId("lpl-place").value = "Work";
+  page.byId("lpl-form").requestSubmit();
+  page.byId("txc-from").value = "Alpha";
+  page.byId("txc-at").value = "08:33";
+  page.byId("txc-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.text("lpl-status").slice(0, 14), page.text("txc-status"), page.text("tsh-status")], ["Working it out", "Asking...", "Finding your train..."]);
+  await page.pass(61_000, 5_000);
+  assert.deepEqual(["lpl-status", "txc-status", "tsh-status"].map((id) => page.text(id)), Array(3).fill("The hub didn't answer."));
+  assert.equal(page.byId("tsh-share").disabled, false);
+});
+
+test("a plan that comes after a newer one was asked for isn't shown as its answer", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const page = await openPage({ features: { trains: true, leavePlan: true }, replies: { ...pageReplies(), "/api/leave-plan": { places: [{ name: "Work", stop: "Alpha", walk: 4 }, { name: "Gym", stop: "Beta", walk: 2 }], chosen: [] }, "/api/leave-plan/when": () => new Promise((done) => waiting.push(done)) } });
+  await page.open("travel/plan");
+  for (const place of ["Work", "Gym"]) {
+    page.byId("lpl-place").value = place;
+    page.byId("lpl-form").requestSubmit();
+    await page.settle();
+  }
+  waiting[0](sample());
+  await page.settle();
+  assert.deepEqual([page.shown("lpl-found"), page.text("lpl-status").slice(0, 14)], [false, "Working it out"]);
 });

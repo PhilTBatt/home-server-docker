@@ -1,4 +1,5 @@
 // @ts-check
+import { askMostMs, within } from "./kept.js";
 
 export const shareLinkPattern = /^https:\/\/www\.realtimetrains\.co\.uk\/service\/gb-nr:[A-Z][A-Z0-9][0-9]{4}\/\d{4}-\d{2}-\d{2}(\/detailed)?$/;
 export const shareTitle = "My train";
@@ -183,7 +184,7 @@ async function start() {
   button.disabled = true;
   say("Finding your train...");
   try {
-    const response = await fetch("/api/train-share/link", { cache: "no-store" });
+    const response = await fetch("/api/train-share/link", { cache: "no-store", signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.status !== 200 || !isShareReply(reply)) {

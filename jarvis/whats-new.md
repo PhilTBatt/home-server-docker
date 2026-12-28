@@ -262,6 +262,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: A search on your phone's Media tab has a way back now: tap Back to the library, or press the phone's own back.
 - 2026-12-28: A scene you're half way through making on your phone is kept if you go back or your login runs out: open New scene again and it's all there.
 - 2026-12-28: Pages I make open big enough to read on your phone now, on the Claude view of my page. Swipe one sideways to see the rest of it.
+- 2026-12-28: Boards, on your phone's Travel page, opens on your first station's board now, instead of an empty page.
 
 ## Already told
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
-import { boardError, favouritesFrom, isStationBoard, movedUp, namesFrom, phoneBoard, starPressed, stationAsked, tabsNote } from "./board-card.js";
+import { boardError, codesFrom, favouritesFrom, isStationBoard, movedUp, namesFrom, phoneBoard, starPressed, stationAsked, tabsNote } from "./board-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
@@ -38,7 +38,8 @@ test("what's typed is a code or a plain name, checked as the hub checks it, and 
   assert.deepEqual(namesFrom({ names: [{ name: "Alpha", crs: "AAA" }, { name: "<b>", crs: "BBB" }, 5] }), ["Alpha"]);
   assert.deepEqual(namesFrom(null), []);
   assert.deepEqual(namesFrom({ names: ["Alpha", "Beta Town", "../x"] }), ["Alpha", "Beta Town"], "a refusal lists the names alone");
-  assert.equal(boardError({ error: "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES", names: ["Alpha", "Beta Town"] }, 400), "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES. Your names: Alpha, Beta Town.");
+  assert.equal(boardError({ error: "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES", names: ["Alpha", "Beta Town"] }, 400), "That isn't a three-letter station code or one of your own names for a station. Your names: Alpha, Beta Town.");
+  assert.equal(boardError({ error: "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES", names: [] }, 400), "That isn't a three-letter station code or one of your own names for a station");
   assert.equal(boardError({ error: "Couldn't get the departure board: the board replied 500" }, 502), "Couldn't get the departure board: the board replied 500");
   assert.equal(boardError(null, 502), "The hub answered 502.");
 });
@@ -87,7 +88,6 @@ test("on the phone: the star and the wall button sit under the board, a press sa
     "POST /api/stations/show": { shown: "GGG", name: "Gamma", trains: 4, seconds: 120 },
   } });
   await page.open("travel/boards");
-  assert.equal(page.shown("board-keep"), false, "no board, no star");
   page.byId("board-station").value = "ggg";
   page.byId("board-go").click();
   await page.settle();
@@ -111,5 +111,21 @@ test("on the phone: the star and the wall button sit under the board, a press sa
   assert.equal(items().length, 3);
   page.replies["PUT /api/stations/favourites"] = offline;
   await page.click(page.byId("board-tabs-list").querySelectorAll("button")[0]);
-  assert.equal(page.text("board-tabs-status"), "The hub didn't answer, so nothing was changed.");
+  assert.deepEqual([page.text("board-tabs-status"), items().length], ["The hub didn't answer. This is what it has now.", 2], "the answer can be lost after the hub's saved it, so it's asked what it has");
+  page.replies["/api/stations"] = offline;
+  await page.click(page.byId("board-tabs-list").querySelectorAll("button")[0]);
+  assert.equal(page.text("board-tabs-status"), "The hub didn't answer, so it may not have been changed.");
+});
+
+test("a station's code is only taken with one of his names and in a code's shape, and the one shown is the one ticked, whether he typed its name or its code", async () => {
+  assert.deepEqual([...codesFrom({ names: [{ name: "home", crs: "AAA" }, { name: "work", crs: "bb" }, { name: "a\u202eb", crs: "CCC" }] })], [["home", "AAA"]]);
+  const board = pageReplies()["/api/stations/board"];
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/stations/board": { ...board, station: "BBB", name: "Beta Town" } } });
+  await page.open("travel/boards");
+  page.byId("board-station").value = "bbb";
+  page.byId("board-go").click();
+  await page.settle();
+  assert.equal(page.text("board-names"), "work");
+  await page.click("board-names");
+  assert.deepEqual(page.byId("pick-options").children.map((/** @type {any} */ one) => one.getAttribute("aria-pressed")), ["false", "true"]);
 });

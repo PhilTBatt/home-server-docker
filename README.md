@@ -303,6 +303,8 @@ The routes (the hub's token or a login, never the wall's):
 
 The phone's card ("Any station's board", `hub/board-card.js`, styles in `hub/board-card.css`, classes `board-`) shows with `stationBoards` in `GET /system/features`: type a code or one of your names, or tap a name, and the board shows in orange on black, with each train's reason under it and the notices at the end. Reasons, notices and names are National Rail's text, shown only as text.
 
+Boards opens on a board: the first of your tabs on the wall, or your own train's first station when you've picked none. That's one ask of National Rail each time the app's opened and Boards is looked at, never on a timer. With no station to open on, or guests here, it says how to see one. On Boards and Plan the last thing you asked for is what shows, however late an earlier answer lands, Buzz me sets the plan on the screen, and an ask the hub hasn't answered in a minute says so instead of waiting for good.
+
 Logs hold an outcome word (`ok`, `failed`, `busy`), milliseconds, how many trains and notices, how many boards are kept and asked this hour, and for a show who asked and whether the page opened: never a code, a name, an address or the key.
 
 ### Trams on the journey

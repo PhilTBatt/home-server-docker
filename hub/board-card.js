@@ -1,4 +1,5 @@
 // @ts-check
+import { askMostMs, within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
 
@@ -69,6 +70,16 @@ export function namesFrom(reply) {
     .map((one) => (isObject(one) ? one.name : one))
     .flatMap((name) => (typeof name === "string" && name.length <= 40 && namePattern.test(name) ? [name] : []))
     .slice(0, 30);
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {Map<string, string>}
+ */
+export function codesFrom(reply) {
+  const names = namesFrom(reply);
+  const all = isObject(reply) && Array.isArray(reply.names) ? reply.names : [];
+  return new Map(all.flatMap((one) => (isObject(one) && typeof one.name === "string" && names.includes(one.name) && typeof one.crs === "string" && /^[A-Z]{3}$/.test(one.crs) ? [[one.name, one.crs]] : [])));
 }
 
 /**
@@ -152,20 +163,25 @@ export function phoneBoard(reply) {
 export function boardError(reply, status) {
   if (isObject(reply) && typeof reply.error === "string" && reply.error.length <= 300) {
     const names = namesFrom(reply);
-    return names.length === 0 ? reply.error : `${reply.error}. Your names: ${names.join(", ")}.`;
+    const error = reply.error.replace("one of the names in STATION_BOARD_NAMES", "one of your own names for a station");
+    return names.length === 0 ? error : `${error}. Your names: ${names.join(", ")}.`;
   }
   return `The hub answered ${status}.`;
 }
 
 export const linesFirst = 5;
 let wired = false;
-let busy = false;
+let turn = 0;
+let opened = false;
+let byItself = false;
 /** @type {string | null} */
 let unread = null;
 /** @type {(read: boolean) => void} */
 let told = () => {};
 /** @type {string[]} */
 let names = [];
+/** @type {Map<string, string>} */
+let codes = new Map();
 /** @type {PhoneBoard | null} */
 let board = null;
 /** @type {string | null} */
@@ -273,14 +289,16 @@ async function keep(stations, where) {
   drawKept();
   part(where).textContent = "Saving...";
   try {
-    const response = await fetch("/api/stations/favourites", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stations }) });
+    const response = await fetch("/api/stations/favourites", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stations }), signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     const next = response.status === 200 ? favouritesFrom(reply) : null;
     if (next !== null) favourites = next;
     part(where).textContent = next === null ? boardError(reply, response.status) : "";
   } catch {
-    part(where).textContent = "The hub didn't answer, so nothing was changed.";
+    const now = await fetch("/api/stations", { cache: "no-store", signal: within(askMostMs) }).then(async (response) => (response.ok ? favouritesFrom(await response.json().catch(() => null)) : null)).catch(() => null);
+    if (now !== null) favourites = now;
+    part(where).textContent = now === null ? "The hub didn't answer, so it may not have been changed." : "The hub didn't answer. This is what it has now.";
   } finally {
     keeping = false;
     drawKept();
@@ -292,7 +310,7 @@ async function putOnWall() {
   if (station === null) return;
   part("board-keep-status").textContent = "Asking the wall...";
   try {
-    const response = await fetch("/api/stations/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ station, by: "words" }) });
+    const response = await fetch("/api/stations/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ station, by: "words" }), signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     part("board-keep-status").textContent = response.status === 200 ? "It's on the wall." : boardError(reply, response.status);
@@ -301,25 +319,37 @@ async function putOnWall() {
   }
 }
 
+/**
+ * @returns {string | null}
+ */
+function nameShown() {
+  const wanted = asked?.toLowerCase();
+  return names.find((name) => name.toLowerCase() === wanted) ?? names.find((name) => codes.has(name) && codes.get(name)?.toLowerCase() === wanted) ?? null;
+}
+
 function drawNames() {
   const pick = part("board-names");
   pick.hidden = names.length === 0;
-  pick.textContent = asked === null ? "Your stations" : (names.find((name) => name.toLowerCase() === asked?.toLowerCase()) ?? "Another station");
+  pick.textContent = asked === null ? "Your stations" : (nameShown() ?? "Another station");
 }
 
 /**
  * @param {string} station
+ * @param {boolean} [itself]
  * @returns {Promise<boolean>}
  */
-async function loadBoard(station) {
-  if (busy) return true;
-  busy = true;
+async function loadBoard(station, itself = false) {
+  turn += 1;
+  const mine = turn;
+  opened = true;
+  byItself = itself;
   unread = null;
   say("Asking National Rail...");
   try {
-    const response = await fetch(`/api/stations/board?station=${encodeURIComponent(station)}`, { cache: "no-store" });
+    const response = await fetch(`/api/stations/board?station=${encodeURIComponent(station)}`, { cache: "no-store", signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
+    if (mine !== turn) return true;
     if (response.status !== 200 || !isStationBoard(reply)) {
       say(boardError(reply, response.status));
       if (response.status !== 200 && response.status < 500) return true;
@@ -337,20 +367,30 @@ async function loadBoard(station) {
     drawKept();
     return true;
   } catch {
+    if (mine !== turn) return true;
     say("The hub didn't answer.");
     unread = station;
     return false;
-  } finally {
-    busy = false;
   }
 }
 
+function putAway() {
+  turn += 1;
+  opened = byItself = false;
+  board = asked = shownCrs = unread = null;
+  part("board-shown").hidden = true;
+  drawNames();
+  drawKept();
+}
+
 /**
+ * @param {boolean} [guests]
  * @returns {Promise<boolean>}
  */
-export async function loadBoardNames() {
+export async function loadBoardNames(guests = false) {
+  if (guests && byItself) putAway();
   try {
-    const response = await fetch("/api/stations", { cache: "no-store" });
+    const response = await fetch("/api/stations", { cache: "no-store", signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.status === 404) return true;
@@ -359,12 +399,17 @@ export async function loadBoardNames() {
       return false;
     }
     names = namesFrom(reply);
+    codes = codesFrom(reply);
     favourites = favouritesFrom(reply);
     wallOn = isObject(reply) && reply.wall === true;
     clearLoad(part("board-status"));
     drawNames();
     drawKept();
-    return unread === null ? true : loadBoard(unread);
+    if (unread !== null) return loadBoard(unread, byItself);
+    const first = guests ? undefined : favourites?.list[0]?.crs;
+    if (!opened && first !== undefined) return loadBoard(first, true);
+    if (!opened) sayLoad(part("board-status"), names.length === 0 ? "Press the magnifying glass and type a station to see its trains." : "Pick one of your stations, or press the magnifying glass for any other.");
+    return true;
   } catch {
     sayLoad(part("board-status"), "Couldn't reach the API.");
     return false;
@@ -394,7 +439,7 @@ export function showBoardCard(on, sheets, tell) {
   part("board-names").addEventListener("click", () => sheets.pick(part("board-names"), {
     title: "Your stations",
     options: names.map((name) => ({ id: name, name })),
-    chosen: names.find((name) => name.toLowerCase() === asked?.toLowerCase()) ?? null,
+    chosen: nameShown(),
     picked: (name) => void pickBoard(name),
   }));
   part("board-star").addEventListener("click", () => {

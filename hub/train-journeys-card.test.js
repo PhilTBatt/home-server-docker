@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chainLines, changeLine, columnOf, disruptionLine, diagramBody, diagramShowPath, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
+import { pageReplies } from "./page-replies.js";
+import { offline, openPage } from "./page-rig.js";
 
 /**
  * @param {string} code
@@ -156,4 +158,43 @@ test("On the diagram is hidden unless the hub offers the train diagram, and send
   assert.deepEqual(diagramBody(ask), { view: "diagram", by: "words", journeys: { from: "XAC", to: "Golf Lane", day: "tomorrow", arrive: "09:00", change: "6" } });
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.ok(app.includes("showJourneysDiagram(features.trainJourneys === true && features.trainDiagram === true);"));
+});
+
+test("the journeys on the screen are the last ones asked for, under the day they're for, and a search that's lost changes neither", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const page = await openPage({ features: { trainExplorer: true, trainJourneys: true }, replies: { ...pageReplies(), "/api/train-explorer/journeys": () => new Promise((done) => waiting.push(done)), "/api/train-explorer/journeys/soon": offline } });
+  await page.open("travel");
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-time").value = "08:00";
+  const find = async (/** @type {boolean} */ tomorrow) => {
+    page.byId("jny-tomorrow").checked = tomorrow;
+    page.byId("jny-form").requestSubmit();
+    await page.settle();
+  };
+  await find(false);
+  await find(true);
+  waiting[0](sample());
+  await page.settle();
+  assert.equal(page.shown("jny-found"), false, "today's answer landing late isn't tomorrow's");
+  waiting[1](sample());
+  await page.settle();
+  assert.match(page.text("jny-head"), /leaving after 08:00 tomorrow/);
+  page.replies["/api/train-explorer/journeys"] = offline;
+  await find(false);
+  assert.deepEqual([page.text("jny-status"), page.shown("jny-found")], ["The hub didn't answer.", true]);
+  assert.equal(page.shown("jny-tap"), true);
+  await page.click(page.byId("jny-options").querySelector("button"));
+  assert.match(page.asks.at(-1)?.path ?? "", /soon\?.*day=tomorrow/, "what's on the screen is still tomorrow's");
+});
+
+test("with no journeys found there's no stop to tap, so it doesn't say to", async () => {
+  const page = await openPage({ features: { trainExplorer: true, trainJourneys: true }, replies: { ...pageReplies(), "/api/train-explorer/journeys": { ...sample(), options: [] } } });
+  await page.open("travel");
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.text("jny-empty"), page.shown("jny-tap")], ["No journeys found in the three hours searched.", false]);
 });

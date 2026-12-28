@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { askOf, errorText, isRunReply, lateText, runView } from "./train-explorer-card.js";
+import { pageReplies } from "./page-replies.js";
+import { openPage } from "./page-rig.js";
 
 /**
  * @param {string} name
@@ -69,4 +71,31 @@ test("the card is on the Home tab, hidden until the hub says the train explorer 
   assert.match(app, /showTrainExplorer\(features\.trainExplorer === true\);/);
   const card = readFileSync(new URL("./train-explorer-card.js", import.meta.url), "utf8");
   assert.ok(!card.includes("innerHTML"), "words go in as text only");
+});
+
+test("the train on the screen is the last one asked for, and On the wall says it's asking", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  /** @type {((reply: unknown) => void)[]} */
+  const wall = [];
+  const page = await openPage({ features: { trainExplorer: true }, replies: { ...pageReplies(), "/api/train-explorer/run": () => new Promise((done) => waiting.push(done)), "POST /api/train-explorer/show": () => new Promise((done) => wall.push(done)) } });
+  await page.open("travel");
+  page.byId("txc-from").value = "Alpha";
+  const show = async (/** @type {string} */ at) => {
+    page.byId("txc-at").value = at;
+    page.byId("txc-form").requestSubmit();
+    await page.settle();
+  };
+  await show("08:33");
+  await show("09:03");
+  waiting[1]({ ...sample(), train: { ...sample().train, departs: "09:03" } });
+  await page.settle();
+  waiting[0](sample());
+  await page.settle();
+  assert.deepEqual([page.text("txc-title"), page.text("txc-status")], ["The 09:03 from Alpha Central", ""]);
+  await page.click("txc-wall");
+  assert.equal(page.text("txc-status"), "Asking the wall...");
+  wall[0]({ shown: true });
+  await page.settle();
+  assert.equal(page.text("txc-status"), "It's on the wall.");
 });

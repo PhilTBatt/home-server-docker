@@ -1,4 +1,5 @@
 // @ts-check
+import { askMostMs, within } from "./kept.js";
 
 export const stationPattern = /^[A-Za-z0-9][A-Za-z0-9 '&.,()-]{1,59}$/;
 export const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -215,14 +216,19 @@ function asked() {
   return ask;
 }
 
+let turn = 0;
+
 async function look() {
   const ask = asked();
   if (ask === null) return;
+  turn += 1;
+  const mine = turn;
   say("Asking...");
   try {
-    const response = await fetch(`/api/train-explorer/run?${new URLSearchParams(ask).toString()}`, { cache: "no-store" });
+    const response = await fetch(`/api/train-explorer/run?${new URLSearchParams(ask).toString()}`, { cache: "no-store", signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
+    if (mine !== turn) return;
     if (response.status !== 200 || !isRunReply(reply)) {
       part("txc-run").hidden = true;
       say(errorText(reply, response.status));
@@ -231,15 +237,16 @@ async function look() {
     say("");
     draw(reply);
   } catch {
-    say("The hub didn't answer.");
+    if (mine === turn) say("The hub didn't answer.");
   }
 }
 
 async function wall() {
   const ask = asked();
   if (ask === null) return;
+  say("Asking the wall...");
   try {
-    const response = await fetch("/api/train-explorer/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ask, by: "words" }) });
+    const response = await fetch("/api/train-explorer/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ask, by: "words" }), signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     say(response.status === 200 ? "It's on the wall." : errorText(reply, response.status));

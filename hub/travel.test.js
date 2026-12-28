@@ -108,7 +108,7 @@ test("Now shows the next train with its change, and the ones after it as rows; a
 test("the stations dropdown lists exactly the hub's saved names, picking one asks for its board, and the button says which is showing", async () => {
   const page = await openPage({ features: { stationBoards: true }, replies: pageReplies() });
   await page.open("travel");
-  assert.equal(page.text("board-names"), "Your stations");
+  assert.equal(page.text("board-names"), "home");
   await page.click("board-names");
   const options = () => page.byId("pick-options").children;
   assert.deepEqual(options().map((/** @type {any} */ one) => one.textContent), ["home", "work"]);
@@ -126,6 +126,49 @@ test("the stations dropdown lists exactly the hub's saved names, picking one ask
   assert.equal(none.shown("board-search"), true);
 });
 
+test("Boards opens on the first station's board, once, and with none to open on, or guests here, it says how to see one", async () => {
+  const boards = (/** @type {Page} */ page) => page.asks.map((one) => one.path).filter((path) => path.startsWith("/api/stations/board"));
+  const page = await openPage({ features: { stationBoards: true, modes: true }, replies: pageReplies() });
+  await page.open("travel");
+  assert.deepEqual([boards(page), page.shown("board-shown"), page.text("board-names"), page.text("board-status")], [["/api/stations/board?station=AAA"], true, "home", ""]);
+  await page.pass(30 * 60_000, 60_000);
+  await page.click("tab-button-home");
+  await page.open("travel");
+  assert.equal(boards(page).length, 1, "left open, or come back to, it never asks again by itself");
+  page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: "guest" };
+  await page.pass(11_000, 1_000);
+  assert.deepEqual([boards(page).length, page.shown("board-shown"), page.text("board-names"), page.text("board-status")], [1, false, "Your stations", "Pick one of your stations, or press the magnifying glass for any other."], "one that opened by itself goes as guests come");
+  page.replies["/api/mode"] = pageReplies()["/api/mode"];
+  await page.pass(11_000, 1_000);
+  assert.deepEqual([boards(page).length, page.shown("board-shown")], [2, true], "and is back once they've gone");
+  const none = { names: [], favourites: { chosen: false, most: 4, list: [] } };
+  const empty = await openPage({ features: { stationBoards: true }, replies: { ...pageReplies(), "/api/stations": none } });
+  await empty.open("travel");
+  assert.deepEqual([boards(empty), empty.shown("board-shown"), empty.shown("board-keep"), empty.text("board-status")], [[], false, false, "Press the magnifying glass and type a station to see its trains."]);
+  const guests = await openPage({ features: { stationBoards: true, modes: true }, replies: { ...pageReplies(), "/api/mode": { ...pageReplies()["/api/mode"], mode: "guest" } } });
+  await guests.open("travel");
+  assert.deepEqual([boards(guests), guests.text("board-names"), guests.text("board-status")], [[], "Your stations", "Pick one of your stations, or press the magnifying glass for any other."]);
+  const down = await openPage({ features: { stationBoards: true }, replies: { ...pageReplies(), "/api/stations/board": () => replied(502, { error: "National Rail didn't answer" }) } });
+  await down.open("travel");
+  assert.equal(down.text("board-status"), "National Rail didn't answer");
+});
+
+test("the last station asked for is the one that shows, however late an earlier one's board lands", async () => {
+  const board = /** @type {any} */ (pageReplies()["/api/stations/board"]);
+  /** @type {Map<string, (reply: unknown) => void>} */
+  const waiting = new Map();
+  const page = await openPage({ features: { stationBoards: true }, replies: { ...pageReplies(), "/api/stations/board": (/** @type {{ path: string }} */ ask) => new Promise((done) => waiting.set(ask.path.split("=")[1], done)) } });
+  await page.open("travel");
+  await page.click("board-names");
+  await page.click(page.byId("pick-options").children[1]);
+  assert.deepEqual([...waiting.keys()], ["AAA", "work"], "a tap while the first is still on its way isn't lost");
+  waiting.get("work")?.({ ...board, station: "BBB", name: "Beta Town" });
+  await page.settle();
+  waiting.get("AAA")?.({ ...board, station: "AAA", name: "Alpha" });
+  await page.settle();
+  assert.deepEqual([page.text("board-title"), page.text("board-names"), page.text("board-status")], ["Beta Town", "work", ""]);
+});
+
 test("any other station is typed in a sheet, which stays open with the reason when what's typed can't be a station", async () => {
   const page = await openPage({ features: { stationBoards: true }, replies: pageReplies() });
   await page.open("travel");
@@ -134,7 +177,7 @@ test("any other station is typed in a sheet, which stays open with the reason wh
   await page.settle();
   assert.equal(page.byId("board-sheet").open, true);
   assert.match(page.text("board-form-status"), /three-letter code/);
-  assert.equal(page.asked("/api/stations/board"), 0);
+  assert.equal(page.asked("/api/stations/board"), 1, "only the board it opened with");
   page.byId("board-station").value = "ggg";
   page.byId("board-form").requestSubmit();
   await page.settle();
@@ -242,4 +285,99 @@ test("the places for leaving early are asked for when Plan opens, not as the app
   await page.open("travel/plan");
   assert.equal(page.asked("/api/leave-plan"), 1);
   assert.deepEqual(page.byId("lpl-place").children.map((/** @type {any} */ one) => one.value), ["the office"]);
+});
+
+test("Stats says when its list is only the last five of the month's journeys, and not when it's all of them", async () => {
+  const good = pageReplies();
+  const [one] = good["/api/commute"].journeys;
+  const many = (/** @type {number} */ count) => ({ ...good, "/api/commute": { ...good["/api/commute"], journeys: Array.from({ length: count }, () => one) } });
+  for (const [count, said] of /** @type {const} */ ([[7, true], [5, false]])) {
+    const page = await openPage({ features: { trains: true, commute: true }, replies: many(count), hash: "#travel/stats" });
+    await page.settle();
+    assert.deepEqual([page.byId("commute-list").children.length, page.text("commute-note").startsWith(`The list is the last 5 of ${count} journeys. Most reliable`)], [5, said], String(count));
+  }
+});
+
+test("a board, a favourite, a train or a journey for the wall that the hub never answers comes to an end and says so", async () => {
+  const hung = (/** @type {unknown} */ _ask, /** @type {AbortSignal | undefined} */ signal) => new Promise((_, fail) => signal?.addEventListener("abort", () => fail(signal.reason)));
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/stations/board": hung, "/api/train-explorer/journeys": hung, "POST /api/train-explorer/journeys/show": hung, "POST /api/train-explorer/show": hung, "POST /api/train-lines/show": hung, "POST /api/stations/show": hung } });
+  await page.open("travel/boards");
+  await page.pass(61_000, 5_000);
+  assert.equal(page.text("board-status"), "The hub didn't answer.");
+  page.replies["/api/stations/board"] = pageReplies()["/api/stations/board"];
+  page.byId("board-station").value = "ggg";
+  page.byId("board-go").click();
+  await page.settle();
+  page.replies["PUT /api/stations/favourites"] = hung;
+  page.replies["/api/stations"] = hung;
+  await page.click("board-star");
+  assert.deepEqual([page.text("board-keep-status"), page.byId("board-star").disabled], ["Saving...", true]);
+  await page.pass(122_000, 5_000);
+  assert.deepEqual([page.text("board-keep-status"), page.byId("board-star").disabled], ["The hub didn't answer, so it may not have been changed.", false]);
+  await page.click("board-wall");
+  assert.equal(page.text("board-keep-status"), "Asking the wall...");
+  await page.pass(61_000, 5_000);
+  assert.equal(page.text("board-keep-status"), "The hub didn't answer.");
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-time").value = "08:00";
+  page.byId("jny-form").requestSubmit();
+  await page.pass(61_000, 5_000);
+  assert.equal(page.text("jny-status"), "The hub didn't answer.");
+  for (const button of ["jny-wall", "jny-diagram"]) {
+    await page.click(button);
+    assert.equal(page.text("jny-status"), "Asking the wall...", button);
+    await page.pass(61_000, 5_000);
+    assert.equal(page.text("jny-status"), "The hub didn't answer.", button);
+  }
+  page.byId("txc-from").value = "Alpha";
+  page.byId("txc-at").value = "08:33";
+  await page.click("txc-wall");
+  await page.pass(61_000, 5_000);
+  assert.equal(page.text("txc-status"), "The hub didn't answer.");
+});
+
+test("your stations that never come are given up on, so they can be asked for again", async () => {
+  const hung = (/** @type {unknown} */ _ask, /** @type {AbortSignal | undefined} */ signal) => new Promise((_, fail) => signal?.addEventListener("abort", () => fail(signal.reason)));
+  const page = await openPage({ features: { stationBoards: true }, replies: { ...pageReplies(), "/api/stations": hung } });
+  await page.open("travel");
+  await page.pass(61_000, 5_000);
+  assert.equal(page.text("board-status"), "Couldn't reach the API.");
+});
+
+test("an older ask that's lost says nothing over the newer one's answer: a board, a plan, a train and a journey", async () => {
+  const plan = /** @type {any} */ ({ places: [{ name: "Work", stop: "Alpha", walk: 4 }], chosen: [] });
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const wait = () => new Promise((done) => waiting.push(done));
+  const page = await openPage({ features: { ...featuresOf("all") }, replies: { ...pageReplies(), "/api/leave-plan": plan, "/api/leave-plan/when": wait, "/api/train-explorer/run": wait, "/api/train-explorer/journeys": wait } });
+  await page.open("travel/plan");
+  page.byId("lpl-place").value = "Work";
+  page.byId("txc-from").value = "Alpha";
+  page.byId("txc-at").value = "08:33";
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-time").value = "08:00";
+  for (const [form, line] of [["lpl-form", "lpl-status"], ["txc-form", "txc-status"], ["jny-form", "jny-status"]]) {
+    waiting.length = 0;
+    page.byId(form).requestSubmit();
+    await page.settle();
+    page.byId(form).requestSubmit();
+    await page.settle();
+    const working = page.text(line);
+    waiting[0](offline);
+    await page.settle();
+    assert.equal(page.text(line), working, `${form}: the newer one's still being worked out`);
+  }
+  await page.open("travel/boards");
+  page.replies["/api/stations/board"] = wait;
+  waiting.length = 0;
+  for (const name of [0, 1]) {
+    await page.click("board-names");
+    await page.click(page.byId("pick-options").children[name]);
+  }
+  const asking = page.text("board-status");
+  waiting[0](offline);
+  await page.settle();
+  assert.equal(page.text("board-status"), asking);
 });

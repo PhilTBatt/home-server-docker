@@ -151,7 +151,7 @@ for (const [how, fails] of /** @type {[string, () => unknown][]} */ ([["the hub 
           page.forget();
           button(page, card)?.click();
           await page.settle();
-          assert.deepEqual(asked(page), routes[card], card);
+          assert.deepEqual(asked(page), card === "board-card" ? [...routes[card], "/api/stations/board"] : routes[card], card);
           assert.equal(button(page, card), null, `${card} is read, so the button goes`);
           assert.equal(page.byId(card).classList.contains("unread"), false, card);
           for (const path of routes[card]) failing.add(path);

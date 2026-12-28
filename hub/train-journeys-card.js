@@ -1,4 +1,5 @@
 // @ts-check
+import { askMostMs, within } from "./kept.js";
 import { clockPattern, errorText, isRunReply, stationPattern } from "./train-explorer-card.js";
 
 export const mostChain = 6;
@@ -321,7 +322,7 @@ const state = { day: "today", need: 5, chain: [] };
  * @returns {Promise<{ status: number, reply: unknown }>}
  */
 async function read(path) {
-  const response = await fetch(path, { cache: "no-store" });
+  const response = await fetch(path, { cache: "no-store", signal: within(askMostMs) });
   /** @type {unknown} */
   const reply = await response.json().catch(() => null);
   return { status: response.status, reply };
@@ -412,6 +413,7 @@ function drawJourneys(reply) {
   const view = journeysView(reply, state.day);
   part("jny-head").textContent = view.head;
   part("jny-empty").textContent = view.empty;
+  part("jny-tap").hidden = view.columns.length === 0;
   part("jny-searched").textContent = view.searched;
   part("jny-disruption").textContent = view.disruption;
   part("jny-disruption").classList.toggle("jny-warn", view.warn);
@@ -455,32 +457,38 @@ function asked() {
   return ask;
 }
 
+let turn = 0;
+
 async function find() {
   const ask = asked();
   if (ask === null) return;
-  state.day = ask.day === "tomorrow" ? "tomorrow" : "today";
+  turn += 1;
+  const mine = turn;
   say("Searching... (this can take a few of the hub's Realtime Trains reads)");
   try {
     const { status, reply } = await read(`/api/train-explorer/journeys?${new URLSearchParams(ask).toString()}`);
+    if (mine !== turn) return;
     if (status !== 200 || !isJourneysReply(reply)) {
       part("jny-found").hidden = true;
       say(errorText(reply, status));
       return;
     }
+    state.day = ask.day === "tomorrow" ? "tomorrow" : "today";
     state.need = reply.changeMinutes;
     if (input("jny-change").value.trim() === "") input("jny-change").placeholder = String(reply.changeMinutes);
     say("");
     drawJourneys(reply);
   } catch {
-    say("The hub didn't answer.");
+    if (mine === turn) say("The hub didn't answer.");
   }
 }
 
 async function wall() {
   const ask = asked();
   if (ask === null) return;
+  say("Asking the wall...");
   try {
-    const response = await fetch("/api/train-explorer/journeys/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ask, by: "words" }) });
+    const response = await fetch("/api/train-explorer/journeys/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ask, by: "words" }), signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     say(response.status === 200 ? "They're on the wall." : errorText(reply, response.status));
@@ -502,8 +510,9 @@ export function diagramBody(ask) {
 async function diagram() {
   const ask = asked();
   if (ask === null) return;
+  say("Asking the wall...");
   try {
-    const response = await fetch(diagramShowPath, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(diagramBody(ask)) });
+    const response = await fetch(diagramShowPath, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(diagramBody(ask)), signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     say(response.status === 200 ? "They're on the train diagram." : errorText(reply, response.status));

@@ -1,4 +1,5 @@
 // @ts-check
+import { askMostMs, within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { errorText } from "./train-explorer-card.js";
 
@@ -145,7 +146,7 @@ function say(text) {
  * @returns {Promise<{ status: number, reply: unknown }>}
  */
 async function call(path, init) {
-  const response = await fetch(path, { cache: "no-store", ...init });
+  const response = await fetch(path, { cache: "no-store", signal: within(askMostMs), ...init });
   /** @type {unknown} */
   const reply = await response.json().catch(() => null);
   return { status: response.status, reply };
@@ -217,6 +218,8 @@ function drawPlan(reply) {
   part("lpl-found").hidden = false;
 }
 
+let turn = 0;
+
 async function plan() {
   const select = /** @type {HTMLSelectElement} */ (part("lpl-place"));
   const ask = planAskOf({ place: select.value, arrive: /** @type {HTMLInputElement} */ (part("lpl-time")).value, tomorrow: /** @type {HTMLInputElement} */ (part("lpl-tomorrow")).checked });
@@ -224,19 +227,22 @@ async function plan() {
     say(ask);
     return;
   }
-  state.ask = ask;
+  turn += 1;
+  const mine = turn;
   say("Working it out... (this can take a few of the hub's Realtime Trains reads)");
   try {
     const { status, reply } = await call(`/api/leave-plan/when?${new URLSearchParams(ask).toString()}`);
+    if (mine !== turn) return;
     if (status !== 200 || !isPlanReply(reply)) {
       part("lpl-found").hidden = true;
       say(errorText(reply, status));
       return;
     }
     say("");
+    state.ask = ask;
     drawPlan(reply);
   } catch {
-    say("The hub didn't answer.");
+    if (mine === turn) say("The hub didn't answer.");
   }
 }
 

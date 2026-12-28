@@ -4,6 +4,7 @@ import { copyTiming, keptCache, workerPath } from "./offline-worker.js";
 export const keptRoutes = Object.freeze(["/api/trains", "/api/forecast/here", "/api/bins"]);
 export const keptMostChars = 200_000;
 export const openWaitMs = 5_000;
+export const askMostMs = 60_000;
 export const cardWaitMs = 5_000;
 export const keptTitle = "The phone's copy for no signal";
 export const keptHolds = "The last train times, weather and bin days this phone read, shown with their time when it can't reach the hub";
