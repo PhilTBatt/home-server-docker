@@ -33,7 +33,7 @@ function status(id: string, group: string, query: string, extra: Partial<SearchS
 }
 
 function listing(id: string, total: number): MatchedListing {
-  return { id, title: `Seller title ${id}`, price: total, postage: 0, total, condition: "Used", buying: ["FIXED_PRICE"], url: `https://www.ebay.co.uk/itm/${id}`, listedAt: null, endsAt: null, firstSeen: null, bids: null, sellerType: "private", sellerPercent: 99, sellerFeedback: 10, topRated: null, country: "GB", city: "Sometown", postcode: "ZZ9***", summary: "summary words", variations: false, option: null, detailsMatch: null, place: 1, underGuide: null, great: false, perUnit: null, cautions: [] };
+  return { id, title: `Seller title ${id}`, price: total, postage: 0, postageMissing: null, spare: false, total, condition: "Used", buying: ["FIXED_PRICE"], url: `https://www.ebay.co.uk/itm/${id}`, listedAt: null, endsAt: null, firstSeen: null, bids: null, sellerType: "private", sellerPercent: 99, sellerFeedback: 10, topRated: null, country: "GB", city: "Sometown", postcode: "ZZ9***", summary: "summary words", variations: false, option: null, detailsMatch: null, place: 1, underGuide: null, great: false, perUnit: null, cautions: [] };
 }
 
 function watcher(asked: string[]): DealWatcher {

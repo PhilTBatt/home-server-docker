@@ -1702,7 +1702,7 @@ test("matches says where each listing stands, how it compares with the guide pri
   );
   assert.deepEqual(
     { place: second.place, underGuide: second.underGuide, perUnit: second.perUnit, great: second.great, cautions: second.cautions, variations: second.variations, detailsMatch: second.detailsMatch },
-    { place: 2, underGuide: null, perUnit: null, great: false, cautions: ["the seller has under 10 ratings", "the listing has more than one option, so this may be its lowest price", "postage isn't shown, so it may be collection only"], variations: true, detailsMatch: true },
+    { place: 2, underGuide: null, perUnit: null, great: false, cautions: ["the seller has under 10 ratings", "the listing has more than one option, so this may be its lowest price", "postage isn't shown, which usually means collection only"], variations: true, detailsMatch: true },
   );
 });
 
@@ -2579,6 +2579,20 @@ test("an electronics search says which of its alert settings do nothing, and why
   const explained = await watcher.explain("110000000001", "servos", at(1));
   assert.ok(explained.status === "ok");
   assert.equal(explained.value.searches[0].alert, "Electronics searches never send an alert: what they find waits on the Deals page.");
+});
+
+test("electronics matches come whole and newest first, a cheap spare part last with a warning, while PC parts stay cheapest first", async () => {
+  const robots = { ...servos, id: "robots", query: "roomba", guidePrice: 25 };
+  const { world, watcher } = richSetup([robots, optiplex]);
+  const found = [listing(1, { title: "Roomba side brush", price: 200, postage: 0, listedAt: at(0).toISOString() }), listing(2, { title: "Roomba 620", price: 2000, postage: 0, listedAt: at(-500).toISOString() }), listing(3, { title: "Roomba 650 with dock", price: 2400, postage: null, listedAt: at(-60).toISOString() })];
+  world.found.set("robots", found);
+  world.found.set("optiplex", found);
+  await watcher.run(at(0));
+  const [electronics, pcs] = watcher.matches(at(1));
+  assert.deepEqual(electronics.listings.map((one) => [one.title, one.spare, one.place]), [["Roomba 650 with dock", false, 3], ["Roomba 620", false, 2], ["Roomba side brush", true, 1]]);
+  assert.deepEqual(watcher.matches(at(1), 1)[0].listings.map((one) => one.title), ["Roomba 650 with dock"], "a short list keeps the whole ones, not the cheapest");
+  assert.deepEqual(electronics.listings.map((one) => [one.postageMissing, one.cautions.filter((text) => /postage|spare part/.test(text))]), [["collection", ["postage isn't shown, which usually means collection only"]], [null, []], [null, ["it looks like a spare part or an accessory, going by \"brush\" in its title"]]]);
+  assert.deepEqual(pcs.listings.map((one) => [one.title, one.spare]), [["Roomba side brush", false], ["Roomba 620", false], ["Roomba 650 with dock", false]]);
 });
 
 test("why a search is worth it goes with everything it's shown in", async () => {

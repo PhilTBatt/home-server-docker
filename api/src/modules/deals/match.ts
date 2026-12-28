@@ -507,6 +507,18 @@ export function offEbaySign(text: string): OffEbaySign | null {
   return refused === undefined ? null : { sign: refused.sign, refused: true };
 }
 
+export type PostageMissing = "collection" | "calculated";
+
+const postageWords: Record<PostageMissing, string> = {
+  collection: "postage isn't shown, which usually means collection only",
+  calculated: "postage isn't shown because it depends on where you live, so eBay works it out at the checkout",
+};
+
+export function postageMissing(listing: Listing): PostageMissing | null {
+  if (listing.postage !== null) return null;
+  return listing.postageType === "calculated" ? "calculated" : "collection";
+}
+
 export function cautions(search: Search, listing: Listing, description: string | null = null): string[] {
   const found: string[] = [];
   const signs = [listing.title, listing.summary ?? "", description ?? ""].map(offEbaySign).filter((sign) => sign !== null);
@@ -521,7 +533,7 @@ export function cautions(search: Search, listing: Listing, description: string |
   if (listing.sellerFeedback !== null && listing.sellerFeedback < 10) found.push("the seller has under 10 ratings");
   if (search.guidePrice !== null && !isAuctionOnly(listing) && totalPrice(listing) * 2 < search.guidePrice) found.push("it's under half your guide price");
   if (listing.variations) found.push(typeof listing.option === "string" ? `the listing has more than one option, and this is the price of ${listing.option}` : "the listing has more than one option, so this may be its lowest price");
-  if (listing.postage === null && search.source === "ebay") found.push("postage isn't shown, so it may be collection only");
+  if (listing.postage === null && search.source === "ebay") found.push(postageWords[postageMissing(listing) ?? "collection"]);
   if (search.source !== "ebay") found.push("it's a deal someone posted, so check the price, postage and stock at the shop");
   return found;
 }

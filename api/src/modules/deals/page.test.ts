@@ -11,7 +11,7 @@ function status(id: string, name: string, extra: Partial<SearchStatus> = {}): Se
 }
 
 function listing(id: string, total: number, extra: Partial<MatchedListing> = {}): MatchedListing {
-  return { id, title: `Seller title ${id}`, price: total, postage: 0, total, condition: "Used", buying: ["FIXED_PRICE"], url: `https://www.ebay.co.uk/itm/${id}`, listedAt: null, endsAt: null, firstSeen: null, bids: null, sellerType: "private", sellerPercent: 99, sellerFeedback: 10, topRated: null, country: "GB", city: "Sometown", postcode: "ZZ9***", summary: "summary words", variations: false, option: null, detailsMatch: null, place: 1, underGuide: Math.floor(((10000 - total) * 100) / 10000), great: total <= 8000, perUnit: null, cautions: [], ...extra };
+  return { id, title: `Seller title ${id}`, price: total, postage: 0, postageMissing: null, spare: false, total, condition: "Used", buying: ["FIXED_PRICE"], url: `https://www.ebay.co.uk/itm/${id}`, listedAt: null, endsAt: null, firstSeen: null, bids: null, sellerType: "private", sellerPercent: 99, sellerFeedback: 10, topRated: null, country: "GB", city: "Sometown", postcode: "ZZ9***", summary: "summary words", variations: false, option: null, detailsMatch: null, place: 1, underGuide: Math.floor(((10000 - total) * 100) / 10000), great: total <= 8000, perUnit: null, cautions: [], ...extra };
 }
 
 function watcher(searches: SearchStatus[], listings: Record<string, MatchedListing[]>): DealWatcher & { kept: number } {

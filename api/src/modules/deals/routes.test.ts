@@ -32,6 +32,8 @@ const matched: MatchedListing = {
   title: "Dell OptiPlex 7070 SFF",
   price: 9500,
   postage: 699,
+  postageMissing: null,
+  spare: false,
   total: 10199,
   condition: "Used",
   buying: ["FIXED_PRICE"],

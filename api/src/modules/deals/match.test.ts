@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { alwaysExcluded, avoidWord, cautions, chooseOption, guidePercent, hasPhrase, hiddenReasons, isAuctionOnly, isGreat, matches, offEbaySign, plainWords, priorityFor, ruleChecks, sizeInTitle, standing, titleDoubt, totalPrice, underGuide, unitPrice, whyNot, withOption } from "./match.js";
+import { alwaysExcluded, avoidWord, cautions, chooseOption, guidePercent, hasPhrase, hiddenReasons, isAuctionOnly, isGreat, matches, offEbaySign, plainWords, postageMissing, priorityFor, ruleChecks, sizeInTitle, standing, titleDoubt, totalPrice, underGuide, unitPrice, whyNot, withOption } from "./match.js";
 import { plainText } from "./ebay.js";
 import { avoidLists, checkedGroups, groups, readSearches, type Search } from "./searches.js";
 import type { Listing, ListingOption } from "./source.js";
@@ -472,7 +472,9 @@ test("cautions name what's worth a second look, and an ordinary listing has none
   assert.deepEqual(cautions(search({ guidePrice: 250 }), listing({ price: 9500, postage: 699 })), ["it's under half your guide price"]);
   assert.deepEqual(cautions(search({ guidePrice: 200 }), listing({ price: 9500, postage: 500 })), []);
   assert.deepEqual(cautions(search(), listing({ variations: true })), ["the listing has more than one option, so this may be its lowest price"]);
-  assert.deepEqual(cautions(search(), listing({ postage: null })), ["postage isn't shown, so it may be collection only"]);
+  assert.deepEqual(cautions(search(), listing({ postage: null })), ["postage isn't shown, which usually means collection only"]);
+  assert.deepEqual(cautions(search(), listing({ postage: null, postageType: "calculated" })), ["postage isn't shown because it depends on where you live, so eBay works it out at the checkout"]);
+  assert.deepEqual([postageMissing(listing({ postage: 0 })), postageMissing(listing({ postage: null })), postageMissing(listing({ postage: null, postageType: "calculated" }))], [null, "collection", "calculated"]);
   assert.equal(cautions(search({ guidePrice: 500 }), listing({ sellerFeedback: 0, variations: true, postage: null })).length, 4);
 });
 test("a listing that eBay says has a hidden item detail is hidden for its details, after every other rule", () => {

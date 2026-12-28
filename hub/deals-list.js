@@ -19,6 +19,7 @@ export function searchesTitle(on, unread) {
 
 /**
  * @typedef {object} DealListing
+ * @property {string} [id]
  * @property {string} title
  * @property {number} price
  * @property {number | null} postage
@@ -33,6 +34,12 @@ export function searchesTitle(on, unread) {
  * @property {boolean | null} [detailsMatch]
  * @property {boolean} [great]
  * @property {string[]} [cautions]
+ * @property {string | null} [listedAt]
+ * @property {"collection" | "calculated" | null} [postageMissing]
+ * @property {boolean} [spare]
+ * @property {string | null} [city]
+ * @property {string | null} [postcode]
+ * @property {string | null} [summary]
  */
 
 /**
@@ -49,7 +56,7 @@ export function searchesTitle(on, unread) {
 
 /**
  * @typedef {{ search: string, source: string, listing: DealListing, why?: string | null }} FoundListing
- * @typedef {{ title: string, sub: string, price: string, pill: { text: string, great: boolean } | null, facts: string[], link: string | null }} ListingView
+ * @typedef {{ title: string, sub: string, price: string, pill: { text: string, great: boolean, quiet?: boolean } | null, facts: string[], link: string | null }} ListingView
  */
 
 const listingLinkStarts = ["https://www.ebay.co.uk/itm/", "https://www.sandbox.ebay.co.uk/itm/", "https://www.hotukdeals.com/deals/"];
@@ -105,6 +112,23 @@ function betterFirst(a, b) {
 }
 
 /**
+ * @param {DealListing} listing
+ * @returns {number}
+ */
+function lookingPlace(listing) {
+  return listing.spare === true ? 2 : typeof listing.underGuide === "number" && listing.underGuide >= 0 ? 0 : 1;
+}
+
+/**
+ * @param {FoundListing} a
+ * @param {FoundListing} b
+ * @returns {number}
+ */
+export function wholeAndNewestFirst(a, b) {
+  return lookingPlace(a.listing) - lookingPlace(b.listing) || Date.parse(b.listing.listedAt ?? "1970-01-01") - Date.parse(a.listing.listedAt ?? "1970-01-01");
+}
+
+/**
  * @param {DealGroup[]} groups
  * @returns {FoundListing[]}
  */
@@ -126,8 +150,48 @@ export function bestDeals(groups) {
  */
 export function typesFound(groups) {
   return byPartType(groups)
-    .map(([type, found]) => ({ id: type ?? "", name: partTypeName(type), count: found.reduce((sum, group) => sum + group.count, 0), read: listingsIn(found).sort(betterFirst) }))
+    .map(([type, found]) => ({ id: type ?? "", name: partTypeName(type), count: found.reduce((sum, group) => sum + group.count, 0), read: listingsIn(found).sort(type === "electronics" ? wholeAndNewestFirst : betterFirst) }))
     .filter((type) => type.count > 0);
+}
+
+/**
+ * @param {DealListing} listing
+ * @returns {{ short: string, long: string }}
+ */
+function postageOf(listing) {
+  if (listing.postage === 0) return { short: "free postage", long: "free postage" };
+  if (listing.postage !== null) return { short: `+ ${formatMoney(listing.postage)} postage`, long: `+ ${formatMoney(listing.postage)} postage` };
+  if (listing.postageMissing === "calculated") return { short: "postage at the checkout", long: "and postage depends on where you live, so eBay works it out at the checkout" };
+  if (listing.postageMissing !== "collection") return { short: "postage not shown", long: "postage not shown" };
+  const place = [listing.city, listing.postcode].filter((part) => typeof part === "string" && part !== "").join(", ");
+  return { short: "probably collection only", long: `with no postage shown, so probably collection only${place === "" ? "" : ` from ${place}`}` };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function words(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export const longestSellerWords = 400;
+
+/**
+ * @param {unknown} reply
+ * @returns {string[] | null}
+ */
+export function sellerFacts(reply) {
+  const full = typeof reply === "object" && reply !== null && "full" in reply ? /** @type {Record<string, unknown> | null} */ (reply.full) : null;
+  if (typeof full !== "object" || full === null) return null;
+  const said = words(full.description);
+  const collection = full.collection === "only" ? "Collection only" : full.collection === "offered" ? "Can be collected or posted" : full.collection === "none" ? "Posted, no collection" : "";
+  return [
+    words(full.conditionNote) === "" ? "" : `The seller on its condition: ${words(full.conditionNote)}`,
+    collection,
+    full.inStock === false ? "Sold out" : "",
+    said === "" ? "" : `The seller wrote: ${said.length > longestSellerWords ? `${[...said].slice(0, longestSellerWords).join("").trimEnd()}\u2026` : said}`,
+  ].filter((fact) => fact !== "");
 }
 
 /**
@@ -135,24 +199,25 @@ export function typesFound(groups) {
  * @returns {ListingView}
  */
 export function listingView({ search, source, listing, why = null }) {
-  const postage = listing.postage === null ? "postage not shown" : listing.postage === 0 ? "free postage" : `+ ${formatMoney(listing.postage)} postage`;
+  const postage = postageOf(listing);
   const auction = listing.buying.includes("AUCTION") && !listing.buying.includes("FIXED_PRICE");
   const under = typeof listing.underGuide === "number" ? (listing.underGuide < 0 ? `${-listing.underGuide}% over guide` : `${listing.underGuide}% under guide`) : null;
   return {
     title: listing.title,
-    sub: [search, postage, auction ? "auction" : null, listing.condition].filter((part) => part !== null).join(" · "),
+    sub: [search, postage.short, auction ? "auction" : null, listing.condition].filter((part) => part !== null).join(" · "),
     price: formatMoney(listing.price),
-    pill: listing.great === true ? { text: "Great deal", great: true } : typeof listing.underGuide === "number" && listing.underGuide > 0 ? { text: `${listing.underGuide}% under`, great: false } : null,
+    pill: listing.spare === true ? { text: "Spare part?", great: false, quiet: true } : listing.great === true ? { text: "Great deal", great: true } : typeof listing.underGuide === "number" && listing.underGuide > 0 ? { text: `${listing.underGuide}% under`, great: false } : null,
     facts: [
       why === null ? null : `Worth it for: ${why}`,
-      listing.postage === null || listing.postage === 0 ? `${formatMoney(listing.price)}, ${postage}` : `${formatMoney(listing.price)} ${postage} = ${formatMoney(listing.total)}`,
+      listing.postage === null || listing.postage === 0 ? `${formatMoney(listing.price)}, ${postage.long}` : `${formatMoney(listing.price)} ${postage.long} = ${formatMoney(listing.total)}`,
       listing.condition,
       auction ? (listing.endsAt === null ? "Auction" : `Auction, ends ${new Date(listing.endsAt).toLocaleString()}`) : null,
       listing.sellerType === "business" || listing.sellerType === "private" ? `${listing.sellerType === "business" ? "Business" : "Private"} seller` : null,
       under,
       listing.perUnit ? `About ${formatMoney(listing.perUnit.pence)} per ${listing.perUnit.unit}` : null,
       listing.detailsMatch === true ? "The item details match" : null,
-      ...(Array.isArray(listing.cautions) ? listing.cautions.map((caution) => `Check: ${caution}`) : []),
+      ...(Array.isArray(listing.cautions) ? listing.cautions.filter((caution) => !listing.postageMissing || !caution.startsWith("postage")).map((caution) => `Check: ${caution}`) : []),
+      listing.summary ? `eBay's summary: ${listing.summary}` : null,
       `Found by the ${search} search on ${source === "ebay" ? "eBay" : source}`,
     ].filter((fact) => fact !== null),
     link: listingAddress(listing.url),

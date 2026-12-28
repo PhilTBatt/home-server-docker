@@ -26,7 +26,7 @@ Use what the matches already give, for each listing:
 - `perUnit`, the price per GB or TB, for RAM and storage.
 - `condition`, `sellerType` (a business seller gives Phil more consumer rights), `sellerPercent`, `sellerFeedback`, `topRated`.
 - `cautions`, `variations` (the price shown is the cheapest option, unless `option` names the option it's for), `detailsMatch` (whether eBay's item details agree with the search).
-- `postage` (none shown may mean collection only), `city`, `listedAt` and `firstSeen` (a long-listed bargain is a warning sign).
+- `postage` (none shown: `postageMissing` says `collection`, which usually means collection only, or `calculated`, worked out at the checkout), `city`, `listedAt` and `firstSeen` (a long-listed bargain is a warning sign).
 - An auction's price is a bid that will rise: compare it separately and call it a bid.
 - A bundle's `total` pays for several parts (a CPU with a board, often with RAM). When one turns up in a single-part search, its `underGuide` is against that one part, so in the vs guide column compare it with those parts' guide prices added up instead. In the three bundle searches `underGuide` is against the bundle's own guide; still say roughly what the parts would cost separately.
 - A HotUKDeals post (`id` starting `hukd-`) has no seller rating or condition and can't be read in full: its price and stock are at the shop.

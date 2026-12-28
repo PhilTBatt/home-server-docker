@@ -293,6 +293,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: The deal watcher takes 300 searches now, twice what it did. Go over that and it leaves out only the extra ones, tells you which, and carries on with the rest.
 - 2026-12-28: Searches for robot parts and other electronics can go in a group of their own now. They never buzz your phone and never mix with the PC parts. Have a look under Deals, By type, when you feel like it.
 - 2026-12-28: A deal search can carry a few words on why it's worth it, like two geared wheels and a laser. You'll see them on the Deals page, and I read them too.
+- 2026-12-28: Tap a deal and you'll see what the seller said about its condition, like a scratched front or a missing keyboard, and whether it's collection only. Electronics show whole things first, with spare parts at the end.
 
 ## Already told
 
