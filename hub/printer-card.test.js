@@ -286,6 +286,22 @@ test("picking a sliced file on the Printer card sends it to the hub; a list that
   assert.deepEqual([page.shown("printer-again"), page.byId("printer-stop").disabled], [false, false]);
 });
 
+test("the cross on a sliced file asks first, says what's lost, and a no leaves it on the hub", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "DELETE /api/printer/files/0a1b2c3d": () => replied(200, { removed: true }) } });
+  await page.open("workshop/print");
+  const cross = () => page.byId("printer-files").querySelector(".printer-file-remove");
+  const sent = () => page.asks.filter((one) => one.method === "DELETE").map((one) => one.path);
+  page.view.confirms = false;
+  cross().click();
+  await page.settle();
+  assert.deepEqual(page.view.confirmed, ["Remove Hallway hook? The hub's copy goes for good, so you'd have to send it from Bambu Studio again to print it from here."]);
+  assert.deepEqual([sent(), cross().disabled], [[], false]);
+  page.view.confirms = true;
+  cross().click();
+  await page.settle();
+  assert.deepEqual([sent(), page.text("printer-status")], [["/api/printer/files/0a1b2c3d"], "Removed from the hub."]);
+});
+
 test("the picture of what's printing is beside its name, small and from the hub itself, only while the hub has one, and it isn't fetched again at every read", async () => {
   assert.deepEqual([printerCardView(good).plate, printerCardView({ ...good, plate: "0a1b2c3d01" }).plate, printerCardView({ ...waiting, why: null, guest: true }).plate], ["", "/api/printer/plate?v=0a1b2c3d01", ""]);
   const replies = pageReplies();

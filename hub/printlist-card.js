@@ -194,7 +194,10 @@ function showPrintList(reply) {
       remove.className = "lists-tick printlist-remove";
       remove.textContent = "×";
       remove.setAttribute("aria-label", `Remove ${item.text}`);
-      remove.addEventListener("click", () => void change(remove, `/api/print-list/${item.id}`, { method: "DELETE" }, "Removed.", "Couldn't remove it"));
+      remove.addEventListener("click", () => {
+        if (!window.confirm(`Take ${item.text} off the print list? It can't be put back.`)) return;
+        void change(remove, `/api/print-list/${item.id}`, { method: "DELETE" }, "Removed.", "Couldn't remove it");
+      });
       row.append(tick, words, remove);
       return row;
     }),

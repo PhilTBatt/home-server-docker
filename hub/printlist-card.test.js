@@ -117,6 +117,20 @@ test("adding sends only the words, ticking and putting back send done, removing 
   assert.deepEqual([sent.length, page.text("printlist-status")], [4, "Type what to print."]);
 });
 
+test("the cross on the print list asks first, by name, and a no leaves the thing where it was", async () => {
+  const page = await workshop({ [`DELETE /api/print-list/${hook.id}`]: () => replied(200, { removed: true }) });
+  const cross = () => page.byId("printlist-rows").querySelectorAll("li")[0].querySelector(".printlist-remove");
+  page.view.confirms = false;
+  cross().click();
+  await page.settle();
+  assert.deepEqual(page.view.confirmed, ["Take A hook for the hallway off the print list? It can't be put back."]);
+  assert.deepEqual([page.asks.filter((one) => one.method === "DELETE").length, rows(page)[0], cross().disabled], [0, "A hook for the hallway", false]);
+  page.view.confirms = true;
+  cross().click();
+  await page.settle();
+  assert.deepEqual(page.asks.filter((one) => one.method === "DELETE").map((one) => one.path), [`/api/print-list/${hook.id}`]);
+});
+
 test("an empty list says so, a refused change says why in the hub's words, and guest mode hides the list and the box", async () => {
   const empty = await workshop({ "/api/print-list": { ...list, items: [] }, "POST /api/print-list": () => replied(409, { error: "The print list is full" }) });
   assert.deepEqual([empty.shown("printlist-empty"), empty.text("printlist-empty"), empty.text("printlist-count"), rows(empty)], [true, printEmptyWords, "", []]);

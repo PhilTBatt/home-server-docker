@@ -977,6 +977,7 @@ async function send(path, body, good, bad, control, lost = null) {
  * @param {PrintFile} file
  */
 async function removeFile(button, file) {
+  if (!window.confirm(`Remove ${file.title}? The hub's copy goes for good, so you'd have to send it from Bambu Studio again to print it from here.`)) return;
   const status = part("printer-status");
   button.disabled = true;
   try {
