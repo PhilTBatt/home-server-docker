@@ -23,8 +23,8 @@ export type PicoClient = {
   advance(seconds: number): void;
   setInput(gpio: number, level: 0 | 1 | null): void;
   setAdc(channel: number, volts: number): void;
-  setImu(imu: ImuSetting | null): void;
-  setMotion(motion: Motion): void;
+  setImu(imu: ImuSetting | readonly ImuSetting[] | null): void;
+  setMotion(motion: Motion, id?: string): void;
   setStrips(gpios: readonly number[]): void;
   setKit(kit: KitSetting): void;
   setSensors(sensors: readonly I2cSensor[]): void;
@@ -88,7 +88,7 @@ export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): 
     setInput: (gpio, level) => send({ type: "input", gpio, level }),
     setAdc: (channel, volts) => send({ type: "adc", channel, volts }),
     setImu: (imu) => send({ type: "imu", imu }),
-    setMotion: (motion) => send({ type: "motion", motion }),
+    setMotion: (motion, id) => send({ type: "motion", motion, ...(id === undefined ? {} : { id }) }),
     setStrips: (gpios) => send({ type: "strips", gpios: [...gpios] }),
     setKit: (kit) => send({ type: "kit", kit }),
     setSensors: (sensors) => send({ type: "sensors", sensors: [...sensors] }),

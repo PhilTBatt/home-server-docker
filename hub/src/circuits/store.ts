@@ -137,7 +137,7 @@ function candidates(kind: Kind, board: Board, hole: Hole): (Hole[] | null)[] | s
 
 export function placement(circuit: Circuit, kind: Kind, hole: Hole, ignore: readonly Hole[] = []): Spot {
   if (circuit.parts.length >= limits.parts) return { at: null, problem: `The board's full: ${limits.parts} parts is the most` };
-  if (oneOnly.includes(kind) && circuit.parts.some((part) => part.kind === kind)) return { at: null, problem: kind === "pico" ? "There's already a Pico on the board" : kind === "imu" ? "There's already a motion sensor on the board" : `There's already a ${labelNames[kind]} on the board` };
+  if (oneOnly.includes(kind) && circuit.parts.some((part) => part.kind === kind)) return { at: null, problem: kind === "pico" ? "There's already a Pico on the board" : `There's already a ${labelNames[kind]} on the board` };
   const options = candidates(kind, circuit.board, hole);
   if (typeof options === "string") return { at: null, problem: options };
   const free = freeOf(circuit, ignore);

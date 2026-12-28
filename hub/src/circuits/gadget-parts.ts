@@ -1,8 +1,9 @@
-import { catalogue, gadgetElectrics, gadgetKinds, humidityOf, luxOf, picoPins, pressureOf, stripOf, type Circuit, type Kind, type Part } from "./model.js";
+import { catalogue, gadgetElectrics, gadgetKinds, humidityOf, luxOf, picoPins, pressureOf, stripOf, type Circuit, type Hole, type Kind, type Part } from "./model.js";
 import type { Gadget } from "./gadget-devices.js";
 import { trimmed } from "./words.js";
 
 export type GadgetNote = { part: string; words: string };
+export type TiltPins = { part: string; sda: number; scl: number; ad0: boolean };
 export type GadgetPins = { part: Part; sda: number | null; scl: number | null; sdaNet: string | null; sclNet: string | null; address: number };
 
 export const gadgetRules = { wakeVolts: 2.3, mostVolts: 3.6, backwardsVolts: -0.3 } as const;
@@ -37,18 +38,37 @@ function netsOf(circuit: Circuit): (strip: string) => string {
   return find;
 }
 
-export function gadgetPins(circuit: Circuit): GadgetPins[] {
+function gpiosOf(circuit: Circuit, net: (strip: string) => string): Map<string, number> {
   const pico = circuit.parts.find((part) => part.kind === "pico");
-  const net = netsOf(circuit);
   const gpioOn = new Map<string, number>();
-  if (pico !== undefined) {
-    picoPins.forEach((pin, index) => {
-      const hole = pico.at[index];
-      if (pin.gpio === null || hole === undefined) return;
-      const home = net(stripOf(hole));
-      if (!gpioOn.has(home)) gpioOn.set(home, pin.gpio);
-    });
-  }
+  if (pico === undefined) return gpioOn;
+  picoPins.forEach((pin, index) => {
+    const hole = pico.at[index];
+    if (pin.gpio === null || hole === undefined) return;
+    const home = net(stripOf(hole));
+    if (!gpioOn.has(home)) gpioOn.set(home, pin.gpio);
+  });
+  return gpioOn;
+}
+
+export function tiltPins(circuit: Circuit): TiltPins[] {
+  const pico = circuit.parts.find((part) => part.kind === "pico");
+  const tilts = circuit.parts.filter((part) => part.kind === "imu");
+  if (pico === undefined) return [];
+  const net = netsOf(circuit);
+  const gpioOn = gpiosOf(circuit, net);
+  const threeVolts = net(stripOf(pico.at[picoPins.findIndex((pin) => pin.name === "3V3(OUT)")] as Hole));
+  return tilts.flatMap((part) => {
+    const on = (leg: string): string => net(stripOf(part.at[catalogue.imu.legs.indexOf(leg)] as Hole));
+    const sda = gpioOn.get(on("sda"));
+    const scl = gpioOn.get(on("scl"));
+    return sda === undefined || scl === undefined || sda === scl ? [] : [{ part: part.id, sda, scl, ad0: [on("vcc"), threeVolts].includes(on("ad0")) }];
+  });
+}
+
+export function gadgetPins(circuit: Circuit): GadgetPins[] {
+  const net = netsOf(circuit);
+  const gpioOn = gpiosOf(circuit, net);
   const found: GadgetPins[] = [];
   for (const part of circuit.parts) {
     if (!isGadget(part.kind)) continue;
@@ -79,13 +99,23 @@ export function gadgetsOf(circuit: Circuit): Gadget[] {
   return wired;
 }
 
+export function tiltNotes(circuit: Circuit): GadgetNote[] {
+  const tilts = circuit.parts.filter((part) => part.kind === "imu").length < 2 ? [] : tiltPins(circuit);
+  return tilts.flatMap((one) => {
+    const twin = tilts.find((other) => other.part !== one.part && other.sda === one.sda && other.scl === one.scl && other.ad0 === one.ad0);
+    if (twin === undefined) return [];
+    const move = one.ad0 ? "Take the wire off one's AD0 pin to move it to 0x68." : "Wire one's AD0 pin to 3V3(OUT) to move it to 0x69.";
+    return [{ part: one.part, words: `${one.part} and ${twin.part} both answer to ${one.ad0 ? "0x69" : "0x68"} on the same two wires, so neither can be read. ${move}` }];
+  });
+}
+
 function busOf(gpio: number): number {
   return (gpio >> 1) & 1;
 }
 
 export function gadgetNotes(circuit: Circuit, voltsOf: (part: string) => number | undefined): GadgetNote[] {
   if (!circuit.parts.some((part) => part.kind === "pico")) return [];
-  const notes: GadgetNote[] = [];
+  const notes: GadgetNote[] = tiltNotes(circuit);
   const pins = gadgetPins(circuit);
   for (const one of pins) {
     const { part, sda, scl } = one;

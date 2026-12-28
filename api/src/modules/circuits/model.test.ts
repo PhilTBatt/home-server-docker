@@ -296,12 +296,14 @@ test("each footprint class refuses a shape it can't take", () => {
   assert.match(problem(pico(picoAt.map((hole) => hole.replace("h", "c")))), /middle gap/);
 });
 
-test("only one Pico and one motion sensor fit a circuit", () => {
+test("only one Pico and one SHT40 fit a circuit, and as many motion sensors as there are holes for", () => {
   const second = footprint("pico", "full", "c30", 0) as string[];
   assert.match(problem(made([{ id: "pico1", kind: "pico", at: picoAt }, { id: "pico2", kind: "pico", at: second }], [], "full")), /only one Raspberry Pi Pico/);
   const one = footprint("imu", "full", "a1", 0) as string[];
   const two = footprint("imu", "full", "a20", 0) as string[];
-  assert.match(problem(made([{ id: "imu1", kind: "imu", at: one }, { id: "imu2", kind: "imu", at: two }], [], "full")), /only one/);
+  good(made([{ id: "pico1", kind: "pico", at: second }, { id: "imu1", kind: "imu", at: one }, { id: "imu2", kind: "imu", at: two }], [], "full"));
+  const air = (from: string): string[] => footprint("sht", "full", from, 0) as string[];
+  assert.match(problem(made([{ id: "sht1", kind: "sht", at: air("a1"), value: 21, set: 0.5 }, { id: "sht2", kind: "sht", at: air("a20"), value: 21, set: 0.5 }], [], "full")), /only one/);
   good(made([{ id: "pico1", kind: "pico", at: second }, { id: "imu1", kind: "imu", at: one }], [], "full"));
 });
 

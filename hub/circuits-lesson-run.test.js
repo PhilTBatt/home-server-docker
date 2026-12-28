@@ -64,7 +64,7 @@ function desk(lesson, extra = {}) {
     wiring = loop.wiringOf(circuit);
     if (pico === null) return;
     pico.setStrips(wiring.strips.map((/** @type {any} */ strip) => strip.gpio));
-    pico.setImu(wiring.imu === null ? null : { sda: wiring.imu.sda, scl: wiring.imu.scl, drift: extra.drift ?? false, seed: 7 });
+    pico.setImu(wiring.imus.map((/** @type {any} */ one) => ({ sda: one.sda, scl: one.scl, drift: extra.drift ?? false, seed: 7 })));
   }
   plug();
   /** @param {any} input */
@@ -179,7 +179,7 @@ function desk(lesson, extra = {}) {
         const frame = runner.tick(step);
         if (pico !== null) {
           for (const pin of frame.pins) {
-            if (wiring.imu !== null && (pin.gpio === wiring.imu.sda || pin.gpio === wiring.imu.scl)) continue;
+            if (wiring.imus.some((/** @type {any} */ one) => pin.gpio === one.sda || pin.gpio === one.scl)) continue;
             pico.setInput(pin.gpio, pin.mode === "in" ? (pin.level >= 0.5 ? 1 : 0) : null);
           }
         }

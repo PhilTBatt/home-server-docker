@@ -4,7 +4,7 @@ import { motionWords, type Pad } from "../tilt.js";
 
 export type TiltState = { source: "pad" | "phone"; note: string | null; pad: Pad };
 
-export function TiltBox({ tilt, motion, wired, onPhone, onPad, compact = false }: { tilt: TiltState; motion: Motion; wired: boolean; onPhone: (on: boolean) => void; onPad: (pad: Pad) => void; compact?: boolean }) {
+export function TiltBox({ tilt, motion, imus, loose, onPhone, onPad, compact = false }: { tilt: TiltState; motion: Motion; imus: readonly string[]; loose: readonly string[]; onPhone: (on: boolean) => void; onPad: (pad: Pad) => void; compact?: boolean }) {
   const knob = useRef<HTMLSpanElement>(null);
   const place = (element: HTMLSpanElement | null) => {
     if (element === null) return;
@@ -23,8 +23,9 @@ export function TiltBox({ tilt, motion, wired, onPhone, onPad, compact = false }
         <button type="button" class="cs-pill" aria-pressed={tilt.source === "phone" ? "true" : "false"} onClick={() => onPhone(tilt.source !== "phone")}>
           {tilt.source === "phone" ? "Tilting with my phone" : "Tilt with my phone"}
         </button>
-        {!wired && !compact ? <span class="cs-note">Wire SDA and SCL to two Pico pins and the code can read it.</span> : null}
+        {loose.length > 0 && !compact ? <span class="cs-note">{imus.length === 1 ? "Wire SDA and SCL to two Pico pins and the code can read it." : `${loose.join(", ")}: wire SDA and SCL to two Pico pins and the code can read ${loose.length === 1 ? "it" : "them"}.`}</span> : null}
       </div>
+      {imus.length > 1 && !compact ? <p class="cs-note">The motion sensors are all on this one board, so they all feel the same tilt.</p> : null}
       {tilt.note !== null ? <p class="cs-note">{tilt.note}</p> : null}
       {tilt.source === "pad" ? (
         <div class="cs-tilt-pad-row">

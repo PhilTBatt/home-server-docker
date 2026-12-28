@@ -8,7 +8,7 @@ import type { Challenge } from "../challenges.js";
 import { flat, type Scene } from "../goals.js";
 import { againWords, binnedWords, createKeeper, dirtyOf, fromKept, goneWords, heldOf, isBlank, keptKey, lookEveryMs, newDoc, toKeep, type Doc, type Held, type Saving } from "../keeper.js";
 import { isPrinted, type Part, type Robot } from "../model.js";
-import { createSenseFeed, imuOf, type SenseFeed } from "../pico-bridge.js";
+import { createSenseFeed, imusOf, type SenseFeed } from "../pico-bridge.js";
 import { emptyRobot, starters } from "../starters.js";
 import { stlName, stlOf } from "../stl.js";
 import * as store from "../store.js";
@@ -245,8 +245,8 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
           setPico((before) => (before === null ? before : { ...before, state: next }));
           if (next === "ready" && !started) {
             started = true;
-            const imu = imuOf(now.current.state.robot);
-            if (imu !== null) picoClient.current?.setImu(imu);
+            const imus = imusOf(now.current.state.robot);
+            if (imus.length > 0) picoClient.current?.setImu(imus);
             picoClient.current?.run(brain.source);
           }
         },

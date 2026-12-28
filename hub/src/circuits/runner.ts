@@ -9,7 +9,7 @@ import { createSim, solverConstants } from "./solver.js";
 import type { Sim, Solved, Unsolved } from "./solver.js";
 import { ampsWords, ohmsWords, percentWords, voltsWords, wattsWords } from "./units.js";
 import { trimmed } from "./words.js";
-import { gadgetLines, gadgetReading, gadgetRules, isGadget } from "./gadget-parts.js";
+import { gadgetLines, gadgetReading, gadgetRules, isGadget, tiltNotes } from "./gadget-parts.js";
 
 export type PartState = "ok" | "off" | "lit" | "burnt" | "smoking" | "pressed" | "spinning" | "sounding";
 export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over" | "wired-wrong";
@@ -1733,6 +1733,7 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
   } else if (isGadget(part.kind)) {
     lines.push(...gadgetLines(circuit, part, volts, reading.state === "lit"));
   } else if (part.kind === "imu") {
+    lines.push(...tiltNotes(circuit).filter((note) => note.part === partId).map((note) => note.words));
     lines.push(volts > 2 ? `This motion sensor has ${voltsWords(volts)} and is drawing ${ampsWords(amps)}.` : `This motion sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
   } else {
     lines.push(`The Pico's 3V3 pin is at ${voltsWords(volts)} and the board is giving ${ampsWords(amps)} in all.`);

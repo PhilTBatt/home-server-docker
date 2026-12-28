@@ -561,3 +561,28 @@ test("the pretend hub keeps the answer he chose and what was posted while the ph
     if (wall !== null) assert.equal(wall.width, 300, "the pretend wall's drawn again once it's back");
   }
 });
+
+test("with more than one motion sensor on the board the tilt box names the ones that aren't wired, and says they all feel one tilt", async (t) => {
+  const row = (/** @type {string} */ letter, /** @type {number} */ from) => Array.from({ length: 8 }, (_, at) => `${letter}${from + at}`);
+  const wires = (/** @type {string[][]} */ list) => list.map(([from, to], at) => ({ id: `w${at + 1}`, from, to, colour: "blue" }));
+  const pico = starter("pico-blink").parts.find((/** @type {any} */ one) => one.kind === "pico");
+  const wired = wires([["a4", "b24"], ["a5", "b23"]]);
+  const words = async (/** @type {any[]} */ parts, /** @type {any[]} */ joined) => {
+    const root = await studio(t, { hub: hubWith({ "0000000a": { name: "Tilts", circuit: { ...lib.emptyCircuit("full"), parts: [pico, ...parts], wires: joined } } }) });
+    tap(root, says("Code"));
+    await wait(20);
+    if (root.find(labelled("What it prints: open it out")) !== null) tap(root, labelled("What it prints: open it out"));
+    await wait(5);
+    return root.textContent;
+  };
+  const [one, two, three] = [{ id: "imu1", kind: "imu", at: row("a", 21) }, { id: "imu2", kind: "imu", at: row("j", 21) }, { id: "imu3", kind: "imu", at: row("a", 31) }];
+  const same = /all on this one board, so they all feel the same tilt/;
+  const both = await words([one, two], wired);
+  assert.match(both, /imu2: wire SDA and SCL to two Pico pins and the code can read it\./);
+  assert.match(both, same);
+  assert.match(await words([one, two, three], wired), /imu2, imu3: wire SDA and SCL to two Pico pins and the code can read them\./);
+  const lone = await words([one], wired);
+  assert.doesNotMatch(lone, /Wire SDA and SCL/i);
+  assert.doesNotMatch(lone, same);
+  assert.match(await words([one], []), /Wire SDA and SCL to two Pico pins and the code can read it\./);
+});

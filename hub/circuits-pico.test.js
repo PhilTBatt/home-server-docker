@@ -391,6 +391,52 @@ test("drift adds a fixed bias and a little noise to the gyro", () => {
   pico.setImu(null);
 });
 
+test("two motion sensors on one pair of wires each answer at their own address, tilt on their own or together, and one that drops off leaves the other", () => {
+  const code = `from machine import Pin, I2C
+import struct, time
+a, b = I2C(0, sda=Pin(16), scl=Pin(17)), I2C(1, sda=Pin(26), scl=Pin(27))
+print(a.scan(), b.scan())
+def at(i, n):
+    try:
+        i.writeto_mem(n, 0x6B, b'\\x00')
+        return struct.unpack('>3h', i.readfrom_mem(n, 0x3B, 6))
+    except OSError:
+        return 'nobody'
+print(at(a, 0x68), at(a, 0x69), at(b, 0x68))
+`;
+  const both = [{ id: "s0", sda: 16, scl: 17 }, { id: "s1", sda: 16, scl: 17, ad0: true }];
+  pico.setMotion({ ax: 0, ay: 0, az: 0.5, gx: 0, gy: 0, gz: 0 });
+  pico.setImu(both);
+  pico.setMotion({ ax: 0.5, ay: 0, az: 0, gx: 0, gy: 0, gz: 0 }, "s0");
+  pico.setMotion({ ax: -0.25, ay: 0, az: 1, gx: 0, gy: 0, gz: 0 }, "s1");
+  assert.deepEqual(linesOf(run(code).text), ["[104, 105] []", "(8192, 0, 0) (-4096, 0, 16384) nobody"]);
+  pico.setImu([...both, { id: "s2", sda: 26, scl: 27 }]);
+  const woken = run("from machine import Pin, I2C\na, b = I2C(0, sda=Pin(16), scl=Pin(17)), I2C(1, sda=Pin(26), scl=Pin(27))\nprint(a.readfrom_mem(0x68, 0x6B, 1)[0], b.readfrom_mem(0x68, 0x6B, 1)[0])\n");
+  assert.deepEqual(linesOf(woken.text), ["0 64"], "the two that were awake stay awake when another's wired");
+  assert.deepEqual(linesOf(run(code).text), ["[104, 105] [104]", "(8192, 0, 0) (-4096, 0, 16384) (0, 0, 8192)"], "a third goes on the other bus, tilted as they all were");
+  pico.setMotion({ ax: 0, ay: 1, az: 0, gx: 0, gy: 0, gz: 0 });
+  pico.setImu([both[1]]);
+  assert.deepEqual(linesOf(run(code).text), ["[105] []", "nobody (0, 16384, 0) nobody"], "a tilt for none by name is everybody's");
+  pico.setImu(null);
+});
+
+test("the page's client and its worker pass on whose tilt it is", async (t) => {
+  const built = await build({ entryPoints: [new URL("./src/circuits/pico-client.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent" });
+  const { startPico } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+  const page = /** @type {any} */ (globalThis);
+  const was = { fetch: page.fetch, Worker: page.Worker };
+  t.after(() => Object.assign(page, was));
+  /** @type {any[]} */
+  const sent = [];
+  Object.assign(page, { fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }), Worker: class { postMessage(/** @type {any} */ command) { sent.push(command); } } });
+  const client = await startPico({});
+  const motion = { ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0 };
+  client.setMotion(motion, "s1");
+  client.setMotion(motion);
+  assert.deepEqual(sent.slice(1), [{ type: "motion", motion, id: "s1" }, { type: "motion", motion }]);
+  assert.match(readFileSync(new URL("./src/circuits-pico-worker.tsx", import.meta.url), "utf8"), /pico\.setMotion\(command\.motion, command\.id\)/);
+});
+
 test("a three-LED strip decodes exactly, and only on a pin marked as a strip", () => {
   const code = "from machine import Pin\nimport neopixel, time\nnp = neopixel.NeoPixel(Pin(0), 3)\nnp[0] = (255, 0, 16)\nnp[1] = (1, 2, 3)\nnp[2] = (0, 128, 255)\nnp.write()\ntime.sleep_ms(20)\nnp[1] = (9, 9, 9)\nnp.write()\ntime.sleep_ms(20)\n";
   assert.deepEqual(run(code).frames.flatMap((frame) => frame.strips), []);

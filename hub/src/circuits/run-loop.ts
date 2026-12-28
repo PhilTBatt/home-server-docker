@@ -4,7 +4,8 @@ import type { KitSetting } from "./kit-types.js";
 import { stillAir } from "./pico-protocol.js";
 import type { Air, I2cSensor, ImuSetting, PinReport, StripFrame } from "./pico-protocol.js";
 import type { Gadget } from "./gadget-devices.js";
-import { gadgetRules, gadgetsOf } from "./gadget-parts.js";
+import { gadgetRules, gadgetsOf, tiltPins } from "./gadget-parts.js";
+import type { TiltPins } from "./gadget-parts.js";
 import type { RunFrame, Runner } from "./runner.js";
 
 export type Wiring = {
@@ -12,7 +13,7 @@ export type Wiring = {
   gpios: { gpio: number; strip: string; alone: boolean }[];
   strips: { gpio: number; part: string }[];
   kit?: KitWiring;
-  imu: { part: string; sda: number; scl: number; ad0: boolean } | null;
+  imus: TiltPins[];
   sensors: (I2cSensor & { part: string })[];
   air: Air;
   gadgets?: Gadget[];
@@ -22,7 +23,7 @@ export type PicoPort = {
   pins(): readonly PinReport[];
   setInput(gpio: number, level: 0 | 1 | null): void;
   setAdc(channel: number, volts: number): void;
-  setImu(imu: ImuSetting | null): void;
+  setImu(imu: ImuSetting | readonly ImuSetting[] | null): void;
   setStrips(gpios: readonly number[]): void;
   setKit?(kit: KitSetting): void;
   setSensors(sensors: readonly I2cSensor[]): void;
@@ -52,8 +53,9 @@ export function wiringOf(circuit: Circuit): Wiring {
   const climate = circuit.parts.find((part) => part.kind === "sht");
   const light = circuit.parts.find((part) => part.kind === "lux");
   const air: Air = { temp: climate?.value ?? stillAir.temp, humidity: climate === undefined ? stillAir.humidity : humidityOf(climate.set ?? 0), lux: light === undefined ? stillAir.lux : luxOf(light.set ?? 0) };
-  const wiring: Wiring = { pico: pico?.id ?? null, gpios: [], strips: [], imu: null, sensors: [], air };
+  const wiring: Wiring = { pico: pico?.id ?? null, gpios: [], strips: [], imus: [], sensors: [], air };
   if (pico === undefined) return wiring;
+  wiring.imus = tiltPins(circuit);
   wiring.gadgets = gadgetsOf(circuit);
   wiring.kit = kitWiringOf(circuit);
   const net = netsOf(circuit);
@@ -88,13 +90,6 @@ export function wiringOf(circuit: Circuit): Wiring {
       const hop = (through.get(data) ?? []).map((other) => gpioOn.get(other)).find((gpio) => gpio !== undefined);
       const gpio = direct ?? hop;
       if (gpio !== undefined) wiring.strips.push({ gpio, part: part.id });
-    } else if (part.kind === "imu") {
-      const sdaNet = netOfLeg(part, "sda");
-      const sclNet = netOfLeg(part, "scl");
-      const sda = sdaNet === null ? undefined : gpioOn.get(sdaNet);
-      const scl = sclNet === null ? undefined : gpioOn.get(sclNet);
-      const high = netOfLeg(part, "ad0");
-      if (sda !== undefined && scl !== undefined && sda !== scl) wiring.imu = { part: part.id, sda, scl, ad0: high !== null && high === netOfLeg(part, "vcc") };
     } else if (part.kind === "sht" || part.kind === "lux") {
       const sdaNet = netOfLeg(part, "sda");
       const sclNet = netOfLeg(part, "scl");
@@ -146,19 +141,17 @@ export function createCosim(): Cosim {
         kitSent = kitKey;
         port.setKit?.(kit);
       }
-      const reading = wiring.imu === null || frame === null ? undefined : frame.parts.find((part) => part.id === wiring.imu?.part);
-      const powered = wiring.imu !== null && (reading === undefined || Math.abs(reading.volts) >= loopRules.imuNeedsVolts);
-      const setting: ImuSetting | null = wiring.imu !== null && powered ? { sda: wiring.imu.sda, scl: wiring.imu.scl, ad0: wiring.imu.ad0, drift: true } : null;
-      const imuKey = JSON.stringify(setting);
-      if (imuKey !== imuSent) {
-        imuSent = imuKey;
-        port.setImu(setting);
-      }
-      const awake = wiring.sensors.filter((one) => {
+      const awake = (one: { part: string }): boolean => {
         const power = frame === null ? undefined : frame.parts.find((part) => part.id === one.part);
         return power === undefined || Math.abs(power.volts) >= loopRules.imuNeedsVolts;
-      });
-      const sensors: I2cSensor[] = awake.map((one) => ({ kind: one.kind, sda: one.sda, scl: one.scl, high: one.high === true }));
+      };
+      const imus: ImuSetting[] = wiring.imus.filter(awake).map((one) => ({ id: one.part, sda: one.sda, scl: one.scl, ad0: one.ad0, drift: true, seed: Number(one.part.slice(3)) }));
+      const imuKey = JSON.stringify(imus);
+      if (imuKey !== imuSent) {
+        imuSent = imuKey;
+        port.setImu(imus.length === 0 ? null : imus);
+      }
+      const sensors: I2cSensor[] = wiring.sensors.filter(awake).map((one) => ({ kind: one.kind, sda: one.sda, scl: one.scl, high: one.high === true }));
       const sensorsKey = JSON.stringify(sensors);
       if (sensorsKey !== sensorsSent) {
         sensorsSent = sensorsKey;

@@ -1,6 +1,6 @@
 import { motorNames } from "../brain.js";
 import { defaultHidden, emptyNet, limits, netShape, stillBrain, type Brain, type Robot, type Wave } from "../model.js";
-import { cantSense, outOfDate, pinWords, starterFor } from "../pico-bridge.js";
+import { outOfDate, pinWords, starterFor } from "../pico-bridge.js";
 import { isLearnt } from "../store.js";
 import { Choice, Note, Panel, Slide } from "./bits.js";
 
@@ -78,9 +78,6 @@ export function BrainTab(props: BrainProps) {
           {brain.kind === "code" ? (
             <Panel title="Your own MicroPython">
               {outOfDate(robot).map((line) => (
-                <Note tone="warn">{line}</Note>
-              ))}
-              {cantSense(robot).map((line) => (
                 <Note tone="warn">{line}</Note>
               ))}
               <textarea class="rb-code" aria-label="MicroPython" spellcheck={false} autoCapitalize="off" autoComplete="off" maxLength={limits.source} value={brain.source} onInput={(event) => props.onCode((event.target as HTMLTextAreaElement).value)}></textarea>

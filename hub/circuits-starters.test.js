@@ -236,7 +236,7 @@ test("the Pico starters are wired as their descriptions say", () => {
   const tilt = netsOf(starter("tilt-sensor").circuit);
   assert.ok(tilt.pin("3V3(OUT)").includes(tilt.leg("imu1", "vcc")), "the MPU-6050's VCC is on 3V3");
   assert.ok(tilt.ground.has(tilt.leg("imu1", "gnd")));
-  assert.deepEqual(loop.wiringOf(starter("tilt-sensor").circuit).imu, { part: "imu1", sda: 4, scl: 5, ad0: false });
+  assert.deepEqual(loop.wiringOf(starter("tilt-sensor").circuit).imus, [{ part: "imu1", sda: 4, scl: 5, ad0: false }]);
   const night = netsOf(starter("night-light").circuit);
   assert.ok(night.pin("GP26").includes(night.leg("ldr1", "b")) && night.pin("GP26").includes(night.leg("r2", "a")), "the divider's middle is GP26");
   assert.ok(night.pin("3V3(OUT)").includes(night.leg("ldr1", "a")), "the light sensor is on the 3V3 side");

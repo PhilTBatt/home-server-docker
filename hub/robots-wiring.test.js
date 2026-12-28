@@ -27,7 +27,7 @@ const circuits = await bundled("./src/circuits/model.ts");
 const engine = await bundled("./src/circuits/pico-engine.ts");
 const running = await bundled("./src/circuits/runner.ts");
 const loop = await bundled("./src/circuits/run-loop.ts");
-const { kitMost } = await bundled("./src/circuits/kit-types.ts");
+const geometry = await bundled("./src/circuits/geometry.ts");
 const bootrom = readFileSync(new URL("./circuits/pico/bootrom-b1.bin", import.meta.url));
 const firmware = readFileSync(new URL("./circuits/pico/micropython-rp2-pico-v1.29.0.bin", import.meta.url));
 
@@ -78,6 +78,9 @@ const mixes = [
   sensing(driven(Array(5).fill("sg90")), ["tilt", "distance", "distance", "distance", "distance"]),
   sensing(driven(Array(7).fill("sg90")), ["touch", "touch", "touch", "touch", "distance", "distance", "tilt"]),
   sensing(driven(Array(2).fill("sg90")), Array(6).fill("distance")),
+  sensing(legs, ["tilt", "tilt", "distance", "distance", "touch"]),
+  sensing(driven([]), ["tilt", "tilt", "tilt", "tilt", "touch"]),
+  sensing(driven(Array(3).fill("fs90r")), ["distance", "tilt", "tilt", "tilt", "distance"]),
 ];
 
 test("a robot with one of each sensor keeps the pins it always had", () => {
@@ -173,9 +176,14 @@ test("the pin list, the program, the simulated Pico and the circuit all put each
       if (sensor.kind === "tilt") {
         assert.deepEqual(mine, [sensor.pins.sda, sensor.pins.scl]);
         assert.ok(code.includes(`i2c${sensor.pins.bus} = I2C(${sensor.pins.bus}, sda=Pin(${sensor.pins.sda}), scl=Pin(${sensor.pins.scl}), freq=400000)`) && code.includes(`(i2c${sensor.pins.bus}, 0x${sensor.pins.address.toString(16)})`));
-        if (counts.imu === 0) {
-          assert.deepEqual(bridge.imuOf(robot), { sda: sensor.pins.sda, scl: sensor.pins.scl });
-          assert.deepEqual([net(of("imu")[0].at[2]), net(of("imu")[0].at[3])], [pinNet(sensor.pins.scl), pinNet(sensor.pins.sda)]);
+        const second = sensor.pins.address === 0x69;
+        assert.deepEqual(bridge.imusOf(robot)[counts.imu], { id: sensor.part.id, sda: sensor.pins.sda, scl: sensor.pins.scl, ad0: second });
+        const part = of("imu")[counts.imu];
+        if (part === undefined) assert.match(wired.left.join(" "), new RegExp(`\\b${sensor.part.id}\\b.*no room left`));
+        else {
+          assert.deepEqual([net(part.at[2]), net(part.at[3])], [pinNet(sensor.pins.scl), pinNet(sensor.pins.sda)]);
+          assert.equal(net(part.at[6]) === net(part.at[0]), second, "AD0 goes to 3V3 on the one at 0x69 and nowhere on the one at 0x68");
+          assert.equal(listed.some((/** @type {any} */ one) => one.what.startsWith(`${sensor.part.id}:`) && one.note.includes("AD0 goes to 3V3")), second);
         }
         counts.imu += 1;
       } else if (sensor.kind === "distance") {
@@ -233,23 +241,43 @@ function allPlaced(robot) {
   assert.equal(drawn + new Set(wired.left.join("\n").match(/\bs\d+\b/g)).size, kinds.length, `${about}: each sensor is on the board or named beside it`);
 }
 
-test("every mix of servos and sensors a Pico has pins for gets a circuit, with the tilt sensor added first or last", { timeout: 240000 }, () => {
+test("nothing on a robot's board lies over a hole a wire of its goes in, or over another part", () => {
+  let tilts = 0;
+  for (const robot of mixes) {
+    const { circuit } = wiredUp(robot);
+    const boards = circuit.parts.filter((/** @type {any} */ one) => one.kind === "imu").map((/** @type {any} */ one) => ({ id: one.id, own: one.at, box: geometry.bodyOf(one) }));
+    tilts += boards.length;
+    const holes = [...circuit.wires.flatMap((/** @type {any} */ one) => [one.from, one.to]), ...circuit.parts.flatMap((/** @type {any} */ one) => one.at)];
+    for (const { id, own, box } of boards) {
+      for (const other of boards.filter((one) => one.id !== id)) assert.ok(box.x + box.width < other.box.x || other.box.x + other.box.width < box.x || box.y + box.height < other.box.y || other.box.y + other.box.height < box.y, `${id} lies over ${other.id}`);
+      for (const hole of holes.filter((one) => !own.includes(one))) {
+        const at = geometry.holePoint(hole);
+        assert.ok(at.x < box.x || at.x > box.x + box.width || at.y < box.y || at.y > box.y + box.height, `${id} covers ${hole}`);
+      }
+    }
+  }
+  assert.ok(tilts > 15);
+});
+
+test("every mix of servos and sensors a Pico has pins for gets a circuit, with the tilt sensors added first or last", { timeout: 240000 }, () => {
   let tried = 0;
   for (let servos = 0; servos <= model.limits.motors; servos += 1) {
     const body = driven(Array(servos).fill("sg90"));
-    for (const tilts of [0, 1]) {
-      const spare = pins.headerPins.length - servos - 2 * tilts;
+    for (const tilts of [0, 1, 2, 3, 4]) {
+      const spare = pins.headerPins.length - servos - 2 * Math.ceil(tilts / 2);
+      const level = Array(tilts).fill("tilt");
       for (let distances = 0; 2 * distances <= spare; distances += 1) {
         for (let touches = 0; touches <= spare - 2 * distances; touches += 1) {
           const others = [...Array(touches).fill("touch"), ...Array(distances).fill("distance")];
-          allPlaced(sensing(body, tilts === 0 ? others : ["tilt", ...others]));
-          if (tilts === 1) allPlaced(sensing(body, [...others, "tilt"]));
+          if (tilts > 1 && (distances + touches) % 3 !== 0) continue;
+          allPlaced(sensing(body, [...level, ...others]));
+          if (tilts > 0) allPlaced(sensing(body, [...others, ...level]));
           tried += 1;
         }
       }
     }
   }
-  assert.equal(tried, 2961);
+  assert.equal(tried, 4145);
 });
 
 test("so does any other robot: every kind of motor, sensors in any order and more of them than there are pins", { timeout: 240000 }, () => {
@@ -267,15 +295,15 @@ test("so does any other robot: every kind of motor, sensors in any order and mor
 
 test("what the studio hasn't got is named, a turning servo says how it's drawn and a brain that does nothing says so", () => {
   const mixed = wiredUp(sensing(driven(["tt", "sg90", "tt", "fs90r"]), ["tilt", "tilt"]));
-  assert.match(mixed.left.join("\n"), /^j0 and j2: TT motors need a driver board, which the studio hasn't got\. The code still sends to their pins \(GP2 and GP3, GP4 and GP5\)\.\ns1: the studio holds one tilt sensor/);
+  assert.match(mixed.left.join("\n"), /^j0 and j2: TT motors need a driver board, which the studio hasn't got\. The code still sends to their pins \(GP2 and GP3, GP4 and GP5\)\.$/);
   assert.match(mixed.notes.join("\n"), /j3: the studio draws a turning servo as an ordinary one/);
   assert.match(mixed.notes.join("\n"), /holds every motor still, so nothing will move yet/);
   assert.deepEqual([wiredUp(swinging(legs)).left, wiredUp(swinging(legs)).notes], [[], []]);
   const crowd = wiredUp(sensing(starters[1].robot, Array(26).fill("touch")));
   assert.match(crowd.left.join("\n"), /no room left on the studio's biggest board/);
   const eyes = wiredUp(sensing(driven(["sg90", "sg90"]), Array(6).fill("distance")));
-  assert.equal(eyes.circuit.parts.filter((/** @type {any} */ one) => one.kind === "sonar").length, kitMost.sonars);
-  assert.deepEqual(eyes.left, ["s4 and s5: the studio works 4 distance sensors at once, so there the code takes these as seeing nothing."]);
+  assert.equal(eyes.circuit.parts.filter((/** @type {any} */ one) => one.kind === "sonar").length, 5);
+  assert.deepEqual(eyes.left, ["s5: there's no room left on the studio's biggest board."]);
   const empty = wiredUp({ ...legs, brain: model.emptyNet(legs, 4) });
   assert.match(empty.notes.join("\n"), /Its net is empty/);
   const table = real.wiringOf(driven(["tt", "sg90"]));
@@ -362,17 +390,17 @@ test("each starter's wiring runs on the simulated Pico with no fault, and its ho
   }
 });
 
-test("a robot with every kind of sensor runs too: the program reads the first tilt sensor, both distances and all four switches", { timeout: 240000 }, () => {
+test("a robot with every kind of sensor runs too: the program reads both tilt sensors, both distances and all four switches", { timeout: 240000 }, () => {
   const robot = sensing(swinging(starters[1].robot), everySensor);
   const { circuit } = wiredUp(robot);
-  assert.deepEqual(["imu", "sonar", "button"].map((kind) => circuit.parts.filter((/** @type {any} */ one) => one.kind === kind).length), [1, 2, 4]);
+  assert.deepEqual(["imu", "sonar", "button"].map((kind) => circuit.parts.filter((/** @type {any} */ one) => one.kind === kind).length), [2, 2, 4]);
   const code = circuit.code.replace("    out = think(t, senses())\n", "    seen = senses()\n    print(' '.join('%.2f' % x for x in seen))\n    out = think(t, seen)\n");
   assert.notEqual(code, circuit.code);
   const run = bench({ ...circuit, code, parts: circuit.parts.map((/** @type {any} */ part) => (part.id === "dist2" ? { ...part, value: 300 } : part)) });
   run.go(1.5);
   const last = () => (run.state.text.trim().split(/\r?\n/).filter((line) => /^[-0-9. ]+$/.test(line)).at(-2) ?? "").split(" ").map(Number);
   assert.equal(run.state.error, null);
-  assert.match(run.state.text, /No tilt sensor answers at 0x69 so it reads as level/);
+  assert.doesNotMatch(run.state.text, /No tilt sensor answers/);
   assert.deepEqual(run.state.frame.faults, []);
   const still = last();
   [0, 0, 0.25, 0, 0, 0, 0, 0, 0, 0.75].forEach((want, at) => assert.ok(Math.abs(still[at] - want) <= 0.02, `${at}: ${still.join(" ")}`));
@@ -380,11 +408,48 @@ test("a robot with every kind of sensor runs too: the program reads the first ti
   run.pico.setMotion({ ax: Math.SQRT1_2, ay: 0, az: Math.SQRT1_2, gx: 0, gy: 0, gz: 0 });
   run.go(0.5);
   const tilted = last();
-  [0.5, 0, 0.25, 0, 0, 0, 1, 0, 0, 0.75].forEach((want, at) => assert.ok(Math.abs(tilted[at] - want) <= 0.02, `${at}: ${tilted.join(" ")}`));
+  [0.5, 0, 0.25, 0, 0, 0, 1, 0.5, 0, 0.75].forEach((want, at) => assert.ok(Math.abs(tilted[at] - want) <= 0.02, `${at}: ${tilted.join(" ")}`));
   run.pico.setImu(null);
   run.go(0.5);
   assert.equal(run.state.error, null, "a tilt sensor that drops off its wires doesn't stop the program");
   assert.deepEqual(last().slice(0, 3), [0, 0, 0.25]);
+  const unmoved = bench({ ...circuit, wires: circuit.wires.filter((/** @type {any} */ one) => circuits.stripOf(one.from) !== circuits.stripOf(circuit.parts.find((/** @type {any} */ part) => part.id === "imu2").at[6])) });
+  unmoved.go(0.5);
+  assert.match(unmoved.state.text, /No tilt sensor answers at 0x69 so it reads as level/, "it's the AD0 wire that moves the second to 0x69");
+});
+
+test("in the Robotics studio its program reads every tilt sensor and every distance it has pins for, each its own", { timeout: 240000 }, () => {
+  const robot = sensing(swinging(driven(["sg90", "sg90"])), ["tilt", "distance", "distance", "tilt", "distance", "distance", "distance", "distance", "tilt", "touch", "tilt", "distance"]);
+  assert.deepEqual(pins.pinsOf(robot).short, []);
+  const code = real.microPython(robot).replace("    out = think(t, senses())\n", "    seen = senses()\n    print(' '.join('%.2f' % x for x in seen))\n    out = think(t, seen)\n");
+  let text = "";
+  /** @type {any} */
+  let ended = null;
+  const pico = engine.createPico({
+    bootrom,
+    firmware,
+    reportEvery: 16,
+    emit: (/** @type {any} */ event) => {
+      if (event.type === "frame") text += event.text;
+      else if (event.type === "ended") ended = event;
+    },
+  });
+  pico.boot();
+  while (pico.state() !== "ready") pico.advance(0.005);
+  text = "";
+  pico.setImu(bridge.imusOf(robot));
+  pico.run(code);
+  const senses = [0.1, -0.2, 0.05, 0.1, -0.3, 0.4, 0.15, 0.2, 0.25, 0.3, 0.5, 0, 1, 0, -0.6, 0.35];
+  bridge.createSenseFeed(robot, pico).feed(senses);
+  pico.advance(1.5);
+  assert.equal(ended, null);
+  assert.doesNotMatch(text, /No tilt sensor answers/);
+  const seen = (text.trim().split(/\r?\n/).filter((line) => /^[-0-9. ]+$/.test(line)).at(-2) ?? "").split(" ").map(Number);
+  assert.equal(seen.length, senses.length);
+  const angle = (/** @type {number} */ a, /** @type {number} */ b) => (Math.atan2(Math.sin((a * Math.PI) / 2), Math.cos((a * Math.PI) / 2) * Math.cos((b * Math.PI) / 2)) * 2) / Math.PI;
+  const wanted = [...senses];
+  for (const at of [0, 4, 10, 13]) [wanted[at], wanted[at + 1]] = [angle(senses[at], senses[at + 1]), angle(senses[at + 1], senses[at])];
+  wanted.forEach((want, at) => assert.ok(Math.abs(seen[at] - want) <= 0.02, `${at}: ${seen.join(" ")} against ${wanted.map((one) => one.toFixed(2)).join(" ")}`));
 });
 
 test("a TT motor's two pins go forwards and backwards, a turning servo keeps its own scale, and the signs of its two ends say which way it goes", () => {
@@ -451,30 +516,25 @@ test("the fix the guide gives for a motor that goes the wrong way puts it right,
   before.forEach((micros, at) => assert.ok(Math.abs(micros) > 200 && Math.abs(micros + after[at]) <= 2, `${before} then ${after}`));
 });
 
-test("his own program gets each distance as an echo and each switch as a level, told only when they change", () => {
+test("his own program gets each tilt by its own name, each distance as an echo and each switch as a level", () => {
   const robot = sensing(legs, ["distance", "tilt", "touch", "tilt"]);
   /** @type {any[]} */
   const sent = [];
-  const pico = { setMotion: (/** @type {any} */ motion) => sent.push(["motion", motion]), setInput: (/** @type {any[]} */ ...given) => sent.push(["input", ...given]), setKit: (/** @type {any} */ kit) => sent.push(["kit", kit.sonars]) };
+  const pico = { setMotion: (/** @type {any[]} */ ...given) => sent.push(["motion", ...given]), setInput: (/** @type {any[]} */ ...given) => sent.push(["input", ...given]), setKit: (/** @type {any} */ kit) => sent.push(["kit", kit.sonars]) };
   const feed = bridge.createSenseFeed(robot, pico);
   feed.feed([0.25, 0.5, 0, 0, -0.9, -0.9]);
-  assert.deepEqual(sent.map((one) => one[0]), ["motion", "input", "kit"], "the second tilt sensor never writes over the first");
-  assert.ok(Math.abs(sent[0][1].ax - Math.SQRT1_2) < 1e-9);
+  assert.deepEqual(sent.map((one) => (one[0] === "motion" ? one[2] : one[0])), ["s1", "input", "s3", "kit"], "the second tilt sensor never writes over the first");
+  assert.ok(Math.abs(sent[0][1].ax - Math.SQRT1_2) < 1e-9 && sent[2][1].ax < -0.9);
   assert.deepEqual(sent[1], ["input", 20, 1]);
-  assert.deepEqual(sent[2], ["kit", [{ id: "s0", trig: 18, echo: 19, micros: 100 * 58.3 }]]);
+  assert.deepEqual(sent[3], ["kit", [{ id: "s0", trig: 18, echo: 19, micros: 100 * 58.3 }]]);
   sent.length = 0;
   feed.feed([0.25, 0.5, 0, 0, 0, 0]);
-  assert.deepEqual(sent.map((one) => one[0]), ["motion"]);
+  assert.deepEqual(sent.map((one) => one[0]), ["motion", "motion"], "a switch and an echo are told only when they change");
   feed.feed([1, 0.5, 0, 1, 0, 0]);
-  assert.deepEqual(sent.slice(2), [["input", 20, 0], ["kit", [{ id: "s0", trig: 18, echo: 19, micros: null }]]]);
+  assert.deepEqual(sent.filter((one) => one[0] !== "motion"), [["input", 20, 0], ["kit", [{ id: "s0", trig: 18, echo: 19, micros: null }]]]);
   const listed = bridge.pinWords(robot).join("\n");
-  assert.match(listed, /GP16 and GP17: s3, an MPU-6050 at 0x69, which the simulated Pico hasn't got/);
+  assert.match(listed, /GP16 and GP17: s1, an MPU-6050 at 0x68\nGP20: s2, low while it touches\nGP16 and GP17: s3, an MPU-6050 at 0x69$/);
   assert.match(listed, /GP18 and GP19: s0, Trig and Echo/);
-  const eyes = bridge.pinWords(sensing(legs, Array(5).fill("distance")));
-  assert.deepEqual(eyes.filter((/** @type {string} */ line) => line.endsWith(", which the simulated Pico hasn't got")).map((/** @type {string} */ line) => line.split(": ")[1]), ["s4, Trig and Echo, which the simulated Pico hasn't got"]);
-  assert.deepEqual(bridge.cantSense(robot), ["The simulated Pico has one tilt sensor, so nothing answers for s3 here. On a real Pico it works."], "and it's said above his program, not only in the list under it");
-  assert.deepEqual(bridge.cantSense(sensing(legs, Array(6).fill("distance"))), ["The simulated Pico works 4 distance sensors, so here s4 and s5 see nothing. On a real Pico they work."]);
-  assert.deepEqual(bridge.cantSense(sensing(legs, ["tilt", "distance", "touch"])), []);
 });
 
 test("the program a new code brain starts with drives every motor on its own pins", { timeout: 120000 }, () => {

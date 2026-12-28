@@ -6,7 +6,7 @@ export type PinPull = "up" | "down" | "none";
 export type PinUse = "gpio" | "pwm" | "i2c" | "pio" | "spi" | "uart" | "none";
 export type PinReport = { gpio: number; mode: PinMode; pull: PinPull; level: 0 | 1; duty: number; edges: number; use: PinUse };
 export type Motion = { ax: number; ay: number; az: number; gx: number; gy: number; gz: number };
-export type ImuSetting = { sda: number; scl: number; ad0?: boolean; drift?: boolean; seed?: number };
+export type ImuSetting = { id?: string; sda: number; scl: number; ad0?: boolean; drift?: boolean; seed?: number };
 export type I2cSensor = { kind: "sht40" | "bh1750"; sda: number; scl: number; high?: boolean };
 export type Air = { temp: number; humidity: number; lux: number };
 export type StripFrame = { gpio: number; pixels: Uint8Array };
@@ -31,8 +31,8 @@ export type PicoCommand =
   | { type: "advance"; seconds: number }
   | { type: "input"; gpio: number; level: 0 | 1 | null }
   | { type: "adc"; channel: number; volts: number }
-  | { type: "imu"; imu: ImuSetting | null }
-  | { type: "motion"; motion: Motion }
+  | { type: "imu"; imu: ImuSetting | readonly ImuSetting[] | null }
+  | { type: "motion"; motion: Motion; id?: string }
   | { type: "strips"; gpios: number[] }
   | { type: "kit"; kit: KitSetting }
   | { type: "sensors"; sensors: I2cSensor[] }

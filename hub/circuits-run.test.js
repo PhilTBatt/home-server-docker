@@ -75,14 +75,55 @@ test("the wiring finds which pins stand alone, which drive a strip (straight or 
     { gpio: 0, part: "px1" },
     { gpio: 1, part: "px2" },
   ]);
-  assert.deepEqual(wiring.imu, { part: "imu1", sda: 2, scl: 3, ad0: false });
+  assert.deepEqual(wiring.imus, [{ part: "imu1", sda: 2, scl: 3, ad0: false }]);
   /** @param {number} gpio */
   const alone = (gpio) => wiring.gpios.find((/** @type {any} */ one) => one.gpio === gpio).alone;
   assert.equal(alone(0), false);
   assert.equal(alone(2), false);
   assert.equal(alone(15), true);
   assert.equal(wiring.gpios.length, 26);
-  assert.deepEqual(loop.wiringOf({ v: 1, board: "half", parts: [], wires: [], code: "" }), { pico: null, gpios: [], strips: [], imu: null, sensors: [], air: { temp: 21, humidity: 45, lux: 150 } });
+  assert.deepEqual(loop.wiringOf({ v: 1, board: "half", parts: [], wires: [], code: "" }), { pico: null, gpios: [], strips: [], imus: [], sensors: [], air: { temp: 21, humidity: 45, lux: 150 } });
+});
+
+const gadgets = await bundled("./src/circuits/gadget-parts.ts");
+const { limits } = await bundled("./src/circuits/model.ts");
+const { kitMost } = await bundled("./src/circuits/kit-types.ts");
+
+test("two motion sensors are both wired to the Pico, AD0 on 3V3 or on the sensor's own power moves one, and two at one address say so", () => {
+  const tilts = [{ id: "imu1", kind: "imu", at: row("a", 21, 8) }, { id: "imu2", kind: "imu", at: row("j", 21, 8) }];
+  const shared = [["a1", "c24"], ["a2", "c23"], ["b1", "h24"], ["b2", "h23"], ["j1", "tp1"], ["tp2", "b21"], ["j5", "bp5"], ["bp6", "i21"]];
+  const loose = circuitOf(tilts, shared);
+  assert.deepEqual(loop.wiringOf(loose).imus, [{ part: "imu1", sda: 0, scl: 1, ad0: false }, { part: "imu2", sda: 0, scl: 1, ad0: false }]);
+  const words = "imu1 and imu2 both answer to 0x68 on the same two wires, so neither can be read. Wire one's AD0 pin to 3V3(OUT) to move it to 0x69.";
+  assert.deepEqual(gadgets.tiltNotes(loose), [{ part: "imu1", words }, { part: "imu2", words: words.replace("imu1 and imu2", "imu2 and imu1") }]);
+  const frame = runner.createRunner(loose).tick(0.01);
+  const card = runner.plainReading(loose, frame, "imu1").lines;
+  assert.deepEqual([card[0], card.filter((/** @type {string} */ line) => line.includes("both answer")).length], [words, 1], "its card says it first, and only its own");
+  assert.equal(layer.decorationsOf(loose, frame)(tilts[1]).warn, true, "and the board marks it");
+  const own = circuitOf(tilts, [...shared, ["i27", "bp7"]]);
+  assert.deepEqual(loop.wiringOf(own).imus.map((/** @type {any} */ one) => one.ad0), [false, true]);
+  assert.deepEqual(gadgets.tiltNotes(own), []);
+  const rail = circuitOf(tilts, [...shared, ["b27", "bp7"]]);
+  assert.deepEqual(loop.wiringOf(rail).imus.map((/** @type {any} */ one) => one.ad0), [true, false], "fed from 5 V, its AD0 still goes on 3V3");
+  assert.deepEqual(loop.wiringOf(circuitOf(tilts, [...shared, ["b27", "c21"]])).imus.map((/** @type {any} */ one) => one.ad0), [true, false], "or on its own VCC");
+  assert.deepEqual(gadgets.tiltNotes(circuitOf(tilts, [["a1", "c24"], ["a2", "c23"], ["a6", "h24"], ["a7", "h23"]])), [], "each on wires of its own is no clash");
+  assert.deepEqual(loop.wiringOf(circuitOf(tilts, [["a1", "c24"], ["a2", "c23"], ["b1", "h24"], ["d1", "h23"]])).imus.map((/** @type {any} */ one) => one.part), ["imu1"], "both wires on one pin isn't wired");
+  const both = circuitOf(tilts, [...shared, ["b27", "bp7"], ["i27", "bp8"]]);
+  assert.match(gadgets.tiltNotes(both)[0].words, /both answer to 0x69 on the same two wires, so neither can be read\. Take the wire off one's AD0 pin to move it to 0x68\.$/);
+  const port = fakePico();
+  loop.createCosim().wire(port, loop.wiringOf(own), null);
+  assert.deepEqual(port.sent.at(-1), ["imu", [{ id: "imu1", sda: 0, scl: 1, ad0: false, drift: true, seed: 1 }, { id: "imu2", sda: 0, scl: 1, ad0: true, drift: true, seed: 2 }]]);
+  const asleep = fakePico();
+  /** @type {any[]} */
+  const sensors = [];
+  Object.assign(asleep, { setSensors: (/** @type {any[]} */ list) => sensors.push(list.map((one) => one.kind)) });
+  const wiring = { ...loop.wiringOf(own), sensors: [{ part: "sht1", kind: "sht40", sda: 0, scl: 1 }, { part: "lux1", kind: "bh1750", sda: 0, scl: 1 }] };
+  loop.createCosim().wire(asleep, wiring, { ...frame, parts: [["imu1", 0], ["imu2", 3.3], ["sht1", 0], ["lux1", 3.3]].map(([id, volts]) => ({ id, volts })) });
+  assert.deepEqual([asleep.sent.at(-1)[1].map((/** @type {any} */ one) => one.id), sensors], [["imu2"], [["bh1750"]]], "one with no power doesn't answer");
+});
+
+test("the simulated Pico works as many keypads, screens, servos and distance sensors as a circuit can hold", () => {
+  assert.deepEqual(Object.values(kitMost), Array(4).fill(limits.parts));
 });
 
 test("each frame the runner gets the Pico's pins, and the Pico gets inputs only when they change: null where only the pin's own pull sets it, the runner's level where something outside does", () => {

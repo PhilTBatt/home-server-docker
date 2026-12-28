@@ -1,9 +1,8 @@
-import { kitMost } from "../circuits/kit-types.js";
 import type { PicoClient } from "../circuits/pico-client.js";
-import type { PinReport } from "../circuits/pico-protocol.js";
+import type { ImuSetting, PinReport } from "../circuits/pico-protocol.js";
 import { motorJoints, type Robot } from "./model.js";
 import { sensorReach } from "./parts.js";
-import { listed, pinsOf } from "./pins.js";
+import { listed, pinsOf, tiltAddresses } from "./pins.js";
 import { driverHz, pulse } from "./real.js";
 
 export const periodUs = 1_000_000 / pulse.hz;
@@ -39,7 +38,6 @@ export type SensePico = Pick<PicoClient, "setMotion" | "setInput" | "setKit">;
 
 export function createSenseFeed(robot: Robot, pico: SensePico): SenseFeed {
   const sensors = pinsOf(robot).sensors;
-  const firstTilt = sensors.find((one) => one.kind === "tilt");
   const levels = new Map<number, 0 | 1>();
   let far = "";
   return {
@@ -50,11 +48,9 @@ export function createSenseFeed(robot: Robot, pico: SensePico): SenseFeed {
       const sonars: { id: string; trig: number; echo: number; micros: number | null }[] = [];
       for (const sensor of sensors) {
         if (sensor.kind === "tilt") {
-          if (sensor === firstTilt) {
-            const pitch = ((senses[at] ?? 0) * Math.PI) / 2;
-            const roll = ((senses[at + 1] ?? 0) * Math.PI) / 2;
-            pico.setMotion({ ax: Math.sin(pitch), ay: Math.sin(roll), az: Math.cos(pitch) * Math.cos(roll), gx: 0, gy: 0, gz: 0 });
-          }
+          const pitch = ((senses[at] ?? 0) * Math.PI) / 2;
+          const roll = ((senses[at + 1] ?? 0) * Math.PI) / 2;
+          if (sensor.pins !== null) pico.setMotion({ ax: Math.sin(pitch), ay: Math.sin(roll), az: Math.cos(pitch) * Math.cos(roll), gx: 0, gy: 0, gz: 0 }, sensor.part.id);
           at += 2;
           continue;
         }
@@ -78,19 +74,8 @@ export function createSenseFeed(robot: Robot, pico: SensePico): SenseFeed {
   };
 }
 
-export function imuOf(robot: Robot): { sda: number; scl: number } | null {
-  const tilt = pinsOf(robot).sensors.find((one) => one.kind === "tilt");
-  return tilt === undefined || tilt.kind !== "tilt" || tilt.pins === null ? null : { sda: tilt.pins.sda, scl: tilt.pins.scl };
-}
-
-export function cantSense(robot: Robot): string[] {
-  const wired = pinsOf(robot).sensors.filter((one) => one.pins !== null);
-  const level = wired.filter((one) => one.kind === "tilt").slice(1).map((one) => one.part.id);
-  const blind = wired.filter((one) => one.kind === "distance").slice(kitMost.sonars).map((one) => one.part.id);
-  const lines: string[] = [];
-  if (level.length > 0) lines.push(`The simulated Pico has one tilt sensor, so nothing answers for ${listed(level)} here. On a real Pico ${level.length === 1 ? "it works" : "they work"}.`);
-  if (blind.length > 0) lines.push(`The simulated Pico works ${kitMost.sonars} distance sensors, so here ${listed(blind)} ${blind.length === 1 ? "sees" : "see"} nothing. On a real Pico ${blind.length === 1 ? "it works" : "they work"}.`);
-  return lines;
+export function imusOf(robot: Robot): ImuSetting[] {
+  return pinsOf(robot).sensors.flatMap((one) => (one.kind === "tilt" && one.pins !== null ? [{ id: one.part.id, sda: one.pins.sda, scl: one.pins.scl, ad0: one.pins.address === tiltAddresses[1] }] : []));
 }
 
 export function pinWords(robot: Robot): string[] {
@@ -98,17 +83,11 @@ export function pinWords(robot: Robot): string[] {
   const gp = (pins: readonly number[]): string => pins.map((pin) => `GP${pin}`).join(" and ");
   const lines: string[] = [];
   for (const motor of plan.motors) if (motor.pins.length > 0) lines.push(`${gp(motor.pins)}: ${motor.joint.id}${motor.way === "driver" ? (motor.flip ? ", backwards and forwards" : ", forwards and backwards") : motor.flip ? `, facing the other way, so under ${pulse.mid} µs is forwards` : ""}`);
-  let tilts = 0;
-  let eyes = 0;
   for (const sensor of plan.sensors) {
     if (sensor.pins === null) continue;
-    if (sensor.kind === "tilt") {
-      tilts += 1;
-      lines.push(`${gp([sensor.pins.sda, sensor.pins.scl])}: ${sensor.part.id}, an MPU-6050 at 0x${sensor.pins.address.toString(16)}${tilts > 1 ? ", which the simulated Pico hasn't got" : ""}`);
-    } else if (sensor.kind === "distance") {
-      eyes += 1;
-      lines.push(`${gp([sensor.pins.trig, sensor.pins.echo])}: ${sensor.part.id}, Trig and Echo${eyes > kitMost.sonars ? ", which the simulated Pico hasn't got" : ""}`);
-    } else lines.push(`${gp([sensor.pins.pin])}: ${sensor.part.id}, low while it touches`);
+    if (sensor.kind === "tilt") lines.push(`${gp([sensor.pins.sda, sensor.pins.scl])}: ${sensor.part.id}, an MPU-6050 at 0x${sensor.pins.address.toString(16)}`);
+    else if (sensor.kind === "distance") lines.push(`${gp([sensor.pins.trig, sensor.pins.echo])}: ${sensor.part.id}, Trig and Echo`);
+    else lines.push(`${gp([sensor.pins.pin])}: ${sensor.part.id}, low while it touches`);
   }
   return [...lines, ...plan.short];
 }

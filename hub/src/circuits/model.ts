@@ -142,7 +142,7 @@ export const catalogue: Readonly<Record<Kind, CatalogueEntry>> = {
   dial: { prefix: "dial", name: "Dial (rotary encoder board)", legs: ["gnd", "3v3", "sda", "scl"], footprint: "row", fields: ["value"], defaults: { value: 48 }, values: [48, 49, 50, 51, 52, 53, 54, 55] },
 };
 
-export const oneOnly: readonly Kind[] = ["pico", "imu", "sht", "lux"];
+export const oneOnly: readonly Kind[] = ["pico", "sht", "lux"];
 export const twoWay: readonly Kind[] = ["switch", "pir", "reed", "beam"];
 export const gadgetKinds: readonly Kind[] = ["bme", "veml", "oled", "dial"];
 export const eitherChip: readonly Kind[] = ["oled"];

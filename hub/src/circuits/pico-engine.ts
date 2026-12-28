@@ -25,8 +25,8 @@ export type Pico = {
   send(text: string): boolean;
   setInput(gpio: number, level: 0 | 1 | null): void;
   setAdc(channel: number, volts: number): void;
-  setImu(imu: ImuSetting | null): void;
-  setMotion(motion: Motion): void;
+  setImu(imu: ImuSetting | readonly ImuSetting[] | null): void;
+  setMotion(motion: Motion, id?: string): void;
   setStrips(gpios: readonly number[]): void;
   setKit(kit: KitSetting): void;
   setSensors(sensors: readonly I2cSensor[]): void;
@@ -465,11 +465,12 @@ export function createPico(options: PicoOptions): Pico {
   });
   let kitSent = "";
 
-  const imu = createImu();
   const climate = createClimate(() => nanos());
   const light = createLight(() => nanos());
   const gadgets = createGadgets(() => nanos());
-  let imuSetting: ImuSetting | null = null;
+  let imus: { id: string; setting: ImuSetting; device: Imu }[] = [];
+  let everyMotion: Motion = stillMotion;
+  const motions = new Map<string, Motion>();
   let sensors: I2cSensor[] = [];
   let buses: Bus[] = [];
   let hubReply = 0;
@@ -853,7 +854,7 @@ export function createPico(options: PicoOptions): Pico {
       }
       bus.seats.push({ address, device });
     };
-    if (imuSetting !== null) seat(imuSetting.sda, imuSetting.scl, imuSetting.ad0 === true ? imuFacts.address + 1 : imuFacts.address, imu);
+    for (const { setting, device } of imus) seat(setting.sda, setting.scl, setting.ad0 === true ? imuFacts.address + 1 : imuFacts.address, device);
     for (const one of sensors) seat(one.sda, one.scl, one.kind === "sht40" ? climateFacts.address : one.high === true ? lightFacts.addressHigh : lightFacts.address, one.kind === "sht40" ? climate : light);
     for (const one of gadgets.seats()) seat(one.sda, one.scl, one.address, one.device);
     buses = next;
@@ -991,7 +992,7 @@ export function createPico(options: PicoOptions): Pico {
     stripFrames = new Map();
     kit.reset();
     kitSent = "";
-    imu.reset();
+    for (const one of imus) one.device.reset();
     climate.reset();
     light.reset();
     gadgets.reset();
@@ -1213,11 +1214,17 @@ export function createPico(options: PicoOptions): Pico {
       adcVolts[channel] = volts;
       applyAdc();
     },
-    setImu(setting) {
-      const old = imuSetting;
-      imuSetting = setting;
-      if (setting !== null) imu.configure(setting);
-      if (old === null || setting === null || old.sda !== setting.sda || old.scl !== setting.scl) imu.reset();
+    setImu(next) {
+      const old = imus;
+      const wanted: readonly ImuSetting[] = next === null ? [] : "sda" in next ? [next] : next;
+      imus = wanted.map((setting, at) => {
+        const id = setting.id ?? `imu${at + 1}`;
+        const kept = old.find((one) => one.id === id && one.setting.sda === setting.sda && one.setting.scl === setting.scl);
+        const device = kept?.device ?? createImu();
+        device.configure(setting);
+        device.move(motions.get(id) ?? everyMotion);
+        return { id, setting, device };
+      });
       rebus();
     },
     setSensors(next) {
@@ -1259,8 +1266,12 @@ export function createPico(options: PicoOptions): Pico {
       if (!Number.isInteger(ask) || ask < 1 || ask > 9) return;
       mcu?.writeUint32(askScratch, ask);
     },
-    setMotion(motion) {
-      imu.move(motion);
+    setMotion(motion, id) {
+      if (id === undefined) {
+        everyMotion = motion;
+        motions.clear();
+      } else motions.set(id, motion);
+      for (const one of imus) if (id === undefined || one.id === id) one.device.move(motion);
     },
     setKit(next) {
       kit.set(next);

@@ -1,7 +1,6 @@
-import { kitMost } from "../circuits/kit-types.js";
-import { footprint, picoPins, readCircuit, type Circuit, type Hole, type Part, type WireColour } from "../circuits/model.js";
+import { catalogue, footprint, picoPins, readCircuit, type Circuit, type Hole, type Part, type WireColour } from "../circuits/model.js";
 import { motorJoints, type Robot } from "./model.js";
-import { listed, pinsOf } from "./pins.js";
+import { listed, pinsOf, tiltAddresses } from "./pins.js";
 import { microPython } from "./real.js";
 
 export type Wired = { circuit: Circuit; left: string[]; notes: string[] } | { problem: string };
@@ -14,6 +13,7 @@ const bodyFrom = 34;
 const bodyApart = 92;
 const holeApart = 20;
 const lastTilt = 55;
+const tiltWide = 8;
 const picoAt = footprint("pico", "full", "c1", 0) as Hole[];
 
 export function wiredUp(robot: Robot): Wired {
@@ -59,10 +59,11 @@ export function wiredUp(robot: Robot): Wired {
     }
     return null;
   };
-  const minusBy = (column: number): Hole => {
+  const railBy = (rail: "bn" | "bp", column: number): Hole => {
     const holes = Array.from({ length: lastColumn }, (_, at) => at + 1).sort((a, b) => Math.abs(a - column) - Math.abs(b - column));
-    return holes.map((one): Hole => `bn${one}`).find((hole) => !used.has(hole)) as Hole;
+    return holes.map((one): Hole => `${rail}${one}`).find((hole) => !used.has(hole)) as Hole;
   };
+  const minusBy = (column: number): Hole => railBy("bn", column);
   let grounded = false;
   const ground = (hole: Hole, column: number): void => {
     if (!grounded) wire("j3", "bn3", "black");
@@ -71,31 +72,40 @@ export function wiredUp(robot: Robot): Wired {
   };
   let fiveVolts: Hole = "j1";
   const crowded: string[] = [];
-  const spareTilts: string[] = [];
-  const spareSonars: string[] = [];
-  let tilted = false;
-  if (plan.sensors.some((one) => one.kind === "tilt" && one.pins !== null)) for (let column = tiltFrom - 1; column <= tiltFrom + 8; column += 1) busy.top.add(column);
+  const tiltRoom = (): { from: number; below: boolean } | null => {
+    for (const below of [true, false]) {
+      const side = below ? "top" : "bottom";
+      for (let from = below ? tiltFrom : firstFree; from + tiltWide - 1 <= lastColumn; from += 1) {
+        if (Array.from({ length: tiltWide }, (_, step) => from + step).some((column) => busy[side].has(column))) continue;
+        for (let column = from - 1; column <= from + tiltWide; column += 1) busy[side].add(column);
+        return { from, below };
+      }
+    }
+    return null;
+  };
+  const tilts = plan.sensors.flatMap((one) => (one.kind === "tilt" && one.pins !== null ? [{ id: one.part.id, pins: one.pins, at: tiltRoom() }] : []));
+  for (const { at } of tilts) if (at !== null && !at.below) for (let step = 0; step < tiltWide; step += 1) for (const rail of ["bn", "bp"]) used.add(`${rail}${at.from + step}`);
   for (const sensor of plan.sensors) {
     if (sensor.pins === null) continue;
     if (sensor.kind === "tilt") {
-      if (tilted) {
-        spareTilts.push(sensor.part.id);
+      const { pins } = sensor;
+      const spot = tilts.find((one) => one.id === sensor.part.id)?.at ?? null;
+      if (spot === null) {
+        crowded.push(sensor.part.id);
         continue;
       }
-      const from = tiltFrom;
-      tilted = true;
-      put({ id: "imu1", kind: "imu", at: Array.from({ length: 8 }, (_, leg) => `a${from + leg}`) });
-      wire("j5", "bp5", "red");
-      wire(`e${from}`, `bp${from}`, "red");
-      ground(`e${from + 1}`, from + 1);
-      wire(`c${from + 2}`, tap(`GP${sensor.pins.scl}`), "yellow");
-      wire(`d${from + 3}`, tap(`GP${sensor.pins.sda}`), "blue");
+      const column = (leg: string): number => spot.from + (spot.below ? tiltWide - 1 - catalogue.imu.legs.indexOf(leg) : catalogue.imu.legs.indexOf(leg));
+      const [near, clock, data] = spot.below ? ["e", "c", "d"] : ["f", "h", "g"];
+      const threeVolts = (leg: string): void => wire(`${near}${column(leg)}`, railBy("bp", column(leg)), "red");
+      if (!parts.some((one) => one.kind === "imu")) wire("j5", "bp5", "red");
+      put({ id: `imu${parts.filter((one) => one.kind === "imu").length + 1}`, kind: "imu", at: catalogue.imu.legs.map((leg) => `${spot.below ? "a" : "j"}${column(leg)}`) });
+      threeVolts("vcc");
+      ground(`${near}${column("gnd")}`, column("gnd"));
+      wire(`${clock}${column("scl")}`, tap(`GP${pins.scl}`), "yellow");
+      wire(`${data}${column("sda")}`, tap(`GP${pins.sda}`), "blue");
+      if (pins.address === tiltAddresses[1]) threeVolts("ad0");
     } else if (sensor.kind === "distance") {
       const sonars = parts.filter((one) => one.kind === "sonar").length;
-      if (sonars === kitMost.sonars) {
-        spareSonars.push(sensor.part.id);
-        continue;
-      }
       const from = room(7, ["bottom"]);
       if (from === null) {
         crowded.push(sensor.part.id);
@@ -124,8 +134,6 @@ export function wiredUp(robot: Robot): Wired {
   }
   const driven = plan.motors.filter((one) => one.way === "driver" && one.pins.length > 0);
   if (driven.length > 0) left.push(`${listed(driven.map((one) => one.joint.id))}: ${driven.length === 1 ? "a TT motor needs" : "TT motors need"} a driver board, which the studio hasn't got. The code still sends to ${driven.length === 1 ? "its" : "their"} pins (${driven.map((one) => one.pins.map((pin) => `GP${pin}`).join(" and ")).join(", ")}).`);
-  if (spareTilts.length > 0) left.push(`${listed(spareTilts)}: the studio holds one tilt sensor, so there the code takes ${spareTilts.length === 1 ? "this one" : "these"} as level.`);
-  if (spareSonars.length > 0) left.push(`${listed(spareSonars)}: the studio works ${kitMost.sonars} distance sensors at once, so there the code takes ${spareSonars.length === 1 ? "this one" : "these"} as seeing nothing.`);
   if (crowded.length > 0) left.push(`${listed(crowded)}: there's no room left on the studio's biggest board.`);
   left.push(...plan.short);
   const turning = servos.filter((one) => one.way === "turning");

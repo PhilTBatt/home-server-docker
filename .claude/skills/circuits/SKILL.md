@@ -38,7 +38,7 @@ Call `get_circuit` before answering anything about the circuit, and again before
 - **The Pico** straddles the gap: `p1` to `p20` along row `c` from column N, and `p21` to `p40` back along row `h`, so `p40` is opposite `p1`. The lessons put it at `c1`, which gives GP15 at `c20`, GP16 at `h20`, GND at `c18`, 3V3(OUT) at `h5` and VBUS at `h1` (full table in `board.md`).
   - Every other hole in a pin's strip is that pin: with the Pico at `c1`, anything in `a20`, `b20`, `d20` or `e20` is on GP15.
   - **GP numbers aren't pin numbers**: `Pin(15)` in code is GP15, which is pin 20.
-- At most one Pico and one motion sensor. At most 60 parts and 160 wires.
+- At most one Pico, one `sht` and one `lux`. At most 60 parts and 160 wires.
 
 ## 3. Changing it
 1. **Read** `get_circuit`. List the holes already taken: every part's `at`, and both ends of every wire.
@@ -87,7 +87,7 @@ The tools can't put code on the Pico, so give Phil a whole program to paste into
   - LED strips: `neopixel.NeoPixel(Pin(n), COUNT)`, with the brightness capped to fit the supply (section 6).
   - PWM: `PWM(Pin(n), freq=1000, duty_u16=...)`.
   - Analogue: `ADC(26)` to `ADC(28)` (GP26 to GP28 only), `.read_u16()`.
-  - Motion sensor: I2C at 0x68, woken by writing 0 to register 0x6B (lesson 13).
+  - Motion sensor: I2C at 0x68, or 0x69 with its AD0 on 3V3(OUT), woken by writing 0 to register 0x6B (lesson 13).
 - **Text:** plain ASCII, spaces not tabs, under 12,000 characters. The studio refuses invisible characters.
 - Say what it should do when he presses Play, and that you haven't run it. If it stops, the phone says "Your code stopped at line N": ask for that line and the message.
 

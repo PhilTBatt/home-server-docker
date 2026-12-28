@@ -11,7 +11,7 @@ const here = new URL(".", import.meta.url).pathname;
 const folder = mkdtempSync(join(tmpdir(), "robots-studio-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: seen.x, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
-const pretendPico = 'export const startPico = async (handlers) => { const mine = { closed: false, close() { mine.closed = true; }, state: () => "running", pins: () => [], setImu() {}, setMotion() {}, setKit() {}, setInput() {}, run() { handlers.onState("running"); } }; globalThis.picos.push(mine); handlers.onState("ready"); setTimeout(() => handlers.onState("running"), 1); return mine; };';
+const pretendPico = 'export const startPico = async (handlers) => { const mine = { closed: false, close() { mine.closed = true; }, state: () => "running", pins: () => [], setImu(imus) { mine.imus = imus; }, setMotion() {}, setKit() {}, setInput() {}, run() { handlers.onState("running"); } }; globalThis.picos.push(mine); setTimeout(() => handlers.onState("ready"), 1); return mine; };';
 /** @type {any[]} */
 const picos = [];
 Object.assign(globalThis, { picos });
@@ -1520,7 +1520,7 @@ test("a robot whose own sticks couldn't be read isn't called one that can't be d
   assert.match(classed("rb-sheet-body")[0].textContent, /hasn't got one yet/);
 });
 
-test("a sensor the simulated Pico hasn't got is named above his program", async () => {
+test("every tilt sensor on his robot is on the simulated Pico his program runs on, and nothing says otherwise", async () => {
   const on = server();
   const two = ["tilt", "tilt"].reduce((robot, kind) => store.add({ ...store.initial(robot), mirror: false }, store.padsOf(robot, "body").find((/** @type {any} */ one) => one.face === "+y"), kind).robot, wheels);
   const names = two.parts.filter((/** @type {any} */ one) => one.kind === "tilt").map((/** @type {any} */ one) => one.id);
@@ -1528,7 +1528,12 @@ test("a sensor the simulated Pico hasn't got is named above his program", async 
   on.open = on.put("Tilter", { ...two, brain: { kind: "code", source: "print(1)" } });
   await page(on);
   await tap(button("Brain"));
-  assert.deepEqual(classed("rb-note-warn").map((one) => one.textContent), [`The simulated Pico has one tilt sensor, so nothing answers for ${names[1]} here. On a real Pico it works.`]);
+  assert.deepEqual(classed("rb-note-warn").map((one) => one.textContent), []);
+  assert.match(classed("rb-body")[0].textContent, new RegExp(`GP16 and GP17: ${names[0]}, an MPU-6050 at 0x68GP16 and GP17: ${names[1]}, an MPU-6050 at 0x69`));
+  picos.length = 0;
+  await tap(button("Run on the simulated Pico"));
+  await go(100);
+  assert.deepEqual(picos[0].imus, [{ id: names[0], sda: 16, scl: 17, ad0: false }, { id: names[1], sda: 16, scl: 17, ad0: true }]);
 });
 
 test("a try's answer that comes after he's left Challenges is said where he is", async () => {

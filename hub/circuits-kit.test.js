@@ -537,13 +537,13 @@ test("what's sent to the simulated Pico is cleaned: pins off the chip, too many 
     keypads: [{ id: "kp1", lines: [2, 3, 40, "x"], down: [0, 16, -1, 5, 2.5] }, {}, {}],
     lcds: [{ id: "lcd1", rs: 10, rw: null, e: 11, data: [null, null, null, null, 12, 13, 14, 15, 16], writes: 1 }],
     sonars: [{ id: "dist1", trig: 14, echo: 15, micros: 99999999 }, { id: "dist2", trig: 1, echo: 2, micros: -4 }],
-    servos: Array.from({ length: 15 }, (_, index) => ({ id: `srv${index}`, gpio: index })),
+    servos: Array.from({ length: 75 }, (_, index) => ({ id: `srv${index}`, gpio: index % 30 })),
   });
   assert.deepEqual(cleaned.keypads[0], { id: "kp1", lines: [2, 3, null, null, null, null, null, null], down: [0, 5] });
-  assert.equal(cleaned.keypads.length, 2);
+  assert.equal(cleaned.keypads.length, 3);
   assert.deepEqual(cleaned.lcds, [{ id: "lcd1", rs: 10, rw: null, e: 11, data: [null, null, null, null, 12, 13, 14, 15], writes: false }]);
   assert.deepEqual(cleaned.sonars, [{ id: "dist1", trig: 14, echo: 15, micros: 38000 }, { id: "dist2", trig: 1, echo: 2, micros: null }]);
-  assert.equal(cleaned.servos.length, 12, "a robot's twelve motors all fit");
+  assert.equal(cleaned.servos.length, 60, "as many as a circuit can hold, and no more");
 });
 
 test("a circuit with none of the kit sends the simulated Pico nothing new, so older benches still run", () => {

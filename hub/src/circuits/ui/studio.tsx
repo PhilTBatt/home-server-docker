@@ -1025,8 +1025,10 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
       () => setTilt((before) => ({ ...before, source: "pad", note: "The phone said no to its motion sensor. Use the pad instead." })),
     );
   };
-  const hasImu = circuit.parts.some((part) => part.kind === "imu");
-  const tiltBox = hasImu ? <TiltBox tilt={tilt} motion={snap.motion} wired={snap.wiring.imu !== null} onPhone={phoneTo} onPad={padTo} /> : null;
+  const imus = circuit.parts.filter((part) => part.kind === "imu").map((part) => part.id);
+  const hasImu = imus.length > 0;
+  const looseImus = imus.filter((id) => !snap.wiring.imus.some((one) => one.part === id));
+  const tiltBox = hasImu ? <TiltBox tilt={tilt} motion={snap.motion} imus={imus} loose={looseImus} onPhone={phoneTo} onPad={padTo} /> : null;
   const onCode = shown?.id === "code";
   const panelShut = onCode ? pretendShutOnCode : pretendShut;
   const panelOnShut = onCode ? setPretendShutOnCode : setPretendShut;
@@ -1037,7 +1039,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
       <PretendModes controller={controller} shut={panelShut} away={typing} onShut={panelOnShut} chosen={mode} onMode={pickMode} />
     ) : lesson.id === "glove" ? (
       <PretendWall controller={controller} shut={panelShut} away={typing} onShut={panelOnShut}>
-        {hasImu && !onCode ? <TiltBox tilt={tilt} motion={snap.motion} wired={snap.wiring.imu !== null} onPhone={phoneTo} onPad={padTo} compact /> : null}
+        {hasImu && !onCode ? <TiltBox tilt={tilt} motion={snap.motion} imus={imus} loose={looseImus} onPhone={phoneTo} onPad={padTo} compact /> : null}
       </PretendWall>
     ) : lesson.id === askerLesson ? (
       <PretendAsker controller={controller} shut={panelShut} away={typing} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
