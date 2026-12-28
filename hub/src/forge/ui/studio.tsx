@@ -647,7 +647,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       {!readOnly && !typing && !docked ? <Tray onAdd={onAdd} extra={givenPanels.map((panel, at) => panel.tray?.(context, used[at]) ?? null)} /> : null}
       {sheet === "designs" ? <DesignsSheet current={state.doc} designs={listing} note={sheetNote ?? listNote} unread={listNote !== null && listing === null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={() => void onNew()} /> : null}
       {sheet === "checks" ? <ChecksSheet checks={checks} offers={offers} busy={checking} onClose={() => setSheet(null)} onShow={(check) => show(check.at === null ? check.parts.flatMap((id) => (boxes[id] === undefined ? [] : [{ box: boxes[id] as Boxes[string], tone: check.answer === "problem" ? ("problem" as const) : check.answer === "unknown" ? ("unknown" as const) : ("show" as const) }])) : [{ box: check.at, tone: check.answer === "problem" ? "problem" : check.answer === "unknown" ? "unknown" : "show" }], check.parts)} /> : null}
-      {sheet === "sizes" ? <SizesSheet design={state.design} onOps={(ops) => void apply(ops)} onClose={() => setSheet(null)} /> : null}
+      {sheet === "sizes" ? <SizesSheet design={state.design} onOps={(ops) => apply(ops)} onClose={() => setSheet(null)} /> : null}
       {sheet === "parts" ? (
         <PartsSheet
           design={state.design}

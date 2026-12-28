@@ -17,7 +17,7 @@ export function usedSizes(design: Design): Set<string> {
   return used;
 }
 
-export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: (ops: readonly Op[]) => void; onClose: () => void }) {
+export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: (ops: readonly Op[]) => string | null; onClose: () => void }) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const env = envOf(design);
@@ -27,9 +27,9 @@ export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: 
     if (!isSizeName(typed)) return setProblem("A size's name is small letters, digits and _, starting with a letter.");
     if (design.sizes.some((one) => one.name === typed)) return setProblem(`There's already a size called ${typed}.`);
     if (design.sizes.length >= limits.sizes) return setProblem(`A design can have ${limits.sizes} sizes.`);
-    setProblem(null);
-    setName("");
-    onOps([{ op: "size", name: typed, value: 10 }]);
+    const refused = onOps([{ op: "size", name: typed, value: 10 }]);
+    setProblem(refused);
+    if (refused === null) setName("");
   };
   return (
     <Sheet title="Sizes" onClose={onClose}>
@@ -37,9 +37,9 @@ export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: 
       <div class="fg-numrows fg-sheets-first">
         {design.sizes.map((size) => (
           <div class="fg-size-row" key={size.name}>
-            <NumberRow name={`size-${size.name}`} label={size.name} value={size.value} env={env} onSet={(value) => (typeof value === "number" ? onOps([{ op: "size", name: size.name, value }]) : undefined)} />
+            <NumberRow name={`size-${size.name}`} label={size.name} value={size.value} env={env} onSet={(value) => (typeof value === "number" ? onOps([{ op: "size", name: size.name, value }]) : null)} />
             {used.has(size.name) ? null : (
-              <button type="button" class="fg-pill" aria-label={`Take away ${size.name}, which nothing uses`} onClick={() => onOps([{ op: "unsize", name: size.name }])}>
+              <button type="button" class="fg-pill" aria-label={`Take away ${size.name}, which nothing uses`} onClick={() => setProblem(onOps([{ op: "unsize", name: size.name }]))}>
                 Remove
               </button>
             )}
@@ -49,7 +49,7 @@ export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: 
       </div>
       <h3 class="fg-sheet-head">Gap for parts that move or fit together</h3>
       <div class="fg-numrows">
-        <NumberRow name="gap" label="gap" value={design.gap} env={env} onSet={(value) => (typeof value === "number" ? onOps([{ op: "gap", value }]) : undefined)} />
+        <NumberRow name="gap" label="gap" value={design.gap} env={env} onSet={(value) => (typeof value === "number" ? onOps([{ op: "gap", value }]) : null)} />
       </div>
       <p class="fg-muted">Lids, hinges and anything printed in place leave this much room. 0.3 mm suits a 0.4 mm nozzle; go up if things come out stuck.</p>
       <h3 class="fg-sheet-head">Add a size</h3>

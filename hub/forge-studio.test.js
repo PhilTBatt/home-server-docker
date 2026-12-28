@@ -563,3 +563,72 @@ test("the top bar gives a long name the room to be read whole, and a new design 
   assert.deepEqual([await bar("Hook"), await bar("Gear and rack"), await bar("A hook for the coats in the hall")], ["fg-name", "fg-name fg-name-long", "fg-name fg-name-long fg-name-wide"]);
   assert.equal((await studio(t, { hub: hubWith({}) })).find(classed("fg-status"))?.textContent, "New");
 });
+
+test("a size that's refused says why in the sheet it was typed in, with what was typed still there, and so does a sum where only a number goes", async (t) => {
+  const shell = { ...emptyDesign(), sizes: [{ name: "wall", value: 2 }], parts: [part("one", { kind: "box", size: ["40-2*wall", 40, 30] })] };
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "Shell", design: shell } }) });
+  tap(root, (one) => one.attributes["aria-label"] === "More");
+  await wait(20);
+  tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "Sizes");
+  await wait(20);
+  const sheet = () => /** @type {Thing} */ (root.find(classed("fg-sheet")));
+  const type = async (/** @type {string} */ text) => {
+    /** @type {any} */ (sheet().find((one) => one.nodeName === "input")).fire("input", { value: text });
+    await wait(10);
+    sheet().find((one) => one.nodeName === "form")?.fire("submit");
+    await wait(20);
+    return sheet().find(classed("fg-rename-problem"))?.textContent ?? null;
+  };
+  tap(sheet(), classed("fg-numrow"));
+  await wait(20);
+  assert.match(String(await type("30")), /^Example one: a box's size has to be from 0\.05 to 1000 mm, not -20\.$/);
+  assert.equal(await type("40/8"), "This one takes a plain number, not a sum.");
+  assert.equal(await type("3"), null);
+  assert.equal(sheet().find(classed("fg-numrow"))?.textContent, "wall3 mm");
+});
+
+test("a new size, taking one away and the gap each say why when they're refused, keep what was typed, and the same number again changes nothing", async (t) => {
+  /** @type {any[]} */
+  const asked = [];
+  /** @type {string | null} */
+  let no = "Example refusal.";
+  const root = new Thing("main");
+  t.after(() => render(null, root));
+  render(h(SizesSheet, { design: { ...emptyDesign(), sizes: [{ name: "spare", value: 3 }] }, onOps: (/** @type {any[]} */ ops) => (asked.push(ops[0]), no), onClose() {} }), root);
+  await wait(10);
+  const why = () => root.find(classed("fg-rename-problem"))?.textContent ?? null;
+  const name = () => /** @type {Thing} */ (root.find((one) => one.attributes["aria-label"] === "The new size's name"));
+  const add = async () => {
+    name().fire("input", { value: "arm" });
+    await wait(10);
+    name().parentNode?.fire("submit");
+    await wait(10);
+  };
+  await add();
+  assert.deepEqual([why(), name().attributes.value], ["Example refusal.", "arm"]);
+  no = null;
+  await add();
+  assert.deepEqual([why(), name().attributes.value], [null, ""]);
+  no = "Example refusal.";
+  tap(root, (one) => one.nodeName === "button" && one.textContent === "Remove");
+  await wait(10);
+  assert.equal(why(), "Example refusal.");
+  no = null;
+  tap(root, (one) => one.nodeName === "button" && one.textContent === "Remove");
+  await wait(10);
+  const before = asked.length;
+  const gap = async (/** @type {string} */ typed) => {
+    if (root.find(classed("fg-numrow-edit")) === null) tap(root, (one) => one.attributes["data-number"] === "gap");
+    await wait(10);
+    const row = /** @type {Thing} */ (root.find(classed("fg-numrow-edit")));
+    row.find((one) => one.nodeName === "input")?.fire("input", { value: typed });
+    await wait(10);
+    row.fire("submit");
+    await wait(10);
+  };
+  await gap("0.3");
+  assert.equal(asked.length, before, "the same number again isn't a change");
+  no = "Example refusal.";
+  await gap("9");
+  assert.deepEqual([why(), asked.at(-1)], ["Example refusal.", { op: "gap", value: 9 }]);
+});

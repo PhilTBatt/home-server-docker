@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { evalNum, limits, type Env, type Num } from "../model.js";
 
-export type NumberRowProps = { label: string; value: Num; env: Env; unit?: string; least?: number; onSet: (value: Num) => void; name?: string; sums?: boolean };
+export type NumberRowProps = { label: string; value: Num; env: Env; unit?: string; least?: number; onSet: (value: Num) => string | null | void; name?: string; sums?: boolean };
 
 export function readTyped(text: string, env: Env): { value: Num } | { problem: string } {
   const typed = text.trim();
@@ -49,10 +49,12 @@ export function NumberRow({ label, value, env, unit = "mm", onSet, name, sums = 
       setProblem(read.problem);
       return;
     }
+    if (typeof read.value === "string" && !sums) return setProblem("This one takes a plain number, not a sum.");
+    const refused = read.value === value ? null : onSet(read.value);
+    if (typeof refused === "string") return setProblem(refused);
     setText(null);
     setLetters(false);
     setProblem(null);
-    if (read.value !== value) onSet(read.value);
   };
   const sum = typeof value === "string";
   if (text === null) {
