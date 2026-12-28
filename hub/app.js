@@ -574,6 +574,7 @@ const tvRows = new Map();
 let tvsCheck;
 const tvLineHeldMs = 8_000;
 const controlMostMs = 15_000;
+const tvMostMs = 45_000;
 /** @type {number | undefined} */
 let projectorCheck;
 let forgetArmedAt = 0;
@@ -2641,7 +2642,7 @@ function showPairOpen(body) {
  */
 async function loadPairOpen(method = "GET") {
   try {
-    const response = await fetch("/api/wall/pair/open", { method, cache: "no-store" });
+    const response = await fetch("/api/wall/pair/open", { method, cache: "no-store", signal: within(controlMostMs) });
     /** @type {unknown} */
     const body = await response.json().catch(() => null);
     if (response.ok && showPairOpen(body)) return;
@@ -2669,7 +2670,7 @@ pairForm.addEventListener("submit", async (event) => {
   pairButton.disabled = true;
   pairStatus.textContent = "Pairing...";
   try {
-    const response = await fetch("/api/wall/pair/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+    const response = await fetch("/api/wall/pair/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }), signal: within(controlMostMs) });
     /** @type {unknown} */
     const body = await response.json().catch(() => null);
     const said = isObject(body) && typeof body.error === "string" ? body.error : `The API replied ${response.status}.`;
@@ -3781,8 +3782,9 @@ async function loadProjector() {
  * @returns {Promise<Record<string, unknown> | null>}
  */
 async function projectorPost(path, body, failed) {
+  const signal = within(tvMostMs);
   try {
-    const response = await fetch(`/api/projector${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(`/api/projector${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -3790,8 +3792,8 @@ async function projectorPost(path, body, failed) {
       return null;
     }
     return isObject(reply) ? reply : {};
-  } catch (error) {
-    projectorState.textContent = `${failed}: ${error instanceof Error ? error.message : String(error)}.`;
+  } catch {
+    projectorState.textContent = `${failed}: ${signal.aborted ? "the hub took too long to answer" : "the hub couldn't be reached"}.`;
     return null;
   }
 }
@@ -3818,8 +3820,9 @@ async function projectorTo(on) {
  * @returns {Promise<Record<string, unknown> | null>}
  */
 async function tvPost(path, body, failed, state) {
+  const signal = within(tvMostMs);
   try {
-    const response = await fetch(`/api/projector/tvs/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(`/api/projector/tvs/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -3827,8 +3830,8 @@ async function tvPost(path, body, failed, state) {
       return null;
     }
     return isObject(reply) ? reply : {};
-  } catch (error) {
-    state.textContent = `${failed}: ${error instanceof Error ? error.message : String(error)}.`;
+  } catch {
+    state.textContent = `${failed}: ${signal.aborted ? "the hub took too long to answer" : "the hub couldn't be reached"}.`;
     return null;
   }
 }
@@ -4985,11 +4988,16 @@ const wandSend = /** @type {HTMLButtonElement} */ (byId("wand-send"));
 const wandSendStatus = byId("wand-send-status");
 const wandHint = "Flick up to send to the wall. Flick down to pull it to your phone.";
 const wandNoTiltMs = 1500;
+const wandWaitMs = 4_000;
+const wandLostForMs = 8_000;
+const wandAgainMs = 5_000;
+const wandLostSays = "Couldn't reach the hub.";
+const wandSlowSays = "The hub didn't answer in time. Look at the wall to see whether it moved.";
 const wandDialLeast = 0.02;
 const wandDialStep = 0.125;
 /** @typedef {{ requestPermission?: () => Promise<string> }} AskingSensor */
-/** @type {{ shown: boolean, on: boolean | null, allowed: boolean, listening: boolean, aiming: boolean, asking: boolean, centre: import("./wand.js").Centre | null, raw: import("./wand.js").Point | null, smooth: import("./wand.js").Point | null, smoothAt: number, sent: import("./wand.js").Point | null, twisting: boolean, flicking: boolean, moving: boolean, centreOnce: ((event: DeviceOrientationEvent) => void) | null, stateTimer: number | undefined, moveTimer: number | undefined, tiltTimer: number | undefined, tilted: boolean, state: import("./wand.js").WandState | null, pages: import("./wand.js").WallPageChoice[], stars: { starred: string[], can: string[], read: boolean } | null, dropped: number, starring: boolean, chosen: string | null, dial: number, dialFrom: number | null, gestures: ReturnType<typeof createWandGestures>, backoff: ReturnType<typeof createBackoff>, throttle: ReturnType<typeof createThrottle>, seq: ReturnType<typeof createSeq> }} */
-const wand = { shown: false, on: null, allowed: false, listening: false, aiming: false, asking: false, centre: null, raw: null, smooth: null, smoothAt: 0, sent: null, twisting: false, flicking: false, moving: false, centreOnce: null, stateTimer: undefined, moveTimer: undefined, tiltTimer: undefined, tilted: false, state: null, pages: [], stars: null, dropped: 0, starring: false, chosen: null, dial: 0, dialFrom: null, gestures: createWandGestures(), backoff: createBackoff(), throttle: createThrottle(movesPerSecond), seq: createSeq() };
+/** @type {{ shown: boolean, on: boolean | null, allowed: boolean, listening: boolean, aiming: boolean, asking: boolean, centre: import("./wand.js").Centre | null, raw: import("./wand.js").Point | null, smooth: import("./wand.js").Point | null, smoothAt: number, sent: import("./wand.js").Point | null, twisting: boolean, flicking: boolean, moving: boolean, centreOnce: ((event: DeviceOrientationEvent) => void) | null, stateTimer: number | undefined, moveTimer: number | undefined, tiltTimer: number | undefined, tilted: boolean, state: import("./wand.js").WandState | null, pages: import("./wand.js").WallPageChoice[], stars: { starred: string[], can: string[], read: boolean } | null, dropped: number, starring: boolean, lostAt: number | null, pagesFailedAt: number | null, chosen: string | null, dial: number, dialFrom: number | null, gestures: ReturnType<typeof createWandGestures>, backoff: ReturnType<typeof createBackoff>, throttle: ReturnType<typeof createThrottle>, seq: ReturnType<typeof createSeq> }} */
+const wand = { shown: false, on: null, allowed: false, listening: false, aiming: false, asking: false, centre: null, raw: null, smooth: null, smoothAt: 0, sent: null, twisting: false, flicking: false, moving: false, centreOnce: null, stateTimer: undefined, moveTimer: undefined, tiltTimer: undefined, tilted: false, state: null, pages: [], stars: null, dropped: 0, starring: false, lostAt: null, pagesFailedAt: null, chosen: null, dial: 0, dialFrom: null, gestures: createWandGestures(), backoff: createBackoff(), throttle: createThrottle(movesPerSecond), seq: createSeq() };
 
 /**
  * @returns {number}
@@ -5031,7 +5039,7 @@ function showWandOn(on) {
     stopSensors();
     return;
   }
-  if (was !== true) loadWandPages();
+  if (was !== true || (wand.pagesFailedAt !== null && Date.now() - wand.pagesFailedAt >= wandAgainMs)) loadWandPages();
   if (!wand.listening) prepareSensors();
 }
 
@@ -5046,7 +5054,7 @@ async function loadWandState() {
   /** @type {Response | null} */
   let response = null;
   try {
-    response = await fetch("/api/wand/state", { cache: "no-store" });
+    response = await fetch("/api/wand/state", { cache: "no-store", signal: within(wandWaitMs) });
   } catch {
     response = null;
   }
@@ -5058,9 +5066,15 @@ async function loadWandState() {
   if (response === null || !response.ok) {
     wandJoined.textContent = response === null ? "Wand \u00b7 can't reach the hub" : response.status === 401 ? "Wand \u00b7 log in again" : `Wand \u00b7 the hub replied ${response.status}`;
     wandDot.classList.remove("on");
+    wand.state = null;
+    wandPointing.textContent = pointingText(null, wand.pages);
   } else {
     const state = wandStateFrom(await response.json().catch(() => null));
     showWandOn(true);
+    if (wand.lostAt !== null && Date.now() - wand.lostAt >= wandLostForMs) {
+      wandSay(wandHint);
+      wandSendStatus.textContent = "";
+    }
     if (state !== null) wand.state = state;
     wandPointing.textContent = pointingText(state === null ? wand.state : state, wand.pages);
   }
@@ -5068,9 +5082,11 @@ async function loadWandState() {
 }
 
 async function loadWandPages() {
+  wand.pagesFailedAt = null;
   const [got, stars] = await Promise.all([fetchReply("/api/wall/pages", "Couldn't get the wall's pages"), fetchReply(starsPath, "Couldn't get your favourites")]);
   wandPages.replaceChildren();
   if ("text" in got) {
+    wand.pagesFailedAt = Date.now();
     wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: got.text }));
     return;
   }
@@ -5153,7 +5169,17 @@ function chooseWandPage(id) {
  * @param {string} text
  */
 function wandSay(text) {
+  wand.lostAt = null;
   wandStatus.textContent = text;
+}
+
+/**
+ * @param {AbortSignal} signal
+ * @param {(text: string) => void} [say]
+ */
+function wandLost(signal, say = wandSay) {
+  say(signal.aborted ? wandSlowSays : wandLostSays);
+  wand.lostAt = Date.now();
 }
 
 /**
@@ -5181,8 +5207,9 @@ function wandSayNearList(text) {
  * @returns {Promise<boolean>}
  */
 async function wandGesture(kind, extra = {}, say = wandSay) {
+  const signal = within(wandWaitMs);
   try {
-    const response = await fetch("/api/wand/gesture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seq: wand.seq.next(Date.now()), kind, ...extra }) });
+    const response = await fetch("/api/wand/gesture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seq: wand.seq.next(Date.now()), kind, ...extra }), signal });
     if (response.status === 404) {
       showWandOn(false);
       return false;
@@ -5193,7 +5220,7 @@ async function wandGesture(kind, extra = {}, say = wandSay) {
     }
     return true;
   } catch {
-    say("Couldn't reach the hub.");
+    wandLost(signal, say);
     return false;
   }
 }
@@ -5217,8 +5244,9 @@ async function wandTakeIt() {
   buzz();
   if (!(await wandGesture("flick-down"))) return;
   wandSay("Taking it...");
+  const signal = within(wandWaitMs);
   try {
-    const response = await fetch("/api/wand/take", { cache: "no-store" });
+    const response = await fetch("/api/wand/take", { cache: "no-store", signal });
     if (!response.ok) {
       wandSay(response.status === 404 ? "Nothing on the wall to take: point at something, or open a page, first." : response.status === 403 ? "That page is private while guests are here." : `Couldn't take it: ${await wandError(response)}.`);
       return;
@@ -5234,7 +5262,7 @@ async function wandTakeIt() {
     wandTaken.scrollIntoView({ block: "nearest" });
     wandSay(`${taken.title} is on your phone.`);
   } catch {
-    wandSay("Couldn't reach the hub.");
+    wandLost(signal);
   }
 }
 
@@ -5394,7 +5422,7 @@ async function sendWandMove() {
   wand.moving = true;
   wand.sent = point;
   try {
-    const response = await fetch("/api/wand/move", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seq: wand.seq.next(Date.now()), x: point.x, y: point.y }) });
+    const response = await fetch("/api/wand/move", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seq: wand.seq.next(Date.now()), x: point.x, y: point.y }), signal: within(wandWaitMs) });
     if (response.ok) {
       wand.backoff.succeeded();
     } else {
@@ -5508,11 +5536,12 @@ wandOpen.addEventListener("click", async () => {
   if (await wandGesture("tap")) wandSay(wand.state?.pointing ? `Opening ${wand.state.pointing.title}.` : "Sent Open to the wall.");
 });
 wandBack.addEventListener("click", async () => {
+  const signal = within(wandWaitMs);
   try {
-    const response = await fetch("/api/wall/page/back", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ by: "wand" }) });
+    const response = await fetch("/api/wall/page/back", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ by: "wand" }), signal });
     wandSay(response.ok ? "Sent the wall back to its main page." : `Couldn't go back: ${await wandError(response)}.`);
   } catch {
-    wandSay("Couldn't reach the hub.");
+    wandLost(signal);
   }
 });
 wandTake.addEventListener("click", wandTakeIt);

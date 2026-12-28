@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
 const names = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page, /** @type {string} */ id) => (page.shown(`segments-${id}`) ? page.byId(`segments-${id}`).children.map((/** @type {any} */ one) => one.textContent) : []);
@@ -157,4 +158,147 @@ test("a long speaker name keeps to one line, and the link under Listen says wher
   assert.match(css, /\.playing-device \{[^}]*-webkit-line-clamp: 1;/);
   assert.match(html, /<span id="playing-device" class="small playing-device">/);
   assert.match(html, /<a class="button-link" href="spotify\.html">Spotify sign-in<\/a>/);
+});
+
+const neverAnswers = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+const pointed = { seq: 2, pointing: { kind: "card", key: "bins", title: "The bins card" }, open: null };
+
+async function wandPage(/** @type {Record<string, unknown>} */ replies = {}) {
+  const page = await openPage({ features: { wand: true, wall: true }, replies: { ...pageReplies(), "/api/wand/state": pointed, "/api/wall/pages": { pages: [{ id: "moon", title: "The moon", private: false }] }, "/api/wall/favourites": { starred: [], folders: [], read: true }, "POST /api/wand/move": { ok: true }, "POST /api/wand/gesture": { ok: true }, ...replies }, around: { DeviceOrientationEvent: class {}, performance: { now: () => Date.now(), getEntriesByType: () => [] } } });
+  await page.click("tab-button-wall");
+  await page.pass(1_000, 500);
+  return page;
+}
+
+test("with the signal gone the wand stops saying what it points at, and a hub that never answers can't leave it saying it's joined", async () => {
+  const page = await wandPage();
+  assert.deepEqual([page.text("wand-joined"), page.text("wand-pointing")], ["Wand · joined to the wall", "The bins card"]);
+  for (const gone of [offline, neverAnswers]) {
+    page.replies["/api/wand/state"] = gone;
+    await page.pass(5_000, 500);
+    assert.deepEqual([page.text("wand-joined"), page.text("wand-pointing"), page.byId("wand-dot").classList.contains("on")], ["Wand · can't reach the hub", "Not known yet", false]);
+    page.replies["/api/wand/state"] = pointed;
+    await page.pass(6_000, 500);
+    assert.deepEqual([page.text("wand-joined"), page.text("wand-pointing")], ["Wand · joined to the wall", "The bins card"], "it finds its own way back");
+  }
+});
+
+test("one move the hub never answers doesn't end the aiming: the next goes once it's given up on", async () => {
+  const page = await wandPage({ "POST /api/wand/move": neverAnswers });
+  const tilt = (/** @type {number} */ alpha) => page.view.dispatchEvent(pageEvent("deviceorientation", { alpha, beta: 10, gamma: 0 }));
+  page.byId("wand-aim").dispatchEvent(pageEvent("pointerdown", { pointerId: 1 }));
+  tilt(10);
+  await page.pass(200, 50);
+  assert.equal(page.asked("/api/wand/move", "POST"), 1);
+  page.replies["POST /api/wand/move"] = { ok: true };
+  for (let turn = 0; turn < 30; turn++) {
+    tilt(12 + turn / 2);
+    await page.pass(200, 50);
+  }
+  assert.ok(page.asked("/api/wand/move", "POST") > 5, `${page.asked("/api/wand/move", "POST")} moves`);
+  page.byId("wand-aim").dispatchEvent(pageEvent("pointerup", { pointerId: 1 }));
+  await page.settle();
+  page.forget();
+  tilt(60);
+  await page.pass(1_000, 50);
+  assert.equal(page.asked("/api/wand/move", "POST"), 0, "nothing goes on once the finger's up");
+});
+
+test("what a lost signal left on the wand goes once the hub's back, and the wall's pages are asked for again", async () => {
+  const page = await wandPage({ "/api/wall/pages": offline });
+  const hint = "Flick up to send to the wall. Flick down to pull it to your phone.";
+  assert.match(page.text("wand-pages"), /Couldn't/);
+  page.replies["/api/wall/pages"] = { pages: [{ id: "moon", title: "The moon", private: false }] };
+  await page.pass(7_000, 500);
+  assert.match(page.text("wand-pages"), /The moon/);
+  page.replies["POST /api/wand/gesture"] = offline;
+  page.replies["/api/wand/state"] = offline;
+  await page.click("wand-open");
+  await page.pass(20_000, 500);
+  assert.equal(page.text("wand-status"), "Couldn't reach the hub.", "it stays while that's so");
+  page.replies["/api/wand/state"] = pointed;
+  await page.pass(2_000, 500);
+  assert.equal(page.text("wand-status"), hint);
+  page.replies["POST /api/wand/gesture"] = neverAnswers;
+  page.byId("wand-open").click();
+  await page.pass(4_500, 500);
+  assert.equal(page.text("wand-status"), "The hub didn't answer in time. Look at the wall to see whether it moved.");
+});
+
+test("a TV or the projector that couldn't be told says why in plain words, never the browser's, and pairing a screen always comes to an end", async () => {
+  const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+  const page = await openPage({ features: { projector: true, tvs: true, wall: true, pairWindow: true }, replies: { ...pageReplies(), "POST /api/projector/power": lost, "POST /api/projector/tvs/spare-room/power": lost, "POST /api/wall/pair/confirm": neverAnswers, "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 } } });
+  await page.open("wall/screens");
+  await page.click("projector-on");
+  assert.equal(page.text("projector-state"), "Couldn't switch it on: the hub couldn't be reached.");
+  const tv = page.byId("tvs-list").children[0];
+  await page.click(tv.querySelectorAll("button")[1]);
+  assert.equal(tv.querySelector("p").textContent, "Couldn't switch it off: the hub couldn't be reached.");
+  page.replies["POST /api/projector/power"] = neverAnswers;
+  page.byId("projector-off").click();
+  await page.pass(46_000, 1_000);
+  assert.deepEqual([page.byId("projector-off").disabled, page.text("projector-state")], [false, "Couldn't switch it off: the hub took too long to answer."]);
+  page.byId("pair-code").value = "123456";
+  page.byId("pair-form").requestSubmit();
+  await page.pass(16_000, 1_000);
+  assert.deepEqual([page.text("pair-status"), page.byId("pair-button").disabled], ["Couldn't reach the API.", false]);
+});
+
+test("Back and Take it each end when the hub never answers or can't be reached, and what they said goes with the trouble, wherever it was said", async () => {
+  const hint = "Flick up to send to the wall. Flick down to pull it to your phone.";
+  const slow = "The hub didn't answer in time. Look at the wall to see whether it moved.";
+  const page = await wandPage({ "POST /api/wall/page/back": neverAnswers, "/api/wand/take": neverAnswers });
+  for (const button of ["wand-back", "wand-take"]) {
+    for (const [gone, says] of /** @type {[any, string][]} */ ([[neverAnswers, slow], [offline, "Couldn't reach the hub."]])) {
+      page.replies["POST /api/wall/page/back"] = gone;
+      page.replies["/api/wand/take"] = gone;
+      await page.click(button);
+      await page.pass(4_100, 100);
+      assert.equal(page.text("wand-status"), says, button);
+      await page.pass(3_000, 500);
+      assert.equal(page.text("wand-status"), says, `${button}: long enough to read, though the hub's back`);
+      await page.pass(8_000, 500);
+      assert.equal(page.text("wand-status"), hint, `${button}: and then it goes`);
+    }
+  }
+  await page.click(page.byId("wand-pages").querySelector("button"));
+  page.replies["POST /api/wand/gesture"] = offline;
+  await page.click("wand-send");
+  assert.equal(page.text("wand-send-status"), "Couldn't reach the hub.");
+  await page.pass(10_000, 500);
+  assert.equal(page.text("wand-send-status"), "", "beside the list too");
+  await page.click("wand-send");
+  page.replies["POST /api/wand/gesture"] = { ok: true };
+  await page.click("wand-send");
+  assert.equal(page.text("wand-send-status"), "Sent The moon to the wall.");
+  await page.pass(10_000, 500);
+  assert.equal(page.text("wand-send-status"), "Sent The moon to the wall.", "what worked since isn't taken away as if it had been lost");
+});
+
+test("the wall's pages that couldn't be got are asked for every five seconds, not at every look, and not again once they're there", async () => {
+  const page = await wandPage({ "/api/wall/pages": offline });
+  const before = page.asked("/api/wall/pages");
+  await page.pass(20_000, 500);
+  const more = page.asked("/api/wall/pages") - before;
+  assert.ok(more >= 2 && more <= 4, `${more} in 20 seconds`);
+  page.replies["/api/wall/pages"] = { pages: [{ id: "moon", title: "The moon", private: false }] };
+  await page.pass(7_000, 500);
+  const got = page.asked("/api/wall/pages");
+  await page.pass(20_000, 500);
+  assert.equal(page.asked("/api/wall/pages"), got);
+});
+
+test("a TV's buttons, and opening the wall to a new screen, come back when the hub never answers", async () => {
+  const page = await openPage({ features: { projector: true, tvs: true, wall: true, pairWindow: true }, replies: { ...pageReplies(), "POST /api/projector/tvs/spare-room/power": neverAnswers, "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 }, "POST /api/wall/pair/open": neverAnswers } });
+  await page.open("wall/screens");
+  const tv = page.byId("tvs-list").children[0];
+  await page.click(tv.querySelectorAll("button")[1]);
+  await page.pass(46_000, 1_000);
+  assert.deepEqual([tv.querySelectorAll("button")[1].disabled, tv.querySelector("p").textContent], [false, "Couldn't switch it off: the hub took too long to answer."]);
+  const open = page.byId("pair-open-button");
+  await page.click(open);
+  const asking = page.text("pair-open-status");
+  await page.pass(16_000, 1_000);
+  assert.notEqual(page.text("pair-open-status"), asking);
+  assert.match(page.text("pair-open-status"), /[Cc]ouldn't/);
 });

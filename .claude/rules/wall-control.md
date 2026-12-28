@@ -29,6 +29,8 @@ paths:
   - "hub/src/wall-touch-view.tsx"
   - "hub/wall-touch.test.js"
   - "hub/trackpad.js"
+  - "hub/wand.js"
+  - "hub/media-wall.test.js"
   - "api/src/modules/wall/moves.ts"
   - "jarvis/src/phrases.test.ts"
   - "hub/trackpad.test.js"
@@ -51,3 +53,4 @@ paths:
 - The cast page and his voice: `castVoiceReady` in `hub/wall-cast.js` keeps a `cast=1` page from asking for voice clips until Start has been tapped (`castTap` in `wall.js`, set only by the Start tap), because the browser plays no sound before a tap and a page that asks `next` counts as a wall that's listening; every other wall follows the voice as before. Don't add a second player for the wall's clips: a phone question's voice comes from the talk desk to the page that asked (`speak: undefined` in `onPhone`), a room question's from `speakingOnWall`, and keeping those apart is what stops an answer playing twice.
 - `POST /wall/page/move` is a thin route over `movePage` in `wall/routes.ts`: the switch, the callers and the shape are checked in the route, and the move itself is the one function. The same function, with `openAsked` and going home, is handed to the gadgets module as `WallDoes` (`handed`), which is how a gadget moves pages with `WALL_TRACKPAD` off. Change a move there, never in a copy.
 - Since the controls module (`controls.md`), `WallDoes` has `back` too: one page back along the way he came (`trail.ts`), where the `close` move is still all the way back to the main page.
+- The phone's side of the wand is in `hub/app.js` (`loadWandState`, `sendWandMove`, `wandGesture`), and each of its asks carries `within(wandWaitMs)`: one look at a time and one move at a time are out, so a fetch with no end would leave the tab saying it's joined, or the aim dead, for good. A look that fails clears `wand.state`, so nothing old is said as what it points at now. The TVs, the projector and pairing have their own ends (`tvMostMs`, longer than an LG TV takes to wake, and `controlMostMs`).
