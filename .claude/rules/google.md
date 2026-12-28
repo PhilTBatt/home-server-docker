@@ -4,6 +4,7 @@ paths:
   - "api/src/modules/wall/calendar.ts"
   - "hub/google.html"
   - "api/src/modules/wall/mail.ts"
+  - "hub/wall-mail*.js"
   - "api/src/modules/deliveries/**"
   - "api/src/modules/email/**"
   - "hub/deliveries-card.js"
@@ -61,3 +62,4 @@ paths:
 - The phone's Calendar & mail page says a thing once. In `calendarCard` a `failed` source gives no days and no "Nothing planned.", and an account that couldn't be read makes it `none`'s longer words, wherever nothing is said to be planned. `emailPage.askedFor(account)` is why `drawMail` leaves out a sign-in line the reader has already said, and `emailPage.foot()` hides the second Google sign-in link; call it after anything that changes the unread list.
 - What he's typed in the email sheet (`wants`, `edits`, and `doubted` for a Send whose answer was lost) outlives a login that runs out: `off` calls `sheet.leave()`. Only logging out (`emailPage.forget`), guests and a lockdown call `forget()`. `emailPage.hide` also calls `sheets.closePick()`, since the open list of accounts has their unread counts.
 - The deliveries card never says two things at once: with the email unread it's `knownAt` and what the hub knew, or that it can't tell, and "0 on the way" can't be said (all delivered has its own words). A lockdown sends `locked: true` beside `guest: true`, so check `locked` first when saying why something's hidden.
+- The wall's email page (`hub/wall-mail.js`, `.gm-` in `hub/wall.css`): an account that couldn't be read keeps full-strength words and only loses its coloured edge, because fading the tile made the one thing it has to say unreadable.

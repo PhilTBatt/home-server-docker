@@ -27,6 +27,10 @@
   opacity: 0;
 }
 
+body.captioned .stage.shw-up:not(.shw-said) .shw-parts {
+  opacity: 0;
+}
+
 .shw-all,
 .shw-scene {
   position: absolute;

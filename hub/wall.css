@@ -9262,9 +9262,9 @@ body.looking-up .jarvis .sun {
 }
 
 .bp-kicker {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--accent);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -9286,9 +9286,9 @@ body.looking-up .jarvis .sun {
 
 .bp-shelf-title {
   display: block;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--bp-dim);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -9311,7 +9311,7 @@ body.looking-up .jarvis .sun {
   align-items: center;
   border-radius: 10px;
   border: 1px solid var(--bp-line);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--bp-dim);
 }
 
@@ -9342,7 +9342,7 @@ body.looking-up .jarvis .sun {
   top: 80px;
   padding: 1px 8px;
   background: #000;
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--accent);
   white-space: nowrap;
@@ -9377,9 +9377,9 @@ body.looking-up .jarvis .sun {
 }
 
 .bp-card-kicker {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--bp-c, var(--accent));
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -9413,7 +9413,7 @@ body.looking-up .jarvis .sun {
 }
 
 .bp-card-sub {
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--bp-soft);
   overflow: hidden;
@@ -9424,7 +9424,7 @@ body.looking-up .jarvis .sun {
 
 .bp-card-foot {
   margin-top: auto;
-  font-size: 10px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -9482,11 +9482,16 @@ body.looking-up .jarvis .sun {
   animation-play-state: paused;
 }
 
+body.captioned .bp-page {
+  -webkit-mask-image: linear-gradient(#000 0 520px, transparent 542px), linear-gradient(90deg, #000 0 300px, transparent 300px), linear-gradient(transparent 0 690px, #000 690px);
+  mask-image: linear-gradient(#000 0 520px, transparent 542px), linear-gradient(90deg, #000 0 300px, transparent 300px), linear-gradient(transparent 0 690px, #000 690px);
+}
+
 .bp-hint {
   padding: 7px 14px;
   border-radius: 14px;
   border: 1px solid var(--bp-edge);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--bp-soft);
   white-space: nowrap;
 }
@@ -11034,7 +11039,7 @@ body.big-timer .jarvis .moons {
 }
 
 .rm-by {
-  font-size: 10px;
+  font-size: 14px;
   color: var(--accent);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -11063,9 +11068,11 @@ body.big-timer .jarvis .moons {
   font-weight: 600;
   line-height: 1.1;
   color: var(--mint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+.rm-page.rm-long .rm-headline {
+  font-size: 22px;
 }
 
 .rm-page.rm-warn .rm-headline {
@@ -11078,10 +11085,8 @@ body.big-timer .jarvis .moons {
 
 .rm-sub {
   font-size: 14px;
+  line-height: 17px;
   color: var(--soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .rm-columns {
@@ -11141,8 +11146,8 @@ body.big-timer .jarvis .moons {
 }
 
 .rm-column-title {
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: 14px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--rm-tone);
   font-weight: 600;
@@ -11172,7 +11177,7 @@ body.big-timer .jarvis .moons {
 
 .rm-number {
   font-family: var(--heading);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--rm-tone);
   grid-row: span 2;
 }
@@ -11180,23 +11185,36 @@ body.big-timer .jarvis .moons {
 .rm-item-title {
   grid-column: 2;
   font-size: 15px;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 19px;
+  overflow-wrap: anywhere;
 }
 
 .rm-item-note {
   grid-column: 2;
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 18px;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.rm-stack > .rm-number,
+.rm-stack > .rm-item-title,
+.rm-stack > .rm-item-note {
+  grid-column: 1 / -1;
+  grid-row: auto;
+}
+
+.rm-stack > .rm-number {
+  line-height: 18px;
+}
+
+body.captioned .rm-columns {
+  -webkit-mask-image: linear-gradient(#000 0 325px, transparent 350px);
+  mask-image: linear-gradient(#000 0 325px, transparent 350px);
 }
 
 .rm-more {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -11206,7 +11224,7 @@ body.big-timer .jarvis .moons {
   right: 32px;
   bottom: 22px;
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -12367,7 +12385,7 @@ body.resting .sf-clock {
 }
 
 .gm-by {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--yellow);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -12406,12 +12424,16 @@ body.resting .sf-clock {
   border-top-color: var(--gm-b);
 }
 
-.gm-off {
-  opacity: 0.55;
+.gm-tile.gm-off {
+  border-color: var(--gm-line);
+}
+
+.gm-off .gm-words {
+  color: var(--soft);
 }
 
 .gm-name {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   letter-spacing: 0.08em;
   text-transform: uppercase;

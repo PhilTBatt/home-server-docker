@@ -1,4 +1,5 @@
 // @ts-check
+import { wideOf, wrapped } from "./wall-wrap.js";
 
 export const roadmapStates = ["ok", "missing", "failed", "off"];
 export const waitingWhys = /** @type {Record<string, string>} */ ({ ready: "ready to go in", "builds on": "ready, built on what's in", "needs another": "needs another batch first", clashes: "clashes, needs a chat", "fails a test": "fails a test, needs a chat", damaged: "damaged, send it again", "part in": "part in, needs a chat" });
@@ -11,6 +12,17 @@ const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u206
 const stamp = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 const numberPattern = /^\d{1,4}[a-z]?$/;
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export const wentMost = 8;
+export const waitingMost = 20;
+const tightFrom = 5;
+const columnsWide = 1216;
+const columnGap = 20;
+const listTall = 420;
+const titleTall = 19;
+const smallTall = 18;
+const itemGap = 8;
+const sideNumberMost = 45;
 
 /**
  * @typedef {{ number: string | null, title: string, note: string | null }} RoadmapItem
@@ -22,7 +34,7 @@ const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "
  * @typedef {{ kind: "roadmap", patches: PatchesShown, state: "ok" | "missing" | "failed" | "off", why: string | null, file: string, changedAt: string | null, sections: RoadmapSection[], next: (RoadmapItem & { section: string }) | null, skipped: number, cut: boolean }} RoadmapPage
  * @typedef {{ number: string, title: string, note: string }} RoadmapItemView
  * @typedef {{ id: string, title: string, count: string, items: RoadmapItemView[], more: string, empty: boolean }} RoadmapColumn
- * @typedef {{ headline: string, sub: string, tone: "ok" | "quiet" | "warn", columns: RoadmapColumn[], note: string }} RoadmapView
+ * @typedef {{ headline: string, sub: string, tone: "ok" | "quiet" | "warn", long: boolean, columns: RoadmapColumn[], note: string }} RoadmapView
  */
 
 /**
@@ -133,16 +145,53 @@ function patchNumbers(went) {
 }
 
 /**
+ * @param {string} number
+ * @param {number} columns
+ * @returns {boolean}
+ */
+export function numberAbove(number, columns) {
+  return columns >= tightFrom && wideOf(number, 14) > sideNumberMost;
+}
+
+/**
+ * @param {RoadmapItemView[]} items
+ * @param {number} count
+ * @returns {RoadmapItemView[]}
+ */
+function thatFit(items, count) {
+  const room = (columnsWide - (count - 1) * columnGap) / count;
+  let left = listTall + itemGap;
+  let shown = 0;
+  for (const item of items.slice(0, roadmapItemsShown)) {
+    const above = numberAbove(item.number, count);
+    const words = above || item.number === "" ? room : room - wideOf(item.number, 14) - 8;
+    left -= itemGap + (above ? smallTall : 0) + wrapped(item.title, { px: 15, room: words, most: 9 }).length * titleTall + (item.note === "" ? 0 : wrapped(item.note, { px: 14, room: words, most: 9 }).length * smallTall);
+    if (left < 0 && shown > 0) break;
+    shown += 1;
+  }
+  return items.slice(0, shown);
+}
+
+/**
  * @param {string} id
  * @param {string} title
  * @param {RoadmapItemView[]} items
- * @param {number} [total]
+ * @param {{ total?: number, most?: number, unread?: boolean, count: number }} parts
  * @returns {RoadmapColumn}
  */
-function column(id, title, items, total = items.length) {
-  const shown = items.slice(0, roadmapItemsShown);
+function column(id, title, items, { total = items.length, most, unread = false, count }) {
+  const shown = thatFit(items, count);
   const rest = total - shown.length;
-  return { id, title, count: String(total), items: shown, more: rest > 0 ? `and ${rest} more` : "", empty: total === 0 };
+  const capped = most !== undefined && total >= most;
+  return { id, title, count: unread ? "\u2013" : `${total}${capped ? "+" : ""}`, items: shown, more: capped ? "and more before" : rest > 0 ? `and ${rest} more` : "", empty: total === 0 };
+}
+
+/**
+ * @param {string} at
+ * @returns {string}
+ */
+function lookedWords(at) {
+  return ` \u00b7 last looked ${day.format(new Date(at))} at ${clock.format(new Date(at))}`;
 }
 
 /**
@@ -152,24 +201,29 @@ function column(id, title, items, total = items.length) {
 export function roadmapView(page) {
   const { waiting, went, trouble, asked } = page.patches;
   const planned = page.state === "ok" ? page.sections.filter((section) => section.id !== "applied") : [];
+  const count = planned.length + 3;
+  const unread = page.patches.seenAt === null && waiting.length === 0;
   const columns = [
-    column("waiting", "Waiting to go in", waiting.map((one) => ({ number: String(one.patches), title: batchName(one.name), note: waitingWhys[one.why] }))),
-    column("asked", "Asked for", [...asked].reverse().map((one) => ({ number: "", title: one.words, note: day.format(new Date(`${one.on}T12:00:00Z`)) }))),
-    ...planned.map((section) => column(section.id, section.title, section.items.map((item) => ({ number: item.number ?? "", title: item.title, note: item.note ?? "" })), section.items.length + section.more)),
-    column("went", "Went in", went.map((one) => ({ number: patchNumbers(one), title: one.name === null ? "A batch" : batchName(one.name), note: day.format(new Date(one.at)) }))),
+    column("waiting", "Waiting to go in", waiting.map((one) => ({ number: String(one.patches), title: batchName(one.name), note: waitingWhys[one.why] })), { count, unread }),
+    column("asked", "Asked for", [...asked].reverse().map((one) => ({ number: "", title: one.words, note: day.format(new Date(`${one.on}T12:00:00Z`)) })), { count }),
+    ...planned.map((section) => column(section.id, section.title, section.items.map((item) => ({ number: item.number ?? "", title: item.title, note: item.note ?? "" })), { count, total: section.items.length + section.more })),
+    column("went", "Went in", went.map((one) => ({ number: patchNumbers(one), title: one.name === null ? "A batch" : batchName(one.name), note: day.format(new Date(one.at)) })), { count, most: wentMost }),
   ];
   const stuck = waiting.filter((one) => one.why !== "ready" && one.why !== "builds on").length;
   const last = went[0];
   const lastIn = last === undefined ? "" : `Last in: ${patchNumbers(last)}, ${day.format(new Date(last.at))}`;
-  const stopped = trouble === null ? "" : `The last run stopped: ${troubleWords[trouble.result]}`;
+  const stopped = trouble === null ? "" : `The last run stopped: ${troubleWords[trouble.result]}, ${day.format(new Date(trouble.at))}`;
   const next = page.next;
   const changed = page.changedAt === null ? "" : ` \u00b7 the plan changed ${day.format(new Date(page.changedAt))}`;
   const skipped = page.skipped === 0 ? "" : ` \u00b7 ${page.skipped} ${page.skipped === 1 ? "line" : "lines"} not read`;
   const cut = page.cut ? " \u00b7 only the start of a long file" : "";
   const plan = page.state === "off" ? "" : page.state === "ok" ? `${changed}${skipped}${cut}` : ` \u00b7 ${page.why ?? "roadmap.md in the brain couldn't be read"}`;
-  const note = `From what the patch script did on the server${plan}`;
+  const seen = page.patches.seenAt === null ? "" : lookedWords(page.patches.seenAt);
+  const note = `From what the patch script did on the server${seen}${plan}`;
+  /** @param {Pick<RoadmapView, "headline" | "sub" | "tone">} words @returns {RoadmapView} */
+  const view = (words) => ({ ...words, long: wideOf(words.headline, 32) > columnsWide, columns, note });
   const sub = [stopped, waiting.length === 0 ? "" : lastIn, next === null ? "" : `${next.section === "progress" ? "In progress" : "First on the plan"}: ${itemWords(next)}`].filter((part) => part !== "").join(" \u00b7 ");
-  if (waiting.length > 0) return { headline: waiting.length === 1 ? "One batch waiting to go in" : `${waiting.length} batches waiting to go in`, sub: [stuck === 0 ? "" : stuck === 1 ? "One needs a chat" : `${stuck} need a chat`, sub].filter((part) => part !== "").join(" \u00b7 "), tone: stuck > 0 || trouble !== null ? "warn" : "ok", columns, note };
-  if (next !== null) return { headline: `Next: ${itemWords(next)}`, sub: [next.section === "progress" ? "In progress" : "First on the plan", next.note ?? "", lastIn].filter((part) => part !== "").join(" \u00b7 "), tone: "ok", columns, note };
-  return { headline: "Nothing waiting to go in", sub: [stopped, lastIn].filter((part) => part !== "").join(" \u00b7 "), tone: trouble === null ? "quiet" : "warn", columns, note };
+  if (waiting.length > 0) return view({ headline: waiting.length === 1 ? "One batch waiting to go in" : `${waiting.length}${waiting.length >= waitingMost ? "+" : ""} batches waiting to go in`, sub: [stuck === 0 ? "" : stuck === 1 ? "One needs a chat" : `${stuck} need a chat`, sub].filter((part) => part !== "").join(" \u00b7 "), tone: stuck > 0 || trouble !== null ? "warn" : "ok" });
+  if (next !== null) return view({ headline: `Next: ${itemWords(next)}`, sub: [stopped, next.section === "progress" ? "In progress" : "First on the plan", next.note ?? "", lastIn].filter((part) => part !== "").join(" \u00b7 "), tone: trouble === null ? "ok" : "warn" });
+  return view({ headline: unread ? "Can\u2019t tell what\u2019s waiting" : "Nothing waiting to go in", sub: [unread ? "The patch script hasn\u2019t left a list yet" : "", stopped, lastIn].filter((part) => part !== "").join(" \u00b7 "), tone: trouble === null ? "quiet" : "warn" });
 }

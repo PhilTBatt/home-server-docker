@@ -5,6 +5,7 @@ import type { SkyPage } from "../sky/sky.js";
 import type { StationBoards } from "../stations/board.js";
 import type { BrainView } from "./brain.js";
 import type { CodeCounts } from "./code-counts.js";
+import { seeing } from "./container-states.js";
 import { cityNow, growthPage, type CityBuilding } from "./growth.js";
 import type { MonthView } from "./month-tally.js";
 import { caught, count, laidOut, lastDays, mostCount, wordsToSay } from "./show-mum.js";
@@ -83,7 +84,7 @@ export function clustersOf(view: BrainView | null, now: Date): Cluster[] {
 function galaxyScene(clusters: Cluster[], notes: number): Scene | null {
   if (notes === 0 || clusters.length === 0) return null;
   const fresh = clusters.reduce((sum, one) => sum + one.recent, 0);
-  return { title: "My memory", line: fresh === 0 ? "This is my memory. Every star is a note I can read." : "This is my memory. Every star is a note, and the bright ones are new this week.", big: notes.toLocaleString("en-GB"), small: notes === 1 ? "note in my memory" : "notes in my memory", clusters };
+  return { title: "My memory", line: fresh === 0 ? "This is my memory. Every star is a note I can read." : "This is my memory. Every star is a note, and the bright ones changed in the last week.", big: notes.toLocaleString("en-GB"), small: notes === 1 ? "note in my memory" : "notes in my memory", clusters };
 }
 
 function skyScene(page: SkyPage): Scene | null {
@@ -95,7 +96,8 @@ function skyScene(page: SkyPage): Scene | null {
 
 function cityScene(buildings: CityBuilding[], read: BeszelRead | null): Scene | null {
   if (buildings.length === 0) return null;
-  const running = read === null || read.source.state !== "ok" ? 0 : Math.min(read.containers.filter((one) => one.health !== "unhealthy").length, mostCount);
+  const seen = seeing(read);
+  const running = seen === null || seen.source.state !== "ok" ? 0 : Math.min(seen.containers.filter((one) => one.health !== "unhealthy").length, mostCount);
   return { title: "Where I live", line: "This is my city. Every building is a program, and it all runs on one old laptop.", big: String(running === 0 ? buildings.length : running), small: running === 0 ? (buildings.length === 1 ? "building" : "buildings") : running === 1 ? "program running now" : "programs running now", buildings };
 }
 
@@ -166,7 +168,7 @@ export async function showOffPage(sources: ShowOffSources, now: Date): Promise<S
   const buildings = cityNow();
   const scenes: Record<ShowOffStop, () => Scene | null> = {
     hello: () => ({ title: "Hello", line: "Hello, I'm Jarvis. Here's what I am, how I was built, and what I'm for.", big: null, small: null }),
-    galaxy: () => galaxyScene(clustersOf(brain, now), Math.min(brain?.map.notes.length ?? 0, mostCount)),
+    galaxy: () => galaxyScene(clustersOf(brain, now), brain === null ? 0 : Math.min(brain.map.notes.length + brain.map.skipped, mostCount)),
     sky: () => (sky === null ? null : skyScene(sky)),
     city: () => cityScene(buildings, containers),
     built: () => builtScene(framesOf(records, code, now)),

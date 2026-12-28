@@ -51,7 +51,7 @@ export function City({ city, name }: { city: OffCity; name: string }) {
 function CounterRow({ counter }: { counter: Counter }) {
   return (
     <div class={counter.known ? "shw-counter" : "shw-counter shw-unknown"}>
-      <Count name="shw-counter-n" value={counter.value} />
+      {counter.known ? <Count key="count" name="shw-counter-n" value={counter.value} /> : <span key="unknown" class="shw-counter-n">–</span>}
       <span class="shw-counter-label">{counter.label}</span>
     </div>
   );

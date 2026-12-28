@@ -27,6 +27,7 @@ export const shelfRow = 41;
 export const shelfX = 152;
 export const flyStep = 0.28;
 export const flyFirst = 0.4;
+const saidMost = 60 - "show me the  page".length;
 
 /** @type {Record<number, [number, number, number, number][]>} */
 export const layouts = {
@@ -214,14 +215,15 @@ export function builtView(page, picture, privateNow, sinceMs) {
   const hints = [];
   const guest = picture?.mode === "guest";
   if (page.title !== null) {
-    if (!guest) hints.push(page.kept ? { text: "Kept on the map of maps", tone: "mint" } : { text: "\u201cKeep this page\u201d", tone: "mint" });
+    if (!guest && !page.kept) hints.push({ text: "\u201cKeep this page\u201d", tone: "mint" });
+    if (!guest && page.kept && words.length >= 2 && words.length <= saidMost) hints.push({ text: `\u201cShow me the ${words} page\u201d`, tone: "mint" });
     if (spare !== undefined) hints.push({ text: `\u201cSwap the ${cardNames[page.cards[page.cards.length - 1]].toLowerCase()} for ${cardNames[spare].toLowerCase()}\u201d`, tone: "plain" });
     if (page.kept && !guest && words.length >= 2) hints.push({ text: `\u201cForget the ${words} page\u201d`, tone: "plain" });
   }
   return {
     kicker: page.title === null ? "Pages Jarvis makes" : page.kept ? "A page you kept" : "Jarvis made a page",
     title: page.title ?? "Nothing made yet",
-    label: page.title === null ? "" : `${page.kept ? "Kept" : "Made just now"} \u00b7 ${page.title}`,
+    label: page.title === null ? "" : `${page.kept ? "Kept" : "Made by Jarvis"} \u00b7 ${page.title}`,
     empty: page.title === null ? "Ask Jarvis for something there's no page for, like get me ready for tomorrow, and he lays the cards that answer it out here." : "",
     shelf,
     cards,

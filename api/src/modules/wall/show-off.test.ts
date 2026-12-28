@@ -58,10 +58,21 @@ test("the galaxy is each folder's count and how many changed this week, biggest 
   assert.deepEqual(clustersOf(brain, now), [{ count: 3, recent: 1 }, { count: 1, recent: 1 }]);
   const galaxy = (await showOffPage(sources(), now)).stops.find((stop) => stop.id === "galaxy");
   assert.deepEqual([galaxy?.big, galaxy?.small, galaxy?.clusters], ["4", "notes in my memory", [{ count: 3, recent: 1 }, { count: 1, recent: 1 }]]);
-  assert.match(galaxy?.line ?? "", /bright ones are new this week/);
+  assert.match(galaxy?.line ?? "", /bright ones changed in the last week/);
   const old = { ...brain, map: { ...brain.map, notes: [note("me/a.md", "2026-01-01T10:00:00Z")] } };
   const quiet = (await showOffPage(sources({ brain: () => old }), now)).stops.find((stop) => stop.id === "galaxy");
-  assert.deepEqual([quiet?.small, /new this week/.test(quiet?.line ?? "")], ["note in my memory", false]);
+  assert.deepEqual([quiet?.small, /bright/.test(quiet?.line ?? "")], ["note in my memory", false]);
+});
+
+test("the notes he couldn't fit in his summary are counted too, and containers nobody's heard of lately aren't said to be running", async () => {
+  const big = { ...brain, map: { ...brain.map, skipped: 320 } };
+  const stale = { ...beszel, containers: [], stale: 18 };
+  const page = await showOffPage(sources({ brain: () => big, containers: async () => stale }), now);
+  assert.equal(page.stops.find((stop) => stop.id === "galaxy")?.big, "324");
+  const old = page.stops.find((stop) => stop.id === "city");
+  assert.deepEqual([old?.big, old?.small], [String(cityNow().length), "buildings"]);
+  const odd = { ...stale, containers: [container("docker-old-1")] };
+  assert.equal((await showOffPage(sources({ containers: async () => odd }), now)).stops.find((stop) => stop.id === "city")?.small, "buildings", "only rows with none of the hub's own containers means Beszel's agent has gone quiet");
 });
 
 test("how he was built starts on the first day and ends today, with each number read and never made up", () => {

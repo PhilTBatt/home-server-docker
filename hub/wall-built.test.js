@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { builtCards, builtView, cardNames, cardTones, cardWords, frame, isBuiltPage, layouts, pageKeys, titleWords } from "./wall-built.js";
 import { detailEvery, detailPages } from "./wall-cards.js";
 import { pageGroups, pageMapView } from "./wall-pages.js";
+import { openWall } from "./wall-rig.js";
 
 /** @type {import("./wall-built.js").BuiltPage} */
 const fromTheApi = { kind: "built", title: "Tomorrow", cards: ["train", "morning", "weather", "reminder"], kept: false, shelf: ["train", "weather", "reminder", "morning", "music", "deals", "server", "backup", "alerts", "notes"], hidden: [], weather: null };
@@ -137,7 +138,7 @@ test("the view flies each card in from its shelf row, lights the picked rows, an
   const view = builtView(built({ weather }), picture, [], 0);
   assert.equal(view.kicker, "Jarvis made a page");
   assert.equal(view.title, "Tomorrow");
-  assert.equal(view.label, "Made just now \u00b7 Tomorrow");
+  assert.equal(view.label, "Made by Jarvis \u00b7 Tomorrow");
   assert.deepEqual(view.shelf.filter((row) => row.picked).map((row) => row.name), ["Trains", "Weather", "Reminders", "Wake-up"]);
   assert.deepEqual(view.cards.map((card) => [card.kicker, card.box.left, card.box.top, card.size]), [["Trains", 344, 112, "l"], ["Wake-up", 880, 112, "m"], ["Weather", 344, 296, "m"], ["Reminders", 784, 296, "m"]]);
   assert.deepEqual(view.cards.map((card) => card.delay), [0.4, 0.68, 0.96, 1.24]);
@@ -148,7 +149,21 @@ test("the view flies each card in from its shelf row, lights the picked rows, an
   assert.deepEqual(view.hints, [{ text: "\u201cKeep this page\u201d", tone: "mint" }, { text: "\u201cSwap the reminders for music\u201d", tone: "plain" }]);
   const kept = builtView(built({ kept: true }), picture, [], 0);
   assert.equal(kept.label, "Kept \u00b7 Tomorrow");
-  assert.deepEqual(kept.hints.map((hint) => hint.text), ["Kept on the map of maps", "\u201cSwap the reminders for music\u201d", "\u201cForget the tomorrow page\u201d"]);
+  assert.deepEqual(kept.hints.map((hint) => hint.text), ["\u201cShow me the tomorrow page\u201d", "\u201cSwap the reminders for music\u201d", "\u201cForget the tomorrow page\u201d"]);
+});
+
+test("the same page opened again later has its words on it, and never says it was made just now", async () => {
+  const wall = await openWall({ details: { built: built({ cards: ["notes", "morning"] }) } });
+  const words = () => wall.byId("bp-cards").querySelectorAll(".bp-card-main").map((/** @type {any} */ one) => one.textContent);
+  await wall.see(() => wall.hub.open("built", "The page Jarvis made"));
+  const first = words();
+  assert.equal(first.length, 2);
+  assert.ok(first.every((/** @type {string} */ one) => one !== ""), JSON.stringify(first));
+  await wall.see(() => wall.hub.back());
+  await wall.pass(60 * 60_000);
+  await wall.see(() => wall.hub.open("built", "The page Jarvis made"));
+  assert.deepEqual(words(), first);
+  assert.doesNotMatch(wall.byId("built").textContent, /just now/);
 });
 
 test("in guest mode a private card is blanked, never filled", () => {
@@ -220,4 +235,16 @@ test("on the map of maps, twelve kept pages and the made page fit in one wide pa
   assert.equal(made?.tiles.length, 13);
   assert.ok((made?.y ?? 0) + (made?.height ?? 0) <= 645, `ends at ${(made?.y ?? 0) + (made?.height ?? 0)}, above the key`);
   assert.ok(view.panels.filter((panel) => panel !== made).every((panel) => !panel.wide), "every other panel is as before");
+});
+
+test("while Jarvis's words are up the page fades out above them, and keeps the shelf beside them", () => {
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  const top = Number(/\n\.caption \{[^}]*top: (\d+)px;/.exec(css)?.[1]);
+  const left = Number(/\n\.caption \{[^}]*left: (\d+)px;/.exec(css)?.[1]);
+  const rule = /body\.captioned \.bp-page \{\n([^}]*)\}/.exec(css)?.[1] ?? "";
+  for (const name of ["  -webkit-mask-image", "  mask-image"]) {
+    const [, gone, kept] = new RegExp(`${name}: linear-gradient\\(#000 0 \\d+px, transparent (\\d+)px\\), linear-gradient\\(90deg, #000 0 (\\d+)px`).exec(rule) ?? [];
+    assert.ok(Number(gone) <= top, `${name}: gone by ${gone}, where his words start at ${top}`);
+    assert.ok(Number(kept) >= 272 && Number(kept) < left, `${name}: the shelf is kept as far as ${kept}`);
+  }
 });

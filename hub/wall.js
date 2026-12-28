@@ -11,7 +11,7 @@ import { codeNote, codeView, isCodePage, skylineBase } from "./wall-code.js";
 import { groupsShown, groupsTurn, howCentre, howView, isHowPage, lineY, listingNow } from "./wall-how.js";
 import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
-import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
+import { isRoadmapPage, numberAbove, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
 import { cameraPlan, isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
 import { isModelsPage, modelsView } from "./wall-models.js";
@@ -1998,6 +1998,7 @@ function showRoadmap(open, now) {
   box.dataset.shown = key;
   box.classList.toggle("rm-warn", view.tone === "warn");
   box.classList.toggle("rm-quiet", view.tone === "quiet");
+  box.classList.toggle("rm-long", view.long);
   setText(byId("rm-headline"), view.headline);
   setText(byId("rm-sub"), view.sub);
   setText(byId("rm-note"), view.note);
@@ -2009,7 +2010,7 @@ function showRoadmap(open, now) {
       const list = made("ol", "rm-items");
       list.append(
         ...column.items.map((item) => {
-          const row = made("li", "rm-item");
+          const row = made("li", `rm-item${numberAbove(item.number, view.columns.length) ? " rm-stack" : ""}`);
           if (item.number !== "") row.append(line("rm-number", item.number));
           row.append(line("rm-item-title", item.title));
           if (item.note !== "") row.append(line("rm-item-note", item.note));
@@ -3154,6 +3155,7 @@ function showBuilt(open, now) {
   const layout = JSON.stringify([open.seenAt, page.title, page.cards, view.shelf.map((row) => row.id)]);
   if (box.dataset.layout !== layout) {
     box.dataset.layout = layout;
+    delete box.dataset.shown;
     box.classList.toggle("bp-empty-page", page.title === null);
     byId("bp-rows").replaceChildren(
       ...view.shelf.map((row) => {

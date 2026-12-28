@@ -85,8 +85,9 @@ test("each stop has its title, its line and its picture", () => {
 test("the city and its counters change a step at a time, with a number nobody knew then held back", () => {
   const start = drawn(32 + frameSeconds / 2);
   assert.deepEqual([start.text("shw-date"), start.text("shw-stage"), start.named("shw-b").length, start.named("shw-new").length], [["25 August 2026"], ["The first plot"], 1, 1]);
-  assert.deepEqual(start.counts("shw-counter-n"), [1, 1, 0, 0, 0]);
+  assert.deepEqual(start.counts("shw-counter-n"), [1, 1, 0, undefined, 0]);
   assert.equal(start.named("shw-unknown").length, 1);
+  assert.equal(start.text("shw-counter-n")[3], "\u2013", "tests nobody counted are a dash, never 0 tests");
   const end = drawn(60);
   assert.deepEqual([end.text("shw-stage"), end.named("shw-b").length, end.counts("shw-counter-n"), end.named("shw-unknown").length], [["Today"], 2, [116, 723, 345, 11574, 270], 0]);
   assert.deepEqual(end.text("shw-counter-label"), ["days", "commits", "patches", "tests", "decisions written down"]);

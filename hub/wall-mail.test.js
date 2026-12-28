@@ -73,3 +73,12 @@ test("the mail page is a full page on the wall, in Your day, wired with its own 
   assert.doesNotMatch(css.slice(0, css.indexOf(".gm-page {")), /\.gm-|gm-shown/, "nothing else in wall.css uses the gm- prefix");
   assert.match(css.slice(css.indexOf(".gm-page {")), /@media \(prefers-reduced-motion: reduce\) \{\n\s*\.gm-page \{\n\s*animation: none;/);
 });
+
+test("an account that can't be read says so in words as plain as the rest: nothing on the email page is faded or smaller than 14px", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(`${new URL(".", import.meta.url).pathname}wall.css`, "utf8");
+  const mine = [...css.slice(css.indexOf(".gm-page {")).matchAll(/^((?:\.gm-[^{]*)) \{\n([^}]*)\}/gm)].map((one) => ({ name: one[1], rules: one[2] }));
+  assert.ok(mine.some((one) => one.name === ".gm-off .gm-words"));
+  assert.deepEqual(mine.filter((one) => /opacity: 0\.\d/.test(one.rules)).map((one) => one.name), []);
+  assert.deepEqual(mine.filter((one) => Number(/font-size: (\d+)px/.exec(one.rules)?.[1] ?? 14) < 14).map((one) => one.name), []);
+});

@@ -190,3 +190,8 @@ test("the wall runs it through Show mum's own box and drawer, keeps what it last
   assert.match(body, /stage\.classList\.toggle\("shw-said", ownLine\(off, state\.jarvis\?\.said \?\? null\)\);/);
   assert.match(readFileSync(new URL("./wall.html", import.meta.url), "utf8"), /<link rel="stylesheet" href="wall-show-off\.css">/);
 });
+
+test("anything else he says covers the names of the three parts, so they step aside rather than show half cut", () => {
+  const css = readFileSync(new URL("./wall-show-off.css", import.meta.url), "utf8");
+  assert.match(css, /body\.captioned \.stage\.shw-up:not\(\.shw-said\) \.shw-parts \{\n  opacity: 0;\n\}/);
+});
