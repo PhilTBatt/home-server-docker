@@ -18,11 +18,13 @@ function Planet({ planet }: { planet: PlanetView }) {
         </span>
       ) : null}
       {planet.broken ? <span class="pjo-crack" aria-hidden="true" style={{ left: `${-half - 8}px`, top: `${-half - 8}px`, width: `${planet.d + 16}px`, height: `${planet.d + 16}px` }}></span> : null}
-      <div class="pjo-label" aria-hidden="true" style={{ top: `${half + 16}px` }}>
-        <span class="pjo-name">
-          {planet.name}
-          {planet.locked ? <span class="pjo-lock">Private</span> : null}
-        </span>
+      <div class={`pjo-label pjo-to-${planet.spot.side}${planet.spot.top === null && planet.spot.bottom === null ? " pjo-mid" : ""}`} aria-hidden="true" style={{ left: `${planet.spot.left}px`, ...(planet.spot.top === null ? {} : { top: `${planet.spot.top}px` }), ...(planet.spot.bottom === null ? {} : { bottom: `${planet.spot.bottom}px` }) }}>
+        {planet.nameLines.map((line, i) => (
+          <span key={`n${i}`} class={`pjo-name${planet.small ? " pjo-small" : ""}`}>
+            {line}
+            {planet.chip ? <span class="pjo-lock">Private</span> : null}
+          </span>
+        ))}
         {planet.lines.map((line, i) => (
           <span key={i} class={`pjo-line${line.warm ? " pjo-warm" : ""}`}>
             {line.text}
@@ -52,8 +54,8 @@ export function ProjectsOrbit({ view }: { view: OrbitView }) {
       ))}
       <section class="pjo-sum" aria-label="All your projects">
         <span class="pjo-sum-count">{view.count}</span>
-        <span class="pjo-sum-line">{view.busy}</span>
-        <span class={`pjo-sum-line${view.failing.startsWith("No ") ? "" : " pjo-warm"}`}>{view.failing}</span>
+        {view.busy === "" ? null : <span class="pjo-sum-line">{view.busy}</span>}
+        {view.failing === "" ? null : <span class={`pjo-sum-line${view.failing.startsWith("No ") ? "" : " pjo-warm"}`}>{view.failing}</span>}
         {view.problem === "" ? null : <span class="pjo-sum-problem">{view.problem}</span>}
       </section>
       <p class="pjo-note">{view.note}</p>

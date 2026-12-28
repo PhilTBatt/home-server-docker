@@ -83,9 +83,11 @@ export function weekOf(commits: readonly ProjectCommit[], now: Date): { week: nu
   return { week, weekMore: week === commits.length && commits.length >= projectsCaps.commits };
 }
 
-export function recentDays(commits: readonly ProjectCommit[], now: Date): (number | null)[] {
+export function recentDays(commits: readonly ProjectCommit[], now: Date, read: Pick<ProjectRead, "source" | "at" | "month"> | null = null): (number | null)[] {
   const today = dayKey.format(now);
   const days = Array.from({ length: r9Caps.recentDays }, (_, at) => dayAfter(today, at + 1 - r9Caps.recentDays));
+  if (read !== null && read.month === null) return days.map(() => null);
+  const readTo = read === null || read.source.state === "ok" || read.at === null ? today : dayKey.format(new Date(read.at));
   const counts = new Map<string, number>();
   for (const commit of commits) {
     const key = dayKey.format(new Date(commit.at));
@@ -96,7 +98,7 @@ export function recentDays(commits: readonly ProjectCommit[], now: Date): (numbe
     const key = dayKey.format(new Date(commit.at));
     return low === null || key < low ? key : low;
   }, null);
-  return days.map((day) => (full && oldest !== null && day < oldest ? null : (counts.get(day) ?? 0)));
+  return days.map((day) => (full && oldest !== null && day < oldest ? null : (counts.get(day) ?? (day > readTo ? null : 0))));
 }
 
 export function r9Brain(find: BrainFind | "off" | "guest" | "failed"): R9Brain {
@@ -128,7 +130,7 @@ export function projectsR9(projects: readonly ProjectRead[], open: string | null
   const slots = slotsFor(shown.map((project) => projectKey(project.owner, project.name)));
   const index = open === null ? -1 : shown.findIndex((project) => projectKey(project.owner, project.name) === open);
   return {
-    projects: shown.map((project, i) => ({ slot: slots[i], ...weekOf(project.commits, now), recent: recentDays(project.commits, now) })),
+    projects: shown.map((project, i) => ({ slot: slots[i], ...weekOf(project.commits, now), recent: recentDays(project.commits, now, project) })),
     open: index === -1 ? null : r9Open(shown[index], index, guest, brain),
   };
 }

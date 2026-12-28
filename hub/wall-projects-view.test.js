@@ -84,12 +84,12 @@ test("the orbit draws each planet where the view puts it, with its labels as tex
   assert.equal(planets.length, 2);
   assert.deepEqual(planets.map((one) => [one.class, one.label, one.style]), view.planets.map((one) => [`pjo-planet t-${one.tone} r-${one.tests}${one.broken ? " pjo-broken" : ""}${one.latest ? " pjo-latest" : ""}`, one.label, { left: `${one.x}px`, top: `${one.y}px` }]));
   assert.deepEqual(withClass(drawn, "pjo-name").map(words), ["card-game", "SmallNetPrivate"]);
-  assert.deepEqual(withClass(drawn, "pjo-line").map(words), ["3 commits this week", "4 to-dos \u00b7 tests failing", "No commits this week", "1 to-do \u00b7 tests pass"]);
+  assert.deepEqual(withClass(drawn, "pjo-line").map(words), ["3 commits in 7 days", "4 to-dos \u00b7 tests failing", "No commits in 7 days", "1 to-do \u00b7 tests pass"]);
   assert.equal(withClass(drawn, "pjo-moon").length, 5);
   assert.equal(withClass(drawn, "pjo-crack").length, 1);
   assert.deepEqual(withClass(drawn, "pjo-body")[0].style, { left: "-22px", top: "-22px", width: "44px", height: "44px" });
   assert.equal(withClass(drawn, "pj-by")[0].text, "You asked");
-  assert.deepEqual(withClass(drawn, "pjo-sum")[0].children?.map(words), ["2 projects", "1 busy this week", "1 project with tests failing"]);
+  assert.deepEqual(withClass(drawn, "pjo-sum")[0].children?.map(words), ["2 projects", "1 busy in the last 7 days", "1 project with tests failing"]);
   for (const one of flat(drawn)) for (const value of Object.values(one.style ?? {})) assert.match(value, /^-?\d+(\.\d+)?(px|s)$/, "every style value has its unit");
 });
 

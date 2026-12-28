@@ -76,6 +76,9 @@ test("times, tests and to-dos read naturally at the edges", () => {
   assert.equal(agoWords(new Date(now - 3_600_000).toISOString(), now), "an hour ago");
   assert.equal(agoWords(new Date(now - 36 * 3_600_000).toISOString(), now), "yesterday");
   assert.equal(agoWords("2026-10-01T12:00:00.000Z", now), "on 1 Oct");
+  assert.equal(agoWords("2025-10-01T12:00:00.000Z", now), "on 1 Oct 2025");
+  assert.equal(agoWords("2026-11-23T23:00:00.000Z", Date.parse("2026-11-25T01:00:00.000Z")), "2 days ago", "Monday night isn't yesterday on Wednesday");
+  assert.equal(agoWords("2026-10-24T22:30:00.000Z", Date.parse("2026-10-25T23:30:00.000Z")), "yesterday", "the day the clocks go back is 25 hours");
   assert.deepEqual(testsView({ ...fromTheApi().projects[0], tests: { state: "failing", at: null } }), { tone: "bad", words: "Tests failing" });
   assert.deepEqual(testsView({ ...fromTheApi().projects[0], actions: null, tests: null }), { tone: "none", words: "Tests not read yet" });
   assert.equal(todosHead(null), "To-dos not read yet");

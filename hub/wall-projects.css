@@ -157,27 +157,41 @@
 
 .pjo-label {
   position: absolute;
-  left: -110px;
-  width: 220px;
+  width: 224px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
   text-align: center;
+}
+
+.pjo-label.pjo-to-right {
+  align-items: flex-start;
+}
+
+.pjo-label.pjo-to-left {
+  align-items: flex-end;
+}
+
+.pjo-label.pjo-mid {
+  top: 0;
+  transform: translateY(-50%);
 }
 
 .pjo-name {
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 220px;
   font-family: var(--heading);
   font-size: 18px;
+  line-height: 22px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.pjo-name.pjo-small {
+  font-size: 15px;
+  line-height: 17px;
 }
 
 .t-quiet .pjo-name {
@@ -197,6 +211,7 @@
 
 .pjo-line {
   font-size: 15px;
+  line-height: 17px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -277,6 +292,7 @@
   font-size: 34px;
   font-weight: 700;
   line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
 .pjp-last {
@@ -517,7 +533,7 @@
   width: 504px;
   height: 196px;
   border-color: var(--pjr-line);
-  gap: 5px;
+  gap: 6px;
   transition: opacity 0.6s ease;
 }
 
@@ -534,6 +550,7 @@ body.captioned .pjp-todos {
 }
 
 .pjp-commit {
+  flex-shrink: 0;
   display: flex;
   gap: 10px;
   align-items: baseline;
@@ -542,7 +559,7 @@ body.captioned .pjp-todos {
 
 .pjp-commit-when {
   flex-shrink: 0;
-  width: 118px;
+  width: 84px;
   white-space: nowrap;
   font-size: 14px;
   color: var(--muted);
@@ -550,10 +567,18 @@ body.captioned .pjp-todos {
 
 .pjp-commit-message,
 .pjp-todo {
+  flex-shrink: 0;
   font-size: 15px;
-  white-space: nowrap;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.pjp-commit-message {
+  flex-shrink: 1;
 }
 
 .pjp-todo::before {

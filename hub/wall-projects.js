@@ -20,6 +20,10 @@ export const noneWords = "No projects to show: give PROJECTS_GITHUB_TOKEN some r
 export const guestNote = "Guest mode: private projects show counts only, and next steps stay hidden.";
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
+const yearWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric" });
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayMs = 86_400_000;
+const yearNamedAfterDays = 330;
 
 /**
  * @typedef {{ state: "ok" | "reading" | "failed" | "off", why: string | null }} ProjectsSource
@@ -176,10 +180,10 @@ export function agoWords(iso, now) {
   if (minutes < 60) return `${minutes} minutes ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return hours === 1 ? "an hour ago" : `${hours} hours ago`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "yesterday";
+  const days = Math.round((Date.parse(dayKey.format(now)) - Date.parse(dayKey.format(new Date(iso)))) / dayMs);
+  if (days <= 1) return "yesterday";
   if (days < 14) return `${days} days ago`;
-  return `on ${dateWords.format(new Date(iso))}`;
+  return `on ${(days > yearNamedAfterDays ? yearWords : dateWords).format(new Date(iso))}`;
 }
 
 /**

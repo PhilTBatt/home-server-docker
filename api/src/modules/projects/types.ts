@@ -51,5 +51,5 @@ export type ProjectsPageProject = {
 };
 export type ProjectsPage = { kind: "projects"; source: ProjectsSource; at: string | null; guest: boolean; projects: ProjectsPageProject[] };
 
-export const projectsCaps = { projects: 12, listed: 100, commits: 30, monthPages: 2, perPage: 100, message: 120, todos: 20, todo: 100, todoFileBytes: 64 * 1024, todoLines: 2000, issues: 50, next: 200, wallTodos: 3, wallMessage: 80 } as const;
+export const projectsCaps = { projects: 12, listed: 100, commits: 30, monthPages: 2, perPage: 100, message: 120, todos: 20, todo: 100, todoFileBytes: 64 * 1024, todoLines: 2000, issues: 50, next: 200, wallTodos: 3, wallMessage: 80, wallName: 100 } as const;
 export const projectsLimits = { commits: 1_000_000, count: 1_000_000_000 } as const;

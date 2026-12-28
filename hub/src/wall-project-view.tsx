@@ -8,7 +8,7 @@ export function ProjectPage({ view }: { view: ProjectView }) {
     <>
       <div class="pjp-head">
         <span class="pj-by">{view.by}</span>
-        <h1 class="pjp-name">
+        <h1 class="pjp-name" style={{ fontSize: `${view.nameSize}px` }}>
           {view.name}
           {view.locked ? <span class="pjo-lock">Private</span> : null}
         </h1>
@@ -47,7 +47,7 @@ export function ProjectPage({ view }: { view: ProjectView }) {
         {view.broken.length === 0 ? (
           <span class="pjp-none">
             <span class="pjp-none-dot" aria-hidden="true"></span>
-            Nothing broken
+            {view.calm}
           </span>
         ) : null}
         {view.broken.length === 0 ? <span class="pjp-fine-detail">{view.fine}</span> : <span class="pjp-count">{view.broken.length === 1 ? "1 thing broken" : `${view.broken.length} things broken`}</span>}
