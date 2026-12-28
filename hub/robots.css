@@ -726,9 +726,17 @@
 
 .rb-source a,
 .rb-list a {
+  position: relative;
   display: inline-block;
   padding: 6px 0;
   color: var(--accent);
+}
+
+.rb-source a::after,
+.rb-list a::after {
+  content: "";
+  position: absolute;
+  inset: -7px -9px;
 }
 
 .rb-saved {
