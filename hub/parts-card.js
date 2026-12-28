@@ -1,7 +1,8 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs, stillTypingWords } from "./half-typed.js";
 import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
-import { newSaveKey, saveKeyHeader } from "./save-key.js";
+import { createFormKey, newSaveKey, saveKeyHeader } from "./save-key.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -227,7 +228,9 @@ function input(id) {
 let shownView = null;
 /** @type {string | null} */
 let editing = null;
-let saveKey = "";
+let saving = false;
+const formKey = createFormKey();
+const typed = createHalfTyped(() => ["parts-name", "parts-form-code", "parts-count", "parts-want", "parts-place", "parts-words", "parts-most"].map(input));
 /** @type {{ tap: string, key: string }[]} */
 let unanswered = [];
 /** @type {Promise<unknown>} */
@@ -262,7 +265,7 @@ function editSheet() {
 async function ask(path, method, body, key, signal) {
   const before = unanswered;
   /** @type {RequestInit} */
-  const init = body === undefined ? { method } : { method, headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body), signal };
+  const init = body === undefined ? { method, signal } : { method, headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body), signal };
   const response = await fetch(`/api/parts${path}`, init);
   /** @type {unknown} */
   const reply = await response.json().catch(() => null);
@@ -368,7 +371,7 @@ function countPart(id, by) {
  */
 function openForm(existing, code) {
   editing = existing === null ? null : existing.id;
-  saveKey = newSaveKey();
+  formKey.closed();
   part("parts-form-title").textContent = existing === null ? "New part" : `Edit ${existing.name}`;
   part("parts-remove").hidden = existing === null;
   part("parts-save").textContent = existing === null ? "Add to the drawer" : "Save";
@@ -379,7 +382,7 @@ function openForm(existing, code) {
   input("parts-place").value = existing?.place ?? "";
   input("parts-words").value = existing?.deal?.words ?? "";
   input("parts-most").value = existing?.deal?.most === null || existing?.deal === undefined || existing.deal === null ? "" : String(existing.deal.most);
-  part("parts-form-status").textContent = "";
+  part("parts-form-status").textContent = typed.opened(existing?.id ?? `new ${code}`) ? halfTypedWords : "";
   sheets?.open(editSheet());
   input("parts-name").focus();
 }
@@ -401,13 +404,13 @@ async function lookUp(code) {
     const { status, reply } = await ask("/lookup", "POST", { code: tidy });
     if (status !== 200 || !isObject(reply)) return say(`Couldn't look it up: ${errorText(reply, status)}.`);
     if (isPart(reply.part)) {
-      say(`Found: ${reply.part.name} (${partDetail(reply.part)}).`);
+      if (editSheet().open) return say(`${tidy} is in the drawer already: ${reply.part.name}.`);
       input("parts-filter").value = reply.part.name;
-      closeForm();
       draw();
-      return;
+      return say(`Found: ${reply.part.name} (${partDetail(reply.part)}).`);
     }
     if (away()) return say("Not in the drawer yet. Look it up again to add it.");
+    if (editSheet().open) return say(`${tidy} isn't in the drawer yet. Look it up again to add it.`);
     openForm(null, tidy);
     say("Not in the drawer yet: give it a name to add it.");
   } catch {
@@ -415,31 +418,61 @@ async function lookUp(code) {
   }
 }
 
+/**
+ * @param {import("./half-typed.js").Sent} sent
+ * @param {string} words
+ */
+function notSaved(sent, words) {
+  if (typed.still(sent)) part("parts-form-status").textContent = words;
+  else part("parts-status").textContent = `${words} ${openAgainWords}`;
+}
+
+/**
+ * @param {import("./half-typed.js").Sent} sent
+ * @param {string} words
+ * @param {boolean} [added]
+ */
+function done(sent, words, added = false) {
+  const here = typed.still(sent);
+  typed.saved(sent);
+  if (here) closeForm();
+  else if (added && typed.reopened(sent)) part("parts-form-status").textContent = stillTypingWords;
+  part("parts-status").textContent = words;
+}
+
 async function save() {
+  if (saving) return;
   const inputs = { name: input("parts-name").value, code: input("parts-form-code").value, count: input("parts-count").value, want: input("parts-want").value, place: input("parts-place").value, words: input("parts-words").value, most: input("parts-most").value };
   const made = partBody(inputs, editing === null);
   if ("problem" in made) return say(made.problem);
+  const sent = typed.sending();
+  const adding = editing === null;
+  saving = true;
   try {
-    const { status, reply, before } = editing === null ? await ask("", "POST", made.body, saveKey) : await ask(`/${editing}`, "PATCH", made.body);
-    if (status !== 200 && status !== 201) return say(`Couldn't save it: ${errorText(reply, status)}.`);
+    const { status, reply, before } = adding ? await ask("", "POST", made.body, formKey.keyFor(JSON.stringify(made.body)), within(saveWaitMs)) : await ask(`/${editing}`, "PATCH", made.body, undefined, within(saveWaitMs));
+    if (status !== 200 && status !== 201) return notSaved(sent, `Couldn't save it: ${errorText(reply, status)}.`);
+    if (adding) formKey.answered();
     if (isObject(reply)) takeView(reply.view, before);
-    closeForm();
-    say(status === 201 ? "Added to the drawer." : "Saved.");
+    done(sent, status === 201 ? "Added to the drawer." : "Saved.", adding);
   } catch {
-    say("Couldn't reach the API.");
+    notSaved(sent, "Couldn't reach the API.");
+  } finally {
+    saving = false;
   }
 }
 
 async function removePart() {
-  if (editing === null || !confirm("Take this part out of the drawer's list?")) return;
+  const id = editing;
+  if (id === null || !confirm("Take this part out of the drawer's list?")) return;
+  const sent = typed.sending();
+  const tell = (/** @type {string} */ words) => void (part(typed.still(sent) ? "parts-form-status" : "parts-status").textContent = words);
   try {
-    const { status, reply, before } = await ask(`/${editing}`, "DELETE");
-    if (status !== 200) return say(`Couldn't remove it: ${errorText(reply, status)}.`);
+    const { status, reply, before } = await ask(`/${id}`, "DELETE", undefined, undefined, within(saveWaitMs));
+    if (status !== 200) return tell(`Couldn't remove it: ${errorText(reply, status)}.`);
     if (isObject(reply)) takeView(reply.view, before);
-    closeForm();
-    say("Removed.");
+    done(sent, "Removed.");
   } catch {
-    say("Couldn't reach the API.");
+    tell("Couldn't reach the API.");
   }
 }
 
@@ -536,6 +569,11 @@ export function showParts(on, sheetsOnPage) {
     void save();
   });
   part("parts-remove").addEventListener("click", () => void removePart());
+  editSheet().addEventListener("close", () => {
+    if (editSheet().open) return;
+    typed.shut();
+    editing = null;
+  });
   input("parts-filter").addEventListener("input", () => draw());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && stream !== null) stopScan();

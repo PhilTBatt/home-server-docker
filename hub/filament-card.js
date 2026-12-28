@@ -1,6 +1,8 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs, stillTypingWords } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
-import { newSaveKey, saveKeyHeader } from "./save-key.js";
+import { createFormKey, saveKeyHeader } from "./save-key.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -325,9 +327,12 @@ let cardSheets = null;
 let shown = null;
 /** @type {string | null} */
 let editing = null;
-let saveKey = "";
 let leftAsOpened = "";
 let removeAsked = false;
+const formKey = createFormKey();
+const typed = createHalfTyped(() => ["type", "colour-name", "colour-hex", "brand", "price", "bought", "shop", "grams-new", "grams-left", "where"].map((one) => input(`filament-${one}`)));
+/** @type {FilamentReply} */
+const hidden = { guest: true, damaged: false, spools: [], positions: [], uncounted: [], box: null, types: [], lowGrams: 0, deals: false };
 
 /**
  * @param {HTMLElement} from
@@ -335,7 +340,6 @@ let removeAsked = false;
  */
 function openSpool(from, spool) {
   editing = spool?.id ?? null;
-  saveKey = newSaveKey();
   removeAsked = false;
   part("filament-sheet-title").textContent = spool === null ? "New spool" : `${spool.colour.name} ${spool.type}`;
   input("filament-type").value = spool?.type ?? "PLA";
@@ -365,7 +369,7 @@ function openSpool(from, spool) {
   remove.hidden = spool === null;
   remove.textContent = "Remove this spool";
   part("filament-save").textContent = spool === null ? "Add the spool" : "Save";
-  part("filament-sheet-status").textContent = "";
+  part("filament-sheet-status").textContent = typed.opened(spool?.id ?? "new") ? halfTypedWords : "";
   cardSheets?.open(/** @type {HTMLDialogElement} */ (part("filament-sheet")), from);
 }
 
@@ -430,6 +434,10 @@ export async function loadFilament() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 423) {
+        showFilament(hidden);
+        /** @type {HTMLDialogElement} */ (part("filament-sheet")).close();
+      }
       sayLoad(status, `Couldn't load the filament: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
       return false;
     }
@@ -455,7 +463,7 @@ export async function loadFilament() {
  */
 async function send(url, method, body, key) {
   try {
-    const response = await fetch(url, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body) }) });
+    const response = await fetch(url, { method, signal: within(saveWaitMs), ...(body === undefined ? {} : { headers: { "Content-Type": "application/json", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: JSON.stringify(body) }) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     return response.ok ? { ok: true, reply } : { ok: false, says: `Couldn't keep that: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.` };
@@ -484,36 +492,45 @@ async function save() {
   const fields = editing !== null && input("filament-grams-left").value === leftAsOpened ? untouched : read.fields;
   const where = /** @type {HTMLSelectElement} */ (part("filament-where")).value;
   const button = /** @type {HTMLButtonElement} */ (part("filament-save"));
+  const id = editing;
+  const sent = typed.sending();
   button.disabled = true;
-  const kept = editing === null ? await send("/api/filament/spools", "POST", read.fields, saveKey) : idPattern.test(editing) ? await send(`/api/filament/spools/${editing}`, "PUT", fields) : { ok: /** @type {const} */ (false), says: "That spool has gone." };
+  const kept = id === null ? await send("/api/filament/spools", "POST", read.fields, formKey.keyFor(JSON.stringify([read.fields, where]))) : idPattern.test(id) ? await send(`/api/filament/spools/${id}`, "PUT", fields) : { ok: /** @type {const} */ (false), says: "That spool has gone." };
   const made = kept.ok && isObject(kept.reply) && isObject(kept.reply.spool) && typeof kept.reply.spool.id === "string" && idPattern.test(kept.reply.spool.id) ? kept.reply.spool.id : null;
   const now = kept.ok && isObject(kept.reply) && isObject(kept.reply.spool) ? /** @type {Spool} */ (/** @type {unknown} */ (kept.reply.spool)) : null;
   const moved = kept.ok && made !== null && where !== whereOf(now) && (where === "box" || where === "out" || positionPattern.test(where)) ? await place(made, where) : kept;
   button.disabled = false;
-  if (!moved.ok) {
-    status.textContent = moved.says;
+  const here = typed.still(sent);
+  if (!moved.ok && (here || id !== null || !kept.ok)) {
+    if (here) status.textContent = moved.says;
+    else part("filament-status").textContent = `${moved.says} ${openAgainWords}`;
     await loadFilament();
     return;
   }
-  /** @type {HTMLDialogElement} */ (part("filament-sheet")).close();
-  part("filament-status").textContent = editing === null ? "Spool added." : "Saved.";
+  if (id === null) formKey.answered();
+  typed.saved(sent);
+  if (here) /** @type {HTMLDialogElement} */ (part("filament-sheet")).close();
+  else if (id === null && typed.reopened(sent)) status.textContent = stillTypingWords;
+  part("filament-status").textContent = id === null ? "Spool added." : "Saved.";
   await loadFilament();
+  if (!moved.ok) part("filament-status").textContent = `Spool added, but where it is may not be saved. ${moved.says} Open the spool to check.`;
 }
 
 async function remove() {
   const button = part("filament-remove");
-  if (editing === null || !idPattern.test(editing)) return;
+  const id = editing;
+  if (id === null || !idPattern.test(id)) return;
   if (!removeAsked) {
     removeAsked = true;
     button.textContent = "Tap again to remove it and its history";
     return;
   }
-  const done = await send(`/api/filament/spools/${editing}`, "DELETE");
+  const done = await send(`/api/filament/spools/${id}`, "DELETE");
   if (!done.ok) {
-    part("filament-sheet-status").textContent = done.says;
+    part(editing === id ? "filament-sheet-status" : "filament-status").textContent = done.says;
     return;
   }
-  /** @type {HTMLDialogElement} */ (part("filament-sheet")).close();
+  if (editing === id) /** @type {HTMLDialogElement} */ (part("filament-sheet")).close();
   part("filament-status").textContent = "Spool removed.";
   await loadFilament();
 }
@@ -558,6 +575,12 @@ export function showFilamentCard(on, sheets) {
     void save();
   });
   part("filament-remove").addEventListener("click", () => void remove());
+  part("filament-sheet").addEventListener("close", () => {
+    if (/** @type {HTMLDialogElement} */ (part("filament-sheet")).open) return;
+    typed.shut();
+    formKey.closed();
+    editing = null;
+  });
   part("filament-suggest-yes").addEventListener("click", () => void acceptSuggestion());
   part("filament-missed-save").addEventListener("click", () => void countMissed());
 }

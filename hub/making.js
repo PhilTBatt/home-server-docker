@@ -136,12 +136,12 @@ export function inKinds(links) {
 
 /**
  * @param {string} path
- * @param {{ method?: string, body?: unknown }} [ask]
+ * @param {{ method?: string, body?: unknown, signal?: AbortSignal }} [ask]
  * @returns {Promise<Answer>}
  */
 export async function askMaking(path, ask = {}) {
   try {
-    const response = await fetch(`${makingUrl}${path}`, { method: ask.method ?? "GET", ...(ask.body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask.body) }) });
+    const response = await fetch(`${makingUrl}${path}`, { method: ask.method ?? "GET", ...(ask.signal === undefined ? {} : { signal: ask.signal }), ...(ask.body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask.body) }) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     return { ok: response.ok, status: response.status, reply, words: response.ok ? "" : (isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`).replace(/\.$/, "") };
@@ -179,8 +179,9 @@ export function takeOut(project, piece) {
 /**
  * @param {string} name
  * @param {Piece | null} piece
+ * @param {AbortSignal} [signal]
  * @returns {Promise<Answer>}
  */
-export function startProject(name, piece) {
-  return askMaking("", { method: "POST", body: { name, ...(piece === null ? {} : { thing: { kind: piece.kind, id: piece.id, name: piece.name } }) } });
+export function startProject(name, piece, signal) {
+  return askMaking("", { method: "POST", signal, body: { name, ...(piece === null ? {} : { thing: { kind: piece.kind, id: piece.id, name: piece.name } }) } });
 }

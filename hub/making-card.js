@@ -1,5 +1,7 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs, stillTypingWords } from "./half-typed.js";
 import { icon } from "./icons.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { kindLooks } from "./make-card.js";
 import { askMaking, damagedMakingWords, emptyMakingWords, holds, inKinds, isMakingReply, oddMakingWords, pieceRow, piecesLine, projectIn, putIn, startProject, takeOut, thingsIn } from "./making.js";
@@ -18,7 +20,7 @@ export const recentMost = 2;
 export const swapMs = 120;
 export const sureWords = "Tap again to delete it. The things in it stay where they are.";
 export const deleteWords = "Delete this project";
-export const unsavedWords = "What you'd typed is still here. It isn't saved yet.";
+export const unsavedWords = halfTypedWords;
 /** @type {Readonly<Partial<Record<ThingKind, string>>>} */
 const whichWords = { "pc": "Which PC build?", "to-print": "Which thing to print?", "repo": "Which project of yours on GitHub?" };
 
@@ -36,8 +38,8 @@ let sure = false;
 let hidden = false;
 /** @type {{ name: string, next: string, notes: string }} */
 let was = { name: "", next: "", notes: "" };
-/** @type {Map<string, Partial<typeof was>>} */
-const drafts = new Map();
+const typedIn = createHalfTyped(() => ["making-name", "making-next", "making-notes"].map(field));
+const typedNew = createHalfTyped(() => [field("addto-name")]);
 let asked = 0;
 
 /**
@@ -252,14 +254,6 @@ function fill(words) {
   field("making-notes").value = words.notes;
 }
 
-function keepDraft() {
-  if (openId === null || dialog("making-sheet").open) return;
-  const now = typed();
-  const changed = { ...(now.name === was.name ? {} : { name: now.name }), ...(now.next === was.next ? {} : { next: now.next }), ...(now.notes === was.notes ? {} : { notes: now.notes }) };
-  if (Object.keys(changed).length === 0) drafts.delete(openId);
-  else drafts.set(openId, changed);
-}
-
 /**
  * @param {string} id
  * @param {HTMLElement | null} from
@@ -271,9 +265,8 @@ export function openMaking(id, from) {
   sure = false;
   part("making-sheet-title").textContent = project.name;
   was = { name: project.name, next: project.next?.text ?? "", notes: project.notes };
-  const draft = drafts.get(id);
-  fill({ ...was, ...draft });
-  part("making-sheet-status").textContent = draft === undefined ? "" : unsavedWords;
+  fill(was);
+  part("making-sheet-status").textContent = typedIn.opened(id) ? unsavedWords : "";
   part("making-delete").textContent = deleteWords;
   showPieces(project);
   deps.sheets.open(dialog("making-sheet"), from);
@@ -292,6 +285,7 @@ async function save(event) {
     status.textContent = "Give it a name.";
     return;
   }
+  const sending = typedIn.sending();
   const sent = typed();
   const next = sent.next.trim();
   const body = { ...(name === was.name ? {} : { name }), ...(next === was.next ? {} : { next: next === "" ? null : next }), ...(sent.notes === was.notes ? {} : { notes: sent.notes }) };
@@ -299,15 +293,18 @@ async function save(event) {
     status.textContent = "Saved.";
     return;
   }
+  const called = was.name;
   status.textContent = "Saving…";
-  const answer = await askMaking(`/${id}`, { method: "PUT", body });
+  const answer = await askMaking(`/${id}`, { method: "PUT", body, signal: within(saveWaitMs) });
   const project = kept(answer);
+  const here = typedIn.still(sending);
   if (project === null) {
-    status.textContent = `Couldn't save it: ${why(answer)}.`;
+    if (here) status.textContent = `Couldn't save it: ${why(answer)}.`;
+    else if (!hidden) part("making-status").textContent = `${called}: couldn't save it: ${why(answer)}. ${openAgainWords}`;
     return;
   }
-  drafts.delete(id);
-  if (openId !== id) return;
+  typedIn.saved(sending);
+  if (!here) return;
   was = sent;
   part("making-sheet-title").textContent = project.name;
   status.textContent = "Saved.";
@@ -321,16 +318,14 @@ async function remove() {
     part("making-delete").textContent = sureWords;
     return;
   }
-  const answer = await askMaking(`/${id}`, { method: "DELETE" });
+  const called = was.name;
+  const answer = await askMaking(`/${id}`, { method: "DELETE", signal: within(saveWaitMs) });
   if (!answer.ok) {
-    part("making-sheet-status").textContent = `Couldn't delete it: ${answer.words}.`;
+    if (openId === id) part("making-sheet-status").textContent = `Couldn't delete it: ${answer.words}.`;
+    else if (!hidden) part("making-status").textContent = `${called}: couldn't delete it: ${answer.words}.`;
     return;
   }
-  if (openId === id) {
-    openId = null;
-    dialog("making-sheet").close();
-  }
-  drafts.delete(id);
+  if (openId === id) dialog("making-sheet").close();
   if (hidden) return;
   asked += 1;
   show({ guest: false, damaged: false, projects: held.filter((one) => one.id !== id) });
@@ -416,6 +411,7 @@ export async function addToProject(piece, from) {
   part("addto-label").textContent = piece === null ? "What are you making?" : "Or start a new one";
   part("addto-status").textContent = "";
   field("addto-name").value = "";
+  part("addto-status").textContent = typedNew.opened(piece === null ? "new" : `${piece.kind} ${piece.id}`) ? unsavedWords : "";
   showChoices();
   deps.sheets.open(dialog("addto-sheet"), from);
   await loadMaking();
@@ -436,14 +432,23 @@ async function start(event) {
     return;
   }
   starting = true;
-  const answer = await startProject(name, adding);
+  const sending = typedNew.sending();
+  const answer = await startProject(name, adding, within(saveWaitMs));
   starting = false;
   const project = kept(answer);
+  const here = typedNew.still(sending);
   if (project === null) {
-    status.textContent = `Couldn't start it: ${why(answer)}.`;
+    if (here) status.textContent = `Couldn't start it: ${why(answer)}.`;
+    else if (!hidden) part("making-status").textContent = `Couldn't start ${name}: ${why(answer)}. ${openAgainWords}`;
+    return;
+  }
+  typedNew.saved(sending);
+  if (!here) {
+    if (typedNew.reopened(sending)) status.textContent = stillTypingWords;
     return;
   }
   field("addto-name").value = "";
+  typedNew.opened(sending.key ?? "new");
   if (adding !== null) {
     status.textContent = `Started ${project.name}, with this in it.`;
     return;
@@ -467,17 +472,18 @@ export function showMakingCard(given) {
   for (const id of ["making-new", "make-start"]) part(id).addEventListener("click", () => void addToProject(null, part(id)));
   part("make-all").addEventListener("click", () => deps?.all());
   part("making-form").addEventListener("submit", (event) => void save(event));
-  part("making-sheet").addEventListener("close", keepDraft);
   part("making-delete").addEventListener("click", () => void remove());
   part("making-add").addEventListener("click", pickKind);
   part("addto-form").addEventListener("submit", (event) => void start(event));
   part("making-sheet").addEventListener("close", () => {
     if (dialog("making-sheet").open) return;
+    typedIn.shut();
     openId = null;
     sure = false;
   });
   part("addto-sheet").addEventListener("close", () => {
     if (dialog("addto-sheet").open) return;
+    typedNew.shut();
     adding = null;
   });
 }

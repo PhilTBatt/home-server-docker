@@ -130,7 +130,7 @@ test("the phone asks, Jarvis takes it and answers with a design, the hub makes t
   assert.deepEqual(answered.json(), { done: true, kept: true, made: true, shown: null });
   assert.deepEqual(asked, [{ scad: hook.scad, values: { width: 30, height: 40 } }]);
   const now = await state();
-  assert.deepEqual(now.design, { title: "Hall hook", request: "a hook for the hallway, 30 mm wide", params: hook.params, rev: 1, ready: true, rendering: false, error: null, saved: null, triangles: 3, bytes: 84 + 3 * 50, file: "hall-hook.stl", remix: null, chips: [], share: true, shareWhy: null });
+  assert.deepEqual(now.design, { title: "Hall hook", request: "a hook for the hallway, 30 mm wide", params: hook.params, rev: 1, ready: true, rendering: false, error: null, saved: null, unsaved: true, triangles: 3, bytes: 84 + 3 * 50, file: "hall-hook.stl", remix: null, chips: [], share: true, shareWhy: null });
   assert.deepEqual([now.work, now.today], [null, 1]);
   const slid = await post("/design/params", { values: { height: 45 } });
   assert.equal(slid.statusCode, 200, slid.body);
@@ -278,6 +278,25 @@ test("Save to my models keeps the STL in the library as a designed model with it
   await post("/design/scad", hook, { headers: hub });
   await post("/design/save", {});
   assert.deepEqual(await designParts.store.ids(), [(await state()).design.saved], "a deleted model's design goes at the next save");
+  await app.close();
+});
+
+test("the hub says a design isn't saved once Claude, a size or Claude Code has changed it, and that it is once it's kept or opened as it was", async () => {
+  const { app, post, state, design } = await appWith();
+  const unsaved = async () => (await state()).design.unsaved;
+  await design("a hook for the hallway");
+  assert.equal(await unsaved(), true);
+  await post("/design/save", {});
+  assert.equal(await unsaved(), false);
+  await post("/design/params", { values: { width: 55 } });
+  assert.deepEqual([await unsaved(), (await state()).design.saved], [true, "00000001"], "it's in his models, but not this size");
+  assert.equal((await post("/design/open", { model: "00000001" })).json().design.unsaved, false);
+  assert.equal((await post("/design/scad", hook, { headers: hub })).json().design.unsaved, true);
+  await post("/design/open", { model: "00000001" });
+  const changed = await post("/design/change", { request: "make it taller" });
+  await app.inject({ method: "GET", url: "/design/next", headers: jarvis });
+  await post(`/design/${changed.json().work}/answer`, { answer: hook }, { headers: jarvis });
+  assert.deepEqual([await unsaved(), (await state()).design.saved], [true, "00000001"]);
   await app.close();
 });
 

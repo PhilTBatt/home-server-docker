@@ -20,6 +20,29 @@ export function newSaveKey() {
   return inHex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
+export const sameEntryMs = 12 * 60 * 60_000;
+
+/**
+ * @returns {{ keyFor: (words: string) => string, closed: () => void, answered: () => void }}
+ */
+export function createFormKey() {
+  /** @type {{ key: string, words: string, at: number, closed: boolean } | null} */
+  let lost = null;
+  return {
+    keyFor(words) {
+      const key = lost === null || (lost.closed && (lost.words !== words || Date.now() - lost.at > sameEntryMs)) ? newSaveKey() : lost.key;
+      lost = { key, words, at: Date.now(), closed: false };
+      return key;
+    },
+    closed() {
+      if (lost !== null) lost.closed = true;
+    },
+    answered() {
+      lost = null;
+    },
+  };
+}
+
 /**
  * @param {string} save
  * @returns {string}

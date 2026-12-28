@@ -6,7 +6,7 @@ import { wiringProblems } from "./card-wiring.js";
 import { boxWords, damagedWords, emptyWords, fieldsOf, filamentEveryMs, filamentView, gramsWords, isFilamentReply, leaveUncounted, lowWords, missedView, outWords, spoolRow, suggestion, useWords, whereChoices, whereOf } from "./filament-card.js";
 import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { openPage } from "./page-rig.js";
+import { offline, openPage, replied } from "./page-rig.js";
 import { cardRules, guestCards, pages, sheets } from "./sections.js";
 
 const good = pageReplies()["/api/filament"];
@@ -130,6 +130,35 @@ test("saving a spool's sheet sends its grams only when that box was changed, so 
   assert.equal(/** @type {any} */ (await sent())?.gramsLeft, 600);
 });
 
+test("a new spool that's kept is never said not to be, or added twice, when only where it is couldn't be", async () => {
+  const added = { ...white, id: "0a0b0c0d", boxed: false, on: null };
+  /** @type {() => void} */
+  let lose = () => undefined;
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/filament/spools": replied(201, { spool: added }), [`POST /api/filament/spools/${added.id}/box`]: () => new Promise((_done, refuse) => (lose = () => refuse(new TypeError("Failed to fetch")))) } });
+  await page.open("workshop/filament");
+  await page.click("filament-add");
+  page.byId("filament-colour-name").value = "Teal";
+  page.byId("filament-where").value = "box";
+  page.replies["/api/filament"] = offline;
+  page.byId("filament-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  await page.back();
+  lose();
+  await page.settle();
+  assert.deepEqual([page.byId("filament-sheet").open, page.text("filament-status")], [false, "Spool added, but where it is may not be saved. Couldn't reach the API. Open the spool to check."]);
+  await page.pass(20);
+  await page.click("filament-add");
+  assert.deepEqual([page.byId("filament-colour-name").value, page.text("filament-sheet-status")], ["", ""], "it isn't half typed any more");
+  await page.back();
+  page.replies[`PUT /api/filament/spools/${white.id}`] = replied(200, { spool: white });
+  page.replies[`POST /api/filament/spools/${white.id}/box`] = page.replies[`POST /api/filament/spools/${white.id}/on`] = offline;
+  await page.click(page.byId("filament-rows").querySelector("button"));
+  page.byId("filament-where").value = [...page.byId("filament-where").children].map((one) => one.value).find((one) => one !== page.byId("filament-where").value);
+  page.byId("filament-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.deepEqual([page.byId("filament-sheet").open, page.text("filament-sheet-status")], [true, "Couldn't reach the API."], "one that was there already stays up to try again");
+});
+
 test("a spool's history says what each print took and what it cost, a by-hand change, and a print whose grams weren't known", () => {
   assert.deepEqual(white.uses.map(useWords), ["22 Dec: a print took 12.3 g (22p), leaving 641 g", "21 Dec: set by hand to 653 g"].map((line, index) => line.replace(/^\d+ \w+/, new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" }).format(new Date(white.uses[index].at)))));
   assert.match(useWords({ ...white.uses[0], why: "not known", grams: null, pence: null }), /a print whose grams the hub didn't know, so the count was left alone$/);
@@ -139,6 +168,6 @@ test("a spool's history says what each print took and what it cost, a by-hand ch
 test("the card is drawn with textContent, never works out a percent, and only reads the stock and changes the spool that's open", () => {
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
   assert.doesNotMatch(script, /gramsLeft \/ |\/ (spool\.)?gramsNew/);
-  assert.deepEqual([...script.matchAll(/(?:fetch|send)\(([`"][^,)]*)/g)].map((one) => one[1]), ['"/api/filament"', "`/api/filament/spools/${id}/box`", "`/api/filament/spools/${id}/on`", '"/api/filament/spools"', "`/api/filament/spools/${editing}`", "`/api/filament/spools/${editing}`", "`/api/filament/prints/${print}/spool`"]);
-  assert.match(script, /if \(editing === null \|\| !idPattern\.test\(editing\)\) return;/);
+  assert.deepEqual([...script.matchAll(/(?:fetch|send)\(([`"][^,)]*)/g)].map((one) => one[1]), ['"/api/filament"', "`/api/filament/spools/${id}/box`", "`/api/filament/spools/${id}/on`", '"/api/filament/spools"', "`/api/filament/spools/${id}`", "`/api/filament/spools/${id}`", "`/api/filament/prints/${print}/spool`"]);
+  assert.match(script, /const id = editing;\n  if \(id === null \|\| !idPattern\.test\(id\)\) return;/);
 });

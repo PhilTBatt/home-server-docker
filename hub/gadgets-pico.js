@@ -1,4 +1,5 @@
 // @ts-check
+import { halfTypedWords } from "./half-typed.js";
 import { sensorWhen } from "./room-sensors.js";
 
 export const setupName = "gadget-setup.py";
@@ -416,16 +417,18 @@ function kindPicked() {
 function showAdd(from) {
   if (now === null) return;
   const box = /** @type {HTMLSelectElement} */ (part("gadgets-add-kind"));
+  const name = /** @type {HTMLInputElement} */ (part("gadgets-add-name"));
+  const left = name.value.trim() === "" || name.value === named ? null : { kind: box.value, name: name.value };
   box.replaceChildren(...now.kinds.map((kind) => {
     const option = made("option", "", kind.name);
     option.value = kind.id;
     return option;
   }));
-  box.value = now.kinds[0]?.id ?? "";
-  /** @type {HTMLInputElement} */ (part("gadgets-add-name")).value = "";
+  box.value = (now.kinds.find((kind) => kind.id === left?.kind) ?? now.kinds[0])?.id ?? "";
+  name.value = left?.name ?? "";
   named = "";
   kindPicked();
-  part("gadgets-add-status").textContent = "";
+  part("gadgets-add-status").textContent = left === null ? "" : halfTypedWords;
   /** @type {HTMLButtonElement} */ (part("gadgets-add-go")).disabled = false;
   showPane("gadgets-add-form", "Add a gadget");
   hands?.open(from);
@@ -453,6 +456,7 @@ async function addGadget(event) {
   }
   status.textContent = "Added. Getting its set-up ready.";
   const added = addedFrom(reply);
+  named = /** @type {HTMLInputElement} */ (part("gadgets-add-name")).value;
   await hands.reload(true);
   go.disabled = false;
   if (added === null || !/** @type {HTMLDialogElement} */ (part("gadgets-sheet")).open || part("gadgets-add-form").hidden) return;

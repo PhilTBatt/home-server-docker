@@ -1,4 +1,6 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { addToProject } from "./making-card.js";
 import { entryFrom, mostNotes as mostHandNotes, photoLongSide } from "./notebook.js";
@@ -349,6 +351,7 @@ let opened = null;
 /** @type {{ row: Row, body: Record<string, unknown> } | null} */
 let asOpened = null;
 let removeAsked = false;
+const half = createHalfTyped(() => /** @type {import("./half-typed.js").Field[]} */ ([...["worklog-title", "worklog-worked", "worklog-tag", "worklog-model", "worklog-notes"].map(part), ...part("worklog-wrong").querySelectorAll("input")]));
 /** @type {ModelChoice[]} */
 let choices = [];
 /** @type {(id: string, from: HTMLElement) => Promise<"open" | "gone" | "unread">} */
@@ -357,6 +360,7 @@ const lapseWords = {
   gone: "That print isn't in Past prints on the Printer card any more, so its timelapse has gone.",
   unread: "Couldn't read the past prints just now, so the timelapse didn't open. Try again in a moment.",
 };
+const photoWaitMs = 60_000;
 const handPhotoPattern = /^[0-9a-f]{16}$/;
 
 /**
@@ -369,7 +373,7 @@ const handPhotoPattern = /^[0-9a-f]{16}$/;
  */
 async function send(url, method, body, photo, key) {
   try {
-    const response = await fetch(url, { method, ...(photo !== undefined ? { headers: { "Content-Type": "image/jpeg", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: photo } : body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    const response = await fetch(url, { method, signal: within(photo === undefined ? saveWaitMs : photoWaitMs), ...(photo !== undefined ? { headers: { "Content-Type": "image/jpeg", ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: photo } : body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     return response.ok ? { ok: true, reply } : { ok: false, says: `Couldn't keep that: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.` };
@@ -453,6 +457,7 @@ async function loadChoices(entry) {
   const [library, list] = await Promise.all([readJson("/api/model-library"), readJson("/api/print-list")]);
   if (opened?.entry.id !== entry.id) return;
   drawChoices(entry, linksFrom(library, list));
+  half.put("worklog-model");
   if (library === null && list === null) part("worklog-sheet-status").textContent = "Couldn't read your models and print list, so there's nothing new to link it to just now.";
 }
 
@@ -496,7 +501,6 @@ function openRow(from, row) {
     label.append(box, made("span", "", choice));
     return label;
   }));
-  wrong.hidden = log === null || (row.worked !== "no" && row.worked !== "partly");
   part("worklog-tag-row").hidden = log === null;
   /** @type {HTMLInputElement} */ (part("worklog-tag")).value = log?.tag ?? "";
   const suggest = part("worklog-suggest");
@@ -512,9 +516,32 @@ function openRow(from, row) {
   if (log !== null) drawChoices(log, []);
   asOpened = { row, body: typed(row).body };
   part("worklog-remove").textContent = "Delete this entry";
-  part("worklog-sheet-status").textContent = "";
+  part("worklog-sheet-status").textContent = half.opened(`${row.book}:${row.entry.id}`) ? halfTypedWords : "";
+  showWrong();
   if (log !== null && log.print !== null) void loadChoices(log);
   cardSheets?.open(/** @type {HTMLDialogElement} */ (part("worklog-sheet")), from);
+}
+
+function showWrong() {
+  const worked = /** @type {HTMLSelectElement} */ (part("worklog-worked")).value;
+  part("worklog-wrong").hidden = opened?.book !== "log" || (worked !== "no" && worked !== "partly");
+}
+
+/**
+ * @param {Row} row
+ * @returns {boolean}
+ */
+function onShow(row) {
+  return /** @type {HTMLDialogElement} */ (part("worklog-sheet")).open && opened?.book === row.book && opened.entry.id === row.entry.id;
+}
+
+/**
+ * @param {Row} row
+ * @param {string} words
+ */
+function tell(row, words) {
+  if (onShow(row)) part("worklog-sheet-status").textContent = words;
+  else part("worklog-status").textContent = `${row.entry.title}: ${words}`;
 }
 
 /** @typedef {"open" | "gone" | "unread"} Opened */
@@ -717,44 +744,47 @@ async function save() {
   const button = /** @type {HTMLButtonElement} */ (part("worklog-save"));
   const was = asOpened.body;
   const { url, body } = typed(asOpened.row);
+  const sent = half.sending();
   const changed = Object.fromEntries(Object.entries(body).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(was[key])));
   button.disabled = true;
   const done = Object.keys(changed).length === 0 ? /** @type {const} */ ({ ok: true }) : await send(url, "PUT", changed);
   button.disabled = false;
+  const here = half.still(sent);
   if (!done.ok) {
-    part("worklog-sheet-status").textContent = done.says;
+    if (here) part("worklog-sheet-status").textContent = done.says;
+    else part("worklog-status").textContent = `${done.says} ${openAgainWords}`;
     return;
   }
-  /** @type {HTMLDialogElement} */ (part("worklog-sheet")).close();
+  half.saved(sent);
+  if (here) /** @type {HTMLDialogElement} */ (part("worklog-sheet")).close();
   part("worklog-status").textContent = "Saved.";
   await loadWorklog();
 }
 
 async function toBrain() {
-  const url = opened === null ? null : bookOf(opened);
-  if (url === null) return;
+  const row = opened;
+  const url = row === null ? null : bookOf(row);
+  if (row === null || url === null) return;
   const button = /** @type {HTMLButtonElement} */ (part("worklog-brain"));
   button.disabled = true;
   const done = await send(`${url}/brain`, "POST");
   button.disabled = false;
-  part("worklog-sheet-status").textContent = done.ok ? "Sent to the brain's inbox, as it was last saved." : done.says;
+  tell(row, done.ok ? "Sent to the brain's inbox, as it was last saved." : done.says);
   await loadWorklog();
 }
 
 async function remove() {
-  const url = opened === null ? null : changeOf(opened);
-  if (url === null) return;
+  const row = opened;
+  const url = row === null ? null : changeOf(row);
+  if (row === null || url === null) return;
   if (!removeAsked) {
     removeAsked = true;
     part("worklog-remove").textContent = "Tap again to delete it and its photos";
     return;
   }
   const done = await send(url, "DELETE");
-  if (!done.ok) {
-    part("worklog-sheet-status").textContent = done.says;
-    return;
-  }
-  /** @type {HTMLDialogElement} */ (part("worklog-sheet")).close();
+  if (!done.ok) return tell(row, done.says);
+  if (onShow(row)) shutSheet();
   part("worklog-status").textContent = "Entry deleted.";
   await loadWorklog();
 }
@@ -767,7 +797,7 @@ async function removePhoto(row, photo) {
   const url = changeOf(row);
   if (url === null || !(row.book === "log" ? photoPattern : handPhotoPattern).test(photo)) return;
   const done = await send(`${url}/photos/${photo}`, "DELETE");
-  part("worklog-sheet-status").textContent = done.ok ? "Photo removed." : done.says;
+  tell(row, done.ok ? "Photo removed." : done.says);
   await loadWorklog();
 }
 
@@ -777,11 +807,11 @@ async function removePhoto(row, photo) {
 async function addPhoto(input) {
   const file = input.files?.[0];
   input.value = "";
-  const url = opened === null ? null : bookOf(opened);
-  const status = part("worklog-sheet-status");
-  if (file === undefined || url === null) return;
+  const row = opened;
+  const url = row === null ? null : bookOf(row);
+  if (file === undefined || row === null || url === null) return;
   const canvas = /** @type {HTMLCanvasElement} */ (part("worklog-canvas"));
-  status.textContent = "Adding the photo…";
+  tell(row, "Adding the photo…");
   try {
     const bitmap = await createImageBitmap(file);
     const drawn = drawnOn(bitmap, canvas, photoLongSide);
@@ -789,16 +819,15 @@ async function addPhoto(input) {
     const jpeg = drawn ? await jpegOf(canvas) : null;
     wiped(canvas);
     if (jpeg === null) {
-      status.textContent = "That picture couldn't be made into a photo the hub takes.";
-      return;
+      return tell(row, "That picture couldn't be made into a photo the hub takes.");
     }
     const one = await photoSave(`${url}/photos`, file);
     const done = await send(`${url}/photos`, "POST", undefined, jpeg, keyUntilSaved(one));
     if (done.ok) saveAnswered(one);
-    status.textContent = done.ok ? "Photo added." : done.says;
+    tell(row, done.ok ? "Photo added." : done.says);
   } catch {
     wiped(canvas);
-    status.textContent = "That file isn't a picture this phone can read.";
+    tell(row, "That file isn't a picture this phone can read.");
   }
   await loadWorklog();
 }
@@ -854,9 +883,9 @@ export function showWorklogCard(sheets, openPast) {
     event.preventDefault();
     void save();
   });
-  part("worklog-worked").addEventListener("change", () => {
-    const worked = /** @type {HTMLSelectElement} */ (part("worklog-worked")).value;
-    part("worklog-wrong").hidden = opened?.book !== "log" || (worked !== "no" && worked !== "partly");
+  part("worklog-worked").addEventListener("change", showWrong);
+  part("worklog-sheet").addEventListener("close", () => {
+    if (!(/** @type {HTMLDialogElement} */ (part("worklog-sheet")).open)) half.shut();
   });
   const suggest = part("worklog-suggest");
   suggest.addEventListener("click", () => {

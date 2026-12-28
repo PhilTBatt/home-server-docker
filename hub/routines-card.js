@@ -1,4 +1,5 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords } from "./half-typed.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 
 /**
@@ -282,6 +283,8 @@ function timed(value) {
   return Object.hasOwn(dayWords, value);
 }
 
+const typed = createHalfTyped(() => /** @type {import("./half-typed.js").Field[]} */ ([part("routines-days"), part("routines-at")]));
+
 /**
  * @param {RoutineView} routine
  * @param {boolean} offices
@@ -306,8 +309,8 @@ function openStart(routine, offices, from, moves) {
   }
   days.value = routine.start?.days ?? kept ?? "never";
   /** @type {HTMLInputElement} */ (part("routines-at")).value = routine.start?.at ?? "";
+  part("routines-form-status").textContent = typed.opened(routine.id) ? halfTypedWords : sheetNote(moves, offices);
   part("routines-at-row").hidden = !timed(days.value);
-  part("routines-form-status").textContent = sheetNote(moves, offices);
   opener?.open(/** @type {HTMLDialogElement} */ (part("routines-sheet")), from);
 }
 
@@ -323,6 +326,7 @@ async function saveStart(event) {
     status.textContent = asked;
     return;
   }
+  const sent = typed.sending();
   const button = /** @type {HTMLButtonElement} */ (part("routines-save"));
   button.disabled = true;
   const wrong = await send("PUT", `${setting.id}/start`, asked);
@@ -331,6 +335,7 @@ async function saveStart(event) {
     status.textContent = `Couldn't save it: ${wrong}.`;
     return;
   }
+  typed.saved(sent);
   /** @type {HTMLDialogElement} */ (part("routines-sheet")).close();
   await loadRoutines();
 }
@@ -439,4 +444,5 @@ export function showRoutines(on, sheets) {
     part("routines-at-row").hidden = !timed(/** @type {HTMLSelectElement} */ (part("routines-days")).value);
   });
   part("routines-form").addEventListener("submit", (event) => void saveStart(event));
+  part("routines-sheet").addEventListener("close", () => typed.shut());
 }

@@ -241,6 +241,22 @@ test("Add a gadget asks the kind, a name and what's fitted, with the kind's own 
   assert.deepEqual([full.shown("gadgets-add"), full.shown("gadgets-full")], [false, true]);
 });
 
+test("a gadget he was half way through naming is still there when he opens Add a gadget again, and once it's added the next one starts fresh", async () => {
+  const page = await withThese([], { "POST /api/gadgets/pico": () => replied(201, { gadget: { id: "shortcuts-1", name: "Desk pad", kind: "shortcuts", addedAt: added, tokenAt: added, parts: ["keypad"], version: newest }, most: 16 }) });
+  const now = () => [page.byId("gadgets-add-kind").value, page.byId("gadgets-add-name").value, page.text("gadgets-add-status")];
+  await page.click("gadgets-add");
+  page.byId("gadgets-add-kind").value = "shortcuts";
+  await changed(page, page.byId("gadgets-add-kind"));
+  page.byId("gadgets-add-name").value = "Desk pad";
+  await shut(page);
+  await page.click("gadgets-add");
+  assert.deepEqual(now(), ["shortcuts", "Desk pad", "What you'd typed is still here. It isn't saved yet."]);
+  await send(page, "gadgets-add-form");
+  await shut(page);
+  await page.click("gadgets-add");
+  assert.deepEqual(now(), [kinds.kinds[0].id, kinds.kinds[0].name, ""]);
+});
+
 test("Set it up says plainly which one step on the server is missing, with the command README has, and carries on once it's there", async () => {
   const page = await withThese([{ ...controller, tokenAt: added }], { "/api/gadgets/pico": { ...kinds, rootThere: false } });
   assert.deepEqual([row(page).querySelector(".rl-line").textContent, act(row(page), "Set it up").className, act(row(page), "New token")], [notSetUpSays, "primary gp-setup", undefined]);

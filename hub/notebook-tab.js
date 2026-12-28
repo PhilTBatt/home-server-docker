@@ -1,10 +1,14 @@
 // @ts-check
 
+import { halfTypedWords, saveWaitMs, stillTypingWords } from "./half-typed.js";
+import { within } from "./kept.js";
 import { draftFrom, mostPhotos, photoQuality, photoSize } from "./notebook.js";
-import { keyUntilSaved, newSaveKey, photoSave, saveAnswered, saveKeyHeader } from "./save-key.js";
+import { createFormKey, keyUntilSaved, photoSave, saveAnswered, saveKeyHeader } from "./save-key.js";
+
+export { sameEntryMs } from "./save-key.js";
 
 const unreached = "the API couldn't be reached";
-export const sameEntryMs = 12 * 60 * 60_000;
+export const photoWaitMs = 60_000;
 
 /**
  * @param {string} id
@@ -66,8 +70,15 @@ export function wireLogSomething(sheets, log) {
   const brain = /** @type {HTMLInputElement} */ (byId("notebook-brain"));
   const save = /** @type {HTMLButtonElement} */ (byId("notebook-save"));
   const saveStatus = byId("worklog-status");
-  /** @type {{ key: string, words: string, at: number, closed: boolean } | null} */
-  let unanswered = null;
+  const formKey = createFormKey();
+
+  /**
+   * @param {string} words
+   */
+  const notSaved = (words) => {
+    formStatus.textContent = words;
+    if (!sheet.open) saveStatus.textContent = `${words} Tap + to try again.`;
+  };
 
   photos.addEventListener("change", () => {
     const count = photos.files?.length ?? 0;
@@ -86,18 +97,19 @@ export function wireLogSomething(sheets, log) {
     formStatus.textContent = "Saving...";
     const files = [...(photos.files ?? [])].slice(0, mostPhotos);
     const words = JSON.stringify(draft.body);
-    const key = unanswered === null || (unanswered.closed && (unanswered.words !== words || Date.now() - unanswered.at > sameEntryMs)) ? newSaveKey() : unanswered.key;
-    unanswered = { key, words, at: Date.now(), closed: false };
+    const key = formKey.keyFor(words);
+    const sent = { title: title.value, notes: notes.value, photos: photos.files };
+    const same = () => title.value === sent.title && notes.value === sent.notes && photos.files === sent.photos;
     try {
-      const response = await fetch("/api/notebook", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: key }, body: words });
+      const response = await fetch("/api/notebook", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: key }, body: words, signal: within(saveWaitMs) });
       if (!response.ok) {
-        formStatus.textContent = `Couldn't save it: ${await reasonOf(response)}.`;
+        notSaved(`Couldn't save it: ${await reasonOf(response)}. What you've typed is still here.`);
         return;
       }
       /** @type {{ entry?: { id?: unknown } }} */
       const answer = await response.json();
       const id = typeof answer.entry?.id === "string" ? answer.entry.id : "";
-      unanswered = null;
+      formKey.answered();
       let kept = 0;
       const problems = [];
       for (const [index, file] of files.entries()) {
@@ -108,7 +120,7 @@ export function wireLogSomething(sheets, log) {
           continue;
         }
         const one = await photoSave(`/api/notebook/${id}/photos`, file);
-        const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg", [saveKeyHeader]: keyUntilSaved(one) }, body: photo }).catch(() => null);
+        const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg", [saveKeyHeader]: keyUntilSaved(one) }, body: photo, signal: within(photoWaitMs) }).catch(() => null);
         if (sent?.ok === true) {
           saveAnswered(one);
           kept++;
@@ -116,29 +128,31 @@ export function wireLogSomething(sheets, log) {
       }
       let brainWords = "";
       if (log.brain() && brain.checked) {
-        const sent = await fetch(`/api/notebook/${id}/brain`, { method: "POST" }).catch(() => null);
+        const sent = await fetch(`/api/notebook/${id}/brain`, { method: "POST", signal: within(saveWaitMs) }).catch(() => null);
         brainWords = sent?.ok === true ? " Sent to the brain's inbox." : ` Not sent to the brain: ${sent === null ? unreached : await reasonOf(sent)}.`;
       }
       const photoWords = files.length === 0 ? "" : ` ${kept} of ${files.length} ${files.length === 1 ? "photo" : "photos"} kept.`;
       saveStatus.textContent = `Saved.${photoWords}${problems.length > 0 ? ` (${problems[0]})` : ""}${brainWords}`;
-      formStatus.textContent = "";
-      sheet.close();
-      form.reset();
-      chosen.textContent = "";
+      if (same()) {
+        formStatus.textContent = "";
+        sheet.close();
+        form.reset();
+        chosen.textContent = "";
+      } else formStatus.textContent = stillTypingWords;
       await log.saved();
     } catch {
-      formStatus.textContent = "Couldn't reach the API. What you've typed is still here.";
+      notSaved("Couldn't reach the API. What you've typed is still here.");
     } finally {
       save.disabled = false;
     }
   });
 
   sheet.addEventListener("close", () => {
-    if (unanswered !== null) unanswered.closed = true;
+    formKey.closed();
   });
 
   plus.addEventListener("click", () => {
-    formStatus.textContent = "";
+    if (!save.disabled) formStatus.textContent = title.value === "" && notes.value === "" && (photos.files?.length ?? 0) === 0 ? "" : halfTypedWords;
     brainRow.hidden = !log.brain();
     sheets.open(sheet, plus);
   });

@@ -16,7 +16,7 @@ export const failureWords = [...jarvisFailures, "no-jarvis"] as const;
 export type DesignFailure = (typeof failureWords)[number];
 export type RemixCredit = { id: string; title: string; author: string | null; licence: string; source: string | null };
 export type WorkKind = "new" | "change";
-export type OpenDesign = { design: DesignDraft; request: string; remix: RemixCredit | null; stl: Buffer | null; triangles: number; error: string | null; rendering: boolean; saved: string | null; rev: number };
+export type OpenDesign = { design: DesignDraft; request: string; remix: RemixCredit | null; stl: Buffer | null; triangles: number; error: string | null; rendering: boolean; saved: string | null; changed: boolean; rev: number };
 export type TakenWork = { id: string; kind: WorkKind; request: string; design: DesignDraft | null; remix: RemixCredit | null };
 export type Asked = { work: string } | { refused: "busy" | "day" | "nothing open" };
 export type Answered = { changed: "done"; show: boolean } | { changed: "bad answer"; why: string } | { changed: "unknown" } | { changed: "wrong state" };
@@ -40,7 +40,7 @@ export type DesignDesk = {
   drop(why: "guest" | "locked", at: number): boolean;
   answer(id: string, answer: unknown, at: number): Answered;
   fail(id: string, why: DesignFailure, at: number): "done" | "unknown" | "wrong state";
-  open(design: DesignDraft, about: { request: string; remix: RemixCredit | null; saved?: string | null }): OpenDesign;
+  open(design: DesignDraft, about: { request: string; remix: RemixCredit | null; saved?: string | null; changed?: boolean }): OpenDesign;
   setValues(values: unknown): OpenDesign | null;
   rendering(rev: number): void;
   rendered(rev: number, made: Rendered): boolean;
@@ -119,7 +119,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       const done = work;
       work = null;
       rev += 1;
-      open = { design: read.design, request: done.kind === "change" && open !== null ? open.request : done.request, remix: done.remix, stl: null, triangles: 0, error: null, rendering: false, saved: done.kind === "change" ? (open?.saved ?? null) : null, rev };
+      open = { design: read.design, request: done.kind === "change" && open !== null ? open.request : done.request, remix: done.remix, stl: null, triangles: 0, error: null, rendering: false, saved: done.kind === "change" ? (open?.saved ?? null) : null, changed: true, rev };
       return { changed: "done", show: done.show };
     },
     fail(id, why, at) {
@@ -131,7 +131,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
     },
     open(design, about) {
       rev += 1;
-      open = { design, request: about.request, remix: about.remix, stl: null, triangles: 0, error: null, rendering: false, saved: about.saved ?? null, rev };
+      open = { design, request: about.request, remix: about.remix, stl: null, triangles: 0, error: null, rendering: false, saved: about.saved ?? null, changed: about.changed === true, rev };
       return open;
     },
     setValues(values) {
@@ -139,7 +139,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       const next = withValues(open.design, values);
       if (next === null) return null;
       rev += 1;
-      open = { ...open, design: next, rev };
+      open = { ...open, design: next, changed: true, rev };
       return open;
     },
     rendering(at) {
@@ -151,7 +151,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       return true;
     },
     saved(at, id) {
-      if (open !== null && open.rev === at) open = { ...open, saved: id };
+      if (open !== null && open.rev === at) open = { ...open, saved: id, changed: false };
     },
     current: () => open,
     close() {

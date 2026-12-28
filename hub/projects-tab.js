@@ -1,5 +1,7 @@
 // @ts-check
 
+import { createHalfTyped, halfTypedWords, saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { activityStrip, answerFrom, brainFrom, cardCounts, cardView, ideaNote, nextToSend, projectFrom, projectKey, projectsSummary, savedNextFrom, stripLabel, timeline, todoLine, todosText, wallBody } from "./projects.js";
 
 /**
@@ -114,8 +116,7 @@ export function createProjectsTab(options) {
     }));
   }
 
-  /** @type {{ key: string, text: string } | null} */
-  let halfTyped = null;
+  const typed = createHalfTyped(() => [nextText]);
 
   async function loadList() {
     const asked = ++state.asked;
@@ -258,8 +259,7 @@ export function createProjectsTab(options) {
     nextText.value = project.next?.text ?? "";
     pageWallStatus.textContent = "";
     showProject(project);
-    if (halfTyped?.key === projectKey(project)) nextText.value = halfTyped.text;
-    halfTyped = null;
+    if (typed.opened(projectKey(project))) nextStatus.textContent = halfTypedWords;
     list.hidden = true;
     status.hidden = true;
     r9Head.hidden = true;
@@ -269,7 +269,7 @@ export function createProjectsTab(options) {
   }
 
   function closeProject() {
-    if (state.open !== null && nextText.value !== (state.open.next?.text ?? "")) halfTyped = { key: projectKey(state.open), text: nextText.value };
+    typed.shut();
     state.open = null;
     page.hidden = true;
     list.hidden = false;
@@ -284,30 +284,37 @@ export function createProjectsTab(options) {
   async function saveNext(text) {
     const project = state.open;
     if (project === null) return;
+    const sent = typed.sending();
+    const tell = (/** @type {string} */ words) => {
+      if (typed.still(sent)) nextStatus.textContent = words;
+      else status.textContent = `${project.name}: ${words}`;
+    };
     nextSave.disabled = true;
     nextClear.disabled = true;
     nextStatus.textContent = "Saving...";
     try {
-      const response = await fetch(`${path(project)}/next`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      const response = await fetch(`${path(project)}/next`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: within(saveWaitMs) });
       if (!response.ok) {
-        nextStatus.textContent = `Couldn't save it: ${await reasonOf(response)}.`;
+        tell(`Couldn't save it: ${await reasonOf(response)}. Your words are still here.`);
       } else {
         const saved = savedNextFrom(await response.json());
+        const untouched = sent.words.get(nextText.id) === nextText.value;
+        if (text !== null) typed.saved(sent);
         if (saved === undefined) {
-          nextStatus.textContent = "Saved, but the answer came back in a shape this page doesn't know.";
+          tell("Saved, but the answer came back in a shape this page doesn't know.");
         } else {
           const updated = { ...project, next: saved };
           state.projects = state.projects.map((one) => (projectKey(one) === projectKey(project) ? updated : one));
           if (state.open !== null && projectKey(state.open) === projectKey(project)) {
             state.open = updated;
-            nextText.value = saved?.text ?? "";
+            if (untouched) nextText.value = saved?.text ?? "";
           }
-          nextStatus.textContent = saved === null ? "Cleared." : "Saved.";
+          tell(saved === null ? "Cleared." : "Saved.");
           showList(state.projects);
         }
       }
     } catch {
-      nextStatus.textContent = "Couldn't reach the API. Your words are still here.";
+      tell("Couldn't reach the API. Your words are still here.");
     }
     nextSave.disabled = false;
     nextClear.disabled = state.open?.next === null;
@@ -345,12 +352,13 @@ export function createProjectsTab(options) {
       ideaStatus.textContent = "Write the idea first, up to 4,000 characters.";
       return;
     }
+    const [title, text] = [ideaTitle.value, ideaText.value];
     ideaSend.disabled = true;
     ideaStatus.textContent = "Sending...";
     try {
       const response = await fetch("/api/memory/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
       if (response.ok) {
-        ideaForm.reset();
+        if (ideaTitle.value === title && ideaText.value === text) ideaForm.reset();
         ideaStatus.textContent = "Sent to the brain's inbox.";
       } else {
         ideaStatus.textContent = `Couldn't send it: ${await reasonOf(response)}. Your idea is still here.`;

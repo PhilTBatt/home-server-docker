@@ -9,6 +9,12 @@ paths:
   - "hub/worklog-card.js"
   - "mcp/src/workshop-log-tools.ts"
   - "jarvis/src/workshop-log-tools.ts"
+  - "hub/half-typed.js"
+  - "hub/parts-card.js"
+  - "hub/notebook-tab.js"
+  - "hub/deckbuilder-card.js"
+  - "hub/design-sheet.js"
+  - "hub/pieces-sheet.js"
 ---
 
 # The workshop: shared ground
@@ -40,3 +46,5 @@ paths:
 - Routes: readers are login, hub and Jarvis; every change is `phoneTap`; a photo is `login` only and `no-store`; 423 locked; a guest read is blank and the rest 409. An entry's `own` is false while its title came from a file's name: that, a model's title and `print.name` are outside text to Jarvis (`get_workshop_log` counts as bringing others' words), and it's his own once he retitles it.
 - `hub/worklog-card.js` has the pure `isLogReply`, `logView`, `bestLines`, `linksFrom` and `modelChoices`; photos go through `drawnOn` and `jpegOf` like the lab notebook's; a 423 takes what it showed off the page (`hideEntries`). The timelapse isn't drawn here: `openPastPrint` in `hub/printer-card.js` opens the print's own sheet.
 - One log over two books (record 0325): the Workshop's Log is `GET /workshop-log/all` (`all.ts`), which joins `/data/workshop-log.json` and the lab notebook as it reads them; each row's `book` says which one it's from and a change goes back to that book (`bookOf` in `hub/worklog-card.js`; a hand-logged entry is changed and deleted through `/workshop-log/notebook/:id`, which takes the phone's own page alone, and only added to through `/notebook`). Neither file's shape changed: what they lacked is in `workshop-log-marks.json` (`marks.ts`: `worked` by notebook id, `sent` by log id, ids checked against both books on every write, unless a book can't be read, never written over when damaged). Search words go in a body (`POST /workshop-log/search`), never the address. `POST /workshop-log` and its Log a build box are gone: the + on the Log (`hub/notebook-tab.js`) posts to `/notebook`. `handBoards` puts hand-logged boards into `whatWorksBest` for the phone and Jarvis alike, so keep both calls. Moving one book into the other needs its own decision.
+- What he's half typed (`hub/half-typed.js`, `createHalfTyped(fields)`): every sheet with something to type in on Projects, Parts and the Workshop has one, keyed by the thing it's for. Fill the boxes from what's saved first, then call `opened(key)`, which notes them, puts back only what he'd changed and says whether there was anything (then the sheet says `halfTypedWords`); call `shut()` from the sheet's `close` event, and not while it's open again. A save takes `sending()` before it asks and hands it to `saved()` once it's kept, and only shuts or writes on the sheet when `still(sent)`: he may have shut it and opened another meanwhile (the same thing opened again counts as still up only while it holds just what was sent, so it shuts and can't be added twice; for something new that's `reopened(sent)` with more typed, say `stillTypingWords`). When it isn't still up, a failure is said on the card's own line with `openAgainWords`. A select whose choices come later calls `put(name)` once they're there. A field with no id needs `data-typed`. A form that adds something keeps its save key the same way (`createFormKey` in `save-key.js`): `closed()` when it's shut, `answered()` only once the hub has it.
+- A model that's open in the designer is `unsaved` until it's saved, and again after any change (`changed` in `design/desk.ts`): closing it takes a second tap, and nothing else on the phone may send `DELETE /design` while it is.

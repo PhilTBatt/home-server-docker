@@ -1,7 +1,14 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords } from "./half-typed.js";
+import { clearLoad, sayLoad } from "./load-line.js";
 import { loadViewer, look3dWords, sayFit } from "./modellib-card.js";
 
 export const designPollMs = 2000;
+export const designAgainMs = 5000;
+export const closeWords = "Close this design";
+export const sureCloseWords = "Tap again to close it. It isn't saved.";
+export const saveFirstWords = "This design isn't saved yet. Save it or close it, then ask for the other one again.";
+export const notOpenedWords = "Nothing's been opened: close this and tap it again.";
 export const slideWaitMs = 400;
 export const casesFolder = "/circuits/boards/cases";
 export const notRunningWords = "The designer isn't running, so no model can be made until it's started on the server.";
@@ -16,7 +23,7 @@ export const ndWords = "No-derivatives licence: for your own use only, don't sha
 /**
  * @typedef {{ name: string, label: string, value: number, min: number, max: number, step: number, unit: string }} DesignParam
  * @typedef {{ id: string, title: string, author: string | null, licence: string, source: string | null }} DesignRemix
- * @typedef {{ title: string, request: string, params: DesignParam[], rev: number, ready: boolean, rendering: boolean, error: string | null, saved: string | null, triangles: number, bytes: number, file: string, remix: DesignRemix | null, chips: string[], share: boolean, shareWhy: string | null }} Design
+ * @typedef {{ title: string, request: string, params: DesignParam[], rev: number, ready: boolean, rendering: boolean, error: string | null, saved: string | null, unsaved?: boolean, triangles: number, bytes: number, file: string, remix: DesignRemix | null, chips: string[], share: boolean, shareWhy: string | null }} Design
  * @typedef {{ guest: boolean, running: boolean | null, jarvis: boolean, today: number, most: number, work: { id: string, kind: "new" | "change", state: "waiting" | "working", request: string } | null, failed: { why: string, says: string } | null, design: Design | null }} DesignState
  * @typedef {{ open(sheet: HTMLDialogElement, from?: HTMLElement | null): void }} Sheets
  * @typedef {{ id: string, title: string, author: string | null, licence: string, origin?: string, remixOf?: string | null }} FromModel
@@ -57,6 +64,7 @@ export function isDesignParam(value) {
  */
 export function isDesign(value) {
   if (!isObject(value) || !isWords(value.title, 60) || !isWords(value.request, 400) || !Array.isArray(value.params) || value.params.length > 12 || !value.params.every(isDesignParam)) return false;
+  if (value.unsaved !== undefined && typeof value.unsaved !== "boolean") return false;
   if (typeof value.rev !== "number" || typeof value.ready !== "boolean" || typeof value.rendering !== "boolean" || typeof value.share !== "boolean" || typeof value.triangles !== "number" || typeof value.bytes !== "number") return false;
   if (!(value.error === null || (typeof value.error === "string" && value.error.length <= 2400)) || !(value.saved === null || (typeof value.saved === "string" && /^[0-9a-f]{8}$/.test(value.saved)))) return false;
   if (typeof value.file !== "string" || !/^[a-z0-9-]{1,40}\.stl$/.test(value.file) || !(value.shareWhy === null || isWords(value.shareWhy, 240))) return false;
@@ -172,6 +180,8 @@ let from = null;
 let drawing = null;
 let drawn = -1;
 let no3d = false;
+let sureClose = -1;
+const typed = createHalfTyped(() => [/** @type {HTMLTextAreaElement} */ (part("design-text"))]);
 /** @type {ReturnType<typeof setTimeout> | null} */
 let polling = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
@@ -352,6 +362,7 @@ function show(state) {
     sizesFor = key;
     part("design-sizes").replaceChildren(...design.params.map(slider));
   }
+  part("design-close").textContent = sureClose === design.rev ? sureCloseWords : closeWords;
   /** @type {HTMLButtonElement} */ (part("design-save")).disabled = !design.ready || design.rendering || busy;
   part("design-save").textContent = design.saved === null ? "Save to my models" : "Save the change to my models";
   const download = /** @type {HTMLAnchorElement} */ (part("design-download"));
@@ -372,6 +383,11 @@ function pollOn() {
   polling = setTimeout(() => void refreshDesign(), designPollMs);
 }
 
+function lookAgain() {
+  if (polling !== null) clearTimeout(polling);
+  polling = /** @type {HTMLDialogElement} */ (part("design-sheet")).open ? setTimeout(() => void refreshDesign(), designAgainMs) : null;
+}
+
 /**
  * @returns {Promise<boolean>}
  */
@@ -379,10 +395,12 @@ export async function refreshDesign() {
   const status = part("design-status");
   const sent = await send("/api/design");
   if (!sent.ok || !isDesignState(sent.reply)) {
-    status.textContent = `Couldn't read the designer: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
-    pollOn();
+    sayLoad(status, `Couldn't read the designer: ${sent.ok ? "the reply couldn't be read" : sent.words}.`);
+    if (held === null) lookAgain();
+    else pollOn();
     return false;
   }
+  clearLoad(status);
   const before = held;
   show(sent.reply);
   if (before?.work != null && sent.reply.work === null && sent.reply.design?.saved != null && sent.reply.design.saved !== before.design?.saved) void links.saved?.();
@@ -439,7 +457,7 @@ async function startFromCase() {
  */
 async function ask(event) {
   event.preventDefault();
-  if (held === null) return;
+  if (held === null) return void refreshDesign();
   const status = part("design-status");
   const box = /** @type {HTMLTextAreaElement} */ (part("design-text"));
   const words = box.value.replace(/\s+/g, " ").trim();
@@ -449,6 +467,7 @@ async function ask(event) {
   }
   const changing = held.design !== null;
   /** @type {HTMLButtonElement} */ (part("design-ask")).disabled = true;
+  const sending = typed.sending();
   const sent = await send(changing ? "/api/design/change" : "/api/design/ask", { method: "POST", headers: json, body: JSON.stringify(changing || from === null ? { request: words } : { request: words, from: from.id }) });
   if (!sent.ok) {
     status.textContent = `Couldn't ask: ${sent.words}.`;
@@ -456,7 +475,11 @@ async function ask(event) {
     return;
   }
   status.textContent = "";
-  box.value = "";
+  typed.saved(sending);
+  if (typed.still(sending) && !typed.changed()) {
+    box.value = "";
+    typed.saved(typed.sending());
+  }
   await refreshDesign();
 }
 
@@ -469,7 +492,22 @@ async function save() {
   if (sent.ok) await links.saved?.();
 }
 
+/**
+ * @param {Design | null | undefined} design
+ * @returns {design is Design}
+ */
+function notSaved(design) {
+  return design != null && (design.unsaved ?? design.saved === null);
+}
+
 async function closeDesign() {
+  const design = held?.design;
+  if (notSaved(design) && sureClose !== design.rev) {
+    sureClose = design.rev;
+    part("design-close").textContent = sureCloseWords;
+    return;
+  }
+  sureClose = -1;
   const sent = await send("/api/design", { method: "DELETE" });
   part("design-status").textContent = sent.ok ? "" : `Couldn't close it: ${sent.words}.`;
   from = null;
@@ -483,9 +521,19 @@ export async function openDesign(how = {}) {
   if (!on) return;
   const status = part("design-status");
   from = how.from ?? null;
-  status.textContent = "";
+  sureClose = -1;
   /** @type {HTMLTextAreaElement} */ (part("design-text")).value = how.request ?? "";
+  status.textContent = typed.opened(how.from?.id ?? how.reopen?.id ?? how.request ?? "") ? halfTypedWords : "";
   sheets?.open(/** @type {HTMLDialogElement} */ (part("design-sheet")), how.button ?? null);
+  if (how.reopen != null || from !== null) {
+    const read = await refreshDesign();
+    if (!read || notSaved(held?.design)) {
+      from = null;
+      status.textContent = read ? saveFirstWords : `${status.textContent} ${notOpenedWords}`;
+      void loadCases();
+      return;
+    }
+  }
   if (how.reopen != null) {
     const sent = await send("/api/design/open", { method: "POST", headers: json, body: JSON.stringify({ model: how.reopen.id }) });
     if (!sent.ok) status.textContent = `Couldn't open its design: ${sent.words}.`;
@@ -522,6 +570,7 @@ export function showDesignSheet(shown, opener, more = {}) {
   part("design-start").addEventListener("click", () => void startFromCase());
   part("design-sheet").addEventListener("close", () => {
     if (/** @type {HTMLDialogElement} */ (part("design-sheet")).open) return;
+    typed.shut();
     if (polling !== null) clearTimeout(polling);
     polling = null;
     stopDrawing();

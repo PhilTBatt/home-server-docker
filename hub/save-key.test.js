@@ -120,6 +120,15 @@ test("a new part keeps its key until its form is opened again, and a change to o
   await page.click(/** @type {PageElement} */ (page.byId("parts-list").querySelectorAll("button").at(-1)));
   await send();
   assert.deepEqual([posts()[3].method, posts()[3].saveKey], ["PATCH", undefined]);
+  await page.back();
+  page.replies["POST /api/parts"] = () => replied(201, { view: pageReplies()["/api/parts"] });
+  await fresh();
+  await send();
+  assert.equal(page.text("parts-status"), "Added to the drawer.");
+  const added = posts().at(-1)?.saveKey;
+  await fresh();
+  await send();
+  assert.notEqual(posts().at(-1)?.saveKey, added, "the same again once the first was kept is another part");
 });
 
 test("a new spool keeps its key until it's kept and put where it goes, so losing either answer never makes two", async () => {
@@ -157,6 +166,21 @@ test("a new spool keeps its key until it's kept and put where it goes, so losing
   page.byId("filament-colour-name").value = "White";
   await send();
   assert.notEqual(posts().at(-1)?.saveKey, keys[0], "a second spool just like the first is a spool of its own");
+  page.replies["POST /api/filament/spools"] = offline;
+  const add = async (/** @type {string} */ name) => {
+    if (page.byId("filament-sheet").open) await page.back();
+    await page.click("filament-add");
+    page.byId("filament-colour-name").value = name;
+    await send();
+    return posts().at(-1)?.saveKey;
+  };
+  const green = await add("Green");
+  assert.equal(await add("Green"), green, "the same one sent again after the sheet was shut");
+  assert.notEqual(await add("Blue"), green, "another one, though the first was never answered");
+  page.replies["POST /api/filament/spools"] = () => replied(201, { spool, filament: stock });
+  const kept = await add("Red");
+  assert.equal(page.text("filament-status"), "Spool added.");
+  assert.notEqual(await add("Red"), kept, "the same again once the first was kept is another");
 });
 
 /**
@@ -417,4 +441,50 @@ test("Remind me about a print, asked again after its answer was lost, keeps its 
   assert.equal(await remind(), first);
   assert.match(page.text("printer-status"), /^I'll remind you at 06:30\./);
   assert.notEqual(await remind(), first);
+});
+
+test("the share page comes to an end when the hub never answers, opening or keeping, and can be tapped again", async () => {
+  const html = readFileSync(new URL("./share.html", import.meta.url), "utf8");
+  const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+  const around = { localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
+  const shut = await openPage({ html, script: "share.js", search: "?text=Red%20LEDs", replies: { "/api/system/features": hangs }, around });
+  await shut.settle();
+  const opening = shut.text("share-message");
+  await shut.pass(saveWaitMs);
+  assert.notEqual(shut.text("share-message"), opening);
+  assert.match(shut.text("share-message"), /[Cc]ouldn't/);
+  const page = await openPage({ html, script: "share.js", search: "?text=Red%20LEDs", features: { shared: true }, replies: { "POST /api/shared": hangs }, around });
+  await page.settle();
+  await page.click("share-keep");
+  await until(() => page.asks.some((one) => one.method === "POST"));
+  await page.pass(saveWaitMs);
+  assert.match(page.text("share-message"), /^Couldn't reach the hub\. It may not have been kept: tap again,/);
+  assert.equal(page.byId("share-keep").disabled, false);
+});
+
+test("a photo for the Log that's never answered is given up on after a minute, and one picked for the next thing while it's going stays picked", async () => {
+  const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+  const { page, photos, open, pick } = await logPage({ "POST /api/notebook": () => replied(201, { entry: { id: "0123456789ab" } }), "POST /api/notebook/0123456789ab/photos": hangs });
+  await page.click("notebook-new");
+  await page.click(/** @type {PageElement} */ (page.byId("notebook-form").querySelector('input[name="notebook-kind"][value="board"]')));
+  page.byId("notebook-title").value = "Blink board";
+  /** @type {any} */ (page.byId("notebook-brain")).checked = false;
+  page.byId("notebook-photos").files = [new File(["front"], "photo.jpg", { type: "image/jpeg" })];
+  page.byId("notebook-form").dispatchEvent(pageEvent("submit"));
+  await until(() => photos().length === 1);
+  const next = [new File(["next"], "photo.jpg", { type: "image/jpeg" })];
+  page.byId("notebook-photos").files = next;
+  await page.pass(saveWaitMs * 2);
+  assert.equal(page.text("worklog-status"), "", "a photo's bigger, so it has longer");
+  await page.pass(saveWaitMs + 1_000);
+  assert.equal(page.text("worklog-status"), "Saved. 0 of 1 photo kept. (the API couldn't be reached)");
+  assert.deepEqual([page.byId("notebook-photos").files, page.byId("notebook-sheet").open], [next, true]);
+  await page.back();
+  page.replies["POST /api/workshop-log/0123456789ab/photos"] = hangs;
+  await open(1);
+  await pick("front");
+  await page.pass(saveWaitMs * 2);
+  assert.equal(page.text("worklog-sheet-status"), "Adding the photo…", "one added from its own sheet has as long");
+  await page.pass(saveWaitMs + 1_000);
+  assert.equal(page.text("worklog-sheet-status"), "Couldn't reach the API.");
 });

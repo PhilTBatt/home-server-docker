@@ -106,6 +106,26 @@ test("on the page: Skip and Put back go to the hub for that day, and the sheet s
   assert.deepEqual([sent().at(-1), page.text("routines-form-status"), page.byId("routines-sheet").open], [["PUT", "/api/routines/0a1b2c3d/start", { days: "never" }], "Couldn't save it: Only Phil sets when a routine starts itself, on the phone.", true]);
 });
 
+test("a start he was half way through setting is there again if the sheet shut first, and not once it's saved", async () => {
+  const view = { ...fixture, offices: true };
+  const page = await openPage({ features: { routines: true }, replies: { "/api/routines": view, [`/api/routines/${routine.id}/start`]: { routine } }, hash: "#jarvis/routines" });
+  const press = () => page.click(page.byId("routines-list").querySelectorAll("button")[0]);
+  const now = () => [page.byId("routines-days").value, page.byId("routines-at").value, page.byId("routines-at-row").hidden, /^What you'd typed is still here/.test(page.text("routines-form-status"))];
+  await press();
+  assert.deepEqual(now(), ["never", "", true, false]);
+  page.byId("routines-days").value = "weekdays";
+  page.byId("routines-at").value = "07:07";
+  page.byId("routines-sheet").close();
+  await page.settle();
+  await press();
+  assert.deepEqual(now(), ["weekdays", "07:07", false, true]);
+  page.byId("routines-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  await page.pass(5);
+  await press();
+  assert.deepEqual(now(), ["never", "", true, false]);
+});
+
 test("with guests here, what's next, what's skipped and what was said about them go with the list", async () => {
   const view = { ...fixture, offices: true, next: { id: starting.id, name: "Heading out", ...monday }, routines: [{ ...starting, name: "Heading out" }] };
   const page = await openPage({ features: { routines: true }, replies: { "/api/routines": view, "/api/routines/0a1b2c3d/skip": () => new Response(JSON.stringify({ error: "That's as many as can be skipped at once" }), { status: 409 }) }, hash: "#jarvis/routines" });

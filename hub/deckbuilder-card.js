@@ -1,4 +1,6 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
 
@@ -324,6 +326,8 @@ function errorText(reply, status) {
 export const cardsFirst = 5;
 const cardsMost = 40;
 
+const typed = createHalfTyped(() => /** @type {HTMLInputElement[]} */ ([...part("deckbuilder-edit-fields").querySelectorAll("input")]));
+
 /** @type {{ element: string | null, allElements: ElementRate[], editing: CardRate | null, busy: boolean, confirm: (text: string) => boolean, view: DeckbuilderView | null, sheets: Sheets | null, seeAll: ReturnType<typeof createSeeAll> | null }} */
 const deck = { element: null, allElements: [], editing: null, busy: false, confirm: (text) => window.confirm(text), view: null, sheets: null, seeAll: null };
 
@@ -420,7 +424,7 @@ function openEdit(card) {
       return one;
     }),
   );
-  part("deckbuilder-edit-status").textContent = "";
+  part("deckbuilder-edit-status").textContent = typed.opened(card.id) ? halfTypedWords : "";
   deck.sheets?.open(sheet);
   /** @type {HTMLInputElement} */ (part("deckbuilder-edit-name")).focus();
 }
@@ -454,22 +458,26 @@ async function saveEdit() {
     status.textContent = "Not changed.";
     return;
   }
+  const sent = typed.sending();
+  const notSaved = (/** @type {string} */ words) => {
+    if (typed.still(sent)) status.textContent = words;
+    else part("deckbuilder-status").textContent = `${words} ${openAgainWords}`;
+  };
   deck.busy = true;
   const save = /** @type {HTMLButtonElement} */ (part("deckbuilder-edit-save"));
   save.disabled = true;
   try {
-    const response = await fetch(`/api/deckbuilder/cards/${encodeURIComponent(card.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tweak) });
+    const response = await fetch(`/api/deckbuilder/cards/${encodeURIComponent(card.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tweak), signal: within(saveWaitMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) {
-      status.textContent = `Couldn't change it: ${errorText(reply, response.status)}.`;
-      return;
-    }
-    closeEdit();
+    if (!response.ok) return notSaved(`Couldn't change it: ${errorText(reply, response.status)}.`);
+    const here = typed.still(sent);
+    typed.saved(sent);
+    if (here) closeEdit();
     part("deckbuilder-status").textContent = `Changed ${card.name ?? card.id}.`;
     await loadDeckbuilder(deck.element);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    notSaved("Couldn't reach the API.");
   } finally {
     deck.busy = false;
     save.disabled = false;
@@ -530,6 +538,8 @@ export function showDeckbuilder(on, sheets) {
     picked: (id) => void loadDeckbuilder(id === "" ? null : id),
   }));
   part("deckbuilder-edit").addEventListener("close", () => {
+    if (/** @type {HTMLDialogElement} */ (part("deckbuilder-edit")).open) return;
+    typed.shut();
     deck.editing = null;
   });
   part("deckbuilder-edit-save").addEventListener("click", () => void saveEdit());

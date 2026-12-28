@@ -38,6 +38,7 @@ test("the designer's reply is taken as it is, and anything odd in it is refused 
   assert.ok(isDesignState({ ...idle, design, work: { id: "0123456789abcdef", kind: "change", state: "working", request: "taller" }, failed: { why: "too-slow", says: "It took too long" } }));
   assert.ok(isDesignState({ guest: true, running: null, jarvis: false, today: 0, most: 0, work: null, failed: null, design: null }));
   for (const bad of [null, {}, { ...idle, guest: true, design }, { ...idle, running: "yes" }, { ...idle, work: { id: "x", kind: "delete", state: "waiting", request: "x" } }, { ...idle, failed: { why: "x", says: "" } }, { ...idle, design: { ...design, file: "../../etc/passwd" } }, { ...idle, design: { ...design, file: "hook.exe" } }, { ...idle, design: { ...design, saved: "../x" } }, { ...idle, design: { ...design, params: [{ ...params[0], name: "width;x" }] } }, { ...idle, design: { ...design, params: [{ ...params[0], value: 500 }] } }, { ...idle, design: { ...design, params: [{ ...params[0], min: "0" }] } }, { ...idle, design: { ...design, remix: { ...remix, source: "javascript:alert(1)" } } }, { ...idle, design: { ...design, remix: { ...remix, id: "nope" } } }, { ...idle, design: { ...design, chips: [5] } }]) assert.equal(isDesignState(bad), false, JSON.stringify(bad).slice(0, 90));
+  assert.deepEqual([{ ...design, unsaved: true }, { ...design, unsaved: "yes" }].map(isDesign), [true, false]);
   assert.ok(isDesign({ ...design, remix, chips: [ndWords], share: false, shareWhy: "its licence has no-derivatives" }));
 });
 

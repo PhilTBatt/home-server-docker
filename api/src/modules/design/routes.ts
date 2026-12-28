@@ -70,7 +70,7 @@ export function fileNameOf(title: string): string {
 export function shownDesign(open: OpenDesign): Record<string, unknown> {
   const rules = remixRules(open.remix?.licence ?? null);
   const publish = mayPublish(rules);
-  return { title: open.design.title, request: open.request, params: open.design.params, rev: open.rev, ready: open.stl !== null, rendering: open.rendering, error: open.error, saved: open.saved, triangles: open.triangles, bytes: open.stl?.length ?? 0, file: fileNameOf(open.design.title), remix: open.remix, chips: rules.chips, share: publish.allowed, shareWhy: publish.allowed ? null : publish.why };
+  return { title: open.design.title, request: open.request, params: open.design.params, rev: open.rev, ready: open.stl !== null, rendering: open.rendering, error: open.error, saved: open.saved, unsaved: open.saved === null || open.changed, triangles: open.triangles, bytes: open.stl?.length ?? 0, file: fileNameOf(open.design.title), remix: open.remix, chips: rules.chips, share: publish.allowed, shareWhy: publish.allowed ? null : publish.why };
 }
 
 export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, options) => {
@@ -204,7 +204,7 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     if (typeof body.from === "string" && original === null) return reply.code(404).send(designNoModel);
     const before = desk.current();
     const same = before !== null && body.from === undefined && before.design.title === read.design.title;
-    desk.open(read.design, { request: designWords(body.request, mostRequest) ?? (same ? before.request : read.design.title), remix: original !== null ? creditOf(original) : same ? before.remix : null, saved: same ? before.saved : null });
+    desk.open(read.design, { request: designWords(body.request, mostRequest) ?? (same ? before.request : read.design.title), remix: original !== null ? creditOf(original) : same ? before.remix : null, saved: same ? before.saved : null, changed: true });
     const made = await make();
     return { design: made === null ? null : shownDesign(made) };
   });

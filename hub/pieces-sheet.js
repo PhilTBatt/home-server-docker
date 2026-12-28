@@ -1,7 +1,10 @@
 // @ts-check
+import { createHalfTyped, halfTypedWords } from "./half-typed.js";
 import { sheetSwapMs } from "./modellib-card.js";
 
 export const shotsHook = "hubPiecesShots";
+export const otherStepWords = "What you'd typed in the other step is still there, under its Change button. It isn't saved yet.";
+export const movedWords = "Moved. What you'd typed in that step is still there, under its Change button. It isn't saved yet.";
 export const onePieceWords = "This one's a single piece, so there's nothing to put together.";
 export const joinedWords = "This file has one thing on its plate, made of these parts. If it came off the printer already joined, there's nothing to do.";
 export const roughWords = "The drawing shows roughly where each piece goes, because the file only has them as they're printed.";
@@ -230,6 +233,10 @@ let wanted = null;
 /** @type {string | null} */
 let colour = null;
 let editing = -1;
+/** @type {import("./half-typed.js").Field[]} */
+let formFields = [];
+const typed = createHalfTyped(() => formFields);
+const typedMakers = createHalfTyped(() => [/** @type {HTMLTextAreaElement} */ (part("pieces-words"))]);
 let picked = 1;
 let sureAsk = false;
 let busy = false;
@@ -409,10 +416,12 @@ async function saveName(id, field) {
 
 /**
  * @param {readonly Step[]} steps
+ * @param {import("./half-typed.js").Sent | null} [sent]
  * @returns {Promise<boolean>}
  */
-async function saveSteps(steps) {
+async function saveSteps(steps, sent = null) {
   if ((await put(steps)) === null) return false;
+  if (sent !== null) typed.saved(sent);
   editing = -1;
   say("Saved.", true);
   stopDrawing();
@@ -445,10 +454,13 @@ function stepForm(step, index, model) {
     const called = made("span", "", piece.name);
     return { box, called, row: made("label", "pieces-tick", box, called) };
   });
+  words.dataset.typed = "say";
+  done.dataset.typed = "done";
   const where = chooser(whereChoices, step.where);
   const on = chooser([["", "What's done so far"], .../** @type {[string, string][]} */ (model.pieces.map((piece) => [piece.id, piece.name]))], step.on ?? "");
   const way = chooser(wayChoices, step.way);
   const holds = chooser(holdChoices, step.holds);
+  for (const [name, one] of /** @type {const} */ ([["where", where], ["on", on], ["way", way], ["holds", holds]])) one.dataset.typed = name;
   const onField = labelled("Which piece is that?", on);
   relabel = (pieces) => {
     for (const piece of pieces) {
@@ -458,6 +470,9 @@ function stepForm(step, index, model) {
   };
   const tidy = () => void (onField.hidden = where.value === "start");
   where.addEventListener("change", tidy);
+  const key = `${model.id} ${JSON.stringify([step.say, step.done, step.pieces])}`;
+  formFields = [words, done, ...boxes.map((one) => one.box), where, on, way, holds];
+  if (typed.opened(key)) say(halfTypedWords);
   tidy();
   const steps = /** @type {ShownStep[]} */ (model.steps);
   const ticks = made("fieldset", "pieces-ticks", made("legend", "", "Which pieces go on in this step?"), ...boxes.map((one) => one.row));
@@ -467,14 +482,23 @@ function stepForm(step, index, model) {
     if (chosen.length > 12) return say("A step takes 12 pieces at most.");
     const next = { say: words.value, done: done.value, pieces: chosen, on: where.value === "start" || on.value === "" || chosen.includes(on.value) ? null : on.value, where: where.value, way: way.value, holds: holds.value };
     picked = index + 1;
-    return saveSteps(steps.map((one, at) => (at === index ? next : one)));
+    return saveSteps(steps.map((one, at) => (at === index ? next : one)), typed.sending());
   });
-  const up = button("Move it earlier", "plain", () => ((picked = index), saveSteps(movedStep(steps, index, -1))));
+  const move = async (/** @type {-1 | 1} */ by) => {
+    const left = typed.changed();
+    picked = index + 1 + by;
+    if ((await saveSteps(movedStep(steps, index, by))) && left) say(movedWords);
+  };
+  const up = button("Move it earlier", "plain", () => move(-1));
   up.disabled = index === 0;
-  const down = button("Move it later", "plain", () => ((picked = index + 2), saveSteps(movedStep(steps, index, 1))));
+  const down = button("Move it later", "plain", () => move(1));
   down.disabled = index === steps.length - 1;
   const remove = button("Take this step out", "plain", () => (steps.length === 1 ? removeAll() : saveSteps(steps.filter((_, at) => at !== index))));
-  const cancel = button("Cancel", "plain", () => ((editing = -1), showSteps()));
+  const cancel = button("Cancel", "plain", () => {
+    typed.forget(key);
+    editing = -1;
+    showSteps();
+  });
   return made("div", "pieces-form", labelled("What to do", words), labelled("Done when", done), ticks, labelled("Where does it go?", where), onField, labelled("Which way up?", way), labelled("What holds it?", holds), made("div", "shared-buttons", save, cancel, up, down, remove));
 }
 
@@ -490,6 +514,7 @@ async function removeAll() {
 }
 
 function showSteps() {
+  typed.shut();
   relabel = null;
   const model = now;
   const steps = model?.steps ?? [];
@@ -505,7 +530,12 @@ function showSteps() {
       });
       see.setAttribute("aria-label", `Show step ${index + 1}. ${step.say} Done when: ${step.done}`);
       see.append(made("span", "pieces-say", step.say), made("span", "pieces-done", `Done when: ${step.done}`), ...(step.how === "" ? [] : [made("span", "pieces-how", step.how)]));
-      const change = button("Change", "plain pieces-change", () => ((editing = index), showSteps()));
+      const change = button("Change", "plain pieces-change", () => {
+        const left = typed.changed();
+        editing = index;
+        say(left ? otherStepWords : "");
+        showSteps();
+      });
       change.setAttribute("aria-label", `Change step ${index + 1}`);
       const row = made("li", `pieces-step${index + 1 === picked ? " pieces-picked" : ""}`, made("span", "pieces-number", String(index + 1)), see, change);
       return row;
@@ -649,6 +679,7 @@ async function askClaude() {
   line("pieces-off", "");
   say(askingWords);
   const words = /** @type {HTMLTextAreaElement} */ (part("pieces-words")).value.slice(0, makersMost);
+  const sent = typedMakers.sending();
   /** @type {{ ok: boolean, says?: string }} */
   let wrote = { ok: false, says: "The drawing part couldn't be loaded. Try again in a moment." };
   try {
@@ -656,6 +687,7 @@ async function askClaude() {
     wrote = await writeSteps(model.id, words.trim() === "" ? null : words);
   } catch {}
   busy = false;
+  if (wrote.ok) typedMakers.saved(sent);
   if (wanted !== model.id) return;
   editing = -1;
   picked = 1;
@@ -722,6 +754,7 @@ export function openPiecesSheet(model, from) {
   for (const id of ["pieces-about", "pieces-joined", "pieces-fold", "pieces-writing", "pieces-made"]) part(id).hidden = true;
   /** @type {HTMLTextAreaElement} */ (part("pieces-words")).value = "";
   for (const id of ["pieces-makers", "pieces-fold"]) part(id).removeAttribute("open");
+  if (typedMakers.opened(model.id)) part("pieces-makers").setAttribute("open", "");
   sheets?.open(/** @type {HTMLDialogElement} */ (part("pieces-sheet")), from);
   void loadPieces(model.id).then((read) => {
     if (read === null) return;
@@ -771,6 +804,7 @@ export function showPiecesSheet(opener) {
   part("pieces-wall").addEventListener("click", () => void onTheWall());
   part("pieces-sheet").addEventListener("close", () => {
     if (/** @type {HTMLDialogElement} */ (part("pieces-sheet")).open) return;
+    typedMakers.shut();
     wanted = null;
     stopDrawing();
   });

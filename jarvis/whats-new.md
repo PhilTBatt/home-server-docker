@@ -258,6 +258,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Pause the music from the bar on your phone and the bar stays, with Play on it to start it again.
 - 2026-12-28 TALK: When I ask you something, your phone shows what I asked over the answers you can tap.
 - 2026-12-28: In the Robotics studio, a run on the page carries on while you look at the other tabs, and a very long run keeps every new best it finds.
+- 2026-12-28: What you've half typed about a part, a spool, a project or something for the Log isn't lost if you go back or guests turn up. Open it again on your phone and it's there, marked as not saved.
 
 ## Already told
 
