@@ -152,3 +152,38 @@ test("overnight opens on last night at any time of day, and isn't there without 
   assert.deepEqual([page.id, page.title, page.under, page.opens, page.tabs.length], ["overnight", "Last night", "From 23:12 to 07:10", "slept", 1]);
   assert.equal((await look(ask("08:40"))).title, "Good morning");
 });
+
+test("nothing in your calendar is only said when there's nothing, all day or untitled things too", async () => {
+  const sub = async (events: CalendarEvent[], more = 0) => (plain(await read(full({ office: () => false, train: undefined, commute: undefined, ahead: undefined, reminders: () => [], calendar: async () => ({ date: day, events, more }) })), "today") as string[])[2];
+  const birthday: CalendarEvent = { ...event("Mum's birthday", "00:00", "23:59"), allDay: true, start: day, end: "2026-05-13" };
+  assert.equal(await sub([]), "Nothing in your calendar.");
+  assert.equal(await sub([birthday]), "Mum's birthday, all day.");
+  assert.equal(await sub([{ ...event("x", "11:00", "12:00"), title: null }]), "");
+  assert.equal(await sub([event("Early swim", "05:30", "06:30")]), "Nothing in your calendar.", "what's over is over");
+  assert.equal(await sub([], 3), "");
+});
+
+test("it stops saying leave now once the walk's longer than the time that's left", async () => {
+  const kick = async (clock: string) => (plain(await read(full(), clock), "yourtrain") as string[])[0];
+  assert.deepEqual([await kick("07:31"), await kick("07:32"), await kick("07:33")], ["Leave in 1 min", "Leave now", "Your train"]);
+  const spare = trains({}, { leaveBy: "07:28" });
+  const spared = async (clock: string) => (plain(await read(full({ train: async () => spare }), clock), "yourtrain") as string[])[0];
+  assert.deepEqual([await spared("07:30"), await spared("07:33")], ["Leave now", "Your train"], "the spare minutes still count");
+});
+
+test("While you slept isn't called good morning before the night's over", async () => {
+  const title = async (clock: string) => (await (overnightLook({ slept: async () => night() }) as NonNullable<ReturnType<typeof overnightLook>>)(ask(clock))).title;
+  assert.deepEqual([await title("00:30"), await title("04:00"), await title("11:59"), await title("12:00")], ["Last night", "Good morning", "Good morning", "Last night"]);
+});
+
+test("apps that weren't well in the night are named, not four of the same word", () => {
+  const unwell = (what: string) => sleptBead({ kind: "container.unhealthy", tone: "watch", at: "02:01", atMs: 1, what })?.name;
+  assert.deepEqual([unwell("Sonarr wasn\u2019t well at 02:01"), unwell("Uptime Kuma wasn\u2019t well at 02:01"), unwell("Something")], ["Sonarr unwell", "Uptime\u2026 unwell", "App unwell"]);
+});
+
+test("Today and Your train never give two different times to leave by", async () => {
+  const page = await read(full({ train: async () => trains({}, { leaveBy: "07:36", expected: "07:48", late: 4 }), leave: () => leave({ board: "timetable" }) }));
+  assert.deepEqual([(plain(page, "today") as string[][])[3][0], beads(page, "yourtrain")[0]], [["Leave by", "07:36"], "07:36 Leave!"]);
+  const other = await read(full({ train: async () => trains({}, { leaves: "07:59", leaveBy: "07:47" }) }));
+  assert.deepEqual((plain(other, "today") as string[][])[3][0], ["Leave by", "07:32"], "another train's time is never given for his");
+});

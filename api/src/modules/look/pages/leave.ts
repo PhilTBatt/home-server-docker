@@ -76,7 +76,7 @@ function outingBodies(outing: Outing, minutes: number, weather: Weather): [LookB
   const way = theWayWords(outing, now, { ahead, past });
   const shape = outing.walk.last === null || outing.walk.last.shape.length < 2 ? null : outing.walk.last.shape;
   return [
-    bodyOf({ ...long, big: spaced(long.big), sub: spaced(long.sub), rows: spacedRows(long.rows), tone: minutes < 0 ? "bad" : "next", draw: dial(minutes, outing.leaveMs, now) }),
+    bodyOf({ ...long, big: spaced(long.big), sub: [long.kick.startsWith(outing.title) ? null : `${outing.title}${/[.!?…]$/.test(outing.title) ? "" : "."}`, spaced(long.sub)].filter(Boolean).join(" "), rows: spacedRows(long.rows), tone: minutes < 0 ? "bad" : "next", draw: dial(minutes, outing.leaveMs, now) }),
     bodyOf({ ...way, kick: spaced(way.kick), big: spaced(way.big), rows: spacedRows(way.rows), tone: "jarvis", draw: { kind: "way", end: outing.football ? "football" : "marker", name: cut(outing.football ? "Pitch" : outing.title, 20), time: outing.at, walk: `${outing.walk.about ? "about " : ""}${outing.walk.minutes}${nbsp}min`, shape, weather: skyNow(ahead, now, false) } }),
   ];
 }

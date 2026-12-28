@@ -81,3 +81,8 @@ test("past time to go it says so, the ring empties, and old weather says nothing
   assert.deepEqual([drawn(page, "howlong").minutes, drawn(page, "howlong").share], [0, 0]);
   assert.deepEqual(said(page, "theway")[3], [["Back by", "about 20:20"]]);
 });
+
+test("what he's leaving for is there whole when its name is too long for the top line", async () => {
+  const title = "Quiz with the whole five-a-side team and their partners";
+  assert.deepEqual(said(await read(outingAt(4, { title }), "18:36"), "howlong").slice(0, 3), ["Quiz with the whole five\u2026 at 19:00", "Leave at 18:40", `${title}. It\u2019s a 20 minute walk. Shoes on.`]);
+});

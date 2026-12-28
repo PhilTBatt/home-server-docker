@@ -236,7 +236,7 @@ export function createLastNight(sources: LastNightSources): LastNightReader {
       items: sorted.slice(0, nightItemsShown),
       more: Math.max(0, sorted.length - nightItemsShown),
       needs,
-      big: needs === 0 ? "All quiet" : `${count(needs, "thing")} to look at`,
+      big: needs === 0 ? (sorted.some((item) => item.tone === "watch") ? "Mostly quiet" : "All quiet") : `${count(needs, "thing")} to look at`,
       sub: sentence(sorted, sources.watchingApps),
       rows: rows.filter((row): row is [string, string] => row !== null),
     };

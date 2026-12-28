@@ -129,7 +129,7 @@ test("something that went wrong in the night and was put right once he was up is
   assert.deepEqual([still.needs, still.items.map((item) => item.what)], [2, ["A check has been failing since 05:10", "Jellyfin stopped at 05:00 and isn\u2019t back"]]);
   const day: Happened[] = [["22T07:03", "container.started", { name: "jellyfin" }], ["22T07:04", "monitor.up", { count: 1 }], ["22T07:30", "container.stopped", { name: "sonarr" }], ["22T07:40", "container.started", { name: "radarr" }]];
   const over = await night([bed, stopped, failing, up, ...day], {}, "22T08:00");
-  assert.deepEqual([over.needs, over.big, over.items.map((item) => item.what)], [0, "All quiet", ["Jellyfin was down 05:00 to 07:03"]]);
+  assert.deepEqual([over.needs, over.big, over.items.map((item) => item.what)], [0, "Mostly quiet", ["Jellyfin was down 05:00 to 07:03"]], "two hours down isn\u2019t all quiet");
   const other = await night([bed, failing, up, ["22T07:02", "monitor.down", { count: 1 }], ["22T07:04", "monitor.up", { count: 1 }]], {}, "22T08:00");
   assert.equal(other.needs, 1, "one that came and went in the day doesn't clear the night's");
 });

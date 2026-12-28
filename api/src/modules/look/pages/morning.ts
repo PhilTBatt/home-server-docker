@@ -5,6 +5,7 @@ import { morningLine, rainRow, staleWords, takeWords, umbrellaHours, warmRow } f
 import { capital, hourWords, isWetSky, wetName } from "../../forecast/words.js";
 import { dayKind } from "../../google/day-facts.js";
 import { londonDay, type CalendarDay } from "../../google/calendar.js";
+import { nightEndsMinutes, noonMinutes } from "../../goodnight/goodnight.js";
 import type { LastNight, NightItem } from "../../morning/last-night.js";
 import type { MorningPhase, MorningView } from "../../morning/morning.js";
 import type { Reminder } from "../../reminders/reminders.js";
@@ -15,6 +16,7 @@ import { afterWords, awayWords, changeLine, firstLine, goesFirst, whereLine } fr
 import { nbsp } from "../day-bits.js";
 import { bodyOf, clockOf, cut, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookReader, LookTab, LookTone } from "../types.js";
+import { listWords } from "./home-notes.js";
 
 export type MorningParts = {
   morning?: (now: Date) => MorningView;
@@ -133,13 +135,17 @@ function rainToday(ahead: Ahead, now: Date): [string, string] | null {
   return [capital(wetName(wet.sky)), `${wetnessOf(wet)} at ${hourWords(wet.time)}`];
 }
 
-function todayBody(from: { now: Date; office: boolean | null; leave: LeaveView | null; ahead: Ahead | null; aheadOn: boolean; calendar: CalendarDay | null; calendarOn: boolean; home: string | null; reminders: Reminder[] | null }): LookBody {
+function todayBody(from: { now: Date; office: boolean | null; leave: LeaveView | null; ahead: Ahead | null; aheadOn: boolean; calendar: CalendarDay | null; calendarOn: boolean; home: string | null; reminders: Reminder[] | null; my?: MyTrain | null }): LookBody {
   const { now, office, leave, ahead } = from;
+  const seen = from.my?.state === "ok" && from.my.train !== null && from.my.train.leaves === leave?.train ? from.my.train.leaveBy : null;
   const beads = dayBeads(from);
   const umbrella = ahead === null ? null : takeWords(ahead, now);
   const weather = ahead === null ? null : morningLine(ahead);
-  const leaving = leave === null || !["waiting", "sent"].includes(leave.state) ? null : leave.leaveAt;
-  const sub = [weather, trainSays(office === false ? null : leave), umbrella?.umbrella === true ? "Take an umbrella." : null, ahead === null ? null : staleWords(ahead), from.aheadOn && ahead === null ? "I couldn’t read the forecast." : null, from.calendarOn && from.calendar === null ? "I couldn’t read your calendar." : beads.length === 0 && from.calendarOn ? "Nothing in your calendar." : null].filter(Boolean).join(" ");
+  const left = (from.calendar?.events ?? []).filter((event) => event.allDay || Date.parse(event.end) > now.getTime());
+  const allDay = beads.length > 0 ? [] : left.flatMap((event) => (event.allDay && event.title !== null ? [event.title.replace(/\s+/g, " ").trim()] : []));
+  const none = beads.length > 0 || !from.calendarOn ? null : allDay.length > 0 ? `${listWords(allDay)}, all day.` : left.length > 0 || (from.calendar?.more ?? 0) > 0 ? null : "Nothing in your calendar.";
+  const leaving = leave === null || !["waiting", "sent"].includes(leave.state) ? null : (seen ?? leave.leaveAt);
+  const sub = [weather, trainSays(office === false ? null : leave), umbrella?.umbrella === true ? "Take an umbrella." : null, ahead === null ? null : staleWords(ahead), from.aheadOn && ahead === null ? "I couldn’t read the forecast." : null, from.calendarOn && from.calendar === null ? "I couldn’t read your calendar." : none].filter(Boolean).join(" ");
   const warmest = ahead === null ? null : warmRow(ahead, londonNow(now).day);
   return bodyOf({
     kick: "Good morning",
@@ -181,9 +187,10 @@ function trainBody(from: { now: Date; my: MyTrain | null; tram: { leaves: string
   const where = leg === undefined || leg.where === null || !leg.where.reported ? null : away !== null ? `It’s ${away}.` : whereLine(leg.where, leg.away);
   const late = train.late !== null && train.late > 0 && train.expected !== null ? `${train.late}${nbsp}min late, so ${train.expected}.` : train.delayed ? "Delayed, no new time yet." : null;
   const change = changeLine(my);
+  const gone = left !== null && left < 0 && my.walk !== null && (gapFrom(minutes, train.expected ?? train.leaves) ?? 0) < my.walk;
   const missed = my.after.find((row) => !row.cancelled && !goesFirst(train, row)) ?? null;
   return bodyOf({
-    kick: train.onIt ? "You’re on it" : left === null ? "Your train" : left > 0 ? `Leave in ${left}${nbsp}min` : "Leave now",
+    kick: train.onIt ? "You’re on it" : left === null || gone ? "Your train" : left > 0 ? `Leave in ${left}${nbsp}min` : "Leave now",
     big: train.leaves,
     sub: [train.bus ? "It’s a replacement bus." : train.platform === null ? null : `Platform ${train.platform}.`, late ?? where ?? (train.late !== null ? "On time." : "No live time yet."), train.onIt ? null : firstLine(train, my.after), warned, warned === null ? change : null].filter(Boolean).join(" "),
     rows: [["If you miss it", missed === null ? null : afterWords(missed)], ["Tram", from.tram === null ? null : `${from.tram.leaves}${from.tram.scheduled ? ", by the timetable" : ""}`], ["Gets in", train.getsIn], ["Coaches", train.coaches === null ? null : String(train.coaches)]],
@@ -199,7 +206,6 @@ const shortItems: Readonly<Record<string, [name: string, tone: LookTone]>> = {
   updates: ["Updated", "watch"],
   "hub-update": ["Updated", "watch"],
   "monitor.down": ["A check failed", "bad"],
-  "container.unhealthy": ["App unwell", "next"],
   "sound.heard": ["A noise", "jarvis"],
   "deal.found": ["A deal", "next"],
 };
@@ -210,6 +216,10 @@ export function sleptBead(item: NightItem): MorningBead | null {
   const bad = item.tone === "bad";
   if (item.kind === "down") return { time: item.at, name: cut(app === null ? "Apps down" : `${cut(app, 11)} down`, beadMost), tone: "bad", on: true };
   if (item.kind === "back") return { time: item.at, name: app === null ? "Apps back up" : cut(`${cut(app, 8)} back up`, beadMost), tone: "watch", on: false };
+  if (item.kind === "container.unhealthy") {
+    const name = /^(.+?) wasn’t well/.exec(item.what)?.[1] ?? null;
+    return { time: item.at, name: name === null ? "App unwell" : cut(`${cut(name, 9)} unwell`, beadMost), tone: "next", on: false };
+  }
   if (item.kind === "backup.ran") return { time: item.at, name: bad ? "Backup failed" : "Backed up", tone: bad ? "bad" : "watch", on: bad };
   if (item.kind === "tests") return { time: item.at, name: bad ? "Tests failed" : "Tests passed", tone: bad ? "bad" : "watch", on: bad };
   if (item.kind === "updates" && bad) return { time: item.at, name: "Update failed", tone: "bad", on: true };
@@ -256,7 +266,7 @@ export function morningLook(parts: MorningParts): (ask: LookAsk) => Promise<Look
     ]);
     const today = londonNow(now).day;
     const tabs: (LookTab | null)[] = [
-      { id: "today", name: "Today", body: todayBody({ now, office, leave: office === false ? null : leave, ahead, aheadOn: parts.ahead !== undefined, calendar, calendarOn: parts.calendar !== undefined, home: office === false || commute === null ? null : usualHome(commute.journeys, today), reminders: office === false ? (parts.reminders?.() ?? null) : null }) },
+      { id: "today", name: "Today", body: todayBody({ now, office, leave: office === false ? null : leave, ahead, aheadOn: parts.ahead !== undefined, calendar, calendarOn: parts.calendar !== undefined, home: office === false || commute === null ? null : usualHome(commute.journeys, today), reminders: office === false ? (parts.reminders?.() ?? null) : null, my }) },
       trains ? { id: "yourtrain", name: "Your train", body: trainBody({ now, my, tram, disruption: parts.disruption?.(now) ?? null, ahead }) } : null,
       parts.slept === undefined ? null : { id: "slept", name: "While you slept", body: sleptBody(slept, upTimeOf(view), ahead, now) },
     ];
@@ -268,7 +278,8 @@ export function sleptLook(parts: MorningParts): LookReader | undefined {
   if (parts.slept === undefined) return undefined;
   const slept = parts.slept;
   return async (ask) => {
-    const early = londonNow(ask.now).minutes < 12 * 60;
+    const { minutes } = londonNow(ask.now);
+    const early = minutes >= nightEndsMinutes && minutes < noonMinutes;
     const night = await within(slept(ask.now));
     const aheadNow = parts.ahead?.(ask.now) ?? null;
     return pageOf({ id: "overnight", title: early ? "Good morning" : "Last night", under: night === null ? "While you slept" : `From ${night.from} to ${night.until}`, now: ask.now, guest: ask.guest, tabs: [{ id: "slept", name: "While you slept", body: sleptBody(night, upTimeOf(parts.morning?.(ask.now) ?? null), aheadNow, ask.now) }] });
