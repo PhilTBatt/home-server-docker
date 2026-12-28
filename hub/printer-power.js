@@ -95,15 +95,16 @@ export function costFacts(cost) {
 
 /**
  * @param {{ guest?: true, power?: Power | null }} reply
+ * @param {boolean} [old]
  * @returns {PowerCardView}
  */
-export function powerView(reply) {
+export function powerView(reply, old = false) {
   const power = reply.power ?? null;
   /** @type {PowerCardView} */
   const blank = { shown: false, now: "", line: "", on: { off: true }, off: { off: true, ask: null, confirm: null }, why: "", auto: false, keep: false, ticks: false };
   if (reply.guest === true || power === null) return blank;
   if (power.problem !== null && power.on === null) return { ...blank, shown: true, now: "Not known", line: power.problem, auto: power.auto, keep: power.keepOnce, ticks: power.waiting.length === 0 };
-  const now = power.on === null ? "Reading the plug…" : power.on ? `On${power.watts === null ? "" : ` · ${power.watts < 10 ? Math.round(power.watts * 10) / 10 : Math.round(power.watts)} W now`}` : "Off";
+  const now = power.on === null ? "Reading the plug…" : power.on ? `On${power.watts === null ? "" : ` · ${power.watts < 10 ? Math.round(power.watts * 10) / 10 : Math.round(power.watts)} W ${old ? "when last read" : "now"}`}` : "Off";
   const known = power.on !== null;
   const confirm = power.off.allowed ? power.off.confirm : null;
   return {
@@ -134,9 +135,10 @@ let shown = null;
 
 /**
  * @param {{ guest?: true, power?: Power | null }} reply
+ * @param {boolean} [old]
  */
-export function showPower(reply) {
-  const view = powerView(reply);
+export function showPower(reply, old = false) {
+  const view = powerView(reply, old);
   shown = view;
   part("printer-power").hidden = !view.shown;
   if (!view.shown) return;

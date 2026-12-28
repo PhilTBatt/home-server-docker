@@ -64,6 +64,7 @@ export function watchLine(reply) {
 }
 
 let shownPicture = "";
+let paused = false;
 
 /**
  * @param {WatchLine} view
@@ -89,13 +90,15 @@ function show(view, key) {
 }
 
 /**
- * @param {Response} response
+ * @param {Response | null} response
  */
 export async function readPrintWatch(response) {
   /** @type {WatchLine} */
   const none = { line: "", bad: false, picture: null };
+  if (response === null) return paused ? undefined : show(none, "");
   /** @type {unknown} */
   const reply = response.ok ? await response.json().catch(() => null) : null;
+  paused = isWatchReply(reply) && reply.acted === "paused";
   if (!isWatchReply(reply)) return show(none, "");
   show(watchLine(reply), reply.last === null ? "0" : String(Date.parse(reply.last.at)));
 }

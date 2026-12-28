@@ -77,6 +77,7 @@ test("past prints are read by the phone, the hub's token and Jarvis, newest firs
   assert.equal(rig.parts.camera?.counts().opens, 2, "looking at past prints never opens the camera: only the two prints did");
   const card = (await app.inject({ url: "/printer", cookies: phone })).json();
   assert.match(card.endedClock, /^\d\d:\d\d$/);
+  assert.equal(card.endedAt, list.prints[0].endedAt, "the day it ended goes with the time");
   await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "printer", by: "words" } });
   const page = (await app.inject({ url: "/wall/pages/printer", headers: wall })).json().details;
   assert.deepEqual([page.word, page.tone, page.endedClock, page.camera.last], ["Failed", "red", card.endedClock, list.prints[0].id]);

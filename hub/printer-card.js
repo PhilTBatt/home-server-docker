@@ -1,6 +1,7 @@
 // @ts-check
 import { addToProject } from "./making-card.js";
 import { openLapse } from "./printer-lapse.js";
+import { within } from "./kept.js";
 import { readPrintWatch } from "./printer-watch.js";
 import { costFacts, isCost, isPower, showPower, wirePower } from "./printer-power.js";
 import { isQuiet, isTiming, quietView, timingView } from "./print-timing.js";
@@ -15,7 +16,7 @@ import { keyUntilSaved, saveAnswered, saveKeyHeader } from "./save-key.js";
  * @typedef {{ state: "works" | "refused" | "unknown", why: string | null }} Standing
  * @typedef {{ kind: string, line: string, settings: string[] }} NotLive
  * @typedef {{ state: string, word: string, tone: "ok" | "quiet" | "amber" | "red", stage: string | null, percent: number | null, layer: number | null, layers: number | null, minutesLeft: number | null, doneAt: string | null, doneClock: string | null, nozzle: Heat, bed: Heat, heating: boolean, name: string | null, file: string | null, external: (Spool & { active: boolean }) | null, ams: { id: number, trays: Tray[] }[], light: "on" | "off" | null, speed: string | null, firmware: string | null, errors: Fault[], lastReportAt: string | null }} Printer
- * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "first" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null, quiet?: import("./print-timing.js").Quiet | null }} PrinterReply
+ * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "first" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, endedAt?: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null, quiet?: import("./print-timing.js").Quiet | null }} PrinterReply
  * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
  * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, joined?: true, unseenEnd?: true, startedClock: string, endedClock: string | null, cost?: import("./printer-power.js").PrintCost | null }} PastPrint
  * @typedef {{ guest?: true, damaged?: true, hours: number, prints: PastPrint[] }} PastReply
@@ -69,12 +70,17 @@ export function trustAskFor(reply) {
 
 export const filesDamagedWords = "The hub can't read its list of sliced files, so none are shown and nothing can be added or removed. Forget Sliced files for the printer under What the hub knows about me to start again.";
 export const pastDamagedWords = "The hub can't read its list of past prints, so the older ones aren't here and new ones are only kept until it restarts. Forget Past prints under What the hub knows about me to start again.";
+export const tapWaitMs = 20_000;
+export const noAnswerWords = "The hub didn't answer in time, so look at the printer before you tap it again.";
+export const startLostWords = "The hub's answer was lost, so look at the printer before you start it again.";
 export const pastShownFirst = 5;
 export const pastMost = 500;
 export const resultWords = /** @type {const} */ ({ running: "Printing now", finished: "Finished", failed: "Failed", stopped: "Stopped", unknown: "Ended while the hub wasn't watching" });
 export const namelessPrint = "A print";
 export const cameraEveryMs = 1_000;
 export const cameraGoneMs = 6_000;
+const pastDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
+const pastClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const cameraStates = ["live", "waiting", "off", "quiet", "certificate"];
 const states = ["idle", "preparing", "printing", "paused", "finished", "failed", "unknown"];
 const tones = ["ok", "quiet", "amber", "red"];
@@ -269,6 +275,16 @@ export function canRows(reply) {
 }
 
 /**
+ * @param {string} at
+ * @param {number} now
+ * @returns {string}
+ */
+export function heardClock(at, now) {
+  const [then, today] = [new Date(at), new Date(now)];
+  return pastDay.format(then) === pastDay.format(today) ? pastClock.format(then) : `${pastClock.format(then)} on ${pastDay.format(then)}`;
+}
+
+/**
  * @param {PrinterReply} reply
  * @returns {PrinterCardView}
  */
@@ -282,6 +298,8 @@ export function printerCardView(reply) {
   const live = reply.live ? "Connected" : "Not connected";
   if (printer === null) return { ...blank, live, not: not === "" && !reply.live ? "Not connected" : not, trust };
   const busy = printer.state === "preparing" || printer.state === "printing" || printer.state === "paused";
+  const ended = (printer.state === "finished" || printer.state === "failed") && reply.endedClock !== null ? `${printer.word} at ${typeof reply.endedAt === "string" && Number.isFinite(Date.parse(reply.endedAt)) ? heardClock(reply.endedAt, Date.parse(reply.at) || Date.now()) : reply.endedClock}` : "";
+  const heard = reply.live || printer.lastReportAt === null || !Number.isFinite(Date.parse(printer.lastReportAt)) ? "" : `Last heard from it at ${heardClock(printer.lastReportAt, Date.parse(reply.at) || Date.now())}`;
   const layers = printer.layer !== null && printer.layers !== null && printer.layers > 0 && (busy || printer.state === "finished" || printer.state === "failed") ? `Layer ${Math.min(printer.layer, printer.layers)} of ${printer.layers}` : "";
   return {
     guest: false,
@@ -294,7 +312,7 @@ export function printerCardView(reply) {
     word: printer.word,
     percent: printer.percent !== null && (busy || printer.state === "failed") ? `${printer.percent}%` : "",
     stage: busy && printer.stage !== null ? printer.stage.charAt(0).toUpperCase() + printer.stage.slice(1) : "",
-    done: busy && printer.doneClock !== null && printer.minutesLeft !== null ? `Done at ${printer.doneClock} · ${leftWords(printer.minutesLeft)}` : (printer.state === "finished" || printer.state === "failed") && reply.endedClock !== null ? `${printer.word} at ${reply.endedClock}` : "",
+    done: ended !== "" ? ended : !reply.live ? heard : busy && printer.doneClock !== null && printer.minutesLeft !== null ? `Done at ${printer.doneClock} · ${leftWords(printer.minutesLeft)}` : "",
     file: printer.name ?? printer.file ?? "",
     plate: reply.plate === null ? "" : `/api/printer/plate?v=${reply.plate}`,
     layers,
@@ -686,8 +704,6 @@ export function tookWords(minutes) {
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-const pastDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
-const pastClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * @param {PastPrint} print
@@ -934,18 +950,20 @@ export async function loadPrintFiles() {
  * @param {string} good
  * @param {string} bad
  * @param {HTMLButtonElement | HTMLSelectElement | null} control
+ * @param {string | null} [lost]
  */
-async function send(path, body, good, bad, control) {
+async function send(path, body, good, bad, control, lost = null) {
   const status = part("printer-status");
+  const signal = lost === null ? within(tapWaitMs) : undefined;
   if (control !== null) control.disabled = true;
   try {
-    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     status.textContent = response.ok ? good : `${bad}: ${errorText(reply, response.status)}.`;
     return response.ok;
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    status.textContent = lost !== null ? lost : signal?.aborted === true ? noAnswerWords : "Couldn't reach the API.";
     return false;
   } finally {
     if (control !== null) control.disabled = false;
@@ -1094,7 +1112,7 @@ async function askToStart(button, file, plate, done) {
       const yes = /** @type {HTMLButtonElement} */ (part("printer-sheet-yes"));
       yes.disabled = true;
       status.textContent = "Sending the file to the printer…";
-      const started = await send("/api/printer/start", { challenge: reply.challenge }, "Started. Watch the first layer go down.", "It didn't start", null);
+      const started = await send("/api/printer/start", { challenge: reply.challenge }, "Started. Watch the first layer go down.", "It didn't start", null, startLostWords);
       yes.disabled = false;
       /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
       if (started) await loadPrintFiles();
@@ -1116,7 +1134,16 @@ function showUnread(words) {
   part("printer-guest").hidden = false;
   part("printer-held").hidden = false;
   part("printer-controls").hidden = true;
-  part("printer-live").textContent = shownReply === null || shownReply.printer === null ? "" : lastKnownWords;
+  const known = shownReply !== null && shownReply.printer !== null;
+  part("printer-live").textContent = known ? lastKnownWords : "";
+  if (shownReply === null) return;
+  if (known && Number.isFinite(Date.parse(shownReply.at))) {
+    const { state } = /** @type {Printer} */ (shownReply.printer);
+    const ended = state === "finished" || state === "failed" ? printerCardView(shownReply).done : "";
+    part("printer-done").textContent = [ended, `${ended === "" ? "As" : "as"} it was at ${heardClock(shownReply.at, Date.now())}`].filter((one) => one !== "").join(" · ");
+    part("printer-done").hidden = false;
+  }
+  showPower(shownReply, true);
 }
 
 export async function loadPrinter() {
@@ -1130,7 +1157,7 @@ export async function loadPrinter() {
     showPrinter(lockedReply);
     showPast();
     const watch = (await lists)[2];
-    if (watch !== null) void readPrintWatch(watch);
+    void readPrintWatch(watch);
     return true;
   }
   const reply = got?.ok === true ? got.reply : null;
@@ -1140,7 +1167,7 @@ export async function loadPrinter() {
   const [files, past, watch] = await lists;
   if (shownReply?.guest === true && !(good && reply.guest === true)) return good;
   const listed = [takeFiles(files), takePast(past)];
-  if (watch !== null) void readPrintWatch(watch);
+  void readPrintWatch(watch);
   return good && listed.every((one) => one);
 }
 

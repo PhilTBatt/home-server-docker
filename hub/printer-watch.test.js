@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { pageReplies } from "./page-replies.js";
+import { offline, openPage } from "./page-rig.js";
+import { lastKnownWords } from "./printer-card.js";
 import { cappedWords, isWatchReply, noJarvisWords, proofAddress, watchLine, watchingWords } from "./printer-watch.js";
 
 const watching = { on: true, state: "watching", everyMinutes: 5, fromLayer: 3, last: null, acted: null, proof: false, today: 4, mostADay: 150 };
@@ -37,7 +40,7 @@ test("the line sits on the Printer card above the camera, is read with the card,
   const own = readFileSync(new URL("./printer-watch.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-  assert.match(card, /showPast\(\);\n    const watch = \(await lists\)\[2\];\n    if \(watch !== null\) void readPrintWatch\(watch\);\n    return true;/);
+  assert.match(card, /showPast\(\);\n    const watch = \(await lists\)\[2\];\n    void readPrintWatch\(watch\);\n    return true;/);
   assert.match(card, /read\("\/api\/printer\/prints"\), fetch\("\/api\/printer\/watch"\)\.catch\(\(\) => null\)\]\);/);
   assert.match(html, /<p id="printer-watch" class="small printer-watch" aria-live="polite" hidden><\/p>\n\s*<span id="printer-watch-picture" class="printer-camera-picture"><\/span>\n\s*<div id="printer-camera"/);
   assert.doesNotMatch(own, /innerHTML|insertAdjacentHTML|outerHTML|method:|POST|blob:|data:/);
@@ -45,4 +48,22 @@ test("the line sits on the Printer card above the camera, is read with the card,
   assert.match(own, /const reply = response\.ok \? await response\.json\(\)\.catch\(\(\) => null\) : null;/, "switched off at the hub is a 404, and the line just stays hidden");
   assert.match(own, /if \(!isWatchReply\(reply\)\) return show\(none, ""\);/);
   assert.match(style, /\n\.printer-watch\[hidden\] \{\n  display: none;\n\}/);
+});
+
+test("with the hub away the card never goes on saying he's watching, but a print he paused still says so", async () => {
+  const page = await openPage({ features: { printer: true }, replies: pageReplies() });
+  await page.open("workshop/print");
+  await page.settle();
+  assert.match(page.text("printer-watch"), /^Jarvis is watching this print/);
+  for (const path of ["/api/printer", "/api/printer/watch", "/api/printer/files", "/api/printer/prints"]) page.replies[path] = offline;
+  await page.pass(31_000);
+  assert.deepEqual([page.text("printer-live"), page.shown("printer-watch"), page.text("printer-watch")], [lastKnownWords, false, ""]);
+  const good = pageReplies();
+  for (const path of ["/api/printer", "/api/printer/files", "/api/printer/prints"]) page.replies[path] = good[path];
+  page.replies["/api/printer/watch"] = paused;
+  await page.pass(31_000);
+  assert.match(page.text("printer-watch"), /^Jarvis paused this print at 14:35/);
+  for (const path of ["/api/printer", "/api/printer/watch"]) page.replies[path] = offline;
+  await page.pass(31_000);
+  assert.match(page.text("printer-watch"), /^Jarvis paused this print at 14:35/, "that's done, whether or not the hub's there");
 });

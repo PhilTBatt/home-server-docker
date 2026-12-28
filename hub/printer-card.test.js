@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
 import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { filesDamagedWords, isPastReply, lastKnownWords, namelessPrint, pastDamagedWords, pastRow, pastShownFirst, resultWords, tookWords } from "./printer-card.js";
+import { filesDamagedWords, isPastReply, lastKnownWords, namelessPrint, noAnswerWords, pastDamagedWords, pastRow, pastShownFirst, resultWords, startLostWords, tapWaitMs, tookWords } from "./printer-card.js";
 import { firstTrustAsk, heldWords, lightUnknownWhy, speedIdleWhy, speedUnknownWhy, stillSentWords, trustAskFor, waitingReportWhy } from "./printer-card.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { busyWhy, cameraAddress, cameraEveryMs, cameraView, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
@@ -237,6 +237,8 @@ test("past prints: a list with each one's picture, how it ended and when, and a 
   assert.deepEqual([resultWords.stopped, resultWords.running, tookWords(0), pastShownFirst], ["Stopped", "Printing now", "under a minute", 5]);
   const ended = printerCardView({ ...good, endedClock: "14:35", printer: { ...good.printer, state: "finished", word: "Finished", doneClock: null, minutesLeft: null } });
   assert.equal(ended.done, "Finished at 14:35");
+  const lastWeek = (/** @type {string} */ endedAt) => printerCardView({ ...good, at: "2026-12-14T08:05:00.000Z", endedClock: "14:35", endedAt, printer: { ...good.printer, state: "finished", word: "Finished", doneClock: null, minutesLeft: null } }).done;
+  assert.deepEqual([lastWeek("2026-12-14T07:35:00.000Z"), lastWeek("2026-12-11T14:35:00.000Z")], ["Finished at 07:35", "Finished at 14:35 on 11 Dec"], "a print that ended another day says which");
   const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
   const past = card.slice(card.indexOf("function showPast()"), card.indexOf("function showFiles()"));
   assert.doesNotMatch(past, /innerHTML/);
@@ -426,4 +428,68 @@ test("damaged lists of sliced files and past prints are said as that, never as n
   answer(replied(409, { error: "no room" }));
   await page.settle();
   assert.equal(input.disabled, false);
+});
+
+test("a reading that isn't live never says when the print will be done: it says when the printer, or the hub, was last heard from", async () => {
+  const off = { ...good, at: "2026-12-14T11:30:00.000Z", live: false, why: { kind: "unreachable", line: "The printer isn't answering", settings: [] } };
+  const printing = { ...good.printer, state: "printing", lastReportAt: "2026-12-14T08:05:00.000Z" };
+  assert.equal(printerCardView({ ...off, printer: printing }).done, "Last heard from it at 08:05");
+  assert.equal(printerCardView({ ...off, printer: { ...printing, lastReportAt: "2026-12-13T21:10:00.000Z" } }).done, "Last heard from it at 21:10 on 13 Dec");
+  assert.equal(printerCardView({ ...off, printer: { ...printing, state: "finished", word: "Finished" }, endedClock: "08:01" }).done, "Finished at 08:01");
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("workshop/print");
+  assert.match(page.text("printer-done"), /^Done at /);
+  page.replies["/api/printer"] = offline;
+  await page.pass(31_000);
+  assert.match(page.text("printer-done"), /^As it was at \d\d:\d\d( on \d+ [A-Z][a-z]+)?$/);
+  assert.doesNotMatch(page.text("printer-power-now"), /now$/);
+  page.replies["/api/printer"] = pageReplies()["/api/printer"];
+  await page.pass(31_000);
+  assert.match(page.text("printer-done"), /^Done at /);
+});
+
+test("a tap the hub never answers is given up on and says to look at the printer, and a start whose answer was lost is never said not to have started", async () => {
+  const hangs = (/** @type {any} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, refuse) => signal.addEventListener("abort", () => refuse(signal.reason)));
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/printer/pause": hangs } });
+  await page.open("workshop/print");
+  await page.click("printer-pause");
+  assert.equal(page.byId("printer-pause").disabled, true);
+  await page.pass(tapWaitMs + 100);
+  assert.deepEqual([page.text("printer-status"), page.byId("printer-pause").disabled], [noAnswerWords, false]);
+  const idle = { ...good, printer: { ...good.printer, state: "idle", word: "Idle" } };
+  const ready = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer": idle, "/api/printer/timing": replied(404, {}), "POST /api/printer/start/ask": { challenge: "0123456789abcdef0123456789abcdef", question: "Is the plate clear?", file: "Hallway hook", plate: 1, minutes: 91, grams: 12.3, filament: "PLA", options: "Bed levelling on", check: null }, "POST /api/printer/start": offline } });
+  await ready.open("workshop/print");
+  await ready.click(ready.byId("printer-files").querySelector(".printer-plate-print"));
+  await ready.click("printer-sheet-yes");
+  assert.equal(ready.text("printer-status"), startLostWords);
+});
+
+test("a print that's finished keeps when it ended while the hub's away, one the printer's never spoken of says nothing, and a start is left as long as it takes", async () => {
+  const off = { ...good, at: "2026-12-14T11:30:00.000Z", live: false, why: { kind: "unreachable", line: "The printer isn't answering", settings: [] } };
+  assert.equal(printerCardView({ ...off, printer: { ...good.printer, state: "printing", lastReportAt: null } }).done, "");
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer": { ...good, printer: { ...good.printer, state: "finished", word: "Finished" }, endedClock: "08:01" } } });
+  await page.open("workshop/print");
+  assert.equal(page.text("printer-done"), "Finished at 08:01");
+  page.replies["/api/printer"] = offline;
+  await page.pass(31_000);
+  assert.match(page.text("printer-done"), /^Finished at 08:01 · as it was at \d\d:\d\d/);
+  assert.equal(page.text("printer-live"), lastKnownWords);
+  const never = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer": offline } });
+  await never.open("workshop/print");
+  assert.deepEqual([never.text("printer-live"), never.shown("printer-done") && never.text("printer-done") !== ""], ["", false], "never read, so nothing's last known");
+  const idle = { ...good, printer: { ...good.printer, state: "idle", word: "Idle" } };
+  const hangs = (/** @type {any} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+  const ready = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer": idle, "/api/printer/timing": replied(404, {}), "POST /api/printer/start/ask": { challenge: "0123456789abcdef0123456789abcdef", question: "Is the plate clear?", file: "Hallway hook", plate: 1, minutes: 91, grams: 12.3, filament: "PLA", options: "Bed levelling on", check: null }, "POST /api/printer/start": hangs } });
+  await ready.open("workshop/print");
+  await ready.click(ready.byId("printer-files").querySelector(".printer-plate-print"));
+  await ready.click("printer-sheet-yes");
+  const sending = ready.text("printer-status");
+  await ready.pass(tapWaitMs * 3);
+  assert.equal(ready.text("printer-status"), sending, "a big file takes as long as it takes");
+  const quiet = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer": { ...idle, endedClock: null } } });
+  await quiet.open("workshop/print");
+  assert.equal(quiet.shown("printer-done"), false);
+  quiet.replies["/api/printer"] = offline;
+  await quiet.pass(31_000);
+  assert.deepEqual([quiet.shown("printer-done"), /^As it was at/.test(quiet.text("printer-done"))], [true, true], "one that wasn't printing says how old it is too");
 });
