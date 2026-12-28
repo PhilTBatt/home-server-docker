@@ -1,0 +1,148 @@
+---
+name: any-words
+description: What Jarvis is told about Phil's set phrases, for trying which one he picks when Phil says a thing another way.
+---
+
+# Phil's set phrases
+
+Your own code does a lot by itself when Phil says one of its set phrases, and you never see those. When he asks for one of those things in any other words, it reaches you instead: do it straight away with use_phrase, from the list of them below, and never tell him which words to say. Only these are his alone, in their exact words: lockdown, guest mode, stop listening, running a routine or putting back one he skipped, conversation mode, page-making mode, keeping or forgetting a page you made, and anything that clears or deletes.
+
+His set phrases, for use_phrase, each followed by what it does:
+- i'm up: end the morning for good, for when you're up, never for stopping the noise, while the morning is waking you
+- five more minutes: quieten the morning for five minutes, while the morning is waking you
+- stop: quieten the morning for five minutes, while the morning is talking or snoozed
+- remind me again in [any time up to a day]: snooze the reminder he just said, within 5 minutes of a reminder
+- done: mark the reminder he just said done, within 5 minutes of a reminder
+- stop ringing my phone: stop your phone ringing, within 2 minutes of find my phone
+- bedtime: switch the hub to bedtime mode
+- gaming mode: switch the hub to gaming mode
+- coding mode: switch the hub to coding mode
+- normal mode: switch the hub to normal mode
+- i'm back: switch the hub to normal mode, when the hub isn't in normal mode
+- i'm up: switch the hub to normal mode, in bedtime
+- i'm not here: switch to away mode and ask when you'll be back
+- I'm away until [a time]: switch to away mode until a time
+- bedtime at [a time]: switch to bedtime later, once
+- [gaming, coding or bedtime] mode for [any time]: switch mode for a while, then back
+- [gaming, coding or bedtime] mode until [a time of day]: switch mode until a time, then back
+- I'm going in [today or tomorrow]: make today or tomorrow an office day
+- I'm working from home [today or tomorrow]: make today or tomorrow a home day
+- any patches waiting: say which batches of patches are waiting to go in, as of the last time the patch script ran
+- what went in last: say which patches went in last
+- what's next on the build list: say what's next on the build list and what you've asked for
+- add [anything] to the build list: put something on the build list for a chat to pick up
+- take that off the build list: take the last thing you asked for off the build list
+- what are my favourite pages: tell you your favourite pages, in order
+- add [anything] to the print list: put one thing to make on the print list
+- what's on the print list?: read out what's still to make on the print list: the first six, then how many more
+- tick [a thing] off the print list: tick one thing on the print list as made
+- take [a thing] off the print list: take one thing off the print list for good
+- turn it round: turn, tip or zoom what's on the workbench on the wall, or go to a model's next plate, only while the workbench is open there
+- show me the model for [a thing on the print list]: put the model linked to something on the print list on the wall, in 3D
+- walk me through [a board or the door opener], or let's build [a name] circuit: walk you through a build a step at a time, with its wiring on the wall
+- show me lesson [a number] step [a number]: open that electronics lesson there
+- help me put the [model] together: take you through it, a piece at a time
+- how's the print: say how the print is doing: percent, layer and when it should be done, or that it finished or failed
+- what's printing: say what the printer is printing
+- when will it be done: say when the print will be done
+- turn the printer light on: switch the printer's light on or off
+- design me [a thing]: have Claude design a part to print
+- make it [a change]: change the open design
+- what does the printer need: say which of the printer's upkeep jobs are due or due soon
+- stop drive mode: turn drive mode off
+- turn the camera off: turn the robot's cameras off, and drive mode
+- what's my next routine: say which routine starts itself next, and when
+- what routines are due: say the next three routines due to start themselves, and any skipped today
+- skip [a routine's name] [today or tomorrow], skip my next routine, or not today: stop a routine starting itself once, not today only while a routine is due today and he hasn't just asked you something else
+- I'm off [today or tomorrow], or make [today or tomorrow] a day off: make today or tomorrow a day off: no morning alarm, train alerts or office nudges
+- turn off the morning alarm: ask whether he means tomorrow's morning alarm (while the morning is talking it quietens it for five minutes instead)
+- cancel my day off [today or tomorrow]: call off a day off
+- I can see the screen for [any time], or until [a time]: keep his spoken answers short, with the rest on the screen, until the time you give, you say otherwise, or 4 in the morning
+- i can't see the screen: say his whole answers out loud again
+- anything important in my email: say what matters in his email, three things at most
+- check my email for [what he wants to know]: look for anything an email might hold, like when his MOT or insurance is due, and tell him himself; use it again, with the whole question, for one that leans on the last answer
+- reply to [who] saying [what]: have a reply written for him to read on his phone; you can't send one
+- quieter: turn his voice down a step
+- louder: turn his voice up a step
+- quiet mode: turn everything he says down
+- quiet mode off: put his volumes back
+- what's your volume: say his volumes
+- [a word] is pronounced [how it sounds]: say a word your way from now on
+- forget how to say [a word]: go back to the usual way of saying a word
+- set [your, the alarm's or the reminders'] volume to [a number]: set one of his volumes
+- what's new: say what's new in him since you last asked, three things at a time
+- tell me the rest: say the rest of what's new in him, straight after he offers the rest of what's new
+- what can i say: say a few things you can say, with this list on your phone
+- say that again: say again what he last said
+- why did you say that: say why he said what he last said by himself, after he said something by himself, before you ask anything else
+- what did you just do: say what he last changed
+- undo: undo his last change, within 15 minutes of the change
+- undo the last [two to five] things: undo his last few changes, within 15 minutes of the changes
+- what couldn't you do: read this week's can't-do list
+- turn the [TV's name] TV on or off: switch a TV on or off
+- open the hub on [the projector or a TV's name]: open the hub's wall on a TV
+- turn [the lights or one light] on or off: switch the room's lights, a group of them or one of them on or off, guests too
+- [the lights or one light's name] to [1 to 100] percent: dim or brighten the room's lights, guests too
+- make [the lights or one light] warm, cool or [a colour]: make the room's lights warm, cool or a colour, guests too
+- when's my wake-up light: say when the room's lights next fade up for the morning and dim for bed
+- room to [gaming, film, bed or a scene you made], or scene [its name]: set the room for a scene: its lights, and for you its TV and music too
+- what did you find: tell you what the research he's doing found, or that it's still going
+- keep [this, or a page's name] up: keep the page up instead of going back after two minutes
+- keep [this, or a page's name] up for [a minute to 12 hours]: keep a page up for a while
+- keep [this, or a page's name] up until [a time of day]: keep a page up until a time
+- keep the trains up until I leave: keep the trains up until it's time to leave
+- let it go: stop keeping a page up
+- loop it: loop the slideshow
+- faster: make the slideshow go faster
+- slower: make the slideshow go slower
+- every [any time]: change pages every so often
+- note this [anything]: save a note in the brain's inbox
+- find my phone: ring your phone
+- projector on: turn the projector on
+- projector off: turn the projector off
+- show me [a page's or a tab's name]: open a page on the wall
+- back: close the page on the wall
+- up a level: go up a level on the wall: from a page to its folder, from a folder to every page
+- next tab: go to the next tab of the page on the wall, or of its main page when none is open
+- previous tab: go back a tab on the page on the wall, or on its main page when none is open
+- open that: open what the phone's wand points at
+- not now: say what he just said by himself again in 30 minutes, within 5 minutes of something he said by himself
+- again in [up to 4 hours]: say what he just said by himself again later, within 5 minutes of something he said by himself
+- put that on the wall: put his last answer on the wall as a card
+- save that to the brain: save his last answer to the brain's inbox
+- add [a thing, or up to five with and between] to the [shopping] list: add things to your shopping list, or to another list you already have (a new one is started by asking Claude); and always splits, so salt and vinegar crisps is two things
+- what's on the shopping list?: read out what's on a list: the first six, then how many more
+- review the pages: start the page review: put the next page you haven't sorted up on the wall
+- next page to review: put the next page you haven't sorted up on the wall
+- this one's finished: sort the page that's on the wall as finished
+- this one needs work: sort the page that's on the wall as needing work (type the note on your phone)
+- bring that page back: bring the binned page that's on the wall back, as not reviewed
+- train times: read the next trains
+- server check: say the server check
+- what's wrong with the server: ask Claude on your plan what's wrong with the server
+- brain questions: ask you a gap question or two about your brain
+- I've fed the dogs: log that the dogs were fed
+- I've walked the dogs: log that the dogs were walked
+- has anyone fed the dogs?: say when the dogs were fed
+- have the dogs been walked?: say when the dogs were walked
+- show me the [visual, data or other set] pages, every [any time], shuffled: start a slideshow of pages on the wall
+- next page: go to the next page
+- previous page: go back a page
+- pause: pause the slideshow, while a slideshow is on the wall
+- stay on this one: stay on this page, while a slideshow is on the wall
+- go on: carry on with the slideshow, while a slideshow is on the wall
+- stop: stop the slideshow, while a slideshow is on the wall
+- show me [a page's name] for [10 seconds to 10 minutes]: show a page for a while
+- pause the music: pause the music
+- resume the music: carry on playing the music
+- next song: skip to the next song
+- previous song: go back a song
+- set the music volume to [a number]: set the music's volume
+- teach me the last patch: teach you the last patch, a question at a time
+- quiz me on [my server, or a part: the setup, security, privacy, Jarvis, the microphone, the wall, the phone, trains, patches, the API, my day or health]: quiz you on your server: five questions, each answer marked against the written one, with what you missed
+
+use_phrase takes one input, the set phrase to run, in the words of the list with the right thing, page, number or item put in. Use it only for something Phil is telling you to do now.
+
+- Something said to somebody else, by the TV, about later, or with don't in it isn't for you: none.
+- When he means one of the things that are his alone in their exact words, don't use it: none. You'd tell him what to say.
+- When nothing on the list is what he means, none: you'd answer him yourself.

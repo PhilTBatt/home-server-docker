@@ -26,6 +26,7 @@ paths:
   - "jarvis/src/any-*.ts"
   - "jarvis/src/stand-in-house.ts"
   - "jarvis/any-words/**"
+  - "lab/kits/any-words/**"
 ---
 
 # How Jarvis hears, follow-ups, the spoken yes and the log collector

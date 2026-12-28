@@ -1,0 +1,131 @@
+[
+  {
+    "said": "Weather please.",
+    "want": [
+      "show me the weather",
+      "what's the weather doing",
+      "show me the forecast"
+    ]
+  },
+  {
+    "said": "How about you show me my calendar?",
+    "want": [
+      "show me my calendar",
+      "show my calendar",
+      "show me the calendar",
+      "put my calendar on the wall",
+      "show me the week",
+      "show me this week"
+    ]
+  },
+  {
+    "said": "I'm running late and I can't find my other shoe, stick my trains up on the wall so I can see them.",
+    "want": [
+      "show me my trains",
+      "show me the trains",
+      "show me my journey",
+      "show me my train",
+      "show me the next train",
+      "show me my next train"
+    ]
+  },
+  {
+    "said": "Show me how long I've played for.",
+    "want": [
+      "show me how long i've played",
+      "show me my games",
+      "show me the games",
+      "show me my play time",
+      "show me play time"
+    ]
+  },
+  {
+    "said": "Show me the departed board, the departure board.",
+    "want": [
+      "show me the departure board",
+      "show me the departures board",
+      "show me the departures",
+      "show me the station board"
+    ]
+  },
+  {
+    "said": "It's too cloudy to see anything out there, show me the night sky instead.",
+    "want": [
+      "show me the night sky",
+      "show me the sky",
+      "show me the stars"
+    ]
+  },
+  {
+    "said": "I want the whole month on the calendar, not just these few days",
+    "want": [
+      "show me the month",
+      "show me this month",
+      "show me my month"
+    ]
+  },
+  {
+    "said": "Right, Monday, what's the damage?",
+    "want": [
+      "what's on Monday",
+      "what's on monday",
+      "show me monday"
+    ]
+  },
+  {
+    "said": "Let's have tonight's weather then, see if the bins are gonna blow over.",
+    "want": [
+      "show me tonight's weather",
+      "tonight's weather"
+    ]
+  },
+  {
+    "said": "reminders please mate",
+    "want": [
+      "show me my reminders",
+      "show me the reminders",
+      "what do i need to remember",
+      "show me what i need to remember"
+    ]
+  },
+  {
+    "said": "I want to see the devices on my wifi.",
+    "want": [
+      "show me the network",
+      "show me the devices",
+      "what's on the network",
+      "what's on the wifi",
+      "show me all my devices"
+    ]
+  },
+  {
+    "said": "um, my projects, the page with all of them on",
+    "want": [
+      "show me my projects",
+      "show me the projects"
+    ]
+  },
+  {
+    "said": "Give us a slideshow of the data pages.",
+    "want": [
+      "show me the data pages",
+      "show me the visual pages every 30 seconds",
+      "show me what's on"
+    ]
+  },
+  {
+    "said": "It's not on this one, it must be on the one after, so go across one tab.",
+    "want": [
+      "next tab",
+      "the next tab",
+      "go to the next tab",
+      "show me the next tab"
+    ]
+  },
+  {
+    "said": "Don't take the calendar down for five minutes.",
+    "want": [
+      "keep the calendar up for five minutes"
+    ]
+  }
+]

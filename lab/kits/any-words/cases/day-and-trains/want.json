@@ -1,0 +1,148 @@
+[
+  {
+    "said": "Y'alright Jarvis, when's me next train?",
+    "want": [
+      "next train",
+      "train times",
+      "train time",
+      "trains",
+      "next trains",
+      "when's my train",
+      "when is my train",
+      "when's the next train",
+      "when is the next train",
+      "what time's my train",
+      "what time is my train",
+      "what time's the next train",
+      "what time is the next train",
+      "is my train on time",
+      "are my trains on time",
+      "are the trains on time",
+      "how are the trains",
+      "how are the trains looking"
+    ]
+  },
+  {
+    "said": "It's gone midnight and I've got work, so I'm going to bed now, do your bedtime thing.",
+    "want": [
+      "i'm going to bed",
+      "bedtime",
+      "bed time",
+      "bedtime mode",
+      "bed mode",
+      "im going to bed",
+      "i am going to bed",
+      "going to bed",
+      "time for bed"
+    ]
+  },
+  {
+    "said": "Chuck us into gaming mode, would you?",
+    "want": [
+      "gaming mode",
+      "game mode",
+      "gaming time"
+    ]
+  },
+  {
+    "said": "I'd like coding mode for three quarters of an hour.",
+    "want": [
+      "coding mode for 45 minutes"
+    ]
+  },
+  {
+    "said": "Put me down as working from home tomorrow, would you?",
+    "want": [
+      "I'm working from home tomorrow"
+    ]
+  },
+  {
+    "said": "Fine my phone.",
+    "want": [
+      "find my phone",
+      "help me find my phone",
+      "where's my phone",
+      "where is my phone",
+      "ring my phone",
+      "ping my phone"
+    ]
+  },
+  {
+    "said": "D'you reckon you could keep the trains up until I'm off to work?",
+    "want": [
+      "keep the trains up until i leave",
+      "show me the trains till i have to go"
+    ]
+  },
+  {
+    "said": "Can you switch over to coding mode?",
+    "want": [
+      "coding mode",
+      "code mode",
+      "coding time"
+    ]
+  },
+  {
+    "said": "I'm driving in a sec so take this down as a note, call the garage.",
+    "want": [
+      "take a note call the garage"
+    ]
+  },
+  {
+    "said": "Put paint on the D I Y list.",
+    "want": [
+      "add paint to the diy list"
+    ]
+  },
+  {
+    "said": "What do I need off the DIY list?",
+    "want": [
+      "what's on the diy list?"
+    ]
+  },
+  {
+    "said": "What's outstanding on the print list?",
+    "want": [
+      "what's left on the print list?"
+    ]
+  },
+  {
+    "said": "Let the hub know the dogs have been fed, please.",
+    "want": [
+      "the dogs have been fed",
+      "i've fed the dogs",
+      "the dogs have had their dinner"
+    ]
+  },
+  {
+    "said": "How's the service doing? The server.",
+    "want": [
+      "how's the server doing",
+      "server check",
+      "check the server",
+      "how's the server",
+      "how is the server",
+      "how is the server doing",
+      "is the server ok",
+      "is the server okay"
+    ]
+  },
+  {
+    "said": "I've completely lost track over Christmas, what date are we on?",
+    "want": [
+      "what's the date",
+      "what is the date",
+      "what's the date today",
+      "what is the date today",
+      "what's today's date",
+      "what is today's date",
+      "tell me the date",
+      "tell me today's date",
+      "what day is it",
+      "what day is it today",
+      "what day's it",
+      "tell me what day it is",
+      "do you know what day it is"
+    ]
+  }
+]

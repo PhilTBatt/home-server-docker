@@ -1,0 +1,141 @@
+[
+  {
+    "said": "Give us some light in here, Jarvis, lights on.",
+    "want": [
+      "turn the lights on"
+    ]
+  },
+  {
+    "said": "Bit dimmer in here please.",
+    "want": [
+      "dim the lights"
+    ]
+  },
+  {
+    "said": "Right, let's have the lights blue tonight, shall we.",
+    "want": [
+      "make the lights blue"
+    ]
+  },
+  {
+    "said": "Put the spare room telly to sleep.",
+    "want": [
+      "switch the spare room tv off"
+    ]
+  },
+  {
+    "said": "Right, I'm off to sleep in a sec so get the projector shut down please.",
+    "want": [
+      "turn the projector off",
+      "projector off",
+      "turn off the projector",
+      "switch the projector off",
+      "switch off the projector",
+      "put the projector to sleep",
+      "projector to sleep"
+    ]
+  },
+  {
+    "said": "Shut the music up, it's doing my head in.",
+    "want": [
+      "stop the music",
+      "pause the music",
+      "pause music",
+      "mute the music",
+      "mute music",
+      "stop music",
+      "pause spotify",
+      "mute spotify",
+      "pause the song"
+    ]
+  },
+  {
+    "said": "Keep the music going, Jarvis, I've finished my call.",
+    "want": [
+      "resume the music",
+      "resume music",
+      "unpause the music",
+      "unmute the music",
+      "unmute music",
+      "carry on playing",
+      "resume spotify",
+      "play the music again"
+    ]
+  },
+  {
+    "said": "Not this song again, put the next one on.",
+    "want": [
+      "next song",
+      "next track",
+      "skip this song",
+      "skip this track",
+      "skip the song",
+      "skip song",
+      "skip track"
+    ]
+  },
+  {
+    "said": "Go forward a, no, go back a song.",
+    "want": [
+      "previous song",
+      "previous track",
+      "go back a song",
+      "go back a track"
+    ]
+  },
+  {
+    "said": "You don't have to yell, I'm right here, talk quieter.",
+    "want": [
+      "speak quieter",
+      "quieter",
+      "a bit quieter",
+      "talk quieter",
+      "speak more quietly",
+      "turn yourself down",
+      "turn your voice down",
+      "you're too loud",
+      "too loud",
+      "softer"
+    ]
+  },
+  {
+    "said": "Project, man, speak louder.",
+    "want": [
+      "speak louder",
+      "louder",
+      "a bit louder",
+      "talk louder",
+      "speak up",
+      "turn yourself up",
+      "turn your voice up",
+      "i can't hear you",
+      "you're too quiet"
+    ]
+  },
+  {
+    "said": "Put the room in film mode.",
+    "want": [
+      "film scene"
+    ]
+  },
+  {
+    "said": "I'm about to go on a call with Sam so take the music to 40 percent, would you?",
+    "want": [
+      "set the music volume to 40"
+    ]
+  },
+  {
+    "said": "I wanna see the wall big, stick it on the projector.",
+    "want": [
+      "put the wall on the projector"
+    ]
+  },
+  {
+    "said": "What time does the light start coming up tomorrow?",
+    "want": [
+      "when's my wake-up light",
+      "when do the lights come on in the morning",
+      "what time is the wake-up light"
+    ]
+  }
+]
