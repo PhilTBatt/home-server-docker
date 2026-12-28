@@ -2,15 +2,16 @@ import type { ForecastRead } from "../forecast/types.js";
 import type { RttClient } from "../rtt/client.js";
 import { londonDayOf } from "../rtt/clock.js";
 import type { BudgetView } from "../rtt/limits.js";
-import type { RttStop } from "../rtt/shapes-from-spec.js";
+import type { RttLineUpService, RttStop } from "../rtt/shapes-from-spec.js";
 import { createPlatformMemory, type PlatformMemory } from "./platforms.js";
-import { arrivalMs, isCode, lookWindow, pickTrain, plainName, runCore, whereNow, type Nearest, type RunAsk, type RunStop, type RunWhere } from "./run.js";
+import { arrivalMs, codeMatches, isCode, lookWindow, pickTrain, plainName, runCore, whereNow, type Nearest, type RunAsk, type RunStop, type RunWhere } from "./run.js";
 import { arrivalWeather, type ArrivalWeather } from "./weather.js";
 
 export const mostResolved = 200;
 export const mostChoices = 6;
+export const mostSameMinute = 3;
 
-export type RunTrain = { headcode: string | null; operator: string | null; departs: string; from: string; fromCode: string | null; to: string; toCode: string | null; origin: string; destination: string; cancelled: boolean; late: number | null };
+export type RunTrain = { headcode: string | null; operator: string | null; departs: string; from: string; fromCode: string | null; to: string; toCode: string | null; origin: string; destination: string; cancelled: boolean; late: number | null; bus?: true };
 export type RunView = { at: string; day: string; standIn: boolean; train: RunTrain; stops: RunStop[]; where: RunWhere; weather: ArrivalWeather | null; reasons: string[]; credit: string; left: { minute: number; hour: number; day: number } };
 export type ExplorerProblem = "station-unknown" | "station-ambiguous" | "no-train" | "not-calling";
 
@@ -59,6 +60,15 @@ export async function findStation(client: RttClient, text: string): Promise<{ co
   return found[0];
 }
 
+export async function trainGoing(client: Pick<RttClient, "service">, same: readonly RttLineUpService[], from: string, to: string): Promise<RttLineUpService | null> {
+  const ends = (one: RttLineUpService) => one.destination.some((place) => codeMatches(place.code, to));
+  for (const one of [...same.filter(ends), ...same.filter((each) => !ends(each))].slice(0, mostSameMinute)) {
+    const core = runCore(await client.service(one.train.identity, one.train.date), from, to, one.here.departure?.booked ?? 0);
+    if (core?.legs[core.toIndex]?.stop.asked === "to") return one;
+  }
+  return null;
+}
+
 export function createTrainExplorer(client: RttClient, options: ExplorerOptions = {}): TrainExplorer {
   const now = options.now ?? Date.now;
   const platforms = options.platforms ?? createPlatformMemory({ log: (facts) => options.log?.(facts) });
@@ -74,7 +84,7 @@ export function createTrainExplorer(client: RttClient, options: ExplorerOptions 
       const started = now();
       const from = await station(ask.from);
       const to = ask.to === null ? null : await station(ask.to);
-      const key = `${from.code}|${ask.day}|${ask.at}`;
+      const key = `${from.code}|${ask.day}|${ask.at}|${to?.code ?? ""}`;
       let train = resolved.get(key);
       if (train === undefined) {
         const window = lookWindow(ask.day, ask.at);
@@ -84,7 +94,8 @@ export function createTrainExplorer(client: RttClient, options: ExplorerOptions 
           options.log?.({ asked: "run", outcome: "no train", nearest: picked.nearest.length, ms: now() - started });
           throw new ExplorerError("no-train", `No train leaves there at ${ask.at}`, [], picked.nearest);
         }
-        train = { identity: picked.found.train.identity, date: picked.found.train.date, departsMs: picked.found.here.departure?.booked ?? window.ms };
+        const found = (picked.same.length > 1 && to !== null ? await trainGoing(client, picked.same, from.code, to.code) : null) ?? picked.found;
+        train = { identity: found.train.identity, date: found.train.date, departsMs: found.here.departure?.booked ?? window.ms };
         if (resolved.size >= mostResolved) resolved.clear();
         resolved.set(key, train);
       }
@@ -111,7 +122,7 @@ export function createTrainExplorer(client: RttClient, options: ExplorerOptions 
         at: new Date(at).toISOString(),
         day: ask.day,
         standIn: client.standIn,
-        train: { headcode: core.headcode, operator: core.operator, departs: core.departs, from: fromStop.name, fromCode: fromStop.code, to: toStop.name, toCode: toStop.code, origin: core.origin, destination: core.destination, cancelled: core.cancelled, late: core.late },
+        train: { headcode: core.headcode, operator: core.operator, departs: core.departs, from: fromStop.name, fromCode: fromStop.code, to: toStop.name, toCode: toStop.code, origin: core.origin, destination: core.destination, cancelled: core.cancelled, late: core.late, ...(core.bus === true ? { bus: true as const } : {}) },
         stops,
         where,
         weather,

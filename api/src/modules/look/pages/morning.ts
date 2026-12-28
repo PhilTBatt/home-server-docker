@@ -12,7 +12,7 @@ import type { Reminder } from "../../reminders/reminders.js";
 import { clockMinutes, londonNow } from "../../trains/alerts.js";
 import type { LeaveView } from "../../trains/leave.js";
 import { gapFrom, type MyTrain } from "../../trains/my-train.js";
-import { afterWords, awayWords, changeLine, firstLine, goesFirst, whereLine } from "../../trains/my-train-words.js";
+import { afterWords, awayWords, busWords, changeLine, firstLine, goesFirst, whereLine } from "../../trains/my-train-words.js";
 import { nbsp } from "../day-bits.js";
 import { bodyOf, clockOf, cut, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookReader, LookTab, LookTone } from "../types.js";
@@ -99,18 +99,19 @@ export function usualHome(journeys: readonly CommuteJourney[], today: string): s
 function trainSays(leave: LeaveView | null): string | null {
   if (leave === null || leave.train === null || leave.expected === null) return null;
   const moved = leave.usualCancelled && leave.train !== leave.usual ? `The ${leave.usual}’s cancelled, so it’s the ${leave.train}.` : null;
-  if (moved !== null) return moved;
-  if (leave.board === "timetable") return null;
-  if (leave.expected === "On time") return "Your train’s on time.";
-  if (clockMinutes(leave.expected) === null) return leave.expected === "Delayed" ? "Your train’s delayed." : null;
+  const bus = leave.bus === true ? `${busWords} ` : "";
+  if (moved !== null) return `${moved}${leave.bus === true ? ` ${busWords}` : ""}`;
+  if (leave.board === "timetable" || leave.notListed === true) return null;
+  if (leave.delayed === true || leave.expected === "Delayed") return `${bus}Your ${leave.bus === true ? "bus is" : "train’s"} delayed.`;
+  if (clockMinutes(leave.expected) === null && leave.expected !== "On time") return null;
   const late = gapFrom(clockMinutes(leave.train) ?? 0, leave.expected) ?? 0;
-  return late <= 0 ? "Your train’s on time." : `Your train’s ${late}${nbsp}min late.`;
+  return `${bus}Your ${leave.bus === true ? "bus is" : "train’s"} ${late <= 0 ? "on time" : `${late}${nbsp}min late`}.`;
 }
 
 function dayBeads(from: { now: Date; leave: LeaveView | null; calendar: CalendarDay | null; home: string | null; reminders: Reminder[] | null }): MorningBead[] {
   const today = londonNow(from.now).day;
   const beads: MorningBead[] = [];
-  if (from.leave !== null && from.leave.train !== null) beads.push({ time: from.leave.train, name: "Train in", tone: "watch", on: false });
+  if (from.leave !== null && from.leave.train !== null) beads.push({ time: from.leave.train, name: from.leave.bus === true ? "Bus in" : "Train in", tone: "watch", on: false });
   for (const event of from.calendar?.events ?? []) {
     if (event.allDay || event.title === null || londonDay(new Date(event.start)) !== today || Date.parse(event.end) <= from.now.getTime()) continue;
     const kind = dayKind(event);
@@ -192,7 +193,7 @@ function trainBody(from: { now: Date; my: MyTrain | null; tram: { leaves: string
   return bodyOf({
     kick: train.onIt ? "You’re on it" : left === null || gone ? "Your train" : left > 0 ? `Leave in ${left}${nbsp}min` : "Leave now",
     big: train.leaves,
-    sub: [train.bus ? "It’s a replacement bus." : train.platform === null ? null : `Platform ${train.platform}.`, late ?? where ?? (train.late !== null ? "On time." : "No live time yet."), train.onIt ? null : firstLine(train, my.after), warned, warned === null ? change : null].filter(Boolean).join(" "),
+    sub: [train.bus ? busWords : train.platform === null ? null : `Platform ${train.platform}.`, late ?? where ?? (train.late !== null ? "On time." : "No live time yet."), train.onIt ? null : firstLine(train, my.after), warned, warned === null ? change : null].filter(Boolean).join(" "),
     rows: [["If you miss it", missed === null ? null : afterWords(missed)], ["Tram", from.tram === null ? null : `${from.tram.leaves}${from.tram.scheduled ? ", by the timetable" : ""}`], ["Gets in", train.getsIn], ["Coaches", train.coaches === null ? null : String(train.coaches)]],
     tone: late === null && warned === null ? "watch" : "next",
     draw: { kind: "hills", beads: stopBeads(my, left !== null && left > 0 ? train.leaveBy : null), ...sky },

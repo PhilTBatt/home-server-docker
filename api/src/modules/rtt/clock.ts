@@ -44,6 +44,20 @@ export function minutesOfClock(text: string): number | null {
   return match === null ? null : Number(match[1]) * 60 + Number(match[2]);
 }
 
+export function minutesUntil(now: Date, clock: string): number | null {
+  const minutes = minutesOfClock(clock);
+  if (minutes === null) return null;
+  const from = Math.floor(now.getTime() / 60_000) * 60_000;
+  const at = londonLocalMs(londonDayOf(from), minutes);
+  const near = [-1, 0, 1].flatMap((days) => {
+    const ms = days === 0 ? at : londonLocalMs(dayAfter(londonDayOf(from), days), minutes);
+    return [ms - 3_600_000, ms, ms + 3_600_000].filter((one) => one === ms || londonClockOf(one) === clock).map((one) => Math.round((one - from) / 60_000));
+  });
+  const ahead = near.filter((one) => one >= 0).sort((a, b) => a - b)[0] ?? Infinity;
+  const behind = near.filter((one) => one < 0).sort((a, b) => b - a)[0] ?? -Infinity;
+  return ahead <= 12 * 60 || ahead <= -behind ? ahead : behind;
+}
+
 const stampPattern = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
 export function readStamp(value: string): number | null {

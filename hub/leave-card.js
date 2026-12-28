@@ -2,7 +2,7 @@
 import { clockMinutes } from "./london.js";
 
 /**
- * @typedef {{ state: "off today" | "waiting" | "sent" | "stopped" | "done", usual: string, train: string | null, expected: string | null, platform: string | null, usualCancelled: boolean, leaveAt: string | null, lastCall: string | null, stoppedBy: "tap" | "home" | null }} LeaveView
+ * @typedef {{ state: "off today" | "waiting" | "sent" | "stopped" | "done", usual: string, train: string | null, expected: string | null, platform: string | null, usualCancelled: boolean, leaveAt: string | null, lastCall: string | null, stoppedBy: "tap" | "home" | null, bus?: boolean }} LeaveView
  */
 
 export const onMyWayHash = "#on-my-way";
@@ -57,7 +57,7 @@ export function leaveLine(view, now = new Date()) {
   if (view.state === "stopped") return view.stoppedBy === "home" ? "On your way: your phone left the Wi-Fi" : "On your way";
   if ((view.state !== "waiting" && view.state !== "sent") || view.train === null || view.leaveAt === null) return null;
   const instead = view.usualCancelled && view.train !== view.usual ? `The ${view.usual} is cancelled. ` : "";
-  const late = view.expected !== null && view.expected !== view.train ? `, expected ${view.expected}` : "";
+  const late = `${view.bus === true ? ", a replacement bus" : ""}${view.expected !== null && view.expected !== view.train ? `, expected ${view.expected}` : ""}`;
   if (view.state === "waiting" && londonClock.format(now) < view.leaveAt) return `${instead}Leave at ${view.leaveAt} for the ${view.train}${late}`;
   return `${instead}Time to go for the ${view.train}${late}${view.lastCall === null ? "" : `, last call ${view.lastCall}`}`;
 }

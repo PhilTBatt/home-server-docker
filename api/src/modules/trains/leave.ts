@@ -8,10 +8,10 @@ import type { JourneyBoards } from "./journeys.js";
 import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
 
-export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean };
+export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean; bus?: true };
 export type LeaveState = "off today" | "waiting" | "sent" | "stopped" | "done";
 export type StoppedBy = "tap" | "home";
-export type LeaveView = { state: LeaveState; day: string; usual: string; train: string | null; expected: string | null; platform: string | null; usualCancelled: boolean; leaveAt: string | null; lastCall: string | null; stoppedBy: StoppedBy | null; board: "live" | "timetable"; chosen?: true };
+export type LeaveView = { state: LeaveState; day: string; usual: string; train: string | null; expected: string | null; platform: string | null; usualCancelled: boolean; leaveAt: string | null; lastCall: string | null; stoppedBy: StoppedBy | null; board: "live" | "timetable"; chosen?: true; bus?: true; delayed?: true; notListed?: true };
 export type LeaveChosen = { day: string; train: string };
 export type ChooseAnswer = { ok: true } | { ok: false; why: "day" | "not-office" | "quiet" | "sent" | "stopped" | "done" };
 export type ChosenStore = { load(): Promise<unknown>; save(chosen: LeaveChosen[]): Promise<void> };
@@ -41,11 +41,11 @@ export const countdownMinutes = 60;
 export const keepTryingMinutes = 5;
 
 export function trainsOfBoard(board: Board): LeaveTrain[] {
-  return board.departures.map(({ due, expected, platform, cancelled }) => ({ due, expected, platform, cancelled }));
+  return [...board.departures, ...(board.busDepartures ?? [])].map(({ due, expected, platform, cancelled, bus }) => ({ due, expected, platform, cancelled, ...(bus === true ? { bus } : {}) }));
 }
 
 export function trainsOfJourneys(boards: JourneyBoards): LeaveTrain[] {
-  return boards.arrivals.legs.map(({ leaves, expected, cancelled }) => ({ due: leaves, expected, platform: null, cancelled }));
+  return boards.arrivals.legs.map(({ leaves, expected, cancelled, bus }) => ({ due: leaves, expected, platform: null, cancelled, ...(bus ? { bus: true as const } : {}) }));
 }
 
 export function pickUsual<T>(trains: T[], usual: string, due: (train: T) => string, cancelled: (train: T) => boolean): T | null {
@@ -73,7 +73,7 @@ function trainWords(train: LeaveTrain): string {
   const late = departsAt(train) - (clockMinutes(train.due) ?? 0);
   const platform = train.platform === null ? "" : `, platform ${train.platform}`;
   const running = late > 0 ? `, expected ${clockText(departsAt(train))}` : train.expected.toLowerCase() === "delayed" ? ", delayed" : "";
-  return `the ${train.due}${platform}${running}`;
+  return `the ${train.due}${train.bus === true ? ", a replacement bus" : ""}${platform}${running}`;
 }
 
 export function leaveNotification(kind: "leave" | "last", train: LeaveTrain, usual: { due: string; cancelled: boolean }, live: boolean, day: string, link: string | null): Notification {
@@ -199,7 +199,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
   };
   const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && goesIn(hooks.officeDay, now) && !quietMode();
   const live = (now: Date) => seen !== null && now.getTime() - seen.at <= liveForMs && now.getTime() >= seen.at - 60_000;
-  const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean } => {
+  const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean; notListed?: true } => {
     const planned = plannedTrain();
     if (seen === null || !live(now)) return { train: held ?? planned, usualCancelled: false, live: false };
     const from = held?.due ?? planned.due;
@@ -207,7 +207,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
     const usualCancelled = seen.trains.find((train) => train.due === planned.due)?.cancelled === true;
     if (held !== null && named === undefined) return { train: held, usualCancelled, live: true };
     const picked = pickUsual(seen.trains, from, (train) => train.due, (train) => train.cancelled);
-    return { train: picked ?? (named === undefined ? planned : null), usualCancelled, live: true };
+    return { train: picked ?? (named === undefined ? planned : null), usualCancelled, live: true, ...(picked === null && named === undefined ? { notListed: true as const } : {}) };
   };
   const stateOf = (now: Date, weekday: string): LeaveState => {
     if (!officeMorning(now, weekday)) return "off today";
@@ -310,7 +310,10 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
     },
     stop(by, at) {
       const time = dayOf(at);
-      if (officeMorning(at, time.weekday) && !done && stoppedBy === null) stoppedBy = by;
+      if (officeMorning(at, time.weekday) && !done && stoppedBy === null) {
+        held ??= target(at).train;
+        stoppedBy = by;
+      }
       remember();
     },
     async load(now) {
@@ -322,6 +325,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       sent = kept.sent;
       lastSent = kept.lastSent;
       stoppedBy = kept.stoppedBy;
+      if (stoppedBy !== null) held = plannedTrain();
       keptText = JSON.stringify(kept);
     },
     canChoose,
@@ -369,6 +373,9 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
         stoppedBy,
         board: chosen.live ? "live" : "timetable",
         ...(chosenTrains.has(day) ? { chosen: true as const } : {}),
+        ...(chosen.train?.bus === true ? { bus: true as const } : {}),
+        ...(chosen.train !== null && /^delayed$/i.test(chosen.train.expected) ? { delayed: true as const } : {}),
+        ...(chosen.notListed === true ? { notListed: true as const } : {}),
       };
     },
     timer(now, oneOff) {

@@ -18,7 +18,7 @@ import type { SkyMoon } from "../../sky/sky.js";
 import type { Problem } from "../../system/alerts.js";
 import type { BackupState } from "../../system/backup.js";
 import { londonNow } from "../../trains/alerts.js";
-import { afterWords, firstLine } from "../../trains/my-train-words.js";
+import { afterWords, busWords, firstLine } from "../../trains/my-train-words.js";
 import { partOfDay } from "../../wall/picture.js";
 import type { WallTrainWatch } from "../../watchers/train-card.js";
 import { whenWords } from "../apps.js";
@@ -253,8 +253,6 @@ export function guestTab(tab: HomeTab | null, next: HomeTab | null, moon: HomeMo
   return { id: "outside", name: ok === null ? "Hello" : "Outside", body, due: never };
 }
 
-export const busWords = "It\u2019s a replacement bus.";
-
 const intoDay = (clock: string) => (Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)) - 180 + 1440) % 1440;
 
 export function whereLine(where: HomeTrain["legs"][number]["where"]): string | null {
@@ -278,7 +276,6 @@ export function trainTab(read: HomeTrain | null, now: Date, office: boolean): Ho
   const bus = train.bus === true;
   const time = train.cancelled ? "Cancelled." : train.delayed ? "Delayed, no new time yet" : late ? `Now ${train.expected}, ${train.late}\u00a0min late` : train.late === null ? "No live time yet" : "On time";
   const first = train.cancelled ? time : `${time}${bus || train.platform === null ? "" : `, platform ${train.platform}`}.`;
-  const later = (row: HomeTrainRow): string => `${afterWords(row)}${row.bus === true && !row.cancelled ? ", a bus" : ""}`;
   const tone: LookTone = train.cancelled ? "bad" : late || train.delayed ? "next" : "watch";
   const minutes = (clock: string | null) => {
     if (clock === null || !/^\d\d:\d\d$/.test(clock)) return never;
@@ -290,7 +287,7 @@ export function trainTab(read: HomeTrain | null, now: Date, office: boolean): Ho
     kick: train.onIt ? (bus ? "Your bus" : "Your train") : read.way === "home" ? (bus ? "Next one home" : "Next train home") : bus ? "Next one in" : "Next train",
     big: train.leaves,
     sub: said(bus ? busWords : null, first, train.cancelled || train.onIt ? null : firstLine(train, read.after), train.cancelled ? null : whereLine(read.legs[0]?.where ?? null)),
-    rows: [read.after[0] === undefined ? null : ["After that", later(read.after[0])], read.after[1] === undefined ? null : ["Then", later(read.after[1])], train.leaveBy !== null ? ["Leave by", train.leaveBy] : read.walk === null || read.walk <= 0 ? null : ["Walk", `${read.walk} minute${read.walk === 1 ? "" : "s"}`]],
+    rows: [read.after[0] === undefined ? null : ["After that", afterWords(read.after[0])], read.after[1] === undefined ? null : ["Then", afterWords(read.after[1])], train.leaveBy !== null ? ["Leave by", train.leaveBy] : read.walk === null || read.walk <= 0 ? null : ["Walk", `${read.walk} minute${read.walk === 1 ? "" : "s"}`]],
     tone,
     draw: { thing: "train", label: bus ? `${train.leaves} bus` : train.leaves, tone },
   }), office && due >= 0 ? due : never);

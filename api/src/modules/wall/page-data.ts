@@ -91,7 +91,7 @@ function departureRow(value: unknown): TrainRow | null {
   const leaves = clock(departure?.due);
   if (departure === null || leaves === null) return null;
   const expected = expectedOf(departure.expected);
-  return { leaves, expected, late: isLate(leaves, expected), cancelled: departure.cancelled === true || expected === "Cancelled", bus: false, platform: platformOf(departure.platform), destination: name(departure.destination), arrives: null, arrivesExpected: null, change: null, tight: false };
+  return { leaves, expected, late: isLate(leaves, expected), cancelled: departure.cancelled === true || expected === "Cancelled", bus: departure.bus === true, platform: departure.bus === true ? null : platformOf(departure.platform), destination: name(departure.destination), arrives: null, arrivesExpected: null, change: null, tight: false };
 }
 
 export function createTrainSeen(): TrainSeen {
@@ -174,7 +174,9 @@ export function trainPage(reply: unknown): TrainPage {
     return { kind: "trains", from: name(fields.from) ?? "Your station", via: name(fields.via), to: name(fields.to) ?? "where you're going", rows, updates: messages };
   }
   if (Array.isArray(fields.departures)) {
-    const rows = fields.departures.map(departureRow).filter((row) => row !== null).slice(0, mostTrainRows);
+    const buses = Array.isArray(fields.busDepartures) ? fields.busDepartures : [];
+    const read = [...fields.departures, ...buses].map(departureRow).filter((row) => row !== null);
+    const rows = (buses.length === 0 ? read : read.sort((a, b) => (a.leaves === b.leaves ? 0 : later(a.leaves, b.leaves) ? 1 : -1))).slice(0, mostTrainRows);
     return { kind: "trains", from: name(fields.from) ?? "Your station", via: null, to: name(fields.to) ?? "where you're going", rows, updates: messages };
   }
   throw new Error("the train times weren't a board");

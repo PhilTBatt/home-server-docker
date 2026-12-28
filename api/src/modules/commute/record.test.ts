@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readBoard } from "../trains/board.js";
 import { monthLines, monthsBefore, monthStats, reliableLeastDays, reliableOf, worstOf } from "./month.js";
 import { after, caughtLink, freshSeen, isLate, journeyOf, lateFrom, lateOf, noteSighting, pickTaken, sightingOfBoard, sightingOfJourneys, timetabledLink, type CommuteJourney, type SeenConnection, type SeenTrain, type Sighting, type WaySettings } from "./record.js";
 
@@ -36,6 +37,11 @@ test("a board's departures and a journey's two boards become one shape, with the
   assert.deepEqual(sightingOfBoard({ from: "A", to: "B", departures: [{ due: "07:14", expected: "07:20", platform: "2", cancelled: false, reason: null, destination: "Example Town" }], buses: 0, messages: [] }), { trains: [train("07:14", "07:20", { platform: "2" })], connections: null });
   const boards = { arrivals: { from: "A", via: "C", legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: false, reason: null, arrives: "07:40", arrivesExpected: "07:42", platform: "5" }], messages: [] }, departures: { to: "B", legs: [{ leaves: "07:46", expected: "On time", platform: "1", destination: null, arrives: "08:10", arrivesExpected: "On time", cancelled: false, bus: false, reason: null }], messages: [] } };
   assert.deepEqual(sightingOfJourneys(boards), { trains: [train("07:14", "On time", { arrives: "07:40", arrivesExpected: "07:42" })], connections: [leg("07:46", "08:10")] }, "5 is where it comes in at the change, not where he got on");
+});
+
+test("a bus listed with the trains is still on the board the log reads, so it isn't missed for the train after it", () => {
+  const read = readBoard({ crs: "AAA", trainServices: [{ std: "07:14", etd: "On time", platform: "BUS" }, { std: "07:44", etd: "On time", platform: "2" }] }, { from: "AAA", to: "BBB" });
+  assert.deepEqual(sightingOfBoard(read), { trains: [train("07:14", "On time"), train("07:44", "On time", { platform: "2" })], connections: null });
 });
 
 test("with no tap, the train taken is the usual one, its lateness the last time the board gave before it left, and only trains in the window are kept", () => {

@@ -3,8 +3,8 @@ import { ease, lookTheme } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {{ name: string, time: string | null, gone: boolean, off: boolean, me: "on" | "off" | null, you: boolean }} Stop */
-/** @typedef {{ stops: Stop[], at: number | null, mark: { head: string, under: string } | null }} Line */
-/** @typedef {{ time: string, word: string, tone: string, cancelled: boolean, under: string | null }} Waiting */
+/** @typedef {{ stops: Stop[], at: number | null, mark: { head: string, under: string } | null, bus?: boolean }} Line */
+/** @typedef {{ time: string, word: string, tone: string, cancelled: boolean, under: string | null, bus?: boolean }} Waiting */
 /** @typedef {{ words: string, size: number, y: number, tone: "name" | "time" | "you" | "off" | "soft", weight: number, body: boolean }} Written */
 /** @typedef {{ line: number, stop: number, x: number, wide: number, dx: number, rows: Written[], strong: boolean }} Label */
 /** @typedef {{ x0: number, x1: number, y: number, left: number, right: number, back: number, front: number, L: number }} Track */
@@ -50,6 +50,11 @@ function train(pen, x, y, s, c, L, a = 1) {
   pen.box(x, y - 0.62, 0.22, long, 1.24, tall, c, { win: 6, a, L });
 }
 
+/** @param {Pen} pen @param {number} x @param {number} y @param {number} s @param {string} c @param {number} L @param {number} [a] */
+function bus(pen, x, y, s, c, L, a = 1) {
+  pen.box(x - 1.6 * s, y - 0.62, 0.22, 3.2 * s, 1.24, 1.5 * Math.max(0.72, s), c, { win: 5, a, L });
+}
+
 /** @param {Track} track @param {number} count */
 const trainSize = (track, count) => Math.max(0.5, Math.min(1, (track.x1 - track.x0) / Math.max(1, count - 1) / 4.5));
 
@@ -64,9 +69,10 @@ function rowsFor(pen, lines, line, index, most, rowsMost) {
   const size = strong ? 38 : 34;
   const weight = strong ? 700 : 500;
   const names = pen.wrap(stop.name, most, size, rowsMost, weight, true);
+  const step = line > 0 && index === lines[line].stops.length - 1 ? 34 : 38;
   /** @type {Written[]} */
-  const rows = names.map((words, i) => ({ words, size, y: 74 + i * 38, tone: strong ? "name" : "soft", weight, body: true }));
-  let y = 74 + (names.length - 1) * 38;
+  const rows = names.map((words, i) => ({ words, size, y: 74 + i * step, tone: strong ? "name" : "soft", weight, body: true }));
+  let y = 74 + (names.length - 1) * step;
   /** @param {string} words @param {number} tall @param {Written["tone"]} tone @param {number} down */
   const add = (words, tall, tone, down) => {
     y += down;
@@ -76,9 +82,9 @@ function rowsFor(pen, lines, line, index, most, rowsMost) {
   else if (join) {
     const next = lines[1].stops[0];
     if (stop.time !== null) add(`in ${stop.time}`, 36, "soft", 44);
-    if (next.time !== null) add(`out ${next.time}`, 40, "time", stop.time === null ? 46 : 42);
-  } else if (stop.time !== null) add(stop.gone ? `left ${stop.time}` : stop.time, strong ? 48 : stop.gone ? 34 : 42, stop.gone ? "soft" : strong ? "you" : "time", stop.gone ? 44 : 48);
-  if (stop.you) add("you", 34, "you", stop.time === null ? 42 : 46);
+    if (next.time !== null) add(`${lines[1].bus === true ? "bus" : "out"} ${next.time}`, 40, "time", stop.time === null ? 46 : 42);
+  } else if (stop.time !== null) add(stop.gone ? `left ${stop.time}` : stop.time, strong ? 48 : stop.gone ? 34 : 42, stop.gone ? "soft" : strong ? "you" : "time", stop.gone || step < 38 ? 44 : 48);
+  if (stop.you) add(lines[line].bus === true ? "you, by bus" : "you", 34, "you", stop.time === null ? 42 : 46);
   return rows;
 }
 
@@ -170,7 +176,8 @@ function paintLines(pen, lines, t, tone, a, spin, bare) {
     if (line.at === null || line.mark === null) return;
     const x = placeOf(track, count, line.at);
     if (line.at > 0) pen.wire([[track.x0, track.y, 0.1], [x, track.y, 0.1]], tone, 9, { L: track.L - 0.5 });
-    train(pen, x + 0.05 * Math.sin(t), track.y, trainSize(track, count), tone, track.L);
+    if (line.bus === true) bus(pen, x, track.y, trainSize(track, count), tone, track.L);
+    else train(pen, x + 0.05 * Math.sin(t), track.y, trainSize(track, count), tone, track.L);
   });
   pen.end(a);
   for (const label of labels) {
@@ -180,7 +187,7 @@ function paintLines(pen, lines, t, tone, a, spin, bare) {
     const x = Math.max(leftEdge - 2 + label.wide / 2, Math.min(rightEdge + 2 - label.wide / 2, X + label.dx));
     if (Math.abs(label.dx) > 70 && x > leftEdge + label.wide / 2) pen.line([[X, Y + 26], [x, Y + label.rows[0].y - 24]], lookTheme.soft, 2, a * 0.5, { flat: 1 });
     for (const row of label.rows) {
-      const c = row.tone === "name" || row.tone === "time" ? lookTheme.ink : row.tone === "off" ? "bad" : row.tone === "you" ? (row.words === "you" ? "next" : tone) : lookTheme.soft;
+      const c = row.tone === "name" || row.tone === "time" ? lookTheme.ink : row.tone === "off" ? "bad" : row.tone === "you" ? (row.words.startsWith("you") ? "next" : tone) : lookTheme.soft;
       pen.text(row.words, x, Y + row.y, row.size, c, a * (stop.gone ? 0.62 : 1), "center", row.weight, row.body);
     }
   }
@@ -211,7 +218,11 @@ function paintQueue(pen, draw, t, tone, a, spin) {
     pen.wire([[x, 1.6, 0.4], [x, 1.6, 2.6]], "post", 3, { L: 2 });
     pen.ball([x, 1.6, 2.6], 0.13, "next", { glow: 7, L: 2 });
   }
-  draw.trains.forEach((one, i) => train(pen, places[i], 0, 0.94, one.cancelled ? "bad" : one.tone === "soft" ? "slab" : one.tone, 0, one.cancelled ? 0.55 : 1));
+  draw.trains.forEach((one, i) => {
+    const c = one.cancelled ? "bad" : one.tone === "soft" ? "slab" : one.tone;
+    if (one.bus === true) bus(pen, places[i], 0, 0.94, c, 0, one.cancelled ? 0.55 : 1);
+    else train(pen, places[i], 0, 0.94, c, 0, one.cancelled ? 0.55 : 1);
+  });
   pen.end(a);
   draw.trains.forEach((one, i) => {
     const [X, Y] = pen.project([places[i], 0, 2]);

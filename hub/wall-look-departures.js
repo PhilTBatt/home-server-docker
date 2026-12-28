@@ -2,7 +2,7 @@
 import { ease, lookTheme } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
-/** @typedef {{ time: string, to: string, plat: string | null, state: string, tone: string }} BoardLine */
+/** @typedef {{ time: string, to: string, plat: string | null, state: string, tone: string, bus?: boolean }} BoardLine */
 /** @typedef {{ name: string, said: string, next: string | null }} Asked */
 
 const left = 700;
@@ -24,7 +24,7 @@ export function board(pen, lines, lit, a) {
     pen.card(left, y, wide, 86, g, { on: mine, c: mine ? "next" : one.tone === "bad" ? "bad" : "#C9D3E6", r: 14 });
     dust(pen, left, y, wide, 86, one.tone, j, g);
     const right = pen.wide(one.state, 36, 700);
-    const plat = one.plat === null ? null : `Plat ${one.plat}`;
+    const plat = one.bus === true ? "Bus" : one.plat === null ? null : `Plat ${one.plat}`;
     const end = plat === null ? left + wide - 64 - right : Math.min(platformAt, left + wide - 96 - right - pen.wide(plat, 34, 500, true) / 2);
     const most = (plat === null ? end : end - pen.wide(plat, 34, 500, true) / 2 - 24) - (left + 200);
     pen.text(one.time, left + 32, middle, 46, lookTheme.ink, g, "left", 700);

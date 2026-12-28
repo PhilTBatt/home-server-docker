@@ -1,4 +1,5 @@
 import { sinceWords } from "../../forecast/ahead.js";
+import { minutesUntil } from "../../rtt/clock.js";
 import type { StationBoard, StationBoards, StationDeparture } from "../../stations/board.js";
 import type { OwnStations, StationFavourite, StationFavouritesView } from "../../stations/favourites.js";
 import { clockMinutes, clockText, londonNow } from "../../trains/alerts.js";
@@ -16,8 +17,8 @@ export type DeparturesParts = {
   search?: LastSearch;
   asks?: (at: Date) => boolean | null;
 };
-export type BoardLine = { time: string; to: string; plat: string | null; state: string; tone: LookTone };
-export type HomeTrains = { to: string; trains: StationDeparture[]; last: string | null };
+export type BoardLine = { time: string; to: string; plat: string | null; state: string; tone: LookTone; bus?: true };
+export type HomeTrains = { to: string; trains: StationDeparture[] | null; last: string | null };
 
 export const favouriteTabs = stationTabs;
 export const anyTab = anyStationTab;
@@ -41,10 +42,12 @@ export function lateMinutes(one: Pick<StationDeparture, "due" | "expected" | "ca
   return /^\d{2}:\d{2}$/.test(one.expected) ? Math.max(0, minutesAhead(one.expected, clockMinutes(one.due) ?? 0)) : null;
 }
 
+const delayed = (one: Pick<StationDeparture, "expected">) => /^delayed$/i.test(one.expected);
+
 export function stateOf(one: StationDeparture): { words: string; tone: LookTone } {
   if (one.cancelled) return { words: "Cancelled", tone: "bad" };
   const late = lateMinutes(one);
-  if (late === null) return { words: "Delayed", tone: "next" };
+  if (late === null) return delayed(one) ? { words: "Delayed", tone: "next" } : { words: "No live time", tone: "soft" };
   return late === 0 ? { words: "On time", tone: "watch" } : { words: `${late} min late`, tone: "next" };
 }
 
@@ -56,11 +59,22 @@ function capital(words: string): string {
 
 export function lineOf(one: StationDeparture): BoardLine {
   const state = stateOf(one);
-  return { time: one.due, to: cut(one.destination ?? "See the station’s board", drawnNameMost), plat: one.platform, state: state.words, tone: state.tone };
+  return { time: one.due, to: cut(one.destination ?? "See the station’s board", drawnNameMost), plat: one.platform, state: state.words, tone: state.tone, ...(one.bus === true ? { bus: true as const } : {}) };
 }
 
-export function hourWords(departures: readonly StationDeparture[], now: number): string {
-  const ahead = departures.map((one) => minutesAhead(one.due, now));
+export function everyDeparture(board: Pick<StationBoard, "departures" | "busDepartures">): StationDeparture[] {
+  if (board.busDepartures === undefined) return board.departures;
+  const gap = (a: StationDeparture, b: StationDeparture) => ((clockMinutes(a.due) ?? 0) - (clockMinutes(b.due) ?? 0) + 2160) % 1440 - 720;
+  return [...board.departures, ...board.busDepartures].sort(gap);
+}
+
+export function stillToGo(one: StationDeparture, until: (clock: string) => number | null): boolean {
+  const left = until(/^\d{2}:\d{2}$/.test(one.expected) ? one.expected : one.due) ?? -1;
+  return left >= 0 || (delayed(one) && !one.cancelled && left >= -farBehind);
+}
+
+export function hourWords(departures: readonly StationDeparture[], now: number, until: (clock: string) => number = (clock) => minutesAhead(clock, now)): string {
+  const ahead = departures.map((one) => until(one.due));
   const soon = departures.filter((one, i) => !one.cancelled && ahead[i] <= soonMinutes).length;
   const most = Math.max(...ahead);
   return most < soonMinutes ? `at least ${soon}` : String(soon);
@@ -68,45 +82,56 @@ export function hourWords(departures: readonly StationDeparture[], now: number):
 
 export function howItRuns(shown: readonly StationDeparture[]): { big: string; sub: string; tone: LookTone } {
   const cancelled = shown.filter((one) => one.cancelled).length;
-  const late = shown.filter((one) => !one.cancelled && lateMinutes(one) !== 0).length;
+  const unknown = shown.filter((one) => !one.cancelled && lateMinutes(one) === null && !delayed(one)).length;
+  const late = shown.filter((one) => !one.cancelled && lateMinutes(one) !== 0).length - unknown;
   const lateWords = late === 0 ? "none" : late === 1 ? "one" : (smallNumbers[late] ?? String(late));
   const all = shown.length - cancelled;
   if (all === 0) return { big: cancelled === 1 ? "It’s cancelled" : "All cancelled", sub: cancelled === 1 ? "It’s the only one on the board." : `None of the next ${smallNumbers[cancelled] ?? cancelled} are running.`, tone: "bad" };
-  if (cancelled > 0) return { big: `${cancelled} cancelled`, sub: late === 0 ? "The rest are on time." : `${capital(lateWords)} more ${late === 1 ? "is" : "are"} late.`, tone: "bad" };
+  if (cancelled > 0) return { big: `${cancelled} cancelled`, sub: late === 0 ? (unknown > 0 ? "None of the rest are late yet." : "The rest are on time.") : `${capital(lateWords)} more ${late === 1 ? "is" : "are"} late.`, tone: "bad" };
   if (all === 1 && late === 1) return { big: "Running late", sub: "The next one’s late.", tone: "next" };
   if (late * 2 > all) return { big: "Running late", sub: `${late === all && all > 1 ? "All" : capital(lateWords)} of the next ${smallNumbers[all] ?? all} ${late === 1 ? "is" : "are"} late.`, tone: "next" };
   if (late > 0) return { big: "Running well", sub: `${late === 1 ? "One’s" : `${capital(lateWords)} are`} late, nothing’s cancelled.`, tone: "civic" };
+  if (unknown > 0) return unknown === all ? { big: "No live times", sub: "National Rail hasn’t said how they’re running yet.", tone: "soft" } : { big: "Running well", sub: `${unknown === 1 ? "One has" : `${capital(smallNumbers[unknown] ?? String(unknown))} have`} no live time yet, the rest are on time.`, tone: "civic" };
   return { big: "Running well", sub: all === 1 ? "The next one’s on time." : `The next ${smallNumbers[all] ?? all} are all on time.`, tone: "civic" };
 }
 
 export function platformWords(one: StationDeparture): string {
   const state = stateOf(one);
-  return `${one.platform === null ? "No platform yet" : `Platform ${one.platform}`}, ${state.words.toLowerCase()}`;
+  return `${one.bus === true ? "Replacement bus" : one.platform === null ? "No platform yet" : `Platform ${one.platform}`}, ${state.words.toLowerCase()}`;
+}
+
+export function busesToo(running: ReturnType<typeof howItRuns>, shown: readonly StationDeparture[]): ReturnType<typeof howItRuns> {
+  const buses = shown.filter((one) => one.bus === true).length;
+  if (buses === 0) return running;
+  if (buses === shown.length) return { ...running, big: "Buses, no trains", sub: `${buses === 1 ? "It’s a replacement bus." : "They’re replacement buses."} ${running.sub}` };
+  return { ...running, sub: `${running.sub} ${buses === 1 ? "One’s a replacement bus." : `${capital(smallNumbers[buses] ?? String(buses))} are replacement buses.`}` };
 }
 
 export function boardBody(kick: string, board: StationBoard, now: Date, home: HomeTrains | null): LookBody {
   const minutes = londonNow(now).minutes;
-  const coming = board.departures.filter((one) => minutesAhead(/^\d{2}:\d{2}$/.test(one.expected) ? one.expected : one.due, minutes) >= 0);
+  const until = (clock: string) => minutesUntil(now, clock) ?? -1;
+  const coming = everyDeparture(board).filter((one) => stillToGo(one, until));
   const shown = coming.slice(0, linesShown);
   const buses = board.buses === 0 ? null : `${board.buses} replacement ${board.buses === 1 ? "bus" : "buses"}`;
   if (shown.length === 0) return emptyBody({ kick, big: "No trains", sub: `None in the next two hours.${buses === null ? "" : ` There ${board.buses === 1 ? "is" : "are"} ${buses}, though.`}`, rows: [["Last one home", home?.last]], draw: { kind: "board", lines: [], lit: -1 } });
-  const running = howItRuns(shown);
-  const mine = (home?.trains ?? []).filter((one) => !one.cancelled && minutesAhead(/^\d{2}:\d{2}$/.test(one.expected) ? one.expected : one.due, minutes) >= 0);
+  const running = busesToo(howItRuns(shown), shown);
+  const theirs = (home?.trains ?? []).filter((one) => stillToGo(one, until));
+  const mine = theirs.filter((one) => !one.cancelled);
   const [first, second] = mine;
-  const lit = first === undefined ? -1 : shown.findIndex((one) => one.due === first.due && (one.destination === first.destination || first.destination === null) && !one.cancelled);
+  const lit = first === undefined ? -1 : shown.findIndex((one) => one.due === first.due && one.bus === first.bus && (one.destination === first.destination || first.destination === null) && !one.cancelled);
   const cancelled = shown.filter((one) => one.cancelled).length;
   const draw = { kind: "board", lines: shown.map(lineOf), lit };
   const rows: [string, string | null | undefined][] = [
     ["On time now", `${shown.filter((one) => lateMinutes(one) === 0).length} of ${shown.length}`],
     ["Cancelled", cancelled === 0 ? "none" : String(cancelled)],
-    home?.last ? ["Last one home", home.last] : ["In the next hour", hourWords(coming, minutes)],
+    home?.last ? ["Last one home", home.last] : ["In the next hour", hourWords(coming, minutes, until)],
   ];
   if (home === null || first === undefined) {
-    const none = home !== null && home.to === "home" ? " No train home on the board." : "";
+    const none = home === null || home.to !== "home" || home.trains === null ? "" : theirs.length === 0 ? " No train home on the board." : theirs.length === 1 ? ` The ${theirs[0].due} home’s cancelled.` : " Every train home’s cancelled.";
     return bodyOf({ kick, big: running.big, sub: `${running.sub}${none}`, tone: running.tone, rows, draw });
   }
   const tone = stateOf(first).tone;
-  return bodyOf({ kick, big: home.to === "home" ? `${first.due} home` : `${first.due} to ${home.to}`, sub: `${platformWords(first)}.${second === undefined ? "" : ` Then the ${second.due}.`}`, tone, rows, draw });
+  return bodyOf({ kick, big: home.to === "home" ? `${first.due} home` : `${first.due} to ${home.to}`, sub: `${platformWords(first)}.${second === undefined ? "" : ` Then the ${second.due}${second.bus === true ? ", a bus" : ""}.`}`, tone, rows, draw });
 }
 
 export function unreadBody(kick: string, why: "busy" | "failed", worked: number | null, back: number | null, now: Date): LookBody {
@@ -182,8 +207,8 @@ export function departuresLook(parts: DeparturesParts): LookReader | undefined {
     const to = out ? (own.change ?? own.to) : home;
     if (to === "" || to === crs) return null;
     const [read, last] = await Promise.all([boards.towards(crs, to), out || (crs !== own.to && crs !== own.change) ? null : within(lastTrain?.(crs, home, now), lastWaitMs)]);
-    if (!("board" in read)) return last === null ? null : { to: out ? "" : "home", trains: [], last };
-    return { to: out ? (boards.nameOf(to) ?? "work") : "home", trains: read.board.departures, last };
+    if (!("board" in read)) return last === null ? null : { to: out ? "" : "home", trains: null, last };
+    return { to: out ? (boards.nameOf(to) ?? "work") : "home", trains: everyDeparture(read.board), last };
   };
 
   const stationBody = async (kick: string, crs: string, now: Date, guest: boolean): Promise<LookBody> => {

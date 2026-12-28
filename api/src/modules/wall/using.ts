@@ -202,8 +202,8 @@ export function nextEventRow(event: { title: string; clock: string } | null): Ro
   return [["Next", `${event.clock} ${cut(event.title, room)}`]];
 }
 
-export function nextTrainRow(train: { leaves: string; expected?: string | null; delayed?: boolean; platform: string | null; cancelled: boolean } | null): Row[] {
+export function nextTrainRow(train: { leaves: string; expected?: string | null; delayed?: boolean; bus?: boolean; platform: string | null; cancelled: boolean } | null): Row[] {
   if (train === null) return [];
-  const now = train.cancelled ? "cancelled" : train.delayed === true ? "delayed" : train.expected != null && train.expected !== train.leaves ? `now ${train.expected}` : train.platform === null ? null : `platform ${train.platform}`;
-  return [["Your train", now === null ? train.leaves : cut(`${train.leaves}, ${now}`, mostRowValue)]];
+  const now = train.cancelled ? "cancelled" : train.delayed === true ? "delayed" : train.expected != null && train.expected !== train.leaves ? `now ${train.expected}` : train.platform === null || train.bus === true ? null : `platform ${train.platform}`;
+  return [["Your train", cut([train.leaves, train.bus === true ? "a bus" : null, now].filter((part) => part !== null).join(", "), mostRowValue)]];
 }

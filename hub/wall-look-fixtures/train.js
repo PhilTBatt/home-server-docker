@@ -7,10 +7,12 @@ const on = { me: "on", you: true };
 const off = { me: "off" };
 /** @param {any[]} stops @param {number | null} [at] @param {[string, string] | null} [mark] */
 const line = (stops, at = null, mark = null) => ({ stops, at, mark: mark === null ? null : { head: mark[0], under: mark[1] } });
+/** @param {any} given */
+const byBus = (given) => ({ ...given, bus: true });
 /** @param {any[]} lines */
 const lines = (...lines) => ({ kind: "line", lines });
 /** @param {string | null} station @param {[string, string, string, string | null][]} trains */
-const queue = (station, trains) => ({ kind: "queue", station, trains: trains.map(([time, word, tone, under]) => ({ time, word, tone, cancelled: word === "cancelled", under })) });
+const queue = (station, trains) => ({ kind: "queue", station, trains: trains.map(([time, word, tone, under]) => ({ time, word, tone, cancelled: word === "cancelled", under, ...(under !== null && /\bbus\b/.test(under) ? { bus: true } : {}) })) });
 
 /** @param {any} yours @param {any} after @param {any} [more] */
 const page = (yours, after, more = {}) => ({ kind: "look", id: "train", title: "Your trains", under: "Elmfield to City station", bar: "tabs", at: "2026-05-12T17:24:00.000Z", opens: "train", guest: false, tabs: [{ id: "train", name: "Your train", body: { state: "ok", tone: "watch", ...yours } }, { id: "nexttrains", name: "After that", body: { state: "ok", tone: "media", ...after } }], ...more });
@@ -33,7 +35,7 @@ const long = "Stonebridge Victoria and Exch…";
 export const longnames = page({ ...yours, kick: "Your way home", sub: "On time, no platform yet. By the timetable it’s at Upper Lakeside International now, one stop away.", draw: lines(line([stop("Great Stonebridge Junction", "18:05", gone), stop(long, "18:14", gone), stop("Upper Lakeside International", "18:25"), stop("Elmfield Parkway and Airport", "18:51", on), stop("City Stonebridge Low Level", "19:23", off)], 2, ["About here by now", "One stop away"])) }, { ...after, draw: queue("Elmfield Parkway and Airport", [["19:06", "118 min late", "next", "gets in 21:38"], ["19:21", "no live time", "soft", "platform 13B"], ["19:36", "delayed", "next", "gets in 20:08"]]) }, { under: "The way home, City Stonebridge Low Level to Elmfield Parkway and Airport" });
 export const cantsee = page({ ...yours, sub: "On time, platform 2. Can’t see where it is just now.", rows: [["Leave by", "18:39"], ["Gets in", "19:23"], ["Takes", "32 min"]], credit: undefined, draw: lines(line([stop("Elmfield", "18:51", on), stop("Riverside", null, { off: true }), stop("City", "19:23", off)])) }, after);
 export const ends = page({ ...yours, sub: "On time, platform 2. Can’t see where it is just now.", rows: [["Leave by", "18:39"]], credit: undefined, draw: lines(line([stop("Elmfield", "18:51", on), stop("City", null, off)])) }, after);
-export const leaving = page({ ...yours, sub: "On time, platform 2. It hasn’t left Elmfield yet.", draw: lines(line([stop("Elmfield", "18:51", on), stop("Riverside", "19:05"), stop("City", "19:23", off)], 0, ["Not left yet", "Still at Elmfield"])) }, after);
+export const leaving = page({ ...yours, sub: "On time, platform 2. It hasn’t left Elmfield yet.", draw: lines(line([stop("Elmfield", "18:51", on), stop("Riverside", "19:05"), stop("City", "19:23", off)], 0, ["Not left yet", "Starts at Elmfield"])) }, after);
 export const asked = page(full.tabs[0].body, after);
 asked.tabs = full.tabs.map((tab) => (tab.id === "train" ? { ...tab, name: "That train", body: { ...tab.body, kick: "Millbank to City", big: "18:14", sub: "On time, platform 1. It’s at Lakeside now. This is a made-up train.", rows: [["Gets in", "19:23"], ["Coaches", "4"]], credit: "Made-up trains", draw: lines(line([stop("Millbank", "18:14", { me: "on", gone: true }), stop("Lakeside", "18:25"), stop("Elmfield", "18:51"), stop("City", "19:23", off)], 1, ["It’s here now", "Two stops to go"])) } } : tab));
 const nothing = lines(line([stop("Elmfield", null, on), stop("City", null, off)]));
@@ -41,3 +43,7 @@ export const empty = page({ kick: "Your train", big: "Nothing yet", sub: "No tra
 export const cancelled = page({ kick: "Your train", big: "All cancelled", sub: "The 18:51, 19:06 and 19:21 are cancelled, and there’s nothing after on the board yet.", tone: "bad", state: "empty", rows: [["Last train", "23:14"]], draw: nothing }, { ...after, big: "Nothing yet", sub: "The 19:06, 19:21 and 19:36 are cancelled.", state: "empty", draw: queue("Elmfield", [["19:06", "cancelled", "bad", null], ["19:21", "cancelled", "bad", null], ["19:36", "cancelled", "bad", null]]) });
 const failing = { kick: "No answer", big: "From the trains", sub: "It last worked at 18:05. I’ll keep trying.", tone: "stone", state: "failed", rows: [], draw: null };
 export const failed = page(failing, failing, { under: "" });
+
+export const bus = page({ kick: "Replacement bus", big: "18:51", sub: "It’s a replacement bus. On time.", rows: [["Leave by", "18:39"], ["Gets in", "19:50"]], draw: lines(byBus(line([stop("Elmfield", "18:51", on), stop("Riverside", "19:20"), stop("City", "19:50", off)]))) }, { ...after, sub: "It’s a replacement bus. The 19:21’s cancelled, so then it’s 19:36.", draw: queue("Elmfield", [["19:06", "118 min late", "next", "bus, in 21:58"], ["19:21", "cancelled", "bad", "a bus"], ["19:36", "on time", "watch", "bus, in 20:38"]]) });
+export const buschange = page({ ...yours, sub: "On time. It’s at Lakeside now, one stop away. Change at Millbank for the 19:12, a replacement bus.", draw: lines(line([stop("Lakeside", "18:40"), stop("Elmfield", "18:51", on), stop("Millbank", "19:05", off)], 0, ["It’s here now", "One stop away"]), byBus(line([stop("Millbank", "19:12", { me: "on" }), stop("City", "19:50", off)]))) }, after);
+export const askedbus = page({ kick: "Millbank to City", big: "18:14", sub: "It’s a replacement bus. On time. It’s between Millbank and Lakeside.", rows: [], draw: lines(byBus(line([stop("Millbank", "18:14", { me: "on", gone: true }), stop("Lakeside", "18:25"), stop("City", "19:23", off)], 0.4, ["It’s here now", "Two stops to go"]))) }, after);

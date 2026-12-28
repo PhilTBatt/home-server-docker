@@ -281,6 +281,14 @@ test("the request log never holds the station asked for, since it's in the addre
   assert.match(logged, /"by":"jarvis","opened":"opened"/);
 });
 
+test("a replacement bus says it is one, with no platform, whether it's listed with the trains or beside them", () => {
+  const read = readStationBoard({ ...sample, trainServices: [{ std: "08:14", etd: "On time", platform: "BUS", destination: [{ locationName: "Delta" }] }, { std: "08:20", etd: "On time", platform: "2" }], busServices: [{ std: "08:30", etd: "08:35", platform: "1", serviceType: "bus", destination: [{ locationName: "Zeta" }] }] }, "GGG", new Date());
+  assert.deepEqual(read.departures.map((one) => [one.due, one.platform, one.bus]), [["08:14", null, true], ["08:20", "2", undefined]]);
+  assert.deepEqual(read.busDepartures?.map((one) => [one.due, one.expected, one.platform, one.destination, one.bus]), [["08:30", "08:35", null, "Zeta", true]]);
+  assert.equal(read.buses, 1);
+  assert.equal(readStationBoard(sample, "GGG", new Date()).busDepartures, undefined);
+});
+
 test("a station asked for opens on its own tab when it's one of his, and on Another station when it isn't", async () => {
   const tabs: string[] = [];
   const boards = createStationBoards(settings, { fetcher: (async (url: string) => new Response(JSON.stringify({ ...sample, crs: /\/([A-Z]{3})\?/.exec(url)?.[1] }))) as typeof fetch });

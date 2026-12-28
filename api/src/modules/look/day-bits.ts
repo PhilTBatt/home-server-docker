@@ -100,8 +100,10 @@ function trainBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayBit |
   const ride = rideAround(legs, at);
   if (journey === null && ride === null && from.minute < at) {
     const expected = nudge?.expected ?? null;
-    const late = expected === null ? null : expected === "On time" ? 0 : clockMinutes(expected) === null ? null : (clockMinutes(expected) as number) - at;
-    return { ...base, to: null, words: { kick: "Your train in", big: train, sub: [between === null ? null : `${between}${late === null ? "" : `, ${runningLate(late)}`}.`, cancelled].filter(Boolean).join(" "), rows: rowsOf([leftAt === null ? ["Leave by", nudge?.leaveAt ?? null] : ["Left home", clockAt(from, leftAt)], ["Platform", nudge?.platform ?? null]]) } };
+    const bus = nudge?.bus === true;
+    const late = expected === null || nudge?.board === "timetable" || nudge?.notListed === true ? null : expected === "On time" ? 0 : clockMinutes(expected) === null ? null : (clockMinutes(expected) as number) - at;
+    const running = nudge?.delayed === true ? "delayed" : runningLate(late);
+    return { ...base, ...(bus ? { name: "Bus in" } : {}), to: null, words: { kick: bus ? "Your bus in" : "Your train in", big: train, sub: [bus ? "It’s a replacement bus." : null, between === null ? null : `${between}${running === null ? "" : `, ${running}`}.`, cancelled].filter(Boolean).join(" "), rows: rowsOf([leftAt === null ? ["Leave by", nudge?.leaveAt ?? null] : ["Left home", clockAt(from, leftAt)], ["Platform", nudge?.platform ?? null]]) } };
   }
   const minutes = journey?.ride ?? (ride === null ? null : Math.round(ride.to - ride.from));
   const late = journey === null ? null : journey.late;

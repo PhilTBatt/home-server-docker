@@ -1,13 +1,13 @@
 import { capital, numberWords } from "../../forecast/words.js";
 import type { AskedTrain, MyLeg, MyRow, MyStop, MyTrain, MyTrainAsk } from "../../trains/my-train.js";
-import { afterThatWords, askedWords, awayWords, yourTrainWords, type TrainWords } from "../../trains/my-train-words.js";
+import { afterThatWords, askedWords, awayWords, legNow, yourTrainWords, type TrainWords } from "../../trains/my-train-words.js";
 import { bodyOf, cut, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookReader, LookTone } from "../types.js";
 
 export type TrainParts = { read?: (now: Date, ask: MyTrainAsk) => Promise<MyTrain>; asked?: (now: Date) => Promise<AskedTrain>; wanted?: (ask: LookAsk) => boolean; journeys?: () => boolean };
 export type StopDraw = { name: string; time: string | null; gone: boolean; off: boolean; me: "on" | "off" | null; you: boolean };
-export type LineDraw = { stops: StopDraw[]; at: number | null; mark: { head: string; under: string } | null };
-export type QueueDraw = { kind: "queue"; station: string | null; trains: { time: string; word: string; tone: LookTone; cancelled: boolean; under: string | null }[] };
+export type LineDraw = { stops: StopDraw[]; at: number | null; mark: { head: string; under: string } | null; bus?: true };
+export type QueueDraw = { kind: "queue"; station: string | null; trains: { time: string; word: string; tone: LookTone; cancelled: boolean; under: string | null; bus?: true }[] };
 
 export const stopNameMost = 28;
 export const trainMs = 7_000;
@@ -28,7 +28,7 @@ export function trainAt(leg: MyLeg): number | null {
 function markOf(leg: MyLeg, onIt: boolean, mine: boolean): LineDraw["mark"] {
   const where = leg.where;
   if (trainAt(leg) === null || where === null) return null;
-  if (where.kind === "waiting") return { head: "Not left yet", under: capital(awayWords(leg.away) ?? (where.name === null ? "" : `Still at ${cut(where.name, stopNameMost)}`)) };
+  if (where.kind === "waiting") return { head: "Not left yet", under: capital(awayWords(leg.away) ?? (where.name === null ? "" : `Starts at ${cut(where.name, stopNameMost)}`)) };
   if (where.kind === "arrived") return { head: where.reported ? "It\u2019s got there" : "Due there by now", under: "" };
   const head = onIt ? "You\u2019re on it" : where.reported ? "It\u2019s here now" : "About here by now";
   if (!onIt && leg.away !== null) return { head, under: leg.away === 0 ? (mine ? "At your station" : "At the station") : capital(awayWords(leg.away) as string) };
@@ -49,12 +49,20 @@ export function lineDraw(leg: MyLeg, how: { onIt: boolean; mine: boolean }): Lin
   return { at, mark: markOf(leg, how.onIt, how.mine), stops: leg.stops.map((stop, index) => stopDraw(stop, index, at, leg.where?.kind === "waiting", how.mine && !how.onIt && stop.me === "on")) };
 }
 
+export function fromChange(line: LineDraw): LineDraw {
+  const on = line.stops.findIndex((stop) => stop.me === "on");
+  if (on <= 0) return line;
+  const at = line.at === null || line.at < on ? null : line.at - on;
+  return { ...line, stops: line.stops.slice(on), at, mark: at === null ? null : line.mark };
+}
+
 export function linesDraw(my: MyTrain): { kind: "line"; lines: LineDraw[] } {
   const onIt = my.train?.onIt === true;
-  const now = Math.max(0, my.legs.findIndex((leg) => leg.where !== null && leg.where.kind !== "arrived"));
+  const now = legNow(my);
+  const buses = [my.train?.bus === true, my.train?.change?.bus === true];
   const lines = my.legs.map((leg, index) => {
-    const line = lineDraw(leg, { onIt: onIt && index === now, mine: index === 0 && !onIt });
-    return index === now || line.mark === null ? line : { ...line, mark: null };
+    const line = index === 0 ? lineDraw(leg, { onIt: onIt && index === now, mine: !onIt }) : fromChange(lineDraw(leg, { onIt: onIt && index === now, mine: false }));
+    return { ...line, ...(index === now ? {} : { mark: null }), ...(buses[index] ? { bus: true as const } : {}) };
   });
   return { kind: "line", lines };
 }
@@ -73,7 +81,7 @@ function rowWord(row: MyRow): { word: string; tone: LookTone } {
 }
 
 export function queueDraw(my: MyTrain): QueueDraw {
-  return { kind: "queue", station: my.from === null ? null : cut(my.from, stopNameMost), trains: my.after.slice(0, queueMost).map((row) => ({ time: row.leaves, ...rowWord(row), cancelled: row.cancelled, under: row.cancelled ? null : row.getsIn !== null ? `gets in ${row.getsIn}` : row.platform === null ? null : `platform ${row.platform}` })) };
+  return { kind: "queue", station: my.from === null ? null : cut(my.from, stopNameMost), trains: my.after.slice(0, queueMost).map((row) => ({ time: row.leaves, ...rowWord(row), cancelled: row.cancelled, under: row.bus ? (row.cancelled || row.getsIn === null ? "a bus" : `bus, in ${row.getsIn}`) : row.cancelled ? null : row.getsIn !== null ? `gets in ${row.getsIn}` : row.platform === null ? null : `platform ${row.platform}`, ...(row.bus ? { bus: true as const } : {}) })) };
 }
 
 function toneOf(row: MyRow | null): LookTone {
@@ -106,7 +114,7 @@ function askedBody(asked: AskedTrain): LookBody | null {
   const words = askedWords(asked);
   if (words === null) return null;
   if (asked.leg === null || asked.row === null) return bodyOf({ ...words, state: "failed", tone: "stone" });
-  return bodyOf({ ...tidy(words), tone: toneOf(asked.row), draw: { kind: "line", lines: [lineDraw(asked.leg, { onIt: false, mine: false })] }, credit: asked.credit });
+  return bodyOf({ ...tidy(words), tone: toneOf(asked.row), draw: { kind: "line", lines: [{ ...lineDraw(asked.leg, { onIt: false, mine: false }), ...(asked.row.bus ? { bus: true as const } : {}) }] }, credit: asked.credit });
 }
 
 export function trainLook(parts: TrainParts): LookReader | undefined {

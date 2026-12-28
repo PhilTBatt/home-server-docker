@@ -9,9 +9,9 @@ export type TrainSettings = { key: string; from: string; to: string; boardUrl: s
 
 export type BoardAsk = { url: string; key: string; name: string; setting: string };
 
-export type Departure = { due: string; expected: string; platform: string | null; cancelled: boolean; reason: string | null; destination: string | null };
+export type Departure = { due: string; expected: string; platform: string | null; cancelled: boolean; reason: string | null; destination: string | null; bus?: true };
 
-export type Board = { from: string; to: string; departures: Departure[]; buses: number; messages: string[] };
+export type Board = { from: string; to: string; departures: Departure[]; busDepartures?: Departure[]; buses: number; messages: string[] };
 
 export const boardRows = 5;
 export const boardMs = 8_000;
@@ -52,7 +52,26 @@ export function placeName(value: unknown): string | null {
   return text(fields.locationName);
 }
 
-function departureOf(value: unknown): Departure | null {
+export function isBus(service: unknown): boolean {
+  if (typeof service !== "object" || service === null) return false;
+  const { serviceType, platform } = service as Record<string, unknown>;
+  return [serviceType, platform].some((one) => typeof one === "string" && /^bus$/i.test(one.trim()));
+}
+
+export function servicesOn(value: unknown): unknown[] | null {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value;
+  const list = typeof value === "object" ? (value as Record<string, unknown>).service : undefined;
+  return Array.isArray(list) ? list : typeof list === "object" && list !== null ? [list] : null;
+}
+
+export function trainsAndBuses(fields: Record<string, unknown>): { trains: unknown[]; buses: unknown[] } | null {
+  const trains = servicesOn(fields.trainServices);
+  if (trains === null) return null;
+  return { trains, buses: servicesOn(fields.busServices) ?? [] };
+}
+
+function departureOf(value: unknown, bus = false): Departure | null {
   if (typeof value !== "object" || value === null) return null;
   const fields = value as Record<string, unknown>;
   const due = text(fields.std, 10);
@@ -60,7 +79,7 @@ function departureOf(value: unknown): Departure | null {
   if (due === null || shown === null) return null;
   const expected = onTime(shown);
   const cancelled = fields.isCancelled === true || fields.filterLocationCancelled === true || expected.toLowerCase() === "cancelled";
-  return { due, expected, platform: text(fields.platform, 10), cancelled, reason: text(cancelled ? fields.cancelReason : (fields.delayReason ?? fields.cancelReason), 200), destination: placeName(fields.destination) };
+  return { due, expected, platform: bus ? null : text(fields.platform, 10), cancelled, reason: text(cancelled ? fields.cancelReason : (fields.delayReason ?? fields.cancelReason), 200), destination: placeName(fields.destination), ...(bus ? { bus: true as const } : {}) };
 }
 
 export function messagesOf(value: unknown): string[] {
@@ -75,17 +94,19 @@ export function readBoard(body: unknown, settings: Pick<TrainSettings, "from" | 
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Error("the reply wasn't a departure board");
   const fields = body as Record<string, unknown>;
   if (fields.crs !== settings.from && typeof fields.generatedAt !== "string") throw new Error("the reply wasn't a departure board");
-  const services = fields.trainServices ?? null;
-  const list = Array.isArray(services) ? services : typeof services === "object" && services !== null && Array.isArray((services as Record<string, unknown>).service) ? ((services as Record<string, unknown>).service as unknown[]) : services === null ? [] : null;
+  const list = trainsAndBuses(fields);
   if (list === null) throw new Error("the reply's trains weren't a list");
+  const departuresOf = (services: unknown[], bus: boolean) => services.flatMap((item) => {
+    const departure = departureOf(item, bus || isBus(item));
+    return departure === null ? [] : [departure];
+  }).slice(0, rows);
+  const busDepartures = departuresOf(list.buses, true);
   return {
     from: text(fields.locationName) ?? settings.from,
     to: text(fields.filterLocationName) ?? settings.to,
-    departures: list.flatMap((item) => {
-      const departure = departureOf(item);
-      return departure === null ? [] : [departure];
-    }).slice(0, rows),
-    buses: Array.isArray(fields.busServices) ? fields.busServices.length : 0,
+    departures: departuresOf(list.trains, false),
+    ...(busDepartures.length === 0 ? {} : { busDepartures }),
+    buses: list.buses.length,
     messages: messagesOf(fields.nrccMessages),
   };
 }

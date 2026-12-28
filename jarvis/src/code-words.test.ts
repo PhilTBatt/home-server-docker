@@ -247,6 +247,7 @@ test("the board is said as the next three trains, each on time, expected later, 
   assert.equal(spokenTrainsMost, 3);
   assert.deepEqual(spokenTrains({ ...board, departures: [{ ...board.departures[3], platform: "3" }], buses: 0, messages: [] }), { say: "Trains from Alpha to Beta: the 09:44 is delayed, with no time yet, platform 3." });
   assert.deepEqual(spokenTrains({ ...board, departures: [{ due: "10:00", expected: "Starts here", platform: null, cancelled: false, reason: null }], buses: 0, messages: [] }), { say: "Trains from Alpha to Beta: the 10:00 shows Starts here." });
+  assert.deepEqual(spokenTrains({ ...board, departures: [{ due: "10:00", expected: "On time", platform: null, cancelled: false, reason: null, bus: true }], buses: 0, messages: [] }), { say: "Trains from Alpha to Beta: the 10:00 is on time, and it's a replacement bus." });
   assert.deepEqual(spokenTrains({ ...board, departures: [], buses: 0, messages: [] }), { say: "There are no trains from Alpha to Beta on the board right now." });
 });
 

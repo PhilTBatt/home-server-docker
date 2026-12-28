@@ -182,3 +182,39 @@ test("with nothing answering, the tabs stay and the one that's up says so; witho
   assert.equal(page.tabs[0].body?.state, "failed");
   assert.equal(departuresLook({}), undefined);
 });
+
+const busTo = (due: string, destination: string, more: Partial<StationDeparture> = {}): StationDeparture => ({ ...train(due, destination, { platform: null, ...more }), bus: true });
+
+test("replacement buses are on the board in the order they leave, called buses, with no platform, and his next one home can be one", () => {
+  const body = boardBody("Stonebridge", board([train("18:27", "Port Example"), train("18:41", "Elmfield")], { busDepartures: [busTo("18:34", "Elmfield")], buses: 1 }), now, { to: "home", trains: [busTo("18:34", "Elmfield"), train("18:41", "Elmfield")], last: null });
+  assert.deepEqual([body.big, body.sub], ["18:34 home", "Replacement bus, on time. Then the 18:41."]);
+  const draw = body.draw as { lines: { time: string; plat: string | null; bus?: true }[]; lit: number };
+  assert.deepEqual([draw.lines.map((one) => [one.time, one.plat, one.bus]), draw.lit], [[["18:27", "3", undefined], ["18:34", null, true], ["18:41", "3", undefined]], 1]);
+  const elsewhere = (departures: StationDeparture[], busDepartures: StationDeparture[]) => boardBody("Lakeside", board(departures, { busDepartures, buses: busDepartures.length }), now, null);
+  assert.equal(elsewhere([train("18:27", "a"), train("18:30", "b")], [busTo("18:34", "c")]).sub, "The next three are all on time. One’s a replacement bus.");
+  const only = elsewhere([], [busTo("18:34", "c"), busTo("18:50", "c", { expected: "18:59" })]);
+  assert.deepEqual([only.big, only.sub], ["Buses, no trains", "They’re replacement buses. One’s late, nothing’s cancelled."]);
+});
+
+test("a delayed train with no new time stays on the board after it was due, and one with no word at all isn't called delayed", () => {
+  const body = boardBody("Stonebridge", board([train("18:19", "Northfield", { expected: "Delayed" }), train("18:20", "Gone"), train("18:30", "Port Example", { expected: "No report" })]), now, null);
+  assert.deepEqual((body.draw as { lines: { time: string; state: string }[] }).lines.map((one) => [one.time, one.state]), [["18:19", "Delayed"], ["18:30", "No live time"]]);
+  assert.deepEqual(howItRuns([train("18:30", "a", { expected: "No report" })]), { big: "No live times", sub: "National Rail hasn’t said how they’re running yet.", tone: "soft" });
+  assert.deepEqual(howItRuns([train("18:30", "a", { expected: "No report" }), train("18:40", "b")]), { big: "Running well", sub: "One has no live time yet, the rest are on time.", tone: "civic" });
+});
+
+test("no train home is only said when the board said so: not when it couldn't be read, and a cancelled one is named", () => {
+  const sub = (trains: StationDeparture[] | null) => boardBody("Stonebridge", board(evening), now, { to: "home", trains, last: "23:14" }).sub;
+  assert.doesNotMatch(sub(null), /home/);
+  assert.match(sub([]), /No train home on the board\.$/);
+  const off = train("18:34", "Elmfield", { cancelled: true, expected: "Cancelled" });
+  assert.match(sub([off]), /The 18:34 home’s cancelled\.$/);
+  assert.match(sub([off, { ...off, due: "18:49" }]), /Every train home’s cancelled\.$/);
+});
+
+test("on the nights the clocks change nothing still to come is dropped, and the next hour is a real one", () => {
+  const words = (at: string, departures: StationDeparture[]) => boardBody("Stonebridge", board(departures), new Date(at), null);
+  const autumn = words("2026-10-25T00:50:00Z", [train("01:10", "a"), train("01:40", "b")]);
+  assert.equal((autumn.draw as { lines: unknown[] }).lines.length, 2, "at the first 01:50 the 01:10 is still to come");
+  assert.deepEqual(words("2027-03-28T00:50:00Z", [train("02:10", "a"), train("02:40", "b"), train("03:20", "c")]).rows[2], ["In the next hour", "2"]);
+});

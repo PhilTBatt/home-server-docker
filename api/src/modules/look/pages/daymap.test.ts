@@ -258,6 +258,18 @@ test("on the days the clocks change the times are still London's", async () => {
   assert.deepEqual(await gym("2026-10-25T12:00:00Z"), [["Got there", "07:20"], ["Left", "08:20"]]);
 });
 
+test("before he's left, a bus is a bus, and a delay, a board that can't be read and a train that isn't on it are never on time", async () => {
+  const leave: LeaveView = { state: "waiting", day, usual: "07:44", train: "07:44", expected: "07:44", platform: null, usualCancelled: false, leaveAt: "07:32", lastCall: null, stoppedBy: null, board: "live" };
+  const words = async (more: Partial<LeaveView>) => {
+    const page = await read(full("07:10", { leave: () => ({ ...leave, ...more }), commute: async () => commuteOf([]) }), "07:10");
+    return [page.tabs[0].name, ...(plain(said(page, page.tabs[0].name)) as string[]).slice(0, 3)];
+  };
+  assert.deepEqual(await words({}), ["Train in", "Your train in", "07:44", "Elmfield to City station, on time."]);
+  assert.deepEqual(await words({ bus: true }), ["Bus in", "Your bus in", "07:44", "It’s a replacement bus. Elmfield to City station, on time."]);
+  assert.equal((await words({ delayed: true }))[3], "Elmfield to City station, delayed.");
+  for (const more of [{ board: "timetable" as const }, { notListed: true as const }]) assert.equal((await words(more))[3], "Elmfield to City station.");
+});
+
 test("my commute counts only trains whose lateness is known, a late train after the change is a late day, and the dots agree with the count", async () => {
   const change = (late: number | null) => ({ planned: "07:55", caught: "07:55", made: true, late });
   const kept = [journey("2026-05-07", { change: change(0) }), journey("2026-05-08", { change: change(12) }), journey("2026-05-11", { late: null, lost: null }), journey(day, { late: 0 })];

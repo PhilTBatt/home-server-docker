@@ -66,3 +66,11 @@ test("no platform leaves the platform out, nothing on the board is empty rows, a
   assert.ok(bare.cards.length > 0);
   assert.equal(look.rests?.(frame(null)), true);
 });
+
+test("a replacement bus says Bus where a train says its platform", () => {
+  const pen = standIn();
+  board(pen, fixtures.withbuses.tabs[0].body.draw.lines, 1, 1);
+  const words = pen.texts.map((/** @type {any} */ one) => one.words);
+  assert.equal(words.filter((/** @type {string} */ one) => one === "Bus").length, 2);
+  assert.deepEqual(words.filter((/** @type {string} */ one) => one.startsWith("Plat ")), ["Plat 3", "Plat 6", "Plat 9"]);
+});

@@ -116,6 +116,34 @@ test("a page opened for a train is one opened as it was asked for, not one opene
   assert.equal(openedFor(1_000, null, now), false);
 });
 
+test("a bus is marked for the drawing on his line, after the change and in the queue, and is never drawn as a train", async () => {
+  const change = { at: "Millbank", arrives: "19:05", leaves: "19:12", expected: "19:12", platform: null, platformWas: null, minutes: 7, bus: true, tight: false, fallback: null };
+  const train = { ...(my().train as NonNullable<MyTrain["train"]>), bus: true, platform: null };
+  const second = leg({ from: "Millbank", where: null, away: null, stops: [stop("Millbank", "19:12", { me: "on" }), stop("City", "19:31", { me: "off" })] });
+  assert.deepEqual(linesIn(await read({ read: async () => my({ train, legs: [leg({ where: null })] }) })).map((line) => line.bus), [true]);
+  assert.deepEqual(linesIn(await read({ read: async () => my({ via: "Millbank", legs: [leg(), second], train: { ...train, bus: false, change } }) })).map((line) => line.bus), [undefined, true]);
+  const queue = queueDraw(my({ after: [row("19:06", { bus: true, platform: null, getsIn: "19:50" }), row("19:21", { bus: true, platform: null }), row("19:36")] }));
+  assert.deepEqual(queue.trains.map((one) => [one.under, one.bus]), [["bus, in 19:50", true], ["a bus", true], ["platform 2", undefined]]);
+});
+
+test("the train after his change starts at the change, whatever stops it made before, so its time out is the one there", async () => {
+  const first = leg({ to: "Millbank", stops: [stop("Elmfield", "18:51", { me: "on" }), stop("Millbank", "19:05", { me: "off" })] });
+  const coming = (where: MyLeg["where"]) => leg({ from: "Millbank", stops: [stop("Stonebridge", "18:55"), stop("Lakeside", "19:02"), stop("Millbank", "19:12", { me: "on" }), stop("City", "19:31", { me: "off" })], where, away: 1 });
+  const change = { at: "Millbank", arrives: "19:05", leaves: "19:12", expected: "19:12", platform: "3", platformWas: null, minutes: 7, bus: false, tight: false, fallback: null };
+  const lines = async (one: MyLeg, two: MyLeg) => linesIn(await read({ read: async () => my({ via: "Millbank", legs: [one, two], train: { ...(my().train as NonNullable<MyTrain["train"]>), change } }) }));
+  const at = (stopAt: number) => ({ kind: "at" as const, stop: stopAt, next: null, fraction: 0, reported: true, name: "x", nextName: null });
+  const [, second] = await lines(first, coming(at(0)));
+  assert.deepEqual(second.stops.map((one) => [one.name, one.time]), [["Millbank", "19:12"], ["City", "19:31"]]);
+  const off = { ...first, where: { kind: "arrived" as const, stop: 1, next: null, fraction: 1, reported: true, name: "Millbank", nextName: null }, away: null };
+  assert.deepEqual([(await lines(off, coming(at(1))))[1].at, (await lines(off, coming(at(1))))[1].mark], [null, null], "still on its way to the change, it isn't on this line yet");
+  assert.deepEqual([(await lines(off, coming(at(2))))[1].at, (await lines(off, coming(at(2))))[1].mark?.head], [0, "It\u2019s here now"]);
+});
+
+test("a train that hasn't set off starts there, since nobody has seen it there yet", () => {
+  const waiting = lineDraw(leg({ away: 0, stops: leg().stops.slice(3), where: { kind: "waiting", stop: 0, next: null, fraction: 0, reported: false, name: "Elmfield", nextName: null } }), { onIt: false, mine: true });
+  assert.deepEqual(waiting.mark, { head: "Not left yet", under: "Starts at Elmfield" });
+});
+
 test("journeys put up on the wall aren't his trains: the page gives way, only while it was opened for them", async () => {
   let up = true;
   const parts: TrainParts = { read: async () => my(), wanted: (given) => given.picked === "trainrun", journeys: () => up };

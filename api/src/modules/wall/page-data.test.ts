@@ -63,3 +63,9 @@ test("a change's minutes are only kept as a whole number under ten hours", () =>
 test("a reply that isn't a board is refused, so the page says it couldn't read the trains", () => {
   for (const bad of [null, "board", [], { journeys: "x" }, { from: "A" }]) assert.throws(() => trainPage(bad), /the train times weren't a board/, JSON.stringify(bad));
 });
+
+test("the plain board's replacement buses are rows of their own among the trains, over midnight too, with no platform", () => {
+  const departure = (due: string) => ({ due, expected: "On time", platform: "2", cancelled: false, reason: null, destination: "Midtown" });
+  const page = trainPage({ from: "A", to: "B", buses: 2, messages: [], departures: [departure("23:50"), departure("00:20")], busDepartures: [{ ...departure("23:50"), bus: true }, { ...departure("00:05"), bus: true }] });
+  assert.deepEqual(page.rows.map((row) => [row.leaves, row.bus, row.platform]), [["23:50", false, "2"], ["23:50", true, null], ["00:05", true, null], ["00:20", false, "2"]]);
+});

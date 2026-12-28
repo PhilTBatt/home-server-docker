@@ -30,6 +30,7 @@ test("a board gives the station names, each train's times, platform, whether it'
       { due: "09:14", expected: "Cancelled", platform: null, cancelled: true, reason: "This train has been cancelled because of a shortage of staff", destination: "Beta" },
       { due: "09:44", expected: "Delayed", platform: "3", cancelled: false, reason: null, destination: null },
     ],
+    busDepartures: [{ due: "09:20", expected: "On time", platform: null, cancelled: false, reason: null, destination: null, bus: true }],
     buses: 1,
     messages: ["Disruption between Alpha & Gamma."],
   });
@@ -154,4 +155,11 @@ test("a message built to stall the tag pattern is read in a moment, and tags com
 test("a board reply bigger than the hub will read is refused in plain words, not read into memory", async () => {
   const huge = (async () => new Response("x", { headers: { "content-length": String(mostBoardBytes + 1) } })) as unknown as typeof fetch;
   await assert.rejects(fetchBoard(settings, undefined, huge), { message: "the board's reply was too big to read" });
+});
+
+test("a replacement bus says it is one, however the board marks it, and never has a platform, and one listed with the trains stays with them", () => {
+  const read = readBoard({ crs: "AAA", trainServices: [{ std: "08:14", etd: "On time", platform: "2", serviceType: "train" }, { std: "08:30", etd: "On time", platform: "BUS", serviceType: "train" }, { std: "08:44", etd: "08:50", platform: "1", serviceType: "bus" }], busServices: { service: [{ std: "09:10", etd: "On time", platform: "3", serviceType: "bus" }] } }, settings);
+  assert.deepEqual(read.departures.map((one) => [one.due, one.expected, one.platform, one.bus]), [["08:14", "On time", "2", undefined], ["08:30", "On time", null, true], ["08:44", "08:50", null, true]]);
+  assert.deepEqual(read.busDepartures?.map((one) => [one.due, one.expected, one.platform, one.bus]), [["09:10", "On time", null, true]]);
+  assert.equal(read.buses, 1);
 });

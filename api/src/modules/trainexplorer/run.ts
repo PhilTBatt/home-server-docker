@@ -14,7 +14,7 @@ export const whereKinds = ["waiting", "at", "between", "arrived", "unknown"] as 
 export type WhereKind = (typeof whereKinds)[number];
 export type RunWhere = { kind: WhereKind; stop: number | null; next: number | null; fraction: number; reported: boolean; words: string };
 export type Leg = { stop: RunStop; arriveMs: number | null; departMs: number | null; arrivedMs: number | null; leftMs: number | null };
-export type RunCore = { identity: string; date: string; headcode: string | null; operator: string | null; departs: string; fromIndex: number; toIndex: number; origin: string; destination: string; cancelled: boolean; late: number | null; reasons: string[]; legs: Leg[] };
+export type RunCore = { identity: string; date: string; headcode: string | null; operator: string | null; departs: string; fromIndex: number; toIndex: number; origin: string; destination: string; cancelled: boolean; late: number | null; reasons: string[]; legs: Leg[]; bus?: true };
 export type Nearest = { departs: string; to: string };
 
 export function readDay(text: string | undefined, now: number): string | null {
@@ -62,16 +62,16 @@ export function calls(call: RttCall): boolean {
   return call.booked !== "OPERATIONAL_ONLY" && call.booked !== null;
 }
 
-export function pickTrain(services: readonly RttLineUpService[], day: string, at: string): { found: RttLineUpService | null; nearest: Nearest[] } {
+export function pickTrain(services: readonly RttLineUpService[], day: string, at: string): { found: RttLineUpService | null; same: RttLineUpService[]; nearest: Nearest[] } {
   const wanted = lookWindow(day, at).ms;
   const leaving = services.filter((one) => one.train.passenger !== false && calls(one.here) && typeof one.here.departure?.booked === "number");
-  const found = leaving.find((one) => one.here.departure?.booked === wanted) ?? null;
+  const same = leaving.filter((one) => one.here.departure?.booked === wanted);
   const nearest = [...leaving]
     .sort((a, b) => Math.abs((a.here.departure?.booked ?? 0) - wanted) - Math.abs((b.here.departure?.booked ?? 0) - wanted))
     .slice(0, mostNearest)
     .sort((a, b) => (a.here.departure?.booked ?? 0) - (b.here.departure?.booked ?? 0))
     .map((one) => ({ departs: londonClockOf(one.here.departure?.booked ?? 0), to: one.destination.map((place) => place.name).join(" and ") || "unknown" }));
-  return { found, nearest };
+  return { found: same[0] ?? null, same, nearest };
 }
 
 function expectedOf(times: RttTimes | null): number | null {
@@ -139,6 +139,7 @@ export function runCore(service: RttService, fromCode: string, toCode: string | 
     late: legs[fallbackFrom].stop.depart?.late ?? null,
     reasons: service.reasons.map((one) => one.text),
     legs,
+    ...(/\bbus/i.test((service.train.mode ?? "").replaceAll("_", " ")) ? { bus: true as const } : {}),
   };
 }
 

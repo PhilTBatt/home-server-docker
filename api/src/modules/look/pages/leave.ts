@@ -37,22 +37,23 @@ function dial(minutes: number, until: number, now: Date): Record<string, unknown
 }
 
 export function trainWords(train: WallLeave): string {
-  const late = train.late > 0 ? `, expected ${train.expected}` : train.expected === "Delayed" ? ", delayed" : "";
-  return `The ${train.train}${late}`;
+  const late = train.late > 0 ? `, expected ${train.expected}` : train.delayed === true ? ", delayed" : "";
+  return `The ${train.train}${train.bus === true ? " bus" : ""}${late}`;
 }
 
 function trainBodies(train: WallLeave, minutes: number, station: string | null, weather: Weather): [LookBody, LookBody] {
   const { now, ahead, past } = weather;
   const due = new Date(train.due);
   const cancelled = train.usualCancelled && train.train !== train.usual ? `The ${train.usual}’s cancelled.` : null;
-  const board = train.board === "timetable" ? "That’s by the timetable: I can’t see the board." : null;
+  const board = train.board === "timetable" ? "That’s by the timetable: I can’t see the board." : train.notListed === true ? "It isn’t on the board just now." : null;
+  const bus = train.bus === true ? "It’s a replacement bus." : null;
   const walk = { minutes: train.walk, about: false, metres: 0, last: null };
   const last = train.kind === "last";
   const goBy = last ? train.lastCall : train.leaveAt;
   const long = bodyOf({
     kick: trainWords(train),
     big: minutes <= 0 ? "Leave now" : last ? "Last call" : `Leave at ${goBy ?? ""}`,
-    sub: spaced([last && goBy !== null ? `Out by ${goBy} or you’ll miss it.` : `${walkLine(walk)} ${readyLine(minutes)}`, cancelled, board].filter(Boolean).join(" ")),
+    sub: spaced([last && goBy !== null ? `Out by ${goBy} or you’ll miss it.` : `${walkLine(walk)} ${readyLine(minutes)}`, bus, cancelled, board].filter(Boolean).join(" ")),
     rows: [["Walk", `${train.walk}${nbsp}minutes`], ["Platform", train.platform], ahead === null ? null : dryRow(ahead, due)],
     tone: last ? "bad" : "next",
     draw: dial(minutes, due.getTime(), now),
@@ -62,7 +63,7 @@ function trainBodies(train: WallLeave, minutes: number, station: string | null, 
   const way = bodyOf({
     kick: station === null ? "To the station" : `To ${station}`,
     big: `${train.walk}${nbsp}minutes`,
-    sub: `For the ${train.train}${train.platform === null ? "" : `, platform ${train.platform}`}.`,
+    sub: `For the ${train.train}${train.bus === true ? ", a replacement bus" : train.platform === null ? "" : `, platform ${train.platform}`}.`,
     rows: [dark, icy ? ["Path", "might be icy"] : null, ["Last call", train.lastCall]],
     tone: "jarvis",
     draw: { kind: "way", end: "train", name: cut(station === null ? "The station" : station, 16), time: train.train, walk: `${train.walk}${nbsp}min`, shape: null, weather: skyNow(ahead, now, false) },

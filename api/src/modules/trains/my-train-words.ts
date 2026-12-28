@@ -2,6 +2,7 @@ import { numberWords } from "../forecast/words.js";
 import { cutWhole } from "../../unseen.js";
 import { gapFrom, type AskedTrain, type MyLeg, type MyRow, type MyTrain, type MyWhere } from "./my-train.js";
 import { clockMinutes } from "./alerts.js";
+import { dayAfter } from "../rtt/clock.js";
 
 export type TrainWords = { kick: string; big: string; sub: string; rows: [string, string][] };
 
@@ -67,11 +68,18 @@ function failedWords(my: MyTrain): TrainWords {
   return { kick: "No answer", big: "From the trains", sub: my.checked === null ? "I haven\u2019t had an answer yet. I\u2019ll keep trying." : `It last worked at ${my.checked}. I\u2019ll keep trying.`, rows: [] };
 }
 
+export const busWords = "It\u2019s a replacement bus.";
+
+export function legNow(my: Pick<MyTrain, "legs">): number {
+  return my.legs[0]?.where?.kind === "arrived" && my.legs[1] !== undefined && my.legs[1].where !== null ? 1 : 0;
+}
+
 function emptyWords(my: MyTrain): TrainWords {
   const to = my.to === null ? "there" : my.to;
   const cancelled = my.board.filter((row) => row.cancelled);
   const last: [string, string] | null = my.last === null ? null : ["Last train", my.last];
   if (cancelled.length > 0) return { kick: my.way === "home" ? "Your way home" : "Your train", big: cancelled.length === 1 ? "It\u2019s cancelled" : "All cancelled", sub: `The ${listWords(cancelled.map((row) => row.leaves))} ${cancelled.length === 1 ? "is" : "are"} cancelled, and there\u2019s nothing after on the board yet.`, rows: keep([last]) };
+  if (my.lastGone === true) return { kick: my.way === "home" ? "Your way home" : "Your train", big: "None left", sub: `The last one to ${to} went at ${my.last}.`, rows: [] };
   return { kick: my.way === "home" ? "Your way home" : "Your train", big: "Nothing yet", sub: `No trains to ${to} on the board right now.`, rows: keep([last]) };
 }
 
@@ -85,6 +93,7 @@ export function changeLine(my: Pick<MyTrain, "via" | "train">): string | null {
   const train = my.train;
   if (train === null || my.via === null) return null;
   const { change } = train;
+  if (change === null && train.tightOnly !== undefined) return `At ${my.via} I can only see the ${train.tightOnly.leaves}${train.tightOnly.bus ? ", a replacement bus" : ""}${train.tightOnly.minutes === null ? "" : `, with ${train.tightOnly.minutes} min to change`}.`;
   if (change === null) return `I can\u2019t see a train on from ${my.via} yet.`;
   return `Change at ${change.at} for the ${change.leaves}${change.bus ? ", a replacement bus" : ""}${change.tight ? ", and it\u2019s tight" : ""}.`;
 }
@@ -100,23 +109,23 @@ export function firstLine(train: Pick<MyRow, "leaves" | "expected">, after: read
   return first === undefined ? null : `The ${first.leaves} goes first.`;
 }
 
-export function afterWords(row: Going): string {
-  return `${row.leaves}${row.cancelled ? ", cancelled" : row.delayed ? ", delayed" : row.expected !== null && row.expected !== row.leaves ? `, now ${row.expected}` : ""}`;
+export function afterWords(row: Going & { bus?: boolean }): string {
+  return `${row.leaves}${row.bus === true ? ", a bus" : ""}${row.cancelled ? ", cancelled" : row.delayed ? ", delayed" : row.expected !== null && row.expected !== row.leaves ? `, now ${row.expected}` : ""}`;
 }
 
 export function yourTrainWords(my: MyTrain): TrainWords {
   if (my.state === "failed") return failedWords(my);
   const train = my.train;
   if (train === null) return emptyWords(my);
-  const leg = my.legs.find((one) => one.where !== null && one.where.kind !== "arrived") ?? my.legs[0];
+  const leg = my.legs[legNow(my)];
   const change = train.change;
   const seen = leg === undefined ? null : whereLine(leg.where, leg === my.legs[0] && !train.onIt ? leg.away : null);
   const made = my.standIn ? "These are made-up trains." : null;
   const reported = reportedWords(leg);
   return {
-    kick: train.onIt ? "You\u2019re on it" : my.way === "home" ? "Your way home" : "Next train",
+    kick: train.onIt ? "You\u2019re on it" : train.bus ? "Replacement bus" : my.way === "home" ? "Your way home" : "Next train",
     big: train.leaves,
-    sub: short(sentences([`${[runningWords(train), platformWords(train, my.via === null)].filter((part) => part !== null).join(", ")}.`, train.onIt ? null : firstLine(train, my.after), seen ?? (my.cantSee ? "Can\u2019t see where it is just now." : null), changeLine(my), made]), 200),
+    sub: short(sentences([train.bus ? busWords : null, `${[runningWords(train), train.bus ? null : platformWords(train, my.via === null)].filter((part) => part !== null).join(", ")}.`, train.onIt ? null : firstLine(train, my.after), seen ?? (my.cantSee && !train.bus ? "Can\u2019t see where it is just now." : null), changeLine(my), made]), 200),
     rows: keep([
       train.leaveBy === null ? null : ["Leave by", train.leaveBy],
       train.getsIn === null ? null : ["Gets in", train.getsIn],
@@ -134,7 +143,7 @@ export function afterThatWords(my: MyTrain): TrainWords {
   const last: [string, string] | null = my.last === null ? null : ["Last train", my.last];
   const onTime = onTimeNow(my.board);
   const timed: [string, string] | null = onTime === null ? null : ["On time now", onTime];
-  if (next === undefined) return my.train === null ? emptyWords(my) : { kick: "If you miss it", big: "Nothing yet", sub: my.after.length === 0 ? `Nothing after the ${my.train.leaves} on the board so far.` : `The ${listWords(my.after.map((row) => row.leaves))} ${my.after.length === 1 ? "is" : "are"} cancelled.`, rows: keep([timed, last]) };
+  if (next === undefined) return my.train === null ? emptyWords(my) : { kick: my.train.onIt ? "The one after yours" : "If you miss it", big: "Nothing yet", sub: my.after.length === 0 ? `Nothing after the ${my.train.leaves} on the board so far.` : `The ${listWords(my.after.map((row) => row.leaves))} ${my.after.length === 1 ? "is" : "are"} cancelled.`, rows: keep([timed, last]) };
   const later = my.after.slice(my.after.indexOf(next) + 1);
   const then = later.find((row) => !row.cancelled);
   const gone = then === undefined ? later : later.slice(0, later.indexOf(then));
@@ -144,7 +153,15 @@ export function afterThatWords(my: MyTrain): TrainWords {
   const follow = gone.length > 0
     ? `The ${listWords(gone.map((row) => row.leaves))}${gone.length === 1 ? "\u2019s" : " are"} cancelled${then === undefined ? "." : `, so then it\u2019s ${then.leaves}.`}`
     : then === undefined ? null : gap === then.leaves ? `Then nothing till ${then.leaves}.` : `Then the ${then.leaves}.`;
-  return { kick: my.train !== null && goesFirst(my.train, next) ? "This one goes first" : "If you miss it", big: next.leaves, sub: sentences([next.delayed || (next.late !== null && next.late > 0) ? `${runningWords(next)}.` : null, before, follow]), rows: keep([next.leaveBy === null ? null : ["Leave by", next.leaveBy], timed, last]) };
+  return { kick: my.train?.onIt === true ? "The one after yours" : my.train !== null && goesFirst(my.train, next) ? "This one goes first" : "If you miss it", big: next.leaves, sub: sentences([next.bus ? busWords : null, next.delayed || (next.late !== null && next.late > 0) ? `${runningWords(next)}.` : null, before, follow]), rows: keep([next.leaveBy === null ? null : ["Leave by", next.leaveBy], timed, last]) };
+}
+
+const dayNamed = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+
+export function dayLine(day: string | null, today: string | null): string | null {
+  if (day === null || today === null || day === today) return null;
+  if (day === dayAfter(today, 1)) return "That\u2019s tomorrow.";
+  return `That\u2019s on ${dayNamed.format(new Date(`${day}T12:00:00Z`)).replace(",", "")}.`;
 }
 
 export function askedWords(asked: AskedTrain): TrainWords | null {
@@ -154,7 +171,7 @@ export function askedWords(asked: AskedTrain): TrainWords | null {
   return {
     kick: short(`${asked.leg.from} to ${asked.leg.to}`, 34),
     big: asked.row.leaves,
-    sub: short(sentences([`${runningWords(asked.row)}, ${platformWords(asked.row)}.`, whereLine(asked.leg.where, asked.leg.away)?.replace("your station", "the station") ?? "Can\u2019t see where it is just now.", asked.standIn ? "This is a made-up train." : null]), 200),
-    rows: keep([asked.row.getsIn === null ? null : ["Gets in", asked.row.getsIn], reported === null ? null : ["Last reported", reported], asked.leg.coaches === null ? null : ["Coaches", String(asked.leg.coaches)]]),
+    sub: short(sentences([dayLine(asked.day, asked.today ?? asked.day), asked.row.bus ? busWords : null, `${[runningWords(asked.row), asked.row.cancelled || asked.row.bus ? null : platformWords(asked.row)].filter((part) => part !== null).join(", ")}.`, asked.row.cancelled ? null : (whereLine(asked.leg.where, asked.leg.away)?.replace("your station", "the station") ?? (asked.row.bus ? null : "Can\u2019t see where it is just now.")), asked.standIn ? "This is a made-up train." : null]), 200),
+    rows: keep([asked.row.cancelled || asked.row.getsIn === null ? null : ["Gets in", asked.row.getsIn], reported === null ? null : ["Last reported", reported], asked.leg.coaches === null ? null : ["Coaches", String(asked.leg.coaches)]]),
   };
 }

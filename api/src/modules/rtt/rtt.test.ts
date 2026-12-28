@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRttClient, keptMsFor, reserved, rttBase, rttCredit, rttStandInCredit, rttUrl, rttVersion, RttError, type RttFacts } from "./client.js";
-import { dayAfter, londonClockOf, londonDayOf, londonLocalMs, londonLocalText, readStamp } from "./clock.js";
+import { dayAfter, londonClockOf, londonDayOf, londonLocalMs, londonLocalText, minutesUntil, readStamp } from "./clock.js";
 import { createBudget, hubLimits, pageReserve, retryMsOf, rttPublished, toldOf } from "./limits.js";
 import { readRtt, validRttToken } from "./settings.js";
 import { createKeptPage } from "./kept-page.js";
@@ -475,4 +475,11 @@ test("what RTT last said is left is forgotten once its own span has passed, so t
   assert.deepEqual(budget.view().told, { minute: null, hour: null, day: null, week: 900 });
   at = 7 * 24 * 3_600_000;
   assert.deepEqual(budget.view().told, { minute: null, hour: null, day: null, week: null });
+});
+
+test("how far off a clock time is, is counted in real minutes: over midnight, and on the nights the clocks change", () => {
+  const until = (now: string, clock: string) => minutesUntil(new Date(now), clock);
+  assert.deepEqual([until("2026-12-31T23:50:30Z", "00:10"), until("2027-01-01T00:05:00Z", "23:58"), until("2026-05-12T17:24:59Z", "18:30"), until("2026-05-12T17:24:00Z", "18:20"), until("2026-05-12T17:24:00Z", "soon")], [20, -7, 6, -4, null]);
+  assert.deepEqual([until("2027-03-28T00:50:00Z", "02:10"), until("2027-03-28T00:50:00Z", "00:55"), until("2027-03-28T01:20:00Z", "00:50")], [20, 5, -30], "at 01:00 it becomes 02:00");
+  assert.deepEqual([until("2026-10-25T00:50:00Z", "01:10"), until("2026-10-25T00:05:00Z", "01:10"), until("2026-10-25T01:20:00Z", "01:10"), until("2026-10-25T00:50:00Z", "02:10")], [20, 5, -10, 80], "01:00 to 02:00 comes twice");
 });

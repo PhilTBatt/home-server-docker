@@ -114,8 +114,14 @@ export function withReason(sentence: string, reason: string | null): string {
   return `${sentence} ${reason}${/[.!?]$/.test(reason) ? "" : "."}`;
 }
 
+const onBus = "BUS";
+
 function platformPart(departure: Departure): string {
-  return departure.platform === null ? "" : `, platform ${departure.platform}`;
+  return departure.bus === true ? ", a replacement bus" : departure.platform === null ? "" : `, platform ${departure.platform}`;
+}
+
+function goesFrom(departure: Departure): string | null {
+  return departure.bus === true ? onBus : departure.platform;
 }
 
 export function describe(departure: Departure): string {
@@ -142,7 +148,7 @@ export function toldFrom(trains: Departure[]): Map<string, Told> {
   return new Map(
     trains.map((departure, index) => {
       const late = lateBy(departure);
-      return [keys[index], { cancelled: departure.cancelled, late: late === undefined ? 0 : late, platform: departure.platform }];
+      return [keys[index], { cancelled: departure.cancelled, late: late === undefined ? 0 : late, platform: goesFrom(departure) }];
     }),
   );
 }
@@ -184,9 +190,10 @@ export function changesFor(trains: Departure[], told: Map<string, Told>, board?:
       lines.push(late === 0 ? `${name} is back on time.` : `${name} is now expected ${departure.expected}, only ${late} minute${late === 1 ? "" : "s"} late.`);
       after.late = late;
     }
-    if (departure.platform !== null) {
-      if (before.platform !== null && before.platform !== departure.platform) lines.push(`${name} now leaves from platform ${departure.platform}, not ${before.platform}.`);
-      after.platform = departure.platform;
+    const from = goesFrom(departure);
+    if (from !== null) {
+      if (before.platform !== null && before.platform !== from) lines.push(from === onBus ? `${name} is a replacement bus now, not a train from platform ${before.platform}.` : before.platform === onBus ? `${name} is a train again, from platform ${from}.` : `${name} now leaves from platform ${from}, not ${before.platform}.`);
+      after.platform = from;
     }
     next.set(key, after);
   }

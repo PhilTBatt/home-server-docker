@@ -86,3 +86,11 @@ test("what he's leaving for is there whole when its name is too long for the top
   const title = "Quiz with the whole five-a-side team and their partners";
   assert.deepEqual(said(await read(outingAt(4, { title }), "18:36"), "howlong").slice(0, 3), ["Quiz with the whole five\u2026 at 19:00", "Leave at 18:40", `${title}. It\u2019s a 20 minute walk. Shoes on.`]);
 });
+
+test("a replacement bus, a delay with no time and a train that isn't on the board are each said", async () => {
+  const bus = await read({ train: () => train({ bus: true, platform: null }) }, "07:16");
+  assert.deepEqual(said(bus, "howlong").slice(0, 3), ["The 07:44 bus", "Leave at 07:32", "It’s a 10 minute walk. You’ve got time for a drink. It’s a replacement bus."]);
+  assert.equal(said(bus, "theway")[2], "For the 07:44, a replacement bus.");
+  assert.equal(said(await read({ train: () => train({ expected: "07:44", delayed: true }) }, "07:16"), "howlong")[0], "The 07:44, delayed");
+  assert.match(said(await read({ train: () => train({ platform: null, notListed: true }) }, "07:16"), "howlong")[2], /It isn’t on the board just now\.$/);
+});

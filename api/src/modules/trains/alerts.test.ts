@@ -4,7 +4,7 @@ import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { goesStraight } from "../notify/batch.js";
 import { boardForAlerts, boardReach, changeNotification, changesFor, clockMinutes, clockText, createTrainAlerts, describe, inWindow, lateBy, londonNow, readDays, readWindow, reminderFor, toldFrom, trainAlertSender, trainKeys, type AlertSettings, type Told } from "./alerts.js";
-import type { Board, Departure, TrainSettings } from "./board.js";
+import { readBoard, type Board, type Departure, type TrainSettings } from "./board.js";
 
 const settings: AlertSettings = { days: ["mon", "wed"], start: 7 * 60, end: 8 * 60 + 30, reminder: 6 * 60 + 45 };
 
@@ -221,6 +221,15 @@ test("a platform change is sent, but a platform appearing for the first time isn
   assert.deepEqual(changesFor([train("07:14", "On time", { platform: "4" })], appears.next).lines, ["The 07:14 now leaves from platform 4, not 16."]);
   assert.deepEqual(changesFor([train("07:14", "On time", { platform: null })], appears.next).next.get("07:14")?.platform, "16");
   assert.deepEqual(changes([train("07:14", "On time", { platform: "16" })], [train("07:14", "07:24", { platform: "4" })]).lines, ["The 07:14 is now expected 07:24, 10 minutes late.", "The 07:14 now leaves from platform 4, not 16."]);
+});
+
+test("a replacement bus listed with the trains is in the reminder as one, and a train turning into one is sent", () => {
+  const { departures } = readBoard({ crs: "AAA", trainServices: [{ std: "07:14", etd: "On time", platform: "BUS" }, { std: "07:44", etd: "On time", platform: "2" }] }, { from: "AAA", to: "BBB" });
+  assert.deepEqual(reminderFor(board(departures), settings, 405).message.split("\n").slice(0, 2), ["07:14 on time, a replacement bus.", "07:44 on time, platform 2."]);
+  const turned = changes([train("07:14", "On time", { platform: "16" })], [train("07:14", "On time", { bus: true })]);
+  assert.deepEqual(turned.lines, ["The 07:14 is a replacement bus now, not a train from platform 16."]);
+  assert.deepEqual(changesFor([train("07:14", "On time", { bus: true })], turned.next).lines, []);
+  assert.deepEqual(changesFor([train("07:14", "On time", { platform: "4" })], turned.next).lines, ["The 07:14 is a train again, from platform 4."]);
 });
 
 test("a train first seen after the reminder is only sent if something's wrong with it", () => {

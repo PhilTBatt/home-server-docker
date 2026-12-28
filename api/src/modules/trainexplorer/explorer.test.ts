@@ -376,3 +376,28 @@ test("at the reserve the wall's train page stops reading and keeps showing the l
   assert.equal(refused.state, "failed");
   assert.match(refused.why ?? "", /the hour's last 20 reads are kept for watched trains, until \d\d:\d\d$/);
 });
+
+test("a service Realtime Trains calls a replacement bus is told as one, and a train isn't", async () => {
+  const now = londonLocalMs(day, 8 * 60);
+  const client = standInClient(() => now);
+  const running = (mode: string | null): typeof client => ({ ...client, service: async (identity, date) => {
+    const service = await client.service(identity, date);
+    return { ...service, train: { ...service.train, mode } };
+  } });
+  const run = async (mode: string | null) => (await createTrainExplorer(running(mode), { now: () => now, platforms: memoryPlatforms() }).run({ from: "XAC", at: "08:03", day, to: "XEB" }, false)).train.bus;
+  assert.deepEqual([await run("REPLACEMENT_BUS"), await run("BUS"), await run("TRAIN"), await run(null)], [true, true, undefined, undefined]);
+});
+
+test("of two trains leaving at the same minute, the one shown is the one that goes where he asked", async () => {
+  const now = londonLocalMs(day, 8 * 60);
+  const inner = standInClient(() => now);
+  const from = (await inner.lineUp("XBJ", londonLocalMs(day, 8 * 60), londonLocalMs(day, 9 * 60))).services;
+  const minutes = from.map((one) => one.here.departure?.booked ?? 0);
+  const both = minutes.find((ms, i) => ms > 0 && minutes.indexOf(ms) !== i) as number;
+  assert.ok(both > 0, "the made-up timetable has two at once");
+  const at = new Date(both).toISOString().slice(11, 16);
+  const explorer = createTrainExplorer(inner, { now: () => now, platforms: memoryPlatforms() });
+  const away = await explorer.run({ from: "XBJ", at, day, to: "XEB" }, false);
+  const back = await explorer.run({ from: "XBJ", at, day, to: "XAC" }, false);
+  assert.deepEqual([away.train.to, back.train.to, back.stops.find((stop) => stop.asked === "to")?.name], ["Echo Bridge", "Alpha Central", "Alpha Central"]);
+});

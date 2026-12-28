@@ -104,6 +104,8 @@ test("the ready-made rows fit, whatever the title, and say nothing when nothing'
   assert.deepEqual([nextEventRow(null), nextTrainRow(null), serverRows(null), serverRows({ sees: "failed", running: 2, meant: 2 })], [[], [], null, null]);
   assert.deepEqual(nextTrainRow({ leaves: "17:42", platform: "4", cancelled: false }), [["Your train", "17:42, platform 4"]]);
   assert.deepEqual(nextTrainRow({ leaves: "17:42", platform: null, cancelled: true }), [["Your train", "17:42, cancelled"]]);
+  assert.deepEqual(nextTrainRow({ leaves: "17:42", expected: "17:49", bus: true, platform: "4", cancelled: false }), [["Your train", "17:42, a bus, now 17:49"]]);
+  assert.deepEqual(nextTrainRow({ leaves: "17:42", bus: true, platform: "4", cancelled: false }), [["Your train", "17:42, a bus"]]);
   assert.deepEqual(nextTrainRow({ leaves: "17:42", expected: "17:49", platform: "4", cancelled: false }), [["Your train", "17:42, now 17:49"]]);
   assert.deepEqual(nextTrainRow({ leaves: "17:42", expected: null, delayed: true, platform: "4", cancelled: false }), [["Your train", "17:42, delayed"]]);
   assert.deepEqual(serverRows({ sees: "ok", running: 19, meant: 21 }), [["Running", "19 of 21"]]);

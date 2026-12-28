@@ -190,3 +190,10 @@ test("a board that fails says which board and which setting to check, never the 
   const { journey: _journey, ...direct } = settings;
   await assert.rejects(fetchJourneyBoards(direct), { message: "no change station is set" });
 });
+
+test("a bus listed among the trains is still a bus, with no platform, on either side of the change", () => {
+  const first = readArrivals({ crs: "CCC", trainServices: [{ sta: "09:20", eta: "On time", platform: "BUS", serviceType: "train", previousCallingPoints: [{ callingPoint: [{ crs: "AAA", st: "09:00", et: "On time" }] }] }] }, { from: "AAA", at: "CCC" });
+  assert.deepEqual(first.legs.map((leg) => [leg.leaves, leg.bus, leg.platform]), [["09:00", true, null]]);
+  const second = readDepartures({ crs: "CCC", trainServices: [{ std: "09:30", etd: "On time", platform: "4", serviceType: "bus", subsequentCallingPoints: [{ callingPoint: [{ crs: "BBB", st: "10:10", et: "On time" }] }] }] }, { at: "CCC", to: "BBB" });
+  assert.deepEqual(second.legs.map((leg) => [leg.leaves, leg.bus, leg.platform]), [["09:30", true, null]]);
+});

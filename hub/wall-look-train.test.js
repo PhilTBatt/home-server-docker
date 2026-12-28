@@ -50,7 +50,7 @@ test("a change is two lines, with the time in and the time out at the station be
 test("every fixture with him still to get on says where he is", () => {
   for (const [name, page] of Object.entries(fixtures)) {
     const draw = page.tabs[0].body.draw;
-    if (draw?.lines?.[0].stops.some((/** @type {any} */ stop) => stop.you)) assert.ok(drawn(look, page, "train").words.includes("you"), name);
+    if (draw?.lines?.[0].stops.some((/** @type {any} */ stop) => stop.you)) assert.ok(drawn(look, page, "train").words.some((/** @type {string} */ words) => /^you\b/.test(words)), name);
   }
 });
 
@@ -67,4 +67,32 @@ test("a line it can't draw is turned down, and the grey outline says nothing", (
   assert.equal(look.fits("train", { kind: "line", lines: [good, good, good] }), false);
   assert.equal(look.fits("nexttrains", { kind: "queue", station: null, trains: [{}] }), false);
   assert.deepEqual(drawn(look, fixtures.full, "train", { a: -1 }).words, []);
+});
+
+test("a replacement bus says it's a bus where he gets on, at the change and in the queue, and is one box, not a train's two", () => {
+  assert.ok(drawn(look, fixtures.bus, "train").words.includes("you, by bus"));
+  const change = drawn(look, fixtures.buschange, "train").words;
+  assert.ok(change.includes("bus 19:12") && !change.includes("out 19:12") && change.includes("you"));
+  assert.ok(drawn(look, fixtures.bus, "nexttrains").words.includes("a bus"));
+  const boxes = (/** @type {any} */ page, /** @type {string} */ tab) => {
+    let windows = 0;
+    const pen = new Proxy({ view: null, scatter: 0, bare: false }, { get: (own, name) => (name in own ? /** @type {any} */ (own)[name] : name === "box" ? (/** @type {any[]} */ ...given) => void (windows += given[7]?.win === undefined ? 0 : 1) : name === "wide" ? (/** @type {string} */ words, /** @type {number} */ size) => words.length * size * 0.5 : name === "wrap" ? (/** @type {string} */ words) => [words] : name === "clip" ? (/** @type {string} */ words) => words : name === "project" ? (/** @type {number[]} */ at) => [at[0] * 50 + 1255, at[1] * 20 + 600] : name === "around" ? () => [900, 500, 100, 100] : () => undefined) });
+    const { body } = page.tabs.find((/** @type {any} */ one) => one.id === tab);
+    look.paint(/** @type {any} */ (pen), /** @type {any} */ ({ draw: body.draw, body, a: 1, t: 0, spin: 0 }));
+    return windows;
+  };
+  assert.deepEqual([boxes(fixtures.askedbus, "train"), boxes(fixtures.asked, "train")], [1, 2]);
+  assert.deepEqual([boxes(fixtures.bus, "nexttrains"), boxes(fixtures.full, "nexttrains")], [3, 6]);
+});
+
+test("where he's going is written whole after a change too, with a name of two long words", () => {
+  const stop = (/** @type {string} */ name, more = {}) => ({ name, time: "18:51", gone: false, off: false, me: null, you: false, ...more });
+  for (const end of ["Stonebridge Piccadilly", "Lakeside International", "Port Example Oxford Road"]) {
+    for (const between of [0, 3, 9]) {
+      const second = [stop("Millbank", { me: "on" }), ...Array.from({ length: between }, (_, i) => stop(names[i])), stop(end, { me: "off" })];
+      const { written, words } = drawn(look, pageOf({ stops: [stop("Elmfield", { me: "on", you: true }), stop("Millbank", { me: "off" })], at: null, mark: null }, { stops: second, at: null, mark: null }), "train");
+      assert.ok(words.join(" ").includes(end), `${end}, ${between} between`);
+      assert.deepEqual([onTop(written), outsideArea(written)], [[], []], `${end}, ${between} between`);
+    }
+  }
 });

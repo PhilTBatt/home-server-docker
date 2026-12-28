@@ -101,7 +101,7 @@ import { createSeeAll } from "./see-all.js";
 import { dropSecondTaps } from "./second-tap.js";
 import { keepAnswersInSight } from "./answer-in-sight.js";
 import { createSheets } from "./sheets.js";
-import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
+import { changeLine, laterTrains, trainStateText, withBuses } from "./train-rows.js";
 import { cardOn, cardRules, guestCardsOn, pageOf, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
@@ -277,6 +277,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
 
 /**
  * @typedef {object} TrainLeg
+ * @property {boolean} [bus]
  * @property {string} leaves
  * @property {string} expected
  * @property {string | null} platform
@@ -3266,7 +3267,7 @@ function trainLegs(reply) {
   if (!isObject(reply) || typeof reply.to !== "string") return null;
   if (Array.isArray(reply.journeys)) return reply.journeys.every(isTrainLeg) ? { to: reply.to, via: reply.via, legs: reply.journeys } : null;
   if (!Array.isArray(reply.departures)) return null;
-  const legs = reply.departures.map((departure) => (isObject(departure) ? { ...departure, leaves: departure.due } : departure));
+  const legs = withBuses(reply.departures, reply.busDepartures).map((departure) => (isObject(departure) ? { ...departure, leaves: departure.due } : departure));
   return legs.every(isTrainLeg) ? { to: reply.to, via: null, legs } : null;
 }
 
@@ -3304,7 +3305,7 @@ async function loadTrain() {
   }
   const state = trainStateText(leg);
   rollTo(trainTime, leg.leaves);
-  trainTo.textContent = leg.platform === null ? `To ${read.to}` : `To ${read.to}, platform ${leg.platform}`;
+  trainTo.textContent = leg.bus === true ? `To ${read.to}, by replacement bus` : leg.platform === null ? `To ${read.to}` : `To ${read.to}, platform ${leg.platform}`;
   rollTo(trainState, state.text);
   trainState.classList.toggle("late", state.late);
   const tram = tramLine(leg);

@@ -1,9 +1,9 @@
 import { clockMinutes } from "./alerts.js";
-import { askBoard, onTime, text, type TrainSettings } from "./board.js";
+import { askBoard, isBus, onTime, text, trainsAndBuses, type TrainSettings } from "./board.js";
 import { detailedBoardUrl } from "./journeys.js";
 
 export type StopAhead = { name: string; code: string | null; booked: string; expected: string | null; cancelled: boolean };
-export type RunAhead = { leaves: string; platform: string | null; stops: StopAhead[] };
+export type RunAhead = { leaves: string; platform: string | null; bus?: true; stops: StopAhead[] };
 
 export const mostStopsAhead = 60;
 export const detailRows = 10;
@@ -14,11 +14,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function listOf(value: unknown): unknown[] {
   return Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
-}
-
-function servicesOf(value: unknown): Record<string, unknown>[] {
-  const list = isObject(value) && value.service !== undefined ? value.service : value;
-  return listOf(list).filter(isObject);
 }
 
 function clockOf(shown: string | null, booked: string): string | null {
@@ -40,7 +35,10 @@ function pointOf(value: unknown): StopAhead | null {
 export function readRunsAhead(body: unknown, from: string, to: string): RunAhead[] {
   if (!isObject(body) || (body.crs !== from && typeof body.generatedAt !== "string")) throw new Error("the detailed departure board's reply wasn't a departure board");
   const station = text(body.locationName, 40) ?? from;
-  return servicesOf(body.trainServices).flatMap((service): RunAhead[] => {
+  const found = trainsAndBuses(body);
+  const services = found === null ? [] : [...found.trains.map((service) => ({ service, bus: isBus(service) })), ...found.buses.map((service) => ({ service, bus: true }))];
+  return services.flatMap(({ service, bus }): RunAhead[] => {
+    if (!isObject(service)) return [];
     const leaves = text(service.std, 10);
     if (leaves === null || clockMinutes(leaves) === null) return [];
     const cancelled = service.isCancelled === true || text(service.etd, 20)?.toLowerCase() === "cancelled";
@@ -48,7 +46,7 @@ export function readRunsAhead(body: unknown, from: string, to: string): RunAhead
     for (const group of listOf(service.subsequentCallingPoints)) {
       const points = listOf(isObject(group) ? group.callingPoint : null).flatMap((point) => pointOf(point) ?? []);
       const end = points.findIndex((point) => point.code === to);
-      if (end !== -1 && end < mostStopsAhead) return [{ leaves, platform: text(service.platform, 10), stops: [first, ...points.slice(0, end + 1)] }];
+      if (end !== -1 && end < mostStopsAhead) return [{ leaves, platform: bus ? null : text(service.platform, 10), ...(bus ? { bus: true as const } : {}), stops: [first, ...points.slice(0, end + 1)] }];
     }
     return [];
   });

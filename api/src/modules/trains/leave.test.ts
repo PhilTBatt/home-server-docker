@@ -6,6 +6,7 @@ import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
+import { wallLeave } from "./leave-page.js";
 import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
 
@@ -430,4 +431,43 @@ test("it keeps trying until five minutes past the last call, however many spare 
   late.phone.down = false;
   await late.nudge.tick(on("07:08"));
   assert.equal(late.sent.length, 0);
+});
+
+test("a replacement bus is told as one, on the phone and to the wall, whether it comes from the plain board or a journey's", async () => {
+  const board = { from: "A", to: "B", departures: [{ due: "07:14", expected: "Cancelled", platform: "1", cancelled: true, reason: null, destination: null }, { due: "07:44", expected: "On time", platform: "1", cancelled: false, reason: null, destination: null }], busDepartures: [{ due: "07:14", expected: "On time", platform: null, cancelled: false, reason: null, destination: null, bus: true as const }], buses: 1, messages: [] };
+  assert.deepEqual(trainsOfBoard(board).at(-1), { due: "07:14", expected: "On time", platform: null, cancelled: false, bus: true });
+  assert.deepEqual(trainsOfJourneys({ arrivals: { from: "A", via: "C", messages: [], legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: true, reason: null, arrives: "07:40", arrivesExpected: "On time", platform: null }] }, departures: { to: "B", legs: [], messages: [] } }), [{ due: "07:14", expected: "On time", platform: null, cancelled: false, bus: true }]);
+  const { nudge, sent } = nudgeWith();
+  nudge.see(trainsOfBoard(board), on("06:58"));
+  await nudge.tick(on("06:58"));
+  assert.equal(sent[0].message, "Leave now for the 07:14, a replacement bus.");
+  assert.deepEqual([nudge.view(on("06:58")).train, nudge.view(on("06:58")).bus, nudge.view(on("06:58")).platform], ["07:14", true, null]);
+  assert.equal(wallLeave(nudge, settings, on("06:58"))?.bus, true);
+});
+
+test("a delayed train with no new time says so, and one that isn't on a board it can read is never taken for one on time", () => {
+  const { nudge } = nudgeWith();
+  nudge.see([train("07:14", { expected: "Delayed" })], on("06:50"));
+  assert.deepEqual([nudge.view(on("06:50")).delayed, nudge.view(on("06:50")).notListed, wallLeave(nudge, settings, on("06:50"))?.delayed], [true, undefined, true]);
+  nudge.see([], on("06:52"));
+  assert.deepEqual([nudge.view(on("06:52")).train, nudge.view(on("06:52")).board, nudge.view(on("06:52")).notListed, wallLeave(nudge, settings, on("06:52"))?.notListed], ["07:14", "live", true, true]);
+  nudge.see([train("07:14")], on("06:54"));
+  assert.deepEqual([nudge.view(on("06:54")).delayed, nudge.view(on("06:54")).notListed, nudge.view(on("06:54")).bus], [undefined, undefined, undefined]);
+});
+
+test("the train he set off for stays his once it has left the board, never the one after it, and after a restart too", async () => {
+  const kept = { day: "2026-12-01", sent: true, lastSent: false, stoppedBy: "tap" as const };
+  const { nudge } = nudgeWith();
+  nudge.see([train("07:14"), train("07:29")], on("06:50"));
+  nudge.stop("tap", on("06:50"));
+  nudge.see([train("07:29"), train("07:44")], on("07:16"));
+  assert.deepEqual([nudge.view(on("07:16")).state, nudge.view(on("07:16")).train], ["stopped", "07:14"]);
+  const again = createLeaveNudge(settings, { days: ["tue", "thu"], send: async () => undefined, store: { load: async () => kept, save: async () => undefined } });
+  await again.load(on("07:16"));
+  again.see([train("07:29"), train("07:44")], on("07:16"));
+  assert.deepEqual([again.view(on("07:16")).state, again.view(on("07:16")).train], ["stopped", "07:14"]);
+  const swapped = nudgeWith().nudge;
+  swapped.see([train("07:14", { cancelled: true }), train("07:29")], on("06:50"));
+  swapped.stop("tap", on("06:50"));
+  assert.equal(swapped.view(on("06:50")).train, "07:29", "when his usual is cancelled it's the next one he set off for");
 });

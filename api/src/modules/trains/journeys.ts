@@ -1,5 +1,5 @@
 import { clockMinutes, londonNow } from "./alerts.js";
-import { askBoard, boardMs, messagesOf, onTime, placeName, text, type TrainSettings } from "./board.js";
+import { askBoard, boardMs, isBus, messagesOf, onTime, placeName, text, type TrainSettings } from "./board.js";
 
 export type FirstLeg = { leaves: string; expected: string; cancelled: boolean; bus: boolean; reason: string | null; arrives: string; arrivesExpected: string; platform: string | null };
 
@@ -43,7 +43,7 @@ function serviceList(value: unknown, board: string): unknown[] {
 }
 
 function servicesOf(fields: Record<string, unknown>, board: string): { item: Record<string, unknown>; bus: boolean }[] {
-  const trains = serviceList(fields.trainServices, board).map((item) => ({ item, bus: false }));
+  const trains = serviceList(fields.trainServices, board).map((item) => ({ item, bus: isBus(item) }));
   const buses = serviceList(fields.busServices, board).map((item) => ({ item, bus: true }));
   return [...trains, ...buses].flatMap(({ item, bus }) => (typeof item === "object" && item !== null && !Array.isArray(item) ? [{ item: item as Record<string, unknown>, bus }] : []));
 }
@@ -79,7 +79,7 @@ function firstLegOf(fields: Record<string, unknown>, from: string, bus: boolean)
   const expected = onTime(left);
   const arrivesExpected = onTime(shownIn);
   const cancelled = fields.isCancelled === true || fields.filterLocationCancelled === true || point.isCancelled === true || expected.toLowerCase() === "cancelled" || arrivesExpected.toLowerCase() === "cancelled";
-  return { leaves, expected, cancelled, bus, reason: reasonOf(fields, cancelled), arrives, arrivesExpected, platform: text(fields.platform, 10) };
+  return { leaves, expected, cancelled, bus, reason: reasonOf(fields, cancelled), arrives, arrivesExpected, platform: bus ? null : text(fields.platform, 10) };
 }
 
 function secondLegOf(fields: Record<string, unknown>, to: string, bus: boolean): SecondLeg | null {
@@ -93,7 +93,7 @@ function secondLegOf(fields: Record<string, unknown>, to: string, bus: boolean):
   const expected = onTime(shown);
   const arrivesExpected = onTime(shownIn);
   const cancelled = fields.isCancelled === true || fields.filterLocationCancelled === true || point.isCancelled === true || expected.toLowerCase() === "cancelled" || arrivesExpected.toLowerCase() === "cancelled";
-  return { leaves, expected, platform: text(fields.platform, 10), destination: placeName(fields.destination), arrives, arrivesExpected, cancelled, bus, reason: reasonOf(fields, cancelled) };
+  return { leaves, expected, platform: bus ? null : text(fields.platform, 10), destination: placeName(fields.destination), arrives, arrivesExpected, cancelled, bus, reason: reasonOf(fields, cancelled) };
 }
 
 function boardFields(body: unknown, crs: string, board: string, kind: string): Record<string, unknown> {

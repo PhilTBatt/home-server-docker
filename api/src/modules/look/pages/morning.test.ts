@@ -187,3 +187,13 @@ test("Today and Your train never give two different times to leave by", async ()
   const other = await read(full({ train: async () => trains({}, { leaves: "07:59", leaveBy: "07:47" }) }));
   assert.deepEqual((plain(other, "today") as string[][])[3][0], ["Leave by", "07:32"], "another train's time is never given for his");
 });
+
+test("a replacement bus, a delay with no time and a train that isn't on the board are told as they are", async () => {
+  const today = async (more: Partial<LeaveView>) => plain(await read(full({ ahead: undefined, leave: () => leave(more) })), "today")[2];
+  assert.equal(await today({ expected: "07:44", bus: true, platform: null }), "It’s a replacement bus. Your bus is on time.");
+  assert.equal(await today({ expected: "07:44", delayed: true }), "Your train’s delayed.");
+  assert.equal(await today({ expected: "07:44", notListed: true }), "", "one that isn't on the board is never called on time");
+  assert.ok(beads(await read(full({ leave: () => leave({ bus: true }) })), "today").includes("07:44 Bus in!"));
+  assert.match(plain(await read(full({ train: async () => trains({ after: [row("07:59", { bus: true })] }, { bus: true, platform: null }) })), "yourtrain")[2], /^It’s a replacement bus\./);
+  assert.deepEqual(plain(await read(full({ train: async () => trains({ after: [row("07:59", { bus: true })] }) })), "yourtrain")[3][0], ["If you miss it", "07:59, a bus"]);
+});

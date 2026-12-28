@@ -576,7 +576,7 @@ export async function phoneFound(token: string | null, signal: AbortSignal, url 
   }
 }
 
-export type TrainBoard = { from: string; to: string; departures: { due: string; expected: string; platform: string | null; cancelled: boolean; reason: string | null }[]; buses: number; messages: string[] };
+export type TrainBoard = { from: string; to: string; departures: { due: string; expected: string; platform: string | null; cancelled: boolean; reason: string | null; bus?: true }[]; buses: number; messages: string[] };
 
 export const spokenTrainsMost = 3;
 
@@ -594,7 +594,7 @@ function boardOf(fields: Record<string, unknown>): TrainBoard | null {
     const due = plain(train.due, 10);
     const expected = plain(train.expected, 20);
     if (due === null || expected === null) return [];
-    return [{ due, expected, platform: plain(train.platform, 10), cancelled: train.cancelled === true, reason: plain(train.reason, 200) }];
+    return [{ due, expected, platform: plain(train.platform, 10), cancelled: train.cancelled === true, reason: plain(train.reason, 200), ...(train.bus === true ? { bus: true as const } : {}) }];
   });
   return { from, to, departures, buses: typeof fields.buses === "number" && Number.isSafeInteger(fields.buses) && fields.buses > 0 ? fields.buses : 0, messages: fields.messages.flatMap((message: unknown) => (plain(message, 300) === null ? [] : [plain(message, 300) as string])) };
 }
@@ -677,7 +677,7 @@ export function spokenJourneys(seen: TrainJourneys, most = spokenTrainsMost): Co
 
 function trainLine(train: TrainBoard["departures"][number]): string {
   if (train.cancelled) return `the ${train.due} is cancelled`;
-  const platform = train.platform === null ? "" : `, platform ${train.platform}`;
+  const platform = train.bus === true ? ", and it's a replacement bus" : train.platform === null ? "" : `, platform ${train.platform}`;
   if (isOnTime(train.expected)) return `the ${train.due} is on time${platform}`;
   if (/^\d{1,2}:\d{2}$/.test(train.expected)) return `the ${train.due} is expected at ${train.expected}${platform}`;
   if (train.expected.toLowerCase() === "delayed") return `the ${train.due} is delayed, with no time yet${platform}`;

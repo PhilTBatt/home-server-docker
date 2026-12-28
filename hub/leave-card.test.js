@@ -12,6 +12,7 @@ test("the API's GET /trains/leave reply is accepted, and odd ones are refused", 
 test("the card says when to leave, then that it's time, and that he's on his way; nothing on other days or once the train's gone", () => {
   const early = new Date("2026-12-01T07:04:59.000Z");
   assert.equal(leaveLine(real, early), "Leave at 07:05 for the 07:14, expected 07:17");
+  assert.equal(leaveLine({ ...real, bus: true }, early), "Leave at 07:05 for the 07:14, a replacement bus, expected 07:17");
   assert.equal(leaveLine({ ...real, lastCall: "07:09" }, new Date("2026-12-01T07:05:00.000Z")), "Time to go for the 07:14, expected 07:17, last call 07:09", "the time has come, whether or not the phone could be told");
   assert.equal(leaveLine(real, new Date("2026-07-01T06:04:00.000Z")), "Leave at 07:05 for the 07:14, expected 07:17", "London's clock, in summer too");
   assert.equal(leaveLine(real, new Date("2026-07-01T06:05:00.000Z")), "Time to go for the 07:14, expected 07:17");
