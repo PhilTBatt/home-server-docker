@@ -45,6 +45,14 @@ function errorOf(value) {
   return typeof value === "object" && value !== null && typeof (/** @type {{ error?: unknown }} */ (value).error) === "string" ? String(/** @type {{ error: string }} */ (value).error) : "";
 }
 
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isDamaged(value) {
+  return typeof value === "object" && value !== null && /** @type {{ damaged?: unknown }} */ (value).damaged === true && errorOf(value) !== "";
+}
+
 /** @returns {HouseCard} */
 export function createHouseCard() {
   const card = byId("house-map");
@@ -211,6 +219,10 @@ export function createHouseCard() {
       return;
     }
     card.hidden = false;
+    if (!response.ok && isDamaged(reply)) {
+      summary.textContent = `${errorOf(reply)}.${page === null ? "" : " This is the map as it was last read."}`;
+      return false;
+    }
     const read = response.ok ? readHouseMap(reply) : null;
     if (read === null) {
       page = null;

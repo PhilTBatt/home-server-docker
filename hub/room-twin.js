@@ -514,6 +514,17 @@ export const againSays = "It isn't saved yet: this page tries again by itself.";
  */
 
 /**
+ * @param {Answered | null} reply
+ * @param {boolean} known
+ * @returns {string}
+ */
+export function notLoadedSays(reply, known) {
+  const error = reply !== null && isObject(reply.json) && typeof reply.json.error === "string" ? reply.json.error.replace(/[.]$/, "") : "";
+  if (error !== "") return known ? `${error}. This is the room as it was last read.` : `${error}.`;
+  return known ? "The hub couldn't be reached." : "The hub couldn't be reached. Trying again...";
+}
+
+/**
  * @param {{ put: (layout: Layout) => Promise<Answered | null>, say: (text: string, bad: boolean) => void, saved: (id: string) => Promise<unknown> }} how
  */
 export function createLayoutSaver({ put, say, saved }) {

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
-import type { HouseMap, HouseMapPage, SaveResult } from "./housemap.js";
-import { houseMapRoutes } from "./routes.js";
+import { houseMapBroken, houseMapCouldNotRead, type HouseMap, type HouseMapPage, type SaveResult } from "./housemap.js";
+import { houseMapDamaged, houseMapNotRead, houseMapRoutes } from "./routes.js";
 import { houseMapOff, roomsHelp, spotHelp } from "./settings.js";
 
 const empty: HouseMapPage = { kind: "house", guest: false, grid: { width: 48, height: 27 }, home: null, scout: "ok", rooms: [], placed: [], waiting: [], more: 0, heardOnly: 0, counts: { placed: 0, waiting: 0, online: 0, onlinePlaced: 0 } };
@@ -59,4 +59,24 @@ test("PUT /house-map/rooms, PUT and DELETE /house-map/devices/<id> pass the body
     assert.deepEqual([rooms.statusCode, place.statusCode], [code, code], result);
     if (result === "bad") assert.deepEqual([rooms.json().error, place.json().error], [roomsHelp, spotHelp]);
   }
+});
+
+test("a damaged house map file is said to be damaged and where it is, and anything else that goes wrong isn't called damage", async () => {
+  for (const [method, url, does] of [["GET", "/house-map", "page"], ["PUT", "/house-map/rooms", "rooms"], ["PUT", "/house-map/devices/aaaaaaaaaaa1", "place"], ["DELETE", "/house-map/devices/aaaaaaaaaaa1", "unplace"]] as const) {
+    let wrong = houseMapBroken;
+    const app = Fastify();
+    const map = { ...fake().map, [does]: async () => Promise.reject(new Error(wrong)) };
+    app.register(houseMapRoutes, { prefix: "/house-map", houseMap: map, guest: () => false });
+    const ask = async () => {
+      const reply = await app.inject({ method, url, payload: method === "GET" || method === "DELETE" ? undefined : {} });
+      return [reply.statusCode, reply.json()];
+    };
+    assert.deepEqual(await ask(), [500, houseMapDamaged], url);
+    wrong = houseMapCouldNotRead;
+    assert.deepEqual(await ask(), [500, houseMapNotRead], url);
+    wrong = "something else";
+    assert.notDeepEqual((await ask())[1], houseMapDamaged, url);
+  }
+  assert.equal(houseMapDamaged.damaged, true);
+  assert.match(houseMapDamaged.error, /api\/data\/house-map\.json/);
 });

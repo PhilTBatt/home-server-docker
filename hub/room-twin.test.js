@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
-import { againSays, awaySays, beamLines, createLayoutSaver, loggedOutSays, openingLayout, newLayoutName, footprint, surfaceWords, freeId, itemKinds, itemSizes, keepInside, layoutBody, moveTo, newItem, newPart, newProjector, placeDevice, readRoomTwinPage, readRoomWallPage, roomWallView, savedSays, saveAfterMs, saveAgainMs, savingSays, sceneOf, snap, turned, unplaced, unsaved, wholeFrom, without } from "./room-twin.js";
+import { againSays, awaySays, beamLines, createLayoutSaver, loggedOutSays, openingLayout, newLayoutName, footprint, surfaceWords, freeId, itemKinds, itemSizes, keepInside, layoutBody, moveTo, newItem, newPart, newProjector, notLoadedSays, placeDevice, readRoomTwinPage, readRoomWallPage, roomWallView, savedSays, saveAfterMs, saveAgainMs, savingSays, sceneOf, snap, turned, unplaced, unsaved, wholeFrom, without } from "./room-twin.js";
 
 /** @typedef {import("./room-twin.js").Layout} Layout */
 
@@ -169,6 +169,15 @@ test("the phone's page uses these, so what's tested is what it does", () => {
   const source = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
   assert.match(source, /const id = openingLayout\(read, keep\);/);
   assert.match(source, /\{ name: newLayoutName\(page\), items: \[\]/);
+});
+
+test("a room file that's damaged is said to be, never as a hub that can't be reached, and what's on the page is said to be how it was", () => {
+  const damaged = { ok: false, status: 500, json: { error: "The file your 3D room is in is damaged, so it isn't shown or changed", damaged: true } };
+  assert.equal(notLoadedSays(damaged, false), "The file your 3D room is in is damaged, so it isn't shown or changed.");
+  assert.equal(notLoadedSays(damaged, true), "The file your 3D room is in is damaged, so it isn't shown or changed. This is the room as it was last read.");
+  assert.equal(notLoadedSays({ ok: false, status: 502, json: null }, false), "The hub couldn't be reached. Trying again...");
+  assert.equal(notLoadedSays(null, true), "The hub couldn't be reached.");
+  assert.match(readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8"), /setStatus\(\{ text: notLoadedSays\(reply, known\.current\), bad: true \}\)/);
 });
 
 /**

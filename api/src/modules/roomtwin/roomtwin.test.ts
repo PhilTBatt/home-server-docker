@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import type { DevicesPage } from "../devices/devices.js";
-import { createRoomTwin, type RoomTwinFacts } from "./roomtwin.js";
+import { createRoomTwin, roomTwinBroken, roomTwinCouldNotRead, type RoomTwinFacts } from "./roomtwin.js";
 
 const scout = { state: "ok" as const, why: null, at: "2026-11-30T12:00:00.000Z", ping: "off" as const, pingWhy: null, answered: null, others: [] };
 const device = { named: true, firstSeen: null, lastSeen: null, today: null, days: [], ip: "192.168.1.20", mac: "00:1a:2b:3c:4d:5e", random: false };
@@ -161,14 +161,31 @@ test("an item past the walls after the room shrinks is shown as outside; the wal
   assert.equal((await twin.wallPage(false)).layout?.name, "Other");
 });
 
-test("a file that can't be saved changes nothing in memory, and a bad file starts empty, both logged as fixed words", async () => {
+test("a file that can't be saved changes nothing in memory, logged as fixed words", async () => {
   const failing = await stand({ failSave: true });
   assert.equal(await failing.twin.room({ width: 400, depth: 500, height: 250 }), "not saved");
   assert.equal((await failing.twin.page(false)).room, null);
+  assert.deepEqual(failing.logs, [[{ event: "not saved" }, "the 3D room's file couldn't be saved"]]);
+});
+
+test("a damaged room file is never written over or shown as an empty room, by the app, by Jarvis or on the wall, and it's back once the file is", async () => {
   const { twin, file, logs } = await stand();
-  await writeFile(file, "{not json");
-  assert.equal((await twin.page(false)).room, null);
-  assert.deepEqual(logs, [[{ event: "bad file" }, "the 3D room's file wasn't the right shape, so it starts empty"]]);
+  await twin.room({ width: 400, depth: 500, height: 250 });
+  await twin.add({ name: "Now", items: [item], devices: [], projector: null }, "app");
+  const good = await readFile(file, "utf8");
+  const hurt = good.slice(0, -20);
+  await writeFile(file, hurt);
+  const later = createRoomTwin({ file, log: (facts, line) => logs.push([facts, line]) });
+  logs.length = 0;
+  const damaged = { message: roomTwinBroken };
+  for (const ask of [() => later.page(false), () => later.wallPage(false), () => later.room({ width: 300, depth: 300, height: 250 }), () => later.add({ name: "New", items: [], devices: [], projector: null }, "app"), () => later.add({ name: "New", items: [], devices: [], projector: null }, "ai"), () => later.save("1a2b3c4d", { name: "Now", items: [], devices: [], projector: null }), () => later.remove("1a2b3c4d"), () => later.makeCurrent({ id: "1a2b3c4d" }), () => later.show({ id: "1a2b3c4d" })]) await assert.rejects(ask, damaged);
+  assert.equal(await readFile(file, "utf8"), hurt, "left as it was");
+  assert.deepEqual(logs, [[{ event: "bad file" }, "the 3D room's file wasn't the right shape, so nothing is shown or changed until it's put right"]], "said once");
+  await writeFile(file, good);
+  assert.equal((await later.page(false)).layouts[0].name, "Now");
+  const folder = createRoomTwin({ file: dirname(file), log: (facts) => logs.push([facts, ""]) });
+  await assert.rejects(() => folder.page(false), { message: roomTwinCouldNotRead });
+  assert.deepEqual(logs.at(-1), [{ event: "unreadable" }, ""]);
 });
 
 test("a device tracker that fails says failed and nothing is online", async () => {

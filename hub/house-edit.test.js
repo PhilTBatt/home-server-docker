@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { openPage } from "./page-rig.js";
+import { openPage, replied } from "./page-rig.js";
 import { boxOf, cellAt, houseSummary, trayEmptyWords, nearestCell, overlaps, rectFrom, roomProblem, roomsBody, spotOf, withRoom, withoutRoom } from "./house-edit.js";
 
 const lounge = { name: "Lounge", x: 0, y: 0, width: 20, height: 12 };
@@ -79,4 +79,19 @@ test("the map's own page says it under the plan", async () => {
   const good = pageReplies();
   const page = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/house-map": { .../** @type {any} */ (good["/api/house-map"]), placed: [], waiting: [], more: 0 } }, hash: "#house/map" });
   assert.equal(page.text("house-map-tray"), "No devices to place yet. They come here once one's been seen on the network.");
+});
+
+test("a house map whose file is damaged says so, and keeps the map you were looking at", async () => {
+  const good = pageReplies();
+  const error = "The file your house map is in is damaged, so nothing on it is shown or changed";
+  const damaged = () => replied(500, { error, damaged: true });
+  const fresh = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/house-map": damaged }, hash: "#house/map" });
+  assert.equal(fresh.text("house-map-summary"), `${error}.`);
+  let broken = false;
+  const page = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/house-map": () => (broken ? damaged() : good["/api/house-map"]) }, hash: "#house/map" });
+  const before = page.text("house-map-plan");
+  assert.notEqual(before, "");
+  broken = true;
+  await page.pass(5 * 60_000);
+  assert.deepEqual([page.text("house-map-summary"), page.text("house-map-plan")], [`${error}. This is the map as it was last read.`, before]);
 });

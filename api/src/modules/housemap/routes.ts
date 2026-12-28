@@ -1,8 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { HouseMap, SaveResult } from "./housemap.js";
+import { houseMapBroken, houseMapCouldNotRead, type HouseMap, type SaveResult } from "./housemap.js";
 import { houseMapOff, mostPlaced, roomsHelp, spotHelp } from "./settings.js";
 
 const noDevice = { error: "There's no device with that id" };
+export const houseMapNotRead = { error: "The house map couldn't be read just now, so nothing was changed" };
+export const houseMapDamaged = { error: "The file your house map is in is damaged, so nothing on it is shown or changed. It's been left as it is: put api/data/house-map.json right or back from a backup, or forget Your house map under What the hub knows about me to start again", damaged: true };
 
 function answer(result: SaveResult, help: string): [number, unknown] {
   if (result === "ok") return [200, { ok: true }];
@@ -13,6 +15,12 @@ function answer(result: SaveResult, help: string): [number, unknown] {
 }
 
 export const houseMapRoutes: FastifyPluginAsync<{ houseMap?: HouseMap; guest: () => boolean }> = async (app, options) => {
+  app.setErrorHandler((error: Error, _request, reply) => {
+    if (error.message === houseMapBroken) return reply.code(500).send(houseMapDamaged);
+    if (error.message === houseMapCouldNotRead) return reply.code(500).send(houseMapNotRead);
+    throw error;
+  });
+
   app.get("/", async (_request, reply) => {
     if (options.houseMap === undefined) return reply.code(404).send(houseMapOff);
     return reply.header("cache-control", "no-store").send(await options.houseMap.page(options.guest()));

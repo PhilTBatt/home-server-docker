@@ -1,8 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { RoomTwin, SaveResult } from "./roomtwin.js";
+import { roomTwinBroken, roomTwinCouldNotRead, type RoomTwin, type SaveResult } from "./roomtwin.js";
 import { isLayoutId, layoutHelp, mostLayouts, pickHelp, roomHelp, roomTwinOff } from "./settings.js";
 
 const noLayout = { error: "There's no layout with that id" };
+export const roomTwinNotRead = { error: "The 3D room couldn't be read just now, so nothing was changed" };
+export const roomTwinDamaged = { error: "The file your 3D room is in is damaged, so it isn't shown or changed. It's been left as it is until api/data/room-twin.json is put right or back from a backup", damaged: true };
 export const draftsOnly = { error: "Jarvis's token reads the 3D room and saves drafts in it, nothing more: its size and its other layouts are changed in the app" };
 
 function answer(result: SaveResult, help: string): [number, unknown] {
@@ -16,6 +18,11 @@ function answer(result: SaveResult, help: string): [number, unknown] {
 }
 
 export const roomTwinRoutes: FastifyPluginAsync<{ roomTwin?: RoomTwin; guest: () => boolean }> = async (app, options) => {
+  app.setErrorHandler((error: Error, _request, reply) => {
+    if (error.message === roomTwinBroken) return reply.code(500).send(roomTwinDamaged);
+    if (error.message === roomTwinCouldNotRead) return reply.code(500).send(roomTwinNotRead);
+    throw error;
+  });
   app.addHook("onRequest", async (request, reply) => {
     if (request.caller === "jarvis" && request.method !== "GET" && request.method !== "HEAD" && request.routeOptions.url !== `${app.prefix}/drafts`) return reply.code(403).send(draftsOnly);
   });

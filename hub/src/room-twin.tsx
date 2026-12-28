@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
+import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, notLoadedSays, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
 import { placeLabels } from "./room-labels.js";
 import { createRoomScene, type RoomScene } from "./room-scene.js";
 
@@ -301,7 +301,7 @@ function App() {
     const reply = await ask("GET", "").catch(() => null);
     if (reply === null || reply.status >= 500) {
       if (!known.current) again.current = window.setTimeout(() => void loadNow.current(null), readAgainMs);
-      return setStatus({ text: known.current ? "The hub couldn't be reached." : "The hub couldn't be reached. Trying again...", bad: true });
+      return setStatus({ text: notLoadedSays(reply, known.current), bad: true });
     }
     if (reply.status === 401) return setStatus({ text: "Log in on the hub's main page first, then come back.", bad: true });
     if (reply.status === 404) return setStatus({ text: errorOf(reply.json, "The 3D room is switched off."), bad: true });

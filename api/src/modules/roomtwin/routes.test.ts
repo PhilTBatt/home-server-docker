@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
-import type { RoomTwin, RoomTwinPage, SaveResult } from "./roomtwin.js";
+import { roomTwinBroken, roomTwinCouldNotRead, type RoomTwin, type RoomTwinPage, type SaveResult } from "./roomtwin.js";
 import type { Caller } from "../../caller.js";
-import { draftsOnly, roomTwinRoutes } from "./routes.js";
+import { draftsOnly, roomTwinDamaged, roomTwinNotRead, roomTwinRoutes } from "./routes.js";
 import { layoutHelp, pickHelp, roomHelp, roomTwinOff } from "./settings.js";
 
 const empty: RoomTwinPage = { kind: "room", guest: false, room: null, current: null, shown: null, layouts: [], devices: { state: "off", list: [] }, counts: { layouts: 0, drafts: 0 } };
@@ -39,7 +39,7 @@ test("every room twin route is a 404 that says how to switch it on while ROOM_TW
   const app = Fastify();
   app.register(roomTwinRoutes, { prefix: "/room-twin", guest: () => false });
   for (const [method, url] of [["GET", "/room-twin"], ["PUT", "/room-twin/room"], ["POST", "/room-twin/layouts"], ["POST", "/room-twin/drafts"], ["PUT", "/room-twin/layouts/0a1b2c3d"], ["DELETE", "/room-twin/layouts/0a1b2c3d"], ["POST", "/room-twin/current"], ["POST", "/room-twin/shown"]] as const) {
-    const reply = await app.inject({ method, url, payload: method === "GET" || method === "DELETE" ? undefined : {} });
+    const reply = await app.inject({ method, url, payload: method === "GET" ? undefined : {} });
     assert.deepEqual([reply.statusCode, reply.json()], [404, roomTwinOff], `${method} ${url}`);
   }
   assert.match(roomTwinOff.error, /ROOM_TWIN to on/);
@@ -93,4 +93,24 @@ test("Jarvis's own token reads the room and saves drafts, and nothing else: only
     }
     assert.equal(asked.length, caller === "jarvis" ? 2 : 2 + changes.length);
   }
+});
+
+test("a damaged 3D room file is said to be damaged and where it is, and anything else that goes wrong isn't called damage", async () => {
+  for (const [method, url, does] of [["GET", "/room-twin", "page"], ["PUT", "/room-twin/room", "room"], ["POST", "/room-twin/drafts", "add"], ["PUT", "/room-twin/layouts/0a1b2c3d", "save"]] as const) {
+    let wrong = roomTwinBroken;
+    const app = Fastify();
+    const twin = { ...fake().twin, [does]: async () => Promise.reject(new Error(wrong)) };
+    app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin: twin, guest: () => false });
+    const ask = async () => {
+      const reply = await app.inject({ method, url, payload: method === "GET" ? undefined : {} });
+      return [reply.statusCode, reply.json()];
+    };
+    assert.deepEqual(await ask(), [500, roomTwinDamaged], url);
+    wrong = roomTwinCouldNotRead;
+    assert.deepEqual(await ask(), [500, roomTwinNotRead], url);
+    wrong = "something else";
+    assert.notDeepEqual((await ask())[1], roomTwinDamaged, url);
+  }
+  assert.equal(roomTwinDamaged.damaged, true);
+  assert.match(roomTwinDamaged.error, /api\/data\/room-twin\.json/);
 });

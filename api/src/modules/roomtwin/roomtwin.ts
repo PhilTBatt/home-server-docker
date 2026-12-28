@@ -23,6 +23,8 @@ export type RoomTwinPage = {
   counts: { layouts: number; drafts: number };
 };
 export type RoomWallPage = { kind: "room"; guest: boolean; room: RoomSize | null; layout: LayoutView | null; layouts: number; devices: DevicesState };
+export const roomTwinCouldNotRead = "the 3D room's file couldn't be read";
+export const roomTwinBroken = "the 3D room's file is damaged";
 export type SaveResult = "ok" | "bad" | "unknown" | "full" | "current" | "not yours" | "not saved";
 export type AddResult = { result: SaveResult; id: string | null };
 export type RoomTwinFacts = Record<string, number | string>;
@@ -97,15 +99,6 @@ export function roomWallPage(file: RoomTwinFile, devices: DevicesPage | null, de
   return { kind: "room", guest, room: file.room, layout: layout === null ? null : layoutView(layout, file, seen), layouts: file.layouts.length, devices: seen.state };
 }
 
-async function readText(file: string): Promise<string | null> {
-  try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-}
-
 function idOf(body: unknown): string | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const fields = body as Record<string, unknown>;
@@ -124,6 +117,7 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
   const log = options.log ?? (() => undefined);
   const newId = options.newId ?? (() => randomBytes(4).toString("hex"));
   let held: RoomTwinFile | null = null;
+  let told = false;
   let queue: Promise<unknown> = Promise.resolve();
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
@@ -133,15 +127,25 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
   };
 
   const loaded = async (): Promise<RoomTwinFile> => {
-    if (held === null) {
-      const text = await readText(file).catch(() => {
-        log({ event: "unreadable" }, "the 3D room's file couldn't be read, so it starts empty");
-        return null;
-      });
-      const read = text === null ? null : readRoomTwinFile(text);
-      if (text !== null && read === null) log({ event: "bad file" }, "the 3D room's file wasn't the right shape, so it starts empty");
-      held = read ?? emptyRoomTwin;
+    if (held !== null) return held;
+    let text: string | null = null;
+    try {
+      text = await readFile(file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        if (!told) log({ event: "unreadable" }, "the 3D room's file couldn't be read, so nothing is shown or changed until it can be");
+        told = true;
+        throw new Error(roomTwinCouldNotRead);
+      }
     }
+    const read = text === null ? emptyRoomTwin : readRoomTwinFile(text);
+    if (read === null) {
+      if (!told) log({ event: "bad file" }, "the 3D room's file wasn't the right shape, so nothing is shown or changed until it's put right");
+      told = true;
+      throw new Error(roomTwinBroken);
+    }
+    told = false;
+    held = read;
     return held;
   };
 

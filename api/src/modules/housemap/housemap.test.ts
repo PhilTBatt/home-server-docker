@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { DevicesPage, DeviceView } from "../devices/devices.js";
 import type { ExplorerDevice, ExplorerPage } from "../explorer/explorer.js";
-import { createHouseMap, homeNow, houseMapPage, type HouseMapFacts } from "./housemap.js";
+import { createHouseMap, homeNow, houseMapBroken, houseMapCouldNotRead, houseMapPage, type HouseMapFacts } from "./housemap.js";
 import { houseMapStore } from "./privacy.js";
 import { gridHeight, gridWidth, mostPlaced, mostRooms, readHouseMapFile, readRooms, readSpot, roomAt, tidyRoomName, type HouseMapFile } from "./settings.js";
 
@@ -242,14 +242,24 @@ test("the house map is on what the hub knows about me: rooms and placed devices 
   await assert.rejects(broken.forget?.(new Date()) ?? Promise.resolve(), /couldn't be saved/);
 });
 
-test("a file that isn't the map's shape starts it empty, and says so in the log", async () => {
+test("a damaged map file is never written over or shown as an empty house, comes back once the file does, and Forget starts again", async () => {
   const { dir } = await made();
   const file = join(dir, "bad.json");
-  await writeFile(file, JSON.stringify({ rooms: "x" }));
+  const hurt = JSON.stringify({ rooms: "x" });
+  await writeFile(file, hurt);
   const logs: HouseMapFacts[] = [];
   const map = createHouseMap({ file, devices: { page: async () => devicesOf([]) }, log: (facts) => logs.push(facts) });
-  assert.deepEqual((await map.page(false)).rooms, []);
-  assert.deepEqual(logs, [{ event: "bad file" }]);
+  for (const ask of [() => map.page(false), () => map.page(true), () => map.rooms({ rooms: [lounge] }), () => map.place("aaaaaaaaaaa1", { x: 1, y: 1 }), () => map.unplace("aaaaaaaaaaa1"), () => map.kept()]) await assert.rejects(ask, { message: houseMapBroken });
+  assert.equal(await readFile(file, "utf8"), hurt, "left as it was");
+  assert.deepEqual(logs, [{ event: "bad file" }], "said once");
+  assert.equal((await houseMapStore(map, file).count(new Date())).items, null);
+  await writeFile(file, JSON.stringify({ rooms: [lounge], placed: {} }));
+  assert.equal((await map.page(false)).rooms[0].name, lounge.name);
+  await assert.rejects(() => createHouseMap({ file: dir, devices: { page: async () => devicesOf([]) } }).page(false), { message: houseMapCouldNotRead });
+  await writeFile(file, hurt);
+  const again = createHouseMap({ file, devices: { page: async () => devicesOf([]) } });
+  assert.equal(await again.forget(), "ok");
+  assert.deepEqual((await again.page(false)).rooms, []);
 });
 
 test("the page asks the tracker as a guest in guest mode, and says home or away from the hub's mode", async () => {

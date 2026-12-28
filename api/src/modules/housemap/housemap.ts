@@ -24,6 +24,8 @@ export type HouseMapPage = {
   counts: { placed: number; waiting: number; online: number; onlinePlaced: number };
 };
 export type HouseMapFacts = Record<string, number | string>;
+export const houseMapCouldNotRead = "the house map's file couldn't be read";
+export const houseMapBroken = "the house map's file is damaged";
 export type SaveResult = "ok" | "bad" | "unknown" | "full" | "not saved";
 export type HouseMap = {
   page(guest: boolean): Promise<HouseMapPage>;
@@ -92,15 +94,6 @@ export function houseMapPage(held: HouseMapFile, devices: DevicesPage, explorer:
   };
 }
 
-async function readText(file: string): Promise<string | null> {
-  try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-}
-
 export function createHouseMap(options: HouseMapOptions): HouseMap {
   const file = options.file ?? defaultHouseMapFile;
   const save =
@@ -111,6 +104,7 @@ export function createHouseMap(options: HouseMapOptions): HouseMap {
     });
   const log = options.log ?? (() => undefined);
   let held: HouseMapFile | null = null;
+  let told = false;
   let queue: Promise<unknown> = Promise.resolve();
 
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
@@ -120,15 +114,25 @@ export function createHouseMap(options: HouseMapOptions): HouseMap {
   };
 
   const loaded = async (): Promise<HouseMapFile> => {
-    if (held === null) {
-      const text = await readText(file).catch(() => {
-        log({ event: "unreadable" }, "the house map file couldn't be read, so the map starts empty");
-        return null;
-      });
-      const read = text === null ? null : readHouseMapFile(text);
-      if (text !== null && read === null) log({ event: "bad file" }, "the house map file wasn't the right shape, so the map starts empty");
-      held = read ?? emptyHouseMap;
+    if (held !== null) return held;
+    let text: string | null = null;
+    try {
+      text = await readFile(file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        if (!told) log({ event: "unreadable" }, "the house map file couldn't be read, so nothing is shown or changed until it can be");
+        told = true;
+        throw new Error(houseMapCouldNotRead);
+      }
     }
+    const read = text === null ? emptyHouseMap : readHouseMapFile(text);
+    if (read === null) {
+      if (!told) log({ event: "bad file" }, "the house map file wasn't the right shape, so nothing is shown or changed until it's put right");
+      told = true;
+      throw new Error(houseMapBroken);
+    }
+    told = false;
+    held = read;
     return held;
   };
 
@@ -192,8 +196,8 @@ export function createHouseMap(options: HouseMapOptions): HouseMap {
     },
     forget() {
       return serial(async () => {
-        const map = await loaded();
-        return write(emptyHouseMap, { event: "forgotten", rooms: map.rooms.length, placed: Object.keys(map.placed).length }, "the house map was forgotten");
+        const map = await loaded().catch(() => null);
+        return write(emptyHouseMap, { event: "forgotten", rooms: map?.rooms.length ?? "unknown", placed: map === null ? "unknown" : Object.keys(map.placed).length }, "the house map was forgotten");
       });
     },
   };
