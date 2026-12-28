@@ -130,7 +130,7 @@ test("a press the hub never heard brings that into view too, on every list, and 
 
 test("on every page, what's said by a press that didn't work isn't scrolled to under the bottom bar, and a list with nothing in it draws no line", () => {
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-  assert.match(css, /\n\.tab p\[aria-live\] \{\n {2}scroll-margin: 14px 0 190px;\n\}/);
+  assert.match(css, /\nhtml:has\(\.now-playing:not\(\[hidden\]\)\) \{\n {2}scroll-padding-bottom: calc\(170px \+ env\(safe-area-inset-bottom, 0px\)\);\n\}/);
   assert.match(css, /\n\.rows:empty,\n\.rows:has\(> \.rows-in:empty\) \{\n {2}border: 0;\n\}/);
 });
 

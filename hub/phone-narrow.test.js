@@ -61,8 +61,12 @@ test("on a phone 320 px wide each hour on Weather keeps its time on one line, ne
   const narrow = style.slice(style.indexOf("\n.here-hours {")).match(/@media \(max-width: 345px\) \{\n  \.here-hours \{\n    gap: (\d+)px;\n  \}\n\}/);
   assert.ok(narrow, "a narrow rule after Weather's own");
   const card = /padding: \d+px (\d+)px;/.exec(ruleOf("\n.card"));
-  assert.ok(card && /repeat\(6, 1fr\)/.test(hours));
-  const inside = 320 - 2 * 16 - 2 * Number(card[1]) - 2;
+  const least = Number(/repeat\(auto-fit, minmax\(([\d.]+)rem, 1fr\)\)/.exec(hours)?.[1]);
+  assert.ok(card && least > 0);
+  const insideOf = (/** @type {number} */ wide) => wide - 2 * 16 - 2 * Number(card[1]) - 2;
+  const inside = insideOf(320);
+  assert.ok(6 * least * 16 + 5 * Number(narrow[1]) <= inside, "all six are on one row at the usual text size");
+  for (const wide of [360, 412]) assert.ok(6 * least * 24 + 5 * 6 > insideOf(wide) && least * 24 > 1.5 * 37 - 2, `at 150% they go onto a second row at ${wide} px, never off the side`);
   const timeAtSmall = 37;
   assert.ok((inside - 5 * Number(narrow[1])) / 6 - 2 >= timeAtSmall, "00:00 at 0.8rem fits inside its box");
   assert.ok((inside - 5 * Number(/gap: (\d+)px;/.exec(hours)?.[1])) / 6 - 2 < timeAtSmall, "the usual gap is what broke it");
@@ -138,4 +142,12 @@ test("the talk box is never taller than the screen has room for: sideways or wit
 test("two boxes side by side in a form go one under the other once the text's too big for both, so a date is never cut short", () => {
   assert.match(ruleOf(".parts-pair"), /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, max\(8\.25rem, 50% - 4px\)\), 1fr\)\);/, "never three across, and two at 320px wide, which was measured in Chrome");
   assert.match(ruleOf(".parts-pair"), /gap: 8px;/);
+});
+
+test("a long button on a gadget wraps inside its card with big text, and whatever's scrolled into view stops clear of the bar at the bottom", () => {
+  assert.match(ruleOf("\n.rl-button"), /max-width: 100%;/);
+  const least = (/** @type {string} */ rule, /** @type {string} */ what) => Number(new RegExp(`${what}: calc\\((\\d+)px`).exec(rule)?.[1]);
+  const tab = /padding: 18px 16px calc\((\d+)px/.exec(ruleOf("\n.tab"));
+  assert.ok(least(ruleOf("\nhtml"), "scroll-padding-bottom") >= Number(tab?.[1]));
+  assert.ok(least(ruleOf("\nhtml:has(.now-playing:not([hidden]))"), "scroll-padding-bottom") >= least(ruleOf("\n#dashboard:has(.now-playing:not([hidden])) .tab"), "padding-bottom"));
 });

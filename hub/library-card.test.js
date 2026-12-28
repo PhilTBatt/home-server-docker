@@ -376,7 +376,6 @@ test("Show on the wall says it was put there, ends if the hub never answers, and
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(html, /<label id="lib-from-start-row" class="lib-check" hidden>/, "nor before one's been opened");
   assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /\n\.lib-check\[hidden\],\n(?:\.[a-z-]+\[hidden\],?\s)+\{\n {2}display: none;/, "and hidden is hidden, whatever else its rule says");
-  assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /#lib-answer \{[^}]*scroll-margin: 14px 0 11rem;/, "what's said isn't left under the bottom bar");
 });
 
 test("guests coming while the library's being read, searched or has a title open leave nothing of what you've been watching on the page", async () => {

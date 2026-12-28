@@ -24,6 +24,14 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+}
+
+html:has(.now-playing:not([hidden])) {
+  scroll-padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -633,7 +641,7 @@ details details {
 }
 
 .tab p[aria-live] {
-  scroll-margin: 14px 0 190px;
+  scroll-margin: 14px 0 20px;
 }
 
 .card.carry-on {
@@ -3948,7 +3956,7 @@ dialog::backdrop {
 }
 
 #lib-answer {
-  scroll-margin: 14px 0 11rem;
+  scroll-margin: 14px 0 20px;
 }
 
 .lib-season-name {
@@ -4203,7 +4211,7 @@ dialog::backdrop {
 
 .here-hours {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(2.4rem, 1fr));
   gap: 6px;
   margin: 0 0 10px;
   padding: 0;
@@ -6954,6 +6962,7 @@ dialog::backdrop {
 
 .rl-button {
   flex: 0 0 auto;
+  max-width: 100%;
   min-width: 44px;
   min-height: 44px;
 }
