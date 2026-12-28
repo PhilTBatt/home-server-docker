@@ -408,6 +408,7 @@ test("the photo goes to this build's own new entry in the log and no other", asy
   seen.timers.get(E.postEveryMs)();
   await rest();
   answers["POST /api/benchcam/seen"] = { status: 200, json: { ...reply, step: null } };
+  seen.now += 1_000;
   bench.press("done");
   await rest();
   assert.deepEqual([took, seen.closed], [[], 0], "asked first");

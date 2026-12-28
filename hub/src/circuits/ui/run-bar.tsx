@@ -59,7 +59,7 @@ export function RunBar({ controller, snap, probing, onProbe, onCode }: { control
       <button type="button" class="cs-round cs-edged cs-run-step" aria-label={`Step ${stepWords(snap.step)}. Hold to keep stepping`} onPointerDown={hold} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(event) => event.preventDefault()} onClick={(event) => event.detail === 0 && controller.step()}>
         <StepIcon />
       </button>
-      <button type="button" class="cs-pill cs-run-size" aria-label={`Each step is ${stepWords(snap.step)}. Change to ${stepWords(next)}`} onClick={() => controller.setStep(next)}>
+      <button type="button" id="cs-step-size" class="cs-pill cs-run-size" aria-label={`Each step is ${stepWords(snap.step)}. Change to ${stepWords(next)}`} onClick={() => controller.setStep(next)}>
         <span class="cs-run-size-word">step</span>
         <span>{stepWords(snap.step)}</span>
       </button>

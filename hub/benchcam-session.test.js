@@ -309,6 +309,22 @@ test("buttons go in the order they were tapped, one a post, and Wait for me show
   assert.equal(m.state().outbox.tapped.length, S.mostWaitingTaps, "a drummed button doesn't race ahead");
 });
 
+test("a second tap on Done as the step moves on isn't taken for the next step's, and one a moment later is", () => {
+  const first = running(9_000);
+  assert.deepEqual(first.send({ on: "press", now: 9_001, what: "done" }), ["post"], "the step it opens at hasn't just come up under his finger");
+  const m = watching();
+  m.send({ on: "press", now: 2_000, what: "done" });
+  const sent = m.state().outbox;
+  m.send({ on: "posted", now: 2_100, sent, reply: reply({ step: { ...step, step: 3, id: "w2", key: 3 } }) });
+  assert.equal(m.state().step.id, "w2");
+  assert.deepEqual(m.send({ on: "press", now: 2_100 + S.doneApartMs - 1, what: "done" }), []);
+  assert.equal(S.outboxEmpty(m.state().outbox), true);
+  m.send({ on: "press", now: 2_100 + S.doneApartMs - 1, what: "back" });
+  assert.deepEqual(m.state().outbox.tapped.map((/** @type {any} */ one) => one.what), ["back"], "only Done waits");
+  m.send({ on: "press", now: 2_100 + S.doneApartMs, what: "done" });
+  assert.deepEqual(m.state().outbox.tapped.at(-1), { key: 3, what: "done" });
+});
+
 test("the camera goes off by itself, with the reason: hidden, 20 quiet minutes, another phone, the login, guest mode, a lockdown, the build closed", () => {
   const idle = watching(1_000);
   assert.deepEqual(idle.send({ on: "clock", now: 1_000 + S.idleMs - 1 }), []);

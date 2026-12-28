@@ -173,6 +173,13 @@ function stepTree(props) {
 }
 const names = (/** @type {any} */ tree) => find(tree, (node) => node.type === "button").map((node) => wordsIn(node).trim());
 
+test("a second tap in the same place on a button that has just come up there is dropped, as on the hub's other pages", () => {
+  assert.match(text("src/benchcam.tsx"), /import \{ dropSecondTaps \} from "\.\.\/second-tap\.js";/);
+  assert.match(text("src/benchcam.tsx"), /\ndropSecondTaps\(document\);\n[^]*render\(/);
+  assert.match(text("src/benchcam/ui/bench-page.tsx"), /const plan = reached\.current \?\? session\.plan;/);
+  assert.match(text("src/benchcam/ui/bench-page.tsx"), /createByHand\(\{[^]*?\n        now: \(\) => Date\.now\(\),\n        awake: stayAwake,/, "with a clock that moves, or the second Done would never be let through");
+});
+
 test("the step's buttons are the ones he's told about, and only the ones that do something", () => {
   assert.deepEqual(names(panel()), ["Done", "Back", "Say it again", "Is it this one?", "Take a closer look", "Wait for me"]);
   assert.deepEqual(names(panel({ waiting: true })).at(-1), "Carry on");
@@ -262,6 +269,7 @@ test("each way it can't start says what to do and gives the button for it", () =
   assert.deepEqual([P.overWords(P.handClosedWords, true), P.overWords("", true), P.overWords(P.handFinishedWords, true)], [P.guestPutAwayWords, P.guestPutAwayWords, P.handFinishedWords], "with guests here his own build is hidden, not closed");
   const page = readFileSync(new URL("./src/benchcam/ui/bench-page.tsx", import.meta.url), "utf8");
   assert.match(page, /const guestsOnly = session\.phase === "empty" && view\.eye\.kind === "guest";\n[^]{0,60}if \(!guestsOnly\) return;\n[^\n]*void bench\.begin\(null\)\), guestLookMs\);/, "and it's back by itself once they've gone");
+  assert.match(page, /const shut = session\.phase === "shut" && !session\.login;\n[^]{0,60}if \(!shut\) return;\n[^\n]*void bench\.begin\(wantedIn\(location\.hash\)\)\), guestLookMs\);/, "and so is one that couldn't open for a lockdown or no signal, but never one that's logged out");
   assert.match(page, /over=\{session\.plan === null \? overWords\(handView\.over\?\.words \?\? "", view\.eye\.kind === "guest"\) : ""\}/);
   assert.match(wordsIn(empty), /Pick something to build/);
   const stepless = (/** @type {Record<string, any>} */ props) => start({ phase: "shut", words: "x" }, { stepless: true, ...props });

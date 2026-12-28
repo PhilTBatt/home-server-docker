@@ -1,11 +1,13 @@
 import { render } from "preact";
 import { arrive } from "./circuits/ui/back.js";
 import { openAsked } from "./opened-from-app.js";
+import { dropSecondTaps } from "../second-tap.js";
 import { AddToProject } from "./projects/add-to-project.js";
 import { Studio } from "./circuits/ui/studio.js";
 
 const app = document.getElementById("cs-app");
 const waiting = document.getElementById("cs-waiting");
+dropSecondTaps(document);
 openAsked(window, { kept: "cs-unsaved", lesson: "cs-lesson", open: "/api/circuits/open" });
 arrive(window);
 if (app !== null) {

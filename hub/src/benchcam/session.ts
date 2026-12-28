@@ -36,6 +36,7 @@ export type Session = {
   trouble: SeeTrouble | null;
   lostAt: number | null;
   touched: number;
+  steppedAt: number;
   awayAt: number | null;
   restarted: number;
   said: Said | null;
@@ -102,6 +103,7 @@ export const photoWaitMs = 60_000;
 export const mostRestarts = 3;
 export const unsureApartMs = 2_000;
 export const tickShownMs = 4_000;
+export const doneApartMs = 700;
 export const restartable: readonly (string | null)[] = [null, "none", "quiet"];
 export const mostWaitingTaps = 4;
 export const emptyOutbox: Outbox = { verdict: null, tapped: [], answer: null };
@@ -127,6 +129,7 @@ export const newSession: Session = {
   trouble: null,
   lostAt: null,
   touched: 0,
+  steppedAt: 0,
   awayAt: null,
   restarted: 0,
   said: null,
@@ -261,7 +264,7 @@ function posted(state: Session, event: Extract<SessionEvent, { on: "posted" }>):
   if (!sameStep(had, reply.step)) {
     const ticked = state.said?.tone === "good" && now - state.said.at < tickShownMs;
     if (reply.step.board !== null && !state.chosen && !state.agreed && state.taps.length === 0) next = { ...next, board: reply.step.board };
-    next = { ...next, unsure: 0, looked: false, lookedOver: false, lookingSince: null, touched: now, said: ticked && state.said !== null ? { ...state.said, past: true } : null };
+    next = { ...next, unsure: 0, looked: false, lookedOver: false, lookingSince: null, touched: now, steppedAt: had === null ? state.steppedAt : now, said: ticked && state.said !== null ? { ...state.said, past: true } : null };
     effects.push({ do: "step", step: reply.step, carried: ticked && isChecked(had) });
   }
   if (line !== state.line && line !== null) next = { ...next, lookedOver: next.lookedOver || state.lookingSince !== null, lookingSince: null, said: heardNow(line.say, reply.step, next.said, now) ?? (state.lookingSince !== null ? null : next.said) };
@@ -352,6 +355,7 @@ export function advance(state: Session, event: SessionEvent): Next {
       return verdict(state, event);
     case "press": {
       if (state.phase !== "running" || state.step === null || state.outbox.tapped.length >= mostWaitingTaps) return same(state);
+      if (event.what === "done" && event.now - state.steppedAt < doneApartMs) return same(state);
       const waiting = event.what === "wait" ? true : event.what === "carry-on" ? false : state.waiting;
       return { state: { ...state, waiting, touched: event.now, said: event.what === "again" ? state.said : null, outbox: { ...state.outbox, tapped: [...state.outbox.tapped, { key: state.step.key, what: event.what }] } }, effects: [{ do: "post" }] };
     }

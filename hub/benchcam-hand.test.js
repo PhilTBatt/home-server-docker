@@ -26,7 +26,7 @@ const rest = async () => {
 /** @param {Record<string, any>} [answers] */
 function rig(answers = {}) {
   /** @type {any} */
-  const seen = { asked: [], timers: [], hidden: false, held: 0, released: 0 };
+  const seen = { asked: [], timers: [], hidden: false, held: 0, released: 0, now: 0, between: 1_000 };
   /** @type {Record<string, any>} */
   const replies = { "GET /api/guides/open": { status: 200, json: { open: view } }, "GET /api/bench": { status: 200, json: { what: "walk", draw: { by: "circuit", circuit, frame: null } } }, "GET /api/guides/starter-one-led": { status: 200, json: { steps: [] } }, ...answers };
   const hub = H.createBenchHub(async (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body) => {
@@ -42,6 +42,7 @@ function rig(answers = {}) {
       return () => seen.timers.splice(seen.timers.indexOf(timer), 1);
     },
     hidden: () => seen.hidden,
+    now: () => (seen.now += seen.between),
     awake: async () => ((seen.held += 1), { release: () => (seen.released += 1) }),
     changed: () => undefined,
   });
@@ -97,6 +98,48 @@ test("Done, Back and Do another first move the hub's own walk, a step said to Ja
   seen.timers[0].work();
   await rest();
   assert.deepEqual([hand.view().step.id, hand.view().note], ["check", null], "and what was said about the last step goes with it");
+});
+
+test("Done tapped twice, or just as the step moves on by itself, does one step, never the next one too", async () => {
+  const { hand, seen, replies, paths } = rig();
+  const steps = [view, next, { ...next, step: 4, id: "w3", key: 6 }, { ...next, step: 7, id: "usb", key: 7 }];
+  let at = 0;
+  replies["DELETE /api/guides/open"] = { status: 200, json: {} };
+  replies["GET /api/guides/open"] = () => ({ status: 200, json: { open: steps[at] } });
+  replies["POST /api/guides/open/move"] = () => ({ status: 200, json: { open: steps[(at += 1)] } });
+  hand.start();
+  await rest();
+  const moves = () => paths().filter((/** @type {string} */ path) => path === "POST /api/guides/open/move").length;
+  seen.between = 0;
+  await hand.move("next");
+  await hand.move("next");
+  assert.deepEqual([moves(), hand.view().step.step], [1, 3]);
+  await hand.move("back");
+  assert.equal(moves(), 2, "Back is never held");
+  at = 1;
+  seen.now += 800;
+  await hand.move("next");
+  assert.deepEqual([moves(), hand.view().step.step], [3, 4]);
+  at = 3;
+  seen.now += 5_000;
+  seen.timers[0].work();
+  await rest();
+  assert.equal(hand.view().step.step, 7, "Jarvis moved it on to the last step");
+  await hand.finish();
+  assert.equal(paths().includes("DELETE /api/guides/open"), false, "so a tap meant for the step before never finishes the build");
+  seen.now += 800;
+  await hand.finish();
+  assert.notEqual(hand.view().over, null);
+});
+
+test("the name at the top keeps the step he'd got to when the login runs out, and goes back to what's open when the build's over", () => {
+  const at = { title: view.title, step: view.step, of: view.of };
+  const early = { ...at, step: 1 };
+  const walked = { ...H.emptyHand, step: view };
+  assert.deepEqual(H.reachedNow(early, walked, true), at);
+  assert.deepEqual(H.reachedNow(at, { ...H.emptyHand, over: { words: "Log in", login: true } }, true), at, "it went back to the step the page opened at");
+  assert.equal(H.reachedNow(at, { ...H.emptyHand, over: { words: H.handFinishedWords, login: false } }, true), null);
+  assert.equal(H.reachedNow(at, walked, false), null, "the camera's walk has its own");
 });
 
 test("an answer asked for before a tap can't put the old step back", async () => {

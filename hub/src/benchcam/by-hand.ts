@@ -1,6 +1,6 @@
 import type { Circuit } from "../circuits/model.js";
 import { handClosedWords, handFinishedWords, unreachableWords } from "./page-words.js";
-import type { Tone } from "./session.js";
+import { doneApartMs, type Plan, type Tone } from "./session.js";
 import type { StepMark, StepNow } from "./types.js";
 import { byTouch } from "./words.js";
 
@@ -20,7 +20,7 @@ export type HandHub = {
   carryOn: () => Promise<{ ok: boolean; words: string }>;
   finish: () => Promise<{ ok: boolean; status: number; words: string }>;
 };
-export type HandDeps = { hub: HandHub; every: (work: () => void, ms: number) => () => void; hidden: () => boolean; awake: () => Promise<{ release: () => unknown } | null>; changed: (view: HandView) => void };
+export type HandDeps = { hub: HandHub; every: (work: () => void, ms: number) => () => void; hidden: () => boolean; now: () => number; awake: () => Promise<{ release: () => unknown } | null>; changed: (view: HandView) => void };
 export type HandView = { guide: string | null; step: StepNow | null; lit: Lit | null; drawing: HandDrawing | null; note: { words: string; tone: Tone } | null; held: boolean; busy: boolean; over: { words: string; login: boolean } | null };
 
 export const lookEveryMs = 2_000;
@@ -45,6 +45,11 @@ export function soFar(circuit: Circuit, places: HandPlaces, id: string): Circuit
   };
 }
 
+export function reachedNow(before: Plan | null, view: HandView, walking: boolean): Plan | null {
+  if (walking && view.step !== null) return { title: view.step.title, step: view.step.step, of: view.step.of };
+  return view.over?.login === true ? before : null;
+}
+
 export function createByHand(deps: HandDeps) {
   let view = emptyHand;
   let on = false;
@@ -53,6 +58,7 @@ export function createByHand(deps: HandDeps) {
   let away = false;
   let drawn = "";
   let held = "";
+  let steppedAt = Number.NEGATIVE_INFINITY;
   let stop = (): void => undefined;
   let lock: { release: () => unknown } | null = null;
 
@@ -111,6 +117,7 @@ export function createByHand(deps: HandDeps) {
     if (back && read.closed !== true && read.step === null && had !== null && had.step !== had.of && view.guide !== null) return void reopened(view.guide);
     if (read.step === null || read.guide === null) return ended(had !== null && had.step === had.of ? handFinishedWords : handClosedWords);
     const moved = had === null || had.id !== read.step.id || view.guide !== read.guide;
+    if (moved && had !== null) steppedAt = deps.now();
     show({ guide: read.guide, step: read.step, lit: read.lit, ...(moved && !view.busy ? { note: null, held: false } : {}) });
     void draw(read.guide, read.step, read.shows);
   }
@@ -141,6 +148,8 @@ export function createByHand(deps: HandDeps) {
     if (on) show({ busy: false });
   }
 
+  const tooSoon = (): boolean => deps.now() - steppedAt < doneApartMs;
+
   return {
     view: () => view,
     start(): void {
@@ -163,7 +172,7 @@ export function createByHand(deps: HandDeps) {
     move: (to: HandTo): Promise<void> =>
       sending(async () => {
         const { step } = view;
-        if (step === null) return;
+        if (step === null || (to === "next" && tooSoon())) return;
         const mine = run;
         const moved = await deps.hub.move(to, step.key);
         if (run !== mine) return;
@@ -181,6 +190,7 @@ export function createByHand(deps: HandDeps) {
       }),
     finish: (): Promise<void> =>
       sending(async () => {
+        if (tooSoon()) return;
         const mine = run;
         const { ok, status, words } = await deps.hub.finish();
         if (run !== mine) return;

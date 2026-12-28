@@ -158,6 +158,12 @@ test("the Code tab says the Pico restarted, or stopped answering, in place of sa
   assert.match(sources.get("src/circuits/ui/code-panel.tsx") ?? "", /snap\.pico\.ranCode !== null\s*\? \(snap\.pico\.note \?\? \(snap\.running \? "The program finished\. The circuit runs on\." : "The program finished\."\)\)/);
 });
 
+test("a second tap in the same place on a button that has just come up there is dropped, and quick taps on the step size still count", () => {
+  assert.match(entry, /import \{ dropSecondTaps \} from "\.\.\/second-tap\.js";/);
+  assert.match(entry, /\ndropSecondTaps\(document\);\n[^]*render\(/);
+  assert.match(sources.get("src/circuits/ui/run-bar.tsx") ?? "", /<button type="button" id="cs-step-size" [^>]*aria-label=\{`Each step is/, "its name changes with every tap, so it's known by its id");
+});
+
 test("the ⋯ menu has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
   const bar = sources.get("src/circuits/ui/top-bar.tsx") ?? "";
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";

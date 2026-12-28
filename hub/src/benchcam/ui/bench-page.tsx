@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pickedCamera } from "../../../hands-page.js";
 import { useBack } from "../../studio/back.js";
 import { createBenchHub, guestLookMs, wantedIn } from "../api.js";
-import { createByHand, emptyHand, modelOf, type HandView } from "../by-hand.js";
+import { createByHand, emptyHand, modelOf, reachedNow, type HandView } from "../by-hand.js";
 import { cameraKey, cantOpen, openCamera } from "../camera.js";
 import { createBench, type Bench, type BenchView } from "../engine.js";
 import { cameraOnWords, offlineWords, overWords } from "../page-words.js";
-import { onBoard, screenOf } from "../session.js";
+import { onBoard, screenOf, type Plan } from "../session.js";
 import { openPieces, writePieces } from "../pieces.js";
 import { sendJpeg } from "../send-look.js";
 import { sendPhoto } from "../send-photo.js";
@@ -132,6 +132,7 @@ export function BenchPage() {
           return () => window.clearInterval(timer);
         },
         hidden: () => document.hidden,
+        now: () => Date.now(),
         awake: stayAwake,
         changed: setHandView,
       }),
@@ -178,6 +179,12 @@ export function BenchPage() {
     const timer = window.setInterval(() => (document.hidden ? undefined : void bench.begin(null)), guestLookMs);
     return () => window.clearInterval(timer);
   }, [guestsOnly, bench]);
+  const shut = session.phase === "shut" && !session.login;
+  useEffect(() => {
+    if (!shut) return;
+    const timer = window.setInterval(() => (document.hidden ? undefined : void bench.begin(wantedIn(location.hash))), guestLookMs);
+    return () => window.clearInterval(timer);
+  }, [shut, bench]);
   useEffect(() => {
     if (!byHand) return;
     hand.start();
@@ -203,7 +210,9 @@ export function BenchPage() {
   const line = lineOver(view);
   const finding = running && !["step", "photo"].includes(screenOf(session));
   const step = handView.step;
-  const plan = walking && step !== null ? { title: step.title, step: step.step, of: step.of } : session.plan;
+  const reached = useRef<Plan | null>(null);
+  reached.current = reachedNow(reached.current, handView, walking);
+  const plan = reached.current ?? session.plan;
   const choices = camera?.choices ?? [];
 
   return (
