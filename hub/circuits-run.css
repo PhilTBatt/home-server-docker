@@ -160,6 +160,20 @@
     flex-basis: 100%;
   }
 
+  .cs-scope {
+    container: cs-scope / inline-size;
+  }
+
+  @container cs-scope (width >= 340px) {
+    .cs-scope-top {
+      flex-wrap: nowrap;
+    }
+
+    .cs-probe {
+      flex-basis: 0;
+    }
+  }
+
   .cs-scope-read {
     font-size: 0.76rem;
   }

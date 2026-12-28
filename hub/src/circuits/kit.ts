@@ -363,7 +363,8 @@ export function kitPlain(circuit: Circuit, frame: RunFrame, part: Part, reading:
     const wires = wiring.keypads.find((one) => one.part === part.id);
     const loose = wires === undefined ? 8 : wires.lines.filter((gpio) => gpio === null).length;
     lines.push(keys.length === 0 ? "No key on this keypad is held, so none of its rows touches a column." : `Key ${keysWords(keys)} is held, joining ${keys.map((key) => `row ${(key >> 2) + 1} to column ${(key & 3) + 1}`).join(" and ")}.`);
-    if (loose > 0) lines.push(`${loose === 8 ? "None" : `${loose}`} of its eight leads ${loose === 1 ? "isn't" : "aren't"} on a Pico pin${loose === 8 ? "" : ", so some keys can't be read"}.`);
+    if (loose === 8) lines.push("None of its eight leads is on a Pico pin yet, so no key can be read.");
+    else if (loose > 0) lines.push(`${loose} of its eight leads ${loose === 1 ? "isn't" : "aren't"} on a Pico pin, so some keys can't be read.`);
     else lines.push("The code finds a key by driving one row at a time and reading the four columns, which need pull-ups or pull-downs.");
   } else if (part.kind === "lcd") {
     const lcd = show.lcd;

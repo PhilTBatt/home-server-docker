@@ -46,6 +46,7 @@ import { AddPart, Tray, type TrayMarks } from "./tray.js";
 import { BuildSheet } from "./build-door.js";
 import { capitalised, partLabel } from "../words.js";
 import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { useKeysRoom } from "../../studio/keys.js";
 
 export type StudioContext = { state: StudioState; apply: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; controller?: RunController };
 export type StudioRun = { controller: RunController; snap: RunSnapshot; frame: RunFrame | null; live: Live; board?: BoardRun; pickPart: (id: string) => void; code: ComponentChildren; keepInView: string | null };
@@ -216,6 +217,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [cover, setCover] = useState<Cover>(noCover);
   const [fitKey, setFitKey] = useState(0);
   const [viewId, setViewId] = useState(givenViews[0]?.id ?? "board");
+  const viewNow = useRef(viewId);
   const [flash, setFlash] = useState<BoardFlash | null>(null);
   const [welcomeGone, setWelcomeGone] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
@@ -261,9 +263,9 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [dismissed, setDismissed] = useState<readonly string[]>([]);
   const [sound, setSound] = useState(false);
   const [tilt, setTilt] = useState<TiltState>({ source: "pad", note: null, pad: flatPad });
-  const [typing, setTyping] = useState(false);
   const beeper = useRef<Beeper | null>(null);
   const studio = useRef<HTMLDivElement>(null);
+  const typing = useKeysRoom(studio);
   const lastPad = useRef<{ pad: Pad; at: number } | null>(null);
   const padRest = useRef<number | null>(null);
 
@@ -459,23 +461,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       clearTimeout(check);
     };
   }, [tilt.source, controller]);
-  useEffect(() => {
-    const port = window.visualViewport;
-    if (port === null || port === undefined) return;
-    const fit = () => {
-      const open = window.innerHeight - port.height > 120;
-      const element = studio.current;
-      if (element !== null) element.style.height = open ? `${Math.round(port.height)}px` : "";
-      if (open && (port.offsetTop > 0 || window.scrollY > 0)) window.scrollTo(0, 0);
-      setTyping(open);
-    };
-    port.addEventListener("resize", fit);
-    port.addEventListener("scroll", fit);
-    return () => {
-      port.removeEventListener("resize", fit);
-      port.removeEventListener("scroll", fit);
-    };
-  }, []);
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (inFlight.current !== null) return inFlight.current;
@@ -637,7 +622,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       if (event.key === "Escape") {
         setMenu(false);
         setState(cancel);
-      } else if ((event.key === "Delete" || event.key === "Backspace") && !typing && now.current.selected !== null) {
+      } else if ((event.key === "Delete" || event.key === "Backspace") && !typing && now.current.selected !== null && viewNow.current !== "code") {
         event.preventDefault();
         setState((state) => bin(state));
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
@@ -661,7 +646,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     if (welcomeWas.current && !welcome && (document.activeElement === null || document.activeElement === document.body)) document.querySelector<HTMLElement>(".cs-board")?.focus({ preventScroll: true });
     welcomeWas.current = welcome;
   }, [welcome]);
-  const start = !readOnly && !welcome && hint === null && blank && state.selected === null ? "Pick a part below, then touch the board to place it. Tap two holes to join them with a wire." : null;
+  const start = !readOnly && !welcome && hint === null && blank && state.selected === null ? "Pick a part, then touch the board to place it. Tap two holes to join them with a wire." : null;
   useLayoutEffect(() => {
     setLinesLow(finger.current !== null && finger.current < 0.5);
   }, [hint, state.say, line]);
@@ -813,6 +798,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
 
   const usable = givenViews.filter((view) => view.shown === undefined || view.shown(state.circuit));
   const shown = usable.find((view) => view.id === viewId) ?? usable[0];
+  viewNow.current = shown?.id ?? viewId;
   const context: StudioContext = { state, apply, readOnly, controller };
   const bar = bottomBar?.(context) ?? null;
   const circuit = state.circuit;

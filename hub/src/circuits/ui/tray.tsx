@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { catalogue, kinds, type Kind, type Part } from "../model.js";
 import { bodyBox, bodyOf, partBounds } from "../geometry.js";
 import { shortNames } from "../words.js";
@@ -37,6 +37,11 @@ function seeKey(): void {
   }
 }
 
+export function wheelAcross(event: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey">, tray: Pick<HTMLElement, "scrollWidth" | "clientWidth">): number {
+  if (event.ctrlKey || tray.scrollWidth <= tray.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return 0;
+  return event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? tray.clientWidth : 1);
+}
+
 export function AddPart({ onOpen }: { onOpen: () => void }) {
   return (
     <button type="button" class="cs-round cs-add" aria-label="Add a part" onClick={onOpen}>
@@ -47,9 +52,22 @@ export function AddPart({ onOpen }: { onOpen: () => void }) {
 
 export function Tray({ hand, marks, onPick }: { hand: Kind | null; marks: TrayMarks; onPick: (kind: Kind) => void }) {
   const [legend, setLegend] = useState(() => !keySeen());
+  const tray = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = tray.current;
+    if (element === null) return;
+    const wheel = (event: WheelEvent) => {
+      const across = wheelAcross(event, element);
+      if (across === 0) return;
+      event.preventDefault();
+      element.scrollLeft += across;
+    };
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, []);
   const ticked = kinds.some((kind) => marks[kind] === "sure" || marks[kind] === "guess");
   return (
-    <nav class="cs-tray" aria-label="Parts to place">
+    <nav ref={tray} class="cs-tray" aria-label="Parts to place">
       {legend && ticked ? (
         <p class="cs-tray-key">
           <span class="cs-chip-mark cs-chip-sure">

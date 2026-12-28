@@ -151,7 +151,7 @@ export function KitShape({ part, spot, bare, show }: { part: Part; spot: Point; 
   }
   if (part.kind === "servo") {
     const angle = show?.angle ?? 90;
-    const hub = { x: spot.x - 12, y: spot.y - (down ? 5 : -5) };
+    const hub = { x: spot.x - 16, y: spot.y - (down ? 5 : -5) };
     return (
       <g>
         {leads}
@@ -162,7 +162,7 @@ export function KitShape({ part, spot, bare, show }: { part: Part; spot: Point; 
           <circle cx={hub.x} cy={hub.y - 20} r="1.1" fill="#8b939c" />
         </g>
         <circle cx={hub.x} cy={hub.y} r="3" fill="#dfe6ee" stroke="#8b939c" stroke-width="0.7" />
-        <text class="cs-part-word" x={spot.x + 20} y={hub.y + 4} text-anchor="middle" font-size="11" fill="#f4f6f8">
+        <text class="cs-part-word" x={spot.x + 23} y={hub.y + 4} text-anchor="middle" font-size="11" fill="#f4f6f8">
           {Math.round(angle)}°
         </text>
         {tags}

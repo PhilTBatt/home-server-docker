@@ -148,6 +148,14 @@
   text-overflow: ellipsis;
 }
 
+.cs-status-new {
+  display: -webkit-box;
+  line-height: 1.15;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .cs-status-saved {
   color: var(--mint);
 }
@@ -760,6 +768,10 @@
   overscroll-behavior: contain;
 }
 
+.cs-inspector:has(.cs-keypad) {
+  max-height: 100%;
+}
+
 .cs-brief {
   padding-top: 8px;
   padding-bottom: 8px;
@@ -976,7 +988,7 @@
   color: var(--text);
 }
 
-.cs-keys {
+.cs-keypad {
   display: grid;
   grid-template-columns: repeat(4, minmax(46px, 1fr));
   gap: 6px;
@@ -986,16 +998,16 @@
   background: var(--panel);
 }
 
-.cs-keys[hidden] {
+.cs-keypad[hidden] {
   display: none;
 }
 
-.cs-key {
+.cs-keypad-key {
   min-height: 44px;
   border: 1px solid var(--line);
   color: var(--text);
   font-weight: 600;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 .cs-views {
@@ -2186,6 +2198,18 @@
   border-radius: 0;
 }
 
+.cs-typing .cs-sheet-layer {
+  position: absolute;
+}
+
+.cs-typing .cs-sheet {
+  max-height: 100%;
+}
+
+.cs-typing .cs-sheet-full {
+  height: 100%;
+}
+
 .cs-guide-intro {
   margin: 0 0 16px;
   line-height: 1.5;
@@ -2706,6 +2730,10 @@
     -webkit-line-clamp: 2;
   }
 
+  .cs-status-new {
+    height: 4.6em;
+    -webkit-line-clamp: 4;
+  }
 
   .cs-welcome {
     max-width: 40rem;
@@ -2744,11 +2772,17 @@
   }
 
   .cs-chip {
-    flex: 0 0 56px;
+    flex: 0 0 auto;
     width: 64px;
     min-width: 0;
-    height: 56px;
     min-height: 56px;
+    padding: 4px 1px 3px;
+  }
+
+  .cs-chip-name {
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .cs-chip-icon {
@@ -2860,6 +2894,7 @@
 .cs-name-words[hidden],
 .cs-name-text[hidden],
 .cs-status[hidden],
+.cs-status-new[hidden],
 .cs-menu[hidden],
 .cs-menu-item[hidden],
 .cs-svg[hidden],

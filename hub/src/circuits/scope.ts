@@ -118,6 +118,11 @@ export function substeps(seconds: number, base: number): number {
   return Math.max(1, Math.min(12, Math.ceil(seconds / (base / 240))));
 }
 
+export function axisWords(volts: number, step: number): string {
+  if (Math.abs(volts) < step / 1000) return "0 V";
+  return step < 0.1 ? `${Math.round(volts * 1000)} mV` : `${Number(volts.toFixed(2))} V`;
+}
+
 export function spanWords(seconds: number): string {
   const size = Math.abs(seconds);
   if (size < 0.0995) return `${(seconds * 1000).toFixed(size < 0.00995 ? 2 : 1)} ms`;

@@ -65,11 +65,11 @@ export function KitControls({ part, onSet, onPress, held = [] }: { part: Part; o
     if (onPress === undefined) return <p class="cs-how">Run the circuit, then hold a key here to press it.</p>;
     return (
       <div class="cs-controls">
-        <div class="cs-keys" role="group" aria-label="The keypad's keys: hold one to press it">
+        <div class="cs-keypad" role="group" aria-label="The keypad's keys: hold one to press it">
           {keypadKeys.map((name, key) => {
             const id = `${part.id}.${key + 1}`;
             return (
-              <button type="button" class="cs-unit cs-key" aria-label={`Key ${name === "*" ? "star" : name === "#" ? "hash" : name}`} aria-pressed={held.includes(id) ? "true" : "false"} {...hold(id)}>
+              <button type="button" class="cs-unit cs-keypad-key" aria-label={`Key ${name === "*" ? "star" : name === "#" ? "hash" : name}`} aria-pressed={held.includes(id) ? "true" : "false"} {...hold(id)}>
                 {name}
               </button>
             );

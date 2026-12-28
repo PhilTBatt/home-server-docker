@@ -147,6 +147,8 @@ export function gadgetLines(circuit: Circuit, part: Part, volts: number, lit: bo
   const pins = gadgetPins(circuit).find((one) => one.part.id === part.id);
   const notes = gadgetNotes(circuit, (id) => (id === part.id ? volts : undefined)).filter((note) => note.part === part.id);
   if (notes.length > 0) return notes.map((note) => note.words);
+  if (volts < gadgetRules.backwardsVolts) return [`This ${noun}'s ${powerLeg(part.kind).toUpperCase()} and GND are the wrong way round.`];
+  if (volts < gadgetRules.wakeVolts) return [`This ${noun} has ${trimmed(Math.max(0, volts))} V, which isn't enough to wake it.`];
   const address = pins?.address ?? 0;
   const first = `This ${noun} has ${trimmed(volts)} V and ${gadgetAnswer(part, address)}.`;
   if (part.kind === "oled") return [first, lit ? "The code has drawn on it." : "It's dark: nothing has been drawn and switched on yet."];

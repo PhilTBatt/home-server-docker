@@ -152,15 +152,45 @@ export function SensorControls({ part, onSet }: { part: Part; onSet: (field: Fie
   );
 }
 
+function PartActions({ part, circuit, actions }: { part: Part; circuit: Circuit; actions: InspectorActions }) {
+  const turning = turnSpot(circuit, part.id);
+  return (
+    <>
+      <div class="cs-actions">
+        <button type="button" class="cs-action" disabled={turning.problem !== null} onClick={() => actions.turn(part.id)}>
+          <TurnIcon />
+          Turn
+        </button>
+        {canSwap(part) ? (
+          <button type="button" class="cs-action" onClick={() => actions.swap(part.id)}>
+            <SwapIcon />
+            Swap legs
+          </button>
+        ) : null}
+        <button type="button" class="cs-action cs-danger" onClick={actions.bin}>
+          <BinIcon />
+          Bin
+        </button>
+      </div>
+      {turning.problem !== null ? <p class="cs-note">{turning.problem}</p> : null}
+    </>
+  );
+}
+
 function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit; actions: InspectorActions }) {
   const fields = catalogue[part.kind].fields;
-  const turning = turnSpot(circuit, part.id);
   const free = catalogue[part.kind].range !== undefined;
   const aFirst = part.kind === "switch" ? holePoint(part.at[0] as string).x < holePoint(part.at[2] as string).x : true;
   const leftSet = aFirst ? 0 : 1;
-  if (isSensor(part)) return <SensorControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
-  if (isGadget(part.kind)) return <GadgetControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
-  if (isKit(part.kind)) return <KitControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
+  if (isSensor(part) || isGadget(part.kind) || isKit(part.kind)) {
+    const Own = isSensor(part) ? SensorControls : isGadget(part.kind) ? GadgetControls : KitControls;
+    return (
+      <div class="cs-controls">
+        <Own part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />
+        <PartActions part={part} circuit={circuit} actions={actions} />
+      </div>
+    );
+  }
   return (
     <div class="cs-controls">
       {fields.includes("value") && part.value !== undefined ? (
@@ -229,23 +259,7 @@ function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit
           </div>
         </div>
       ) : null}
-      <div class="cs-actions">
-        <button type="button" class="cs-action" disabled={turning.problem !== null} onClick={() => actions.turn(part.id)}>
-          <TurnIcon />
-          Turn
-        </button>
-        {canSwap(part) ? (
-          <button type="button" class="cs-action" onClick={() => actions.swap(part.id)}>
-            <SwapIcon />
-            Swap legs
-          </button>
-        ) : null}
-        <button type="button" class="cs-action cs-danger" onClick={actions.bin}>
-          <BinIcon />
-          Bin
-        </button>
-      </div>
-      {turning.problem !== null ? <p class="cs-note">{turning.problem}</p> : null}
+      <PartActions part={part} circuit={circuit} actions={actions} />
     </div>
   );
 }

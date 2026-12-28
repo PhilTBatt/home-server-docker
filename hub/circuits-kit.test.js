@@ -262,6 +262,13 @@ test("the keypad reads the other way round too, and a lead left off loses its ro
   assert.ok(cut.until(() => cut.state.text.includes("key 2"), 1), cut.state.text);
 });
 
+test("a keypad with no lead on a Pico pin says none is, never that none isn't", () => {
+  const alone = { v: 1, board: "full", parts: [{ id: "kp1", kind: "keypad", at: model.footprint("keypad", "full", "a24", 0) }], wires: [], code: "" };
+  const { lines } = running.plainReading(alone, running.createRunner(alone).frame(), "kp1");
+  assert.equal(lines[1], "None of its eight leads is on a Pico pin yet, so no key can be read.");
+  assert.match(bench(rewired("keypad", [{ op: "disconnect", id: "w1" }])).plain("kp1"), /1 of its eight leads isn't on a Pico pin, so some keys can't be read\./);
+});
+
 test("the screen shows the letters the code writes in four-bit mode, on both rows, and keeps counting", () => {
   const b = bench(starter("lcd-screen"));
   assert.ok(b.until(() => b.show("lcd1").lcd?.rows[1].startsWith("count 1"), 4), JSON.stringify(b.show("lcd1")));
@@ -606,6 +613,11 @@ test("each kit part is drawn beside the board with a named lead to every hole, a
   const turned = flat(shapes.KitShape({ part: servo, spot, bare: true, show: { angle: 135 } }));
   assert.ok(turned.some((one) => one.tag === "g" && /^rotate\(45 /.test(one.props.transform ?? "")), "the horn is turned to the angle");
   assert.ok(turned.some((one) => one.text === "135"));
+  const flatOut = flat(shapes.KitShape({ part: servo, spot, bare: true, show: { angle: 180 } }));
+  const horn = flatOut.find((one) => one.tag === "rect" && one.props.rx === "3.2");
+  const [, hub] = /^rotate\(90 ([\d.-]+) /.exec(flatOut.find((one) => one.tag === "g" && /^rotate/.test(one.props.transform ?? ""))?.props.transform ?? "") ?? [];
+  const angle = flatOut.find((one) => one.tag === "text" && one.props["font-size"] === "11");
+  assert.ok(Number(hub) + Number(hub) - (Number(horn.props.x) + 3.2) + 24 <= angle.props.x - 13, "the horn turned right round to the angle's side never covers its first figure");
   const pad = { id: "kp1", kind: "keypad", at: model.footprint("keypad", "full", "a24", 0) };
   const held = flat(shapes.KitShape({ part: pad, spot, bare: true, show: { keys: [5] } }));
   assert.equal(held.filter((one) => one.tag === "rect" && one.props.fill === "#ffd166").length, 1);

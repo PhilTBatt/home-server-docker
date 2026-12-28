@@ -196,4 +196,7 @@ test("on a landscape phone each probe has a row of its own in the scope, so tap 
   assert.match(landscape, /\.cs-scope-top \{[^}]*flex-wrap: wrap;/);
   assert.match(landscape, /\.cs-probe \{[^}]*flex-basis: 100%;/);
   assert.match(run, /^\.cs-probe-where \{[^}]*white-space: normal;[^}]*\}/m, "a long point name still wraps, by words, in its own row");
+  assert.match(landscape, /\.cs-scope \{\s*container: cs-scope \/ inline-size;/);
+  assert.match(sources.get("src/circuits/ui/scope-panel.tsx") ?? "", /context\.fillText\(axisWords\(volts, scale\.step\), left - 5, y\(volts\)\);/, "and the volts up its side are the short ones that fit there");
+  assert.match(landscape, /@container cs-scope \(width >= 340px\) \{\s*\.cs-scope-top \{\s*flex-wrap: nowrap;\s*\}\s*\.cs-probe \{\s*flex-basis: 0;/, "but with room for both on one row they share it, or the board he has to tap is squeezed to three rows of holes");
 });

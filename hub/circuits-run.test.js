@@ -314,6 +314,7 @@ test("the vertical scale is round numbers that hold the trace and always include
   assert.equal(scope.spanWords(0.5), "500 ms");
   assert.equal(scope.spanWords(1.356), "1.36 s");
   assert.equal(scope.baseWords(0.5), "500 ms");
+  assert.deepEqual([[0, 0.02], [0.06, 0.02], [-0.025, 0.025], [0.25, 0.25], [-0.75, 0.25], [12.5, 2.5], [6, 2]].map(([volts, step]) => scope.axisWords(volts, step)), ["0 V", "60 mV", "-25 mV", "0.25 V", "-0.75 V", "12.5 V", "6 V"]);
 });
 
 test("Enter keeps the indentation and adds a level after a colon, even with a comment after it", () => {
@@ -445,6 +446,10 @@ test("code goes into the circuit cleaned, as one undoable step, and the same tex
 
 const cards = await bundled("./src/circuits/ui/run-cards.tsx");
 const scopePanel = await bundled("./src/circuits/ui/scope-panel.tsx");
+
+test("the volts up the side of the scope have room beside the trace, minus signs and all", () => {
+  assert.ok(scopePanel.scopeLayout.left - 5 >= "-0.75 V".length * 5.5);
+});
 
 /** @param {any} circuit @param {number} seconds */
 const ranFor = (circuit, seconds) => {

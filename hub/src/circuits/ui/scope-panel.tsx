@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { catalogue, picoPins, stripOf, type Circuit } from "../model.js";
-import { baseWords, clampWindow, exponentialFit, historyOf, moveCursor, nearestCursor, niceScale, panWindow, sampleAfterIn, signedVoltsWords, spanWords, tapCursors, timeBases, windowOf, zoomWindow, type Cursors, type Span, type TauFit } from "../scope.js";
+import { axisWords, baseWords, clampWindow, exponentialFit, historyOf, moveCursor, nearestCursor, niceScale, panWindow, sampleAfterIn, signedVoltsWords, spanWords, tapCursors, timeBases, windowOf, zoomWindow, type Cursors, type Span, type TauFit } from "../scope.js";
 import { voltsWords } from "../units.js";
 import { CloseIcon, DownIcon, MinusIcon, PlusIcon, UpIcon } from "./icons.js";
 import type { Probe, RunController, RunSnapshot } from "./run-controller.js";
@@ -10,7 +10,7 @@ const names = ["A", "B"] as const;
 const cursorNames = ["1", "2"] as const;
 const legSigns: Readonly<Record<string, string>> = { p: "+", a: "+", n: "−", k: "−" };
 
-export const scopeLayout = { left: 38, right: 4, top: 20, foot: 16, grab: 24, slop: 8 } as const;
+export const scopeLayout = { left: 44, right: 4, top: 20, foot: 16, grab: 24, slop: 8 } as const;
 
 export function probeWords(circuit: Circuit, probe: Probe | null): string {
   if (probe === null) return "tap a point";
@@ -99,7 +99,7 @@ export function ScopePanel({ controller, snap, circuit, onClose }: { controller:
       context.stroke();
       context.fillStyle = "#a9b8ca";
       context.textAlign = "right";
-      context.fillText(`${Number(volts.toFixed(3))} V`, left - 5, y(volts));
+      context.fillText(axisWords(volts, scale.step), left - 5, y(volts));
     }
     context.textBaseline = "alphabetic";
     const parts = Math.max(2, Math.min(5, Math.floor(plot / 95)));

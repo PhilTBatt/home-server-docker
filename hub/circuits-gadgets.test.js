@@ -805,6 +805,18 @@ test("a part with no power says so on its card and is marked on the board", () =
   }
 });
 
+test("a part with no power and no Pico on the board says it isn't awake, never that it's listening or would answer", () => {
+  for (const kind of /** @type {(keyof typeof starterOf)[]} */ (kinds)) {
+    const alone = changed(withoutPower(kind), (draft) => void ((draft.parts = draft.parts.filter((part) => part.kind === kind)), (draft.wires = [])));
+    const { frame } = noted(alone, partIn[kind]);
+    const [first] = running.plainReading(alone, frame, partIn[kind]).lines;
+    assert.match(first ?? "", /^This .+ has 0 V, which isn't enough to wake it\.$/, kind);
+    const part = partOf(alone, partIn[kind]);
+    assert.match(gadgets.gadgetLines(alone, part, -3.3, false)[0], /^This .+'s (VCC|VIN|3V3) and GND are the wrong way round\.$/, kind);
+    assert.match(gadgets.gadgetLines(alone, part, -0.1, false)[0], / has 0 V, which isn't enough/, "never less than none");
+  }
+});
+
 test("a part with no power is not given to the Pico, and one with power is", () => {
   for (const kind of /** @type {(keyof typeof starterOf)[]} */ (kinds)) {
     const unpowered = withoutPower(kind);

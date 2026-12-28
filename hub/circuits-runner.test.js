@@ -759,6 +759,16 @@ test("a strip's current follows the pixels it is sent", () => {
   assert.match(runner.whyNot(starved, dark.frame())[0], /A typical WS2812B strip needs about 3\.5 V/);
 });
 
+test("a switch says which leg it's passing to as the board looks, whichever way round it's been turned", () => {
+  for (const [at, set, side] of /** @type {[string[], number, string][]} */ ([[["c10", "c11", "c12"], 0, "left"], [["c10", "c11", "c12"], 1, "right"], [["c12", "c11", "c10"], 0, "right"], [["c12", "c11", "c10"], 1, "left"]])) {
+    const out = at[set === 1 ? 2 : 0] ?? "";
+    const circuit = /** @type {any} */ ({ v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp3", "tn3"], value: 9 }, { id: "sw1", kind: "switch", at, set }, { id: "r1", kind: "resistor", at: [out.replace("c", "a"), "tn20"], value: 1000 }], wires: [{ id: "w1", from: "tp11", to: "a11", colour: "red" }], code: "" });
+    const run = runner.createRunner(circuit);
+    run.tick(0.01);
+    assert.match(runner.plainReading(circuit, run.tick(0.01), "sw1").lines[0] ?? "", new RegExp(`^This switch is passing 9 mA to its ${side} leg\\.$`), `${at} at ${set}`);
+  }
+});
+
 test("a motor spins up and a buzzer sounds", () => {
   const circuit = made([battery(6), { op: "add", kind: "motor", at: ["tp5", "tn5"] }, { op: "add", kind: "buzzer", at: ["tp10", "tn10"] }]);
   const running = runner.createRunner(circuit);

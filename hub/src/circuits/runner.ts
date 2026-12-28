@@ -1637,6 +1637,10 @@ function numbersLine(reading: PartReading): string {
   return `${voltsWords(reading.volts)} across it, ${ampsWords(reading.amps)} through it, ${wattsWords(reading.watts)}.`;
 }
 
+function columnAt(hole: string | undefined): number {
+  return Number(/\d+$/.exec(hole ?? "")?.[0] ?? 0);
+}
+
 export function ledNeedsVolts(colour: Part["colour"]): number {
   const model = models.led[colour ?? "red"];
   const amps = runnerRules.litAmps;
@@ -1685,7 +1689,7 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
     if (reading.state === "pressed") lines.push(amps > runnerRules.nothingAmps ? `This button is pressed and passing ${ampsWords(amps)}.` : "This button is pressed, but nothing is flowing through it.");
     else lines.push(`This button isn't pressed, so it's a gap. There's ${voltsWords(Math.abs(volts))} waiting across it.`);
   } else if (part.kind === "switch") {
-    lines.push(amps > runnerRules.nothingAmps ? `This switch is passing ${ampsWords(amps)} to its ${part.set === 1 ? "right" : "left"} leg.` : "Nothing is flowing through this switch.");
+    lines.push(amps > runnerRules.nothingAmps ? `This switch is passing ${ampsWords(amps)} to its ${columnAt(part.at[part.set === 1 ? 2 : 0]) > columnAt(part.at[1]) ? "right" : "left"} leg.` : "Nothing is flowing through this switch.");
   } else if (part.kind === "diode") {
     if (reading.amps > ratings.diodeMaxAmps.value) lines.push(`This diode is carrying ${ampsWords(amps)}. ${ratings.diodeMaxAmps.words}`);
     else if (reading.amps > runnerRules.darkAmps) lines.push(`This diode is passing ${ampsWords(amps)} and keeping ${voltsWords(volts)} for itself.`);
