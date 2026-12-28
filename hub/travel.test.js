@@ -317,7 +317,7 @@ test("a board, a favourite, a train or a journey for the wall that the hub never
   await page.click("board-wall");
   assert.equal(page.text("board-keep-status"), "Asking the wall...");
   await page.pass(61_000, 5_000);
-  assert.equal(page.text("board-keep-status"), "The hub didn't answer.");
+  assert.equal(page.text("board-keep-status"), "The hub didn't answer, so it may not be on the wall.");
   page.byId("jny-from").value = "Alpha Central";
   page.byId("jny-to").value = "Golf Lane";
   page.byId("jny-time").value = "08:00";

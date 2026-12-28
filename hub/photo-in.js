@@ -1,5 +1,7 @@
 // @ts-check
+import { within } from "./kept.js";
 import { photoQuality, photoSize } from "./notebook.js";
+import { photoWaitMs } from "./notebook-tab.js";
 
 export const mostPhotoBytes = 2 * 1024 * 1024;
 export const mostTyped = 200;
@@ -133,14 +135,14 @@ export function createPhotoIn(parts) {
       if (photo === null) return { why: "That picture couldn't be made small enough to send. Try another." };
       if (at !== run) return { why: "The photo was taken off, so nothing was sent." };
       try {
-        const response = await fetch("/api/talk/photo", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: photo });
+        const response = await fetch("/api/talk/photo", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: photo, signal: within(photoWaitMs) });
         /** @type {unknown} */
         const reply = await response.json().catch(() => null);
         const fields = typeof reply === "object" && reply !== null && !Array.isArray(reply) ? /** @type {Record<string, unknown>} */ (reply) : {};
         if (response.status === 201 && typeof fields.key === "string") return { key: fields.key };
         return { why: `Couldn't send the photo: ${typeof fields.error === "string" ? fields.error : `the API replied ${response.status}`}.` };
       } catch {
-        return { why: "Couldn't reach the API, so the photo wasn't sent." };
+        return { why: "Couldn't reach the API, so Jarvis wasn't asked. The photo's still here: ask again." };
       }
     },
   };

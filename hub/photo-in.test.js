@@ -141,7 +141,7 @@ test("a photo or question that couldn't be sent says why and stays there to try 
   assert.deepEqual([page.text("talk-status"), page.shown("photo-in"), page.asked("/api/talk/typed", "POST")], ["Couldn't send the photo: today's are used up.", true, 0]);
   page.replies["POST /api/talk/photo"] = offline;
   await ask();
-  assert.equal(page.text("talk-status"), "Couldn't reach the API, so the photo wasn't sent.");
+  assert.deepEqual([page.text("talk-status"), page.shown("photo-in"), page.asked("/api/talk/typed", "POST")], ["Couldn't reach the API, so Jarvis wasn't asked. The photo's still here: ask again.", true, 0]);
   page.replies["POST /api/talk/photo"] = () => replied(201, { key });
   page.replies["POST /api/talk/typed"] = () => replied(409, { error: "That photo has gone" });
   await ask();

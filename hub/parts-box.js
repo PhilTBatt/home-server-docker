@@ -1,4 +1,6 @@
 // @ts-check
+import { within } from "./kept.js";
+import { photoWaitMs } from "./notebook-tab.js";
 import { drawnOn, jpegOf, wiped } from "./photo-in.js";
 
 /**
@@ -152,7 +154,7 @@ export async function sendPhoto(photo, ask) {
     if (status === 202 && isObject(reply) && typeof reply.check === "string" && idPattern.test(reply.check)) return { check: reply.check };
     return { why: refusedWords("The photo wasn't sent", status, reply) };
   } catch {
-    return { why: "Couldn't reach the API, so the photo wasn't sent." };
+    return { why: "Couldn't reach the API, so the photo may not have been sent. Try again in a minute." };
   }
 }
 
@@ -197,7 +199,11 @@ export async function addTicked(check, picks, ask) {
     if (status !== 201 || !isObject(reply) || typeof reply.added !== "number") return { why: refusedWords("Nothing more was added", status, reply) };
     return { added: reply.added, items: isBoxView(reply.box) && reply.box.state === "answered" ? reply.box.items : null };
   } catch {
-    return { why: "Couldn't reach the API, so nothing was added." };
+    const now = await ask(`/api/parts/box/${check}`).catch(() => null);
+    if (now === null || !isBoxView(now.reply) || now.reply.state !== "answered") return { why: "Couldn't reach the API, so they may not have been added. Look in the drawer before you add them again." };
+    const { items } = now.reply;
+    const added = picks.filter((pick) => items[pick]?.added === true).length;
+    return added === 0 ? { why: "Couldn't reach the API, so nothing was added. Try again." } : { added, items };
   }
 }
 
@@ -213,7 +219,7 @@ function part(id) {
 
 /** @type {BoxAsk} */
 async function hubAsk(path, init) {
-  const response = await fetch(path, init);
+  const response = await fetch(path, init?.body instanceof Blob ? { ...init, signal: within(photoWaitMs) } : init);
   /** @type {unknown} */
   const reply = await response.json().catch(() => null);
   return { status: response.status, reply };

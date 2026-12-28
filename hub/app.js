@@ -5770,7 +5770,7 @@ logoutButton.addEventListener("click", async () => {
     message.textContent = "Logged out.";
     return;
   }
-  logoutStatus.textContent = response === null ? "Couldn't reach the API, so you're still logged in." : `Couldn't log out: the API replied ${response.status}.`;
+  logoutStatus.textContent = response === null ? "Couldn't reach the API, so you may still be logged in. Try again." : `Couldn't log out: the API replied ${response.status}.`;
 });
 
 devicesOthers.addEventListener("click", logOutOthers);

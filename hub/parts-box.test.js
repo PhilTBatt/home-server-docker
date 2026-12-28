@@ -96,7 +96,7 @@ test("the photo is sent once as a JPEG, and a refusal or no reply is said plainl
   assert.deepEqual([good.asked[0]?.path, good.asked[0]?.init?.method, good.asked[0]?.init?.headers, good.asked[0]?.init?.body === photo], ["/api/parts/box", "POST", { "Content-Type": "image/jpeg" }, true]);
   assert.deepEqual(await sendPhoto(photo, fakeAsk([{ status: 409, reply: { error: "The hub's in guest mode" } }]).ask), { why: "The photo wasn't sent: The hub's in guest mode." });
   assert.deepEqual(await sendPhoto(photo, fakeAsk([{ status: 202, reply: { check: "../x" } }]).ask), { why: "The photo wasn't sent: the API replied 202." });
-  assert.deepEqual(await sendPhoto(photo, fakeAsk([]).ask), { why: "Couldn't reach the API, so the photo wasn't sent." });
+  assert.deepEqual(await sendPhoto(photo, fakeAsk([]).ask), { why: "Couldn't reach the API, so the photo may not have been sent. Try again in a minute." });
 });
 
 test("the answer is waited for by asking every two seconds, and ends on an answer, a failure, a forgotten photo, a reply it can't read, or after about four minutes", async () => {
@@ -129,7 +129,25 @@ test("only what's ticked is sent, by its place in the answer, and with nothing t
   assert.deepEqual([good.asked[0]?.path, good.asked[0]?.init?.method, good.asked[0]?.init?.body], [`/api/parts/box/${check}/add`, "POST", JSON.stringify({ picks: [0, 2] })]);
   assert.deepEqual(await addTicked(check, [0], fakeAsk([{ status: 409, reply: { error: "The parts drawer holds 500 parts at most: remove one first", added: 0 } }]).ask), { why: "Nothing more was added: The parts drawer holds 500 parts at most: remove one first." });
   assert.deepEqual(await addTicked(check, [0], fakeAsk([{ status: 403, reply: { error: "Only your tick on the hub's own page on your phone adds what a photo showed to the parts drawer" } }]).ask), { why: "Nothing more was added: Only your tick on the hub's own page on your phone adds what a photo showed to the parts drawer." });
-  assert.deepEqual(await addTicked(check, [0], fakeAsk([]).ask), { why: "Couldn't reach the API, so nothing was added." });
+  assert.deepEqual(await addTicked(check, [0], fakeAsk([]).ask), { why: "Couldn't reach the API, so they may not have been added. Look in the drawer before you add them again." });
+});
+
+test("when the answer to adding them is lost, the hub is asked what's in the drawer from that photo before anything's said", async () => {
+  /** @param {boolean} added */
+  const lostAnswer = (added) => {
+    /** @type {string[]} */
+    const asked = [];
+    const ask = async (/** @type {string} */ path, /** @type {RequestInit | undefined} */ init) => {
+      asked.push(`${init?.method ?? "GET"} ${path}`);
+      if (init?.method === "POST") throw new TypeError("fetch failed");
+      return { status: 200, reply: { state: "answered", items: [item({ added }), item()] } };
+    };
+    return { ask, asked };
+  };
+  const landed = lostAnswer(true);
+  assert.deepEqual(await addTicked(check, [0], landed.ask), { added: 1, items: [item({ added: true }), item()] });
+  assert.deepEqual(landed.asked, [`POST /api/parts/box/${check}/add`, `GET /api/parts/box/${check}`]);
+  assert.deepEqual(await addTicked(check, [0], lostAnswer(false).ask), { why: "Couldn't reach the API, so nothing was added. Try again." });
 });
 
 test("it's drawn with textContent only, ticks start empty, the photo is made smaller on the phone first, and only its own three addresses are asked", () => {
@@ -137,7 +155,7 @@ test("it's drawn with textContent only, ticks start empty, the photo is made sma
   assert.doesNotMatch(script, /\.checked = true|defaultChecked/);
   assert.match(script, /const drawn = drawnOn\(bitmap, canvas, boxLongSide\);/);
   assert.match(script, /photo = drawn \? await jpegOf\(canvas\) : null;/);
-  assert.deepEqual([...script.matchAll(/ask\(([`"][^,)]*)/g)].map((one) => one[1]), ['"/api/parts/box"', "`/api/parts/box/${check}`", "`/api/parts/box/${check}/add`"]);
+  assert.deepEqual([...new Set([...script.matchAll(/ask\(([`"][^,)]*)/g)].map((one) => one[1]))], ['"/api/parts/box"', "`/api/parts/box/${check}`", "`/api/parts/box/${check}/add`"]);
   assert.equal(script.split("fetch(").length, 2, "one place talks to the hub");
 });
 

@@ -234,7 +234,7 @@ async function change(url, init, done) {
     const response = await fetch(url, init);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (response.ok) status.textContent = done;
+    if (response.ok || (init.method === "DELETE" && response.status === 404)) status.textContent = done;
     else sayWrong(status, `Couldn't do that: ${sharedError(reply, response.status)}.`);
   } catch {
     sayWrong(status, "Couldn't reach the API.");

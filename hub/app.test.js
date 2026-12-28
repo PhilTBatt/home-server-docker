@@ -648,3 +648,22 @@ test("a mode that switched but couldn't be saved keeps the sheet open and says s
   assert.deepEqual([page.byId("mode-sheet").open, page.shown("mode-refused"), page.text("mode-pill")], [true, true, "Gaming"]);
   assert.equal(page.text("mode-refused"), "It's switched, but the hub couldn't save it, so a restart would forget it.");
 });
+
+test("Remove tapped twice on something shared is said as removed, never that it couldn't be, and a log out whose answer was lost doesn't say you're still logged in", async () => {
+  let gone = false;
+  const shared = { id: "0123abcd", title: "A clip", text: null, link: null, print: false, at: "2026-12-14T07:05:00.000Z" };
+  const page = await openPage({ features: { ...featuresOf("all"), shared: true }, replies: { ...pageReplies(), "/api/shared": () => ({ most: 100, items: gone ? [] : [shared] }), "DELETE /api/shared/0123abcd": () => {
+    const reply = gone ? replied(404, { error: "No shared thing has that id" }) : { removed: true };
+    gone = true;
+    return reply;
+  } } });
+  await page.open("jarvis/inbox");
+  const remove = page.byId("shared-card").querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === "Remove");
+  remove.click();
+  remove.click();
+  await page.settle();
+  assert.deepEqual([page.asked("/api/shared/0123abcd", "DELETE"), page.text("shared-status")], [2, "Removed."]);
+  page.replies["/api/auth/logout"] = offline;
+  await page.click("logout");
+  assert.equal(page.text("logout-status"), "Couldn't reach the API, so you may still be logged in. Try again.");
+});
