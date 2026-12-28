@@ -5,7 +5,8 @@ import type { ExpiryStatus } from "../../expiry/checker.js";
 import type { RepoScan } from "../../github/secret-scan.js";
 import { backupGraceMs, lastGoodTime, type BackupState } from "../../system/backup.js";
 import type { UpdatesRead } from "../../updates/types.js";
-import { countWord, whenWords } from "../apps.js";
+import { countWord, whenShort, whenWords } from "../apps.js";
+import { listedPages } from "../listed.js";
 import { hiddenLook, withForcedPrivate } from "../../wall/pages.js";
 import { daysBetween } from "../media-words.js";
 import { bodyOf, clockOf, pageOf, within } from "../parts.js";
@@ -30,11 +31,10 @@ export type SecurityParts = {
 };
 
 export const guestPages: Readonly<Record<string, string>> = { daymap: "your day", train: "trains", games: "games", printer: "the printer", security: "security", library: "library", music: "music", calendar: "calendar", dealwatch: "deals", server: "the server" };
-const lookIds = ["daymap", "calendar", "weather", "train", "departures", "server", "security", "how", "ask", "library", "games", "music", "bench", "printer", "sky", "dealwatch", "settings"];
 
 export function guestSight(has: (id: string) => boolean, on: boolean, privatePages: readonly string[]): GuestSight {
   const hides = hiddenLook(withForcedPrivate(privatePages), "guest");
-  const there = lookIds.filter(has);
+  const there = listedPages.map((page) => page.id).filter(has);
   const hidden = there.filter(hides.page);
   return { on, sees: 1 + there.length - hidden.length, pages: 1 + there.length, hidden: Object.keys(guestPages).filter((id) => hidden.includes(id)).map((id) => guestPages[id]) };
 }
@@ -66,7 +66,7 @@ const names: Record<WallId, string> = { frontdoor: "Front door", keys: "Password
 const tones: Record<WallState, LookTone> = { up: "watch", look: "next", down: "bad", unknown: "stone" };
 
 function wrongTries(tally: TallyView): number {
-  return tally.login + tally.token;
+  return tally.login + tally.token + tally.pairing;
 }
 
 function frontDoor(facts: SecurityFacts): Wall {
@@ -101,7 +101,7 @@ function backups(facts: SecurityFacts, now: Date): Wall {
   const good = lastGoodTime(backup);
   const age = good === null ? Number.NaN : now.getTime() - Date.parse(good);
   if (!Number.isFinite(age) || age < 0) return wall("unknown", "not checked");
-  if (age > (facts.backupDays ?? usualBackupDays) * dayMs + backupGraceMs) return wall("look", "overdue");
+  if (age > (facts.backupDays === undefined ? usualBackupDays * dayMs : facts.backupDays * dayMs + backupGraceMs)) return wall("look", "overdue");
   if (drill?.source.state === "ok" && drill.result === "fail") return wall("look", "test failed");
   return wall("up", "up to date");
 }
@@ -110,10 +110,16 @@ export function wallsOf(facts: SecurityFacts, now: Date): Wall[] {
   return [frontDoor(facts), keys(facts), guests(facts), backups(facts, now)];
 }
 
-export function wallsBig(walls: readonly Wall[]): string {
+export function wallsBig(walls: readonly Wall[], expected = true): string {
   const up = walls.filter((wall) => wall.state === "up").length;
   const unknown = walls.filter((wall) => wall.state === "unknown").length;
-  return `${up} of ${walls.length} up${unknown === 0 ? "" : `, ${unknown} not checked`}`;
+  const checked = walls.length - unknown;
+  if (checked === 0) return "Couldn’t check them";
+  if (up === 0) {
+    const look = expected ? checked : walls.filter((wall) => wall.state === "look").length;
+    return look === 0 ? "Couldn\u2019t check the rest" : look === 1 ? "1 needs a look" : `${look} need a look`;
+  }
+  return `${up} of ${checked} up${unknown === 0 ? "" : `, ${unknown} not checked`}`;
 }
 
 function listed(all: readonly string[]): string {
@@ -129,7 +135,7 @@ export function wallsLine(walls: readonly Wall[], expected: boolean): string {
   const look = walls.filter((wall) => wall.state === "look").map((wall) => wall.name);
   if (look.length > 0) lines.push(`${listed(look)} ${look.length === 1 && !look[0].endsWith("s") ? "needs" : "need"} a look.`);
   const unknown = walls.filter((wall) => wall.state === "unknown").map((wall) => wall.name);
-  if (unknown.length > 0) lines.push(`I couldn’t check ${listed(unknown).toLowerCase()}.`);
+  if (unknown.length > 0) lines.push(unknown.length === walls.length ? "None of the checks behind them answered." : `I couldn’t check ${listed(unknown).toLowerCase().replace("front door", "the front door")}.`);
   return lines.length === 0 ? "Every check behind them came back good." : lines.join(" ");
 }
 
@@ -142,7 +148,7 @@ function sinceDay(at: string, now: Date): string {
 
 export function triesWords(tally: TallyView | null): string | null {
   if (tally === null) return null;
-  const wrong = wrongTries(tally) + tally.pairing;
+  const wrong = wrongTries(tally);
   return `${wrong === 0 ? "none" : wrong.toLocaleString("en-GB")}${tally.since === null ? "" : ` since ${tally.since}`}`;
 }
 
@@ -150,7 +156,7 @@ export function securityUpdates(updates: UpdatesRead | null | undefined, now: Da
   if (updates === undefined || updates?.source.state === "off") return null;
   if (updates === null || updates.source.state !== "ok" || updates.security === null) return "couldn’t count them";
   const said = updates.security === 0 ? "none waiting" : `${updates.security}\u00a0waiting`;
-  return updates.stale && updates.checkedAt !== null ? `${said}, ${whenWords(updates.checkedAt, now)}` : said;
+  return updates.stale && updates.checkedAt !== null ? `${said}, ${whenShort(updates.checkedAt, now)}` : said;
 }
 
 function frontBody(facts: SecurityFacts, wall: Wall, logins: Logins | null | undefined, now: Date): Omit<LookBody, "tone" | "draw"> {
@@ -158,7 +164,7 @@ function frontBody(facts: SecurityFacts, wall: Wall, logins: Logins | null | und
   return bodyOf({
     kick: "Front door",
     big: wall.state === "unknown" ? "Couldn’t check" : facts.guard && facts.sessions ? "Guarded" : "Login needed",
-    sub: wall.state === "unknown" ? "I couldn’t read how many wrong tries there’ve been today." : `Everything asks who you are first.${wrong > 0 ? ` ${countWord(wrong)} wrong ${wrong === 1 ? "try" : "tries"} at the hub today.` : ""}${wall.state === "look" && wrong === 0 ? " Something about logging in needs a look." : ""}`,
+    sub: wall.state === "unknown" ? "I couldn’t read how many wrong tries there’ve been today." : `The hub asks who you are first.${wrong > 0 ? ` ${countWord(wrong)} wrong ${wrong === 1 ? "try" : "tries"} at the hub today.` : ""}${wall.state === "look" && wrong === 0 ? " Something about logging in needs a look." : ""}`,
     rows: [
       ["Logged in", logins === null || logins === undefined ? null : `${logins.count} ${logins.count === 1 ? "place" : "places"}`],
       ["Last login", logins?.newest == null ? null : sinceDay(logins.newest, now)],
@@ -197,7 +203,7 @@ export function hiddenWords(hidden: readonly string[]): string | null {
 function guestsBody(facts: SecurityFacts, unnamed: number | null): Omit<LookBody, "tone" | "draw"> {
   const seen = facts.guests;
   if (seen === null) return bodyOf({ kick: "Guests", big: "No guest mode", sub: "Anyone looking at the wall sees all of it.", tone: "watch" });
-  const lan = facts.adminReach === "lan" ? " The admin pages’ logins show to anyone on it." : "";
+  const lan = facts.adminReach === "lan" ? " The admin pages’ logins show to anyone on it." : facts.adminReach === null ? " I can’t check who can open the admin pages." : "";
   return bodyOf({
     kick: "Guests",
     big: seen.on ? "Guest mode’s on" : "Guest mode’s off",
@@ -211,7 +217,7 @@ function guestsBody(facts: SecurityFacts, unnamed: number | null): Omit<LookBody
   });
 }
 
-const keeps: readonly [string, string] = ["Keeps", "7 days, 4 weeks"];
+const keeps: readonly [string, string] = ["Keeps", "7 days, 4 weeks, 6 months"];
 
 export function drillWords(drill: DrillRead | null | undefined, now: Date): string | null {
   if (drill === undefined || drill?.source.state === "off") return null;
@@ -247,7 +253,7 @@ export function securityLook(parts: SecurityParts): LookReader | undefined {
       return { id, name: wall.name, body: { ...body(wall), tone: tones[wall.state], draw: { walls: drawn, on: id } } };
     };
     return page([
-      { id: "security", name: "Everything", body: bodyOf({ kick: "Your walls", big: wallsBig(walls), sub: wallsLine(walls, parts.backupDays !== undefined), rows: [["Last checked", clockOf(now)], ["Wrong tries today", triesWords(facts.tally)], ["Security updates", securityUpdates(updates, now)]], tone: "jarvis", draw: { walls: drawn, on: null } }) },
+      { id: "security", name: "Everything", body: bodyOf({ kick: "Your walls", big: wallsBig(walls, parts.backupDays !== undefined), sub: wallsLine(walls, parts.backupDays !== undefined), rows: [["Last checked", clockOf(now)], ["Wrong tries today", triesWords(facts.tally)], ["Security updates", securityUpdates(updates, now)]], tone: "jarvis", draw: { walls: drawn, on: null } }) },
       one("frontdoor", (wall) => frontBody(facts, wall, logins, now)),
       one("keys", (wall) => keysBody(facts, wall, now)),
       one("guests", () => guestsBody(facts, unnamed)),

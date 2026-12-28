@@ -9,7 +9,8 @@ import { createLook, hidesNothing } from "../look.js";
 import { hiddenLook, withForcedPrivate } from "../../wall/pages.js";
 import { listedNow } from "../listed.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { connectionsBody, flipExample, mostKind, mostLinks, settingsLook, shortKinds, shortName, switchesBody, whenOf, type LinkCell, type SettingsParts, type SwitchCell } from "./settings.js";
+import { connectionList } from "../../connections/list.js";
+import { cardName, connectionsBody, flipExample, mostKind, mostLinkName, mostLinks, settingsLook, shortKinds, shortName, switchesBody, whenOf, type LinkCell, type SettingsParts, type SwitchCell } from "./settings.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
@@ -66,6 +67,13 @@ test("in guest mode there's only the Wi-Fi, with the real network's name and cod
   assert.deepEqual((await read(parts({ wifi: undefined }), { guest: true })).tabs, []);
 });
 
+test("a Wi-Fi name too long for the row is said in full above it, never cut short where somebody would copy it", async () => {
+  const ssid = "A-Made-Up-Network-Name-Of-32-Lon";
+  const said = body(await read(parts({ wifi: (guest) => wifiPage({ ...secret, ssid }, guest) }), { guest: true }), "wifi");
+  assert.ok(said.sub.includes(`called ${ssid}.`));
+  assert.ok(!said.rows.some(([, value]) => value.includes("…")) && !said.rows.some(([name]) => name === "Network"));
+});
+
 test("the hub's own trimming leaves guests the Wi-Fi and nothing else, and hides nothing out of guest mode", async () => {
   const leaky = async (): Promise<LookPage> => ({ ...(await read(parts(), { tab: "wifi" })), guest: true });
   const look = createLook({ settings: leaky }, undefined);
@@ -84,8 +92,8 @@ test("connections say how many answer, which doesn't, the slowest, and what need
   const key = row("metoffice", "Met Office", { expiry: { daysLeft: 12, overdue: false, near: true }, needsLook: true });
   const waiting = row("steam", "Steam", { state: "waiting", lastOkAt: null });
   const said = connectionsBody(page([trains, key, row("google", "Google (and YouTube's API)"), waiting, row("xbox", "Xbox (OpenXBL)", { state: "off" })]), { id: "google", ms: 812 }, now);
-  assert.deepEqual([said.big, said.sub], ["2 of 4", "The trains aren’t answering. 1 not asked yet."]);
-  assert.deepEqual(said.rows, [["Slowest", "Google, 0.8\u00a0s"], ["Needs a look", "Met Office, 12\u00a0days"], ["Last call", "18:20"]]);
+  assert.deepEqual([said.big, said.sub], ["2 of 3 answering", "The trains aren’t answering. 1 not asked yet."]);
+  assert.deepEqual(said.rows, [["Slowest", "Google, 0.8\u00a0s"], ["Needs a look", "Met Office, 12\u00a0days"], ["Last answer", "18:20"]]);
   assert.deepEqual((said.draw?.cells as LinkCell[]).map((cell) => [cell.name, cell.line, cell.state]), [["Trains", "not answering", "bad"], ["Met Office", "key ends in 12\u00a0days", "look"], ["Google", "answered 18:20", "ok"], ["Steam", "not asked yet", "waiting"]]);
   assert.ok(!JSON.stringify(said).includes("A_SWITCH"));
 });
@@ -149,4 +157,30 @@ test("a part that fails costs its own tab", async () => {
 test("names lose their brackets, and a time is a clock today, a word yesterday and a day before that", () => {
   assert.deepEqual([shortName("Planes (adsb.lol)"), shortName("Steam")], ["Planes", "Steam"]);
   assert.deepEqual([whenOf("2026-05-12T00:30:00Z", now), whenOf("2026-05-11T22:00:00Z", now), whenOf("2026-05-04T12:00:00Z", now)], ["01:30", "yesterday", "4 May"]);
+});
+
+test("the count is of what's been asked, so nothing reads as down for not having been asked yet", () => {
+  const waiting = (id: string) => row(id, id, { state: "waiting", lastOkAt: null });
+  const some = connectionsBody(page([row("a", "A"), row("b", "B"), waiting("c"), waiting("d"), waiting("e")]), null, now);
+  assert.deepEqual([some.big, some.sub], ["2 answering", "Everything asked so far is answering. 3 not asked yet."]);
+  assert.equal(connectionsBody(page([row("a", "A"), row("b", "B")]), null, now).big, "2 answering");
+  const broken = connectionsBody(page([trains, row("a", "A"), waiting("c")]), null, now);
+  assert.equal(broken.big, "1 of 2 answering");
+  assert.ok(!broken.rows.some(([name]) => name === "Needs a look"), "it never says nothing needs a look beside one that isn't answering");
+});
+
+test("every connection's name fits its card whole, and none has a straight apostrophe", () => {
+  for (const one of connectionList) {
+    assert.ok(cardName(one).length <= mostLinkName, cardName(one));
+    assert.ok(!cardName(one).includes("'"), cardName(one));
+  }
+  const slow = connectionsBody(page([row("nasa", "The space station's path (NASA)")]), { id: "nasa", ms: 812 }, now);
+  const old = connectionsBody(page([row("a", "A", { lastOkAt: "2025-09-28T12:00:00.000Z" })]), null, now);
+  assert.deepEqual([(old.draw?.cells as LinkCell[])[0].line, old.rows.at(-1)], ["answered 28 Sep", ["Last answer", "28 September"]]);
+  assert.deepEqual([slow.rows[0], (slow.draw?.cells as LinkCell[])[0].name], [["Slowest", "Space station, 0.8\u00a0s"], "Space station"]);
+});
+
+test("yesterday is the day before on the calendar when the clocks have just changed", () => {
+  const after = new Date("2027-03-28T23:30:00Z");
+  assert.deepEqual([whenOf("2027-03-27T23:45:00Z", after), whenOf("2027-03-28T20:00:00Z", after)], ["27 March", "yesterday"]);
 });

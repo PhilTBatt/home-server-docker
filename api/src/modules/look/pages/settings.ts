@@ -3,7 +3,8 @@ import type { SettingsPage } from "../../settings/page.js";
 import type { WifiPage } from "../../wifi/wifi.js";
 import { switchesTaken } from "../asks.js";
 import { comesUpItself, type ListedView } from "../listed.js";
-import { bodyOf, clockOf, emptyBody, failedBody, pageOf, within } from "../parts.js";
+import { daysBetween } from "../media-words.js";
+import { bodyOf, clockOf, emptyBody, failedBody, pageOf, rowValueMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone } from "../types.js";
 
 export type SlowOne = { id: string; ms: number };
@@ -24,25 +25,30 @@ export type SwitchCell = { name: string; line: string; share: number };
 export type PagesCell = { name: string; tone: LookTone; pages: { name: string; open: string; star?: true }[] };
 
 export const mostLinks = 18;
+export const mostLinkName = 16;
+const cardNames: Readonly<Record<string, string>> = { spotifycovers: "Album covers", nasa: "Space station" };
 const theNames: Readonly<Record<string, string>> = { trains: "The trains", tfgm: "The trams", planes: "The planes", bins: "The bin days", ntfy: "Phone alerts", naptan: "Station places", youtube: "YouTube’s pictures", ghcr: "GitHub’s images", spotifycovers: "Album covers" };
 export const shortKinds: Readonly<Record<string, string>> = { scenes: "Maps and the city", media: "Music and films", games: "Games and parties", house: "The house", watching: "Alerts and health", safety: "Logins and privacy", making: "Cards and pages", lab: "Experiments" };
 export const mostKind = 18;
 const quietWhys: Readonly<Record<string, string>> = { "the key or sign-in was refused": "sign-in refused", "it said the hub asked too often": "asked too often", "the service had a problem at its end": "broken their end", "it gave an answer the hub didn't expect": "odd answer" };
 
 export function shortName(name: string): string {
-  return name.replace(/\s*\(.*\)\s*$/, "").trim();
+  return name.replace(/\s*\(.*\)\s*$/, "").replace(/'/g, "’").trim();
+}
+
+export function cardName(row: Pick<ConnectionsPageRow, "id" | "name">): string {
+  return Object.hasOwn(cardNames, row.id) ? cardNames[row.id] : shortName(row.name);
 }
 
 function subject(row: ConnectionsPageRow): { name: string; many: boolean } {
   return Object.hasOwn(theNames, row.id) ? { name: theNames[row.id], many: true } : { name: shortName(row.name), many: false };
 }
 
-export function whenOf(at: string, now: Date): string {
+export function whenOf(at: string, now: Date, month: "long" | "short" = "long"): string {
   const then = new Date(at);
-  const day = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
-  if (day(then) === day(now)) return clockOf(then);
-  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  return day(then) === day(yesterday) ? "yesterday" : then.toLocaleDateString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "long" });
+  const days = daysBetween(then, now);
+  if (days === 0) return clockOf(then);
+  return days === 1 ? "yesterday" : then.toLocaleDateString("en-GB", { timeZone: "Europe/London", day: "numeric", month }).replace(/Sept$/, "Sep");
 }
 
 export function secondsWords(ms: number): string {
@@ -56,11 +62,11 @@ function brokenWords(row: ConnectionsPageRow): string {
 }
 
 function cellOf(row: ConnectionsPageRow, now: Date): LinkCell {
-  const name = shortName(row.name);
+  const name = cardName(row);
   if (row.state === "failing") return { name, line: (row.lastFailure === null ? undefined : quietWhys[row.lastFailure]) ?? "not answering", state: "bad" };
   if (row.state === "waiting" || row.lastOkAt === null) return { name, line: "not asked yet", state: "waiting" };
   if (row.needsLook) return { name, line: lookWords(row), state: "look" };
-  return { name, line: `answered ${whenOf(row.lastOkAt, now)}`.replace("answered yesterday", "yesterday"), state: "ok" };
+  return { name, line: `answered ${whenOf(row.lastOkAt, now, "short")}`.replace("answered yesterday", "yesterday"), state: "ok" };
 }
 
 function lookWords(row: ConnectionsPageRow): string {
@@ -71,7 +77,7 @@ function lookWords(row: ConnectionsPageRow): string {
 
 function lookRow(row: ConnectionsPageRow): string {
   const left = row.expiry?.overdue === true ? "run out" : row.expiry?.near === true ? `${row.expiry.daysLeft}\u00a0${row.expiry.daysLeft === 1 ? "day" : "days"}` : row.limit?.near === true ? "nearly used up" : "a look";
-  return `${shortName(row.name)}, ${left}`;
+  return `${cardName(row)}, ${left}`;
 }
 
 function restOf(cells: readonly LinkCell[]): LinkCell {
@@ -97,10 +103,10 @@ export function connectionsBody(page: ConnectionsPage, slowest: SlowOne | null, 
   const cells = on.map((row) => cellOf(row, now));
   return bodyOf({
     kick,
-    big: asked === 0 ? "Nothing asked yet" : `${ok} of ${on.length}`,
+    big: asked === 0 ? "Nothing asked yet" : failing.length === 0 ? `${ok} answering` : `${ok} of ${asked} answering`,
     sub: asked === 0 ? `Nothing’s been asked since I restarted${page.since === null ? "" : ` at ${clockOf(page.since)}`}.` : `${failing.length > 0 ? `${brokenWords(failing[0])}${more}` : waiting > 0 ? "Everything asked so far is answering." : asked === 1 ? "It’s answering." : "They’re all answering."}${later}`,
     tone: failing.length > 0 ? "next" : "jarvis",
-    rows: [["Slowest", slow === undefined || slowest === null ? null : `${shortName(slow.name)}, ${secondsWords(slowest.ms)}`], ["Needs a look", look === undefined ? "nothing" : lookRow(look)], ["Last call", lastOk === undefined ? null : whenOf(lastOk, now)]],
+    rows: [["Slowest", slow === undefined || slowest === null ? null : `${cardName(slow)}, ${secondsWords(slowest.ms)}`], ["Needs a look", look !== undefined ? lookRow(look) : failing.length > 0 ? null : "nothing"], ["Last answer", lastOk === undefined ? null : whenOf(lastOk, now)]],
     draw: { kind: "links", cells: cells.length > mostLinks ? [...cells.slice(0, mostLinks - 1), restOf(cells.slice(mostLinks - 1))] : cells },
   });
 }
@@ -130,7 +136,7 @@ export function wifiBody(page: WifiPage | null): LookBody {
   const kick = "For guests";
   if (page === null || page.state === "failed") return bodyOf({ state: "failed", tone: "stone", kick, big: "No code just now", sub: "Couldn’t make the code. I’ll try again.", rows: [] });
   if (page.state === "guest-only") return emptyBody({ kick, big: "Join the Wi‑Fi", sub: "Turn on guest mode and the code shows here.", tone: "next", rows: [["Shows when", "guest mode’s on"]] });
-  return bodyOf({ kick, big: "Join the Wi‑Fi", sub: `Point your phone’s camera at it. The network’s called ${page.network}.`, tone: "next", rows: [["Network", page.network], ["Shows when", "guest mode’s on"], ["Say", "“show me the Wi‑Fi”"]], draw: { kind: "code", size: page.size, rows: page.rows } });
+  return bodyOf({ kick, big: "Join the Wi‑Fi", sub: `Point your phone’s camera at it. The network’s called ${page.network}.`, tone: "next", rows: [["Network", (page.network?.length ?? 0) > rowValueMost ? null : page.network], ["Shows when", "guest mode’s on"], ["Say", "“show me the Wi‑Fi”"]], draw: { kind: "code", size: page.size, rows: page.rows } });
 }
 
 const numberWords = ["None", "One", "Two", "Three", "Four", "Five", "Six"];

@@ -26,6 +26,7 @@ paths:
   - "host/overnight.example.env"
   - "host/digest.sh"
   - "jarvis/src/digest.ts"
+  - "api/src/modules/look/pages/settings.ts"
 ---
 
 # Settings, switches, chores, sessions and overnight runs
@@ -55,3 +56,4 @@ paths:
 - Read from BlueZ 5.85's source and not seen on the server: that wording, those exit codes and that behaviour. A change in Ubuntu's version is checked against `client/main.c` and `src/shared/shell.c` before the stand-in in `host/runner.test.sh` is changed.
 - Words on the Switches, Settings, Google, Spotify and page review pages say what to do (which setting, "the hub's settings file on the server" or "his settings file", then the restart), never a bare file name: a hub test refuses `.env` in them, apart from the steps for a copy left behind (`keptStepsSays`, `keptCopySays`), which have to name it. A setting's plain name goes first with its key in brackets.
 - The Switches page keeps its waiting list in the tab (`hub-switches-waiting` in `sessionStorage`, keys and on or off only). `restoredWaiting` takes back only rows the page can tap that would still change, and `recheck` runs the check again, so nothing kept is ever applied without a fresh check and a yes. A list that's been sent leaves that key at once (`hub-switches-asked` holds only when, and how many), so a reload part way never offers it again as waiting. The page review keeps an unsaved note the same way (`hub-review-notes`).
+- The wall's Connections (`look/pages/settings.ts`): the big count is out of the ones asked since the hub started, never out of all that are on, or not being asked yet reads as not answering. A connection's name on its card is `cardName`, at most `mostLinkName` letters (a test walks `connectionList`): a longer one gets a line in `cardNames`.

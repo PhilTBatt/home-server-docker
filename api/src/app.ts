@@ -1644,7 +1644,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       adminReach: () => options.config.adminReach ?? null,
       scan: githubReader === undefined ? undefined : () => githubReader.read().scan ?? null,
       expiries: expiryChecker === undefined ? undefined : () => expiryChecker.list(new Date()),
-      guests: !features.modes || options.modes === undefined ? undefined : () => guestSight(wallLook.has, guestNow(), options.config.wall.privatePages),
+      guests: !features.modes || options.modes === undefined ? undefined : () => guestSight(lookThere, guestNow(), options.config.wall.privatePages),
       devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(false),
       backup: shown.backup,
       backupDays: options.config.backupExpected?.staleDays,

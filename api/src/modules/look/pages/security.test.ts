@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { withForcedPrivate } from "../../wall/pages.js";
+import { listedNow } from "../listed.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody } from "../types.js";
 import { guestSight, loginsOf, securityLook, wallsBig, wallsLine, wallsOf, type SecurityFacts, type SecurityParts, type WallId } from "./security.js";
@@ -61,6 +63,8 @@ test("the backups' wall needs a recent good run and a test restore that didn't f
   const old = { lastRun: { time: "2026-05-08T01:00:00Z", problem: null }, lastSuccess: "2026-05-08T01:00:00Z" };
   assert.equal(state("backup", { backup: old }), "look");
   assert.equal(state("backup", { backup: old, backupDays: undefined }), "up", "a week is allowed when nothing's expected");
+  const week = { time: new Date(now.getTime() - (7 * 24 + 1) * 3_600_000).toISOString(), problem: null };
+  assert.equal(state("backup", { backup: { lastRun: week, lastSuccess: week.time }, backupDays: undefined }), "look", "and not an hour more, as the hub's own check on Health has it");
   assert.equal(state("backup", { backup: { lastRun: { time: "not a time", problem: null }, lastSuccess: null } }), "unknown");
   assert.equal(state("backup", { drill: { source: { state: "ok", why: null }, checkedAt: lastNight, result: "fail", bytes: null, step: "compare", stale: false } }), "look");
 });
@@ -72,7 +76,7 @@ test("what each wall says is short enough for its label", () => {
 
 test("what couldn't be checked is counted out loud and never as up", () => {
   const walls = wallsOf({ ...good, scan: null, backup: { lastRun: null, lastSuccess: null } }, now);
-  assert.equal(wallsBig(walls), "2 of 4 up, 1 not checked");
+  assert.equal(wallsBig(walls), "2 of 3 up, 1 not checked");
   assert.equal(wallsLine(walls, false), "Backups are switched off on purpose for now. I couldn’t check passwords.");
   assert.equal(wallsLine(walls, true), "No backup has run yet. I couldn’t check passwords.");
   assert.equal(wallsLine(wallsOf({ ...good, guard: false, adminReach: "lan" }, now), true), "Front door and guests need a look.");
@@ -115,12 +119,14 @@ test("nothing on any tab ever claims more than a check can say, or gives away wh
 test("each tab says what was really read", async () => {
   const all = await bodies();
   assert.deepEqual(all.security.rows, [["Last checked", "18:20"], ["Wrong tries today", "none"], ["Security updates", "2\u00a0waiting"]]);
-  assert.deepEqual([all.frontdoor.big, all.frontdoor.sub], ["Guarded", "Everything asks who you are first."]);
+  assert.deepEqual([all.frontdoor.big, all.frontdoor.sub], ["Guarded", "The hub asks who you are first."]);
   assert.deepEqual(all.frontdoor.rows, [["Logged in", "3 places"], ["Last login", "3\u00a0weeks ago"], ["Admin pages", "Tailscale only"]]);
   assert.deepEqual(all.keys.rows, [["Scanned", "today, 02:00"], ["The hub’s own", "long enough"], ["Next to run out", "in 41\u00a0days"]]);
   assert.deepEqual([all.guests.big, all.guests.sub], ["Guest mode’s off", "When it’s on, your private pages hide. They’re still on your Wi\u2011Fi."]);
   assert.deepEqual(all.guests.rows, [["They’d see", "9 of 18 pages"], ["They wouldn’t", "your day, trains, games"], ["Not named", "1 device here"]]);
-  assert.deepEqual(all.backup.rows, [["Last good one", "today, 02:00"], ["Test restore", "worked, 2\u00a0days ago"], ["Keeps", "7 days, 4 weeks"]]);
+  assert.deepEqual(all.backup.rows, [["Last good one", "today, 02:00"], ["Test restore", "worked, 2\u00a0days ago"], ["Keeps", "7 days, 4 weeks, 6 months"]]);
+  const script = readFileSync("../host/backup.sh", "utf8");
+  assert.match(script, /--keep-daily 7 --keep-weekly 4 --keep-monthly 6\b/, "what the script keeps is what the wall says it keeps");
 });
 
 test("how long ago goes by the day on the calendar, so the day before yesterday is never called yesterday", async () => {
@@ -131,7 +137,7 @@ test("how long ago goes by the day on the calendar, so the day before yesterday 
 test("wrong tries say since when they've been counted, and with no backups it says what would be lost", async () => {
   const tried = await bodies({ tally: () => ({ token: 2, login: 1, pairing: 1, since: "14:10" }) });
   assert.deepEqual(tried.security.rows[1], ["Wrong tries today", "4 since 14:10"]);
-  assert.equal(tried.frontdoor.sub, "Everything asks who you are first. Three wrong tries at the hub today.");
+  assert.equal(tried.frontdoor.sub, "The hub asks who you are first. Four wrong tries at the hub today.");
   assert.equal(tried.frontdoor.tone, "next");
   const none = await bodies({ backup: async () => ({ lastRun: null, lastSuccess: null }), backupDays: undefined });
   assert.deepEqual([none.backup.big, none.backup.sub, none.backup.tone], ["None yet", "If the disk died, you’d lose what’s only on this server.", "bad"]);
@@ -149,4 +155,47 @@ test("the pages a guest would see are counted from the ones that are really ther
   assert.deepEqual(seen, { on: false, sees: 3, pages: 7, hidden: ["your day", "trains", "security"] });
   assert.deepEqual(loginsOf([{ createdAt: "2026-05-01T09:00:00.000Z" }, { createdAt: "2026-05-04T09:00:00.000Z" }]), { count: 2, newest: "2026-05-04T09:00:00.000Z" });
   assert.deepEqual(loginsOf([]), { count: 0, newest: null });
+});
+
+test("walls that weren't checked, or only need a look, are never counted so it reads as if they were down", () => {
+  const big = (more: Partial<SecurityFacts>) => wallsBig(wallsOf({ ...good, ...more }, now));
+  const unread: Partial<SecurityFacts> = { tally: null, scan: null, adminReach: null, backup: null };
+  assert.equal(big(unread), "Couldn’t check them");
+  assert.equal(wallsLine(wallsOf({ ...good, ...unread }, now), true), "None of the checks behind them answered.");
+  const half: Partial<SecurityFacts> = { guard: false, scan: null, adminReach: null, backup: { lastRun: { time: lastNight, problem: "x" }, lastSuccess: null } };
+  assert.equal(big(half), "2 need a look");
+  assert.equal(wallsLine(wallsOf({ ...good, ...half }, now), true), "Front door and backups need a look. I couldn’t check passwords and guests.");
+  assert.equal(big({ ...unread, tally: { token: 1, login: 0, pairing: 0, since: null } }), "1 needs a look");
+  assert.equal(big({ ...unread, tally: good.tally }), "1 of 1 up, 3 not checked");
+  const none = { lastRun: null, lastSuccess: null };
+  assert.deepEqual([true, false].map((expected) => wallsBig(wallsOf({ ...good, ...unread, guard: false, tally: good.tally, backup: none }, now), expected)), ["2 need a look", "1 needs a look"], "backups off on purpose don't need one");
+  assert.deepEqual([true, false].map((expected) => wallsBig(wallsOf({ ...good, ...unread, backup: none }, now), expected)), ["1 needs a look", "Couldn’t check the rest"]);
+  assert.match(wallsLine(wallsOf({ ...good, tally: null }, now), true), /couldn’t check the front door\.$/);
+  for (const tally of [null, good.tally]) for (const scan of [null, good.scan]) for (const adminReach of [null, "lan", "tailnet"] as const) for (const backup of [null, good.backup]) assert.doesNotMatch(big({ tally, scan, adminReach, backup }), /\b0 of/);
+});
+
+test("backups that are off on purpose aren't counted among what needs a look, as the sentence beside the count says", async () => {
+  const off = { guard: false, scan: () => null, adminReach: () => null, backup: async () => ({ lastRun: null, lastSuccess: null }) };
+  const said = async (more: Partial<SecurityParts>) => { const { security } = await bodies({ ...off, ...more }); return [security.big, security.sub.split(". ")[0]]; };
+  assert.deepEqual(await said({ backupDays: undefined }), ["1 needs a look", "Backups are switched off on purpose for now"]);
+  assert.deepEqual(await said({}), ["2 need a look", "No backup has run yet"]);
+});
+
+test("the front door counts the same wrong tries as the row beside it, a wrong pairing code too", async () => {
+  const all = await bodies({ tally: () => ({ token: 0, login: 0, pairing: 1, since: "09:10" }) });
+  assert.deepEqual([all.security.rows[1], all.security.sub], [["Wrong tries today", "1 since 09:10"], "Front door needs a look."]);
+  assert.equal(all.frontdoor.sub, "The hub asks who you are first. One wrong try at the hub today.");
+});
+
+test("the guests' tab says what couldn't be checked, and an old count of updates isn't cut off", async () => {
+  assert.match((await bodies({ adminReach: () => null })).guests.sub, /I can’t check who can open the admin pages\.$/);
+  const old = async (hours: number) => (await bodies({ updates: async () => ({ source: { state: "ok", why: null }, checkedAt: new Date(now.getTime() - hours * 3_600_000).toISOString(), total: 40, security: 31, reboot: false, stale: true }) })).security.rows[2][1];
+  assert.deepEqual([await old(26), await old(120), await old(24 * 200)], ["31\u00a0waiting, yesterday", "31\u00a0waiting, on Thursday", "31\u00a0waiting, on 24 Oct"]);
+});
+
+test("the pages counted for guests are the ones Every page counts", () => {
+  for (const missing of ["", "printer", "drive"]) {
+    const has = (id: string) => id !== missing;
+    assert.equal(guestSight(has, false, []).pages, listedNow(has, () => false).there, missing);
+  }
 });
