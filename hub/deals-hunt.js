@@ -18,7 +18,7 @@ export const huntEveryMs = 2_000;
 export const huntMostMisses = 3;
 export const huntFirst = 6;
 export const huntLostWords = "Lost touch with the hub. The look carries on there: come back to this page to see what it found.";
-export const huntNoneWords = "Your list has no searches for electronics yet. deals/README.md says how to add the ready-made ones.";
+export const huntNoneWords = "Your list has no searches for electronics yet. To add the ready-made ones, copy scrap.example.json into the deals folder as scrap.json and name it under more in searches.json.";
 
 /**
  * @param {number} count
@@ -141,6 +141,7 @@ export function createHunt({ fetchReply, row, fold, pick, showing }) {
     const scan = last?.scan ?? null;
     const found = scan === null || scan.running ? [] : scan.listings;
     list.replaceChildren(...seeAll.shown(found).map((listing) => row({ search: listing.searchName, source: listing.source, listing, why: listing.searchWhy })));
+    list.hidden = found.length === 0;
   };
 
   /** @param {string[]} lines */

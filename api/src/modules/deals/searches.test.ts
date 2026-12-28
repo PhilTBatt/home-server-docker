@@ -911,7 +911,7 @@ test("more names other files in the deals folder whose searches are read after t
   const list = readSearches(main, sources, { "catalogue.json": extra, "extra-2.json": JSON.stringify({ searches: [] }) });
   assert.deepEqual(list.searches.map((search) => search.id), ["optiplex", "ram"]);
   assert.deepEqual(list.files, ["catalogue.json", "extra-2.json"]);
-  for (const odd of [[], "catalogue.json", ["../state.json"], ["state.json"], ["searches.json"], ["Catalogue.json"], ["a.txt"], ["a/b.json"], ["x.json", "x.json"], Array.from({ length: 6 }, (_, i) => `f${i}.json`), [7]]) {
+  for (const odd of [[], "catalogue.json", ["../state.json"], ["state.json"], ["starred-ideas.json"], ["searches.json"], ["Catalogue.json"], ["a.txt"], ["a/b.json"], ["x.json", "x.json"], Array.from({ length: 6 }, (_, i) => `f${i}.json`), [7]]) {
     assert.match(problemIn(JSON.stringify({ more: odd, searches: [] })), /more must be a list of 1 to 5 other files in the deals folder/, JSON.stringify(odd));
   }
 });

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "../../config.js";
 import { maxSearches } from "./searches.js";
-import { dealGuidesFor, dealWatcherFor } from "./setup.js";
+import { dealGuidesFor, dealStarsFor, dealWatcherFor } from "./setup.js";
 
 const made: string[] = [];
 
@@ -259,6 +259,16 @@ test("going over the most searches there can be never forgets a guide price: the
   await watcher.run(later);
   assert.equal(watcher.status(later).leftOut.length, 1);
   assert.ok((await guides.read())[`s${maxSearches - 1}`] !== undefined, "the one left out keeps its history");
+});
+
+test("the ideas I star are kept in a file of their own in the deals folder, and nothing else there is touched", async () => {
+  const dir = await folder([optiplex]);
+  const before = await readFile(join(dir, "searches.json"), "utf8");
+  assert.equal(dealStarsFor({ features: { deals: false } } as Pick<Config, "features">, dir), undefined);
+  const stars = dealStarsFor({ features: { deals: true } } as Pick<Config, "features">, dir);
+  assert.equal(await stars?.set("nema17", true), "saved");
+  assert.deepEqual((await readdir(dir)).sort(), ["searches.json", "starred-ideas.json"]);
+  assert.equal(await readFile(join(dir, "searches.json"), "utf8"), before);
 });
 
 test("electronics' prices are guesses, so they aren't kept in the history of my own guide prices", async () => {

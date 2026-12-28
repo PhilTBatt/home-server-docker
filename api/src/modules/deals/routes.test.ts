@@ -3,6 +3,7 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { createGuideBook, type GuideBook } from "./guides.js";
+import { createStarBook, type StarBook } from "./stars.js";
 import { aiNote, deals, fitted, itemNumberFrom } from "./routes.js";
 import type { ScanAsk, Scanned, ScanStart, ScanView } from "./scan.js";
 import type { Categories, CategoryDetails, Listing } from "./source.js";
@@ -212,7 +213,7 @@ function fakeWatcher(summary: RunSummary = { ran: true, checked: 2, alerts: 1, f
   return { watcher, seen };
 }
 
-function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false, page: { page?: boolean; guides?: GuideBook } = {}) {
+function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false, page: { page?: boolean; guides?: GuideBook; stars?: StarBook } = {}) {
   const clock = { time: start };
   const waits: number[] = [];
   const app = Fastify();
@@ -231,6 +232,33 @@ function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false
   });
   return { app, clock, waits };
 }
+
+test("the ideas come in order with their stars, a star goes on and off, and only an idea on the list can have one", async () => {
+  const { app } = buildApp(fakeWatcher().watcher);
+  const list = async () => (await app.inject({ method: "GET", url: "/deals/ideas" })).json() as { damaged: boolean; ideas: { id: string; kind: string; link: string; starred: boolean }[] };
+  const star = async (id: string, payload: unknown) => {
+    const response = await app.inject({ method: "POST", url: `/deals/ideas/${id}/star`, payload: payload as object });
+    return [response.statusCode, response.json()];
+  };
+  const first = await list();
+  assert.deepEqual([first.damaged, first.ideas[0].kind, first.ideas.some((idea) => idea.starred)], [false, "robot parts", false]);
+  assert.match(first.ideas[0].link, /^https:\/\/www\.ebay\.co\.uk\/sch\/i\.html\?_nkw=/);
+  assert.deepEqual(await star("nema17", { on: true }), [200, { id: "nema17", starred: true }]);
+  assert.deepEqual((await list()).ideas.filter((idea) => idea.starred).map((idea) => idea.id), ["nema17"]);
+  assert.deepEqual(await star("nema17", { on: false }), [200, { id: "nema17", starred: false }]);
+  assert.equal((await list()).ideas.some((idea) => idea.starred), false);
+  for (const id of ["nothing", "NEMA17", "a%2Fb"]) assert.equal((await star(id, { on: true }))[0], 404, id);
+  for (const payload of [{}, { on: "yes" }, { on: true, id: "webcams" }, []]) assert.equal((await star("nema17", payload))[0], 400);
+});
+
+test("a star the hub couldn't keep is refused in plain words", async () => {
+  for (const [result, code] of [["damaged", 409], ["unsaved", 500]] as const) {
+    const { app } = buildApp(fakeWatcher().watcher, allOn, false, { stars: { ...createStarBook(null), set: async () => result } });
+    const response = await app.inject({ method: "POST", url: "/deals/ideas/nema17/star", payload: { on: true } });
+    assert.equal(response.statusCode, code);
+    assert.match(response.json().error, /starred ideas can't be read|couldn't be saved/);
+  }
+});
 
 const scanShown: ScanView = {
   asked: "robot parts",
@@ -334,6 +362,8 @@ const routes = [
   ["GET", "/deals/scan"],
   ["GET", "/deals/ai/scan"],
   ["POST", "/deals/scan"],
+  ["GET", "/deals/ideas"],
+  ["POST", "/deals/ideas/nema17/star"],
 ] as const;
 
 test("status gives the watcher's numbers and problems, plus where seen listings are kept and which eBay", async () => {

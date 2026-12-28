@@ -7,6 +7,7 @@ import { createFeedSource } from "./feed.js";
 import { createGuideBook, type GuideBook, type GuideLog } from "./guides.js";
 import { isElectronics, loadSearches } from "./searches.js";
 import type { Source } from "./source.js";
+import { createStarBook, starsFile, type StarBook, type StarLog } from "./stars.js";
 import { createStore } from "./store.js";
 import { createDealWatcher, type DealWatcher } from "./watcher.js";
 
@@ -14,6 +15,10 @@ export const dealsDir = "/deals";
 
 export function dealGuidesFor(config: Pick<Config, "features" | "deals">, dir = dealsDir, log?: GuideLog): GuideBook | undefined {
   return config.features.deals && config.deals.page === true ? createGuideBook(join(dir, "guides.json"), log) : undefined;
+}
+
+export function dealStarsFor(config: Pick<Config, "features">, dir = dealsDir, log?: StarLog): StarBook | undefined {
+  return config.features.deals ? createStarBook(join(dir, starsFile), log) : undefined;
 }
 
 export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir = dealsDir, events?: EventSink, guides?: GuideBook): DealWatcher {

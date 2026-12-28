@@ -159,6 +159,7 @@ A search with more than 200 results takes up to three calls a check, and hidden 
 - **`deals/state.json`:** each search's fingerprint, when it started, was last checked and last had a match, today's counts (overall, the looks' share of the calls, and each search's alerts and calls), how many of each search's alerts are held, the numbers of the HotUKDeals posts that buzzed in the last two days (at most 500), which searches are snoozed, and the day the digest last went. Nothing from eBay.
 - **With `DEALS_SEEN=disk` only:** the ids of the listings each search has seen (every match from its first check on, not only the ones alerted), with times, their price if the search uses `dropPercent`, and a mark once an auction's ending-soon alert has gone. Never titles, links or anything about the seller.
 - **`deals/guides.json`, with `DEALS_PAGE=on` only:** your own guide prices over time, up to 12 per search with the day each took effect. Nothing from eBay.
+- **`deals/starred-ideas.json`:** which ideas you've starred (see "Ideas"). Nothing from eBay.
 - **Never, anywhere:** seller names or ids. The watcher reads a seller's feedback numbers for the `sellerMin…` checks and the alert, and nothing else about them.
 - **Claude Code's transcripts, while `DEALS_AI=on`:** Claude Code saves every tool reply in its session files under `~/.claude/projects/` and keeps them for `cleanupPeriodDays` (30 days unless set, 1 at least). So listings Claude read are on disk there, outside this repo, until those files are cleaned up. That sits uneasily with "not persisting eBay data". Setting `cleanupPeriodDays` to 1 in `~/.claude/settings.json` shortens it; switching `DEALS_AI` off stops it.
 
@@ -185,6 +186,12 @@ A search that's off can still be run once, when you ask. On the phone it's Hunt,
 - **Its calls come out of the same day's `callsPerDay`.** Looks have a quarter of them between them (750 of 3,000), and less when the switched-on searches still need what's left: before each search it works out how many calls those will use before midnight and leaves them alone, with one to spare. If a look doesn't all fit, it goes in order, robot parts first, stops at the first search it can't afford and names every search it left out under "Not looked at". Looks also read at most 50 of the day's 150 listings in full, so opening one by hand still works at the end of a day of looking. A look costs one call a search (more for one with `hideDetails`) and up to ten for the notes, so all the robot parts searches in the ready-made list come to about 60.
 - **It changes nothing.** The search stays off. No alert goes to your phone, nothing counts as seen, and a switched-on search's next check is as it would have been. If one search is refused it says so and the rest carry on; if eBay says to wait, the look stops asking it there and names what it didn't get to, while a HotUKDeals search carries on.
 - **It's kept in memory only,** and gone after six hours or a restart. Only the counts of calls are saved, the day's and the looks' share of it, every ten calls and at the end, so a restart can't start the count again. One look at a time.
+
+## Ideas
+Under Hunt on the Deals page there's a list of 60 cheap things worth having, robot parts first. Each one says what's inside, what it's good for, about what it should cost and what to mind (its volts, mostly), with a button that opens that search on eBay's own site in your browser. The hub never opens it. The star saves one: saved ones have a choice of their own at the top of the list.
+
+- **The prices are guesses** and say so. Where a shop's price was looked up it's shown beside the guess, with the shop, the day and a link. They're notes in the code, not eBay prices, so they never change by themselves.
+- **The list is in the code** (`api/src/modules/deals/ideas.ts`), so a new version can add to it. Your stars are in `deals/starred-ideas.json`, made the first time you tap one: only the ideas' names are in it. A star for an idea a later version drops stays in the file and shows again if it comes back. If the file can't be read, no stars show and nothing is written over it.
 
 ## Item details
 Sellers fill in structured details on a listing (eBay calls them aspects): form factor, RAM size, processor. Matching on those catches listings with poor titles, but a seller who left them blank won't match, and those are often the bargains. So there are two modes:
@@ -301,7 +308,7 @@ Why the seller type matters, as the research for this read the sources (not lega
 
 ## On the hub page
 The Deals section shows, from the last six hours of checks:
-- **Hunt:** a look for robot parts, or anything else your list has searches for, when you ask (see "Having a look").
+- **Hunt:** a look for robot parts, or anything else your list has searches for, when you ask (see "Having a look"), with the list of ideas under it (see "Ideas").
 - **Best now:** up to 10 matches under their search's guide price, from each search's 15 cheapest, great deals first, then the furthest under. Auctions and listings whose option price isn't known have no guide figure, so they're never in it.
 - **By part type:** one folded section for each part type (the searches' `group`), saying how many matches it has and its best price against the guide. Opened, it shows each search's five cheapest matches, and lists the searches with none. Searches with no `group` come last, under "No part type".
 - **Needs a look:** shown only when a switched-on search has a health note other than finding nothing (see "Search health"), naming each one and what's wrong.
@@ -471,6 +478,7 @@ All behind the API token, and all 404 with "The deal watcher is switched off" wh
 
 - `POST /deals/scan` with one of `{"kind": "robot parts"}`, `{"group": "electronics"}`, `{"words": "roombas"}` or `{"searches": ["<id>"]}`: have a look now (see "Having a look"). It answers straight away with a 202, and the look carries on. 404 when no search is for that, 409 while one is going, 429 when there are no calls to spare or eBay has asked for a wait.
 - `GET /deals/scan`: the last look, or the one that's going, and how many calls are left for looks today. `GET /deals/ai/scan` gives the same for the MCP tools, waiting up to 45 seconds for one that's going with `wait=yes`; its listings are left out while `DEALS_AI=off`.
+- `GET /deals/ideas`: the list of ideas, with which are starred and each one's search on eBay's site. `POST /deals/ideas/<id>/star` with `{"on": true}` or `{"on": false}` stars one or takes it off.
 - `GET /deals/listing/<item number>`: one current match in full. 404 if it isn't a current match, 410 if eBay says it's gone.
 - `GET /deals/explain?item=<item number or link>&search=<id>`: why a listing did or didn't match (see "Why didn't this alert?"). 404 for an unknown search, 410 if eBay says it's gone.
 - `GET /deals/details?q=<words>&categoryId=<number>`: eBay's item details for a query.

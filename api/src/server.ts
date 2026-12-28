@@ -21,7 +21,7 @@ import { readConfig } from "./config.js";
 import { loggerOf } from "./request-logs.js";
 import { countWaiting } from "./modules/memory/routes.js";
 import { readBackupState } from "./modules/system/backup.js";
-import { dealGuidesFor, dealWatcherFor } from "./modules/deals/setup.js";
+import { dealGuidesFor, dealStarsFor, dealWatcherFor } from "./modules/deals/setup.js";
 import { boardForAlerts, createTrainAlerts, goesIn, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createTramsBody, tramsOfBody } from "./modules/trams/board.js";
@@ -139,6 +139,7 @@ const door = doorParts(config, { dir: dataDir, locked: shut, events, send: confi
 const lit = lightsSink(events, lights, (id) => reminders?.list().some((one) => one.id === id && one.timer === true) === true);
 const jarvisDesk = withJarvisLight(config, lights === undefined ? undefined : lightsDesk(createJarvisDesk(), lights), { shows, mode: () => modes?.view().mode ?? "normal", locked: shut });
 const dealGuides = dealGuidesFor(config, undefined, (facts, line) => app.log.warn({ dealGuides: facts }, line));
+const dealStars = dealStarsFor(config, undefined, (facts, line) => app.log.warn({ dealStars: facts }, line));
 const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events, dealGuides) : undefined;
 
 const tramTimetable = config.tramTimetable === undefined
@@ -310,7 +311,7 @@ const sensors = await loadedSensors(config, { note: sensorNotes.note });
 const sensorAutomations = sensorRules(config, { parts: sensors, room, forecast, mode: () => modes?.view().mode ?? null, locked: shut, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), events, log: (facts) => app.log.info({ sensorRules: facts }, "a sensor automation acted") });
 const downs = beszel === undefined ? undefined : createDowns({ read: () => beszel.read(), log: (facts, line) => app.log.warn({ downs: facts }, line) });
 const switchChanges = config.settings === undefined ? undefined : createSwitchChanges({ seen: config.settings.seen, log: (facts, line) => app.log.warn({ switchChanges: facts }, line) });
-const app = await buildApp({ downs, switchChanges, commute, logger: loggerOf(config.quietLogs?.on === true), config, benchLooksFile: looksFile, printer, sensors, wallPresence: sensorAutomations?.presence, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const app = await buildApp({ downs, switchChanges, commute, logger: loggerOf(config.quietLogs?.on === true), config, benchLooksFile: looksFile, printer, sensors, wallPresence: sensorAutomations?.presence, bins, location, dayTally, monthTally, dealWatcher, dealGuides, dealStars, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 if (onTrial) app.log.warn({ trial: 1 }, trialRefuses);
 await switchChanges?.note();

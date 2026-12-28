@@ -1,11 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
 import type { GuideBook } from "./guides.js";
+import { ideaIds, ideasInOrder } from "./ideas.js";
 import { hasPhrase, totalPrice } from "./match.js";
 import { aiDealPage, dealPage } from "./page.js";
 import { electronicsKinds, groups, isElectronics, maxSearches } from "./searches.js";
 import { scanWords, type ScanAsk, type Scanned } from "./scan.js";
 import type { Listing } from "./source.js";
+import { createStarBook, type StarBook } from "./stars.js";
 import type { DealWatcher, FullReply, MatchGroup, MatchedListing } from "./watcher.js";
 
 type DealOptions = Pick<Config, "features"> & {
@@ -15,6 +17,7 @@ type DealOptions = Pick<Config, "features"> & {
   ai?: boolean;
   page?: boolean;
   guides?: GuideBook;
+  stars?: StarBook;
   now?: () => Date;
   wait?: (ms: number) => Promise<void>;
 };
@@ -188,6 +191,7 @@ function fullReply(result: FullReply): { code: number; body: Record<string, unkn
 export const deals: FastifyPluginAsync<DealOptions> = async (app, options) => {
   const now = options.now ?? (() => new Date());
   const watcher = options.features.deals ? options.watcher : undefined;
+  const stars = options.stars ?? createStarBook(null);
   let lastForced: number | null = null;
   let nextLookup = 0;
   const pause = options.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -431,6 +435,24 @@ export const deals: FastifyPluginAsync<DealOptions> = async (app, options) => {
     if (result.status === "waiting") return reply.code(429).send(waiting);
     if (result.status === "list") return reply.code(409).send({ error: `The search list has a problem: ${result.message}` });
     return reply.code(429).send({ error: "There aren't enough eBay calls left today for that look: looks get a quarter of the day's, and the searches that are on keep what they need. The count starts again at midnight", leftOut: result.leftOut });
+  });
+
+  app.get("/ideas", async (_request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    const { starred, damaged } = await stars.read();
+    return reply.header("cache-control", "no-store").send({ damaged, ideas: ideasInOrder(starred) });
+  });
+
+  app.post("/ideas/:id/star", async (request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    const id = searchId(request.params);
+    if (id === null || !ideaIds.has(id)) return reply.code(404).send({ error: "There's no idea with that id" });
+    const body = request.body;
+    if (!isObject(body) || Object.keys(body).length !== 1 || typeof body.on !== "boolean") return reply.code(400).send({ error: "Send {\"on\": true} to star it, or false to take the star off" });
+    const result = await stars.set(id, body.on);
+    if (result === "damaged") return reply.code(409).send({ error: "The file of starred ideas can't be read, so nothing is written over it. Move deals/starred-ideas.json away to start again" });
+    if (result === "unsaved") return reply.code(500).send({ error: "The star couldn't be saved" });
+    return { id, starred: body.on };
   });
 
   app.post("/check", async (_request, reply) => {

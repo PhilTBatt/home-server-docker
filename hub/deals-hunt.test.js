@@ -78,7 +78,7 @@ test("Have a look asks for what's chosen, follows it while it runs, and shows wh
   await page.pass(5);
   await page.click("hunt-go");
   assert.deepEqual(page.asks.filter((ask) => ask.method === "POST" && ask.path === "/api/deals/scan").map((ask) => ask.body), [{ group: "electronics" }]);
-  assert.deepEqual([page.text("hunt-go"), page.byId("hunt-go").disabled, page.byId("hunt-list").children.length], ["Looking...", true, 0]);
+  assert.deepEqual([page.text("hunt-go"), page.byId("hunt-go").disabled, page.byId("hunt-list").children.length, page.shown("hunt-list")], ["Looking...", true, 0, false]);
   page.forget();
   await page.pass(3 * huntEveryMs);
   assert.equal(page.asked("/api/deals/scan"), 3);

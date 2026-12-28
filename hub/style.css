@@ -2699,6 +2699,21 @@ dialog::backdrop {
   color: var(--accent);
 }
 
+.idea-row {
+  display: flex;
+  align-items: center;
+}
+
+.idea-row > .door {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.idea-row > .wand-star {
+  flex: 0 0 auto;
+  margin-right: 6px;
+}
+
 .home-explorer {
   list-style: none;
   padding: 0;
