@@ -77,7 +77,7 @@ test("the routes list, save and remove routines with no-store, and are a 404 in 
     const response = await build(store, guest).inject({ method: "GET", url: "/routines" });
     assert.deepEqual([response.statusCode, response.json()], [code, body]);
   }
-  assert.ok(routineFileBad.error.includes("/data/routines.json"));
+  assert.ok(routineFileBad.error.includes(" api/data/routines.json"), "where it is on the server, not inside the container");
 });
 
 test("the phone page's features say routines and phrases, whatever a line left for either says", async () => {

@@ -5,7 +5,7 @@ import { WatchedFileBad, type WatchedStore } from "./watched.js";
 
 export const footballOff = { error: "Football is switched off: set FOOTBALL to on in api/.env" };
 export const watchedShape = { error: "Send { by: phone }" };
-export const watchedBad = { error: "The football file can't be read, so nothing is unlocked until /data/football/watched.json is fixed or removed" };
+export const watchedBad = { error: "The football file can't be read, so nothing is unlocked until api/data/football/watched.json is fixed or removed" };
 export const watchedNotSaved = { error: "I've watched it couldn't be saved" };
 
 export type FootballParts = { reader: Football; settings: FootballSettings; watched: WatchedStore };

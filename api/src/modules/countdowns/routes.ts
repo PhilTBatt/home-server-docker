@@ -5,7 +5,7 @@ export const countdownsOff = { error: "Countdowns are switched off" };
 export const countdownShape = { error: `Send { name, date: YYYY-MM-DD } or { name, day: 1 to 31, month: 1 to 12 or left out }, name 1 to ${nameMost} characters` };
 export const countdownBadName = { error: `name must be 1 to ${nameMost} characters once hidden characters are taken out` };
 export const countdownNotSaved = { error: "The countdowns couldn't be saved" };
-export const countdownFileBad = { error: "The countdowns' file can't be read, so nothing is set or cancelled until /data/countdowns.json is fixed or removed" };
+export const countdownFileBad = { error: "The countdowns' file can't be read, so nothing is set or cancelled until api/data/countdowns.json is fixed or removed" };
 export const countdownBadId = { error: "id must be a countdown's id from GET /countdowns" };
 export const countdownMissing = { error: "No countdown with that id" };
 

@@ -5,7 +5,7 @@ import { CodeTaken, mostChange, mostParts, PartsFileBad, PartsFull, readCode, re
 export const partsOff = { error: "The parts drawer is switched off" };
 export const noSuchPart = { error: "There's no part with that id" };
 export const notSaved = { error: "The parts drawer couldn't be saved" };
-export const partsFileBad = { error: "The parts drawer's file can't be read, so nothing changes until /data/parts.json is fixed or removed" };
+export const partsFileBad = { error: "The parts drawer's file can't be read, so nothing changes until api/data/parts.json is fixed or removed" };
 export const partsFull = { error: `The parts drawer holds ${mostParts} parts at most: remove one first` };
 export const codeShape = { error: "Send { code }: 1 to 48 letters, digits or . _ / : + - with no spaces" };
 export const countShape = { error: `Send { by }: a whole number from -${mostChange} to ${mostChange}, not 0` };

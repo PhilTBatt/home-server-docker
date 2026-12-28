@@ -4,7 +4,11 @@ import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
+import { countdownFileBad } from "../countdowns/routes.js";
 import { loadSearches } from "../deals/searches.js";
+import { watchedBad } from "../football/routes.js";
+import { notebookFileBad } from "../notebook/routes.js";
+import { routineFileBad } from "../routines/routines.js";
 import { CodeTaken, createDrawer, mostParts, partsView, PartsFileBad, PartsFull, readDeal, readFields, readPartsFile, type Part } from "./drawer.js";
 import { dealSources, dealsHook, mostWanted, wantedEveryMinutes, wantedFile, wantedFileFits, wantedSearches, wantedText } from "./deals-hook.js";
 import { codeShape, countShape, noSuchPart, partRoutes, partsFileBad, partsFull, partsOff } from "./routes.js";
@@ -204,4 +208,8 @@ test("the hub's fixture in hub/parts-card.test.js is GET /parts's real output, p
 test("a part's top price takes any pounds and pence, 19.99 too, and nothing finer", () => {
   for (let pence = 1; pence <= 10_000; pence++) assert.equal(readDeal({ words: "esp32", most: pence / 100 })?.most, pence / 100);
   for (const bad of [19.999, 0.001, 2.505, 0, -1, 100_001, "19.99"]) assert.equal(readDeal({ words: "esp32", most: bad }), null, String(bad));
+});
+
+test("a refusal that names a damaged file names it where it is on the server, not inside the API's container", () => {
+  for (const { error } of [partsFileBad, countdownFileBad, routineFileBad, notebookFileBad, watchedBad]) assert.match(error, / until api\/data\/[a-z/-]+\.json is fixed or removed$/);
 });

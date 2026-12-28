@@ -58,7 +58,7 @@ const placePattern = /^[A-Za-z0-9][A-Za-z0-9 .:/_-]*$/;
 const wordsPattern = /^[A-Za-z0-9][A-Za-z0-9 .+/-]*$/;
 const idPattern = /^[0-9a-f]{8}$/;
 const countWaitMs = 10_000;
-export const damagedWords = "The drawer's list can't be read, so nothing in it is shown or changed until /data/parts.json on the server is fixed or removed.";
+export const damagedWords = "The drawer's list can't be read, so nothing in it is shown or changed until api/data/parts.json on the server is fixed or removed.";
 export const unreadWords = "Not read yet.";
 const scanFormats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
 
