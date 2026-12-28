@@ -21,6 +21,6 @@ test("the phone page's first check is the one that retries, and the two sign-in 
   const google = readFileSync(new URL("./google.js", import.meta.url), "utf8");
   const spotify = readFileSync(new URL("./spotify.js", import.meta.url), "utf8");
   assert.match(google, /\nvoid loadStatus\(\)\.catch\(unreached\);\n/);
-  assert.match(spotify, /  void finish\(answer\)\.catch\(unreached\);\n\} else \{\n  void loadStatus\(\)\.catch\(unreached\);\n\}/);
+  assert.match(spotify, /  void finish\(address\)\.catch\(unreached\);\n\} else \{\n  void loadStatus\(\)\.catch\(unreached\);\n\}/);
   for (const page of [google, spotify]) assert.match(page, /function unreached\(\) \{\n  message\.textContent = openGaveUp;\n\}/);
 });

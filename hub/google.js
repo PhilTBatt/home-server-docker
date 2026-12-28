@@ -41,13 +41,23 @@ const labelInput = /** @type {HTMLInputElement} */ (byId("google-label"));
 const pasteForm = /** @type {HTMLFormElement} */ (byId("google-paste"));
 const addressInput = /** @type {HTMLInputElement} */ (byId("google-address"));
 
+export const offSays = "Google sign-in is switched off. To use it, set your calendar (GOOGLE_CALENDAR), Gmail (GMAIL) or your YouTube subscriptions (LIBRARY_YOUTUBE_SUBS) to on in the hub's settings file on the server, with your Google app's ID and secret (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET) there too, then restart the hub.";
+
+/**
+ * @param {string} text
+ */
+function say(text) {
+  message.textContent = text;
+  message.scrollIntoView({ block: "nearest" });
+}
+
 /**
  * @param {Response} response
  * @returns {Promise<string>}
  */
 async function reasonOf(response) {
   if (response.status === 401) return "you're not logged in to the hub: log in on the hub page first, then come back";
-  if (response.status === 404) return "Google sign-in is switched off (GOOGLE_CALENDAR, GMAIL or LIBRARY_YOUTUBE_SUBS in api/.env)";
+  if (response.status === 404) return "Google sign-in is switched off";
   /** @type {{ error?: string, message?: string } | null} */
   const body = await response.json().catch(() => null);
   return body?.error ?? body?.message ?? `the API replied ${response.status}`;
@@ -113,14 +123,17 @@ function accountItem(account) {
     out.textContent = "Sign out";
     out.addEventListener("click", async () => {
       out.disabled = true;
-      const response = await fetch("/api/google/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: account.id }) });
-      if (response.ok) {
+      const response = await fetch("/api/google/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: account.id }) }).catch(() => null);
+      if (response === null) {
+        say("Couldn't reach the hub. Reload the page to see whether it signed out.");
+        out.disabled = false;
+      } else if (response.ok) {
         /** @type {{ revoked: boolean }} */
         const done = await response.json();
-        await loadStatus();
-        message.textContent = done.revoked ? "Signed out, and Google took back the hub's access." : "Signed out here. Google didn't confirm, so also remove the hub under Third-party apps in your Google account.";
+        await loadStatus().catch(unreached);
+        say(done.revoked ? "Signed out, and Google took back the hub's access." : "Signed out here. Google didn't confirm, so also remove the hub under Third-party apps in your Google account.");
       } else {
-        message.textContent = `Couldn't sign out: ${await reasonOf(response)}.`;
+        say(`Couldn't sign out: ${await reasonOf(response)}.`);
         out.disabled = false;
       }
     });
@@ -136,7 +149,7 @@ function unreached() {
 async function loadStatus() {
   const response = await fetch("/api/google/accounts");
   if (!response.ok) {
-    message.textContent = `Couldn't check the Google sign-in: ${await reasonOf(response)}.`;
+    message.textContent = response.status === 404 ? offSays : `Couldn't check the Google sign-in: ${await reasonOf(response)}.`;
     controls.hidden = true;
     return;
   }
@@ -153,51 +166,58 @@ startForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = /** @type {HTMLButtonElement} */ (startForm.querySelector("button"));
   button.disabled = true;
-  const response = await fetch("/api/google/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: accountChoice.value, label: labelInput.value.trim() }) });
-  if (response.ok) {
+  const response = await fetch("/api/google/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account: accountChoice.value, label: labelInput.value.trim() }) }).catch(() => null);
+  if (response === null) {
+    say("Couldn't reach the hub, so signing in didn't start. Try again in a moment.");
+  } else if (response.ok) {
     /** @type {{ url: string }} */
     const started = await response.json();
     if (started.url.startsWith("https://accounts.google.com/o/oauth2/v2/auth?")) {
       window.location.assign(started.url);
       return;
     }
-    message.textContent = "The hub gave an address that isn't Google's, so it wasn't opened.";
+    say("The hub gave an address that isn't Google's, so it wasn't opened.");
   } else {
-    message.textContent = `Couldn't start signing in: ${await reasonOf(response)}.`;
+    say(`Couldn't start signing in: ${await reasonOf(response)}.`);
   }
   button.disabled = false;
 });
 
 pasteForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const button = /** @type {HTMLButtonElement} */ (pasteForm.querySelector("button"));
+  if (button.disabled) return;
   /** @type {URL} */
   let pasted;
   try {
     pasted = new URL(addressInput.value.trim());
   } catch {
-    message.textContent = "That isn't an address. Copy the whole address from the browser's address bar.";
+    say("That isn't an address. Copy the whole address from the browser's address bar.");
     return;
   }
-  addressInput.value = "";
   const state = pasted.searchParams.get("state");
   const code = pasted.searchParams.get("code");
   const error = pasted.searchParams.get("error");
   if (state === null || (code === null && error === null)) {
-    message.textContent = "That address has no answer from Google in it.";
+    say("That address has no answer from Google in it.");
     return;
   }
-  message.textContent = "Finishing the sign-in...";
+  say("Finishing the sign-in...");
   /** @type {Record<string, string>} */
   const body = { state };
   if (code !== null) body.code = code;
   if (error !== null) body.error = error;
-  const response = await fetch("/api/google/callback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (response.ok) {
-    await loadStatus();
-    message.textContent = `Signed in. ${message.textContent}`;
-  } else {
-    message.textContent = `Couldn't sign in: ${await reasonOf(response)}.`;
+  button.disabled = true;
+  const response = await fetch("/api/google/callback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  button.disabled = false;
+  if (response === null) {
+    say("Couldn't reach the hub to finish signing in. The address is still in the box: press Finish signing in to try again.");
+    return;
   }
+  addressInput.value = "";
+  const failed = response.ok ? null : await reasonOf(response);
+  await loadStatus().catch(unreached);
+  say(failed === null ? `Signed in. ${message.textContent}` : `Couldn't sign in: ${failed}. ${message.textContent}`);
 });
 
 void loadStatus().catch(unreached);

@@ -15,7 +15,7 @@ test("the Wall tab asks for GET /wand/state only when the features list says wan
 
 test("the Spotify page asks for GET /spotify/status only when the features list says spotify", () => {
   assert.match(spotify, /async function loadStatus\(\) \{\n  const features = await fetch\("\/api\/system\/features"\);\n/);
-  assert.match(spotify, /if \(on\?\.spotify !== true\) \{\n    message\.textContent = "Couldn't check Spotify: Spotify is switched off \(SPOTIFY in api\/\.env\)\.";\n    controls\.hidden = true;\n    return;\n  \}\n  const response = await fetch\("\/api\/spotify\/status"\);/);
+  assert.match(spotify, /if \(on\?\.spotify !== true\) \{\n    message\.textContent = offSays;\n    controls\.hidden = true;\n    return;\n  \}\n  const response = await fetch\("\/api\/spotify\/status"\);/);
   assert.equal(spotify.match(/fetch\("\/api\/spotify\/status"\)/g)?.length, 1);
 });
 

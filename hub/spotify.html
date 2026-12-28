@@ -10,7 +10,8 @@
   </head>
   <body class="spotify-page">
     <h1>Spotify sign-in</h1>
-    <p id="spotify-message">Loading...</p>
+    <p id="spotify-message" aria-live="polite">Loading...</p>
+    <p id="spotify-switch" hidden><a href="switches.html#find=SPOTIFY">Open its switch</a></p>
     <p id="spotify-dip" hidden></p>
     <p><a href="/#media/listen">Back to the hub</a></p>
 
@@ -21,7 +22,7 @@
         <input id="spotify-address" type="text" autocomplete="off" spellcheck="false">
         <button type="submit">Finish signing in</button>
       </form>
-      <p><button id="spotify-sign-out" type="button">Sign out of Spotify</button></p>
+      <p><button id="spotify-sign-out" type="button" hidden>Sign out of Spotify</button></p>
     </section>
   </body>
 </html>

@@ -27,5 +27,5 @@ test("the Spotify page asks for the dip only once it's signed in, into its own h
   const page = readFileSync(new URL("./spotify.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./spotify.html", import.meta.url), "utf8");
   assert.match(html, /<p id="spotify-dip" hidden><\/p>/);
-  assert.match(page, /message\.textContent = statusText\(status\);\n  controls\.hidden = false;\n  if \(status\.signedIn\) void showDip\(dipLine, fetch\);\n/);
+  assert.match(page, /message\.textContent = statusText\(status\);\n  showControls\(status\.signedIn\);\n  if \(status\.signedIn\) void showDip\(dipLine, fetch\);\n/);
 });
