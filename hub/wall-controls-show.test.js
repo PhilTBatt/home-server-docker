@@ -330,6 +330,18 @@ test("when he asks shall I, the strip says yes and no on the screen that's leadi
   assert.deepEqual([one.strip(), one.controls.tells().ask], ["", null], "never on a screen that isn't leading");
 });
 
+test("a question isn't put up for a clip-on, which can't say yes to it, and is as soon as his game pad's used", async () => {
+  const one = wall();
+  await one.press("right");
+  one.take({ by: { ...by, kind: "clipon" }, ask: { id: "q1", can: true } });
+  one.controls.paint();
+  assert.equal(one.controls.tells().ask, null);
+  assert.doesNotMatch(one.strip(), /Yes/);
+  one.take({ by, ask: { id: "q1", can: true } });
+  one.controls.paint();
+  assert.deepEqual([one.strip(), one.controls.tells().ask], ["AYesBNo", "q1"]);
+});
+
 test("words from the hub about a refused button come up on the strip for as long as the hub says", async () => {
   const one = wall();
   await one.press("right");

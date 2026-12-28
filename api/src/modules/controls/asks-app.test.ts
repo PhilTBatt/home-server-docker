@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JarvisAsk } from "../gadgets/jarvis-desk.js";
-import { fromServer, gadgetsApp, hub, jarvis, page, phone, wall } from "../gadgets/test-app.js";
+import { fromServer, gadgetsApp, hub, jarvis, overHttps, page, phone, wall } from "../gadgets/test-app.js";
 import { askGraceMs, askWords } from "./asks.js";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const idOf = (n: number) => n.toString(16).padStart(16, "0");
 
 async function asked() {
-  const { app, join, modes } = await gadgetsApp({ TALK: "on" });
+  const { app, join, modes, gadgets } = await gadgetsApp({ TALK: "on", PICO_GADGETS: "on" });
   const { token } = await join();
   const handed: JarvisAsk[] = [];
   let going = true;
@@ -29,6 +29,10 @@ async function asked() {
     modes,
     handed,
     look,
+    async shortcuts() {
+      const added = await gadgets.add({ name: "Desk pad", kind: "shortcuts" }, new Date());
+      return typeof added === "object" ? added.token : "";
+    },
     async question(button: boolean) {
       const id = idOf(++made);
       await app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "needs", muted: false, heard: null, said: null, yes: { counts: "voice", from: "room", ms: null, id, button } } });
@@ -76,6 +80,16 @@ test("A on a pad says yes to the question the TV is showing and B says no, but n
   assert.equal((await one.press("a")).said, askWords.needsHim);
   assert.deepEqual([(await one.press("b")).said, one.handed.at(-1)?.what], [askWords.no, "no"]);
   assert.equal(one.handed.length, 2);
+  await one.end();
+});
+
+test("a shortcut pad's Back is Back while a question the TV hasn't drawn is up, and never a no", { timeout: 60_000 }, async () => {
+  const one = await asked();
+  const token = await one.shortcuts();
+  await one.look("&step=0");
+  await one.question(true);
+  const reply = (await one.app.inject({ method: "POST", url: "/gadgets/presses", headers: overHttps(token), payload: { boot: "deskdeskdesk", n: 1, ago: 0, button: "key-star", action: "down" } })).json() as { did: string | null; said: string };
+  assert.deepEqual([reply.did, reply.said, one.handed.length], ["close", "Back", 0]);
   await one.end();
 });
 

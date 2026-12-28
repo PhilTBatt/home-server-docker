@@ -6,7 +6,7 @@ import type { RunAsk, RunDone } from "../gadgets/moves.js";
 import type { MenuGroup } from "../gadgets/tv-moves.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs, shownMsOf } from "../wall/pages.js";
-import { askWords, type PadAsks } from "./asks.js";
+import { askWords, yesKinds, type PadAsks } from "./asks.js";
 import { menuOf, type Menu, type MenuParts } from "./menu.js";
 import { createMissed, type Missed } from "./missed.js";
 import { createMenuOrder, usualOrder, type MenuOrderStore } from "./order.js";
@@ -16,7 +16,7 @@ import { byOf, createControls, type Controls, type StepDo, type WallControls } f
 
 export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "menu-down": "down", "menu-left": "left", "menu-right": "right", pick: "choose", close: "back", "menu-close": "back", menu: "menu", "all-of-it": "all", "what-buttons-do": "buttons", "tell-me-more": "more" };
 export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", used: "" };
-export const toldKinds: readonly Gadget["kind"][] = ["pad", "controller"];
+export const toldKinds: readonly Gadget["kind"][] = ["pad", "controller", "clipon"];
 export const notTold: readonly string[] = ["talk"];
 export const tabMoves: readonly string[] = ["next-tab", "previous-tab"];
 export const touchButton = "touch";
@@ -64,7 +64,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     const madeAt = at - (more.ago ?? 0);
     const asks = wiring.asks;
     if (asks !== undefined && button !== touchButton && asking() !== null && (what === "choose" || what === "back")) {
-      if (asks.showing()) return asks.answer(what === "choose", { gadget, madeAt });
+      if (asks.showing() || (what === "choose" && !yesKinds.includes(gadget.kind))) return asks.answer(what === "choose", { gadget, madeAt });
       if (what === "choose") {
         controls.press({ do: "used", from: null, at, ...(more.by === undefined ? {} : { by: more.by }) });
         return Promise.resolve({ ok: false, why: "nothing there", said: askWords.again });

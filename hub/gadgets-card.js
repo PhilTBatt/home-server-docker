@@ -244,7 +244,7 @@ const padNames = /** @type {Record<string, string>} */ ({
  * @returns {string}
  */
 export function buttonName(kind, button, labels) {
-  return (kind === "pad" ? padNames[button] : picoButtonName(kind, button, labels)) ?? `Button ${button}`;
+  return (kind === "pad" || kind === "clipon" ? padNames[button] : picoButtonName(kind, button, labels)) ?? `Button ${button}`;
 }
 
 /**
@@ -300,6 +300,8 @@ const padMarks = "M130 92h8v5h-8zM182 91h8M182 94h8M182 97h8M116 149v22M105 160h
 export const drawings = { pad: padShapes };
 /** @type {Drawing} */
 const padDrawing = { viewBox: "0 0 320 216", body: padBody, marks: padMarks, shapes: padShapes, still: [], full: false };
+/** @type {Drawing} */
+export const clipDrawing = { ...padDrawing, shapes: padShapes.filter((shape) => !/^r?stick-/.test(shape.button)) };
 
 /**
  * @param {Gadget} gadget
@@ -308,6 +310,7 @@ const padDrawing = { viewBox: "0 0 320 216", body: padBody, marks: padMarks, sha
  */
 function drawingOf(gadget, off = false) {
   if (gadget.kind === "pad") return padDrawing;
+  if (gadget.kind === "clipon" && (gadget.parts === undefined || gadget.parts.includes("wire"))) return clipDrawing;
   if (Object.hasOwn(ownFiles, gadget.kind)) return null;
   return gadget.parts === undefined && !off ? null : picoDrawing(gadget, partName);
 }

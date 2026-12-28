@@ -8,6 +8,7 @@ paths:
   - "hub/gadgets-card.js"
   - "hub/circuits-clip-bench.js"
   - "hub/circuits-follow.test.js"
+  - "hub/circuits-clip.test.js"
   - "docs/clip-on.md"
 ---
 
@@ -91,4 +92,6 @@ paths:
 - What it shows instead is two options, `playing` and `jarvis`, because a gadget's options are true or false: a third thing is a third option, and `followView` is the one place that says which wins. The song is `musicNow.playing()`, never `client.playing()`; Jarvis's words are `doingSaid`, held to the wall's `poseLabels`, and never what he heard or said.
 - What's highlighted comes from the screen that leads (`lit` or `litpage` in `readScreen`, `controls.lit`), never worked out by the hub. `used` is `controls.usedAt` or a gadget's last press, whichever is later: `pressedAt` in `setup.ts` passes over a kind that can run no move.
 - `early` in `gadget_main.py` puts this screen up before the Wi-Fi too, and its set-up file alone holds every file and a `mine.json` (`setupText`'s last argument), because the first start is where a wrong Wi-Fi name happens. Every other gadget's set-up file is unchanged.
-- `hub/circuits-clip-bench.js` runs a gadget's real `gadget_main.py` with this screen on the simulated Pico: `VIEWS` in the program is what the pretend hub shows, `setHubReply(20 + n)` picks one, `says()` reads the lines it prints and `picture()` the dots that are lit.
+- The controller's clip-on (kind `clipon`, parts `wire` then `follow`, record 0374): `part_wire.py` turns the reader's lines into presses. **A line is never proof of a second press**: with a starred line (`A RB*71`) a button is down while lines go on saying so, and with a plain one it's a single tap when its name appears and there are no holds. `held`, `again` and `alive` go only while a starred line read on a quick pass is under `FRESH` old. A new way for a line to be wrong goes in `hub/circuits-clip.test.js` with what must not be pressed. The lines are written down once, in `docs/clip-on.md`, and that test reads them there.
+- It shares three things with the screen through `mine`: `note` (takes the small line's place), `touched` (light up and ask soon) and `reads` (whether the reader has a controller). Its buttons have a game pad's names (`clipButtons`), so on the phone it's the pad's drawing without the sticks, and `isFitted` asks for `wire`, never the 1.3 inch screen, whose A, B, X and Y have the same ids. It's in `toldKinds` and not in `yesKinds`: nothing on that wire says yes to Jarvis.
+- `hub/circuits-clip-bench.js` runs a gadget's real `gadget_main.py` with this screen on the simulated Pico: `VIEWS` in the program is what the pretend hub shows, `setHubReply(20 + n)` picks one, `says()` reads the lines it prints and `picture()` the dots that are lit. `wire(text)` puts bytes on GP1 at 115200 (`Pico.wire` in `pico-engine.ts`).

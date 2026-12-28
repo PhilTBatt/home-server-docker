@@ -7,7 +7,7 @@ import { dataDir } from "../modes/setup.js";
 import type { BoardRole } from "../sensors/boards.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetKind } from "./gadgets.js";
 
-export const picoKinds = ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test", "robot", "nunchuk", "camera", "handheld", "face", "littlescreen"] as const;
+export const picoKinds = ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test", "robot", "nunchuk", "camera", "handheld", "face", "littlescreen", "clipon"] as const;
 export type PicoKind = (typeof picoKinds)[number];
 export type GadgetPart = { id: string; name: string; files: readonly string[]; kinds: readonly PicoKind[]; presses?: true; reads?: true };
 
@@ -30,12 +30,13 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "trolley", name: "Trolley on a thread", files: ["part_trolley.py", "part_wheels.py", "drive_mix.py"], kinds: ["robot"] },
   { id: "nunchuk", name: "Nunchuk", files: ["part_nunchuk.py", "nunchuk.py", "nunchuk_usb.py", "drive_mix.py"], kinds: ["nunchuk", "test"] },
   { id: "face", name: "Light grid", files: ["part_face.py", "dots.py"], kinds: ["face"] },
-  { id: "follow", name: "Small screen that follows the wall", files: ["part_oled.py", "part_follow.py"], kinds: ["littlescreen"] },
+  { id: "wire", name: "The controller's buttons", files: ["part_wire.py"], kinds: ["clipon"], presses: true },
+  { id: "follow", name: "Screen that follows the wall", files: ["part_oled.py", "part_follow.py"], kinds: ["littlescreen", "clipon"] },
 ];
 
-export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box", doorboard: "Door board", windowboard: "Window board", test: "Test board", robot: "Robot", nunchuk: "Nunchuk", camera: "Camera board", handheld: "Handheld", face: "Jarvis's face", littlescreen: "Little screen" };
-export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], filamentbox: ["filament"], doorboard: ["door"], windowboard: ["window"], test: ["run"], robot: ["wheels", "sweep"], nunchuk: ["nunchuk"], camera: [], handheld: [], face: ["face"], littlescreen: ["follow"] };
-export const kindRoles: Readonly<Record<PicoKind, BoardRole>> = { controller: "other", shortcuts: "other", roombox: "room", filamentbox: "filament", doorboard: "door", windowboard: "window", test: "other", robot: "other", nunchuk: "other", camera: "other", handheld: "other", face: "other", littlescreen: "other" };
+export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box", doorboard: "Door board", windowboard: "Window board", test: "Test board", robot: "Robot", nunchuk: "Nunchuk", camera: "Camera board", handheld: "Handheld", face: "Jarvis's face", littlescreen: "Little screen", clipon: "Controller clip-on" };
+export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], filamentbox: ["filament"], doorboard: ["door"], windowboard: ["window"], test: ["run"], robot: ["wheels", "sweep"], nunchuk: ["nunchuk"], camera: [], handheld: [], face: ["face"], littlescreen: ["follow"], clipon: ["wire", "follow"] };
+export const kindRoles: Readonly<Record<PicoKind, BoardRole>> = { controller: "other", shortcuts: "other", roombox: "room", filamentbox: "filament", doorboard: "door", windowboard: "window", test: "other", robot: "other", nunchuk: "other", camera: "other", handheld: "other", face: "other", littlescreen: "other", clipon: "other" };
 export const kindSays: Readonly<Record<PicoKind, string>> = {
   controller: "The 1.3 inch screen board on a Pico: a joystick, four buttons and a screen.",
   shortcuts: "The 16-key keypad, a dial or two, a small screen and a buzz.",
@@ -50,6 +51,7 @@ export const kindSays: Readonly<Record<PicoKind, string>> = {
   handheld: "A games console running the hub's app: it drives, and shows what the robot sees.",
   face: "The kit's 8 by 8 light grid: two eyes that blink, look about and show what Jarvis is doing.",
   littlescreen: "A 0.96 inch screen on a Pico that says which page is on the wall and what's highlighted.",
+  clipon: "The little screen on top of an Xbox controller, whose buttons a second Pico reads over its cable.",
 };
 export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "gadget_main.py" }, { name: "gadget_update.py", as: "gadget_update.py" }];
 export const bootFile = { name: "gadget_boot.py", as: "main.py" } as const;

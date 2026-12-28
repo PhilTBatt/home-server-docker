@@ -75,8 +75,9 @@ def draw():
     want = wanted()
     if want != drawn:
         touch()
-    low = trouble is not None and since(moved) >= FAINT
-    off = trouble is None and since(moved) >= LIT
+    wrong = trouble is not None or mine.get("wrong") is True
+    low = wrong and since(moved) >= FAINT
+    off = not wrong and since(moved) >= LIT
     same = want == drawn and low == faint and off == dark
     if lost:
         if since(drawn_at) < MEND:
@@ -134,9 +135,10 @@ def hear(action, reply):
         failed()
     else:
         take(reply.get("follow"))
-        said = "" if reply.get("ok") else reply.get("said") or ""
-        said_at = time.ticks_ms()
-        asked = said_at
+        asked = time.ticks_ms()
+        if action != "up" or reply.get("said"):
+            said = "" if reply.get("ok") else reply.get("said") or ""
+            said_at = asked
         wait = ASK
     draw()
 

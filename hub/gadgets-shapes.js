@@ -73,7 +73,7 @@ export function partOf(button) {
  * @returns {boolean}
  */
 export function isFitted(gadget, button) {
-  const part = partOf(button);
+  const part = gadget.kind === "clipon" ? "wire" : partOf(button);
   return gadget.parts === undefined || part === null || gadget.parts.includes(part);
 }
 

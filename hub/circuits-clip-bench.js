@@ -104,6 +104,10 @@ export function clipBench(code, more = {}) {
       for (let gone = 0; gone < most && !done(); gone += 0.02) api.go(0.02);
       return done();
     },
+    /** @param {string | number[]} sent */
+    wire(sent) {
+      pico.wire(0, typeof sent === "string" ? new TextEncoder().encode(sent) : Uint8Array.from(sent));
+    },
     lines: () => state.text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== ""),
     says: () => api.lines().filter((line) => line.startsWith("small screen: ")).map((line) => line.slice(14)),
     presses: () => files.hubPosts(state.text.replace(/\r/g, "")).map((/** @type {any} */ post) => post.body),

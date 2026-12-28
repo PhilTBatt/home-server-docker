@@ -1,6 +1,6 @@
 # The little screen, and the clip-on for a controller
 
-A 0.96 inch screen on a Pico that says what's on the wall. By itself it's a gadget with no buttons.
+A 0.96 inch screen on a Pico that says what's on the wall. By itself it's a gadget with no buttons. On top of an Xbox controller, with a second Pico reading the controller over its cable, it's the clip-on.
 
 Its program is `part_follow.py` (what it says) and `part_oled.py` (how this screen draws it), in `hub/circuits/boards/`. The hub's half is the bottom of `api/src/modules/gadgets/screen.ts`.
 
@@ -30,7 +30,7 @@ Kind `littlescreen`, part `follow`. Behind `PICO_GADGETS`, like every Pico gadge
 | No hub, The hub refused my token: set me up again | It was removed on the phone, or set up again since |
 | No hub, It answered with an error | The hub's up and unwell |
 
-- **It says these the first time it's switched on too.** Its set-up file holds its whole program and what it is, where any other gadget's fetches the rest over Wi-Fi. So Thonny prints `wrote` nine times for it, not six.
+- **It says these the first time it's switched on too.** Its set-up file holds its whole program and what it is, where any other gadget's fetches the rest over Wi-Fi. So Thonny prints `wrote` nine times for it (ten for the clip-on), not six.
 - **With guests here** it shows the page's name (Home, if the page that was up is one guests don't get) and Guest mode, and never what's highlighted. **In a lockdown** it says Locked down and nothing else.
 - **A wire that comes loose** costs the picture and nothing else. It's looked for once a second, and the picture's sent afresh every 5 seconds, so a screen whose power blinked comes back by itself.
 
@@ -63,5 +63,120 @@ What's highlighted is the wall's to know, so its page says: `lit` (the words) or
 
 The 1.3 inch kind with an SH1106 chip needs no new file: tick "The small screen's picture sits two dots to one side" on its card.
 
+## The clip-on
+Kind `clipon`, with the parts `wire` (`part_wire.py`) and `follow`. The controller's cable goes into a second Pico, the reader, which says what's held down along one wire. This Pico turns that into presses.
+
+| Out of the box | |
+|---|---|
+| A | Picks what's highlighted |
+| B | Back |
+| X, Menu | The menu |
+| Y | Home |
+| D-pad | Moves the highlight |
+| LB, RB | The tab before, the tab after |
+| View | What every button does |
+| LT, RT, Xbox, Share, the sticks pressed in | Nothing yet |
+
+All of them are changed on its card on the Gadgets page, like any other gadget's. The sticks themselves don't come down the wire. A button that does nothing says so on the small screen for 3 seconds. It can't say yes to Jarvis (only a game pad or the handheld controller can).
+
+| Reader (the second Pico) | Clip-on (the first) | |
+|---|---|---|
+| The pin its program sends on | 2, GP1 | what's held down, 115200, 3.3 V |
+| Any GND | Any GND | without it the wire means nothing |
+
+The clip-on only listens. Its GP0 is left as an input, so a wire put on the wrong one of the two harms nothing.
+
+### What counts as a press, and as letting go
+The reader's lines as they are now don't say when the last button is let go: that change is an empty line, and it isn't sent. So the same line twice could be a second press, or the first one repeated. A wire can't be allowed to guess, so:
+
+| | With the lines the reader sends now | With the lines below |
+|---|---|---|
+| A press | A name that wasn't in the line before | The same |
+| Letting go | Straight after the press | The name gone from a line, or no good line for 0.4 seconds |
+| The same line again | Nothing, ever. The screen says "Same button: press another first" | Still held |
+| Down twice running | **Counts once**, until another button is pressed | Counts twice |
+| Holding (to talk, to go on turning up) | **Never** | After 0.4 seconds of the reader still saying so, and only while it does |
+| What's down as it starts or the controller's joined | Not a press | The same |
+| Half a line, noise, a letter gone wrong | Nothing counts for 0.3 seconds. A name that has lost its first letter can still be another button (RB, B) | Caught by the sum, and the next line puts it right |
+| Switched on with the controller already in | Its one `ready` goes by before the clip-on is listening, so the screen says "Can't hear the reader" until the first press, which isn't counted | Heard straight away |
+| The reader unplugged | Can't be told from nobody pressing | Let go in 0.4 seconds, and the screen says so in 2.5 |
+
+**The reader wants the new lines before the D-pad is any use**, because pressing down three times counts once without them. The clip-on takes either, with nothing to set: the first good new line switches it over.
+
+"Can't hear the reader" and "Not a controller I know" stay lit, faint after a minute, because the controller's own buttons can't light the screen to show them. "No controller" goes dark after 20 seconds like anything else.
+
+A button said to be down for 30 seconds together is let go anyway, and has to be let go for real before it counts again. A press the hub didn't hear within a second and a half is dropped, not done late.
+
+### The lines the reader should send
+Plain letters, 115200 baud, 8 bits, no parity, one stop bit. Every line ends with a newline (`\n`), and `\r\n` is taken too.
+
+| Line | When |
+|---|---|
+| `started` | Once, as the reader starts |
+| `no controller` | Once a second while there isn't one |
+| `ready` | Once, when a controller has joined. The next line is what's held |
+| `not known` | Once, when what joined isn't one it knows |
+| *held*`*`*sum* | While a controller's joined: **at once on every change, letting go of the last button included, and again every 100 ms while nothing changes** |
+
+*held* is the names that are down, in the order below, one space between them, nothing before the first or after the last. With nothing down it's empty, so the line is `*00`.
+
+`A` `B` `X` `Y` `LB` `RB` `LT` `RT` `up` `down` `left` `right` `menu` `view` `xbox` `share` `LS` `RS`
+
+*sum* is two capital hex digits: every byte before the `*`, exclusive-ored together.
+
+| Held | The line |
+|---|---|
+| nothing | `*00` |
+| A | `A*41` |
+| A and RB | `A RB*71` |
+| the D-pad's up with Y | `Y up*7C` |
+| LB, the left trigger and the left stick pressed in | `LB LT LS*09` |
+
+When the controller goes, it stops sending held lines and says `no controller`.
+
+This is the whole of the change, in C for the Pico SDK. `held` has one bit a button, A the lowest and RS the 18th:
+
+```c
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static const char *const names[18] = {"A", "B", "X", "Y", "LB", "RB", "LT", "RT", "up", "down", "left", "right", "menu", "view", "xbox", "share", "LS", "RS"};
+
+static int held_line(uint32_t held, char line[80]) {
+    int at = 0;
+    for (int i = 0; i < 18; i++) {
+        if (!(held >> i & 1)) continue;
+        if (at > 0) line[at++] = ' ';
+        size_t length = strlen(names[i]);
+        memcpy(line + at, names[i], length);
+        at += (int)length;
+    }
+    uint8_t sum = 0;
+    for (int i = 0; i < at; i++) sum ^= (uint8_t)line[i];
+    return at + snprintf(line + at, 5, "*%02X\n", sum);
+}
+```
+
+And in its main loop, with `joined` true from `ready` until the controller goes, and `now` from `to_ms_since_boot(get_absolute_time())`:
+
+```c
+static uint32_t said, said_at;
+static bool any;
+if (!joined) any = false;
+else if (!any || held != said || now - said_at >= 100) {
+    char line[80];
+    int length = held_line(held, line);
+    uart_write_blocking(uart0, (const uint8_t *)line, length);
+    said = held;
+    said_at = now;
+    any = true;
+}
+```
+
+The longest line is 69 letters, 6 ms on the wire. **Nobody has run the reader with a real controller yet**, with either sort of line.
+
 ### Not tried
-All of it ran on the simulated Pico, which runs real MicroPython, against a pretend hub, and the hub's half against the real API. Nobody has run it on a real Pico or looked at a real screen. Only that can show whether the letters are big enough from where you hold it (the big ones are about 5 mm tall, the small ones under 1.5), and what the Wi-Fi chip really says about a wrong password.
+The clip-on's half ran on the simulated Pico, which runs real MicroPython, with lines put on its serial pin byte by byte at 115200: noise, half lines, letters changed, a line repeated, the reader pulled off in the middle of a hold, the hub gone and the screen's wire loose. The reader's own program isn't in this repo, and neither it nor the clip-on has met a real controller.
+
+For the small screen, all of it ran on the simulated Pico, which runs real MicroPython, against a pretend hub, and the hub's half against the real API. Nobody has run it on a real Pico or looked at a real screen. Only that can show whether the letters are big enough from where you hold it (the big ones are about 5 mm tall, the small ones under 1.5), and what the Wi-Fi chip really says about a wrong password.
