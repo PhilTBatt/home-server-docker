@@ -435,6 +435,11 @@ function showSensors(reply, now) {
   );
 }
 
+function putSensorsAway() {
+  for (const id of ["sensors-list", "sensors-rules-list"]) part(id).replaceChildren();
+  for (const id of ["sensors-empty", "sensors-rules", "sensors-manage"]) part(id).hidden = true;
+}
+
 /**
  * @returns {Promise<string | null>}
  */
@@ -443,6 +448,7 @@ export async function readSensors() {
     const response = await fetch("/api/sensors");
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
+    if (response.status === 423) putSensorsAway();
     if (!response.ok) return `Couldn't load the sensors: ${errorText(reply, response.status)}.`;
     if (!isSensorsReply(reply)) return "Couldn't read the API's reply.";
     showSensors(reply, Date.now());

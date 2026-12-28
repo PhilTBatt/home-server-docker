@@ -198,6 +198,7 @@ export async function loadUpkeep() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 423) showUpkeep({ guest: true, hours: 0, checked: true, note: "", tasks: [] });
       sayLoad(status, `Couldn't load the printer's upkeep: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
       return false;
     }

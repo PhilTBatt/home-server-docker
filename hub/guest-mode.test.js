@@ -368,6 +368,30 @@ test("a lockdown started somewhere else empties the page that's open as soon as 
   Object.assign(page.replies, { "/api/lockdown": open, "/api/filament": pageReplies()["/api/filament"] });
   await page.pass(11_000, 1_000);
   assert.deepEqual([page.byId("filament-rows").children.length, /locked down/.test(page.text("filament-status"))], [rows, false]);
+  await page.click("tab-button-home");
+  await page.pass(3_000, 1_000);
+  const trains = page.asked("/api/trains");
+  page.replies["/api/lockdown"] = { ...open, locked: true, since: "2026-12-14T08:06:00.000Z", by: "voice" };
+  await page.pass(11_000, 1_000);
+  assert.deepEqual([trains > 0, page.asked("/api/trains")], [true, trains], "the next train isn't asked for early, when all it could say is that it couldn't be read");
+});
+
+test("the sensors and the printer's upkeep go from the page in a lockdown, as the words above them say, and are back once it's undone", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const good = page.replies["/api/lockdown"];
+  const shut = () => replied(423, { error: "The hub's locked down" });
+  for (const [where, route, list, status, guest] of [["room/sensors", "/api/sensors", "sensors-list", "sensors-load", "sensors-guest"], ["workshop/filament", "/api/printer/upkeep", "upkeep-rows", "upkeep-status", "upkeep-guest"]]) {
+    await page.open(where);
+    await page.pass(35_000, 1_000);
+    const rows = page.byId(list).children.length;
+    assert.ok(rows > 0, where);
+    Object.assign(page.replies, { "/api/lockdown": { ...good, locked: true, since: "2026-12-14T08:05:00.000Z", by: "voice" }, [route]: shut });
+    await page.pass(11_000, 1_000);
+    assert.deepEqual([page.byId(list).children.length, /locked down/.test(page.text(status)), page.shown(guest), page.shown("sensors-rules"), page.shown("sensors-manage")], [0, true, false, false, false], where);
+    Object.assign(page.replies, { "/api/lockdown": good, [route]: pageReplies()[route] });
+    await page.pass(11_000, 1_000);
+    assert.deepEqual([page.byId(list).children.length, page.text(status)], [rows, ""], where);
+  }
 });
 
 test("the print list never says guests are here in a lockdown, though his models go from the page just after it", async () => {

@@ -3625,7 +3625,8 @@ function clearMail(hidden) {
  */
 function hubLocked(locked) {
   if (locked && knownFeatures?.deliveries === true && knownFeatures.emailReader === true) forgetTile("deliveries-card");
-  readAllAgain();
+  if (locked) for (const card of [...guestCardsOn(knownFeatures ?? {}), "upkeep-card"]) loadedAt.delete(card);
+  else readAllAgain();
   emailLocked(locked);
   if (locked) {
     recentSheet.hide();
