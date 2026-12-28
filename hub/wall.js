@@ -103,7 +103,7 @@ import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voi
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { tellOpened } from "./wall-opened.js";
 import { moreQuery, moreWord, refusedFrom } from "./wall-menu.js";
-import { glyphs, isBy, newScreenId, remoteCodes, remoteKeys, screenQuery } from "./wall-controls.js";
+import { glyphs, isBy, litQuery, newScreenId, remoteCodes, remoteKeys, screenQuery } from "./wall-controls.js";
 import { createWallControls } from "./wall-controls-show.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
@@ -2899,8 +2899,8 @@ function targets() {
 }
 
 const screenName = touching ? null : newScreenId();
-/** @type {{ word: "yes" | "no" | null, urgent: string, again: AbortController, at: number }} */
-const moreTold = { word: null, urgent: "", again: new AbortController(), at: -Infinity };
+/** @type {{ word: "yes" | "no" | null, urgent: string, lit: string, again: AbortController, at: number }} */
+const moreTold = { word: null, urgent: "", lit: "", again: new AbortController(), at: -Infinity };
 
 /**
  * @returns {Target[]}
@@ -2923,7 +2923,7 @@ function controlPlace() {
 
 /**
  * @param {import("./wall-controls.js").Target} target
- * @returns {{ title: string, choose: string, now?: string }}
+ * @returns {{ title: string, choose: string, now?: string, page?: string }}
  */
 function controlWords(target) {
   if (newLook.covers()) return newLook.show.words(target);
@@ -3000,6 +3000,7 @@ const controls = createWallControls({
     drawPointer(now);
     tellNow();
   },
+  lit: () => tellNow(),
   now: () => Date.now(),
   later: (run, ms) => void setTimeout(run, ms),
   still: () => stillNow(stillMotion.matches, state.picture),
@@ -3124,13 +3125,14 @@ function tellNow() {
   const tells = controls.tells();
   const since = Date.now() - moreTold.at;
   const used = tells.usedMs !== null && tells.usedMs < tellAgainMs;
-  const wants = used && (!controls.told() || (pages.opened !== null && since > keepToldMs));
+  const wants = (used && (!controls.told() || (pages.opened !== null && since > keepToldMs))) || (screenName !== null && litQuery(tells.lit) !== moreTold.lit);
   if (since > deafMs || controls.urgent() !== moreTold.urgent || (wants && since >= tellAgainMs)) return moreTold.again.abort();
   if (!wants || tellSoon !== null) return;
   const at = moreTold.at;
   tellSoon = setTimeout(() => {
     tellSoon = null;
     if (moreTold.at === at) moreTold.again.abort();
+    else tellNow();
   }, tellAgainMs - since);
 }
 
@@ -5959,6 +5961,7 @@ async function followJarvis(signal) {
     try {
       moreTold.word = moreWord(newLook.covers(), targets());
       moreTold.urgent = controls.urgent();
+      moreTold.lit = litQuery(controls.tells().lit);
       moreTold.again = again;
       moreTold.at = Date.now();
       const response = await fetch(`/api/wall/jarvis?after=${state.seq}&private=${encodeURIComponent(pages.privateNow.join(","))}${moreQuery(moreTold.word)}${screenName === null ? "" : screenQuery(screenName, controls.tells(), document.hidden)}`, { cache: "no-store", signal: limited(again.signal, jarvisLimitMs) });

@@ -24,6 +24,7 @@ export const sayMs = 3_000;
 export const rememberMs = 60_000;
 export const mostRemembered = 24;
 export const mostSaid = 110;
+export const mostLit = 40;
 
 /** @param {() => number} [random] @returns {string} */
 export function newScreenId(random = Math.random) {
@@ -283,12 +284,20 @@ export const remoteCodes = { 461: "back", 10009: "back", 403: "menu", 404: "more
 
 /**
  * @param {string} screen
- * @param {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null }} tells
+ * @param {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null, lit?: Lit | null }} tells
  * @param {boolean} hidden
  * @returns {string}
  */
 export function screenQuery(screen, tells, hidden) {
-  return `&screen=${screen}${tells.step === null ? "" : `&step=${tells.step}`}${hidden ? "&hidden=yes" : ""}${tells.usedMs === null ? "" : `&used=${tells.usedMs}`}${tells.drawer === null ? "" : `&drawer=${tells.drawer}`}${tells.on === null ? "" : `&on=${encodeURIComponent(tells.on)}`}${tells.ask === null ? "" : `&ask=${tells.ask}`}`;
+  return `&screen=${screen}${tells.step === null ? "" : `&step=${tells.step}`}${hidden ? "&hidden=yes" : ""}${tells.usedMs === null ? "" : `&used=${tells.usedMs}`}${tells.drawer === null ? "" : `&drawer=${tells.drawer}`}${tells.on === null ? "" : `&on=${encodeURIComponent(tells.on)}`}${tells.ask === null ? "" : `&ask=${tells.ask}`}${litQuery(tells.lit ?? null)}`;
+}
+
+/** @typedef {{ words: string } | { page: string }} Lit */
+
+/** @param {Lit | null} lit @returns {string} */
+export function litQuery(lit) {
+  if (lit === null) return "";
+  return "page" in lit ? `&litpage=${lit.page}` : `&lit=${encodeURIComponent([...lit.words].slice(0, mostLit).join(""))}`;
 }
 
 /** @param {string} text @returns {string} */

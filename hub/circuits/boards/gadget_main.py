@@ -75,6 +75,12 @@ def early(mine):
             __import__("part_nunchuk").early(link, mine)
         except Exception as problem:
             print("the Nunchuk isn't up yet:", problem)
+    if mine is not None and "follow" in mine.get("parts", []):
+        link.guard()
+        try:
+            __import__("part_follow").early(link, mine)
+        except Exception as problem:
+            print("the small screen isn't up yet:", problem)
     if mine is None or "screen" not in mine.get("parts", []):
         return
     link.guard()

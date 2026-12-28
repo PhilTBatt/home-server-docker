@@ -6,6 +6,9 @@ paths:
   - "hub/gadgets-pico.js"
   - "hub/gadgets-pico.test.js"
   - "hub/gadgets-card.js"
+  - "hub/circuits-clip-bench.js"
+  - "hub/circuits-follow.test.js"
+  - "docs/clip-on.md"
 ---
 
 # Gadgets on a Pico
@@ -83,3 +86,8 @@ paths:
 - `Hub-Ms` and `Sent-Ms` (patch 991) are headers, not part of a press, so the body's shape and the cable's signed words are as they were. `heldUpMs` only ever adds to `ago`: never take age off a press on a gadget's say-so, and never compare its wall clock with the hub's. `hubMs` is the machine's own count, so an API restart doesn't move it.
 - What the 1.3 inch screen says is wrong is `screen_says.py`, in words that fit 240 by 240 with a 32 letter Wi-Fi name (`hub/circuits-first-start.test.js` tries every state): what's wrong, the Wi-Fi's name in quotation marks, then what to do, with a button named as the page writes it. It never takes the password. Why a join failed is `link.why`, one number a Wi-Fi, set only by `heed` in `gadget_link.py` from `wlan.status()`: read it there, never ask the chip a second way. It is imported by `early` and by the first trouble drawn, never at the top of `part_screen.py`, so a test can run the part without it. `lines` and the colours are in `st7789.py` for the same reason.
 - The studio's pretend Wi-Fi (`sim/network.py`) takes three words from the script: 3 nobody answers to the name, 5 the password is refused, 6 the router turns it away and gives no reason.
+- The small screen that follows the wall (part `follow`, kind `littlescreen`, `docs/clip-on.md`): `followView` in `screen.ts` decides every word (`{ title, under, used }`), `part_follow.py` when to ask and when to be lit, and `part_oled.py` how it's drawn. **Keep the three apart**: no size, line or letter count goes to the Pico, no pin, address or size goes in `part_follow.py` (`hub/circuits-follow.test.js` reads it), and no word is made up in the drawing file. It isn't the controller's `screen`, and it's offered to no test board, whose own small screen is `oled` on the same pins.
+- `followView` never reads what's highlighted for guests or in a lockdown, so nothing private can be in the answer, and the page's name comes from `WallDoes.at()`, which already leaves out a page guests don't get. A new thing it can show answers guests and a lockdown there, before it's asked for anything.
+- What's highlighted comes from the screen that leads (`lit` or `litpage` in `readScreen`, `controls.lit`), never worked out by the hub. `used` is `controls.usedAt` or a gadget's last press, whichever is later: `pressedAt` in `setup.ts` passes over a kind that can run no move.
+- `early` in `gadget_main.py` puts this screen up before the Wi-Fi too, and its set-up file alone holds every file and a `mine.json` (`setupText`'s last argument), because the first start is where a wrong Wi-Fi name happens. Every other gadget's set-up file is unchanged.
+- `hub/circuits-clip-bench.js` runs a gadget's real `gadget_main.py` with this screen on the simulated Pico: `VIEWS` in the program is what the pretend hub shows, `setHubReply(20 + n)` picks one, `says()` reads the lines it prints and `picture()` the dots that are lit.

@@ -22,11 +22,11 @@ function wall(options = {}) {
   /** @type {any} */
   const on = { things, place: { page: "home", title: "Home", tab: "next", tabs: 2, opening: false, open: false }, more: "Tell me more", menu: { status: 200, body: menu }, ask: { status: 200, body: { ok: true } }, back: false, opens: null, ...options };
   /** @type {any[]} */
-  const asked = [], tapped = [], missed = [], told = [];
+  const asked = [], tapped = [], missed = [], told = [], lits = [];
   let menus = 0, tells = 0;
   const controls = createWallControls(/** @type {any} */ ({
     box, targets: () => on.things, place: () => on.place, now: () => now, still: () => false, locked: () => on.locked === true,
-    words: (/** @type {any} */ one) => ({ title: one.key, choose: one.kind === "more" ? "Tell me more" : "Open", ...(one.kind === "tab" && one.key === on.place.tab ? { now: "That's the one showing" } : {}) }),
+    words: (/** @type {any} */ one) => ({ title: one.key, choose: one.kind === "more" ? "Tell me more" : "Open", ...(one.kind === "tab" && one.key === on.place.tab ? { now: "That's the one showing" } : {}), ...(on.leads?.[one.key] === undefined ? {} : { page: on.leads[one.key] }) }),
     tap: (/** @type {any} */ one) => {
       tapped.push(one.key);
       return one.kind === "spot" ? on.opens : null;
@@ -49,6 +49,7 @@ function wall(options = {}) {
     missed: (/** @type {string} */ where, /** @type {string} */ why) => void missed.push([where, why]),
     changed: (/** @type {string} */ what) => void told.push(what),
     used: () => undefined,
+    lit: () => void lits.push(controls.tells().lit),
     later: (/** @type {() => void} */ run, /** @type {number} */ ms) => void timers.push({ at: now + ms, run }),
   }));
   const find = (/** @type {string} */ name) => /** @type {any} */ (box.querySelector(`.${name}`));
@@ -58,7 +59,7 @@ function wall(options = {}) {
   };
   controls.take({ boot: "k1", n: 0, lead: true, by });
   return {
-    controls, on, asked, tapped, missed, told, settle,
+    controls, on, asked, tapped, missed, told, lits, settle,
     menus: () => menus, tells: () => tells,
     async press(/** @type {string[]} */ ...dos) {
       const steps = dos.map((what) => ({ n: ++n, do: what, agoMs: 5 }));
@@ -553,4 +554,49 @@ test("while a robot's driven the strip never offers what A and Y would do any ot
   it.controls.press("left", { press: null, device: "remote" });
   await it.settle();
   assert.equal(it.controls.tells().drawer, "menu");
+});
+
+test("what's highlighted is told each time it changes and only then: the thing itself, the page it opens, a row of whatever drawer is open, and nothing once it's put away", async () => {
+  const it = wall({ leads: { tile: "weather" } });
+  assert.equal(it.controls.tells().lit, null, "nothing's lit until something's pressed");
+  await it.press("right");
+  const first = it.controls.tells().lit;
+  assert.deepEqual(first, { words: "server" });
+  it.controls.paint();
+  it.controls.paint();
+  assert.deepEqual(it.lits, [first], "drawn again, it isn't told again");
+  await it.press("up");
+  assert.deepEqual(it.controls.tells().lit, { page: "weather" }, "something that opens a page is told by the page's name, not the page he's on");
+  await it.press("menu");
+  assert.deepEqual(it.controls.tells().lit, { words: "Trains" });
+  await it.press("down");
+  assert.deepEqual(it.controls.tells().lit, { words: "Every page" });
+  await it.press("menu", "all");
+  assert.deepEqual(it.controls.tells().lit, { words: "Open" }, "the sheet of what can be done with it");
+  await it.press("back");
+  const before = it.lits.length;
+  await it.pass(litMs + 1);
+  assert.deepEqual([it.controls.tells().lit, it.lits.length], [null, before + 1], "a minute without a press puts the highlight away, and that's told once");
+});
+
+test("while a page is still on its way nothing's said to be highlighted, or the last page's would sit under this one's name", async () => {
+  const it = wall();
+  await it.press("right");
+  it.on.place = { ...it.on.place, page: "security", opening: true };
+  assert.equal(it.controls.tells().lit, null);
+  it.on.place = { ...it.on.place, opening: false };
+  it.controls.paint();
+  assert.notEqual(it.lits.at(-1), null, "and it's told as soon as it's drawn");
+});
+
+test("a screen that isn't the one being used, or a hub that's locked down, is never told what's highlighted", async () => {
+  const it = wall();
+  await it.press("right");
+  assert.notEqual(it.controls.tells().lit, null);
+  it.on.locked = true;
+  assert.equal(it.controls.tells().lit, null);
+  it.on.locked = false;
+  it.take({ lead: false });
+  await it.pass(ownLeadMs + 1);
+  assert.equal(it.controls.tells().lit, null);
 });

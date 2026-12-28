@@ -336,7 +336,7 @@ export function createLookShow(parts) {
       }
       return list;
     },
-    /** @param {{ kind: string, key: string }} target @returns {{ title: string, choose: string, now?: string }} */
+    /** @param {{ kind: string, key: string }} target @returns {{ title: string, choose: string, now?: string, page?: string }} */
     words(target) {
       const nothing = { title: up?.page.title ?? "", choose: "Choose" };
       if (up === null) return nothing;
@@ -350,7 +350,7 @@ export function createLookShow(parts) {
         return stepsByPhone.includes(up.page.id) ? { title, choose: "Open", now: "Your phone moves the steps" } : { title, choose: "Open" };
       }
       if (spot === undefined) return nothing;
-      if (spot.open !== undefined) return { title: up.page.title, choose: "Open" };
+      if (spot.open !== undefined) return { title: up.page.title, choose: "Open", page: spot.open };
       const picked = spot.pick === undefined ? undefined : up.tab.body?.draw?.picks?.[spot.pick];
       return { title: picked?.kick || picked?.big || up.page.title, choose: spot.pick !== undefined && open.pick === spot.pick ? "Put it back" : "Look closer" };
     },

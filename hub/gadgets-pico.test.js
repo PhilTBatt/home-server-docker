@@ -490,6 +490,22 @@ test("each gadget's options are the hub's own list for what's fitted, a tap send
   assert.deepEqual([rows()[1].querySelector("input").checked, page.text("gadgets-status")], [false, "Couldn't change it: The gadgets couldn't be saved."]);
 });
 
+const following = { id: "shifted", name: "The small screen's picture sits two dots to one side (an SH1106 screen)", part: "follow", start: false };
+
+test("a little screen has nothing to press and one option, which the desk pad's of the same name doesn't show twice, and it's picked up by itself", async () => {
+  assert.ok(api("options.ts").includes(`{ id: "${following.id}", name: "${following.name}", part: "${following.part}", start: ${following.start} }`), "the hub's own line");
+  const little = { ...base, id: "littlescreen-1", name: "Little screen", kind: "littlescreen", parts: ["follow"], options: { shifted: false }, heardAt: null, seen: [] };
+  const page = await withThese([little, deskPad], { "/api/gadgets/pico": { ...kinds, kinds: [...kinds.kinds, { id: "littlescreen", name: "Little screen", parts: ["follow"], says: "What's on the wall." }], parts: [...kinds.parts, { id: "follow", name: "Screen that follows the wall", kinds: ["littlescreen"] }], options: [...kinds.options, following] }, "PUT /api/gadgets/littlescreen-1/options": { id: "littlescreen-1", options: { shifted: true } } });
+  const options = (/** @type {number} */ at) => row(page, at).querySelectorAll(".gp-tick").map((/** @type {any} */ one) => one.textContent);
+  assert.deepEqual([options(0), options(1)], [[following.name], kinds.options.map((option) => option.name)]);
+  assert.equal(row(page).querySelectorAll(".gp-key").length, 0);
+  assert.ok(row(page).querySelectorAll(".gp-letter").some((/** @type {any} */ one) => one.textContent.trim() === "Screen that follows the wall"));
+  const tick = row(page).querySelector(".gp-tick").querySelector("input");
+  tick.checked = true;
+  await changed(page, tick);
+  assert.equal(page.text("gadgets-status"), `Saved for Little screen. ${soonSays}`);
+});
+
 test("the light grid's option says it's picked up by itself, as the face takes it from its next ask", () => {
   assert.ok(takenSoon.includes("rowslow"));
 });

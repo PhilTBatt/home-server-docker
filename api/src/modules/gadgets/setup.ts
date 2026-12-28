@@ -11,7 +11,7 @@ import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./ga
 import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
 import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
-import { createRunners, type MoveGroup, type Runner } from "./moves.js";
+import { createRunners, runsAny, type MoveGroup, type Runner } from "./moves.js";
 import { padRoutes } from "./pad-routes.js";
 import { createPads, padsFileName } from "./pads.js";
 import { createPairing, type Pairing } from "./pairing.js";
@@ -25,7 +25,7 @@ import { gadgetAt, ownNets, type Net } from "./reach.js";
 import { createRefusedWords, screenParts, type RefusedWords } from "./refused-words.js";
 import type { TestReadings } from "./run.js";
 import { gadgetsRoutes } from "./routes.js";
-import type { ScreenOf } from "./screen.js";
+import type { FollowOf, ScreenOf } from "./screen.js";
 import { wallRunner } from "./wall-moves.js";
 
 export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; partsFile?: string; root?: () => Promise<string | null>; later?: (ms: number, work: () => void) => () => void; asks?: (asks: PadAsks) => void };
@@ -50,6 +50,8 @@ export type GadgetsSetUp = {
   refusedWords: RefusedWords;
   lamp(lamp: Lamp | undefined): void;
   face(face: Face | undefined): void;
+  follow(of: FollowOf): void;
+  pressedAt(): number | null;
   padsHeard(): PadHeard[];
   padService(): PadService;
 };
@@ -97,7 +99,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root, screen: () => screenOf }, wiring.pico);
   const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, cable, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
-  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, cable, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
+  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, cable, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? (screenOf?.(gadget) ?? pico.followed(gadget)) : undefined) });
   const padGadgets = () => gadgets.list().filter((gadget) => gadget.kind === "pad");
   return {
     gadgets,
@@ -118,6 +120,11 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     screen: (of) => void (screenOf = of),
     lamp: (lamp) => pico.lamp(lamp),
     face: (face) => pico.face(face),
+    follow: (of) => pico.follow(of),
+    pressedAt: () => gadgets.list().reduce((last: number | null, gadget) => {
+      const heardAt = runsAny(gadget.kind) ? presses.heard(gadget.id).heardAt : null;
+      return heardAt === null ? last : Math.max(last ?? -Infinity, Date.parse(heardAt));
+    }, null),
     testReadings: pico.testReadings,
     padsHeard: () =>
       padGadgets().flatMap((gadget) => {

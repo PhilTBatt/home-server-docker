@@ -16,6 +16,7 @@ export const stuckWireSays = "That many at once is more likely a wire than the k
 export const unsavedSays = "The file was closed without being saved, so its token is lost.";
 export const lookAgainSays = "Still missing. Run the command, then tap Look again.";
 export const takenSoon = ["buzz", "rowslow"];
+export const followPart = "follow";
 export const soonSays = "It picks that up within a minute.";
 export const restartSays = "Switch it off and on again, or unplug it and plug it back in, and it picks that up.";
 export const mostWifiBytes = 32;
@@ -772,7 +773,7 @@ export function lampLines(reply, gadget) {
  * @returns {HTMLElement[]}
  */
 export function optionRows(gadget) {
-  const has = (now?.options ?? []).filter((option) => gadget.options !== undefined && Object.hasOwn(gadget.options, option.id));
+  const has = (now?.options ?? []).filter((option) => gadget.options !== undefined && Object.hasOwn(gadget.options, option.id) && (gadget.parts === undefined || gadget.parts.includes(option.part)));
   if (has.length === 0) return [];
   return [made("h4", "quiet-label", "Options"), ...has.map((option) => {
     const row = made("label", "gp-tick");
@@ -797,7 +798,7 @@ async function setOption(gadget, option, tick) {
   const done = await hands.change("PUT", `/api/gadgets/${gadget.id}/options`, part("gadgets-status"), "Couldn't change it", { [option.id]: on });
   tick.disabled = false;
   if (done === null) tick.checked = !on;
-  else part("gadgets-status").textContent = `Saved for ${gadget.name}. ${takenSoon.includes(option.id) ? soonSays : restartSays}`;
+  else part("gadgets-status").textContent = `Saved for ${gadget.name}. ${takenSoon.includes(option.id) || option.part === followPart ? soonSays : restartSays}`;
   await hands.reload();
 }
 

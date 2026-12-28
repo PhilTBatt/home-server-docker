@@ -1,6 +1,6 @@
 // @ts-check
 import { lookColours } from "./wall-look-pen.js";
-import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, freshSteps, hintsFor, isControls, isMenu, litMs, menuRows, mostRemembered, nearest, rememberMs, rowBeside, sameSpot, saidShort, sayMs, scrolledTo, stripMs, targetOf, usualBy, ways } from "./wall-controls.js";
+import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, freshSteps, hintsFor, isControls, isMenu, litMs, litQuery, menuRows, mostRemembered, nearest, rememberMs, rowBeside, sameSpot, saidShort, sayMs, scrolledTo, stripMs, targetOf, usualBy, ways } from "./wall-controls.js";
 
 /** @typedef {import("./wall-controls.js").Target} Target */
 /** @typedef {import("./wall-controls.js").Spot} Spot */
@@ -18,7 +18,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
  *   box: HTMLElement,
  *   targets: () => Target[],
  *   place: () => Place,
- *   words: (target: Target) => { title: string, choose: string, now?: string },
+ *   words: (target: Target) => { title: string, choose: string, now?: string, page?: string },
  *   tap: (target: Target) => string | null,
  *   more: () => string | null, beside?: (way: 1 | -1) => boolean, driven?: () => boolean,
  *   tellMore: () => void,
@@ -29,6 +29,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
  *   missed: (page: string, why: Why) => void,
  *   changed: (what: "quiet" | "now") => void,
  *   used: () => void,
+ *   lit?: () => void,
  *   now: () => number,
  *   later: (run: () => void, ms: number) => void,
  *   still: () => boolean,
@@ -128,6 +129,7 @@ export function createWallControls(parts) {
   let ringShown = "";
   let stripShown = "";
   let waiting = false;
+  let litShown = "";
 
   const lit = (/** @type {number} */ now) => now - usedAt < litMs;
 
@@ -579,6 +581,17 @@ export function createWallControls(parts) {
 
   const leads = () => lead || parts.now() - Math.max(remoteAt, padAt) < litMs;
 
+  /** @returns {import("./wall-controls.js").Lit | null} */
+  const litNow = () => {
+    if (!leads() || !lit(parts.now()) || parts.locked?.() === true) return null;
+    const row = open?.rows.find((one) => one.id === open?.at);
+    if (open !== null) return row === undefined || !canPick(row) ? null : { words: row.title };
+    const at = current();
+    if (at === null || parts.place().opening) return null;
+    const { title, page } = parts.words(at);
+    return page !== undefined ? { page } : title === "" ? null : { words: title };
+  };
+
   const hideStrip = () => {
     if (!strip.hidden) strip.hidden = true;
     stripShown = "";
@@ -640,6 +653,11 @@ export function createWallControls(parts) {
       askShownAt = parts.now();
       parts.changed("now");
     }
+    const litIs = litQuery(litNow());
+    if (litIs !== litShown) {
+      litShown = litIs;
+      parts.lit?.();
+    }
   };
 
   return {
@@ -671,8 +689,8 @@ export function createWallControls(parts) {
       usedAt = parts.now();
       paint();
     },
-    /** @returns {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null }} */
-    tells: () => ({ step: seen?.n ?? null, usedMs: Math.max(remoteAt, padAt) === -Infinity ? null : Math.max(0, Math.round(parts.now() - Math.max(remoteAt, padAt))), drawer: open === null ? null : open.kind, on: open?.kind === "menu" ? open.at : null, ask: askShown === "" || askShown !== asked?.id ? null : askShown }),
+    /** @returns {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null, lit: import("./wall-controls.js").Lit | null }} */
+    tells: () => ({ step: seen?.n ?? null, usedMs: Math.max(remoteAt, padAt) === -Infinity ? null : Math.max(0, Math.round(parts.now() - Math.max(remoteAt, padAt))), drawer: open === null ? null : open.kind, on: open?.kind === "menu" ? open.at : null, ask: askShown === "" || askShown !== asked?.id ? null : askShown, lit: litNow() }),
     /** @returns {string} */
     urgent: () => `${open?.kind ?? ""}/${askShown}`,
     holding: () => open !== null || parts.now() - usedAt < holdDrawMs,

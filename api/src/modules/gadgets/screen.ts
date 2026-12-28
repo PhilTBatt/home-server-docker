@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { sectionTitles } from "../controls/order.js";
 import { titleOfTarget } from "../wall/moves.js";
+import type { Controls, Lit } from "../controls/steps.js";
 import type { Gadget } from "./gadgets.js";
 import type { TvShown } from "./tv-moves.js";
 
@@ -81,4 +82,51 @@ export async function screenView(parts: ScreenParts, have?: unknown): Promise<Sc
 
 export function controllerScreen(parts: ScreenParts): ScreenOf {
   return (gadget, have) => (gadget.kind === screenKind ? screenView(parts, have).then((screen) => ({ screen })) : undefined);
+}
+
+export const followPart = "follow";
+export const mostFollowTitle = 40;
+export const mostFollowUnder = 60;
+export const mostFollowUsed = 999;
+export const followSaid = { locked: "Locked down", guest: "Guest mode", menu: "Menu" } as const;
+
+export type FollowShown = { title: string; under: string; used: number | null };
+export type FollowParts = Omit<ScreenParts, "muted"> & { lit: () => string | null; usedMs: () => number | null };
+export type FollowOf = (gadget: Pick<Gadget, "id" | "kind">) => Promise<FollowShown>;
+export type FollowWiring = Omit<ScreenParts, "muted"> & { controls: Pick<Controls, "lit" | "usedAt">; pressedAt: () => number | null; wallNow?: () => number; now?: () => Date };
+
+export function followUnder(shown: TvShown, lit: string | null, title: string): string {
+  if (shown.menu.up) {
+    const drawn = onTheWall(shown.menu.groups, shown.menu.at);
+    const entry = drawn.groups.flatMap((group) => group.entries).find((one) => one.id === drawn.at);
+    return entry === undefined ? followSaid.menu : wholeWords(`${followSaid.menu}: ${entry.title}`, mostFollowUnder);
+  }
+  const words = lit === null ? "" : wholeWords(lit, mostFollowUnder);
+  return words === title ? "" : words;
+}
+
+export async function followView(parts: FollowParts): Promise<FollowShown> {
+  if (parts.locked()) return { title: followSaid.locked, under: "", used: null };
+  const ms = parts.usedMs();
+  const used = ms === null ? null : Math.min(mostFollowUsed, Math.max(0, Math.floor(ms / 1000)));
+  const shown = await parts.shown();
+  const title = wholeWords(shown.open === null ? homeSaid : titleOfTarget(shown.open), mostFollowTitle);
+  return { title, under: parts.guest() ? followSaid.guest : followUnder(shown, parts.lit(), title), used };
+}
+
+export function litWords(lit: Lit | null): string | null {
+  return lit === null ? null : "page" in lit ? titleOfTarget(lit.page) : lit.words;
+}
+
+export function followScreen(wiring: FollowWiring): FollowOf {
+  const wallNow = wiring.wallNow ?? (() => Date.now());
+  const now = wiring.now ?? (() => new Date());
+  const usedMs = (): number | null => {
+    const at = wallNow();
+    const onWall = wiring.controls.usedAt(at);
+    const pressed = wiring.pressedAt();
+    const all = [...(onWall === null ? [] : [at - onWall]), ...(pressed === null ? [] : [now().getTime() - pressed])];
+    return all.length === 0 ? null : Math.min(...all);
+  };
+  return () => followView({ shown: wiring.shown, guest: wiring.guest, locked: wiring.locked, lit: () => litWords(wiring.controls.lit(wallNow())), usedMs });
 }

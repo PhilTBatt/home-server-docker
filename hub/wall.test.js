@@ -1214,6 +1214,42 @@ test("a screen whose read of the hub has gone dead asks again at the next press,
   fine(wall);
 });
 
+test("wherever the highlight goes the hub hears it within a second or so, even with the TV's own remote, and hears nothing while it stays put", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(5 * second);
+  const reads = () => wall.asks.filter((ask) => ask.path.startsWith("/api/wall/jarvis")).map((ask) => /&(lit(?:page)?=[^&]*)/.exec(ask.path)?.[1] ?? null);
+  assert.equal(reads().at(-1), null, "nothing's highlighted yet");
+  wall.hub.hung = true;
+  await wall.key("ArrowRight");
+  await wall.pass(1.5 * second);
+  const first = reads().at(-1);
+  assert.match(first ?? "", /^lit=./);
+  await wall.key("ArrowRight");
+  await wall.pass(1.5 * second);
+  assert.notEqual(reads().at(-1), first);
+  const quiet = reads().length;
+  await wall.pass(10 * second);
+  assert.equal(reads().length, quiet);
+  fine(wall);
+});
+
+test("a highlight that moves again while the last move's still waiting to be told is told too, though the hub spoke in between", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(5 * second);
+  const last = () => wall.asks.filter((ask) => ask.path.startsWith("/api/wall/jarvis")).map((ask) => /&(lit(?:page)?=[^&]*)/.exec(ask.path)?.[1] ?? null).at(-1);
+  await wall.key("ArrowRight");
+  await wall.pass(300);
+  await wall.key("ArrowRight");
+  await wall.pass(200);
+  await wall.see(() => wall.hub.say({ said: "Hello", saidAgeMs: 0 }));
+  const then = last();
+  await wall.key("ArrowLeft");
+  await wall.pass(2.5 * second);
+  assert.match(then ?? "", /^lit=./);
+  assert.notEqual(last(), then);
+  fine(wall);
+});
+
 test("the menu goes at once when the hub's locked down or guests arrive, and what guests may see is asked for afresh", async () => {
   const sections = [{ id: "pages", title: "Every page", tone: "civic", items: [{ id: "page-sky", title: "His own page", do: { open: "sky" } }] }];
   const wall = await openWall({ picture: newLook, looks, replies: { "/api/controls/menu": { sections } } });

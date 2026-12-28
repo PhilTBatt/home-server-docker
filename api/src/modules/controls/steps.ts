@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { ButtonSet } from "../gadgets/defaults.js";
 import type { Gadget, GadgetKind } from "../gadgets/gadgets.js";
 import { moveOf } from "../gadgets/moves.js";
+import { cutWhole, unseenCharacters } from "../../unseen.js";
 
 export const stepDos = ["up", "down", "left", "right", "choose", "back", "more", "all", "menu", "buttons", "used"] as const;
 export type StepDo = (typeof stepDos)[number];
@@ -13,6 +14,8 @@ export const mostScreens = 8;
 export const screenPattern = /^[a-z0-9]{8,16}$/;
 export const itemPattern = /^[a-z0-9-]{1,40}$/;
 export const askPattern = /^[0-9a-f]{8,16}$/;
+export const litPagePattern = /^[a-z]{1,20}$/;
+export const mostLit = 60;
 export const drawers = ["menu", "sheet", "buttons"] as const;
 export type Drawer = (typeof drawers)[number];
 
@@ -20,7 +23,8 @@ export type ByButtons = Record<string, { press?: string; hold?: string }>;
 export type By = { kind: GadgetKind | "touch"; buttons: ByButtons; names?: Record<string, string> };
 export type PressedBy = { gadget: Pick<Gadget, "id" | "kind" | "name">; button: string };
 export type Step = { n: number; do: StepDo; agoMs: number; name?: string; away?: true };
-export type ScreenSays = { step: number | null; hidden: boolean; usedMs: number | null; drawer: Drawer | null; on: string | null; ask: string | null };
+export type Lit = { words: string } | { page: string };
+export type ScreenSays = { step: number | null; hidden: boolean; usedMs: number | null; drawer: Drawer | null; on: string | null; ask: string | null; lit?: Lit };
 export type ControlsView = { boot: string; n: number; lead: boolean; steps?: Step[]; by?: By | null; ask?: { id: string; can: boolean } };
 export type Claimed = PressedBy & { do: StepDo };
 
@@ -32,6 +36,8 @@ export type Controls = {
   lead(at: number): string | null;
   seenLately(at: number, withinMs: number): boolean;
   drawer(at: number): { drawer: Drawer; on: string | null } | null;
+  lit(at: number): Lit | null;
+  usedAt(at: number): number | null;
   press(what: { do: StepDo; from: PressedBy | null; by?: By; name?: string; away?: true; at: number }): number;
   claim(n: number, screen: string, at: number): Claimed | null;
   view(screen: string, at: number, ask: { id: string; can: boolean } | null): ControlsView;
@@ -57,6 +63,7 @@ export function createControls(options: { stir: () => void; boot?: string }): Co
   let steps: Kept[] = [];
   let count = 0;
   let by: By | null = null;
+  let pressedAt = -Infinity;
 
   const live = (screen: Screen, at: number) => screen.polls > 0 || at - screen.leftAt < screenGoneMs;
   const leading = (at: number): Screen | null => {
@@ -96,9 +103,15 @@ export function createControls(options: { stir: () => void; boot?: string }): Co
       const said = leading(at)?.said;
       return said === undefined || said.drawer === null ? null : { drawer: said.drawer, on: said.on };
     },
+    lit: (at) => leading(at)?.said.lit ?? null,
+    usedAt(at) {
+      const last = Math.max(pressedAt, leading(at)?.usedAt ?? -Infinity);
+      return last === -Infinity ? null : last;
+    },
     press(what) {
       if (what.by !== undefined) by = what.by;
       const n = ++count;
+      pressedAt = Math.max(pressedAt, what.at);
       steps = [...steps.filter((one) => what.at - one.at < claimMs), { n, do: what.do, at: what.at, from: what.from, claimed: false, ...(what.name === undefined ? {} : { name: what.name }), ...(what.away === undefined ? {} : { away: what.away }) }].slice(-mostSteps);
       options.stir();
       return n;
@@ -125,16 +138,25 @@ export function createControls(options: { stir: () => void; boot?: string }): Co
   };
 }
 
-export const screenShape = { error: "A screen names itself with screen, 8 to 16 of a to z and 0 to 9, and may send step, hidden, used, drawer, on and ask with it" };
+export const screenShape = { error: "A screen names itself with screen, 8 to 16 of a to z and 0 to 9, and may send step, hidden, used, drawer, on, ask and lit or litpage with it" };
+
+function readLit(words: unknown, page: unknown): Lit | null | "wrong" {
+  if (page !== undefined) return words === undefined && typeof page === "string" && litPagePattern.test(page) ? { page } : "wrong";
+  if (words === undefined) return null;
+  if (typeof words !== "string" || words.length > mostLit * 4) return "wrong";
+  const tidy = cutWhole(words.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim(), mostLit);
+  return tidy === "" ? null : { words: tidy };
+}
 
 export function readScreen(query: Readonly<Record<string, unknown>>): { id: string; says: ScreenSays } | null | "wrong" {
-  const names = ["screen", "step", "hidden", "used", "drawer", "on", "ask"];
+  const names = ["screen", "step", "hidden", "used", "drawer", "on", "ask", "lit", "litpage"];
   if (names.every((name) => query[name] === undefined)) return null;
   const { screen, step, hidden, used, drawer, on, ask } = query;
+  const lit = readLit(query.lit, query.litpage);
   const whole = (value: unknown) => value === undefined || (typeof value === "string" && /^\d{1,12}$/.test(value));
   if (typeof screen !== "string" || !screenPattern.test(screen) || !whole(step) || !whole(used)) return "wrong";
   if (hidden !== undefined && hidden !== "yes") return "wrong";
   const open = drawer === undefined ? null : drawers.find((one) => one === drawer);
-  if (open === undefined || (on !== undefined && (typeof on !== "string" || !itemPattern.test(on))) || (ask !== undefined && (typeof ask !== "string" || !askPattern.test(ask)))) return "wrong";
-  return { id: screen, says: { step: step === undefined ? null : Number(step), hidden: hidden === "yes", usedMs: used === undefined ? null : Number(used), drawer: open, on: on === undefined ? null : (on as string), ask: ask === undefined ? null : (ask as string) } };
+  if (open === undefined || (on !== undefined && (typeof on !== "string" || !itemPattern.test(on))) || (ask !== undefined && (typeof ask !== "string" || !askPattern.test(ask))) || lit === "wrong") return "wrong";
+  return { id: screen, says: { step: step === undefined ? null : Number(step), hidden: hidden === "yes", usedMs: used === undefined ? null : Number(used), drawer: open, on: on === undefined ? null : (on as string), ask: ask === undefined ? null : (ask as string), ...(lit === null ? {} : { lit }) } };
 }

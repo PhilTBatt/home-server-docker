@@ -62,5 +62,5 @@ const controller: KindDefaults = {
 
 const bare: KindDefaults = { buttons: {}, inMenu: {} };
 
-export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller, shortcuts, roombox: bare, filamentbox: bare, doorboard: bare, windowboard: bare, test: bare, robot: bare, nunchuk: bare, camera: bare, handheld: bare, face: bare };
-export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: controllerButtons, shortcuts: shortcutButtons, roombox: [], filamentbox: [], doorboard: [], windowboard: [], test: [], robot: [], nunchuk: [], camera: [], handheld: [], face: [] };
+export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller, shortcuts, roombox: bare, filamentbox: bare, doorboard: bare, windowboard: bare, test: bare, robot: bare, nunchuk: bare, camera: bare, handheld: bare, face: bare, littlescreen: bare };
+export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: controllerButtons, shortcuts: shortcutButtons, roombox: [], filamentbox: [], doorboard: [], windowboard: [], test: [], robot: [], nunchuk: [], camera: [], handheld: [], face: [], littlescreen: [] };

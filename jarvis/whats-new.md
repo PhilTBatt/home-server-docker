@@ -274,6 +274,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Setting up a Pico has one order of steps now, the same on the Gadgets page, in the lessons and from me. The Gadgets page also says how to put MicroPython on a new one, and how to tell which file is right.
 - 2026-12-28: A new controller tells you on its own screen when it can't get on the Wi-Fi: which one it was told, whether it's the name or the password that's wrong, and what to do. It carries on by itself once it can.
 - 2026-12-28: On the gadgets you build, a dial or a tag reader plugged in late now works without a restart. If a key sticks down on your own controller, it says which on its screen and the others carry on.
+- 2026-12-28: Your small screen can follow the wall. Put it on a Pico, add a Little screen on your phone's Gadgets page, and it shows the page you're on, big, with what's highlighted under it, whoever's moving it.
 
 ## Already told
 
