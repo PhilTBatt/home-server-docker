@@ -266,6 +266,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: With guests here, your phone hides more now: how long you've played, what's running out, where you'd got to with your code, and what you've paid for PC parts. It all comes back by itself when they've gone.
 - 2026-12-28: The Circuit studio takes more than one tilt sensor on the breadboard now, and every one on a robot works on the pretend Pico. Wire the second one's AD0 to 3V3, as you would on your desk.
 - 2026-12-28: On your phone, Send to the wall can put up your projects, and the pages of mine you've kept. It only offers what will really go up, so nothing on the list is refused.
+- 2026-12-28: The small screen missing a message never stops anything now: the pad tries again, and shows it when the screen's back.
 
 ## Already told
 

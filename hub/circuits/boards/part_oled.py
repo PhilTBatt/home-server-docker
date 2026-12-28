@@ -7,6 +7,9 @@ ADDRESS = 0x3C
 WIDE = 128
 HIGH = 64
 SHOW_MS = 20000
+TRIES = 3
+PAUSE_MS = 5
+OWED_MS = 1000
 BOTH = (0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0xA1, 0xC8, 0xDA, 0x12, 0x81, 0x7F, 0xD9, 0xF1, 0xDB, 0x30, 0xA4, 0xA6)
 SSD1306 = (0x20, 0x02, 0x8D, 0x14)
 SH1106 = (0xAD, 0x8B)
@@ -17,6 +20,8 @@ bus = None
 shift = 0
 lit = False
 until = 0
+owed = None
+given = 0
 buffer = bytearray(WIDE * HIGH // 8)
 canvas = framebuf.FrameBuffer(buffer, WIDE, HIGH, framebuf.MONO_VLSB)
 row = bytearray(WIDE + 1)
@@ -28,8 +33,8 @@ def command(codes):
     bus.writeto(ADDRESS, b"\x00" + bytes(codes))
 
 
-def show():
-    global lit, until
+def draw():
+    global lit
     if not lit:
         command(BOTH + (SH1106 if shift else SSD1306))
     row[0] = 0x40
@@ -40,7 +45,26 @@ def show():
     if not lit:
         command((0xAF,))
         lit = True
-    until = time.ticks_add(time.ticks_ms(), SHOW_MS)
+
+
+def show(owing=False):
+    global lit, until, owed, given
+    now = time.ticks_ms()
+    if not owing:
+        given = time.ticks_add(now, SHOW_MS)
+    for left in range(TRIES - 1, -1, -1):
+        try:
+            draw()
+            owed = None
+            until = time.ticks_add(time.ticks_ms(), SHOW_MS)
+            return
+        except OSError as problem:
+            lit = False
+            if left:
+                time.sleep_ms(PAUSE_MS)
+            elif not owing:
+                print("the small screen didn't answer:", problem)
+    owed = time.ticks_add(now, OWED_MS) if time.ticks_diff(given, now) > 0 else None
 
 
 def plain(text):
@@ -136,6 +160,8 @@ def rest():
 
 def step(now):
     global lit, until
+    if owed is not None and time.ticks_diff(now, owed) >= 0:
+        show(True)
     if lit and time.ticks_diff(now, until) >= 0:
         try:
             command((0xAE,))

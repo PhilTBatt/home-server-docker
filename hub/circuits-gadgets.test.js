@@ -1167,6 +1167,24 @@ print("lost", ask(), ask())
   assert.equal(run.state.error, null);
 });
 
+test("a transfer the small screen misses never stops its starter's program: it draws again, says so if the screen stays away, and sets it up afresh when it's back", () => {
+  const run = bench(starter("small-screen").circuit);
+  run.go(1);
+  run.pico.missTransfers("oled1", 2);
+  run.go(1);
+  assert.doesNotMatch(run.state.text, /missed/, "two misses cost nothing");
+  run.pico.missTransfers("oled1", 1000);
+  run.go(1.5);
+  assert.match(run.state.text, /the screen missed that: check its four wires/);
+  run.pico.missTransfers("oled1", 0);
+  run.state.text = "";
+  run.go(1.5);
+  assert.doesNotMatch(run.state.text, /missed/);
+  assert.match(run.state.text, /drew \d+/);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.match(starter("small-screen").circuit.code ?? "", /freq=100000/);
+});
+
 test("the weather starter reads a BME280 whose two signed humidity numbers are below zero, the same as the room box's own driver", () => {
   const starting = starter("weather-sensor").circuit.code ?? "";
   const theirs = starting.slice(starting.indexOf("class BME280:"), starting.indexOf("sensor = BME280(")).replace("class BME280:", "class Starter:");

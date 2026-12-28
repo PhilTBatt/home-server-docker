@@ -9,7 +9,10 @@ except ImportError:
     update = None
 
 KEPT = "mine.json"
+AGAIN_FIRST = 1000
+AGAIN_MOST = 60000
 parts = []
+paused = {}
 sound = True
 
 
@@ -80,6 +83,20 @@ def early(mine):
         print("the screen isn't up yet:", problem)
 
 
+def turn(part, now):
+    until, wait = paused.get(part.__name__, (now, 0))
+    if 0 < time.ticks_diff(until, now) <= wait:
+        return
+    try:
+        part.step(now)
+        paused.pop(part.__name__, None)
+    except Exception as problem:
+        wait = min(max(wait * 2, AGAIN_FIRST), AGAIN_MOST)
+        print("part", part.__name__, "stopped, and tries again in", wait // 1000, "s:", problem)
+        paused[part.__name__] = (time.ticks_add(time.ticks_ms(), wait), wait)
+        broke(problem)
+
+
 def main():
     early(kept())
     link.start(kept())
@@ -97,12 +114,7 @@ def main():
         link.joined()
         now = time.ticks_ms()
         for part in parts:
-            try:
-                part.step(now)
-            except Exception as problem:
-                print("part", part.__name__, "stopped:", problem)
-                parts.remove(part)
-                broke(problem)
+            turn(part, now)
         if update:
             update.step(now, rest, sound)
         time.sleep_ms(10)

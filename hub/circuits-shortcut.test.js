@@ -343,31 +343,57 @@ test("every part the hub offers one of his gadgets has its own pins, so nothing 
   assert.deepEqual([...met], apart, "the hub refuses together only what really shares a pin");
 });
 
-test("one bad transfer to the small screen costs that picture and nothing else: the keypad, the dial and the screen carry on", () => {
+test("a transfer the small screen misses is tried again, so its picture still comes out, and one that's off for a while stops nothing and catches up when it's back", () => {
   const b = bench(whole(), files.gadgetProgramWith(every));
+  b.pico.missTransfers("oled1", 1000);
   started(b);
-  const before = b.picture("oled1");
-  b.pico.missTransfers("oled1", 2);
+  assert.equal(b.picture("oled1"), "", "it isn't there as the pad starts");
   b.key(6, true);
   b.go(0.3);
   b.key(6, false);
   b.go(0.3);
-  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-5 down", "key-5 up"]);
-  assert.ok(b.lines().some((line) => line.startsWith("the pad couldn't show that:")), b.state.text);
-  b.pico.missTransfers("oled1", 1);
   b.dial({ id: "dial1", turn: 2 });
   b.go(0.4);
+  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-5 down", "key-5 up", "dial-1 turn"], "the keypad and the dial carry on");
+  assert.equal(b.lines().filter((line) => line.startsWith("the small screen didn't answer:")).length, 3, b.state.text);
+  b.pico.missTransfers("oled1", 0);
+  b.go(1.4);
+  const level = b.picture("oled1");
+  assert.notEqual(level, "", "what it was last told shows once it answers");
+  b.pico.missTransfers("oled1", 2);
   b.key(1, true);
   b.go(0.3);
   b.key(1, false);
   b.go(0.3);
-  assert.deepEqual(b.presses().slice(2).map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["dial-1 turn", "key-1 down", "key-1 up"], "both parts still work");
-  assert.notEqual(b.picture("oled1"), before, "and the screen shows the next thing it's told");
+  assert.notEqual(b.picture("oled1"), level, "two misses cost nothing");
+  assert.equal(b.lines().filter((line) => line.startsWith("the small screen didn't answer:")).length, 3);
   b.pico.missTransfers("oled1", 1);
   b.go(21.5);
   assert.equal(b.picture("oled1"), "", "a miss as it goes dark is tried again");
-  assert.equal(b.lines().some((line) => /^part .* stopped/.test(line)), false, b.state.text);
+  assert.equal(b.lines().some((line) => /^part .* stopped/.test(line) || line.includes("not started")), false, b.state.text);
   assert.equal(b.state.error, null, b.state.text);
+});
+
+test("one part's fault doesn't end it or stop the others: it tries again after a pause that grows", () => {
+  const clumsy = `import part_buzz as _buzz
+_tries = []
+def _step(now):
+    _tries.append(now)
+    if len(_tries) < 3:
+        raise MemoryError("no room")
+    if len(_tries) == 3:
+        print("back to work")
+_buzz.names["step"] = _step`;
+  const b = bench(whole(), files.gadgetProgramWith(["buzz", "keypad"]).replace("\n\nimport json", `\n${clumsy}\n\nimport json`));
+  assert.equal(b.until(() => b.lines().includes("I am test-1 with 2 parts"), 8), true, b.state.text);
+  b.go(0.4);
+  b.key(7, true);
+  b.go(0.2);
+  b.key(7, false);
+  b.go(0.2);
+  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-6 down", "key-6 up"], "the keypad carries on");
+  b.go(3);
+  assert.deepEqual(b.lines().filter((line) => line.startsWith("part part_buzz") || line === "back to work"), ["part part_buzz stopped, and tries again in 1 s: no room", "part part_buzz stopped, and tries again in 2 s: no room", "back to work"]);
 });
 
 test("a dial let go of is always let go: a letting-go that's lost on the wires, or overwritten by a turn, still ends the hold", () => {

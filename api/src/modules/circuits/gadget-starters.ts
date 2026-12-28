@@ -98,26 +98,40 @@ const screenCode = `from machine import I2C, Pin
 import framebuf
 import time
 
-i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=400000)
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
 ADDR = 0x3C
 SHIFT = 0
 
 buf = bytearray(1024)
 screen = framebuf.FrameBuffer(buf, 128, 64, framebuf.MONO_VLSB)
+ready = False
 
 
 def command(*values):
     i2c.writeto(ADDR, bytes((0x00,) + values))
 
 
-def show():
+def draw():
+    if not ready:
+        command(0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D, 0x14, 0xA1, 0xC8)
+        command(0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF)
     for page in range(8):
         command(0xB0 | page, SHIFT & 15, 0x10 | (SHIFT >> 4))
         i2c.writeto(ADDR, b"\\x40" + buf[page * 128:(page + 1) * 128])
 
 
-command(0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D, 0x14, 0xA1, 0xC8)
-command(0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF)
+def show():
+    global ready
+    for _ in range(3):
+        try:
+            draw()
+            ready = True
+            return
+        except OSError:
+            ready = False
+            time.sleep_ms(5)
+    print("the screen missed that: check its four wires")
+
 
 count = 0
 while True:
