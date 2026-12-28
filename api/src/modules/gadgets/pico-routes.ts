@@ -5,6 +5,7 @@ import { boardFast, boardRefused, boardShape, boardUnknown, sensorsOff } from ".
 import type { SensorParts } from "../sensors/setup.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetAdded, type Gadgets } from "./gadgets.js";
 import { deviceFiles } from "./device-files.js";
+import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
 import { againAlready, againNoKind, againShape, kindFor, oldBoards, setUpTheOldWay } from "./old-boards.js";
 import { gadgetOptions } from "./options.js";
@@ -26,14 +27,15 @@ export const noUpdate = { error: "There's no update waiting for that gadget: it 
 
 export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; lights?: boolean; root?: () => Promise<string | null>; now?: () => Date };
 
-export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined) {
+export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined, face: () => Face | undefined = () => undefined) {
   return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
     if (!on || !isPicoKind(gadget.kind)) return {};
     const parts = saved.of(gadget);
     const asked = typeof query?.light === "string" && parts.includes("light") ? lamp()?.asked(query.light) : undefined;
-    const mine = { parts, version: manifestOf(parts).version, ...(asked == null ? {} : { light: asked }) };
+    const shown = query?.face === "1" && parts.includes("face") ? face()?.asked() : undefined;
+    const mine = { parts, version: manifestOf(parts).version, ...(asked == null ? {} : { light: asked }), ...(shown === undefined ? {} : { face: shown }) };
     const more = query?.have === undefined || !parts.includes("screen") ? undefined : screen()?.(gadget, query.have);
-    return more === undefined ? mine : more.then((shown) => ({ ...mine, ...shown }));
+    return more === undefined ? mine : more.then((found) => ({ ...mine, ...found }));
   };
 }
 

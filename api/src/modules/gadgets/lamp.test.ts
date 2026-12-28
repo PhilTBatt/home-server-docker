@@ -185,7 +185,11 @@ test("there is one lamp for a hub's settings, only with Pico gadgets on, and it 
   const shown = jarvisLights({ jarvisLight: { on: true }, ...on }, { mode: () => "normal", locked: () => false });
   assert.ok(shown !== undefined, "the Jarvis light works with the lamp alone, no strip");
   shown.stop();
-  assert.equal(jarvisLights({ ...on }, { mode: () => "normal", locked: () => false }), undefined, "and only with its one switch on");
+  const off = { ...on };
+  const without = jarvisLights(off, { mode: () => "normal", locked: () => false });
+  without?.heard("thinking");
+  assert.equal(lampOf(off)?.state().look, null, "and only with its one switch on");
+  without?.stop();
 });
 
 test("the lamp is in the room only while a gadget has the light fitted, in the lamps group, with LIGHTS on and no bulb or strip", async () => {

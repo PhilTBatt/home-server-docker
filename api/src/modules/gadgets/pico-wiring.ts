@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { SensorParts } from "../sensors/setup.js";
 import type { Gadget, Gadgets } from "./gadgets.js";
 import { dirname, join } from "node:path";
+import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
 import { createSavedOptions, optionRoutes, optionsFileName, optionsOf } from "./options.js";
 import { setUpTheOldWay } from "./old-boards.js";
@@ -22,7 +23,8 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
   await kept.load();
   const options = optionsOf(saved, kept);
   let lamp: Lamp | undefined;
-  const mine = picoMine(wiring.on, saved, shared.screen, () => lamp);
+  let face: Face | undefined;
+  const mine = picoMine(wiring.on, saved, shared.screen, () => lamp, () => face);
   app.register(optionRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, parts: saved, saved: kept });
   const updates = createUpdates();
   const shown = picoShown(wiring.on, saved, updates, shared.now ?? (() => new Date()), (id) => runs.heardAt(id));
@@ -47,6 +49,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
       lamp = next;
       next?.fit(() => wiring.on && shared.gadgets.list().some((gadget) => isPicoKind(gadget.kind) && saved.of(gadget).includes("light")));
     },
+    face: (next: Face | undefined) => void (face = next),
     mine: (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
       const found = mine(gadget, query);
       return found instanceof Promise ? found.then((one) => withOptions(gadget, one)) : withOptions(gadget, found);

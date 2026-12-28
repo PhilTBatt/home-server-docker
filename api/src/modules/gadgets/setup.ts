@@ -9,6 +9,7 @@ import { createCable } from "./cable.js";
 import type { ButtonSet } from "./defaults.js";
 import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./gadgets.js";
 import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
+import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { padRoutes } from "./pad-routes.js";
@@ -48,6 +49,7 @@ export type GadgetsSetUp = {
   saved: SavedButtons;
   refusedWords: RefusedWords;
   lamp(lamp: Lamp | undefined): void;
+  face(face: Face | undefined): void;
   padsHeard(): PadHeard[];
   padService(): PadService;
 };
@@ -115,6 +117,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     forgetPrinted: pico.forgetPrinted,
     screen: (of) => void (screenOf = of),
     lamp: (lamp) => pico.lamp(lamp),
+    face: (face) => pico.face(face),
     testReadings: pico.testReadings,
     padsHeard: () =>
       padGadgets().flatMap((gadget) => {

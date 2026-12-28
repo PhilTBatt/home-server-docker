@@ -26,6 +26,13 @@ export function lookFor(activity: Activity, mode: Mode, locked: boolean): Jarvis
   return state === null ? null : { state, dim: mode === "bedtime" };
 }
 
+export type JarvisRest = "awake" | "asleep" | "dark";
+
+export function restFor(mode: Mode, locked: boolean): JarvisRest {
+  if (locked || mode === "away") return "dark";
+  return mode === "bedtime" ? "asleep" : "awake";
+}
+
 export function sameLook(a: JarvisLook | null, b: JarvisLook | null): boolean {
   return a === b || (a !== null && b !== null && a.state === b.state && a.dim === b.dim);
 }

@@ -1,7 +1,7 @@
 # 0342. The light strip shows what Jarvis is doing, and the hub reads the strip to put it back
 
 - Date: 2026-12-24
-- Status: accepted
+- Status: accepted; the light grid that is Jarvis's face needs no switch, record 0373
 
 ## Context
 Phil wants two lights to show what Jarvis is doing in the same language as the wall's glow: his WLED strip now, and a one-colour lamp later. When Jarvis is done a light must be exactly what it was, and never put back over something Phil changed meanwhile. Until now the hub only ever sent to WLED and never read it unless `LIGHTS` was on (record 0132, record 0309), so it didn't know what a strip was showing. WLED's JSON API has no password, and the strip is driven over plain LAN HTTP.

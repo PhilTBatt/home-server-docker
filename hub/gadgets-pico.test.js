@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
 import { buttonName, eachKeySays, goneFromSpotify, heardLine, isGadget, kindsEveryMs, listedButtons, litForMs, litLeastMs, liveStartMs, noNameSays, noPlaylistsSays, noTagsSays, nothingFittedSays, nothingSays, offered, picoTokenNote, playlistsEach, playlistsFrom, refFrom, refWords, saidForMs, sameSet, setWords, spareButtons, spotifyOffSays, tagsOf, tapOneSays, turnWords } from "./gadgets-card.js";
-import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, unsavedSays, updateView } from "./gadgets-pico.js";
+import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, takenSoon, unsavedSays, updateView } from "./gadgets-pico.js";
 import { drawnWide, leastTap, picoDrawing, plainTag } from "./gadgets-shapes.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -443,6 +443,10 @@ test("each gadget's options are the hub's own list for what's fitted, a tap send
   page.replies["PUT /api/gadgets/shortcuts-1/options"] = () => replied(500, { error: "The gadgets couldn't be saved" });
   await flip(1, true);
   assert.deepEqual([rows()[1].querySelector("input").checked, page.text("gadgets-status")], [false, "Couldn't change it: The gadgets couldn't be saved."]);
+});
+
+test("the light grid's option says it's picked up by itself, as the face takes it from its next ask", () => {
+  assert.ok(takenSoon.includes("rowslow"));
 });
 
 test("a dial's sheet has When it's turned as well, with only what suits a dial, and the pad's keys are folded under a drawing big enough to tap", async () => {

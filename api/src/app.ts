@@ -322,6 +322,7 @@ import { boardAllowed, boardPostRoute, loadedSensors, type SensorParts } from ".
 import type { WallPresence } from "./modules/sensors/presence.js";
 import { setUpBluetooth } from "./modules/gadgets/bluetooth-routes.js";
 import { setUpGadgets, type GadgetParts } from "./modules/gadgets/setup.js";
+import { faceOf } from "./modules/gadgets/face.js";
 import { lampOf } from "./modules/gadgets/lamp.js";
 import { doorRefused, throughDoor } from "./modules/gadgets/reach.js";
 import { createTv, menuList } from "./modules/gadgets/tv-moves.js";
@@ -538,6 +539,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const jarvisMoves = setUpJarvisMoves(app, { prefix: "/gadgets", talkOn: options.config.gadgetsTalk === true, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, still: (id) => gadgetSet.gadgets.find(id) !== null, parts: options.gadgets });
   gadgetSet.register("jarvis", jarvisMoves);
   gadgetSet.lamp(lampOf(options.config));
+  gadgetSet.face(faceOf(options.config));
   const ownerOf = async (request: FastifyRequest): Promise<boolean> => {
     const bearer = tokenFromHeader(request.headers.authorization);
     if (bearer !== undefined) return bearerCaller(bearer, fullTokens) !== null;

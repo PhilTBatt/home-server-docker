@@ -254,6 +254,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-27 DRIVE_MODE: The drive screen has a Record button. Press it and what the robot's camera sees is saved with that drive, and plays beside the map on Past drives. It's off every time you start, stays on the server, and you can delete a video on its own.
 - 2026-12-27 DRIVE_MODE: Race your own ghost. In drive mode pick Menu, Race yourself, Start line here, and drive a lap: the next one races a see-through copy of your best on the little map, with the times at the top. It works with the pretend robot too.
 - 2026-12-27: You can teach a robot to explore rooms. Open the Three-wheeled rover in the Robotics studio and evolve it for Explore a room. Then say show me the robots, and watch it get better on the wall.
+- 2026-12-27: I can have a face: the light grid from your electronics kit, with eyes that blink, squint while I think and shut at bedtime. Add Jarvis's face on your phone's Gadgets page.
 
 ## Already told
 
