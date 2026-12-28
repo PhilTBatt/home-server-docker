@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApp, wallTokenRoutes } from "../../app.js";
@@ -15,9 +15,9 @@ import { slicedOf } from "../printer/test-files.js";
 import { printerRig, rigEnv } from "../printer/test-rig.js";
 import { outsideTextPages, wallFolders } from "../wall/pages.js";
 import { bambuParts, binaryStl, makeZip, tinyPng } from "./fixtures.js";
-import { createModelLibrary, libraryFullSays, ownLicence } from "./library.js";
+import { createModelLibrary, libraryBroken, libraryFolder, libraryFullSays, ownLicence } from "./library.js";
 import { decodeMesh } from "./mesh.js";
-import { libraryCallers, libraryDetailsShape, libraryGuest, libraryHasPicture, libraryKind, libraryLocked, libraryNoSuch, libraryNotDrawn, libraryNotFound, libraryNotOpen, libraryShownShape, libraryStepShape, libraryThumbShape, libraryWallReads } from "./routes.js";
+import { libraryCallers, libraryDetailsShape, libraryGuest, libraryHasPicture, libraryKind, libraryLocked, libraryNoSuch, libraryNotDrawn, libraryNotFound, libraryNotOpen, libraryNotSaved, libraryShownShape, libraryStepShape, libraryThumbShape, libraryWallReads } from "./routes.js";
 import { noPrinterLine, notFromPhoneLine } from "./to-printer.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", LOCKDOWN: "on" };
@@ -27,20 +27,20 @@ const phone = testPhone;
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
 
-async function appWith(env: Record<string, string> = {}, mostBytes?: number, printer?: PrinterParts) {
+async function appWith(env: Record<string, string> = {}, mostBytes?: number, printer?: PrinterParts, kept?: string) {
   const config = readConfig({ ...fewest, ...env });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const lockdown = createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "library-lock-"))) });
   await lockdown.load();
-  const dir = await mkdtemp(join(tmpdir(), "library-app-"));
+  const dir = kept ?? (await mkdtemp(join(tmpdir(), "library-app-")));
   let n = 0;
   const fetcher = (async () => new Response(JSON.stringify({ data: { searchPrints2: { items: [{ id: "101", name: "Cable clip v3", slug: "cable-clip-v3", user: { publicUsername: "maker_one" }, license: { abbreviation: "CC BY-NC" } }] } } }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
   const modelParts = config.models === undefined ? undefined : createModelParts({ dataDir: dir, thingiverseToken: null, fetcher, wait: async () => undefined, gapMs: 1 });
   const modelLibrary = createModelLibrary({ dir, makeId: () => (++n).toString(16).padStart(8, "0"), pause: async () => undefined, ...(mostBytes === undefined ? {} : { mostBytes }) });
   const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, modelParts, modelLibrary, ...(printer === undefined ? {} : { printer }), printListFile: join(dir, "print-list.json"), pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json") });
   const upload = (bytes: Buffer, name: string, who: Record<string, unknown> = { cookies: phone }, more: Record<string, string> = {}) => app.inject({ method: "POST", url: "/model-library/upload", headers: { "content-type": "application/octet-stream", "file-name": encodeURIComponent(name), ...more, ...((who.headers as Record<string, string>) ?? {}) }, ...(who.cookies === undefined ? {} : { cookies: who.cookies as Record<string, string> }), payload: bytes });
-  return { app, modes, lockdown, upload, modelLibrary };
+  return { app, modes, lockdown, upload, modelLibrary, dir };
 }
 
 test("the model library has no switch: its pages and wall reads are there with nothing on, the wall's model page is private and its words are outside text", async () => {
@@ -159,6 +159,38 @@ test("a model can be tied to the found model it came from, which fills in its au
   const refused = await off.app.inject({ method: "PUT", url: `/model-library/${other}/details`, cookies: phone, payload: { ref: "printables-101" } });
   assert.deepEqual([refused.statusCode, refused.json()], [409, libraryNotFound]);
   await Promise.all([app.close(), off.app.close()]);
+});
+
+test("a damaged list is said to be damaged, not to have missed one read, and a new file isn't taken while it is", async () => {
+  const { app, upload, dir } = await appWith();
+  await upload(binaryStl(), "cable-clip.stl");
+  await writeFile(join(dir, libraryFolder, "library.json"), "{");
+  const fresh = await appWith({}, undefined, undefined, dir);
+  const read = await fresh.app.inject({ url: "/model-library", cookies: phone });
+  assert.deepEqual([read.statusCode, read.json()], [500, { error: libraryBroken }]);
+  const sent = await fresh.upload(binaryStl(2), "hook.stl");
+  assert.deepEqual([sent.statusCode, sent.json()], [409, { error: libraryBroken }]);
+  assert.equal(await readFile(join(dir, libraryFolder, "library.json"), "utf8"), "{");
+  await Promise.all([app.close(), fresh.app.close()]);
+});
+
+test("a model that can't be renamed, deleted or added because the hub can't save says so in plain words, and is still there after", async () => {
+  const { app, upload, dir } = await appWith();
+  const id = (await upload(binaryStl(), "cable-clip.stl")).json().model.id as string;
+  const list = join(dir, libraryFolder, "library.json");
+  await rename(list, `${list}.aside`);
+  await mkdir(join(list, "in-the-way"), { recursive: true });
+  for (const asked of [{ method: "PUT", url: `/model-library/${id}/details`, payload: { title: "Desk clip" } }, { method: "DELETE", url: `/model-library/${id}` }] as const) {
+    const reply = await app.inject({ ...asked, cookies: phone });
+    assert.deepEqual([reply.statusCode, reply.json()], [500, libraryNotSaved], asked.method);
+  }
+  const sent = await upload(binaryStl(2), "hook.stl");
+  assert.deepEqual([sent.statusCode, sent.json()], [500, libraryNotSaved]);
+  await rm(list, { recursive: true });
+  await rename(`${list}.aside`, list);
+  const models = (await app.inject({ method: "GET", url: "/model-library", cookies: phone })).json().models as { id: string; title: string }[];
+  assert.deepEqual(models.map((model) => [model.id, model.title]), [[id, "cable-clip"]]);
+  await app.close();
 });
 
 test("the wall's model page shows the model Jarvis or the phone picked, and is only turned while it's open", async () => {

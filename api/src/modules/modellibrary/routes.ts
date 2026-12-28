@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { uploadRoute } from "../workshop/upload.js";
-import { fileLabel, kindOf, libraryFileMost, libraryFullSays, libraryIdPattern, libraryRefPattern, LibraryRefused, libraryTitleMost, libraryWords, ownLicence, thumbMostBytes, type LibraryModel, type ModelLibrary } from "./library.js";
+import { fileLabel, kindOf, libraryBroken, libraryFileMost, libraryFullSays, libraryIdPattern, libraryRefPattern, LibraryRefused, libraryTitleMost, libraryWords, ownLicence, thumbMostBytes, type LibraryModel, type ModelLibrary } from "./library.js";
 import { ModelRefused } from "./threemf.js";
 import { notFromPhoneLine, type HandedOn } from "./to-printer.js";
 import { isViewStep, type ModelViews } from "./view.js";
@@ -9,6 +9,7 @@ export const libraryWallReads = ["GET /model-library/:id/mesh/:plate", "GET /mod
 export const libraryCallers = { error: "The model library is read and changed from the phone or with the hub's token; Jarvis may only say which model to show and turn it, and the wall may only read what it draws" };
 export const libraryLocked = { error: "The hub's locked down, so the model library isn't read or changed until that's undone" };
 export const libraryGuest = { error: "The hub's in guest mode, so the model library stays hidden until that's off" };
+export const libraryNotSaved = { error: "The model library couldn't be saved" };
 export const libraryNoSuch = { error: "The library has no model with that id" };
 export const libraryNoPicture = { error: "That model has no picture yet" };
 export const libraryKind = { error: "The hub keeps 3MF and STL models (.3mf, .gcode.3mf or .stl): send the file's name in the file-name header" };
@@ -43,6 +44,8 @@ function nameSent(request: FastifyRequest): string | null {
   }
 }
 
+const unread = (error: unknown) => ({ error: error instanceof LibraryRefused && error.message === libraryBroken ? libraryBroken : "The model library's list couldn't be read just now" });
+
 export function shownModel(model: LibraryModel, colour: string | null = null): LibraryModel & { type: "3mf" | "stl"; sliced: boolean; plates: number[]; bytes: number; colour: string | null } {
   const file = model.files[0];
   return { ...model, colour, type: file.kind, sliced: file.sliced, plates: file.plates, bytes: model.files.reduce((sum, one) => sum + one.bytes, 0) };
@@ -54,6 +57,10 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
   const owner = (caller: string) => caller === "login" || caller === "hub";
   const taken = new WeakMap<FastifyRequest, { id: string; name: string; as: string }>();
   const keyOf = (request: FastifyRequest) => `${request.method} ${(request.routeOptions.url ?? "").replace(/(.)\/$/, "$1")}`;
+  const notSaved = (error: unknown, reply: FastifyReply) => {
+    app.log.warn({ err: error, modelLibrary: { event: "not saved" } }, "the model library couldn't be saved");
+    return reply.code(500).send(libraryNotSaved);
+  };
   const steering = new Set(["POST /model-library/shown", "POST /model-library/view"]);
 
   app.addHook("preHandler", async (request, reply) => {
@@ -72,8 +79,8 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
     try {
       const painted = await colours();
       return { guest: false, models: (await library.list()).sort((a, b) => b.added.localeCompare(a.added)).map((model) => shownModel(model, painted.get(model.id) ?? null)), room: await library.room(), mostFileBytes: libraryFileMost };
-    } catch {
-      return reply.code(500).send({ error: "The model library's list couldn't be read just now" });
+    } catch (error) {
+      return reply.code(500).send(unread(error));
     }
   });
 
@@ -92,8 +99,8 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
       if (options.guest()) return refuse(409, libraryGuest);
       const label = nameSent(request);
       if (label === null || kindOf(label) === null) return refuse(400, libraryKind);
-      const room = await library.room().catch(() => null);
-      if (room === null || room.full) return refuse(409, room === null ? { error: "The model library's list couldn't be read just now" } : libraryFull);
+      const room = await library.room().catch(unread);
+      if ("error" in room || room.full) return refuse(409, "error" in room ? room : libraryFull);
       const name = library.nextName(label);
       if (name === null) return refuse(400, libraryKind);
       taken.set(request, name);
@@ -108,7 +115,7 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
         return reply.code(201).send({ model: shownModel(model), ...(printer === null ? {} : { printer }) });
       } catch (error) {
         if (error instanceof LibraryRefused) return reply.code(error.why === "full" ? 409 : 400).send({ error: error.message });
-        throw error;
+        return notSaved(error, reply);
       }
     },
   });
@@ -126,13 +133,21 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
       if (found === null) return reply.code(409).send(libraryNotFound);
       about = { title: found.title, ...about, author: found.author, licence: found.licence, source: found.link, ref, origin: "found" };
     }
-    const model = await library.describe(request.params.id, about);
-    return model === null ? reply.code(404).send(libraryNoSuch) : { model: shownModel(model, (await colours()).get(model.id) ?? null) };
+    try {
+      const model = await library.describe(request.params.id, about);
+      return model === null ? reply.code(404).send(libraryNoSuch) : { model: shownModel(model, (await colours()).get(model.id) ?? null) };
+    } catch (error) {
+      return notSaved(error, reply);
+    }
   });
 
   app.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (!libraryIdPattern.test(request.params.id)) return reply.code(404).send(libraryNoSuch);
-    if (!(await library.remove(request.params.id))) return reply.code(404).send(libraryNoSuch);
+    try {
+      if (!(await library.remove(request.params.id))) return reply.code(404).send(libraryNoSuch);
+    } catch (error) {
+      return notSaved(error, reply);
+    }
     if (views.view().id === request.params.id) views.forget();
     return { removed: true };
   });

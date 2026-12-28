@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { bambuParts, binaryStl, makeZip, plainThreeMf, tinyPng } from "./fixtures.js";
 import { remixRules } from "../design/licence.js";
 import { licenceNotStated } from "../models/text.js";
-import { createModelLibrary, fileLabel, kindOf, libraryCouldNotRead, libraryFullSays, LibraryRefused, librarySource, ownLicence, platePictureMostSide, readLibraryFile, sharedLicence, thumbMostBytes } from "./library.js";
+import { createModelLibrary, fileLabel, kindOf, libraryBroken, libraryFullSays, LibraryRefused, librarySource, ownLicence, platePictureMostSide, readLibraryFile, sharedLicence, thumbMostBytes } from "./library.js";
 import { decodeMesh } from "./mesh.js";
 import { ModelRefused } from "./threemf.js";
 import { createModelViews } from "./view.js";
@@ -189,8 +189,8 @@ test("a list file of the wrong shape is refused whole and never written over", a
   for (const bad of ["{", "[]", JSON.stringify({ models: [{ id: "x" }] }), good.replace('"00000001-1.stl"', '"../../etc/passwd"'), good.replace('"source":null', '"source":"javascript:alert(1)"'), good.replace('"hook"', '"ho\\u202eok"')]) {
     await writeFile(join(dir, "models", "library.json"), bad);
     const fresh = createModelLibrary({ dir });
-    assert.deepEqual(await why(() => fresh.list()), ["unreadable", libraryCouldNotRead], bad.slice(0, 40));
-    assert.deepEqual(await why(() => fresh.add(binaryStl(), "two.stl", { origin: "own" })), ["unreadable", libraryCouldNotRead]);
+    assert.deepEqual(await why(() => fresh.list()), ["unreadable", libraryBroken], bad.slice(0, 40));
+    assert.deepEqual(await why(() => fresh.add(binaryStl(), "two.stl", { origin: "own" })), ["unreadable", libraryBroken]);
     assert.equal(await readFile(join(dir, "models", "library.json"), "utf8"), bad);
   }
 });

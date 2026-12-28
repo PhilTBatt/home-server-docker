@@ -59,6 +59,7 @@ export const meshStoreBytes = 1536 * 1024 * 1024;
 export const meshFileMost = 256 * 1024 * 1024;
 export const libraryFullSays = "The model library is full, so nothing more is taken until you delete some models";
 export const libraryCouldNotRead = "the model library's list couldn't be read";
+export const libraryBroken = "The model library's list is damaged, so no model is shown or added until it's put right or back from a backup. It's been left as it is, and your model files are still on the server";
 
 export type LibraryRefusal = "kind" | "full" | "not a model" | "too big" | "broken" | "unreadable";
 export class LibraryRefused extends Error {
@@ -199,7 +200,7 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
     const kept = text === null ? [] : readLibraryFile(text);
     if (kept === null) {
       options.note?.({ event: "bad file" }, "the model library's list wasn't the right shape, so nothing is shown or changed until it's put right");
-      throw new LibraryRefused("unreadable", libraryCouldNotRead);
+      throw new LibraryRefused("unreadable", libraryBroken);
     }
     held = kept;
     return held;
