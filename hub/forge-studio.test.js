@@ -558,6 +558,59 @@ test("what Claude's doing isn't said for good when the hub stops answering or he
   assert.equal(strip(), undefined);
 });
 
+test("words and a photo for Claude that didn't go are still there to send again, and with guests here no photo is taken for nothing", async (t) => {
+  t.after(() => useIdeasWith(null));
+  const page = /** @type {any} */ (globalThis);
+  const [was, wasBitmap] = [page.fetch, page.createImageBitmap];
+  let mode = "normal";
+  page.fetch = async (/** @type {string} */ path, /** @type {any} */ more) => (path === "/api/mode" ? { ok: true, status: 200, json: async () => ({ mode }) } : was(path, more));
+  page.createImageBitmap = async () => ({ width: 800, height: 600, close() {} });
+  t.after(() => Object.assign(page, { fetch: was, createImageBitmap: wasBitmap }));
+  const view = { jarvis: true, today: 1, most: 20, work: null, done: null, failed: null, tree: null, photo: true };
+  let ok = false;
+  const answer = async () => (ok ? { ok: true } : { ok: false, words: "The hub didn't answer." });
+  useIdeasWith({ view: async () => view, tree: async () => null, thing: answer, change: answer, photo: answer });
+  const open = async () => {
+    const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }) });
+    await wait(100);
+    tap(root, (one) => one.attributes["aria-label"] === "More");
+    await wait(20);
+    tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "Ideas from Claude");
+    await wait(20);
+    return /** @type {Thing} */ (root.find(classed("fg-sheet")));
+  };
+  const sheet = await open();
+  const line = (/** @type {string} */ id) => /** @type {any} */ (sheet.find((one) => one.attributes.id === id));
+  const ask = async (/** @type {string} */ id, /** @type {string} */ words) => {
+    line(id).fire("input", { value: words });
+    await wait(10);
+    line(id).parentNode.fire("submit");
+    await wait(30);
+    return line(id).attributes.value;
+  };
+  assert.deepEqual([await ask("fg-ideas-thing", "A stapler"), await ask("fg-ideas-change", "Make it thicker")], ["A stapler", "Make it thicker"]);
+  const canvas = /** @type {any} */ (sheet.find((one) => one.nodeName === "canvas" && classed("fg-ideas-shot")(one)));
+  Object.assign(canvas, { getContext: () => ({ drawImage() {} }), toBlob: (/** @type {(blob: Blob) => void} */ done) => done(new Blob(["photo"])) });
+  const file = /** @type {any} */ (sheet.find((one) => one.attributes.type === "file"));
+  file.heard.change.call(file, { currentTarget: { files: [{}], value: "x" } });
+  await wait(20);
+  const send = async () => {
+    tap(sheet, (one) => one.attributes["data-act"] === "send-photo");
+    await wait(30);
+  };
+  await send();
+  assert.match(sheet.textContent, /The hub didn't answer\. The photo's still here to send again\./);
+  assert.equal(canvas.width, 800);
+  ok = true;
+  await send();
+  assert.equal(canvas.width, 1);
+  assert.deepEqual([await ask("fg-ideas-thing", "A stapler"), await ask("fg-ideas-change", "Make it thicker")], ["", ""], "and what did go is cleared");
+  mode = "guest";
+  const shut = await open();
+  assert.match(shut.textContent, /The hub's in guest mode, so no photo is sent to Claude until that's off\./);
+  assert.equal(shut.find((one) => one.nodeName === "button" && one.textContent === "Or photograph one")?.attributes.disabled, true);
+});
+
 test("the top bar gives a long name the room to be read whole, and a new design just says New", async (t) => {
   const bar = async (/** @type {string} */ name) => String((await studio(t, { hub: hubWith({ "0000000a": { name, design: box("one") } }) })).find(classed("fg-name"))?.attributes.class);
   assert.deepEqual([await bar("Hook"), await bar("Gear and rack"), await bar("A hook for the coats in the hall")], ["fg-name", "fg-name fg-name-long", "fg-name fg-name-long fg-name-wide"]);

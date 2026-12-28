@@ -328,8 +328,10 @@ test("a sticks file with one robot's part damaged keeps the others' and is put t
   const own: Controls = { hipl: { to: "rx", flip: true } };
   const damaged = JSON.stringify({ "0000000a": own, "0000000b": { hipl: { to: "rx", flip: "yes" } } });
   await writeFile(file, damaged);
-  const kept = createKeptControls({ file });
+  let told = 0;
+  const kept = createKeptControls({ file, note: () => void (told += 1) });
   assert.deepEqual(await Promise.all([kept.of("0000000a"), kept.of("0000000b"), kept.of("0000000a")]), [own, null, own]);
+  assert.equal(told, 1, "three asks at once are one read, so none finds the file half way to being put aside");
   assert.deepEqual([await readFile(`${file}.bad`, "utf8"), JSON.parse(await readFile(file, "utf8"))], [damaged, { "0000000a": own }]);
   await kept.set("0000000c", own);
   assert.deepEqual([await readFile(`${file}.bad`, "utf8"), JSON.parse(await readFile(file, "utf8"))], [damaged, { "0000000a": own, "0000000c": own }]);

@@ -124,6 +124,34 @@ test("the phone saves the file under the design's id, puts it on the print list 
   replies["POST /api/bench/show"] = { status: 409, json: { error: "Example: guests are here" } };
   assert.deepEqual(await hub.onWall(kept.value), { ok: false, words: "Example: guests are here" });
   assert.deepEqual([panel.outShown({ parts: [] }), panel.outShown({ parts: [1] })], [false, true]);
+  replies["POST /api/bench/show"] = { status: 401, json: { error: "Unauthorized" } };
+  assert.deepEqual(await hub.onWall(kept.value), { ok: false, words: "Log in on the hub's main page first, then come back." });
+});
+
+test("a hub that never answers can't leave a file being sent for ever: two minutes for the file, half a minute for the rest", async (t) => {
+  const was = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = was));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const signals = t.mock.method(AbortSignal, "timeout", (/** @type {number} */ ms) => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), ms);
+    return stop.signal;
+  });
+  globalThis.fetch = /** @type {any} */ ((/** @type {string} */ _path, /** @type {any} */ more) => new Promise((_done, refuse) => more.signal.addEventListener("abort", () => refuse(new Error("too slow")))));
+  const hub = out.createOut();
+  /** @type {any[]} */
+  const said = [];
+  void hub.keep("0a1b2c3d", "stl", new Uint8Array(134)).then((/** @type {any} */ done) => said.push(done));
+  t.mock.timers.tick(119_000);
+  await new Promise(setImmediate);
+  assert.deepEqual(said, [], "a big one on a slow signal is left to go");
+  t.mock.timers.tick(1_000);
+  await new Promise(setImmediate);
+  void hub.onWall({ id: "m1", title: "Example hook" }).then((/** @type {any} */ done) => said.push(done));
+  t.mock.timers.tick(30_000);
+  await new Promise(setImmediate);
+  assert.deepEqual(said, Array(2).fill({ ok: false, words: "The hub didn't answer." }));
+  assert.deepEqual(signals.mock.calls.map((one) => one.arguments[0]), [120_000, 30_000]);
 });
 
 test("a hub that takes the model and never answers isn't waited on for ever", async () => {

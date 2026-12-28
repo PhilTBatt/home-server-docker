@@ -367,3 +367,59 @@ test("a lesson finished while the hub's away keeps its tick through the next les
   assert.deepEqual(lessons, ["memory", lesson.id]);
   assert.equal(kept.get("pc-done"), undefined, "and nothing's left waiting");
 });
+
+test("with guests here the photo check says so before a photo is taken, and one that didn't go is still there to send", async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const [was, wasBitmap] = [page.fetch, page.createImageBitmap];
+  const now = { mode: "guest" };
+  /** @type {any[]} */
+  const replies = [];
+  const said = (/** @type {number} */ status, /** @type {unknown} */ json) => ({ ok: status < 300, status, json: async () => json });
+  /** @type {any[]} */
+  const limits = [];
+  page.fetch = async (/** @type {string} */ path, /** @type {any} */ more) => {
+    if (path === "/api/system/features") return said(200, { pcPhotoCheck: true });
+    if (path === "/api/mode") return said(200, now);
+    if (path === "/api/lockdown") return said(200, { locked: false });
+    if (!path.startsWith("/api/pc/photo-check")) return said(404, {});
+    limits.push(more.signal instanceof AbortSignal);
+    if (more.method !== "POST") return said(200, { state: "waiting" });
+    const reply = replies.shift();
+    if (reply === undefined) throw new Error("no signal");
+    return reply;
+  };
+  page.createImageBitmap = async () => ({ width: 800, height: 600, close() {} });
+  t.after(() => Object.assign(page, { fetch: was, createImageBitmap: wasBitmap }));
+  const open = async () => {
+    const root = await studio(t, { hub: hubWith(saved) });
+    tap(root, (one) => one.attributes["aria-label"] === "More");
+    await wait(5);
+    tap(root, says("Is my build right?"));
+    await wait(20);
+    return /** @type {Thing} */ (root.find(classed("pc-sheet")));
+  };
+  const shut = await open();
+  assert.equal(shut.find(says("Take the photo"))?.attributes.disabled, true);
+  assert.match(shut.textContent, /The hub's in guest mode, so no photo is sent to Claude until that's off\./);
+  now.mode = "normal";
+  const sheet = await open();
+  assert.notEqual(sheet.find(says("Take the photo"))?.attributes.disabled, true);
+  const canvas = /** @type {any} */ (sheet.find((one) => one.nodeName === "canvas"));
+  Object.assign(canvas, { getContext: () => ({ drawImage() {} }), toBlob: (/** @type {(blob: Blob) => void} */ done) => done(new Blob(["photo"])) });
+  sheet.find((one) => one.attributes.type === "file")?.fire("change", { currentTarget: { files: [{}], value: "x" } });
+  await wait(20);
+  const send = async () => {
+    tap(sheet, says("Send this photo"));
+    await wait(20);
+    return sheet.textContent;
+  };
+  assert.match(await send(), /The hub didn't answer, so the photo may not have been sent\. Try again in a minute\. The photo's still here to send again\./);
+  assert.deepEqual([canvas.width, classed("pc-ph-hidden")(canvas)], [800, false]);
+  replies.push(said(401, {}), said(202, { check: "0123456789abcdef", waitSeconds: 90 }));
+  await send();
+  assert.deepEqual([sheet.find(link("Log in"))?.attributes.href, canvas.width], ["/#pc", 800], "a photo the hub refused is still there too");
+  assert.match(await send(), /Claude is looking/);
+  assert.equal(canvas.width, 1, "it's wiped once the hub has it");
+  await wait(2100);
+  assert.deepEqual(limits, [true, true, true, true], "neither a send nor a look waits for ever");
+});

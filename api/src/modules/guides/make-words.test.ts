@@ -20,6 +20,13 @@ test("a sensor's pins are gone by their names, since makers put them in differen
   for (const [id, part] of [["small-screen", "oled1"], ["weather-sensor", "bme1"], ["tilt-sensor", "imu1"]] as const) assert.match(of(starter(id), part).say, /makers differ: if yours run in another order, each wire goes to its name, not to the hole\.$/, id);
 });
 
+test("a wire to a sensor's address pin is said to set its address, never to be where it gets its power", () => {
+  const tilt = (id: string, from: Hole): Part => ({ id, kind: "imu", at: (footprint("imu", "full", from, 0) as Hole[]).reverse() });
+  const both = wired([pico, tilt("imu1", "a30"), tilt("imu2", "a40")], [["j5", "bp5"], ["j3", "bn3"], ["e37", "bp37"], ["e36", "bn36"], ["c35", "j19"], ["d34", "j20"], ["e47", "bp47"], ["e46", "bn46"], ["c45", "i19"], ["d44", "i20"], ["e41", "bp41"]]);
+  assert.match(of(both, "w11").say, /in line with the tilt sensor's AD0, to the top plus rail at column 41\. That sets which of its two addresses the tilt sensor at a47 answers at\.$/);
+  assert.match(of(both, "w7").say, /That's where the tilt sensor at a47 gets its power\.$/);
+});
+
 test("the screen's backlight resistor has a place to go: the step for wire 15 says it goes there instead, and a drawing with one already says neither", () => {
   const screen = starter("lcd-screen");
   assert.match(of(screen, "lcd1").say, /put 220 ohms in line with 15\.$/);

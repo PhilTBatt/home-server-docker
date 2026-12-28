@@ -155,12 +155,14 @@ test("a photo is shrunk to 1600 on its long side before it goes, and goes with a
   assert.deepEqual(sent, ["example-photo", "example-photo"]);
   /** @type {any[]} */
   const calls = [];
+  let limited = false;
   const before = globalThis.fetch;
-  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => (calls.push([url, options.method, options.headers, options.credentials, options.body]), { status: 202, json: async () => ({ work }) }));
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ options) => (calls.push([url, options.method, options.headers, options.credentials, options.body]), (limited = options.signal instanceof AbortSignal), { status: 202, json: async () => ({ work }) }));
   try {
     assert.deepEqual(await ideas.sendPhoto("example-photo"), { status: 202, json: { work } });
   } finally {
     globalThis.fetch = before;
   }
   assert.deepEqual(calls, [["/api/forge/ideas/photo", "POST", { "content-type": "image/jpeg", "photo-yes": "this-photo" }, "same-origin", "example-photo"]]);
+  assert.equal(limited, true, "and it isn't waited on for ever");
 });

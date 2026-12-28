@@ -2,10 +2,11 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loginWords } from "../api.js";
 import type { Build } from "../model.js";
-import { cantSendWords, comparedOf, failureLines, featureName, findingsWords, headline, labelChoices, photoQuality, photoSize, pollEveryMs, pollForMs, readCheckId, readPhotoView, refusalWords, shownIds, type Compared, type PhotoAnswer, type PhotoKind } from "../photo-check.js";
+import { cantSendWords, comparedOf, failureLines, featureName, findingsWords, headline, labelChoices, photoQuality, photoSize, pollEveryMs, pollForMs, pollMostMs, readCheckId, readPhotoView, refusalWords, sendLostWords, sendMostMs, shownIds, type Compared, type PhotoAnswer, type PhotoKind } from "../photo-check.js";
+import { notSentWords, usePhotoShut } from "../../studio/photo-door.js";
 import { Sheet } from "./sheet.js";
 
-type Step = { at: "start" } | { at: "ready" } | { at: "sending" } | { at: "waiting"; check: string; compared: Compared } | { at: "answered"; answer: PhotoAnswer; compared: Compared } | { at: "problem"; words: string };
+type Step = { at: "start" } | { at: "ready"; words?: string } | { at: "sending" } | { at: "waiting"; check: string; compared: Compared } | { at: "answered"; answer: PhotoAnswer; compared: Compared } | { at: "problem"; words: string };
 
 export async function pcPhotoCheckOn(): Promise<boolean> {
   try {
@@ -66,6 +67,7 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
+  const shut = usePhotoShut();
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -83,7 +85,7 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
       if (stopped) return;
       let next: Step | null = null;
       try {
-        const response = await fetch(`/api/pc/photo-check/${step.check}`, { credentials: "same-origin", cache: "no-store" });
+        const response = await fetch(`/api/pc/photo-check/${step.check}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(pollMostMs) });
         const json: unknown = await response.json().catch(() => null);
         if (response.status === 200) {
           const view = readPhotoView(json, step.compared);
@@ -125,16 +127,16 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
     if (from === null || id === null || compared === null) return;
     setStep({ at: "sending" });
     const blob = await new Promise<Blob | null>((done) => from.toBlob(done, "image/jpeg", photoQuality));
-    wiped(from);
     if (blob === null) return void setStep({ at: "problem", words: "That photo couldn't be made ready on this phone." });
     try {
-      const response = await fetch("/api/pc/photo-check", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "image/jpeg", "build-id": id, "build-rev": String(rev), "photo-kind": kind, ...(kind === "label" && part !== null ? { "photo-part": part } : {}) }, body: blob });
+      const response = await fetch("/api/pc/photo-check", { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(sendMostMs), headers: { "content-type": "image/jpeg", "build-id": id, "build-rev": String(rev), "photo-kind": kind, ...(kind === "label" && part !== null ? { "photo-part": part } : {}) }, body: blob });
       const json: unknown = await response.json().catch(() => null);
       const check = response.status === 202 ? readCheckId(json) : null;
       if (!alive.current) return;
-      setStep(check === null ? { at: "problem", words: refusalWords(response.status, json) } : { at: "waiting", check, compared });
+      if (check !== null) wiped(from);
+      setStep(check === null ? { at: "ready", words: refusalWords(response.status, json) } : { at: "waiting", check, compared });
     } catch {
-      if (alive.current) setStep({ at: "problem", words: "The hub didn't answer, so the photo may not have been sent. Try again in a minute." });
+      if (alive.current) setStep({ at: "ready", words: sendLostWords });
     }
   };
 
@@ -144,10 +146,16 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
   };
 
   const choosing = step.at === "start" || step.at === "problem" || step.at === "answered";
-  const cantSend = cantSendWords(build, id, unsaved, kind, part);
+  const cantSend = shut ?? cantSendWords(build, id, unsaved, kind, part);
   const lines = step.at === "answered" ? findingsWords(build, step.compared, step.answer) : [];
   const toShow = shownIds(lines);
   const name = (one: string) => build.parts.find((each) => each.id === one)?.name ?? one;
+  const door = (words: string) =>
+    words === loginWords ? (
+      <a class="pc-pill" href="/#pc">
+        Log in
+      </a>
+    ) : null;
   const another = (
     <button type="button" class={step.at === "answered" ? "pc-ph-plain" : "pc-ph-big"} disabled={cantSend !== null} onClick={() => picker.current?.click()}>
       {step.at === "answered" ? "Take another photo" : "Take the photo"}
@@ -217,18 +225,15 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
       {step.at === "start" || step.at === "problem" ? (
         <div class="pc-ph-row">
           {step.at === "problem" ? <p class="pc-ph-note" role="status">{step.words}</p> : null}
-          {step.at === "problem" && step.words === loginWords ? (
-            <a class="pc-pill" href="/#pc">
-              Log in
-            </a>
-          ) : null}
+          {step.at === "problem" ? door(step.words) : null}
           {another}
         </div>
       ) : null}
       {step.at === "answered" ? <div class="pc-ph-row pc-ph-again">{another}</div> : null}
       {step.at === "ready" ? (
         <div class="pc-ph-row">
-          <p class="pc-ph-note">Nothing has been sent yet.</p>
+          <p class="pc-ph-note" role="status">{step.words === undefined ? "Nothing has been sent yet." : notSentWords(step.words, step.words === loginWords)}</p>
+          {step.words === undefined ? null : door(step.words)}
           <button type="button" class="pc-ph-big" disabled={cantSend !== null} onClick={() => void send()}>
             Send this photo
           </button>

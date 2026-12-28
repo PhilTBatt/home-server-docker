@@ -211,7 +211,7 @@ function errorOf(json: unknown): string {
 
 export type Ask = (method: string, path: string, body?: unknown, saving?: { key?: string }) => Promise<{ status: number; json: unknown } | null>;
 
-export const waitMs = { read: 10_000, big: 30_000, attempt: 80_000 } as const;
+export const waitMs = { read: 10_000, big: 30_000, attempt: 80_000, file: 120_000 } as const;
 
 export function waitFor(method: string, path: string): number {
   if (path.endsWith("/tries")) return waitMs.attempt;
@@ -322,7 +322,7 @@ export function createHub(given: Ask = askHub) {
 
 export async function uploadModel(name: string, bytes: Uint8Array): Promise<Reply<{ id: string }>> {
   try {
-    const response = await fetch("/api/model-library/upload", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream", "File-Name": encodeURIComponent(name) }, body: bytes as unknown as BodyInit });
+    const response = await fetch("/api/model-library/upload", { method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(waitMs.file), headers: { "Content-Type": "application/octet-stream", "File-Name": encodeURIComponent(name) }, body: bytes as unknown as BodyInit });
     const json: unknown = await response.json().catch(() => null);
     if (response.status === 401) return { ok: false, why: "login", words: loginWords };
     if (response.status !== 201 || !isObject(json) || !isObject(json.model) || typeof json.model.id !== "string") return { ok: false, why: "refused", words: errorOf(json) };
@@ -334,7 +334,7 @@ export async function uploadModel(name: string, bytes: Uint8Array): Promise<Repl
 
 export async function modelBytes(id: string, type: "stl" | "3mf"): Promise<Uint8Array | null> {
   try {
-    const response = await fetch(type === "stl" ? `/api/model-library/${id}/file` : `/api/model-library/${id}/mesh/first`, { credentials: "same-origin", cache: "no-store" });
+    const response = await fetch(type === "stl" ? `/api/model-library/${id}/file` : `/api/model-library/${id}/mesh/first`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(waitMs.file) });
     return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
   } catch {
     return null;

@@ -56,7 +56,7 @@ Every answer the studio gets from the hub says whether it's there (`reach` in `h
 - What couldn't be read is said where it would have been: the saved robots, the server's lines, the scores and what's on the TV. None of them says there's nothing there unless the hub said so.
 - A studio opened while the hub was starting again shows your robot when it's back.
 - Green words are for what was done. A refusal or a fault is in the warning colour.
-- A question the hub never answers is given up on after ten seconds (half a minute for a save or a whole run, 80 seconds for a try at a challenge).
+- A question the hub never answers is given up on after ten seconds (half a minute for a save or a whole run, 80 seconds for a try at a challenge, two minutes for a model file on its way to or from the library).
 
 ### Goals
 Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy, explore a room. Each is a score worked out from one simulated run, or from four, one in each room, for exploring (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.

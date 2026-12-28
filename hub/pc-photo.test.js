@@ -171,10 +171,10 @@ test("a hub that takes the photo and never answers isn't waited on for ever, it'
   assert.equal(asks.length, 2);
   assert.match(asks[0], /photo-check\/\$\{step\.check\}`.*signal: AbortSignal\.timeout\(pollMostMs\)/);
   assert.match(asks[1], /method: "POST".*signal: AbortSignal\.timeout\(sendMostMs\)/);
-  assert.match(sheet, /\} catch \{\s*if \(alive\.current\) setStep\(\{ at: "problem", words: sendLostWords \}\);/);
+  assert.match(sheet, /\} catch \{\s*if \(alive\.current\) setStep\(\{ at: "ready", words: sendLostWords \}\);/, "and the photo's still there to send again");
   assert.equal(photo.sendLostWords, "The hub didn't answer, so the photo may not have been sent. Try again in a minute.");
   assert.ok(photo.pollMostMs < photo.photoWorkMs && photo.sendMostMs <= photo.photoWaitMs);
-  assert.match(sheet, /step\.at === "problem" && step\.words === loginWords \? \(\s*<a class="pc-pill" href="\/#pc">\s*Log in/);
+  assert.match(sheet, /words === loginWords \? \(\s*<a class="pc-pill" href="\/#pc">\s*Log in/);
 });
 
 test("a photo is shrunk to 1600 pixels on its long side and never made bigger", () => {

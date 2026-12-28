@@ -467,6 +467,64 @@ test("the photo check on a circuit that isn't saved says how to get it saved, si
   assert.equal(root.find(classed("cs-ph-note"))?.textContent, "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo.");
 });
 
+test("with guests here or the hub locked the photo check says so before a photo is taken, and one that didn't go is still there to send", { timeout: 30000 }, async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const [was, wasBitmap] = [page.fetch, page.createImageBitmap];
+  const now = { mode: "guest", locked: false, out: false };
+  /** @type {any[]} */
+  const replies = [];
+  let sent = 0;
+  const said = (/** @type {number} */ status, /** @type {unknown} */ json) => ({ ok: status < 300, status, json: async () => json });
+  page.fetch = async (/** @type {string} */ path, /** @type {any} */ more) => {
+    if (path === "/api/system/features") return said(200, { circuitsPhotoCheck: true });
+    if (path === "/api/mode") return said(200, { mode: now.mode });
+    if (path === "/api/lockdown") return said(200, { locked: now.locked });
+    if (path !== "/api/circuits/photo-check" || more.method !== "POST") return now.out ? said(401, {}) : said(200, { state: "waiting" });
+    sent += 1;
+    const reply = replies.shift();
+    if (reply === undefined) throw new Error("no signal");
+    return reply;
+  };
+  page.createImageBitmap = async () => ({ width: 800, height: 600, close() {} });
+  t.after(() => Object.assign(page, { fetch: was, createImageBitmap: wasBitmap }));
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } }) });
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Is my wiring right?"));
+  await wait(20);
+  const sheet = () => /** @type {Thing} */ (root.find(classed("cs-sheet")));
+  const off = (/** @type {string} */ words) => sheet().find(says(words))?.attributes.disabled === true;
+  assert.equal(off("Take the photo"), true, "he isn't sent to the camera for nothing");
+  assert.match(sheet().textContent, /The hub's in guest mode, so no photo is sent to Claude until that's off\./);
+  Object.assign(now, { mode: "normal", locked: true });
+  await wait(5100);
+  assert.match(sheet().textContent, /The hub is locked down, so no photo goes to Claude\./);
+  now.locked = false;
+  await wait(5100);
+  assert.equal(off("Take the photo"), false, "and it's back by itself once they've gone");
+  assert.doesNotMatch(sheet().textContent, /guest mode|locked down/);
+  const canvas = /** @type {any} */ (sheet().find((one) => one.nodeName === "canvas"));
+  Object.assign(canvas, { getContext: () => ({ drawImage() {} }), toBlob: (/** @type {(blob: Blob) => void} */ done) => done(new Blob(["photo"])) });
+  sheet().find((one) => one.nodeName === "input")?.fire("change", { currentTarget: { files: [{}], value: "x" } });
+  await wait(20);
+  const send = async () => {
+    tap(sheet(), says("Send this photo"));
+    await wait(20);
+    return sheet().textContent;
+  };
+  assert.match(await send(), /The hub didn't answer, so the photo may not have been sent\. Try again in a minute\. The photo's still here to send again\./);
+  assert.deepEqual([canvas.width, classed("cs-ph-hidden")(canvas)], [800, false], "and there it is");
+  replies.push(said(409, { error: "Example: that circuit has changed" }), said(401, {}), said(202, { check: "0123456789abcdef", waitSeconds: 90 }));
+  assert.match(await send(), /Example: that circuit has changed\. The photo's still here to send again\./);
+  assert.match(await send(), /Log in on the hub's main page first, then come back\. The photo goes when you leave this page\.Log in/);
+  assert.match(await send(), /Claude is looking/);
+  assert.deepEqual([sent, canvas.width], [4, 1], "it's wiped once the hub has it");
+  now.out = true;
+  await wait(2100);
+  assert.match(sheet().textContent, /Log in on the hub's main page first, then come back\./);
+  assert.equal(sheet().find(says("Log in", "a"))?.attributes.href, "/#circuits", "a login that runs out while Claude's looking has its way back in too");
+});
+
 test("logged out, the practice board has Log in on a phone too, not only beside a laptop's keys, and so has Add to a project", async (t) => {
   const page = /** @type {any} */ (globalThis);
   const was = page.fetch;

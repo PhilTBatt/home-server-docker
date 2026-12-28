@@ -14,6 +14,7 @@ export const pollMs = 1500;
 export const photoLongSide = 1600;
 export const photoQuality = 0.85;
 export const photoYes = "this-photo";
+export const photoMostMs = 60_000;
 
 export function photoSize(width: number, height: number, longSide = photoLongSide): { width: number; height: number } {
   const long = Math.max(width, height);
@@ -26,7 +27,7 @@ export type SendPhoto = (photo: Blob) => Promise<{ status: number; json: unknown
 
 export const sendPhoto: SendPhoto = async (photo) => {
   try {
-    const response = await fetch("/api/forge/ideas/photo", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "image/jpeg", "photo-yes": photoYes }, body: photo });
+    const response = await fetch("/api/forge/ideas/photo", { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(photoMostMs), headers: { "content-type": "image/jpeg", "photo-yes": photoYes }, body: photo });
     return { status: response.status, json: await response.json().catch(() => null) };
   } catch {
     return null;

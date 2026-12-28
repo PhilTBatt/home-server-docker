@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { loginWords } from "../api.js";
 import { childrenOf, createIdeas, groupOf, leftWords, lostWords, mostMissed, mostRequest, mostThing, pathTo, photoQuality, photoSize, pollMs, workWords, type IdeaDone, type IdeaNode, type IdeaTree, type Ideas, type IdeasView } from "../ideas.js";
+import { notSentWords, usePhotoShut } from "../../studio/photo-door.js";
 import { undo } from "../store.js";
 import type { FgContext, FgPanel, FgSheet } from "./studio.js";
 import { Turning } from "./turning.js";
@@ -16,10 +17,10 @@ export type IdeasState = {
   changed: { words: string[]; steps: number; past: number } | null;
   busy: boolean;
   setAt(id: string | null): void;
-  askTakes(request: string, from: string | null): Promise<void>;
-  askChange(request: string): Promise<void>;
-  askThing(request: string): Promise<void>;
-  askPhoto(photo: Blob): Promise<void>;
+  askTakes(request: string, from: string | null): Promise<boolean>;
+  askChange(request: string): Promise<boolean>;
+  askThing(request: string): Promise<boolean>;
+  askPhoto(photo: Blob): Promise<boolean>;
   startAgain(): Promise<void>;
   undoChange(): void;
   extra: Record<string, unknown>;
@@ -133,15 +134,16 @@ function useIdeas(props: FgContext): IdeasState {
     return () => clearInterval(timer);
   }, [following, look]);
 
-  const sent = async (asked: Promise<{ ok: true } | { ok: false; words: string }>) => {
+  const sent = async (asked: Promise<{ ok: true } | { ok: false; words: string }>, keptWords = (words: string): string => words): Promise<boolean> => {
     setAsking(true);
     setNote(null);
     setChanged(null);
     const reply = await asked;
-    if (!reply.ok) setNote(reply.words);
+    if (!reply.ok) setNote(keptWords(reply.words));
     await look();
     if (reply.ok && missed.current > 0) setLost((words) => words ?? lostWords);
     setAsking(false);
+    return reply.ok;
   };
 
   const state: IdeasState = {
@@ -157,12 +159,15 @@ function useIdeas(props: FgContext): IdeasState {
     askTakes: (request, from) => sent(ideas.takes(request, from)),
     askChange: async (request) => {
       const now = latest.current;
-      if (!(await now.settle()) || latest.current.state.doc.id === null) return setNote("Let the design save first, then ask again.");
+      if (!(await now.settle()) || latest.current.state.doc.id === null) {
+        setNote("Let the design save first, then ask again.");
+        return false;
+      }
       const doc = latest.current.state.doc;
-      await sent(ideas.change(doc.id as string, doc.rev, request));
+      return sent(ideas.change(doc.id as string, doc.rev, request));
     },
     askThing: (request) => sent(ideas.thing(request)),
-    askPhoto: (photo) => sent(ideas.photo(photo)),
+    askPhoto: (photo) => sent(ideas.photo(photo), (words) => notSentWords(words, words === loginWords)),
     startAgain: async () => {
       if (await ideas.clear()) {
         setTree(null);
@@ -224,6 +229,7 @@ function Take({ node, state, props }: { node: IdeaNode; state: IdeasState; props
 }
 
 function RealThing({ state }: { state: IdeasState }) {
+  const shut = usePhotoShut();
   const [name, setName] = useState("");
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -260,9 +266,11 @@ function RealThing({ state }: { state: IdeasState }) {
     const from = canvas.current;
     if (from === null) return;
     const blob = await new Promise<Blob | null>((done) => from.toBlob(done, "image/jpeg", photoQuality));
-    wipe();
-    if (blob === null) return setProblem("That photo couldn't be made ready on this phone.");
-    await state.askPhoto(blob);
+    if (blob === null) {
+      wipe();
+      return setProblem("That photo couldn't be made ready on this phone.");
+    }
+    if (await state.askPhoto(blob)) wipe();
   };
   return (
     <section class="fg-ideas-change" aria-label="Take a real thing apart">
@@ -271,7 +279,7 @@ function RealThing({ state }: { state: IdeasState }) {
         class="fg-ideas-ask"
         onSubmit={(event) => {
           event.preventDefault();
-          if (name.trim() !== "") void state.askThing(name.trim()).then(() => setName(""));
+          if (name.trim() !== "") void state.askThing(name.trim()).then((gone) => (gone ? setName("") : undefined));
         }}
       >
         <label class="fg-ideas-label" for="fg-ideas-thing">
@@ -286,14 +294,15 @@ function RealThing({ state }: { state: IdeasState }) {
       {state.view?.photo === true ? (
         <div class="fg-ideas-photo">
           <input ref={picker} class="fg-ideas-file" type="file" accept="image/jpeg" capture="environment" aria-label="Take a photo of a thing" onChange={(event) => void picked(event)} />
-          <button type="button" class="fg-pill" disabled={state.busy} onClick={() => picker.current?.click()}>
+          <button type="button" class="fg-pill" disabled={state.busy || shut !== null} onClick={() => picker.current?.click()}>
             Or photograph one
           </button>
+          {shut !== null ? <p class="fg-ideas-note">{shut}</p> : null}
           <canvas ref={canvas} class="fg-ideas-shot" hidden={!ready} aria-label="The photo you took" role="img" />
           {ready ? (
             <div class="fg-take-row">
               <p class="fg-muted">This one photo goes to Claude, through Jarvis, to guess what's inside. The hub doesn't keep it. Fill the frame with the thing: whatever else is in shot goes too.</p>
-              <button type="button" class="fg-pill fg-pill-go" data-act="send-photo" disabled={state.busy} onClick={() => void send()}>
+              <button type="button" class="fg-pill fg-pill-go" data-act="send-photo" disabled={state.busy || shut !== null} onClick={() => void send()}>
                 Send this photo
               </button>
               <button type="button" class="fg-pill" onClick={wipe}>
@@ -384,7 +393,7 @@ export function IdeasBody(props: FgContext & { onClose: () => void }) {
               class="fg-ideas-ask"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (change.trim() !== "") void state.askChange(change.trim()).then(() => setChange(""));
+                if (change.trim() !== "") void state.askChange(change.trim()).then((gone) => (gone ? setChange("") : undefined));
               }}
             >
               <label class="fg-ideas-label" for="fg-ideas-change">

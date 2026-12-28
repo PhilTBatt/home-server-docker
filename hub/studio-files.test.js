@@ -7,7 +7,7 @@ const folder = new URL("./src/studio/", import.meta.url);
 const files = new Map(readdirSync(folder).filter((name) => /\.tsx?$/.test(name)).map((name) => [name, readFileSync(new URL(name, folder), "utf8")]));
 
 test("the shared studio files are all there and lean on nothing of either studio's", () => {
-  assert.deepEqual([...files.keys()].sort(), ["autosave.ts", "back.ts", "history.ts", "icons.tsx", "keys.ts", "leaving.ts", "lessons.tsx", "menu.ts", "saved.tsx", "sheet.tsx"]);
+  assert.deepEqual([...files.keys()].sort(), ["autosave.ts", "back.ts", "guests.ts", "history.ts", "icons.tsx", "keys.ts", "leaving.ts", "lessons.tsx", "menu.ts", "photo-door.ts", "saved.tsx", "sheet.tsx"]);
   for (const [name, text] of files) {
     for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.match(from, /^(?:preact(?:\/hooks)?|\.\/[a-z-]+\.js)$/, `${name} imports ${from}`);
   }

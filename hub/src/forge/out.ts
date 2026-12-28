@@ -1,3 +1,4 @@
+import { askMs, loginWords } from "./api.js";
 import type { FileKind } from "./export.js";
 
 export type Sent = { status: number; json: unknown } | null;
@@ -5,12 +6,13 @@ export type Send = (method: string, path: string, body?: unknown, type?: string)
 export type Done<T> = { ok: true; value: T } | { ok: false; words: string };
 export type Kept = { id: string; title: string };
 
+export const fileMostMs = 120_000;
 export const modelTypeOf: Readonly<Record<FileKind, string>> = { stl: "model/stl", "3mf": "model/3mf" };
 
 export const sendHub: Send = async (method, path, body, type) => {
   try {
     const raw = type !== undefined;
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": raw ? type : "application/json" }, body: body === undefined ? undefined : raw ? (body as Blob) : JSON.stringify(body) });
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(raw ? fileMostMs : askMs), headers: body === undefined ? {} : { "content-type": raw ? type : "application/json" }, body: body === undefined ? undefined : raw ? (body as Blob) : JSON.stringify(body) });
     return { status: response.status, json: await response.json().catch(() => null) };
   } catch {
     return null;
@@ -23,6 +25,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function refused(reply: Sent, fallback: string): string {
   if (reply === null) return "The hub didn't answer.";
+  if (reply.status === 401) return loginWords;
   const said = isObject(reply.json) && typeof reply.json.error === "string" ? reply.json.error.slice(0, 300) : null;
   return said ?? fallback;
 }

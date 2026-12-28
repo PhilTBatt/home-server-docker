@@ -130,6 +130,7 @@ function whyWire(circuit: Circuit, nets: Nets, wire: Wire): string {
     const other = fed.find((leg) => leg.part.kind !== "pico") ?? fed[0];
     if (other === undefined || sources.includes(other.part.kind)) return "";
     if (other.part.kind === "pico") return onRail === 0 ? "" : `${net.role === "plus" ? "That feeds the whole rail." : "That makes the whole rail ground, the way back for the current."}${splitSaid(circuit, wire)}`;
+    if (["ad0", "addr"].includes(catalogue[other.part.kind].legs[other.leg] ?? "")) return `That sets which of its two addresses ${calledIn(circuit, other.part)} answers at.`;
     return net.role === "plus" ? `That's where ${calledIn(circuit, other.part)} gets its power.` : `That's the way back to minus for ${calledIn(circuit, other.part)}.`;
   }
   for (const { part, leg } of net.legs) {

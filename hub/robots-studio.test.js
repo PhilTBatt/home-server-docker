@@ -11,7 +11,7 @@ const here = new URL(".", import.meta.url).pathname;
 const folder = mkdtempSync(join(tmpdir(), "robots-studio-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: seen.x, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
-const pretendPico = 'export const startPico = async (handlers) => { const mine = { closed: false, close() { mine.closed = true; }, state: () => "running", pins: () => [], setImu(imus) { mine.imus = imus; }, setMotion() {}, setKit() {}, setInput() {}, run() { handlers.onState("running"); } }; globalThis.picos.push(mine); setTimeout(() => handlers.onState("ready"), 1); return mine; };';
+const pretendPico = 'export const startPico = async (handlers) => { const mine = { closed: false, close() { mine.closed = true; }, state: () => "running", pins: () => [], setImu(imus) { mine.imus = imus; }, setMotion() {}, setKit() {}, setInput() {}, run() { handlers.onState("running"); } }; globalThis.picos.push(mine); setTimeout(() => handlers.onState("ready"), 20); return mine; };';
 /** @type {any[]} */
 const picos = [];
 Object.assign(globalThis, { picos });
@@ -866,8 +866,9 @@ test("a slow hub is said to be loading rather than showing a robot that isn't hi
   globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ path, /** @type {any} */ init) => (sent.push([path, init.signal instanceof AbortSignal]), Promise.reject(new Error("timed out"))));
   const bare = createHub();
   assert.deepEqual([(await bare.list()).why, bare.reach.now()], ["offline", "away"]);
+  assert.deepEqual([(await api.uploadModel("leg.stl", new Uint8Array(84))).ok, await api.modelBytes("leg", "stl"), await api.modelBytes("leg", "3mf")], [false, null, null]);
   globalThis.fetch = real;
-  assert.deepEqual(sent, [["/api/robots", true]]);
+  assert.deepEqual(sent, [["/api/robots", true], ["/api/model-library/upload", true], ["/api/model-library/leg/file", true], ["/api/model-library/leg/mesh/first", true]], "a model file on its way isn't waited on for ever either");
 });
 
 test("when the login has run out there's a way to log in on the page and on every sheet, and it goes once he has", async () => {

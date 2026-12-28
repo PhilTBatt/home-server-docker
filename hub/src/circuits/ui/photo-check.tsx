@@ -1,13 +1,15 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { loginWords } from "../api.js";
 import type { Circuit } from "../model.js";
 import { pitch, type Box } from "../geometry.js";
 import { failureLines, featureName, findingMarks, findingsWords, headline, labelPx, labelSize, markBox, markHoles, marksBox, photoQuality, photoSize, placeLabels, pollEveryMs, pollForMs, pollMostMs, readCheckId, readPhotoView, refusalWords, ringRadius, sendLostWords, sendMostMs, type LabelSpot, type Mark, type PhotoAnswer } from "../photo-check.js";
 import type { OverlayContext } from "./board-view.js";
+import { notSentWords, usePhotoShut } from "../../studio/photo-door.js";
 import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 
-type Step = { at: "start" } | { at: "ready" } | { at: "sending" } | { at: "waiting"; check: string } | { at: "answered"; answer: PhotoAnswer } | { at: "problem"; words: string };
+type Step = { at: "start" } | { at: "ready"; words?: string } | { at: "sending" } | { at: "waiting"; check: string } | { at: "answered"; answer: PhotoAnswer } | { at: "problem"; words: string };
 
 export async function photoCheckOn(): Promise<boolean> {
   try {
@@ -63,6 +65,7 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
+  const shut = usePhotoShut();
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -123,16 +126,16 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
     setStep({ at: "sending" });
     onMarks([]);
     const blob = await new Promise<Blob | null>((done) => from.toBlob(done, "image/jpeg", photoQuality));
-    wiped(from);
     if (blob === null) return void setStep({ at: "problem", words: "That photo couldn't be made ready on this phone." });
     try {
       const response = await fetch("/api/circuits/photo-check", { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(sendMostMs), headers: { "content-type": "image/jpeg", "circuit-id": id, "circuit-rev": String(rev) }, body: blob });
       const json: unknown = await response.json().catch(() => null);
       const check = response.status === 202 ? readCheckId(json) : null;
       if (!alive.current) return;
-      setStep(check === null ? { at: "problem", words: refusalWords(response.status, json) } : { at: "waiting", check });
+      if (check !== null) wiped(from);
+      setStep(check === null ? { at: "ready", words: refusalWords(response.status, json) } : { at: "waiting", check });
     } catch {
-      if (alive.current) setStep({ at: "problem", words: sendLostWords });
+      if (alive.current) setStep({ at: "ready", words: sendLostWords });
     }
   };
 
@@ -141,7 +144,7 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
     setStep({ at: "start" });
   };
 
-  const cantSend = id === null ? "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo." : unsaved ? "This circuit has changes that aren't saved yet. Wait for it to save, then take the photo." : circuit.parts.length + circuit.wires.length === 0 ? "There's nothing on this circuit yet to compare a photo with." : null;
+  const cantSend = shut ?? (id === null ? "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo." : unsaved ? "This circuit has changes that aren't saved yet. Wait for it to save, then take the photo." : circuit.parts.length + circuit.wires.length === 0 ? "There's nothing on this circuit yet to compare a photo with." : null);
   const lines = step.at === "answered" ? findingsWords(circuit, step.answer) : [];
 
   const show = () => {
@@ -211,7 +214,8 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
       ) : null}
       {step.at === "ready" ? (
         <div class="cs-ph-row">
-          <p class="cs-ph-note">Nothing has been sent yet.</p>
+          <p class="cs-ph-note" role="status">{step.words === undefined ? "Nothing has been sent yet." : notSentWords(step.words, step.words.includes(loginWords))}</p>
+          <LoginDoor words={step.words ?? null} />
           <button type="button" class="cs-ph-big" disabled={cantSend !== null} onClick={() => void send()}>
             Send this photo
           </button>
