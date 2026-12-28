@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { withAside } from "../../aside.js";
 import { pageLongestSeconds, wallPages } from "../wall/pages.js";
 import { isReviewPile, isReviewable, neverBinned, reviewableNow, reviewAskedMost, reviewCounts, reviewNoteMost, reviewPages, reviewPiles, reviewTodo, reviewablePages, type PageReview, type ReviewPiles } from "./review.js";
 
@@ -92,7 +93,7 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
     if (options.guest()) return { guest: true, pages: [], counts: null };
     try {
       const piles = await options.review.view();
-      return { pages: reviewPages(piles, off), counts: reviewCounts(piles), showing: showing(), noteMost: reviewNoteMost };
+      return { pages: reviewPages(piles, off), counts: reviewCounts(piles), showing: showing(), noteMost: reviewNoteMost, ...withAside(await options.review.aside?.()) };
     } catch {
       return reply.code(500).send(reviewNotRead);
     }

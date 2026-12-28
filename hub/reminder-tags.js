@@ -114,12 +114,27 @@ export function reminderGroups(reminders, now) {
   return Object.entries(groups).filter(([, rows]) => rows.length > 0).map(([title, rows]) => ({ title, rows }));
 }
 
+export const asideOnTileMs = 7 * 86_400_000;
+
 /**
  * @param {readonly TimedReminder[]} reminders
  * @param {Date} now
+ * @param {unknown} [aside]
  * @returns {import("./home-tiles.js").Part[]}
  */
-export function remindersTile(reminders, now) {
+export function remindersTile(reminders, now, aside = null) {
+  const at = typeof aside === "string" ? Date.parse(aside) : Number.NaN;
+  const face = remindersFace(reminders, now, Number.isFinite(at));
+  return at > now.getTime() - asideOnTileMs && face.length > 1 ? [...face, { is: "line", text: "Older ones were lost" }] : face;
+}
+
+/**
+ * @param {readonly TimedReminder[]} reminders
+ * @param {Date} now
+ * @param {boolean} lost
+ * @returns {import("./home-tiles.js").Part[]}
+ */
+function remindersFace(reminders, now, lost) {
   const groups = reminderGroups(reminders, now);
   const rows = (/** @type {string} */ title) => groups.find((group) => group.title === title)?.rows ?? [];
   const today = rows("Today");
@@ -129,5 +144,5 @@ export function remindersTile(reminders, now) {
   if (next !== undefined) return [{ is: "title", text: next.text }, { is: "line", text: `${next.time}${next.sub === "" ? "" : `, ${next.sub}`}` }];
   const waiting = rows("Set for later");
   if (waiting.length > 0) return [{ is: "title", text: waiting[0].text }, { is: "line", text: waiting[0].tag }];
-  return [{ is: "line", text: "Nothing coming up." }];
+  return [{ is: "line", text: lost ? "Your reminders' file was damaged, so any you'd set are gone" : "Nothing coming up." }];
 }

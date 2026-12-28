@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { withAside } from "../../aside.js";
 import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { fromOwnPage } from "../settings/flip.js";
 import { ideasWaitMs, jarvisFailures, mostNodes, mostRequest, mostThing, nodeIdPattern, takesEach, workIdPattern, type IdeasDesk, type IdeasFailure } from "./ideas.js";
@@ -66,7 +67,7 @@ export const ideasRoutes: FastifyPluginAsync<IdeasOptions> = async (app, options
   app.get("/", quiet, async (request, reply) => {
     if (!on) return reply.code(404).send(ideasOff);
     if (request.caller !== "login") return reply.code(403).send(ideasFromPhone);
-    return reply.send({ ...(await desk.view(now())), photo: photoOn });
+    return reply.send({ ...(await desk.view(now())), photo: photoOn, ...withAside(await desk.aside()) });
   });
 
   app.get("/tree", async (request, reply) => {

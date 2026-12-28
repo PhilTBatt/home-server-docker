@@ -22,6 +22,7 @@ export type BoardsNote = (facts: { event: "bad store" | "not saved" | "added" | 
 export type Added = { board: Board; token: string } | "taken" | "full" | "not saved";
 export type Boards = {
   load(): Promise<void>;
+  readable?(): boolean;
   list(): Board[];
   find(id: string): Board | null;
   add(ask: { id: string; name: string; role: BoardRole }, now: Date): Promise<Added>;
@@ -117,6 +118,7 @@ export function createBoards(options: { file?: string; save?: Save; read?: (file
       }
       held = boards;
     },
+    readable: () => !damaged,
     list: () => held.map(shown),
     find(id) {
       const board = held.find((one) => one.id === id);

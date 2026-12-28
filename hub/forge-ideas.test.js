@@ -71,8 +71,9 @@ test("what Claude is told about the format matches the reader: its op names, its
 
 test("the phone reads the hub's view of the ideas desk strictly, and anything else is no view at all", () => {
   const view = { jarvis: true, today: 3, most: 20, work: { id: work, kind: "takes", state: "working" }, done: null, failed: null, tree: { request: "Example hook", nodes: 4 }, photo: false };
-  assert.deepEqual(ideas.readView(view), view);
+  assert.deepEqual(ideas.readView(view), { ...view, aside: "" });
   assert.equal(ideas.readView({ ...view, photo: true }).photo, true);
+  assert.match(ideas.readView({ ...view, aside: "2026-12-28T08:00:00.000Z" }).aside, /^The hub's file of Claude's ideas for you was found damaged on Monday 28 December, .*forge-ideas\.json\.bad\.$/);
   assert.equal(ideas.readView({ ...view, photo: "yes" }).photo, false);
   assert.deepEqual(ideas.readView({ ...view, work: null, done: { id: work, kind: "takes", nodes: ["n1", "n2", "n3", "n4"] } }).done, { id: work, kind: "takes", nodes: ["n1", "n2", "n3", "n4"] });
   const change = ideas.readView({ ...view, work: null, done: { id: work, kind: "change", design: "0a1b2c3d", rev: 2, ops: [{ op: "gap", value: 0.4 }], words: ["Example words."] } });

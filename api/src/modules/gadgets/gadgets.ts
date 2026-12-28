@@ -19,6 +19,7 @@ export type GadgetsNote = (facts: { event: "bad store" | "not saved" | "added" |
 export type GadgetAdded = { gadget: Gadget; token: string } | "full" | "not saved";
 export type Gadgets = {
   load(): Promise<void>;
+  readable?(): boolean;
   list(): Gadget[];
   find(id: string): Gadget | null;
   add(ask: { name: string; kind: GadgetKind }, now: Date, taken?: (id: string) => boolean): Promise<GadgetAdded>;
@@ -119,6 +120,7 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
       }
       held = gadgets;
     },
+    readable: () => !damaged,
     list: () => held.map(shown),
     find(id) {
       const gadget = held.find((one) => one.id === id);

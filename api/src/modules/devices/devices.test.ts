@@ -490,7 +490,9 @@ test("a devices or names file that's damaged or can't be read is kept as .bad, n
   const namesFile = join(dir, "names.json");
   await writeFile(file, "{half");
   await writeFile(namesFile, '{"typed":');
-  await createDevices({ scoutPath: join(dir, "scout.json"), file, namesFile }).check();
+  const kept = createDevices({ scoutPath: join(dir, "scout.json"), file, namesFile });
+  await kept.check();
+  assert.ok(Date.parse((await kept.namesAside?.()) ?? "") > Date.now() - 60_000, "the phone is told his names were put aside");
   assert.deepEqual([await readFile(`${file}.bad`, "utf8"), await readFile(`${namesFile}.bad`, "utf8")], ["{half", '{"typed":']);
   const other = await folder();
   await mkdir(join(other, "devices.json"));

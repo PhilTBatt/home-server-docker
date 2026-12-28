@@ -5,17 +5,18 @@ import { pieceTip, propSteps, propTip, screenTip } from "../prop.js";
 import type { Session } from "../session.js";
 
 export type StartActions = { onStart: (take: boolean) => void; onAgain: () => void; onCamera: (id: string) => void; onWrite: () => void; onHand: () => void };
-export type StartPanelProps = StartActions & { session: Session; builds: Kept[]; written: Written[]; choices: Choice[]; camera: string; stepless: boolean; claude: boolean; piece: boolean; practice: boolean; kept: Kept | null; writing: boolean; over: string };
+export type StartPanelProps = StartActions & { session: Session; builds: Kept[]; aside: string; written: Written[]; choices: Choice[]; camera: string; stepless: boolean; claude: boolean; piece: boolean; practice: boolean; kept: Kept | null; writing: boolean; over: string };
 
 export const hubDoor = "/#home";
 export const modelsDoor = "/#workshop/models";
 
-function PickBuild({ builds, written, onAgain }: { builds: Kept[]; written: Written[]; onAgain: () => void }) {
+function PickBuild({ builds, aside, written, onAgain }: { builds: Kept[]; aside: string; written: Written[]; onAgain: () => void }) {
   const same = (event: Event) => {
     if ((event.currentTarget as HTMLAnchorElement).getAttribute("href") === location.hash) onAgain();
   };
   return (
     <div class="bc-list">
+      {aside === "" ? null : <p class="bc-small">{aside}</p>}
       {builds.slice(0, 3).map((build) => (
         <a key={build.id} class="bc-door" href={`#resume=${build.id}`} onClick={same}>
           <strong>Carry on: {build.title}</strong>
@@ -79,7 +80,7 @@ function PropSteps() {
   );
 }
 
-export function StartPanel({ session, builds, written, choices, camera, stepless, claude, piece, practice, kept, writing, over, onStart, onAgain, onCamera, onWrite, onHand }: StartPanelProps) {
+export function StartPanel({ session, builds, aside, written, choices, camera, stepless, claude, piece, practice, kept, writing, over, onStart, onAgain, onCamera, onWrite, onHand }: StartPanelProps) {
   const { phase, words, plan, login, taken } = session;
   if (phase === "loading") return <p class="bc-plain bc-card">Getting your build...</p>;
   if (phase === "shut") {
@@ -107,7 +108,7 @@ export function StartPanel({ session, builds, written, choices, camera, stepless
       <section class="bc-card" aria-label="Pick something to build">
         <h2 class="bc-big">Pick something to build</h2>
         <p class="bc-plain" role={over === "" ? undefined : "status"}>{over !== "" ? over : words === "" ? emptyWords : words}</p>
-        <PickBuild builds={builds} written={written} onAgain={onAgain} />
+        <PickBuild builds={builds} aside={aside} written={written} onAgain={onAgain} />
       </section>
     );
   }
@@ -124,7 +125,7 @@ export function StartPanel({ session, builds, written, choices, camera, stepless
           Log in on the hub
         </a>
       ) : plan === null ? (
-        <PickBuild builds={builds} written={written} onAgain={onAgain} />
+        <PickBuild builds={builds} aside={aside} written={written} onAgain={onAgain} />
       ) : (
         <>
           {kept !== null && phase === "ready" ? (

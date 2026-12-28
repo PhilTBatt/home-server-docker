@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { asideAt } from "../../aside.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { readCircuit, type Circuit } from "../circuits/model.js";
 import { readName } from "../parts/drawer.js";
@@ -14,6 +15,7 @@ export type BuildStore = {
   drop(id: string): Promise<void>;
   forget(): Promise<void>;
   damaged(): Promise<boolean>;
+  aside?(): Promise<string | null>;
 };
 
 export const buildsFile = "/data/bench-builds.json";
@@ -137,6 +139,7 @@ export function createBuildStore(options: { file?: string; note?: BuildsNote; sa
         bad = false;
         options.note?.({ event: "forgotten" }, "every half-done build was forgotten");
       }),
+    aside: () => asideAt(file),
     damaged: () =>
       inTurn(async () => {
         await loaded();

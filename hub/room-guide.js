@@ -1,12 +1,14 @@
 // @ts-check
 import { wirePad } from "./bench-pad.js";
 import { saidFirst } from "./guide-said.js";
-import { clearLoad, sayLoad } from "./load-line.js";
+import { asideWords, clearLoad, sayLoad } from "./load-line.js";
 
 export const openEveryMs = 2000;
 export const stepsMost = 240;
 export const madeUp = /^(?:circuit|starter|drawn|model)-/;
 export const lockedSays = "The hub is locked down, so no walk-through is open.";
+const buildsFile = "how far you'd got in each build";
+const buildsGone = "any you'd begun before then start from the top";
 export const noneSays = "Pick one to be taken through it a step at a time. Jarvis does the same when you say walk me through the room board.";
 
 /**
@@ -143,7 +145,7 @@ function showGuide(reply, locked) {
   part("guide-open").hidden = open === null;
   part("guide-turn").hidden = open === null;
   openGuide = open?.guide ?? null;
-  part("guide-state").textContent = locked ? lockedSays : open !== null ? stepLine(open) : reply === null ? "" : noneSays;
+  part("guide-state").textContent = locked ? lockedSays : open !== null ? stepLine(open) : reply === null ? "" : `${noneSays} ${asideWords(reply, buildsFile, "bench-builds.json", buildsGone)}`.trim();
   if (reply !== null && open === null) {
     const builds = reply.builds ?? [];
     const key = [...builds.map((one) => `${one.id} ${one.title} ${one.step} ${one.of}`), ...reply.guides.map((one) => `${one.id} ${one.title} ${one.steps}`)].join("|");

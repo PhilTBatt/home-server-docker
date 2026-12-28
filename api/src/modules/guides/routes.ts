@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { withAside } from "../../aside.js";
 import type { Caller } from "../../caller.js";
 import { byTouch } from "../benchcam/words.js";
 import { readCircuit } from "../circuits/model.js";
@@ -81,7 +82,8 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
   app.get("/", async (request, reply) => {
     if (shut()) return reply.code(423).send({ error: lockedSay });
     const open = openNow();
-    return { open, next: open === null ? null : walk.next(), guides: walk.list(), builds: request.caller !== "login" || options.guest() ? [] : (await desk.builds()).filter((one) => one.id !== open?.guide || one.step > open.step) };
+    const his = request.caller === "login" && !options.guest();
+    return { open, next: open === null ? null : walk.next(), guides: walk.list(), builds: !his ? [] : (await desk.builds()).filter((one) => one.id !== open?.guide || one.step > open.step), ...(his ? withAside(await desk.aside?.()) : {}) };
   });
 
   app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {

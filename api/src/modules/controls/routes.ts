@@ -163,7 +163,7 @@ export const controlsRoutes: FastifyPluginAsync<ControlsRouteParts> = async (app
   app.get("/order", quiet, async (request, reply) => {
     if (request.caller !== "login") return reply.code(403).send(controlsPhoneOnly);
     if (options.locked()) return reply.code(423).send(controlsLocked);
-    return reply.header("cache-control", "no-store").send({ ...options.order.now(), sections: sectionIds.map((id) => ({ id, title: sectionTitles[id] })), usual: usualOrder });
+    return reply.header("cache-control", "no-store").send({ ...options.order.now(), sections: sectionIds.map((id) => ({ id, title: sectionTitles[id] })), usual: usualOrder, ...(options.order.readable() ? {} : { damaged: true }) });
   });
 
   app.put("/order", { bodyLimit: 1024 }, async (request, reply) => {

@@ -6,7 +6,7 @@ import type { StationBoards } from "./board.js";
 import { crsPattern } from "./settings.js";
 
 export type StationFavourite = { crs: string; name: string };
-export type StationFavouritesView = { chosen: boolean; most: number; list: StationFavourite[] };
+export type StationFavouritesView = { chosen: boolean; most: number; list: StationFavourite[]; damaged?: true };
 export type FavouritesNote = (facts: Record<string, string | number>, line: string) => void;
 export type StationFavourites = {
   list(): Promise<StationFavourite[]>;
@@ -117,7 +117,11 @@ export function createStationFavourites(options: { file?: string; note?: Favouri
 }
 
 export async function favouritesNow(boards: StationBoards, favourites: StationFavourites | undefined, own: OwnStations | undefined): Promise<StationFavouritesView> {
-  const chosen = favourites === undefined ? [] : await favourites.list().catch(() => []);
+  let damaged = false;
+  const chosen = favourites === undefined ? [] : await favourites.list().catch(() => {
+    damaged = true;
+    return [];
+  });
   const list = chosen.length > 0 ? chosen : ownStations(own).map((crs) => ({ crs, name: boards.nameOf(crs) ?? crs }));
-  return { chosen: chosen.length > 0, most: mostFavourites, list };
+  return { chosen: chosen.length > 0, most: mostFavourites, list, ...(damaged ? { damaged: true as const } : {}) };
 }

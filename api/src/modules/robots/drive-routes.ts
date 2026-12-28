@@ -1,5 +1,6 @@
 import { PassThrough } from "node:stream";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { withAside } from "../../aside.js";
 import type { Caller } from "../../caller.js";
 import type { ButtonSet } from "../gadgets/defaults.js";
 import type { Gadget, Gadgets } from "../gadgets/gadgets.js";
@@ -150,7 +151,7 @@ export const driveRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, op
     if (request.caller !== "login" && shut(reply) !== null) return reply;
     if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     if (!robotIdPattern.test(request.params.id) || (await store.get(request.params.id)) === null) return reply.code(404).send(noRobot);
-    return reply.send({ controls: await kept.of(request.params.id) });
+    return reply.send({ controls: await kept.of(request.params.id), ...withAside(await kept.aside?.()) });
   });
 
   app.put<{ Params: { id: string } }>("/:id/controls", { bodyLimit: smallBody }, async (request, reply) => {

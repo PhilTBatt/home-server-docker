@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import { withAside } from "../../aside.js";
 import type { Features } from "../../config.js";
 import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { modeNames } from "../modes/modes.js";
@@ -78,7 +79,7 @@ export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Rem
 
   app.get("/", async (_request, reply) => {
     if (!options.features.reminders || options.reminders === undefined) return reply.code(404).send(switchedOff);
-    return { most: mostReminders, reminders: options.reminders.list() };
+    return { most: mostReminders, reminders: options.reminders.list(), ...withAside(await options.reminders.aside?.()) };
   });
 
   app.post("/", { bodyLimit }, async (request, reply) => {

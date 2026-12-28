@@ -41,7 +41,7 @@ test("a section that came later than his saved order goes on the end of it, so a
   assert.deepEqual([store.now(), store.readable()], [{ order: ["timer", "pages", "favourites", "music", "lights", "scenes", "jarvis"], off: ["pages"] }, true]);
 });
 
-test("a damaged file gives the usual order, says so once in the log without a word of it, and is only written over by his next choice", async () => {
+test("a damaged file gives the usual order, says so once in the log without a word of it, and is kept as .bad when he next chooses", async () => {
   const file = join(await mkdtemp(join(tmpdir(), "menu-order-")), "wall-menu.json");
   for (const words of ["", "{ broken", "null", JSON.stringify({ order: mixed, off: ["secret words"] }), JSON.stringify({ order: ["timer", "timer"], off: [] }), `${JSON.stringify({ order: mixed, off: [] })}${" ".repeat(orderMostBytes)}`]) {
     await writeFile(file, words);
@@ -53,6 +53,7 @@ test("a damaged file gives the usual order, says so once in the log without a wo
     assert.equal(await readFile(file, "utf8"), words, "reading it changes nothing");
     assert.equal(await store.set({ order: mixed, off: [] }), "saved");
     assert.equal(store.readable(), true);
+    assert.equal(await readFile(`${file}.bad`, "utf8"), words, "and the damaged one is kept beside it");
   }
   const lines: string[] = [];
   const shut = createMenuOrder({ file, note: said(lines), read: async () => Promise.reject(Object.assign(new Error("no"), { code: "EACCES" })) });

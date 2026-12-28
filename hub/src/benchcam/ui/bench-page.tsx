@@ -258,7 +258,7 @@ export function BenchPage() {
         {byHand ? (
           <HandPanel hand={hand} view={handView} kept={view.kept} talk={view.talk ? talk : null} talkView={talkView} />
         ) : !running ? (
-          <StartPanel session={session} builds={view.builds} written={view.written} choices={choices} camera={pickedCamera(choices, camera?.using ?? "", stored(cameraKey))} stepless={view.stepless} claude={view.claude} piece={view.piece} practice={view.practice} kept={view.kept} writing={view.writing} over={session.plan === null ? overWords(handView.over?.words ?? "", view.eye.kind === "guest") : ""} onStart={start} onAgain={() => void bench.begin(wantedIn(location.hash))} onCamera={(id) => bench.pick(id)} onWrite={() => void bench.write()} onHand={() => setAlone(true)} />
+          <StartPanel session={session} builds={view.builds} aside={view.aside} written={view.written} choices={choices} camera={pickedCamera(choices, camera?.using ?? "", stored(cameraKey))} stepless={view.stepless} claude={view.claude} piece={view.piece} practice={view.practice} kept={view.kept} writing={view.writing} over={session.plan === null ? overWords(handView.over?.words ?? "", view.eye.kind === "guest") : ""} onStart={start} onAgain={() => void bench.begin(wantedIn(location.hash))} onCamera={(id) => bench.pick(id)} onWrite={() => void bench.write()} onHand={() => setAlone(true)} />
         ) : screenOf(session) === "photo" ? (
           <PhotoPanel session={session} onPhoto={(yes) => bench.photo(yes)} />
         ) : finding ? (

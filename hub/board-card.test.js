@@ -77,6 +77,7 @@ test("the star adds a station at the end or takes it off, and says four is the m
   assert.deepEqual(movedUp(two, "BBB"), ["BBB", "AAA"]);
   assert.deepEqual(movedUp(two, "AAA"), ["AAA", "BBB"]);
   assert.match(tabsNote({ ...two, chosen: false }), /own train's stations/);
+  assert.match(tabsNote(/** @type {any} */ (favouritesFrom({ favourites: { ...two, chosen: false, damaged: true } }))), /^The hub's file of the stations you picked is damaged.*api\/data\/station-favourites\.json/);
   assert.match(tabsNote(four), /Four is the most/);
   assert.match(tabsNote({ chosen: false, most: 4, list: [] }), /None yet/);
 });

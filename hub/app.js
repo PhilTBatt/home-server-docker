@@ -92,7 +92,7 @@ import { createLibraryCard } from "./library-card.js";
 import { wireLogSomething } from "./notebook-tab.js";
 import { featuresRetry, openGaveUp, openRetry, openRetrying } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
-import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
+import { asideWords, clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, typesFound } from "./deals-list.js";
 import { createLevels } from "./levels.js";
 import { letSheetsMove, rollTo } from "./motion.js";
@@ -1233,7 +1233,7 @@ async function loadHomeDevices(timed = false) {
     return false;
   }
   levels.says("house", houseLine(read.page).text);
-  homeDevicesWords("");
+  homeDevicesWords(asideWords(reply, "your devices' names", "devices/names.json", "any name or kind you'd given one before then is gone. Name them again here"));
   devicesApp.page = read.page;
   drawDevicesApp();
 }
@@ -3407,7 +3407,7 @@ async function loadCommute() {
   byId("commute-late").textContent = `${view.late} late`;
   byId("commute-summary").textContent = [view.lateOf.replace(/ were late$/, ""), `${view.lost} lost`, view.changes === "" ? "" : `${view.changes} ${view.changesOf}`, view.cancelled].filter((part) => part !== "").join(" \u00b7 ");
   byId("commute-list").replaceChildren(
-    ...(view.empty ? [listItem("No journeys recorded this month yet.")] : []),
+    ...(view.empty ? [listItem(reply?.damaged === true ? "The hub's file of your journeys is damaged, so none show and none are recorded. It's been left as it is until api/data/commute.json is put right or back from a backup." : "No journeys recorded this month yet.")] : []),
     ...view.rows.slice(0, 5).map((row) => {
       const item = document.createElement("li");
       item.className = `commute-row commute-${row.tone}`;
@@ -4119,7 +4119,7 @@ async function loadReminders() {
   }
   const { reminders } = /** @type {{ reminders: ReminderItem[] }} */ (reply);
   const groups = reminderGroups(reminders, new Date());
-  remindersStatus.textContent = groups.length === 0 ? "Nothing coming up." : "";
+  remindersStatus.textContent = [asideWords(reply, "your reminders", "reminders.json", "any you'd set before then are gone and won't go off. New ones work as usual"), groups.length === 0 ? "Nothing coming up." : ""].filter((one) => one !== "").join(" ");
   remindersList.replaceChildren(
     ...groups.map((group) => {
       const box = document.createElement("div");
@@ -4130,7 +4130,7 @@ async function loadReminders() {
       return box;
     }),
   );
-  tileRead("reminders-card", reminders);
+  tileRead("reminders-card", { reminders, aside: reply.aside });
 }
 
 /**

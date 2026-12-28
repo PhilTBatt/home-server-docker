@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { asideWords } from "../../../load-line.js";
 import { sentence, type DriveNow, type Hub, type Reply } from "../api.js";
 import { cantDrive, choicesFor, controlNames, controlsFor, type Control, type Controls } from "../controls.js";
 import { motorJoints, type Robot } from "../model.js";
@@ -32,6 +33,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<{ words: string; bad: boolean } | null>(null);
   const [unread, setUnread] = useState<string | null>(null);
+  const [aside, setAside] = useState("");
   const [known, setKnown] = useState<boolean | string>(robotId === null);
   const live = useRef(true);
   const read = useRef<boolean>(false);
@@ -58,6 +60,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
     if (got.ok) {
       read.current = true;
       setKept(got.value.controls);
+      setAside(asideWords(got.value, "what your robots' sticks do", "robots-controls.json", "any you'd changed before then are back to how they start"));
     }
     setKnown(got.ok ? true : `Couldn't read what you'd set here, so it can't be changed just now. ${sentence(got.words)}`);
   };
@@ -119,6 +122,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
       {joints.length > 0 ? (
         <Panel title="What moves what">
           <Note tone={typeof known === "string" ? "warn" : "plain"}>{typeof known === "string" ? known : !known ? "Reading what you've set…" : robotId === null ? "You can change these once it's saved." : "Tap a motor to change what moves it. A change works straight away, even while you're driving."}</Note>
+          {aside !== "" && kept === null ? <Note tone="warn">{aside}</Note> : null}
           <div class="rb-lines">
             {joints.map((joint) => {
               const control = controls[joint.id] as Control;

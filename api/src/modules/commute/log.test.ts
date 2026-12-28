@@ -87,6 +87,8 @@ test("a damaged file shows nothing and is never written over, and a save that fa
   assert.equal(await commute.tick(london("09:31")), 0);
   assert.equal(await readFile(file, "utf8"), "{ not json");
   assert.deepEqual(notes, ["bad file"]);
+  assert.equal((await commute.view(london("09:32"))).damaged, true, "and the phone is told, never that there were no journeys");
+  assert.equal("damaged" in (await createCommute([morning], { file: join(dir, "none.json") }).view(london("09:32"))), false);
   const failing = createCommute([morning], { file: join(dir, "other.json"), save: async () => { throw new Error("disk full"); }, note: (facts) => notes.push(String(facts.event)) });
   failing.see("morning", board(["07:14", "On time"]), london("07:00"));
   assert.equal(await failing.tick(london("09:31")), 0);

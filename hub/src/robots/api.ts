@@ -188,11 +188,12 @@ export function readDriveOn(value: unknown): (DriveNow & { say: string }) | null
   return now === null || say === null ? null : { ...now, say };
 }
 
-export function readKeptControls(value: unknown): { controls: Controls | null } | null {
+export function readKeptControls(value: unknown): { controls: Controls | null; aside?: string } | null {
   if (!isObject(value)) return null;
-  if (value.controls === null) return { controls: null };
+  const aside = typeof value.aside === "string" ? { aside: value.aside } : {};
+  if (value.controls === null) return { controls: null, ...aside };
   const controls = readControls(value.controls);
-  return controls === null ? null : { controls };
+  return controls === null ? null : { controls, ...aside };
 }
 
 export function readSaid(value: unknown): string | null {

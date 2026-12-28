@@ -40,6 +40,7 @@ test("a damaged file is kept to one side as .bad and he starts again, told once 
   const store = createBuildStore({ file, note: (_facts, line) => void lines.push(line) });
   assert.deepEqual(await store.list(), []);
   assert.equal(await readFile(`${file}.bad`, "utf8"), cut);
+  assert.ok(Date.parse((await store.aside?.()) ?? "") > Date.now() - 60_000, "and the phone is told when");
   assert.deepEqual([await store.keep(build()), (await store.list()).length, await store.damaged(), lines.length], [true, 1, false, 1], "from then on his place is kept as it always was");
   const walk = createWalk();
   walk.start("door");

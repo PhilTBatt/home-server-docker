@@ -6,7 +6,7 @@ import type { OnBoard } from "../trains/change-watch.js";
 import { monthLines, monthOf, monthStats, type MonthLine, type MonthStats } from "./month.js";
 import { commuteWays, freshSeen, journeyOf, lateFrom, mostMinutesLate, mostTrainsADay, noteSighting, platformOf, takenBys, type CommuteJourney, type CommuteWay, type Sighting, type TrainDay, type WaySeen, type WaySettings } from "./record.js";
 
-export type CommuteView = { at: string; month: string; lateFrom: number; stats: MonthStats; months: MonthLine[]; journeys: CommuteJourney[]; today: { way: CommuteWay; trains: number; tapped: boolean }[]; kept: { journeys: number; from: string | null }; trams: "not counted" };
+export type CommuteView = { at: string; month: string; lateFrom: number; stats: MonthStats; months: MonthLine[]; journeys: CommuteJourney[]; today: { way: CommuteWay; trains: number; tapped: boolean }[]; kept: { journeys: number; from: string | null }; trams: "not counted"; damaged?: true };
 export type CommuteNote = (facts: Record<string, string | number | boolean>, line: string) => void;
 export type RideReader = (day: string, way: CommuteWay, leaves: string) => Promise<number | null>;
 export type Commute = {
@@ -242,6 +242,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
         today,
         kept: { journeys: all.length, from: all[0]?.day ?? null },
         trams: "not counted",
+        ...(bad ? { damaged: true as const } : {}),
       };
     },
     async load() {

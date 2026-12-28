@@ -25,7 +25,7 @@ export type BenchDeps = {
   now: () => number;
   every: (work: () => void, ms: number) => () => void;
 };
-export type BenchView = { session: Session; camera: Camera | null; torch: boolean; pointing: string | null; builds: Kept[]; written: Written[]; talk: boolean; slow: boolean; stepless: boolean; claude: boolean; piece: boolean; model: string | null; practice: boolean; kept: Kept | null; circuit: Circuit | null; writing: boolean; eye: Eye };
+export type BenchView = { session: Session; camera: Camera | null; torch: boolean; pointing: string | null; builds: Kept[]; aside: string; written: Written[]; talk: boolean; slow: boolean; stepless: boolean; claude: boolean; piece: boolean; model: string | null; practice: boolean; kept: Kept | null; circuit: Circuit | null; writing: boolean; eye: Eye };
 
 export const practiceGuide = "starter-practice";
 export const pictureEveryMs = 130;
@@ -48,6 +48,7 @@ export function createBench(deps: BenchDeps) {
   let torch = false;
   let pointing: string | null = null;
   let builds: Kept[] = [];
+  let aside = "";
   let written: Written[] = [];
   let guide: string | null = null;
   let wantedNow: Wanted | null = null;
@@ -74,7 +75,7 @@ export function createBench(deps: BenchDeps) {
   let seen: BenchView | null = null;
 
   const keptOf = (): Kept | null => builds.find((one) => one.id === guide && session.plan !== null && one.step > session.plan.step) ?? null;
-  const view = (): BenchView => (seen ??= { session, camera, torch, pointing, builds, written, talk, slow: slow >= slowPictureMs, stepless, claude, piece: mode === "piece", model: modelOf(guide), practice: guide === practiceGuide, kept: keptOf(), circuit: circuit?.circuit ?? null, writing, eye });
+  const view = (): BenchView => (seen ??= { session, camera, torch, pointing, builds, aside, written, talk, slow: slow >= slowPictureMs, stepless, claude, piece: mode === "piece", model: modelOf(guide), practice: guide === practiceGuide, kept: keptOf(), circuit: circuit?.circuit ?? null, writing, eye });
   const changed = (): void => {
     seen = null;
     for (const listener of listeners) listener(view());
@@ -342,6 +343,7 @@ export function createBench(deps: BenchDeps) {
       mode = opening.mode;
       guide = opening.guide;
       builds = opening.builds;
+      aside = opening.aside ?? "";
       written = opening.written;
       talk = opening.talk;
       dispatch({ on: "opened", plan: opening.plan, board: opening.board });

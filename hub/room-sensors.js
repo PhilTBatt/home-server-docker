@@ -7,6 +7,7 @@ export const addMostMs = 20_000;
 export const sensorRoles = ["room", "door", "window", "filament", "other"];
 export const roleNames = { room: "A room's air, movement and light", door: "A door", window: "A window", filament: "The filament box", other: "Something else" };
 export const noBoardsSays = "No boards yet.";
+export const damagedWords = "The hub's file of your sensor boards is damaged, so none show, nothing they send is taken and none can be added. It's been left as it is until api/data/sensor-boards.json is put right or back from a backup, and the hub's restarted.";
 export const guestSays = "Hidden while the hub's in guest mode.";
 export const neverHeardSays = "Not heard from yet.";
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -21,7 +22,7 @@ const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour
  * @typedef {{ at: string, temp: number | null, humidity: number | null, pressure: number | null }} Step
  * @typedef {{ id: string, name: string, role: string, heardAt: string | null, quiet: boolean, temp: number | null, humidity: number | null, light: number | null, pressure: number | null, motion: { now: boolean, lastAt: string | null } | null, open: { now: boolean, since: string } | null, trend: Step[] }} Board
  * @typedef {{ id: string, name: string, on: boolean, setting: string, detail: string }} Automation
- * @typedef {{ boards: Board[], roles: string[], most: number, quietAfterMinutes: number, automations?: Automation[], guest?: boolean }} SensorsReply
+ * @typedef {{ boards: Board[], roles: string[], most: number, quietAfterMinutes: number, automations?: Automation[], guest?: boolean, damaged?: true }} SensorsReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {{ id: string, name: string, kind: string | null, says: string }} OldBoard
  */
@@ -94,6 +95,7 @@ export function isSensorsReply(reply) {
   if (new Set(reply.boards.map((board) => board.id)).size !== reply.boards.length) return false;
   if (!Array.isArray(reply.roles) || !reply.roles.every((role) => sensorRoles.includes(role))) return false;
   if (typeof reply.most !== "number" || typeof reply.quietAfterMinutes !== "number") return false;
+  if (reply.damaged !== undefined && reply.damaged !== true) return false;
   if (reply.automations !== undefined && !(Array.isArray(reply.automations) && reply.automations.length <= 6 && reply.automations.every(isAutomation))) return false;
   return reply.guest === undefined || reply.guest === true;
 }
@@ -354,8 +356,8 @@ function showBoards(reply, now) {
   boardsNow = reply;
   const boards = reply.boards.filter((board) => !gadgetBoards.includes(board.id));
   part("gadgets-boards").hidden = addedAbove && boards.length === 0;
-  part("sensors-none").hidden = boards.length > 0;
-  part("sensors-add").hidden = addedAbove || reply.boards.length >= reply.most;
+  part("sensors-none").hidden = boards.length > 0 || reply.damaged === true;
+  part("sensors-add").hidden = addedAbove || reply.damaged === true || reply.boards.length >= reply.most;
   part("sensors-boards").replaceChildren(...boards.map((board) => manageRow(board, now)));
 }
 
@@ -412,7 +414,7 @@ function boardRow(board, now) {
  */
 function showSensors(reply, now) {
   const guest = reply.guest === true;
-  const none = reply.boards.length === 0 && !guest;
+  const none = reply.boards.length === 0 && !guest && reply.damaged !== true;
   part("sensors-empty").hidden = !none;
   part("sensors-guest").hidden = !guest;
   part("sensors-manage").hidden = guest;
@@ -453,7 +455,7 @@ export async function readSensors() {
     if (!isSensorsReply(reply)) return "Couldn't read the API's reply.";
     showSensors(reply, Date.now());
     showBoards(reply, Date.now());
-    return null;
+    return reply.damaged === true ? damagedWords : null;
   } catch {
     return "Couldn't reach the API.";
   }
@@ -464,7 +466,7 @@ export async function loadSensors() {
   const said = await readSensors();
   if (said === null) clearLoad(status);
   else sayLoad(status, said);
-  return said === null;
+  return said === null || said === damagedWords;
 }
 
 /**

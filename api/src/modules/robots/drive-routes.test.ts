@@ -320,3 +320,13 @@ test("the phone's own word that a pad in the browser is moving keeps a drive ope
   assert.deepEqual(moved, ["moving"]);
   await Promise.all([app.close(), ...following.map((reply) => reply.text())]);
 });
+
+test("sticks he'd set in a file that's damaged are said to have been put to one side", async () => {
+  const { ask, added, controlsFile } = await build();
+  const id = await added("Walker", walking());
+  await writeFile(controlsFile, '{"half');
+  const [status, reply] = await ask("GET", `/robots/${id}/controls`);
+  assert.deepEqual([status, reply.controls], [200, null]);
+  assert.ok(Date.parse(reply.aside) > Date.now() - 60_000);
+  assert.equal(await readFile(`${controlsFile}.bad`, "utf8"), '{"half');
+});

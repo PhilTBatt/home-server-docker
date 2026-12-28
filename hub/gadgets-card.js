@@ -5,10 +5,11 @@ import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
 import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
-import { emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
+import { damagedWords as boardsDamaged, emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
 
 export const gadgetsMost = 16;
 export const noGadgetsSays = "No gadgets yet.";
+export const damagedWords = "The hub's file of your gadgets is damaged, so none show, none of them work and none can be added. It's been left as it is until api/data/gadgets.json is put right or back from a backup, and the hub's restarted.";
 export const guestSays = "Hidden while the hub's in guest mode.";
 export const neverHeardSays = "Not heard from since the hub last started. Press a button on it.";
 export const nothingSays = "Does nothing";
@@ -76,7 +77,7 @@ const suits = ["press", "hold", "dial"];
  * @typedef {{ pads?: Pad[], told?: boolean | null, plugged?: number, plain?: boolean, padsFull?: boolean, pad?: string, connected?: number }} PadSide
  * @typedef {{ id: string, name: string, kind: string, heardAt: string | null, from: string | null, seen: string[], buttons: Record<string, ButtonSet>, changed: string[], defaults: Record<string, ButtonSet>, inMenu: Record<string, ButtonSet>, names: string[] } & PadSide & import("./gadgets-pico.js").PicoSide} Gadget
  * @typedef {{ ask: string, code: string, kind: string, name: string, seconds: number, allowed: boolean }} Asking
- * @typedef {{ gadgets: Gadget[], most: number, asking: Asking | null, guest?: boolean }} GadgetsReply
+ * @typedef {{ gadgets: Gadget[], most: number, asking: Asking | null, guest?: boolean, damaged?: boolean }} GadgetsReply
  * @typedef {{ id: string, name: string, suits: string[], takes?: string, group: string, there: boolean, notFor?: string[] }} Move
  * @typedef {{ moves: Move[], never: string[] }} MovesReply
  * @typedef {{ id: string, name: string }} Choice
@@ -199,7 +200,7 @@ export function isGadgetsReply(reply) {
   if (!isObject(reply) || !Array.isArray(reply.gadgets) || reply.gadgets.length > gadgetsMost || !reply.gadgets.every(isGadget)) return false;
   if (new Set(reply.gadgets.map((one) => one.id)).size !== reply.gadgets.length || typeof reply.most !== "number") return false;
   if (!(reply.asking === null || isAsking(reply.asking))) return false;
-  return reply.guest === undefined || reply.guest === true;
+  return [reply.guest, reply.damaged].every((one) => one === undefined || one === true);
 }
 
 /**
@@ -1368,10 +1369,10 @@ function showGadgets(reply, now) {
   const on = !guest && picoRead?.reply != null;
   part("gadgets-guest").hidden = !guest;
   part("gadgets-empty-pico").hidden = !on;
-  part("gadgets-add").hidden = !on || reply.gadgets.length >= reply.most;
+  part("gadgets-add").hidden = !on || reply.damaged === true || reply.gadgets.length >= reply.most;
   part("gadgets-full").hidden = !on || reply.gadgets.length < reply.most;
   part("gadgets-pico-off").hidden = guest || picoRead?.off !== true;
-  part("gadgets-empty").hidden = guest || reply.gadgets.length > 0;
+  part("gadgets-empty").hidden = guest || reply.damaged === true || reply.gadgets.length > 0;
   part("gadgets-asking").hidden = asking === null;
   if (asking !== null) {
     part("gadgets-asking-name").textContent = `${asking.name}, ${kindNames[asking.kind] ?? "a gadget"}, is asking to join.`;
@@ -1499,14 +1500,15 @@ async function readGadgets() {
   if (!("reply" in list) || !("reply" in table) || !isGadgetsReply(list.reply) || !isMovesReply(table.reply)) return notRead("Couldn't read the API's reply.");
   readAt = Date.now();
   const lesser = kinds ?? boards ?? bluetooth;
-  if (lesser === null) clearLoad(status);
+  if (list.reply.damaged === true) sayLoad(status, damagedWords);
+  else if (lesser === null) clearLoad(status);
   else sayLoad(status, lesser);
   moves = table.reply.moves;
   never = table.reply.never;
   lastReply = list.reply;
   showGadgets(lastReply, Date.now());
   void nameChoices(lastReply);
-  return lesser === null;
+  return lesser === null || lesser === boardsDamaged;
 }
 
 /**

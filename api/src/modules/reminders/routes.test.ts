@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { createModes } from "../modes/modes.js";
-import { createReminders } from "./reminders.js";
+import { createReminders, createReminderStore } from "./reminders.js";
 import { readAsked, reminders, reminderNotSaved } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
@@ -152,4 +155,21 @@ test("a change that couldn't be saved is a 500 that says nothing was changed, ne
     assert.deepEqual([reply.statusCode, reply.json()], [500, reminderNotSaved], asked.url);
   }
   assert.deepEqual(kept.list().map((one) => [one.id, one.snoozedTo]), [["0000000a", null]]);
+});
+
+test("a damaged reminders file is put to one side and GET /reminders says when, while new ones are set as usual and never touch it", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "reminders-aside-")), "reminders.json");
+  await writeFile(file, '{"seq":4,"reminders":[{"text":"Ring the');
+  const kept = createReminders({ store: createReminderStore(file), send: async () => {} });
+  await kept.load(clock.now);
+  const app = Fastify();
+  app.register(reminders, { prefix: "/reminders", features: allOn, reminders: kept, now: () => clock.now });
+  const list = async () => (await app.inject({ method: "GET", url: "/reminders" })).json();
+  const { aside } = await list();
+  assert.ok(Math.abs(Date.now() - Date.parse(aside)) < 60_000, aside);
+  assert.equal((await app.inject({ method: "POST", url: "/reminders", payload: body })).statusCode, 200);
+  assert.deepEqual([(await list()).reminders.length, (await list()).aside], [1, aside], "still said once there's a new one");
+  assert.equal(await readFile(`${file}.bad`, "utf8"), '{"seq":4,"reminders":[{"text":"Ring the');
+  await rm(`${file}.bad`);
+  assert.equal("aside" in (await list()), false);
 });

@@ -71,7 +71,8 @@ test("his order of the menu is there after a restart, and in a lockdown it can b
   await again.app.close();
   await writeFile(file, "{ broken");
   const damaged = await gadgetsApp({}, { wallMenuFile: file });
-  assert.deepEqual((await damaged.app.inject({ url: "/controls/order", cookies: phone })).json().order, [...sectionIds]);
+  const said = (await damaged.app.inject({ url: "/controls/order", cookies: phone })).json();
+  assert.deepEqual([said.order, said.damaged, "damaged" in kept], [[...sectionIds], true, false]);
   assert.ok((await menuNow(damaged.app)).length > 0, "a damaged file costs him the order, never the menu");
   await damaged.app.close();
   const shut = await gadgetsApp({}, { wallMenuFile: file, locked: true });

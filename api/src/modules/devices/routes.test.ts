@@ -59,3 +59,13 @@ test("naming says what went wrong in fixed words", async () => {
     assert.equal((await app.inject({ method: "POST", url: "/devices/0123456789ab/name", payload: { name: "Xbox" } })).statusCode, code);
   }
 });
+
+test("GET /devices says when the names he'd given were put aside, and never to guests", async () => {
+  let guest = false;
+  const app = Fastify();
+  const tracker = { check: async () => {}, page: async () => ({ kind: "devices" }) as unknown as DevicesPage, name: async () => "ok" as const, namesAside: async () => "2026-12-28T08:00:00.000Z" };
+  app.register(devices, { prefix: "/devices", devices: tracker, guest: () => guest });
+  assert.deepEqual((await app.inject({ url: "/devices" })).json(), { kind: "devices", aside: "2026-12-28T08:00:00.000Z" });
+  guest = true;
+  assert.deepEqual((await app.inject({ url: "/devices" })).json(), { kind: "devices" });
+});

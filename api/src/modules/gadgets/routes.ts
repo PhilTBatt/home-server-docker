@@ -57,7 +57,7 @@ export const gadgetsRoutes: FastifyPluginAsync<GadgetsOptions> = async (app, opt
     reply.header("cache-control", "no-store");
     if (options.guest()) return { guest: true, gadgets: [], kinds: gadgetKinds, most: mostGadgets, asking: null };
     const waiting = request.caller === "login" ? pairing.waiting(now().getTime()) : null;
-    return { gadgets: gadgets.list().map(shownOf), kinds: gadgetKinds, most: mostGadgets, asking: waiting, ...options.more?.() };
+    return { gadgets: gadgets.list().map(shownOf), kinds: gadgetKinds, most: mostGadgets, asking: waiting, ...(gadgets.readable?.() === false ? { damaged: true } : {}), ...options.more?.() };
   });
 
   app.get<{ Querystring: Record<string, unknown> }>("/mine", { logLevel: "warn" }, async (request, reply) => {

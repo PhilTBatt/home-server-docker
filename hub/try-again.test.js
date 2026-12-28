@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { asideWords } from "./load-line.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pages } from "./sections.js";
@@ -249,4 +250,38 @@ test("there's one Try again for every card, at least 44px tall, and it waits whi
   /** @type {(reply: unknown) => void} */ (/** @type {unknown} */ (give))(pageReplies()["/api/bins"]);
   await page.settle();
   assert.equal(button(page, "bins-card"), null);
+});
+
+test("a file of his that was damaged and put to one side is said on its own page, with the day and where it's kept, and nothing's said once there's no such file", async () => {
+  const aside = "2026-12-14T00:30:00.000Z";
+  const said = (/** @type {string} */ what, /** @type {string} */ file) => new RegExp(`^(.* )?The hub's file of ${what} was found damaged on Monday 14 December, so .* The damaged file is kept on the server as api/data/${file}\\.bad\\.`);
+  const good = pageReplies();
+  for (const [hash, path, line, what, file] of /** @type {const} */ ([
+    ["#lists/reminders", "/api/reminders", "reminders-status", "your reminders", "reminders.json"],
+    ["#house/devices", "/api/devices", "home-devices-summary", "your devices' names", "devices/names.json"],
+    ["#room/build", "/api/guides", "guide-state", "how far you'd got in each build", "bench-builds.json"],
+  ])) {
+    const reply = /** @type {any} */ (good[path]);
+    const hurt = await openPage({ features: featuresOf("all"), replies: { ...good, [path]: { ...reply, open: null, aside } }, hash });
+    assert.match(hurt.text(line), said(what, file), hash);
+    const fine = await openPage({ features: featuresOf("all"), replies: { ...good, [path]: { ...reply, open: null } }, hash });
+    assert.doesNotMatch(fine.text(line), /damaged/, hash);
+  }
+  for (const none of [null, {}, { aside: null }, { aside: "soon" }, "x"]) assert.equal(asideWords(none, "your things", "things.json", "they're gone"), "");
+  assert.match(readFileSync(new URL("./page-review.js", import.meta.url), "utf8"), /message\.textContent = asideWords\(reply, "your page review", "page-review\.json", /);
+});
+
+test("a file the hub leaves alone because it's damaged is said to be, never shown as having nothing in it", async () => {
+  const good = pageReplies();
+  const damaged = (/** @type {string} */ path, /** @type {object} */ rest) => ({ ...good, [path]: { .../** @type {any} */ (good[path]), ...rest, damaged: true } });
+  const gadgets = await openPage({ features: featuresOf("all"), replies: damaged("/api/gadgets", { gadgets: [], asking: null }), hash: "#gadgets" });
+  assert.match(gadgets.text("gadgets-load"), /^The hub's file of your gadgets is damaged.*api\/data\/gadgets\.json/);
+  assert.deepEqual([gadgets.shown("gadgets-empty"), gadgets.shown("gadgets-add")], [false, false]);
+  const boards = await openPage({ features: featuresOf("all"), replies: damaged("/api/sensors", { boards: [] }), hash: "#room/sensors" });
+  assert.match(boards.text("sensors-load"), /^The hub's file of your sensor boards is damaged.*api\/data\/sensor-boards\.json/);
+  assert.equal(boards.shown("sensors-empty"), false);
+  const commute = await openPage({ features: featuresOf("all"), replies: damaged("/api/commute", { journeys: [] }), hash: "#travel/stats" });
+  assert.match(commute.text("commute-list"), /^The hub's file of your journeys is damaged.*api\/data\/commute\.json/);
+  const menu = await openPage({ features: featuresOf("all"), replies: damaged("/api/controls/order", {}), hash: "#gadgets" });
+  assert.match(menu.text("gadgets-menu-status"), /can't be read, because its file is damaged, so this is the usual one/);
 });

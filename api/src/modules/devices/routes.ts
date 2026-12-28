@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { withAside } from "../../aside.js";
 import type { NetworkPage } from "../network/network.js";
 import type { Devices } from "./devices.js";
 import { deviceKinds, isDeviceId, mostNameLength } from "./settings.js";
@@ -8,7 +9,9 @@ export const devicesOff = { error: "Device tracking is switched off: set DEVICES
 export const devices: FastifyPluginAsync<{ devices?: Devices; guest: () => boolean; network?: () => Promise<NetworkPage> }> = async (app, options) => {
   app.get("/", async (_request, reply) => {
     if (options.devices === undefined) return reply.code(404).send(devicesOff);
-    return reply.header("cache-control", "no-store").send(await options.devices.page(options.guest(), options.network));
+    const guest = options.guest();
+    const page = await options.devices.page(guest, options.network);
+    return reply.header("cache-control", "no-store").send({ ...page, ...(guest ? {} : withAside(await options.devices.namesAside?.())) });
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>("/:id/name", async (request, reply) => {

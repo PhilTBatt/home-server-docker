@@ -99,6 +99,7 @@ let readAt = Number.NEGATIVE_INFINITY;
 let changes = 0;
 let saving = false;
 let missing = true;
+export const damagedWords = "The order you'd set can't be read, because its file is damaged, so this is the usual one. A change here starts it again, and the damaged file is kept on the server as api/data/wall-menu.json.bad.";
 
 /**
  * @param {string} id
@@ -229,7 +230,8 @@ export async function loadMenuOrder() {
     const read = orderFrom(reply);
     if (read === null) return failed("Couldn't read the API's reply.");
     const same = now !== null && JSON.stringify(read) === JSON.stringify(now);
-    if (now === null) status.textContent = "";
+    if (isObject(reply) && reply.damaged === true) status.textContent = damagedWords;
+    else if (now === null || status.textContent === damagedWords) status.textContent = "";
     readAt = Date.now();
     missing = false;
     kept = read;

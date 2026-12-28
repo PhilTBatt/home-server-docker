@@ -221,7 +221,7 @@ test("the daily cap counts every ask, waiting work ends when Jarvis never comes 
   assert.equal(typeof one.json().work, "string");
 });
 
-test("the tree is full at its cap, a bad file starts empty, forModel blanks the words, and forgetting designs forgets the tree", async () => {
+test("the tree is full at its cap, forModel blanks the words, and forgetting designs forgets the tree", async () => {
   const { as, desk, store, dir } = await build({ most: 200 });
   for (let round = 0; round < mostNodes / takesEach; round += 1) {
     const asked = await as("login", "POST", "/forge/ideas/takes", round === 0 ? { request: "Example hook", from: null } : { request: "", from: "n1" });
@@ -238,8 +238,24 @@ test("the tree is full at its cap, a bad file starts empty, forModel blanks the 
   await personal.forget?.(new Date(start));
   assert.equal(await desk.tree(), null);
   assert.deepEqual([(await desk.view(start)).work, (await desk.view(start)).done], [null, null], "a waiting request is forgotten too");
-  const fresh = createIdeasDesk({ file: join(dir, "forge.json") });
-  assert.equal(await fresh.tree(), null);
+});
+
+test("a damaged ideas file is put to one side and the phone is told, a cleared one isn't damage, and forgetting takes both away", async () => {
+  const { as, desk, store, dir } = await build();
+  const file = join(dir, "forge-ideas.json");
+  await writeFile(file, '{"v":1,"request":"Example hook","nodes":[{"id":"n1"');
+  const view = async () => (await as("login", "GET", "/forge/ideas")).json();
+  const said = await view();
+  assert.equal(said.tree, null);
+  assert.ok(Date.parse(said.aside) > Date.now() - 60_000, said.aside);
+  const asked = await as("login", "POST", "/forge/ideas/takes", { request: "Example hook", from: null });
+  await as("jarvis", "GET", "/forge/ideas/next");
+  await as("jarvis", "POST", `/forge/ideas/${asked.json().work}/answer`, { answer: takes() });
+  assert.equal(await readFile(`${file}.bad`, "utf8"), '{"v":1,"request":"Example hook","nodes":[{"id":"n1"', "new ideas never touch it");
+  await forgeStore(store, join(dir, "forge.json"), desk, file).forget?.(new Date(start));
+  assert.equal("aside" in (await view()), false);
+  const after = createIdeasDesk({ file });
+  assert.deepEqual([await after.tree(), await after.aside()], [null, null], "the file it writes when they're cleared reads as none, not as damaged");
 });
 
 test("FORGE_PHOTO is off unless on and needs FORGE_IDEAS; off, the photo route is a 404 and the view says so", async () => {

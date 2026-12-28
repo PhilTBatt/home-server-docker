@@ -1,3 +1,4 @@
+import { asideWords } from "../../load-line.js";
 import { askHub, loginWords, type Ask } from "./api.js";
 import { readDesign, readOps, type Design, type Op } from "./model.js";
 
@@ -5,7 +6,7 @@ export type IdeaKind = "takes" | "change" | "thing" | "photo";
 export type IdeaNode = { id: string; parent: string | null; name: string; why: string; design: Design };
 export type IdeaTree = { request: string; nodes: IdeaNode[] };
 export type IdeaDone = { id: string; kind: "takes"; nodes: string[] } | { id: string; kind: "change"; design: string; rev: number; ops: Op[]; words: string[] } | { id: string; kind: "thing" | "photo"; name: string; design: Design };
-export type IdeasView = { jarvis: boolean; today: number; most: number; work: { id: string; kind: IdeaKind; state: "waiting" | "working" } | null; done: IdeaDone | null; failed: { kind: IdeaKind; says: string } | null; tree: { request: string; nodes: number } | null; photo: boolean };
+export type IdeasView = { jarvis: boolean; today: number; most: number; work: { id: string; kind: IdeaKind; state: "waiting" | "working" } | null; done: IdeaDone | null; failed: { kind: IdeaKind; says: string } | null; tree: { request: string; nodes: number } | null; photo: boolean; aside: string };
 export type Asked = { ok: true } | { ok: false; words: string };
 
 export const mostRequest = 400;
@@ -93,7 +94,7 @@ export function readView(value: unknown): IdeasView | null {
   }
   const done = value.done === null ? null : readDone(value.done);
   if (value.done !== null && done === null) return null;
-  return { jarvis: value.jarvis, today: value.today, most: value.most, work, done, failed, tree, photo: value.photo === true };
+  return { jarvis: value.jarvis, today: value.today, most: value.most, work, done, failed, tree, photo: value.photo === true, aside: asideWords(value, "Claude's ideas for you", "forge-ideas.json", "the ones from before then are gone from here. Designs you'd opened from them are still saved") };
 }
 
 export function readTree(value: unknown): IdeaTree | null | undefined {

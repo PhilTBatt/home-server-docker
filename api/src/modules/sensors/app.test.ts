@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -249,4 +249,14 @@ test("the privacy list has the sensors' readings as a store that can be forgotte
   assert.deepEqual([row.items, row.unit, row.forget], [1, "readings", "yes"]);
   const off = await appWith({ PRIVACY: "on" });
   assert.equal((await off.app.inject({ method: "GET", url: "/privacy", headers: hub })).json().stores.some((one: { id: string }) => one.id === "sensors"), false);
+});
+
+test("a damaged boards file is said to be damaged, never that there are no boards", async () => {
+  const fine = await appWith();
+  const list = async (one: typeof fine) => (await one.app.inject({ method: "GET", url: "/sensors", cookies: phone })).json();
+  assert.equal("damaged" in (await list(fine)), false);
+  await writeFile(fine.files.boards, "{ not json");
+  await fine.sensors?.boards.load();
+  assert.deepEqual([(await list(fine)).boards, (await list(fine)).damaged], [[], true]);
+  assert.equal(await readFile(fine.files.boards, "utf8"), "{ not json");
 });

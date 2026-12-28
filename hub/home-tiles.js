@@ -29,7 +29,7 @@ import { trainTile } from "./train-rows.js";
 /** @type {Record<string, (read: any, now: number) => Part[]>} */
 export const faces = {
   train: trainTile,
-  reminders: (read, now) => remindersTile(read, new Date(now)),
+  reminders: (read, now) => remindersTile(read.reminders, new Date(now), read.aside),
   calendar: calendarTile,
   weather: weatherTile,
   bins: binsTile,

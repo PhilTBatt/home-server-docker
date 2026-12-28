@@ -180,6 +180,10 @@ test("the reminders' tile counts today's and says the next one, then the next on
   assert.equal(words(remindersTile([one("reminder", "Renew the train card", { at: local(2, 9) })], at))[0], "Renew the train card");
   assert.deepEqual(words(remindersTile([one("home", "Check the drive")], at)), ["Check the drive", "when I'm home"]);
   assert.deepEqual(words(remindersTile([], at)), ["Nothing coming up."]);
+  const lost = (/** @type {number} */ days) => new Date(at.getTime() - days * 86_400_000).toISOString();
+  assert.deepEqual(words(remindersTile([], at, lost(20))), ["Your reminders' file was damaged, so any you'd set are gone"], "never nothing coming up, when what was coming up was lost");
+  assert.equal(words(remindersTile(today, at, lost(1))).at(-1), "Older ones were lost");
+  assert.equal(words(remindersTile(today, at, lost(8))).includes("Older ones were lost"), false, "said for a week beside new ones");
 });
 
 test("the calendar's tile: the next thing today with the day on a line, then the next day's, and what's wrong when the calendar can't be read", () => {

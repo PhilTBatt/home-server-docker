@@ -10,7 +10,7 @@ import { createSeeAll } from "./see-all.js";
  * @typedef {{ time: string, destination: string, platform: string, status: string, late: boolean, reason: string }} PhoneBoardLine
  * @typedef {{ title: string, made: string, lines: PhoneBoardLine[], notes: string[], empty: string | null }} PhoneBoard
  * @typedef {{ crs: string, name: string }} Favourite
- * @typedef {{ chosen: boolean, most: number, list: Favourite[] }} Favourites
+ * @typedef {{ chosen: boolean, most: number, list: Favourite[], damaged?: true }} Favourites
  */
 
 export const mostAskedChars = 60;
@@ -90,7 +90,7 @@ export function favouritesFrom(reply) {
   const found = isObject(reply) ? reply.favourites : null;
   if (!isObject(found) || typeof found.chosen !== "boolean" || typeof found.most !== "number" || !Array.isArray(found.list) || found.list.length > 10) return null;
   const list = found.list.flatMap((one) => (isObject(one) && typeof one.crs === "string" && /^[A-Z]{3}$/.test(one.crs) && typeof one.name === "string" && isText(one.name, 40) ? [{ crs: one.crs, name: one.name }] : []));
-  return list.length === found.list.length ? { chosen: found.chosen, most: found.most, list } : null;
+  return list.length === found.list.length ? { chosen: found.chosen, most: found.most, list, ...(found.damaged === true ? { damaged: /** @type {const} */ (true) } : {}) } : null;
 }
 
 /**
@@ -121,6 +121,7 @@ export function movedUp(now, crs) {
  * @returns {string}
  */
 export function tabsNote(now) {
+  if (now.damaged === true) return "The hub's file of the stations you picked is damaged, so your own train's stations show and none can be picked. It's been left as it is until api/data/station-favourites.json is put right or back from a backup.";
   if (!now.chosen) return now.list.length === 0 ? "None yet. Show a station's board, then press the star under it." : "You haven't picked any, so these are your own train's stations. Press the star under a board to add one.";
   return now.list.length >= now.most ? "In this order. Four is the most." : "In this order. Press the star under a board to add one.";
 }

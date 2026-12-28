@@ -61,7 +61,7 @@ export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, opt
     const at = now();
     const boards = parts?.sensors.view(at) ?? [];
     const automations = automationsView(options.rules);
-    if (minutes === undefined) return { boards, ...about, automations };
+    if (minutes === undefined) return { boards, ...about, automations, ...(parts?.boards.readable?.() === false ? { damaged: true } : {}) };
     const testBoard = options.testBoard === undefined ? null : readTestBoard(options.testBoard(minutes));
     return { boards: boards.map((board) => ({ ...board, recent: parts?.sensors.recent(board.id, at, minutes) ?? null })), ...about, automations, ...(parts === undefined ? { boardsOff: true } : {}), ...(testBoard === null ? {} : { testBoard }) };
   });

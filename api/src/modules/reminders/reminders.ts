@@ -1,4 +1,5 @@
 import { firstLookMs, lookFor } from "../../first-look.js";
+import { asideAt } from "../../aside.js";
 import { unseenCharacters } from "../../unseen.js";
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -48,6 +49,7 @@ export type Asked = { text: string; at: Date | null; repeat: Repeat | null; urge
 export type ReminderStore = {
   load(): Promise<Kept | "missing" | null>;
   save(kept: Kept): Promise<void>;
+  aside?(): Promise<string | null>;
 };
 
 export type ReminderLog = {
@@ -65,6 +67,7 @@ export type Reminders = {
   due(after: number): DueAnswer;
   tick(now: Date): Promise<void>;
   watch?(hooks: ReminderWatch): void;
+  aside?(): Promise<string | null>;
 };
 
 export const tickMs = 5_000;
@@ -197,6 +200,7 @@ export function createReminderStore(path: string): ReminderStore {
         throw new Error("Couldn't save the reminders");
       }
     },
+    aside: () => asideAt(path),
   };
 }
 
@@ -496,6 +500,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       });
       return { added: { ...reminder } };
     },
+    aside: async () => (await options.store.aside?.()) ?? null,
     list() {
       return reminders.map((one) => ({ ...one })).sort((a, b) => (nextFire(a) ?? Infinity) - (nextFire(b) ?? Infinity));
     },

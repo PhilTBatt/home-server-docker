@@ -199,7 +199,7 @@ test("the phone reads only its own kind of answer about a drive, and says what's
   assert.equal(api.readDriveOn({ ...now, say: "It's on." })?.say, "It's on.");
   assert.deepEqual([sheet.nowWords(api.readDriveNow(now), "0000000a"), sheet.nowWords(api.readDriveNow(now), "0000000b"), sheet.nowWords({ driving: null, padSay: "x" }, "0000000a"), sheet.nowWords(null, null)], ["It's on the TV now. Your controller's connected.", "Walker is on the TV now. Your controller's connected.", null, null]);
   const own = { axlel: { to: "rx", flip: true } };
-  assert.deepEqual([api.readKeptControls({ controls: null }), api.readKeptControls({ controls: own }), api.readKeptControls({ controls: { axlel: { to: "fly", flip: true } } }), api.readKeptControls({})], [{ controls: null }, { controls: own }, null, null]);
+  assert.deepEqual([api.readKeptControls({ controls: null }), api.readKeptControls({ controls: own }), api.readKeptControls({ controls: null, aside: "2026-12-28T08:00:00.000Z" }), api.readKeptControls({ controls: { axlel: { to: "fly", flip: true } } }), api.readKeptControls({})], [{ controls: null }, { controls: own }, { controls: null, aside: "2026-12-28T08:00:00.000Z" }, null, null]);
   assert.deepEqual([sheet.controlWords({ to: "rx", flip: true }), sheet.controlWords({ to: "rx", flip: false }), sheet.controlWords({ to: "walk", flip: true }), sheet.controlWords({ to: "none", flip: true })], ["Right stick, side to side, the other way round", "Right stick, side to side", "Walks to its own beat", "Stays still"], "a leg's beat has no other way round, so none is offered");
 });
 

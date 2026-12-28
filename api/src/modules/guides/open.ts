@@ -17,6 +17,7 @@ export type GuideDesk = {
   open(ask: OpenAsk, by: By): Promise<OpenAnswer>;
   read(id: string): Guide | null;
   builds(): Promise<BuildShown[]>;
+  aside?(): Promise<string | null>;
   finished(id: string): Promise<void>;
 };
 
@@ -212,6 +213,7 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
       if (open !== null && open.id === id) return open;
       return guideById(id) ?? lessonGuide(id) ?? (id.startsWith("starter-") ? starterGuide(id.slice("starter-".length)) : null);
     },
+    aside: async () => (await builds.aside?.()) ?? null,
     async builds() {
       await saving;
       return (await builds.list()).map((one) => ({ id: one.id, title: one.title, step: one.index + 1, of: one.of, at: one.at }));

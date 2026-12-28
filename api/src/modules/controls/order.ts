@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
 import { dataDir } from "../modes/setup.js";
@@ -67,6 +67,11 @@ export function createMenuOrder(options: { file?: string; save?: Save; read?: (f
       const saved = turn.then(async (): Promise<"saved" | "not saved"> => {
         try {
           await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+          if (damaged) {
+            await rename(file, `${file}.bad`).catch((error: unknown) => {
+              if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+            });
+          }
           await save(file, `${JSON.stringify(next)}\n`);
         } catch {
           options.note?.("the wall menu's order couldn't be saved, so nothing was changed");

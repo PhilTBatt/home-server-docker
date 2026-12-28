@@ -1,4 +1,5 @@
 import { readFile, rename, rm } from "node:fs/promises";
+import { asideAt } from "../../aside.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { readControls, type Controls } from "./controls.js";
 import { mostRobots, robotIdPattern, type RobotNote } from "./store.js";
@@ -6,7 +7,7 @@ import { mostRobots, robotIdPattern, type RobotNote } from "./store.js";
 export const controlsFile = "/data/robots-controls.json";
 export const controlsMostBytes = 64 * 1024;
 
-export type KeptControls = { of(id: string): Promise<Controls | null>; set(id: string, controls: Controls | null): Promise<void>; forget(): Promise<void> };
+export type KeptControls = { of(id: string): Promise<Controls | null>; set(id: string, controls: Controls | null): Promise<void>; forget(): Promise<void>; aside?(): Promise<string | null> };
 
 export type ReadFile = { whole: boolean; all: Map<string, Controls> };
 
@@ -71,6 +72,10 @@ export function createKeptControls(options: { file?: string; note?: RobotNote } 
         all.delete(id);
         if (controls !== null) all.set(id, controls);
       }),
+    async aside() {
+      await load();
+      return asideAt(file);
+    },
     async forget() {
       if ((await load()).size > 0) await save((all) => all.clear());
       if (shut) await rm(file, { force: true });

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { asideAt } from "../../aside.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { londonDayOf } from "../rtt/clock.js";
 import { applyOps, readDesign, readName, readOps, readWords, type Design, type Op } from "./model.js";
@@ -124,6 +125,11 @@ export function readTree(value: unknown): Tree | null {
   return { request, changed: new Date(value.changed).toISOString(), nodes };
 }
 
+function keptTree(value: unknown): Tree | null {
+  const cleared = isObject(value) && value.v === 1 && value.request === "" && Array.isArray(value.nodes) && value.nodes.length === 0;
+  return cleared ? { request: "", changed: new Date(0).toISOString(), nodes: [] } : readTree(value);
+}
+
 type Work = { id: string; asking: Asking; at: number; state: "waiting" | "taken" };
 
 export type IdeasDesk = {
@@ -138,6 +144,7 @@ export type IdeasDesk = {
   tree(): Promise<Tree | null>;
   clear(): Promise<void>;
   forget(): Promise<void>;
+  aside(): Promise<string | null>;
   kept(): Promise<{ items: number; oldest: string | null }>;
   waitForWork(ms: number, signal: AbortSignal): Promise<void>;
   sweep(at: number): void;
@@ -164,20 +171,23 @@ export function createIdeasDesk(options: { most?: number; file?: string; save?: 
 
   const loaded = async (): Promise<Tree | null> => {
     if (tree !== undefined) return tree;
-    let text: string | null = null;
+    let text: string | null = "";
     try {
       text = await readFile(file, "utf8");
-    } catch {
-      text = null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") text = null;
     }
     let read: Tree | null = null;
-    if (text !== null && text.length <= ideasFileMostBytes) {
+    if (text !== null) {
       try {
-        read = readTree(JSON.parse(text));
+        read = text.length > ideasFileMostBytes ? null : keptTree(JSON.parse(text));
       } catch {
         read = null;
       }
-      if (read === null) options.note?.("the ideas tree's file couldn't be read, so it starts empty");
+      if (read === null) {
+        options.note?.("the ideas tree's file couldn't be read, so it's kept as .bad and it starts empty");
+        await rename(file, `${file}.bad`).catch(() => undefined);
+      }
     }
     tree = read !== null && read.nodes.length === 0 ? null : read;
     return tree;
@@ -345,7 +355,12 @@ export function createIdeasDesk(options: { most?: number; file?: string; save?: 
       return inTurn(async () => {
         await loaded();
         await write(null);
+        await rm(`${file}.bad`, { force: true });
       });
+    },
+    async aside() {
+      await loaded();
+      return asideAt(file);
     },
     async kept() {
       const now = await loaded();

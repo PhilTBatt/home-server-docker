@@ -316,3 +316,12 @@ test("only the phone's tap removes a gadget or gives it a new token, and either 
   assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/${id}`, cookies: phone, headers: page })).json(), gadgetUnknown);
   await app.close();
 });
+
+test("a damaged gadgets file is said to be damaged, never that there are no gadgets", async () => {
+  const { app, gadgets, file } = await gadgetsApp();
+  const list = async () => (await app.inject({ url: "/gadgets", cookies: phone })).json();
+  assert.equal("damaged" in (await list()), false);
+  await writeFile(file, "{ not json");
+  await gadgets.load();
+  assert.deepEqual([(await list()).gadgets, (await list()).damaged], [[], true]);
+});

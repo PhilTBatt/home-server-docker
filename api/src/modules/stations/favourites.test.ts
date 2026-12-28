@@ -74,7 +74,7 @@ test("a file that can't be read is never written over, and his own trains' stati
   const reply = await app.inject({ method: "PUT", url: "/stations/favourites", payload: { stations: ["LAK"] } });
   assert.equal(reply.statusCode, 500);
   assert.equal(await readFile(file, "utf8"), '{"favourites":"oops"}');
-  assert.deepEqual((await app.inject({ method: "GET", url: "/stations" })).json().favourites, { chosen: false, most: 4, list: [{ crs: "HOM", name: "HOM" }, { crs: "MID", name: "MID" }, { crs: "WRK", name: "WRK" }] });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/stations" })).json().favourites, { chosen: false, most: 4, list: [{ crs: "HOM", name: "HOM" }, { crs: "MID", name: "MID" }, { crs: "WRK", name: "WRK" }], damaged: true });
   assert.deepEqual(notes, ["bad file"]);
 });
 

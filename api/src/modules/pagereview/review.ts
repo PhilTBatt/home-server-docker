@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { asideAt } from "../../aside.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { unseenCharacters } from "../../unseen.js";
 import { homeOf } from "../wall/folders.js";
@@ -23,6 +24,7 @@ export type PageReview = {
   clear(): Promise<number>;
   kept(): Promise<{ items: number; oldest: string | null }>;
   binned(id: string): boolean;
+  aside?(): Promise<string | null>;
 };
 
 export const pageReviewFile = "/data/page-review.json";
@@ -234,6 +236,7 @@ export function createPageReview(options: { file?: string; note?: ReviewNote; sa
         return { items: pages.length, oldest: pages.length === 0 ? null : (pages.map((page) => page.at).sort()[0] ?? null) };
       });
     },
+    aside: () => asideAt(file),
     binned(id) {
       return piles?.[id]?.pile === "binned";
     },

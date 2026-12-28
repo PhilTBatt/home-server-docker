@@ -2,6 +2,7 @@
 import { followGuests } from "./guests-come.js";
 import { endAsks } from "./ask-ends.js";
 import { copiedWords, draftsFrom, groupWords, groupsOf, guestWords, isGuestView, isReviewView, notCopiedWords, noteToSend, nothingToCopyWords, nothingUpWords, offWords, pageNow, pileWords, positionWords, progressWords, refusedWords, todoText } from "./page-review-view.js";
+import { asideWords } from "./load-line.js";
 import { loadWords } from "./settings-view.js";
 
 /** @typedef {import("./page-review-view.js").ReviewView} ReviewView */
@@ -179,7 +180,7 @@ async function load() {
       return false;
     }
     view = reply;
-    message.textContent = "";
+    message.textContent = asideWords(reply, "your page review", "page-review.json", "the pages you'd sorted before then, and your notes on them, are back to not reviewed");
     all.hidden = false;
     render();
     return true;

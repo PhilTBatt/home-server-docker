@@ -193,6 +193,7 @@ function Status({ state }: { state: IdeasState }) {
       {work !== null ? <p class="fg-ideas-working">{workWords(work, state.lost)}</p> : null}
       {work === null && state.lost !== null ? <p class="fg-ideas-note">{state.lost}</p> : null}
       {work === null && state.note !== null ? <p class="fg-ideas-note">{state.note}</p> : null}
+      {work === null && state.tree === null && (state.view?.aside ?? "") !== "" ? <p class="fg-ideas-note">{state.view?.aside}</p> : null}
     </div>
   );
 }

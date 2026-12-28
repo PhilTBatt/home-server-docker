@@ -64,3 +64,18 @@ export function clockAt(at, now = Date.now()) {
   const day = (/** @type {number} */ ms) => new Date(ms).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
   return day(at) === day(now) ? clock : `${clock} on ${day(at)}`;
 }
+
+/**
+ * @param {unknown} reply
+ * @param {string} what
+ * @param {string} file
+ * @param {string} gone
+ * @returns {string}
+ */
+export function asideWords(reply, what, file, gone) {
+  const aside = typeof reply === "object" && reply !== null ? /** @type {{ aside?: unknown }} */ (reply).aside : null;
+  const at = typeof aside === "string" ? Date.parse(aside) : Number.NaN;
+  if (!Number.isFinite(at)) return "";
+  const day = new Date(at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
+  return `The hub's file of ${what} was found damaged on ${day}, so ${gone}. The damaged file is kept on the server as api/data/${file}.bad.`;
+}

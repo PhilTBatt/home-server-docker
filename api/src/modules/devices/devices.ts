@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { asideAt } from "../../aside.js";
 import { saveAtomically } from "../auth/sessions.js";
 import type { NetworkPage } from "../network/network.js";
 import { londonTime } from "../notify/daily.js";
@@ -42,6 +43,7 @@ export type Devices = {
   consoleOn?(): { name: string; since: string | null } | null;
   history?(): Promise<DeviceHistory>;
   forgetHistory?(): Promise<void>;
+  namesAside?(): Promise<string | null>;
 };
 export type DeviceHistory = { devices: number; days: number; oldest: string | null };
 export type DevicesOptions = {
@@ -265,6 +267,7 @@ export function createDevices(options: DevicesOptions = {}): Devices {
       const read = network === undefined ? null : await network().catch(() => null);
       return devicesPage(held.state, held.names, latest, hintsOf(read), guest, now());
     },
+    namesAside: () => asideAt(namesFile),
     consoleOn() {
       const held = state;
       const own = names;

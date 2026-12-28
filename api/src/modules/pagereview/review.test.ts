@@ -379,6 +379,7 @@ test("a damaged page review file is moved aside before the next sort, so typed n
   const review = createPageReview({ file });
   await review.sort(page, "needs work", "bigger text", new Date(at));
   assert.equal(await readFile(`${file}.bad`, "utf8"), '{"pages":{"half');
+  assert.ok(Date.parse((await review.aside?.()) ?? "") > Date.now() - 60_000, "and the phone is told when");
   assert.equal(readReviewFile(await readFile(file, "utf8"))?.pages[page]?.note, "bigger text");
   await review.clear();
   await assert.rejects(stat(`${file}.bad`), { code: "ENOENT" });
@@ -388,4 +389,11 @@ test("a damaged page review file is moved aside before the next sort, so typed n
   await writeFile(join(`${stuck}.bad`, "in the way"), "");
   await assert.rejects(createPageReview({ file: stuck }).sort(page, "finished", undefined, new Date(at)), { message: reviewCouldNotRead });
   assert.equal(await readFile(stuck, "utf8"), "{half", "left as it is");
+});
+
+test("the phone's page review says when a damaged file was put to one side, and says nothing when none was", async () => {
+  const hurt = await appWith({}, { text: '{"pages":{"half' });
+  assert.ok(Date.parse((await hurt.app.inject({ url: "/page-review", cookies: phone })).json().aside) > Date.now() - 60_000);
+  const fine = await appWith({});
+  assert.equal("aside" in (await fine.app.inject({ url: "/page-review", cookies: phone })).json(), false);
 });

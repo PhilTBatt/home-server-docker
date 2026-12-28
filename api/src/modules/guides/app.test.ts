@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -372,4 +372,15 @@ test("a build that was closed says so, and one a restart of the hub took away do
   assert.deepEqual(await openIn(first.app), { open: null, closed: true });
   const again = await appWith({ dir });
   assert.deepEqual(await openIn(again.app), { open: null });
+});
+
+test("his place in each build put to one side as damaged is said to his phone, never to guests or Jarvis", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "guides-aside-"));
+  await writeFile(join(dir, "bench-builds.json"), '{"builds":[{"id":');
+  const { app, modes } = await appWith({ dir });
+  const aside = async (who: object) => (await app.inject({ url: "/guides", ...who })).json().aside;
+  assert.ok(Date.parse(await aside({ cookies: phone })) > Date.now() - 60_000);
+  assert.equal(await aside({ headers: jarvis }), undefined);
+  await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
+  assert.equal(await aside({ cookies: phone }), undefined);
 });
