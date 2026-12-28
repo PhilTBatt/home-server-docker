@@ -81,6 +81,7 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 - **Kept:** the robot's set-up in `/data/drive.json`: two wheels or three, the most speed, and each wheel's trim and which way round it is. A damaged file is moved to `drive.json.bad` and the set-up starts afresh.
 - **Kept:** the newest 100 drives with the real robot, and 100 with the pretend one, in `/data/drive-logs/`, a file each: the route it thinks it took, how far the sticks were pushed, the delays and what the sensor heard. That's a rough plan of the room, so only a login can open one, and never while guests are here. Delete one on its page, or all of them on the privacy page ("Your drives with the robot"). Backups have them too.
 - **Kept only if you press Record:** the camera's pictures from that drive, in `/data/drive-films/`. They're pictures of the inside of the house, so only a login can see them, never with guests here, and Jarvis and Claude have no way to. They stay until you delete the video or the drive, and a drive with a video doesn't count towards the 100. The backup leaves them out, so they're on the server only.
+- **Kept:** your best lap with each robot, in `/data/drive-race.json`: the way round and when it was where. That's a bit of the room's plan too. Only a login and the wall can read it, never with guests here, and it goes with the drives on the privacy page. A damaged file is moved to `drive-race.json.bad`.
 - **In memory only:** the newest picture from each camera for five seconds, the last 3 seconds of what the sensor heard, and who's holding a controller. All of it goes when drive mode does.
 - **Never:** a picture is never put in a log, or saved when Record is off. The hub's own log gets one line when drive mode goes on, and one when it goes off with how long and how many of each, and that's all.
 
@@ -99,6 +100,8 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | `GET /drive/cameras/:id/frame` | you, the wall, the 3DS |
 | `GET /drive/logs` (the numbers) | you, Claude Code, Jarvis |
 | `GET /drive/logs/:id`, `DELETE /drive/logs/:id` | you |
+| `GET /drive/race` | you, the wall |
+| `POST /drive/race` | you |
 | `POST /drive/film`, and `/drive/logs/:id/film` to see or delete a video | you |
 
 "You" is a phone or laptop logged in, and only from the hub's own page. The rest have a key each, joined on the Gadgets page and taken away there. What each one could do if somebody else got it is in the decision record "Drive mode".

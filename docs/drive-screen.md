@@ -41,6 +41,27 @@ Keep that page in front with the phone's screen on. If it goes to the background
 
 A 3DS's own picture isn't counted as a screen here.
 
+## Race your own ghost
+Works with the pretend robot, with nothing to set up. Menu, **Race yourself**:
+
+1. **Start line here** puts a line just in front of the robot. The clock starts as it crosses.
+2. Drive round and back over the line. That's a lap, and it lays out the way round. Or stop somewhere else and pick **Finish line here**: that lap ends when the robot stopped, not when you pressed.
+3. The next lap races your ghost: the see-through orange robot on the map, where your best lap was at this moment. The orange line is the way it went.
+
+The time and your best are at the top. A faster lap becomes the ghost.
+
+- **Rings.** The first lap leaves rings along its way, about every 70 cm. The map shows the next one. Each lap has to go through them in order, so cutting across doesn't count. A ring is 60 cm across, so there's room for a better line.
+- **Too small to count.** A lap back over the line needs at least 1.2 m of driving and has to get 50 cm from the line. A lap over 5 minutes doesn't count either. The clock just starts again.
+- **Kept.** One best lap for the pretend robot and one for the real one, until you beat it. **New start line here** starts afresh, and the old one's kept until you finish a lap from the new line. **Race your ghost** picks it up another day.
+- **A real robot that's been switched off** has lost its place. Put it on the start line, facing the same way, and pick **It's on the start line**. A bit of tape on the floor helps.
+
+**How fair is it?** Fair enough to race yourself, not to split tenths.
+- The robot has nothing that sees the floor or counts its wheels. It races where it thinks it is, worked out from what it was told to do. A slipping wheel, carpet or pushing sideways against something puts that out, and the lines on the map move with it.
+- It adds up lap by lap. The pretend robot, driven round a 4 metre lap by a program, was 1 to 14 cm out after one lap and up to 36 cm after five. Line it up again every few laps. The pretend one is back exactly on its line when you leave drive mode and start again. A start line put down after it's wandered comes back out by that much. A real one hasn't been measured, and could be worse.
+- The same program driving the same way round took anything from 19.2 to 19.6 seconds, so a gap under half a second could be luck.
+- A lap that runs straight on from the last has a rolling start, and one from standing still hasn't.
+- Top speed matters, so your best says what it was at. Drive slows down on a bad signal, and the clock doesn't stop for that, for the menu or for anything in the way.
+
 ## The menu
 The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but four things, which are for the screen in front of you: spinning a wheel (the hub can't tell the screen when it's been let go), Steer by tilting it, Use it as a camera and Try a controller.
 
@@ -52,6 +73,7 @@ The Menu button, M on a keyboard, or the menu button on any controller. Nothing 
 - **Drive the pretend robot**, or back to the real one.
 - **Steer by tilting it**, on a phone or tablet: keep a thumb on the left stick and tilt it. Tap it again for the sticks. It's only for the one you're holding, and an iPhone asks you first.
 - **Use it as a camera**, and **Try a controller**.
+- **Race yourself**: above.
 - **Leave drive mode** turns it off everywhere.
 
 On the TV through the wall you can see the drive but not pick from the menu, because the wall's own login may only look. Pick on a phone or laptop with the page open. Slower, faster, next view and leave still work from the controller's own buttons.

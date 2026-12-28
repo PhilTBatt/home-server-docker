@@ -318,9 +318,9 @@ const whoMayUse = {
     PUT /controls/order
     POST /diagnostics/speed /diagnostics/speed/phone /diagnostics/speed/press /diagnostics/speed/stop
     POST /door/fault/clear /door/open/ask
-    GET /drive/cameras/:id/frame /drive/live /drive/logs/:id /drive/logs/:id/film /drive/logs/:id/film/:n
+    GET /drive/cameras/:id/frame /drive/live /drive/logs/:id /drive/logs/:id/film /drive/logs/:id/film/:n /drive/race
     DELETE /drive/logs/:id /drive/logs/:id/film
-    POST /drive/cameras/:id/frame /drive/cameras/:id/ready /drive/film /drive/menu /drive/robot /drive/sticks /drive/view
+    POST /drive/cameras/:id/frame /drive/cameras/:id/ready /drive/film /drive/menu /drive/race /drive/robot /drive/sticks /drive/view
     PUT /drive/setup
     GET /email /email/draft/:id /email/lately /email/message/:key /email/picture/:id /email/reminded/:id /email/senders /email/told /email/undo
     POST /email/draft/:id/drop /email/draft/:id/ready /email/draft/:id/send /email/draft/:id/went /email/item/:key/done /email/item/:key/not-important
@@ -430,7 +430,7 @@ const alsoOpenTo = {
     GET /benchcam/frame
     GET /controls/menu
     POST /controls/do /controls/missed
-    GET /drive /drive/cameras/:id/frame /drive/live
+    GET /drive /drive/cameras/:id/frame /drive/live /drive/race
     GET /events/feed /events/today
     GET /library/poster/:id /media/poster/:id /models/pictures/:key /notebook/photos/:photo /shapes/:key /spotify/cover/:id
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate

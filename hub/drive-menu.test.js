@@ -16,9 +16,10 @@ const row = (menu, key) => menu.groups.flatMap((group) => group.rows).find((one)
 
 test("the menu holds what the page says it does and nothing else, with going back to driving first", () => {
   const menu = menuOf(lookOf(), "main");
-  assert.deepEqual(keys(menu), ["drive", "view:robot", "view:room", "slower", "faster", "wheels", "pretend", "camera", "try", "leave"]);
+  assert.deepEqual(keys(menu), ["drive", "view:robot", "view:room", "slower", "faster", "wheels", "pretend", "race", "camera", "try", "leave"]);
   assert.deepEqual([row(menu, "view:robot")?.on, row(menu, "view:room")?.on, menu.groups[2].label], [true, false, "Top speed, now 60%"]);
-  assert.deepEqual(keys(menuOf(lookOf({ want: "pretend", cameras: [], view: null }), "main")), ["drive", "slower", "faster", "wheels", "real", "camera", "try", "leave"]);
+  assert.deepEqual(keys(menuOf(lookOf({ want: "pretend", cameras: [], view: null }), "main")), ["drive", "slower", "faster", "wheels", "real", "race", "camera", "try", "leave"]);
+  assert.deepEqual(keys(menuOf(lookOf(), "race")), ["main", "race:start"]);
   assert.deepEqual([row(menuOf(lookOf({ setup: { ...setup, top: 20 } }), "main"), "slower")?.off, row(menuOf(lookOf({ setup: { ...setup, top: 100 } }), "main"), "faster")?.off], [true, true]);
 });
 

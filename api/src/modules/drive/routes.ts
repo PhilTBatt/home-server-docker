@@ -2,9 +2,10 @@ import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } f
 import type { Gadgets } from "../gadgets/gadgets.js";
 import { gadgetOf } from "../gadgets/routes.js";
 import { fromOwnPage } from "../settings/flip.js";
-import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readFilm, readMenu, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
+import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readFilm, readMenu, readRace, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
 import type { FilmStore } from "./film.js";
 import type { LogStore } from "./log-store.js";
+import type { Race, RaceNo } from "./race.js";
 import type { OffWhy, Session } from "./session.js";
 import { limits, steady, times, type Look, type Order, type Setup, type SticksKind } from "./shared.js";
 import type { Waits } from "./waits.js";
@@ -35,12 +36,20 @@ export const filmFull = { error: "The server's disk is too full to record. Delet
 export const filmLong = { error: "This drive's video can't take any more. Leave drive mode and start again for a new one" };
 export const logStuck = { error: "That drive couldn't be deleted, so it's still there" };
 export const notKept = { error: "The set-up couldn't be saved, so it's as it was" };
+export const raceNo: Readonly<Record<RaceNo, string>> = {
+  "no robot": "Can't hear the robot, so there's nowhere to put a line",
+  "no place": "The robot isn't saying where it is, so there's nothing to race by",
+  "no lap": "Cross the start line first. The finish goes where that lap ends",
+  "too short": "That's too close to the start. Drive further, then put the finish line down",
+  "nothing kept": "There's no best lap yet. Put a start line down and drive one",
+  "not lined up": "The robot's been restarted, so put it on the start line first",
+};
 export const plainNames: Readonly<Record<SticksKind, string>> = { nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "Tilt", controller: "My controller", handheld: "Handheld" };
 export const pretendName = "Pretend robot";
 
-const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film"];
+const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "GET /drive/race", "POST /drive/race", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; logs: LogStore; films: FilmStore; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; logs: LogStore; films: FilmStore; race: Race; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -99,6 +108,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
   app.addHook("onSend", async (_request, reply) => {
     reply.header("cache-control", "no-store");
     if (session.filming()) reply.header("x-filming", "1");
+    if (session.isOn()) reply.header("x-race", String(options.race.count()));
   });
   app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: limits.pictureBytes }, (_request, body, done) => done(null, body));
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -165,6 +175,16 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     } catch {
       return reply.code(500).send(logStuck);
     }
+  });
+
+  app.get("/race", gate("GET /drive/race"), async () => options.race.seen());
+
+  app.post("/race", { ...gate("POST /drive/race"), bodyLimit: smallBody }, async (request, reply) => {
+    const what = readRace(request.body);
+    if (what === null) return reply.code(400).send(wrongShape);
+    if (!session.isOn()) return reply.code(409).send(notDriving);
+    const no = options.race.act(what);
+    return no === null ? options.race.seen() : reply.code(409).send({ error: raceNo[no] });
   });
 
   app.post("/film", { ...gate("POST /drive/film"), bodyLimit: smallBody }, async (request, reply) => {

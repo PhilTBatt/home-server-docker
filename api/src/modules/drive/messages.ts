@@ -1,4 +1,5 @@
 import { unseenCharacters } from "../../unseen.js";
+import { raceDoes, type RaceDo } from "./race.js";
 import { buttonsMost, eyeKinds, limits, robotStops, sticksKinds, wheelKinds, type Echo, type Ready, type Report, type Setup, type Sticks, type Wanted } from "./shared.js";
 
 export const eyeIdPattern = /^[a-z0-9-]{1,16}$/;
@@ -77,6 +78,10 @@ export function readMenu(value: unknown): boolean | null {
 
 export function readFilm(value: unknown): boolean | null {
   return only(value, "on") && typeof value.on === "boolean" ? value.on : null;
+}
+
+export function readRace(value: unknown): RaceDo | null {
+  return only(value, "do") && among(value.do, raceDoes) ? value.do : null;
 }
 
 export function readAfter(value: unknown): number | null {

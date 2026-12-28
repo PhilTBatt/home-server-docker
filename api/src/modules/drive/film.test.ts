@@ -140,6 +140,6 @@ test("a drive with a video is never dropped to make room, and forgetting the dri
   const ids = (await logs.list()).map((head) => head.id);
   assert.deepEqual([ids.includes("00000001"), ids.includes("00000002")], [true, false]);
   const order: string[] = [];
-  await drivesPersonal({ ...logs, forget: async () => void order.push("drives") }, { forget: async () => void order.push("videos") }, [folder]).forget?.(new Date());
-  assert.deepEqual(order, ["videos", "drives"]);
+  await drivesPersonal({ ...logs, forget: async () => void order.push("drives") }, { forget: async () => void order.push("videos") }, { forget: async () => void order.push("best laps") }, [folder]).forget?.(new Date());
+  assert.deepEqual(order, ["videos", "best laps", "drives"]);
 });

@@ -4,6 +4,7 @@ import { saveAtomically } from "../auth/sessions.js";
 import { dataDir } from "../modes/setup.js";
 import { bytesOn, leftOn, type PersonalStore } from "../privacy/stores.js";
 import { filmsFolder, type FilmStore } from "./film.js";
+import { raceFile, type RaceStore } from "./race-store.js";
 import type { DriveLog, LogBody, LogHead } from "./log.js";
 
 export const logsFolder = join(dataDir, "drive-logs");
@@ -140,12 +141,12 @@ export function createLogStore(options: { folder?: string; note?: (bad: number) 
   };
 }
 
-export function drivesPersonal(store: LogStore, films: Pick<FilmStore, "forget">, folders: readonly string[] = [logsFolder, filmsFolder], on = false): PersonalStore {
+export function drivesPersonal(store: LogStore, films: Pick<FilmStore, "forget">, races: Pick<RaceStore, "forget">, folders: readonly string[] = [logsFolder, filmsFolder, raceFile], on = false): PersonalStore {
   return {
     id: "drives",
     title: "Your drives with the robot",
-    holds: "Each drive in drive mode: when it was, where the robot thought it was, what the controller and the distance sensor said, its delays and why it stopped. The camera's video too, for the ones you pressed Record on",
-    kept: `The newest ${mostLogs} with the real robot and ${mostLogs} with the pretend one, and every one with video, until you delete them on Past drives or forget them here (drive-logs, drive-films)`,
+    holds: "Each drive in drive mode: when it was, where the robot thought it was, what the controller and the distance sensor said, its delays and why it stopped. Video too, if you pressed Record, and your best laps",
+    kept: `The newest ${mostLogs} with each robot, real and pretend, every one with video, until you delete them on Past drives, and a best lap with each. Forgetting here deletes it all (drive-logs, drive-films, drive-race.json)`,
     place: "disk",
     shown: () => on || leftOn(folders).length > 0,
     async count() {
@@ -154,6 +155,7 @@ export function drivesPersonal(store: LogStore, films: Pick<FilmStore, "forget">
     },
     async forget() {
       await films.forget();
+      await races.forget();
       await store.forget();
       return "forgot";
     },

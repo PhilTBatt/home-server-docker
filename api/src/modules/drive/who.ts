@@ -18,6 +18,8 @@ export const mayDrive = {
   "POST /drive/cameras/:id/ready": ["login", "camera"],
   "POST /drive/cameras/:id/frame": ["login", "camera"],
   "GET /drive/cameras/:id/frame": ["login", "wall", "handheld"],
+  "GET /drive/race": ["login", "wall"],
+  "POST /drive/race": ["login"],
   "POST /drive/film": ["login"],
   "GET /drive/logs": ["login", "hub", "jarvis"],
   "GET /drive/logs/:id": ["login"],

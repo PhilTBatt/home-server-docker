@@ -9,6 +9,8 @@ import type { FilmStore, FilmWriter } from "./film.js";
 import type { LogStore } from "./log-store.js";
 import { createRecorder } from "./log.js";
 import { createPadReader, padKeeps, padLeaves, padName, padWho } from "./pad.js";
+import type { RaceStore } from "./race-store.js";
+import { createRace } from "./race.js";
 import { driveModeRoutes } from "./routes.js";
 import { createSession, type Session } from "./session.js";
 import { steady } from "./shared.js";
@@ -25,6 +27,7 @@ export type DriveModeSetUp = {
   kept?: KeptSetup;
   logs: LogStore;
   films: FilmStore;
+  races: RaceStore;
   now?: () => number;
   origins: readonly string[];
   guest: () => boolean;
@@ -38,7 +41,7 @@ export type DriveModeSetUp = {
 export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Session {
   const waits = createWaits();
   const kept = wiring.kept ?? createKeptSetup({ file: wiring.file, note: (line) => app.log.warn({ drive: { event: "set-up" } }, line) });
-  const { logs, films } = wiring;
+  const { logs, films, races } = wiring;
   let ticking: NodeJS.Timeout | undefined;
   let asked = "";
   let wallAt = 0;
@@ -60,6 +63,18 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     },
   });
   let recording = true;
+  const race = createRace({ now, store: races });
+  let racing = true;
+  const raced = (work: () => void): void => {
+    if (!racing) return;
+    try {
+      work();
+    } catch {
+      racing = false;
+      race.off();
+      app.log.warn({ drive: { event: "race given up" } }, "the race broke, so there's no more of it in this drive");
+    }
+  };
   const record = (work: () => void): void => {
     if (!recording) return;
     try {
@@ -104,7 +119,10 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     if (wiring.locked()) session.stop("locked");
     else if (wiring.guest()) session.stop("guests");
     session.tick();
-    if (session.isOn()) record(() => recorder.tick(session.look(), session.tallies(), session.sight()));
+    if (session.isOn()) {
+      record(() => recorder.tick(session.look(), session.tallies(), session.sight()));
+      raced(() => race.tick(session.look(), session.tallies()));
+    }
     filmed();
     if (!session.isOn() || now() - wallAt < wallAgainMs) return;
     wallAt = now();
@@ -121,6 +139,8 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       if (why !== null) record(() => recorder.end(why));
       if (why !== null) filmed();
       recording = true;
+      race.off();
+      racing = true;
       if (on) {
         wallAt = now();
         ticking = setInterval(tick, tickEveryMs);
@@ -133,6 +153,7 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
   });
   app.addHook("onReady", async () => {
     void films.list().catch(() => undefined);
+    await races.load();
   });
   if (wiring.on) {
     app.addHook("onReady", async () => {
@@ -149,12 +170,13 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       return { press: { move: "close" } };
     });
   }
-  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, films, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, films, race, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {
     session.stop("closing");
     waits.close();
     await logs.settled();
     await films.settled();
+    await races.settled();
   });
   return session;
 }

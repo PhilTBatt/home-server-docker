@@ -24,6 +24,7 @@
   --drv-soft: #b3c1d2;
   --drv-accent: #5fd4f4;
   --drv-on-accent: #04222b;
+  --drv-ghost: #ffb84d;
   --drv-words: "Chakra Petch", "Arial Narrow", system-ui, sans-serif;
 }
 
@@ -124,12 +125,16 @@
   right: var(--drv-x);
   top: var(--drv-y);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  max-width: calc(100% - 2 * var(--drv-x) - max(104px, 200 * var(--drv-u, 1px)) - 10px);
   gap: max(6px, calc(10 * var(--drv-u, 1px)));
   font-size: max(14px, calc(20 * var(--drv-u, 1px)));
 }
 
 .drv-who,
+.drv-race,
 .drv-delay,
 .drv-top,
 .drv-open {
@@ -150,6 +155,7 @@
   color: var(--drv-soft);
 }
 
+.drv-race.drv-news,
 .drv-delay.drv-slow {
   background: var(--drv-accent);
   color: var(--drv-on-accent);
@@ -228,7 +234,8 @@
   left: calc(var(--drv-x) + var(--drv-map) + 14px);
   right: var(--drv-x);
   top: calc(var(--drv-area) + 14px);
-  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: none;
 }
 
 .drv-touch .drv:not(.drv-tall) .drv-map {
@@ -261,6 +268,7 @@
 .drv-quiet .drv-next:hover,
 .drv-quiet .drv-facts:focus-within,
 .drv-quiet .drv-facts:has(.drv-film[aria-pressed="true"]),
+.drv-quiet .drv-facts:has(.drv-race:not([hidden])),
 .drv-quiet .drv-facts:hover {
   opacity: 1;
 }

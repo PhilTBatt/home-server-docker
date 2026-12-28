@@ -915,3 +915,37 @@ test("what the hub says no to is shown in its own words, and goes again", async 
   await drive.pass(5100, 500);
   assert.equal(drive.shown("drv-said"), false);
 });
+
+test("a race is started from the menu, which shuts to let him drive, and one the hub refuses says why and stays open", async () => {
+  /** @type {any} */
+  let race = { v: 1, n: 3, racing: false, lined: false, start: null, finish: null, rings: [], next: 0, lapMs: null, best: null, last: null, laps: 0 };
+  let no = false;
+  const drive = await openDrive({
+    look: { on: true, stopped: "let-go" },
+    replies: {
+      "/api/drive/race": () => race,
+      "POST /api/drive/race": (/** @type {any} */ one) => (no ? replied(409, { error: "Can't hear the robot" }) : (race = { ...race, n: race.n + 1, racing: one.body.do !== "stop", lined: true, start: { x: 0, y: 120, turn: 0 } })),
+    },
+  });
+  await drive.click("drv-open");
+  drive.row("race").click();
+  await drive.pass(40, 20);
+  assert.equal(drive.lit(), "race:start");
+  no = true;
+  drive.row("race:start").click();
+  await drive.pass(60, 20);
+  assert.deepEqual([drive.now().menu, drive.page.getElementById("drv-said").textContent], [true, "Can't hear the robot"]);
+  no = false;
+  drive.row("race:start").click();
+  await drive.pass(100, 20);
+  assert.deepEqual([drive.sent("/race"), drive.now().menu], [[{ do: "start" }, { do: "start" }], false]);
+  assert.equal(drive.page.querySelector(".drv-race")?.textContent, "Cross the line to start");
+  await drive.click("drv-open");
+  assert.equal(drive.row("race").getAttribute("aria-pressed"), "true");
+  drive.row("race").click();
+  await drive.pass(40, 20);
+  assert.deepEqual([drive.lit(), drive.row("race:finish").getAttribute("aria-disabled")], ["race:start", "true"]);
+  drive.row("main").click();
+  await drive.pass(40, 20);
+  assert.equal(drive.lit(), "race");
+});

@@ -6,6 +6,7 @@ paths:
   - "hub/drive-view*.js"
   - "hub/drive-map*.js"
   - "hub/drive-menu*.js"
+  - "hub/drive-race*.js"
   - "hub/drive-rig.js"
   - "hub/drive.test.js"
   - "hub/wall-drive*.js"
@@ -38,3 +39,4 @@ paths:
 - On the wall it's a layer between the canvas and the frame of words, like the tiny AI's (`showDrive` beside `showTiny` in `hub/wall-look-wall.js`), so his words still show over it. While it's up the wall's own drawing loop stops and there's nothing to point at. It's in `alwaysPrivate`, and the layer checks for guests itself as well.
 - The wall can't pick from the menu: its token may only look. It says where the menu is instead. Giving it more needs a decision record.
 - Sizes come from `--drv-u` (one pixel of a 1280 by 720 screen), set on the view from its own box, so the page and the wall's scaled stage match. Nothing sits within 5% of an edge, and on the wall nothing to read is under 28 px at 1920 wide.
+- **The race** on a screen is `drive-race.js` (pure) drawn by `drive-map.js` and `createView`, so the wall has it too. The page counts the lap itself between answers, but a finished time is always the hub's. The line and ring sizes are the hub's own (`race.ts`), and `hub/drive-race.test.js` holds the two together. `drv-ghost` is the ghost's own colour: in the robot's white it couldn't be told apart.

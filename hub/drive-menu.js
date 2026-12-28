@@ -1,4 +1,5 @@
 // @ts-check
+import { raceMenu } from "./drive-race.js";
 import { clamp, limits, tidy, wheelNames } from "./drive-shared.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
@@ -36,9 +37,11 @@ export function wheelOf(place) {
  * @param {Look} look
  * @param {string} place
  * @param {boolean | null} [tilt]
+ * @param {import("./drive-race.js").Race | null} [race]
  * @returns {Menu}
  */
-export function menuOf(look, place, tilt = null) {
+export function menuOf(look, place, tilt = null, race = null) {
+  if (place === "race") return raceMenu(race, look.want === "pretend");
   const { setup } = look;
   const names = wheelNames[setup.wheels];
   const wheel = wheelOf(place);
@@ -68,7 +71,7 @@ export function menuOf(look, place, tilt = null) {
       { label: "", rows: [{ key: "drive", words: "Back to driving" }] },
       ...(look.cameras.length === 0 ? [] : [{ label: "View", rows: look.cameras.map((eye) => ({ key: `view:${eye.id}`, words: eye.name, on: eye.id === look.view })) }]),
       { label: `Top speed, now ${setup.top}%`, rows: [{ key: "slower", words: "Slower", off: setup.top <= limits.topLeast }, { key: "faster", words: "Faster", off: setup.top >= limits.topMost }] },
-      { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }] },
+      { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }, { key: "race", words: "Race yourself", more: true, ...(race?.racing === true ? { on: true } : {}) }] },
       { label: "This device", rows: [...(tilt === null ? [] : [{ key: "tilt", words: "Steer by tilting it", on: tilt }]), { key: "camera", words: "Use it as a camera" }, { key: "try", words: "Try a controller" }] },
       { label: "", rows: [{ key: "leave", words: "Leave drive mode" }] },
     ],

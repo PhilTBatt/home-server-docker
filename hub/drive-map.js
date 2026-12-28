@@ -1,11 +1,12 @@
 // @ts-check
+import { lineHalfMm, ringMm } from "./drive-race.js";
 import { spotOf, times } from "./drive-shared.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Heard} Heard */
 /** @typedef {import("./drive-shared.js").Place} Place */
 /** @typedef {Heard & { heardAt: number }} Fresh */
-/** @typedef {{ back: string, line: string, soft: string, ink: string, accent: string }} MapColours */
+/** @typedef {{ back: string, line: string, soft: string, ink: string, accent: string, ghost: string }} MapColours */
 
 export const reachMm = 1200;
 export const ringsMm = Object.freeze([250, 500]);
@@ -107,8 +108,8 @@ export function createMap() {
     },
     place: () => at ?? last,
     kept: () => ({ spots: spots.size, steps: steps.length, fresh: fresh.length }),
-    /** @param {CanvasRenderingContext2D} k @param {number} size @param {number} now @param {MapColours} colours */
-    paint(k, size, now, colours) {
+    /** @param {CanvasRenderingContext2D} k @param {number} size @param {number} now @param {MapColours} colours @param {import("./drive-race.js").Track | null} [track] */
+    paint(k, size, now, colours, track = null) {
       const middle = size / 2;
       const edge = middle - size * 0.01;
       const scale = edge / reachMm;
@@ -158,10 +159,60 @@ export function createMap() {
         k.fillRect(x - dot / 2, y - dot / 2, dot, dot);
       }
 
+      const facing = (from ?? nowhere).turn;
+      const body = Math.max(size / 24, 60 * scale);
+      /** @param {number} x @param {number} y @param {number} turn */
+      const shape = (x, y, turn) => {
+        k.save();
+        k.translate(x, y);
+        k.rotate((turn * Math.PI) / 180);
+        k.beginPath();
+        k.moveTo(0, -body * 1.25);
+        k.lineTo(body * 0.85, body * 0.85);
+        k.lineTo(0, body * 0.4);
+        k.lineTo(-body * 0.85, body * 0.85);
+        k.closePath();
+        k.fill();
+        k.restore();
+      };
+      if (track !== null) {
+        k.lineCap = "round";
+        k.strokeStyle = colours.ghost;
+        k.globalAlpha = 0.5;
+        k.lineWidth = Math.max(1.5, size / 90);
+        k.beginPath();
+        track.path.forEach(([, x, y], index) => k[index === 0 ? "moveTo" : "lineTo"](...put({ x, y })));
+        k.stroke();
+        for (const [line, dashes] of /** @type {[Place | null, number[]][]} */ ([[track.start, []], [track.finish, [size / 40, size / 40]]])) {
+          if (line === null) continue;
+          k.strokeStyle = colours.ink;
+          const angle = (line.turn * Math.PI) / 180;
+          k.globalAlpha = 1;
+          k.lineCap = "butt";
+          k.lineWidth = Math.max(3, size / 45);
+          k.setLineDash(dashes);
+          k.beginPath();
+          k.moveTo(...put({ x: line.x - lineHalfMm * Math.cos(angle), y: line.y + lineHalfMm * Math.sin(angle) }));
+          k.lineTo(...put({ x: line.x + lineHalfMm * Math.cos(angle), y: line.y - lineHalfMm * Math.sin(angle) }));
+          k.stroke();
+        }
+        k.setLineDash([]);
+        if (track.ring !== null) {
+          const [x, y] = put(track.ring);
+          k.strokeStyle = colours.ghost;
+          k.globalAlpha = 0.9;
+          k.lineWidth = Math.max(1.5, size / 120);
+          k.setLineDash([size / 50, size / 60]);
+          k.beginPath();
+          k.arc(x, y, ringMm * scale, 0, full);
+          k.stroke();
+          k.setLineDash([]);
+        }
+      }
+
       k.strokeStyle = colours.accent;
       k.lineWidth = Math.max(2.5, size / 65);
       k.lineCap = "round";
-      const facing = (from ?? nowhere).turn;
       for (const echo of fresh) {
         const strength = strengthOf({ ageMs: now - echo.heardAt });
         if (echo.mm === null || strength <= 0) continue;
@@ -175,16 +226,17 @@ export function createMap() {
         k.stroke();
       }
 
+      if (track?.ghost) {
+        k.fillStyle = colours.ghost;
+        const [x, y] = put(track.ghost);
+        const far = Math.hypot(x - middle, y - middle);
+        const near = Math.min(1, (edge - body * 1.3) / Math.max(1, far));
+        k.globalAlpha = near < 1 ? 0.45 : 0.7;
+        shape(middle + (x - middle) * near, middle + (y - middle) * near, track.ghost.turn - facing);
+      }
       k.globalAlpha = 1;
-      const body = Math.max(size / 24, 60 * scale);
       k.fillStyle = colours.ink;
-      k.beginPath();
-      k.moveTo(middle, middle - body * 1.25);
-      k.lineTo(middle + body * 0.85, middle + body * 0.85);
-      k.lineTo(middle, middle + body * 0.4);
-      k.lineTo(middle - body * 0.85, middle + body * 0.85);
-      k.closePath();
-      k.fill();
+      shape(middle, middle, 0);
       k.restore();
     },
   };

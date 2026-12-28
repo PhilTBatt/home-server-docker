@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { beamDegrees, createMap, reachMm, ringsMm, seenFrom, spotsMost, stepMm, stepsMost, strengthOf } from "./drive-map.js";
 import { fakeCanvas, lookOf } from "./drive-rig.js";
 
-const colours = { back: "back", line: "line", soft: "soft", ink: "ink", accent: "accent" };
+const colours = { back: "back", line: "line", soft: "soft", ink: "ink", accent: "accent", ghost: "ghost" };
 /** @param {number} i @param {number} a @param {number | null} mm @param {number} [ageMs] @param {any} [at] */
 const echo = (i, a, mm, ageMs = 0, at = { x: 0, y: 0, turn: 0 }) => ({ i, a, mm, at, ageMs });
 const near = (/** @type {number} */ got, /** @type {number} */ want) => Math.abs(got - want) < 0.01;

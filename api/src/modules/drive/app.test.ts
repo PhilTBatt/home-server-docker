@@ -15,6 +15,7 @@ import { quietLogger } from "../../request-logs.js";
 import { fakeEvolver, walker } from "../robots/test-kit.js";
 import { createRobotStore } from "../robots/store.js";
 import { createRunStore } from "../robots/runs.js";
+import type { RaceSeen } from "./race.js";
 import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, logStuck, mostRates, nameTaken, noCamera, notDriving, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
 import { buttons, limits, times, usualSetup, type Look, type Order, type SticksReply } from "./shared.js";
 import { mayDrive, notYourKey } from "./who.js";
@@ -35,7 +36,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
   const store = createRobotStore({ file: join(dir, "robots.json") });
   const driveFile = options.driveFile ?? join(dir, "drive.json");
   const logger = options.log === undefined ? false : { ...quietLogger, level: "info", stream: { write: (line: string) => void options.log?.push(line) } };
-  const app = await buildApp({ logger, loginSessions: testSessions(), config, modes, lockdown, driveFile, driveLogsFolder: join(dir, "drive-logs"), driveFilmsFolder: join(dir, "drive-films"), robots: { store, runs: createRunStore({ folder: join(dir, "runs") }), evolver: fakeEvolver(), file: join(dir, "robots.json"), folder: join(dir, "runs"), controlsFile: join(dir, "robots-controls.json") }, gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
+  const app = await buildApp({ logger, loginSessions: testSessions(), config, modes, lockdown, driveFile, driveLogsFolder: join(dir, "drive-logs"), driveFilmsFolder: join(dir, "drive-films"), driveRaceFile: join(dir, "drive-race.json"), robots: { store, runs: createRunStore({ folder: join(dir, "runs") }), evolver: fakeEvolver(), file: join(dir, "robots.json"), folder: join(dir, "runs"), controlsFile: join(dir, "robots-controls.json") }, gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
   t.after(() => app.close());
   const tokens: Partial<Record<GadgetKind, string>> = {};
   const key = async (kind: GadgetKind) => {
@@ -75,7 +76,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
   return { app, dir, driveFile, lockdown, ask, hand, robot, camera, look, start, padSticks, press, onWall, studio, guests };
 }
 
-const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/film": { on: true }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
+const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/film": { on: true }, "POST /drive/race": { do: "start" }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
 const everyRoute = async (ask: (who: string, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<Ask>, who: (route: string) => string) =>
   Object.fromEntries(
     await Promise.all(
@@ -554,4 +555,40 @@ test("a drive that's going as the hub shuts down is saved first", async (t) => {
   }
   await app.close();
   assert.equal((await readdir(join(dir, "drive-logs"))).length, 1);
+});
+
+test("a race is run by his own page, seen by the wall as well, and the lap he's beaten the others with is there after a restart", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "drive-race-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const first = await hubWith(t, { dir });
+  const race = async (what: string) => first.ask("login", "POST", "/drive/race", { do: what });
+  assert.deepEqual((await race("start")).body, notDriving);
+  await first.start();
+  assert.deepEqual([(await race("start")).code, (await race("dance")).body], [409, wrongShape], "no robot yet");
+  const report = first.robot();
+  const go = async (y: number, turn = 0) => {
+    await report(0, { at: { x: 0, y, turn } });
+    await nap(70);
+  };
+  await go(0);
+  const put = await race("start");
+  assert.deepEqual([put.code, (put.body as RaceSeen).start], [200, { x: 0, y: 120, turn: 0 }]);
+  for (let y = 0; y <= 900; y += 60) await go(y);
+  const seen = await first.ask("wall", "GET", "/drive/race");
+  assert.ok((seen.body as RaceSeen).lapMs !== null);
+  assert.equal(seen.headers["x-race"], String((seen.body as RaceSeen).n));
+  assert.deepEqual(["race" in (await first.look()), (await first.ask("handheld", "GET", "/drive/race")).code, (await first.ask("jarvis", "GET", "/drive/race")).code, (await first.ask("wall", "POST", "/drive/race", { do: "stop" })).code], [false, 403, 403, 403]);
+  const done = (await race("finish")).body as RaceSeen;
+  assert.equal(done.last?.kind, "first");
+  assert.ok((done.best?.ms ?? 0) > 500 && (done.best?.ms ?? 0) < 5000, String(done.best?.ms));
+  await first.guests(true);
+  assert.equal((await first.ask("login", "GET", "/drive/race")).code, 409);
+  await first.guests(false);
+  await first.app.close();
+  const again = await hubWith(t, { dir });
+  await again.start();
+  await again.robot()(0, { at: { x: 0, y: 0, turn: 0 } });
+  await nap(70);
+  const kept = (await again.ask("login", "GET", "/drive/race")).body as RaceSeen;
+  assert.deepEqual([kept.racing, kept.lined, kept.best?.ms], [false, true, done.best?.ms]);
 });

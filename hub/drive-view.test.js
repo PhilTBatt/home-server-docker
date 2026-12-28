@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { fakeCanvas, fakeClock, fakeHub, lookOf, pictured, replied, settle } from "./drive-rig.js";
+import { newsMs } from "./drive-race.js";
 import { sticksKinds, stopWords, times } from "./drive-shared.js";
-import { againWords, ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords } from "./drive-view.js";
+import { giveUpMs, againWords, ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords } from "./drive-view.js";
 import { PageDocument, PageElement, PageTarget, pageEvent } from "./page-dom.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
@@ -469,4 +470,53 @@ test("the wall and the page use the one view, and no class of its is another pag
   assert.match(read("wall-drive.js"), /from "\.\/drive-view\.js"/);
   assert.match(read("drive.js"), /from "\.\/drive-view\.js"/);
   for (const name of read("drive.css").matchAll(/\.([a-z][\w-]*)/g)) if (!/^(?:woff2|lk-canvas|lk-frame|lk-caption)$/.test(name[1])) assert.match(name[1], /^drv(?:-|$)/, name[1]);
+});
+
+/** @param {Partial<import("./drive-race.js").Race>} more */
+const raceOf = (more) => ({ v: 1, n: 1, racing: true, lined: true, start: { x: 0, y: 120, turn: 0 }, finish: null, rings: [{ x: 0, y: 600 }], next: 0, lapMs: 1000, best: { ms: 4000, top: 60, path: [[0, 0, 120, 0], [4000, 400, 620, 10]] }, last: null, laps: 1, ...more });
+
+test("a screen asks for the race when the hub's number for it changes and not otherwise, shows the lap going, and drops it with drive mode", async () => {
+  const { view, hub, one, time: { pass } } = viewed();
+  let n = 1;
+  const look = async (/** @type {number | null} */ race, more = {}) => {
+    await pass(120);
+    const reply = replied(lookOf({ n: (n += 1), cameras: [], view: null, ...more }));
+    if (race !== null) reply.headers.set("x-race", String(race));
+    hub.open("/live")[0].answer(reply);
+    await pass(30);
+  };
+  const asks = () => hub.asks.filter((one) => one.path === "/api/drive/race").length;
+  const chip = () => one("drv-race");
+  await look(null);
+  assert.deepEqual([asks(), chip().hidden], [0, true], "a hub from before races says nothing");
+  await look(5);
+  await look(5);
+  assert.equal(asks(), 1, "one ask at a time");
+  hub.open("/race")[0].answer(replied(raceOf({ n: 5, lapMs: 2000 })));
+  await pass(1000);
+  await look(5);
+  assert.equal(asks(), 1);
+  assert.match(chip().textContent, /^Lap 3\.\d s, best 4\.0 s$/);
+  await look(6);
+  hub.open("/race")[0].answer(replied(raceOf({ n: 6, lapMs: 50, last: { i: 1, kind: "best", ms: 3900, offMs: 100 } })));
+  await pass(200);
+  assert.deepEqual([chip().textContent, chip().classList.contains("drv-news")], ["New best, 3.9 s", true]);
+  await pass(newsMs);
+  assert.deepEqual([chip().textContent.startsWith("Lap 4."), chip().classList.contains("drv-news")], [true, false]);
+  await look(7);
+  hub.open("/race")[0].fail();
+  await look(7);
+  assert.equal(asks(), 4, "one that failed is asked again");
+  view.takeRace(raceOf({ n: 8, racing: false }));
+  hub.open("/race")[0].answer(replied(raceOf({ n: 7 })));
+  await pass(50);
+  assert.deepEqual([view.race()?.n, view.race()?.racing], [8, false], "an answer from before a press doesn't undo it");
+  await look(9);
+  await pass(giveUpMs);
+  await look(9);
+  assert.equal(asks(), 6, "one that never answers is given up on and asked again");
+  await look(null, { on: false, stopped: "off" });
+  hub.open("/race").at(-1)?.answer(replied(raceOf({ n: 9 })));
+  await pass(200);
+  assert.deepEqual([chip().hidden, view.race()], [true, null], "and an answer that comes after it's off is dropped");
 });

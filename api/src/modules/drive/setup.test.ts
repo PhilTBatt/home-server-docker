@@ -8,11 +8,13 @@ import { createJarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs } from "../wall/pages.js";
 import { createFilmStore, type FilmStore } from "./film.js";
 import { createLogStore, type LogStore } from "./log-store.js";
-import { filmLong } from "./routes.js";
+import { createRaceStore } from "./race-store.js";
+import { filmLong, raceNo } from "./routes.js";
 import { usualSetup } from "./shared.js";
 import { drivePage, setUpDriveMode, tickEveryMs, type DriveModeSetUp } from "./setup.js";
 
 const noFilms = createFilmStore({ folder: "/nowhere" });
+const noRaces = createRaceStore({ file: "/nowhere/race.json" });
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 test("while drive mode's on the wall's drive page never goes away by itself, one that was asked to stay longer still does, and another page is left alone", async (t) => {
@@ -23,7 +25,7 @@ test("while drive mode's on the wall's drive page never goes away by itself, one
   t.after(() => app.close());
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, now: () => at, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: desk });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, now: () => at, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: desk });
   await app.ready();
   const later = async (ms: number) => {
     at += ms;
@@ -63,7 +65,7 @@ test("a video that breaks stops recording and nothing else, and goes with a driv
   const logs: LogStore = { ...createLogStore({ folder: "/nowhere" }), add: (log) => add(log) };
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
   await app.ready();
   let n = 0;
   let again = false;
@@ -114,7 +116,7 @@ test("Record pressed in one go of drive mode never turns on in the next, and one
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: { byToken: () => null }, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
   const origin = "https://hub.home";
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films, races: noRaces, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
   const press = () => app.inject({ method: "POST", url: "/drive/film", headers: { origin, "sec-fetch-site": "same-origin", "content-type": "application/json" }, payload: { on: true } });
   await app.ready();
   session.start("real");
@@ -146,7 +148,7 @@ test("half a video is cleared up as the hub starts, with nobody opening the page
     t.after(() => app.close());
     const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
     const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-    setUpDriveMode(app, { prefix: "/drive", on, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: createFilmStore({ folder }), origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+    setUpDriveMode(app, { prefix: "/drive", on, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: createFilmStore({ folder }), races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
     await app.ready();
     await nap(50);
     assert.deepEqual(await readdir(folder), [], String(on));
@@ -157,16 +159,18 @@ test("whatever goes wrong with a drive's log, the drive goes on, stop still stop
   const said: string[] = [];
   const app = Fastify({ logger: { level: "warn", stream: { write: (line: string) => void said.push((JSON.parse(line) as { msg: string }).msg) } } });
   t.after(() => app.close());
+  app.decorateRequest("caller", "login");
   let add: LogStore["add"] = async () => {
     throw new Error("the disk is full");
   };
   const logs: LogStore = { ...createLogStore({ folder: "/nowhere" }), add: (log) => add(log) };
+  const origin = "http://hub.home";
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
-  const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films: noFilms, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+  const gadgets = { gadgets: { byToken: () => null }, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films: noFilms, races: noRaces, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
   await app.ready();
   let n = 0;
-  const drive = async (after: () => void = () => {}) => {
+  const drive = async (after: () => void = () => {}, last: () => Promise<void> = async () => {}) => {
     session.start("real");
     for (let step = 0; step < 26; step += 1) {
       session.sticks("n", "N", { v: 1, boot: "9f3a1c2e", n: (n += 1), kind: "nunchuk", go: step > 1, drive: 0.5, slide: 0, spin: 0, buttons: 0 });
@@ -175,6 +179,7 @@ test("whatever goes wrong with a drive's log, the drive goes on, stop still stop
       await nap(tickEveryMs);
     }
     assert.equal(session.isOn(), true);
+    await last();
     session.stop();
     await nap(20);
     assert.equal(session.isOn(), false);
@@ -197,8 +202,11 @@ test("whatever goes wrong with a drive's log, the drive goes on, stop still stop
     session.look = () => {
       throw new Error("a tick that breaks");
     };
+  }, async () => {
+    const race = await app.inject({ method: "POST", url: "/drive/race", headers: { origin, "sec-fetch-site": "same-origin", "content-type": "application/json" }, payload: { do: "start" } });
+    assert.deepEqual([race.statusCode, race.json()], [409, { error: raceNo["no robot"] }], "a race that's broken doesn't take a start line it would never time");
   });
-  assert.deepEqual([said.splice(0), saved], [["this drive's log broke, so it isn't being kept"], 0]);
+  assert.deepEqual([said.splice(0), saved], [["this drive's log broke, so it isn't being kept", "the race broke, so there's no more of it in this drive"], 0]);
   session.look = look;
   await drive();
   assert.deepEqual([said, saved], [[], 1], "and the next drive is kept again");

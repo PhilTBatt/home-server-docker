@@ -168,7 +168,8 @@ async function tell(path, body, method = "POST") {
     const reply = await ask(`/api/drive${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: stop.signal });
     const got = await reply.json().catch(() => null);
     if (reply.ok) {
-      if (got?.v === 1) view.take(got);
+      if (path === "/race") view.takeRace(got);
+      else if (got?.v === 1) view.take(got);
       return true;
     }
     if (reply.status === 409 && path === "/start") {
@@ -307,7 +308,7 @@ function show() {
   again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
-  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting()));
+  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting(), view.race()));
 }
 
 /** @param {Look} look */
@@ -456,15 +457,19 @@ async function pick(key, by = "here") {
   const look = view.look();
   if (look === null || !look.on || spinning) return;
   const [what, which] = key.split(":");
-  if (what === "main" || what === "wheels" || what === "wheel") {
+  if (what === "main" || what === "wheels" || what === "wheel" || key === "race") {
     const from = place;
     place = key;
-    menu.show(menuOf(look, place, tilting()), what === "main" ? "wheels" : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
+    menu.show(menuOf(look, place, tilting(), view.race()), key === "race" ? firstRace() : what === "main" ? (from === "race" ? "race" : "wheels") : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
     return;
   }
-  if (by === "own" && ["drive", "spin", "pretend", "real", "camera"].includes(what)) {
+  if (by === "own" && ["drive", "spin", "pretend", "real", "camera", "race"].includes(what)) {
     if (!(await hubKnows())) return say(troubleWords.lost[0]);
     if (!isOn() || spinning) return;
+  }
+  if (what === "race") {
+    if (await tell("/race", { do: which })) await tell("/menu", { open: false });
+    return;
   }
   if (what === "drive") return void (await tell("/menu", { open: false }));
   if (what === "leave") return void (await tell("/stop", {}));
@@ -493,6 +498,12 @@ async function pick(key, by = "here") {
   await tell("/setup", next, "PUT");
   if (wantedSetup === next) wantedSetup = null;
   show();
+}
+
+function firstRace() {
+  const race = view.race();
+  if (race === null || race.best === null) return race?.racing === true && race.lapMs !== null ? "race:finish" : "race:start";
+  return race.lined && !race.racing ? "race:again" : "race:here";
 }
 
 async function steerByTilt() {

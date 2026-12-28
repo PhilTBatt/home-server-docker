@@ -1,5 +1,6 @@
 // @ts-check
 import { createMap } from "./drive-map.js";
+import { newsMs, raceWords, readRace, trackOf } from "./drive-race.js";
 import { bootWord, limits, readLook, stopWords, times } from "./drive-shared.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
@@ -168,9 +169,9 @@ export function ownClock() {
 }
 
 /**
- * @param {{ ask: Ask, clock: Clock, trips: ReturnType<typeof createTrips>, heard: (look: Look) => void, failed: (trouble: Trouble) => void }} parts
+ * @param {{ ask: Ask, clock: Clock, trips: ReturnType<typeof createTrips>, heard: (look: Look) => void, failed: (trouble: Trouble) => void, raced?: (n: number) => void }} parts
  */
-export function createLooks({ ask, clock, trips, heard, failed }) {
+export function createLooks({ ask, clock, trips, heard, failed, raced }) {
   let round = 0;
   let after = -1;
   /** @type {AbortController | null} */
@@ -214,6 +215,7 @@ export function createLooks({ ask, clock, trips, heard, failed }) {
           if (!late) {
             after = look.n;
             heard(look);
+            raced?.(Number(reply.headers.get("x-race")));
           }
         }
       } catch {
@@ -421,6 +423,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
   const who = made("span", "drv-who");
   const delay = made("span", "drv-delay");
   const top = made("span", "drv-top");
+  const race = made("span", "drv-race");
   const map = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-map"));
   const words = made("div", "drv-words");
   const big = made("p", "drv-big");
@@ -430,12 +433,13 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
   map.setAttribute("role", "img");
   map.setAttribute("aria-label", "A rough map of what the robot has heard round it");
   next.append(nextPicture, nextName);
-  facts.append(who, delay, top);
+  facts.append(who, race, delay, top);
   words.append(big, small);
   over.append(next, facts, map);
   root.append(picture, over, words);
   next.hidden = true;
   delay.hidden = true;
+  race.hidden = true;
 
   const rough = createMap();
   const trips = createTrips();
@@ -443,6 +447,12 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
   let look = null;
   /** @type {Trouble | null} */
   let trouble = null;
+  /** @type {import("./drive-race.js").Race | null} */
+  let raceNow = null;
+  let raceAsking = false;
+  let racesTaken = 0;
+  let lapFrom = 0;
+  let newsAt = -Infinity;
   let troubleSince = -Infinity;
   let missedAt = Infinity;
   let heardAt = -Infinity;
@@ -498,7 +508,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
   const readColours = () => {
     const style = getComputedStyle(root);
     const one = (/** @type {string} */ name, /** @type {string} */ usual) => style.getPropertyValue(name).trim() || usual;
-    return { back: one("--drv-glass", "#080c13"), line: one("--drv-ring", "#4d658c"), soft: one("--drv-soft", "#a9b8ca"), ink: one("--drv-ink", "#e4ecf5"), accent: one("--drv-accent", "#5fd4f4") };
+    return { back: one("--drv-glass", "#080c13"), line: one("--drv-ring", "#4d658c"), soft: one("--drv-soft", "#a9b8ca"), ink: one("--drv-ink", "#e4ecf5"), accent: one("--drv-accent", "#5fd4f4"), ghost: one("--drv-ghost", "#ffb84d") };
   };
 
   const liveMs = () => {
@@ -560,6 +570,49 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     next.classList.toggle("drv-next-old", old || nextShot === null);
   };
 
+  const lapMs = () => (raceNow === null || raceNow.lapMs === null ? null : clock.now() - lapFrom);
+
+  /** @param {unknown} got @param {number} [askedAt] */
+  const takeRace = (got, askedAt = clock.now()) => {
+    const next = readRace(got);
+    if (next === null || look?.on !== true) return;
+    if (raceNow !== null && next.last !== null && next.last.i !== raceNow.last?.i) newsAt = clock.now();
+    else if (next.last === null) newsAt = -Infinity;
+    raceNow = next;
+    racesTaken += 1;
+    if (next.lapMs !== null) lapFrom = (askedAt + clock.now()) / 2 - next.lapMs;
+    mapOwed = true;
+    wake();
+  };
+
+  /** @param {number} n */
+  const raced = async (n) => {
+    if (raceAsking || look?.on !== true || !(n > 0) || raceNow?.n === n) return;
+    raceAsking = true;
+    const askedAt = clock.now();
+    const taken = racesTaken;
+    const stop = new AbortController();
+    const giveUp = clock.later(() => stop.abort(), giveUpMs);
+    try {
+      const reply = await ask("/api/drive/race", { cache: "no-store", signal: stop.signal });
+      const got = reply.ok ? await reply.json() : null;
+      if (taken === racesTaken) takeRace(got, askedAt);
+    } catch {
+      return;
+    } finally {
+      clock.unlater(giveUp);
+      raceAsking = false;
+    }
+  };
+
+  const paintRace = () => {
+    const news = clock.now() - newsAt < newsMs;
+    const words = raceWords(raceNow, lapMs(), news);
+    say(race, words);
+    race.hidden = words === "";
+    race.classList.toggle("drv-news", news && raceNow?.last?.kind === "best");
+  };
+
   const paintMap = () => {
     if (!mapOwed || look?.on !== true) return;
     mapOwed = false;
@@ -568,7 +621,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     const across = Math.max(1, Math.round((map.clientWidth || 200) * Math.min(2, box.sharp)));
     if (map.width !== across || map.height !== across) Object.assign(map, { width: across, height: across });
     colours ??= readColours();
-    rough.paint(k, across, clock.now(), colours);
+    rough.paint(k, across, clock.now(), colours, trackOf(raceNow, lapMs()));
   };
 
   const paintFacts = () => {
@@ -623,6 +676,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     paintPictures();
     paintMap();
     paintFacts();
+    paintRace();
     paintWords();
   };
 
@@ -644,7 +698,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     if (!running) return;
     const now = clock.now();
     laid();
-    if (rough.busy(now)) mapOwed = true;
+    if (rough.busy(now) || (raceNow?.racing === true && lapMs() !== null)) mapOwed = true;
     if (now - missedAt > lostAfterMs) setTrouble("lost");
     if (look?.on === true && look.robot?.there === true && !hidden() && now - heardAt > silentMs) {
       if (checkedAt < heardAt) {
@@ -666,6 +720,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
       eyes.watch([]);
       rough.clear();
       look = null;
+      raceNow = null;
     }
     troubled?.(is);
     wake();
@@ -676,7 +731,10 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     if (!running) return;
     look = now;
     heardAt = clock.now();
-    if (!now.on) smoothMs = 0;
+    if (!now.on) {
+      smoothMs = 0;
+      raceNow = null;
+    }
     rough.hear(now, clock.now());
     mapOwed = true;
     setTrouble(null);
@@ -704,6 +762,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
       missedAt = Infinity;
       take(now);
     },
+    raced: (n) => void raced(n),
     failed(is) {
       if (is !== "lost") missedAt = Infinity;
       else if (missedAt === Infinity) missedAt = clock.now();
@@ -735,6 +794,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
       clock.unlater(ticker);
       rough.clear();
       look = null;
+      raceNow = null;
       trouble = null;
       drawnPicture = "";
       drawnNext = "";
@@ -762,6 +822,8 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     },
     wake,
     look: () => look,
+    race: () => raceNow,
+    takeRace,
     trouble: () => trouble,
     ageMs: liveMs,
     slow: () => slow,
