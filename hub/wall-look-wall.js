@@ -293,6 +293,8 @@ export function createWallLook(parts) {
       return true;
     },
     /** @returns {boolean} */
+    putsBack: () => covering && (show.putsBack() || show.now()?.page === "morning" || (show.now()?.page === "leave" && leaveUp !== "")),
+    /** @returns {boolean} */
     back() {
       if (!covering) return false;
       if (show.now()?.page === "morning") {

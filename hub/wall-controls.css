@@ -90,9 +90,7 @@
   flex: none;
   margin: 0;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 50px;
   font-weight: 700;
   line-height: 1.15;

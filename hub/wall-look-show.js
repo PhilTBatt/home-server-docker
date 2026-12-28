@@ -194,6 +194,9 @@ export function createLookShow(parts) {
     return body.rows.length === 0 ? null : open.more ? "That’ll do" : "Tell me more";
   };
 
+  /** @returns {boolean} */
+  const homeTurned = () => myHome !== null && up?.key === "home" && (homeTabNow(null, last?.homeTab ?? null, parts.now()) ?? homeOpens) !== up.tab.id;
+
   /** @param {boolean} on */
   const setShown = (on) => {
     if (shown === on) return;
@@ -360,6 +363,8 @@ export function createLookShow(parts) {
       return shown && read !== null && !read.failed && (!read.here || up?.key !== last?.open?.id);
     },
     /** @returns {boolean} */
+    putsBack: () => shown && up !== null && (open.pick !== null || open.more || (open.flip && up.tab.of === undefined) || homeTurned()),
+    /** @returns {boolean} */
     putBack() {
       if (!shown || up === null) return false;
       if (open.pick !== null) open.pick = null;
@@ -406,7 +411,7 @@ export function createLookShow(parts) {
     can: (how) => shown && up !== null && drawings.get(up.page.id)?.[how] === true,
     /** @returns {boolean} */
     back() {
-      if (myHome === null || up?.key !== "home") return false;
+      if (!homeTurned()) return false;
       myHome = null;
       parts.again();
       return true;

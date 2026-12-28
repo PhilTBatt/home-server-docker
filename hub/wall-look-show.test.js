@@ -86,6 +86,21 @@ test("Home opens on its own tab, a picked one stays two minutes and is told to t
   assert.equal(view().tab.id, "server", "one said to the hub works the same");
 });
 
+test("Back on Home does something only where the tab it leaves isn't the one it would go to, so a press is never swallowed", async () => {
+  const { show, clock, put, view } = await shown();
+  assert.deepEqual([show.putsBack(), show.back()], [false, false]);
+  show.tap({ kind: "tab", key: "train" });
+  assert.deepEqual([show.putsBack(), show.back()], [true, true]);
+  assert.equal(view().tab.id, "next");
+  show.tap({ kind: "tab", key: "train" });
+  await put({ homeTab: { tab: "train", at: clock.now() } });
+  assert.deepEqual([show.putsBack(), show.back(), view().tab.id], [false, false, "train"], "once the hub has the tab too, Home stays on it");
+  show.tap({ kind: "more", key: "more" });
+  assert.equal(show.putsBack(), true);
+  assert.equal(show.putBack(), true);
+  assert.equal(show.putsBack(), false);
+});
+
 test("a note about what's already up on Home isn't said twice, and there are never more than two", async () => {
   const notes = [{ tone: "bad", what: "A", since: "", tab: "next" }, { tone: "bad", what: "B", since: "" }, { tone: "next", what: "C", since: "" }, { tone: "next", what: "D", since: "" }];
   const { open, view } = await shown({ answers: { home: { ...full, notes } } });

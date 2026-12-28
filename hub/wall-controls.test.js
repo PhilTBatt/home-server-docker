@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buttonFor, buttonLines, canPick, closest, firstSpot, freshSteps, hintsFor, isControls, isMenu, menuRows, mostSaid, nearest, newScreenId, remoteCodes, remoteKeys, rowBeside, saidShort, screenQuery, scrolledTo, stepDos, targetOf, usualBy, ways } from "./wall-controls.js";
+import { neverStarred } from "./wall-controls-show.js";
 
 const wallJs = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("./wall-controls.css", import.meta.url), "utf8");
@@ -105,6 +106,22 @@ test("the menu has his favourites first, then what can be looked into, with the 
   const rows = menuRows(menu, "pages");
   assert.deepEqual([rowBeside(rows, "home", 1), rowBeside(rows, "train", -1), rowBeside(rows, "weather", 1), rowBeside(rows, "nothere", 1), rowBeside([], null, 1)], ["train", "home", "home", "home", null], "headings are stepped over, and it goes round");
   assert.equal(rows.filter(canPick).length, 4);
+});
+
+test("a page called the same as its group is under that group's heading with the rest, and on its own needs none", () => {
+  const pages = [item("home", { title: "Home", group: "Home" }), item("daymap", { title: "Your day", group: "Your day" }), item("calendar", { group: "Your day" }), item("settings", { title: "Settings", group: "Settings" })];
+  assert.deepEqual(menuRows({ sections: [{ id: "pages", title: "Every page", tone: "civic", items: pages }] }, "pages").map((row) => `${row.kind} ${row.title}`), ["item Home", "heading Your day", "item Your day", "item calendar", "item Settings"]);
+});
+
+test("a long name across the top of a sheet goes onto a second line and is never cut", () => {
+  const rule = /\n\.ct-title \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(rule, /overflow-wrap: anywhere/);
+  assert.doesNotMatch(rule, /nowrap|ellipsis/);
+});
+
+test("the pages a press never offers to keep are the ones the hub never keeps", () => {
+  const listed = /export const cardOnlyPages[^=]*= \[([^\]]*)\]/.exec(readFileSync(new URL("../api/src/modules/wall/pages.ts", import.meta.url), "utf8"));
+  assert.deepEqual(neverStarred, [...(listed?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map(([, id]) => id));
 });
 
 test("a long menu scrolls only as far as it must to keep what's picked in sight with a row beyond it", () => {

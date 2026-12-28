@@ -294,6 +294,10 @@ test("Home's tabs are picked only with nothing open, last two minutes, and the o
   assert.deepEqual(await open("home"), [200, { open: "home", seconds: 120 }]);
   await open("weather");
   assert.deepEqual(await open("home", { tab: "next" }), [409, anotherPage]);
+  assert.equal((await look()).page?.id, "weather");
+  assert.deepEqual(await open("home"), [200, { open: "home", seconds: 120 }]);
+  assert.equal((await look()).page, null, "asked for with no tab, as picking Home on the list of every page does, it goes there from any page");
+  await open("weather");
   assert.deepEqual(await pick("home", "next"), [409, wallTabNotOpen]);
 });
 

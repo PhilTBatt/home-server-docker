@@ -12,7 +12,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
 /** @typedef {import("./wall-controls.js").MenuDo} MenuDo */
 /** @typedef {"pad" | "remote" | "touch"} Device */
 /** @typedef {"nothing that way" | "nothing to choose" | "still opening" | "hub said no" | "not drawn" | "not read" | "too late"} Why */
-/** @typedef {{ page: string, title: string, tab: string | null, tabs: number, opening: boolean, open: boolean, starred?: boolean }} Place */
+/** @typedef {{ page: string, title: string, name?: string, tab: string | null, tabs: number, opening: boolean, open: boolean, starred?: boolean }} Place */
 /**
  * @typedef {{
  *   box: HTMLElement,
@@ -22,7 +22,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
  *   tap: (target: Target) => string | null,
  *   more: () => string | null, beside?: (way: 1 | -1) => boolean, driven?: () => boolean,
  *   tellMore: () => void,
- *   putBack: () => boolean,
+ *   putBack: () => boolean, putsBack?: () => boolean, guest?: () => boolean,
  *   pageRun?: () => { title: string, run: string }[],
  *   ask: (body: Record<string, unknown>) => Promise<{ status: number, body: unknown }>,
  *   menu: () => Promise<{ status: number, body: unknown }>,
@@ -44,6 +44,7 @@ export const mostBeside = 44;
 export const ownLeadMs = 3_000;
 export const lookAgainMs = 2_000;
 export const holdDrawMs = 900;
+export const neverStarred = ["canvas", "claudepage"];
 const ringPad = 5;
 
 /** @param {string} tag @param {string} className @param {string} [text] @returns {HTMLElement} */
@@ -174,7 +175,7 @@ export function createWallControls(parts) {
       const rows = menu === null ? [] : menuRows(menu, open.section);
       open.title = open.section === null ? "Menu" : (menu?.sections.find((one) => one.id === open?.section)?.title ?? "Menu");
       const star = buttonFor(byNow() ?? usualBy, ["all-of-it"]);
-      const none = open.section === null && menu !== null && !menu.sections.some((one) => one.id === "favourites") && star !== null && device === "pad";
+      const none = open.section === null && menu !== null && !menu.sections.some((one) => one.id === "favourites") && star !== null && device === "pad" && !guests();
       open.rows = menu === null ? [{ kind: "note", id: "wait", title: menuFailed ? "The hub isn't answering just now" : "One moment" }] : rows.length === 0 ? [{ kind: "note", id: "none", title: "Nothing is in here just now" }] : none ? [...rows, { kind: "note", id: "stars", title: `Press ${star} on a page in that list to keep it here` }] : rows;
     }
     if (!open.rows.some((row) => row.id === open?.at && canPick(row))) open.at = open.rows.find(canPick)?.id ?? null;
@@ -320,7 +321,7 @@ export function createWallControls(parts) {
   const back = (press) => {
     if (parts.putBack()) return;
     const place = parts.place();
-    if (!place.open) return say("You're on Home");
+    if (!place.open) return say(place.page === "home" ? "You're on Home" : "There's nothing to go back to");
     goingBackAt = parts.now();
     askHub({ press, back: true }, "");
   };
@@ -333,16 +334,18 @@ export function createWallControls(parts) {
   /** @returns {{ id: string, title: string, starred: boolean } | null} */
   const pageHere = () => {
     const place = parts.place();
-    return !place.open ? null : { id: place.page, title: place.title, starred: menu?.sections.some((one) => one.items.some((item) => "open" in item.do && item.do.open === place.page && item.star === true)) === true };
+    return !place.open ? null : { id: place.page, title: place.name ?? place.title, starred: menu?.sections.some((one) => one.items.some((item) => "open" in item.do && item.do.open === place.page && item.star === true)) === true };
   };
 
   const canAsk = () => device === "pad" || device === "touch";
+  const guests = () => parts.guest?.() === true;
+  const goesBack = () => parts.place().open || (parts.putsBack?.() ?? parts.more() === "That’ll do");
   const padIsHere = () => ownBy !== null && padAt >= remoteAt && parts.now() - padAt < litMs;
   const byNow = () => (padIsHere() ? ownBy : by);
   const padUsed = () => device === "pad" && (padIsHere() || by?.kind === "pad" || by?.kind === "controller");
 
   /** @param {{ id: string, title: string, starred: boolean } | null} page @returns {Row[]} */
-  const starRows = (page) => (page === null || !canAsk() ? [] : [{ kind: "act", id: `star-${page.id}`, title: page.starred ? `Take ${page.title} out of favourites` : `Keep ${page.title} in favourites`, tone: "next", act: page.starred ? "unstar" : "star" }]);
+  const starRows = (page) => (page === null || !canAsk() || guests() || neverStarred.includes(page.id) ? [] : [{ kind: "act", id: `star-${page.id}`, title: page.starred ? `Take ${page.title} out of favourites` : `Keep ${page.title} in favourites`, tone: "next", act: page.starred ? "unstar" : "star" }]);
 
   const openSheet = () => {
     askMenu();
@@ -377,7 +380,7 @@ export function createWallControls(parts) {
     const at = current();
     const words = at === null ? null : parts.words(at);
     /** @type {Record<string, string>} */
-    const here = { pick: words === null || words.now !== undefined ? "Choose what's highlighted" : words.choose, close: place.open ? "Back" : "Nothing: you're on Home", home: "Go Home", "tell-me-more": parts.more() ?? "Ask Jarvis what this page is", "all-of-it": "Everything you can do with it", "what-buttons-do": "This list", menu: "The menu", "next-page": "Next page", "previous-page": "Previous page", "next-tab": place.tabs > 1 ? "Next tab" : "Next page", "previous-tab": place.tabs > 1 ? "Previous tab" : "Previous page", talk: "Hold to talk to Jarvis", "stop-talking": "Stop Jarvis talking" };
+    const here = { pick: words === null || words.now !== undefined ? "Choose what's highlighted" : words.choose, close: goesBack() ? "Back" : place.page === "home" ? "Nothing: you're on Home" : "Nothing just now", home: "Go Home", "tell-me-more": parts.more() ?? "Ask Jarvis what this page is", "all-of-it": "Everything you can do with it", "what-buttons-do": "This list", menu: "The menu", "next-page": "Next page", "previous-page": "Previous page", "next-tab": place.tabs > 1 ? "Next tab" : "Next page", "previous-tab": place.tabs > 1 ? "Previous tab" : "Previous page", talk: "Hold to talk to Jarvis", "stop-talking": "Stop Jarvis talking" };
     const driving = device === "pad" && parts.driven?.() === true ? [{ glyph: "While you drive", says: "A, the sticks and the triggers are the robot's. B or Y leaves" }] : [];
     const lines = [...driving, ...buttonLines(byNow() ?? usualBy, (move) => here[move] ?? null)];
     openDrawer("buttons", "What the buttons do here", lines.map((line, i) => ({ kind: "heading", id: `line-${i}`, title: `${line.glyph}\t${line.says}` })));
@@ -436,6 +439,7 @@ export function createWallControls(parts) {
   /** @param {StepDo} what @param {number | null} press */
   const inDrawer = (what, press) => {
     if (open === null) return;
+    if (["up", "down", "right", "all"].includes(what) && open.kind !== "buttons" && !open.rows.some(canPick)) return nothing("nothing to choose", "There's nothing to choose here yet");
     if (what === "up" || what === "down") {
       const was = open.at;
       open.at = rowBeside(open.rows, open.at, what === "down" ? 1 : -1);
@@ -596,8 +600,8 @@ export function createWallControls(parts) {
     const hints = askNow
       ? hintsFor({ device: "pad", by: byNow(), choose: question?.can === true ? "Yes" : null, back: "No", more: null, all: false, menu: false })
       : open !== null
-        ? hintsFor({ device, by: byNow(), choose: open.kind === "buttons" ? "Done" : row === undefined || !canPick(row) ? null : row.kind === "section" ? "Open" : row.kind === "item" && "run" in row.item.do ? "Do it" : row.kind === "act" && !row.act.startsWith("open:") ? "Do it" : "Open", back: open.kind === "menu" && open.section !== null ? "Back" : "Close", more: null, all: open.kind === "menu" && row?.kind === "item" && "open" in row.item.do, menu: false })
-        : hintsFor({ device, by: byNow(), choose: robots || words === null || words.now !== undefined ? null : words.choose, back: place.open || parts.more() === "That’ll do" ? "Back" : null, more: at?.kind === "more" && !robots ? null : parts.more(), all: !robots, menu: true });
+        ? hintsFor({ device, by: byNow(), choose: open.kind === "buttons" ? "Done" : row === undefined || !canPick(row) ? null : row.kind === "section" ? "Open" : row.kind === "item" && "run" in row.item.do ? "Do it" : row.kind === "act" && !row.act.startsWith("open:") ? "Do it" : "Open", back: (open.kind === "menu" && open.section !== null) || (open.kind === "sheet" && open.from !== null) ? "Back" : "Close", more: null, all: open.kind === "menu" && row?.kind === "item" && "open" in row.item.do, menu: false })
+        : hintsFor({ device, by: byNow(), choose: robots || words === null || words.now !== undefined ? null : words.choose, back: goesBack() ? "Back" : null, more: at?.kind === "more" && !robots ? null : parts.more(), all: !robots, menu: true });
     const text = askNow && question?.can !== true ? "A button can’t say yes to this one" : (said?.text ?? "");
     if (text === "" && hints.length === 0) return hideStrip();
     const key = JSON.stringify([text, said?.tone, hints]);

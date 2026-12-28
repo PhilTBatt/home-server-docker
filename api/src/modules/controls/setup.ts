@@ -18,6 +18,7 @@ export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "m
 export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", used: "" };
 export const toldKinds: readonly Gadget["kind"][] = ["pad", "controller"];
 export const notTold: readonly string[] = ["talk"];
+export const tabMoves: readonly string[] = ["next-tab", "previous-tab"];
 export const touchButton = "touch";
 export const usedNowMs = 2_000;
 export const screenAwayMs = 10 * 60_000;
@@ -100,7 +101,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     },
     after(ask, done) {
       if (!done.ok || !toldKinds.includes(ask.gadget.kind) || notTold.includes(ask.move.id) || ask.how === "let-go" || ask.how === "lost") return;
-      told(ask.move.name, ask.move.group === "wall");
+      told(tabMoves.includes(ask.move.id) ? done.said.split(":")[0] : ask.move.name, ask.move.group === "wall");
     },
   });
   gadgets.menuUp(() => controls.drawer(now()) !== null || wiring.tvUp());

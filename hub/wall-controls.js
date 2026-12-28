@@ -232,7 +232,8 @@ export function menuRows(menu, section) {
   let group = "";
   return open.items.flatMap((item) => {
     const row = /** @type {Row} */ ({ kind: "item", id: item.id, title: item.title, tone: item.tone ?? open.tone, item });
-    if (item.group === undefined || item.group === group || item.group === item.title) return [row];
+    const alone = item.group === item.title && open.items.filter((one) => one.group === item.group).length === 1;
+    if (item.group === undefined || item.group === group || alone) return [row];
     group = item.group;
     return [/** @type {Row} */ ({ kind: "heading", id: `group-${group}`, title: group }), row];
   });

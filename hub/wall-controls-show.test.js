@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PageDocument } from "./page-dom.js";
 import { litMs, sayMs, stripMs } from "./wall-controls.js";
-import { askGraceMs, createWallControls, menuEveryMs, ownLeadMs } from "./wall-controls-show.js";
+import { askGraceMs, createWallControls, menuEveryMs, neverStarred, ownLeadMs } from "./wall-controls-show.js";
 
 /** @param {string} kind @param {string} key @param {number} left @param {number} top */
 const at = (kind, key, left, top) => ({ kind, key, box: { left, top, width: 100, height: 50 } });
@@ -31,7 +31,7 @@ function wall(options = {}) {
       tapped.push(one.key);
       return one.kind === "spot" ? on.opens : null;
     },
-    more: () => on.more, tellMore: () => void tells++, putBack: () => on.back, beside: () => on.beside === true, driven: () => on.driven === true,
+    more: () => on.more, tellMore: () => void tells++, putBack: () => on.back, beside: () => on.beside === true, driven: () => on.driven === true, guest: () => on.guest === true, ...("putsBack" in options ? { putsBack: () => on.putsBack } : {}),
     ask: async (/** @type {any} */ body) => {
       asked.push(body);
       if (on.ask instanceof Error) throw on.ask;
@@ -221,6 +221,57 @@ test("Y lists everything he can do with what's highlighted, and on a page in the
   assert.deepEqual(one.asked.at(-1), { press: 10, star: "sky", on: true });
   assert.equal(one.drawer()?.title, "Every page", "and he's back where he was in the list");
   assert.match(one.strip(), /^Kept in favourites/);
+});
+
+test("with guests here nothing offers to keep a page, since the hub won't, and nor does a page that only comes up by itself", async () => {
+  const some = { sections: menu.sections.filter((one) => one.id !== "favourites") };
+  const one = wall({ menu: { status: 200, body: some }, place: { page: "server", title: "The server", tab: "next", tabs: 2, opening: false, open: true } });
+  await one.press("right", "all");
+  assert.ok(one.drawer()?.rows.includes("Keep The server in favourites"));
+  await one.press("back", "menu");
+  assert.match(one.drawer()?.rows.at(-1) ?? "", /^Press Y on a page/);
+  await one.press("back");
+  one.on.guest = true;
+  await one.press("all");
+  assert.deepEqual(one.drawer()?.rows, ["Open", "Tell me more", "The menu", "Go Home", "What every button does"]);
+  await one.press("back", "menu");
+  assert.deepEqual(one.drawer()?.rows, ["Every page›", "Music›"]);
+  await one.press("choose", "down", "all");
+  assert.deepEqual(one.drawer(), { title: "Tonight's sky", rows: ["Open it"], on: "Open it" });
+  assert.match(one.strip(), /BBack/, "and B goes back to the list, so it doesn't say Close");
+  await one.press("back");
+  assert.equal(one.drawer()?.title, "Every page");
+  one.controls.shut();
+  one.on.guest = false;
+  for (const page of neverStarred) {
+    one.on.place = { page, title: "From Claude", tab: null, tabs: 0, opening: false, open: true };
+    await one.press("all");
+    assert.equal(one.drawer()?.rows.some((/** @type {string} */ row) => /favourites/.test(row)), false, page);
+    one.controls.shut();
+  }
+});
+
+test("a page is kept by the name the menu calls it, whatever's written across the top of it", async () => {
+  const one = wall({ place: { page: "overnight", title: "Good morning", name: "While you slept", tab: "next", tabs: 2, opening: false, open: true } });
+  await one.press("right", "all");
+  assert.ok(one.drawer()?.rows.includes("Keep While you slept in favourites"));
+});
+
+test("the strip and the list of buttons say Back wherever Back does something, and that there's nowhere to go where it doesn't", async () => {
+  const one = wall({ putsBack: true, place: { page: "leave", title: "Leave now", tab: "next", tabs: 2, opening: false, open: false } });
+  await one.press("right");
+  assert.match(one.strip(), /BBack/, "Leave now comes up by itself, and B puts it away");
+  await one.press("buttons");
+  assert.ok(one.drawer()?.rows.includes("BBack; held, go Home"));
+  await one.press("buttons");
+  one.on.putsBack = false;
+  one.on.place = { page: "phone", title: "Where's my phone?", tab: null, tabs: 1, opening: false, open: false };
+  await one.press("right");
+  assert.doesNotMatch(one.strip(), /BBack/);
+  await one.press("back");
+  assert.match(one.strip(), /^There's nothing to go back to/, "he isn't on Home, so it doesn't say so");
+  await one.press("buttons");
+  assert.ok(one.drawer()?.rows.includes("BNothing just now; held, go Home"));
 });
 
 test("View lists what every button does here and goes away with the same button", async () => {
@@ -457,6 +508,20 @@ test("in the menu a press with nothing to do says what would, by the button or k
   assert.match(one.strip(), /^Back puts this away/);
   one.controls.press("right", { press: null, device: "remote" });
   assert.match(one.strip(), /^OK chooses it/);
+});
+
+test("in a menu with nothing in it every press says so, and none says there's one there to choose", async () => {
+  for (const [menu, row] of [[{ status: 200, body: { sections: [] } }, "Nothing is in here just now"], [new Error("gone"), "The hub isn't answering just now"]]) {
+    const one = wall({ menu });
+    await one.press("menu");
+    assert.deepEqual(one.drawer()?.rows, [row]);
+    for (const what of ["up", "down", "right", "all", "choose"]) {
+      await one.press(what);
+      assert.match(one.strip(), /^There's nothing to choose here yet/, what);
+    }
+    await one.press("back");
+    assert.equal(one.drawer(), null);
+  }
 });
 
 test("from the trackpad the list of what he can do leaves out what every button does, since it has none", async () => {

@@ -172,6 +172,24 @@ test("a tab he was on comes back with the page, and moving between tabs isn't a 
   await over(it);
 });
 
+test("a bumper says on the strip which it did, the next tab or the next page, not both", async () => {
+  const it = await sofa();
+  let after = 0;
+  const said = async (button: string) => {
+    await it.poll(tv, `&step=${after}`);
+    await it.press(button);
+    const { controls } = await it.poll(tv, `&step=${after}`);
+    after = controls.n;
+    return controls.steps?.map((one) => one.name);
+  };
+  await it.poll();
+  await it.ask({ open: "server" });
+  assert.deepEqual([await said("rb"), await said("lb")], [["Next tab"], ["Previous tab"]]);
+  await it.ask({ open: "bench" });
+  assert.deepEqual([await said("rb"), (await it.poll()).page?.id], [["Next page"], "settings"]);
+  await over(it);
+});
+
 test("any press keeps the page he's on from going away while he's using it", async () => {
   let at = Date.parse("2026-12-25T18:00:00Z");
   const it = await sofa({}, { wallNow: () => at });

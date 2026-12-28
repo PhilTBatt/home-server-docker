@@ -1500,6 +1500,21 @@ test("the hub starting again never puts Leave now or Good morning away, and Back
   }
 });
 
+test("on Leave now and Good morning, which come up by themselves, the strip says Back puts them away, and on Home it doesn't", async () => {
+  for (const [id, picture, home] of [["leave", newLook, lookHome({ leave: lookPage("leave", ["howlong", "theway"]) })], ["morning", { ...newLook, morning: { phase: "up", at: "08:05", snoozedUntil: null } }, lookHome({ morning: lookPage("morning", ["today"]) })]]) {
+    const wall = await openWall({ picture, looks: { ...looks, home } });
+    await wall.pass(second);
+    await wall.key("ArrowRight");
+    assert.equal(frameNow(wall)?.page.id, id);
+    assert.match(part(wall, "ct-strip").textContent, /BackBack/, id);
+    await wall.key("Escape");
+    await wall.key("ArrowRight");
+    assert.equal(frameNow(wall)?.page.id, "home");
+    assert.doesNotMatch(part(wall, "ct-strip").textContent, /BackBack/);
+    fine(wall);
+  }
+});
+
 test("Good morning put away stays away as the hour's window ends, by the remote or by word, and comes up again another day", async () => {
   const picture = (/** @type {string} */ phase) => ({ ...newLook, morning: { phase, at: "08:05", snoozedUntil: null } });
   const home = lookHome({ morning: lookPage("morning", ["today"]) });

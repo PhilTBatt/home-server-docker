@@ -2917,7 +2917,7 @@ function controlPlace() {
   const opened = pages.opened;
   const up = newLook.covers() ? newLook.show.now() : null;
   const id = opened === null ? (up?.page ?? "home") : (opened.page.asked ?? opened.page).id;
-  return { page: id, title: up?.title ?? opened?.page.title ?? "Home", tab: up?.tab ?? null, tabs: up?.tabs.length ?? 0, opening: up !== null && newLook.show.opening(), open: opened !== null };
+  return { page: id, title: up?.title ?? opened?.page.title ?? "Home", ...(opened === null ? {} : { name: opened.page.title }), tab: up?.tab ?? null, tabs: up?.tabs.length ?? 0, opening: up !== null && newLook.show.opening(), open: opened !== null };
 }
 
 /**
@@ -2982,6 +2982,8 @@ const controls = createWallControls({
   driven: robotDriven,
   tellMore: () => void newLook.tap({ kind: "more", key: "more" }),
   putBack: controlPutBack,
+  putsBack: () => newLook.putsBack(),
+  guest: () => state.picture?.mode === "guest",
   pageRun: () => (controlPlace().page === "music" ? musicRuns : []),
   ask: (body) => askControls("do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ screen: screenName, press: null, ...body }) }),
   menu: () => askControls("menu"),

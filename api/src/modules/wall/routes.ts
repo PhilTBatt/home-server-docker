@@ -396,7 +396,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (tab !== undefined && !homeTabs.some((one) => one.id === tab)) return { code: 400, body: noSuchTab };
     if (typeof tab === "string" && hiddenLook(options.settings.privatePages, options.mode?.() ?? null).homeTab(tab)) return { code: 403, body: privateInGuest };
     const open = desk.view(at).page;
-    if (open !== null && open.ageMs < shownMsOf(open)) return { code: 409, body: anotherPage };
+    if (open !== null && open.ageMs < shownMsOf(open)) {
+      if (tab !== undefined) return { code: 409, body: anotherPage };
+      goHome(by);
+      return { code: 200, body: { open: homePage, seconds: pageShownMs / 1000 } };
+    }
     if (typeof tab === "string") desk.pickHomeTab(tab, at);
     app.log.info({ page: { id: homePage, by, ...(typeof tab === "string" ? { tab } : {}) } }, "one of Home's tabs was opened on the wall");
     return { code: 200, body: { open: homePage, seconds: pageShownMs / 1000, ...(typeof tab === "string" ? { tab } : {}) } };
