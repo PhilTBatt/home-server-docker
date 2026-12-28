@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import * as leaves from "./wall-look-fixtures/leave.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { barTabs, barWide, bigRoom, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
+import { barTabs, barWide, bigRoom, bigSize, bodyWide, captionLine, captionMost, captionNow, captionPartMs, captionParts, captionSize, fit, heldTurn, hintNow, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, oldPageFor } from "./wall-look-places.js";
 
@@ -42,7 +42,8 @@ test("his words are split where there's a space, in parts that fit, and none are
   assert.ok(parts.length === 2 && parts.every((part) => part.length <= captionMost));
   assert.equal(parts.join(" "), said);
   assert.deepEqual(captionParts("  "), []);
-  assert.deepEqual(captionParts("x".repeat(200)), ["x".repeat(200)]);
+  assert.equal(captionParts("x".repeat(200)).join(""), "x".repeat(200), "a word with nowhere to break is said in pieces, none of it lost");
+  assert.ok(captionParts("x".repeat(200)).every((part) => part.length <= 62));
   assert.deepEqual(captionParts("one 16\u00a0min two", 10), ["one 16\u00a0min", "two"], "a number stays with its unit");
   assert.equal(captionNow(said, 0), parts[0]);
   assert.equal(captionNow(said, captionPartMs + 1), parts[1]);
@@ -268,4 +269,41 @@ test("what Leave now is for is told apart by where it's going and when, never by
   assert.notEqual(leaveKeyOf(next), leaveKeyOf(train));
   const plain = { ...five, tabs: five.tabs.map((/** @type {any} */ tab) => ({ ...tab, body: { ...tab.body, draw: null } })) };
   assert.equal(leaveKeyOf(plain), "leave/Five-a-side at 19:00");
+});
+
+test("what he says never has a line hidden: each part of it fits the box's two lines, or one with a question under it, however wide the letters", () => {
+  const sora = { " ": 0.222, "’": 0.253, i: 0.3, l: 0.296, t: 0.427, s: 0.547, a: 0.572, e: 0.62, o: 0.676, n: 0.645, h: 0.645, d: 0.694, w: 0.876, m: 0.973, M: 0.937, W: 1.05, N: 0.858, O: 0.862, G: 0.823 };
+  for (const [letter, wide] of Object.entries(sora)) if (letter !== " ") assert.ok(bodyWide(letter) >= wide - 0.005 && bodyWide(letter) < wide + 0.03, `${letter} is ${wide} in the letters he's drawn in`);
+  const lines = (/** @type {string} */ part) => {
+    let count = 1, at = 0;
+    for (const word of part.split(" ")) {
+      const wide = bodyWide(word) * captionSize;
+      if (at > 0 && at + 7.1 + wide > 540) [count, at] = [count + 1, wide];
+      else at += (at > 0 ? 7.1 : 0) + wide;
+      for (; at > 540; at -= 540) count++;
+    }
+    return count;
+  };
+  const said = [
+    "Mammoth Winter Mornings and Hammersmith Way, all of them on Wednesday morning, with Wembley, Wimbledon, Womersley and Warmsworth to come.",
+    "It’s at https://example.invalid/a/very/long/address/that/has/no/spaces/in/it/at/all/whatever/you/do?with=a&query=on if you want it.",
+    "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung is one word.",
+    "The 18:51’s on time from platform 2, and it’ll be dry when you get in.",
+  ];
+  for (const text of said) {
+    for (const [most, room, heard] of /** @type {[number, number, boolean][]} */ ([[captionMost, 2, false], [captionLine, 1, false], [captionMost, 2, true]])) {
+      const parts = captionParts(text, most, heard);
+      for (const part of parts) assert.ok(lines(heard ? `“${part}”` : part) <= room, `${lines(part)} lines: ${part}`);
+      assert.equal(parts.join("").replaceAll(" ", ""), text.replaceAll(" ", ""), "nothing's left out");
+    }
+  }
+  assert.equal(captionParts(said[3]).length, 1, "an ordinary sentence is still said whole");
+});
+
+test("how to answer is never cut part way: with more ways than there's room for, the last go, and the first is always said", () => {
+  assert.equal(hintNow("Say “yes” or “no”", false), "Say “yes” or “no”");
+  const three = "Say “scan the whole library” or “only the new films” or “not tonight, thanks”";
+  assert.equal(hintNow(three, true), three);
+  assert.equal(hintNow(three, false), "Say “scan the whole library” or “only the new films”");
+  assert.equal(hintNow(`Say “${"Wembley ".repeat(9).trim()}” or “no”`, false), `Say “${"Wembley ".repeat(9).trim()}”`);
 });

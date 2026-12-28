@@ -492,7 +492,15 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
   white-space: nowrap;
 }
 
+.lk-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .lk-tab.lk-now {
+  flex-shrink: 0;
   background: #ffc857;
   color: #171208;
 }
@@ -513,6 +521,7 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
 }
 
 .lk-more {
+  flex: none;
   margin-left: auto;
   border: 3px solid #ffc857;
   background: transparent;
@@ -643,7 +652,7 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
 
 .lk-caption-text {
   font: 500 32px/1.28 "Sora", system-ui, sans-serif;
-  max-height: 82px;
+  max-height: 123px;
   overflow: hidden;
   overflow-wrap: anywhere;
 }

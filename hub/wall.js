@@ -5426,7 +5426,7 @@ export function render() {
   }
   const oldNow = old ? oldPageNow(now) : null;
   const under = pages.opened === null ? null : oldNow;
-  const covered = newLook.render({ under, picture, jarvis: state.jarvis, jarvisAt: state.jarvisAt, connected, opened: pages.opened, locked, resting, bedtime: picture?.phase === "bedtime" || bedtimeLook(look), reduced: stillMotion.matches, clock: clockNow, timer: soonTimer(bigTimer.known, hubNow, pages.privateNow.includes("reminder")), hubNow, said, hint });
+  const covered = newLook.render({ under, picture, pictureAt: state.pictureAt, jarvis: state.jarvis, jarvisAt: state.jarvisAt, connected, opened: pages.opened, locked, resting, bedtime: picture?.phase === "bedtime" || bedtimeLook(look), reduced: stillMotion.matches, clock: clockNow, timer: soonTimer(bigTimer.known, hubNow, pages.privateNow.includes("reminder")), hubNow, said, hint });
   if (!covered && under === null) showOldWall(picture, look, now, accent, connected, bigView);
   else if (oldWall.home) restOldHome(picture);
   if (covered && under === null && oldWall.page) restOldPage(now);

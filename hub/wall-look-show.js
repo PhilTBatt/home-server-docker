@@ -4,7 +4,7 @@ import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
 import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
-import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
+import { barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -13,7 +13,7 @@ import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookS
 /** @typedef {import("./wall-look.js").LookNote} LookNote */
 /** @typedef {import("./wall-look.js").LookTarget} LookTarget */
 /** @typedef {import("./wall-look.js").Moment} Moment */
-/** @typedef {{ moment: Moment, open: { id: string, tab: string | null, key: string, old?: { title: string, failed: boolean } } | null, homeTab: { tab: string, at: number } | null, said: { text: string, ageMs: number, colour: string, quoted?: boolean, hint?: string | null } | null, clock: string, still: boolean, reduced: boolean, dim: boolean, awake: boolean, guest: boolean, local: LookPage | null, shape?: (home: import("./wall-look.js").LookHome) => import("./wall-look.js").LookHome, turn: { yaw: number, pitch: number, zoom: number } | null, spin: number }} LookNow */
+/** @typedef {{ moment: Moment, open: { id: string, tab: string | null, key: string, title?: string, old?: { failed: boolean } } | null, gone?: boolean, homeTab: { tab: string, at: number } | null, said: { text: string, ageMs: number, colour: string, quoted?: boolean, hint?: string | null } | null, clock: string, still: boolean, reduced: boolean, dim: boolean, awake: boolean, guest: boolean, local: LookPage | null, shape?: (home: import("./wall-look.js").LookHome) => import("./wall-look.js").LookHome, turn: { yaw: number, pitch: number, zoom: number } | null, spin: number }} LookNow */
 /**
  * @typedef {{
  *   box: HTMLElement, canvas: HTMLCanvasElement, holder: HTMLElement,
@@ -44,9 +44,9 @@ export function waitingPage(id, failed) {
   return failed ? plainPage(id, "Home Hub", "", { kick: "No answer", big: "From the hub", sub: "I’ll keep trying.", state: "failed", tone: "stone" }) : plainPage(id, "Home Hub", "", { kick: "Just opening", big: "One moment" });
 }
 
-/** @param {string} id @param {{ title: string, failed: boolean }} old @returns {LookPage} */
-export function oldWaitingPage(id, { title, failed }) {
-  return failed ? plainPage(id, "Home Hub", "", { kick: "Can’t open it yet", big: title, sub: "I’ll keep trying.", state: "failed", tone: "stone" }) : waitingPage(id, false);
+/** @param {string} id @param {string | undefined} title @param {boolean} gone @returns {LookPage} */
+export function cantOpenPage(id, title, gone) {
+  return gone || title === undefined ? waitingPage(id, true) : plainPage(id, "Home Hub", "", { kick: "Can’t open it yet", big: title, sub: "I’ll keep trying.", state: "failed", tone: "stone" });
 }
 
 /** @param {string} text @param {boolean} on @returns {string} */
@@ -128,18 +128,19 @@ export function createLookShow(parts) {
     const home = read === null || at.shape === undefined ? read : at.shape(read);
     const notes = home?.notes ?? [];
     if (at.moment === "ringing" || at.moment === "talk") return at.local === null ? null : { page: at.local, picked: at.local.opens, key: at.local.id, notes: [] };
-    if (at.moment === "page" && at.open?.old !== undefined) return { page: oldWaitingPage(at.open.id, at.open.old), picked: null, key: at.open.id, notes };
+    const gone = at.gone === true;
+    if (at.moment === "page" && at.open?.old !== undefined) return { page: at.open.old.failed ? cantOpenPage(at.open.id, at.open.title, gone) : waitingPage(at.open.id, false), picked: null, key: at.open.id, notes };
     if (at.moment === "page" && at.open !== null) {
       const got = feed.page(at.open.id);
       const key = at.open.key;
       const picked = mine !== null && mine.key === key ? mine.tab : at.open.tab;
-      return { page: got.page ?? waitingPage(at.open.id, got.failed), picked, key: at.open.id, notes };
+      return { page: got.page ?? (got.failed ? cantOpenPage(at.open.id, at.open.title, gone) : waitingPage(at.open.id, false)), picked, key: at.open.id, notes };
     }
     if (at.moment === "leave" && home?.leave) return { page: home.leave, picked: mine?.key === "leave" ? mine.tab : null, key: "leave", notes: [] };
     if (at.moment === "morning" && home?.morning) return { page: home.morning, picked: mine?.key === "morning" ? mine.tab : null, key: "morning", notes };
     if (at.moment === "night" && home?.night) return { page: home.night, picked: null, key: "night", notes: [] };
     if (at.local !== null) return { page: at.local, picked: null, key: at.local.id, notes: [] };
-    if (home === null) return { page: waitingPage("home", feed.homeAsked()), picked: null, key: "home", notes: [] };
+    if (home === null) return { page: feed.homeAsked() ? cantOpenPage("home", "Home", gone) : waitingPage("home", false), picked: null, key: "home", notes: [] };
     if (home.home.opens !== homeOpens) {
       if (home.home.opens === "timer") myHome = null;
       homeOpens = home.home.opens;
@@ -294,7 +295,7 @@ export function createLookShow(parts) {
         more: open.more,
         flip: open.flip,
         notes: now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2),
-        caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ?? null },
+        caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined, at.said.quoted), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ? hintNow(at.said.hint, at.said.text === "") : null },
         moves: !quiet,
         dim: at.dim,
         bare: at.moment === "ringing" || at.moment === "talk",
@@ -386,6 +387,8 @@ export function createLookShow(parts) {
     /** @param {string} id @returns {boolean} */
     none: (id) => feed.page(id).none,
     ready: () => views !== null,
+    /** @param {string} id @returns {boolean} */
+    drawn: (id) => drawings.has(id),
     /** @param {"turns" | "zooms"} how @returns {boolean} */
     can: (how) => shown && up !== null && drawings.get(up.page.id)?.[how] === true,
     /** @returns {boolean} */

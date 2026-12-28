@@ -897,6 +897,7 @@ body {
   font-weight: 600;
   color: var(--voice, var(--text));
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .caption-say {

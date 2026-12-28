@@ -3,6 +3,7 @@ import { heldTurn, keptLook, leaveKeyOf, lookFor, momentOf, standbyPage, talking
 import { londonDayOf } from "./wall-fireflies.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, stepPicked, stepsByPhone } from "./wall-look-places.js";
+import { keptAnswerMs } from "./wall-look-feed.js";
 import { createLookShow } from "./wall-look-show.js";
 import { ringPage } from "./wall-look-phone.js";
 import { talkPage } from "./wall-look-talk.js";
@@ -19,7 +20,7 @@ import { driveUp, showDrive } from "./wall-drive.js";
 /** @typedef {import("./wall-logic.js").JarvisView} JarvisView */
 /**
  * @typedef {{
- *   picture: WallPicture | null, jarvis: JarvisView | null, jarvisAt: number, connected: boolean, opened: Opened | null,
+ *   picture: WallPicture | null, pictureAt: number, jarvis: JarvisView | null, jarvisAt: number, connected: boolean, opened: Opened | null,
  *   locked: boolean, resting: boolean, bedtime: boolean, reduced: boolean, clock: string,
  *   timer: { text: string, due: string, from: string } | null, hubNow: number,
  *   said: { who: string, text: string, colour: string } | null, hint: string | null, under?: "up" | "coming" | "failed" | null,
@@ -197,7 +198,9 @@ export function createWallLook(parts) {
       const now = parts.now();
       const page = at.opened === null ? null : asked(at.opened);
       const under = at.under ?? null;
-      const ours = page !== null && (facing(page, { look: lookNow(), none: show.none(page.id) }).look || (under !== null && under !== "up"));
+      const ringing = at.connected ? ringingOf(at.jarvis) : null;
+      const ring = ringing === null ? null : ringPage({ ...ringing, sinceMs: now - at.jarvisAt }, now);
+      const ours = page !== null && (facing(page, { look: lookNow(), none: show.none(page.id) }).look || (under !== null && (under !== "up" || ring !== null)));
       document.body.classList.toggle("lk-behind", under !== null);
       const wanted = !at.locked && (page === null ? lookNow() === "new" : ours);
       if (!wanted) {
@@ -213,10 +216,10 @@ export function createWallLook(parts) {
       }
       if (wantedAt === -Infinity) wantedAt = now;
       const guest = at.picture?.mode === "guest";
+      const stale = now - at.pictureAt >= keptAnswerMs;
+      const bedtime = at.bedtime && !(stale && daylight(at.clock));
       const home = show.feed.home();
       const activity = at.connected ? (at.jarvis?.activity ?? null) : null;
-      const ringing = at.connected ? ringingOf(at.jarvis) : null;
-      const ring = ringing === null ? null : ringPage({ ...ringing, sinceMs: now - at.jarvisAt }, now);
       const talk = talkingNow(activity) && at.jarvis?.running === true ? talkPage({ ...at.jarvis, sinceMs: now - at.jarvisAt }, now) : null;
       const date = at.picture === null ? "" : londonDayOf(at.picture.at);
       const phase = at.picture?.morning?.phase === "over" ? "up" : (at.picture?.morning?.phase ?? "");
@@ -229,10 +232,10 @@ export function createWallLook(parts) {
       leaveUp = home?.leave ? `${date}/${leaveKeyOf(home.leave)}` : "";
       if (leaveUp !== "" && covering && show.now()?.page === "leave" && backed) leavePut = leaveUp;
       backs = seenBacks;
-      const moment = momentOf({ locked: false, ringing: ring !== null, opened: page !== null, activity: talk === null ? null : activity, showing: false, morning: morningKey !== "" && putAway !== morningKey, leave: leaveUp !== "" && leaveUp !== leavePut, resting: at.resting, bedtime: at.bedtime, guest });
+      const moment = momentOf({ locked: false, ringing: ring !== null, opened: page !== null, activity: talk === null ? null : activity, showing: false, morning: morningKey !== "" && putAway !== morningKey, leave: leaveUp !== "" && leaveUp !== leavePut, resting: at.resting, bedtime, guest });
       const asleep = moment === "standby" || (moment === "night" && !home?.night);
       const city = at.picture?.cityStandby === true && !guest;
-      const local = moment === "ringing" ? ring : moment === "talk" ? talk : asleep ? standbyPage(home, { day: at.picture?.day ?? "", clock: at.clock, city, night: moment === "night" }) : null;
+      const local = moment === "ringing" ? ring : moment === "talk" ? talk : asleep ? standbyPage(home, { day: stale ? "" : (at.picture?.day ?? ""), clock: at.clock, city, night: moment === "night" }) : null;
       const tab = homeTabOf(at.jarvis);
       const key = page === null ? moment : `page/${page.id}/${at.opened?.seenAt ?? 0}`;
       if (key !== turnedFor) {
@@ -242,14 +245,15 @@ export function createWallLook(parts) {
         turned = null;
       }
       benchTurn.open(moment === "page" && page?.id === "bench");
-      const dim = at.bedtime || moment === "standby" || moment === "night";
+      const dim = bedtime || moment === "standby" || moment === "night";
       show.update({
         moment,
-        open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: `${page.id}@${at.opened?.seenAt ?? 0}`, ...(under === null ? {} : { old: { title: at.opened?.page.title ?? "", failed: under === "failed" } }) },
+        open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: `${page.id}@${at.opened?.seenAt ?? 0}`, title: at.opened?.page.title, ...(under === null ? {} : { old: { failed: under === "failed" } }) },
+        gone: !at.connected || at.picture === null,
         homeTab: tab === null ? null : { tab: tab.tab, at: at.jarvisAt - tab.ageMs },
         said: at.said === null && at.hint === null ? null : moment === "talk" ? (at.hint === null ? null : { text: "", ageMs: 0, colour: at.said?.colour ?? "", hint: saysOf(at.hint) }) : { ...saidNow(at, now), hint: saysOf(at.hint) },
-        clock: asleep && !city ? "" : at.clock,
-        still: at.reduced || isLowPower(at.picture) || at.bedtime || at.resting,
+        clock: asleep && !city && show.drawn("standby") ? "" : at.clock,
+        still: at.reduced || isLowPower(at.picture) || bedtime || at.resting,
         reduced: at.reduced,
         dim,
         awake: at.connected && at.jarvis?.running === true && at.jarvis.muted !== true,
@@ -308,6 +312,12 @@ export function createWallLook(parts) {
 
 /** @type {import("./wall-look-show.js").LookNow} */
 const lockedNow = { moment: "locked", open: null, homeTab: null, said: null, clock: "", still: true, reduced: false, dim: true, awake: false, guest: false, local: null, turn: null, spin: 0 };
+
+/** @param {string} clock @returns {boolean} */
+function daylight(clock) {
+  const hour = Number(clock.slice(0, 2));
+  return hour >= 12 && hour < 20;
+}
 
 /** @param {string | null} hint @returns {string | null} */
 function saysOf(hint) {

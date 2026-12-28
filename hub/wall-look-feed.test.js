@@ -59,6 +59,24 @@ test("Home is read every 30 seconds whatever's up, sooner after a failure, and i
   assert.equal(feed.homeAsked(), true);
 });
 
+test("a Home that has never been read is on its way only until the first ask is over, and doesn't go back to that each time it's asked again", async () => {
+  const { clock, answers, feed, settle } = fed();
+  const want = { id: null, tab: null, home: true };
+  /** @type {(got: unknown) => void} */
+  let answer = () => undefined;
+  answers["/api/wall/look/home"] = () => new Promise((resolve) => (answer = resolve));
+  feed.follow(want);
+  assert.equal(feed.homeAsked(), false);
+  answer({ status: 502, body: null });
+  await settle();
+  assert.equal(feed.homeAsked(), true);
+  clock.move(askAgainMs);
+  feed.follow(want);
+  assert.equal(feed.homeAsked(), true, "asking again, a hub that hangs has still not answered");
+  feed.forget();
+  assert.equal(feed.homeAsked(), false);
+});
+
 test("a page is asked for at its tab, and a tab sent without its words is asked for when it's picked, every time it's picked", async () => {
   const { clock, asked, answers, feed, settle } = fed();
   answers["/api/wall/look/sky"] = { status: 200, body: page("sky", { sky: "stars", moon: null }) };

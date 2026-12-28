@@ -42,6 +42,7 @@ paths:
   - "hub/wall-look-show.js"
   - "hub/wall-look.css"
   - "hub/wall-preact.js"
+  - "hub/wall-look.js"
 ---
 
 # Steering, pairing, casting and sorting the wall

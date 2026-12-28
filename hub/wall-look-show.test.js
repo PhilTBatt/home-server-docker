@@ -313,7 +313,7 @@ test("in front of a page that never got a new drawing it keeps what was up, then
   /** @type {string[][]} */
   const told = [];
   const { show, clock, put, view } = await shown({ parts: { failed: (/** @type {string[]} */ ...what) => void told.push(what) }, answers: { mail: () => void asked.push("mail") } });
-  const old = (/** @type {boolean} */ failed, key = "mail@1") => put({ moment: "page", open: { id: "mail", tab: null, key, old: { title: "Your email", failed } } });
+  const old = (/** @type {boolean} */ failed, key = "mail@1") => put({ moment: "page", open: { id: "mail", tab: null, key, title: "Your email", old: { failed } } });
   await old(false);
   assert.deepEqual([view().page.id, show.opening()], ["home", true], "no flash of a page that's only there for a moment");
   clock.move(holdMs);
@@ -326,4 +326,21 @@ test("in front of a page that never got a new drawing it keeps what was up, then
   assert.deepEqual([show.beside(1), show.putBack()], [false, false]);
   await put({ moment: "home", open: null });
   assert.equal(view().page.id, "home");
+});
+
+test("a page or Home that can't be read while the hub's answering is said to be that one, and only a hub that's gone is said to have given no answer", async () => {
+  const { clock, answers, put, view } = await shown({ answers: { sky: () => { throw new Error("no"); } } });
+  const said = () => [view().body.kick, view().body.big, view().body.sub, view().body.state];
+  const sky = { id: "sky", tab: null, key: "sky", title: "Night sky" };
+  await put({ moment: "page", open: sky });
+  assert.deepEqual(said(), ["Can’t open it yet", "Night sky", "I’ll keep trying.", "failed"]);
+  await put({ gone: true });
+  assert.deepEqual(said(), ["No answer", "From the hub", "I’ll keep trying.", "failed"]);
+  answers.home = () => ({ kind: "home" });
+  await put({ moment: "home", open: null, gone: false });
+  clock.move(200_000);
+  await put({});
+  assert.deepEqual(said(), ["Can’t open it yet", "Home", "I’ll keep trying.", "failed"]);
+  await put({ gone: true });
+  assert.deepEqual(said().slice(0, 2), ["No answer", "From the hub"]);
 });

@@ -1,8 +1,9 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { barWide } from "./wall-look.js";
+import { barWide, panelSizes } from "./wall-look.js";
 import { isLookDrawer } from "./wall-preact.js";
 
 /** @typedef {{ type: any, key?: string, props: Record<string, any> }} Node */
@@ -153,4 +154,17 @@ test("notes, his words and a forecast's credit are there when they're given, his
   assert.equal(all(frame, "lk-credit")[0].text, "Forecast: somebody");
   assert.equal(all(frame, "lk-wide").length, 0, "the title gives his words room");
   assert.equal(all(drawn({}), "lk-wide").length, 1);
+});
+
+test("tabs whose names are too long for the bar give way, but never the one that's up or the button, so nothing's pushed off the screen", () => {
+  const css = readFileSync(new URL("./wall-look.css", import.meta.url), "utf8");
+  const rule = (/** @type {string} */ name) => [...css.matchAll(new RegExp(`^${name.replaceAll(".", "\\.")} \\{\\n([^}]*)\\}`, "gm"))].map((one) => one[1]).join("");
+  for (const part of ["flex: 0 1 auto;", "min-width: 0;", "overflow: hidden;", "text-overflow: ellipsis;"]) assert.ok(rule(".lk-tab").includes(part), part);
+  assert.match(rule(".lk-tab.lk-now"), /flex-shrink: 0;/);
+  assert.match(rule(".lk-more"), /flex: none;/);
+});
+
+test("a row whose name leaves no room for its value is still a row, and never holds the wall up", () => {
+  const sizes = panelSizes({ kick: "One", big: "Two", sub: "Three", rows: [] }, [["A name as long as the hub may ever send", "and a value with it"]], { steps: false, button: false });
+  assert.equal(sizes.tight, false);
 });

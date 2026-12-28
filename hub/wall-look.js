@@ -12,6 +12,8 @@ export const homeTabMs = 120_000;
 export const captionMost = 70;
 export const captionLine = 34;
 export const captionPartMs = 4_500;
+export const captionRoom = 540;
+export const captionSize = 32;
 export const changeMs = 1_300;
 export const barWide = 1728;
 export const stepKeptMs = 7 * 24 * 60 * 60 * 1000;
@@ -261,14 +263,43 @@ export function fit(n, i, W = barWide) {
   });
 }
 
-/** @param {string} text @param {number} [most] @returns {string[]} */
-export function captionParts(text, most = captionMost) {
+/** @param {string} words @returns {number} */
+const captionLines = (words) => linesIn(words, captionSize, captionRoom, bodyWide, bodySpace);
+
+/** @param {string} words @param {number} most @param {boolean} said @returns {boolean} */
+function captionFits(words, most, said) {
+  return words.length <= most && captionLines(said ? `“${words}”` : words) <= (most > captionLine ? 2 : 1);
+}
+
+/** @param {string} hint @param {boolean} alone @returns {string} */
+export function hintNow(hint, alone) {
+  const answers = hint.split(/(?<=”) or (?=“)/);
+  while (answers.length > 1 && captionLines(answers.join(" or ")) > (alone ? 3 : 2)) answers.pop();
+  return answers.join(" or ");
+}
+
+/** @param {string} word @param {number} most @param {boolean} said @returns {string[]} */
+function pieces(word, most, said) {
+  if (captionFits(word, most, said)) return [word];
+  const wide = captionRoom * (most > captionLine ? 1.8 : 0.9);
+  /** @type {string[]} */
+  const out = [""];
+  for (const letter of word) {
+    const last = out[out.length - 1];
+    if (last !== "" && (last.length + letter.length > most || bodyWide(last + letter) * captionSize > wide)) out.push(letter);
+    else out[out.length - 1] += letter;
+  }
+  return out;
+}
+
+/** @param {string} text @param {number} [most] @param {boolean} [said] @returns {string[]} */
+export function captionParts(text, most = captionMost, said = false) {
   /** @type {string[]} */
   const out = [];
   let line = "";
-  for (const word of text.trim().split(/[ \t\n]+/)) {
+  for (const word of text.trim().split(/[ \t\n]+/).flatMap((one) => pieces(one, most, said))) {
     const next = line === "" ? word : `${line} ${word}`;
-    if (next.length <= most || line === "") {
+    if (captionFits(next, most, said) || line === "") {
       line = next;
       continue;
     }
@@ -279,9 +310,9 @@ export function captionParts(text, most = captionMost) {
   return out;
 }
 
-/** @param {string} text @param {number} ageMs @param {number} [most] @returns {string} */
-export function captionNow(text, ageMs, most = captionMost) {
-  const parts = captionParts(text, most);
+/** @param {string} text @param {number} ageMs @param {number} [most] @param {boolean} [said] @returns {string} */
+export function captionNow(text, ageMs, most = captionMost, said = false) {
+  const parts = captionParts(text, most, said);
   return parts[Math.min(parts.length - 1, Math.max(0, Math.floor(ageMs / captionPartMs)))] ?? "";
 }
 
@@ -293,6 +324,14 @@ const letterWidths = [[0.3, "’'.,:;l!iI|j\u00a0"], [0.44, "()1frt-‑“”"],
 /** @param {string} word @returns {number} */
 export function wordWide(word) {
   return Array.from(word).reduce((sum, letter) => sum + (letterWidths.find(([, letters]) => letters.includes(letter))?.[0] ?? (letter.charCodeAt(0) > 0x2e80 ? 1.05 : 0.66)), 0);
+}
+
+const bodyWidths = new Map("026‘’ 027',.:; 030l 031! 032Ii 033j 037/ 038()f 039° 042r 0431t 045\" 046“” 050z 051- 052– 055Ls 056?Fy 057v 058ax 059+7 060ETk 061c 0623e 06325£ 064Ju 06548PZhn 066Y 06769 068Sgo 069B 070#&bdpq 071KRX€ 072V 0750 077A 079DU 080C 081H 083G 086N 087%OQ 088w 091— 094M 098m 105W 113@".split(" ").flatMap((one) => Array.from(one.slice(3)).map((letter) => /** @type {[string, number]} */ ([letter, Number(one.slice(0, 3)) / 100]))));
+const bodySpace = 0.223;
+
+/** @param {string} word @returns {number} */
+export function bodyWide(word) {
+  return Array.from(word).reduce((sum, letter) => sum + (bodyWidths.get(letter) ?? bodyWidths.get(letter.normalize("NFD")[0]) ?? (letter.charCodeAt(0) > 0x2e80 ? 1.4 : 1)), 0);
 }
 
 /** @template {{ notes: unknown[], caption: { text: string, colour: string, hint?: string | null } | null }} T @param {T | undefined} was @param {T} now @returns {boolean} */
@@ -314,16 +353,17 @@ export function subSize(sub) {
   return sub.length > 180 ? 28 : sub.length > 120 ? 30 : 33;
 }
 
-/** @param {string} words @param {number} size @param {number} room @returns {number} */
-function linesIn(words, size, room) {
+/** @param {string} words @param {number} size @param {number} room @param {(word: string) => number} [widthOf] @param {number} [space] @returns {number} */
+function linesIn(words, size, room, widthOf = wordWide, space = 0.3) {
   let lines = words.trim() === "" ? 0 : 1;
   let wide = 0;
   for (const word of words.split(/[ \t\n]+/)) {
-    const next = wordWide(word) * size;
-    if (wide > 0 && wide + size * 0.3 + next > room) {
+    const next = widthOf(word) * size;
+    if (wide > 0 && wide + size * space + next > room) {
       lines++;
       wide = next;
-    } else wide += (wide > 0 ? size * 0.3 : 0) + next;
+    } else wide += (wide > 0 ? size * space : 0) + next;
+    for (; room > 0 && wide > room; wide -= room) lines++;
   }
   return lines;
 }

@@ -44,8 +44,8 @@ function answered(status) {
 
 /** @param {(address: string) => Promise<{ status: number, body: unknown }>} ask @param {() => number} now @param {() => void} heard */
 export function createLookFeed(ask, now, heard) {
-  /** @type {{ value: LookHome | null, askedAt: number, gotAt: number, asking: boolean, none: boolean, misses: number }} */
-  const home = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false, none: false, misses: 0 };
+  /** @type {{ value: LookHome | null, askedAt: number, gotAt: number, asking: boolean, none: boolean, misses: number, asked: boolean }} */
+  const home = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false, none: false, misses: 0, asked: false };
   /** @type {KeptPage | null} */
   let open = null;
   let round = 0;
@@ -70,6 +70,7 @@ export function createLookFeed(ask, now, heard) {
       if (started === round) home.misses++;
     } finally {
       home.asking = false;
+      home.asked ||= started === round;
       heard();
     }
   };
@@ -147,12 +148,13 @@ export function createLookFeed(ask, now, heard) {
       kept.clear();
       home.value = null;
       home.askedAt = home.gotAt = -Infinity;
+      home.asked = false;
       open = null;
       openId = null;
     },
     home: () => (home.value !== null && now() - home.gotAt < keptAnswerMs ? home.value : null),
     homeNone: () => home.none,
-    homeAsked: () => home.gotAt > -Infinity || (home.askedAt > -Infinity && !home.asking),
+    homeAsked: () => home.asked,
     /** @param {string} id @returns {{ page: LookPage | null, failed: boolean, none: boolean }} */
     page: (id) => {
       const one = kept.get(id);
