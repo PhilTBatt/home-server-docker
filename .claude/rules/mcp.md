@@ -4,6 +4,8 @@ paths:
   - "api/src/unseen.ts"
   - ".mcp.json"
   - "host/hub-mcp.sh"
+  - "host/look.sh"
+  - "host/look.test.sh"
 ---
 
 # The MCP server
@@ -17,3 +19,5 @@ paths:
 - `mcp/src/guide-tools.ts` (826): `open_build_guide` opens a build walk-through by name, from the circuit open in the studio or the build he stopped, or asks what else would do for a part he hasn't got. It gives back only the hub's `say`, cleaned. No yes for Jarvis (`hubNoYesTools`), and it asks first in Claude Code.
 - `mcp/src/benchcam-tools.ts` (827): `bench_ask`, Jarvis's alone (registered only with `MCP_TOOLS`) and left out while `BENCH_CAMERA` is off, read-only as far as the server goes, but each use can be a paid look, so its description says when not to use it. It goes through `slowPost`, whose wait stays under the minute the tool's own client gives. With the camera off, or its switch, it answers that in words rather than failing. Its answer is the hub's fixed words, so it's in `ownWordsTools` and doesn't shut the circuit gate (`benchTool` in `jarvis/src/circuit-tools.ts`).
 - `mcp/src/look.ts`, `look-door.ts` and `look-tools.ts` are Claude's page on the internet (record 0368), in this image with its own command. It shares nothing with `server.ts`: no hub token, no API calls, no tool that changes anything. The door's order is path, address, key, and only then the body; a refusal has an empty body and no `resource_metadata`, which would send Claude looking for an OAuth login. `X-Forwarded-For` can be trusted only because Tailscale sets it over whatever was sent and nothing else is on that network. The line it logs (`Since ...: asked ...`) is read by `keep_visits` and `visits` in `host/look.sh`, so change them together; it never holds a key or an address.
+- Everything Claude's page shows goes through `publish` in `host/look.sh`, which holds a whole answer back if any secret from the settings files or saved sign-ins is in it, or if one of those couldn't be read. It reads every setting's value itself, in Python, by the same rules as `setting`. A new kind of settings file needs adding to its list, and only `errors-` answers copy log lines: from the containers in `errors_of`, through `plainer`. Never add one that hears or speaks, Jarvis, AdGuard or the tunnel to it.
+- `off` in `host/look.sh` removes the containers by name with `docker rm -f`, not through compose, so it works with a broken compose file or `.env`, and says "Off" only when Docker says they're gone.
