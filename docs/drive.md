@@ -52,10 +52,33 @@ A drive on the TV from the Robotics studio and drive mode never run at once: sta
 - `get_drive_mode` tells him and Claude Code whether it's on, which robot, who's driving, why it's standing still and how many cameras are ready and sending. It never has a picture, a place or what the sensor heard.
 - `stop_drive_mode` lets Claude Code stop it. Nothing gives Claude a way to start it, drive it or see through it.
 
+## Past drives
+Every drive is saved by itself, the pretend robot's too. Open **Past drives** on the drive page (`hub/drive-log.html`) before you start: the numbers, the route drawn from above that you can play back, charts of speed and delays, what happened and when, and a second drive beside it to compare. A real drive is only compared with a real one.
+
+A drive starts when you first set off, and its clock stops while the robot stands still for more than 2 seconds. It ends when drive mode does, when another robot takes over, or when the robot restarts. One with less than a second of moving isn't kept.
+
+**Measured** is timed by the hub or heard by the distance sensor:
+
+| Number | How |
+|---|---|
+| Time holding, time told to move | the hub's clock |
+| Hub to robot and back | how long after an answer left the robot's next message came |
+| Messages a second, the longest quiet, signal lost | the hub's clock |
+| How old the picture was, time it was late | what the screen you're watching says; over 250 ms counts as late. A page's own controls slow down then, a controller joined to the hub by itself doesn't |
+| Order to wheels starting, and stopping | from pushing the stick, or letting go, to the robot saying its wheels are doing it, in steps of 50 ms. It isn't when the robot really moves |
+| Nearest thing in front, times something was in the way, pings that came back | its distance sensor, within 20 degrees of straight ahead for the nearest |
+
+**Worked out** is distance, speed and turning. They're counted from what the wheels were told to do, because nothing on the wheels says what they did. A wheel that slips, a low battery or carpet makes them wrong, and the robot can't tell.
+
+**Checked against a wall** says how wrong. When it drives a metre or more straight at a bare wall, at least twice in one drive, the hub compares how much nearer the sensor says it got with how far it counted. "Really goes 87 cm for each metre it counts" means the distances and speeds are about 15% too high. If the runs don't agree it says nothing. Things in front of the wall make the echoes jump, and then it says nothing. To test a change, drive at the same wall four or five times before and after.
+
+It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how its battery is doing: the robot has nothing that says.
+
 ## What's kept, and what isn't
 - **Kept:** the robot's set-up in `/data/drive.json`: two wheels or three, the most speed, and each wheel's trim and which way round it is. A damaged file is moved to `drive.json.bad` and the set-up starts afresh.
+- **Kept:** the newest 100 drives with the real robot, and 100 with the pretend one, in `/data/drive-logs/`, a file each: the route it thinks it took, how far the sticks were pushed, the delays and what the sensor heard. That's a rough plan of the room, so only a login can open one, and never while guests are here. Delete one on its page, or all of them on the privacy page ("Your drives with the robot"). Backups have them too. No pictures.
 - **In memory only:** the newest picture from each camera for five seconds, the last 3 seconds of what the sensor heard, and who's holding a controller. All of it goes when drive mode does.
-- **Never:** pictures and sticks aren't written down or logged. One log line when it goes on, and one when it goes off with how long and how many of each, and that's all.
+- **Never:** pictures aren't written down or logged. The hub's own log gets one line when drive mode goes on, and one when it goes off with how long and how many of each, and that's all.
 
 ## Who may do what
 | Address | Who |
@@ -70,6 +93,8 @@ A drive on the TV from the Robotics studio and drive mode never run at once: sta
 | `POST /drive/robot` | the robot, and you for the pretend one |
 | `POST /drive/cameras/:id/ready`, `POST /drive/cameras/:id/frame` | you, a camera board as itself |
 | `GET /drive/cameras/:id/frame` | you, the wall, the 3DS |
+| `GET /drive/logs` (the numbers) | you, Claude Code, Jarvis |
+| `GET /drive/logs/:id`, `DELETE /drive/logs/:id` | you |
 
 "You" is a phone or laptop logged in, and only from the hub's own page. The rest have a key each, joined on the Gadgets page and taken away there. What each one could do if somebody else got it is in the decision record "Drive mode".
 

@@ -18,6 +18,9 @@ export const mayDrive = {
   "POST /drive/cameras/:id/ready": ["login", "camera"],
   "POST /drive/cameras/:id/frame": ["login", "camera"],
   "GET /drive/cameras/:id/frame": ["login", "wall", "handheld"],
+  "GET /drive/logs": ["login", "hub", "jarvis"],
+  "GET /drive/logs/:id": ["login"],
+  "DELETE /drive/logs/:id": ["login"],
 } as const satisfies Readonly<Record<string, readonly DriveCaller[]>>;
 export type DriveRoute = keyof typeof mayDrive;
 

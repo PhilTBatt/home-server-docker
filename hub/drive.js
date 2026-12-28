@@ -14,7 +14,7 @@ import { againWords, createView, delayWords, nextEye, saysFor, slowFromMs, troub
 
 const sticksFile = "./drive-sticks.js";
 const pretendFile = "./drive-pretend.js";
-const pagesOf = { "drv-camera": "drive-camera.html", "drv-try": "drive-try.html", "drv-room": "drive-pretend.html" };
+const pagesOf = { "drv-past": "drive-log.html", "drv-camera": "drive-camera.html", "drv-try": "drive-try.html", "drv-room": "drive-pretend.html" };
 const sendMostMs = 1000;
 const tellMostMs = 5000;
 const takeOverMs = times.handOverMs + 300;

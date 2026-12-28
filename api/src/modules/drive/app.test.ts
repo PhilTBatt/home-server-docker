@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, rmdir } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ import { quietLogger } from "../../request-logs.js";
 import { fakeEvolver, walker } from "../robots/test-kit.js";
 import { createRobotStore } from "../robots/store.js";
 import { createRunStore } from "../robots/runs.js";
-import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, mostRates, nameTaken, noCamera, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
+import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, logStuck, mostRates, nameTaken, noCamera, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
 import { buttons, limits, times, usualSetup, type Look, type Order, type SticksReply } from "./shared.js";
 import { mayDrive, notYourKey } from "./who.js";
 
@@ -35,7 +35,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
   const store = createRobotStore({ file: join(dir, "robots.json") });
   const driveFile = options.driveFile ?? join(dir, "drive.json");
   const logger = options.log === undefined ? false : { ...quietLogger, level: "info", stream: { write: (line: string) => void options.log?.push(line) } };
-  const app = await buildApp({ logger, loginSessions: testSessions(), config, modes, lockdown, driveFile, robots: { store, runs: createRunStore({ folder: join(dir, "runs") }), evolver: fakeEvolver(), file: join(dir, "robots.json"), folder: join(dir, "runs"), controlsFile: join(dir, "robots-controls.json") }, gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
+  const app = await buildApp({ logger, loginSessions: testSessions(), config, modes, lockdown, driveFile, driveLogsFolder: join(dir, "drive-logs"), robots: { store, runs: createRunStore({ folder: join(dir, "runs") }), evolver: fakeEvolver(), file: join(dir, "robots.json"), folder: join(dir, "runs"), controlsFile: join(dir, "robots-controls.json") }, gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
   t.after(() => app.close());
   const tokens: Partial<Record<GadgetKind, string>> = {};
   const key = async (kind: GadgetKind) => {
@@ -46,7 +46,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
     return tokens[kind];
   };
   const headersFor = async (who: string) => (who === "login" ? { ...page, cookie: testPhoneCookie } : who === "hub" ? hub : who === "jarvis" ? jarvis : who === "wall" ? wall : who === "pad" ? fromServer(await key("pad")) : overHttps(await key(who as GadgetKind)));
-  const ask = async (who: string, method: "GET" | "POST" | "PUT", path: string, body?: unknown, more: Record<string, string> = {}): Promise<Ask> => {
+  const ask = async (who: string, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, more: Record<string, string> = {}): Promise<Ask> => {
     const type = body === undefined ? {} : { "content-type": Buffer.isBuffer(body) ? "image/jpeg" : "application/json" };
     const reply = await app.inject({ method, url: path, headers: { ...type, ...(await headersFor(who)), ...more }, ...(body === undefined ? {} : { payload: Buffer.isBuffer(body) || typeof body === "string" ? body : JSON.stringify(body) }) });
     return { code: reply.statusCode, body: String(reply.headers["content-type"]).startsWith("application/json") ? reply.json() : reply.payload, headers: reply.headers, raw: reply.rawPayload };
@@ -76,12 +76,12 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
 }
 
 const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
-const everyRoute = async (ask: (who: string, method: "GET" | "POST" | "PUT", path: string, body?: unknown) => Promise<Ask>, who: (route: string) => string) =>
+const everyRoute = async (ask: (who: string, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<Ask>, who: (route: string) => string) =>
   Object.fromEntries(
     await Promise.all(
       Object.keys(mayDrive).map(async (route) => {
-        const [method, path] = route.split(" ") as ["GET" | "POST" | "PUT", string];
-        const { code, body } = await ask(who(route), method, path.replace(":id", "robot"), method === "GET" ? undefined : (bodies[route] ?? {}));
+        const [method, path] = route.split(" ") as ["GET" | "POST" | "PUT" | "DELETE", string];
+        const { code, body } = await ask(who(route), method, path.replace(":id", "robot"), method === "GET" || method === "DELETE" ? undefined : (bodies[route] ?? {}));
         return [route, [code, body]];
       }),
     ),
@@ -254,7 +254,7 @@ test("guests arriving turn it off: whoever's waiting is told, a screen's look na
   assert.deepEqual([seen.on, seen.robot, seen.driver, seen.cameras, seen.view, seen.wheels, seen.at, seen.battery, seen.echoes], [false, null, null, [], null, [], null, null, []]);
   assert.deepEqual([(await push(false)).near, (await look("jarvis")).robot, (await look("controller")).cameras], [null, null, []]);
   const answers = await everyRoute(ask, (route) => ({ "POST /drive/sticks": "nunchuk", "POST /drive/robot": "robot" })[route] ?? "login");
-  for (const route of ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame"]) assert.deepEqual(answers[route], [409, driveModeGuest], route);
+  for (const route of ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id"]) assert.deepEqual(answers[route], [409, driveModeGuest], route);
   assert.deepEqual(answers["POST /drive/stop"], [200, { on: false }]);
   await guests(false);
   assert.equal((await look()).on, false, "it doesn't come back by itself");
@@ -446,4 +446,59 @@ test("only the server's pad gives its buttons up: a B on another gadget is that 
   assert.equal((await look()).on, true);
   await press("b");
   assert.equal((await look()).on, false);
+});
+
+test("a drive is there to read once it's over, whole for his own page and only its numbers for Claude and Jarvis, and it can be deleted", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "drive-read-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { ask, start, hand, robot, app } = await hubWith(t, { dir });
+  await start();
+  const push = hand();
+  const report = robot();
+  await push(false);
+  for (let step = 0; step < 14; step += 1) {
+    await push(true, 0.5);
+    await report(0, { wheels: [0.5, 0.5], at: { x: 0, y: step * 20, turn: 0 }, sweep: [{ a: 0, mm: 900 - step * 20 }] });
+    await nap(90);
+  }
+  assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [] }, "not while it's going");
+  await ask("login", "POST", "/drive/stop", {});
+  await nap(50);
+  const { logs } = (await ask("login", "GET", "/drive/logs")).body as { logs: { id: string; robot: string; guessed: { distanceMm: number } }[] };
+  assert.deepEqual([logs.length, logs[0]?.robot], [1, "My robot"]);
+  const whole = (await ask("login", "GET", `/drive/logs/${logs[0]?.id}`)).body as { head: object; body: { rows: unknown[]; echoes: unknown[] } };
+  assert.deepEqual(whole.head, logs[0]);
+  assert.ok(whole.body.rows.length > 5 && whole.body.echoes.length > 5);
+  for (const who of ["hub", "jarvis"]) {
+    const told = await ask(who, "GET", "/drive/logs");
+    assert.deepEqual([told.code, /"(?:rows|echoes|events)"/.test(JSON.stringify(told.body)), (await ask(who, "GET", `/drive/logs/${logs[0]?.id}`)).code], [200, false, 403]);
+  }
+  for (const id of ["00000000", "..%2Fdrive", "nope"]) assert.equal((await ask("login", "GET", `/drive/logs/${id}`)).code, 404, id);
+  assert.deepEqual((await app.inject({ method: "DELETE", url: `/drive/logs/${logs[0]?.id}`, cookies: phone })).json(), notHubPage);
+  const file = join(dir, "drive-logs", `${logs[0]?.id}.json`);
+  await rename(file, `${file}.away`);
+  await mkdir(file);
+  const stuck = await ask("login", "DELETE", `/drive/logs/${logs[0]?.id}`);
+  assert.deepEqual([stuck.code, stuck.body], [500, logStuck]);
+  await rmdir(file);
+  await rename(`${file}.away`, file);
+  assert.deepEqual([(await ask("login", "DELETE", `/drive/logs/${logs[0]?.id}`)).body, (await ask("login", "DELETE", `/drive/logs/${logs[0]?.id}`)).code], [{ deleted: logs[0]?.id }, 404]);
+  assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [] });
+});
+
+test("a drive that's going as the hub shuts down is saved first", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "drive-shut-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { start, hand, robot, app } = await hubWith(t, { dir });
+  await start();
+  const push = hand();
+  const report = robot();
+  await push(false);
+  for (let step = 0; step < 14; step += 1) {
+    await push(true, 0.5);
+    await report(0, { wheels: [0.5, 0.5] });
+    await nap(90);
+  }
+  await app.close();
+  assert.equal((await readdir(join(dir, "drive-logs"))).length, 1);
 });

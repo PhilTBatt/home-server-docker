@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#080c13">
+    <title>Past drives</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="drive-log.css">
+    <script type="module" src="drive-log.js"></script>
+  </head>
+  <body class="log-page">
+    <header class="log-head">
+      <h1>Past drives</h1>
+      <a class="log-back" href="drive.html">Back to driving</a>
+    </header>
+    <main class="log-main">
+      <p id="log-says" class="log-says" role="status">Finding your drives</p>
+      <button id="log-again" type="button" hidden>Try again</button>
+      <nav id="log-list" class="log-list" aria-label="Your drives" hidden></nav>
+      <article id="log-one" class="log-one" aria-labelledby="log-title" hidden>
+        <h2 id="log-title"></h2>
+        <p id="log-lead" class="log-soft"></p>
+        <div id="log-replay">
+          <canvas id="log-map" class="log-map" role="img" aria-label="The route it took, from above"></canvas>
+          <p class="log-key"><span class="log-key-route">Its route</span><span class="log-key-heard">What the sensor heard</span><span class="log-key-near">Something in the way</span></p>
+          <div class="log-play">
+            <button id="log-go" type="button">Play</button>
+            <button id="log-fast" type="button" aria-pressed="false">4 times faster</button>
+            <input id="log-when" type="range" min="0" max="1" step="100" value="0" aria-label="Where in the drive">
+          </div>
+          <p id="log-now" class="log-now"></p>
+          <div id="log-charts" class="log-charts"></div>
+        </div>
+        <label class="log-with">Compare with<select id="log-with"></select></label>
+        <div id="log-numbers" class="log-numbers"></div>
+        <h3>What happened</h3>
+        <ol id="log-events" class="log-events"></ol>
+        <p id="log-more" class="log-soft" hidden></p>
+        <p id="log-wrong" class="log-wrong" role="status" hidden></p>
+        <button id="log-delete" type="button">Delete this drive</button>
+      </article>
+    </main>
+  </body>
+</html>

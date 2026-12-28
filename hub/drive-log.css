@@ -1,0 +1,275 @@
+.log-page {
+  min-height: 100dvh;
+}
+
+.log-page [hidden] {
+  display: none;
+}
+
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+
+.log-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.log-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 6px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
+}
+
+.log-soft {
+  color: var(--muted);
+}
+
+.log-list {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 18px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+}
+
+.log-pick {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  padding: 9px 14px;
+  text-align: left;
+}
+
+.log-pick-when {
+  font-weight: 600;
+}
+
+.log-pick .log-soft {
+  font-size: 0.85rem;
+}
+
+.log-pick[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--chosen);
+}
+
+.log-one h3 {
+  margin-top: 1.5rem;
+}
+
+.log-map {
+  display: block;
+  width: 100%;
+  height: min(52vh, 460px);
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.log-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.log-key span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+.log-key .log-key-route::before {
+  border-top: 2px solid var(--accent);
+}
+
+.log-key .log-key-heard::before {
+  width: 4px;
+  height: 4px;
+  background: var(--muted);
+}
+
+.log-key .log-key-near::before {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--warm);
+  border-radius: 50%;
+}
+
+.log-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.log-play #log-go {
+  min-width: 7.5rem;
+}
+
+.log-play [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--chosen);
+}
+
+.log-play input {
+  flex: 1 1 220px;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.log-now {
+  min-height: 1.5em;
+  margin: 8px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-charts {
+  display: grid;
+  gap: 14px;
+}
+
+.log-chart {
+  margin: 0;
+}
+
+.log-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-size: 0.9rem;
+}
+
+.log-chart svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  margin-top: 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.log-path,
+.log-mark,
+.log-line {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.log-path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.log-mark {
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.log-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 5 5;
+}
+
+.log-with {
+  display: block;
+  max-width: 420px;
+  margin-top: 1.5rem;
+}
+
+.log-numbers table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.log-numbers th,
+.log-numbers td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.log-numbers th {
+  width: 48%;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.log-two th {
+  width: 34%;
+}
+
+.log-events {
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.log-jump {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+
+.log-time {
+  min-width: 3.2em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-wrong {
+  color: var(--warm);
+}
+
+#log-delete {
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 1000px) {
+  .log-numbers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 40px;
+    align-items: start;
+  }
+
+  .log-charts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .log-numbers.log-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

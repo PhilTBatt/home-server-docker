@@ -856,6 +856,14 @@ test("a page that isn't there yet is said, never opened, and going off to be a c
   assert.deepEqual([drive.view.left.map((one) => one.to), drive.sent("/menu")], [["drive-camera.html"], [{ open: false }]]);
 });
 
+test("the drives already done are one tap from the page you start on", async () => {
+  const drive = await openDrive({ replies: { "HEAD drive-log.html": () => new Response(null, { status: 200 }) } });
+  assert.equal(drive.shown("drv-links"), true);
+  await drive.click("drv-past");
+  await drive.pass(100, 20);
+  assert.deepEqual(drive.view.left.map((one) => one.to), ["drive-log.html"]);
+});
+
 test("what the hub says no to is shown in its own words, and goes again", async () => {
   const drive = await openDrive({ look: { menu: true, stopped: "menu" }, replies: { "POST /api/drive/view": () => replied(404, { error: "No camera of that name is on" }) } });
   await drive.click(drive.row("view:room"));

@@ -12,6 +12,7 @@ export const menuPush = 0.5;
 
 export type OffWhy = "asked" | "button" | "guests" | "locked" | "idle" | "other" | "closing";
 export type Counts = { ms: number; sticks: number; reports: number; pictures: number };
+export type Tallies = { boot: string | null; reports: number; pictures: number; view: string | null };
 type Hand = { name: string; sticks: Sticks; at: number; free: boolean };
 type Picture = { n: number; bytes: Buffer; at: number };
 type Eye = { id: string; boot: string; name: string; kind: EyeKind; at: number; wantedAt: number; picture: Picture | null; lastN: number; wantN: number; wanted: boolean };
@@ -44,6 +45,7 @@ export type Session = {
   watched(screen: string, ageMs: number | null): void;
   sight(mine?: string): number | null;
   look(): Look;
+  tallies(): Tallies;
   tick(): void;
 };
 
@@ -332,6 +334,10 @@ export function createSession(options: SessionOptions = {}): Session {
       return ages.length === 0 ? null : Math.max(...ages);
     },
     look,
+    tallies() {
+      const shown = viewed();
+      return { boot: robot?.report.boot ?? null, reports: counts.reports, pictures: shown === null ? 0 : (eyes.get(shown)?.lastN ?? 0), view: shown };
+    },
     tick() {
       if (on && now() - usedAt > times.idleOffMs) off("idle");
       if (driving !== null && now() - goAt > times.handOverMs) {

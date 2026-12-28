@@ -3,6 +3,7 @@ import type { Gadgets } from "../gadgets/gadgets.js";
 import { gadgetOf } from "../gadgets/routes.js";
 import { fromOwnPage } from "../settings/flip.js";
 import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readMenu, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
+import type { LogStore } from "./log-store.js";
 import type { OffWhy, Session } from "./session.js";
 import { limits, steady, times, type Look, type Order, type Setup, type SticksKind } from "./shared.js";
 import type { Waits } from "./waits.js";
@@ -26,13 +27,15 @@ export const notReady = { error: "Say the camera's ready before it sends a pictu
 export const noCamera = { error: "No camera of that name is on" };
 export const notDriving = { error: "Drive mode is off" };
 export const ownCamera = { error: "A camera board may only send as itself" };
+export const noLog = { error: "That drive isn't kept any more" };
+export const logStuck = { error: "That drive couldn't be deleted, so it's still there" };
 export const notKept = { error: "The set-up couldn't be saved, so it's as it was" };
 export const plainNames: Readonly<Record<SticksKind, string>> = { nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "Tilt", controller: "My controller", handheld: "Handheld" };
 export const pretendName = "Pretend robot";
 
-const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame"];
+const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; logs: LogStore; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -116,6 +119,23 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     await waits.until(() => session.count() !== after, times.lookWaitMs, reply);
     const no = shut("GET /drive/live");
     return no === null ? seen(session.look()) : reply.code(no.code).send(no.words);
+  });
+
+  app.get("/logs", gate("GET /drive/logs"), async () => ({ logs: await options.logs.list() }));
+
+  app.get<Named>("/logs/:id", gate("GET /drive/logs/:id"), async (request, reply) => {
+    const { id } = request.params;
+    return (await options.logs.get(id)) ?? reply.code(404).send(noLog);
+  });
+
+  app.delete<Named>("/logs/:id", gate("DELETE /drive/logs/:id"), async (request, reply) => {
+    const { id } = request.params;
+    try {
+      if (!(await options.logs.remove(id))) return await reply.code(404).send(noLog);
+    } catch {
+      return reply.code(500).send(logStuck);
+    }
+    return { deleted: id };
   });
 
   app.post("/start", { ...gate("POST /drive/start"), bodyLimit: smallBody }, async (request, reply) => {

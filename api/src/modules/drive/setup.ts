@@ -5,6 +5,8 @@ import type { Drive } from "../robots/drive.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs } from "../wall/pages.js";
 import { createKeptSetup, type KeptSetup } from "./kept.js";
+import type { LogStore } from "./log-store.js";
+import { createRecorder } from "./log.js";
 import { createPadReader, padKeeps, padLeaves, padName, padWho } from "./pad.js";
 import { driveModeRoutes } from "./routes.js";
 import { createSession, type Session } from "./session.js";
@@ -20,6 +22,7 @@ export type DriveModeSetUp = {
   on: boolean;
   file?: string;
   kept?: KeptSetup;
+  logs: LogStore;
   now?: () => number;
   origins: readonly string[];
   guest: () => boolean;
@@ -33,6 +36,7 @@ export type DriveModeSetUp = {
 export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Session {
   const waits = createWaits();
   const kept = wiring.kept ?? createKeptSetup({ file: wiring.file, note: (line) => app.log.warn({ drive: { event: "set-up" } }, line) });
+  const { logs } = wiring;
   let ticking: NodeJS.Timeout | undefined;
   let asked = "";
   let wallAt = 0;
@@ -41,10 +45,26 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     asked = JSON.stringify(setup);
     await kept.save(setup);
   };
+  const recorder = createRecorder({
+    now,
+    done: (log) => void logs.add(log).catch(() => app.log.warn({ drive: { event: "log not saved" } }, "a drive's log couldn't be saved")),
+  });
+  let recording = true;
+  const record = (work: () => void): void => {
+    if (!recording) return;
+    try {
+      work();
+    } catch {
+      recording = false;
+      recorder.drop();
+      app.log.warn({ drive: { event: "log given up" } }, "this drive's log broke, so it isn't being kept");
+    }
+  };
   const tick = (): void => {
     if (wiring.locked()) session.stop("locked");
     else if (wiring.guest()) session.stop("guests");
     session.tick();
+    if (session.isOn()) record(() => recorder.tick(session.look(), session.tallies(), session.sight()));
     if (!session.isOn() || now() - wallAt < wallAgainMs) return;
     wallAt = now();
     wiring.wall?.keepPage?.(drivePage, Date.now(), Date.now() + pageShownMs);
@@ -57,6 +77,8 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     },
     turned(on, why, counts) {
       clearInterval(ticking);
+      if (why !== null) record(() => recorder.end(why));
+      recording = true;
       if (on) {
         wallAt = now();
         ticking = setInterval(tick, tickEveryMs);
@@ -82,10 +104,11 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       return { press: { move: "close" } };
     });
   }
-  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {
     session.stop("closing");
     waits.close();
+    await logs.settled();
   });
   return session;
 }

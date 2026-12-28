@@ -5,6 +5,7 @@ paths:
   - "hub/drive-shared.js"
   - "hub/drive-examples.json"
   - "hub/drive-hub.test.js"
+  - "hub/drive-log*"
   - "jarvis/src/drive-words*.ts"
   - "mcp/src/drive-tools*.ts"
 ---
@@ -21,7 +22,6 @@ paths:
 - A gadget that drive mode lets in is told to the Gadgets page (`heard` in `routes.ts`), since a camera board and a 3DS ask for nothing else.
 - **Pictures live in memory only,** one a camera, five seconds, and go when drive mode does (`forgetOld` in `session.ts`, ticked every 50 ms while it's on). Never write one down, log one, count what's in one, or give Jarvis, Claude or a guest a way to one. `logLevel: "warn"` stays on every route, and a log line holds counts only.
 - `see` lets an ask be one picture ahead of the newest and wait: a screen has two requests on the go, and the second asks one past the first. Further ahead means the count started again. Answer the one ahead at once and every open screen asks hundreds of times a second (390 measured, 14 needed). So `nextAfter` asks for the first one nobody's asking for, never past the other request: after a camera stalled, going past it brought the loop back for good.
-- `see` lets an ask be one picture ahead of the newest and wait: a screen has two requests on the go, and the second asks one past the first. Further ahead means the count started again. Answer the one ahead at once and every open screen asks hundreds of times a second (390 measured, 14 needed).
 - A screen says how old its big picture is with each ask for the next (`x-screen`, `x-seen-ms`), and `sight` is the worst of the screens showing it. One that stops (hidden, shut, or turned into the controller) says `gone` on `GET /drive`. One that only goes quiet keeps getting older for a minute: dropping it sooner gave the robot its full speed back while the picture he was watching was frozen, if any other screen still had one. A logged-in page is told it on the answer to its sticks, as the header `x-sight-ms`. Its sticks carry its own `x-screen`, which is left out, or a phone that has just stopped showing the picture would slow itself. It's never a word in the answer or the look: the 3DS app refuses either with a key it doesn't know. An odd header is taken as nothing said.
 - **Who may do what is one table,** `mayDrive` in `who.ts`. `driveModeKeys` lets a gadget's key reach the module and the table says which kind may do which, so a wrong one is a 403 and not a 401. The wall's reads come from it too. A new route goes in the table, and in the lists in `keys.test.ts`.
 - While it's on, `setup.ts` asks the desk once a minute to keep the wall's page `drive` (`keepPage`), which only makes a page that's already up last longer: it never opens one or takes the wall from another.
@@ -30,3 +30,6 @@ paths:
 - Every message is outside text: `messages.ts` refuses a missing, extra or wrong key. A camera's name is cleaned in `readReady` before it's kept.
 - Jarvis's words are `jarvis/src/drive-words.ts`. `drive-on` is in `never` in `phrase-ways.ts` and a routine that starts itself can't start it: only Phil's own words do, in his own voice when `JARVIS_VOICES` is on. Off runs from the phone with no question first. There's no tool that starts, steers or looks, on either end; `mcp/src/drive-tools.test.ts` and `drive-words.test.ts` hold that.
 - `get_drive_mode` picks out what it tells (`driveTold`), and never passes the look on whole: that has places and what the sensor heard in it.
+- **Past drives** (their record is "Drives are written down, pictures aren't"): `log.ts` watches the look on the 50 ms tick and works out one drive, `log-store.ts` keeps the newest 100 of each robot in `/data/drive-logs`. It only listens: nothing in it may hold up a tick, a throw in it is caught (`record` in `setup.ts`) or the hub would go down with the robot moving, and a full disk is a log line. The log itself never holds a picture.
+- `measured` and `guessed` are two parts of a drive's head and stay apart on every screen and in every tool. The robot has nothing on its wheels, so where it is, its distance, speed and turning are what it was told, never what it did. A number moves to `measured` only when something really measures it. A change in what one means needs a new `v`, or old drives compare wrongly.
+- `GET /drive/logs` is heads only, which is all that Jarvis and Claude get. A whole drive has the route and the echoes, a rough plan of the room: a login only, and never with guests here.
