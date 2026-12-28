@@ -42,8 +42,25 @@ export function tickKey(title: string): string {
   return studioTickKey("cs", title);
 }
 
+const doneWords = " Done when: ";
+
+function Said({ words }: { words: string }) {
+  const cut = words.lastIndexOf(doneWords);
+  if (cut < 0) return <>{words}</>;
+  return (
+    <>
+      {words.slice(0, cut)}
+      <span class="cs-guide-done">{words.slice(cut + 1)}</span>
+    </>
+  );
+}
+
 function Listed({ title, items, numbered = false, jump }: { title: string; items: readonly string[]; numbered?: boolean; jump?: string }) {
-  const rows = items.map((item) => <li key={item}>{item}</li>);
+  const rows = items.map((item) => (
+    <li key={item}>
+      <Said words={item} />
+    </li>
+  ));
   return (
     <section class="cs-guide-part" data-jump={jump}>
       <h3 class="cs-guide-head">{title}</h3>
@@ -78,8 +95,8 @@ function Trouble({ items }: { items: readonly string[] }) {
 
 const guideJumps = [
   ["parts", "Parts"],
-  ["wiring", "Wiring"],
   ["meter", "Meter"],
+  ["wiring", "Wiring"],
   ["checks", "Checks"],
   ["setup", "Setup"],
   ["code", "Code"],
@@ -129,6 +146,7 @@ export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () 
           ))}
         </ul>
       </section>
+      <Listed title="Using the meter" items={guide.meter} jump="meter" />
       <section class="cs-guide-part" data-jump="wiring">
         <div class="cs-guide-tick-top">
           <h3 class="cs-guide-head">Wiring, in this order, with every lead out</h3>
@@ -139,7 +157,7 @@ export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () 
         <ol class="cs-tick-list">
           {guide.wiring.map((line, index) => (
             <Ticked prefix="cs" id={`w${index}`} on={ticks.includes(`w${index}`)} onTick={tick}>
-              <span class="cs-tick-n">{index + 1}.</span> {line}
+              <span class="cs-tick-n">{index + 1}.</span> <Said words={line} />
             </Ticked>
           ))}
         </ol>
@@ -149,8 +167,7 @@ export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () 
           </button>
         ) : null}
       </section>
-      <Listed title="Using the meter" items={guide.meter} jump="meter" />
-      <Listed title="Check with a meter before plugging in" items={guide.checks} jump="checks" />
+      <Listed title="Checks, in this order: nothing is plugged in until one says so" items={guide.checks} numbered jump="checks" />
       <Listed title="Getting the code onto the Pico" items={guide.setup} numbered jump="setup" />
       <section class="cs-guide-part" data-jump="code">
         <div class="cs-guide-code-top">

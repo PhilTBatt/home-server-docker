@@ -580,6 +580,16 @@
   scroll-margin-top: 72px;
 }
 
+.cs-guide-done {
+  display: block;
+  margin-top: 5px;
+  color: var(--mint);
+}
+
+.cs-tick-on .cs-guide-done {
+  color: inherit;
+}
+
 .cs-guide-trouble strong {
   font-weight: 600;
 }
@@ -650,6 +660,7 @@
 .cs-lessons-go[hidden],
 .cs-guide-tick-top[hidden],
 .cs-guide-jump[hidden],
+.cs-guide-done[hidden],
 .cs-tick-list[hidden],
 .cs-tick-label[hidden],
 .cs-tick-note[hidden],

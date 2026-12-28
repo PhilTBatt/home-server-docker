@@ -1469,7 +1469,7 @@ test("each sensor board's guide carries its own program and every step to the re
     assert.equal(guide.code, boards.boardPrograms[board], id);
     assert.ok(guide.code.includes(`gadget_link.run("${board}"`), id);
     for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3, id);
-    for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the server, in ~\/docker, once for all your boards|On the phone|In Thonny|Where it will live|A case): /.test(line) && line.includes("Done when: "), `${id}: ${line}`);
+    for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the server, in ~\/docker, once for all your boards|On the phone|In Thonny|Where it will live|On the shelf|At the (?:filament box|door|window), its USB lead out|A case): /.test(line) && line.includes("Done when: "), `${id}: ${line}`);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("RPI_PICO2_W-20260824-v1.29.0.uf2")), id);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("BOOTSEL")), id);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("delete gadget-setup.py") && line.includes("nowhere on the laptop or in the repo")), id);
@@ -1493,12 +1493,14 @@ test("the doorway board's guide ends with the test by hand, done with a duvet or
   for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3);
   for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the Pico|In Thonny|On the router|Where it will live|A case|At the door|At the board|At the router|On the phone|On the server)[^:]*: /.test(line) && line.includes("Done when: "), line);
   const hand = course.doorwayHandTest;
-  assert.equal(hand.length, 10);
+  assert.equal(hand.length, 11);
   assert.deepEqual(guide.setup.slice(-hand.length), [...hand], "the test by hand is the last of the steps");
   assert.ok(/rolled-up duvet or a big cushion in the doorway, never a hand or a dog/.test(hand[0]), hand[0]);
   assert.ok(hand[0].includes("switch off") && hand[1].includes("switch off"), "the opener's own safety is tested with the hub out of it, first");
   assert.ok(hand.some((/** @type {string} */ line) => /pull the plug of the relays' 12 V supply while the door is moving, and once more with the door shut\. Done when: both times the door opens and stays open/.test(line)));
-  assert.ok(/Only when every one of these does what it says/.test(hand[hand.length - 1]));
+  assert.match(hand[9], /^On the server, in ~\/docker: type docker compose stop api.*Done when: the door goes back by itself within about a second\. Start the hub again with docker compose up -d --wait api\.$/);
+  assert.match(hand[10], /let it finish\. Done when: the card says the doorway is clear and the door shut.*Only when every one of these does what it says/, "a whole close comes last, as the README's own list has it: a shut door that breaks its own beam opens again every time");
+  assert.ok(guide.setup.some((/** @type {string} */ line) => /DOOR_SENSOR in api\/\.env\. Look for the line first: change it if it's there, add it if it isn't/.test(line)) && readFileSync(new URL("../README.md", import.meta.url), "utf8").includes("- `DOOR_SENSOR` ("), "the setting is named, by its own name");
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("set up by hand, not on the Gadgets page") && line.includes("holds no token and has no updates over Wi-Fi")));
   assert.equal(caseIn(guide.setup.find((/** @type {string} */ line) => line.startsWith("A case: "))), "doorway.scad");

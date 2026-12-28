@@ -270,6 +270,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: The small screen missing a message never stops anything now: the pad tries again, and shows it when the screen's back.
 - 2026-12-28: The small screen in the circuit studio can be drawn with VCC or GND first. Read the four letters on your board before you wire it, then tap the screen and pick the same four: its two power wires swap with it.
 - 2026-12-28: Each build walk-through starts with what to lay out and goes on until it's working, and every step says what you'll see, hear on the meter or read on a screen when it's right. Say walk me through the door board.
+- 2026-12-28: Every step in a build guide now says what you'll see when it's right, usually with the multimeter. The shortcut pad's also says how to wire real push buttons in place of the keypad. They're in the circuit studio, under Lessons.
 
 ## Already told
 
