@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loginGoneText, saysLoginGone } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
@@ -337,6 +338,34 @@ test("a features list that fails as the page opens is asked for again, and the c
     assert.equal(page.asked("/api/system/features"), 0, "once it has answered it isn't asked again");
   }
   assert.deepEqual([0, 1, 2, 3, 50].map(featuresRetry), [3_000, 10_000, 30_000, 30_000, 30_000]);
+});
+
+test("pausing the music leaves its bar up with Play on it, which plays it again, and the bar goes only when Spotify has nothing on", async () => {
+  const on = { playing: true, item: { name: "A song title", by: ["An artist"] }, device: { name: "the desk speaker" } };
+  const page = await openPage({ features: { spotify: true }, replies: { "/api/spotify/playing": on, "POST /api/spotify/pause": { ok: true }, "POST /api/spotify/play": { ok: true } } });
+  const bar = () => [page.shown("now-playing"), page.byId("now-playing").classList.contains("paused"), page.byId("playing-pause").getAttribute("aria-label")];
+  const pressed = () => page.asks.filter((one) => one.method === "POST").map((one) => one.path);
+  assert.deepEqual(bar(), [true, false, "Pause"]);
+  await page.click("playing-pause");
+  await page.pass(1_000);
+  assert.deepEqual(bar(), [true, false, "Pause"], "Spotify can take a moment to say so");
+  page.replies["/api/spotify/playing"] = { ...on, playing: false };
+  await page.pass(2_500);
+  assert.deepEqual(bar(), [true, true, "Play"]);
+  assert.equal(page.text("playing-title"), "A song title - An artist");
+  await page.click("playing-pause");
+  assert.deepEqual(pressed(), ["/api/spotify/pause", "/api/spotify/play"]);
+  page.replies["/api/spotify/playing"] = on;
+  await page.pass(3_500);
+  assert.deepEqual(bar(), [true, false, "Pause"]);
+  page.replies["/api/spotify/playing"] = { playing: false, item: null, device: null };
+  await page.pass(31_000);
+  assert.equal(page.shown("now-playing"), false);
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(style, /\n  \.now-playing\.paused \.level rect \{\n    animation: none;/, "the bars don't dance to a song that's stopped");
+  assert.match(style, /\n\.now-playing\.paused \.level rect \{\n  transform-origin: center;\n  transform: scaleY\(0\.25\);\n\}/, "they lie flat");
+  assert.match(style, /\n\.now-playing:not\(\.paused\) \.when-paused,\n\.now-playing\.paused \.when-playing \{\n  display: none;\n\}/, "one picture at a time, the one that fits what it does");
+  assert.deepEqual(page.byId("playing-pause").children.map((/** @type {any} */ one) => [one.getAttribute("class"), one.children.length]), [["when-playing", 2], ["when-paused", 1]]);
 });
 
 test("Find my phone stops saying it's ringing when the ring's over, and why it couldn't doesn't stay on Home for good", async () => {

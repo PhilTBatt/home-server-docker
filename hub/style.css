@@ -1720,6 +1720,16 @@ dialog::backdrop {
   display: none;
 }
 
+.now-playing:not(.paused) .when-paused,
+.now-playing.paused .when-playing {
+  display: none;
+}
+
+.now-playing.paused .level rect {
+  transform-origin: center;
+  transform: scaleY(0.25);
+}
+
 .playing-words {
   display: flex;
   flex-direction: column;
@@ -1996,6 +2006,10 @@ dialog::backdrop {
 
   .now-playing .level rect:nth-child(3n) {
     animation-delay: 0.6s;
+  }
+
+  .now-playing.paused .level rect {
+    animation: none;
   }
 }
 

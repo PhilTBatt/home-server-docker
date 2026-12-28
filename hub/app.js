@@ -750,6 +750,7 @@ let modeRun = 0;
 /** @type {number | undefined} */ let phoneRingingTimer;
 /** @type {number | undefined} */ let homeSaidTimer;
 const homeSaidMs = 2 * 60_000;
+const playingSettlesMs = 3_000;
 const ringingWords = "Ringing the phone. Tap the phone button again to stop it.";
 /** @type {Map<string, number>} */
 const loadedAt = new Map();
@@ -4139,7 +4140,9 @@ async function loadPlaying() {
   const item = playing.item;
   const words = item === null ? "" : item.by.length === 0 ? item.name : `${item.name} - ${item.by.join(", ")}`;
   spotifyNow.textContent = item === null ? "Nothing playing." : `${playing.playing ? "Playing" : "Paused"}: ${words}`;
-  nowPlaying.hidden = !playing.playing || item === null;
+  nowPlaying.hidden = item === null;
+  nowPlaying.classList.toggle("paused", !playing.playing);
+  playingPause.setAttribute("aria-label", playing.playing ? "Pause" : "Play");
   playingTitle.textContent = words;
   playingDevice.textContent = playing.device === null ? "" : `On ${playing.device.name}`;
 }
@@ -4879,7 +4882,10 @@ modePill.addEventListener("click", () => {
   modeRefused.hidden = true;
   sheets.open(modeSheet, modePill);
 });
-playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
+playingPause.addEventListener("click", async () => {
+  await controlPlaying(nowPlaying.classList.contains("paused") ? "play" : "pause", playingPause);
+  setTimeout(loadPlaying, playingSettlesMs);
+});
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return kept.asleep();
