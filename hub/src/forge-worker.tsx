@@ -84,7 +84,7 @@ async function answer(ask: Ask, stopped: () => boolean): Promise<{ body: Answer;
     }
   }
   last = made.build(read.design, last);
-  if (ask.kind === "run") return { body: { kind: "ran", tape: runDesign(last, read.design) }, transfer: [] };
+  if (ask.kind === "run") return { body: { kind: "ran", tape: runDesign(last, read.design, undefined, ask.fine) }, transfer: [] };
   if (ask.kind === "check") return { body: { kind: "checked", checks: checkDesign(made.wasm as unknown as Wasm2, last, read.design), ms: performance.now() - from }, transfer: [] };
   const fresh = last.parts.filter((part) => sent.get(part.id) !== part.key);
   const same = last.parts.filter((part) => sent.get(part.id) === part.key).map((part) => part.id);

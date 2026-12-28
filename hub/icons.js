@@ -26,6 +26,7 @@ const drawings = {
   warning: [["path", { d: "M12 4 2.5 20h19zM12 10v4M12 17v.5" }]],
   bars: [["path", { d: "M5 20V11M12 20V4M19 20v-6" }]],
   train: [["rect", { x: 5, y: 3, width: 14, height: 14, rx: 3 }], ["path", { d: "M5 11h14M8 21l2-4M16 21l-2-4" }]],
+  film: [["rect", { x: 3, y: 5, width: 18, height: 14, rx: 2 }], ["path", { d: "M8 5v14M16 5v14M3 10h5M3 14h5M16 10h5M16 14h5" }]],
   printer: [["path", { d: "M5 21V4h14v17M3 21h18M5 9h14M12 9v3M9 21v-4h6v4" }]],
   cube: [["path", { d: "M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" }]],
   bulb: [["path", { d: "M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2V17h-5v-.5c0-.8-.4-1.5-1-2z" }]],

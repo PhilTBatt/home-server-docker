@@ -171,14 +171,14 @@ export const turnStep = 3;
 export const slideStep = 1;
 export const mostFrames = 480;
 
-export function framesOf(design: Design): Frame[] {
+export function framesOf(design: Design, fine = 1): Frame[] {
   const n = numbersOf(design);
   const out: Frame[] = [];
   const total = design.drive.reduce((sum, phase) => {
     const joint = design.joints.find((one) => one.id === phase.joint);
     return sum + Math.abs(n(phase.to) - n(phase.from)) / (joint?.kind === "slide" ? slideStep : turnStep);
   }, 0);
-  const thin = Math.max(1, total / (design.back ? mostFrames / 2 : mostFrames));
+  const thin = Math.max(1, total / (design.back ? mostFrames / 2 : mostFrames)) / fine;
   design.drive.forEach((phase, at) => {
     const joint = design.joints.find((one) => one.id === phase.joint);
     const from = n(phase.from);

@@ -328,6 +328,10 @@ const whoMayUse = {
     POST /email/draft/:id/drop /email/draft/:id/ready /email/draft/:id/send /email/draft/:id/went /email/item/:key/done /email/item/:key/not-important
     POST /email/item/:key/remind /email/look/count /email/look/start /email/look/stop /email/message/:key/archive /email/message/:key/pictures
     POST /email/message/:key/pulled /email/message/:key/reply /email/senders/:id/archive /email/senders/:id/start /email/senders/:id/stop /email/undo/:id
+    GET /explainer /explainer/:id
+    POST /explainer /explainer/:id/copy
+    PUT /explainer/:id
+    DELETE /explainer/:id
     POST /filament/prints/:print/spool /filament/spools /filament/spools/:id/box /filament/spools/:id/on
     PUT /filament/spools/:id
     DELETE /filament/spools/:id

@@ -15,10 +15,10 @@ export const mostMs = 45000;
 
 type Local = { made: Made; min: V3; max: V3 };
 
-export function runDesign(built: Built, design: Design, clock: () => number = () => Date.now()): Tape {
+export function runDesign(built: Built, design: Design, clock: () => number = () => Date.now(), fine = 1): Tape {
   const began = clock();
   const joints = design.joints.map((joint) => joint.id);
-  const frames = framesOf(design);
+  const frames = framesOf(design, fine);
   const seconds = secondsOf(design, frames);
   const notes: string[] = [];
   const name = (id: string) => design.parts.find((one) => one.id === id)?.name ?? id;

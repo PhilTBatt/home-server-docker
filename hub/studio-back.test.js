@@ -109,7 +109,7 @@ test("opened from the app, the mark rides on the step and the arrow goes back ov
   Reflect.deleteProperty(globalThis, "history");
 });
 
-test("a double tap on the back arrow goes back once, in all four studios, and the arrow still works when the page is come back to", () => {
+test("a double tap on the back arrow goes back once, in every studio, and the arrow still works when the page is come back to", () => {
   /** @type {any} */
   let heard = null;
   arrive({ location: { pathname: "/pc.html", search: "", hash: "" }, history: { state: null, replaceState() {} }, addEventListener: (/** @type {string} */ type, /** @type {unknown} */ work, /** @type {boolean} */ first) => (heard = [type, work, first]) });
@@ -123,7 +123,7 @@ test("a double tap on the back arrow goes back once, in all four studios, and th
   assert.deepEqual([tap(5000), tap(5200), tap(5900)], [[], ["held", "stopped"], ["held", "stopped"]]);
   assert.deepEqual([tap(5950, false), tap(9000)], [[], []], "nothing else on the page waits");
   const label = /^a\[(.+)\]$/.exec(backLink)?.[1] ?? "none";
-  for (const studio of ["circuits", "pc", "forge", "robots"]) assert.ok(readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
+  for (const studio of ["circuits", "pc", "forge", "robots", "explainer"]) assert.ok(readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
 });
 
 test("a studio opened on one thing from the app drops the copy it kept of another and the lesson it was in, but never changes that aren't saved", async () => {
