@@ -370,6 +370,29 @@ test("a page opened again finds what was heard, and another phone's is said as t
   assert.deepEqual([first.view().note, first.labels(), first.mic.slice(-2).includes("stop")], ["That was carried on from another phone, so this one has stopped.", [], true]);
 });
 
+test("a Send it whose answer never came is asked about again and said as sent, never as lost, and a hub that's forgotten it says so", async () => {
+  for (const kept of [true, false]) {
+    let lost = true;
+    const one = rig({ hub: (ask) => {
+      if (!ask.path.endsWith("/send")) return undefined;
+      if (!lost) return kept ? replied(200, { saved: "2026-12-18-the-shed.md" }) : replied(404, { error: "That thinking has gone: it was sent, thrown away, forgotten after an hour, or the hub restarted" });
+      lost = false;
+      one.hub.thought = null;
+      throw new TypeError("fetch failed");
+    } });
+    await ramble(one);
+    Object.assign(one.hub.thought, { version: 1, sorted: { question: null, headlines: "From 10 seconds: 1 to-do." } });
+    one.think.told({ id: "00000000000000e1", state: "answered", text: "From 10 seconds: 1 to-do." });
+    await settle();
+    await one.tap("send");
+    assert.deepEqual([one.think.stage(), one.view().note], ["ready", "Couldn't reach the API."]);
+    await one.pass(20_000);
+    assert.deepEqual(one.posted("/send").map((each) => each.body), [{ version: 1 }, { version: 1 }]);
+    if (kept) assert.deepEqual([one.think.stage(), one.view().line], ["sent", "Sent to the brain's inbox."]);
+    else assert.match(one.view().note, /^That thinking has gone: it was sent/);
+  }
+});
+
 test("when the hub restarts it says what's gone, and the last of what he heard stays on the page", async () => {
   const one = rig();
   one.think.start();

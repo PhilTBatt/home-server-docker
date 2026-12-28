@@ -476,6 +476,56 @@ test("a note the hub couldn't save says so once, with why when there's more to s
   assert.deepEqual(await send(offline), ["Couldn't reach the API. Your note is still here.", "Over the desk"]);
 });
 
+test("a note sent again after its answer was lost has the same save key, one saved gets a new one, and what's typed while it's on its way is kept", async () => {
+  const page = await openPage({ features: { memoryUpload: true }, replies: pageReplies() });
+  await page.click("open-note");
+  const type = (/** @type {string} */ text) => {
+    page.byId("note-title").value = "A shelf";
+    page.byId("note-text").value = text;
+  };
+  const send = async (/** @type {unknown} */ reply) => {
+    page.replies["POST /api/memory/inbox"] = reply;
+    page.byId("note-form").requestSubmit();
+    await page.settle();
+  };
+  const keys = () => page.asks.filter((one) => one.method === "POST" && one.path === "/api/memory/inbox").map((one) => /** @type {any} */ (one).saveKey);
+  type("Over the desk");
+  await send(offline);
+  await page.back();
+  await page.click("open-note");
+  await send({ saved: "2026-12-14-a-shelf.md" });
+  assert.equal(page.byId("note-text").value, "");
+  type("Over the desk");
+  await send(() => {
+    page.byId("note-text").value = "Over the desk, and one more";
+    return { saved: "2026-12-14-a-shelf.md" };
+  });
+  const [first, again, next] = keys();
+  assert.match(first, /^[0-9a-f]{32}$/);
+  assert.deepEqual([again === first, next === first, page.byId("note-text").value], [true, false, "Over the desk, and one more"]);
+});
+
+test("an idea for a project sent again after its answer was lost has the same save key, and the next project's never shares it", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), memoryUpload: true }, replies: pageReplies() });
+  await page.open("projects/list");
+  const cards = () => page.byId("projects-list").querySelectorAll("button");
+  const send = async (/** @type {unknown} */ reply) => {
+    page.replies["POST /api/memory/inbox"] = reply;
+    page.byId("project-idea-text").value = "Cards that burn";
+    page.byId("project-idea-form").requestSubmit();
+    await page.settle();
+  };
+  await page.click(cards()[0]);
+  await send(offline);
+  await send(offline);
+  await page.click("project-back");
+  await page.pass(5);
+  await page.click(cards()[1]);
+  await send({ saved: "2026-12-14-idea.md" });
+  const sent = page.asks.filter((one) => one.method === "POST" && one.path === "/api/memory/inbox").map((one) => /** @type {any} */ (one));
+  assert.deepEqual([sent[0].saveKey === sent[1].saveKey, sent[1].saveKey === sent[2].saveKey, sent[1].body.text === sent[2].body.text], [true, false, false]);
+});
+
 test("the Good morning banner is on Home only while the morning's running", async () => {
   const page = await openPage({ features: { morning: true }, replies: pageReplies() });
   assert.equal(page.shown("morning-card"), false);

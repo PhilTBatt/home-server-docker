@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
-import { countWaiting, inboxDays, memory, mostNoteDays, saveNote, slugFor } from "./routes.js";
+import { countWaiting, createSentNotes, inboxDays, memory, mostNoteDays, saveNote, slugFor } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const made: string[] = [];
@@ -174,10 +174,21 @@ test("a note the disk had no room for leaves no empty one behind in the inbox, a
   assert.deepEqual(await readdir(dir), ["2026-07-02-test-note.md"]);
   assert.equal(await readFile(join(dir, "2026-07-02-test-note.md"), "utf8"), "# a note\n");
   const stuck: typeof writeFile = async (path) => {
+    await rm(String(path));
     await mkdir(String(path));
     throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
   };
   await assert.rejects(saveNote(dir, { title: "Another", text: "x" }, lateJulyNight, stuck), { message: "Couldn't save the note", code: "ENOSPC" }, "the words are the same when what's left can't be tidied away");
+});
+
+test("a note that couldn't even be started never takes the one with the same name away", async () => {
+  const dir = await inboxWith([]);
+  await saveNote(dir, { title: "Test note", text: "first" }, lateJulyNight);
+  const never: typeof writeFile = async () => {
+    throw Object.assign(new Error("too many open files"), { code: "EMFILE" });
+  };
+  await assert.rejects(saveNote(dir, { title: "Test note", text: "second" }, lateJulyNight, never), { code: "EMFILE" });
+  assert.deepEqual([await readdir(dir), await readFile(join(dir, "2026-07-02-test-note.md"), "utf8")], [["2026-07-02-test-note.md"], "first"], "only a file this one made is ever tidied away");
 });
 
 test("POST /memory/inbox saves the note and says what it was called and how many are waiting", async () => {
@@ -255,4 +266,37 @@ test("the same title twice makes two notes rather than replacing the first", asy
   await upload(app, { title: "Same", text: "second" });
   assert.deepEqual((await readdir(dir)).sort(), ["2026-07-02-same-2.md", "2026-07-02-same.md"]);
   assert.equal(await readFile(join(dir, "2026-07-02-same.md"), "utf8"), "first");
+});
+
+test("a note sent again after its answer was lost is kept once, by its save key, with whatever was typed last, and even after a restart", async () => {
+  const dir = await inboxWith([]);
+  const from = (who: string) => {
+    const app = Fastify();
+    app.decorateRequest("caller", "none");
+    app.addHook("onRequest", async (request) => void (request.caller = who as typeof request.caller));
+    app.register(memory, { prefix: "/memory", features: allOn, inboxDir: dir, now: () => lateJulyNight });
+    return (key: string | null, title: string, text: string) => app.inject({ method: "POST", url: "/memory/inbox", headers: key === null ? {} : { "save-key": key }, payload: { title, text } });
+  };
+  const [one, two] = ["a".repeat(32), "b".repeat(32)];
+  const phone = from("login");
+  assert.deepEqual((await phone(one, "The shed", "Paint it")).json(), { saved: "2026-07-02-the-shed.md", waiting: 1 });
+  assert.deepEqual((await phone(one, "The shed", "Paint it")).json(), { saved: "2026-07-02-the-shed.md", waiting: 1 }, "the same again");
+  assert.deepEqual((await Promise.all([phone(two, "The roof", "Ring them"), phone(two, "The roof", "Ring them")])).map((reply) => reply.json().saved), ["2026-07-02-the-roof.md", "2026-07-02-the-roof.md"], "two at once");
+  assert.equal((await phone(one, "The shed", "Paint it blue")).json().saved, "2026-07-02-the-shed-2.md");
+  assert.deepEqual((await readdir(dir)).sort(), ["2026-07-02-the-roof.md", "2026-07-02-the-shed-2.md"], "what was typed last is the one kept");
+  assert.equal(await readFile(join(dir, "2026-07-02-the-shed-2.md"), "utf8"), "Paint it blue");
+  assert.equal((await from("login")(two, "The roof", "Ring them")).json().saved, "2026-07-02-the-roof.md", "after a restart it's known by its words");
+  assert.equal((await from("login")("c".repeat(32), "The roof", "Ring them again")).json().saved, "2026-07-02-the-roof-2.md", "and other words are another note");
+  assert.equal((await phone("nonsense", "The shed", "Paint it")).statusCode, 400);
+  const jarvis = from("jarvis");
+  assert.deepEqual([(await jarvis(null, "Milk", "Buy milk")).json().saved, (await jarvis(null, "Milk", "Buy milk")).json().saved], ["2026-07-02-milk.md", "2026-07-02-milk-2.md"], "with no key it's as it was");
+});
+
+test("an edited note sent again never takes away one that's been changed on the server since", async () => {
+  const dir = await inboxWith([]);
+  const keep = createSentNotes(dir);
+  assert.equal(await keep({ title: "Plan", text: "one" }, "k", lateJulyNight), "2026-07-02-plan.md");
+  await writeFile(join(dir, "2026-07-02-plan.md"), "one, and more");
+  assert.equal(await keep({ title: "Plan", text: "two" }, "k", lateJulyNight), "2026-07-02-plan-2.md");
+  assert.deepEqual((await readdir(dir)).sort(), ["2026-07-02-plan-2.md", "2026-07-02-plan.md"]);
 });

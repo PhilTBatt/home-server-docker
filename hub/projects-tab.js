@@ -3,6 +3,7 @@
 import { createHalfTyped, halfTypedWords, saveWaitMs } from "./half-typed.js";
 import { within } from "./kept.js";
 import { clockAt } from "./load-line.js";
+import { createFormKey, saveKeyHeader } from "./save-key.js";
 import { activityStrip, answerFrom, brainFrom, cardCounts, cardView, ideaNote, nextToSend, projectFrom, projectKey, projectsSummary, savedNextFrom, stripLabel, timeline, todoLine, todosText, wallBody } from "./projects.js";
 
 /**
@@ -71,6 +72,7 @@ export function createProjectsTab(options) {
   const ideaText = /** @type {HTMLTextAreaElement} */ (byId("project-idea-text"));
   const ideaSend = /** @type {HTMLButtonElement} */ (byId("project-idea-send"));
   const ideaStatus = byId("project-idea-status");
+  const ideaKey = createFormKey();
   const r9Head = byId("projects-r9-head");
   const summary = byId("projects-summary");
   const listWall = /** @type {HTMLButtonElement} */ (byId("projects-wall"));
@@ -274,6 +276,7 @@ export function createProjectsTab(options) {
 
   function closeProject() {
     typed.shut();
+    ideaKey.closed();
     state.open = null;
     page.hidden = true;
     list.hidden = false;
@@ -360,8 +363,10 @@ export function createProjectsTab(options) {
     ideaSend.disabled = true;
     ideaStatus.textContent = "Sending...";
     try {
-      const response = await fetch("/api/memory/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
+      const words = JSON.stringify(note);
+      const response = await fetch("/api/memory/inbox", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: ideaKey.keyFor(words) }, body: words });
       if (response.ok) {
+        ideaKey.answered();
         if (ideaTitle.value === title && ideaText.value === text) ideaForm.reset();
         ideaStatus.textContent = "Sent to the brain's inbox.";
       } else {

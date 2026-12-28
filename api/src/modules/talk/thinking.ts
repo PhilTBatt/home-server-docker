@@ -58,6 +58,7 @@ export function oneLine(text: string): string {
 
 export function createThinking(makeId: () => string = () => randomBytes(8).toString("hex"), makeKey: () => string = () => randomBytes(16).toString("hex")): Thinking {
   let thought: Thought | null = null;
+  let sent: { id: string; key: string; version: number; saved: string; at: number } | null = null;
 
   const lastOf = (one: Thought) => Math.max(one.most.ramble, one.most.extra, 0, ...one.pieces.keys());
   const secondsIn = (one: Thought, extra: boolean) => [...one.pieces.values()].filter((piece) => piece.extra === extra).reduce((sum, piece) => sum + piece.seconds, 0);
@@ -239,6 +240,7 @@ export function createThinking(makeId: () => string = () => randomBytes(8).toStr
       return "done";
     },
     async send(id, key, version, save, at) {
+      if (sent !== null && sent.id === id && sent.key === key && sent.version === version && at - sent.at <= thinkKeptMs) return { saved: sent.saved };
       const one = mine(id, key, at);
       if (typeof one === "string") return { refused: one };
       if (one.sorted === null || one.sorted.question !== null) return { refused: "not sorted" };
@@ -248,6 +250,7 @@ export function createThinking(makeId: () => string = () => randomBytes(8).toStr
       try {
         const saved = await save({ title: one.sorted.title, text: one.sorted.text });
         if (thought === one) thought = null;
+        sent = { id, key, version, saved, at };
         return { saved };
       } finally {
         one.sending = false;

@@ -226,6 +226,7 @@ export function createThinkAloud(parts) {
   let holding = false;
   let closed = false;
   let loggedOut = false;
+  let doubted = false;
   let entry = "";
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let looking;
@@ -282,6 +283,7 @@ export function createThinkAloud(parts) {
     thought = null;
     sent = [];
     next = 1;
+    doubted = false;
     entry = "";
     holding = false;
     shown = blank();
@@ -446,6 +448,7 @@ export function createThinkAloud(parts) {
         return;
       }
       if (was !== null) thought = was;
+      if (doubted && shown.stage === "ready") return void (await send());
       ended("The hub restarted, or it was thrown away, so what he'd heard has gone. The last of it is still on this page.");
       return;
     }
@@ -652,6 +655,7 @@ export function createThinkAloud(parts) {
       show({ stage: "sent" });
       return;
     }
+    doubted ||= got.status === 0 || got.status === 502 || got.status === 504;
     if (refused(got)) return;
     show({ stage: "ready", note: got.why });
     lookSoon();

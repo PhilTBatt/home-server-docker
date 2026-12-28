@@ -96,6 +96,7 @@ import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, typesFound } from "./deals-list.js";
 import { createLevels } from "./levels.js";
 import { letSheetsMove, rollTo } from "./motion.js";
+import { createFormKey, saveKeyHeader } from "./save-key.js";
 import { createSeeAll } from "./see-all.js";
 import { dropSecondTaps } from "./second-tap.js";
 import { keepAnswersInSight } from "./answer-in-sight.js";
@@ -599,6 +600,7 @@ const noteTitle = /** @type {HTMLInputElement} */ (byId("note-title"));
 const noteText = /** @type {HTMLTextAreaElement} */ (byId("note-text"));
 const sendNoteButton = /** @type {HTMLButtonElement} */ (byId("send-note"));
 const noteStatus = byId("note-status");
+const noteKey = createFormKey();
 const dealCards = ["deals", "deals-types", "deals-watching"];
 const dealsStatus = byId("deals-status");
 const dealsBest = byId("deals-best");
@@ -5777,16 +5779,19 @@ noteForm.addEventListener("submit", async (event) => {
   }
   sendNoteButton.disabled = true;
   noteStatus.textContent = "Sending...";
+  const [title, text] = [noteTitle.value, noteText.value];
+  const words = JSON.stringify({ title, text });
   try {
     const response = await fetch("/api/memory/inbox", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: noteTitle.value, text: noteText.value }),
+      headers: { "Content-Type": "application/json", [saveKeyHeader]: noteKey.keyFor(words) },
+      body: words,
     });
     if (response.ok) {
+      noteKey.answered();
       /** @type {SavedNote} */
       const result = await response.json();
-      noteForm.reset();
+      if (noteTitle.value === title && noteText.value === text) noteForm.reset();
       noteStatus.textContent = `Saved as ${result.saved}.`;
       if (result.waiting !== undefined) inboxText.textContent = waitingText(result.waiting);
     } else {
@@ -5800,6 +5805,8 @@ noteForm.addEventListener("submit", async (event) => {
   }
   sendNoteButton.disabled = false;
 });
+
+noteDialog.addEventListener("close", () => noteKey.closed());
 
 startWorker(window);
 void checkLogin();

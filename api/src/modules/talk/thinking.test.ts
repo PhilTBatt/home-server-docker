@@ -96,7 +96,7 @@ test("he thinks out loud in pieces, each turned into words as it lands, then it'
   assert.deepEqual((await call("POST", `/think/${one.id}/send`, { key: one.key, payload: { version: ready.version } })).json(), { saved: "2026-12-18-the-shed.md" });
   assert.deepEqual(state.saved, [{ title: "The shed", text: `${sorted().text}\n` }]);
   assert.deepEqual([(await look()).thought, (await look()).held], [null, false], "once it's sent the hub keeps none of it");
-  assert.equal((await call("POST", `/think/${one.id}/send`, { key: one.key, payload: { version: ready.version } })).status, 404, "a second tap sends nothing twice");
+  assert.deepEqual((await call("POST", `/think/${one.id}/send`, { key: one.key, payload: { version: ready.version } })).json(), { saved: "2026-12-18-the-shed.md" }, "a second tap is told it went, and sends nothing twice");
   assert.equal(state.saved.length, 1);
 });
 
@@ -358,6 +358,22 @@ test("an inbox that can't be written loses nothing, and two taps at once send on
   release("2026-12-18-the-shed.md");
   assert.equal((await going).status, 200);
   assert.deepEqual(saved, ["The shed"]);
+});
+
+test("a Send it whose answer was lost, sent again, is answered as sent and kept once, and only for that same sorting from that same phone", async () => {
+  const { call, next, start, piece, hear, look, sortIt, state } = rig();
+  const one = await start();
+  await piece(one, 1);
+  await hear("words");
+  await sortIt(one);
+  const { version } = (await next()).json();
+  await call("POST", `/think/${one.id}/sorted`, { caller: "jarvis", payload: { version, ...sorted() } });
+  const tap = (key: string, of = version) => call("POST", `/think/${one.id}/send`, { key, payload: { version: of } });
+  const first = await tap(one.key);
+  assert.equal((await look()).held, false);
+  const again = await tap(one.key);
+  assert.deepEqual([again.status, again.json(), state.saved.length], [200, first.json(), 1]);
+  assert.deepEqual([(await tap("f".repeat(32))).status, (await tap(one.key, version + 1)).status, state.saved.length], [404, 404, 1]);
 });
 
 test("the note really lands in the brain's inbox as a new file only Phil's account can read", async () => {

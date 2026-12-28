@@ -1,7 +1,8 @@
-import { readdir, rm, writeFile } from "node:fs/promises";
+import { open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
+import { saveIdOf, saveKeyBad, sentAgainMs } from "../../sent-again.js";
 import { londonTime } from "../notify/daily.js";
 
 const inboxDir = "/memory/inbox";
@@ -58,26 +59,58 @@ export function slugFor(title: string): string {
   return slug === "" ? "note" : slug;
 }
 
-export async function saveNote(dir: string, note: Note, now: Date, write: typeof writeFile = writeFile): Promise<string> {
+const notSaved = (code: unknown): Error => Object.assign(new Error("Couldn't save the note"), typeof code === "string" ? { code } : {});
+
+export async function saveNote(dir: string, note: Note, now: Date, write: typeof writeFile = writeFile, again = false): Promise<string> {
   const base = `${londonTime(now).day}-${slugFor(note.title)}`;
   for (let n = 1; n <= 50; n++) {
     const name = n === 1 ? `${base}.md` : `${base}-${n}.md`;
     try {
-      await write(join(dir, name), note.text, { flag: "wx", mode: 0o600 });
-      return name;
+      await (await open(join(dir, name), "wx", 0o600)).close();
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code === "EEXIST") continue;
+      if (code === "EEXIST") {
+        if (again && (await readFile(join(dir, name), "utf8").catch(() => null)) === note.text) return name;
+        continue;
+      }
+      throw notSaved(code);
+    }
+    try {
+      await write(join(dir, name), note.text, { mode: 0o600 });
+      return name;
+    } catch (error) {
       await rm(join(dir, name), { force: true }).catch(() => {});
-      throw Object.assign(new Error("Couldn't save the note"), typeof code === "string" ? { code } : {});
+      throw notSaved((error as NodeJS.ErrnoException).code);
     }
   }
   throw new Error("Couldn't find a free name for the note");
 }
 
+export function createSentNotes(dir: string): (note: Note, own: string, now: Date) => Promise<string> {
+  const sent = new Map<string, Note & { name: string; at: number }>();
+  let last: Promise<unknown> = Promise.resolve();
+
+  const keep = async (note: Note, own: string, now: Date): Promise<string> => {
+    for (const [key, one] of sent) if (now.getTime() - one.at >= sentAgainMs) sent.delete(key);
+    const before = sent.get(own);
+    if (before?.title === note.title && before.text === note.text) return before.name;
+    const name = await saveNote(dir, note, now, writeFile, true);
+    sent.set(own, { ...note, name, at: now.getTime() });
+    if (before !== undefined && before.name !== name && (await readFile(join(dir, before.name), "utf8").catch(() => null)) === before.text) await rm(join(dir, before.name)).catch(() => {});
+    return name;
+  };
+
+  return (note, own, now) => {
+    const next = last.then(() => keep(note, own, now));
+    last = next.catch(() => undefined);
+    return next;
+  };
+}
+
 export const memory: FastifyPluginAsync<Pick<Config, "features"> & { inboxDir?: string; now?: () => Date }> = async (app, options) => {
   const dir = options.inboxDir ?? inboxDir;
   const now = options.now ?? (() => new Date());
+  const sentNote = createSentNotes(dir);
 
   app.get("/inbox", async (_request, reply) => {
     if (!options.features.memoryInbox) return reply.code(404).send({ error: "The brain inbox is switched off" });
@@ -89,7 +122,10 @@ export const memory: FastifyPluginAsync<Pick<Config, "features"> & { inboxDir?: 
     if (controlCharacters.test(request.body.title) || controlCharacters.test(request.body.text)) {
       return reply.code(400).send({ error: "Notes must be plain text" });
     }
-    const saved = await saveNote(dir, request.body, now());
+    const own = saveIdOf(request, 32);
+    if (own === null) return reply.code(400).send(saveKeyBad);
+    const { title, text } = request.body;
+    const saved = own === undefined ? await saveNote(dir, { title, text }, now()) : await sentNote({ title, text }, own, now());
     if (!options.features.memoryInbox) return reply.code(201).send({ saved });
     return reply.code(201).send({ saved, waiting: await countWaiting(dir) });
   });
