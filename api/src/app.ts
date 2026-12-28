@@ -680,7 +680,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const feed = options.config.features.events ? options.events : undefined;
   const phoneWatch = createPhoneWatch();
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
-  app.register(trains, { prefix: "/trains", features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined, ...(tramsRead === undefined ? {} : { board: trainBoard }) });
+  app.register(trains, { prefix: "/trains", locked: () => lockdownStore?.locked() === true, features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined, ...(tramsRead === undefined ? {} : { board: trainBoard }) });
   const shareTaps = options.config.trainShare !== undefined && options.config.trainExplorer !== undefined ? createShareTaps() : undefined;
   app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? withShareTap(options.onBoard, shareTaps, options.leave) : undefined });
   const leaveNudge = options.config.features.trainAlerts && options.config.leave?.nudge === true ? options.leave : undefined;

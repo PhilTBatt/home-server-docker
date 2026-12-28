@@ -94,11 +94,12 @@ function listed(times) {
 }
 
 /**
- * @param {{ to: string, via: unknown, legs: Leg[], leave: import("./leave-card.js").LeaveView | null }} read
+ * @param {{ to: string, via: unknown, legs: Leg[], leave: import("./leave-card.js").LeaveView | null } | { locked: true }} read
  * @param {number} now
  * @returns {import("./home-tiles.js").Part[]}
  */
 export function trainTile(read, now) {
+  if ("locked" in read) return [{ is: "line", text: "Not asked for while the hub's locked down." }];
   const leg = read.legs.find((one) => !one.cancelled) ?? read.legs[0];
   if (leg === undefined) return [{ is: "line", text: `No trains to ${read.to} listed right now.` }];
   const state = trainStateText(leg);

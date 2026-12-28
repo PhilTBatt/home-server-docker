@@ -5,6 +5,7 @@ import { matchPart, matchWords, type DrawerPart } from "../owned.js";
 import type { Selection } from "../store.js";
 import type { Guests } from "../../studio/guests.js";
 import { BinIcon, CloseIcon, MoveIcon } from "./icons.js";
+import { useTyped, type Typed } from "./typed.js";
 
 export type InspectorActions = { ops: (ops: Op[]) => void; move: (id: string) => void; remove: (id: string) => void; unplug: (id: string) => void; close: () => void };
 
@@ -30,18 +31,15 @@ export function factWords(kind: Part["kind"], fact: string, value: unknown): str
   return "set";
 }
 
-function PartPanel({ part, build, drawer, guests, actions }: { part: Part; build: Build; drawer: readonly DrawerPart[] | null; guests: Guests; actions: InspectorActions }) {
-  const [paid, setPaid] = useState(part.paid === null ? "" : (part.paid / 100).toFixed(2));
+function PartPanel({ part, build, drawer, guests, actions, typed }: { typed?: Typed; part: Part; build: Build; drawer: readonly DrawerPart[] | null; guests: Guests; actions: InspectorActions }) {
+  const [paid, setPaid] = useTyped(typed, `paid ${part.id}`, part.paid === null ? "" : (part.paid / 100).toFixed(2));
   const [problem, setProblem] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const told = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (problem !== null) told.current?.scrollIntoView({ block: "nearest" });
   }, [problem]);
-  useEffect(() => {
-    setPaid(part.paid === null ? "" : (part.paid / 100).toFixed(2));
-    setProblem(null);
-  }, [part.id, part.paid]);
+  useEffect(() => setProblem(null), [part.id, part.paid]);
   const facts = Object.entries(part.facts as Record<string, unknown>);
   const known = facts.filter(([, value]) => value !== null);
   const shown = all ? facts : known.slice(0, 6);
@@ -123,12 +121,12 @@ function PartPanel({ part, build, drawer, guests, actions }: { part: Part; build
   );
 }
 
-export function Inspector({ build, selected, drawer, guests = "none", actions, onSize }: { build: Build; selected: Selection; drawer: readonly DrawerPart[] | null; guests?: Guests; actions: InspectorActions; onSize: (element: HTMLElement | null) => void }) {
+export function Inspector({ build, selected, drawer, guests = "none", actions, onSize, typed }: { typed?: Typed; build: Build; selected: Selection; drawer: readonly DrawerPart[] | null; guests?: Guests; actions: InspectorActions; onSize: (element: HTMLElement | null) => void }) {
   const part = selected.what === "part" ? build.parts.find((one) => one.id === selected.id) : undefined;
   const plug = selected.what === "plug" ? build.plugs.find((one) => one.id === selected.id) : undefined;
   return (
     <section ref={onSize} class="pc-inspector" aria-label="Selected">
-      {part !== undefined ? <PartPanel part={part} build={build} drawer={drawer} guests={guests} actions={actions} /> : null}
+      {part !== undefined ? <PartPanel part={part} build={build} drawer={drawer} guests={guests} actions={actions} typed={typed} /> : null}
       {plug !== undefined ? (
         <>
           <div class="pc-inspector-top">

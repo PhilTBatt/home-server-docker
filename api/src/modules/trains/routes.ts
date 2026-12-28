@@ -4,6 +4,8 @@ import { fetchBoard, type Board, type TrainSettings } from "./board.js";
 import type { ChangeFeed } from "./changes.js";
 import { fetchJourneys, type Journeys } from "./journeys.js";
 
+export const trainsLocked = { error: "The hub's locked down, so it isn't asking for train times until that's undone" };
+
 function asked(query: unknown, name: string): string | null | undefined {
   const value = typeof query === "object" && query !== null ? (query as Record<string, unknown>)[name] : undefined;
   if (value === undefined || value === "") return null;
@@ -14,7 +16,7 @@ export function boardFor(settings: TrainSettings): () => Promise<Board | Journey
   return settings.journey === undefined ? () => fetchBoard(settings) : () => fetchJourneys(settings);
 }
 
-export const trains: FastifyPluginAsync<{ features: Features; settings: TrainSettings; board?: () => Promise<Board | Journeys>; changes?: ChangeFeed; now?: () => Date }> = async (app, options) => {
+export const trains: FastifyPluginAsync<{ features: Features; settings: TrainSettings; board?: () => Promise<Board | Journeys>; changes?: ChangeFeed; now?: () => Date; locked?: () => boolean }> = async (app, options) => {
   const board = options.board ?? boardFor(options.settings);
 
   app.get("/", async (_request, reply) => {
@@ -22,6 +24,7 @@ export const trains: FastifyPluginAsync<{ features: Features; settings: TrainSet
     try {
       return await board();
     } catch (error) {
+      if (options.locked?.() === true) return reply.code(423).send(trainsLocked);
       return reply.code(502).send({ error: `Couldn't get the train times: ${error instanceof Error ? error.message : "no reason given"}` });
     }
   });

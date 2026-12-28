@@ -3290,6 +3290,10 @@ async function loadTrain() {
     trainTime.textContent = "-";
     trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;
     trainState.textContent = "";
+    if ("text" in got && got.status === 423) {
+      tileRead("train-card", { locked: true });
+      return;
+    }
     if (read === null) return false;
     showTrainTile(read, at);
     return;

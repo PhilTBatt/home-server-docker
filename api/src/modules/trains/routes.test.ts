@@ -5,7 +5,7 @@ import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import type { Board } from "./board.js";
 import { createChangeFeed, type ChangeFeed } from "./changes.js";
-import { trains } from "./routes.js";
+import { trains, trainsLocked } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const settings = { key: "test-rail-key", from: "AAA", to: "BBB", boardUrl: "https://api1.raildata.org.uk/test-board" };
@@ -37,6 +37,16 @@ test("a board that fails is a 502 saying why", async () => {
   const reply = await app.inject({ method: "GET", url: "/trains" });
   assert.deepEqual([reply.statusCode, reply.json()], [502, { error: "Couldn't get the train times: the board refused the key (401)" }]);
   assert.equal(reply.body.includes("test-rail-key"), false);
+});
+
+test("a board that fails in a lockdown says it's the lockdown, and one that's still held is given as ever", async () => {
+  let fails = true;
+  const app = Fastify();
+  app.register(trains, { prefix: "/trains", features: allOn, settings, locked: () => true, board: async () => (fails ? Promise.reject(new Error("the board couldn't be reached (no connection)")) : board) });
+  const reply = await app.inject({ method: "GET", url: "/trains" });
+  assert.deepEqual([reply.statusCode, reply.json()], [423, trainsLocked]);
+  fails = false;
+  assert.equal((await app.inject({ method: "GET", url: "/trains" })).statusCode, 200);
 });
 
 test("without a board given, the route asks the real board with the hub's settings", async () => {

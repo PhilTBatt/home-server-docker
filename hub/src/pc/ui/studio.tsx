@@ -28,8 +28,9 @@ import { PickerSheet } from "./picker-sheet.js";
 import { Sheet } from "./sheet.js";
 import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
 import { CableTray, Tray, trayKinds, type TrayMarks } from "./tray.js";
+import type { Typed } from "./typed.js";
 
-export type PcContext = { state: StudioState; build: Build; apply: (ops: readonly Op[]) => string | null; readOnly: boolean; prefix: "pc"; show: (ids: readonly string[]) => void; checks: readonly Check[]; power: Power; drawer: readonly DrawerPart[] | null };
+export type PcContext = { state: StudioState; build: Build; apply: (ops: readonly Op[]) => string | null; readOnly: boolean; prefix: "pc"; show: (ids: readonly string[]) => void; checks: readonly Check[]; power: Power; drawer: readonly DrawerPart[] | null; typed: Typed };
 export type PcViewProps = PcContext & { guests: Guests; cover: Cover; fitKey: number; edit: (change: (state: StudioState) => StudioState) => void; tap: (tap: Tap) => void; showIds: { ids: readonly string[]; key: number } | null; flash: { ids: readonly string[]; key: number } | null };
 export type PcView = { id: string; name: string; fills?: boolean; shown?: (build: Build) => boolean; render: (props: PcViewProps) => ComponentChildren };
 export type PcSheet = { id: string; name: string; shown?: (build: Build) => boolean; render: (props: PcContext & { onClose: () => void }) => ComponentChildren };
@@ -51,7 +52,7 @@ export const views: PcView[] = [
   {
     id: "cost",
     name: "Cost",
-    render: (props) => <CostsView build={props.build} apply={(ops) => props.apply(ops)} prefix={props.prefix} guests={props.guests} />,
+    render: (props) => <CostsView build={props.build} apply={(ops) => props.apply(ops)} prefix={props.prefix} guests={props.guests} typed={props.typed} />,
   },
 ];
 
@@ -99,6 +100,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [loggedOut, setLoggedOut] = useState(false);
   const [damaged, setDamaged] = useState(false);
+  const typed = useMemo<Typed>(() => new Map(), [state.opened]);
   const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -648,7 +650,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     if (news.length > 0) announce(news.join(". "));
   }, [state.edits, state.say, hint]);
 
-  const context: PcContext = { state, build: state.build, apply, readOnly, prefix: "pc", show, checks, power, drawer };
+  const context: PcContext = { state, build: state.build, apply, readOnly, prefix: "pc", show, checks, power, drawer, typed };
   const trayShown = !readOnly && onBench && !typing;
   return (
     <div ref={studio} class={`pc-studio${typing ? " pc-typing" : ""}${learning ? ` ${learningClass}` : ""}`}>
@@ -750,7 +752,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
           ) : null}
           {said !== null ? <p class="pc-line pc-line-say">{said}</p> : null}
         </div>
-        {!readOnly && onBench && state.selected !== null ? <Inspector build={state.build} selected={state.selected} drawer={drawer} guests={guests} actions={actions} onSize={(element) => (inspector.current = element)} /> : null}
+        {!readOnly && onBench && state.selected !== null ? <Inspector build={state.build} selected={state.selected} drawer={drawer} guests={guests} actions={actions} typed={typed} onSize={(element) => (inspector.current = element)} /> : null}
         {welcome && onBench ? (
           <section class="pc-welcome" aria-label="Start here">
             <h2 class="pc-welcome-title">Start here</h2>

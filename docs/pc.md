@@ -358,6 +358,8 @@ The studio's costs view (`hub/src/pc/ui/costs-view.tsx`, `CostsView`) shows a bu
 
 They're read when the view opens and every 60 seconds while it shows. Nothing is read while the page is hidden; showing it again reads at once. A read the hub hasn't answered in 20 seconds (`readMs`) counts as no answer, so the last prices never stay up as now's.
 
+An amount typed in **Paid** or **Budget** and not saved yet is kept while you look at another tab or close the part's sheet (`hub/src/pc/ui/typed.ts`), and let go when it's saved, when an undo changes it or when another build opens. It isn't kept over a reload.
+
 **eBay's prices are never saved.** They live in the view's memory only: not in the build (`readBuild` would refuse an unknown key anyway), not in `sessionStorage` or `localStorage`, not in a cookie or cache, and never sent back to the API. Marking a part bought never fills in what was paid from the price shown: "Paid" is only what Phil types. A "watch for deals" top price starts empty too. That's what `DEALS_SEEN=memory` and eBay's "not persisting eBay data" declaration need, and eBay's agreement has clauses against using its data to suggest or model prices (records 0017, 0019 and 0021). `hub/pc-costs.test.js` taps every button the view draws with live prices showing and checks that no price reaches an op, the build or the drawer entry, and that storage is never touched; a second test checks the view's bundle has no storage, cookie or cache at all and that the only route it writes to is `/api/parts`.
 
 **How a search is matched to a part**, explained on the part ("How it was matched"):

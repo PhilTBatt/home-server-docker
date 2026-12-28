@@ -149,6 +149,17 @@ test("a cancelled train is never the next one while another runs: the tile has t
   assert.deepEqual(words(face([leg("08:47", true)], { state: "stopped" })).at(-1), "On your way", "what he said himself stays");
 });
 
+test("in a lockdown the next train's tile says the hub isn't asking, not that it couldn't be read, and the trains are back after it", async () => {
+  const good = pageReplies();
+  const error = "The hub's locked down, so it isn't asking for train times until that's undone";
+  const page = await openPage({ features: { trains: true, lockdown: true, officeDays: true }, replies: { ...good, "/api/trains": () => replied(423, { error }) } });
+  assert.deepEqual(saysOn(tile(page, "train")), ["Not asked for while the hub's locked down."]);
+  assert.match(page.text("train-to"), /The hub's locked down, so it isn't asking for train times until that's undone\.$/);
+  page.replies["/api/trains"] = good["/api/trains"];
+  await page.pass(3 * 60_000);
+  assert.doesNotMatch(saysOn(tile(page, "train")).join(" "), /locked down|Couldn't/);
+});
+
 test("a lockdown the phone sees takes the parcels off Home at once, and says it's a lockdown and not guests", async () => {
   const page = await openPage({ features: { deliveries: true, emailReader: true, mail: true, lockdown: true }, replies: pageReplies() });
   assert.match(saysOn(tile(page, "deliveries")).join(" "), /today|way/);

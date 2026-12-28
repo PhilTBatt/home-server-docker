@@ -4,8 +4,9 @@ import { budgetOps, costLines, dealWordsOf, haveOps, totalsOf, watchRequest, typ
 import { createDealsClient, readPrices, startPriceLoop, type DealsClient, type Reading } from "../deals-client.js";
 import { kindNames, type Build, type Have, type Op, type Part } from "../model.js";
 import type { Guests } from "../../studio/guests.js";
+import { useTyped, type Typed } from "./typed.js";
 
-export type CostsProps = { build: Build; apply: (ops: Op[]) => unknown; prefix: string; client?: DealsClient; guests?: Guests };
+export type CostsProps = { build: Build; apply: (ops: Op[]) => unknown; prefix: string; client?: DealsClient; guests?: Guests; typed?: Typed };
 
 export type Watching = { id: string; words: string; top: string; problem: string | null; busy: boolean };
 
@@ -31,10 +32,9 @@ export function canWatch(line: CostLine, reading: Reading | null): boolean {
   return line.state !== "priced" && line.state !== "empty" && (line.entry === null || line.entry.deal === null);
 }
 
-function PartRow({ part, line, reading, apply, prefix, watching, onWatch }: { part: Part; line: CostLine; reading: Reading | null; apply: CostsProps["apply"]; prefix: string; watching: Watching | null; onWatch: (next: Watching | null) => void }) {
-  const [paid, setPaid] = useState(penceText(part.paid));
+function PartRow({ part, line, reading, apply, prefix, watching, onWatch, typed }: { typed?: Typed; part: Part; line: CostLine; reading: Reading | null; apply: CostsProps["apply"]; prefix: string; watching: Watching | null; onWatch: (next: Watching | null) => void }) {
+  const [paid, setPaid] = useTyped(typed, `paid ${part.id}`, penceText(part.paid));
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => setPaid(penceText(part.paid)), [part.paid, part.have]);
 
   const run = (read: { ops: Op[] } | { problem: string }) => {
     if ("problem" in read) return setProblem(read.problem);
@@ -151,12 +151,11 @@ export function choiceOps(part: Part, have: Have): { ops: Op[] } | { problem: st
   return haveOps(part, have, have === "need" ? "" : penceText(part.paid));
 }
 
-export type PanelProps = { build: Build; apply: CostsProps["apply"]; prefix: string; reading: Reading | null; client: DealsClient; watching: Watching | null; onWatch: (next: Watching | null) => void; news: string | null; onWatched: (words: string) => void; guests?: Guests };
+export type PanelProps = { build: Build; apply: CostsProps["apply"]; prefix: string; reading: Reading | null; client: DealsClient; watching: Watching | null; onWatch: (next: Watching | null) => void; news: string | null; onWatched: (words: string) => void; guests?: Guests; typed?: Typed };
 
-export function CostsPanel({ build, apply, prefix, reading, client, watching, onWatch, news, onWatched, guests = "none" }: PanelProps) {
-  const [budget, setBudget] = useState(penceText(build.budget));
+export function CostsPanel({ build, apply, prefix, reading, client, watching, onWatch, news, onWatched, guests = "none", typed }: PanelProps) {
+  const [budget, setBudget] = useTyped(typed, "budget", penceText(build.budget));
   const [budgetProblem, setBudgetProblem] = useState<string | null>(null);
-  useEffect(() => setBudget(penceText(build.budget)), [build.budget]);
 
   const prices = reading === null ? { off: "still reading the deal watcher." } : reading.prices;
   const lines = costLines(build, prices);
@@ -216,7 +215,7 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
           const line = lines[at] as CostLine;
           const mine = watching !== null && watching.id === part.id ? watching : null;
           return [
-            <PartRow key={part.id} part={part} line={line} reading={reading} apply={apply} prefix={prefix} watching={watching} onWatch={onWatch} />,
+            <PartRow key={part.id} part={part} line={line} reading={reading} apply={apply} prefix={prefix} watching={watching} onWatch={onWatch} typed={typed} />,
             mine !== null && reading !== null ? (
               <li key={`${part.id}-watch`} class="pc-cost-watch-item">
                 <WatchForm part={part} watching={mine} reading={reading} client={client} onChange={onWatch} onDone={onWatched} />
@@ -229,7 +228,7 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
   );
 }
 
-export function CostsView({ build, apply, prefix, client: given, guests = "none" }: CostsProps) {
+export function CostsView({ build, apply, prefix, client: given, guests = "none", typed }: CostsProps) {
   const client = useMemo(() => given ?? createDealsClient(), [given]);
   const [reading, setReading] = useState<Reading | null>(null);
   const [watching, setWatching] = useState<Watching | null>(null);
@@ -249,5 +248,5 @@ export function CostsView({ build, apply, prefix, client: given, guests = "none"
     setNews(words);
     read();
   };
-  return <CostsPanel build={build} apply={apply} prefix={prefix} reading={reading} client={client} watching={watching} onWatch={setWatching} news={news} onWatched={watched} guests={guests} />;
+  return <CostsPanel build={build} apply={apply} prefix={prefix} reading={reading} client={client} watching={watching} onWatch={setWatching} news={news} onWatched={watched} guests={guests} typed={typed} />;
 }
