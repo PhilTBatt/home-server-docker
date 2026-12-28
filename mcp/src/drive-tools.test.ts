@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiGet, ApiPost } from "./api.js";
-import { driveActionTools, driveReadTools, driveTold, getDriveModeTool, stopDriveModeTool, whyStopped } from "./drive-tools.js";
+import { driveActionTools, driveReadTools, driveTold, drivesTold, getDriveModeTool, getDrivesTool, pastDrivesTold, stopDriveModeTool, whyStopped } from "./drive-tools.js";
 import { buildServer } from "./tools.js";
 
 type Reply = { id: number; result?: { tools?: Array<{ name: string; description: string }>; content?: Array<{ text: string }>; isError?: boolean } };
@@ -17,11 +17,18 @@ const look = {
   wheels: [0.41, 0.42], at: { x: 123, y: -456, turn: 85 }, battery: null, echoes: [{ i: 51, a: -30, mm: 789, at: { x: 123, y: -456, turn: 85 }, ageMs: 120 }],
 };
 
+const past = {
+  v: 1, id: "0000abcd", started: "2026-12-14T08:00:00.000Z", lengthMs: 95_900, robot: "Robot\u202e", pretend: false, wheels: "two", top: 60, why: "asked",
+  measured: { heldMs: 86_100, movingMs: 82_050, reportsASecond: 20, back: { usual: 50, worst: 90, count: 1918 }, gapMs: 70, lost: 0, picturesASecond: null, sight: null, lateMs: 0, nearestMm: 127, nearStops: 7, echoesHeard: 0.71, starting: null, stopping: null, batteryLeast: null },
+  guessed: { distanceMm: 9709, topMmS: 199, meanMmS: 118, turned: 1677 }, wall: { share: 0.979, runs: 6 },
+  rows: [[0, 123, 456]], places: "bedroom",
+};
+
 async function served(actions: boolean, only?: readonly string[]) {
   const calls: string[] = [];
   const get: ApiGet = async (path) => {
     calls.push(`GET ${path}`);
-    return look;
+    return path === "/drive/logs" ? { logs: [past] } : look;
   };
   const post: ApiPost = async (path, body) => {
     calls.push(`POST ${path} ${JSON.stringify(body)}`);
@@ -72,8 +79,32 @@ test("Claude Code can stop it and nothing it has starts it, drives it or sees th
   const reading = await served(false);
   assert.deepEqual(reading.names.filter((name) => /drive/.test(name)), driveReadTools);
   const source = ["tools.ts", "drive-tools.ts", "robots-tools.ts"].map((name) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8")).join("\n");
-  assert.deepEqual([...new Set([...source.matchAll(/["'`](\/drive[^"'`]*)["'`]/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/stop"]);
+  assert.deepEqual([...new Set([...source.matchAll(/["'`](\/drive[^"'`]*)["'`]/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/logs", "/drive/stop"]);
   for (const { description } of [getDriveModeTool, stopDriveModeTool]) assert.ok(description.length < 1500);
+  assert.ok(getDrivesTool.description.length < 2100);
+});
+
+test("past drives are told as numbers, with what was only counted kept apart, and never an id, a route or anything else the hub adds", async () => {
+  const { call, calls } = await served(false);
+  const text = await call("get_drives");
+  assert.deepEqual(JSON.parse(text), {
+    kept: 1,
+    drives: [{
+      started: past.started, seconds: 96, robot: "Robot", pretend: false, wheels: "two", top: 60, why: "asked",
+      measured: { ...past.measured, back: { usual: 50, worst: 90 } }, workedOut: past.guessed, wallCheck: { share: 0.979, runs: 6 },
+    }],
+  });
+  assert.doesNotMatch(text, /0000abcd|456|bedroom/);
+  assert.deepEqual(calls, ["GET /drive/logs"]);
+});
+
+test("past drives: only the newest are told with how many there are, one with no wall run says so, and an odd answer is a problem", () => {
+  const told = pastDrivesTold({ logs: Array.from({ length: 30 }, (_, n) => ({ ...past, top: n, wall: null })) }) as { kept: number; drives: Array<{ top: number; wallCheck: unknown }> };
+  assert.deepEqual([told.kept, told.drives.length, told.drives[0].top, told.drives[0].wallCheck], [30, drivesTold, 0, null]);
+  assert.deepEqual(pastDrivesTold({ logs: [] }), { kept: 0, drives: [] });
+  const odd = pastDrivesTold({ logs: [{ measured: { gapMs: "4", back: { usual: "fast" } } }] }) as { drives: Array<{ measured: Record<string, unknown> }> };
+  assert.deepEqual([odd.drives[0].measured.gapMs, odd.drives[0].measured.back, odd.drives[0].measured.lost], [null, { usual: null, worst: null }, null]);
+  for (const wrong of [null, "on", [], {}, { logs: "none" }]) assert.deepEqual(pastDrivesTold(wrong), { problem: "the hub's answer about past drives couldn't be read" });
 });
 
 test("Jarvis's copy has the read and not the stop, which he does by his own words", async () => {

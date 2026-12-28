@@ -50,6 +50,7 @@ A drive on the TV from the Robotics studio and drive mode never run at once: sta
 ## Jarvis and Claude Code
 - Jarvis's words are "drive mode", "enter drive mode", "stop drive mode" and "turn the camera off", in the room and from the phone. From the phone, starting asks you first and stopping doesn't. Starting is for you to say, in your own voice if he knows it: his thinking can't do it for you, and nor can a routine that starts itself.
 - `get_drive_mode` tells him and Claude Code whether it's on, which robot, who's driving, why it's standing still and how many cameras are ready and sending. It never has a picture, a place or what the sensor heard.
+- `get_drives` gives them both the numbers of the newest 20 past drives, with what was measured kept apart from what was only counted. It never has a route, a place or a picture.
 - `stop_drive_mode` lets Claude Code stop it. Nothing gives Claude a way to start it, drive it or see through it.
 
 ## Past drives

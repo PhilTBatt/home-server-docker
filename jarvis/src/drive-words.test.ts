@@ -96,8 +96,8 @@ test("switched off, locked down, guests, a hub that fails, one that isn't there 
 
 test("he has the tool that reads how it stands and none that starts, stops, steers or looks, and his words call only the look, the start, the stop and the page", () => {
   const everything = { token: "t", actions: true } as unknown as Parameters<typeof allowedHubTools>[0];
-  for (const list of [hubReadTools, hubActionTools, hubNoYesTools, hubWallTools, allowedHubTools(everything)]) assert.deepEqual(list.filter((name) => /drive/.test(name) && name !== "get_drive_mode"), []);
-  assert.ok(hubReadTools.includes("get_drive_mode"));
+  for (const list of [hubReadTools, hubActionTools, hubNoYesTools, hubWallTools, allowedHubTools(everything)]) assert.deepEqual(list.filter((name) => /drive/.test(name) && !["get_drive_mode", "get_drives"].includes(name)), []);
+  for (const name of ["get_drive_mode", "get_drives"]) assert.ok(hubReadTools.includes(name));
   const source = readFileSync(new URL("../src/drive-words.ts", import.meta.url), "utf8");
   assert.deepEqual([...new Set([...source.matchAll(/"(\/[a-z/]+)"/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/start", "/drive/stop"]);
 });

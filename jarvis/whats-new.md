@@ -249,6 +249,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-27 DRIVE_MODE: Plug your Nunchuk into your phone with drive mode open and the phone turns into just the controller, with a big Stop. Open drive mode on a bigger screen for the picture, and the robot slows down when that screen falls behind.
 - 2026-12-27: Ask Claude Code on the server if everything's OK, or if any settings look odd, and it looks for ones that work but seem wrong, like a home set outside the UK. It says why and changes nothing.
 - 2026-12-27 DRIVE_MODE: Every drive of your robot is saved now, with no pictures. Past drives on the drive page plays one back on a map and puts two side by side, and says which numbers are measured and which are only counted.
+- 2026-12-27 DRIVE_MODE: Every drive of your robot is saved now, with no pictures. Past drives on the drive page plays one back on a map and puts two side by side, and says which numbers are measured and which are only counted. Ask me how the last drive went.
 
 ## Already told
 

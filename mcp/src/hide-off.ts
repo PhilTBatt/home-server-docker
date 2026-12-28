@@ -82,6 +82,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   set_countdown: "countdowns",
   cancel_countdown: "countdowns",
   get_drive_mode: "driveMode",
+  get_drives: "driveMode",
   stop_drive_mode: "driveMode",
   get_printer: "printer",
   get_prints: "printer",
