@@ -1,0 +1,10 @@
+{
+  "state": "ok",
+  "summary": "Everything's fine.",
+  "checkedAt": "2099-01-01T08:00:00.000Z",
+  "checks": [
+    { "name": "Disk", "state": "ok", "detail": "41% used", "next": null },
+    { "name": "Memory", "state": "ok", "detail": "3.1 GB free", "next": null },
+    { "name": "Deal watcher", "state": "off", "detail": "Switched off", "next": null }
+  ]
+}

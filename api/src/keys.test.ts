@@ -256,7 +256,7 @@ const whoMayUse = {
     PUT /room-twin/layouts/:id /room-twin/room
     DELETE /room-twin/layouts/:id
     PUT /routines/:id/start
-    GET /settings/general
+    GET /settings/described /settings/general
     POST /settings/check /settings/flip
     GET /shared
     PUT /stations/favourites

@@ -288,6 +288,7 @@ import { ownOrigins } from "./modules/settings/flip.js";
 import { generalNames, hiddenPagesOf, laterWaiting, trainChangeOf, tramChangeOf, walkOf } from "./modules/settings/general.js";
 import { settingsPage } from "./modules/settings/page.js";
 import { settingsRoutes } from "./modules/settings/routes.js";
+import { placeSays } from "./modules/settings/described.js";
 import { waitingGroup } from "./modules/settings/waiting.js";
 import { createShared, type Shared } from "./modules/shared/shared.js";
 import { createLists, type Lists } from "./modules/lists/lists.js";
@@ -463,7 +464,7 @@ import { goodnightRoutes } from "./modules/goodnight/routes.js";
 import { createConnectionStatus, type ConnectionStatus } from "./modules/connections/status.js";
 import { connectionsView, type ConnectionsView } from "./modules/connections/view.js";
 import { connectionsPage } from "./modules/wall/connections.js";
-import type { Location } from "./modules/location/location.js";
+import { homeId, type Location } from "./modules/location/location.js";
 import { locationRoutes, positionsPath } from "./modules/location/routes.js";
 import { joinedHome } from "./modules/location/home.js";
 import { createDayMap, type DayMap } from "./modules/daymap/daymap.js";
@@ -1240,7 +1241,20 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   };
   app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   const startEnv = options.config.settings?.startEnv;
-  app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, waiting: waitingGroup(options.config), jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow(), startedAt: Date.now() });
+  const settingsSaid = options.config.settings?.described;
+  const described =
+    settingsSaid === undefined
+      ? undefined
+      : async () => {
+          const { on, latitude, longitude } = options.config.forecast;
+          const spots = (await locationReader?.spots().catch(() => [])) ?? [];
+          return {
+            place: placeSays(on ? { lat: latitude, lon: longitude } : null, spots.find((spot) => spot.id === homeId) ?? null, (options.config.railStations ?? options.config.railRadar)?.box ?? null),
+            settings: [...settingsSaid],
+            missing: [...(options.config.settings?.missing ?? [])],
+          };
+        };
+  app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, described, waiting: waitingGroup(options.config), jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow(), startedAt: Date.now() });
   const tvSet = createTv({ wall: gadgetSet.wallNow, stir: () => desk.stir(), newLook: () => options.config.wall.look === "new", guest: () => guestNow(), list: async () => menuList(options.config.wall.look === "new" ? lookListed(guestNow()) : await pageDetails.pages?.()), refused: gadgetSet.refusedWords.view, drawn: () => controlsSet.drawn() });
   gadgetSet.refusedWords.tell(() => desk.stir());
   gadgetSet.register("tv", tvSet.runner);

@@ -173,6 +173,7 @@
       "mcp__hub__get_play_time",
       "mcp__hub__get_commute",
       "mcp__hub__get_personal_data",
+      "mcp__hub__get_settings",
       "mcp__hub__get_calendar",
       "mcp__hub__get_lockdown",
       "mcp__hub__get_library_shelves",

@@ -128,6 +128,7 @@ const readPaths: Record<string, string> = {
   get_football: "/football",
   get_connections: "/connections",
   get_personal_data: "/privacy",
+  get_settings: "/settings/described",
   get_commute: "/commute",
   get_diagnostics: "/diagnostics",
   get_page_review: "/page-review/todo",

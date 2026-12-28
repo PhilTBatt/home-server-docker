@@ -9,14 +9,17 @@ import { createFlipRepeats, flipBody, flipBodyOf, flipCallers, flipElsewhere, fl
 import { settingsPage } from "./page.js";
 import { withWaiting } from "./waiting.js";
 import type { Seen } from "./registry.js";
+import { switchesSaid, type Described } from "./described.js";
 
 export const settingsOff = { error: "The Switches page is switched off" };
 export const settingsReaders = { error: "The settings are read from the phone or with the hub's or Jarvis's token, never the wall's" };
 export const generalOff = { error: "The Settings page is switched off" };
 export const generalReaders = { error: "The Settings page is read from the phone or with the hub's token, never Jarvis's or the wall's" };
+export const describedOff = { error: "The hub has no description of its settings" };
+export const describedReaders = { error: "The described settings are read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const settingsGuest = { error: "The hub's in guest mode, so its settings aren't shown until that's off" };
 
-export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; check?: (changes: readonly Change[]) => CheckAnswer; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his" | "volumes">>; features: Features; jarvisSwitches: JarvisSwitches; jarvisVolumes?: JarvisVolumes; guest: () => boolean; waiting?: GeneralGroup | null; now?: () => number; startedAt?: number; repeats?: FlipRepeats<Requested> };
+export type SettingsOptions = { seen?: Readonly<Record<string, Seen>>; flip?: boolean; check?: (changes: readonly Change[]) => CheckAnswer; origins?: readonly string[]; chores?: Chores; general?: () => Promise<Omit<GeneralFacts, "switches" | "jarvis" | "his" | "volumes">>; features: Features; jarvisSwitches: JarvisSwitches; jarvisVolumes?: JarvisVolumes; guest: () => boolean; waiting?: GeneralGroup | null; described?: () => Promise<Pick<Described, "place" | "settings" | "missing">>; now?: () => number; startedAt?: number; repeats?: FlipRepeats<Requested> };
 
 export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
@@ -35,6 +38,14 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
     const his = options.jarvisSwitches.view(now());
     const switches = options.seen === undefined ? null : settingsPage(options.seen, options.features, his);
     return reply.header("cache-control", "no-store").send(withWaiting(generalPage({ ...(await options.general()), switches: switches === null ? null : { on: switches.hub.on, off: switches.hub.off }, jarvis: switches === null || switches.jarvis === null ? null : { on: switches.jarvis.on, off: switches.jarvis.off }, his: his === null ? null : Object.fromEntries(his.switches), volumes: options.jarvisVolumes?.view(now()) ?? null, soon: jarvisSoon(options.startedAt, now()) }), options.waiting ?? null));
+  });
+
+  app.get("/described", async (request, reply) => {
+    if (options.described === undefined || options.seen === undefined) return reply.code(404).send(describedOff);
+    if (request.caller !== "hub" && request.caller !== "login") return reply.code(403).send(describedReaders);
+    if (options.guest()) return reply.code(403).send(settingsGuest);
+    const described: Described = { ...(await options.described()), ...switchesSaid(settingsPage(options.seen, options.features, options.jarvisSwitches.view(now()))) };
+    return reply.header("cache-control", "no-store").send(described);
   });
 
   type Refusal = { status: 400 | 403 | 404 | 409; body: { error: string; key?: string } };
