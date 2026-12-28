@@ -1,4 +1,5 @@
 // @ts-check
+import { followGuests } from "./guests-come.js";
 import { findIn, foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
 import { createVoiceCard } from "./voice-card.js";
 import { voiceGroupId, withVoice } from "./voice-view.js";
@@ -102,3 +103,4 @@ async function load() {
 query.addEventListener("input", render);
 void load();
 void voice.load();
+followGuests({ all, load: () => Promise.all([load(), voice.load()]) });

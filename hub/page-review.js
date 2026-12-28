@@ -1,5 +1,6 @@
 // @ts-check
-import { copiedWords, groupWords, groupsOf, guestWords, isGuestView, isReviewView, notCopiedWords, noteToSend, nothingToCopyWords, nothingUpWords, pageNow, pileWords, positionWords, progressWords, refusedWords, todoText } from "./page-review-view.js";
+import { followGuests } from "./guests-come.js";
+import { copiedWords, draftsFrom, groupWords, groupsOf, guestWords, isGuestView, isReviewView, notCopiedWords, noteToSend, nothingToCopyWords, nothingUpWords, offWords, pageNow, pileWords, positionWords, progressWords, refusedWords, todoText } from "./page-review-view.js";
 import { loadWords } from "./settings-view.js";
 
 /** @typedef {import("./page-review-view.js").ReviewView} ReviewView */
@@ -44,9 +45,34 @@ let view = null;
 let picked = null;
 /** @type {string | null} */
 let noteFor = null;
+const draftsKey = "hub-review-notes";
+const drafts = draftsFrom(readDrafts());
 /** @type {Set<string>} */
 const openGroups = new Set();
 let busy = false;
+
+/**
+ * @returns {string | null}
+ */
+function readDrafts() {
+  try {
+    return sessionStorage.getItem(draftsKey);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {ReviewPage} page
+ * @param {string} text
+ */
+function keepDraft(page, text) {
+  if (text === "" || text === page.note) delete drafts[page.id];
+  else drafts[page.id] = text;
+  try {
+    sessionStorage.setItem(draftsKey, JSON.stringify(drafts));
+  } catch {}
+}
 
 /**
  * @param {string} tag
@@ -93,6 +119,10 @@ function render() {
   unsort.disabled = busy || none || now.pile === null;
   again.disabled = busy || none || now.off;
   for (const button of [back, next, nextUnsorted, copy]) button.disabled = busy;
+  if (!none && drafts[now.id] !== undefined) {
+    noteFor = now.id;
+    note.value = drafts[now.id];
+  }
   const noting = !none && now.pile === "needs work" && noteFor === now.id;
   noteForm.hidden = !noting;
   progress.textContent = progressWords(view.counts);
@@ -132,7 +162,7 @@ async function load() {
       return false;
     }
     if (!response.ok) {
-      message.textContent = loadWords("the page review", reply, response.status);
+      message.textContent = response.status === 404 ? offWords : loadWords("the page review", reply, response.status);
       all.hidden = true;
       return false;
     }
@@ -226,7 +256,7 @@ needs.addEventListener("click", async () => {
   if (now === null) return;
   if (now.pile !== "needs work" && !(await send("POST", "/pile", { pile: "needs work", page: now.id }))) return;
   noteFor = now.id;
-  note.value = current()?.note ?? "";
+  note.value = drafts[now.id] ?? current()?.note ?? "";
   render();
   note.focus();
 });
@@ -245,11 +275,17 @@ unsort.addEventListener("click", () => {
   void send("DELETE", `/${now.id}`);
 });
 
+note.addEventListener("input", () => {
+  const now = current();
+  if (now !== null) keepDraft(now, note.value);
+});
+
 noteForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const now = current();
   if (now === null) return;
   if (await send("POST", "/pile", { pile: "needs work", page: now.id, note: noteToSend(note.value) })) {
+    keepDraft(now, "");
     noteFor = null;
     status.textContent = "Saved.";
     render();
@@ -287,3 +323,4 @@ copy.addEventListener("click", async () => {
 });
 
 void load();
+followGuests({ all, load, busy: () => busy });

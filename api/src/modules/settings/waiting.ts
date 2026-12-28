@@ -4,10 +4,10 @@ import type { GeneralGroup, GeneralPage } from "./general.js";
 
 type BuiltInPart = { id: string; name: string; there: (config: Config) => boolean; needs: readonly string[] };
 
-export const waitingWhere = "Off until it has its line in api/.env on the server.";
-export const waitingWhereMany = "Off until each of them has its line in api/.env on the server.";
-export const waitingAlerts = "Off until TRAIN_ALERTS is on.";
-export const waitingAlertsMore = "Off until TRAIN_ALERTS is on and the rest have their lines in api/.env on the server.";
+export const waitingWhere = "Set it in the hub's settings file on the server, then restart the hub.";
+export const waitingWhereMany = "Set each of them in the hub's settings file on the server, then restart the hub.";
+export const waitingAlerts = "Switch on train alerts (TRAIN_ALERTS): the Switches page has it.";
+export const waitingAlertsMore = "Switch on train alerts (TRAIN_ALERTS), and set the rest in the hub's settings file on the server, then restart the hub.";
 
 const parts: readonly BuiltInPart[] = [
   { id: "waiting-phone", name: "reminders, watchers, phone alerts and Find my phone", there: (config) => config.features.reminders, needs: featureNeeds.reminders },

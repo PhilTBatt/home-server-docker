@@ -27,6 +27,9 @@ test("the Settings page names what each part that's off is waiting for, by the s
     assert.ok(/^[a-z][a-z0-9-]{1,39}$/.test(row.id) && row.name.length <= 60 && row.value.length <= 80 && row.where.length <= 200 && !row.set && row.link === null, `${row.id} is a row the phone's page takes`);
   }
   assert.deepEqual([group.rows[0].where, group.rows[3].where, group.rows[4].where], [waitingWhere, waitingAlertsMore, waitingWhereMany]);
+  for (const words of [waitingWhere, waitingWhereMany, waitingAlertsMore]) assert.match(words, /[Ss]et (it|each of them|the rest) in the hub's settings file on the server, then restart the hub\.$/, "what to do, where, and what makes it count");
+  for (const words of [waitingAlerts, waitingAlertsMore]) assert.match(words, /^Switch on train alerts \(TRAIN_ALERTS\)/);
+  assert.match(waitingAlerts, /the Switches page has it\.$/, "the one of them that's a switch isn't sent to the file");
   assert.equal(waitingGroup(readConfig(all)), null);
   assert.deepEqual(waitingGroup(readConfig({ ...all, HEALTHCHECK_URL: "", FORECAST_LATITUDE: "", FORECAST_LONGITUDE: "" }))?.rows.map((row) => row.id), ["waiting-forecast", "waiting-heartbeat"], "only what's still off");
   const leaving = (env: Record<string, string>) => waitingGroup(readConfig({ ...all, ...env }))?.rows.map((row) => [row.id, row.value, row.where]);

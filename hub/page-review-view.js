@@ -4,6 +4,7 @@ export const reviewNoteMost = 200;
 export const reviewPiles = ["finished", "needs work", "binned"];
 export const groupOrder = [null, "needs work", "finished", "binned"];
 export const reviewSteps = ["back", "next", "next unsorted"];
+export const offWords = "Page review is switched off until the hub has its wall. Set WALL_TOKEN in the hub's settings file on the server, then restart the hub (docker compose up -d api, in ~/docker).";
 export const guestWords = "The page review is hidden while the hub's in guest mode.";
 export const nothingUpWords = "No page is up yet. Tap Next to start at the first page, or pick one from the lists below.";
 export const copiedWords = "Copied the to-do list.";
@@ -189,6 +190,19 @@ export function todoText(pages) {
 export function noteToSend(typed) {
   const tidy = typed.replace(/\s+/g, " ").trim();
   return tidy === "" ? null : tidy;
+}
+
+/**
+ * @param {string | null} text
+ * @returns {Record<string, string>}
+ */
+export function draftsFrom(text) {
+  /** @type {unknown} */
+  let kept = null;
+  try {
+    kept = JSON.parse(text ?? "null");
+  } catch {}
+  return isObject(kept) ? Object.fromEntries(Object.entries(kept).flatMap(([id, note]) => (typeof note === "string" && note !== "" ? [[id, note.slice(0, reviewNoteMost)]] : []))) : {};
 }
 
 /**

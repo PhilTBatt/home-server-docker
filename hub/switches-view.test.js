@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { openPage, replied } from "./page-rig.js";
 import { hubDownSays } from "./settings-view.js";
-import { howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords, flipRequestId } from "./switches-view.js";
+import { howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, restoredWaiting, askedBeforeWords, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords, flipRequestId } from "./switches-view.js";
 
 const row = (/** @type {Partial<import("./switches-view.js").SettingRow>} */ more = {}) => ({ key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null, ...more });
 const group = (/** @type {import("./switches-view.js").SettingRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The morning and reminders", on: rows.filter((one) => one.on).length, rows });
@@ -330,7 +331,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   assert.equal(askScrollWords(20), "All 20 are listed below. Scroll down past the last one to reach the buttons.");
   assert.match(script, /if \(page !== null && page\.tapping && row\.tap\) \{/, "a button only where the hub says so");
   assert.match(script, /button\.disabled = gate\.busy\(\) \|\| \(!marked && toggledWaiting\(waiting, row\) === waiting\);/, "and none can be pressed while one flip is under way, or to mark more than the most");
-  assert.match(script, /async function flip\(rows\) \{\n  try \{\n    render\(\);\n    const said = await runFlip\(/, "the buttons are redrawn disabled before anything is sent");
+  assert.match(script, /async function flip\(rows\) \{\n  try \{\n    keep\(waitingKey, null\);\n    keep\(askedKey, [^\n]*\n    render\(\);\n    const said = await runFlip\(/, "the buttons are redrawn disabled before anything is sent");
   assert.match(script, /\n    putBack = said\.includes\(putBackSays\) \? changesOf\(rows\) : \[\];\n    status\(said\);\n/, "a list that was put back is remembered, and any other ending forgets it");
   assert.match(script, /\} catch \{\n    status\("Something went wrong on this page/, "a fault in the page itself is said, not swallowed");
   assert.match(script, /const signal = cutAfter\(ms\);\n    const response = await fetch\(url, \{ \.\.\.more, \.\.\.\(signal === undefined \? \{\} : \{ signal \}\) \}\);/, "every request is cut off after its time, so a stalled one can't hold the buttons for ever");
@@ -345,7 +346,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
     Object.defineProperty(AbortSignal, "timeout", { value: real, configurable: true, writable: true });
   }
   assert.match(script, /\} finally \{\n    gate\.done\(\);\n    if \(page !== null\) waiting = keptWaiting\(page, waiting\);\n    void recheck\(\);\n  \}/, "and come back whatever happens, with only the marks that still mean something");
-  assert.match(script, /async function recheck\(\) \{\n  checks \+= 1;\n  const mine = checks;\n  if \(waiting\.length === 0\) \{\n    check = \{ state: "none", answer: null, said: "" \};\n    render\(\);\n    return;\n  \}/, "which redraws at once, before anything is asked");
+  assert.match(script, /async function recheck\(\) \{\n  keepWaiting\(\);\n  checks \+= 1;\n  const mine = checks;\n  if \(waiting\.length === 0\) \{\n    check = \{ state: "none", answer: null, said: "" \};\n    render\(\);\n    return;\n  \}/, "which redraws at once, before anything is asked");
   const view = readFileSync(new URL("./switches-view.js", import.meta.url), "utf8");
   assert.deepEqual([...view.matchAll(/method: "([A-Z]+)"/g)].map(([, method]) => method), ["POST", "POST"], "two POSTs in the whole page: the check, which changes nothing, and the flip");
   assert.deepEqual([...view.matchAll(/ask\("(\/api\/settings\/[a-z]+)", \{ method: "POST"/g)].map(([, url]) => url), ["/api/settings/check", "/api/settings/flip"]);
@@ -355,7 +356,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   assert.doesNotMatch(html, / style="| on[a-z]+="/);
   assert.match(html, /<button id="switches-apply" type="button" disabled>Apply<\/button>/, "Apply starts off, until the hub's check has passed");
   assert.match(html, /<div id="switches-bar" class="switches-bar" hidden>/);
-  assert.match(html, /<p id="switches-jarvis-only" class="small" hidden>Jarvis's switches are only shown here\. They're changed in his own settings file on the server, jarvis\/\.env\.<\/p>/, "the page says what it doesn't cover, but only once it can change anything, so with tapping off it's the page it was");
+  assert.match(html, /<p id="switches-jarvis-only" class="small" hidden>Jarvis's switches are only shown here\. To change one, set it in his settings file on the server, then restart him\.<\/p>/, "the page says what it doesn't cover, but only once it can change anything, so with tapping off it's the page it was");
   assert.match(script, /  jarvisOnly\.hidden = !page\.tapping;/);
   assert.match(html, /<dialog id="switches-ask" class="switches-ask" aria-labelledby="switches-ask-question">\n      <h2 id="switches-ask-question"><\/h2>\n      <p id="switches-ask-what" class="small"><\/p>\n      <p id="switches-ask-scroll" class="switches-ask-scroll" hidden><\/p>\n      <p id="switches-ask-warning" class="switches-warning" hidden><\/p>\n      <ul id="switches-ask-list" class="switches-ask-list" hidden><\/ul>\n      <div class="switches-ask-buttons">/, "the buttons come after the whole list");
   const looks = readFileSync(new URL("./style.css", import.meta.url), "utf8");
@@ -407,15 +408,15 @@ test("the check's answer is taken only in its exact shape, and its warnings are 
   for (const bad of [null, [], {}, { ok: true }, { ok: "yes", rows: [], general: null }, { ok: true, rows: [{ key: "TRAINS", ...found() }], general: null }, { ok: false, rows: [], general: null }, { ok: false, rows: [{ ...found() }], general: null }, { ok: false, rows: [{ key: "trains", ...found() }], general: null }, { ok: false, rows: [{ key: "TRAINS", ...found({ missing: ["a secret value"] }) }], general: null }, { ok: false, rows: [{ key: "TRAINS", ...found({ wrong: ["sk-ant-0123456789"] }) }], general: null }, { ok: false, rows: [{ key: "TRAINS", ...found({ with: ["https://example.invalid"] }) }], general: null }, { ok: false, rows: [{ key: "TRAINS", missing: [], wrong: [], with: [] }], general: null }, { ok: false, rows: [{ key: "TRAINS", ...found({ missing: "TRAINS_FROM" }) }], general: null }, { ok: false, rows: [], general: { missing: [1], wrong: [], with: [], other: false } }, { ok: false, rows: Array.from({ length: applyMost + 1 }, () => ({ key: "TRAINS", ...found() })), general: null }, { ok: false, rows: [{ key: "TRAINS", ...found({ missing: Array.from({ length: 61 }, () => "TRAINS_FROM") }) }], general: null }]) assert.equal(isCheckAnswer(bad), false, JSON.stringify(bad)?.slice(0, 120));
   assert.deepEqual([listWords([]), listWords(["A"]), listWords(["A", "B"]), listWords(["A", "B", "C"])], ["", "A", "A and B", "A, B and C"]);
   const trains = row({ key: "TRAINS", name: "train times", tap: true, on: false, value: "off" });
-  assert.equal(checkRowWords(found({ missing: ["TRAINS_FROM", "TRAINS_TO"] }), trains), `Train times needs TRAINS_FROM and TRAINS_TO set in api/.env first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ missing: ["TRAINS_FROM", "TRAINS_TO"] }), trains), `Train times needs TRAINS_FROM and TRAINS_TO set first, in the hub's settings file on the server. ${deskAfterSays}`);
   const sets = row({ key: "WALL_PAGE_SETS", name: "page sets and slideshows", tap: true, on: false, value: "off" });
-  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL", "WALL_PREACT"] }), sets), `Page sets and slideshows doesn't fit with WALL and WALL_PREACT as they are now: change them together, or sort it out in api/.env first. ${deskAfterSays}`, "its own name isn't repeated as something it clashes with");
+  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL", "WALL_PREACT"] }), sets), `Page sets and slideshows doesn't fit with WALL and WALL_PREACT as they are now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays}`, "its own name isn't repeated as something it clashes with");
   const wall = row({ key: "WALL", name: "the wall", tap: true });
-  assert.equal(checkRowWords(found({ wrong: ["WAND"] }), wall), `The wall doesn't fit with WAND as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays}`);
-  assert.equal(checkRowWords(found({ missing: ["NTFY_TOPIC"], wrong: ["SPEND"], with: ["SPEND", "ALERTS"] }), trains), `Train times needs NTFY_TOPIC set in api/.env first. It doesn't fit with SPEND and ALERTS as they are now: change them together, or sort it out in api/.env first. ${deskAfterSays}`);
-  assert.equal(checkRowWords(found({ wrong: ["WALL"] }), wall), `The hub wouldn't start with the wall switched off. That needs sorting out in api/.env first. ${deskAfterSays}`, "a problem with nothing else to name still says what it is");
-  assert.equal(checkRowWords(found({ other: true }), trains), `The hub wouldn't start with train times switched on. That needs sorting out in api/.env first. ${deskAfterSays}`);
-  assert.equal(generalWords(found({ wrong: ["TRAM_RADAR"], with: ["TRAMS", "TRAM_RADAR"] })), "Something else would stop the hub starting: look at TRAM_RADAR and TRAMS in api/.env on the server first.");
+  assert.equal(checkRowWords(found({ wrong: ["WAND"] }), wall), `The wall doesn't fit with WAND as it is now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ missing: ["NTFY_TOPIC"], wrong: ["SPEND"], with: ["SPEND", "ALERTS"] }), trains), `Train times needs NTFY_TOPIC set first, in the hub's settings file on the server. It doesn't fit with SPEND and ALERTS as they are now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ wrong: ["WALL"] }), wall), `The hub wouldn't start with the wall switched off. That needs sorting out in the hub's settings file on the server first. ${deskAfterSays}`, "a problem with nothing else to name still says what it is");
+  assert.equal(checkRowWords(found({ other: true }), trains), `The hub wouldn't start with train times switched on. That needs sorting out in the hub's settings file on the server first. ${deskAfterSays}`);
+  assert.equal(generalWords(found({ wrong: ["TRAM_RADAR"], with: ["TRAMS", "TRAM_RADAR"] })), "Something else would stop the hub starting: look at TRAM_RADAR and TRAMS in the hub's settings file on the server first.");
   assert.equal(generalWords(found({ other: true })), "Something else would stop the hub starting. That needs looking at on the server first.");
   /** @type {import("./switches-view.js").CheckState} */
   const stuck = { state: "blocked", answer: blocked, said: "" };
@@ -445,11 +446,11 @@ test("the bar counts what's waiting and says where the check is up to, and Apply
   assert.equal(barWords([reminders, alerts], passed, false, true), `2 changes waiting. ${putBackAgainSays}`, "the same list that was put back says so, and how to see why");
   assert.equal(putBackAgainSays, "This list stopped the hub starting last time, so its settings were put back as they were, and that failed start's log went with it. To find which switch did it, take one out and try again.", "the failed start's log is gone after a put-back, so the words never send him to it");
   assert.equal(barWords([reminders, alerts], checking, false, true), "2 changes waiting. Checking the hub would start with them.");
-  assert.equal(deskAfterSays, "This check only sees the settings the hub started with, so after changing api/.env, recreate the API at the desk with docker compose up -d api (from ~/docker), then Check again.");
+  assert.equal(deskAfterSays, "This check only sees the settings the hub started with, so after changing its settings file, restart the hub on the server (docker compose up -d api, in ~/docker), then Check again.");
   const was = [{ key: "REMINDERS", on: false }, { key: "ALERTS", on: true }];
   assert.deepEqual([sameChanges([...was].reverse(), was), sameChanges(was.slice(0, 1), was), sameChanges([{ key: "REMINDERS", on: true }, was[1]], was), sameChanges([], []), sameChanges(was, [])], [true, false, false, false, false]);
-  assert.equal(barWords([reminders, trains], one, false), `2 changes waiting. Train times needs TRAINS_FROM set in api/.env first. ${deskAfterSays} Or take it out.`, "with one stuck, the bar says the reason itself, since the row may be off the screen");
-  assert.equal(barWords([reminders, trains, wall], two, false), "3 changes waiting. 2 can't go through yet: train times and the wall. The reason is under each one. Take them out, or fix them in api/.env and recreate the API at the desk with docker compose up -d api, then Check again. Something else would stop the hub starting: look at TRAM_RADAR in api/.env on the server first.");
+  assert.equal(barWords([reminders, trains], one, false), `2 changes waiting. Train times needs TRAINS_FROM set first, in the hub's settings file on the server. ${deskAfterSays} Or take it out.`, "with one stuck, the bar says the reason itself, since the row may be off the screen");
+  assert.equal(barWords([reminders, trains, wall], two, false), "3 changes waiting. 2 can't go through yet: train times and the wall. The reason is under each one. Take them out, or fix them in the hub's settings file on the server and restart the hub there (docker compose up -d api, in ~/docker), then Check again. Something else would stop the hub starting: look at TRAM_RADAR in the hub's settings file on the server first.");
   assert.equal(barWords([reminders, alerts], { state: "blocked", answer: { ok: false, rows: [], general: found({ other: true }) }, said: "" }, false), `2 changes waiting. Something else would stop the hub starting. That needs looking at on the server first. ${deskAfterSays}`);
   assert.equal(barWords([reminders, alerts], one, false), "2 changes waiting.", "a warning about a switch that isn't in the list any more isn't shown");
   assert.equal(barWords([reminders, alerts], failed, false), `2 changes waiting. ${checkUnreachedSays}`);
@@ -525,9 +526,9 @@ test("the instructions are above the lists, and a row with no button says the hu
   assert.deepEqual([howWords(tapping), howWords(page()), howWords({ ...page(), flipping: "off" }), howWords({ ...page(), flipping: "chores-off" })], [howTapSays, howAskSays, howDeskSays, howDeskSays]);
   assert.match(howTapSays, /^Tap the switches you want, then Apply: nothing changes until you say yes/);
   assert.ok(howTapSays.includes("A switch with no button says why under its name."));
-  assert.equal(howAskSays, "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server.", "with nothing tapped from the phone the words are as they were");
-  assert.equal(howDeskSays, "Switches are changed in their settings files on the server. Nothing on this page changes one.");
-  const why = "Desk only: changed in api/.env on the server.";
+  assert.equal(howAskSays, "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed by hand on the server: set it in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.", "with nothing tapped from the phone it says how it's done by hand");
+  assert.equal(howDeskSays, "Nothing on this page changes a switch. They're changed by hand on the server: set one in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.");
+  const why = "Changed by hand, in the hub's settings file on the server.";
   assert.equal(whyWords(tapping, row({ why })), why);
   assert.equal(whyWords(tapping, row({ why, tap: true })), "", "a row with a button never also says it can't be changed");
   assert.equal(whyWords(tapping, row()), "", "a hub from before this sends no reason, and the row is as it was");
@@ -545,7 +546,7 @@ test("Jarvis's switches not sent yet: just after the hub starts the page says th
   const none = { ...page(), jarvis: null };
   assert.equal(jarvisCountWords(page()), "1 on, 0 off, as he last told the hub a minute ago.");
   assert.equal(jarvisCountWords(none), jarvisNotToldSays);
-  assert.equal(jarvisNotToldSays, "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_HUB_TOOLS on.");
+  assert.equal(jarvisNotToldSays, "Jarvis hasn't told the hub his switches yet. He does when he's running, while his switch for reading the hub (JARVIS_HUB_TOOLS) is on.");
   assert.equal(jarvisCountWords({ ...none, jarvisSoon: true }), jarvisSoonSays);
   assert.equal(jarvisSoonSays, "Waiting for Jarvis to send them: the hub has only just started, and he does every few minutes.");
   assert.equal(jarvisCountWords({ ...page(), jarvisSoon: true }), "1 on, 0 off, as he last told the hub a minute ago.", "what he's sent always wins");
@@ -562,13 +563,13 @@ test("the check's warnings name each setting in plain words with its key in brac
   const found = (/** @type {Partial<import("./switches-view.js").CheckFound>} */ more = {}) => ({ missing: [], wrong: [], with: [], other: false, ...more });
   const alerts = row({ key: "TRAIN_ALERTS", name: "morning train alerts to your phone", tap: true, on: false, value: "off" });
   const sets = row({ key: "WALL_PAGE_SETS", name: "page sets and slideshows", tap: true, on: false, value: "off" });
-  assert.equal(checkRowWords(found({ missing: ["TRAINS_FROM"], with: ["TRAINS"] }), alerts, named), `Morning train alerts to your phone needs TRAINS_FROM set in api/.env first. It doesn't fit with train times (TRAINS) as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays}`);
-  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL", "WALL_PREACT"] }), sets, named), `Page sets and slideshows doesn't fit with the wall (WALL) and the wall's new drawing (WALL_PREACT) as they are now: change them together, or sort it out in api/.env first. ${deskAfterSays}`);
-  assert.equal(checkRowWords(found({ missing: ["WALL", "WALL_TOKEN"] }), sets, named), `Page sets and slideshows needs the wall (WALL) and WALL_TOKEN set in api/.env first. ${deskAfterSays}`, "what it needs is named the same way");
-  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL"] }), sets), `Page sets and slideshows doesn't fit with WALL as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays}`, "without the page's names it says the keys, as before");
-  assert.equal(generalWords(found({ wrong: ["TRAINS"], with: ["TRAINS_TO"] }), named), "Something else would stop the hub starting: look at train times (TRAINS) and TRAINS_TO in api/.env on the server first.");
+  assert.equal(checkRowWords(found({ missing: ["TRAINS_FROM"], with: ["TRAINS"] }), alerts, named), `Morning train alerts to your phone needs TRAINS_FROM set first, in the hub's settings file on the server. It doesn't fit with train times (TRAINS) as it is now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL", "WALL_PREACT"] }), sets, named), `Page sets and slideshows doesn't fit with the wall (WALL) and the wall's new drawing (WALL_PREACT) as they are now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays}`);
+  assert.equal(checkRowWords(found({ missing: ["WALL", "WALL_TOKEN"] }), sets, named), `Page sets and slideshows needs the wall (WALL) and WALL_TOKEN set first, in the hub's settings file on the server. ${deskAfterSays}`, "what it needs is named the same way");
+  assert.equal(checkRowWords(found({ wrong: ["WALL_PAGE_SETS"], with: ["WALL"] }), sets), `Page sets and slideshows doesn't fit with WALL as it is now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays}`, "without the page's names it says the keys, as before");
+  assert.equal(generalWords(found({ wrong: ["TRAINS"], with: ["TRAINS_TO"] }), named), "Something else would stop the hub starting: look at train times (TRAINS) and TRAINS_TO in the hub's settings file on the server first.");
   const one = { state: /** @type {const} */ ("blocked"), answer: { ok: false, rows: [{ key: "TRAIN_ALERTS", ...found({ with: ["TRAINS"] }) }], general: found({ wrong: ["WALL"] }) }, said: "" };
-  assert.equal(barWords([alerts], one, false, false, named), `1 change waiting. Morning train alerts to your phone doesn't fit with train times (TRAINS) as it is now: change them together, or sort it out in api/.env first. ${deskAfterSays} Or take it out. Something else would stop the hub starting: look at the wall (WALL) in api/.env on the server first.`, "the bar says the same names as the row");
+  assert.equal(barWords([alerts], one, false, false, named), `1 change waiting. Morning train alerts to your phone doesn't fit with train times (TRAINS) as it is now: change them together, or sort it out in the hub's settings file on the server first. ${deskAfterSays} Or take it out. Something else would stop the hub starting: look at the wall (WALL) in the hub's settings file on the server first.`, "the bar says the same names as the row");
 });
 
 test("the restart's words say the wait the runner really gives the hub, and an unpicked list names the runner's other reasons", () => {
@@ -611,4 +612,95 @@ test("every flip carries a request id of its own in the header the hub reads, in
   const view = readFileSync(new URL("./switches-view.js", import.meta.url), "utf8");
   assert.equal([...view.matchAll(/flipRequestId\(\)/g)].length, 2, "made in one place, used once: the check sends none");
   assert.match(view, /crypto\.getRandomValues\(new Uint8Array\(16\)\)/, "from the browser's own random numbers, which work on plain http too");
+});
+
+/** @param {Partial<import("./switches-view.js").SettingRow>} more */
+const tappable = (more) => ({ key: "RECAP", name: "the evening recap", value: "off", given: true, on: false, flip: null, say: null, tap: true, warning: null, ...more });
+/** @param {any[]} rows */
+const tapPage = (rows) => ({ flipping: "on", tapping: true, hub: { on: 1, off: 1, groups: [{ id: "day", name: "Your day", about: "What the day holds", on: 1, rows }] }, jarvis: null });
+
+test("changes waiting to be applied come back after a reload, a trip to log in or back to the hub, and only while they'd still change something", async () => {
+  const rows = [tappable({}), tappable({ key: "WRAPPED", name: "the year's page", on: true, value: "on" }), tappable({ key: "CHORES", name: "dev chores", tap: false, why: "Changed by hand." })];
+  /** @type {Map<string, string>} */
+  const kept = new Map();
+  const sessionStorage = { getItem: (/** @type {string} */ key) => kept.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void kept.set(key, value), removeItem: (/** @type {string} */ key) => void kept.delete(key) };
+  const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
+  const open = (/** @type {any} */ reply) => openPage({ html, script: "switches.js", around: { sessionStorage }, replies: { "/api/settings": reply, "/api/settings/check": { ok: true, rows: [], general: null } } });
+  const first = await open(tapPage(rows));
+  const button = (/** @type {any} */ page, /** @type {string} */ name) => page.byId("switches-hub").querySelectorAll(".switches-row").find((/** @type {any} */ row) => row.textContent.includes(name))?.querySelector("button");
+  button(first, "the evening recap").click();
+  button(first, "the year's page").click();
+  await first.settle();
+  assert.equal(first.text("switches-bar-words"), "2 changes waiting. Nothing changes until you apply.");
+  const out = await open(() => replied(401, { error: "no" }));
+  assert.equal(out.shown("switches-bar"), false);
+  const again = await open(tapPage(rows));
+  assert.deepEqual([again.shown("switches-bar"), again.text("switches-bar-words"), again.byId("switches-apply").disabled], [true, "2 changes waiting. Nothing changes until you apply.", false]);
+  const done = await open(tapPage([{ ...rows[0], on: true, value: "on" }, rows[1], rows[2]]));
+  assert.equal(done.text("switches-bar-words"), "1 change waiting. Nothing changes until you apply.", "one that's been made since isn't waiting any more");
+  await done.click("switches-clear");
+  const cleared = await open(tapPage(rows));
+  assert.equal(cleared.shown("switches-bar"), false);
+});
+
+test("what was kept is only ever taken as names the page can flip, never as anything else", () => {
+  const page = /** @type {any} */ (tapPage([tappable({}), tappable({ key: "CHORES", tap: false })]));
+  assert.deepEqual(restoredWaiting(page, JSON.stringify([{ key: "RECAP", on: true }, { key: "RECAP", on: true }, { key: "CHORES", on: true }, { key: "NOPE", on: true }, null, 4])).map((row) => row.key), ["RECAP"]);
+  for (const text of [null, "", "{", "4", "null", '{"key":"RECAP"}', JSON.stringify([{ key: "RECAP", on: false }])]) assert.deepEqual(restoredWaiting(page, text), [], String(text));
+  assert.deepEqual(restoredWaiting({ ...page, tapping: false }, JSON.stringify([{ key: "RECAP", on: true }])), []);
+  const many = Array.from({ length: applyMost + 5 }, (_, n) => tappable({ key: `SWITCH_${n}` }));
+  assert.equal(restoredWaiting(/** @type {any} */ (tapPage(many)), JSON.stringify(many.map((row) => ({ key: row.key, on: true })))).length, applyMost, "no more than can be applied at once");
+});
+
+test("Switches and Settings say what to do by hand, not only which file, and name a file only in the steps that need it", () => {
+  assert.match(howTapSays, /One you change by hand counts once you've restarted the hub: docker compose up -d api, in ~\/docker on the server\.$/);
+  const hub = readFileSync(new URL("./switches-view.js", import.meta.url), "utf8").split("\n").filter((line) => /\.env/.test(line));
+  assert.deepEqual(hub.map((line) => /^export const (\w+)/.exec(line)?.[1] ?? "flipStep"), ["keptStepsSays", "keptCopySays", "flipStep"], "the steps for a copy left behind have to name it");
+  for (const file of ["./switches.html", "./settings.html", "./settings-view.js", "./voice-view.js", "./page-review-view.js", "./google.js", "./spotify.js", "../api/src/modules/settings/general.ts", "../api/src/modules/settings/waiting.ts"]) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /\.env\b/, file);
+});
+
+test("the page loaded again while the hub's still making the changes says so, and never that they're waiting to be applied", async () => {
+  const rows = [tappable({}), tappable({ key: "WRAPPED", name: "the year's page", on: true, value: "on" })];
+  /** @type {Map<string, string>} */
+  const kept = new Map();
+  const sessionStorage = { getItem: (/** @type {string} */ key) => kept.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void kept.set(key, value), removeItem: (/** @type {string} */ key) => void kept.delete(key) };
+  const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
+  const id = "0123456789abcdef";
+  const open = () => openPage({ html, script: "switches.js", around: { sessionStorage }, replies: { "/api/settings": tapPage(rows), "/api/settings/check": { ok: true, rows: [], general: null }, "/api/settings/flip": { id }, [`/api/chores/${id}`]: { state: "waiting" } } });
+  const first = await open();
+  for (const button of first.byId("switches-hub").querySelectorAll(".switches-tap")) {
+    button.click();
+    await first.settle();
+    break;
+  }
+  await first.click("switches-apply");
+  await first.click("switches-ask-yes");
+  await first.pass(2_100);
+  assert.match(first.text("switches-flip-status"), /^Asked\. /);
+  const again = await open();
+  assert.deepEqual([again.shown("switches-bar"), again.text("switches-flip-status")], [false, askedBeforeWords(`${Date.now()} 1`, Date.now())]);
+  assert.match(again.text("switches-flip-status"), /^You asked the hub to make a change just now, and this page was loaded again before it heard how that went\. It may still be about to happen/);
+  assert.match(askedBeforeWords(`0 3`, 125_000), /^You asked the hub to make 3 changes 2 minutes ago,/);
+  assert.match(askedBeforeWords(`0 1`, 65_000), /^You asked the hub to make a change a minute ago,/);
+  for (const text of [null, "", "x", "5", "0 0", "9999999999999 2"]) assert.equal(askedBeforeWords(text, 60_000), "", String(text));
+  assert.equal(askedBeforeWords("0 2", flipGiveUpMs), "", "after six minutes it's long over");
+  again.replies[`/api/chores/${id}`] = { state: "refused", why: "The hub is locked down" };
+  await again.byId("switches-hub").querySelector(".switches-tap").click();
+  await again.settle();
+  await again.click("switches-apply");
+  await again.click("switches-ask-yes");
+  await again.pass(20_000);
+  assert.match(again.text("switches-flip-status"), /locked down/);
+  assert.equal((await open()).text("switches-flip-status"), "", "once it's heard how it went, there's nothing left to say");
+});
+
+test("a browser that keeps nothing between pages still opens Switches and takes a tap", async () => {
+  const no = () => {
+    throw new Error("The operation is insecure");
+  };
+  const page = await openPage({ html: readFileSync(new URL("./switches.html", import.meta.url), "utf8"), script: "switches.js", around: { sessionStorage: { getItem: no, setItem: no, removeItem: no } }, replies: { "/api/settings": tapPage([tappable({})]), "/api/settings/check": { ok: true, rows: [], general: null } } });
+  assert.equal(page.shown("switches-hub"), true);
+  page.byId("switches-hub").querySelector(".switches-tap").click();
+  await page.settle();
+  assert.equal(page.text("switches-bar-words"), "1 change waiting. Nothing changes until you apply.");
 });

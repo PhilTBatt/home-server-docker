@@ -20,6 +20,7 @@ test("the page has words for every trouble and every engine the hub can send, an
   const listOf = (/** @type {string} */ name) => [...(new RegExp(`${name} = \\[([^\\]]*)\\]`).exec(told)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((one) => one[1]);
   assert.deepEqual(listOf("voiceTroubles"), Object.keys(troubleWords));
   assert.deepEqual(listOf("voiceEngines").filter((one) => one !== "elevenlabs"), Object.keys(engineWords));
+  assert.equal(engineWords.off, `His voice is off, so he only writes. To turn it on, set JARVIS_VOICE to ${listOf("voiceEngines").filter((one) => one !== "elevenlabs" && one !== "off").join(", ")} or elevenlabs in his settings file on the server, then restart him.`);
   assert.ok(told.includes(`mostWord = ${mostWord};`) && told.includes(`mostSaid = ${mostSaid};`));
   for (const words of Object.values(troubleWords)) assert.match(words, /\.$/);
 });
@@ -29,8 +30,8 @@ test("what the card shows goes by whether Jarvis is there and which voice he use
   assert.equal(voiceView(page({ jarvis: false })).line, "Start Jarvis to change his voice.", "a stopped Jarvis can't be asked, even with his last news still here");
   assert.match(voiceView({ jarvis: true, token: true, looking: false, state: "old" }).line, /^Waiting for Jarvis/);
   const kokoro = voiceView(page({ engine: "kokoro", voices: null }));
-  assert.match(kokoro.line, /^He's speaking with Kokoro, on the server\. .*needs a key from elevenlabs\.io \(JARVIS_ELEVENLABS_KEY\) and JARVIS_VOICE set to elevenlabs/);
-  assert.match(voiceView({ jarvis: false, token: false, looking: false, state: "never" }).line, /^Jarvis needs his own key to the hub first: JARVIS_API_TOKEN in api\/\.env/, "said before Start Jarvis, since he may well be running");
+  assert.match(kokoro.line, /^He's speaking with Kokoro, on the server\. .*set JARVIS_VOICE to elevenlabs and JARVIS_ELEVENLABS_KEY to a key from elevenlabs\.io, both in his settings file on the server, then restart him\.$/);
+  assert.match(voiceView({ jarvis: false, token: false, looking: false, state: "never" }).line, /^Jarvis needs his own key to the hub first\. On the server, make JARVIS_API_TOKEN /, "said before Start Jarvis, since he may well be running");
   for (const words of [...Object.values(engineWords), ...Object.values(troubleWords), noVoicesWords([]), noVoicesWords(null)]) assert.doesNotMatch(words, /README|\.md/, "nothing sends him to a file of notes");
   assert.deepEqual([kokoro.online, kokoro.words?.length], [null, 1], "the words work with any voice");
   assert.match(voiceView(page({ engine: "piper" })).line, /^He's speaking with Piper/);

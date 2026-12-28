@@ -17,11 +17,11 @@ export const flipRunningSays = "Changing the settings file and restarting the hu
 export const flipDownSays = "The hub is restarting: it's given 2 minutes to come back, and if it doesn't, its settings are put back. This page carries on by itself.";
 export const flipSlowSays = "This is taking longer than usual. Still checking.";
 export const flipUnpickedSays = "The server's runner didn't pick this up within 2 minutes, so nothing changed. It may have been busy with another job, or couldn't tell whether the hub is locked down, so try again in a few minutes. If it keeps happening, at the desk systemctl is-active \"home-hub-runner@$USER.path\" should print active, and journalctl -u \"home-hub-runner@$USER\" says what the runner did.";
-export const jarvisNotToldSays = "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_HUB_TOOLS on.";
+export const jarvisNotToldSays = "Jarvis hasn't told the hub his switches yet. He does when he's running, while his switch for reading the hub (JARVIS_HUB_TOOLS) is on.";
 export const jarvisSoonSays = "Waiting for Jarvis to send them: the hub has only just started, and he does every few minutes.";
-export const howTapSays = "Tap the switches you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button says why under its name. One that says so can also be switched by asking Jarvis.";
-export const howAskSays = "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed in its settings file on the server.";
-export const howDeskSays = "Switches are changed in their settings files on the server. Nothing on this page changes one.";
+export const howTapSays = "Tap the switches you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button says why under its name. One that says so can also be switched by asking Jarvis. One you change by hand counts once you've restarted the hub: docker compose up -d api, in ~/docker on the server.";
+export const howAskSays = "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed by hand on the server: set it in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.";
+export const howDeskSays = "Nothing on this page changes a switch. They're changed by hand on the server: set one in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.";
 export const flipGaveUpSays = "I've stopped checking after 6 minutes. Open this page again in a few minutes to see how it ended.";
 export const flipUnknownSays = "I couldn't read the hub's answer, so I can't tell whether it took that. Checking the switches in a moment.";
 export const flipUnknownDetail = "The hub's answer to the flip didn't arrive or couldn't be read, so it may still be about to change: look again in a minute.";
@@ -33,13 +33,13 @@ export const applyMost = 20;
 export const checkUnreachedSays = "Couldn't reach the hub to check these.";
 export const checkLoginSays = "The hub wants you to log in again before it will check these.";
 export const checkOddSays = "The hub's answer to the check wasn't what this page expects. Reload the page once.";
-export const checkElsewhereSays = "The hub says something would stop it starting, but names none of these. Check again, or look at api/.env on the server.";
+export const checkElsewhereSays = "The hub says something would stop it starting, but names none of these. Check again, or look at the hub's settings file on the server.";
 export const putBackSays = "The hub didn't come back healthy, so its settings file was put back as it was.";
 export const keptStepsSays = "At the desk, from ~/docker: open api/.env in VS Code and make the lines from this list as you want them (a switch that had no line has it at the end), then delete the copy with rm api/.env.kept.*, then recreate the API with docker compose up -d api. Until the copy is gone, every list from this page is refused.";
 export const notPutBackSays = `The hub couldn't put its settings file back, and the runner kept a copy of the old one beside it. ${keptStepsSays}`;
 export const keptCopySays = "A copy of api/.env from an earlier run that didn't finish is still beside it, so the runner won't take a list. At the desk, from ~/docker: open api/.env and the copy (its name starts api/.env.kept.) in VS Code, the copy being the file as it was before that run, and make api/.env as you want it; then delete the copy with rm api/.env.kept.*, then recreate the API with docker compose up -d api. Until the copy is gone, every list from this page is refused.";
 export const putBackAgainSays = "This list stopped the hub starting last time, so its settings were put back as they were, and that failed start's log went with it. To find which switch did it, take one out and try again.";
-export const deskAfterSays = "This check only sees the settings the hub started with, so after changing api/.env, recreate the API at the desk with docker compose up -d api (from ~/docker), then Check again.";
+export const deskAfterSays = "This check only sees the settings the hub started with, so after changing its settings file, restart the hub on the server (docker compose up -d api, in ~/docker), then Check again.";
 
 /**
  * @typedef {object} SettingRow
@@ -370,6 +370,37 @@ export function keptWaiting(page, waiting) {
 }
 
 /**
+ * @param {SettingsPage} page
+ * @param {string | null} text
+ * @returns {SettingRow[]}
+ */
+export function restoredWaiting(page, text) {
+  /** @type {unknown} */
+  let kept = null;
+  try {
+    kept = JSON.parse(text ?? "null");
+  } catch {}
+  if (!page.tapping || !Array.isArray(kept)) return [];
+  const rows = page.hub.groups.flatMap((group) => group.rows);
+  return kept
+    .slice(0, applyMost)
+    .flatMap((one) => (isObject(one) ? rows.filter((row) => row.key === one.key && row.tap && row.on === !one.on).slice(0, 1) : []))
+    .filter((row, at, all) => all.indexOf(row) === at);
+}
+
+/**
+ * @param {string | null} text
+ * @param {number} now
+ * @returns {string}
+ */
+export function askedBeforeWords(text, now) {
+  const [at, count] = (text ?? "").split(" ").map(Number);
+  if (!Number.isFinite(at) || !Number.isInteger(count) || count < 1 || now < at || now - at >= flipGiveUpMs) return "";
+  const minutes = Math.floor((now - at) / 60_000);
+  return `You asked the hub to make ${count === 1 ? "a change" : `${count} changes`} ${minutes < 1 ? "just now" : minutes === 1 ? "a minute ago" : `${minutes} minutes ago`}, and this page was loaded again before it heard how that went. It may still be about to happen, so load the page again in a minute to see.`;
+}
+
+/**
  * @param {unknown} value
  * @returns {value is string[]}
  */
@@ -423,9 +454,9 @@ export function checkRowWords(found, row, named = (key) => key) {
   const others = [...new Set([...found.wrong, ...found.with])].filter((key) => key !== row.key);
   /** @type {string[]} */
   const parts = [];
-  if (found.missing.length > 0) parts.push(`${name} needs ${listWords(found.missing.map(named))} set in api/.env first.`);
-  if (others.length > 0) parts.push(`${found.missing.length > 0 ? "It" : name} doesn't fit with ${listWords(others.map(named))} as ${others.length === 1 ? "it is" : "they are"} now: change them together, or sort it out in api/.env first.`);
-  if (parts.length === 0) parts.push(`The hub wouldn't start with ${row.name} switched ${row.on ? "off" : "on"}. That needs sorting out in api/.env first.`);
+  if (found.missing.length > 0) parts.push(`${name} needs ${listWords(found.missing.map(named))} set first, in the hub's settings file on the server.`);
+  if (others.length > 0) parts.push(`${found.missing.length > 0 ? "It" : name} doesn't fit with ${listWords(others.map(named))} as ${others.length === 1 ? "it is" : "they are"} now: change them together, or sort it out in the hub's settings file on the server first.`);
+  if (parts.length === 0) parts.push(`The hub wouldn't start with ${row.name} switched ${row.on ? "off" : "on"}. That needs sorting out in the hub's settings file on the server first.`);
   return [...parts, deskAfterSays].join(" ");
 }
 
@@ -436,7 +467,7 @@ export function checkRowWords(found, row, named = (key) => key) {
  */
 export function generalWords(found, named = (key) => key) {
   const names = [...new Set([...found.missing, ...found.wrong, ...found.with])];
-  return names.length === 0 ? "Something else would stop the hub starting. That needs looking at on the server first." : `Something else would stop the hub starting: look at ${listWords(names.map(named))} in api/.env on the server first.`;
+  return names.length === 0 ? "Something else would stop the hub starting. That needs looking at on the server first." : `Something else would stop the hub starting: look at ${listWords(names.map(named))} in the hub's settings file on the server first.`;
 }
 
 /**
@@ -466,7 +497,7 @@ export function barWords(rows, check, busy, again = false, named = (key) => key)
   if (check.state !== "blocked" || check.answer === null) return waiting;
   const stuck = check.answer.rows.flatMap((found) => rows.filter((row) => row.key === found.key).slice(0, 1).map((row) => ({ found, row })));
   const first = stuck.length === 1 ? ` ${checkRowWords(stuck[0].found, stuck[0].row, named)} Or take it out.` : "";
-  const many = stuck.length > 1 ? ` ${stuck.length} can't go through yet: ${listWords(stuck.map((one) => one.row.name))}. The reason is under each one. Take them out, or fix them in api/.env and recreate the API at the desk with docker compose up -d api, then Check again.` : "";
+  const many = stuck.length > 1 ? ` ${stuck.length} can't go through yet: ${listWords(stuck.map((one) => one.row.name))}. The reason is under each one. Take them out, or fix them in the hub's settings file on the server and restart the hub there (docker compose up -d api, in ~/docker), then Check again.` : "";
   return `${waiting}${first}${many}${check.answer.general === null ? "" : ` ${generalWords(check.answer.general, named)}${stuck.length === 0 ? ` ${deskAfterSays}` : ""}`}`;
 }
 

@@ -1,6 +1,7 @@
 // @ts-check
+import { followGuests } from "./guests-come.js";
 import { findIn, loadWords } from "./settings-view.js";
-import { applyAsk, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords, whyWords } from "./switches-view.js";
+import { applyAsk, askedBeforeWords, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, restoredWaiting, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords, whyWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
@@ -57,6 +58,35 @@ let check = { state: "none", answer: null, said: "" };
 let checks = 0;
 /** @type {import("./switches-view.js").Change[]} */
 let putBack = [];
+const waitingKey = "hub-switches-waiting";
+const askedKey = "hub-switches-asked";
+
+/**
+ * @param {string} key
+ * @param {string | null} text
+ */
+function keep(key, text) {
+  try {
+    if (text === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, text);
+  } catch {}
+}
+
+/**
+ * @param {string} key
+ * @returns {string | null}
+ */
+function kept(key) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function keepWaiting() {
+  keep(waitingKey, waiting.length === 0 ? null : JSON.stringify(changesOf(waiting)));
+}
 
 /**
  * @param {string} tag
@@ -155,6 +185,7 @@ function render() {
 }
 
 async function recheck() {
+  keepWaiting();
   checks += 1;
   const mine = checks;
   if (waiting.length === 0) {
@@ -254,8 +285,11 @@ async function readBack() {
  */
 async function flip(rows) {
   try {
+    keep(waitingKey, null);
+    keep(askedKey, `${Date.now()} ${rows.length}`);
     render();
     const said = await runFlip({ ask: asked, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now: () => Date.now(), say: status, read: readBack }, rows);
+    keep(askedKey, null);
     putBack = said.includes(putBackSays) ? changesOf(rows) : [];
     status(said);
   } catch {
@@ -309,7 +343,9 @@ async function load() {
     if ([reply.hub, ...(reply.jarvis === null ? [] : [reply.jarvis])].some((side) => side.groups.some((group) => group.rows.some((row) => row.key === findIn(location.hash))))) query.value = findIn(location.hash).replaceAll("_", " ").toLowerCase();
     message.textContent = "";
     all.hidden = false;
-    render();
+    waiting = restoredWaiting(reply, kept(waitingKey));
+    status(askedBeforeWords(kept(askedKey), Date.now()));
+    void recheck();
   } catch {
     message.textContent = "Couldn't reach the hub. Check you're on the home Wi-Fi or Tailscale, then reload.";
   }
@@ -323,3 +359,4 @@ for (const [name, button] of Object.entries(onlyButtons)) {
   });
 }
 void load();
+followGuests({ all, load, busy: () => gate.busy(), came: () => ask.close() });

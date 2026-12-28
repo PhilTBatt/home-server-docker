@@ -10,6 +10,7 @@ export const pageReviewOff = { error: "Page review is switched off: it needs WAL
 export const reviewReaders = { error: "The page review is read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const reviewFromPhone = { error: "Pages are shown and sorted in the page review from the phone's own login, or by Jarvis's own code words with his own token (JARVIS_API_TOKEN in api/.env), never with the hub's token: Claude Code only reads it" };
 export const reviewGuest = { error: "The hub's in guest mode, so the page review waits until that's off" };
+export const reviewLocked = { error: "The hub is locked down, so no page goes up on the wall until that's undone. You can still sort them" };
 export const reviewShowShape = { error: `Send exactly { page } with one of the wall's pages by its short name, or { step } with ${reviewSteps.join(", ")}` };
 export const reviewPileShape = { error: `Send { pile, note, page }: pile is ${reviewPiles.join(", ")}; note, only with needs work, is up to ${reviewNoteMost} characters or null; page is one of the wall's pages by its short name, or left out for the page the review last showed` };
 export const reviewNoPage = { error: "The review hasn't shown a page yet: show one first, or say which page", why: "no page" };
@@ -26,7 +27,7 @@ export const reviewNoneUnsorted = { error: "No other page that can be shown is w
 export const reviewNotSaved = { error: "The page review couldn't be saved" };
 export const reviewNotRead = { error: "The page review couldn't be read just now, so nothing was changed" };
 
-export type PageReviewOptions = { review?: PageReview; guest: () => boolean; off?: (id: string) => boolean; open?: (id: string, at: number, ms: number) => void; openNow?: (at: number) => string | null; now?: () => Date };
+export type PageReviewOptions = { review?: PageReview; guest: () => boolean; locked?: () => boolean; off?: (id: string) => boolean; open?: (id: string, at: number, ms: number) => void; openNow?: (at: number) => string | null; now?: () => Date };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -112,6 +113,7 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
   app.post("/show", { bodyLimit: reviewAskedMost }, async (request, reply) => {
     const refused = refusedChange(request, reply, true);
     if (refused !== null) return refused;
+    if (options.locked?.() === true) return reply.code(423).send(reviewLocked);
     if (request.caller === "jarvis" && !exactly(request.body, { step: "next unsorted" })) return reply.code(403).send(reviewJarvisOnly);
     const ask = readShowAsk(request.body);
     if (ask === null) return reply.code(400).send(reviewShowShape);

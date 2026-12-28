@@ -26,7 +26,7 @@ export const flipElsewhere = { error: "That didn't come from the hub's own page,
 export const flipBody = { error: `Send exactly { "changes": [{ "key": "TRAIN_ALERTS", "on": true }] }: 1 to ${applyMost} of the hub's switches, each once, with true or false` };
 export const flipNotASwitch = { error: "That isn't one of the hub's switches" };
 export const flipWontStart = { error: "The hub wouldn't start with those changes" };
-export const offOnlyWarning = "From the phone this can only be switched off. Switching it back on is done in api/.env on the server.";
+export const offOnlyWarning = "From the phone this can only be switched off. Switching it back on is done by hand, in the hub's settings file on the server.";
 export const applyByPage = { error: "That job is only asked for by the phone's Switches page, through POST /settings/flip, which checks every change first" };
 export const flipNotRunning = { error: "The hub can't flip switches right now: that needs CHORES and SWITCHES both on" };
 export const choreByPage = { error: "From the phone, a switch is flipped on the Switches page, which asks first. The hub's token and Jarvis still ask for the chore here" };
@@ -90,8 +90,8 @@ export function choreOnByHand(key: string): { error: string } {
 
 export function tapFor(feature: SwitchFeature, on: boolean): { allowed: true; warning: string | null } | { allowed: false; why: string } {
   const rule = flipRules[feature];
-  if (rule.way === "never") return { allowed: false, why: `${switchKeys[feature]} is only ever changed in api/.env on the server: switched off from here, the hub couldn't switch it back on` };
-  if (rule.way === "off-only" && on) return { allowed: false, why: `${switchKeys[feature]} can be switched off from the phone, but it's only switched on in api/.env on the server` };
+  if (rule.way === "never") return { allowed: false, why: `${switchKeys[feature]} is only ever changed by hand, in the hub's settings file on the server: switched off from here, the hub couldn't switch it back on` };
+  if (rule.way === "off-only" && on) return { allowed: false, why: `${switchKeys[feature]} can be switched off from the phone, but it's only switched on by hand, in the hub's settings file on the server` };
   return { allowed: true, warning: on ? null : (rule.offWarning ?? null) };
 }
 
@@ -123,16 +123,16 @@ export function phoneTap(key: string, on: boolean): PhoneTap {
     if (!tap.allowed) return { ...tap, status: 403 };
     return { allowed: true, warning: tap.warning ?? (!on && entry.phone === "off-only" ? offOnlyWarning : null) };
   }
-  if (entry.phone === "desk") return { allowed: false, status: 403, why: `${key} is only changed in api/.env on the server, never from the phone` };
-  if (entry.phone === "off-only" && on) return { allowed: false, status: 403, why: `${key} can be switched off from the phone, but it's only switched on in api/.env on the server` };
+  if (entry.phone === "desk") return { allowed: false, status: 403, why: `${key} is only changed by hand, in the hub's settings file on the server, never from the phone` };
+  if (entry.phone === "off-only" && on) return { allowed: false, status: 403, why: `${key} can be switched off from the phone, but it's only switched on by hand, in the hub's settings file on the server` };
   return { allowed: true, warning: !on && entry.phone === "off-only" ? offOnlyWarning : null };
 }
 
-export const noTapNever = "Desk only: switched off here, the hub couldn't switch it back on.";
-export const noTapChoice = "A choice, not on/off: set at the desk, in api/.env.";
-export const noTapDesk = "Desk only: changed in api/.env on the server.";
-export const noTapOffOnly = "Only switched on at the desk, in api/.env.";
-export const noTapUnread = "Its line in api/.env isn't on or off: put it right at the desk.";
+export const noTapNever = "Changed by hand on the server: switched off here, the hub couldn't switch it back on.";
+export const noTapChoice = "A choice, not on or off: set by hand, in the hub's settings file on the server.";
+export const noTapDesk = "Changed by hand, in the hub's settings file on the server.";
+export const noTapOffOnly = "Only switched on by hand, in the hub's settings file on the server.";
+export const noTapUnread = "It's set to something that isn't on or off: put it right by hand, in the hub's settings file on the server.";
 
 export function noTapWhy(key: string, features: Features, seen: Readonly<Record<string, Seen>>): string | null {
   const entry = hubSettings.find((one) => one.key === key);

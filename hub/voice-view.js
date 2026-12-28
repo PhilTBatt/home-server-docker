@@ -14,7 +14,7 @@ export const steadyStep = 5;
 export const steadyUsual = 50;
 export const gettingWords = "Getting it...";
 export const lookingWords = "Looking for new voices...";
-export const noTokenWords = "Jarvis needs his own key to the hub first: JARVIS_API_TOKEN in api/.env, with the same value as API_TOKEN in jarvis/.env.";
+export const noTokenWords = "Jarvis needs his own key to the hub first. On the server, make JARVIS_API_TOKEN in the hub's settings file the same as API_TOKEN in his, then restart them both.";
 export const mostVoices = 60;
 export const mostWord = 40;
 export const mostSaid = 60;
@@ -23,8 +23,8 @@ export const wordsShape = "Letters, spaces, dashes and apostrophes only.";
 /** @type {Readonly<Record<string, string>>} */
 export const troubleWords = {
   "no-voice": "No voice is picked yet, so he's using his spare one. Press Use this one under the one you like.",
-  key: "ElevenLabs turned his key down, so he's using his spare voice. Check JARVIS_ELEVENLABS_KEY in jarvis/.env on the server, then restart him.",
-  limit: "This month's characters are used up, so he's using his spare voice until next month. JARVIS_ELEVENLABS_CHARACTERS in jarvis/.env sets how many he may use.",
+  key: "ElevenLabs turned his key down, so he's using his spare voice. Check JARVIS_ELEVENLABS_KEY in his settings file on the server, then restart him.",
+  limit: "This month's characters are used up, so he's using his spare voice until next month. JARVIS_ELEVENLABS_CHARACTERS in his settings file on the server sets how many he may use.",
   plan: "The ElevenLabs plan has run out, so he's using his spare voice until it renews. Your account on their site shows when.",
   "voice-gone": "The voice he had isn't in the account any more, so he's using his spare one. Pick another below.",
   away: "ElevenLabs isn't answering just now, so he's using his spare voice. He tries again by himself.",
@@ -32,13 +32,13 @@ export const troubleWords = {
 
 export const turnedDownWords = "ElevenLabs is turning him down just now, so he's using his spare voice. He tries again by himself.";
 
-const onlineNeeds = "An online voice, picked and changed here, needs a key from elevenlabs.io (JARVIS_ELEVENLABS_KEY) and JARVIS_VOICE set to elevenlabs, both in jarvis/.env on the server.";
+const onlineNeeds = "For an online voice, picked and changed here, set JARVIS_VOICE to elevenlabs and JARVIS_ELEVENLABS_KEY to a key from elevenlabs.io, both in his settings file on the server, then restart him.";
 
 /** @type {Readonly<Record<string, string>>} */
 export const engineWords = {
   kokoro: `He's speaking with Kokoro, on the server. ${onlineNeeds}`,
   piper: `He's speaking with Piper, on the server. ${onlineNeeds}`,
-  off: "His voice is off, so he only writes. JARVIS_VOICE in jarvis/.env on the server turns it on.",
+  off: "His voice is off, so he only writes. To turn it on, set JARVIS_VOICE to kokoro, piper or elevenlabs in his settings file on the server, then restart him.",
 };
 
 /**

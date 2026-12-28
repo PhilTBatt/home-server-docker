@@ -1311,7 +1311,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     bareDesk.openPage(id, "wand", at, ms);
     if (id === "settings") folderPick?.shut();
   };
-  app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), off: (id) => !nameThere(id, pageDetails), open: openForReview, openNow: (at) => {
+  app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, off: (id) => !nameThere(id, pageDetails), open: openForReview, openNow: (at) => {
     const open = bareDesk.view(at).page;
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
   } });

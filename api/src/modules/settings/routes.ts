@@ -73,7 +73,7 @@ export const settingsRoutes: FastifyPluginAsync<SettingsOptions> = async (app, o
     if (seen === undefined || chores === undefined || check === undefined || flippingOf(options.features) !== "on") return { status: 409, body: flipNotRunning };
     for (const change of changes) {
       const now = switchState(change.key, options.features, seen);
-      if (now === null) return { status: 409, body: { error: `${change.key}'s line in api/.env isn't on or off, so it's changed there`, key: change.key } };
+      if (now === null) return { status: 409, body: { error: `${change.key} is set to something that isn't on or off, so it's put right by hand, in the hub's settings file on the server`, key: change.key } };
       if (now === change.on) return { status: 409, body: { error: `${change.key} is already ${change.on ? "on" : "off"}`, key: change.key } };
     }
     return { changes, check, chores };

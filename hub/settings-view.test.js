@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { foundWords, hubDown, hubDownSays, isGeneralPage, linkWords, loadWords, queryOf, settingsError, settingsLinks, shownGroups, titled, unreadable } from "./settings-view.js";
 
-const row = (/** @type {Partial<import("./settings-view.js").GeneralRow>} */ more = {}) => ({ id: "office-days", name: "office days", value: "Tue and Thu", set: true, where: "The OFFICE_DAYS line in api/.env on the server.", link: null, ...more });
+const row = (/** @type {Partial<import("./settings-view.js").GeneralRow>} */ more = {}) => ({ id: "office-days", name: "office days", value: "Tue and Thu", set: true, where: "Change OFFICE_DAYS in the hub's settings file on the server.", link: null, ...more });
 const group = (/** @type {import("./settings-view.js").GeneralRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The days and minutes the hub plans around", rows });
-const page = () => ({ groups: [group([row(), row({ id: "walk", name: "the walk to the station", value: "12 minutes", where: "The LEAVE_WALK_MINUTES line in api/.env on the server." })]), group([row({ id: "voice", name: "Jarvis's voice", value: "Jarvis keeps this himself", where: 'Say "set your volume to 60".' }), row({ id: "key-steam", name: "a key for Steam", value: "Not set", set: false, where: "STEAM_API_KEY in api/.env on the server." })], "sound", "Sound")] });
+const page = () => ({ groups: [group([row(), row({ id: "walk", name: "the walk to the station", value: "12 minutes", where: "Change LEAVE_WALK_MINUTES in the hub's settings file on the server." })]), group([row({ id: "voice", name: "Jarvis's voice", value: "Jarvis keeps this himself", where: 'Say "set your volume to 60".' }), row({ id: "key-steam", name: "a key for Steam", value: "Not set", set: false, where: "STEAM_API_KEY in api/.env on the server." })], "sound", "Sound")] });
 
 test("the page takes only the shape the hub sends: groups of rows of plain words, and a link only to one of three places it knows", () => {
   assert.equal(isGeneralPage(page()), true);
@@ -73,7 +73,7 @@ test("search looks in a row's group, name, value and where it's changed, every w
   assert.deepEqual(shownGroups(page().groups, "nothing like this"), []);
   assert.deepEqual([unreadable(""), unreadable("!!!"), unreadable("office!")], [false, true, false]);
   assert.deepEqual(shownGroups(page().groups, "!!!"), [], "something typed that the search can't read finds nothing, rather than everything");
-  assert.deepEqual([foundWords(page().groups, ""), foundWords(shownGroups(page().groups, "office"), "office"), foundWords(shownGroups(page().groups, "minutes line"), "minutes line"), foundWords([], "zzz"), foundWords([], "!!!")], ["", "1 setting found.", "1 setting found.", "No setting matches that.", "No setting matches that."]);
+  assert.deepEqual([foundWords(page().groups, ""), foundWords(shownGroups(page().groups, "office"), "office"), foundWords(shownGroups(page().groups, "minutes file"), "minutes file"), foundWords([], "zzz"), foundWords([], "!!!")], ["", "1 setting found.", "1 setting found.", "No setting matches that.", "No setting matches that."]);
 });
 
 test("the words are plain", () => {
@@ -95,7 +95,7 @@ test("the Settings page draws with textContent only, makes one read and changes 
   assert.match(script, /link\.href = row\.link;/, "a link is only ever one the shape check let through");
   const html = readFileSync(new URL("./settings.html", import.meta.url), "utf8");
   assert.match(html, /<script type="module" src="settings\.js"><\/script>/);
-  assert.match(html, /Only Jarvis's voice, and how he says a word, are changed from this page\. A key is never shown\./);
+  assert.match(html, /Only Jarvis's voice, and how he says a word, are changed from this page\. Once you've changed the hub's settings file, restart the hub on the server: docker compose up -d api, in ~\/docker\. A key is never shown\./);
   assert.doesNotMatch(html, /<script(?! type="module" src="settings\.js")/, "no inline script, so it runs under the hub's content security policy");
   assert.doesNotMatch(html, / style="| on[a-z]+="/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");

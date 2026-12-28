@@ -10,7 +10,8 @@ import { readConfig } from "../../config.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { createModes } from "../modes/modes.js";
 import { cardOnlyPages, pageLongestSeconds, wallFolders, wallPages } from "../wall/pages.js";
-import { pageReviewOff, readPileAsk, readShowAsk, reviewFirst, reviewFromPhone, reviewGuest, reviewJarvisOnly, reviewLast, reviewNoPage, reviewNoSuch, reviewNoneUnsorted, reviewNotRead, reviewNotSaved, reviewPageOff, reviewPileShape, reviewReaders, reviewShowShape, stepTarget } from "./routes.js";
+import { createLockdown, lockdownPath, type Lockdown } from "../lockdown/lockdown.js";
+import { pageReviewOff, readPileAsk, readShowAsk, reviewFirst, reviewFromPhone, reviewGuest, reviewLocked, reviewJarvisOnly, reviewLast, reviewNoPage, reviewNoSuch, reviewNoneUnsorted, reviewNotRead, reviewNotSaved, reviewPageOff, reviewPileShape, reviewReaders, reviewShowShape, stepTarget } from "./routes.js";
 import { createPageReview, readReviewFile, reviewCouldNotRead, reviewCounts, reviewFileMostBytes, reviewNote, reviewNoteMost, reviewTodo, reviewablePages } from "./review.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
@@ -32,14 +33,14 @@ function captured() {
   return { lines, stream };
 }
 
-async function appWith(env: Record<string, string>, options: { guest?: boolean; text?: string; stream?: Writable; now?: () => Date } = {}) {
+async function appWith(env: Record<string, string>, options: { guest?: boolean; lockdown?: Lockdown; text?: string; stream?: Writable; now?: () => Date } = {}) {
   const config = readConfig({ ...fewest, ...env });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   if (options.guest === true) await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const file = join(await mkdtemp(join(tmpdir(), "c-page-review-")), "page-review.json");
   if (options.text !== undefined) await writeFile(file, options.text);
-  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, modes, pageReviewFile: file, privacyFiles: { ...leftoverFilesIn(dirname(file)), pageReview: file } });
+  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, modes, lockdown: options.lockdown, pageReviewFile: file, privacyFiles: { ...leftoverFilesIn(dirname(file)), pageReview: file } });
   return { app, file, modes };
 }
 
@@ -277,6 +278,19 @@ test("in guest mode the review reads as empty and nothing is shown, sorted or cl
   }
   assert.equal(await openOnWall(app), null);
   assert.equal(await readFile(file, "utf8"), text);
+});
+
+test("locked down, no page is said to be up when the wall can't show it, but pages can still be sorted", async () => {
+  const lockdown = createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "review-lock-"))) });
+  const { app } = await appWith({ LOCKDOWN: "on" }, { lockdown });
+  await lockdown.lock("phone", new Date());
+  const show = () => app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "server" } });
+  const refused = await show();
+  assert.deepEqual([refused.statusCode, refused.json()], [423, reviewLocked]);
+  assert.equal((await app.inject({ url: "/page-review", cookies: phone })).json().showing, null);
+  assert.equal((await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page: "server" } })).statusCode, 200);
+  const open = await appWith({ LOCKDOWN: "on" }, { lockdown: createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "review-open-"))) }) });
+  assert.equal((await open.app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "server" } })).statusCode, 200);
 });
 
 test("two sorts sent together both land, and the log holds ids, piles and yes or no, never a note", async () => {

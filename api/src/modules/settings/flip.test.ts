@@ -82,10 +82,11 @@ test("every setting on the list has a rule for the phone: the 10 keep theirs, th
   assert.deepEqual(phoneTap("GMAIL", false), { allowed: true, warning: offOnlyWarning }, "switching off one the phone can't switch back on says so first");
   assert.deepEqual(phoneTap("TALK", false), { allowed: true, warning: offOnlyWarning });
   assert.deepEqual(phoneTap("MORNING", false), { allowed: true, warning: flipRules.morning.offWarning });
-  assert.deepEqual(phoneTap("GMAIL", true), { allowed: false, status: 403, why: "GMAIL can be switched off from the phone, but it's only switched on in api/.env on the server" });
-  assert.deepEqual(phoneTap("LOGIN_GUARD", false), { allowed: false, status: 403, why: "LOGIN_GUARD is only changed in api/.env on the server, never from the phone" });
+  assert.deepEqual(phoneTap("GMAIL", true), { allowed: false, status: 403, why: "GMAIL can be switched off from the phone, but it's only switched on by hand, in the hub's settings file on the server" });
+  assert.deepEqual(phoneTap("TALK", true), { allowed: false, status: 403, why: "TALK can be switched off from the phone, but it's only switched on by hand, in the hub's settings file on the server" });
+  assert.deepEqual(phoneTap("LOGIN_GUARD", false), { allowed: false, status: 403, why: "LOGIN_GUARD is only changed by hand, in the hub's settings file on the server, never from the phone" });
   assert.deepEqual([phoneTap("SETTINGS_FLIP", false).allowed, phoneTap("LOCKDOWN", false).allowed, phoneTap("WALL_GLOW", true).allowed, phoneTap("DEALS_AI", false).allowed], [false, false, false, false]);
-  assert.deepEqual(phoneTap("CHORES", false), { allowed: false, status: 403, why: "CHORES is only ever changed in api/.env on the server: switched off from here, the hub couldn't switch it back on" });
+  assert.deepEqual(phoneTap("CHORES", false), { allowed: false, status: 403, why: "CHORES is only ever changed by hand, in the hub's settings file on the server: switched off from here, the hub couldn't switch it back on" });
   assert.deepEqual([phoneTap("API_TOKEN", true), phoneTap("JARVIS_EARS", true), phoneTap("NOT_A_THING", false)].map((tap) => [tap.allowed, tap.allowed ? 0 : tap.status]), [[false, 400], [false, 400], [false, 400]], "a name that isn't on the list of switches at all, a key or one of Jarvis's, is a 400");
   const both = phoneKeys("both");
   const offOnly = phoneKeys("off-only");
@@ -192,7 +193,7 @@ test("nothing is flipped in guest mode, while locked down, from another site, wi
   for (const key of ["LOGIN_GUARD", "DEALS_AI", "SETTINGS_FLIP", "WALL_GLOW", "LOCKDOWN"]) {
     for (const on of [true, false]) {
       const reply = await flip(one(key, on));
-      assert.deepEqual([reply.statusCode, reply.json()], [403, { error: `${key} is only changed in api/.env on the server, never from the phone`, key }], key);
+      assert.deepEqual([reply.statusCode, reply.json()], [403, { error: `${key} is only changed by hand, in the hub's settings file on the server, never from the phone`, key }], key);
     }
   }
   const door = await flip(one("GMAIL", true));
@@ -213,7 +214,7 @@ test("the two switches the hub couldn't switch back are never flipped here, the 
   for (const [key, on] of [["CHORES", false], ["CHORES", true], ["SWITCHES", false], ["SWITCHES", true]] as const) {
     const reply = await flip(one(key, on));
     assert.equal(reply.statusCode, 403, `${key} ${on}`);
-    assert.match(reply.json().error, new RegExp(`^${key} is only ever changed in api/\\.env`));
+    assert.match(reply.json().error, new RegExp(`^${key} is only ever changed by hand`));
     assert.equal(reply.json().key, key);
   }
   const again = await flip(one("TALK", true));
@@ -545,7 +546,7 @@ test("the route fails closed: with no check to run or a queue that can't write l
   const odd = await build({ seen: { ...config.settings?.seen, ROADMAP: { value: "set", given: true } }, chores: { ...plainChores, apply: async (changes: readonly { key: string }[]) => (sentLists.push(changes.map((change) => change.key).join(",")), { refused: "no", status: 409 as const }) }, check: () => ({ ok: true, rows: [], general: null }) });
   for (const url of ["/settings/flip", "/settings/check"]) {
     const turned = await odd.inject({ method: "POST", url, headers: json, payload: JSON.stringify({ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "ROADMAP", on: true }] }) });
-    assert.deepEqual([turned.statusCode, turned.json()], [409, { error: "ROADMAP's line in api/.env isn't on or off, so it's changed there", key: "ROADMAP" }], `${url}: a switch whose line holds something else is never flipped, since the runner would refuse the whole list`);
+    assert.deepEqual([turned.statusCode, turned.json()], [409, { error: "ROADMAP is set to something that isn't on or off, so it's put right by hand, in the hub's settings file on the server", key: "ROADMAP" }], `${url}: a switch whose line holds something else is never flipped, since the runner would refuse the whole list`);
   }
   assert.deepEqual(sentLists, []);
   await odd.close();
@@ -581,9 +582,11 @@ test("a row with no button says why in plain words, from the rule the setting al
   assert.equal(noTapWhy("NOT_A_SETTING", config.features, seen), null);
   for (const words of [noTapNever, noTapChoice, noTapDesk, noTapOffOnly, noTapUnread]) {
     assert.ok(words.length <= 160 && /^[A-Z].*\.$/.test(words), words);
-    assert.doesNotMatch(words.replace("api/.env", ""), /[A-Z]{3}|403|chore|registry/, "plain words, with no key name");
+    assert.doesNotMatch(words, /[A-Z]{3}|403|chore|registry|\.env/, "plain words, with no key name or file name");
   }
   assert.equal(new Set([noTapNever, noTapChoice, noTapDesk, noTapOffOnly, noTapUnread]).size, 5);
+  for (const words of [noTapNever, noTapChoice, noTapDesk, noTapOffOnly, noTapUnread]) assert.match(words, /by hand/, words);
+  for (const words of [noTapChoice, noTapDesk, noTapOffOnly, noTapUnread, offOnlyWarning]) assert.match(words, /by hand, in the hub's settings file on the server\.$/, "and where");
   const off = settingsPage(seen, { ...config.features, switches: false }, null, true);
   const untapped = settingsPage(seen, config.features, null);
   for (const one of [off, untapped]) assert.ok(one.hub.groups.flatMap((group) => group.rows).every((each) => !("why" in each)), "with nothing tapped from the phone the rows are exactly as before");
