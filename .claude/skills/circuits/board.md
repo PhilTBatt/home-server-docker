@@ -36,13 +36,14 @@ All from `hub/src/circuits/model.ts` (the format, the catalogue and the Pico's p
 | `beam` (infrared break beam pair) | `beam1` | `led ledgnd vcc out gnd` | leads | `set` 0 or 1: 1 is clear, the receiver seeing the sender (1) |
 | `bme` (BME280 temperature, humidity and pressure) | `bme1` | `vcc gnd sda scl addr cs` | row | `value` degrees C, -10 to 50 (21); `set` 0 to 1, the humidity (0.45); `count` 1 to 60, the pressure in hPa less 970 (43). I2C 0x77, or 0x76 with `addr` wired to ground |
 | `veml` (VEML7700 light sensor) | `veml1` | `vin 3vo gnd scl sda` | row | `set` 0 to 1, the light, 0 dark to about 31,600 lux (0.5). I2C 0x10 |
-| `oled` (0.96 inch 128 by 64 screen) | `oled1` | `gnd vcc scl sda` | row | `set` 0 or 1: 0 is an SSD1306, 1 an SH1106 (0). I2C 0x3C |
+| `oled` (0.96 inch 128 by 64 screen) | `oled1` | `gnd vcc scl sda`, in either order on the board (below) | row | `set` 0 or 1: 0 is an SSD1306, 1 an SH1106 (0). I2C 0x3C |
 | `dial` (rotary encoder board) | `dial1` | `gnd 3v3 sda scl` | row | `value` 48 to 55, its I2C address, 0x30 to 0x37 (48) |
 
 **Footprints**
 - **Bends:** any two different holes at most 12 apart, counted on the grid. Columns count one each. Counted down from the top, rows sit at `bn` 0, `bp` 1, `j` to `f` 3 to 7, `e` to `a` 10 to 14, `tn` 16 and `tp` 17. So `a30` to `j30` (11) fits, and `tp3` to `j3` (14) doesn't.
 - **Leads:** any different holes, rails included.
 - **Row:** next-door columns of one row from `a` to `j`, never a rail, left to right in leg order or exactly reversed. In row `a` put a sensor in reversed, so its board hangs off the edge instead of over the holes its wires need; a `bme`, an `oled` or a `dial` left to right. The motion sensor takes 8 columns.
+- **The small screen's two orders:** real `oled` boards have their pins as VCC GND SCL SDA or GND VCC SCL SDA. `at` is always `gnd vcc scl sda`, so the holes say which: `[a31, a30, a32, a33]` is VCC first, as Phil's is and as a new one should be, and `[a30, a31, a32, a33]` is GND first. Tell him to read the four letters on his board before he wires it. To change the order, `move` it to the other four and move its two power wires with it, or let him tap the screen and pick.
 - **Button:** either `[eN, eN+2, fN, fN+2]`, or turned right round, `[fN, fN-2, eN, eN-2]`. `a1` and `b1` are always joined, and so are `a2` and `b2`. Pressed joins `a1` to `a2`, so column N to column N+2 (N-2 turned).
 - **Pico:** either `p1` to `p20` at `cN` to `cN+19` and `p21` to `p40` at `hN+19` back to `hN`, or turned right round, `p1` to `p20` at `hN` to `hN-19` and `p21` to `p40` at `cN-19` up to `cN`. On a half board, N runs from 1 to 11 the usual way round.
 

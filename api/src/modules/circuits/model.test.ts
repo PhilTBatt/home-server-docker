@@ -18,7 +18,11 @@ import {
   models,
   netlistOf,
   nextId,
+  orderNames,
   picoPins,
+  pinOrder,
+  pinOrders,
+  pinsAlong,
   readCircuit,
   stripOf,
   taken,
@@ -418,6 +422,33 @@ test("footprint lays an off-board part's leads out one hole apart", () => {
   assert.deepEqual(footprint("strip", "half", "a28", 0), ["a28", "a29", "a30"]);
   assert.equal(footprint("strip", "half", "a29", 0), null);
   assert.deepEqual(footprint("strip", "half", "tn4", 3), ["tn4", "a4", "b4"]);
+});
+
+test("a small screen's holes say which order its four pins are in: one saved GND first reads back as it was, a new one is VCC first, and nothing else fits", () => {
+  const saved = JSON.stringify(made([{ id: "oled1", kind: "oled", at: ["a5", "a6", "a7", "a8"], set: 0 }], [{ id: "w1", from: "e5", to: "tn5", colour: "black" }, { id: "w2", from: "e6", to: "tp6", colour: "red" }]));
+  const read = readCircuit(JSON.parse(saved));
+  assert.ok("circuit" in read);
+  assert.equal(JSON.stringify(read.circuit), saved, "opening it changes nothing");
+  const screen = (at: string[]) => ({ kind: "oled" as Kind, at });
+  const names = (at: string[]) => orderNames("oled", pinOrder(screen(at))).join(" ");
+  assert.deepEqual([names(["a5", "a6", "a7", "a8"]), names(["a8", "a7", "a6", "a5"]), names(["a6", "a5", "a7", "a8"]), names(["a7", "a8", "a6", "a5"])], ["GND VCC SCL SDA", "GND VCC SCL SDA", "VCC GND SCL SDA", "VCC GND SCL SDA"]);
+  for (const at of [["a5", "a6", "a7", "a8"], ["a6", "a5", "a7", "a8"]]) assert.deepEqual(pinsAlong(screen(at)), ["a5", "a6", "a7", "a8"]);
+  assert.deepEqual(pinsAlong(screen(["a7", "a8", "a6", "a5"])), ["a8", "a7", "a6", "a5"]);
+  for (const at of [["a5", "a6", "a8", "a7"], ["a7", "a6", "a5", "a8"], ["a6", "a5", "a8", "a7"], ["a6", "a5", "a7", "a9"], ["a6", "b5", "a7", "a8"], ["tp6", "tp5", "tp7", "tp8"]]) assert.ok("problem" in readCircuit(made([{ id: "oled1", kind: "oled", at, set: 0 }])), at.join(" "));
+  assert.ok("problem" in readCircuit(made([{ id: "dial1", kind: "dial", at: ["a6", "a5", "a7", "a8"], value: 48 }])), "only the screen comes in two orders");
+  assert.deepEqual([footprint("oled", "half", "a5", 0), footprint("oled", "half", "a8", 2), footprint("oled", "half", "a28", 0)], [["a6", "a5", "a7", "a8"], ["a7", "a8", "a6", "a5"], null], "the hole that's tapped takes VCC");
+  assert.deepEqual(kinds.filter((kind) => pinOrders[kind] !== undefined), ["oled"]);
+  for (const kind of kinds) if (kind !== "oled") assert.deepEqual(orderNames(kind), catalogue[kind].legs.map((leg) => leg.toUpperCase()), kind);
+});
+
+test("a small screen's power, ground and two signal wires are found in the solver by its letters, in either order", () => {
+  for (const at of [["a5", "a6", "a7", "a8"], ["a6", "a5", "a7", "a8"], ["a7", "a8", "a6", "a5"]]) {
+    const netlist = netlistOf(made([{ id: "oled1", kind: "oled", at, set: 0 }]));
+    const [gnd, vcc, scl, sda] = at.map((hole) => netlist.nodeOf[stripOf(hole)]);
+    const joins = netlist.elements.map((one) => (one.type === "r" ? [one.id, one.a, one.b] : []));
+    assert.deepEqual(joins, [["oled1", vcc, gnd], ["oled1.scl", vcc, scl], ["oled1.sda", vcc, sda]], at.join(" "));
+    assert.deepEqual([...taken(made([{ id: "oled1", kind: "oled", at, set: 0 }]))].map(([hole, what]) => [hole, "leg" in what ? what.leg : ""]), at.map((hole, leg) => [hole, ["gnd", "vcc", "scl", "sda"][leg]]));
+  }
 });
 
 test("footprint keeps rigid parts in one row, forwards or turned right round", () => {

@@ -1,4 +1,4 @@
-import { catalogue, columnsOf, holeAt, holesOf, isHole, stripOf, taken, type Board, type Circuit, type Hole, type Part, type Taken, type Wire } from "./model.js";
+import { catalogue, columnsOf, holeAt, holesOf, isHole, pinsAlong, stripOf, taken, type Board, type Circuit, type Hole, type Part, type Taken, type Wire } from "./model.js";
 
 export const pitch = 20;
 export const mostPitchPx = 56;
@@ -150,7 +150,7 @@ function breakoutSize(part: Part): Size {
 export const kitBodies: Readonly<Record<string, Size>> = { joystick: { width: 70, height: 64 }, keypad: { width: 84, height: 86 }, lcd: { width: 176, height: 68 }, servo: { width: 76, height: 60 }, sonar: { width: 92, height: 44 } };
 
 export function bodyOf(part: Part, spot?: Point): Body {
-  const points = part.at.map(holePoint);
+  const points = pinsAlong(part).map(holePoint);
   const first = points[0] as Point;
   const last = points[points.length - 1] as Point;
   const middle = { x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 };
@@ -304,7 +304,7 @@ export function hitTest(point: Point, circuit: Circuit, reach: number): Hit {
   if (onHole && hole !== null && occupant !== undefined) return occupantHit(circuit, hole, occupant);
   if (wire !== null && wireDistance <= 3.5) return { what: "wire", id: wire.id };
   const under = partAt(point, circuit, 0);
-  if (under !== null && onHole && hole !== null && occupant === undefined && circuit.parts.some((part) => part.id === under && breakouts.includes(part.kind))) return { what: "hole", hole };
+  if (under !== null && onHole && hole !== null && occupant === undefined && circuit.parts.some((part) => part.id === under && part.kind !== "oled" && breakouts.includes(part.kind))) return { what: "hole", hole };
   if (under !== null) return { what: "part", id: under };
   if (onHole && hole !== null) return { what: "hole", hole };
   const near = partAt(point, circuit, reach * 0.6);

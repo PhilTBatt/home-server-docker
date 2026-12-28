@@ -126,6 +126,13 @@ test("running the set-up file says beforehand that Thonny's red Connection lost 
   for (const { id, say } of setups) assert.match(say, /says Connection lost in red\. That's right\. Don't press Stop, which halts it\./, id);
 });
 
+test("the shortcut pad's small screen is wired by the four letters printed on it, read before its first wire, red for power and black for ground", () => {
+  const step = guideById("shortcut-pad")?.steps.find((one) => one.id === "screen");
+  assert.match(step?.say ?? "", /^Read the four letters printed by the small screen's pins before its first wire: some boards run VCC, GND, SCL, SDA and some start with GND\. Go by the letters\./);
+  for (const words of ["VCC to the plus rail, red.", "GND to the minus rail, black.", "SCL to GP5 on pin 7.", "SDA to GP4 on pin 6."]) assert.ok(step?.say.includes(words), words);
+  assert.match(step?.done ?? "", /red wire starts at the letters VCC and the black one at GND/);
+});
+
 test("the room box's walk-through says what must be on at the server before the box can join, and its lamp and readings show", () => {
   const steps = guideById("room-box")?.steps ?? [];
   const at = steps.findIndex((step) => step.id === "server");

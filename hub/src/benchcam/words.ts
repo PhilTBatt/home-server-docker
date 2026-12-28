@@ -1,4 +1,4 @@
-import { catalogue, holeAt, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
+import { holeAt, orderNames, pinOrder, pinOrders, pinsAlong, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
 import type { BenchAsk, BenchLine, Danger, Ended, LookAnswer, LookFailure, LookFinding, Pointed, SeeTrouble, StepNow, StepVerdict } from "./types.js";
 
 export type Told = { say: string; kind: BenchLine["kind"]; wrong: string | null };
@@ -205,7 +205,7 @@ export function partWords(circuit: Circuit | null, id: string): string {
   if (part === undefined) return "that part";
   const words = thingWords(part);
   const alike = (circuit as Circuit).parts.filter((one) => thingWords(one) === words).length;
-  return alike > 1 ? `the ${words} at ${placeWords(part.at[0] as Hole)}` : `the ${words}`;
+  return alike > 1 ? `the ${words} at ${placeWords(pinsAlong(part)[0] as Hole)}` : `the ${words}`;
 }
 
 export function wireWords(circuit: Circuit | null, id: string): string {
@@ -232,7 +232,13 @@ export function wayRound(kind: Kind | null, at: readonly Hole[]): string {
   if (kind === "npn") return `Its flat face goes towards ${facing(at)}.`;
   if (kind === "nmos") return `Its printed face goes towards ${facing(at)}.`;
   if (kind === null || eitherWay.includes(kind)) return "";
-  return `${firstLeads[kind] ?? `Its ${(catalogue[kind].legs[0] as string).toUpperCase()} pin`} goes in ${placeWords(first)}.`;
+  const [names, holes] = [orderNames(kind, pinOrder({ kind, at })), pinsAlong({ kind, at })];
+  if (pinOrders[kind] !== undefined) return `Read its four letters first: ${names[0]} goes in ${holes[0]} and ${names[1]} in ${holes[1]}.`;
+  return `${firstLeads[kind] ?? `Its ${names[0]} pin`} goes in ${placeWords(first)}.`;
+}
+
+function holesOf(kind: Kind, at: readonly Hole[]): string {
+  return holesWords(pinsAlong({ kind, at }));
 }
 
 export function briefStep(step: Pick<StepNow, "kind" | "mark" | "need" | "say">): string {
@@ -242,8 +248,9 @@ export function briefStep(step: Pick<StepNow, "kind" | "mark" | "need" | "say">)
   if (step.kind !== "part" || step.need === null || holes.length === 0 || (holes.length > 4 && holes.length !== 40 && !inARow(holes))) return step.say;
   const kind = step.need.kind;
   if (kind === "npn" || kind === "nmos") return step.say;
-  const way = Object.hasOwn(nouns, kind) ? wayRound(kind as Kind, holes) : "";
-  return `${capital(step.need.name)}: ${holesWords(holes)}.${way === "" ? "" : ` ${way}`}`;
+  const known = Object.hasOwn(nouns, kind);
+  const way = known ? wayRound(kind as Kind, holes) : "";
+  return `${capital(step.need.name)}: ${known ? holesOf(kind as Kind, holes) : holesWords(holes)}.${way === "" ? "" : ` ${way}`}`;
 }
 
 export function openedWith(step: string): string {
@@ -402,7 +409,7 @@ export function findingWords(finding: LookFinding, circuit: Circuit | null): str
   const at = finding.hole === undefined ? "" : placeWords(finding.hole);
   const name = finding.wire !== undefined ? wireWords(circuit, finding.wire) : finding.part !== undefined ? partWords(circuit, finding.part) : "that one";
   const words = {
-    "missing-part": () => `I can't see ${name}.${part === undefined ? "" : ` It goes in ${holesWords(part.at)}.`}`,
+    "missing-part": () => `I can't see ${name}.${part === undefined ? "" : ` It goes in ${holesOf(part.kind, part.at)}.`}`,
     "extra-part": () => `There's a part${at === "" ? "" : ` at ${at}`} that isn't in the drawing.`,
     "wrong-hole": () => outWords(name, finding.hole ?? null, finding.hole === undefined ? null : wire !== undefined ? wireEnd(wire, finding.hole) : part !== undefined ? partEnd(part, finding.hole) : null),
     "wrong-way-round": () => {
@@ -464,7 +471,7 @@ export function whereItGoes(answer: LookAnswer, circuit: Circuit | null, step: M
   const own = exact.find((part) => part.id === step?.mark?.part) ?? (exact.length === 1 ? exact[0] : undefined);
   if (own === undefined) return `${looks} This build has ${counted(exact.length)}, so go by the step you're on.`;
   const way = wayRound(own.kind, own.at);
-  return `${looks} It goes in ${holesWords(own.at)}.${way === "" ? "" : ` ${way}`}`;
+  return `${looks} It goes in ${holesOf(own.kind, own.at)}.${way === "" ? "" : ` ${way}`}`;
 }
 
 export function wrongsIn(answer: LookAnswer, circuit: Circuit | null): LookFinding[] {

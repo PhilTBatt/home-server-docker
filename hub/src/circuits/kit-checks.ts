@@ -417,8 +417,8 @@ const gadgets: readonly Written[] = [
   {
     id: "kit-oled",
     name: "The small screen (OLED)",
-    read: ["Read its four pins' names before you wire it: some have GND first and some have VCC first."],
-    wiring: [`GND to ${gnd}.`, `VCC to ${v3}.`, `SCL to ${pin("GP5")}.`, `SDA to ${pin("GP4")}.`],
+    read: ["Read the four letters printed by its pins before its first wire. The studio's board has VCC first. If yours says GND first, swap those two wires, or tap the screen and pick its order."],
+    wiring: [`VCC to ${v3}.`, `GND to ${gnd}.`, `SCL to ${pin("GP5")}.`, `SDA to ${pin("GP4")}.`],
     works: "It says answers at 0x3c, and the screen shows Home Hub, a count and a bar that grows.",
     trouble: ["The picture is two dots across, with a line of specks down one side: it's the other chip, an SH1106. Change SHIFT to 2."],
     circuit: fromStarter("small-screen", kitCode.oled),

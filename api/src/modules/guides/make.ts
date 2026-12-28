@@ -1,5 +1,5 @@
 import type { Need } from "../benchcam/types.js";
-import { catalogue, columnsOf, picoPins, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
+import { catalogue, columnsOf, orderNames, picoPins, pinOrder, pinsAlong, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
 import { doneMost, lookDone, lookSay, markOfPart, markOfWire, sayMost, shortMost, type Guide, type GuideStep } from "./guides.js";
 import { bandsOf, bandsSaid, calledIn, isElectrolytic, nameOf, needMeter, needOf, needOfWire, placeSaid, railSaid, shortEnd, shortName, wireLong } from "./looks.js";
 import { faultsIn, guardOf, mostMinds } from "./faults.js";
@@ -285,9 +285,13 @@ function partWords(circuit: Circuit, nets: Nets, part: Part): { say: string[]; d
     case "pir":
     case "bme":
     case "veml":
-    case "oled":
     case "dial":
       return { say: [`The ${name} goes in ${part.at[0]} to ${part.at[part.at.length - 1]}, its ${printed(part, 0)} pin in column ${columnOf(part.at[0] as Hole)}.`, "The names are printed beside the pins, and makers differ: if yours run in another order, each wire goes to its name, not to the hole."], done: `The pins run ${listed(part.at.map((_, leg) => printed(part, leg)))}, starting in column ${columnOf(part.at[0] as Hole)}.` };
+    case "oled": {
+      const [holes, names] = [pinsAlong(part), orderNames(part.kind, pinOrder(part))];
+      const column = columnOf(holes[0] as Hole);
+      return { say: [`The ${name} goes in ${holes[0]} to ${holes[holes.length - 1]}, its ${names[0]} pin in column ${column}.`, `Read the four letters printed by its pins first: this is drawn ${names.join(" ")}.`, `If yours says ${names[1]} first, swap the ${names[0]} and ${names[1]} wires, or tap the screen in the studio and pick its order.`], done: `The pins run ${listed(names)}, starting in column ${column}.` };
+    }
     case "motor":
       return { say: [`The motor stays off the board: one lead goes in ${first} and the other in ${second}.`, "Swapping them only turns it the other way."], done: "Two leads in, and the shaft can turn freely." };
     case "strip":

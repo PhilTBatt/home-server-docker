@@ -1,13 +1,13 @@
-import { humidityOf, luxOf, pressureOf, type Field, type Part } from "../model.js";
+import { humidityOf, luxOf, orderNames, pinOrder, pinOrders, pressureOf, type Field, type Part } from "../model.js";
 import type { DialMove } from "../gadget-devices.js";
-import { chipWords, hex } from "../gadget-parts.js";
+import { chipWords, hex, readFirst } from "../gadget-parts.js";
 import { trimmed } from "../words.js";
 
 export type GadgetRun = { screen: string | null; onDial: (move: DialMove) => void };
 
 const addresses: readonly number[] = [0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37];
 
-export function GadgetControls({ part, onSet, run = null }: { part: Part; onSet: (field: Field, value: number, merge: boolean) => void; run?: GadgetRun | null }) {
+export function GadgetControls({ part, onSet, onOrder, run = null }: { part: Part; onSet: (field: Field, value: number, merge: boolean) => void; onOrder: (order: readonly number[]) => void; run?: GadgetRun | null }) {
   const number = (event: Event): number => Number((event.target as HTMLInputElement).value);
   if (part.kind === "bme") {
     return (
@@ -58,6 +58,16 @@ export function GadgetControls({ part, onSet, run = null }: { part: Part; onSet:
             {run.screen === null || run.screen === "" ? null : <path d={run.screen} fill="#bfe9ff" shape-rendering="crispEdges" />}
           </svg>
         ) : null}
+        <div class="cs-control">
+          <p class="cs-note">{readFirst}</p>
+          <div class="cs-units cs-wide" role="group" aria-label="The order of its four pins">
+            {(pinOrders[part.kind] ?? []).map((order) => (
+              <button type="button" class="cs-unit" aria-pressed={pinOrder(part).join() === order.join() ? "true" : "false"} onClick={() => onOrder(order)}>
+                {orderNames(part.kind, order).join(" ")}
+              </button>
+            ))}
+          </div>
+        </div>
         <div class="cs-units cs-wide" role="group" aria-label="Which chip drives the screen">
           {chipWords.map((word, index) => (
             <button type="button" class="cs-unit" aria-pressed={(part.set === 1 ? 1 : 0) === index ? "true" : "false"} onClick={() => onSet("set", index, false)}>

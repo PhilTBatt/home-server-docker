@@ -268,6 +268,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: On your phone, Send to the wall can put up your projects, and the pages of mine you've kept. It only offers what will really go up, so nothing on the list is refused.
 - 2026-12-28: The shortcut pad copes with real wires. Noise doesn't type, two keys together both work, and one that's stuck is named on its little screen and on the Gadgets page while the others carry on.
 - 2026-12-28: The small screen missing a message never stops anything now: the pad tries again, and shows it when the screen's back.
+- 2026-12-28: The small screen in the circuit studio can be drawn with VCC or GND first. Read the four letters on your board before you wire it, then tap the screen and pick the same four: its two power wires swap with it.
 
 ## Already told
 

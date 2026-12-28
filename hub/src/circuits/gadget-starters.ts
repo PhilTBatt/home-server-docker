@@ -222,12 +222,12 @@ export const gadgetStarters: readonly GadgetStarter[] = [
   {
     id: "small-screen",
     name: "Small screen",
-    about: "A 128 by 64 OLED on GP4 and GP5 shows words, a counter and a growing bar. If yours is an SH1106, change SHIFT to 2 in the code.",
+    about: "Read its four letters before its first wire: if yours says GND first, tap it and pick that order. A small OLED on GP4 and GP5 that counts.",
     circuit: made(
-      [{ id: "oled1", kind: "oled", at: ["a30", "a31", "a32", "a33"], set: 0 }],
+      [{ id: "oled1", kind: "oled", at: ["a31", "a30", "a32", "a33"], set: 0 }],
       [
-        { id: "w3", from: "e30", to: "bn30", colour: "black" },
-        { id: "w4", from: "e31", to: "bp31", colour: "red" },
+        { id: "w3", from: "e30", to: "bp30", colour: "red" },
+        { id: "w4", from: "e31", to: "bn31", colour: "black" },
         { id: "w5", from: "b7", to: "b32", colour: "yellow" },
         { id: "w6", from: "b6", to: "b33", colour: "blue" },
       ],

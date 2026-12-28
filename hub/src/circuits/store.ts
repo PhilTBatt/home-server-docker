@@ -1,5 +1,5 @@
-import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, oneOnly, readCircuit, stripOf, taken, nextId, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
-import { holeNamed, rowNames, splitHole, stripName, underPico, type Hit } from "./geometry.js";
+import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, oneOnly, readCircuit, stripOf, taken, nextId, orderNames, picoPins, pinOrder, pinOrders, pinsAlong, placedIn, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
+import { holeNamed, netsOf, rowNames, splitHole, stripName, underPico, type Hit } from "./geometry.js";
 import { capitalised, labelNames, ohmsWords, faradsWords, partLabel, valueWords } from "./words.js";
 import { isGadget } from "./gadget-parts.js";
 import { againWords, binnedWords, readTrying, retryAfter, retryDelay, trying, wasSent, type Trying } from "../studio/autosave.js";
@@ -70,7 +70,7 @@ export function hintOf(state: StudioState): string | null {
     if (shape === "dip") return "Tap where the Pico's pin 1 (GP0, USB end) goes";
     if (kind === "imu" || kind === "pir") return "Tap a hole for the sensor's VCC pin";
     if (kind === "sht" || kind === "lux") return "Tap a hole for the sensor's VIN pin";
-    if (isGadget(kind)) return `Tap a hole for the ${name}'s ${(catalogue[kind].legs[0] ?? "").toUpperCase()} pin`;
+    if (isGadget(kind)) return `Tap a hole for the ${name}'s ${orderNames(kind)[0]} pin`;
     return `Tap a hole for the ${name}'s first leg`;
   }
   if (state.wireFrom !== null) return `Tap the hole for the wire's other end (from ${state.wireFrom})`;
@@ -295,7 +295,7 @@ function turnOf(part: Part, board: Board): Turn | null {
 function turnedRigid(part: Part): Hole[] {
   if (part.kind === "pico") return [...part.at.slice(20), ...part.at.slice(0, 20)];
   if (part.kind === "button") return [part.at[3] as Hole, part.at[2] as Hole, part.at[1] as Hole, part.at[0] as Hole];
-  return [...part.at].reverse();
+  return placedIn(pinOrder(part), pinsAlong(part).reverse());
 }
 
 export function turnSpot(circuit: Circuit, id: string): Spot {
@@ -335,6 +335,53 @@ export function swapLegs(state: StudioState, id: string): StudioState {
   const part = state.circuit.parts.find((one) => one.id === id);
   if (part === undefined || !canSwap(part)) return state;
   return moveTo(state, id, [part.at[1] as Hole, part.at[0] as Hole], "swap @'s legs");
+}
+
+function fedBackwards(circuit: Circuit, part: Part): boolean {
+  const nets = netsOf(circuit);
+  const net = (hole: Hole | undefined) => nets.get(stripOf(hole ?? ""));
+  const fed = (plus: boolean) => circuit.parts.flatMap((one) => (one.kind === "battery" || one.kind === "supply" ? [net(one.at[plus ? 0 : 1])] : one.kind === "pico" ? picoPins.flatMap((pin, index) => ((plus ? ["3V3(OUT)", "VSYS", "VBUS"].includes(pin.name) : pin.role === "gnd") ? [net(one.at[index])] : [])) : []));
+  const [vcc, gnd] = ["vcc", "gnd"].map((name) => net(part.at[catalogue[part.kind].legs.indexOf(name)]));
+  const [plus, minus] = [fed(true), fed(false)];
+  return (minus.includes(vcc) || plus.includes(gnd)) && !plus.includes(vcc) && !minus.includes(gnd);
+}
+
+export type Reordered = { circuit: Circuit; wires: "moved" | "none" | "right" | "shared" };
+
+export function reordered(circuit: Circuit, id: string, order: readonly number[]): Reordered | null {
+  const part = circuit.parts.find((one) => one.id === id);
+  if (part === undefined || pinOrders[part.kind] === undefined || pinOrder(part).join() === order.join()) return null;
+  const at = placedIn(order, pinsAlong(part));
+  const parts = circuit.parts.map((one) => (one.id === id ? { ...one, at } : one));
+  const moves = new Map(part.at.flatMap((hole, leg) => (at[leg] === hole ? [] : [[stripOf(hole), (splitHole(at[leg] as Hole) as { column: number }).column] as const])));
+  if (!circuit.wires.some((wire) => moves.has(stripOf(wire.from)) || moves.has(stripOf(wire.to)))) return { circuit: { ...circuit, parts }, wires: "none" };
+  if (fedBackwards(circuit, part)) return { circuit: { ...circuit, parts }, wires: "right" };
+  if (circuit.parts.some((one) => one.id !== id && one.at.some((hole) => moves.has(stripOf(hole))))) return { circuit: { ...circuit, parts }, wires: "shared" };
+  const staying = new Set([...circuit.wires.filter((wire) => !moves.has(stripOf(wire.from)) && !moves.has(stripOf(wire.to))).flatMap((wire) => [wire.from, wire.to]), ...circuit.parts.filter((one) => one.id !== id).flatMap((one) => one.at)]);
+  const moved = (hole: Hole, other: Hole): Hole => {
+    const [here, there] = [splitHole(hole), splitHole(other)] as { row: string; column: number }[];
+    const column = moves.get(stripOf(hole));
+    if (column !== undefined) return `${here?.row}${column}`;
+    const straight = `${here?.row}${moves.get(stripOf(other))}`;
+    return moves.has(stripOf(other)) && here?.row.length === 2 && here.column === there?.column && !staying.has(straight) ? straight : hole;
+  };
+  return { circuit: { ...circuit, parts, wires: circuit.wires.map((wire) => ({ ...wire, from: moved(wire.from, wire.to), to: moved(wire.to, wire.from) })) }, wires: "moved" };
+}
+
+export function setPinOrder(state: StudioState, id: string, order: readonly number[]): StudioState {
+  const part = state.circuit.parts.find((one) => one.id === id);
+  const made = reordered(state.circuit, id, order);
+  if (part === undefined || made === null) return state;
+  const next = checked(made.circuit);
+  if (next.problem !== null) return refuse(state, next.problem);
+  const names = orderNames(part.kind, order).join(" ");
+  const say = {
+    none: null,
+    moved: `Drawn ${names}, and the wires in those two columns swapped with it`,
+    right: `Drawn ${names}. Its wires already fit that, so they stayed put`,
+    shared: `Drawn ${names}. Something else is in those columns, so no wire moved: check its VCC and GND`,
+  }[made.wires];
+  return commit(state, next.circuit, { say }, null, { label: `draw ${partLabel(part)} ${names}`, target: { what: "part", id } });
 }
 
 export function bin(state: StudioState, selected: Selection | null = state.selected): StudioState {

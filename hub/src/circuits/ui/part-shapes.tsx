@@ -782,6 +782,6 @@ export const trayParts: Readonly<Record<string, Part>> = {
   beam: { id: "beam1", kind: "beam", at: ["tp1", "tp2", "tp3", "tp4", "tp5"], set: 1 },
   bme: { id: "bme1", kind: "bme", at: ["e1", "e2", "e3", "e4", "e5", "e6"], value: 21, set: 0.45, count: 43 },
   veml: { id: "veml1", kind: "veml", at: ["e1", "e2", "e3", "e4", "e5"], set: 0.5 },
-  oled: { id: "oled1", kind: "oled", at: ["e1", "e2", "e3", "e4"], set: 0 },
+  oled: { id: "oled1", kind: "oled", at: ["e2", "e1", "e3", "e4"], set: 0 },
   dial: { id: "dial1", kind: "dial", at: ["e1", "e2", "e3", "e4"], value: 48 },
 };

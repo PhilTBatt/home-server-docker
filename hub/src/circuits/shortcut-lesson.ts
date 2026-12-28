@@ -19,7 +19,7 @@ const dataWire = "w9";
 
 const parts: readonly Part[] = [
   { id: "pico1", kind: "pico", at: [...picoAt] },
-  { id: "oled1", kind: "oled", at: ["a30", "a31", "a32", "a33"], set: 0 },
+  { id: "oled1", kind: "oled", at: ["a31", "a30", "a32", "a33"], set: 0 },
   { id: "dial1", kind: "dial", at: ["a36", "a37", "a38", "a39"], value: 48 },
   { id: "kp1", kind: "keypad", at: ["j46", "j47", "j48", "j49", "j50", "j51", "j52", "j53"] },
   { id: "r1", kind: "resistor", at: ["i23", "i27"], value: 330 },
@@ -29,8 +29,8 @@ const parts: readonly Part[] = [
 const wires: readonly Wire[] = [
   { id: "w1", from: "j5", to: "bp5", colour: "red" },
   { id: "w2", from: "j3", to: "bn3", colour: "black" },
-  { id: "w3", from: "e30", to: "bn30", colour: "black" },
-  { id: "w4", from: "e31", to: "bp31", colour: "red" },
+  { id: "w3", from: "e30", to: "bp30", colour: "red" },
+  { id: "w4", from: "e31", to: "bn31", colour: "black" },
   { id: "w5", from: "b7", to: "b32", colour: "yellow" },
   { id: "w6", from: "b6", to: "b33", colour: "blue" },
   { id: "w7", from: "e36", to: "bn36", colour: "black" },
@@ -92,7 +92,7 @@ function guideOf(meter: string[]): BuildGuide {
       { what: "Raspberry Pi Pico WH", count: 1, note: "The H means its pins are already soldered on. The W is the Wi-Fi." },
       { what: "4 by 4 membrane keypad from the starter kit", count: 1, note: "Its ribbon ends in an 8-way socket: eight plug-to-plug jumper wires join it to the breadboard. No soldering." },
       { what: "Dial board (rotary encoder, I2C)", count: 1, note: "A second one is optional. Each takes a STEMMA QT to pin lead. No soldering. For the second, slide its first address switch on, so it answers at 0x31, not 0x30." },
-      { what: "0.96 inch OLED, 128 by 64, four pins", count: 1, note: "Its pins come fitted. Go by the names printed on it: some have VCC first and some GND." },
+      { what: "0.96 inch OLED, 128 by 64, four pins", count: 1, note: "Its pins come fitted. Read the four letters printed by them before you wire it: some boards have VCC first and some GND." },
       { what: "Vibrating mini motor disc", count: 1, note: "Its two leads are thin bare wire that won't stay in a breadboard: clamp each in a lever connector with a jumper wire, or solder them. This is the only part that may want soldering, so it is the last step." },
       { what: "Small NPN transistor, a diode and a 1 kilohm resistor", count: 1, note: "From the kit. The transistor's type has to be found first: see the checks." },
       { what: "Breadboard, jumper wires, lever connectors", count: 1 },
@@ -101,7 +101,7 @@ function guideOf(meter: string[]): BuildGuide {
     wiring: [
       "No soldering. Pico 3V3(OUT), pin 36, to the breadboard's plus rail. A Pico GND pin (pin 38) to the minus rail.",
       "No soldering. The I2C bus is I2C0: SDA on GP4 (pin 6), SCL on GP5 (pin 7). Everything on it shares those two wires.",
-      "No soldering. OLED: VCC to the plus rail, GND to the minus rail, SDA to GP4, SCL to GP5. It answers at 0x3C.",
+      "No soldering. The small screen (OLED), and before its first wire read the four letters printed by its pins. The drawing has VCC first. If yours says GND first, swap those two wires, or tap the screen in the studio and pick its order. Wire by the letters: VCC to the plus rail, GND to the minus rail, SDA to GP4, SCL to GP5. It answers at 0x3C.",
       "No soldering. Dial 1 by its lead: red to the plus rail (3.3 V only), black to the minus rail, blue (SDA) to GP4, yellow (SCL) to GP5. All three switches off: 0x30.",
       "No soldering. Dial 2, if you fit it: the same four wires, with its first address switch on: 0x31.",
       "No soldering. Keypad: with the keys facing you and the ribbon at the bottom, its eight leads left to right go to GP6, GP7, GP8, GP9 (pins 9 to 12: the four rows) and GP10, GP11, GP12, GP13 (pins 14 to 17: the four columns). Pin 13 between them is a ground: skip it.",

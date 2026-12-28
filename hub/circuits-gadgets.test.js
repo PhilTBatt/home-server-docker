@@ -747,8 +747,8 @@ function wireFrom(circuit, from) {
 }
 
 const partIn = { bme: "bme1", veml: "veml1", oled: "oled1", dial: "dial1" };
-const powerHole = { bme: "e30", veml: "e34", oled: "e31", dial: "e31" };
-const groundHole = { bme: "e31", veml: "e32", oled: "e30", dial: "e30" };
+const powerHole = { bme: "e30", veml: "e34", oled: "e30", dial: "e31" };
+const groundHole = { bme: "e31", veml: "e32", oled: "e31", dial: "e30" };
 
 test("each starter is wired right: no warning, no fault, and the part on the bus at its own address", () => {
   const addresses = { bme: 0x77, veml: 0x10, oled: 0x3c, dial: 0x30 };
@@ -837,8 +837,176 @@ test("power and ground the wrong way round says so, and the part stays off the b
     });
     const back = noted(swapped, partIn[kind]);
     assert.equal(back.words.length, 1);
-    assert.match(back.words[0], /and GND are the wrong way round: (VCC|VIN|3V3) goes to 3V3\(OUT\) and GND to a GND pin\.$/);
+    assert.match(back.words[0], /and GND are the wrong way round: (VCC|VIN|3V3) goes to 3V3\(OUT\) and GND to a GND pin\.( Read the four letters on your board: if they run the other way from the drawing, pick that order below\.)?$/);
+    assert.equal(back.words[0].includes("four letters"), kind === "oled");
     assert.deepEqual(givenToPico(swapped, back.frame), [[]]);
+  }
+});
+
+/**
+ * @param {"vcc" | "gnd"} first
+ * @param {"vcc" | "gnd"} [wired]
+ * @returns {Circuit}
+ */
+function smallScreen(first, wired = first) {
+  return changed(starter("small-screen").circuit, (draft) => {
+    partOf(draft, "oled1").at = first === "vcc" ? ["a31", "a30", "a32", "a33"] : ["a30", "a31", "a32", "a33"];
+    const [power, ground] = [wireFrom(draft, "e30"), wireFrom(draft, "e31")];
+    [power.from, power.to, ground.from, ground.to] = wired === "vcc" ? ["e30", "bp30", "e31", "bn31"] : ["e31", "bp31", "e30", "bn30"];
+  });
+}
+
+const [vccFirst, gndFirst] = model.pinOrders.oled;
+
+test("the small screen comes in either order of pins: the starter's own program draws the same picture on both, and power, ground and the bus agree", () => {
+  assert.deepEqual(smallScreen("vcc"), starter("small-screen").circuit, "the starter is drawn VCC first");
+  const pictures = /** @type {const} */ (["vcc", "gnd"]).map((first) => {
+    const circuit = smallScreen(first);
+    const { words: told, frame } = noted(circuit, "oled1");
+    assert.deepEqual([told, frame.faults], [[], []], first);
+    const reading = frame.parts.find((/** @type {{ id: string }} */ one) => one.id === "oled1");
+    assert.ok(Math.abs(reading.volts - 3.3) < 0.05 && Math.abs(reading.amps - 0.01) < 0.002, `${first}: ${reading.volts} V, ${reading.amps} A`);
+    const amps = Object.fromEntries(frame.legs.filter((/** @type {{ part: string }} */ leg) => leg.part === "oled1").map((/** @type {{ leg: string, amps: number }} */ leg) => [leg.leg, leg.amps]));
+    assert.ok(amps.vcc > 0.009 && amps.gnd < -0.009, `${first}: into VCC ${amps.vcc}, into GND ${amps.gnd}`);
+    const [wired] = loop.wiringOf(circuit).gadgets;
+    assert.deepEqual([wired.sda, wired.scl], [4, 5], first);
+    const run = bench(circuit, `${i2cHead}print("scan", [hex(one) for one in i2c.scan()])\n${circuit.code}`);
+    run.go(0.5);
+    assert.match(run.state.text, /scan \['0x3c'\]/, first);
+    const rows = run.rows("oled1").slice(0, 26);
+    run.stop();
+    return rows;
+  });
+  assert.deepEqual(pictures[0], pictures[1]);
+  assert.ok(pictures[0].some((/** @type {string} */ row) => row.slice(8, 120).includes("#")), "and it isn't blank");
+});
+
+test("drawn in one order and wired for the other, whichever way that is, the studio says VCC and GND are the wrong way round and to read the four letters", () => {
+  for (const [first, wired] of /** @type {const} */ ([["vcc", "gnd"], ["gnd", "vcc"]])) {
+    const wrong = smallScreen(first, wired);
+    const { words: told, frame } = noted(wrong, "oled1");
+    assert.deepEqual(told, ["This screen's VCC and GND are the wrong way round: VCC goes to 3V3(OUT) and GND to a GND pin. Read the four letters on your board: if they run the other way from the drawing, pick that order below."], `${first} first, wired ${wired} first`);
+    assert.ok(frame.parts.find((/** @type {{ id: string }} */ one) => one.id === "oled1").volts < -3);
+    assert.equal(layer.decorationsOf(wrong, frame)(partOf(wrong, "oled1"))?.warn, true, "and it's marked on the board");
+    assert.deepEqual(givenToPico(wrong, frame), [[]], "and it's off the bus");
+    const picked = store.setPinOrder(store.initialState(wrong), "oled1", wired === "vcc" ? vccFirst : gndFirst);
+    assert.deepEqual(picked.circuit, smallScreen(wired), "picking the board's own order puts it right with no wire moved");
+    assert.match(picked.say, /^Drawn \w+ \w+ SCL SDA\. Its wires already fit that, so they stayed put$/);
+  }
+});
+
+test("picking the other order swaps the wires in the two columns, so a circuit that was right stays right, and one undo takes it back", () => {
+  const start = store.initialState(smallScreen("vcc"));
+  const picked = store.setPinOrder(start, "oled1", gndFirst);
+  assert.deepEqual(picked.circuit, smallScreen("gnd"), "each wire on a rail stays straight");
+  assert.deepEqual([picked.past.length, picked.say], [1, "Drawn GND VCC SCL SDA, and the wires in those two columns swapped with it"]);
+  assert.deepEqual([noted(picked.circuit, "oled1").words, noted(picked.circuit, "oled1").frame.faults], [[], []]);
+  assert.deepEqual(store.undo(picked).circuit, start.circuit);
+  assert.equal(store.undo(picked).say, "Undid: draw OLED screen oled1 GND VCC SCL SDA");
+  assert.deepEqual(store.setPinOrder(picked, "oled1", vccFirst).circuit, start.circuit, "and back again");
+  assert.equal(store.setPinOrder(start, "oled1", vccFirst), start, "the order it has already changes nothing");
+  assert.equal(store.setPinOrder(start, "pico1", gndFirst), start);
+
+  const busy = changed(smallScreen("vcc"), (draft) => {
+    draft.wires.push({ id: "w7", from: "b30", to: "b40", colour: "green" }, { id: "w8", from: "c31", to: "d30", colour: "white" }, { id: "w9", from: "c40", to: "bp31", colour: "red" });
+  });
+  const moved = store.setPinOrder(store.initialState(busy), "oled1", gndFirst).circuit.wires.map((/** @type {any} */ wire) => `${wire.id} ${wire.from} ${wire.to} ${wire.colour}`);
+  assert.deepEqual(moved.slice(2), ["w3 e31 bp30 red", "w4 e30 bn30 black", "w5 b7 b32 yellow", "w6 b6 b33 blue", "w7 b31 b40 green", "w8 c30 d31 white", "w9 c40 bp31 red"], "every end in either column moves, keeps its colour and id, and a rail hole that's taken is left");
+
+  const fed = changed(smallScreen("vcc"), (draft) => void draft.parts.push({ id: "bat1", kind: "battery", at: ["bp31", "bn30"], value: 3 }));
+  const beside = store.setPinOrder(store.initialState(fed), "oled1", gndFirst);
+  assert.deepEqual([beside.circuit.wires.slice(2, 4).map((/** @type {any} */ wire) => `${wire.id} ${wire.from} ${wire.to}`), beside.past.length], [["w3 e31 bp30", "w4 e30 bn31"], 1], "another part's lead in the rail hole opposite stops nothing: the wire's rail end stays where it is");
+
+  const alone = changed(smallScreen("vcc"), (draft) => void (draft.wires = draft.wires.filter((wire) => !["w3", "w4"].includes(wire.id))));
+  const bare = store.setPinOrder(store.initialState(alone), "oled1", gndFirst);
+  assert.deepEqual([bare.say, bare.circuit.wires, partOf(bare.circuit, "oled1").at], [null, alone.wires, ["a30", "a31", "a32", "a33"]]);
+});
+
+test("with something else in one of the two columns the order changes, no wire moves, and it says to check VCC and GND", () => {
+  const shared = changed(smallScreen("vcc"), (draft) => void draft.parts.push({ id: "c1", kind: "capacitor", at: ["c30", "c31"], value: 1e-7 }));
+  const picked = store.setPinOrder(store.initialState(shared), "oled1", gndFirst);
+  assert.deepEqual([picked.circuit.wires, picked.past.length], [shared.wires, 1]);
+  assert.equal(picked.say, "Drawn GND VCC SCL SDA. Something else is in those columns, so no wire moved: check its VCC and GND");
+  assert.equal(noted(picked.circuit, "oled1").words.length, 1, "and running it says they're the wrong way round");
+});
+
+test("a new small screen is VCC first from the tray, turns and moves without its letters changing places, and its first pin goes where he tapped", () => {
+  const placed = store.place(store.pick(store.initialState(), "oled"), "oled", "c8");
+  assert.deepEqual(placed.circuit.parts, [{ id: "oled1", kind: "oled", at: ["c9", "c8", "c10", "c11"], set: 0 }]);
+  const order = (/** @type {Circuit} */ circuit) => model.orderNames("oled", model.pinOrder(partOf(circuit, "oled1"))).join(" ");
+  const turned = store.turn(placed, "oled1");
+  assert.deepEqual([turned.say, partOf(turned.circuit, "oled1").at, order(turned.circuit)], [null, ["c10", "c11", "c9", "c8"], "VCC GND SCL SDA"]);
+  assert.deepEqual(store.turn(turned, "oled1").circuit, placed.circuit);
+  const other = store.setPinOrder(placed, "oled1", gndFirst);
+  assert.deepEqual(partOf(store.turn(other, "oled1").circuit, "oled1").at, ["c11", "c10", "c9", "c8"]);
+  assert.equal(order(store.turn(other, "oled1").circuit), "GND VCC SCL SDA");
+  const along = store.movePart(placed, "oled1", 1, "f20");
+  assert.deepEqual(partOf(along.circuit, "oled1").at, ["f21", "f20", "f22", "f23"]);
+  assert.match(words.partSaid(partOf(placed.circuit, "oled1")), /^OLED screen oled1 in c8, c9, c10 and c11, its pins VCC GND SCL SDA$/);
+  assert.match(words.partSaid(partOf(other.circuit, "oled1")), /its pins GND VCC SCL SDA$/);
+});
+
+test("the tray's little screen, the part's own card and the photo check name the four holes as they sit, VCC first", async () => {
+  const { trayParts } = await bundled("./src/circuits/ui/part-shapes.tsx");
+  assert.equal(model.orderNames("oled", model.pinOrder(trayParts.oled)).join(" "), "VCC GND SCL SDA");
+  const { Inspector } = await bundled("./src/circuits/ui/inspector.tsx");
+  const { circuit } = starter("small-screen");
+  const card = textOf(Inspector({ circuit, selected: { what: "part", id: "oled1" }, brief: false, actions: {}, onSize() {} }));
+  assert.match(card, /a30 to a33/);
+  const { findingsWords } = await bundled("./src/circuits/photo-check.ts");
+  const lines = findingsWords(circuit, { sure: "high", board: "seen", findings: [{ kind: "wrong-hole", part: "oled1", hole: "a29", sure: "high" }] });
+  assert.match(JSON.stringify(lines), /it should be in a30, a31, a32 and a33/);
+});
+
+test("tapping anywhere on the small screen picks it, so its order is there to choose, even over the rail holes it hides", () => {
+  const circuit = starter("small-screen").circuit;
+  for (const hole of ["tn31", "tp33", "a29", "tn34"]) assert.deepEqual(geometry.hitTest(geometry.holePoint(hole), circuit, 11), { what: "part", id: "oled1" }, hole);
+  assert.deepEqual(geometry.hitTest(geometry.holePoint("tn20"), circuit, 11), { what: "hole", hole: "tn20" }, "the rest of the rail is still there");
+  assert.equal(store.tapHole({ ...store.initialState(circuit), wireFrom: "j40", wireTapped: "j40" }, "tn31").circuit.wires.length, circuit.wires.length + 1, "and a wire can still end under it");
+});
+
+test("the letters on the drawing, the diagram, the 3D board and the reader stand over the hole each one is in, in both orders and turned round", () => {
+  for (const at of [["e31", "e30", "e32", "e33"], ["e30", "e31", "e32", "e33"], ["e32", "e33", "e31", "e30"], ["e33", "e32", "e31", "e30"]]) {
+    /** @type {Part} */
+    const part = { id: "oled1", kind: "oled", at, set: 0 };
+    const labels = walk(shapes.GadgetShape({ part, screen: null }), []).filter((one) => one.tag === "text" && /^translate/.test(one.props.transform ?? ""));
+    const printed = Object.fromEntries(labels.map((one) => [textOf(one.props.children), Number(/translate\(([\d.]+)/.exec(one.props.transform)?.[1]) - 1.5]));
+    const legs = ["GND", "VCC", "SCL", "SDA"];
+    legs.forEach((leg, index) => assert.equal(printed[leg], geometry.holePoint(at[index]).x, `${leg} is printed over ${at[index]}`));
+    const body = geometry.bodyOf(part);
+    assert.equal(body.x + body.width / 2, 31.5 * 20, "the board sits square over its four pins");
+    const circuit = { v: 1, board: "full", parts: [part], wires: [], code: "" };
+    legs.forEach((leg, index) => assert.match(words.holeSaid(circuit, at[index]), new RegExp(`OLED screen oled1, pin ${leg},`)));
+    const solids = scene.sceneOf(circuit).filter((/** @type {any} */ solid) => solid.part === "oled1");
+    solids.filter((/** @type {any} */ solid) => solid.role === "leg").forEach((/** @type {any} */ solid) => assert.deepEqual([solid.hole, solid.tip[0]], [at[solid.index], scene.holeSpot("full", at[solid.index])[0]]));
+    assert.equal(solids.find((/** @type {any} */ solid) => solid.role === "body").at[0], (scene.holeSpot("full", "e30")[0] + scene.holeSpot("full", "e33")[0]) / 2);
+  }
+  for (const first of /** @type {const} */ (["vcc", "gnd"])) {
+    const plan = schematic.planSchematic(smallScreen(first));
+    const drawn = plan.symbols.find((/** @type {any} */ one) => one.id === "oled1");
+    assert.ok(drawn.pins.vcc[1] < drawn.pins.gnd[1], `${first}: VCC at the top of the diagram's box and GND at the bottom`);
+  }
+});
+
+test("every starter, lesson and kit check with a small screen is drawn VCC first, red to VCC and black to GND, and says to read the four letters before its first wire", async () => {
+  const { lessons } = await bundled("./src/circuits/lessons.ts");
+  const { kitChecks } = await bundled("./src/circuits/kit-checks.ts");
+  const has = (/** @type {Circuit} */ circuit) => circuit.parts.some((part) => part.kind === "oled");
+  const drawn = [
+    ...starters.map((one) => ({ id: one.id, circuit: one.circuit, says: one.about })),
+    ...lessons.map((/** @type {any} */ one) => ({ id: one.id, circuit: one.start, says: (one.guide?.wiring ?? []).join(" ") })),
+    ...kitChecks.map((/** @type {any} */ one) => ({ id: one.id, circuit: one.circuit, says: one.read.join(" ") })),
+  ].filter((one) => has(one.circuit));
+  assert.deepEqual(drawn.map((one) => one.id), ["small-screen", "shortcut-pad", "kit-oled"]);
+  for (const { id, circuit, says } of drawn) {
+    const screen = /** @type {Part} */ (circuit.parts.find((/** @type {Part} */ part) => part.kind === "oled"));
+    assert.equal(model.orderNames("oled", model.pinOrder(screen)).join(" "), "VCC GND SCL SDA", id);
+    const on = (/** @type {number} */ leg) => circuit.wires.filter((/** @type {any} */ wire) => [wire.from, wire.to].some((hole) => model.stripOf(hole) === model.stripOf(screen.at[leg]))).map((/** @type {any} */ wire) => wire.colour);
+    assert.deepEqual([on(1), on(0)], [["red"], ["black"]], id);
+    assert.match(says, /before its first wire/i, id);
+    assert.match(says, /read (?:the|its) four letters/i, id);
+    assert.match(says, /[Ii]f yours says GND first/, id);
+    assert.match(says, /tap (?:it|the screen)[^.]* and pick (?:that|its) order/, id);
   }
 });
 
@@ -1017,7 +1185,7 @@ test("each part is drawn with its pin names, the screen with its picture and the
     const body = geometry.bodyOf(part);
     assert.equal(body.shape, "box");
     assert.ok(geometry.breakouts.includes(kind));
-    assert.match(store.hintOf({ hand: kind, wireFrom: null }), new RegExp(`'s ${model.catalogue[kind].legs[0].toUpperCase()} pin$`));
+    assert.match(store.hintOf({ hand: kind, wireFrom: null }), new RegExp(`'s ${kind === "oled" ? "VCC" : model.catalogue[kind].legs[0].toUpperCase()} pin$`));
   }
   const screen = partOf(starter("small-screen").circuit, "oled1");
   const dark = walk(shapes.GadgetShape({ part: screen, screen: null }), []);
@@ -1060,8 +1228,8 @@ test("the controls set what each part reads, and the dial's buttons reach the Pi
   assert.match(textOf(controls.GadgetControls({ part: partOf(starter("light-meter").circuit, "veml1"), onSet })), /177 lux/);
   const screen = partOf(starter("small-screen").circuit, "oled1");
   const chips = walk(controls.GadgetControls({ part: screen, onSet }), []).filter((one) => one.tag === "button");
-  assert.deepEqual(chips.map((one) => [textOf(one.props.children), one.props["aria-pressed"]]), [["SSD1306", "true"], ["SH1106", "false"]]);
-  chips[1].props.onClick();
+  assert.deepEqual(chips.map((one) => [textOf(one.props.children), one.props["aria-pressed"]]), [["VCC GND SCL SDA", "true"], ["GND VCC SCL SDA", "false"], ["SSD1306", "true"], ["SH1106", "false"]]);
+  chips[3].props.onClick();
   assert.deepEqual(set[3], ["set", 1, false]);
   assert.equal(walk(controls.GadgetControls({ part: screen, onSet }), []).filter((one) => one.tag === "svg").length, 0, "no picture while building");
   const shown = walk(controls.GadgetControls({ part: screen, onSet, run: { screen: "M1 1h2v1h-2z", onDial() {} } }), []);
@@ -1101,7 +1269,7 @@ test("the parts have their words everywhere a part is named, drawn as a symbol o
   }
   assert.equal(words.valueWords("bme", 21.5), "21.5 °C");
   assert.equal(words.valueWords("dial", 0x31), "0x31");
-  assert.equal(gadgets.gadgetSummary({ id: "oled1", kind: "oled", at: [], set: 1 }), "SH1106");
+  assert.deepEqual([smallScreen("vcc"), smallScreen("gnd")].map((circuit) => gadgets.gadgetSummary(partOf(circuit, "oled1"))), ["VCC first", "GND first"]);
   assert.match(words.partSaid(partOf(starter("weather-sensor").circuit, "bme1")), /^BME280 sensor bme1 21 °C with 6 pins from a30 to a35$/);
   /** @type {[string, string, string][]} */
   const drawer = [

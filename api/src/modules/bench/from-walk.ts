@@ -1,4 +1,4 @@
-import { picoPins, stripOf, type Circuit, type Hole, type Part, type Wire } from "../circuits/model.js";
+import { orderNames, picoPins, pinOrder, pinOrders, pinsAlong, stripOf, type Circuit, type Hole, type Part, type Wire } from "../circuits/model.js";
 import { drawnNames, endName, shapeOf, shownFor, type Guide, type GuideStep } from "../guides/guides.js";
 import type { WalkPlace } from "../guides/walk.js";
 import { partName } from "./names.js";
@@ -63,12 +63,13 @@ function inARow(at: readonly Hole[]): boolean {
 }
 
 export function partFacts(part: Part): Fact[] {
-  const first = part.at[0];
-  const last = part.at[part.at.length - 1];
+  const along = pinsAlong(part);
+  const first = along[0];
+  const last = along[along.length - 1];
   if (first === undefined || last === undefined) return [];
   if (part.kind === "pico") return [["Pin 1", `goes in ${first}`], ["Its USB", "points off the end"]];
   if (part.at.length > 4 && !inARow(part.at)) return [["Leads", String(part.at.length)]];
-  return [["Goes in", part.at.length === 1 ? first : `${first} to ${last}`], ["Legs", String(part.at.length)]];
+  return [["Goes in", part.at.length === 1 ? first : `${first} to ${last}`], pinOrders[part.kind] === undefined ? ["Legs", String(part.at.length)] : ["Pins", orderNames(part.kind, pinOrder(part)).join(" ")]];
 }
 
 export function circuitParts(circuit: Circuit, guided = false): BenchPart[] {

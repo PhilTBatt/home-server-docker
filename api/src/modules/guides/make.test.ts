@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogue, columnsOf, footprint, holesOf, isHole, kinds, ledColours, readCircuit, stripOf, taken, wireColours, type Board, type Circuit, type Hole, type Kind, type Part, type Turn, type Wire } from "../circuits/model.js";
+import { catalogue, columnsOf, footprint, holesOf, isHole, kinds, ledColours, pinOrders, placedIn, readCircuit, stripOf, taken, wireColours, type Board, type Circuit, type Hole, type Kind, type Part, type Turn, type Wire } from "../circuits/model.js";
 import { starters } from "../circuits/starters.js";
 import lessonFile from "./lesson-circuits.json" with { type: "json" };
 import { doneMost, mainsLine, sayMost, shapeOf, shortMost, type Guide } from "./guides.js";
@@ -26,6 +26,13 @@ export function seeded(seed: number): () => number {
   };
 }
 
+const acrossOf = (part: { at: readonly Hole[] }): Hole[] => {
+  const across = (hole: Hole | undefined): number => Number(hole?.replace(/^[a-z]+/, ""));
+  const way = Math.sign(across(part.at.at(-1)) - across(part.at.at(-2)));
+  return [...part.at].sort((one, other) => way * (across(one) - across(other)));
+};
+const otherWay = (part: Part, order: number): Hole[] => placedIn(pinOrders[part.kind]?.[order] as readonly number[], acrossOf(part));
+
 function madeUp(seed: number): Circuit {
   const chance = seeded(seed);
   const pick = <T>(from: readonly T[]): T => from[Math.floor(chance() * from.length)] as T;
@@ -49,6 +56,7 @@ function madeUp(seed: number): Circuit {
     if (kind === "battery" || kind === "supply") part.value = pick(entry.values as readonly number[]);
     if (kind === "led") part.colour = pick(ledColours);
     if (part.set !== undefined) part.set = pick([0, 1]);
+    if (kind === "oled") part.at = otherWay(part, pick([0, 1]));
     const read = readCircuit({ ...circuit, parts: [...circuit.parts, part] });
     if ("circuit" in read) circuit = read.circuit;
   }
@@ -124,7 +132,7 @@ export function holds(drawn: Circuit, guide: Guide, where: string): void {
       assert.equal(step.kind, sources.includes(part.kind) ? "power" : "part");
       assert.deepEqual([shape.mark?.holes, shape.mark?.part, shape.need?.kind], [part.at, part.id, part.kind]);
       const inOrder = part.at.length > 4 && step.say.includes(`${part.at[0]} to ${part.at[part.at.length - 1]}`);
-      for (const hole of inOrder || ["row", "dip"].includes(catalogue[part.kind].footprint) && part.at.length > 3 || part.kind === "pir" ? [part.at[0], part.at[part.at.length - 1]] : part.at) assert.match(step.say, new RegExp(`\\b(?:${spoken(hole)}|${hole}|${spoken(hole).replace(/ at column.*/, "")})\\b`), `${where} ${step.id}: ${step.say}`);
+      for (const hole of inOrder || ["row", "dip"].includes(catalogue[part.kind].footprint) && part.at.length > 3 || part.kind === "pir" ? (part.kind === "oled" ? [acrossOf(part)[0], acrossOf(part)[3]] : [part.at[0], part.at[part.at.length - 1]]) : part.at) assert.match(step.say, new RegExp(`\\b(?:${spoken(hole)}|${hole}|${spoken(hole).replace(/ at column.*/, "")})\\b`), `${where} ${step.id}: ${step.say}`);
     }
     for (const hole of shape.mark?.holes ?? []) assert.ok(isHole(circuit.board, hole), `${where} ${step.id} lights ${hole}`);
     assert.ok(step.say.length <= sayMost, `${where} ${step.id} says ${step.say.length}: ${step.say}`);
@@ -418,10 +426,11 @@ function partWay(circuit: Circuit, part: Part, step: { say: string; done: string
     return;
   }
   if (offBoard[part.kind] !== undefined) return leadsWay(part, step, where);
-  const names = catalogue[part.kind].legs;
+  const along = acrossOf(part);
+  const names = along.map((hole) => catalogue[part.kind].legs[part.at.indexOf(hole)] as string);
   const read = /goes in ([a-j]\d+) to ([a-j]\d+), its (\S+) pin in column (\d+)\./.exec(step.say);
   assert.ok(read !== null, `${where}: ${step.say}`);
-  assert.deepEqual(read.slice(1), [part.at[0], part.at[names.length - 1], read[3], String(column(holeOf(part, (read[3] as string).toLowerCase())))], `${where}: ${step.say}`);
+  assert.deepEqual(read.slice(1), [along[0], along[names.length - 1], read[3], String(column(holeOf(part, (read[3] as string).toLowerCase())))], `${where}: ${step.say}`);
   const run = /^The pins run (.+), starting in column (\d+)\.$/.exec(step.done);
   assert.deepEqual([run?.[1]?.toLowerCase().split(/, | and /), run?.[2]], [[...names], String(column(holeOf(part, names[0] as string)))], `${where}: ${step.done}`);
 }
@@ -507,6 +516,7 @@ test("every part with a right way round is said right wherever it goes and which
     for (const board of ["half", "full"] as const) {
       const spots = rows.flatMap((row) => [1, 13, 24, columnsOf(board)].flatMap((from) => turns.map((turn) => footprint(kind, board, `${row}${from}`, turn)))).filter((at) => at !== null);
       if (catalogue[kind].footprint === "flex") spots.push(["tp8", "tn8"], ["tn8", "tp8"], ["bp9", "bn14"], ["bn14", "bp9"], ["bp5", "e9"], ["e9", "bp5"]);
+      if (kind === "oled") spots.push(...spots.map((at) => otherWay({ id: "oled1", kind, at }, 1)));
       for (const at of spots) waysHold(wired([{ id: `${catalogue[kind].prefix}1`, kind, at, ...catalogue[kind].defaults }], [], board), `${kind} at ${at[0]} to ${at[at.length - 1]}`, count);
     }
     const leads = ["flex", "lead"].includes(catalogue[kind].footprint);
@@ -538,6 +548,8 @@ test("the words for each part, written out by hand for each way round", () => {
     [{ kind: "supply", at: ["bp7", "bn7"], value: 1 }, "black lead goes in the top minus rail at column 7, then its red lead in the top plus rail at column 7.", "Nothing is getting warm, and nothing smells."],
     [{ kind: "strip", at: ["a5", "a4", "a3"], count: 8 }, "its 5 volt lead goes in a5, its data lead in a4 and its ground lead in a3.", "Three leads in, at the end the arrows leave from."],
     [{ kind: "pir", at: ["a9", "a8", "a7"], set: 0 }, "goes in a9 to a7, its VCC pin in column 9.", "The pins run VCC, OUT and GND, starting in column 9."],
+    [{ kind: "oled", at: ["a8", "a7", "a9", "a10"], set: 0 }, "goes in a7 to a10, its VCC pin in column 7. Read the four letters printed by its pins first: this is drawn VCC GND SCL SDA. If yours says GND first, swap the VCC and GND wires, or tap the screen in the studio and pick its order.", "The pins run VCC, GND, SCL and SDA, starting in column 7."],
+    [{ kind: "oled", at: ["j12", "j11", "j10", "j9"], set: 0 }, "goes in j12 to j9, its GND pin in column 12. Read the four letters printed by its pins first: this is drawn GND VCC SCL SDA. If yours says VCC first, swap the GND and VCC wires, or tap the screen in the studio and pick its order.", "The pins run GND, VCC, SCL and SDA, starting in column 12."],
   ];
   for (const [part, say, done, board = "half"] of said) {
     const id = `${catalogue[part.kind].prefix}1`;

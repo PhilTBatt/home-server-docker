@@ -262,6 +262,14 @@ test("changes by voice or by Claude are a short checked list, applied all or not
   assert.equal((await as("hub", "GET", "/circuits/00000001")).json().circuit.code, secretCode);
 });
 
+test("a small screen put in by voice says which order its four pins are in, and moving it to the other order says that too", async () => {
+  const { as } = await build();
+  await as("login", "POST", "/circuits", { name: "Example", circuit: example() });
+  const change = async (op: Op): Promise<string[]> => (await as("jarvis", "POST", "/circuits/00000001/ops", { ops: [op] })).json().changed;
+  assert.deepEqual(await change({ op: "add", kind: "oled", at: ["a21", "a20", "a22", "a23"] }), ["added an OLED screen (128 by 64) (oled1) at a20, its pins VCC GND SCL SDA"]);
+  assert.deepEqual(await change({ op: "move", id: "oled1", at: ["a20", "a21", "a22", "a23"] }), ["moved oled1 to a20, its pins GND VCC SCL SDA"]);
+});
+
 test("only the phone's login may change the Pico's code this way: Jarvis's token and the hub's are refused, whole, even beside other changes", async () => {
   const { as } = await build();
   await as("login", "POST", "/circuits", { name: "Example", circuit: example("print(1)") });

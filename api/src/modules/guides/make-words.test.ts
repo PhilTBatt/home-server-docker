@@ -17,7 +17,22 @@ const stepsOf = (circuit: Circuit): readonly GuideStep[] => guideFrom(circuit, {
 const of = (circuit: Circuit, id: string): GuideStep => stepsOf(circuit).find((step) => step.id === id) as GuideStep;
 
 test("a sensor's pins are gone by their names, since makers put them in different orders", () => {
-  for (const [id, part] of [["small-screen", "oled1"], ["weather-sensor", "bme1"], ["tilt-sensor", "imu1"]] as const) assert.match(of(starter(id), part).say, /makers differ: if yours run in another order, each wire goes to its name, not to the hole\.$/, id);
+  for (const [id, part] of [["weather-sensor", "bme1"], ["tilt-sensor", "imu1"], ["light-meter", "veml1"]] as const) assert.match(of(starter(id), part).say, /makers differ: if yours run in another order, each wire goes to its name, not to the hole\.$/, id);
+});
+
+test("a small screen's guide has him read its four letters before its first wire, whichever order it's drawn in, and each wire goes to its own letters", () => {
+  const vcc = starter("small-screen");
+  const gnd: Circuit = { ...vcc, parts: vcc.parts.map((part) => (part.kind === "oled" ? { ...part, at: ["a30", "a31", "a32", "a33"] } : part)), wires: vcc.wires.map((wire) => (wire.id === "w3" ? { ...wire, from: "e31", to: "bp31" } : wire.id === "w4" ? { ...wire, from: "e30", to: "bn30" } : wire)) };
+  for (const [circuit, drawn, other, columns] of [[vcc, "VCC GND SCL SDA", "GND", ["e30", "e31"]], [gnd, "GND VCC SCL SDA", "VCC", ["e31", "e30"]]] as const) {
+    const steps = stepsOf(circuit);
+    const screen = steps.findIndex((step) => step.part === "oled1");
+    assert.ok((steps[screen]?.say ?? "").includes(`Read the four letters printed by its pins first: this is drawn ${drawn}. If yours says ${other} first, swap the `), steps[screen]?.say);
+    assert.deepEqual(steps.slice(0, screen).filter((step) => step.kind === "wire"), [], "before any wire");
+    const [red, black] = columns.map((hole) => steps.find((step) => step.mark?.wire?.from === hole)) as [GuideStep, GuideStep];
+    assert.match(red.say, new RegExp(`^Red wire from ${columns[0]}, in line with the small screen's VCC, to the top plus rail`));
+    assert.match(black.say, new RegExp(`^Black wire from ${columns[1]}, in line with the small screen's GND, to the top minus rail`));
+    assert.equal(steps.some((step) => step.id === "stop" || step.id === "mind"), false, drawn);
+  }
 });
 
 test("a wire to a sensor's address pin is said to set its address, never to be where it gets its power", () => {

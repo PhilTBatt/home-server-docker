@@ -1,6 +1,6 @@
 import { Component, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { catalogue, columnsOf, isHole, picoPins, stripOf, type Board, type Circuit, type Hole, type Kind, type Part, type Wire } from "../model.js";
+import { catalogue, columnsOf, isHole, picoPins, pinsAlong, stripOf, type Board, type Circuit, type Hole, type Kind, type Part, type Wire } from "../model.js";
 import {
   aimRelease,
   between,
@@ -1307,7 +1307,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
     } else {
       const spot = aiming.what === "place" ? placement(circuit, aiming.kind, aim.hole) : aiming.what === "part" ? partSpot(circuit, aiming.id, aiming.leg, aim.hole) : legSpot(circuit, aiming.id, aiming.leg, aim.hole);
       aimProblem = spot.problem;
-      aimHole = spot.at === null ? aim.hole : aiming.what === "leg" ? aim.hole : (spot.at[aiming.what === "part" ? aiming.leg : 0] ?? aim.hole);
+      aimHole = spot.at === null ? aim.hole : aiming.what === "leg" ? aim.hole : ((aiming.what === "part" ? spot.at[aiming.leg] : pinsAlong({ kind: aiming.kind, at: spot.at })[0]) ?? aim.hole);
       const moved = aiming.what === "place" ? undefined : circuit.parts.find((one) => one.id === aiming.id);
       const part: Part | null = spot.at === null ? null : aiming.what === "place" ? { id: `${catalogue[aiming.kind].prefix}999`, kind: aiming.kind, at: spot.at, ...catalogue[aiming.kind].defaults } : moved !== undefined ? { ...moved, at: spot.at } : null;
       const spotAt = part === null ? undefined : offBoardSpots({ ...circuit, parts: [...circuit.parts.filter((one) => one.id !== part.id), part] }).get(part.id);

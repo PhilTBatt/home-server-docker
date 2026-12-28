@@ -1,5 +1,5 @@
 import { stripName } from "./geometry.js";
-import { catalogue, gadgetKinds, picoPins, type Circuit, type Hole, type Kind, type Part, type Wire } from "./model.js";
+import { catalogue, gadgetKinds, orderNames, picoPins, pinOrder, pinOrders, pinsAlong, type Circuit, type Hole, type Kind, type Part, type Wire } from "./model.js";
 
 export const shortNames: Readonly<Record<Kind, string>> = {
   battery: "Battery",
@@ -195,9 +195,14 @@ function placeWords(at: readonly string[]): string {
   return `with ${at.length} pins from ${at[0]} to ${at[at.length - 1]}`;
 }
 
+export function pinsSaid(part: Part): string {
+  return pinOrders[part.kind] === undefined ? "" : orderNames(part.kind, pinOrder(part)).join(" ");
+}
+
 export function partSaid(part: Part): string {
   const extra = part.value !== undefined && catalogue[part.kind].fields.includes("value") ? ` ${valueWords(part.kind, part.value)}` : part.colour !== undefined ? ` ${part.colour}` : part.count !== undefined ? ` ${counted(part.count, "LED")}` : "";
-  return `${labelNames[part.kind]} ${part.id}${extra} ${placeWords(part.at)}`;
+  const pins = pinsSaid(part);
+  return `${labelNames[part.kind]} ${part.id}${extra} ${placeWords(pinsAlong(part))}${pins === "" ? "" : `, its pins ${pins}`}`;
 }
 
 export function wireSaid(wire: Wire): string {

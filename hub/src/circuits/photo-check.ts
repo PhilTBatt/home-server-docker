@@ -1,4 +1,4 @@
-import { columnsOf, holeAt, isHole, type Circuit } from "./model.js";
+import { columnsOf, holeAt, isHole, pinsAlong, type Circuit } from "./model.js";
 import { holePoint, pitch, type Box } from "./geometry.js";
 
 export const sureWords = ["high", "medium", "low"] as const;
@@ -129,7 +129,8 @@ export function rowWords(row: string): string {
 }
 
 function shouldBe(circuit: Circuit, id: string): string {
-  const at = circuit.parts.find((part) => part.id === id)?.at ?? [];
+  const part = circuit.parts.find((one) => one.id === id);
+  const at = part === undefined ? [] : pinsAlong(part);
   if (at.length === 0 || at.length > 4) return "";
   return at.length === 1 ? ` (it should be in ${at[0]})` : ` (it should be in ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]})`;
 }

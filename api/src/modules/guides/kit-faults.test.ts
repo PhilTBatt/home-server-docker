@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogue, footprint, kinds, readCircuit, type Circuit, type Hole, type Kind, type Part } from "../circuits/model.js";
+import { catalogue, footprint, kinds, pinsAlong, readCircuit, type Circuit, type Hole, type Kind, type Part } from "../circuits/model.js";
 import { nouns } from "../benchcam/words.js";
 import { starters } from "../circuits/starters.js";
 import { doneMost, sayMost, shortMost } from "./guides.js";
@@ -70,6 +70,17 @@ test("a gadget's sensor fed 5 volts or backwards is never powered; one with no p
   assert.match(on([...right, ["d32", "d33"]]).minds[0] ?? "", /SDA and SCL are joined together/);
 });
 
+test("a small screen drawn in one order and wired for the other is never powered, whichever way round that is", () => {
+  const drawn = (at: Hole[], power: Hole, ground: Hole): Circuit => wired([pico, { id: "oled1", kind: "oled", at, set: 0 }], [[power, "j5"], [ground, "j3"], ["b32", "b7"], ["b33", "b6"]]);
+  const [vccFirst, gndFirst] = [["a31", "a30", "a32", "a33"], ["a30", "a31", "a32", "a33"]];
+  assert.deepEqual([said(drawn(vccFirst, "e30", "e31")), said(drawn(gndFirst, "e31", "e30"))], [{ stop: null, minds: [] }, { stop: null, minds: [] }]);
+  for (const wrong of [drawn(vccFirst, "e31", "e30"), drawn(gndFirst, "e30", "e31")]) {
+    assert.match(said(wrong).stop ?? "", /^the small screen's VCC and GND are the wrong way round$/);
+    const guide = guideFrom(wrong, { id: "drawn-00000001", title: "Order" });
+    assert.deepEqual([guide.steps[0]?.id, guide.steps.some((step) => step.kind === "power")], ["stop", false]);
+  }
+});
+
 test("every kind of part the studio has is described here: what it's called, what it looks like, its short name, when it goes in and what to say when he hasn't got one", () => {
   for (const kind of kinds) {
     const at = footprint(kind, "full", catalogue[kind].footprint === "button" ? "e10" : catalogue[kind].footprint === "dip" ? "c1" : "a10", 0) as Hole[];
@@ -79,7 +90,7 @@ test("every kind of part the studio has is described here: what it's called, wha
     assert.ok(need.name.length > 1 && need.name.length <= nameMost && (nouns[kind] ?? "") !== "", kind);
     assert.ok(shortName(part).length <= shortMost && shortEnd(kind).length <= shortMost - "yellow: ".length, `${kind}: ${shortName(part)}, ${shortEnd(kind)}`);
     const step = guideFrom({ v: 1, board: "full", parts: [part], wires: [], code: "" }, { id: "drawn-00000001", title: kind }).steps.find((one) => one.part === part.id);
-    if (step !== undefined) assert.ok(step.say.length > 20 && step.say.length <= sayMost && step.done.length <= doneMost && step.say.includes(at[0] as string), `${kind}: ${step.say}`);
+    if (step !== undefined) assert.ok(step.say.length > 20 && step.say.length <= sayMost && step.done.length <= doneMost && step.say.includes(pinsAlong(part)[0] as string), `${kind}: ${step.say}`);
     const asked = missingIn(`I haven't got ${/^[aeiou]/i.test(plainName(kind)) ? "an" : "a"} ${plainName(kind)}`).kind;
     assert.equal(asked === null ? null : plainName(asked as Kind), plainName(kind), `"${plainName(kind)}" isn't in instead.ts`);
   }

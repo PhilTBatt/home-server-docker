@@ -78,6 +78,13 @@ test("every step of every walk-through fits the bench: a drawing of its own or w
   assert.equal(fromWalk(placed("strips", 3))?.draw.by, "diagram");
 });
 
+test("a small screen's facts on the TV are its four holes in line and the letters its drawing has, in either order", () => {
+  const facts = (at: string[]): readonly Fact[] => fromCircuit({ id: "0a1b2c3d", name: "Example", circuit: { v: 1, board: "full", parts: [{ id: "oled1", kind: "oled", at, set: 0 }], wires: [], code: "" } }, null).parts[0]?.facts ?? [];
+  assert.deepEqual(facts(["a31", "a30", "a32", "a33"]), [["Goes in", "a30 to a33"], ["Pins", "VCC GND SCL SDA"]]);
+  assert.deepEqual(facts(["a30", "a31", "a32", "a33"]), [["Goes in", "a30 to a33"], ["Pins", "GND VCC SCL SDA"]]);
+  fits(facts(["a31", "a30", "a32", "a33"]), "small screen");
+});
+
 test("in a guide the TV calls a part what its step does: a slide switch is a switch, a tilt sensor isn't the motion sensor, and only the opener's relay is a relay", () => {
   const named = (id: string): string[] => {
     const walk = createWalk();

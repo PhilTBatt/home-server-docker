@@ -146,6 +146,7 @@ export const oneOnly: readonly Kind[] = ["pico", "sht", "lux"];
 export const twoWay: readonly Kind[] = ["switch", "pir", "reed", "beam"];
 export const gadgetKinds: readonly Kind[] = ["bme", "veml", "oled", "dial"];
 export const eitherChip: readonly Kind[] = ["oled"];
+export const pinOrders: Readonly<Partial<Record<Kind, readonly (readonly number[])[]>>> = { oled: [[1, 0, 2, 3], [0, 1, 2, 3]] };
 
 export type PicoPin = { pin: number; name: string; gpio: number | null; role: "gpio" | "gnd" | "power" | "run" | "adcref" };
 
@@ -297,6 +298,28 @@ function isTerminalRow(row: string): boolean {
   return !rails.includes(row);
 }
 
+function sideBySide(at: readonly Hole[]): boolean {
+  const spots = at.map(splitHole);
+  const first = spots[0] ?? null;
+  return first !== null && [1, -1].some((way) => spots.every((spot, index) => spot !== null && spot.row === first.row && spot.column === first.column + way * index));
+}
+
+export function pinOrder(part: { kind: Kind; at: readonly Hole[] }): readonly number[] {
+  return pinOrders[part.kind]?.find((order) => sideBySide(order.map((leg) => part.at[leg] ?? ""))) ?? part.at.map((_, leg) => leg);
+}
+
+export function pinsAlong(part: { kind: Kind; at: readonly Hole[] }): Hole[] {
+  return pinOrder(part).map((leg) => part.at[leg] as Hole);
+}
+
+export function orderNames(kind: Kind, order: readonly number[] = pinOrders[kind]?.[0] ?? catalogue[kind].legs.map((_, leg) => leg)): string[] {
+  return order.map((leg) => (catalogue[kind].legs[leg] ?? "").toUpperCase());
+}
+
+export function placedIn(order: readonly number[], along: readonly Hole[]): Hole[] {
+  return along.map((_, leg) => along[order.indexOf(leg)] as Hole);
+}
+
 function footprintProblem(kind: Kind, at: readonly Hole[]): string | null {
   const entry = catalogue[kind];
   const spots = at.map((hole) => splitHole(hole) as { row: string; column: number });
@@ -310,9 +333,7 @@ function footprintProblem(kind: Kind, at: readonly Hole[]): string | null {
   }
   if (entry.footprint === "row") {
     if (!isTerminalRow(first.row)) return `can't sit on a power rail`;
-    const forwards = spots.every((spot, index) => spot.row === first.row && spot.column === first.column + index);
-    const backwards = spots.every((spot, index) => spot.row === first.row && spot.column === first.column - index);
-    return forwards || backwards ? null : `needs its legs side by side in one row`;
+    return sideBySide(pinsAlong({ kind, at })) ? null : `needs its legs side by side in one row`;
   }
   if (entry.footprint === "button") {
     const wanted =
@@ -494,7 +515,8 @@ export function footprint(kind: Kind, board: Board, anchor: Hole, turn: Turn): H
     if (hole === null || !isHole(board, hole)) return null;
     fitted.push(hole);
   }
-  return fitted;
+  const order = pinOrders[kind]?.[0];
+  return order === undefined ? fitted : placedIn(order, fitted);
 }
 
 export type Taken = { part: string; leg: string } | { wire: string; end: "from" | "to" };

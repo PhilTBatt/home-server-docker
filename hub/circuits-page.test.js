@@ -75,6 +75,8 @@ test("the board takes touches itself, controls can't be selected, and the page f
     assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is at least 44 px tall`);
   }
   assert.match(css, /@media \(orientation: landscape\) and \(max-height: 540px\)/);
+  assert.match(body(".cs-wide .cs-unit"), /white-space: normal;/, "VCC GND SCL SDA is wider than half a small phone, so it takes two lines there and never runs under the button beside it");
+  assert.match(readFileSync(new URL("./src/circuits/ui/gadget-controls.tsx", import.meta.url), "utf8"), /class="cs-units cs-wide" role="group" aria-label="The order of its four pins"/);
 });
 
 test("the studio's own code never writes HTML, makes no style elements, uses no eval, has no comments and only fetches the hub", () => {
