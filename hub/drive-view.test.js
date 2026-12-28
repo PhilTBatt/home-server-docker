@@ -156,6 +156,29 @@ test("the small picture is asked for a few times a second, and at once when it b
   eyes.watch([]);
 });
 
+test("the big picture's requests say how old the picture on this screen is, the small one's don't, and nothing's said before there's one", async () => {
+  const { clock, pass } = fakeClock();
+  const hub = fakeHub();
+  const eyes = createEyes({ ...silent, ask: hub.ask, clock, heard() {}, screen: "0a0b0c0d" });
+  eyes.watch([{ id: "robot", lanes: 2, gapMs: 0 }, { id: "room", lanes: 1, gapMs: 250 }]);
+  await settle();
+  const said = (/** @type {string} */ id) => hub.open(`/${id}/`).map((one) => one.init?.headers);
+  assert.deepEqual([said("robot"), said("room")], [[{}, {}], [{}]]);
+  hub.open("/room/")[0].answer(pictured(4, 30));
+  hub.open("/robot/")[0].answer(pictured(7, 30));
+  await pass(300);
+  assert.deepEqual([said("robot").at(-1), said("room")], [{ "x-screen": "0a0b0c0d", "x-seen-ms": "30" }, [{}]]);
+  hub.open("/robot/")[0].answer(new Response(null, { status: 204 }));
+  await pass(200);
+  assert.deepEqual(said("robot").at(-1), { "x-screen": "0a0b0c0d", "x-seen-ms": "330" }, "with nothing new it's older as it asks again");
+  const gone = () => hub.open().filter((one) => one.path === "/api/drive").map((one) => [one.init?.headers, one.init?.keepalive]);
+  eyes.watch([]);
+  assert.deepEqual(gone(), [], "losing the hub isn't leaving");
+  eyes.away();
+  eyes.away();
+  assert.deepEqual(gone(), [[{ "x-screen": "0a0b0c0d", "x-seen-ms": "gone" }, true]]);
+});
+
 test("a camera that's gone is asked for gently, a refusal is told, and a request that hangs is given up on", async () => {
   const { clock, pass } = fakeClock();
   const hub = fakeHub();
@@ -430,7 +453,8 @@ test("stopping leaves nothing running and nothing kept", async () => {
   await picture("robot", 11);
   view.stop();
   await settle();
-  assert.deepEqual([hub.open().length, time.pictures.every((one) => one.shut), view.look()], [0, true, null]);
+  assert.deepEqual([hub.open().map((one) => one.path), time.pictures.every((one) => one.shut), view.look()], [["/api/drive"], true, null], "only the word that this screen's stopped showing the picture");
+  hub.open()[0].answer(new Response(null, { status: 404 }));
   await time.pass(20_000);
   assert.deepEqual([hub.open().length, time.waiting()], [0, 0]);
 });

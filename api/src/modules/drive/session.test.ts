@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createSession, handKeptMs, mostEyes, mostHands, realHeardMs, type Counts, type OffWhy } from "./session.js";
+import { createSession, handKeptMs, mostEyes, mostHands, mostScreens, realHeardMs, screenGoneMs, type Counts, type OffWhy } from "./session.js";
 import { buttons, limits, times, type Echo, type Report, type Sticks } from "./shared.js";
 
 const jpeg = (word: string) => Buffer.from(word);
@@ -461,6 +461,31 @@ test("a picture nobody asked for isn't kept, one that was is shown once past the
   skip(times.pictureForgetMs + 1);
   assert.equal(session.see("robot", -1), "nothing new", "an old one isn't given, even before it's tidied away");
   assert.equal(session.picture("shed", "77aa01fe", jpeg("x")), "unknown");
+});
+
+test("the hub knows how far behind the worst screen is, it grows while that screen says nothing, and a screen that's gone stops counting", () => {
+  const { session, skip, wait } = rig();
+  session.watched("aa00aa00", 40);
+  session.start("real");
+  assert.equal(session.sight(), null, "what's said while it's off isn't kept, and nobody's watching yet");
+  session.watched("aa00aa00", 40);
+  session.watched("bb00bb00", 300);
+  assert.equal(session.sight(), 300);
+  assert.equal(session.sight("bb00bb00"), 40, "a screen that stopped showing the picture to be the controller isn't one of the others");
+  skip(100);
+  session.watched("bb00bb00", 20);
+  assert.equal(session.sight(), 140, "the one that hasn't said anything since is the one that's behind now");
+  skip(screenGoneMs - 100);
+  assert.equal(session.sight(), 40 + screenGoneMs);
+  session.watched("aa00aa00", null);
+  assert.equal(session.sight(), 20 + screenGoneMs - 100, "one that says it's stopped showing the picture is out at once, one that only went quiet isn't");
+  wait(101);
+  assert.equal(session.sight(), null);
+  for (let i = 0; i <= mostScreens; i += 1) session.watched(`${i}`, i === 0 ? 9_000 : i);
+  assert.equal(session.sight(), mostScreens, "the one heard longest ago makes room");
+  session.stop();
+  session.start("real");
+  assert.equal(session.sight(), null);
 });
 
 test("pictures are let go after five seconds, and at once when it goes off", () => {

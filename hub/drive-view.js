@@ -1,6 +1,6 @@
 // @ts-check
 import { createMap } from "./drive-map.js";
-import { limits, readLook, stopWords, times } from "./drive-shared.js";
+import { bootWord, limits, readLook, stopWords, times } from "./drive-shared.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Eye} Eye */
@@ -255,9 +255,9 @@ export function createLooks({ ask, clock, trips, heard, failed }) {
 }
 
 /**
- * @param {{ ask: Ask, clock: Clock, trips: ReturnType<typeof createTrips>, heard: (id: string) => void, failed: (trouble: Trouble) => void }} parts
+ * @param {{ ask: Ask, clock: Clock, trips: ReturnType<typeof createTrips>, heard: (id: string) => void, failed: (trouble: Trouble) => void, screen?: string }} parts
  */
-export function createEyes({ ask, clock, trips, heard, failed }) {
+export function createEyes({ ask, clock, trips, heard, failed, screen }) {
   /**
    * @typedef {{ id: string, lanes: number, gapMs: number, on: boolean, running: Set<number>, asking: Map<number, number>, newest: number, taken: number, put: number, shot: Shot | null, cut: AbortController, wakes: Set<() => void> }} Kept
    */
@@ -283,6 +283,14 @@ export function createEyes({ ask, clock, trips, heard, failed }) {
     heard(eye.id);
   };
 
+  let told = false;
+  /** @param {Kept} eye @returns {Record<string, string>} */
+  const telling = (eye) => {
+    if (screen === undefined || eye.lanes < viewLanes || eye.shot === null) return {};
+    told = true;
+    return { "x-screen": screen, "x-seen-ms": String(Math.min(99_999, Math.round(ageOf(eye.shot, clock.now())))) };
+  };
+
   /** @param {Kept} eye @param {number} lane @returns {Promise<number>} */
   const once = async (eye, lane) => {
     const askedAt = clock.now();
@@ -293,7 +301,7 @@ export function createEyes({ ask, clock, trips, heard, failed }) {
     eye.cut.signal.addEventListener("abort", cut);
     const giveUp = clock.later(cut, times.pictureWaitMs + giveUpMs);
     try {
-      const reply = await ask(`/api/drive/cameras/${encodeURIComponent(eye.id)}/frame?after=${after}`, { cache: "no-store", signal: stop.signal });
+      const reply = await ask(`/api/drive/cameras/${encodeURIComponent(eye.id)}/frame?after=${after}`, { cache: "no-store", headers: telling(eye), signal: stop.signal });
       const headsAt = clock.now();
       if (reply.status !== 200) {
         eye.newest = -1;
@@ -373,6 +381,12 @@ export function createEyes({ ask, clock, trips, heard, failed }) {
       eye.shot = null;
     },
     watched: () => [...eyes.keys()],
+    away() {
+      for (const eye of [...eyes.values()]) drop(eye);
+      if (!told || screen === undefined) return;
+      told = false;
+      void ask("/api/drive", { cache: "no-store", headers: { "x-screen": screen, "x-seen-ms": "gone" }, keepalive: true }).catch(() => undefined);
+    },
   };
 }
 
@@ -670,10 +684,10 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     wake();
   };
 
-  const eyes = createEyes({ ask, clock, trips, heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
+  const eyes = createEyes({ ask, clock, trips, screen: bootWord(), heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
   const rest = () => {
     if (!hidden()) return wake();
-    eyes.watch([]);
+    eyes.away();
     drawnPicture = "";
     drawnNext = "";
     paintShot(picture, null, { x: 0, y: 0, w: picture.width, h: picture.height });
@@ -712,7 +726,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
       running = false;
       document.removeEventListener("visibilitychange", rest);
       looks.stop();
-      eyes.watch([]);
+      eyes.away();
       missedAt = Infinity;
       if (frame !== 0) clock.unframe(frame);
       frame = 0;

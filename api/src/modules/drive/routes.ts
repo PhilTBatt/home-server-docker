@@ -2,7 +2,7 @@ import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } f
 import type { Gadgets } from "../gadgets/gadgets.js";
 import { gadgetOf } from "../gadgets/routes.js";
 import { fromOwnPage } from "../settings/flip.js";
-import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readMenu, readReady, readReport, readSetup, readStart, readSticks, readView } from "./messages.js";
+import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readMenu, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
 import type { OffWhy, Session } from "./session.js";
 import { limits, steady, times, type Look, type Order, type Setup, type SticksKind } from "./shared.js";
 import type { Waits } from "./waits.js";
@@ -100,7 +100,15 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     throw error;
   });
 
-  app.get("/", gate("GET /drive"), async () => seen(session.look()));
+  const told = (request: FastifyRequest): void => {
+    const said = readSeen(request.headers["x-screen"], request.headers["x-seen-ms"]);
+    if (said !== null) session.watched(said.screen, said.ageMs);
+  };
+
+  app.get("/", gate("GET /drive"), async (request) => {
+    told(request);
+    return seen(session.look());
+  });
 
   app.get<After>("/live", gate("GET /drive/live"), async (request, reply) => {
     const after = readAfter(request.query.after);
@@ -143,10 +151,13 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
   app.post("/sticks", { ...gate("POST /drive/sticks"), bodyLimit: smallBody }, async (request, reply) => {
     const sticks = readSticks(request.body);
     if (sticks === null) return reply.code(400).send(wrongShape);
-    const { gadget } = asker(request);
+    const { who: from, gadget } = asker(request);
     const who = gadget?.id ?? `page-${sticks.boot}`;
     if (often(who)) return reply.code(429).send(tooOften);
     const answer = session.sticks(who, gadget?.name ?? plainNames[sticks.kind], sticks);
+    const mine = request.headers["x-screen"];
+    const sight = session.sight(typeof mine === "string" ? mine : undefined);
+    if (from === "login" && sight !== null) reply.header("x-sight-ms", String(Math.round(sight)));
     return options.guest() ? { ...answer, view: null, near: null } : answer;
   });
 
@@ -198,6 +209,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     const { id } = request.params;
     const after = readAfter(request.query.after);
     if (after === null) return reply.code(400).send(wrongShape);
+    told(request);
     let found = session.see(id, after);
     if (found === "nothing new") {
       await waits.until(() => (found = session.see(id, after, false)) !== "nothing new", times.pictureWaitMs, reply);

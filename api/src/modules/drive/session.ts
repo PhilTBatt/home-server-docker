@@ -6,6 +6,8 @@ export const handKeptMs = 10_000;
 export const realHeardMs = 60_000;
 export const nearAheadDegrees = 20;
 export const nearHeardMs = 1_000;
+export const mostScreens = 16;
+export const screenGoneMs = 60_000;
 export const menuPush = 0.5;
 
 export type OffWhy = "asked" | "button" | "guests" | "locked" | "idle" | "other" | "closing";
@@ -39,6 +41,8 @@ export type Session = {
   owns(id: string, boot: string): boolean;
   picture(id: string, boot: string, bytes: Buffer): "taken" | "unknown" | CameraTold;
   see(id: string, after: number, asked?: boolean): Seen;
+  watched(screen: string, ageMs: number | null): void;
+  sight(mine?: string): number | null;
   look(): Look;
   tick(): void;
 };
@@ -65,6 +69,7 @@ export function createSession(options: SessionOptions = {}): Session {
   let counts: Omit<Counts, "ms"> = { sticks: 0, reports: 0, pictures: 0 };
   const hands = new Map<string, Hand>();
   const eyes = new Map<string, Eye>();
+  const screens = new Map<string, { ageMs: number; at: number }>();
 
   const changed = (): void => options.changed?.();
   const bump = (): void => {
@@ -117,6 +122,7 @@ export function createSession(options: SessionOptions = {}): Session {
     goAt = -Infinity;
     hands.clear();
     echoes = [];
+    screens.clear();
     for (const eye of eyes.values()) Object.assign(eye, { picture: null, wantedAt: -Infinity });
   };
   const off = (why: OffWhy): void => {
@@ -187,6 +193,7 @@ export function createSession(options: SessionOptions = {}): Session {
       if (!seen(eye)) eyes.delete(id);
     }
     echoes = echoes.filter((one) => now() - one.when <= times.echoKeptMs);
+    for (const [screen, one] of screens) if (now() - one.at > screenGoneMs) screens.delete(screen);
   };
 
   return {
@@ -312,6 +319,17 @@ export function createSession(options: SessionOptions = {}): Session {
       const past = after > eye.lastN + 1 ? -1 : after;
       const { picture } = eye;
       return picture === null || now() - picture.at > times.pictureForgetMs || picture.n <= past ? "nothing new" : { n: picture.n, bytes: picture.bytes, ageMs: now() - picture.at };
+    },
+    watched(screen, ageMs) {
+      if (!on) return;
+      screens.delete(screen);
+      if (ageMs === null) return;
+      screens.set(screen, { ageMs, at: now() });
+      for (const oldest of [...screens.keys()].slice(0, -mostScreens)) screens.delete(oldest);
+    },
+    sight(mine) {
+      const ages = [...screens].filter(([screen, one]) => screen !== mine && now() - one.at <= screenGoneMs).map(([, one]) => one.ageMs + now() - one.at);
+      return ages.length === 0 ? null : Math.max(...ages);
     },
     look,
     tick() {

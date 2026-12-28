@@ -167,6 +167,30 @@ test("a push reaches a waiting robot at once, the robot is told about once a sec
   assert.equal(typeof (await look()).robot?.backMs, "number", "how long it took to come back is known");
 });
 
+test("a screen says how old its picture is as it asks for the next, and only a logged-in page's controller is told, outside the answer itself", async (t) => {
+  const { ask, start, camera } = await hubWith(t);
+  await start();
+  await camera("robot", "Robot", 99);
+  const sticks = (who: string, kind: string, n: number, headers: Record<string, string> = {}) => ask(who, "POST", "/drive/sticks", { v: 1, boot: "9f3a1c2e", n, kind, go: false, drive: 0, slide: 0, spin: 0, buttons: 0 }, headers);
+  const look = (who: string, headers: Record<string, string>) => ask(who, "GET", "/drive/cameras/robot/frame", undefined, headers);
+  assert.equal((await sticks("login", "nunchuk", 1)).headers["x-sight-ms"], undefined, "nobody's watching");
+  const odds: Record<string, string>[] = [{ "x-screen": "0a0b0c0d" }, { "x-seen-ms": "900" }, { "x-screen": "not one", "x-seen-ms": "900" }, { "x-screen": "0a0b0c0d", "x-seen-ms": "-5" }, { "x-screen": "0a0b0c0d", "x-seen-ms": "9e9" }];
+  for (const odd of odds) assert.equal((await look("wall", odd)).code, 204);
+  assert.equal((await sticks("login", "nunchuk", 2)).headers["x-sight-ms"], undefined, "half a word or an odd one says nothing");
+  const watching = look("wall", { "x-screen": "0a0b0c0d", "x-seen-ms": "900" });
+  await nap(30);
+  const told = await sticks("login", "nunchuk", 3);
+  const ms = Number(told.headers["x-sight-ms"]);
+  assert.ok(ms >= 900 && ms < 1_900, String(ms));
+  assert.equal((await sticks("login", "nunchuk", 4, { "x-screen": "0a0b0c0d" })).headers["x-sight-ms"], undefined, "its own picture isn't the one being watched");
+  const gadget = await sticks("handheld", "handheld", 1);
+  assert.equal(gadget.headers["x-sight-ms"], undefined);
+  assert.deepEqual(Object.keys(told.body as object), Object.keys(gadget.body as object), "the 3DS refuses an answer with a new word in it");
+  await watching;
+  assert.equal((await ask("wall", "GET", "/drive", undefined, { "x-screen": "0a0b0c0d", "x-seen-ms": "gone" })).code, 200);
+  assert.equal((await sticks("login", "nunchuk", 5)).headers["x-sight-ms"], undefined, "it said it's stopped showing the picture");
+});
+
 test("a camera waits to be asked for, its picture goes to a screen as it came with nothing to keep it, and a second one with its name takes over", async (t) => {
   const { ask, start, camera, look } = await hubWith(t);
   await start();

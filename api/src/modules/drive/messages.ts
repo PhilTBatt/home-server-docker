@@ -80,6 +80,12 @@ export function readAfter(value: unknown): number | null {
   return typeof value === "string" && /^(?:-1|\d{1,10})$/.test(value) ? Number(value) : null;
 }
 
+export function readSeen(screen: unknown, ageMs: unknown): { screen: string; ageMs: number | null } | null {
+  if (typeof screen !== "string" || !bootPattern.test(screen)) return null;
+  if (ageMs === "gone") return { screen, ageMs: null };
+  return typeof ageMs === "string" && /^\d{1,5}$/.test(ageMs) ? { screen, ageMs: Number(ageMs) } : null;
+}
+
 export function isJpeg(value: unknown): value is Buffer {
   return Buffer.isBuffer(value) && value.length >= 4 && value[0] === 0xff && value[1] === 0xd8;
 }
