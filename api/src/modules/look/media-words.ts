@@ -1,4 +1,5 @@
-import { clockOf } from "./parts.js";
+import { clockOf, failedBody, type rowsOf } from "./parts.js";
+import type { LookBody } from "./types.js";
 
 const londonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
 const dayName = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long" });
@@ -31,6 +32,16 @@ export function dayWords(at: Date | string | number, now: Date): string {
 export function onDay(at: Date | string | number, now: Date): string {
   const words = dayWords(at, now);
   return ["today", "yesterday", "tomorrow"].includes(words) ? words : `on ${words}`;
+}
+
+export function sinceClock(at: Date | string | number, now: Date): string {
+  const day = onDay(at, now);
+  return day === "today" ? clockOf(at) : `${clockOf(at)} ${day}`;
+}
+
+export function noAnswerBody(from: string, worked: Date | string | null | undefined, now: Date, rows: Parameters<typeof rowsOf>[0] = []): LookBody {
+  const body = failedBody(from, null, rows);
+  return worked === null || worked === undefined ? body : { ...body, sub: `It last worked at ${sinceClock(worked, now)}. I’ll keep trying.` };
 }
 
 export function numberWord(count: number): string {

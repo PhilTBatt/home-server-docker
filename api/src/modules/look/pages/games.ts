@@ -1,10 +1,12 @@
 import type { GameNow } from "../../games/now.js";
 import { nextLondon } from "../../modes/modes.js";
-import { dayAfter, londonMidnight, minutesIn, playedMinutes, weekStartOf, type PlaySession } from "../../playtime/log.js";
+import { dayAfter, joinGapMs, londonMidnight, minutesIn, noteTick, playedMinutes, weekStartOf, type PlaySession } from "../../playtime/log.js";
+import { londonLocalMs } from "../../rtt/clock.js";
+import { steamWhys } from "../../steam/read.js";
 import type { SteamRead } from "../../steam/types.js";
 import type { XboxRead } from "../../xbox/types.js";
-import { dateWords, dayOf, dayWords, first, gap, halfHours, halves, many, numberWord, onDay, spanWords } from "../media-words.js";
-import { bodyOf, emptyBody, failedBody, pageOf, within } from "../parts.js";
+import { dateWords, dayOf, dayWords, first, gap, halfHours, halves, many, noAnswerBody, numberWord, onDay, spanWords } from "../media-words.js";
+import { bodyOf, emptyBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone } from "../types.js";
 
 export type GamesParts = {
@@ -25,6 +27,11 @@ const tones: LookTone[] = ["media", "jarvis", "civic"];
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const dayMs = 24 * 3_600_000;
 const londonClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+function clockMinutes(at: Date): number {
+  const [hour, minute] = londonClock.format(at).split(":").map(Number);
+  return hour * 60 + minute;
+}
 
 function nameOf(game: { platform: string; name: string }): string {
   return game.platform === "console" ? "Something on the Xbox" : game.name;
@@ -79,10 +86,18 @@ function hoursShort(minutes: number): string {
   return minutes < 15 ? `${Math.max(1, Math.round(minutes))}${gap}min` : `${halves(Math.max(30, minutes))}${gap}h`;
 }
 
+function keptPrivate(parts: Pick<GamesParts, "steam">): boolean {
+  try {
+    return parts.steam?.().source.why === steamWhys.private;
+  } catch {
+    return false;
+  }
+}
+
 function quietSources(parts: GamesParts): string[] {
   const failed: string[] = [];
   try {
-    if (parts.steam !== undefined && parts.steam().source.state === "failed") failed.push("Steam");
+    if (parts.steam !== undefined && parts.steam().source.state === "failed" && !keptPrivate(parts)) failed.push("Steam");
     if (parts.xbox !== undefined && parts.xbox().source.state === "failed") failed.push("Xbox");
   } catch {
     return failed;
@@ -92,28 +107,36 @@ function quietSources(parts: GamesParts): string[] {
 
 function notAnswering(parts: GamesParts): string {
   const failed = quietSources(parts);
-  return failed.length === 0 ? "" : ` ${failed.join(" and ")} ${failed.length === 1 ? "isn’t" : "aren’t"} answering, so today may be short.`;
+  const hidden = keptPrivate(parts) ? " Steam says your profile isn’t public, so I may not see what you play there." : "";
+  return failed.length === 0 ? hidden : ` ${failed.join(" and ")} ${failed.length === 1 ? "isn’t" : "aren’t"} answering, so today may be short.${hidden}`;
+}
+
+export function playingSince(playing: GameNow, sessions: readonly PlaySession[]): number | null {
+  if (playing.since === null) return null;
+  const own = sessions.filter((one) => one.platform === playing.platform && one.id === playing.id).sort((a, b) => b.end.localeCompare(a.end));
+  return own.reduce((since, one) => (Date.parse(one.end) >= since - joinGapMs ? Math.min(since, Date.parse(one.start)) : since), Date.parse(playing.since));
 }
 
 function lastPlayed(sessions: readonly PlaySession[]): PlaySession | null {
   return sessions.reduce<PlaySession | null>((latest, one) => (latest === null || one.end > latest.end ? one : latest), null);
 }
 
-export function weekBody(sessions: readonly PlaySession[], now: Date, trouble = ""): LookBody {
+export function weekBody(sessions: readonly PlaySession[], now: Date, trouble = "", from: { steam: boolean; xbox: boolean } = { steam: true, xbox: true }): LookBody {
   const at = now.getTime();
   const start = weekStartOf(at);
-  const from = londonMidnight(start);
-  const total = playedMinutes(sessions, from, at);
+  const began = londonMidnight(start);
+  const total = playedMinutes(sessions, began, at);
   const kept = firstSeen(sessions);
   if (total < 1) {
     const last = lastPlayed(sessions);
-    return emptyBody({ kick: "This week", big: "Nothing played yet", sub: `${last === null ? "Play something on Steam or the Xbox and it’ll be here within minutes." : `Last was ${nameOf(last)}, ${onDay(last.end, now)}.`}${trouble}`, tone: "civic" });
+    return emptyBody({ kick: "This week", big: "Nothing played yet", sub: `${last === null ? `Play something on ${from.steam && from.xbox ? "Steam or the Xbox" : from.xbox ? "the Xbox" : "Steam"} and it’ll be here within minutes.` : `Last was ${nameOf(last)}, ${onDay(last.end, now)}.`}${trouble}`, tone: "civic" });
   }
+  const today = dayOf(at);
   const lastFrom = londonMidnight(dayAfter(start, -7));
-  const games = playedBy(sessions, from, at);
+  const lastTo = londonLocalMs(dayAfter(today, -7), clockMinutes(now));
+  const games = playedBy(sessions, began, at);
   const named = games.slice(0, gamesNamed);
   const rest = games.length > gamesNamed;
-  const today = dayOf(at);
   const days = weekdays.map((name, i) => {
     const day = dayAfter(start, i);
     const dayFrom = londonMidnight(day);
@@ -126,7 +149,7 @@ export function weekBody(sessions: readonly PlaySession[], now: Date, trouble = 
   });
   const best = days.reduce((a, b) => (b.minutes > a.minutes ? b : a));
   const none = days.filter((day) => day.day < today && day.minutes < 1 && day.watched).map((day) => day.name);
-  const compared = kept === null || Date.parse(kept) > lastFrom ? (kept !== null && Date.parse(kept) > from ? `I’ve only been counting since ${dayWords(kept, now)}.` : "") : comparedWith(total, playedMinutes(sessions, lastFrom, lastFrom + (at - from)));
+  const compared = kept === null || Date.parse(kept) > lastFrom ? (kept !== null && Date.parse(kept) > began ? `I’ve only been counting since ${dayWords(kept, now)}.` : "") : comparedWith(total, playedMinutes(sessions, lastFrom, lastTo));
   const mostly = best.minutes / total > mostlyShare && days.filter((day) => day.minutes >= 1).length > 1 ? ` Mostly ${best.name}.` : "";
   return bodyOf({
     kick: "This week",
@@ -227,14 +250,15 @@ function unlockedSince(parts: Pick<GamesParts, "steam" | "xbox">, since: string)
 
 export function nowBody(playing: GameNow, sessions: readonly PlaySession[], now: Date, parts: Pick<GamesParts, "steam" | "xbox" | "bedtimeFrom" | "alertsHeld">): LookBody {
   const at = now.getTime();
-  const since = playing.since === null ? null : Math.min(at, Date.parse(playing.since));
+  const began = playingSince(playing, sessions);
+  const since = began === null ? null : Math.min(at, began);
   const minutes = since === null ? 0 : (at - since) / 60_000;
   const whole = Math.round(minutes);
   const bed = bedOf(now, parts.bedtimeFrom);
   const midnight = londonMidnight(dayOf(at));
   const today = Math.max(playedMinutes(sessions, midnight, at), since === null ? 0 : (at - Math.max(since, midnight)) / 60_000);
-  const unlocked = playing.since === null || playing.platform === "console" ? 0 : unlockedSince(parts, playing.since);
-  const evening = Number(londonClock.format(now).slice(0, 2));
+  const unlocked = since === null || playing.platform === "console" ? 0 : unlockedSince(parts, new Date(since).toISOString());
+  const tonight = [at, since ?? at].every((one) => ((hour) => hour >= 18 || hour < 6)(Number(londonClock.format(one).slice(0, 2))));
   const held = parts.alertsHeld?.() ?? 0;
   const lasting = whole < 1 ? "Just started." : `Playing for ${whole < 60 ? many(whole, "minute") : spanWords(whole)}.`;
   return bodyOf({
@@ -242,7 +266,7 @@ export function nowBody(playing: GameNow, sessions: readonly PlaySession[], now:
     big: nameOf(playing),
     sub: `${playing.platform === "console" ? `${whole < 1 ? "It’s just come on" : `It’s been on for ${whole < 60 ? many(whole, "minute") : spanWords(whole)}`}. I can’t see which game.` : lasting}${held > 0 ? ` ${many(held, "alert")} saved for the next summary.` : ""}`,
     tone: "jarvis",
-    rows: [bed === null ? null : [bed.ms === 0 ? "Bed" : "Bed in", bed.left], ["Today", today < 1 ? null : spanWords(today)], ["Achievements", unlocked === 0 ? null : `${unlocked}${gap}${evening >= 18 || evening < 6 ? "tonight" : "so far"}`]],
+    rows: [bed === null ? null : [bed.ms === 0 ? "Bed" : "Bed in", bed.left], ["Today", today < 1 ? null : spanWords(today)], ["Achievements", unlocked === 0 ? null : `${unlocked}${gap}${tonight ? "tonight" : "so far"}`]],
     draw: { look: "now", value: whole < 60 ? String(whole) : `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`, unit: whole < 60 ? (whole === 1 ? "minute" : "minutes") : "hours", share: bed === null ? null : bed.ms === 0 ? 1 : Math.min(1, (at - (since ?? at)) / (at - (since ?? at) + bed.ms)), label: bed?.label ?? "" },
   });
 }
@@ -255,15 +279,16 @@ export function gamesLook(parts: GamesParts): LookReader | undefined {
     const page = { id: "games", title: "Games", under: "How you’ve played", now, guest };
     if (guest) return pageOf({ ...page, tabs: [] });
     const got = await within(read());
-    if (got === null) return pageOf({ ...page, tabs: [{ id: "games", name: "This week", body: failedBody("the play log", worked) }] });
+    if (got === null) return pageOf({ ...page, tabs: [{ id: "games", name: "This week", body: noAnswerBody("the play log", worked, now) }] });
     worked = now;
-    const which = gamesBody(got.sessions, now, parts);
+    const sessions = got.playing === null || got.playing.platform === "console" ? got.sessions : noteTick(got.sessions, [got.playing], now.getTime());
+    const which = gamesBody(sessions, now, parts);
     return pageOf({
       ...page,
       tabs: [
-        { id: "games", name: "This week", body: weekBody(got.sessions, now, notAnswering(parts)) },
+        { id: "games", name: "This week", body: weekBody(sessions, now, notAnswering(parts), { steam: parts.steam !== undefined, xbox: parts.xbox !== undefined }) },
         which !== null && { id: "whichgames", name: "Which games", body: which },
-        got.playing !== null && { id: "gamenow", name: "Playing now", body: nowBody(got.playing, got.sessions, now, parts) },
+        got.playing !== null && { id: "gamenow", name: "Playing now", body: nowBody(got.playing, sessions, now, parts) },
       ],
     });
   };

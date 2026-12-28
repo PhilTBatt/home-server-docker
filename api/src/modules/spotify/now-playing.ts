@@ -32,6 +32,7 @@ export type MusicNow = {
   more: number;
   capped: boolean;
   endsAt: number | null;
+  unnamed?: true;
 };
 export type MusicReader = { read(): Promise<MusicNow>; playing(): Promise<Playing>; queue(): Promise<{ current: Item | null; next: Item[] }>; forget(): void };
 
@@ -156,7 +157,7 @@ export function createMusicNow(options: { client: Pick<SpotifyClient, "playing" 
         return none("failed", whyOf(error), one.at);
       }
       const { item } = got.playing;
-      if (!got.playing.active || item === null) return none("nothing", null, got.at);
+      if (!got.playing.active || item === null) return { ...none("nothing", null, got.at), ...(got.playing.active && got.playing.playing ? { unnamed: true as const } : {}) };
       const shown = moved(got.playing, got.at);
       const next = got.queue?.next ?? null;
       return {

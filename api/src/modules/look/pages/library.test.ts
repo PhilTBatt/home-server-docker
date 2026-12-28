@@ -4,7 +4,7 @@ import type { LibraryShelves, LibraryTitle, Session, ShelfItem } from "../../lib
 import type { Coming, Download, MediaPage, NewItem, Request } from "../../mediapage/types.js";
 import { totalsOf } from "../../mediapage/page.js";
 import type { LookAsk, LookPage } from "../types.js";
-import { episodesAfter, everythingBody, libraryLook, shownBody, plainName, type LibraryParts } from "./library.js";
+import { downloadsBody, episodesAfter, everythingBody, libraryLook, shownBody, plainName, type LibraryParts } from "./library.js";
 
 const now = new Date("2026-05-12T19:32:00Z");
 const ok = { state: "ok" as const, why: null };
@@ -186,4 +186,25 @@ test("a source that doesn't answer blanks only its own tabs, with when it last w
   assert.equal(page.under, "What there is to watch");
   const none = await read({ library: { ...library(), shelves: async () => { throw new Error("no"); } }, media: { page: async () => { throw new Error("no"); } } });
   assert.deepEqual(none.tabs.map((tab) => [tab.body?.state, tab.body?.big, tab.body?.draw]), [["failed", "From Jellyfin", null], ["failed", "From Jellyfin", null], ["failed", "From qBittorrent", null], ["failed", "From Jellyfin", null]]);
+});
+
+test("one that hasn't answered since yesterday says so, never just the time", async () => {
+  let up = true;
+  const gone = () => { throw new Error("no"); };
+  const reader = libraryLook({ library: { ...library(), shelves: async () => (up ? shelves() : gone()) }, media: { page: async () => (up ? media().page() : gone()) }, help }) as NonNullable<ReturnType<typeof libraryLook>>;
+  await reader(ask());
+  up = false;
+  const page = await reader(ask({ now: new Date(now.getTime() + 24 * 3_600_000) }));
+  assert.deepEqual(page.tabs.map((tab) => tab.body?.sub), Array(4).fill("It last worked at 20:32 yesterday. I’ll keep trying."));
+});
+
+test("a day when more finished than the hub lists is at least that many", () => {
+  const done = (count: number) => plain(downloadsBody({ downloads: Array.from({ length: count }, (_, i) => down(`One ${i}`, { progress: 1, state: "seeding", etaSeconds: null, doneAt: new Date(now.getTime() - 3_600_000).toISOString() })), downloadTotals: { coming: 0, stuck: 0, speed: null }, requestsOn: false }, null, now, help())) as { sub: string };
+  assert.deepEqual([done(7).sub, done(8).sub], ["Seven landed in the last day.", "At least eight landed in the last day."]);
+});
+
+test("a count Jellyfin didn't give is never a total of the other one, and titles it can't show leave no drawing", () => {
+  assert.equal(everythingBody(shelves({ counts: { films: null, shows: 63 } }), false, help()).big, "Films and shows");
+  const none = everythingBody(shelves({ shelves: [] }), false, help());
+  assert.deepEqual([plain(none.big), none.draw], ["475 things", null]);
 });

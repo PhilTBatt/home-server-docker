@@ -6,6 +6,12 @@ paths:
   - "api/src/modules/library/**"
   - "host/jellyfin-user.sh"
   - "hub/library-card.js"
+  - "api/src/modules/look/media-words*.ts"
+  - "api/src/modules/look/pages/library*.ts"
+  - "api/src/modules/look/pages/music*.ts"
+  - "hub/wall-look-library.js"
+  - "hub/wall-look-music.js"
+  - "hub/wall-look-pictures.js"
 ---
 
 # Spotify, the media page and the library
@@ -18,6 +24,9 @@ paths:
 - `api/src/modules/spotify/covers.ts` and `now-playing.ts` (record 0322, no switch, there whenever `SPOTIFY` is): `coverAddress` is the only way an address gets in (https, exactly `coverHost`, `/image/` and letters and digits, nothing else), it comes from Spotify's own answer to a call the hub was making anyway, and a request only ever names an id from `createCovers`. Never send the token there, never follow a redirect, never put a picture's address in an answer or a log. `createMusicNow` is the one kept answer for the wall's music: the picture and the page both read it, `forgetting` wraps the client so a change through the hub drops it, and a page must never call `client.playing()` itself. `volume` is held while `dip.state().dipped`. The device's and the playlist's names stay out of it.
 - The wall's Library page in the new look (`api/src/modules/look/pages/library.ts`, `hub/wall-look-library.js`) reads `library.shelves` and `media.page` side by side and never merges them: different Jellyfin keys, different users. New facts go in the reads that are already kept for 60 s, and one that fails is null, never a failed page (`unwatched`, `funny`, `longest`). A download's proper name and poster come from Sonarr's and Radarr's `/api/v3/queue` (`readQueue`), matched by the torrent's hash, which never leaves `mediaPage`. "You asked for it" needs the same film database number in Seerr and Jellyfin (a series: the one request of that exact name); "You" is Seerr's user 1, its owner. `guestShelves` also drops `unwatched` and every `lastPlayed`.
 - `GET /library/search` takes `q`, or `genre` and `surprise=yes`, never both; the pick is random and only `IsUnplayed` for a surprise.
+- `mediaPage` keeps the eight downloads soonest ready (then the ones finished last), because the wall says "the first one's ready in…" from that list: never cut it in qBittorrent's own order.
+- When something last worked is `noAnswerBody` or `sinceClock` (`look/media-words.ts`), which say yesterday or the day: never `failedBody` with a time, which says only the clock.
+- `MusicNow.unnamed` is there when Spotify says it's playing but gives no item (an advert): never call that nothing playing.
 - Posters on the new look's canvas go through `hub/wall-look-pictures.js`: only the hub's own `/api/...` addresses, 80 kept, a failed one tried again after a minute, and `pen.again()` draws the page once more when one arrives.
 - The wall's Now playing page in the new look (`api/src/modules/look/pages/music.ts`, `hub/wall-look-music.js`) reads only `createMusicNow().read()`. The bar counts on from when the screen first saw that answer (`sinceSeen`), so it never needs the hub's clock and the TV's to agree. The words say "next song", never "next one", which turns the wall's page, and only offer what Jarvis can do with his hub actions on (`jarvisHas` in `app.ts`). It's orange, not the red it was drawn in, since red means something's wrong. Never call the rings the sound.
 - The phone's library card (`hub/library-card.js`): what a search finds stands over the shelves through `levels.over`, like a title, so back always leads to the shelves, drawn at once from `state.own` (the last good read, kept while a search is up). Every answer is checked against the turn it was asked in (`state.asked`, `searches`, `videoSearches`, `guests`) before it touches the page, and every ask has an end (`within`): a new ask needs both, or one hung search or play leaves the card stuck. `lib-card` is in `guestCards`: `guestsChanged` forgets `state.own` and the shelves are read again as a guest's. A title says which episodes have been watched, so `guestTitle` takes that off, in the hub's answer (`GET /library/titles/:id`) and on a sheet that's already open; what Play would start stays, since it has to be true.

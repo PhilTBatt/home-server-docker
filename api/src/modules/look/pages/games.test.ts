@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GameNow } from "../../games/now.js";
 import type { PlaySession } from "../../playtime/log.js";
+import { steamWhys } from "../../steam/read.js";
 import type { SteamRead } from "../../steam/types.js";
 import type { XboxRead } from "../../xbox/types.js";
 import type { LookAsk, LookPage } from "../types.js";
@@ -129,4 +130,48 @@ test("a service that isn't answering is said, and a log that can't be read blank
   up = false;
   const page = await look(ask);
   assert.deepEqual([page.tabs.length, page.tabs[0].body?.state, page.tabs[0].body?.sub], [1, "failed", "It last worked at 20:32. I’ll keep trying."]);
+});
+
+test("a log that hasn't been read since yesterday says so, never just the time", async () => {
+  let up = true;
+  const look = gamesLook({ sessions: async () => { if (!up) throw new Error("no"); return { sessions: week, playing: null }; } }) as NonNullable<ReturnType<typeof gamesLook>>;
+  await look({ tab: null, guest: false, now, picked: null });
+  up = false;
+  const sub = async (at: string) => (await look({ tab: null, guest: false, now: new Date(at), picked: null })).tabs[0].body?.sub;
+  assert.equal(await sub("2026-05-12T23:05:00Z"), "It last worked at 20:32 yesterday. I’ll keep trying.");
+  assert.equal(await sub("2026-05-15T09:00:00Z"), "It last worked at 20:32 on Tuesday. I’ll keep trying.");
+});
+
+test("a hub that restarted part way through a game still says how long he's been playing", async () => {
+  const before = [...week.slice(0, 5), played("1", "Star Hollow", "05-12T17:44", "05-12T19:26")];
+  const one = body(await read(before, { playing: { ...star, since: "2026-05-12T19:29:00.000Z" } }), "gamenow");
+  assert.deepEqual([one?.sub, one?.rows.at(-1)], ["Playing for 1 h 48.", ["Achievements", "2 tonight"]]);
+  const apart = body(await read([...week.slice(0, 5), played("1", "Star Hollow", "05-12T15:00", "05-12T17:00")], { playing: { ...star, since: "2026-05-12T19:29:00.000Z" } }), "gamenow");
+  assert.equal(apart?.sub, "Playing for 3 minutes.", "but not one from earlier in the day");
+});
+
+test("achievements are only tonight's when the whole game was", async () => {
+  const one = body(await read([], { playing: { ...star, since: "2026-05-12T08:00:00.000Z" } }), "gamenow");
+  assert.deepEqual(one?.rows.at(-1), ["Achievements", "3 so far"]);
+});
+
+test("the first game of the week counts as soon as it's on, and a console that's only on isn't added to the log's hours", async () => {
+  const monday = { now: new Date("2026-05-11T19:04:00Z") };
+  const page = await read(week.slice(0, 3), { playing: { ...star, since: "2026-05-11T19:00:00.000Z" } }, monday);
+  assert.deepEqual([page.tabs.map((tab) => tab.id), body(page, "games")?.big], [["games", "whichgames", "gamenow"], "4 min"]);
+  const box = await read(week.slice(0, 3), { playing: { platform: "console", id: "console", name: "Xbox on", since: "2026-05-11T15:00:00.000Z" } }, monday);
+  assert.equal(body(box, "games")?.big, "Nothing played yet");
+});
+
+test("a private Steam profile isn't Steam not answering, and only what's set up is named", async () => {
+  const hidden = { steam: () => steam({ source: { state: "failed", why: steamWhys.private } }), xbox: undefined };
+  assert.equal(body(await read([], hidden), "games")?.sub, "Play something on Steam and it’ll be here within minutes. Steam says your profile isn’t public, so I may not see what you play there.");
+  assert.match(body(await read([], { steam: undefined }), "games")?.sub ?? "", /^Play something on the Xbox and/);
+});
+
+test("by now last week is the same time on the clock, also in the week the clocks change", async () => {
+  const at = { now: new Date("2027-03-28T19:00:00Z") };
+  const in27 = (start: string, end: string): PlaySession => ({ platform: "xbox", id: "1", name: "Star Hollow", start: `2027-${start}:00.000Z`, end: `2027-${end}:00.000Z` });
+  const page = await read([in27("03-01T19:00", "03-01T19:30"), in27("03-21T19:00", "03-21T20:00"), in27("03-27T19:00", "03-27T20:00")], {}, at);
+  assert.equal(body(page, "games")?.sub, "About the same as by now last week.", "at 20:00 on both Sundays, though this week has been an hour shorter");
 });

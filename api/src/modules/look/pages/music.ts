@@ -1,5 +1,5 @@
 import { musicWhys, type MusicNow, type MusicReader, type MusicSong } from "../../spotify/now-playing.js";
-import { clockAbout, first, numberWord } from "../media-words.js";
+import { clockAbout, first, noAnswerBody, numberWord } from "../media-words.js";
 import { bodyOf, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTab } from "../types.js";
 
@@ -31,11 +31,12 @@ function songBody(now: MusicNow, song: MusicSong, moves: boolean): LookBody {
   });
 }
 
-function nothingBody(now: MusicNow | null, adds: boolean): LookBody {
+function nothingBody(now: MusicNow | null, adds: boolean, at: Date): LookBody {
   const why = now?.why ?? null;
   if (why === musicWhys.signedOut) return emptyBody({ kick: "Spotify", big: "Not signed in", sub: "Sign in on the Spotify page on your phone, and what’s playing turns up here.", tone: "next" });
-  if (why === musicWhys.waiting) return { ...failedBody("Spotify", now?.lastGoodAt === null || now === null ? null : new Date(now.lastGoodAt)), kick: "Asked to wait", sub: "Spotify asked the hub to slow down. I’ll try again by myself." };
-  if (now === null || now.state === "failed") return failedBody("Spotify", now === null || now.lastGoodAt === null ? null : new Date(now.lastGoodAt));
+  if (why === musicWhys.waiting) return { ...failedBody("Spotify"), kick: "Asked to wait", sub: "Spotify asked the hub to slow down. I’ll try again by myself." };
+  if (now === null || now.state === "failed") return noAnswerBody("Spotify", now === null || now.lastGoodAt === null ? null : new Date(now.lastGoodAt), at);
+  if (now.unnamed) return emptyBody({ kick: "Now playing", big: "Something’s playing", sub: "Spotify hasn’t said what it is. It doesn’t for adverts, so it may be one of those.", tone: "media" });
   return emptyBody({ kick: "Now playing", big: "Nothing’s playing", sub: adds ? "Say “play”, then a song or somebody’s name." : "Start something on Spotify and it turns up here.", tone: "media" });
 }
 
@@ -64,7 +65,7 @@ export function musicLook(parts: MusicParts): LookReader | undefined {
     const song = now?.song ?? null;
     const up = now !== null && song !== null && (now.state === "playing" || now.state === "paused");
     const tabs: (LookTab | false)[] = [
-      { id: "music", name: "Now playing", body: up ? songBody(now, song, says.moves) : nothingBody(now, says.adds) },
+      { id: "music", name: "Now playing", body: up ? songBody(now, song, says.moves) : nothingBody(now, says.adds, at) },
       up && now.next === null && { id: "upnext", name: "Up next", body: failedBody("Spotify’s queue") },
       up && now.next !== null && now.next.length > 0 && { id: "upnext", name: "Up next", body: nextBody(now, now.next, says) },
     ];

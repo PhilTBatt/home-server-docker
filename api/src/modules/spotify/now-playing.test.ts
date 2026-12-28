@@ -41,6 +41,13 @@ test("what's playing comes with its album, its cover's id, the volume, where fro
   assert.doesNotMatch(JSON.stringify(read), /Somebody|spotify:/);
 });
 
+test("something Spotify won't name, like an advert, is playing without a song, and nothing on at all isn't", async () => {
+  const advert = await setUp({ playing: () => playing({ item: null }) }).music.read();
+  assert.deepEqual([advert.state, advert.song, advert.unnamed], ["nothing", null, true]);
+  assert.equal("unnamed" in (await setUp({ playing: () => playing({ item: null, playing: false }) }).music.read()), false);
+  assert.equal("unnamed" in (await setUp({ playing: () => playing({ active: false, playing: false, item: null }) }).music.read()), false);
+});
+
 test("every screen shares one answer: Spotify is asked once in fifteen seconds, and the song still moves on between", async () => {
   const { music, state, asked } = setUp();
   await Promise.all([music.read(), music.read(), music.playing(), music.queue()]);

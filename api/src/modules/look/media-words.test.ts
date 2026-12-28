@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dateWords, dayWords, halfHours, longSpan, many, numberWord, onDay, plainSpan, sizeWords, spanWords, speedWords } from "./media-words.js";
+import { dateWords, dayWords, halfHours, longSpan, many, noAnswerBody, numberWord, onDay, plainSpan, sinceClock, sizeWords, spanWords, speedWords } from "./media-words.js";
 
 const now = new Date("2026-05-12T23:30:00Z");
 const plain = (words: string) => words.replaceAll("\u00a0", " ");
@@ -14,6 +14,12 @@ test("a day is said the way you'd say it, on London's clock", () => {
   assert.equal(onDay("2026-05-08T10:00:00Z", now), "on Friday");
   assert.equal(onDay("2026-05-12T10:00:00Z", now), "yesterday");
   assert.equal(dateWords("2025-03-01T10:00:00Z", now), "1 March 2025");
+});
+
+test("a time that isn't today's says which day it was", () => {
+  assert.deepEqual(["2026-05-12T23:10:00Z", "2026-05-12T17:05:00Z", "2026-05-10T17:05:00Z", "2026-04-20T17:05:00Z"].map((at) => sinceClock(at, now)), ["00:10", "18:05 yesterday", "18:05 on Sunday", "18:05 on 20 April"]);
+  assert.equal(noAnswerBody("the trains", "2026-05-12T17:05:00Z", now).sub, "It last worked at 18:05 yesterday. I’ll keep trying.");
+  assert.deepEqual([noAnswerBody("the trains", null, now).sub, noAnswerBody("the trains", undefined, now).big], ["I’ll keep trying.", "From the trains"]);
 });
 
 test("numbers, times, sizes and speeds are short and never made up at the edges", () => {

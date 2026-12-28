@@ -64,6 +64,15 @@ test("nothing playing, not signed in, asked to wait and no answer are four diffe
   assert.equal(body(await read(none({ state: "failed", why: musicWhys.silent, lastGoodAt: Date.parse("2026-05-12T19:05:00Z") })), "music")?.sub, "It last worked at 20:05. I’ll keep trying.");
 });
 
+test("an advert has no name, and it's never called nothing", async () => {
+  const music = body(await read(none({ unnamed: true })), "music");
+  assert.deepEqual([music?.state, music?.big, music?.sub], ["empty", "Something’s playing", "Spotify hasn’t said what it is. It doesn’t for adverts, so it may be one of those."]);
+});
+
+test("Spotify that last answered yesterday says so", async () => {
+  assert.equal(body(await read(none({ state: "failed", why: musicWhys.silent, lastGoodAt: Date.parse("2026-05-11T19:05:00Z") })), "music")?.sub, "It last worked at 20:05 yesterday. I’ll keep trying.");
+});
+
 test("guests see the song, and a playlist's name is never on the page for anybody", async () => {
   assert.equal(body(await read(playing(), undefined, true), "music")?.big, "Midnight Arcade");
   for (const given of [playing(), playing({ state: "paused" }), none()]) assert.doesNotMatch(JSON.stringify(await read(given, undefined, true)), /“(?:resume|next|play)/, "he turns those down for a guest, so none is offered");

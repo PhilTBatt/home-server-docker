@@ -11,7 +11,8 @@ const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KE
 const steamOn = { STEAM: "on", STEAM_API_KEY: "AAAABBBBCCCCDDDDEEEEFFFF00001111", STEAM_ID: "76561190000000077" };
 const wall = { cookies: { wall_token: fewest.WALL_TOKEN } };
 const shown = steamOf({ appid: 440, name: "Test Fortress", since: "2026-11-29T19:05:00.000Z" });
-const steam: Steam = { read: () => shown, refresh: async () => shown, start: () => undefined, stop: () => undefined };
+const heard = (at: number): Steam["read"] => () => ({ ...shown, now: { ...(shown.now as NonNullable<typeof shown.now>), at: new Date(at).toISOString() } });
+const steam: Steam = { read: heard(Date.now()), refresh: async () => shown, start: () => undefined, stop: () => undefined };
 
 async function appIn(mode: "gaming" | "normal", env: Record<string, string>) {
   const config = readConfig({ ...fewest, ...env });
@@ -44,4 +45,6 @@ test("with DEVICES on and no account read, the card says Xbox on from a console 
   const withSteam = readConfig({ ...fewest, ...steamOn, DEVICES: "on", WALL_GAME_CARD: "on" });
   const both = (await (await buildApp({ logger: false, config: withSteam, modes, devices, steam })).inject({ method: "GET", url: "/wall", ...wall })).json();
   assert.equal(both.game.platform, "steam");
+  const quiet = (await (await buildApp({ logger: false, config: withSteam, modes, devices, steam: { ...steam, read: heard(Date.now() - 20 * 60_000) } })).inject({ method: "GET", url: "/wall", ...wall })).json();
+  assert.equal(quiet.game.platform, "console", "Steam last answered twenty minutes ago, so its game isn't said to be on");
 });

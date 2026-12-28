@@ -47,3 +47,11 @@ test("Steam's two weeks of minutes are there to check play time against, and rea
   assert.deepEqual(Object.keys(readers), ["steam"]);
   assert.equal(readers.steam?.(), steam);
 });
+
+test("a service that's stopped answering isn't still playing: what it last said counts for a quarter of an hour", () => {
+  const steam = steamOf({ appid: 440, name: "Test Fortress", since: "2026-11-29T19:00:00.000Z" });
+  const xbox = xboxOf({ id: "1111111111", name: "Test Racer", since: "2026-11-29T19:30:00.000Z" });
+  const at = (clock: string) => playingNow({ steam: () => steam, xbox: () => xbox, now: () => Date.parse(`2026-11-29T${clock}:00.000Z`) }).map((game) => game.platform);
+  assert.deepEqual([at("20:01"), at("20:15"), at("20:16")], [["steam", "xbox"], ["steam", "xbox"], []]);
+  assert.equal(gameNow({ steam: () => steam, console: () => ({ name: "", since: null }), now: () => Date.parse("2026-11-29T23:00:00.000Z") })?.platform, "console", "and a console that's on can still be said");
+});

@@ -7,9 +7,10 @@ export type GamePlatform = (typeof gamePlatforms)[number];
 export type GameNow = { platform: GamePlatform; id: string; name: string; since: string | null };
 export type GameAchievement = { platform: "steam" | "xbox"; key: string; gameId: string; game: string; name: string; unlockedAt: string };
 export type ConsoleOn = { name: string; since: string | null };
-export type GameReaders = { steam?: () => SteamRead; xbox?: () => XboxRead; console?: () => ConsoleOn | null };
+export type GameReaders = { steam?: () => SteamRead; xbox?: () => XboxRead; console?: () => ConsoleOn | null; now?: () => number };
 
 export const gameNameChars = 80;
+export const playingFreshMs = 15 * 60_000;
 
 function tidy(text: string): string {
   const flat = text.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim();
@@ -21,6 +22,10 @@ function instant(text: string | null | undefined): string | null {
   if (typeof text !== "string") return null;
   const at = Date.parse(text);
   return Number.isFinite(at) ? new Date(at).toISOString() : null;
+}
+
+function heardLately(readers: GameReaders, at: string | null | undefined): boolean {
+  return readers.now === undefined || typeof at !== "string" || readers.now() - Date.parse(at) <= playingFreshMs;
 }
 
 function safely<Value>(read: (() => Value) | undefined): Value | null {
@@ -54,7 +59,9 @@ export function consolePlaying(on: ConsoleOn | null): GameNow | null {
 }
 
 export function playingNow(readers: GameReaders): GameNow[] {
-  const games = [steamPlaying(safely(readers.steam)), xboxPlaying(safely(readers.xbox))].filter((game): game is GameNow => game !== null);
+  const steam = safely(readers.steam);
+  const xbox = safely(readers.xbox);
+  const games = [heardLately(readers, steam?.now?.at) ? steamPlaying(steam) : null, heardLately(readers, xbox?.at) ? xboxPlaying(xbox) : null].filter((game): game is GameNow => game !== null);
   if (games.some((game) => game.platform === "xbox")) return games;
   const console = consolePlaying(safely(readers.console));
   return console === null ? games : [...games, console];
@@ -91,8 +98,9 @@ export function steamTwoWeeks(read: SteamRead | null): { id: string; name: strin
   return (read?.recent?.games ?? []).map((game) => ({ id: String(game.appid), name: tidy(game.name), minutes: game.minutes2Weeks }));
 }
 
-export function readersOf(parts: { steam?: { read(): SteamRead }; xbox?: { read(): XboxRead }; console?: () => ConsoleOn | null }): GameReaders {
+export function readersOf(parts: { steam?: { read(): SteamRead }; xbox?: { read(): XboxRead }; console?: () => ConsoleOn | null; now?: () => number }): GameReaders {
   return {
+    ...(parts.now === undefined ? {} : { now: parts.now }),
     ...(parts.steam === undefined ? {} : { steam: () => (parts.steam as { read(): SteamRead }).read() }),
     ...(parts.xbox === undefined ? {} : { xbox: () => (parts.xbox as { read(): XboxRead }).read() }),
     ...(parts.console === undefined ? {} : { console: parts.console }),

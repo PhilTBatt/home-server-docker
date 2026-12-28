@@ -271,7 +271,7 @@ const steam = config.steam?.on === true ? createSteam(config.steam, { log: (fact
 
 const xbox = config.xbox?.on === true ? createXbox(config.xbox, { log: (facts) => app.log.info({ xbox: facts }, "read xbox") }) : undefined;
 const football = config.football?.on === true ? createFootball(config.football, { log: (facts) => app.log.info({ football: facts }, "read football") }) : undefined;
-const playTime = config.playTime?.on === true && (steam !== undefined || xbox !== undefined) ? createPlayTime({ readers: readersOf({ steam, xbox }), log: (facts) => app.log.info({ playTime: facts }, "note play time") }) : undefined;
+const playTime = config.playTime?.on === true && (steam !== undefined || xbox !== undefined) ? createPlayTime({ readers: readersOf({ steam, xbox, now: Date.now }), log: (facts) => app.log.info({ playTime: facts }, "note play time") }) : undefined;
 const achievements = config.achievements?.on === true && (steam !== undefined || xbox !== undefined) ? createAchievements({ readers: readersOf({ steam, xbox }), feed: events, quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: (facts) => app.log.info({ achievements: facts }, "check achievements") }) : undefined;
 const projects = projectsOn(config.projects) ? createProjects(config.projects, { log: (facts) => app.log.info({ projects: facts }, "read the projects") }) : undefined;
 

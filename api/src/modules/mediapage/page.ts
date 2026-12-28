@@ -201,6 +201,10 @@ function newestFirst(a: string | null, b: string | null): number {
   return a < b ? 1 : -1;
 }
 
+function soonerFirst(a: Pick<Download, "etaSeconds">, b: Pick<Download, "etaSeconds">): number {
+  return (a.etaSeconds ?? Number.MAX_SAFE_INTEGER) - (b.etaSeconds ?? Number.MAX_SAFE_INTEGER);
+}
+
 export type Outcome<T> = { state: "off" } | { state: "failed"; why: string } | { state: "ok"; value: T };
 export type MediaReads = {
   jellyfin: Outcome<{ newest: unknown; playing: unknown }>;
@@ -269,7 +273,7 @@ export function mediaPage(reads: MediaReads, requestsOn: boolean, now: Date, sec
   const everyDownload = each(named(valueOf(reads.qbit), reads.queued ?? []), checkDownload, tally);
   const downloads = everyDownload
     .map((item, place) => ({ item, place }))
-    .sort((a, b) => activeOrder[a.item.state] - activeOrder[b.item.state] || a.place - b.place)
+    .sort((a, b) => activeOrder[a.item.state] - activeOrder[b.item.state] || soonerFirst(a.item, b.item) || newestFirst(a.item.doneAt, b.item.doneAt) || a.place - b.place)
     .map(({ item }) => item)
     .slice(0, mostDownloads);
   const requests = each(valueOf(reads.seerr), checkRequest, tally).sort((a, b) => newestFirst(a.requestedAt, b.requestedAt)).slice(0, mostRequests);

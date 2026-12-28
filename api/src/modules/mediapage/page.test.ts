@@ -71,6 +71,14 @@ test("each reader is asked with its own address and key, London's today and the 
   assert.deepEqual(Object.values(page.sources).map((source) => source.state), ["ok", "ok", "ok", "ok", "ok"]);
 });
 
+test("of more downloads than fit, the ones kept are the soonest ready, and of the finished ones the latest", () => {
+  const coming = Array.from({ length: 12 }, (_, n) => download(`D${n}`, "downloading", { etaSeconds: n === 3 ? null : 6000 - n * 300 }));
+  const listed = (value: Torrent[]) => mediaPage(okReads({ qbit: { state: "ok", value } }), false, now).page.downloads.map((one) => one.name);
+  assert.deepEqual(listed(coming), ["D11", "D10", "D9", "D8", "D7", "D6", "D5", "D4"]);
+  const done = Array.from({ length: 10 }, (_, n) => download(`S${n}`, "seeding", { progress: 1, etaSeconds: null, doneAt: new Date(now.getTime() - (10 - n) * 60_000).toISOString() }));
+  assert.deepEqual(listed(done), ["S9", "S8", "S7", "S6", "S5", "S4", "S3", "S2"]);
+});
+
 test("each list is cut to its size and put in its order", () => {
   const newest = [3, 1, 14, 2, 9, 4, 6, 5, 8, 7, 13, 10, 12, 11, 15].map((n) => newItem(n));
   newest.push(newItem(99, { addedAt: null }));

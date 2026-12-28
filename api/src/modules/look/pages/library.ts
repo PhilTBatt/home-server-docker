@@ -1,9 +1,9 @@
 import type { Library } from "../../library/library.js";
 import type { LibraryShelves, LibraryTitle, ShelfItem } from "../../library/types.js";
-import { comingDown, stuckDown, type Media } from "../../mediapage/page.js";
+import { comingDown, mostDownloads, stuckDown, type Media } from "../../mediapage/page.js";
 import type { Coming, Download, MediaPage, NewItem, Request } from "../../mediapage/types.js";
-import { dayWords, daysBetween, first, gap, longSpan, many, numberWord, onDay, plainSpan, sizeWords, spanWords, speedWords } from "../media-words.js";
-import { bodyOf, cut, emptyBody, failedBody, pageOf, rowValueMost, within } from "../parts.js";
+import { dayWords, daysBetween, first, gap, longSpan, many, noAnswerBody, numberWord, onDay, plainSpan, sizeWords, spanWords, speedWords } from "../media-words.js";
+import { bodyOf, cut, emptyBody, pageOf, rowValueMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookTab, LookWords } from "../types.js";
 
 export type LibraryHelp = { finds: boolean; plays: boolean };
@@ -191,7 +191,7 @@ export function downloadsBody(page: Pick<MediaPage, "downloads" | "downloadTotal
   const soonest = coming.find((one) => one.state === "downloading" && one.etaSeconds !== null)?.etaSeconds ?? null;
   const shown = [...coming, ...ready].slice(0, rowsShown);
   const more = count - shown.filter(comingDown).length;
-  const lead = count === 0 ? `${first(numberWord(ready.length))} landed in the last day` : soonest !== null ? `The first one’s ready in ${longSpan(soonest / 60)}` : stuck === count ? (count === 1 ? "It’s stuck" : "They’re all stuck") : "I can’t tell how long yet";
+  const lead = count === 0 ? `${ready.length < mostDownloads ? first(numberWord(ready.length)) : `At least ${numberWord(ready.length)}`} landed in the last day` : soonest !== null ? `The first one’s ready in ${longSpan(soonest / 60)}` : stuck === count ? (count === 1 ? "It’s stuck" : "They’re all stuck") : "I can’t tell how long yet";
   return bodyOf({
     kick: count === 0 ? "Downloads" : "On the way",
     big: count === 0 ? "All here" : `${count}${gap}coming`,
@@ -208,18 +208,18 @@ function heldWords(item: ShelfItem, guest: boolean): LookWords {
 
 export function everythingBody(shelves: LibraryShelves, guest: boolean, help: LibraryHelp): LookBody {
   const { films, shows } = shelves.counts;
-  const total = (films ?? 0) + (shows ?? 0);
+  const total = films === null || shows === null ? null : films + shows;
   const items = [...new Map(shelves.shelves.filter((shelf) => shelf.kind === "library").flatMap((shelf) => shelf.items).map((item) => [item.id, item])).values()];
-  if (total === 0 && items.length === 0 && films !== null && shows !== null) return emptyBody({ kick: "All of it", big: "Nothing in it yet", sub: "Add a film to Jellyfin and it’ll turn up here.", tone: "civic" });
+  if (total === 0 && items.length === 0) return emptyBody({ kick: "All of it", big: "Nothing in it yet", sub: "Add a film to Jellyfin and it’ll turn up here.", tone: "civic" });
   const kinds = [{ name: "Films", items: items.filter((item) => item.kind === "film") }, { name: "Shows", items: items.filter((item) => item.kind === "series") }].filter((row) => row.items.length > 0);
   const rows = (kinds.length === 1 ? [kinds[0], { name: "", items: kinds[0].items.slice(eachRow) }] : kinds).map((row) => ({ name: row.name, items: row.items.slice(0, eachRow) })).filter((row) => row.items.length > 0);
   return bodyOf({
     kick: "All of it",
-    big: total === 0 ? "Films and shows" : many(total, "thing"),
+    big: total === null || total === 0 ? "Films and shows" : many(total, "thing"),
     sub: !help.finds ? "The best rated ones are up here." : (shelves.funny ?? 0) > 0 ? "Say a name, or “something funny”." : "Say a name and I’ll find it.",
     tone: "civic",
     rows: [["Not watched", guest || shelves.unwatched === null ? null : shelves.unwatched.toLocaleString("en-GB")], ["Longest", shelves.longest?.title], ["Pick for me", help.finds && !guest && (shelves.unwatched ?? 0) > 0 ? "“surprise me”" : null]],
-    draw: {
+    draw: rows.length === 0 ? null : {
       look: "rows",
       rows: rows.map((row, r) => ({ name: row.name, posters: row.items.map((item, i) => ({ key: `row${r}x${i}`, title: nameOf(item), poster: poster("library", item.poster) })) })),
       picks: Object.fromEntries(rows.flatMap((row, r) => row.items.map((item, i) => [`row${r}x${i}`, heldWords(item, guest)]))),
@@ -282,10 +282,10 @@ export function libraryLook(parts: LibraryParts): LookReader | undefined {
     const half = good?.shelves.find((shelf) => shelf.kind === "continue")?.items[0];
     const then = guest || (tab !== null && tab !== "library") ? null : await after(half, now);
     const tabs: (LookTab | false)[] = [
-      library !== undefined && !guest && { id: "library", name: "Carry on", body: good === null ? failedBody("Jellyfin", worked.library) : continueBody(good, now, then, help) },
-      newest && { id: "media", name: "What’s new", body: newRead ? newBody(page, now, guest) : failedBody(sources.newest ? "Jellyfin" : "Sonarr and Radarr", worked.newest) },
-      downloads && { id: "downloads", name: "Downloads", body: downRead ? downloadsBody(page, space, now, help) : failedBody("qBittorrent", worked.downloads) },
-      library !== undefined && { id: "everything", name: "Everything", body: title !== null ? shownBody(title, guest, help) : good === null ? failedBody("Jellyfin", worked.library) : everythingBody(good, guest, help) },
+      library !== undefined && !guest && { id: "library", name: "Carry on", body: good === null ? noAnswerBody("Jellyfin", worked.library, now) : continueBody(good, now, then, help) },
+      newest && { id: "media", name: "What’s new", body: newRead ? newBody(page, now, guest) : noAnswerBody(sources.newest ? "Jellyfin" : "Sonarr and Radarr", worked.newest, now) },
+      downloads && { id: "downloads", name: "Downloads", body: downRead ? downloadsBody(page, space, now, help) : noAnswerBody("qBittorrent", worked.downloads, now) },
+      library !== undefined && { id: "everything", name: "Everything", body: title !== null ? shownBody(title, guest, help) : good === null ? noAnswerBody("Jellyfin", worked.library, now) : everythingBody(good, guest, help) },
     ];
     return pageOf({ id: "library", title: "Library", under: (good === null ? "" : countsWords(good.counts)) || "What there is to watch", now, guest, opens: title === null ? null : "everything", tabs });
   };
