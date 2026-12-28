@@ -196,7 +196,7 @@ function paintArrow(pen: CanvasRenderingContext2D, region: readonly [number, num
   pen.restore();
 }
 
-function paintRegion(pen: CanvasRenderingContext2D, name: string): void {
+export function paintRegion(pen: CanvasRenderingContext2D, name: string): void {
   const region = atlasRegions[name];
   if (!region) return;
   if (name === "pico-a" || name === "pico-b") paintPico(pen, region, name === "pico-a");
@@ -315,7 +315,7 @@ function softRect(pen: CanvasRenderingContext2D, x: number, y: number, width: nu
   pen.restore();
 }
 
-function paintBoard(canvas: HTMLCanvasElement, solids: readonly Solid[], board: Board): void {
+export function paintBoard(canvas: HTMLCanvasElement, solids: readonly Solid[], board: Board): void {
   const pen = canvas.getContext("2d");
   if (!pen) return;
   const width = boardWidth(board);

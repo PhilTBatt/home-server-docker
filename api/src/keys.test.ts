@@ -339,6 +339,10 @@ const whoMayUse = {
     POST /forge/designs /forge/designs/:id/copy /forge/designs/:id/library /forge/ideas/change /forge/ideas/photo /forge/ideas/takes /forge/ideas/thing
     PUT /forge/designs/:id /forge/designs/:id/checks /forge/open
     DELETE /forge/designs/:id /forge/ideas/done/:id /forge/ideas/tree
+    GET /gadget-studio /gadget-studio/:id
+    POST /gadget-studio
+    PUT /gadget-studio/:id
+    DELETE /gadget-studio/:id
     GET /gadgets/:id/files /gadgets/:id/live /gadgets/code
     POST /gadgets/:id/setup /gadgets/:id/token /gadgets/:id/update /gadgets/code /gadgets/pair/allow /gadgets/pico
     PUT /gadgets/:id/buttons/:button /gadgets/:id/options /gadgets/:id/parts

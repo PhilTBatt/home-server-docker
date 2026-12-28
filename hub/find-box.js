@@ -47,6 +47,7 @@ const extraWords = /** @type {Readonly<Record<string, string>>} */ ({
   "workshop/models": "3d stl 3mf",
   circuits: "pico electronics wiring",
   explainer: "video animation lock",
+  gadgetstudio: "keypad shortcut pad",
   "settings/all": "switches on off volume office days log out",
 });
 

@@ -1,0 +1,24 @@
+---
+paths:
+  - "hub/gadget.html"
+  - "hub/gadget.css"
+  - "hub/gadget-*.js"
+  - "hub/src/gadget.tsx"
+  - "hub/src/gadget/**"
+  - "api/src/modules/gadgetstudio/**"
+---
+
+# The Gadget studio
+
+- What's saved is only what Phil chose: parts, sizes, the breadboard, the screen's first pin, and which circuit and design were made from it. The circuit (`layout.ts`), the case (`case.ts`), the program and the steps are worked out from that every time, so nothing can disagree. Never save one of them.
+- `hub/src/gadget/format.ts` and `api/src/modules/gadgetstudio/format.ts` are the same bytes: change the hub's and `cp` it over. `readGadget` is the only way one gets in, and an old one must always read.
+- This isn't the Gadgets page (`hub/gadgets-*.js`, `api/src/modules/gadgets/`), which holds the real, running ones. `words.ts` tells him which kind to add there, and `hub/gadget-pull.test.js` holds those names to `pico.ts`.
+- A new part needs: `partIds` and `measures` (and the copy), a seat in `layout.ts` with its pins, a body in `shapes.ts` with where its guesses came from, its look in `view.ts`, its program in `programParts`, and a run on the pretend Pico in `hub/gadget-layout.test.js`.
+- Pins are fixed by the programs (`part_keypad.py`, `part_oled.py` and the rest), so the layout moves holes and never pins.
+- Sizes are guesses until he types his own. Never show a guess as measured, and never say a case fits: nothing has been printed from here yet.
+- Between the breadboard and the parts on the lid the case keeps 19 mm, since a jumper wire's plug is 14 mm tall and the wire has to bend. A lid part's own lead has a plug too, so where one hangs over a hole that's used there's 14 mm more (`plugsMeet`). Both are sums from ordinary leads. The Design studio's checks don't notice, because the wires aren't in the design; `hub/gadget-case.test.js` does.
+- `placed` in `copies.ts` is the only way anything goes to the Circuit or Design studio. It writes over a copy only when that copy is at the revision it was left at.
+- The first pin on a small screen's board is VCC on some and GND on others, and the wrong one puts power in backwards. It starts as VCC, and the Build tab says which it's wired for before the first step: never drop that line.
+- `view.ts` is the only file here that imports three.js, so `gadget.js` is in the `users` list in `hub/wall-server3d.test.js`. The board, Pico and wires come from the Circuit studio's `sceneOf`, and the case from the Design studio's engine. Wires are pressed down to fit under the lid (`flattened`).
+- The whole page takes its hub, engine, studios and view from `StudioProps`, so `hub/gadget-studio.test.js` runs it with no browser.
+- Guests get an empty list with `guest: true` and a 409 for the rest; a lockdown is a 423. The page asks every 10 seconds and puts away what's open. Logs hold ids and counts, never a name.

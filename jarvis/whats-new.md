@@ -395,3 +395,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-28: When a replacement bus goes before the next train, Leave now picks whichever gets in first and says why.
 - 2026-12-28: On an office day the train home goes from the wall once your phone's back on the Wi-Fi. If I can't tell, it stays.
 - 2026-12-28: A on the controller clip-on can say yes when I ask you something, for the same short list as the Bluetooth controller.
+- 2026-12-28: There's a Gadget studio on your phone, under More, then Workshop. Pick the parts and it makes the case, the wiring and the build steps to match. Your shortcut pad's in there already.

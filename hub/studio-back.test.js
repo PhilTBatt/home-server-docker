@@ -123,7 +123,7 @@ test("a double tap on the back arrow goes back once, in every studio, and the ar
   assert.deepEqual([tap(5000), tap(5200), tap(5900)], [[], ["held", "stopped"], ["held", "stopped"]]);
   assert.deepEqual([tap(5950, false), tap(9000)], [[], []], "nothing else on the page waits");
   const label = /^a\[(.+)\]$/.exec(backLink)?.[1] ?? "none";
-  for (const studio of ["circuits", "pc", "forge", "robots", "explainer"]) assert.ok(readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
+  for (const studio of ["circuits", "pc", "forge", "robots", "explainer", "gadget"]) assert.ok(readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
 });
 
 test("a studio opened on one thing from the app drops the copy it kept of another and the lesson it was in, but never changes that aren't saved", async () => {

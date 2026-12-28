@@ -3124,6 +3124,17 @@ A place on the phone to watch films of how things work, and to make them from yo
 - `node hub/explainer-check.mjs film.json` checks a film's file from the command line, and `--stills <folder>` draws a plain picture of every moment.
 - Your films live in `api/data/explainer.json` (30 at most) and Jarvis's lines in `api/data/explainer-clips/`; Forget on "What the hub knows about me" empties both, but for his lines in the ready-made films.
 
+### Gadget studio
+Pick the parts for a small gadget on a Pico, and its circuit, case, program and build steps come out as one thing (More, then Workshop, then Gadget studio). Change a part and the rest follows. It has no switch.
+- **The finished thing in 3D**: turn it with a finger, pull it open to see the breadboard and every wire, and tap a part to change it.
+- **Parts it knows**: the keypad, the small screen, a dial or two, the air and light sensors and a door contact, on half a breadboard if they fit and a full one if not. The door contact and the room sensors can't share a Pico yet.
+- **Sizes**: every part starts with a guess, and its sheet says where most of them came from. Measure yours, type it in and the case is drawn round it. The page counts what's still a guess, since boards that look alike differ by a few millimetres.
+- **Build**: what you need and what's in your drawer, then the wiring a step at a time in Build with Jarvis (the steps show parts in the breadboard, and the page says which go on the lid by a lead instead), and which kind of gadget to add on the Gadgets page to put its program on the Pico.
+- **Print**: a bottom and a lid that clicks on, as a 3MF or STL, with the Design studio's checks. The checks are sums: print one before you trust the lid's click.
+- **Film**: an explainer that takes it apart.
+- Its circuit and its case open in the Circuit and Design studios as copies. A copy you've changed by hand there is never written over: a new one is made.
+- Saved gadgets are in `api/data/gadget-studio.json` (30 at most), and Forget on "What the hub knows about me" empties it. With guests here or the hub locked down they're put away.
+
 ### Drive mode
 Drive a small robot from the sofa and see through a camera on it, with an Xbox pad, a Nunchuk, a 3DS, a keyboard or a phone. Hold to drive, let go to stop. Everything about it is in [`docs/drive.md`](docs/drive.md).
 - `DRIVE_MODE` in `api/.env`: `off` (default) or `on`. With it off every `/drive` address is a 404. The things you hold and the robot are gadgets, so they need `PICO_GADGETS=on` too, and that needs `LOGIN_SESSIONS=on`.
