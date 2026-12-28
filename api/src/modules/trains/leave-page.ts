@@ -2,7 +2,7 @@ import { clockMinutes, clockText } from "./alerts.js";
 import type { LeaveNudge, LeaveTimer } from "./leave.js";
 import type { LeaveSettings } from "./leave-settings.js";
 
-export type WallLeave = { kind: "leave" | "last"; usual: string; train: string; expected: string; late: number; platform: string | null; leaveAt: string; plannedLeaveAt: string; lastCall: string | null; due: string; walk: number; spare: number; usualCancelled: boolean; board: "live" | "timetable"; bus?: true; delayed?: true; notListed?: true };
+export type WallLeave = { kind: "leave" | "last"; usual: string; train: string; expected: string; late: number; platform: string | null; leaveAt: string; plannedLeaveAt: string; lastCall: string | null; due: string; walk: number; spare: number; usualCancelled: boolean; board: "live" | "timetable"; bus?: true; delayed?: true; notListed?: true; slowBus?: string };
 
 export function minutesLate(due: string, expected: string): number {
   const was = clockMinutes(due);
@@ -37,6 +37,7 @@ export function wallLeave(nudge: LeaveNudge, settings: Pick<LeaveSettings, "trai
     ...(view.bus === true ? { bus: true as const } : {}),
     ...(view.delayed === true ? { delayed: true as const } : {}),
     ...(view.notListed === true ? { notListed: true as const } : {}),
+    ...(view.slowBus === undefined ? {} : { slowBus: view.slowBus }),
   };
 }
 

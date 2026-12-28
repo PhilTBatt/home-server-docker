@@ -266,6 +266,7 @@ test("if the timer that says how fast ever stopped while it was going, the steps
   const bot = trolley([still, forwards], { change: ["        self.awake = awake\n        self.stood", "        if self.now[0] == 1000 and not self.muddled:\n            self.muddled = True\n            self.timer.deinit()\n        self.awake = awake\n        self.stood"] });
   bot.say(1);
   bot.until(() => bot.text().includes("the wheels' timer stopped, starting it again"), 3, "it notices");
+  bot.go(0.05);
   const full = bot.turned.find((one) => one.coils !== "0000")?.t ?? 0;
   const dark = bot.turned.find((one) => one.t > full && one.coils === "0000")?.t ?? Infinity;
   assert.ok(dark - full < 0.65, `${dark - full}`);

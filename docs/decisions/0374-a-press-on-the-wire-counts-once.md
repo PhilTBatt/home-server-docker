@@ -22,8 +22,10 @@ A button that's down when the reader starts, when a controller is joined, or whe
 
 This was Claude's pick, not discussed with Phil.
 
+The clip-on's A can be a yes to Jarvis, like a game pad's (Phil, 28 December), which adds a kind to who may press in record 0362 and changes nothing else in it: the same short list, only a question the TV is showing, half a second or more after it showed, and never with guests or in a lockdown.
+
 ## Confidence and the case against
-High for the new lines, on a simulated Pico. The case against is the old ones: pressed twice running, a button counts once, so the D-pad is close to no use until the reader is changed. It says so on the screen. No controller has been on the end of either.
+High for the new lines, on a simulated Pico. The case against a yes from it is that nobody has pressed a real one yet, and a wire has faults a radio doesn't: the sum at the end of each line is what stands between noise and an A. The case against the old lines: pressed twice running, a button counts once, so the D-pad is close to no use until the reader is changed. It says so on the screen. No controller has been on the end of either.
 
 ## Consequences
-The reader needs a small change, about 20 lines of C. If its program ever stops with a button down but its line still going out, that button is let go after 30 seconds. Anything else that sends presses down a wire uses these lines.
+The reader needed a small change, about 20 lines of C, made the same day. If its program ever stops with a button down but its line still going out, that button is let go after 30 seconds. Anything else that sends presses down a wire uses these lines.

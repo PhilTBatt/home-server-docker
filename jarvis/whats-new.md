@@ -276,12 +276,11 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: On the gadgets you build, a dial or a tag reader plugged in late now works without a restart. If a key sticks down on your own controller, it says which on its screen and the others carry on.
 - 2026-12-28: Your small screen can follow the wall. Put it on a Pico, add a Little screen on your phone's Gadgets page, and it shows the page you're on, big, with what's highlighted under it, whoever's moving it.
 - 2026-12-28: The little screen can show what's playing or what I'm doing instead of the page. Tick either on your phone's Gadgets page, or both, and you get me while I'm busy and the music the rest of the time.
-- 2026-12-28: Your Xbox controller can wear that little screen and be read over its cable. A picks, B goes back, X is the menu and Y is Home, all changeable on your phone. Its reader's lines need changing first, and nobody's tried a real controller.
+- 2026-12-28: Your Xbox controller can wear that little screen and be read over its cable. A picks, B goes back, X is the menu and Y is Home, all changeable on your phone. Its reader needs its new program. No real controller has been tried.
 - 2026-12-28: With your Xbox controller on Bluetooth and on the clip-on's cable at once, a press still only counts once.
 - 2026-12-28: There's a case to print for the clip-on that sits on your Xbox controller. Open the Design studio, tap the design's name, then Controller clip-on case. Nobody has printed it yet, so it starts with the sizes to measure.
 - 2026-12-28: Say walk me through the clip-on and I'll take you through building it, wire by wire, with what you should see at each step.
 - 2026-12-28 DRIVE_MODE: Your Nunchuk works the menus, your music and a pointer as well as the robot. Hold C for the menu and tap Z to pick. It follows what's on the screen, and your phone shows what each button does. Nobody has tried it on a real one yet.
-- 2026-12-28: Watch how a lock knows its key, from the inside: why the right one turns it and another one jams. It's in Explainers, under Workshop on your phone.
 - 2026-12-28: Watch how a lock knows its key, from the inside: why the right one turns it and another one jams. It's in Explainers, under Workshop on your phone. Pick Have Jarvis read it and I'll say the words.
 - 2026-12-28: See how I work. How my hub works is a film in Explainers, under Workshop, that follows one question from somebody's voice to the wall, and shows what stays in the house and what goes to Claude.
 - 2026-12-28: Your own designs can be films now. In Explainers, under Workshop, pick Make one and choose a design. I pull it apart, name the pieces and run it, and you change the words. It saves as a video too.
@@ -393,3 +392,6 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-15: The phone app's rebuilt. The bar is Home, Media, Wall and More, with me in the middle, and Home is live tiles: your next train, reminders, the weather, the bins and more. Tap one for its page. The old Server tab is More, the wand and trackpad are under Wall, and tapping a notification opens the page it's about. It counts which parts you open, never what's on them, so you can ask me what you actually use. The Deck, Dogs, Football and Party cards are gone.
 - 2026-12-27: Bank holidays are days off now. I don't wake you, the lights don't come up and your trains aren't watched. If you're working one, say I'm going in tomorrow, or cancel my day off tomorrow if you're working from home.
 - 2026-12-27: Drive mode can move a phone back and forth on a thread, with the starter kit's stepper motor. Say walk me through the trolley board and I'll take you through building it. It stops by itself at each end, and if it loses the hub.
+- 2026-12-28: When a replacement bus goes before the next train, Leave now picks whichever gets in first and says why.
+- 2026-12-28: On an office day the train home goes from the wall once your phone's back on the Wi-Fi. If I can't tell, it stays.
+- 2026-12-28: A on the controller clip-on can say yes when I ask you something, for the same short list as the Bluetooth controller.

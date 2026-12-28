@@ -349,7 +349,7 @@ export function createWallControls(parts) {
   const goesBack = () => parts.place().open || (parts.putsBack?.() ?? parts.more() === "That’ll do");
   const padIsHere = () => ownBy !== null && padAt >= remoteAt && parts.now() - padAt < litMs;
   const byNow = () => (padIsHere() ? ownBy : by);
-  const padUsed = () => device === "pad" && (padIsHere() || by?.kind === "pad" || by?.kind === "controller" || by?.kind === "nunchuk");
+  const padUsed = () => device === "pad" && (padIsHere() || by?.kind === "pad" || by?.kind === "clipon" || by?.kind === "controller" || by?.kind === "nunchuk");
 
   /** @param {{ id: string, title: string, starred: boolean } | null} page @returns {Row[]} */
   const starRows = (page) => (page === null || !canAsk() || guests() || neverStarred.includes(page.id) ? [] : [{ kind: "act", id: `star-${page.id}`, title: page.starred ? `Take ${page.title} out of favourites` : `Keep ${page.title} in favourites`, tone: "next", act: page.starred ? "unstar" : "star" }]);

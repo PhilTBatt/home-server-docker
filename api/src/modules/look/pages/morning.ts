@@ -99,7 +99,7 @@ export function usualHome(journeys: readonly CommuteJourney[], today: string): s
 
 function trainSays(leave: LeaveView | null): string | null {
   if (leave === null || leave.train === null || leave.expected === null) return null;
-  const moved = leave.usualCancelled && leave.train !== leave.usual ? `The ${leave.usual}’s cancelled, so it’s the ${leave.train}.` : null;
+  const moved = leave.usualCancelled && leave.train !== leave.usual ? `The ${leave.usual}’s cancelled, so it’s the ${leave.train}.` : leave.slowBus !== undefined ? `The ${leave.slowBus}’s a bus and gets in no sooner, so it’s the ${leave.train}.` : null;
   const bus = leave.bus === true ? `${busWords} ` : "";
   if (moved !== null) return `${moved}${leave.bus === true ? ` ${busWords}` : ""}`;
   if (leave.board === "timetable" || leave.notListed === true) return null;

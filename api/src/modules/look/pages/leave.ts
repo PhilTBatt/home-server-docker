@@ -45,6 +45,7 @@ function trainBodies(train: WallLeave, minutes: number, station: string | null, 
   const { now, ahead, past } = weather;
   const due = new Date(train.due);
   const cancelled = train.usualCancelled && train.train !== train.usual ? `The ${train.usual}’s cancelled.` : null;
+  const slower = train.slowBus === undefined ? null : `The ${train.slowBus} bus doesn’t get in any sooner.`;
   const board = train.board === "timetable" ? "That’s by the timetable: I can’t see the board." : train.notListed === true ? "It isn’t on the board just now." : null;
   const bus = train.bus === true ? "It’s a replacement bus." : null;
   const walk = { minutes: train.walk, about: false, metres: 0, last: null };
@@ -53,7 +54,7 @@ function trainBodies(train: WallLeave, minutes: number, station: string | null, 
   const long = bodyOf({
     kick: trainWords(train),
     big: minutes <= 0 ? "Leave now" : last ? "Last call" : `Leave at ${goBy ?? ""}`,
-    sub: spaced([last && goBy !== null ? `Out by ${goBy} or you’ll miss it.` : `${walkLine(walk)} ${readyLine(minutes)}`, bus, cancelled, board].filter(Boolean).join(" ")),
+    sub: spaced([last && goBy !== null ? `Out by ${goBy} or you’ll miss it.` : `${walkLine(walk)} ${readyLine(minutes)}`, bus, cancelled, slower, board].filter(Boolean).join(" ")),
     rows: [["Walk", `${train.walk}${nbsp}minutes`], ["Platform", train.platform], ahead === null ? null : dryRow(ahead, due)],
     tone: last ? "bad" : "next",
     draw: dial(minutes, due.getTime(), now),

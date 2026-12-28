@@ -77,7 +77,7 @@ Kind `clipon`, with the parts `wire` (`part_wire.py`) and `follow`. The controll
 | View | What every button does |
 | LT, RT, Xbox, Share, the sticks pressed in | Nothing yet |
 
-All of them are changed on its card on the Gadgets page, like any other gadget's. The sticks themselves don't come down the wire. A button that does nothing says so on the small screen for 3 seconds. It can't say yes to Jarvis (only a game pad or the handheld controller can).
+All of them are changed on its card on the Gadgets page, like any other gadget's. The sticks themselves don't come down the wire. A button that does nothing says so on the small screen for 3 seconds. A can say yes when Jarvis asks something, and B no, by the same rules as a game pad: only what's on his short list, only once the TV shows the question, and never with guests or in a lockdown.
 
 ### Building it
 Say "walk me through the clip-on" and Jarvis takes you through it a step at a time on the wall, with what to see at each one. The case is in the Design studio, and [`clip-on-case.md`](clip-on-case.md) has the sizes to measure.
@@ -96,9 +96,9 @@ The screen is wired as above, to the first Pico. Then three wires between the tw
 - The clip-on only listens. Its GP0 is left as an input, so the signal wire on pin 1 by mistake harms nothing. On pin 3, ground, it shorts the reader's output: pull the power and move it. The 5 V wire one pin out can kill a Pico.
 
 ### What counts as a press, and as letting go
-The reader's lines as they are now don't say when the last button is let go: that change is an empty line, and it isn't sent. So the same line twice could be a second press, or the first one repeated. A wire can't be allowed to guess, so:
+The reader's first program, from 25 December, doesn't say when the last button is let go: that change is an empty line, and it isn't sent. So the same line twice could be a second press, or the first one repeated. A wire can't be allowed to guess, so:
 
-| | With the lines the reader sends now | With the lines below |
+| | With the first program's lines | With the lines below |
 |---|---|---|
 | A press | A name that wasn't in the line before | The same |
 | Letting go | Straight after the press | The name gone from a line, or no good line for 0.4 seconds |
@@ -110,7 +110,7 @@ The reader's lines as they are now don't say when the last button is let go: tha
 | Switched on with the controller already in | Its one `ready` goes by before the clip-on is listening, so the screen says "Can't hear the reader" until the first press, which isn't counted | Heard straight away |
 | The reader unplugged | Can't be told from nobody pressing | Let go in 0.4 seconds, and the screen says so in 2.5 |
 
-**The reader wants the new lines before the D-pad is any use**, because pressing down three times counts once without them. The clip-on takes either, with nothing to set: the first good new line switches it over.
+**The reader wants its 28 December program before the D-pad is any use**, because pressing down three times counts once without them. The clip-on takes either, with nothing to set: the first good new line switches it over.
 
 "Can't hear the reader" and "Not a controller I know" stay lit, faint after a minute, because the controller's own buttons can't light the screen to show them. "No controller" goes dark after 20 seconds like anything else.
 
@@ -121,10 +121,10 @@ Then every press is heard twice, once each way. The hub counts it once:
 
 - **Two presses of the same button within 0.4 seconds, one each way, are one press.** Whichever is heard first is done. The other is answered and does nothing. A clip-on's press is told with how old it is, so one that was held up still finds its other half.
 - **After two of those the hub knows they're one controller**, and from then the clip-on's buttons are the ones that count: X is the menu, not the pad's Tell me more. A button the clip-on leaves alone (LT, RT, Xbox, Share and the sticks pressed in, to begin with) is still the pad's, and so are the sticks, so holding the right trigger to talk works as it did.
-- **While Jarvis is asking something the pad's come first**, because only the pad can say yes.
+- **While Jarvis is asking something the pad's come first**, so one press is one answer.
 - **While a robot's driven**, the buttons that drive it do nothing on the clip-on, so holding A to go doesn't pick something on the wall as well. B leaves drive mode, as it does on the pad.
 - **Somebody else's controller is another one**, with its own name. If the hub ever takes theirs for yours by chance, one press of theirs is lost and it's put right within 2 seconds.
-- It needs the reader's new lines, and the small screen left ticked in What's fitted, because the clip-on tells the hub that its reader has a controller when it asks what to show. With the lines it sends now the first of each pair counts, so which buttons you get depends on which way was quicker.
+- It needs the reader's new lines, and the small screen left ticked in What's fitted, because the clip-on tells the hub that its reader has a controller when it asks what to show. With the first program's lines the first of each pair counts, so which buttons you get depends on which way was quicker.
 - Joined to the TV's own browser instead, the same step heard twice is done once, as it always was. But a button that does one thing on the pad and another on the clip-on (X and Y) does both, so change one to match or leave the controller off the TV.
 
 An Xbox controller may well drop its Bluetooth when a cable's in it. Nobody has checked with this one.
@@ -156,7 +156,7 @@ Plain letters, 115200 baud, 8 bits, no parity, one stop bit. Every line ends wit
 
 When the controller goes, it stops sending held lines and says `no controller`.
 
-This is the whole of the change, in C for the Pico SDK. `held` has one bit a button, A the lowest and RS the 18th:
+The 28 December program sends these. This is the heart of it, in C for the Pico SDK. `held` has one bit a button, A the lowest and RS the 18th:
 
 ```c
 #include <stdint.h>
@@ -196,7 +196,7 @@ else if (!any || held != said || now - said_at >= 100) {
 }
 ```
 
-The longest line is 69 letters, 6 ms on the wire. **Nobody has run the reader with a real controller yet**, with either sort of line.
+The longest line is 69 letters, 6 ms on the wire. The program's own loop has been run on a computer with made-up reports, and its lines fed to the clip-on's on the simulated Pico: every button came through once down and once up. **Nobody has run the reader with a real controller yet**, with either program.
 
 ### Not tried
 The clip-on's half ran on the simulated Pico, which runs real MicroPython, with lines put on its serial pin byte by byte at 115200: noise, half lines, letters changed, a line repeated, the reader pulled off in the middle of a hold, the hub gone and the screen's wire loose. The reader's own program isn't in this repo, and neither it nor the clip-on has met a real controller.

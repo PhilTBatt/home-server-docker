@@ -239,7 +239,7 @@ test("the registry, the manifest and the set-up file hold together", () => {
   const more = { version: "0123456789ab", files: [...both.files, { name: "part_x.py", as: "part_x.py", size: 1, sha256: "0" }] };
   assert.ok(setupText(secrets, more, texts).includes(String.raw`"slot": "{\"use\":\"a\",\"state\":\"good\",\"version\":\"\"}"`), "with parts still to fetch the gadget starts on no version, so its first ask fetches them");
   assert.equal(setupText(secrets, more, texts).includes("part_x"), false);
-  assert.deepEqual(earlyParts, ["screen"], "only what has to work before the Wi-Fi does goes on over the lead: the rest is fetched");
+  assert.deepEqual(earlyParts, ["screen", "follow"], "only what has to work before the Wi-Fi does goes on over the lead, the screens that say what's wrong with it: the rest is fetched");
   assert.equal(rootOf("not a certificate"), null);
   assert.equal(rootOf(""), null);
   assert.equal(typeof X509Certificate, "function");

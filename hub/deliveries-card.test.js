@@ -38,8 +38,8 @@ test("the card says how many today and in all, nothing in guest mode, and what's
 test("in a lockdown it says so, not that guests are here", () => {
   const shut = { ...reply, guest: true, locked: true, count: 0, todayCount: 0, deliveries: [] };
   assert.ok(isDeliveriesReply(shut));
-  assert.deepEqual(deliveriesView(shut), { summary: "Hidden while the hub is locked down.", lines: [], note: "" });
-  assert.deepEqual(deliveriesTile(shut), [{ is: "line", text: "Hidden while the hub is locked down." }]);
+  assert.deepEqual(deliveriesView(shut), { summary: "Hidden while the hub's locked down.", lines: [], note: "" });
+  assert.deepEqual(deliveriesTile(shut), [{ is: "line", text: "Hidden while the hub's locked down." }]);
   assert.deepEqual(deliveriesTile({ ...shut, locked: undefined }), [{ is: "line", text: "Hidden while guests are here." }]);
 });
 
@@ -55,8 +55,8 @@ test("when the email can't be read the two lines say the same thing: what it kne
   assert.equal(deliveriesView({ ...failed, at: "2026-12-02T21:05:00.000Z" }).summary, "On Wed 2 Dec at 21:05: 1 coming today, 1 on the way in all.");
   assert.equal(deliveriesView({ ...failed, at: null }).summary, "When the email was last read: 1 coming today, 1 on the way in all.");
   const none = deliveriesView({ ...failed, at: null, count: 0, todayCount: 0, deliveries: [] });
-  assert.deepEqual([none.summary, none.note], ["Can't tell what's on its way.", "The email couldn't be read just now: Gmail answered 500."]);
-  assert.deepEqual(deliveriesTile({ ...failed, count: 0, todayCount: 0, deliveries: [] }), [{ is: "line", text: "The email couldn't be read" }]);
+  assert.deepEqual([none.summary, none.note], ["The hub can't say what's on its way.", "The email couldn't be read just now: Gmail answered 500."]);
+  assert.deepEqual(deliveriesTile({ ...failed, count: 0, todayCount: 0, deliveries: [] }), [{ is: "look", text: "The email couldn't be read" }]);
 });
 
 test("the phone asks for GET /deliveries only when the features list says deliveries, and the card's parts are in index.html with classes of their own", () => {

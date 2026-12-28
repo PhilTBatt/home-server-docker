@@ -25,7 +25,7 @@ test("a part of any kind can be binned from its own sheet, and turned when it's 
     tap(root, says("Turn"));
     assert.deepEqual(did, ["bin", `turn ${part.id}`], kind);
     const off = root.find(classed("cs-note"));
-    assert.equal(off === null ? null : off.textContent, lib.catalogue[kind].footprint === "lead" ? "Its leads go anywhere: drag one instead" : null, kind);
+    assert.equal(off === null ? null : off.textContent, lib.catalogue[kind].footprint === "lead" ? "Its leads go anywhere: drag one instead" : kind === "oled" ? "Read the four letters on your board first" : null, kind);
   }
 });
 

@@ -268,6 +268,7 @@ test("without home switched on, nothing is counted for who's home; joined with w
   const whoHome = { arrivals: () => 2, departures: () => 3, settled: async () => undefined };
   const joined = joinedHome(whoHome, { arrivals: () => 1, departures: () => 1 });
   assert.deepEqual([joined?.arrivals(), joined?.departures?.()], [3, 4]);
+  assert.deepEqual([joined?.home, joinedHome({ ...whoHome, home: () => true }, { arrivals: () => 0, departures: () => 0 })?.home?.()], [undefined, true]);
   assert.equal(joinedHome(undefined, { arrivals: () => 1, departures: () => 1 }), undefined, "with who's home off, the wall isn't woken by it");
   assert.equal(joinedHome(whoHome, undefined), whoHome);
 });

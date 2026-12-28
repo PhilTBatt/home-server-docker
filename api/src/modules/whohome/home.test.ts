@@ -130,6 +130,27 @@ test("leaving counts once when the phone goes from home to away, never on the fi
   assert.equal(await step(), 1, "once only");
 });
 
+test("whether he's in is the last look's own answer: yes, no, or not known when that look failed", async () => {
+  const clock = { at };
+  const { state, sources } = fakes();
+  const home = createWhoHome({ on: true, phones: ["phone"] }, sources, { now: () => clock.at });
+  const step = async () => {
+    clock.at += checkMs;
+    home.home?.();
+    await home.settled();
+    return home.home?.();
+  };
+  assert.equal(home.home?.(), null, "not looked yet");
+  state.queries = [{ client: "192.168.1.57", name: "phone", at: clock.at }];
+  assert.equal(await step(), true);
+  const { adguard } = sources;
+  sources.adguard = async () => { throw new Error("no"); };
+  assert.equal(await step(), null);
+  sources.adguard = adguard;
+  state.queries = [];
+  assert.equal(await step(), false);
+});
+
 test("a failed read changes nothing, and coming home during one still counts after", async () => {
   const clock = { at };
   const { state, sources } = fakes({ tailscale: null });

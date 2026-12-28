@@ -14,7 +14,7 @@ export type HomeSources = {
   tailscale: (() => Promise<TailnetDevice[]>) | null;
 };
 export type HomeFacts = { home: boolean };
-export type WhoHome = { arrivals: () => number; departures?: () => number; settled: () => Promise<void> };
+export type WhoHome = { arrivals: () => number; departures?: () => number; home?: () => boolean | null; settled: () => Promise<void> };
 
 export const checkMs = 60_000;
 export const homeWithinMs = 15 * 60_000;
@@ -105,6 +105,7 @@ export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, o
   let arrivals = 0;
   let departures = 0;
   let last: boolean | null = null;
+  let sure: boolean | null = null;
   let checkedAt: number | null = null;
   let running: Promise<void> | null = null;
 
@@ -124,6 +125,7 @@ export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, o
 
   const check = async (): Promise<void> => {
     const home = await look().catch(() => null);
+    sure = home;
     if (home === null) return;
     if (last === false && home && options.mode?.() !== "bedtime") arrivals++;
     if (last === true && !home) departures++;
@@ -149,6 +151,10 @@ export function createWhoHome(settings: WhoHomeSettings, sources: HomeSources, o
     departures: () => {
       poke();
       return departures;
+    },
+    home: () => {
+      poke();
+      return sure;
     },
     settled: async () => {
       await running;

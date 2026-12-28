@@ -72,12 +72,12 @@ test("a button is changed on the Gadgets page like any other's", async () => {
   await it.app.close();
 });
 
-test("it can't say yes to Jarvis: with a question up A says so straight off, nobody is told yes, and a game pad still can", async () => {
+test("its A can be the yes to Jarvis, held to a game pad's rules: not before the TV has shown the question, and the press that finds one waiting isn't it", async () => {
   const it = await clipped();
   await it.poll("&step=0");
   await it.app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "needs", muted: false, heard: null, said: null, yes: { counts: "voice", from: "room", ms: null, id: "0123456789abcdef", button: true } } });
-  assert.deepEqual([(await it.press("a")).said, (await it.press("a")).said], [askWords.notThisGadget, askWords.notThisGadget]);
-  assert.deepEqual(yesKinds, ["pad", "controller"]);
+  assert.deepEqual([(await it.press("a")).said, (await it.press("a")).said], [askWords.again, askWords.again]);
+  assert.deepEqual(yesKinds, ["pad", "controller", "clipon"]);
   assert.equal((await it.press("b")).said, "Back", "and before the TV has drawn it B is the page's own Back, not a no he couldn't see");
   const pad = await it.join();
   const other = (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "bootbootboot", n: 1, ago: 5, button: "a", action: "down" } })).json();
@@ -102,14 +102,14 @@ test("joined by Bluetooth as well, one press is one step on the wall, by the cli
   await it.app.close();
 });
 
-test("with a question up it's the pad's A that's the yes, though the clip-on heard the same press first, whether or not they're known for one controller yet", async () => {
+test("with a question up it's the pad's A that's the yes, and the clip-on hearing the same press first is one press, whether or not they're known for one controller yet", async () => {
   const it = await clipped();
   const pad = await it.join();
   await it.poll("&step=0");
   let n = 1;
   const padPress = async (button: string) => (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "padpadpadpad", n: ++n, ago: 5, button, action: "down" } })).json() as { said: string };
   await it.app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "needs", muted: false, heard: null, said: null, yes: { counts: "voice", from: "room", ms: null, id: "0123456789abcdef", button: true } } });
-  assert.equal((await it.press("a")).said, askWords.notThisGadget);
+  assert.equal((await it.press("a")).said, askWords.again);
   const reply = (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "padpadpadpad", n: 1, ago: 5, button: "a", action: "down" } })).json();
   assert.equal(reply.said, askWords.again, "it got as far as the question, which the TV hasn't drawn here");
   await it.app.inject({ url: "/gadgets/mine?follow=1&reads=yes", headers: overHttps(it.token) });

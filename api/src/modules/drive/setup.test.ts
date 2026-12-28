@@ -63,7 +63,7 @@ test("while drive mode's on a pad's own presses come before a clip-on's of the s
   const padFirst: (() => boolean)[] = [];
   let first: (press: { gadget: { kind: string }; button: string }) => unknown = () => undefined;
   const gadgets = { gadgets: {}, takeOver: (given: typeof first, on: () => boolean) => void ((first = given), padFirst.push(on)) } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, ...unheld });
   await app.ready();
   const seen = [padFirst.map((on) => on())];
   session.start("real");

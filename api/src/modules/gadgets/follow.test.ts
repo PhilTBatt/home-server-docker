@@ -146,13 +146,13 @@ test("its set-up file holds the whole program and what it is, so a wrong Wi-Fi n
   const files = JSON.parse(`{${/FILES = \{\n([\s\S]*?)\n\}/.exec(made.text)?.[1].replace(/,$/, "")}}`) as Record<string, string>;
   const manifest = manifestOf(kindParts.littlescreen);
   assert.deepEqual(Object.keys(files).sort(), ["secrets.py", "main.py", "mine.json", "slot", ...manifest.files.map((file) => `a/${file.as}`)].sort());
-  assert.deepEqual(JSON.parse(files["mine.json"] ?? ""), { id: it.id, name: "Little screen", kind: "littlescreen", parts: ["follow"] });
+  assert.deepEqual(JSON.parse(files["mine.json"] ?? ""), { id: it.id, name: "Little screen", kind: "littlescreen", parts: ["follow"], new: true });
   assert.equal(JSON.parse(files.slot ?? "").version, manifest.version, "with every file there, it has nothing to fetch");
-  const controller = await it.gadgets.add({ name: "Sofa controller", kind: "controller" }, new Date());
-  assert.ok(typeof controller === "object");
-  const other = (await setup(controller.gadget.id)).text as string;
+  const box = await it.gadgets.add({ name: "Room box", kind: "roombox" }, new Date());
+  assert.ok(typeof box === "object");
+  const other = (await setup(box.gadget.id)).text as string;
   assert.equal(other.includes("mine.json"), true, "only because the program names it");
-  assert.equal(/^ {4}"mine\.json"/m.test(other), false, "every other gadget's file is what it was");
+  assert.equal(/^ {4}"mine\.json"/m.test(other), false, "a gadget with no screen that has to speak before the Wi-Fi fetches what it is");
   assert.equal(other.match(/^ {4}"a\//gm)?.length, firstFiles.length);
   await it.app.close();
 });

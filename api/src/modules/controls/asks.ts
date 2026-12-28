@@ -5,14 +5,14 @@ import type { YesAsked } from "../wall/using.js";
 
 export const askGraceMs = 500;
 export const askShownMs = 40_000;
-export const yesKinds: readonly GadgetKind[] = ["pad", "controller"];
+export const yesKinds: readonly GadgetKind[] = ["pad", "controller", "clipon"];
 
 export const askWords = {
   yes: "Told him yes",
   no: "Told him no",
   needsHim: "That one needs your voice or your phone",
   needsTyping: "That one needs a yes typed where he runs",
-  notThisGadget: "Only a game pad or the controller can say yes to Jarvis",
+  notThisGadget: "Only a game pad, the clip-on or the controller can say yes to Jarvis",
   notShown: "The TV isn't showing that question, so a button can't say yes to it",
   again: "He's asking you something: press it again for yes",
   tooSoon: "That came too soon after the question to be a yes. Press again",

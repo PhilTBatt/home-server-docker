@@ -63,6 +63,7 @@ export type HomeParts = {
   moon?: (now: Date) => HomeMoon | null;
   train?: (now: Date) => Promise<HomeTrain>;
   officeDay?: (now: Date) => boolean;
+  isIn?: () => boolean | null;
   containers?: () => Promise<BeszelRead>;
   events?: () => readonly StoppedEvent[];
   memoryBytes?: () => number;
@@ -455,7 +456,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
     const printed = guest ? null : safely(() => printTab(print, now), lost("print", "Print", "the printer"));
     const tabs = guest
       ? [safely(() => guestTab(outside, next, moon), hello), next]
-      : [next, outside, trainsNow ? safely(() => trainTab(train, now, office), lost("train", "Train", "the trains")) : null, seen === null ? null : safely(() => serverTab(seen, problems, (down) => quietly(() => parts.canRestart?.(down) ?? false, false), quietly(parts.memoryBytes, 0) || null, unheard, backupTrouble(backup, parts.backupDays, now), parts.looks === undefined ? [] : looks), lost("server", "Server", "the server")), printed];
+      : [next, outside, trainsNow && !(office && train?.way === "home" && train.train?.onIt !== true && quietly(parts.isIn, null) === true) ? safely(() => trainTab(train, now, office), lost("train", "Train", "the trains")) : null, seen === null ? null : safely(() => serverTab(seen, problems, (down) => quietly(() => parts.canRestart?.(down) ?? false, false), quietly(parts.memoryBytes, 0) || null, unheard, backupTrouble(backup, parts.backupDays, now), parts.looks === undefined ? [] : looks), lost("server", "Server", "the server")), printed];
     const there = tabs.filter((tab): tab is HomeTab => tab !== null);
     const under = underOf(now);
     const failing = printed?.body.state === "failed" ? null : print?.live === true && print.now?.tone === "red" ? { word: "needs a look", name: print.now.name, error: print.now.errors[0] ?? null } : printed?.body.tone === "bad" ? { word: "didn\u2019t finish", name: print?.ended?.name ?? null, error: print?.ended?.clock == null ? null : `At ${print.ended.clock}${yesterdayWords(print.ended.at, now)}` } : null;

@@ -438,7 +438,7 @@ test("a run that would add a part is refused, since it could never be drawn, and
 
 test("every ready-made design can be explained by its name alone, and the docs list them all", () => {
   const listed = /A ready-made one by name \(([^)]*)\)/.exec(docs)?.[1] ?? "";
-  assert.deepEqual([...listed.replace(/`"from"[^`]*`/, "").matchAll(/`([a-z]+)`/g)].map((one) => one[1]).sort(), readyMades.map((/** @type {any} */ one) => one.id).sort());
+  assert.deepEqual([...listed.replace(/`"from"[^`]*`/, "").matchAll(/`([a-z-]+)`/g)].map((one) => one[1]).sort(), readyMades.map((/** @type {any} */ one) => one.id).sort());
   for (const one of readyMades) {
     const made = readyMade(one.id);
     const moving = made.drive.length > 0;

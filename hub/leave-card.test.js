@@ -17,6 +17,7 @@ test("the card says when to leave, then that it's time, and that he's on his way
   assert.equal(leaveLine(real, new Date("2026-07-01T06:04:00.000Z")), "Leave at 07:05 for the 07:14, expected 07:17", "London's clock, in summer too");
   assert.equal(leaveLine(real, new Date("2026-07-01T06:05:00.000Z")), "Time to go for the 07:14, expected 07:17");
   assert.equal(leaveLine({ ...real, expected: "07:29", train: "07:29", usualCancelled: true, leaveAt: "07:13" }, early), "The 07:14 is cancelled. Leave at 07:13 for the 07:29");
+  assert.equal(leaveLine({ ...real, expected: "07:29", train: "07:29", slowBus: "07:14", leaveAt: "07:13" }, early), "The 07:14 is a bus and gets in no sooner. Leave at 07:13 for the 07:29");
   assert.equal(leaveLine({ ...real, state: "sent", expected: "07:14", lastCall: "07:02" }), "Time to go for the 07:14, last call 07:02");
   assert.equal(leaveLine({ ...real, state: "stopped", stoppedBy: "tap" }, early), "On your way");
   assert.equal(leaveLine({ ...real, state: "stopped", stoppedBy: "tap" }, new Date("2026-12-01T10:14:00.000Z")), "On your way", "three hours after his train is still the way there");

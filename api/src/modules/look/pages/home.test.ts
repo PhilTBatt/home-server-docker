@@ -195,6 +195,17 @@ test("the train is there on office days and in the evening, and only sends him o
   assert.deepEqual([evening.tabs.length, evening.opens], [2, "outside"]);
 });
 
+test("on an office day the train home goes from the wall once he's in, and stays when the hub can't tell, he's on it or it isn't his way home", async () => {
+  const evening = { ...ask, now: new Date("2026-05-12T17:24:00Z") };
+  const at = async (more: HomeParts, office = true) => (await homeLook({ train: async () => train(), officeDay: () => office, forecast: all.forecast, ...more })(evening)).home;
+  const home = await at({ isIn: () => true });
+  assert.deepEqual([home.tabs.map((tab) => tab.id), home.opens], [["outside"], "outside"]);
+  for (const isIn of [() => false, () => null, () => { throw new Error("no"); }, undefined]) assert.equal((await at({ isIn })).opens, "train");
+  assert.equal((await at({ isIn: () => true, train: async () => train({ way: "out" }) })).tabs.some((tab) => tab.id === "train"), true);
+  assert.equal((await at({ isIn: () => true, train: async () => ({ ...train(), train: { ...(train().train as NonNullable<HomeTrain["train"]>), onIt: true } }) })).opens, "train");
+  assert.equal((await at({ isIn: () => true }, false)).tabs.some((tab) => tab.id === "train"), true, "a day off is as it was");
+});
+
 test("a late, delayed or cancelled train says so in words, and where it is only when it was seen", () => {
   const row = { leaves: "18:51", expected: "18:58", late: 7, delayed: false, cancelled: false, platform: null, leaveBy: null, onIt: false };
   const sub = (more: object) => trainTab(train({ train: { ...row, ...more }, legs: [] }), now, true).body;

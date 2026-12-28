@@ -12,6 +12,7 @@ SETTLE_US = 50
 QUIET_MS = 1000
 CAREFUL_MS = 48
 LOOSE_MS = 100
+CLEAR_MS = 15
 STUCK_MS = 30000
 FREE_MS = 2000
 REMIND_MS = 4000
@@ -41,6 +42,7 @@ stuck = 0
 noisy = None
 since = [0] * 16
 last = [0] * 16
+touched = [0] * 16
 at = [0] * 16
 events = []
 held = {}
@@ -109,6 +111,8 @@ def judge(now):
     careful = lately(noisy, now, QUIET_MS)
     for key in range(16):
         bit = 1 << key
+        if faint & bit:
+            touched[key] = now
         if solid & bit:
             last[key] = now
             if not before & bit:
@@ -131,7 +135,7 @@ def judge(now):
                 stuck |= bit
         elif (down | refused) & bit:
             gone = time.ticks_diff(now, last[key])
-            if gone >= FREE_MS if stuck & bit else not faint & bit or gone >= LOOSE_MS:
+            if gone >= FREE_MS if stuck & bit else time.ticks_diff(now, touched[key]) >= CLEAR_MS or gone >= LOOSE_MS:
                 if down & bit:
                     events.append((key, 0, last[key]))
                 down &= ~bit
@@ -161,6 +165,7 @@ def begin():
         reads[n] = EVERY
     for key in range(16):
         last[key] = now
+        touched[key] = now
         if down >> key & 1:
             events.append((key, 0, now))
         if not refused >> key & 1:

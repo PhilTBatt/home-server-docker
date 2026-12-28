@@ -120,7 +120,7 @@ test("switched on with a wrong Wi-Fi name it says so and which name it's trying,
   says(run, "Starting |", 3);
   run.go(0.2);
   assert.notEqual(run.picture(), "", "lit before there's any Wi-Fi at all");
-  says(run, "No Wi-Fi | Trying example-wifi", 20);
+  says(run, "No Wi-Fi | Can't find example-wifi", 20);
   run.go(0.2);
   assert.notEqual(run.picture(), "");
   run.pico.setHubReply(0);
@@ -129,9 +129,8 @@ test("switched on with a wrong Wi-Fi name it says so and which name it's trying,
 });
 
 test("when the Wi-Fi chip says why, so does the screen: the name isn't there, or the password's wrong", () => {
-  for (const [code, words] of [[-2, "Can't find example-wifi"], [-3, "Wrong password for example-wifi"]]) {
-    const network = onDisk("sim/network.py").replace("return 3 if self.isconnected() else 1", `return 3 if self.isconnected() else ${code} if self.on else 0`);
-    const run = clipBench(program(["follow"], `${views([home])}${kept}`), { reply: 3, more: { "network.py": network } });
+  for (const [reply, words] of /** @type {[number, string][]} */ ([[3, "Can't find example-wifi"], [5, "Wrong password for example-wifi"]])) {
+    const run = clipBench(program(["follow"], `${views([home])}${kept}`), { reply });
     says(run, `No Wi-Fi | ${words}`, 20);
     run.go(4);
     assert.equal(run.says().at(-1), `No Wi-Fi | ${words}`, "and it doesn't flicker between tries");

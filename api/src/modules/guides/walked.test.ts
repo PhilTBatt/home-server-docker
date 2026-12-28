@@ -206,10 +206,11 @@ const programs: Readonly<Record<string, () => string[]>> = {
   "shortcut-pad": () => [...constants("part_keypad.py", ["ROWS", "COLS"]), ...written(boardShared["part_oled.py"] ?? ""), ...written(boardShared["part_dial.py"] ?? ""), ...constants("part_buzz.py", ["PIN"])],
   robot: () => [...constants("part_wheels.py", ["LEFT", "RIGHT", "BACK"]), ...constants("part_sweep.py", ["SERVO", "TRIG", "ECHO"])],
   trolley: () => constants("part_trolley.py", ["COILS", "HOME", "FAR"]),
+  "clip-on": () => [...constants("part_wire.py", ["TX", "RX"]), ...written(boardShared["part_oled.py"] ?? "")],
 };
 
 test("a build with a program is wired to the pins that program uses, and to no other but power and ground", () => {
-  assert.deepEqual(guides.map((guide) => guide.id).filter((id) => programs[id] === undefined), ["strips", "door-opener", "controller"], "the only builds with nothing wired to a Pico's pins");
+  assert.deepEqual(guides.map((guide) => guide.id).filter((id) => programs[id] === undefined), ["strips", "door-opener", "controller", "rover"], "the only builds with nothing new wired to a Pico's pins: the rover's are wired in the robot's");
   for (const [id, used] of Object.entries(programs)) {
     const pins = [...new Set(used())].sort();
     assert.ok(pins.length > 0, id);

@@ -5,7 +5,7 @@ import { createOnBoard } from "./change-watch.js";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
+import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickFirstIn, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
 import { wallLeave } from "./leave-page.js";
 import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
@@ -205,7 +205,7 @@ test("the alerts' boards feed the nudge as they're read, the plain board's train
   const plain = async () => board;
   assert.equal(teeTrains(plain, undefined, trainsOfBoard), plain);
   const legs = trainsOfJourneys({ arrivals: { from: "A", via: "C", legs: [{ leaves: "07:14", expected: "On time", cancelled: true, bus: false, reason: null, arrives: "07:40", arrivesExpected: "On time", platform: "9" }], messages: [] }, departures: { to: "B", legs: [], messages: [] } });
-  assert.deepEqual(legs, [{ due: "07:14", expected: "On time", platform: null, cancelled: true }]);
+  assert.deepEqual(legs, [{ due: "07:14", expected: "On time", platform: null, cancelled: true, arrives: "07:40" }]);
 });
 
 test("the 06:58 repro: On my way from the buzz names the nudge's train to the change watch, the next one when the usual is cancelled, and nothing once the nudge is done or off", async () => {
@@ -436,13 +436,61 @@ test("it keeps trying until five minutes past the last call, however many spare 
 test("a replacement bus is told as one, on the phone and to the wall, whether it comes from the plain board or a journey's", async () => {
   const board = { from: "A", to: "B", departures: [{ due: "07:14", expected: "Cancelled", platform: "1", cancelled: true, reason: null, destination: null }, { due: "07:44", expected: "On time", platform: "1", cancelled: false, reason: null, destination: null }], busDepartures: [{ due: "07:14", expected: "On time", platform: null, cancelled: false, reason: null, destination: null, bus: true as const }], buses: 1, messages: [] };
   assert.deepEqual(trainsOfBoard(board).at(-1), { due: "07:14", expected: "On time", platform: null, cancelled: false, bus: true });
-  assert.deepEqual(trainsOfJourneys({ arrivals: { from: "A", via: "C", messages: [], legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: true, reason: null, arrives: "07:40", arrivesExpected: "On time", platform: null }] }, departures: { to: "B", legs: [], messages: [] } }), [{ due: "07:14", expected: "On time", platform: null, cancelled: false, bus: true }]);
+  assert.deepEqual(trainsOfJourneys({ arrivals: { from: "A", via: "C", messages: [], legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: true, reason: null, arrives: "07:40", arrivesExpected: "On time", platform: null }] }, departures: { to: "B", legs: [], messages: [] } }), [{ due: "07:14", expected: "On time", platform: null, cancelled: false, bus: true, arrives: "07:40" }]);
   const { nudge, sent } = nudgeWith();
   nudge.see(trainsOfBoard(board), on("06:58"));
   await nudge.tick(on("06:58"));
   assert.equal(sent[0].message, "Leave now for the 07:14, a replacement bus.");
   assert.deepEqual([nudge.view(on("06:58")).train, nudge.view(on("06:58")).bus, nudge.view(on("06:58")).platform], ["07:14", true, null]);
   assert.equal(wallLeave(nudge, settings, on("06:58"))?.bus, true);
+});
+
+test("when a replacement bus goes before the next train it's whichever gets in first, and the bus when either's time isn't known", () => {
+  const bus = train("07:14", { bus: true, platform: null, arrives: "08:05" });
+  const pick = (...trains: LeaveTrain[]) => { const { train: one, slowBus } = pickFirstIn(trains, "07:14"); return [one?.due ?? null, slowBus]; };
+  assert.deepEqual(pick(bus, train("07:29", { arrives: "07:55" })), ["07:29", "07:14"]);
+  assert.deepEqual(pick(bus, train("07:29", { arrives: "08:05" })), ["07:29", "07:14"], "in together: the train, which leaves later");
+  assert.deepEqual(pick(bus, train("07:29", { arrives: "08:06" })), ["07:14", null]);
+  assert.deepEqual(pick(bus, train("07:29", { cancelled: true, arrives: "07:55" }), train("07:44", { arrives: "08:10" })), ["07:14", null]);
+  assert.deepEqual(pick(bus, train("07:29", { arrives: undefined })), ["07:14", null]);
+  assert.deepEqual(pick({ ...bus, arrives: undefined }, train("07:29", { arrives: "07:55" })), ["07:14", null]);
+  assert.deepEqual(pick(train("07:14", { arrives: "08:00" }), train("07:20", { bus: true, arrives: "07:50" })), ["07:14", null], "only a bus is ever passed over");
+  assert.deepEqual(pick(bus), ["07:14", null]);
+  assert.equal(pickFirstIn([train("23:50", { bus: true, arrives: "00:40" }), train("23:58", { arrives: "00:20" })], "23:50").train?.due, "23:58", "past midnight");
+  const late = { from: "A", via: "C", messages: [], legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: true, reason: null, arrives: "07:40", arrivesExpected: "07:52", platform: null }, { leaves: "07:29", expected: "Delayed", cancelled: false, bus: false, reason: null, arrives: "07:45", arrivesExpected: "Delayed", platform: "1" }] };
+  assert.deepEqual(trainsOfJourneys({ arrivals: late, departures: { to: "B", legs: [], messages: [] } }).map((one) => one.arrives), ["07:52", undefined]);
+});
+
+test("a slower bus is passed over in words, his own pick isn't, and once he's been told to go it doesn't change its mind", async () => {
+  const slow = [train("07:14", { bus: true, platform: null, arrives: "08:05" }), train("07:29", { arrives: "07:55" })];
+  const { nudge, sent } = nudgeWith();
+  nudge.see(slow, on("06:58"));
+  assert.equal(await nudge.tick(on("06:58")), "waiting");
+  assert.deepEqual([nudge.view(on("06:58")).train, nudge.view(on("06:58")).slowBus, nudge.view(on("06:58")).usualCancelled, wallLeave(nudge, settings, on("06:58"))?.slowBus], ["07:29", "07:14", false, "07:14"]);
+  nudge.see(slow, on("07:13"));
+  await nudge.tick(on("07:13"));
+  assert.equal(sent[0].message, "Leave now for the 07:29, platform 2. The 07:14 is a replacement bus and doesn't get in any sooner.");
+  const faster = nudgeWith();
+  faster.nudge.see([{ ...slow[0], arrives: "07:50" }, slow[1]], on("06:58"));
+  assert.equal(await faster.nudge.tick(on("06:58")), "sent");
+  faster.nudge.see(slow, on("07:00"));
+  await faster.nudge.tick(on("07:02"));
+  assert.deepEqual(faster.sent.map((one) => one.message), ["Leave now for the 07:14, a replacement bus.", "Leave now to make the 07:14, a replacement bus."]);
+  const both = nudgeWith();
+  const gone = train("07:14", { cancelled: true });
+  both.nudge.see([gone, { ...slow[0], arrives: "07:50" }, slow[1]], on("06:58"));
+  assert.equal(await both.nudge.tick(on("06:58")), "sent");
+  both.nudge.see([gone, ...slow], on("07:00"));
+  await both.nudge.tick(on("07:02"));
+  assert.deepEqual(both.sent.map((one) => one.message), faster.sent.map((one) => one.message), "the board lists the cancelled train beside its bus");
+  const passed = nudgeWith();
+  passed.nudge.see([gone, ...slow], on("07:13"));
+  await passed.nudge.tick(on("07:13"));
+  assert.equal(passed.sent[0].message, "Leave now for the 07:29, platform 2. The 07:14 is a replacement bus and doesn't get in any sooner.");
+  const picked = createLeaveNudge({ ...settings, train: "06:44" }, { days: ["tue"], send: async () => undefined });
+  assert.deepEqual(await picked.choose("2026-12-01", "07:14", on("06:20")), { ok: true });
+  picked.see(slow, on("06:21"));
+  assert.equal(picked.view(on("06:21")).train, "07:14");
 });
 
 test("a delayed train with no new time says so, and one that isn't on a board it can read is never taken for one on time", () => {

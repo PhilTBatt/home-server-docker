@@ -8,10 +8,10 @@ import type { JourneyBoards } from "./journeys.js";
 import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
 
-export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean; bus?: true };
+export type LeaveTrain = { due: string; expected: string; platform: string | null; cancelled: boolean; bus?: true; arrives?: string };
 export type LeaveState = "off today" | "waiting" | "sent" | "stopped" | "done";
 export type StoppedBy = "tap" | "home";
-export type LeaveView = { state: LeaveState; day: string; usual: string; train: string | null; expected: string | null; platform: string | null; usualCancelled: boolean; leaveAt: string | null; lastCall: string | null; stoppedBy: StoppedBy | null; board: "live" | "timetable"; chosen?: true; bus?: true; delayed?: true; notListed?: true };
+export type LeaveView = { state: LeaveState; day: string; usual: string; train: string | null; expected: string | null; platform: string | null; usualCancelled: boolean; leaveAt: string | null; lastCall: string | null; stoppedBy: StoppedBy | null; board: "live" | "timetable"; chosen?: true; bus?: true; delayed?: true; notListed?: true; slowBus?: string };
 export type LeaveChosen = { day: string; train: string };
 export type ChooseAnswer = { ok: true } | { ok: false; why: "day" | "not-office" | "quiet" | "sent" | "stopped" | "done" };
 export type ChosenStore = { load(): Promise<unknown>; save(chosen: LeaveChosen[]): Promise<void> };
@@ -45,7 +45,10 @@ export function trainsOfBoard(board: Board): LeaveTrain[] {
 }
 
 export function trainsOfJourneys(boards: JourneyBoards): LeaveTrain[] {
-  return boards.arrivals.legs.map(({ leaves, expected, cancelled, bus }) => ({ due: leaves, expected, platform: null, cancelled, ...(bus ? { bus: true as const } : {}) }));
+  return boards.arrivals.legs.map(({ leaves, expected, cancelled, bus, arrives, arrivesExpected }) => {
+    const getsIn = arrivesExpected === "On time" ? arrives : arrivesExpected;
+    return { due: leaves, expected, platform: null, cancelled, ...(bus ? { bus: true as const } : {}), ...(clockMinutes(getsIn) === null ? {} : { arrives: getsIn }) };
+  });
 }
 
 export function pickUsual<T>(trains: T[], usual: string, due: (train: T) => string, cancelled: (train: T) => boolean): T | null {
@@ -56,6 +59,19 @@ export function pickUsual<T>(trains: T[], usual: string, due: (train: T) => stri
     .filter((one): one is { train: T; at: number } => one.at !== null && one.at >= from)
     .sort((a, b) => a.at - b.at);
   return later.find((one) => !cancelled(one.train))?.train ?? null;
+}
+
+function getsInAt(train: LeaveTrain): number | null {
+  const at = train.arrives === undefined ? null : clockMinutes(train.arrives);
+  return at === null ? null : at < departsAt(train) ? at + 1440 : at;
+}
+
+export function pickFirstIn(trains: LeaveTrain[], usual: string): { train: LeaveTrain | null; slowBus: string | null } {
+  const next = pickUsual(trains, usual, (train) => train.due, (train) => train.cancelled);
+  if (next?.bus !== true) return { train: next, slowBus: null };
+  const train = pickUsual(trains.filter((one) => one.bus !== true), next.due, (one) => one.due, (one) => one.cancelled);
+  const [byBus, byTrain] = [getsInAt(next), train === null ? null : getsInAt(train)];
+  return byBus !== null && byTrain !== null && byTrain <= byBus ? { train, slowBus: next.due } : { train: next, slowBus: null };
 }
 
 export function departsAt(train: LeaveTrain): number {
@@ -76,10 +92,11 @@ function trainWords(train: LeaveTrain): string {
   return `the ${train.due}${train.bus === true ? ", a replacement bus" : ""}${platform}${running}`;
 }
 
-export function leaveNotification(kind: "leave" | "last", train: LeaveTrain, usual: { due: string; cancelled: boolean }, live: boolean, day: string, link: string | null): Notification {
+export function leaveNotification(kind: "leave" | "last", train: LeaveTrain, usual: { due: string; cancelled: boolean; slowBus?: string }, live: boolean, day: string, link: string | null): Notification {
   const instead = usual.cancelled && usual.due !== train.due ? ` The ${usual.due} is cancelled.` : "";
+  const slower = usual.slowBus === undefined ? "" : ` The ${usual.slowBus} is a replacement bus and doesn't get in any sooner.`;
   const timetable = live ? "" : " The board couldn't be read, so that's its timetabled time.";
-  const message = kind === "leave" ? `Leave now for ${trainWords(train)}.${instead}${timetable}` : `Leave now to make ${trainWords(train)}.${instead}${timetable}`;
+  const message = kind === "leave" ? `Leave now for ${trainWords(train)}.${instead}${slower}${timetable}` : `Leave now to make ${trainWords(train)}.${instead}${slower}${timetable}`;
   return { title: kind === "leave" ? "Time to go" : "Last call", message, tags: "walking", priority: 4, urgent: true, unbatched: true, sequence: `leave-${day}`, ...(link === null ? {} : { click: link === defaultLeaveLink ? appLinks.travel : link, view: { label: "On my way", url: `${link}#on-my-way` } }) };
 }
 
@@ -199,15 +216,19 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
   };
   const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && goesIn(hooks.officeDay, now) && !quietMode();
   const live = (now: Date) => seen !== null && now.getTime() - seen.at <= liveForMs && now.getTime() >= seen.at - 60_000;
-  const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean; notListed?: true } => {
+  const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean; notListed?: true; slowBus?: string } => {
     const planned = plannedTrain();
     if (seen === null || !live(now)) return { train: held ?? planned, usualCancelled: false, live: false };
     const from = held?.due ?? planned.due;
-    const named = seen.trains.find((train) => train.due === from);
-    const usualCancelled = seen.trains.find((train) => train.due === planned.due)?.cancelled === true;
+    const listed = seen.trains.filter((train) => train.due === from);
+    const running = listed.filter((train) => !train.cancelled);
+    const named = running.find((train) => held !== null && (train.bus === true) === (held.bus === true)) ?? running[0] ?? listed[0];
+    const atUsual = seen.trains.filter((train) => train.due === planned.due);
+    const usualCancelled = atUsual.length > 0 && atUsual.every((train) => train.cancelled);
     if (held !== null && named === undefined) return { train: held, usualCancelled, live: true };
-    const picked = pickUsual(seen.trains, from, (train) => train.due, (train) => train.cancelled);
-    return { train: picked ?? (named === undefined ? planned : null), usualCancelled, live: true, ...(picked === null && named === undefined ? { notListed: true as const } : {}) };
+    const settled = named !== undefined && !named.cancelled && (held !== null || chosenTrains.has(day));
+    const { train: picked, slowBus } = settled ? { train: named, slowBus: null } : pickFirstIn(seen.trains, from);
+    return { train: picked ?? (named === undefined ? planned : null), usualCancelled, live: true, ...(slowBus === null ? {} : { slowBus }), ...(picked === null && named === undefined ? { notListed: true as const } : {}) };
   };
   const stateOf = (now: Date, weekday: string): LeaveState => {
     if (!officeMorning(now, weekday)) return "off today";
@@ -244,7 +265,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       done = true;
       return "done";
     }
-    const usual = { due: planned.due, cancelled: chosen.usualCancelled };
+    const usual = { due: planned.due, cancelled: chosen.usualCancelled, ...(chosen.slowBus === undefined ? {} : { slowBus: chosen.slowBus }) };
     if (homeMark !== null && departures !== null && departures() > homeMark) {
       stoppedBy = "home";
       return "stopped";
@@ -376,6 +397,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
         ...(chosen.train?.bus === true ? { bus: true as const } : {}),
         ...(chosen.train !== null && /^delayed$/i.test(chosen.train.expected) ? { delayed: true as const } : {}),
         ...(chosen.notListed === true ? { notListed: true as const } : {}),
+        ...(chosen.slowBus === undefined ? {} : { slowBus: chosen.slowBus }),
       };
     },
     timer(now, oneOff) {

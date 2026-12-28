@@ -99,7 +99,7 @@ test("a yes to what's not on the list is refused in words, a no to it is always 
   assert.deepEqual(await door.press(false, 0), { ok: true, said: askWords.no });
   const typed = rig({ asked: { counts: "typed", from: "room", ms: null, id: a, button: false } });
   assert.equal((await typed.press(true)).said, askWords.needsTyping);
-  assert.deepEqual([...yesKinds], ["pad", "controller"]);
+  assert.deepEqual([...yesKinds], ["pad", "controller", "clipon"]);
   for (const kind of gadgetKinds) {
     const { press, show, told } = rig();
     show();

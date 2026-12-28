@@ -30,6 +30,7 @@ export type ServerParts = {
   kuma?: () => Promise<KumaRead | null>;
   updates?: () => Promise<UpdatesRead | null>;
   drill?: () => Promise<DrillRead | null>;
+  backupExpected?: boolean;
   restarts?: RestartWays;
   since?: (id: string) => string | null;
   answers?: () => InternetAnswer;
@@ -239,9 +240,10 @@ export function answersWords(ms: number): string {
 
 const backupWords: Record<string, string> = { "None yet": "none yet", OK: "fine", "Needs a look": "need a look", Failed: "failed", "Not checked": "couldn’t check" };
 
-export function healthBody(health: HealthPage, apps: Apps, report: DoctorReport, updates: UpdatesRead | null | undefined, answers: InternetAnswer | undefined, now: Date): LookBody {
+export function healthBody(health: HealthPage, apps: Apps, report: DoctorReport, updates: UpdatesRead | null | undefined, answers: InternetAnswer | undefined, now: Date, backupExpected = true): LookBody {
   const backups = health.cards.find((card) => card.id === "backups");
-  const backupSays = backups === undefined ? null : (backupWords[backups.value] ?? backups.value);
+  const backupsOff = backups?.value === "None yet" && !backupExpected;
+  const backupSays = backups === undefined ? null : backupsOff ? "off on purpose" : (backupWords[backups.value] ?? backups.value);
   const waiting = updatesWords(updates, now);
   const share = (use: { used: number; total: number } | null) => (use === null ? null : use.used / use.total);
   const memory = share(health.memory), disk = share(health.disk);
@@ -259,7 +261,7 @@ export function healthBody(health: HealthPage, apps: Apps, report: DoctorReport,
     answers === undefined ? null : answers.state === "answering" ? { name: "Internet", says: answersWords(answers.ms), tone: "watch" } : answers.state === "silent" ? { name: "Internet", says: "not answering", tone: "bad" } : { name: "Internet", says: "not asked lately", tone: "stone" },
     wifi === null ? null : { name: "Wi\u2011Fi", ...wifi },
     waiting === null || updates === undefined ? null : updatesCell(updates, now),
-    backups === undefined || backupSays === null ? null : { name: "Backups", says: backupSays, tone: backups.value === "None yet" ? "bad" : checkTone[backups.state] },
+    backups === undefined || backupSays === null ? null : { name: "Backups", says: backupSays, tone: backupsOff ? "stone" : backups.value === "None yet" ? "bad" : checkTone[backups.state] },
   ].filter((cell) => cell !== null);
   const state = answers?.state === "silent" ? "problem" : health.state;
   const blind = state === "ok" && apps.sees !== "ok";
@@ -536,7 +538,7 @@ export function serverLook(parts: ServerParts): LookReader | undefined {
     const hasDoctor = parts.doctor !== undefined;
     return page([
       { id: "server", name: "The city", body: cityBody(health, apps, parts, now, worked.get("apps") ?? null) },
-      hasDoctor && { id: "health", name: "Health", body: keep("health", report !== null && report !== undefined, () => healthBody(health, apps, report as DoctorReport, updates, parts.answers === undefined ? undefined : parts.answers(), now), "the server") },
+      hasDoctor && { id: "health", name: "Health", body: keep("health", report !== null && report !== undefined, () => healthBody(health, apps, report as DoctorReport, updates, parts.answers === undefined ? undefined : parts.answers(), now, parts.backupExpected), "the server") },
       parts.status !== undefined && { id: "memory", name: "Memory", body: keep("memory", health.memory !== null, () => memoryBody(health, apps, day ?? null, beszel?.host?.swap), "the server") },
       net !== null && { id: "network", name: "Network", body: net.network },
       net?.blocked != null && { id: "blocked", name: "What’s blocked", of: "network", body: net.blocked },

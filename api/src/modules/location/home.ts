@@ -7,6 +7,7 @@ export function joinedHome(whoHome: WhoHome | undefined, places: PlacesHome | un
   return {
     arrivals: () => whoHome.arrivals() + places.arrivals(),
     departures: () => (whoHome.departures?.() ?? 0) + places.departures(),
+    ...(whoHome.home === undefined ? {} : { home: whoHome.home }),
     settled: () => whoHome.settled(),
   };
 }

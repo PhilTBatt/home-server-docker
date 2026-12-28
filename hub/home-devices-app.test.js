@@ -51,7 +51,7 @@ test("when the scout has stopped it says it can't tell, never that anything's aw
   const view = devicesAppView(stopped, { now });
   assert.deepEqual([view.here, view.away, view.counts], [[], [], "2 known \u00b7 here now not known"]);
   assert.deepEqual(view.unknown.map((row) => [row.name, row.seen, row.online]), [["Living room TV", "not known", "unknown"], ["Printer", "not known", "unknown"]]);
-  assert.equal(houseLine(stopped).text, "Can't tell what's here now");
+  assert.match(houseLine(stopped).text, /^\d+ devices? known \u00b7 here now not known$/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /view\.unknown\.length > 0\) parts\.push\(group\("Can't tell if they're here", "muted", view\.unknown\)\);/);
   assert.deepEqual(devicesAppView(page([tv, printer]), { now }).unknown, []);

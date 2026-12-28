@@ -168,6 +168,12 @@ test("Health says only what was read: no dial, no cell and no row for what wasn'
   assert.equal(answersWords(40), "answers, 40\u00a0ms");
 });
 
+test("Health's Backups ring is grey when they're off on purpose, and red when one's expected and none has run", async () => {
+  const cell = async (backupExpected: boolean) => { const all = await page({ backupExpected }); return [drawn(all, "health").cells.find((one) => one.name === "Backups"), rowsOn(all, "health").Backups]; };
+  assert.deepEqual(await cell(false), [{ name: "Backups", says: "off on purpose", tone: "stone" }, "off on purpose"]);
+  assert.deepEqual(await cell(true), [{ name: "Backups", says: "none yet", tone: "bad" }, "none yet"]);
+});
+
 test("Memory's bands add up to all of it, the biggest three by name", async () => {
   const all = await page({ beszel: async () => beszel() });
   assert.deepEqual([bodyOn(all, "memory").big, bodyOn(all, "memory").sub], ["5.5 of 7.6\u00a0GB", "Whisper is the hungry one."]);
