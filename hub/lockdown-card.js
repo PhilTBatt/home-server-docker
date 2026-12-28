@@ -1,4 +1,5 @@
 // @ts-check
+import { within } from "./kept.js";
 
 /**
  * @typedef {object} LockdownView
@@ -30,7 +31,7 @@ export function lockdownShows(view, clock) {
   if (!view.locked) return { line: `The hub is running normally. Lock it down if a key has leaked, the room is full, or something looks wrong: it stops every outside connection, blanks the wall, mutes the room mic and pauses Claude Code's hub tools.${view.pinSet ? "" : " Set an undo PIN first: without one, a lockdown can only be undone on the server."}`, lock: true, undo: false, pinForm: true, oldPin: view.pinSet };
   const how = view.unreadable ? "Its saved state couldn't be read, so it stayed locked." : `Locked ${view.by === "voice" ? "by voice" : "from the phone"}${view.since === null ? "" : ` at ${clock(new Date(view.since))}`}.`;
   if (!view.pinSet) return { line: `Locked down. ${how} No undo PIN was set, so it can only be undone on the server.`, lock: false, undo: false, pinForm: false, oldPin: false };
-  return { line: `Locked down. ${how} Only this phone can undo it, with your undo PIN.`, lock: false, undo: true, pinForm: false, oldPin: false };
+  return { line: `Locked down. ${how} Only a device logged in to the hub can undo it, with your undo PIN.`, lock: false, undo: true, pinForm: false, oldPin: false };
 }
 
 /**
@@ -44,6 +45,7 @@ export function securityLine(seen) {
 
 export const lockAskLine = "Lock everything down?";
 export const answerStaysMs = 2 * 60_000;
+export const postMostMs = 15_000;
 
 /**
  * @param {{ card: HTMLElement; text: HTMLElement; lock: HTMLButtonElement; ask: HTMLElement; askText: HTMLElement; undo: HTMLButtonElement; sure: HTMLElement; pin: HTMLInputElement; yes: HTMLButtonElement; keep: HTMLButtonElement; pinForm: HTMLElement; oldBox: HTMLElement; oldPin: HTMLInputElement; newPin: HTMLInputElement; savePin: HTMLButtonElement }} parts
@@ -93,7 +95,7 @@ export function lockdownCard(parts, deps = {}) {
    */
   const post = async (path, body) => {
     runs += 1;
-    const response = await get(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const response = await get(path, { method: "POST", signal: within(postMostMs), headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     const error = typeof reply === "object" && reply !== null ? /** @type {Record<string, unknown>} */ (reply).error : undefined;
@@ -106,6 +108,7 @@ export function lockdownCard(parts, deps = {}) {
   };
   /** @param {string} line */
   const sayStillLocked = (line) => {
+    parts.pin.value = "";
     say(line);
     answer(line);
     parts.undo.hidden = false;
@@ -177,6 +180,7 @@ export function lockdownCard(parts, deps = {}) {
       parts.sure.hidden = false;
     },
     keep() {
+      parts.pin.value = "";
       parts.sure.hidden = true;
       parts.undo.hidden = false;
     },

@@ -7,7 +7,7 @@ export const phoneOnly = { error: "Only the phone's login can undo a lockdown: J
 export const notLocked = { error: "The hub isn't locked down" };
 export const wrongYes = { error: "That yes has run out or doesn't match: ask again from the phone" };
 export const notSaved = { error: "The undo couldn't be saved, so the hub stays locked down" };
-export const sessionsNeeded = { error: "Undoing a lockdown and setting its PIN need logins per device: set LOGIN_SESSIONS=on in api/.env and log in on the phone again" };
+export const sessionsNeeded = { error: "Undoing a lockdown and setting its PIN need a login for each device: set LOGIN_SESSIONS to on in the hub's settings file on the server, restart the hub, then log in on the phone again" };
 export const noPin = { error: "No undo PIN was set before the lockdown, so it can only be undone on the server" };
 export const wrongPin = { error: "That PIN is wrong" };
 export const pinShut = { error: "Too many wrong PINs: try again in 15 minutes" };

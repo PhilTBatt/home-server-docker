@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { forgetAnswer, forgetQuestion, howMuch, mostStores, privacyFrom, privacySummary, showPrivacy, sizeWords } from "./privacy-card.js";
 import { wiringProblems } from "./card-wiring.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
 
 const fixture = {"forget":true,"stores":[{"id":"dogs","title":"The dog log","holds":"When the dogs were fed and walked, and whether it was logged by phone or by voice","kept":"8 days, at most 100 entries","place":"disk","read":"ok","items":2,"unit":"entries","bytes":120,"oldest":"2026-11-29T08:00:00.000Z","forget":"yes","why":null},{"id":"diary","title":"The diary","holds":"Each morning, a note of yesterday's events counted by kind, sent to the brain's inbox","kept":"In the brain until you file or delete it; the hub keeps only the last day it wrote","place":"brain","read":"ok","items":null,"unit":"notes","bytes":null,"oldest":null,"forget":"no","why":"The diary's notes are in the brain's inbox, and the hub never deletes a note there: file or delete them in the brain yourself"},{"id":"jarvis-answers","title":"Jarvis's answer log","holds":"A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words","kept":"Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)","place":"jarvis","read":"ok","items":null,"unit":"lines","bytes":null,"oldest":null,"forget":"waiting","why":"Asked: Jarvis forgets it at his next report"}]};
 const dayOf = (/** @type {string} */ at) => at.slice(0, 10);
@@ -66,6 +68,7 @@ function fakeDom() {
     const one = { textContent: "", className: "", type: "", disabled: false, children: /** @type {any[]} */ ([]), handlers: /** @type {Record<string, () => Promise<void>>} */ ({}) };
     one.append = (/** @type {any[]} */ ...kids) => one.children.push(...kids);
     one.replaceChildren = (/** @type {any[]} */ ...kids) => (one.children = kids);
+    one.setAttribute = (/** @type {string} */ name, /** @type {string} */ value) => (one[name] = value);
     one.addEventListener = (/** @type {string} */ kind, /** @type {() => Promise<void>} */ done) => (one.handlers[kind] = done);
     made.push(one);
     return one;
@@ -100,7 +103,8 @@ test("a Forget button shows only where the API says yes; it asks first, and only
   await buttons[0].handlers.click();
   assert.equal(questions.length, 2);
   assert.deepEqual(asked.slice(1), ['POST /api/privacy/dogs/forget {"yes":"dogs"} {"content-type":"application/json"}', "GET /api/privacy"]);
-  assert.equal(parts[".privacy-status"].textContent, "Forgotten.");
+  const after = parts[".privacy-list"].children;
+  assert.deepEqual([after[0].children.at(-1).textContent, after[1].children.some((/** @type {any} */ kid) => kid.textContent === "Forgotten."), parts[".privacy-status"].textContent], ["Forgotten.", false, ""], "under the row he pressed, not at the foot of a long list");
 });
 
 test("with PRIVACY off (a 404) or not in the features list the card stays hidden; in guest mode it says so", async () => {
@@ -125,4 +129,66 @@ test("the card has a page inside Security, hidden until the features list says p
     const own = (css.match(/\.privacy-[a-z]+/g) ?? []).filter((one, i, all) => all.indexOf(one) === i).sort();
     assert.deepEqual(own, name === "wall.css" ? [] : [".privacy-forget", ".privacy-list", ".privacy-row", ".privacy-why"]);
   }
+});
+
+test("a Forget that failed says so under its own row, and one whose answer was lost never says it's forgotten", async () => {
+  const good = pageReplies();
+  const page = await openPage({ features: featuresOf("all"), replies: { ...good, "POST /api/privacy/dogs/forget": () => replied(500, { error: "The file couldn't be removed" }) }, hash: "#privacy" });
+  const row = () => page.byId("privacy").querySelectorAll(".privacy-row")[0];
+  row().querySelector("button").click();
+  await page.settle();
+  assert.match(row().textContent, /Couldn't forget it: The file couldn't be removed\.$/);
+  page.replies["POST /api/privacy/dogs/forget"] = offline;
+  row().querySelector("button").click();
+  await page.settle();
+  assert.match(row().textContent, /Couldn't reach the API, so it may not be forgotten\. Try again in a moment\.$/);
+  page.replies["/api/privacy"] = offline;
+  row().querySelector("button").click();
+  await page.settle();
+  assert.deepEqual([page.byId("privacy").querySelectorAll(".privacy-row").length, page.byId("privacy").querySelector(".privacy-status").textContent], [0, "Couldn't reach the API, so it may not be forgotten. Try again in a moment."], "with no list to put it in, it's still said");
+  const list = /** @type {any} */ (good["/api/privacy"]);
+  const without = await openPage({ features: featuresOf("all"), replies: { ...good, "POST /api/privacy/dogs/forget": () => ((without.replies["/api/privacy"] = { ...list, stores: list.stores.filter((/** @type {any} */ one) => one.id !== "dogs") }), { done: "forgot" }) }, hash: "#privacy" });
+  without.byId("privacy").querySelectorAll(".privacy-row")[0].querySelector("button").click();
+  await without.settle();
+  assert.equal(without.byId("privacy").querySelector(".privacy-status").textContent, "Forgotten.", "and with its own row gone from the list");
+});
+
+test("the phone's own copy only says Forgotten once it's gone", async () => {
+  const { parts, section } = fakeDom();
+  let clears = false;
+  let routes = ["/api/trains"];
+  const phone = { held: async () => ({ routes, oldest: null }), forget: async () => void (clears ? (routes = []) : null) };
+  const fetcher = /** @type {typeof fetch} */ (async () => new Response(JSON.stringify(fixture), { status: 200 }));
+  const last = () => parts[".privacy-list"].children.at(-1);
+  const press = () => last().children.find((/** @type {any} */ kid) => kid.className === "privacy-forget").handlers.click();
+  await showPrivacy(section, true, { fetch: fetcher, confirm: () => true, dayOf, phone });
+  await press();
+  assert.match(last().children.at(-1).textContent, /^Couldn't forget it: /);
+  clears = true;
+  await press();
+  assert.equal(last().children.at(-1).textContent, "Forgotten.");
+  assert.equal(last().children.at(-1).role, "status", "it's read aloud as it lands");
+  const broken = async () => Promise.reject(new Error("The operation is insecure"));
+  for (const part of /** @type {const} */ (["forget", "held"])) {
+    const other = fakeDom();
+    let looks = 0;
+    const odd = { held: async () => (part === "held" && looks++ > 0 ? broken() : { routes: ["/api/trains"], oldest: null }), forget: part === "forget" ? broken : async () => undefined };
+    await showPrivacy(other.section, true, { fetch: fetcher, confirm: () => true, dayOf, phone: odd });
+    await other.parts[".privacy-list"].children.at(-1).children.find((/** @type {any} */ kid) => kid.className === "privacy-forget").handlers.click();
+    assert.match(other.parts[".privacy-list"].children.at(-1).children.at(-1).textContent, /^Couldn't forget it: /, `a browser whose ${part} fails`);
+  }
+});
+
+test("what came of a Forget stays under its row when the list is read again by itself, for two minutes and no longer", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/privacy/dogs/forget": () => replied(500, { error: "The file couldn't be removed" }) }, hash: "#privacy" });
+  const row = () => page.byId("privacy").querySelectorAll(".privacy-row")[0];
+  await page.pass(290_000, 10_000);
+  row().querySelector("button").click();
+  await page.settle();
+  page.forget();
+  await page.pass(20_000, 10_000);
+  assert.equal(page.asked("/api/privacy"), 1, "the page has read the list again by itself");
+  assert.match(row().textContent, /Couldn't forget it: The file couldn't be removed\.$/);
+  await page.pass(310_000, 10_000);
+  assert.doesNotMatch(row().textContent, /Couldn't forget it/);
 });

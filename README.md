@@ -2730,6 +2730,8 @@ Patch 794. No setting of its own: with `PICO_GADGETS` off the page says it's off
 
 ### What the hub knows about me
 Patch 129 (record 0157) lists every store of personal data the hub keeps, on the phone (More, Security, then What the hub knows about me), and lets you forget one after a yes on the phone. Two switches, both off by default; with them off nothing changes: `GET /privacy` and the routes below are 404s that say so, the card stays hidden (the app asks only when `GET /system/features` lists `privacy`), and Jarvis sends nothing.
+
+What came of a Forget is said under the row you pressed: forgotten, asked Jarvis, or why it couldn't. One whose answer never came back says it may not be forgotten, never that it is.
 - `PRIVACY` in `api/.env`: `off` unless set, or `on`. The list, the card and `get_personal_data`.
 - `PRIVACY_FORGET` in `api/.env`: `off` unless set, or `on`, needs `PRIVACY=on`. The Forget buttons. Neither is a switch chore.
 - Jarvis follows `PRIVACY`, with `JARVIS_HUB_TOOLS=on`, so his two logs are listed and can be forgotten.

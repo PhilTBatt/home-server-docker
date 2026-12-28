@@ -63,6 +63,10 @@ function isRow(row) {
 }
 
 export const mostStores = 64;
+const phoneId = "this-phone";
+export const saidStaysMs = 2 * 60_000;
+/** @type {WeakMap<HTMLElement, { id: string, text: string, at: number }>} */
+const lastSaid = new WeakMap();
 
 /**
  * @param {unknown} reply
@@ -131,16 +135,26 @@ export function forgetAnswer(status, body) {
 }
 
 /**
- * @param {HTMLElement} section
- * @param {boolean} on
+ * @param {string} text
+ * @returns {HTMLParagraphElement}
+ */
+function saidLine(text) {
+  const line = document.createElement("p");
+  line.className = "small";
+  line.setAttribute("role", "status");
+  line.textContent = text;
+  return line;
+}
+
+/**
  * @param {{ held: () => Promise<{ routes: string[], oldest: string | null }>, forget: () => Promise<void> }} phone
  * @param {(at: string) => string} dayOf
  * @param {(text: string) => boolean} confirmIt
- * @param {Element} status
- * @param {() => Promise<unknown>} again
+ * @param {string | null} said
+ * @param {(text: string) => Promise<unknown>} again
  * @returns {Promise<HTMLLIElement>}
  */
-async function phoneRow(phone, dayOf, confirmIt, status, again) {
+async function phoneRow(phone, dayOf, confirmIt, said, again) {
   const held = await phone.held().catch(() => ({ routes: [], oldest: null }));
   const item = document.createElement("li");
   item.className = "privacy-row";
@@ -162,12 +176,13 @@ async function phoneRow(phone, dayOf, confirmIt, status, again) {
     button.addEventListener("click", async () => {
       if (!confirmIt(`Forget ${keptTitle} now? Everything in it is deleted: ${keptHolds}. It can't be undone.`)) return;
       button.disabled = true;
-      await phone.forget();
-      status.textContent = "Forgotten.";
-      await again();
+      await phone.forget().catch(() => undefined);
+      const left = await phone.held().catch(() => ({ routes: [phoneId] }));
+      await again(left.routes.length === 0 ? "Forgotten." : "Couldn't forget it: the phone's browser wouldn't clear it. Try again.");
     });
     item.append(button);
   }
+  if (said !== null) item.append(saidLine(said));
   return item;
 }
 
@@ -175,13 +190,17 @@ async function phoneRow(phone, dayOf, confirmIt, status, again) {
  * @param {HTMLElement} section
  * @param {boolean} on
  * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string, forgotten?: (id: string) => void, phone?: { held: () => Promise<{ routes: string[], oldest: string | null }>, forget: () => Promise<void> } }} [given]
+ * @param {{ id: string, text: string } | null} [said]
  * @returns {Promise<void | false>}
  */
-export async function showPrivacy(section, on, given = {}) {
+export async function showPrivacy(section, on, given = {}, said = null) {
   if (!on) {
     section.hidden = true;
     return;
   }
+  if (said !== null) lastSaid.set(section, { ...said, at: Date.now() });
+  const last = lastSaid.get(section);
+  if (said === null && last !== undefined && Date.now() - last.at < saidStaysMs) said = last;
   const ask = given.fetch ?? ((input, init) => fetch(input, init));
   const confirmIt = given.confirm ?? ((text) => window.confirm(text));
   const dayOf = given.dayOf ?? ((at) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
@@ -189,6 +208,7 @@ export async function showPrivacy(section, on, given = {}) {
   const list = section.querySelector(".privacy-list");
   const status = section.querySelector(".privacy-status");
   if (summary === null || list === null || status === null) return;
+  if (said !== null) status.textContent = said.text;
   /** @type {Response} */
   let response;
   try {
@@ -215,7 +235,8 @@ export async function showPrivacy(section, on, given = {}) {
     return false;
   }
   summary.textContent = privacySummary(shown);
-  const phone = given.phone === undefined ? [] : [await phoneRow(given.phone, dayOf, confirmIt, status, () => showPrivacy(section, true, given))];
+  if (said !== null && (said.id === phoneId || shown.stores.some((row) => row.id === said.id))) status.textContent = "";
+  const phone = given.phone === undefined ? [] : [await phoneRow(given.phone, dayOf, confirmIt, said?.id === phoneId ? said.text : null, (text) => showPrivacy(section, true, given, { id: phoneId, text }))];
   list.replaceChildren(
     ...shown.stores.map((row) => {
       const item = document.createElement("li");
@@ -243,18 +264,17 @@ export async function showPrivacy(section, on, given = {}) {
         button.addEventListener("click", async () => {
           if (!confirmIt(forgetQuestion(row))) return;
           button.disabled = true;
-          status.textContent = "";
+          let text = "Couldn't reach the API, so it may not be forgotten. Try again in a moment.";
           try {
             const reply = await ask(`/api/privacy/${encodeURIComponent(row.id)}/forget`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ yes: row.id }) });
             if (reply.ok) given.forgotten?.(row.id);
-            status.textContent = forgetAnswer(reply.status, await reply.json().catch(() => null));
-          } catch {
-            status.textContent = "Couldn't reach the API.";
-          }
-          await showPrivacy(section, true, given);
+            text = forgetAnswer(reply.status, await reply.json().catch(() => null));
+          } catch {}
+          await showPrivacy(section, true, given, { id: row.id, text });
         });
         item.append(button);
       }
+      if (said?.id === row.id) item.append(saidLine(said.text));
       return item;
     }),
     ...phone,

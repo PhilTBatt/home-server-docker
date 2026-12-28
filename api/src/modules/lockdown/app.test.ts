@@ -136,6 +136,7 @@ test("without logins per device nothing can undo it, the old token cookie includ
   for (const url of ["/lockdown/undo/ask", "/lockdown/undo", "/lockdown/pin"]) {
     const reply = await app.inject({ method: "POST", url, cookies: cookie, payload: { challenge: "0".repeat(32), pin } });
     assert.deepEqual([reply.statusCode, reply.json()], [403, sessionsNeeded], url);
+    assert.ok(sessionsNeeded.error.length <= 200 && /set LOGIN_SESSIONS to on in the hub's settings file on the server, restart the hub/.test(sessionsNeeded.error), "the card shows 200 letters, so all of what to do fits");
   }
   assert.equal(lockdown.locked(), true);
 });

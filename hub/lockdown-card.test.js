@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLockdown, lockAskLine, lockdownCard, lockdownShows } from "./lockdown-card.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { offline, openPage } from "./page-rig.js";
+import { postMostMs, isLockdown, lockAskLine, lockdownCard, lockdownShows } from "./lockdown-card.js";
 
 const open = { locked: false, since: null, by: null, unreadable: false, pinSet: true };
 /** @type {import("./lockdown-card.js").LockdownView} */
@@ -14,7 +16,7 @@ test("the API's reply for GET /lockdown is taken, and odd ones are refused", () 
   for (const bad of [null, [], {}, { ...open, locked: "no" }, { ...locked, by: "jarvis" }, { ...locked, since: "soon" }, { ...open, unreadable: undefined }, { ...open, pinSet: undefined }, { ...open, confirm: false }, { ...open, confirm: "yes" }]) assert.equal(isLockdown(bad), false, JSON.stringify(bad));
 });
 
-test("open it offers to lock down and says what that does; locked it says how and when, and that only this phone undoes it", () => {
+test("open it offers to lock down and says what that does; locked it says how and when, and that only a device that's logged in undoes it", () => {
   const shownOpen = lockdownShows(open, clock);
   assert.deepEqual([shownOpen.lock, shownOpen.undo, shownOpen.pinForm, shownOpen.oldPin], [true, false, true, true]);
   const noPinYet = lockdownShows({ ...open, pinSet: false }, clock);
@@ -22,7 +24,7 @@ test("open it offers to lock down and says what that does; locked it says how an
   assert.deepEqual([noPinYet.pinForm, noPinYet.oldPin], [true, false]);
   assert.deepEqual(lockdownShows({ ...locked, pinSet: false }, clock), { line: "Locked down. Locked by voice at 21:05. No undo PIN was set, so it can only be undone on the server.", lock: false, undo: false, pinForm: false, oldPin: false });
   assert.match(shownOpen.line, /stops every outside connection, blanks the wall, mutes the room mic/);
-  assert.deepEqual(lockdownShows(locked, clock), { line: "Locked down. Locked by voice at 21:05. Only this phone can undo it, with your undo PIN.", lock: false, undo: true, pinForm: false, oldPin: false });
+  assert.deepEqual(lockdownShows(locked, clock), { line: "Locked down. Locked by voice at 21:05. Only a device logged in to the hub can undo it, with your undo PIN.", lock: false, undo: true, pinForm: false, oldPin: false });
   assert.match(lockdownShows({ ...locked, by: null, since: null, unreadable: true }, clock).line, /couldn't be read, so it stayed locked/);
 });
 
@@ -65,7 +67,7 @@ test("the button locks it down from the phone, and undoing takes a second tap: a
   assert.deepEqual([shown.card.hidden, shown.lock.hidden, shown.undo.hidden], [false, false, true]);
   await card.lock();
   assert.deepEqual([shown.lock.hidden, shown.undo.hidden, shown.sure.hidden, shown.card.classList.on], [true, false, true, true]);
-  assert.equal(shown.text.textContent, "Locked down. Locked from the phone at 21:05. Only this phone can undo it, with your undo PIN.");
+  assert.equal(shown.text.textContent, "Locked down. Locked from the phone at 21:05. Only a device logged in to the hub can undo it, with your undo PIN.");
   assert.equal(shown.pinForm.hidden, true, "no PIN changes while locked");
   card.askUndo();
   assert.deepEqual([shown.undo.hidden, shown.sure.hidden], [true, false]);
@@ -164,4 +166,30 @@ test("a lockdown that couldn't be sent, or got an odd answer, says so, gives the
   assert.deepEqual([shown.lock.hidden, shown.lock.disabled, shown.card.classList.on, card.busy()], [false, false, false, false], "he can press it again");
   await card.load();
   assert.equal(shown.text.textContent, "Couldn't reach the API to lock it down.", "the next read doesn't wipe it");
+});
+
+test("a hub that never answers an undo or a lock gives the button back and says so", async () => {
+  const never = (/** @type {any} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, refuse) => signal.addEventListener("abort", () => refuse(signal.reason)));
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/lockdown": never, "/api/lockdown": open }, hash: "#security" });
+  await page.click("lockdown-lock");
+  assert.equal(page.byId("lockdown-lock").disabled, true);
+  await page.pass(postMostMs + 50);
+  assert.deepEqual([page.byId("lockdown-lock").disabled, page.text("lockdown-text")], [false, "Couldn't reach the API to lock it down."]);
+  page.replies["/api/lockdown"] = locked;
+  await page.pass(31_000);
+  assert.match(page.text("lockdown-text"), /^Locked down\. /, "one that went through after all is shown as soon as it's read");
+});
+
+test("a PIN left in the box when it's put away, or when the answer to an undo is lost, never stops the card reading the hub again", async () => {
+  for (const how of ["keep", "lost"]) {
+    const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/lockdown": locked, "POST /api/lockdown/undo/ask": { challenge: "0".repeat(32) }, "POST /api/lockdown/undo": offline }, hash: "#security" });
+    await page.click("lockdown-undo");
+    page.byId("lockdown-pin").value = "123456";
+    await page.click(how === "keep" ? "lockdown-keep" : "lockdown-yes");
+    if (how === "lost") assert.equal(page.text("lockdown-text"), "Couldn't reach the API to undo it.");
+    assert.equal(page.byId("lockdown-pin").value, "");
+    page.replies["/api/lockdown"] = open;
+    await page.pass(31_000);
+    assert.match(page.text("lockdown-text"), /^The hub is running normally\./, how);
+  }
 });
