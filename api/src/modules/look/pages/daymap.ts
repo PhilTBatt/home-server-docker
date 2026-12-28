@@ -40,7 +40,8 @@ export type DaymapParts = {
 export const bitIds = ["stopa", "stopb", "stopc", "stopd"] as const;
 export const lateOpens = 22 * 60;
 export const quietFrom = 10 * 60;
-export const marksMost = 24;
+export const marksMost = 40;
+export const dotsMost = 32;
 const monthShort = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "short" });
 const monthLong = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long" });
 const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
@@ -62,17 +63,30 @@ function sameTrain(a: Reliable | null, b: Reliable | null): boolean {
   return a !== null && b !== null && a.way === b.way && a.train === b.train;
 }
 
+export function latesOf(journey: CommuteJourney): (number | null)[] {
+  if (journey.taken === null) return [];
+  return journey.change === null || journey.change.caught === null ? [journey.late] : [journey.late, journey.change.late];
+}
+
 export function commuteBody(view: CommuteView | null, thisMonth: string, rail: boolean): LookBody {
   if (view === null) return failedBody("your commute");
   const stats = view.stats;
   const name = monthLong.format(new Date(`${view.month}-15T12:00:00Z`));
-  if (stats.trains === 0) return emptyBody({ kick: "Your commute this month", big: "No trains yet", sub: stats.journeys > 0 ? "I saw the trains, but not which one you got. Tap On my way as you leave and I’ll know." : "The first office day this month starts the count.", tone: "civic", draw: { kind: "days", marks: [], rail: false } });
-  const marks = [...view.journeys].reverse().slice(-marksMost).map((journey) => ({ day: String(Number(journey.day.slice(8))), way: journey.way, state: journey.taken === null ? "unknown" : journey.late !== null && journey.late >= view.lateFrom ? "late" : "ok", late: journey.late }));
+  const kick = view.month === thisMonth ? "Your commute this month" : `Your commute in ${name}`;
+  const lates = view.journeys.flatMap(latesOf);
+  const known = lates.filter((late) => late !== null);
+  if (known.length === 0) return emptyBody({ kick, big: "No trains yet", sub: lates.length > 0 ? "I saw your trains, but not how late they ran." : stats.journeys > 0 ? "I saw the trains, but not which one you got. Tap On my way as you leave and I’ll know." : "Your next office day starts the count.", tone: "civic", draw: { kind: "days", marks: [], rail: false } });
+  const marks = [...view.journeys].reverse().slice(rail ? -dotsMost : -marksMost).map((journey) => {
+    const mine = latesOf(journey).filter((late) => late !== null);
+    const late = mine.length === 0 ? null : Math.max(...mine);
+    return { day: String(Number(journey.day.slice(8))), way: journey.way, state: late === null ? "unknown" : late >= view.lateFrom ? "late" : "ok", late };
+  });
+  const changes = view.journeys.some((journey) => latesOf(journey).length > 1);
   return bodyOf({
-    kick: view.month === thisMonth ? "Your commute this month" : `Your commute in ${name}`,
-    big: `${stats.trains - stats.late} of ${stats.trains}`,
-    sub: `On time${stats.known < stats.journeys ? ", of the ones I saw" : ""}.${stats.cancelled > 0 ? ` Your usual was cancelled ${stats.cancelled === 1 ? "once" : `${stats.cancelled} times`}.` : ""}`,
-    rows: [["Lost to delays", stats.lost === 0 ? "nothing" : `${stats.lost}${nbsp}min`], ["Best train", stats.reliable === null ? null : `the ${stats.reliable.train}`], ["Worst", stats.worst === null || sameTrain(stats.worst, stats.reliable) ? null : `the ${stats.worst.train}`], stats.reliable === null ? ["Best train", `needs ${reliableLeastDays} days to say`] : null],
+    kick,
+    big: `${known.filter((late) => late < view.lateFrom).length} of ${known.length}`,
+    sub: `On time${changes ? ", counting the train after each change" : ""}${stats.known < stats.journeys || known.length < lates.length ? ", of the ones I saw" : ""}.${stats.cancelled > 0 ? ` Your usual was cancelled ${stats.cancelled === 1 ? "once" : `${stats.cancelled} times`}.` : ""}`,
+    rows: [["Lost to delays", view.journeys.every((journey) => journey.lost === null) ? null : stats.lost === 0 ? "nothing" : `${stats.lost}${nbsp}min`], ["Best train", stats.reliable === null ? null : `the ${stats.reliable.train}`], ["Worst", stats.worst === null || sameTrain(stats.worst, stats.reliable) ? null : `the ${stats.worst.train}`], stats.reliable === null ? ["Best train", `needs ${reliableLeastDays} days to say`] : null],
     tone: "civic",
     draw: { kind: "days", marks, rail },
   });

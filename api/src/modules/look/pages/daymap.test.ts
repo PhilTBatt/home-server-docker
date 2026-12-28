@@ -257,3 +257,22 @@ test("on the days the clocks change the times are still London's", async () => {
   assert.deepEqual(await gym("2026-03-29T12:00:00Z"), [["Got there", "09:20"], ["Left", "10:20"]]);
   assert.deepEqual(await gym("2026-10-25T12:00:00Z"), [["Got there", "07:20"], ["Left", "08:20"]]);
 });
+
+test("my commute counts only trains whose lateness is known, a late train after the change is a late day, and the dots agree with the count", async () => {
+  const change = (late: number | null) => ({ planned: "07:55", caught: "07:55", made: true, late });
+  const kept = [journey("2026-05-07", { change: change(0) }), journey("2026-05-08", { change: change(12) }), journey("2026-05-11", { late: null, lost: null }), journey(day, { late: 0 })];
+  const page = await read(full("21:40", { commute: async (_now, month) => commuteOf(kept, month) }), "21:40");
+  assert.deepEqual(plain(said(page, "My commute")).slice(0, 3), ["Your commute this month", "4 of 5", "On time, counting the train after each change, of the ones I saw."]);
+  assert.deepEqual((tabOf(page, "My commute")?.body?.draw?.marks as { state: string; late: number | null }[]).map((mark) => [mark.state, mark.late]), [["ok", 0], ["late", 12], ["unknown", null], ["ok", 0]]);
+});
+
+test("my commute with nothing it can count says why, for the month it's showing, and never that nothing was lost", async () => {
+  const words = async (journeys: CommuteJourney[]) => plain(said(await read(full("21:40", { commute: async (_now, month) => commuteOf(journeys, month) }), "21:40"), "My commute")) as string[];
+  assert.deepEqual((await words([])).slice(0, 3), ["Your commute this month", "No trains yet", "Your next office day starts the count."]);
+  assert.deepEqual((await words([journey("2026-04-30", { taken: null, by: null, late: null })])).slice(0, 2), ["Your commute in April", "No trains yet"]);
+  assert.equal((await words([journey(day, { late: null, lost: null })]))[2], "I saw your trains, but not how late they ran.");
+  const unknown = await words([journey(day, { lost: null })]);
+  assert.ok(!JSON.stringify(unknown[3]).includes("Lost to delays"));
+  const busy = await read(full("21:40", { map: undefined, commute: async (_now, month) => commuteOf(Array.from({ length: 30 }, (_, i) => journey(`2026-05-${String((i >> 1) + 1).padStart(2, "0")}`, { way: i % 2 ? "evening" : "morning" })), month) }), "21:40");
+  assert.equal((tabOf(busy, "My commute")?.body?.draw?.marks as unknown[]).length, 30, "every journey counted is drawn");
+});
