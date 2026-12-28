@@ -10,7 +10,7 @@ import { modelShapeFor, moneyWords, plateWords, printerLook, spanWords, type Pri
 
 const at = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now: at, picked: null };
-const nowFacts: NowFacts = { state: "printing", stopped: false, tone: "ok", word: "Printing", stage: null, name: "Twisted lampshade", percent: 64, layer: 142, layers: 220, minutesLeft: 106, doneClock: "20:10", nozzle: { now: 219.6, target: 220 }, bed: { now: 60, target: 60 }, speed: "standard", errors: [] };
+const nowFacts: NowFacts = { state: "printing", stopped: false, tone: "ok", word: "Printing", stage: null, name: "Twisted lampshade", percent: 64, layer: 142, layers: 220, minutesLeft: 106, doneAt: "2026-05-12T19:10:00.000Z", doneClock: "20:10", nozzle: { now: 219.6, target: 220 }, bed: { now: 60, target: 60 }, speed: "standard", errors: [] };
 const full: PrinterFacts = {
   live: true,
   why: null,
@@ -31,8 +31,8 @@ const full: PrinterFacts = {
   watts: null,
 };
 const ended = { id: "0123456789ab", result: "finished" as const, name: "Twisted lampshade", at: "2026-05-12T15:10:00Z", clock: "16:10", minutes: 312, pence: 184, grams: 86, layer: 220, layers: 220, fault: null };
-const over: PrinterFacts = { ...full, now: { ...nowFacts, state: "finished", percent: 100, layer: 220, minutesLeft: null, doneClock: null }, ended, camera: { live: false, line: null, at: null, last: { id: ended.id, clock: "16:10" } }, watch: null, lapse: { id: ended.id, frames: [1, 2, 3], fps: 10 }, lapseCount: 3 };
-const idle: PrinterFacts = { ...full, now: { ...nowFacts, state: "idle", percent: null, layer: null, layers: null, minutesLeft: null, doneClock: null, name: null }, camera: null, watch: null, lapseCount: 0, shape: null, plate: null, grams: null, spool: null };
+const over: PrinterFacts = { ...full, now: { ...nowFacts, state: "finished", percent: 100, layer: 220, minutesLeft: null, doneAt: null, doneClock: null }, ended, camera: { live: false, line: null, at: null, last: { id: ended.id, at: "2026-05-12T15:10:00Z", clock: "16:10" } }, watch: null, lapse: { id: ended.id, frames: [1, 2, 3], fps: 10 }, lapseCount: 3 };
+const idle: PrinterFacts = { ...full, now: { ...nowFacts, state: "idle", percent: null, layer: null, layers: null, minutesLeft: null, doneAt: null, doneClock: null, name: null }, camera: null, watch: null, lapseCount: 0, shape: null, plate: null, grams: null, spool: null };
 
 const file = (id: string, title: string, minutes: number | null, day = 1): PrintFile => ({ id, title, sendAs: "x.gcode.3mf", at: `2026-05-0${day}T10:00:00.000Z`, bytes: 5, plates: [{ plate: 1, minutes, grams: 10, filaments: [], picture: true }] });
 const model = (id: string, title: string, day: number): LibraryModel => ({ id, title, author: null, licence: "Your own", source: null, ref: null, origin: "own", added: `2026-05-0${day}T10:00:00.000Z`, remixOf: null, files: [{ name: `${id}-1.3mf`, as: "a.3mf", kind: "3mf", bytes: 5, sha256: "0".repeat(64), sliced: false, plates: [2] }], picture: "plate" });
@@ -67,7 +67,7 @@ test("while it prints: the printer's own numbers, with about in front of its gue
   assert.deepEqual([main?.kick, main?.big, main?.sub, main?.rows, main?.tone], ["Going well", "64%", "Done at about 20:10, 1 h 46 to go.", [["Layer", "142 of 220"], ["Nozzle", "220°"], ["Bed", "60°"]], "media"]);
   assert.deepEqual(main?.draw, { kind: "printing", share: 142 / 220, shape: "p0123abcd01", camera: { kind: "live", clock: "18:23" }, plate: "0123abcd01", bed: 256 });
   for (const watch of [null, { ...full.watch!, verdict: "unsure" as const }, { ...full.watch!, at: "2026-05-12T17:10:00Z" }]) assert.equal(body(await read({ ...full, watch }), "printer")?.kick, "Printing", "no opinion when there isn't a fresh one");
-  const bare = body(await read({ ...full, now: { ...nowFacts, percent: null, layer: null, layers: null, minutesLeft: null, doneClock: null, nozzle: { now: null, target: null }, bed: { now: null, target: null } } }), "printer");
+  const bare = body(await read({ ...full, now: { ...nowFacts, percent: null, layer: null, layers: null, minutesLeft: null, doneAt: null, doneClock: null, nozzle: { now: null, target: null }, bed: { now: null, target: null } } }), "printer");
   assert.deepEqual([bare?.big, bare?.sub, bare?.rows, bare?.draw?.share], ["Printing", "The printer hasn’t said how long yet.", [], null], "nothing it hasn't said is made up, and never a nought");
 });
 
@@ -82,7 +82,7 @@ test("the camera tab says how it looked, how often he looked and since when, and
   const off = body(await read({ ...full, watch: null }), "frame");
   assert.deepEqual([off?.big, off?.sub, off?.rows, off?.draw?.look], ["Live now", "Straight from the printer.", [["Timelapse", "143 pictures so far"]], null]);
   const dark = body(await read({ ...full, camera: { live: false, line: "Camera is off on the printer: turn on Video in the camera options on its screen", at: null, last: null } }), "frame");
-  assert.deepEqual([dark?.state, dark?.big, dark?.kick], ["waiting", "No picture yet", "The camera"]);
+  assert.deepEqual([dark?.state, dark?.big, dark?.kick], ["waiting", "No picture now", "The camera"]);
   assert.equal(body(await read({ ...full, camera: null }), "frame"), null);
 });
 
@@ -149,6 +149,7 @@ test("the models are the sliced ones first, then the newest, with a shape only o
   assert.deepEqual([unsliced?.big, unsliced?.sub], ["2 saved", "None of them is sliced yet, so there’s nothing to print."]);
   const failed = body(await read(full, { files: { list: () => Promise.reject(new Error("no")) }, library: { list: () => Promise.reject(new Error("no")) } }), "models");
   assert.equal(failed?.state, "failed");
+  assert.equal(body(await read(full, { files: { list: () => Promise.reject(new Error("no")) } }), "models")?.state, "failed", "files that can't be read are never none sliced");
 });
 
 test("what a search found is the second look of the tab for half an hour, each with its maker and its licence and never a link", async () => {
@@ -185,4 +186,32 @@ test("a print started from the slicer borrows a model's shape only when exactly 
   const list = [model("0000000c", "Headphone hook", 1), model("0000000d", "Cable clips", 2), model("0000000f", "Cable-clips", 2), several];
   const library = { list: async () => list, get: async (id: string) => list.find((one) => one.id === id) ?? null };
   assert.deepEqual([await modelShapeFor([null, "headphone_hook.gcode.3mf"], library), await modelShapeFor(["Cable clips"], library), await modelShapeFor(["Two plates"], library), await modelShapeFor(["Something else", null], library)], ["m0000000c000", null, null, null]);
+});
+
+test("a print that finishes on another day says which, and its time to go is always up to the time it says", async () => {
+  const ends = async (doneAt: string, minutes: number, now = at) => body(await read({ ...full, now: { ...nowFacts, doneAt, minutesLeft: minutes } }, {}, { now }), "printer")?.sub;
+  assert.equal(await ends("2026-05-13T01:10:00.000Z", 466), "Done at about 02:10 tomorrow, 7 h 46 to go.");
+  assert.equal(await ends("2026-05-14T09:24:00.000Z", 2400), "Done at about 10:24 on Thursday, 40 h to go.");
+  assert.equal(await ends("2026-05-12T23:05:00.000Z", 7, new Date("2026-05-12T23:00:00Z")), "Done at about 00:05, 5 min to go.", "past midnight it's today again, and the printer's own seven minutes were two minutes ago");
+  const ready = body(await read({ ...full, now: { ...nowFacts, state: "preparing", doneAt: "2026-05-14T09:24:00.000Z", minutesLeft: 2400 } }), "printer");
+  assert.deepEqual(ready?.rows.at(-1), ["Done at", "about 10:24 on Thursday"]);
+});
+
+test("the morning after, a print that ended last night says yesterday everywhere it gives the time", async () => {
+  const page = await read(over, {}, { now: new Date("2026-05-13T01:30:00Z") });
+  assert.equal(body(page, "printer")?.kick, "Finished 16:10 yesterday");
+  assert.deepEqual([body(page, "frame")?.kick, body(page, "frame")?.rows.at(-1)], ["The camera, 16:10 yesterday", ["Ended", "16:10 yesterday"]]);
+  const off = body(await read({ ...full, live: false, why: "unreachable", now: null, heardAt: "2026-05-11T17:23:00Z" }), "printer");
+  assert.equal(off?.sub, "It may be switched off. It last worked at 18:23 yesterday. I’ll keep trying.");
+  const watched = body(await read({ ...full, watch: { ...full.watch!, looks: 300, since: "2026-05-11T09:00:00Z", at: "2026-05-11T17:20:00Z", verdict: "failed", kind: "spaghetti" } }), "frame");
+  assert.deepEqual([watched?.sub.split(". ")[0], watched?.rows[0]], ["I looked at 18:20 yesterday", ["Looked", "300 since 10:00 yesterday"]]);
+});
+
+test("a camera that's gone quiet part way has no picture now, not none yet", async () => {
+  const gone = { ...full, camera: { live: false, line: "The printer's camera is not answering", at: null, last: null } };
+  assert.equal(body(await read({ ...gone, watch: null }), "frame")?.big, "No picture now", "there are 143 in the timelapse");
+  assert.equal(body(await read({ ...gone, lapseCount: 0 }), "frame")?.big, "No picture now", "he's looked at 21");
+  assert.equal(body(await read({ ...gone, lapseCount: 0, watch: null }), "frame")?.big, "No picture yet");
+  const off = await read({ ...full, camera: { live: false, line: "Camera is off on the printer: turn on Video in the camera options on its screen", at: null, last: null } });
+  assert.deepEqual([(body(off, "printer")?.draw?.camera as { words: string }).words, body(off, "frame")?.sub], ["Camera is off on the printer", "Camera is off on the printer: turn on Video in the camera options on its screen."], "the small picture has room for what, and the big one for what to do");
 });

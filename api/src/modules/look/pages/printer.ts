@@ -5,7 +5,8 @@ import { isBusy, printerFacts, type NowFacts, type PrinterFactParts, type Printe
 import { kindWords } from "../../printer/watch.js";
 import { modelShapeKey, printShapeKey, type Shapes, type ShapeState } from "../../shapes/shapes.js";
 import { modelFor } from "../../workshoplog/setup.js";
-import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
+import { noAnswerBody, sinceClock } from "../media-words.js";
+import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, rowValueMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookTab, LookTone } from "../types.js";
 
 export const endedShownMs = 12 * 60 * 60_000;
@@ -71,6 +72,14 @@ export function shareOf(now: Pick<NowFacts, "layer" | "layers" | "percent">): nu
   return now.percent === null ? null : Math.min(1, Math.max(0, now.percent / 100));
 }
 
+function doneWords(now: Pick<NowFacts, "doneAt">, at: Date): string | null {
+  return now.doneAt === null ? null : `about ${sinceClock(now.doneAt, at)}`;
+}
+
+function minutesLeft(now: Pick<NowFacts, "doneAt" | "minutesLeft">, at: Date): number | null {
+  return now.minutesLeft === null || now.doneAt === null ? now.minutesLeft : Math.max(0, Math.round((Date.parse(now.doneAt) - at.getTime()) / 60_000));
+}
+
 function layerWords(layer: number | null, layers: number | null): string | null {
   return layer === null || layers === null || layers === 0 ? null : `${Math.min(layer, layers)} of ${layers}`;
 }
@@ -89,26 +98,31 @@ function drawn(facts: PrinterFacts, share: number | null, kind: string): Record<
     kind,
     share,
     shape: shape !== null && shape.state === "ready" ? shape.key : null,
-    camera: camera === null ? null : camera.live ? { kind: "live", clock: camera.at === null ? null : clockOf(camera.at) } : camera.last !== null ? { kind: "last", id: camera.last.id, clock: camera.last.clock } : { kind: "none", words: camera.line === null ? "Waiting for a picture" : cut(typed(camera.line), 60) },
+    camera: camera === null ? null : camera.live ? { kind: "live", clock: camera.at === null ? null : clockOf(camera.at) } : camera.last !== null ? { kind: "last", id: camera.last.id, clock: camera.last.clock } : { kind: "none", words: camera.line === null ? "Waiting for a picture" : cut(typed(camera.line.split(":")[0]), 60) },
     plate: facts.plate,
     bed: facts.bed,
     ...(shape !== null && shape.state === "ready" ? {} : { words: shape === null ? "It wasn’t started from here, so there’s no shape to draw" : shape.state === "coming" ? "Working out its shape" : "I can’t read a shape out of its file" }),
   };
 }
 
-function stageBody(facts: PrinterFacts, now: NowFacts): LookBody {
+function stageBody(facts: PrinterFacts, now: NowFacts, at: Date): LookBody {
   const nozzle = heat(now.nozzle);
   const bed = heat(now.bed);
   const warm = [nozzle === null ? null : `nozzle ${nozzle}`, bed === null ? null : `bed ${bed}`].filter((one) => one !== null).join(", ");
-  return bodyOf({ kick: "Preparing", big: "Getting ready", sub: [now.stage === null ? "" : sentence(said(now.stage)), warm === "" ? "" : sentence(said(warm))].filter((one) => one !== "").join(" "), rows: [["Nozzle", nozzle], ["Bed", bed], ["Done at", now.doneClock === null ? null : `about ${now.doneClock}`]], tone: "media", draw: drawn(facts, 0, "preparing") });
+  return bodyOf({ kick: "Preparing", big: "Getting ready", sub: [now.stage === null ? "" : sentence(said(now.stage)), warm === "" ? "" : sentence(said(warm))].filter((one) => one !== "").join(" "), rows: [["Nozzle", nozzle], ["Bed", bed], ["Done at", doneWords(now, at)]], tone: "media", draw: drawn(facts, 0, "preparing") });
 }
 
-function endedBody(facts: PrinterFacts): LookBody | null {
+function endedClock(facts: PrinterFacts, at: Date): string | null {
+  return facts.ended === null || facts.ended.clock === null ? null : sinceClock(facts.ended.at, at);
+}
+
+function endedBody(facts: PrinterFacts, now: Date): LookBody | null {
   const { ended } = facts;
   if (ended === null) return null;
   const share = ended.result === "finished" ? 1 : ended.layer !== null && ended.layers !== null && ended.layers > 0 ? Math.min(1, ended.layer / ended.layers) : null;
   const rows: [string, string | null][] = [["Took", ended.minutes === null ? null : spanWords(ended.minutes)], ["Cost", ended.pence === null ? null : moneyWords(ended.pence)], ["Used", ended.grams === null || ended.result !== "finished" ? null : `${Math.round(ended.grams)}${gap}g`], ["Got to layer", ended.result === "finished" ? null : layerWords(ended.layer, ended.layers)]];
-  const at = ended.clock === null ? "" : ` ${ended.clock}`;
+  const clock = endedClock(facts, now);
+  const at = clock === null ? "" : ` ${clock}`;
   if (ended.result === "finished") return bodyOf({ kick: `Finished${at}`, big: "It’s done", sub: ended.minutes === null ? "Take it off once the bed’s cool." : `It took ${spanWords(ended.minutes)}. Take it off once the bed’s cool.`, rows, tone: "watch", draw: drawn(facts, share, "ended") });
   if (ended.result === "stopped") return bodyOf({ kick: `Stopped${at}`, big: "Stopped", sub: "It was stopped before it was done.", rows, tone: "soft", draw: drawn(facts, share, "ended") });
   if (ended.result === "failed") return bodyOf({ kick: `Failed${at}`, big: "It failed", sub: ended.fault === null ? "The printer gave no reason." : sentence(typed(ended.fault)), rows, tone: "bad", draw: drawn(facts, share, "ended") });
@@ -122,15 +136,24 @@ function idleBody(facts: PrinterFacts): LookBody {
 
 export function printingBody(facts: PrinterFacts, at: Date): LookBody {
   const { now } = facts;
-  if (now === null || !isBusy(now.state)) return (endedLately(facts, at) ? endedBody(facts) : null) ?? idleBody(facts);
-  if (now.state === "preparing") return stageBody(facts, now);
+  if (now === null || !isBusy(now.state)) return (endedLately(facts, at) ? endedBody(facts, at) : null) ?? idleBody(facts);
+  if (now.state === "preparing") return stageBody(facts, now, at);
   const share = shareOf(now);
   const rows: [string, string | null][] = [["Layer", layerWords(now.layer, now.layers)], ["Nozzle", heat(now.nozzle)], ["Bed", heat(now.bed)]];
   if (now.state === "paused") return bodyOf({ kick: now.percent === null ? "Part way" : `At ${now.percent}%`, big: "Paused", sub: now.errors.length > 0 ? sentence(typed(now.errors[0])) : "Carry on from your phone or on the printer itself.", rows, tone: now.tone === "red" ? "bad" : "next", draw: drawn(facts, share, "paused") });
-  const left = now.minutesLeft === null ? null : `${spanWords(now.minutesLeft)} to go`;
-  const until = now.doneClock === null ? (left === null ? "The printer hasn’t said how long yet." : `About ${left}.`) : `Done at about ${now.doneClock}${left === null ? "" : `, ${left}`}.`;
+  const minutes = minutesLeft(now, at);
+  const left = minutes === null ? null : `${spanWords(minutes)} to go`;
+  const done = doneWords(now, at);
+  const until = done === null ? (left === null ? "The printer hasn’t said how long yet." : `About ${left}.`) : `Done at ${done}${left === null ? "" : `, ${left}`}.`;
   const trouble = now.errors.length > 0 && now.tone !== "ok";
   return bodyOf({ kick: trouble ? "Needs a look" : goingWell(now, facts.watch, at.getTime()) ? "Going well" : now.stage !== null ? said(now.stage) : "Printing", big: now.percent === null ? "Printing" : `${now.percent}%`, sub: trouble ? `${sentence(typed(now.errors[0]))} ${until}` : until, rows, tone: trouble ? (now.tone === "red" ? "bad" : "next") : "media", draw: drawn(facts, share, "printing") });
+}
+
+function lookedWords(looks: number, since: string | null, at: Date): string {
+  const times = looks === 1 ? "once" : looks === 2 ? "twice" : `${looks} times`;
+  if (since === null) return times;
+  const from = ` since ${sinceClock(since, at)}`;
+  return times.length + from.length > rowValueMost ? `${looks}${from}` : `${times}${from}`;
 }
 
 export function frameBody(facts: PrinterFacts, at: Date): LookBody | null {
@@ -140,19 +163,20 @@ export function frameBody(facts: PrinterFacts, at: Date): LookBody | null {
   const share = facts.now === null ? null : shareOf(facts.now);
   const pictures = facts.lapseCount === 0 ? null : busy ? `${facts.lapseCount} picture${facts.lapseCount === 1 ? "" : "s"} so far` : lapse === null ? null : `${lapse.frames.length} pictures`;
   if (!busy) {
-    const clock = camera?.last?.clock ?? facts.ended?.clock ?? null;
-    return bodyOf({ kick: clock === null ? "The camera" : `The camera, ${clock}`, big: lapse === null ? "The last picture" : facts.ended?.result === "finished" ? "The whole print" : "As far as it got", sub: lapse === null ? "Taken as it ended." : "Every picture I kept, from the first layer to the last.", rows: [["Timelapse", pictures], ["Ended", facts.ended?.clock]], tone: "jarvis", draw: { ...drawn(facts, share, "ended"), lapse, look: null } });
+    const over = endedClock(facts, at);
+    const clock = camera?.last == null ? over : sinceClock(camera.last.at, at);
+    return bodyOf({ kick: clock === null ? "The camera" : `The camera, ${clock}`, big: lapse === null ? "The last picture" : facts.ended?.result === "finished" ? "The whole print" : "As far as it got", sub: lapse === null ? "Taken as it ended." : "Every picture I kept, from the first layer to the last.", rows: [["Timelapse", pictures], ["Ended", over]], tone: "jarvis", draw: { ...drawn(facts, share, "ended"), lapse, look: null } });
   }
   if (camera === null) return null;
   const kick = camera.live && camera.at !== null ? `The camera, ${clockOf(camera.at)}` : "The camera";
   const draw = (look: Record<string, unknown> | null) => ({ ...drawn(facts, share, facts.now?.state ?? "printing"), lapse: null, look });
   const timelapse: [string, string | null] = ["Timelapse", pictures];
-  if (!camera.live) return bodyOf({ state: "waiting", kick, big: "No picture yet", sub: camera.line === null ? "I’m waiting for the camera’s first one." : sentence(typed(camera.line)), rows: [timelapse], tone: "soft", draw: draw(null) });
-  const rows: [string, string | null][] = watch === null ? [timelapse] : [["Looked", watch.looks === 0 ? "not yet" : `${watch.looks === 1 ? "once" : watch.looks === 2 ? "twice" : `${watch.looks} times`}${watch.since === null ? "" : ` since ${clockOf(watch.since)}`}`], ["Worried", watch.looks === 0 ? null : watch.worried === 0 ? "never" : watch.worried === 1 ? "once" : `${watch.worried} times`], timelapse];
+  if (!camera.live) return bodyOf({ state: "waiting", kick, big: facts.lapseCount > 0 || (watch?.looks ?? 0) > 0 ? "No picture now" : "No picture yet", sub: camera.line === null ? "I’m waiting for the camera’s first one." : sentence(typed(camera.line)), rows: [timelapse], tone: "soft", draw: draw(null) });
+  const rows: [string, string | null][] = watch === null ? [timelapse] : [["Looked", watch.looks === 0 ? "not yet" : lookedWords(watch.looks, watch.since, at)], ["Worried", watch.looks === 0 ? null : watch.worried === 0 ? "never" : watch.worried === 1 ? "once" : `${watch.worried} times`], timelapse];
   const every = watch === null ? "" : watch.everyMinutes === 1 ? "I look every minute." : `I look every ${(numbers[watch.everyMinutes] ?? String(watch.everyMinutes)).toLowerCase()} minutes.`;
   const recent = watch !== null && watch.at !== null && at.getTime() - Date.parse(watch.at) < 2 * watch.everyMinutes * 60_000;
   if (watch === null || (!recent && watch.verdict !== "failed")) return bodyOf({ kick, big: "Live now", sub: watch === null ? "Straight from the printer." : watch.state === "no jarvis" ? "I’m not checking it just now." : watch.state === "capped" ? "I’ve had all my looks for today." : watch.state === "early" ? `I start looking at it a few layers in. ${every}` : every, rows, tone: "jarvis", draw: draw(null) });
-  const looked = `I looked at ${clockOf(watch.at as string)}.`;
+  const looked = `I looked at ${sinceClock(watch.at as string, at)}.`;
   if (watch.verdict === "fine") return bodyOf({ kick, big: "Looks fine", sub: `${looked} ${every}`, rows, tone: "jarvis", draw: draw({ words: "Looks fine", tone: "watch" }) });
   if (watch.verdict === "failed") return bodyOf({ kick, big: "Looks wrong", sub: `${looked} ${sentence(said(typed(kindWords[watch.kind ?? "other"])))}`, rows, tone: "bad", draw: draw({ words: "Looks wrong", tone: "bad" }) });
   return bodyOf({ kick, big: "Couldn’t tell", sub: `${looked} ${every}`, rows, tone: "jarvis", draw: draw({ words: "Couldn’t tell", tone: "soft" }) });
@@ -181,7 +205,7 @@ const cardTones: readonly LookTone[] = ["watch", "jarvis", "civic"];
 
 export async function modelsFacts(parts: PrinterLookParts, now: Date): Promise<ModelsFacts | null> {
   const [files, models] = await Promise.all([parts.files === undefined ? [] : within(parts.files.list()), parts.library === undefined ? [] : within(parts.library.list())]);
-  if (files === null && models === null) return null;
+  if (files === null || models === null) return null;
   const shapeOf = (key: string): string | null => {
     parts.shapes?.want(key);
     const state: ShapeState = parts.shapes?.state(key) ?? "none";
@@ -241,11 +265,11 @@ const quietWhy: Record<string, string> = {
   connecting: "I’m just getting through to it.",
 };
 
-export function quietBody(facts: PrinterFacts | null): LookBody {
+export function quietBody(facts: PrinterFacts | null, now: Date): LookBody {
   if (facts === null) return failedBody("the printer");
   const words = facts.why === null ? undefined : quietWhy[facts.why];
   if (facts.why === "connecting") return bodyOf({ state: "waiting", kick: "The printer", big: "One moment", sub: words ?? "", tone: "media" });
-  const kept = failedBody("the printer", facts.heardAt);
+  const kept = noAnswerBody("the printer", facts.heardAt, now);
   return words === undefined ? { ...kept, sub: cut(`It may be switched off. ${kept.sub}`, 200) } : { ...kept, sub: words };
 }
 
@@ -259,7 +283,7 @@ export function printerLook(parts: PrinterLookParts): LookReader | undefined {
     const live = facts !== null && facts.live && facts.now !== null;
     const busy = facts?.now != null && isBusy(facts.now.state);
     const shown = facts !== null && (busy || endedLately(facts, now));
-    const main = live || (facts !== null && !busy && shown) ? printingBody(facts, now) : quietBody(facts);
+    const main = live || (facts !== null && !busy && shown) ? printingBody(facts, now) : quietBody(facts, now);
     const tabs: (LookTab | null)[] = [
       { id: "printer", name: "Printing", body: main },
       ((body) => (body === null ? null : { id: "frame", name: "Last frame", body }))(facts === null || (busy && !live) ? null : frameBody(facts, now)),

@@ -16,9 +16,9 @@ export const watchedFromStartMs = 2 * 60_000;
 
 export type ShapeFacts = { key: string; state: ShapeState; from: "gcode" | "mesh" | null; size: [number, number, number] | null; pieces: number | null; bed: string | null };
 export type WatchFacts = { state: WatchState; everyMinutes: number; at: string | null; verdict: Verdict | null; kind: FailKind | null; looks: number; worried: number; since: string | null };
-export type NowFacts = { state: PrintState; stopped: boolean; tone: Tone; word: string; stage: string | null; name: string | null; percent: number | null; layer: number | null; layers: number | null; minutesLeft: number | null; doneClock: string | null; nozzle: Heat; bed: Heat; speed: string | null; errors: string[] };
+export type NowFacts = { state: PrintState; stopped: boolean; tone: Tone; word: string; stage: string | null; name: string | null; percent: number | null; layer: number | null; layers: number | null; minutesLeft: number | null; doneAt: string | null; doneClock: string | null; nozzle: Heat; bed: Heat; speed: string | null; errors: string[] };
 export type EndedFacts = { id: string; result: PrintRecord["result"]; name: string | null; at: string; clock: string | null; minutes: number | null; pence: number | null; grams: number | null; layer: number | null; layers: number | null; fault: string | null };
-export type CameraFacts = { live: boolean; line: string | null; at: string | null; last: { id: string; clock: string } | null };
+export type CameraFacts = { live: boolean; line: string | null; at: string | null; last: { id: string; at: string; clock: string } | null };
 export type PrinterFacts = {
   live: boolean;
   why: NotLiveKind | null;
@@ -52,6 +52,7 @@ function nowOf(printer: PrinterView, title: string | null): NowFacts {
     layer: printer.layer,
     layers: printer.layers,
     minutesLeft: printer.minutesLeft,
+    doneAt: printer.doneAt,
     doneClock: printer.doneClock,
     nozzle: printer.nozzle,
     bed: printer.bed,
@@ -80,7 +81,7 @@ export async function printerFacts(parts: PrinterFactParts): Promise<PrinterFact
   const past = busy || last === null || last.result === "running" || last.endedAt === null ? null : last;
   const record = running ?? past;
   const card = cardCamera(facts);
-  const kept = past === null || card?.last == null ? null : { id: card.last.id, clock: card.last.clock };
+  const kept = past === null || card?.last == null ? null : { id: card.last.id, at: card.last.at, clock: card.last.clock };
 
   const spools = parts.stock?.spools() ?? [];
   const place = seen === null ? null : activePosition(seen);
