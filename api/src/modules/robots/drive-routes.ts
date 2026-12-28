@@ -87,6 +87,12 @@ export const driveRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, op
     const pad = drive.pad();
     return { driving: going === null ? null : { robot: going.robot.id, name: going.robot.name, since: going.since }, pad, padSay: padWords[pad] };
   };
+  const isOlder = async (): Promise<boolean> => {
+    const going = drive.current();
+    if (going === null) return false;
+    const saved = await store.get(going.robot.id).catch(() => null);
+    return saved !== null && saved.rev !== going.robot.rev && JSON.stringify(saved.robot) !== JSON.stringify(going.robot.robot);
+  };
 
   app.addHook("onSend", async (_request, reply) => {
     reply.header("cache-control", "no-store");
@@ -95,7 +101,8 @@ export const driveRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, op
   app.get("/drive", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(driveOwn);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
-    return reply.send(viewOf());
+    const older = await isOlder();
+    return reply.send({ ...viewOf(), ...(older ? { older } : {}) });
   });
 
   app.post("/drive", { bodyLimit: smallBody }, async (request, reply) => {

@@ -16,7 +16,7 @@ export type Runs = { runs: RunSummary[]; going: string | null; paused: boolean; 
 export type TryRow = { id: string; challenge: string; who: "you" | "evolver"; name: string; score: number; facts: string; at: string };
 export type Board = { id: string; name: string; rules: string[]; unit: string; better: "more" | "less"; mark: number | null; board: TryRow[] };
 export type Tried = { scored: false; why: string; facts: string } | { scored: true; score: number; facts: string; place: number; board: TryRow[] };
-export type DriveNow = { driving: { robot: string; name: string } | null; padSay: string };
+export type DriveNow = { driving: { robot: string; name: string } | null; padSay: string; older?: true };
 export type Replay = { robot: Robot; frames: Frames; outcome: Outcome };
 
 const idPattern = /^[0-9a-f]{8}$/;
@@ -177,7 +177,7 @@ export function readDriveNow(value: unknown): DriveNow | null {
   if (padSay === null) return null;
   if (value.driving === null) return { driving: null, padSay };
   if (!isObject(value.driving) || typeof value.driving.robot !== "string" || !idPattern.test(value.driving.robot)) return null;
-  return { driving: { robot: value.driving.robot, name: clean(value.driving.name, 40) ?? "" }, padSay };
+  return { driving: { robot: value.driving.robot, name: clean(value.driving.name, 40) ?? "" }, padSay, ...(value.older === true ? { older: true as const } : {}) };
 }
 
 export function readDriveOn(value: unknown): (DriveNow & { say: string }) | null {

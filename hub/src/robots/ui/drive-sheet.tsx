@@ -10,6 +10,8 @@ export const waitSaved = "It saves a moment after your last change, and then thi
 export const newSaved = "This robot is new, so it saves on its first change. Then this button works.";
 export const drivenWords = "The left stick drives and steers a robot with wheels or legs. A puts it back where it started. B or Y leaves, and it ends by itself after three minutes with nothing pressed. While it's going, the controller's other buttons keep their usual jobs.";
 
+export const olderWords = "You've changed this robot since. The TV has it as it was: press Start it again to drive it as it is now.";
+
 export const turnable = (control: Control): boolean => control.to !== "none" && control.to !== "walk";
 
 export function controlWords(control: Control): string {
@@ -110,6 +112,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
         </div>
         {told !== null && (told.bad || !going) ? <Note tone={told.bad ? "warn" : "plain"}>{told.words}</Note> : null}
         {unread !== null ? <Note tone="warn">{unread}</Note> : null}
+        {mine && now?.older === true && !dirty ? <Note tone="warn">{olderWords}</Note> : null}
         {nowSaid !== null ? <Note>{nowSaid}</Note> : now !== null && cant === null ? <Note>{now.padSay}</Note> : null}
         <Note>{drivenWords}</Note>
       </Panel>

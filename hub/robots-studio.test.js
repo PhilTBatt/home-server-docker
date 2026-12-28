@@ -192,7 +192,7 @@ async function go(ms) {
 function server() {
   const at = "2026-12-25T10:00:00.000Z";
   /** @type {any} */
-  const made = { robots: new Map(), open: null, down: false, out: false, slow: "", arrive: null, asked: [], runs: [], boards: [], wall: { shown: true, say: "It's on the wall." }, broken: null, sticks: {}, next: 1 };
+  const made = { robots: new Map(), open: null, down: false, out: false, slow: "", arrive: null, asked: [], runs: [], boards: [], wall: { shown: true, say: "It's on the wall." }, broken: null, sticks: {}, driven: {}, next: 1 };
   const summary = (/** @type {any} */ one) => ({ id: one.id, name: one.name, rev: one.rev, changed: at, parts: one.robot.parts.length, motors: 2, grams: 100 });
   made.put = (/** @type {string} */ name, /** @type {any} */ robot) => {
     const id = String(made.next++).padStart(8, "0");
@@ -214,7 +214,7 @@ function server() {
     const sticks = /^\/api\/robots\/([0-9a-f]{8})\/controls$/.exec(path)?.[1];
     if (sticks !== undefined && method === "PUT") made.sticks[sticks] = body.controls;
     if (sticks !== undefined) return [200, { controls: made.sticks[sticks] ?? null }];
-    if (path === "/api/robots/drive") return [200, { driving: null, pad: "none", padSay: "No controller is connected yet." }];
+    if (path === "/api/robots/drive") return [200, { driving: null, pad: "none", padSay: "No controller is connected yet.", ...made.driven }];
     if (path === "/api/robots/runs") return [200, { runs: made.runs, going: null, paused: false, down: false, most: 24 }];
     if (path.startsWith("/api/robots/runs/")) {
       const run = made.runs.find((/** @type {any} */ one) => path.endsWith(one.id));
@@ -1463,4 +1463,24 @@ test("a model that couldn't be fetched is said to be that, not one with no shape
   await go(40);
   globalThis.fetch = real;
   assert.deepEqual([classed("rb-said")[0].textContent, classed("rb-pick")[0].disabled], ["That model couldn't be fetched from the hub. Tap it to try again.", false]);
+});
+
+test("while the TV has the robot from before a change, the sheet says so beside the button that starts it again", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.driven = { driving: { robot: on.open, name: "Wheels" }, padSay: "Your controller's connected." };
+  await page(on);
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  const sheet = () => classed("rb-sheet-body")[0].textContent;
+  assert.match(sheet(), /It's on the TV now\. Your controller's connected\./);
+  assert.doesNotMatch(sheet(), /as it was/);
+  on.driven = { ...on.driven, older: true };
+  await go(2200);
+  assert.match(sheet(), /You've changed this robot since\. The TV has it as it was: press Start it again to drive it as it is now\./);
+  assert.ok(button("Start it again") !== undefined);
+  on.driven = { ...on.driven, driving: { robot: "0000000f", name: "Other" } };
+  await go(2200);
+  assert.doesNotMatch(sheet(), /as it was/, "another robot that's on isn't this one's business");
 });

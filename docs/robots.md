@@ -110,6 +110,7 @@ Robot evolution's first tab walks the best robot each time a better one was foun
 - **Legs**: the stick sets how strongly its own brain's beat runs. Turning isn't simply one side weakened, because that turned only some robots: the evolver tries the robot at different strides first (56 to 160 of them, three seconds each, 3 to 8 seconds of waiting here) and keeps the ones that go ahead, back, left and right best. The wall says "Working out how it steers" while it does, and the robot can already be driven by its plain beat. If the evolver can't answer (it's down, or a run's waiting while Jarvis talks) it's asked again every ten seconds.
 - **Everything else** is on the right stick and the triggers, and stays where you push it.
 - **What moves what** on that page (which can't be changed until what you'd set has been read) changes any of it, a motor at a time, or turns one the other way round. It's kept with the robot (`robots-controls.json`), works while you're driving, and Put them back undoes it.
+- **It's the robot as it was when you pressed the button.** Change it while it's on the TV and Drive it on the TV says so, beside Start it again, which drives it as it is now. It isn't swapped by itself, since that would put it back where it started in the middle of a drive and make legs learn their strides again after every change.
 - **A** puts it back where it started. **B or Y** leaves. The other buttons keep their usual jobs. It ends by itself after three minutes with nothing pressed.
 - It says why when a robot can't be driven: no motors, legs whose brain has no beat yet, a brain that's your own code, or nothing put on a stick. With no controller connected it says so and joins in when one is.
 - The controller's service on the server has to be a version from this patch or later. README's "A game controller, straight to the server" has the two lines, and the phone and the wall both say so until it is.
@@ -131,9 +132,8 @@ The physics can't run in the wall's own page, so the wall holds `robots-wall.htm
 Saved robots and tries are in `api/data/robots.json` (30 robots, the top 10 tries a challenge), what you changed on each one's sticks in `api/data/robots-controls.json`, and runs in `api/data/robots-runs/` (24). Where a stick is, is never kept or logged. Forget on "What the hub knows about me" stops any run and any drive and empties all three. In guest mode and in a lockdown, Jarvis and Claude Code are refused every read and every start, the wall page shows nothing and a drive ends. Your own phone, logged in, still works, except that nothing can be put on the TV.
 
 ## Known gaps
-Found by the review on 24 Dec and left for a later round:
+Found by the review on 24 Dec:
 - The simulated Pico has one tilt sensor and works four distance sensors, in both studios. A program of your own finds nothing at a second tilt and sees nothing with a fifth distance, and Brain says which ones above the program. The simulator's own brains (a pattern or a net) use them all, and so does a real Pico. Doing better means the Circuit studio's Pico and its board holding a second tilt sensor.
-- A drive uses the robot as it was when you pressed the button. Start it again after changing it.
 
 ## Not built yet
 - Rooms of your own, or the real room.

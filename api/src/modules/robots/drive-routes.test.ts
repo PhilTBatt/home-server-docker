@@ -69,6 +69,21 @@ async function build(answer: "opened" | "private" | "binned" = "opened") {
   return { app, set, store, mode, wall, opened, moved, firsts, logs, gadgets, controlsFile, evolver, ask, added };
 }
 
+test("changing the robot that's being driven doesn't change the one on the wall, so the phone's told it's an older one until it's started again", async () => {
+  const { app, ask, added } = await build();
+  const id = await added("Walker", walking());
+  await ask("POST", "/robots/drive", { robot: id });
+  assert.equal("older" in (await ask("GET", "/robots/drive"))[1], false);
+  await ask("PUT", `/robots/${id}`, { rev: 1, name: "Strider" });
+  assert.equal("older" in (await ask("GET", "/robots/drive"))[1], false, "a new name isn't another robot");
+  const faster = walking();
+  await ask("PUT", `/robots/${id}`, { rev: 2, robot: { ...faster, brain: { ...faster.brain, hz: 2 } } });
+  assert.equal((await ask("GET", "/robots/drive"))[1].older, true);
+  await ask("POST", "/robots/drive", { robot: id });
+  assert.equal("older" in (await ask("GET", "/robots/drive"))[1], false);
+  await app.close();
+});
+
 test("Drive it on the TV opens the page for as long as it's driven and says whether a controller's connected; a robot that can't be driven says why and nothing opens", async () => {
   const { app, ask, added, opened, set, wall } = await build();
   const walks = await added("Walker", walking());
