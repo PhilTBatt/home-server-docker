@@ -131,6 +131,14 @@ export function spotOf(cell) {
  * @param {import("./wall-house.js").HouseMapPage} page
  * @returns {string}
  */
+export function trayEmptyWords(page) {
+  return page.placed.length === 0 ? "No devices to place yet. They come here once one's been seen on the network." : "Every device is on the map.";
+}
+
+/**
+ * @param {import("./wall-house.js").HouseMapPage} page
+ * @returns {string}
+ */
 export function houseSummary(page) {
   const rooms = page.rooms.length === 0 ? "No rooms yet: choose Draw rooms and drag a box for each." : `${page.rooms.length} ${page.rooms.length === 1 ? "room" : "rooms"}`;
   const placed = `${page.counts.placed} ${page.counts.placed === 1 ? "device" : "devices"} on the map, ${page.counts.waiting} waiting`;

@@ -2,7 +2,7 @@
 
 import { kindWords } from "./wall-devices.js";
 import { gridHeight, labelSide, readHouseMap } from "./wall-house.js";
-import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, rectFrom, roomProblem, roomsBody, roomsHelp, spotOf, withRoom, withoutRoom } from "./house-edit.js";
+import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, rectFrom, roomProblem, roomsBody, roomsHelp, spotOf, trayEmptyWords, withRoom, withoutRoom } from "./house-edit.js";
 
 /**
  * @typedef {import("./wall-house.js").HouseMapPage} HouseMapPage
@@ -132,7 +132,7 @@ export function createHouseCard() {
     if (chosen !== undefined) takeOffButton.textContent = `Take ${chosen.name} off the map`;
     tray.hidden = mode !== "devices";
     tray.replaceChildren(
-      ...(page.waiting.length === 0 ? [made("li", "small", "Every device is on the map.")] : page.waiting.map((device) => {
+      ...(page.waiting.length === 0 ? [made("li", "small", trayEmptyWords(page))] : page.waiting.map((device) => {
         const one = made("li", `hc-wait${device.found !== null ? " hc-found" : ""}${picked === device.id ? " hc-picked" : ""}`);
         one.dataset.id = device.id;
         const handle = made("span", "hc-handle", "Drag");

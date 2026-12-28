@@ -68,7 +68,7 @@ test("the rows' lines say what the hub said, and what needs doing stands out", (
   const updates = fixture("updates-card", "fixture");
   assert.deepEqual(updatesLine({ ...updates, newer: 1 }), { text: "1 container waiting", look: true });
   assert.deepEqual(updatesLine({ ...updates, newer: 2 }), { text: "2 containers waiting", look: true });
-  assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "ok" } }), { text: "Nothing newer", look: false });
+  assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "ok" } }), { text: "Nothing newer \u00b7 can't tell for 1", look: false }, "the one the registry didn't answer for is said");
   assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "failed" } }), { text: "The last check failed", look: true });
   assert.deepEqual(updatesLine({ ...updates, newer: 0, check: { ...updates.check, state: "never" } }), { text: "Not checked yet", look: false });
   const devices = fixture("home-devices", "page");

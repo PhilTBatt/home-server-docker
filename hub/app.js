@@ -1248,6 +1248,9 @@ async function saveDeviceName(id, name, kind, button) {
       return;
     }
     homeDevicesStatus.textContent = body.name === "" ? "Name cleared." : "Saved.";
+    const saved = devicesApp.page?.devices.find((one) => one.id === id);
+    if (saved !== undefined) Object.assign(saved, { named: body.name !== "", kind: body.kind }, body.name === "" ? {} : { name: body.name });
+    drawDevicesApp();
     await loadHomeDevices();
   } catch {
     homeDevicesStatus.textContent = "Couldn't reach the API.";
@@ -1614,8 +1617,8 @@ async function loadHomeExplorer() {
   const page = read.page;
   devicesApp.heard = page.devices;
   if (devicesApp.page !== null) drawDevicesApp();
-  const found = `${page.counts.devices} ${page.counts.devices === 1 ? "device" : "devices"} answered, ${page.counts.couldUse} the hub could use.`;
-  homeExplorerSummary.textContent = `${found} ${lookedWords(page, Date.now())}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
+  const found = page.lastLooked === null ? "" : `${page.counts.devices} ${page.counts.devices === 1 ? "device" : "devices"} answered, ${page.counts.couldUse} the hub could use. `;
+  homeExplorerSummary.textContent = `${found}${lookedWords(page, Date.now())}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
   homeExplorerList.replaceChildren(...(page.devices.length === 0 ? [listItem("Nothing heard yet.")] : page.devices.map(homeExplorerItem)));
 }
 

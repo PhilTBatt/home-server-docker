@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { boxOf, cellAt, houseSummary, nearestCell, overlaps, rectFrom, roomProblem, roomsBody, spotOf, withRoom, withoutRoom } from "./house-edit.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { openPage } from "./page-rig.js";
+import { boxOf, cellAt, houseSummary, trayEmptyWords, nearestCell, overlaps, rectFrom, roomProblem, roomsBody, spotOf, withRoom, withoutRoom } from "./house-edit.js";
 
 const lounge = { name: "Lounge", x: 0, y: 0, width: 20, height: 12 };
 
@@ -65,4 +67,16 @@ test("the phone asks for GET /house-map only when the features list says houseMa
   const urls = [...card.matchAll(/[`"](\/api\/[^`"]*)[`"]/g)].map((match) => match[1]);
   assert.deepEqual([...new Set(urls)].sort(), ["/api/house-map", "/api/house-map/devices/${encodeURIComponent(id)}", "/api/house-map/rooms"]);
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|eval\(|new Function|setAttribute\("style"/);
+});
+
+test("with no devices at all the map never says every device is on it", () => {
+  const none = /** @type {any} */ ({ placed: [], waiting: [] });
+  assert.equal(trayEmptyWords(none), "No devices to place yet. They come here once one's been seen on the network.");
+  assert.equal(trayEmptyWords({ ...none, placed: [{}] }), "Every device is on the map.");
+});
+
+test("the map's own page says it under the plan", async () => {
+  const good = pageReplies();
+  const page = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/house-map": { .../** @type {any} */ (good["/api/house-map"]), placed: [], waiting: [], more: 0 } }, hash: "#house/map" });
+  assert.equal(page.text("house-map-tray"), "No devices to place yet. They come here once one's been seen on the network.");
 });

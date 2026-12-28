@@ -1,4 +1,5 @@
 // @ts-check
+import { seenFormat } from "./devices-card.js";
 
 /**
  * @typedef {object} ImageRow
@@ -70,6 +71,16 @@ export function imageUpdatesFrom(reply) {
   return /** @type {ImageUpdates} */ (reply);
 }
 
+const notRunning = "Not running";
+
+/**
+ * @param {ImageUpdates} updates
+ * @returns {number}
+ */
+function unseen(updates) {
+  return updates.images.filter((row) => row.newer === null && row.why !== notRunning).length;
+}
+
 /**
  * @param {ImageUpdates} updates
  * @param {(at: string) => string} timeOf
@@ -80,7 +91,8 @@ export function updatesSummary(updates, timeOf) {
   if (check.state === "never") return check.next === null ? "Not checked yet." : `Not checked yet: the first check is at ${timeOf(check.next)}.`;
   const when = check.at === null ? "" : `Checked ${timeOf(check.at)}`;
   const failed = check.state === "failed" ? `The last check failed: ${check.why ?? "no reason given"}. ` : "";
-  const count = updates.newer === 0 ? "nothing newer" : updates.newer === 1 ? "1 container has a newer image" : `${updates.newer} containers have a newer image`;
+  const blind = unseen(updates);
+  const count = updates.newer === 0 ? (blind === 0 ? "nothing newer" : blind === updates.images.length ? "it couldn't tell for any of them" : `nothing newer that it can see, and it couldn't tell for ${blind}`) : updates.newer === 1 ? "1 container has a newer image" : `${updates.newer} containers have a newer image`;
   return `${failed}${when === "" ? "" : `${when}: `}${count}.`;
 }
 
@@ -104,7 +116,37 @@ export function updateQuestion(service) {
   return `Update ${service} now? The server pulls its newest image and restarts the container, so ${service} stops for a minute or so.`;
 }
 
-export const pinnedAction = "Pinned by digest, so the hub can't update it: move its pin by hand, as README's \"Pinned images\" says.";
+export const pinnedAction = "Pinned to this version, so it's only updated by hand.";
+
+/**
+ * @param {ImageUpdates} updates
+ * @returns {string}
+ */
+export function pinnedSteps(updates) {
+  const row = updates.images.find((one) => one.newer === true && one.pinned);
+  return row === undefined ? "" : `To update a pinned one, on the server in ~/docker, like ${row.service}: docker pull ${row.image} prints the new digest, put that after @ on its image line in the compose files, then docker compose up -d ${row.service}.`;
+}
+
+export const updatePollMs = 3_000;
+export const updateMostMs = 22 * 60_000;
+const goneMost = 5;
+
+export const askedSays = "Asked. It downloads first, so it can take a few minutes. This line says how it went.";
+
+/**
+ * @param {string} service
+ * @param {unknown} result
+ * @returns {string | null}
+ */
+export function updateEnd(service, result) {
+  if (!isObject(result)) return null;
+  if (result.state === "dropped") return `The server's runner didn't pick it up, so ${service} wasn't touched. Try again in a few minutes.`;
+  if (result.state === "refused") return `${service} wasn't updated: ${isWhy(result.why) && result.why !== null ? result.why : "the server's runner turned it down"}.`;
+  if (result.state !== "done") return null;
+  if (result.exit === 0) return `${service} is updated and running again.`;
+  if (result.exit === 73) return `The download failed, so ${service} wasn't touched.`;
+  return `${service} was asked to update but didn't finish. On the server, docker compose ps ${service} says whether it's running.`;
+}
 
 /**
  * @param {number} status
@@ -112,15 +154,36 @@ export const pinnedAction = "Pinned by digest, so the hub can't update it: move 
  * @returns {string}
  */
 export function updateAnswer(status, body) {
-  if (status === 200 && isObject(body) && typeof body.id === "string" && /^[0-9a-f]{16}$/.test(body.id)) return `Asked the runner (chore ${body.id}). It takes a minute or so: reload the page to see it done.`;
+  if (status === 200 && isObject(body) && typeof body.id === "string" && /^[0-9a-f]{16}$/.test(body.id)) return askedSays;
   const error = isObject(body) && typeof body.error === "string" && isWhy(body.error) ? body.error : `the API replied ${status}`;
   return `Couldn't update it: ${error}.`;
 }
 
 /**
+ * @param {typeof fetch} ask
+ * @param {string} id
+ * @param {string} service
+ * @param {(ms: number) => Promise<unknown>} wait
+ * @returns {Promise<string>}
+ */
+async function followUpdate(ask, id, service, wait) {
+  let gone = 0;
+  for (let waited = 0; waited < updateMostMs && gone < goneMost; waited += updatePollMs) {
+    await wait(updatePollMs);
+    const reply = await ask(`/api/chores/${id}`).catch(() => null);
+    if (reply === null) continue;
+    if (reply.status === 401) break;
+    gone = reply.status === 404 ? gone + 1 : 0;
+    const said = reply.ok ? updateEnd(service, await reply.json().catch(() => null)) : null;
+    if (said !== null) return said;
+  }
+  return `Couldn't tell how updating ${service} went. The list above says what's running now.`;
+}
+
+/**
  * @param {HTMLElement} section
  * @param {boolean} on
- * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, timeOf?: (at: string) => string }} [given]
+ * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, timeOf?: (at: string) => string, wait?: (ms: number) => Promise<unknown> }} [given]
  * @returns {Promise<ImageUpdates | null | false>}
  */
 export async function showImageUpdates(section, on, given = {}) {
@@ -130,7 +193,8 @@ export async function showImageUpdates(section, on, given = {}) {
   }
   const ask = given.fetch ?? ((input, init) => fetch(input, init));
   const confirmIt = given.confirm ?? ((text) => window.confirm(text));
-  const timeOf = given.timeOf ?? ((at) => new Date(at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }));
+  const timeOf = given.timeOf ?? ((at) => new Date(at).toLocaleString(undefined, seenFormat(at, Date.now())));
+  const wait = given.wait ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
   const summary = section.querySelector(".updates-summary");
   const list = section.querySelector(".updates-list");
   const rest = section.querySelector(".updates-rest");
@@ -172,6 +236,7 @@ export async function showImageUpdates(section, on, given = {}) {
         const held = document.createElement("span");
         held.className = "small";
         held.textContent = pinnedAction;
+        item.className = "updates-held";
         item.append(name, notes, held);
         return item;
       }
@@ -182,11 +247,19 @@ export async function showImageUpdates(section, on, given = {}) {
         if (!confirmIt(updateQuestion(row.service))) return;
         button.disabled = true;
         status.textContent = "";
+        /** @type {unknown} */
+        let body = null;
         try {
           const reply = await ask(`/api/image-updates/${encodeURIComponent(row.service)}/update`, { method: "POST" });
-          status.textContent = updateAnswer(reply.status, await reply.json().catch(() => null));
+          body = await reply.json().catch(() => null);
+          status.textContent = updateAnswer(reply.status, body);
         } catch {
-          status.textContent = "Couldn't reach the API.";
+          status.textContent = "Couldn't reach the API, so it may not have been asked. Try again in a moment.";
+        }
+        if (status.textContent === askedSays && isObject(body)) {
+          const said = await followUpdate(ask, String(body.id), row.service, wait);
+          await showImageUpdates(section, true, given);
+          status.textContent = said;
         }
         button.disabled = false;
       });
@@ -197,6 +270,8 @@ export async function showImageUpdates(section, on, given = {}) {
   const lines = [];
   if (groups.current.length > 0) lines.push(`Up to date: ${groups.current.join(", ")}.`);
   if (groups.unknown.length > 0) lines.push(`Can't tell: ${groups.unknown.join(", ")}.`);
+  const steps = pinnedSteps(updates);
+  if (steps !== "") lines.push(steps);
   rest.textContent = lines.join(" ");
   return updates;
 }
@@ -207,6 +282,8 @@ export async function showImageUpdates(section, on, given = {}) {
  */
 export function updatesLine(updates) {
   if (updates.check.state === "never") return { text: "Not checked yet", look: false };
-  if (updates.newer === 0) return updates.check.state === "failed" ? { text: "The last check failed", look: true } : { text: "Nothing newer", look: false };
+  const blind = unseen(updates);
+  if (updates.newer === 0 && updates.check.state === "failed") return { text: "The last check failed", look: true };
+  if (updates.newer === 0) return blind === 0 ? { text: "Nothing newer", look: false } : updates.images.some((row) => row.newer === false) ? { text: `Nothing newer \u00b7 can't tell for ${blind}`, look: false } : { text: "Couldn't tell for any of them", look: true };
   return { text: `${updates.newer} ${updates.newer === 1 ? "container" : "containers"} waiting`, look: true };
 }

@@ -1661,6 +1661,19 @@ details details {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  white-space: nowrap;
+}
+
+.updates-list li {
+  flex-wrap: wrap;
+}
+
+.updates-held .small {
+  flex-basis: 100%;
+}
+
+.updates-rest {
+  overflow-wrap: anywhere;
 }
 
 .button-link {
