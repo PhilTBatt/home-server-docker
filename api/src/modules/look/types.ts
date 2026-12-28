@@ -12,7 +12,7 @@ export type LookBody = LookWords & {
 };
 export type LookTab = { id: string; name: string; chip?: string; of?: string; body: LookBody | null };
 export type LookPage = { kind: "look"; id: string; title: string; under: string; bar: "tabs" | "toggle" | "steps"; at: string; opens: string; guest: boolean; tabs: LookTab[] };
-export type LookNote = { tone: "bad" | "next"; what: string; since: string; tab?: string };
+export type LookNote = { tone: "bad" | "next"; what: string; since: string; tab?: string; whole?: { what: string; since: string } };
 export type LookHome = { kind: "home"; home: LookPage; notes: LookNote[]; morning: LookPage | null; leave: LookPage | null; night: LookPage | null };
 export type LookAsk = { tab: string | null; guest: boolean; now: Date; picked: string | null };
 export type LookReader = (ask: LookAsk) => Promise<LookPage>;

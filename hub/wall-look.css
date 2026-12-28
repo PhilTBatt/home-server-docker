@@ -465,10 +465,16 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
   overflow-wrap: anywhere;
 }
 
+.lk-note-long .lk-note-what {
+  font-size: 28px;
+  font-weight: 600;
+}
+
 .lk-note-since {
   display: block;
   font: 500 28px/1.25 "Sora", system-ui, sans-serif;
   color: #b3bbcb;
+  overflow-wrap: anywhere;
 }
 
 .lk-bar {

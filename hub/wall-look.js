@@ -3,7 +3,7 @@
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
 /** @typedef {import("./wall-look-pen.js").LookTab} LookTab */
 /** @typedef {import("./wall-look-pen.js").LookBody} LookBody */
-/** @typedef {{ tone: "bad" | "next", what: string, since: string, tab?: string }} LookNote */
+/** @typedef {{ tone: "bad" | "next", what: string, since: string, tab?: string, whole?: { what: string, since: string } }} LookNote */
 /** @typedef {{ kind: "home", home: LookPage, notes: LookNote[], morning: LookPage | null, leave: LookPage | null, night: LookPage | null }} LookHome */
 /** @typedef {"locked" | "ringing" | "page" | "talk" | "leave" | "morning" | "night" | "standby" | "home"} Moment */
 
@@ -62,7 +62,7 @@ export function isLookPage(page) {
 /** @param {unknown} home @returns {home is LookHome} */
 export function isLookHome(home) {
   if (!isObject(home) || home.kind !== "home" || !isLookPage(home.home) || !Array.isArray(home.notes)) return false;
-  if (!home.notes.every((note) => isObject(note) && (note.tone === "bad" || note.tone === "next") && words(note.what, 80) && words(note.since, 80) && (note.tab === undefined || words(note.tab, 20)))) return false;
+  if (!home.notes.every((note) => isObject(note) && (note.tone === "bad" || note.tone === "next") && words(note.what, 80) && words(note.since, 80) && (note.tab === undefined || words(note.tab, 20)) && (note.whole === undefined || (isObject(note.whole) && words(note.whole.what, 240) && words(note.whole.since, 240))))) return false;
   return [home.morning, home.leave, home.night].every((page) => page === null || isLookPage(page));
 }
 
@@ -192,7 +192,7 @@ export function standbyPage(home, { day, clock, city, night }) {
     at: "",
     opens: "standby",
     guest: false,
-    tabs: [{ id: "standby", name: "Resting", body: { kick: live ? words.kick : "", big: live ? words.big : "", sub: "", rows: [], state: "ok", tone: live ? words.tone : "soft", draw: { clock, city } } }],
+    tabs: [{ id: "standby", name: "Resting", body: { kick: live ? words.kick : "", big: live ? words.big : "", sub: live && first?.id === "train" ? words.sub : "", rows: [], state: "ok", tone: live ? words.tone : "soft", draw: { clock, city } } }],
   };
 }
 
@@ -316,12 +316,22 @@ export function captionParts(text, most = captionMost, said = false) {
 }
 
 /** @param {string} text @param {number} most @returns {string[]} */
-export function lettersOf(text, most) {
+function lettersOf(text, most) {
   const cut = (/** @type {string} */ word) => {
     const letters = Array.from(word);
     return letters.length <= most ? [word] : Array.from({ length: Math.ceil(letters.length / most) }, (_, i) => letters.slice(i * most, (i + 1) * most).join(""));
   };
   return inTurns(text, cut, (words) => words.length <= most);
+}
+
+/** @param {string} text @param {number} most @returns {string[]} */
+export function evenParts(text, most) {
+  const parts = lettersOf(text, most);
+  for (let size = Math.ceil(text.length / Math.max(1, parts.length)); size < most; size++) {
+    const even = lettersOf(text, size);
+    if (even.length <= parts.length) return even;
+  }
+  return parts;
 }
 
 /** @param {string} text @param {number} ageMs @param {number} [most] @param {boolean} [said] @returns {string} */
@@ -392,7 +402,7 @@ const askLetters = 33;
 /** @param {string} text @param {number} ageMs @param {string | null} [hint] @returns {string} */
 export function askNow(text, ageMs, hint = null) {
   const lines = Math.max(1, Math.min(3, askLines - linesIn(hint ?? "", askSize * bodyWider, askWide)));
-  return turnOf(lettersOf(text, askLetters * lines), ageMs, captionPartMs);
+  return turnOf(evenParts(text, askLetters * lines), ageMs, captionPartMs);
 }
 
 /** @param {string[]} parts @param {number} ageMs @param {number} partMs @returns {string} */
@@ -409,9 +419,61 @@ export function turnOf(parts, ageMs, partMs) {
 export function panelSizes(words, rows, { steps, button }) {
   const big = bigSize(words.big), sub = subSize(words.sub);
   if (rows === null) return { big, sub, tight: false };
-  const listed = rows.reduce((sum, [name, value]) => sum + 16 + 39 * Math.max(1, linesIn(value, 31, bigRoom - 18 - wordWide(name) * 28)), 20);
-  const high = 60 + linesIn(words.kick, 36, bigRoom) * 44 + 10 + linesIn(words.big, big, bigRoom) * big * 1.03 + 10 + linesIn(words.sub, sub * bodyWider, bigRoom) * sub * 1.34 + listed + (button ? 88 : 0);
+  const high = panelHigh(words, rows, button, big, sub);
   return high <= (steps ? panelRoom.steps : panelRoom.tabs) ? { big, sub, tight: false } : { big: Math.min(big, 62), sub: Math.min(sub, 30), tight: true };
+}
+
+/**
+ * @param {import("./wall-look-pen.js").LookWords} words
+ * @param {[string, string][] | null} rows
+ * @param {boolean} button
+ * @param {number} big
+ * @param {number} sub
+ * @returns {number}
+ */
+function panelHigh(words, rows, button, big, sub) {
+  const listed = rows === null ? 0 : rows.reduce((sum, [name, value]) => sum + 16 + 39 * Math.max(1, linesIn(value, 31, bigRoom - 18 - wordWide(name) * 28)), 20);
+  return 60 + linesIn(words.kick, 36, bigRoom) * 44 + 10 + linesIn(words.big, big, bigRoom) * big * 1.03 + 10 + linesIn(words.sub, sub * bodyWider, bigRoom) * sub * 1.34 + listed + (button ? 88 : 0);
+}
+
+export const noteLong = 80;
+export const notePart = 58;
+export const notePartMs = 6_000;
+const noteGap = 14;
+const noteWide = 436;
+
+/** @param {{ what: string, since: string }} note @returns {number} */
+function noteHigh({ what, since }) {
+  const long = what.length > noteLong;
+  return Math.max(92, 27 + linesIn(what, long ? 28 : 34, noteWide) * (long ? 32 : 39) + linesIn(since, 28 * bodyWider, noteWide) * 35);
+}
+
+/** @param {string} text @param {number} now @returns {string} */
+function notePartNow(text, now) {
+  const parts = evenParts(text, notePart);
+  const at = Math.floor(now / notePartMs) % Math.max(1, parts.length);
+  return parts.length < 2 ? text : at === parts.length - 1 ? parts[at] : `${parts[at]}…`;
+}
+
+/**
+ * @param {LookNote[]} notes
+ * @param {{ words: import("./wall-look-pen.js").LookWords, rows: [string, string][] | null, steps: boolean, button: boolean }} panel
+ * @param {number} now
+ * @returns {LookNote[]}
+ */
+export function notesNow(notes, { words, rows, steps, button }, now) {
+  if (!notes.some((note) => note.whole !== undefined)) return notes;
+  const { big, sub } = panelSizes(words, rows, { steps, button });
+  const room = (steps ? panelRoom.steps : panelRoom.tabs) - panelHigh(words, rows, button, big, sub) - noteGap;
+  const whole = notes.map((note) => ({ ...note, ...(note.whole ?? {}) }));
+  const turns = notes.map((note) => (note.whole === undefined ? note : { ...note, what: notePartNow(note.whole.what, now), since: notePartNow(note.whole.since, now) }));
+  const most = notes.map((note) => (note.whole === undefined ? note : { what: "x".repeat(notePart), since: note.whole.since.length > notePart ? "x".repeat(notePart) : note.whole.since }));
+  const fits = (/** @type {{ what: string, since: string }[]} */ list) => list.reduce((sum, note) => sum + noteHigh(note), noteGap * (list.length - 1)) <= room;
+  const [one, two] = notes.length > 1 ? [whole[0], most[1]] : [whole[0], null];
+  if (fits(whole)) return whole;
+  if (two !== null && fits([one, two])) return [whole[0], turns[1]];
+  if (fits(most) || !fits([whole[0]])) return turns;
+  return [whole[0], ...turns.slice(1)];
 }
 
 /**

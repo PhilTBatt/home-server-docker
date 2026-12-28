@@ -4,7 +4,7 @@ import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
 import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
-import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
+import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, notesNow, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -90,6 +90,14 @@ export function createLookShow(parts) {
   /** @type {LookNow | null} */
   let last = null;
   let unread = "";
+  /** @type {LookNote[]} */
+  let notesUp = [];
+
+  /** @param {LookNote[]} notes @param {Parameters<typeof notesNow>[1]} panel @returns {LookNote[]} */
+  const notesFor = (notes, panel) => {
+    notesUp = notesNow(notes, panel, parts.now()).map((note, i) => (notesUp[i]?.what === note.what && notesUp[i].since === note.since && notesUp[i].tone === note.tone ? notesUp[i] : note));
+    return notesUp;
+  };
 
   const wakeViews = () => {
     const at = parts.now();
@@ -203,6 +211,7 @@ export function createLookShow(parts) {
       if (at !== null && guest !== null && at.guest !== guest) {
         feed.forget();
         forgetPrinter();
+        notesUp = [];
         mine = null;
         myHome = null;
         held = null;
@@ -212,6 +221,7 @@ export function createLookShow(parts) {
         if (at !== null) {
           feed.forget();
           forgetPrinter();
+          notesUp = [];
         }
         if (shown || up !== null) {
           stage?.blank();
@@ -287,6 +297,9 @@ export function createLookShow(parts) {
       if (views === null) return;
       const quiet = at.still || (stage?.step() ?? 0) >= 3;
       const picked = open.pick === null ? null : (body.draw?.picks?.[open.pick] ?? null);
+      const words = picked ?? (open.flip && body.flip !== undefined ? body.flip.words : body);
+      const steps = now.page.bar === "steps";
+      const bare = at.moment === "ringing" || at.moment === "talk";
       views.drawFrame(parts.holder, {
         page: now.page,
         tab: ready ? tab : { ...tab, body: face.body },
@@ -294,11 +307,11 @@ export function createLookShow(parts) {
         clock: at.clock,
         more: open.more,
         flip: open.flip,
-        notes: now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2),
+        notes: notesFor(now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2), { words, rows: (open.more || bare || open.flip) && words.rows.length > 0 ? words.rows : null, steps, button: steps && !bare }),
         caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : at.said.asks === true ? { text: askNow(at.said.text, at.said.ageMs, at.said.hint), colour: at.said.colour, hint: at.said.hint ?? null, asks: true } : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined, at.said.quoted), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ? hintNow(at.said.hint, at.said.text === "") : null },
         moves: !quiet,
         dim: at.dim,
-        bare: at.moment === "ringing" || at.moment === "talk",
+        bare,
         wordsKey: `${now.key}/${face.id}/${open.flip}/${open.pick ?? ""}`,
         picked,
       }, { tab: pickTab, more: tellMore });

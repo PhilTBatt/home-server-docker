@@ -23,6 +23,14 @@ function named(text) {
   return words === "" || /^timer$/i.test(words) ? "Timer" : words.length > 34 ? `${words.slice(0, 33).trimEnd()}…` : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const bare = (/** @type {string} */ text) => text.replace(/\s+/g, " ").replace(/'/g, "’").replace(/^Timer(: |$)/i, "").replace(/…$/, "").trim().toLowerCase();
+
+/** @param {import("./wall-look.js").LookNote} note @param {string} text @param {string} goes @returns {boolean} */
+function isNoteOf(note, text, goes) {
+  const [one, two] = [bare(note.whole?.what ?? note.what), bare(text)];
+  return note.tab === "timer" && note.since.includes(goes) && (one === "" || two === "" || one.startsWith(two) || two.startsWith(one));
+}
+
 /**
  * @param {LookHome} home
  * @param {{ text: string, due: string, from: string } | null} timer
@@ -53,5 +61,5 @@ export function timerHome(home, timer, now) {
     },
   };
   const others = barTabs(home.home).filter((one) => one.id !== "timer").slice(0, homeTabsMost - 1);
-  return { ...home, home: { ...home.home, opens: "timer", tabs: [tab, ...others] }, notes: home.notes.filter((note) => !(note.tab === "timer" && note.since.endsWith(goes))) };
+  return { ...home, home: { ...home.home, opens: "timer", tabs: [tab, ...others] }, notes: home.notes.filter((note) => !isNoteOf(note, timer.text ?? "", goes)) };
 }

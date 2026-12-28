@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import * as leaves from "./wall-look-fixtures/leave.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { askNow, barTabs, barWide, bigRoom, bigSize, bodyWide, captionLine, captionMost, captionNow, captionPartMs, captionParts, captionSize, fit, heldTurn, hintNow, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
+import { askNow, barTabs, barWide, bigRoom, bigSize, bodyWide, captionLine, captionMost, captionNow, captionPartMs, captionParts, captionSize, fit, heldTurn, hintNow, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, notePartMs, notesNow, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, oldPageFor } from "./wall-look-places.js";
 
@@ -54,6 +54,8 @@ test("his words are split where there's a space, in parts that fit, and none are
   assert.equal(turns.slice(0, 2).join(" "), asked, "all of it, in turns");
   assert.equal(turns[2], turns[0], "and round again for as long as he waits");
   assert.equal(askNow("Shall I?", 90_000), "Shall I?");
+  const last = askNow("I want to set a reminder “ring the dentist about moving Thursday’s appointment” for half past nine tomorrow.", captionPartMs, "Say “yes, go ahead”");
+  assert.ok(last.split(" ").length > 5, `no word left on its own: ${last}`);
   assert.ok(askNow(asked, 0, "Say “just the alarm” or “I’m off work” or “leave it on please and thank you”").length <= 66, "less of it at once when how to answer is long");
 });
 
@@ -193,6 +195,8 @@ test("standby shows the clock and one line from Home, and never a line that coul
   const body = standbyPage(full, now).tabs[0].body;
   assert.deepEqual([body?.kick, body?.big, body?.rows, body?.draw], [full.home.tabs[0].body.kick, full.home.tabs[0].body.big, [], { clock: "23:10", city: false }]);
   assert.equal(standbyPage(null, now).tabs[0].body?.big, "");
+  const train = { ...full, home: { ...full.home, opens: "train", tabs: full.home.tabs.map((tab) => (tab.id === "train" ? { ...tab, body: { .../** @type {any} */ (tab.body), big: "19:49", sub: "Cancelled." } } : tab)) } };
+  assert.deepEqual([standbyPage(train, now).tabs[0].body?.big, standbyPage(train, now).tabs[0].body?.sub], ["19:49", "Cancelled."], "a train's time is never there without how it's running");
   assert.equal(standbyPage(full, { ...now, night: true }).tabs[0].body?.big, "");
   const failed = { ...full, home: { ...full.home, tabs: [{ ...full.home.tabs[0], body: { ...full.home.tabs[0].body, state: "failed" } }] } };
   assert.equal(standbyPage(failed, now).tabs[0].body?.big, "");
@@ -312,4 +316,33 @@ test("how to answer is never cut part way: with more ways than there's room for,
   assert.equal(hintNow(three, true), three);
   assert.equal(hintNow(three, false), "Say “scan the whole library” or “only the new films”");
   assert.equal(hintNow(`Say “${"Wembley ".repeat(9).trim()}” or “no”`, false), `Say “${"Wembley ".repeat(9).trim()}”`);
+});
+
+const noted = { tone: /** @type {const} */ ("bad"), what: "Short…", since: "Now", tab: "alerts" };
+
+test("a screen takes the whole of a note as well as the short of it, and refuses one it couldn't hold", () => {
+  const home = (/** @type {any} */ whole) => isLookHome({ ...full, notes: [{ ...noted, whole }] });
+  assert.deepEqual([home(undefined), home({ what: "x".repeat(220), since: "y".repeat(220) }), home({ what: "x".repeat(241), since: "" }), home("x"), home({ what: 1, since: "" })], [true, true, false, false, false]);
+});
+
+test("a long note is there whole when there's room under the panel, and in turns that come to the whole of it when there isn't, never left off or taking the other one with it", () => {
+  const words = { kick: "Next train home", big: "19:49", sub: "Now 20:01, 12 min late, platform 4. The 19:50 goes first. It’s at Echo Bridge.", rows: [] };
+  const panel = { words, rows: null, steps: false, button: false };
+  /** @type {[string, string][]} */
+  const rows = [["After that", "20:04"], ["Then", "20:19"], ["Leave by", "19:20"]];
+  const long = "Search 1 (a): “wrong” isn’t a setting; search 1 (a): switch must be on or off; search 1 (a): minPrice must be an amount in pounds above 0, like 150 or 149.99; search 2 (b): name must be 1 to 40 plain letters";
+  const list = { ...noted, what: "The list has a problem", whole: { what: "The list has a problem", since: long } };
+  const failed = { ...noted, what: "The backup failed", since: "At 04:00" };
+  assert.deepEqual(notesNow([failed], panel, 0), [failed]);
+  const medium = { ...list, whole: { what: list.what, since: long.slice(0, 92) } };
+  assert.deepEqual(notesNow([medium, failed], panel, 0).map((note) => note.since), [long.slice(0, 92), "At 04:00"], "there’s room for both, whole");
+  const both = Array.from({ length: 9 }, (_, i) => notesNow([list, failed], { ...panel, rows }, i * notePartMs));
+  for (const [one, two] of both) assert.ok(one.since.length <= 60 && two.since === "At 04:00", one.since);
+  const turns = [...new Set(both.map(([one]) => one.since.replace(/…$/, "")))];
+  assert.equal(turns.join(" "), long);
+  const path = { ...noted, whole: { what: "The list has a problem", since: `Copy ${"api/src/modules/".repeat(12)}` } };
+  assert.ok(notesNow([path, failed], panel, 0)[0].since.length <= 60, "a long word takes the lines it wraps over");
+  const said = "Ring the dentist about moving Thursday’s appointment, ask whether the hygienist can see you the same day, and find out what the new prices are";
+  const ring = notesNow([{ ...noted, whole: { what: said, since: "At 18:40" } }], { ...panel, rows }, 0)[0];
+  assert.deepEqual([ring.what.endsWith("…"), said.startsWith(ring.what.slice(0, -1)), ring.since], [true, true, "At 18:40"]);
 });

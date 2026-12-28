@@ -1313,6 +1313,17 @@ test("a question he's waiting on stays up over a page that never got a new drawi
   fine(wall);
 });
 
+test("at rest there's the big clock, and with the hub gone nothing says which day it was", async () => {
+  const wall = await openWall({ picture: { ...newLook, standby: 5, day: "Tuesday morning" }, looks });
+  await wall.pass(6 * minute);
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.page.under], ["standby", "Tuesday morning"]);
+  assert.equal(frameNow(wall)?.clock, "", "the big one is drawn");
+  wall.hub.away = true;
+  await wall.pass(2 * minute);
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.page.under], ["standby", ""]);
+  fine(wall);
+});
+
 test("in the new look what he says is the whole page with nothing else up and a caption over a page that is, Jarvis and the old orbit do nothing behind it, and nothing asks for the old weather or details", async () => {
   const wall = await openWall({ picture: { ...newLook, weatherTop: "on", sky: true, music: { progressMs: 1, durationMs: 2, device: null, next: [] }, playing: { title: "A song", by: "A band" } }, looks });
   await wall.pass(second);

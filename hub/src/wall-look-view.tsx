@@ -1,7 +1,7 @@
 import { render } from "preact";
 import type { LookBody, LookPage, LookTab, LookWords } from "../wall-look-pen.js";
 import { lookColours } from "../wall-look-pen.js";
-import { barTabs, barWide, fit, panelSizes, sameFrame, type LookNote } from "../wall-look.js";
+import { barTabs, barWide, fit, noteLong, panelSizes, sameFrame, type LookNote } from "../wall-look.js";
 
 export type FrameView = {
   page: LookPage;
@@ -147,8 +147,8 @@ export function Frame({ view, acts }: { view: FrameView; acts: FrameActs }) {
       <span class="lk-clock">{view.clock}</span>
       <div class="lk-side">
         {view.body.kick === "" && view.body.big === "" ? null : <Panel view={view} acts={acts} steps={steps} />}
-        {view.notes.map((note) => (
-          <div class="lk-note" key={note.what} style={{ "--lk-tint": lookColours[note.tone] }}>
+        {view.notes.map((note, i) => (
+          <div class={note.what.length > noteLong ? "lk-note lk-note-long" : "lk-note"} key={i} style={{ "--lk-tint": lookColours[note.tone] }}>
             <span class="lk-note-what">{note.what}</span>
             <span class="lk-note-since">{note.since}</span>
           </div>

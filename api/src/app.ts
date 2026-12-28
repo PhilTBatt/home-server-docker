@@ -1544,6 +1544,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       canRestart: restarts === undefined ? undefined : (down) => restarts.canRestart(down),
       problems: shown.problems,
       backup: shown.backup,
+      backupDays: options.config.backupExpected?.staleDays,
       printer: homePrinter === undefined ? undefined : () => printerFacts({ printer: homePrinter, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes, model: (names) => modelShapeFor(names, modelLibrary) }),
       reminders: shown.reminders,
       sessions: shown.sessions,

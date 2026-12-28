@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
 import { full } from "./wall-look-fixtures/home.js";
@@ -226,6 +227,13 @@ test("guests arriving or going drops everything that was read before", async () 
   assert.equal(show.feed.home(), null);
 });
 
+test("wherever what was read is dropped, the notes last shown go with it, so none sits in memory through a lockdown", () => {
+  const source = readFileSync(new URL("./wall-look-show.js", import.meta.url), "utf8");
+  const drops = source.split("feed.forget();").slice(1).map((after) => after.split("}")[0]);
+  assert.equal(drops.length, 2);
+  for (const after of drops) assert.match(after, /notesUp = \[\];/);
+});
+
 test("guests who come while an old page is up never see what Home had", async () => {
   const { show, answers, put } = await shown();
   answers.home = undefined;
@@ -344,4 +352,9 @@ test("a page or Home that can't be read while the hub's answering is said to be 
   assert.deepEqual(said(), ["Can’t open it yet", "Home", "I’ll keep trying.", "failed"]);
   await put({ gone: true });
   assert.deepEqual(said().slice(0, 2), ["No answer", "From the hub"]);
+});
+
+test("it can say whether a page's drawing is here yet, so the clock in the corner stays till the big one can be drawn", async () => {
+  const { show } = await shown();
+  assert.deepEqual([show.drawn("home"), show.drawn("standby")], [true, false]);
 });

@@ -1,7 +1,7 @@
 // @ts-check
 import { ease, lookTheme } from "./wall-look-pen.js";
 import { sinceSeen } from "./wall-look-things.js";
-import { lettersOf, turnOf } from "./wall-look.js";
+import { evenParts, turnOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -191,7 +191,7 @@ export function askingNow(jarvis) {
 function waiting(jarvis) {
   const yes = yesOf(jarvis.yes);
   const how = howOf(yes);
-  const asked = how === "phone" ? "" : turnOf(lettersOf(tidy(jarvis.said), askRoom), Number(jarvis.saidAgeMs ?? 0) + Math.max(0, Number(jarvis.sinceMs) || 0), askPartMs);
+  const asked = how === "phone" ? "" : turnOf(evenParts(tidy(jarvis.said), askRoom), Number(jarvis.saidAgeMs ?? 0) + Math.max(0, Number(jarvis.sinceMs) || 0), askPartMs);
   const total = yes !== null && typeof yes.ms === "number" && yes.ms > 0 ? yes.ms : null;
   const gone = total === null ? 0 : Number(yes?.ageMs ?? 0) + Math.max(0, Number(jarvis.sinceMs) || 0);
   const words = how === "phone" ? ["Tap yes", "No"] : how === "voice" ? ["“Yes, go ahead”", "“No”"] : how === "typed" ? ["Type yes", "No"] : null;

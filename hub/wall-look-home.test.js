@@ -94,7 +94,7 @@ test("a timer's last minute is the big thing on Home, then says time's up, then 
 });
 
 test("the note of the timer that's now the big thing goes, and other notes stay", () => {
-  const noted = { ...home, notes: [{ tone: "next", what: "Timer: pasta", since: "Goes off at 18:24", tab: "timer" }, { tone: "next", what: "Timer", since: "Goes off at 18:40", tab: "timer" }] };
+  const noted = { ...home, notes: [{ tone: "next", what: "Timer: pasta", since: "Goes off at 18:24", tab: "timer" }, { tone: "next", what: "Timer: pasta", since: "Goes off at 18:24 tomorrow", tab: "timer" }, { tone: "next", what: "Timer", since: "Goes off at 18:40", tab: "timer" }] };
   assert.deepEqual(timerHome(noted, { text: "pasta", due: new Date(now + 30_000).toISOString(), from: "" }, now).notes.map((note) => note.since), ["Goes off at 18:40"]);
   assert.deepEqual([setFor(45_000), setFor(60_000), setFor(5_400_000), setFor(7_200_000)], ["45\u00a0seconds", "1\u00a0minute", "1\u00a0h\u00a030", "2\u00a0h"]);
 });
@@ -121,4 +121,12 @@ test("a timer that has just gone off is still the one Home is given, so it says 
   assert.equal(at(overKeptMs), home);
   assert.equal(soonTimer(known, due + overKeptMs, false)?.text, "bread");
   assert.equal(soonTimer(known.slice(0, 1), due + overKeptMs, false), null);
+});
+
+test("another timer that goes off the same minute keeps its note", () => {
+  const long = "potatoes and the second tray of roast vegetables in the top oven";
+  const note = (/** @type {string} */ what, tab = "timer") => ({ tone: /** @type {const} */ ("next"), what, since: "Goes off at 18:24", tab });
+  const left = (/** @type {string} */ text, /** @type {any[]} */ notes) => timerHome({ ...home, notes }, { text, due: new Date(now + 30_000).toISOString(), from: "" }, now).notes.map((one) => one.what);
+  assert.deepEqual(left("potatoes and the second tra…", [note("Timer: pasta"), { ...note("Timer: potatoes and…"), whole: { what: `Timer: ${long}`, since: "" } }, note(`Timer: ${long}`), note("bread", "reminder")]), ["Timer: pasta", "bread"]);
+  assert.deepEqual([left("Timer", [note("Timer")]), left("", [note("Timer")])], [[], []]);
 });

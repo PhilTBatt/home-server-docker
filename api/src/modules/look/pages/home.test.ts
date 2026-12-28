@@ -6,6 +6,7 @@ import type { CalendarEvent, CalendarRead } from "../../google/calendar.js";
 import { goodnightPage, type GoodnightPage } from "../../goodnight/goodnight.js";
 import type { PrinterFacts } from "../../printer/look-facts.js";
 import type { Reminder } from "../../reminders/reminders.js";
+import type { Problem } from "../../system/alerts.js";
 import type { MyTrain } from "../../trains/my-train.js";
 import { serverNodes } from "../../wall/server-map.js";
 import { appName } from "../apps.js";
@@ -463,4 +464,88 @@ test("one part's words going wrong blanks that tab alone: the rest of Home, its 
   assert.deepEqual([night.home.tabs.length, (night.night?.tabs[0].body as LookBody).big], [5, "Sleep well"]);
   const notes = homeNotes({ ...quietRead, bins: odd({ title: "Bins", bins: null }), countdowns: [{ name: "Holiday", days: 3 }] }, now, false);
   assert.deepEqual(notes.map((note) => note.what), ["Holiday"], "a note that can't be made leaves the others");
+});
+
+test("a day with all-day things in it says what they are and is never called clear, and one of two calendars missing isn't clear either", async () => {
+  const today = (title: string) => event(title, "12T00:00", "13T00:00", { allDay: true, start: "2026-05-12", end: "2026-05-13" });
+  const next = async (read: CalendarRead, guest = false) => bodies(await homeLook({ calendar: async () => read })({ ...ask, guest })).next;
+  const day = await next(calendar([today("Mum's birthday"), today("Rent day")]));
+  assert.deepEqual([day.big, day.sub, day.draw?.label], ["Nothing else today", "Mum\u2019s birthday and Rent day, all day. Nothing in tomorrow\u2019s calendar yet.", "All day"]);
+  assert.equal((await next(calendar([]))).draw?.label, "Clear");
+  const half = await next(calendar([], [], { accounts: [{ id: "a", label: null, state: "ok", why: null, more: false }, { id: "b", label: null, state: "failed", why: "no", more: false }] }));
+  assert.deepEqual([half.sub, half.draw?.label], ["Nothing in tomorrow\u2019s calendar yet. One of your calendars didn\u2019t answer.", "Not sure"]);
+  assert.doesNotMatch(JSON.stringify(await next(calendar([today("Mum's birthday")]), true)), /birthday/);
+  assert.equal((await next(calendar([event("Is it on? A very long question?", "12T18:00", "12T19:00")]))).sub, "Is it on? A very long question?", "no second full stop");
+});
+
+test("something in the next hour is next even when midnight's in between, and nothing further into tomorrow is", async () => {
+  const flight = event("Flight call", "12T23:30", "13T00:00");
+  const home = async (at: string) => homeLook({ forecast: all.forecast, calendar: async () => calendar([], [event("All day thing", "13T00:00", "14T00:00", { allDay: true, start: "2026-05-13", end: "2026-05-14" }), flight, event("Dentist", "13T08:30", "13T09:00")]) })({ ...ask, now: new Date(at) });
+  const late = await home("2026-05-12T22:58:00Z");
+  assert.deepEqual([bodies(late).next.kick, bodies(late).next.big, late.home.opens], ["Next, 00:30", "In 32\u00a0min", "next"]);
+  assert.equal(bodies(await home("2026-05-12T22:29:00Z")).next.sub, "Tomorrow: Flight call at 00:30.");
+});
+
+test("Home never says all good over an alert, a failed backup or one that's late, and the notes say which", async () => {
+  const over = async (more: HomeParts) => {
+    const home = await homeLook({ containers: async () => containers(), problems: async () => [], backup: async () => ({ lastRun: { time: "2026-05-12T03:00:00Z", problem: null }, lastSuccess: null }), backupDays: 2, ...more })(ask);
+    const { server } = bodies(home);
+    return [server.big, server.sub, server.draw?.label, server.tone, ...home.notes.map((note) => `${note.what} / ${note.since}`)];
+  };
+  assert.deepEqual(await over({}), ["All good", "Everything\u2019s running.", "Fine", "watch"]);
+  assert.deepEqual(await over({ problems: async () => [{ code: "deals-limit", message: "The deal watcher has used today's 5000 calls and carries on tomorrow." }] }), ["Apps are running", "The deal watcher has used today\u2019s 5000 calls and carries on tomorrow.", "Running", "next", "The deal watcher has used today\u2019s 5000 calls and carries on tomorrow / Now"]);
+  const failed = async () => ({ lastRun: { time: "2026-05-12T03:00:00Z", problem: "x" }, lastSuccess: null });
+  assert.deepEqual(await over({ backup: failed, problems: async () => [{ code: "backup-failed", message: "The last backup failed: x." }] }), ["Apps are running", "The backup failed.", "Running", "next", "The backup failed / At 04:00"]);
+  const late = async () => ({ lastRun: { time: "2026-05-08T03:00:00Z", problem: null }, lastSuccess: "2026-05-08T03:00:00Z" });
+  assert.deepEqual(await over({ backup: late }), ["Apps are running", "The backup\u2019s late.", "Running", "next", "The backup\u2019s late / Last one: Friday, 04:00"]);
+  assert.deepEqual((await over({ backup: async () => ({ lastRun: null, lastSuccess: null }) })).slice(4), ["There\u2019s no backup yet / It hasn\u2019t run once"]);
+  assert.deepEqual((await over({ backup: async () => ({ lastRun: { time: "2026-04-01T03:00:00Z", problem: null }, lastSuccess: null }) })).slice(4), ["The backup\u2019s late / Last one: 1 April"]);
+  assert.equal((await over({ backup: late, backupDays: undefined }))[0], "All good", "with nothing watching for a late one");
+});
+
+test("a note is there whole however long it is, cut only for a screen from before that", () => {
+  const notes = (problems: Problem[], reminders: Reminder[] = []) => homeNotes({ ...quietRead, problems, reminders }, now, false);
+  assert.deepEqual(notes([{ code: "deals-list", message: "The deal watcher's search list has a problem: there's no searches.json in the deals folder." }]), [{ tone: "bad", what: "The deal watcher\u2019s search list has a problem", since: "There\u2019s no searches.json in the deals folder", tab: "alerts" }]);
+  assert.deepEqual(notes([{ code: "deals-state", message: "The deal watcher couldn't save its state, so it may repeat or miss alerts after a restart." }]).map((note) => [note.what, note.since]), [["The deal watcher couldn\u2019t save its state", "So it may repeat or miss alerts after a restart"]]);
+  const [expiry] = notes([{ code: "expiry-list", message: "The expiry list has a problem: there's no items.json yet: copy api/src/modules/expiry/items.example.json there to start." }]);
+  assert.ok(expiry.what.length <= 80 && expiry.since.length <= 80, "an open screen from before takes 80 of each");
+  assert.equal(expiry.whole?.since, "There\u2019s no items.json yet: copy api/src/modules/expiry/items.example.json there to start");
+  const long = "Ring the dentist about moving Thursday's appointment, ask whether the hygienist can see you the same day, and find out what the new prices are before you say yes to anything";
+  const [ring] = notes([], [reminder(long, "2026-05-12T17:40:00Z")]);
+  assert.deepEqual(ring.whole, { what: long.replace("'", "\u2019"), since: "At 18:40" });
+  assert.ok(ring.what.endsWith("\u2026") && ring.what.length <= 80);
+});
+
+test("a time that isn't today's says so: a timer, a session that's waited all night, a stop, and a print", () => {
+  const at = (time: string) => new Date(time);
+  assert.equal(homeNotes({ ...quietRead, reminders: [reminder("slow cooker", "2026-05-13T14:00:00Z", { timer: true })] }, now, false)[0].since, "Goes off at 15:00 tomorrow");
+  assert.equal(homeNotes({ ...quietRead, sessions: [{ name: "lab", state: "waiting", since: "2026-05-11T20:00:00Z", lastSeen: "" }] }, now, false)[0].since, "lab, since 21:00 yesterday");
+  assert.equal(sinceWhen(["jellyfin"], [{ at: "2026-05-11T22:50:00Z", kind: "container.stopped", facts: { name: "jellyfin" } }], now), "23:50 yesterday");
+  const over = printTab({ live: false, now: null, ended: { result: "finished", name: "Bracket", at: "2026-05-12T20:45:00Z", clock: "21:45", minutes: 75, layer: null, layers: null }, spool: null, shape: null }, at("2026-05-13T07:00:00Z"))?.body;
+  assert.equal(over?.sub, "Finished at 21:45 yesterday.");
+  const sub = (minutesLeft: number, doneClock: string) => printTab(printing({ minutesLeft, doneClock }), now)?.body.sub;
+  assert.deepEqual([sub(106, "20:10"), sub(20 * 60, "14:24"), sub(48 * 60, "18:24")], ["Done at about 20:10.", "Done at about 14:24 tomorrow.", "Done at about 18:24 on Thursday."]);
+});
+
+test("a print with a very long name has it whole under a short one", () => {
+  const name = "Replacement drawer runner clip for the left-hand kitchen cupboard, version seven.3mf";
+  const live = printTab(printing({ name }), now)?.body;
+  assert.deepEqual([live?.kick, live?.sub], ["Printing", `${name}. Done at about 20:10.`]);
+  const over = printTab({ live: false, now: null, ended: { result: "failed", name, at: "2026-05-12T16:00:00Z", clock: "17:00", minutes: 75, layer: null, layers: null }, spool: null, shape: null }, now)?.body;
+  assert.deepEqual([over?.kick, over?.sub], ["Your print", `${name}. It gave up at 17:00.`]);
+});
+
+test("a replacement bus is called one, not a train, and a watched train with no live time isn't called on time", () => {
+  const row = { leaves: "18:51", expected: "18:51", late: 0, delayed: false, cancelled: false, platform: null, leaveBy: null, onIt: false };
+  const bus = trainTab(train({ train: { ...row, bus: true }, legs: [], after: [{ ...row, leaves: "19:51", expected: "19:51", bus: true }, { ...row, leaves: "20:06", expected: "20:06" }] }), now, true).body;
+  assert.deepEqual([bus.sub, bus.rows.slice(0, 2)], ["It\u2019s a replacement bus. On time.", [["After that", "19:51, a bus"], ["Then", "20:06"]]]);
+  assert.deepEqual([bus.kick, bus.draw?.label], ["Next one home", "18:51 bus"]);
+  assert.equal(trainTab(train({ way: "out", train: { ...row, bus: true }, legs: [] }), now, true).body.kick, "Next one in");
+  assert.equal(trainTab(train({ train: { ...row, bus: true, onIt: true }, legs: [] }), now, true).body.kick, "Your bus");
+  assert.equal(trainTab(train({ train: { ...row, bus: true, platform: "2" }, legs: [] }), now, true).body.sub.split("replacement bus").length, 2, "said once, with no platform");
+  const rail = trainTab(train({ train: { ...row, bus: false }, legs: [] }), now, true).body;
+  assert.deepEqual([rail.kick, rail.draw?.label, rail.sub], ["Next train home", "18:51", "On time."]);
+  const watched = { from: "Elmfield", at: "18:51", to: null, stop: "Elmfield", side: "leave" as const, minutes: 5, expected: "18:51", left: 20, late: null, platform: null, state: "watching" as const, standIn: false };
+  const since = (more: object) => homeNotes({ ...quietRead, watched: [{ ...watched, ...more }] }, now, false)[0].since;
+  assert.deepEqual([since({}), since({ late: 0 }), since({ late: 4, expected: "18:55", platform: "2" })], ["No live time yet", "On time", "Expected 18:55, platform 2"]);
 });

@@ -153,6 +153,9 @@ test("notes, his words and a forecast's credit are there when they're given, his
   assert.equal(all(frame, "lk-caption-text")[0].text, "Dry, sir.Say “yes”");
   assert.equal(all(frame, "lk-credit")[0].text, "Forecast: somebody");
   assert.equal(all(frame, "lk-asks").length, 0);
+  const whole = drawn({ notes: [{ ...full.notes[0], what: `Ring the dentist ${"and ask ".repeat(12)}`.trim(), since: "At 18:40" }, full.notes[0], full.notes[0]] });
+  assert.match(all(whole, "lk-note-long")[0].text, /^Ring the dentist .*and askAt 18:40$/);
+  assert.equal(all(whole, "lk-note").length, 3, "two the same are both there");
   assert.equal(all(drawn({ caption: { text: "Shall I?", colour: "#5FD8F0", hint: null, asks: true } }), "lk-asks").length, 1, "a question he's waiting on has the bigger box");
   assert.equal(all(frame, "lk-wide").length, 0, "the title gives his words room");
   assert.equal(all(drawn({}), "lk-wide").length, 1);
