@@ -4,6 +4,8 @@ A small sci-fi rover on three omni wheels, about 20 cm across. It goes any way w
 
 **Nothing here has been printed.** Every part was built, put together and turned in the computer, and sliced for an A1 to see that it would print. How well a real one fits, grips and holds is for the first one to say. So print one wheel first.
 
+A step at a time, on the wall or your phone: "walk me through the rover".
+
 ## Where it is
 On your phone: More, then Workshop, then the **Design studio**. Tap the three dots, then **Take things apart**.
 - **Printed rover** is the whole thing put together, to look at, run and pull apart.

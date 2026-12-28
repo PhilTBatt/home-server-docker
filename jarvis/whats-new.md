@@ -287,6 +287,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Your own designs can be films now. In Explainers, under Workshop, pick Make one and choose a design. I pull it apart, name the pieces and run it, and you change the words. It saves as a video too.
 - 2026-12-28: Tell Claude Code to make an explainer of how something works, a door handle say, or the design you've got open, and it draws the thing, looks up the facts and writes the film. You paste it into Explainers.
 - 2026-12-28: There's a rover to print in the Design studio: three omni wheels, your spare phone for eyes, and nine files for the A1 with no supports. Tap the three dots, then Take things apart. Nobody's printed one yet, so print one wheel first.
+- 2026-12-28: Say walk me through the rover and I'll take you through building it, from the first wheel to the floor.
 
 ## Already told
 
