@@ -28,10 +28,17 @@ if [[ "$*" == *" node -e "* ]]; then
   [ ! -s "${NEVER_ARRIVED:-/dev/null}" ] || { head -n 1 "$NEVER_ARRIVED"; sed -i 1d "$NEVER_ARRIVED"; }
   exit 0
 fi
-echo "docker $*" >> "$DOCKER_LOG"
+if [[ "$*" == "ps -aq --no-trunc --filter label=com.docker.compose.project.working_dir="*"/server --filter label=com.docker.compose.oneoff=False" ]]; then [ ! -e "${APPS:-/none}" ] || echo ids; exit 0; fi
+if [[ "$*" == "inspect --format {{slice .Name 1}} "* ]]; then [ -z "${INSPECT_FAILS:-}" ] || exit 1; cat "$APPS"; exit 0; fi
+if [ "$*" = "logs --tail 20 api" ]; then echo "${HUB_SAYS:-}"; exit 0; fi
+if [[ "$*" =~ ^rm\ -f\ (hub-tools|jarvis-start)-check-[0-9]+$ ]]; then exit 1; fi
+echo "docker $*" | sed -E 's/ --name (hub-tools|jarvis-start)-check-[0-9]+//' >> "$DOCKER_LOG"
 if [ "$*" = "compose images -q api" ]; then echo sha256:0123abcd; exit 0; fi
+if [[ "$*" == "compose run --rm -T --name jarvis-start-check-"* && -n "${JARVIS_SAYS:-}" ]]; then echo "$JARVIS_SAYS"; exit 0; fi
+if [[ "$*" == "compose run "*" mcp" && -n "${TOOLS_ANSWER:-}" ]]; then grep -q '"method":"initialize"' && echo '{"result":{"serverInfo":{"name":"home-hub"}},"jsonrpc":"2.0","id":1}'; exit 0; fi
 if [ -n "${FAKE_WRITE:-}" ] && [[ "$*" == *" npm test"* ]]; then echo planted > "$FAKE_WRITE"; fi
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then exit 1; fi
+if [ -n "${APPS_AFTER:-}" ] && [ "$*" = "${APPS_CHANGE_ON:-compose up -d}" ]; then cp "$APPS_AFTER" "$APPS"; fi
 if [ -n "${DOCKER_WAITS:-}" ] && [[ "$*" == *"$DOCKER_WAITS"* ]]; then
   if [ -n "${DOCKER_DEAF:-}" ]; then trap '' INT; else trap 'echo "npm error signal SIGINT"; exit 1' INT; fi
   touch "$DOCKER_LOG.waiting"
@@ -114,7 +121,7 @@ docker_log() {
 }
 
 update() {
-  (cd "$work/server" && printf '%b' "${ANSWERS:-}" | PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" bash host/hub-update.sh "$@" 2>&1)
+  (cd "$work/server" && printf '%b' "${ANSWERS:-}" | PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" HUB_SETTLE_SECONDS=0 bash host/hub-update.sh "$@" 2>&1)
 }
 
 in_node() {
@@ -289,7 +296,7 @@ ANSWERS='y\n' update > /dev/null
 check "with everything changed, each step runs once, the quick ones first" \
   "docker compose build api
 docker compose up -d
-docker compose up --wait api
+docker compose up -d --wait api
 docker compose restart caddy
 $(installs mcp)
 $(mcp_tests)
@@ -315,11 +322,11 @@ check "between two commits it doesn't know it says nothing" "1|" "$(update --ste
 printf 'hub-image\tStep 3 of 9: the hub.\ntools-build\tStep 6 of 9: the tools.\nstart\tStep 4 of 9: starting.\n' > "$work/lines"
 echo @typescript/typescript-linux-x64 > "$work/never-arrived"
 output=$(NEVER_ARRIVED="$work/never-arrived" PATCHES_STEPS="$work/lines" update --since "$before")
-check "given a line for each by the patch script, it says it once as that step starts" "Step 3 of 9: the hub.|Running: docker compose build api|Step 4 of 9: starting.|Running: docker compose up -d|Running: docker compose up --wait api|Running: docker compose restart caddy|Running: $(in_node mcp ci)|Step 6 of 9: the tools.|Running: $(mcp_tests)" "$(grep -e '^Step ' -e '^Running' <<< "$output" | head -n 9 | paste -sd'|')"
-check "and leaves how long each took beside them, but not for an install that had to be done twice" "hub-image start start start tools-build tools-image jarvis-packages jarvis-check" "$(sed -n 's/ [0-9]*$//p' "$work/lines.took" | paste -sd' ')"
+check "given a line for each by the patch script, it says it once as that step starts" "Step 3 of 9: the hub.|Running: docker compose build api|Step 4 of 9: starting.|Running: docker compose up -d|Running: docker compose up -d --wait api|Running: docker compose restart caddy|Running: bash host/hub-update.sh --still-up|Running: $(in_node mcp ci)|Step 6 of 9: the tools.|Running: $(mcp_tests)" "$(grep -e '^Step ' -e '^Running' <<< "$output" | head -n 10 | paste -sd'|')"
+check "and leaves how long each took beside them, but not for an install that had to be done twice" "hub-image start start start start tools-build tools-image jarvis-packages jarvis-check" "$(sed -n 's/ [0-9]*$//p' "$work/lines.took" | paste -sd' ')"
 rm -f "$work/lines.took"
 output=$(DOCKER_FAIL="compose build mcp" PATCHES_STEPS="$work/lines" update --since "$before")
-check "nor for one that failed" "hub-image start start start tools-packages tools-build" "$(sed -n 's/ [0-9]*$//p' "$work/lines.took" | paste -sd' ')"
+check "nor for one that failed" "hub-image start start start start tools-packages tools-build" "$(sed -n 's/ [0-9]*$//p' "$work/lines.took" | paste -sd' ')"
 rm -f "$work/lines.took"
 output=$(update --since "$before")
 check "run by hand it says and keeps nothing of the kind" "0|no" "$(grep -c '^Step ' <<< "$output")|$([ -e "$work/lines.took" ] && echo yes || echo no)"
@@ -647,7 +654,7 @@ rm -rf "$work/server/hub/dist"
 change api/src/server.ts
 update > /dev/null
 check "with the build never run, the next update builds it, after the API is rebuilt" "docker compose build api
-docker compose up --wait api
+docker compose up -d --wait api
 $built_hub" "$(docker_log)"
 
 fresh_repos
@@ -679,7 +686,7 @@ check "nor does it say a step failed, which is for the ones that stop it" "0" "$
 change api/src/server.ts
 update > /dev/null
 check "and with nothing built yet, the next update tries again, whatever it changes" "docker compose build api
-docker compose up --wait api
+docker compose up -d --wait api
 $built_hub" "$(docker_log)"
 rm -rf "$work/server/hub/dist"
 mkdir -p "$work/server/hub/dist"
@@ -693,9 +700,9 @@ output=$(DOCKER_FAIL="npm ci" update)
 check_has "once there are pages, a build that fails leaves them up, and says so" "couldn't be rebuilt, so the ones from before are still up. Everything else is in." "$output"
 check "whole" "built" "$(cat "$work/server/hub/dist/wall-pages-view.js")"
 change hub/wall.js api/src/server.ts
-output=$(DOCKER_FAIL="compose up --wait api" update)
-check "a step before it that fails still stops the update there, pages and all" "1|docker compose up --wait api" "$?|$(tail -n 1 "$work/docker.log")"
-check_has "listing them with the rest to run" "  docker compose up --wait api
+output=$(DOCKER_FAIL="compose up -d --wait api" update)
+check "a step before it that fails still stops the update there, pages and all" "1|docker compose up -d --wait api" "$?|$(tail -n 1 "$work/docker.log")"
+check_has "listing them with the rest to run" "  docker compose up -d --wait api
   bash host/hub-build.sh" "$output"
 
 for setting in "WALL_PREACT=off" "" "WALL_PREACT=off\nROOM_TWIN=off"; do
@@ -735,7 +742,7 @@ check "n stops it too" "1|" "$?|$(cat "$work/docker.log")"
 output=$(ANSWERS='y\n' update)
 check "y updates and runs the steps" "0|docker compose build api
 docker compose up -d
-docker compose up --wait api" "$?|$(cat "$work/docker.log")"
+docker compose up -d --wait api" "$?|$(cat "$work/docker.log")"
 check "and the server is at GitHub's commit" "$(git -C "$work/laptop" rev-parse HEAD)" "$(git -C "$work/server" rev-parse HEAD)"
 
 fresh_repos
@@ -892,7 +899,7 @@ start=$(git -C "$work/server" rev-parse HEAD)
 git -C "$work/server" pull -q 2> /dev/null
 output=$(update --since "$start")
 check "with --since, it rebuilds for what's already here since that commit, without fetching, merging or asking" "0|docker compose build api
-docker compose up --wait api
+docker compose up -d --wait api
 docker compose restart caddy" "$?|$(docker_log)"
 check_has "and says what it's rebuilding for" "Already here, since ${start:0:7}:" "$output"
 check "it never asks, even though the Caddyfile changed, since whatever put the commits here already did" "0" "$(grep -c 'Update to this?' <<< "$output")"
@@ -944,7 +951,7 @@ change api/src/server.ts
 output=$(update)
 check "a change to the API builds the new image, checks the settings with it, and only then swaps the running one" "0|docker compose build api
 docker compose run --rm --no-deps -T api node dist/check-settings.js
-docker compose up --wait api" "$?|$(docker_log)"
+docker compose up -d --wait api" "$?|$(docker_log)"
 
 settings_repos
 printf 'API_TOKEN=not-a-real-token\nMCP_HEARING=onCANVAS=on\n' > "$work/server/api/.env"
@@ -954,7 +961,7 @@ check "two settings stuck on one line stop it after the build and before anythin
 check_has "naming both, and the line" "api/.env, line 2: MCP_HEARING and CANVAS are stuck together on one line. Put CANVAS on a line of its own." "$output"
 check_has "and saying what's running was left" "Nothing was restarted: what's running was left as it is." "$output"
 check "what the line holds is never printed" "no" "$([[ "$output" == *onCANVAS* || "$output" == *not-a-real-token* ]] && echo yes || echo no)"
-check_has "the steps left to run are listed" "  docker compose up --wait api" "$output"
+check_has "the steps left to run are listed" "  docker compose up -d --wait api" "$output"
 
 settings_repos
 printf 'API_TOKEN=not-a-real-token\n' > "$work/server/api/.env"
@@ -967,8 +974,175 @@ check_has "with the same words" "Nothing was restarted: what's running was left 
 settings_repos
 change docker-compose.yaml
 output=$(ANSWERS='y\n' update)
-check "a change to the compose file checks the settings before it recreates anything" "0|docker compose run --rm --no-deps -T api node dist/check-settings.js
-docker compose up -d" "$?|$(docker_log)"
+check "a change to the compose file checks the settings before it recreates anything, then waits for the hub to be healthy, since docker compose up -d says all is well when a container starts and dies" "0|docker compose run --rm --no-deps -T api node dist/check-settings.js
+docker compose up -d
+docker compose up -d --wait api" "$?|$(docker_log)"
+
+settings_repos
+change docker-compose.yaml
+output=$(DOCKER_FAIL="compose up -d --wait api" ANSWERS='y\n' update)
+check "a hub that won't start after a change to the compose file alone fails the update, which is what makes host/patches.sh put the old version back" "1|docker compose up -d --wait api" "$?|$(docker_log | tail -n 1)"
+
+settings_repos
+start=$(git -C "$work/server" rev-parse HEAD)
+change api/src/server.ts
+git -C "$work/server" pull -q 2> /dev/null
+screen=$(cd "$work/server" && HUB_SAYS="made up: it can't read its settings" DOCKER_FAIL="compose up -d --wait api" PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" HUB_SETTLE_SECONDS=0 script -qec "bash host/hub-update.sh --since $start > '$work/kept' 2>&1" /dev/null)
+check "a hub that won't come back says why on his screen, since the way back makes its container again and its log goes with the old one" "1" "$(grep -c "^made up: it can't read its settings" <<< "$screen")"
+check "and never in what the update prints, which is kept for Claude's page while that's on" "0|1" "$(grep -c "made up" "$work/kept")|$(grep -c '^That step failed' "$work/kept")"
+
+app() { echo "$1 $2 $3 $4 $5 ${6:-$1}"; }
+long_ago=2026-01-02T03:04:05.123456789Z
+just_now=$(date -u +%Y-%m-%dT%H:%M:%S.000000000Z)
+{ app adguard aaa1 running 0 "$long_ago"; app caddy ccc1 running 7 "$long_ago"; app kuma kkk1 running 0 "$long_ago"; app broken bbb1 restarting 90 "$just_now"; app flapping fff1 running 40 "$just_now"; app put-away ppp1 exited 0 "$long_ago"; } > "$work/apps-before"
+
+with_apps() {
+  fresh_repos
+  change "$1"
+  cp "$work/apps-before" "$work/apps"
+  output=$(APPS="$work/apps" APPS_AFTER="$work/apps-after" APPS_CHANGE_ON="${2:-compose up -d}" ANSWERS='y\n' update)
+  status=$?
+}
+
+{ app adguard aaa2 running 0 "$just_now"; app caddy ccc1 running 7 "$long_ago"; app kuma kkk2 running 1 "$just_now"; app broken bbb2 restarting 5 "$just_now"; app flapping fff2 running 4 "$just_now"; app put-away ppp1 exited 0 "$long_ago"; } > "$work/apps-after"
+with_apps docker-compose.yaml
+check "after a change to the compose file, every app that was up has to still be up: one that's been made again, one with old restarts and one that tried twice all count as up" "0|1" "$status|$(grep -c '^Everything that was running still is\.$' <<< "$output")"
+check "an app that was already failing doesn't stop an update, or the way back from one could never finish" "1" "$(grep -c "^Not running, and not because of this: broken\$" <<< "$output")"
+
+{ app adguard aaa2 running 6 "$just_now"; app caddy ccc1 running 7 "$long_ago"; app kuma kkk2 restarting 5 "$just_now"; app broken bbb1 restarting 90 "$just_now"; } > "$work/apps-after"
+with_apps docker-compose.yaml
+check "apps that keep stopping after it fail the update, which docker compose up -d calls started" "1|Not staying up: adguard, kuma. See why with:|  docker logs --tail 20 adguard|  docker logs --tail 20 kuma" "$status|$(grep -A 2 '^Not staying up' <<< "$output" | paste -sd '|')"
+check_has "with the check among what's left to run" "  bash host/hub-update.sh --still-up" "$output"
+
+{ app adguard aaa1 running 0 "$long_ago"; app caddy ccc1 running 6 "$just_now"; app kuma kkk1 running 0 "$long_ago"; } > "$work/apps-after"
+with_apps caddy/Caddyfile "compose restart caddy"
+check "a Caddyfile Caddy won't start with fails the update too: the same container, stopping again and again, with its count of restarts begun again at nothing by the restart" "1|1" "$status|$(grep -c '^Not staying up: caddy\.' <<< "$output")"
+
+{ app adguard aaa1 exited 0 "$long_ago"; app caddy ccc1 running 7 "$long_ago"; app kuma kkk1 running 0 "$long_ago"; } > "$work/apps-after"
+with_apps docker-compose.yaml
+check "and so does one that stopped and stayed stopped" "1|1" "$status|$(grep -c '^Not staying up: adguard\.' <<< "$output")"
+kept_up="$work/laptop/docker-compose.yaml"
+with_profiles() {
+  fresh_repos
+  printf 'services:\n  adguard:\n    image: one\n\n  kokoro: \n    image: one\n    profiles:\n      - kokoro\n\n  caddy:\n    image: one\n' > "$kept_up"
+  change api/src/server.ts
+  cp "$work/apps-profile" "$work/apps"
+  output=$(APPS="$work/apps" APPS_AFTER="$work/apps-after" ANSWERS='y\n' update)
+  status=$?
+}
+{ app adguard aaa1 running 0 "$long_ago"; app kokoro kkk1 running 0 "$long_ago"; } > "$work/apps-profile"
+{ app adguard aaa1 running 0 "$long_ago"; app kokoro kkk1 exited 0 "$long_ago"; } > "$work/apps-after"
+with_profiles
+check "an app an update never starts, like Kokoro, which stops when Jarvis's chat ends, isn't judged: a good batch would be taken out for it" "0|1" "$status|$(grep -c '^Everything that was running still is\.$' <<< "$output")"
+
+by_hand() {
+  fresh_repos
+  cp "$1" "$work/apps"
+  output=$(APPS="$work/apps" update --still-up)
+  status=$?
+}
+{ app adguard aaa1 running 9 "$just_now"; app caddy ccc1 running 40 "$long_ago"; app kuma kkk1 exited 0 "$long_ago"; app sonarr sss1 restarting 1 "$just_now"; } > "$work/apps-hand"
+by_hand "$work/apps-hand"
+check "run by hand, with nothing to compare with, it names what keeps stopping now" "1|Not staying up: adguard, sonarr. See why with:" "$status|$(grep '^Not staying up' <<< "$output")"
+check "and what's stopped, which may be your doing" "Not running now, which may be your own doing: kuma" "$(grep '^Not running' <<< "$output")"
+{ app adguard aaa1 running 0 "$long_ago"; app kuma kkk1 exited 0 "$long_ago"; } > "$work/apps-hand"
+by_hand "$work/apps-hand"
+check "a stopped app alone isn't a failure then, and it doesn't claim everything still runs" "0|Not running now, which may be your own doing: kuma|Nothing keeps stopping." "$status|$(paste -sd '|' <<< "$output")"
+rm -f "$work/apps-after"
+output=$(APPS="$work/apps" INSPECT_FAILS=yes update --still-up)
+check "when Docker lists the apps but can't say how they are, it doesn't call that well" "1|Docker couldn't be asked whether everything is still running." "$?|$output"
+
+fresh_repos
+change api/src/server.ts
+cp "$work/apps-before" "$work/apps"
+output=$(APPS="$work/apps" update)
+check "a change that makes no other container again doesn't ask" "0" "$(grep -c 'still-up' <<< "$output")"
+
+jarvis_repos() {
+  fresh_repos
+  cp "$(dirname "$script")/jarvis.sh" "$work/laptop/host/jarvis.sh"
+  printf 'services:\n  api:\n    build: ./api\n\n  jarvis:\n    image: one\n    user: node\n\n  kuma:\n    image: one\n' > "$work/laptop/docker-compose.yaml"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "his service"
+  git -C "$work/laptop" push -q 2> /dev/null
+  git -C "$work/server" pull -q 2> /dev/null
+  mkdir -p "$work/server/jarvis/node_modules"
+  echo "NAME=not-a-real-value" > "$work/server/jarvis/.env"
+}
+
+his_start="docker compose run --rm -T jarvis env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/node sh -s"
+jarvis_repos
+sed -i '/^  jarvis:/a\    init: true' "$work/laptop/docker-compose.yaml"
+change api/src/server.ts
+output=$(JARVIS_SAYS=$'He can write everywhere he needs to.\nAll 52 checks passed.' ANSWERS='y\n' update)
+check "a change to Jarvis's own lines in the compose file starts his container once and runs his engine's checks in it" "0|$his_start" "$?|$(docker_log | tail -n 1 | sed 's/ [a-z]*$//')"
+
+jarvis_repos
+sed -i '/^  jarvis:/a\    init: true' "$work/laptop/docker-compose.yaml"
+change api/src/server.ts
+output=$(ANSWERS='y\n' update)
+check "if he can't start, the update fails, where before it only showed the next time he was started" "1|1" "$?|$(grep -c "^Jarvis can't start as he should" <<< "$output")"
+
+jarvis_repos
+sed -i '/^  kuma:/a\    init: true' "$work/laptop/docker-compose.yaml"
+change api/src/server.ts
+output=$(ANSWERS='y\n' update)
+check "a change to another service's lines leaves him alone" "0|0" "$?|$(docker_log | grep -c ' jarvis ')"
+
+jarvis_repos
+rm -rf "$work/server/jarvis/node_modules"
+sed -i '/^  jarvis:/a\    init: true' "$work/laptop/docker-compose.yaml"
+change api/src/server.ts
+output=$(ANSWERS='y\n' update)
+check "and a server where he's never been set up isn't asked to start him" "0|0" "$?|$(docker_log | grep -c ' jarvis ')"
+
+jarvis_repos
+sed -i '/^  jarvis:/a\    init: true' "$work/laptop/docker-compose.yaml"
+change api/src/server.ts
+git -C "$work/server" pull -q 2> /dev/null
+git -C "$work/server" revert --no-edit HEAD > /dev/null
+output=$(update --since "$(git -C "$work/server" rev-parse HEAD~1)")
+check "on the way back to the version before, a start check that fails is said and doesn't stop it, or a way back could never finish" "0|1|1" "$?|$(grep -c "^That didn't work, but this is the way back" <<< "$output")|$(grep -c '^Up to date at' <<< "$output")"
+: > "$work/docker.log"
+output=$(DOCKER_FAIL="compose up -d --wait api" update --since "$(git -C "$work/server" rev-parse HEAD~1)")
+check "but a hub that isn't healthy still does" "1" "$?"
+
+tools_repos() {
+  fresh_repos
+  cp "$(dirname "$script")/hub-mcp.sh" "$work/laptop/host/hub-mcp.sh"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "the tools' starter"
+  git -C "$work/laptop" push -q 2> /dev/null
+  git -C "$work/server" pull -q 2> /dev/null
+  printf 'API_TOKEN=not-a-real-token\n' > "$work/server/api/.env"
+}
+
+started_tools='docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_HIDE_OFF -e MCP_CANVAS -e MCP_PICTURES -e MCP_PAGES mcp'
+tools_repos
+change docker-compose.yaml
+output=$(TOOLS_ANSWER=yes ANSWERS='y\n' update)
+check "a change to the compose file starts the hub's tools for Claude Code once too, which nothing else in an update does" "0|docker compose up -d
+docker compose up -d --wait api
+$started_tools" "$?|$(docker_log)"
+
+tools_repos
+change docker-compose.yaml
+output=$(ANSWERS='y\n' update)
+check "tools that don't answer fail the update" "1|$started_tools" "$?|$(docker_log | tail -n 1)"
+check_has "which says what didn't start" "The hub's tools for Claude Code didn't start." "$output"
+check_has "and how to try again" "  bash host/hub-mcp.sh check" "$output"
+check "and never the token" "0" "$(grep -c 'not-a-real-token' <<< "$output")"
+
+tools_repos
+change mcp/src/server.ts
+output=$(TOOLS_ANSWER=yes update)
+check "a change in mcp/ starts them from the image it has just built" "0|docker compose build mcp
+$started_tools" "$?|$(docker_log | tail -n 2)"
+
+tools_repos
+change api/src/server.ts
+output=$(TOOLS_ANSWER=yes update)
+check "a change that can't reach them doesn't" "0|0" "$?|$(docker_log | grep -c 'compose run')"
 
 fresh_repos
 rm -rf "$work/hub-memory"
@@ -1227,7 +1401,7 @@ check "with the compose file and the API changed too, the designer is built befo
 docker compose build openscad
 docker compose up -d
 docker compose up -d openscad
-docker compose up --wait api" "$(docker_log)"
+docker compose up -d --wait api" "$(docker_log)"
 
 designer_repos
 change openscad/server.mjs

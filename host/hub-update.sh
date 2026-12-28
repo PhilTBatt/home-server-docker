@@ -17,6 +17,7 @@ case "$1" in
     dry_run=yes
     names_only=yes
     ;;
+  --still-up) ;;
   *)
     echo "Usage: bash host/hub-update.sh [--dry-run | --since <commit>]" >&2
     exit 1
@@ -24,6 +25,63 @@ case "$1" in
 esac
 
 cd "$(dirname "$0")/.." || exit 1
+
+apps_now() {
+  local ids seen
+  ids=$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project.working_dir=$PWD" --filter label=com.docker.compose.oneoff=False 2> /dev/null) || return 1
+  [ -n "$ids" ] || return 0
+  seen=$(docker inspect --format '{{slice .Name 1}} {{.Id}} {{.State.Status}} {{.RestartCount}} {{.State.StartedAt}} {{index .Config.Labels "com.docker.compose.service"}}' $ids 2> /dev/null)
+  [ -n "$seen" ] || return 1
+  awk '
+    FNR == NR { if (/^  [A-Za-z0-9][^ ]*:[ \t]*$/) name = substr($1, 1, length($1) - 1); if (/^    profiles:/) asked[name] = 1; next }
+    !($6 in asked)
+  ' docker-compose.yaml - <<< "$seen"
+}
+
+lately() {
+  date -u -d "@$(($(date +%s) - 120))" +%Y-%m-%dT%H:%M:%S
+}
+
+apps_fine() {
+  apps_now | awk -v lately="$(lately)" '$3 == "running" && !($4 > 0 && $5 >= lately) { print $1, $2, $4 }'
+}
+
+listed() {
+  paste -sd ' ' <<< "$1" | sed 's/ /, /g'
+}
+
+still_up() {
+  local now judged down still words="Everything that was running still is." stopped="Not running, and not because of this"
+  sleep "${HUB_SETTLE_SECONDS:-15}"
+  now=$(apps_now) || { echo "Docker couldn't be asked whether everything is still running." >&2; return 1; }
+  [ -n "${HUB_WERE_UP+set}" ] || { words="Nothing keeps stopping."; stopped="Not running now, which may be your own doing"; }
+  judged=$(awk -v before="${HUB_WERE_UP-by hand}" -v lately="$(lately)" '
+    BEGIN {
+      count = split(before, lines, "\n")
+      for (at = 1; at <= count; at++) if (split(lines[at], one, " ") == 3) { id[one[1]] = one[2]; restarts[one[1]] = one[3] }
+    }
+    $1 !~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/ { next }
+    before == "by hand" { if ($3 == "restarting" || $3 == "created" || $3 == "dead" || ($4 >= 2 && $5 >= lately)) print "down", $1; else if ($3 != "running") print "still", $1; next }
+    $1 in id { if ($3 != "running" || $4 - (id[$1] == $2 && $4 >= restarts[$1] ? restarts[$1] : 0) >= 2) print "down", $1; next }
+    $3 == "restarting" || $3 == "created" || $3 == "dead" { print "still", $1 }
+  ' <<< "$now" | LC_ALL=C sort)
+  down=$(sed -n 's/^down //p' <<< "$judged")
+  still=$(sed -n 's/^still //p' <<< "$judged")
+  [ -z "$still" ] || echo "$stopped: $(listed "$still")"
+  [ -n "$down" ] || { echo "$words"; return 0; }
+  echo "Not staying up: $(listed "$down"). See why with:" >&2
+  sed 's/^/  docker logs --tail 20 /' <<< "$down" >&2
+  return 1
+}
+
+hub_said() {
+  { { echo; echo "What the hub said last (on this screen only, since it can hold addresses):"; docker logs --tail 20 api 2>&1; } > /dev/tty; } 2> /dev/null || true
+}
+
+if [ "${1:-}" = --still-up ]; then
+  still_up
+  exit
+fi
 
 if [ "$names_only" = no ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "You have uncommitted changes. Commit them first, then run this again." >&2
@@ -83,6 +141,10 @@ ears_services() {
   git show "$1:docker-compose.yaml" 2> /dev/null | awk '/^[^ ]/ { on = 0 } /^  [^ ]/ { on = /^  (ears|whisper|openwakeword):/ } on'
 }
 
+jarvis_service() {
+  git show "$1:docker-compose.yaml" 2> /dev/null | awk '/^[^ ]/ { on = 0 } /^  [^ ]/ { on = /^  jarvis:/ } on'
+}
+
 to_start_ears() {
   echo "Ears changed. With JARVIS_EARS on push or wake, home-hub-jarvis restart starts it again with the change, muted as always, so only the unmute is left: bash host/ears.sh unmute. Otherwise: bash host/ears.sh start, then bash host/ears.sh unmute"
 }
@@ -95,11 +157,14 @@ if grep -q -e '^api/' -e '^docker-compose\.yaml$' <<< "$changed" && git cat-file
 if grep -q '^docker-compose\.yaml$' <<< "$changed"; then steps+=("docker compose up -d"); fi
 if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose up -d openscad"); fi
 if grep -q '^robots/' <<< "$changed"; then steps+=("docker compose up -d robots"); fi
-if grep -q '^api/' <<< "$changed"; then steps+=("docker compose up --wait api"); fi
+if grep -qE '^(api/|docker-compose\.yaml$)' <<< "$changed"; then steps+=("docker compose up -d --wait api"); fi
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
+if grep -qE '^(docker-compose\.yaml|caddy/Caddyfile)$' <<< "$changed"; then steps+=("bash host/hub-update.sh --still-up"); fi
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
+if grep -qE '^(mcp/|docker-compose\.yaml$|host/hub-mcp\.sh$)' <<< "$changed" && git show "$after:host/hub-mcp.sh" 2> /dev/null | grep -qx '  check)'; then steps+=("bash host/hub-mcp.sh check"); fi
 if [ -f look/on ] && git cat-file -e "$after:host/look.sh" 2> /dev/null && grep -qE '^(mcp/|docker-compose\.yaml$)' <<< "$changed"; then steps+=("bash host/look.sh refresh"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
+if [ -f jarvis/.env ] && [ -d jarvis/node_modules ] && grep -q '^docker-compose\.yaml$' <<< "$changed" && [ "$(jarvis_service "$before")" != "$(jarvis_service "$after")" ] && git show "$after:host/jarvis.sh" 2> /dev/null | grep -q '"\$1" = start-check'; then steps+=("bash host/jarvis.sh start-check"); fi
 if git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ -z "$(ls -A hub/dist 2> /dev/null)" ]; }; then steps+=("bash host/hub-build.sh"); fi
 part_of() {
   case "$1" in
@@ -107,9 +172,10 @@ part_of() {
     "docker compose build openscad") echo designer-image ;;
     "docker compose build robots") echo robots-image ;;
     "docker compose build mcp") echo tools-image ;;
+    "bash host/hub-mcp.sh check") echo tools-image ;;
     "bash host/settings-check.sh hub") echo hub-settings ;;
-    "docker compose up "* | "docker compose restart "*) echo start ;;
-    *" npm run engine-check") echo jarvis-check ;;
+    "docker compose up "* | "docker compose restart "* | "bash host/hub-update.sh --still-up") echo start ;;
+    *" npm run engine-check" | "bash host/jarvis.sh start-check") echo jarvis-check ;;
     *"/jarvis:/app "*) echo jarvis-packages ;;
     *"/mcp:/app "*) echo tools-packages ;;
     *" -w /repo/mcp "*) echo tools-build ;;
@@ -448,6 +514,10 @@ bash host/code-counts.sh 2> /dev/null || true
 trap warn_strays EXIT
 pages=built
 last_part=""
+HUB_WERE_UP=$(apps_fine)
+export HUB_WERE_UP
+going_back=no
+if [[ "$(git log -1 --format=%s "$after")" == 'Revert "'* ]]; then going_back=yes; fi
 for i in "${!steps[@]}"; do
   part=$(part_of "${steps[$i]}")
   echo
@@ -461,6 +531,11 @@ for i in "${!steps[@]}"; do
       pages=failed
       continue
     fi
+    if [ "$going_back" = yes ] && [[ "${steps[$i]}" =~ ^bash\ host/(hub-mcp\.sh\ check|jarvis\.sh\ start-check)$ ]]; then
+      echo "That didn't work, but this is the way back to a version that ran before, so the rest carries on. Once it's done, try it again: ${steps[$i]}"
+      continue
+    fi
+    [ "${steps[$i]}" != "docker compose up -d --wait api" ] || hub_said
     echo
     echo "That step failed. Your files are already up to date, so running this script again won't redo it."
     echo "Once it's fixed, run these yourself:"

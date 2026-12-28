@@ -1,10 +1,20 @@
 #!/bin/bash
 
+checking=no
+within=()
+named=()
 case "$1" in
   "") actions=on ;;
   read-only) actions=off ;;
+  check)
+    actions=off
+    checking=yes
+    within=(timeout --foreground --kill-after=10 300)
+    named=(--name "hub-tools-check-$$")
+    trap 'docker rm -f "hub-tools-check-$$" > /dev/null 2>&1' EXIT
+    ;;
   *)
-    echo "Usage: bash host/hub-mcp.sh [read-only]" >&2
+    echo "Usage: bash host/hub-mcp.sh [read-only | check]" >&2
     exit 1
     ;;
 esac
@@ -48,4 +58,18 @@ if [ "$(setting MCP_HEARING api/.env)" = on ] && hearing_dir=$(readlink -e jarvi
   hearing=(-e MCP_HEARING -v "$hearing_dir:/hearing:ro")
 fi
 
-API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" MCP_HIDE_OFF="$hideoff" MCP_CANVAS="$canvas" MCP_PICTURES="$pictures" MCP_PAGES="$pages" exec docker compose run --rm -T -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_HIDE_OFF -e MCP_CANVAS -e MCP_PICTURES -e MCP_PAGES "${mount[@]}" "${hearing[@]}" mcp
+start_server() {
+  API_TOKEN="$token" MCP_ACTIONS="$actions" MCP_LOCKDOWN="$lockdown" MCP_PLACES="$places" MCP_HIDE_OFF="$hideoff" MCP_CANVAS="$canvas" MCP_PICTURES="$pictures" MCP_PAGES="$pages" exec "${within[@]}" docker compose run --rm -T "${named[@]}" -e API_TOKEN -e MCP_ACTIONS -e MCP_LOCKDOWN -e MCP_PLACES -e MCP_HIDE_OFF -e MCP_CANVAS -e MCP_PICTURES -e MCP_PAGES "${mount[@]}" "${hearing[@]}" mcp
+}
+
+if [ "$checking" = no ]; then start_server; fi
+
+hello='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"start-check","version":"1"}}}'
+said=$(start_server 2>&1 <<< "$hello")
+if grep -q '"serverInfo"' <<< "$said"; then
+  echo "The hub's tools for Claude Code start and answer."
+  exit 0
+fi
+echo "The hub's tools for Claude Code didn't start. What Docker and they said last:" >&2
+tail -n 5 <<< "$said" | cut -c1-300 | cat -v >&2
+exit 1

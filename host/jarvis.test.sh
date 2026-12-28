@@ -24,6 +24,7 @@ if [[ "$*" == *" run --rm "* ]]; then
     echo $$ > "$DOCKER_RUN_HOLD"
     exec sleep 60
   fi
+  [ -z "${DOCKER_RUN_SAYS:-}" ] || printf '%b\n' "$DOCKER_RUN_SAYS"
   exit "${DOCKER_RUN_EXIT:-0}"
 fi
 exit 0
@@ -243,7 +244,7 @@ for args in "sound" "chat" "sound-test extra" "--help" "piper" "piper-voice extr
   output=$(run "${words[@]}")
   check "an unknown argument is refused: $args" "1" "$?"
   check "and runs nothing: $args" "" "$(cat "$work/docker.log")$(cat "$work/curl.log")"
-  check_has "with the usage: $args" "Usage: bash host/jarvis.sh [sound-test | piper-voice | check]" "$output"
+  check_has "with the usage: $args" "Usage: bash host/jarvis.sh [sound-test | piper-voice | check | start-check]" "$output"
 done
 
 fresh
@@ -1141,6 +1142,35 @@ mkdir -p "$work/repo/ears"
 echo "EARS_TOKEN=ears-test-token" > "$work/repo/ears/.env"
 run check > /dev/null
 check "with ears on, the check has ears's token too, as a real start has" "docker compose run --rm -T -e API_TOKEN -e EARS_TOKEN jarvis npm run --silent check-settings | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
+
+start_run="docker compose run --rm -T --name jarvis-start-check-N jarvis env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/node sh -s"
+printf 'MemTotal:        8000000 kB\nMemAvailable:    3000000 kB\n' > "$work/roomy"
+printf 'MemTotal:        8000000 kB\nMemAvailable:    1500000 kB\n' > "$work/tight"
+fresh
+output=$(JARVIS_MEMINFO="$work/roomy" DOCKER_RUN_SAYS='He can write everywhere he needs to.\n✓ Agent SDK: made up\nAll 52 checks passed.' run start-check)
+check "start-check starts his real container and passes when his engine's own checks all do" "0|1" "$?|$(grep -c "^Jarvis can start, and his engine works in there\.$" <<< "$output")"
+check "with none of his settings, no token and no terminal, so it can spend nothing" "$start_run whole | card= group= token=|docker rm -f jarvis-start-check-N | card= group= token=" "$(sed -E 's/(start-check-)[0-9]+/\1N/' "$work/docker.log" | paste -sd '|')"
+
+fresh
+output=$(JARVIS_MEMINFO="$work/tight" DOCKER_RUN_SAYS='He can write everywhere he needs to.' run start-check)
+check "without 2 GB of memory free, which trying a chat can take, it only checks the container starts and he can write where he must, and says that's all it did" "0|1|$start_run small | card= group= token=" "$?|$(grep -c "so his engine wasn't tried\.$" <<< "$output")|$(sed -E 's/(start-check-)[0-9]+/\1N/' "$work/docker.log" | head -n 1)"
+
+fresh
+output=$(JARVIS_MEMINFO="$work/roomy" DOCKER_RUN_SAYS='He can write everywhere he needs to.' run start-check)
+check "with room for it, a check whose engine never says it passed fails" "1" "$?"
+
+fresh
+output=$(JARVIS_MEMINFO="$work/roomy" DOCKER_RUN_EXIT=125 DOCKER_RUN_SAYS='✓ something that worked\nError response from daemon: made-up reason' run start-check)
+check "it fails when the container can't be started, with Docker's reason and not what worked" "1|1|0" "$?|$(grep -c 'made-up reason' <<< "$output")|$(grep -c 'something that worked' <<< "$output")"
+
+try_script=$(sed -n "/<< 'TRY'$/,/^TRY$/p" "$here/jarvis.sh" | sed '1d;$d')
+check "it writes to dist-check, never the dist he may be running from, and gives up after 10 minutes" "1|0|1" "$(grep -c -- '--outDir dist-check < /dev/null && exec node dist-check/check-engine\.js' <<< "$try_script")|$(grep -cE '(outDir|node) dist([ /]|$)' <<< "$try_script")|$(grep -c 'timeout --foreground --kill-after=10 600 docker compose run' "$here/jarvis.sh")"
+places="$work/places"
+rm -rf "${places:?}"
+mkdir -p "$places/home" "$places/dist" "$places/dist-check" "$places/data"
+check "the script it runs in there passes with every folder there" "0|He can write everywhere he needs to." "$(cd "$places" && HOME="$places/home" sh -s small <<< "$try_script" > "$work/tried"; echo $?)|$(cat "$work/tried")"
+rmdir "$places/data"
+check "and names one he can't write in" "1|He can't write in data." "$(cd "$places" && HOME="$places/home" sh -s small <<< "$try_script" > "$work/tried" 2> /dev/null; echo $?)|$(cat "$work/tried")"
 
 for linked in jarvis/.env api/.env ears/.env; do
   fresh

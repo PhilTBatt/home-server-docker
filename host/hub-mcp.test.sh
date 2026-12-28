@@ -180,5 +180,32 @@ mkdir -p "$work/repo/jarvis-logs/hearing"
 run > /dev/null
 check "a file with quotes, Windows line endings and a note after a value is read as the hub reads it, token and every switch" "API_TOKEN=test-token|MCP_PLACES=on|MCP_HIDE_OFF=on|MCP_CANVAS=on|MCP_PICTURES=on|MCP_PAGES=on|MCP_HEARING=on" "$(grep '^API_TOKEN=' "$DOCKER_ENV")|$(grep -E '^MCP_(PLACES|HIDE_OFF|CANVAS|PICTURES|PAGES|HEARING)=' "$DOCKER_ENV" | paste -sd '|')"
 
+printf 'API_TOKEN=test-token\nMCP_CANVAS=on\n' > "$work/repo/api/.env"
+cat > "$work/bin/docker" <<'FAKE'
+#!/bin/bash
+if [ "$1" = rm ]; then echo "$*" > "$DOCKER_ARGS.removed"; exit 1; fi
+printf '%s\n' "$@" > "$DOCKER_ARGS"
+printf 'MCP_ACTIONS=%s\nMCP_CANVAS=%s\n' "$MCP_ACTIONS" "$MCP_CANVAS" > "$DOCKER_ENV"
+cat > "$DOCKER_ARGS.asked"
+case "${ANSWERS_WITH:-}" in
+  hello) echo '{"result":{"protocolVersion":"2025-06-18","serverInfo":{"name":"home-hub","version":"1.0.0"}},"jsonrpc":"2.0","id":1}' ;;
+  "") ;;
+  *) echo "$ANSWERS_WITH" >&2; exit 125 ;;
+esac
+FAKE
+chmod +x "$work/bin/docker"
+output=$(ANSWERS_WITH=hello run check)
+check "check starts the same container the same way, says hello as Claude Code does and says it works" "0|The hub's tools for Claude Code start and answer.|initialize|run --rm mcp" "$?|$output|$(python3 -I -c 'import json, sys; print(json.loads(sys.stdin.read())["method"])' < "$DOCKER_ARGS.asked")|$(sed -n '2,3p;$p' "$DOCKER_ARGS" | paste -sd ' ')"
+check "its container has a name of its own, so one that hangs is cleared away when the check gives up or is stopped" "1|1" "$(grep -cE '^hub-tools-check-[0-9]+$' "$DOCKER_ARGS")|$(grep -cxF "rm -f $(grep -E '^hub-tools-check-' "$DOCKER_ARGS")" "$DOCKER_ARGS.removed")"
+check "it starts it with no actions, whatever the settings say, and the rest as they are" "MCP_ACTIONS=off|MCP_CANVAS=on" "$(paste -sd '|' "$DOCKER_ENV")"
+output=$(ANSWERS_WITH="OCI runtime create failed: made-up reason" run check)
+check "a container that can't be started fails the check, with Docker's reason" "1|1" "$?|$(grep -c 'made-up reason' <<< "$output")"
+output=$(run check)
+check "and so does one that starts and says nothing" "1|1" "$?|$(grep -c "didn't start" <<< "$output")"
+check "neither prints the token" "0" "$(grep -c 'test-token' <<< "$output")"
+check "the check gives up after 5 minutes rather than hold an update for ever, and the way Claude Code starts it has no limit" "1|1" "$(grep -c '^    within=(timeout --foreground --kill-after=10 300)$' "$here/hub-mcp.sh")|$(grep -c '^within=()$' "$here/hub-mcp.sh")"
+output=$(run something-else)
+check "any other word is refused" "1|Usage: bash host/hub-mcp.sh [read-only | check]" "$?|$output"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -60,8 +60,37 @@ piper_rate() {
   esac
 }
 
-if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != sound-test ] && [ "$1" != piper-voice ] && [ "$1" != check ]; }; then
-  echo "Usage: bash host/jarvis.sh [sound-test | piper-voice | check]" >&2
+if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != sound-test ] && [ "$1" != piper-voice ] && [ "$1" != check ] && [ "$1" != start-check ]; }; then
+  echo "Usage: bash host/jarvis.sh [sound-test | piper-voice | check | start-check]" >&2
+  exit 1
+fi
+
+if [ "$1" = start-check ]; then
+  room=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "${JARVIS_MEMINFO:-/proc/meminfo}" 2> /dev/null)
+  size=whole
+  [ "${room:-0}" -ge 2000 ] || size=small
+  trap 'docker rm -f "jarvis-start-check-$$" > /dev/null 2>&1' EXIT
+  echo "Starting Jarvis's container once, with none of his settings, so it costs nothing..."
+  said=$(timeout --foreground --kill-after=10 600 docker compose run --rm -T --name "jarvis-start-check-$$" jarvis env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/node sh -s "$size" 2>&1 << 'TRY'
+for place in /tmp "$HOME" dist dist-check data; do
+  echo tried > "$place/.start-check" && rm "$place/.start-check" || { echo "He can't write in $place."; exit 1; }
+done
+echo "He can write everywhere he needs to."
+[ "$1" = whole ] || exit 0
+node_modules/.bin/tsc --noCheck --outDir dist-check < /dev/null && exec node dist-check/check-engine.js < /dev/null
+TRY
+  )
+  status=$?
+  if [ "$status" -eq 0 ] && [ "$size" = small ] && grep -qx "He can write everywhere he needs to\." <<< "$said"; then
+    echo "Jarvis's container starts and he can write where he needs to. There wasn't the 2 GB of memory free that trying a chat takes, so his engine wasn't tried."
+    exit 0
+  fi
+  if [ "$status" -eq 0 ] && grep -qE '^All [0-9]+ checks passed\.$' <<< "$said"; then
+    echo "Jarvis can start, and his engine works in there."
+    exit 0
+  fi
+  echo "Jarvis can't start as he should. What was said last:" >&2
+  grep -v '^✓' <<< "$said" | tail -n 10 | cut -c1-300 | cat -v >&2
   exit 1
 fi
 
