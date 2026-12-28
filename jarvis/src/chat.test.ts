@@ -1683,7 +1683,7 @@ test("the rule to say what changed, in a few words, and stop goes after the spok
   assert.ok(!plain.includes(closeLoopRule));
   const looped = systemFor("Base.", { persona: null, facts: null, spoken: true, notes: [], clock: false, closeLoop: true });
   assert.equal(looped, `${plain}\n\n${closeLoopRule}`);
-  for (const words of [/in a few words what actually changed, from the tool's answer/, /then stop/, /Don't add how to undo it/, /can't be put back/, /when it last worked/, /try again only when that might help/, /Never say something worked unless the tool's answer shows it did/]) assert.match(closeLoopRule, words);
+  for (const words of [/in a few words what actually changed, from the tool's answer/, /then stop/, /Don't add how to undo it/, /can't be put back/, /when it last worked/, /try again only when that might help/, /Never say something worked unless the tool's answer shows it did/, /When you can't do what he asks, say so in one short sentence with the nearest thing you can do/]) assert.match(closeLoopRule, words);
   assert.doesNotMatch(closeLoopRule, /cancel it to undo/, "his manner is to say what's done and stop");
 });
 

@@ -2,6 +2,7 @@ import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordRepl
 import { hubApiUrl } from "./hub-tools.js";
 import type { Did } from "./undo.js";
 import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
+import { namesAt, nearestSay } from "./nearest.js";
 
 export type LightChange = { on: boolean } | { brightness: number } | { warmth: number } | { colour: string };
 export type LightWord = { kind: "power" | "level" | "look"; target: string; change: LightChange; shade?: string };
@@ -119,7 +120,7 @@ export async function lightAction(token: string | null, word: LightWord, signal:
       if (fields.changed.length === 0) return { say: `${Name} ${are === "are" ? "aren't" : "isn't"} answering. ${wallSwitchAsk}` };
       return { say: `${Name} ${are} ${wanted(word)}.${quiet === 0 ? "" : ` ${quiet === 1 ? "One of them isn't" : `${quiet} of them aren't`} answering. ${wallSwitchAsk}`}`, did: lightDid(word) };
     }
-    if (status === 404 && fields.error === "There's no light or group of lights called that") return { say: `I don't know a light called ${word.target}.`, note: "the hub only knows the lights named in LIGHTS_BULBS and WLED_STRIPS in api/.env, and the wooden lamp once the room box has its Light part ticked on the phone's Gadgets page" };
+    if (status === 404 && fields.error === "There's no light or group of lights called that") return { say: `I don't know a light called ${word.target}.${nearestSay(await namesAt("/lights", "lights", { Authorization: `Bearer ${token}` }, signal, url), "I've got")}`, note: "the hub only knows the lights named in LIGHTS_BULBS and WLED_STRIPS in api/.env, and the wooden lamp once the room box has its Light part ticked on the phone's Gadgets page" };
     if (status === 404 && fields.error === "No lights are set up yet") return { say: "No lights are set up yet.", note: "the hub is waiting for LIGHTS_BULBS, WLED for a strip or PICO_GADGETS for the room box's lamp, in api/.env" };
     if (status === 404) return { say: failed(problem, offInHubWhy), note: lightsOffNote };
     return { say: failed(problem, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

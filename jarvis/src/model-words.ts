@@ -2,6 +2,7 @@ import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordRepl
 import { hubApiUrl } from "./hub-tools.js";
 import { matchHeld } from "./lists.js";
 import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy } from "./manner.js";
+import { printNotFoundSay } from "./print-list.js";
 
 export const modelSteps = ["round", "left", "right", "up", "down", "in", "out", "plate", "reset"] as const;
 export type ModelStep = (typeof modelSteps)[number];
@@ -23,7 +24,7 @@ export const modelOnePlateSay = "It only has the one plate.";
 export const modelFailedSay = "I couldn't reach the model on the wall.";
 export const modelShowFailedSay = "I couldn't put that model on the wall.";
 export const modelGuestSay = "The hub's in guest mode, so your models stay hidden.";
-export const modelNotOnListSay = "I can't find that on the print list.";
+export const modelNotOnListSay = printNotFoundSay;
 export const modelSeveralSay = "More than one thing on the print list matches that. Say a little more of it.";
 export const modelNoLinkSay = "That one has no model linked to it yet.";
 export const modelNotKeptSay = "Its model isn't in your library yet. Download it, then share the file to Home Hub.";

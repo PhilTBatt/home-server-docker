@@ -9,7 +9,7 @@ import { changingTools } from "./journal.js";
 import { listWordIn } from "./lists.js";
 import { ownTools, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
-import { onPrintWord, printAllMadeSay, printDoes, printEmptySay, printFailedSay, printFullSay, printGuestSay, printHubOffNote, printListNames, printListSaid, printLongSay, printWordIn, printWordsMost, readPrintHeld } from "./print-list.js";
+import { onPrintWord, printAllMadeSay, printDoes, printEmptySay, printFailedSay, printFullSay, printGuestSay, printHubOffNote, printListNames, printListSaid, printLongSay, printNotFoundSay, printWordIn, printWordsMost, readPrintHeld } from "./print-list.js";
 import { designReadTools, modelsReadTools, printListNoYesTools, printListReadTools } from "./print-list-tools.js";
 import { bringsOthersWords } from "./look-up-tool.js";
 
@@ -87,8 +87,8 @@ test("each word goes to the hub with his own token and says what happened, in a 
     assert.equal(calls.at(-1), "DELETE /print-list/0000000c Bearer his-token");
     const before = calls.length;
     assert.equal((await onPrintWord("his-token", { kind: "tick", words: "cable" }, signal, url)).say, "More than one thing on the print list matches that. Say a little more of it.");
-    assert.equal((await onPrintWord("his-token", { kind: "tick", words: "phone stand" }, signal, url)).say, "I can't find that on the print list.", "one already made isn't ticked again");
-    assert.equal((await onPrintWord("his-token", { kind: "remove", words: "a shelf" }, signal, url)).say, "I can't find that on the print list.");
+    assert.equal((await onPrintWord("his-token", { kind: "tick", words: "phone stand" }, signal, url)).say, printNotFoundSay, "one already made isn't ticked again");
+    assert.equal((await onPrintWord("his-token", { kind: "remove", words: "a shelf" }, signal, url)).say, printNotFoundSay);
     assert.equal(calls.length, before + 3, "each of those only read the list");
     assert.equal((await onPrintWord("his-token", { kind: "add", words: "x".repeat(printWordsMost + 1) }, signal, url)).say, printLongSay);
     assert.equal(calls.length, before + 3);

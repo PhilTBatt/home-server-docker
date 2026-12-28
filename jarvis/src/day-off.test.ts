@@ -84,6 +84,11 @@ test("calling off with no day says which one it finds, today first, or that none
   assert.deepEqual(none.offs, []);
 });
 
+test("when the hub can't say whether a day off is set, he says that and never that there isn't one", async () => {
+  const broken = await make(async () => ({ status: 500, fields: { error: "It broke" } }))({ when: null, off: false }, signal);
+  assert.deepEqual(broken, { say: failed(dayOffFailedSay, hubErrorWhy), note: "the hub's morning said: It broke" });
+});
+
 test("with only one part on in the hub, the other is skipped; with neither, he says there's nothing to turn off; a failure says so with the hub's words", async () => {
   const noMorning = fakeHub({ morning: false });
   assert.equal((await make(noMorning.ask)({ when: "today", off: true }, signal)).say, "Tuesday's a day off: no train alerts or office nudges.");

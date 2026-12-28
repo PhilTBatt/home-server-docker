@@ -11,6 +11,7 @@ export const printSpokenMost = 6;
 export const printWordsMost = 80;
 export const printFailedSay = "I couldn't get to the print list.";
 export const printGuestSay = "The hub's in guest mode, so the print list stays as it is.";
+export const printNotFoundSay = "I can't find that on the print list. Say what's on the print list to hear it.";
 export const printEmptySay = "There's nothing on the print list.";
 export const printAllMadeSay = "Everything on the print list has been made.";
 export const printLongSay = "That's too long for the print list. Give me the short version.";
@@ -115,7 +116,7 @@ export async function onPrintWord(token: string | null, word: PrintWord, signal:
     if (items === null) return { say: failed(printFailedSay, hubOddWhy), note: "the hub's reply wasn't its print list" };
     if (word.kind === "read") return { say: printListSaid(items), note: `${items.length} on it` };
     const found = matchHeld(word.kind === "tick" ? items.filter((item) => !item.done) : items, word.words);
-    if (found === "none") return { say: "I can't find that on the print list." };
+    if (found === "none") return { say: printNotFoundSay };
     if (found === "several") return { say: "More than one thing on the print list matches that. Say a little more of it." };
     const changed = word.kind === "tick" ? await hubAsk(`/print-list/${found.id}/done`, { method: "POST", headers: sending, body: JSON.stringify({ done: true }) }, signal, url) : await hubAsk(`/print-list/${found.id}`, { method: "DELETE", headers }, signal, url);
     if (changed.status !== 200) return refusal(changed.status, changed.fields);

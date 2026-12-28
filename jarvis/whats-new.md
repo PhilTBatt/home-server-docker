@@ -301,6 +301,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28 JARVIS_HUB_TOOLS: You can say things your own way now. Stick that lamp on, whack the weather up, or I'm off to bed all work straight away, without asking Claude. If I can't place every word, it goes to Claude as before.
 - 2026-12-28 JARVIS_HUB_TOOLS: Carry on from the last thing I did. Brighter, and the ceiling light, no, I meant the desk lamp, or actually scrap that. Ask for two things in one breath and I'll do both.
 - 2026-12-28 JARVIS_HUB_TOOLS: Say stop, however you like, and a robot you're driving and the door stop as well as me.
+- 2026-12-28 JARVIS_HUB_TOOLS: Ask for a light, a TV or a scene I haven't got and I'll tell you which ones I have.
 
 ## Already told
 

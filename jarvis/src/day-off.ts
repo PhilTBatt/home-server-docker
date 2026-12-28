@@ -102,6 +102,8 @@ export function dayOffSay(name: string, off: boolean, parts: { morning: boolean;
   return `${name} isn't a day off any more.${parts.morning ? " The morning's back on." : ""}`;
 }
 
+class HubTrouble extends Error {}
+
 type Ask = (path: string, init: RequestInit, signal: AbortSignal, url: string) => Promise<{ status: number; fields: Record<string, unknown> }>;
 
 export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, now: () => Date = () => new Date()): DayOffAct {
@@ -109,7 +111,8 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
   const post = (path: string, body: unknown, signal: AbortSignal) => ask(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
   const offNow = async (signal: AbortSignal): Promise<{ today: boolean; tomorrow: boolean } | null> => {
     const { status, fields } = await ask("/morning", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status !== 200) return null;
+    if (status === 404 && fields.error === "The morning is switched off") return null;
+    if (status !== 200) throw new HubTrouble(`the hub's morning said: ${errorOf(fields, status)}`);
     return { today: fields.dayOff === true, tomorrow: fields.offTomorrow === true };
   };
   const madeWhen = async (signal: AbortSignal): Promise<DayOffWhen | null> => {
@@ -174,6 +177,7 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
       const changed = (morningOn && morning.fields.changed === true) || officeChanged;
       return { say: dayOffSay(name, word.off, { morning: morningOn, office: officeOn }, changed) };
     } catch (error) {
+      if (error instanceof HubTrouble) return { say: failed(dayOffFailedSay, hubErrorWhy), note: error.message };
       return { say: failed(dayOffFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
     }
   };

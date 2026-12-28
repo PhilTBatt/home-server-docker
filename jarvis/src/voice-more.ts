@@ -136,7 +136,7 @@ export function secondsSaid(seconds: number): string {
   return `${seconds} seconds`;
 }
 
-export const noSuchPageSay = "I don't have a page called that.";
+export const noSuchPageSay = "I don't have a page called that. Say show me the pages to see what there is.";
 export const pageForBoundsSay = `I can keep a page up for ${pageShortestSeconds} seconds to ${pageLongestSeconds / 60} minutes.`;
 export const everyBoundsSay = `I can change pages every ${everyShortestSeconds} seconds to ${everyLongestSeconds / 60} minutes.`;
 export const volumeBoundsSay = "The music's volume goes from 0 to 100.";
