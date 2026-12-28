@@ -8,8 +8,10 @@ import { goalIds, goalOf, type GoalId } from "./goals.js";
 import { limits, readName, readRobot, type Robot } from "./model.js";
 import type { Runner } from "./runner.js";
 import { mostRuns, readUntil, runIdPattern, RunsFull, summaryOfRun, viewOfRun, type RunRecord, type RunStore, type Until } from "./runs.js";
-import { mostRobots, ranked, robotIdPattern, RobotsFileBad, RobotsFull, Stale, summaryOf, type RobotStore, type Saved, type Try } from "./store.js";
+import { mostRobots, ranked, robotIdPattern, RobotsFileBad, robotsFileBad, RobotsFull, Stale, summaryOf, type RobotStore, type Saved, type Try } from "./store.js";
 import { wallSays, type RobotWall, type WallOpened } from "./wall.js";
+
+export { robotsFileBad };
 
 export const robotBodyLimit = 96 * 1024;
 export const smallBody = 2 * 1024;
@@ -25,7 +27,6 @@ export const noSuchRun = { error: "There's no run with that id" };
 export const noSuchNode = { error: "That run has nothing at that point of its family tree" };
 export const noSuchChallenge = { error: "There's no such challenge" };
 export const robotNotSaved = { error: "The saved robots couldn't be saved" };
-export const robotsFileBad = { error: "The saved robots' file can't be read, so nothing changes until /data/robots.json is fixed or removed" };
 export const robotsFull = { error: `At most ${mostRobots} robots can be saved: remove one first` };
 export const runsFull = { error: `At most ${mostRuns} runs are kept: remove one first` };
 export const staleRobot = "That robot has changed since it was read";
@@ -134,12 +135,14 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
   app.get("/", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(robotsOwn);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     return reply.send(await store.list());
   });
 
   app.get("/open", async (request, reply) => {
     if (!canRead(request.caller)) return reply.code(403).send(robotsRead);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const opened = await store.opened();
     return reply.send({ open: opened === null ? null : { ...robotTold(opened), rev: opened.rev } });
   });
@@ -175,6 +178,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     const settings = readSettings(body.settings);
     const until = untilFrom(body.until, 0, now());
     if (name === null || settings === null || until === null) return reply.code(400).send(name === null ? { error: nameShape } : startShape);
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const saved = await store.get(body.robot);
     if (saved === null) return reply.code(404).send(noSuchRobot);
     const cant = evolvable(saved.robot);
@@ -189,6 +193,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if (!isObject(body) || typeof body.robot !== "string" || typeof body.goal !== "string" || !goalIds.includes(body.goal as GoalId) || Object.keys(body).some((key) => !["robot", "goal", "generations"].includes(key))) return reply.code(400).send(saidShape);
     const generations = body.generations === undefined ? saidGenerations : whole(body.generations, 1, mostGenerations);
     if (generations === null || (body.robot !== "open" && !robotIdPattern.test(body.robot))) return reply.code(400).send(saidShape);
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const saved = body.robot === "open" ? await store.opened() : await store.get(body.robot);
     if (saved === null) return reply.code(404).send(body.robot === "open" ? { error: "No robot is open in the studio, so say which one" } : noSuchRobot);
     const cant = evolvable(saved.robot);
@@ -361,6 +366,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
   app.get("/challenges", async (request, reply) => {
     if (!canRead(request.caller)) return reply.code(403).send(robotsRead);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const tries = await store.tries();
     return reply.send({ challenges: challenges.map((one) => ({ id: one.id, name: one.name, rules: one.rules, unit: one.unit, better: one.better, mark: one.mark, board: ranked(tries, one).map(tryRow) })) });
   });
@@ -368,6 +374,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
   app.get<{ Params: { id: string } }>("/challenges/tries/:id", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(robotsOwn);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const found = (await store.tries()).find((one) => one.id === request.params.id);
     return found === undefined ? reply.code(404).send({ error: "There's no such try" }) : reply.send(found);
   });
@@ -391,6 +398,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if (challenge === null) return reply.code(404).send(noSuchChallenge);
     const body = request.body;
     if (!isObject(body)) return reply.code(400).send(tryShape);
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     let robot: Robot;
     let name: string;
     let who: Try["who"];
@@ -430,6 +438,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
   app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(robotsOwn);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const saved = robotIdPattern.test(request.params.id) ? await store.get(request.params.id) : null;
     return saved === null ? reply.code(404).send(noSuchRobot) : reply.send(saved);
   });

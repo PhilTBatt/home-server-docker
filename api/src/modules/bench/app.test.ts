@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -16,7 +16,7 @@ import { nullFacts, type Build } from "../pc/model.js";
 import type { PcStore } from "../pc/store.js";
 import type { BenchDesk } from "./bench.js";
 import { createBenchLook } from "./look.js";
-import { benchGuest, benchLocked, benchLookGuest, benchLookRead, benchLooksBusy, benchMissing, benchNotForJarvis, benchNotUp, benchOwnPage, benchRoutes, benchWalking } from "./routes.js";
+import { benchGuest, benchLocked, benchLookGuest, benchLookRead, benchLooksBusy, benchMissing, benchNotForJarvis, benchNotUp, benchOwnPage, benchRoutes, benchUnread, benchWalking } from "./routes.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", PRIVACY: "on", PRIVACY_FORGET: "on", LOCKDOWN: "on" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -24,16 +24,17 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 const own = { origin: hubOrigin, "sec-fetch-site": "same-origin" };
 
-async function appWith(guest = false, more: Record<string, string> = {}) {
+async function appWith(guest = false, more: Record<string, string> = {}, damaged: readonly string[] = []) {
   const config = readConfig({ ...fewest, ...more });
   const dir = await mkdtemp(join(tmpdir(), "bench-app-"));
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   if (guest) await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
   const lockdown = createLockdown({ file: lockdownPath(dir) });
   await lockdown.load();
+  for (const file of damaged) await writeFile(join(dir, file), "{ half a file");
   const circuits = createCircuitStore({ file: join(dir, "circuits.json") });
-  const lamp = await circuits.add("Example lamp", { v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp1", "tn1"], value: 9 }, { id: "r1", kind: "resistor", at: ["a5", "a9"], value: 330 }], wires: [], code: "" }, "phone", new Date());
-  await circuits.setOpen(lamp.id);
+  const lamp = damaged.includes("circuits.json") ? null : await circuits.add("Example lamp", { v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp1", "tn1"], value: 9 }, { id: "r1", kind: "resistor", at: ["a5", "a9"], value: 330 }], wires: [], code: "" }, "phone", new Date());
+  if (lamp !== null) await circuits.setOpen(lamp.id);
   const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, circuits, opensFile: join(dir, "app-opens.json"), pcFile: join(dir, "pc.json"), benchBuildsFile: join(dir, "bench-builds.json"), modelsDir: dir });
   const phone = (url: string, payload?: unknown, headers: Record<string, string> = own) => app.inject({ method: payload === undefined ? "GET" : "POST", url, cookies: testPhone, headers, ...(payload === undefined ? {} : { payload: payload as object }) });
   const as = (who: Record<string, string>, url: string, payload?: unknown) => app.inject({ method: payload === undefined ? "GET" : "POST", url, headers: who, ...(payload === undefined ? {} : { payload: payload as object }) });
@@ -62,6 +63,17 @@ test("On the wall puts the open circuit up and says so; its stops move by the sa
   assert.equal((await as(jarvis, "/guides/open/move", { to: "step", step: 2 })).json().say, "9 V battery.");
   assert.deepEqual((await phone("/bench/show", { what: "pc" })).json(), benchMissing);
   for (const wrong of [{}, { what: "kettle" }, { what: "pc", id: "../x" }, { what: "pc", id: 3 }, { what: "pc", more: 1 }]) assert.equal((await phone("/bench/show", wrong)).statusCode, 400, JSON.stringify(wrong));
+});
+
+test("a circuit or a build that can't go up because its file is damaged is never said not to be there", async () => {
+  const { phone } = await appWith(false, {}, ["pc.json", "circuits.json"]);
+  for (const what of ["circuit", "pc"]) {
+    for (const id of [null, "0a1b2c3d"]) {
+      const reply = await phone("/bench/show", { what, id });
+      assert.deepEqual([reply.statusCode, reply.json()], [409, benchUnread], `${what} ${id}`);
+    }
+  }
+  assert.deepEqual((await phone("/bench/show", { what: "model", id: "0a1b2c3d" })).json(), benchMissing, "the models' own file is fine");
 });
 
 test("next step with nothing being built is Jarvis's only while the wall shows the bench, so it never eats the words elsewhere", async () => {

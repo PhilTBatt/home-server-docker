@@ -231,12 +231,20 @@ function server() {
     }
     return [200, one];
   };
-  made.hub = createHub(async (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body) => {
+  made.damaged = false;
+  made.keys = new Map();
+  made.lose = null;
+  made.hub = createHub(async (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ saving) => {
     made.asked.push(`${method} ${path}`);
     if (made.down) return null;
     if (made.out) return { status: 401, json: { error: "Log in first" } };
     if (made.broken !== null) return made.broken;
-    const [status, json] = JSON.parse(JSON.stringify(answer(method, path, body)));
+    if (made.damaged) return { status: 409, json: { error: "The file can't be read", damaged: true } };
+    const known = method === "POST" && path === "/api/robots" && saving?.key !== undefined ? made.keys.get(saving.key) : undefined;
+    if (known !== undefined) Object.assign(made.robots.get(known), { rev: made.robots.get(known).rev + 1, name: body.name, robot: body.robot });
+    const [status, json] = JSON.parse(JSON.stringify(known === undefined ? answer(method, path, body) : [201, { robot: summary(made.robots.get(known)), rev: made.robots.get(known).rev }]));
+    if (method === "POST" && path === "/api/robots" && known === undefined && saving?.key !== undefined) made.keys.set(saving.key, json.robot.id);
+    if (made.lose?.test(`${method} ${path}`)) return null;
     if (made.slow === `${method} ${path}`) await new Promise((resolve) => (made.arrive = resolve));
     return { status, json };
   });
@@ -1562,4 +1570,121 @@ test("while the TV has the robot from before a change, the sheet says so beside 
   on.driven = { ...on.driven, driving: { robot: "0000000f", name: "Other" } };
   await go(2200);
   assert.doesNotMatch(sheet(), /as it was/, "another robot that's on isn't this one's business");
+});
+
+test("a damaged file is said to be damaged, never to be empty or binned: the robot stays, a change is kept in the tab, and it saves by itself once the file's mended", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  on.damaged = true;
+  await go(5200);
+  assert.deepEqual([title(), status(), kept().id], ["Wheels", "Can't save", on.open], "it isn't called binned");
+  assert.match(troubled()[0][0], /^Your saved robots can't be read: .*damaged.*left as it is\. .*this tab only.*api\/data\/robots\.json/);
+  await page(on);
+  assert.deepEqual([title(), status(), troubled().length], ["Wheels", "Can't save", 1], "and a reload doesn't put it away");
+  await beat(3.3);
+  await go(900);
+  assert.deepEqual([kept().dirty, kept().robot.brain.hz, on.robots.get(on.open).robot.brain.hz], [true, 3.3, 1]);
+  on.damaged = false;
+  await go(31_000);
+  assert.deepEqual([status(), troubled(), on.robots.get(on.open).robot.brain.hz], ["Saved", [], 3.3]);
+});
+
+test("once the file's mended the first answer that says so ends the trouble: a look, a save, another screen's change in the way, or a robot that isn't there", async () => {
+  const puts = (/** @type {any} */ on) => on.asked.filter((/** @type {string} */ line) => /^(PUT|POST) \/api\/robots(\/\d+)?$/.test(line)).length;
+  for (const answer of ["look", "gone look", "save", "stale", "gone"]) {
+    session.clear();
+    const on = server();
+    on.open = on.put("Wheels", wheels);
+    const id = on.open;
+    await page(on);
+    if (answer.endsWith("look")) {
+      on.damaged = true;
+      await go(5200);
+      assert.equal(status(), "Can't save", answer);
+      on.damaged = false;
+      if (answer === "gone look") on.robots.delete(id);
+      await go(5200);
+      assert.deepEqual([status(), troubled()], [answer === "look" ? "Saved" : "New: saves on its first change", []], answer);
+      continue;
+    }
+    await beat(3.3);
+    on.damaged = true;
+    await go(900);
+    assert.deepEqual([status(), troubled().length], ["Can't save", 1], `${answer}: a save finds it out as well as a look`);
+    on.damaged = false;
+    if (answer === "stale") on.elsewhere(id, heavier(wheels, 90));
+    if (answer === "gone") on.robots.delete(id);
+    const before = puts(on);
+    for (let turn = 0; turn < 400 && puts(on) === before; turn += 1) await go(8);
+    await go(24);
+    assert.deepEqual([status(), troubled()], [answer === "save" ? "Saved" : "Not saved yet", []], answer);
+  }
+});
+
+test("with the file damaged, opening another says so shortly, whether this one's saved or not, and one that couldn't be read keeps asking once at a time until it can", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.put("Crawler", crawler);
+  await page(on);
+  await opening("Crawler", () => (on.damaged = true));
+  assert.deepEqual([title(), status(), live()], ["Wheels", "Can't save", "Couldn't open it: the hub's file of your robots is damaged."]);
+  on.damaged = false;
+  await go(5200);
+  await beat(3.3);
+  await opening("Crawler", () => (on.damaged = true));
+  assert.deepEqual([title(), live()], ["Wheels", "Wheels hasn't saved yet: the hub's file of your robots is damaged. It's staying open, so nothing's lost. Try again once it says Saved."]);
+
+  session.clear();
+  const other = server();
+  const lists = () => other.asked.filter((/** @type {string} */ line) => line === "GET /api/robots").length;
+  other.broken = { status: 500, json: { error: "Pretend trouble" } };
+  await page(other);
+  Object.assign(other, { broken: null, damaged: true });
+  await go(5200);
+  assert.equal(status(), "Can't save", "one that was in trouble and is damaged now says which");
+  Object.assign(other, { damaged: false, slow: "GET /api/robots" });
+  let before = lists();
+  await go(11_000);
+  assert.equal(lists(), before + 1, "one ask at a time");
+  other.slow = "";
+  other.arrive();
+  await go(200);
+  assert.deepEqual([status(), troubled()], ["New: saves on its first change", []]);
+  before = lists();
+  await go(11_000);
+  assert.equal(lists(), before, "and no more once it's been read");
+});
+
+test("a robot started while the list couldn't be read isn't put away for the last one when it can", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.damaged = true;
+  await page(on);
+  await tap(button("More"));
+  await tap(button("New robot"));
+  await tap(classed("rb-pick")[2]);
+  await beat(2.2);
+  await go(8000);
+  on.damaged = false;
+  await go(3000);
+  assert.deepEqual([title(), kept().robot.brain.hz], ["New robot", 2.2]);
+  await go(20_000);
+  assert.deepEqual([title(), status(), on.robots.size], ["New robot", "Saved", 2]);
+});
+
+test("opened while the file's damaged, or while the hub's in trouble, his robot comes by itself once the list can be read", async () => {
+  for (const trouble of [{ damaged: true }, { broken: { status: 500, json: { error: "Pretend trouble" } } }]) {
+    session.clear();
+    const on = server();
+    on.open = on.put("Wheels", wheels);
+    Object.assign(on, trouble);
+    await page(on);
+    assert.equal(title(), "New robot");
+    assert.equal(button("Close"), undefined, "it doesn't offer the starters, as if nothing had ever been saved");
+    Object.assign(on, { damaged: false, broken: null });
+    await go(5200);
+    assert.deepEqual([title(), status(), troubled()], ["Wheels", "Saved", []]);
+    assert.doesNotMatch(live(), /Couldn't/);
+  }
 });

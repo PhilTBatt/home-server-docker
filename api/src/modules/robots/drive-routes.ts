@@ -7,7 +7,7 @@ import { gadgetOf, gadgetOnly } from "../gadgets/routes.js";
 import { cantDrive, controlsFor, readControls } from "./controls.js";
 import { drivePageMs, readSticks, type Drive, type PadSeen, type Screen, type ToScreen } from "./drive.js";
 import type { KeptControls } from "./kept-controls.js";
-import { robotIdPattern, type RobotStore } from "./store.js";
+import { robotIdPattern, robotsFileBad, type RobotStore } from "./store.js";
 import { wallSays, type WallOpened } from "./wall.js";
 
 export const driveWallReads: readonly string[] = ["GET /robots/drive/live"];
@@ -38,7 +38,7 @@ export const padWords: Readonly<Record<PadSeen, string>> = {
   old: "Your controller's connected, but its service on the server is an older one that can't send how far a stick is pushed. It needs installing again: README's “A game controller” has the two lines.",
 };
 
-export type DriveRouteOptions = { drive: Drive; store: Pick<RobotStore, "get" | "opened">; kept: KeptControls; guest: () => boolean; locked: () => boolean; openWall?: (by: "jarvis" | "wand", forMs?: number) => Exclude<WallOpened, "off"> };
+export type DriveRouteOptions = { drive: Drive; store: Pick<RobotStore, "get" | "opened" | "damaged">; kept: KeptControls; guest: () => boolean; locked: () => boolean; openWall?: (by: "jarvis" | "wand", forMs?: number) => Exclude<WallOpened, "off"> };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -110,6 +110,7 @@ export const driveRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, op
     if (shut(reply) !== null) return reply;
     const body = request.body;
     if (!only(body, "robot") || typeof body.robot !== "string" || (body.robot !== "open" && !robotIdPattern.test(body.robot))) return reply.code(400).send(driveShape);
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     const saved = body.robot === "open" ? await store.opened() : await store.get(body.robot);
     if (saved === null) return reply.code(404).send(body.robot === "open" ? noneOpen : noRobot);
     const own = await kept.of(saved.id);
@@ -147,12 +148,14 @@ export const driveRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, op
   app.get<{ Params: { id: string } }>("/:id/controls", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(driveOwn);
     if (request.caller !== "login" && shut(reply) !== null) return reply;
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     if (!robotIdPattern.test(request.params.id) || (await store.get(request.params.id)) === null) return reply.code(404).send(noRobot);
     return reply.send({ controls: await kept.of(request.params.id) });
   });
 
   app.put<{ Params: { id: string } }>("/:id/controls", { bodyLimit: smallBody }, async (request, reply) => {
     if (request.caller !== "login") return reply.code(403).send(controlsPhone);
+    if (await store.damaged()) return reply.code(409).send(robotsFileBad);
     if (!robotIdPattern.test(request.params.id) || (await store.get(request.params.id)) === null) return reply.code(404).send(noRobot);
     const body = request.body;
     const controls = only(body, "controls") ? (body.controls === null ? null : readControls(body.controls)) : undefined;

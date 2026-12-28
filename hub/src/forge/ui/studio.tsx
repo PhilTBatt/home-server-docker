@@ -1,8 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
-import { createHub, loginWords, type Failure, type Hub, type Summary } from "../api.js";
+import { createHub, damaged as damagedLine, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { madeChecks, summaryOf, type Check, type Group } from "../checks.js";
 import { holeOps, hollowOps, lidOps, newPartOps, nextColour, type MakerId } from "../makers.js";
 import { emptyDesign, freeId, freeName as freePartName, type Design, type Num, type Op } from "../model.js";
@@ -48,20 +48,18 @@ function kept(): StudioState | null {
 }
 
 function listWords(failure: Failure): string {
-  return failure.why === "login" ? loginWords : `Couldn't load your saved designs: ${failure.words}.`;
+  return failure.why === "login" ? loginWords : couldnt("load your saved designs", failure);
 }
 
 function loadWords(failure: Failure, what: string): string {
   if (failure.why === "login") return loginWords;
+  if (failure.why === "damaged") return failure.words;
   return `Couldn't ${what}: ${failure.words}. You can still build: it saves when the hub answers.`;
-}
-
-function couldnt(what: string, failure: Failure): string {
-  return failure.why === "login" ? loginWords : `Couldn't ${what} it: ${failure.words}.`;
 }
 
 function failWords(failure: Failure): string {
   if (failure.why === "login") return loginWords;
+  if (failure.why === "damaged") return failure.words;
   return `Couldn't save: ${failure.words}. Still trying.`;
 }
 
@@ -81,6 +79,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const [failing, setFailing] = useState<string | null>(null);
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [loggedOut, setLoggedOut] = useState(false);
+  const [damaged, setDamaged] = useState(false);
   const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -109,9 +108,11 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const announce = useCallback((words: string) => setPolite((before) => ({ words, count: before.count + 1 })), []);
 
   const heard = useCallback((reply: { ok: true } | Failure) => {
+    if (reply.ok || reply.why !== "offline") setDamaged(!reply.ok && reply.why === "damaged");
     if (reply.ok) {
       setLoggedOut(false);
-      setLoadNote((note) => (note === loginWords ? null : note));
+      setFailing((words) => (words === damagedLine ? null : words));
+      setLoadNote((note) => (note === loginWords || note === damagedLine ? null : note));
     } else if (reply.why === "login") {
       setLoggedOut(true);
       setLoadNote(loginWords);
@@ -134,7 +135,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         attempt.current = 0;
         setFailing(null);
         setLoadNote(null);
-        setLoggedOut(false);
+        heard(reply);
         setState((state) => savedAs(state, reply.value.design.id, reply.value.rev, edits));
         if (before.doc.id === null) void hub.open(reply.value.design.id);
         return true;
@@ -148,7 +149,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         setState(forgotten);
         return false;
       }
-      setLoggedOut(reply.why === "login");
+      heard(reply);
       setFailing(failWords(reply));
       const wait = retryDelay(attempt.current);
       attempt.current += 1;
@@ -164,7 +165,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     let live = true;
     const failed = (failure: Failure, what: string) => {
       unread.current = true;
-      setLoggedOut(failure.why === "login");
+      heard(failure);
       setLoadNote(loadWords(failure, what));
       setLoaded(true);
     };
@@ -178,7 +179,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       }
       setListNote(null);
       setLoadNote(null);
-      setLoggedOut(false);
+      heard(list);
       setListing(list.value.designs);
       const touched = now.current.opened > 0 || now.current.past.length > 0 || now.current.future.length > 0;
       let missed: string | null = wantedId === null || touched || list.value.designs.some((one) => one.id === wantedId) || (now.current.doc.id === wantedId && isDirty(now.current)) ? null : missedWords.gone;
@@ -222,7 +223,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   }, [hub, asked]);
 
   const dirty = isDirty(state);
-  const line = failing !== null && dirty ? failing : (loadNote ?? engineNote);
+  const line = damaged ? damagedLine : failing !== null && dirty ? failing : (loadNote ?? engineNote);
   useEffect(() => {
     keepIn(keepKey, toKeep(state));
   }, [state.design, state.doc, dirty]);
@@ -360,7 +361,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     during(async () => {
       if (!(await settle())) return;
       const got = await hub.get(id);
-      if (!got.ok) return setSheetNote(couldnt("open", got));
+      if (!got.ok) return setSheetNote(couldnt("open it", got));
       showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false);
       void hub.open(id);
     });
@@ -373,10 +374,10 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     during(async () => {
       if (!(await settle())) return;
       const done = await hub.copy(id);
-      if (!done.ok) return setSheetNote(couldnt("copy", done));
+      if (!done.ok) return setSheetNote(couldnt("copy it", done));
       await refresh();
       const got = await hub.get(done.value.design.id);
-      if (!got.ok) return setSheetNote(`Copied as '${done.value.design.name}', but couldn't open it: ${got.words}.`);
+      if (!got.ok) return setSheetNote(`Copied as '${done.value.design.name}'. ${couldnt("open it", got)}`);
       const from = (listing ?? []).find((one) => one.id === id)?.name ?? "the original";
       showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false);
       setState((state) => ({ ...state, say: `This is the copy, '${got.value.name}'. '${from}' is still saved as it was.` }));
@@ -385,7 +386,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const onBin = (id: string) =>
     during(async () => {
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin", done));
+      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin it", done));
       const left = done.ok ? done.value.designs : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
       if (id === now.current.doc.id) {
@@ -401,7 +402,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       const rev = mine ? now.current.doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
       const done = await hub.save(id, rev, { name });
-      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename", done));
+      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename it", done));
       else if (mine) setState((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
       await refresh();
     });
@@ -493,7 +494,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const hint = readOnly ? null : hintOf(state) || null;
   const blank = state.design.parts.length === 0;
   const start = !readOnly && hint === null && state.selected === null && state.say === null && blank && loaded ? "Tap a shape to put it on the bed. Drag empty space to look round, pinch to zoom." : null;
-  const saveNews: SaveStatus = saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
+  const saveNews: SaveStatus = saveStatus({ loggedOut, loginWords, damaged: damaged ? damagedLine : null, failing, dirty, sending, fresh: state.doc.id === null });
   useSaveNews(saveNews, announce);
 
   const told = useRef({ steps: state.past.length, opened: state.opened, hint });

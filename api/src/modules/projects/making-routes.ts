@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { phoneTap } from "../printer/routes.js";
 import { isKind, makingIdPattern, makingNamed, mostLinks, mostMakingName, mostMakingNotes, mostMakings, readLink, readName, readNotes, wordsOf, type LinkDraft, type Making, type MakingEdit, type MakingResult, type MakingStore, type MakingWhy } from "./making.js";
 import { readNextText } from "./next.js";
-import { lastWorkedOn, newestFirst, thingKinds, thingsOf, type KindThing, type Thing, type ThingKind, type ThingReads } from "./things.js";
+import { lastWorkedOn, newestFirst, thingKinds, thingsOf, unreadKinds, workedOnKinds, type KindThing, type Thing, type ThingKind, type ThingReads } from "./things.js";
 import { projectsCaps } from "./types.js";
 
 export const makingCallers = { error: "What you're making is read from your phone, with the hub's token or with Jarvis's, never by the wall or any other token" };
@@ -22,6 +22,13 @@ export const makingLinkShape = { error: `Send { project, kind, id, name }: proje
 export const makingAddShape = { error: "Send { project, what }: project is its name, and what is the name of the thing, or null for what's on the workbench or was last worked on. With start: true a project by that name is started if there isn't one, and what may be left out" };
 export const makingThingsShape = { error: `Ask for ?kind= one of ${thingKinds.join(", ")}` };
 export const makingNoThing = { error: "There's nothing on the workbench or worked on lately to add" };
+
+const listNames: Readonly<Record<ThingKind, string>> = { "design": "designs", "robot": "robots", "circuit": "circuits", "pc": "PC builds", "model": "models", "print": "past prints", "to-print": "print list", "log": "Log", "repo": "code on GitHub" };
+
+export function makingUnread(what: string, kinds: readonly ThingKind[]): { error: string } {
+  const names = kinds.map((kind) => listNames[kind]);
+  return { error: `Nothing the hub can read is ${what}, but your ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} can't be read just now` };
+}
 
 export const mostThings = 200;
 export const mostNamed = 6;
@@ -187,8 +194,11 @@ export const makingRoutes: FastifyPluginAsync<MakingRouteOptions> = async (app, 
       if (project !== "none" && Array.isArray(project)) return missing(reply, project);
       if (project === "none" && start !== true) return missing(reply, project);
       const thing = what === null ? ((await options.onBench().catch(() => null)) ?? (await lastWorkedOn(options.reads))) : await thingNamed(options.reads, what as string);
-      if (thing === null) return reply.code(404).send(makingNoThing);
-      if (thing === "none") return reply.code(404).send({ error: "Nothing you've made is called that" });
+      if (thing === null || thing === "none") {
+        const unread = await unreadKinds(options.reads, thing === null ? workedOnKinds : lookedIn);
+        if (unread.length > 0) return reply.code(409).send(makingUnread(thing === null ? "on the workbench or worked on lately" : "called that", unread));
+        return reply.code(404).send(thing === null ? makingNoThing : { error: "Nothing you've made is called that" });
+      }
       if (Array.isArray(thing)) return reply.code(409).send({ error: "More than one thing you've made fits that", things: thing.slice(0, mostNamed).map((one) => ({ kind: one.kind, name: one.name })) });
       link = readLink({ kind: thing.kind, id: thing.id, name: thing.name });
       if (link === null) return reply.code(404).send(makingNoThing);

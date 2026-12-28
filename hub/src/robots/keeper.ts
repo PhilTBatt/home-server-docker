@@ -1,4 +1,4 @@
-import type { Hub, Saved } from "./api.js";
+import type { Failure, Hub, Saved } from "./api.js";
 import { readName, readRobot, type Robot } from "./model.js";
 import { emptyRobot, starters } from "./starters.js";
 import { initial, isDirty, markKept, outside, type State } from "./store.js";
@@ -6,7 +6,7 @@ import { initial, isDirty, markKept, outside, type State } from "./store.js";
 export type Doc = { id: string | null; name: string; rev: number };
 export type Held = { state: State; doc: Doc; savedName: string; unsaved: boolean };
 export type Kept = Doc & { robot: Robot; dirty: boolean; savedName: string };
-export type Saving = { sending: boolean; failing: string | null; attempt: number; loggedOut: boolean };
+export type Saving = { sending: boolean; failing: string | null; attempt: number; loggedOut: boolean; damaged: string | null };
 export type Began = "shown" | "nothing" | "gone";
 export type KeeperParts = { hub: Pick<Hub, "add" | "save" | "get" | "list" | "open">; read: () => Held; write: (held: Held) => void; show: (saving: Saving) => void; say: (words: string, untilSaved?: boolean) => void; changed: () => void };
 
@@ -15,6 +15,7 @@ export const newName = "New robot";
 export const idPattern = /^[0-9a-f]{8}$/;
 export const lookEveryMs = 5000;
 export const settleTurns = 4;
+export const fileBad = "the hub's file of your robots is damaged";
 export const goneWords = "The robot you asked for isn't there any more";
 export const binnedWords = "This robot was binned on another screen. Change it here and it saves as a new one.";
 export const againWords = "This robot was binned on another screen, so yours is saved as a new one.";
@@ -52,11 +53,12 @@ export function fromKept(value: unknown): Held | null {
 }
 
 export function createKeeper({ hub, read, write, show, say, changed }: KeeperParts) {
-  let saving: Saving = { sending: false, failing: null, attempt: 0, loggedOut: false };
+  let saving: Saving = { sending: false, failing: null, attempt: 0, loggedOut: false, damaged: null };
   let flight: Promise<boolean> | null = null;
   let shown = 0;
   let asked = 0;
   let looking = false;
+  let unlisted = false;
   const tell = (next: Partial<Saving>): void => {
     saving = { ...saving, ...next };
     show(saving);
@@ -66,6 +68,10 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     write(held);
     tell({ failing: null, attempt: 0 });
     changed();
+  };
+  const answered = (failure: Failure | null): void => {
+    const next = { loggedOut: failure?.why === "login", damaged: failure?.why === "damaged" ? failure.words : null };
+    if (next.loggedOut !== saving.loggedOut || next.damaged !== saving.damaged) tell(next);
   };
   const take = (current: Pick<Saved, "rev" | "name" | "robot">, mine: boolean): void => {
     const now = read();
@@ -86,21 +92,21 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     const now = read();
     if (got.ok) {
       write({ ...now, doc: { ...now.doc, id: got.value.robot.id, rev: got.value.rev }, savedName: doc.name, unsaved: false, state: markKept(now.state, state.robot) });
-      tell({ failing: null, attempt: 0, loggedOut: false });
+      tell({ failing: null, attempt: 0, loggedOut: false, damaged: null });
       return !dirtyOf(read());
     }
     if (got.why === "stale" && got.current !== undefined) {
-      tell({ failing: null, attempt: 0, loggedOut: false });
+      tell({ failing: null, attempt: 0, loggedOut: false, damaged: null });
       take(got.current, now.unsaved || isDirty(now.state));
       return !dirtyOf(read());
     }
     if (got.why === "gone" && doc.id !== null) {
-      tell({ failing: null, attempt: 0, loggedOut: false });
+      tell({ failing: null, attempt: 0, loggedOut: false, damaged: null });
       write({ ...now, doc: { ...now.doc, id: null, rev: 0 } });
       say(againWords);
       return false;
     }
-    tell(got.why === "login" ? { loggedOut: true } : { failing: got.words, attempt: saving.attempt + 1, loggedOut: false });
+    tell(got.why === "login" ? { loggedOut: true } : { failing: got.words, attempt: saving.attempt + 1, loggedOut: false, damaged: got.why === "damaged" ? got.words : null });
     return false;
   };
   const saveNow = (): Promise<boolean> => {
@@ -116,7 +122,7 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     }
     return !dirtyOf(read()) || isBlank(read());
   };
-  const stays = (open: string): void => say(`${read().doc.name} hasn't saved yet: ${saving.loggedOut ? "you're not logged in" : (saving.failing ?? "it's still being changed")}. ${open}, so nothing's lost. Try again once it says Saved.`, true);
+  const stays = (open: string): void => say(`${read().doc.name} hasn't saved yet: ${saving.loggedOut ? "you're not logged in" : saving.damaged !== null ? fileBad : (saving.failing ?? "it's still being changed")}. ${open}, so nothing's lost. Try again once it says Saved.`, true);
 
   const load = async (id: string): Promise<{ did: "opened" | "unsaved" | "gone" | "dropped" } | { did: "failed"; words: string }> => {
     asked += 1;
@@ -132,7 +138,7 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     if (asked !== mine) return { did: "dropped" };
     if (!settled) return { did: "unsaved" };
     if (!got.ok) {
-      if (got.why === "login") tell({ loggedOut: true });
+      if (got.why === "login" || got.why === "damaged") answered(got);
       return got.why === "gone" ? { did: "gone" } : { did: "failed", words: got.words };
     }
     put(heldOf(got.value.robot, { id: got.value.id, name: got.value.name, rev: got.value.rev }, false));
@@ -140,8 +146,22 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     return { did: "opened" };
   };
 
+  const listAgain = async (): Promise<void> => {
+    looking = true;
+    const listed = await hub.list();
+    looking = false;
+    if (!listed.ok) {
+      if (listed.why === "login" || listed.why === "damaged") answered(listed);
+      return;
+    }
+    answered(null);
+    if (unlisted) say("", true);
+    unlisted = false;
+    if (listed.value.open !== null && isBlank(read())) await load(listed.value.open);
+  };
   const look = async (): Promise<void> => {
     const { doc } = read();
+    if (doc.id === null && (saving.damaged !== null || unlisted) && !looking) return listAgain();
     if (doc.id === null || looking || flight !== null || dirtyOf(read())) return;
     const mine = shown;
     looking = true;
@@ -150,12 +170,13 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     const now = read();
     if (shown !== mine || flight !== null || dirtyOf(now) || now.doc.rev !== doc.rev) return;
     if (got.ok) {
-      if (saving.loggedOut) tell({ loggedOut: false });
+      answered(null);
       if (got.value.rev !== doc.rev) take(got.value, false);
     } else if (got.why === "gone") {
+      answered(null);
       write({ ...now, doc: { ...now.doc, id: null, rev: 0 } });
       say(binnedWords);
-    } else if (got.why === "login") tell({ loggedOut: true });
+    } else if (got.why === "login" || got.why === "damaged") answered(got);
   };
 
   return {
@@ -166,7 +187,7 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
       const tried = await load(id);
       if (tried.did === "unsaved") stays("It's staying open");
       if (tried.did === "gone") say("That robot isn't there any more.");
-      if (tried.did === "failed") say(`Couldn't open it: ${tried.words}.`);
+      if (tried.did === "failed") say(`Couldn't open it: ${saving.damaged !== null ? fileBad : tried.words}.`);
       return tried.did === "opened";
     },
     async fresh(robot: Robot): Promise<boolean> {
@@ -200,8 +221,9 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
       const listed = await hub.list();
       if (asked !== mine || dirtyOf(read()) || read().doc.id !== null) return "shown";
       if (!listed.ok) {
-        if (listed.why === "login") tell({ loggedOut: true });
-        else say(`${lost === null ? "" : `${lost}. `}Couldn't read your saved robots: ${listed.words}.`);
+        if (listed.why === "login" || listed.why === "damaged") answered(listed);
+        unlisted = listed.why !== "login" && listed.why !== "damaged";
+        if (unlisted) say(`${lost === null ? "" : `${lost}. `}Couldn't read your saved robots: ${listed.words}.`);
         return "shown";
       }
       if (listed.value.open !== null) {

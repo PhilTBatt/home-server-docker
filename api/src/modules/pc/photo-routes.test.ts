@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
+import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createLoginSessions } from "../auth/sessions.js";
@@ -14,7 +15,7 @@ import { ownOrigins } from "../settings/flip.js";
 import { nullFacts, readBuild, type Build } from "./model.js";
 import { mostChecksADay } from "./photo.js";
 import { buildMovedOn, noBuildForPhoto, noSuchPart, noSuchPcCheck, notAPcPhoto, nothingFitted, pcAnswerShape, pcCheckNotOpen, pcDayIsFull, pcOneAtATime, pcPhotoForJarvis, pcPhotoFromPhone, pcPhotoGuest, pcPhotoLocked, pcPhotoOff, pcPhotoReaders, pcPhotoRoutes, whichBuild } from "./photo-routes.js";
-import { createPcStore } from "./store.js";
+import { createPcStore, pcFileBad } from "./store.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", LOGIN_SESSIONS: "on" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -85,6 +86,17 @@ async function appWith(options: { on?: boolean; stream?: Writable } = {}) {
   const read = (check: string) => app.inject({ url: `${at}/${check}`, cookies: phone });
   return { app, folder, file, store, id: saved.id, emptyId: empty.id, send, next, answer, read, phone, guest, lock };
 }
+
+test("with the saved builds' file damaged a photo is refused because they can't be read, not because the build's gone", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "pc-photo-bad-")), "pc.json");
+  await writeFile(file, "{ not json");
+  const app = Fastify();
+  app.decorateRequest("caller", "login");
+  await app.register(pcPhotoRoutes, { prefix: at, store: createPcStore({ file }), on: true, origins: [own.origin], guest: () => false, locked: () => false });
+  const reply = await app.inject({ method: "POST", url: at, headers: { ...own, "content-type": "image/jpeg", "build-id": "0123abcd", "build-rev": "1", "photo-kind": "inside" }, payload: madeJpeg({ scan, comment: true }) });
+  assert.deepEqual([reply.statusCode, reply.json()], [409, pcFileBad]);
+  await app.close();
+});
 
 test("with the switch off every photo-check route is a 404 in fixed words for every caller, and nothing is held", async () => {
   const { app, send, next, answer, read } = await appWith({ on: false });

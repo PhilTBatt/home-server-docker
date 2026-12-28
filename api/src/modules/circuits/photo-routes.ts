@@ -3,7 +3,7 @@ import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { fromOwnPage } from "../settings/flip.js";
 import { checkIdPattern, createPhotoDesk, jarvisFailures, mostChecksADay, photoWaitMs, type Failure, type PhotoDesk } from "./photo.js";
 import { catalogue } from "./model.js";
-import { circuitIdPattern, type CircuitStore } from "./store.js";
+import { circuitsFileBad, circuitIdPattern, type CircuitStore } from "./store.js";
 
 export const photoNextWaitMs = 20_000;
 export const photoSweepMs = 15_000;
@@ -72,7 +72,7 @@ export function photoRoutes(app: FastifyInstance, store: CircuitStore, options: 
     const clean = cleanJpeg(request.body);
     if (clean === null) return reply.code(415).send(notABoardPhoto);
     const saved = await store.get(id).catch(() => null);
-    if (saved === null) return reply.code(404).send(noCircuitForPhoto);
+    if (saved === null) return (await store.damaged()) ? reply.code(409).send(circuitsFileBad) : reply.code(404).send(noCircuitForPhoto);
     if (saved.rev !== Number(rev)) return reply.code(409).send(circuitMovedOn);
     if (saved.circuit.parts.length + saved.circuit.wires.length === 0) return reply.code(400).send(nothingToCompare);
     const added = desk.add({ bytes: clean.bytes, width: clean.width, height: clean.height }, saved.circuit, now());

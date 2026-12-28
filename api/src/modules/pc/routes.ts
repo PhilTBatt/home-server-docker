@@ -2,8 +2,9 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Caller } from "../../caller.js";
 import { explainRoutes } from "./explain.js";
 import { changeWords, limits, readBuild, readName, readOps, type Build } from "./model.js";
-import { buildIdPattern, mostBuilds, mostLessons, PcFileBad, PcFull, readLessons, Stale, summaryOf, type By, type OpsDone, type PcStore, type Saved } from "./store.js";
+import { buildIdPattern, mostBuilds, mostLessons, PcFileBad, pcFileBad, PcFull, readLessons, Stale, summaryOf, type By, type OpsDone, type PcStore, type Saved } from "./store.js";
 
+export { pcFileBad };
 export const mostOps = limits.ops;
 export const buildBodyLimit = 48 * 1024;
 export const opsBodyLimit = 16 * 1024;
@@ -12,7 +13,6 @@ export const pcOwn = { error: "Only the hub's token or a login may read or chang
 export const opsCallers = { error: "Only the hub's token, a login or Jarvis may change a PC build this way" };
 export const noSuchBuild = { error: "There's no saved PC build with that id" };
 export const buildNotSaved = { error: "The saved PC builds couldn't be saved" };
-export const pcFileBad = { error: "The saved PC builds' file can't be read, so nothing changes until /data/pc.json is fixed or removed" };
 export const pcFull = { error: `At most ${mostBuilds} PC builds can be saved: remove one first` };
 export const staleBuild = "That PC build has changed since it was read";
 export const nameShape = `name must be 1 to ${limits.buildName} plain letters, digits, spaces or . , : + & ( ) ' / _ × - and start with a letter or digit`;
@@ -62,6 +62,7 @@ export const pcRoutes: FastifyPluginAsync<{ store: PcStore; now?: () => Date }> 
 
   app.get("/", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(pcOwn);
+    if (await store.damaged()) return reply.code(409).send(pcFileBad);
     return reply.send(await store.list());
   });
 
@@ -101,6 +102,7 @@ export const pcRoutes: FastifyPluginAsync<{ store: PcStore; now?: () => Date }> 
 
   app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(pcOwn);
+    if (await store.damaged()) return reply.code(409).send(pcFileBad);
     const saved = buildIdPattern.test(request.params.id) ? await store.get(request.params.id) : null;
     if (saved === null) return reply.code(404).send(noSuchBuild);
     return reply.send(saved);

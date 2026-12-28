@@ -32,6 +32,11 @@ export async function thingsOf(reads: ThingReads, kind: ThingKind): Promise<Thin
   }
 }
 
+export async function unreadKinds(reads: ThingReads, kinds: readonly ThingKind[]): Promise<ThingKind[]> {
+  const read = await Promise.all(kinds.map((kind) => thingsOf(reads, kind)));
+  return kinds.filter((kind, index) => reads[kind] !== undefined && read[index] === null);
+}
+
 export async function lastWorkedOn(reads: ThingReads): Promise<KindThing | null> {
   const newest = await Promise.all(workedOnKinds.map(async (kind) => ((await thingsOf(reads, kind)) ?? []).slice(0, 1).map((one) => ({ kind, ...one }))));
   return newestFirst(newest.flat())[0] ?? null;

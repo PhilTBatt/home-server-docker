@@ -143,8 +143,10 @@ test("his own circuit, the one on his phone and the build he stopped each open w
   assert.equal(await walk.act({ kind: "without", said: "i haven't got a 220" }, signal), null);
   reply = { status: 409, body: { error: "There's nothing on that circuit's board yet. Add a part in the studio first" } };
   for (const word of [{ kind: "mine" }, { kind: "start", name: "porch light", his: true }] as const) assert.deepEqual(await walk.act(word, signal), { say: "There's nothing on that circuit's board yet. Add a part in the studio first." });
+  reply = { status: 409, body: { error: "Your saved circuits can't be read just now, because their file's damaged, so I can't open one of them" } };
+  for (const word of [{ kind: "mine" }, { kind: "start", name: "porch light", his: true }, { kind: "start", name: "porch light" }] as const) assert.deepEqual(await walk.act(word, signal), { say: "Your saved circuits can't be read just now, because their file's damaged, so I can't open one of them." }, "nobody's told guests are here when they aren't");
   reply = { status: 409, body: { error: "Guest mode is on, so only the phone starts a walk-through" } };
-  for (const word of [{ kind: "mine" }, { kind: "resume" }, { kind: "start", name: "porch light", his: true }] as const) assert.deepEqual(await walk.act(word, signal), { say: walkGuestSay });
+  for (const word of [{ kind: "mine" }, { kind: "resume" }, { kind: "start", name: "porch light", his: true }, { kind: "start", name: "room board" }] as const) assert.deepEqual(await walk.act(word, signal), { say: walkGuestSay });
   await fake.close();
 });
 
@@ -222,7 +224,7 @@ test("two wires of one colour: he says which two and asks, the next thing said i
 
 test("a guest's hub, a lockdown, an unknown name and a silent hub each get one plain line", async () => {
   let status = 409;
-  const fake = await hub(() => ({ status, body: { error: "no" } }));
+  const fake = await hub(() => ({ status, body: { error: status === 409 ? "Guest mode is on, so only the phone starts a walk-through" : "no" } }));
   const walk = createBuildWalk("test-token-0123456789", { url: fake.url });
   assert.deepEqual(await walk.act({ kind: "start", name: "room board" }, signal), { say: walkGuestSay });
   status = 423;

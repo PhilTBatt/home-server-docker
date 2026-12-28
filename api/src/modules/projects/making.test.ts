@@ -213,6 +213,16 @@ test("the print list, both books of the Log and the open bench are things too", 
   assert.deepEqual((await tap("POST", "/add", { project: "walker", what: null }))[1].added, { kind: "circuit", id: old, name: "Old board" }, "what's on the workbench comes before what was last worked on");
 });
 
+test("with a saved file damaged, nothing he's made is said not to be there: the answer names what couldn't be read", async () => {
+  const { tap, board, forgeFile } = await hub();
+  await writeFile(forgeFile, "{ half a file");
+  await tap("POST", "", { name: "Walker" });
+  assert.deepEqual(await tap("POST", "/add", { project: "walker", what: "door bracket" }), [409, { error: "Nothing the hub can read is called that, but your designs can't be read just now" }]);
+  assert.deepEqual(await tap("POST", "/add", { project: "walker", what: null }), [409, { error: "Nothing the hub can read is on the workbench or worked on lately, but your designs can't be read just now" }]);
+  const id = await board("Door board", "2026-01-01T10:00:00.000Z");
+  assert.deepEqual((await tap("POST", "/add", { project: "walker", what: "door board" }))[1].added, { kind: "circuit", id, name: "Door board" }, "what can be read is still added");
+});
+
 test("Jarvis and Claude Code may add a thing by its name or as this, and start a project he's named, and nothing else", async () => {
   const { tap, read, board } = await hub();
   const jarvis = { headers: bearer(fewest.JARVIS_API_TOKEN) };

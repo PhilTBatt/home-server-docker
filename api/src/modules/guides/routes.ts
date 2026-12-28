@@ -7,7 +7,7 @@ import { readName } from "../parts/drawer.js";
 import { mostSteps } from "./builds.js";
 import { guideById, guideNamed, shapeOf } from "./guides.js";
 import { isLesson, lessonGuide, readLessonAsk } from "./lessons.js";
-import { noSuchGuide, type GuideDesk, type OpenAnswer, type OpenAsk } from "./open.js";
+import { circuitsUnread, noSuchGuide, type GuideDesk, type OpenAnswer, type OpenAsk } from "./open.js";
 import { isColour, moves, nothingOpen, type By, type Move, type Moved, type Walk, type WalkView } from "./walk.js";
 
 export const lockedSay = "The house is locked down, so no walk-through is open";
@@ -110,7 +110,7 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
     if (options.guest() && !("guide" in ask || "lesson" in ask)) return reply.code(409).send({ error: guestBuildSay });
     const answer = options.guest() && "guide" in ask && guideById(ask.guide) === null && guideNamed(ask.guide) === null ? guestAnswer : await desk.open(ask, byOf(request.caller));
     if ("moved" in answer) return reply.code(201).send(opened(answer.moved, request.caller));
-    const other = answer.code === 404 && "guide" in ask ? ((await options.others?.(ask.guide)) ?? null) : null;
+    const other = (answer.code === 404 || answer.error === circuitsUnread) && "guide" in ask ? ((await options.others?.(ask.guide)) ?? null) : null;
     if (other !== null) return reply.code(201).send(opened(other, request.caller));
     return reply.code(answer.code).send({ error: answer.error, ...(answer.why === undefined ? {} : { why: answer.why }), ...("guide" in ask ? { guides: walk.list() } : {}) });
   });

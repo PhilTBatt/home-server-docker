@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { iconNames } from "./icons.js";
 import { carryView, isLastReply, kindLooks } from "./make-card.js";
-import { createOpenThing, goneWords, noStudioWords, unreachedWords, unreadWords } from "./open-thing.js";
+import { createOpenThing, damagedWords, goneWords, noStudioWords, unreachedWords, unreadWords } from "./open-thing.js";
 import { away, featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pages } from "./sections.js";
@@ -105,6 +105,15 @@ test("one that's been deleted since says so and stays where it was", async () =>
     await page.click("make-carry");
     await page.settle();
     assert.deepEqual([page.view.left, page.text("make-status")], [[], goneWords], kind);
+  }
+});
+
+test("one that's in a damaged file isn't called gone: it says the file can't be read, and stays where it was", async () => {
+  for (const [kind, api] of /** @type {const} */ ([["circuit", "circuits"], ["pc", "pc"], ["design", "forge"], ["robot", "robots"]])) {
+    const page = await workshop({ guest: false, last: { ...circuit, kind } }, { [`PUT /api/${api}/open`]: () => replied(409, { error: "The file can't be read", damaged: true }) });
+    await page.click("make-carry");
+    await page.settle();
+    assert.deepEqual([page.view.left, page.text("make-status")], [[], damagedWords], kind);
   }
 });
 

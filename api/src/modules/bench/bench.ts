@@ -14,7 +14,7 @@ import { fromPc, pcSource } from "./from-pc.js";
 import { fromWalk, type Adapted } from "./from-walk.js";
 import { counted, mostStops, type Bench, type BenchKind, type Outline } from "./types.js";
 
-export type Kept<T> = { opened(): Promise<(T & { id: string; name: string; changed: string }) | null>; get(id: string): Promise<(T & { id: string; name: string; changed: string }) | null> };
+export type Kept<T> = { opened(): Promise<(T & { id: string; name: string; changed: string }) | null>; get(id: string): Promise<(T & { id: string; name: string; changed: string }) | null>; damaged?(): Promise<boolean> };
 export type BenchDeps = {
   walk: Walk;
   circuits: Kept<{ circuit: Circuit }>;
@@ -28,7 +28,7 @@ export type BenchDeps = {
   heard?: (id: string) => string | null | undefined;
   changed?: () => void;
 };
-export type Shown = "shown" | "walking" | "missing" | "locked";
+export type Shown = "shown" | "walking" | "missing" | "unread" | "locked";
 export type BenchMove = { to: Move; step?: number };
 export type BenchDesk = {
   view(guest: boolean): Promise<Bench>;
@@ -77,6 +77,8 @@ export function createBench(deps: BenchDeps): BenchDesk {
   const shapes = new Map<string, Promise<ModelShape>>();
 
   const pick = async <T>(from: Kept<T>, id: string | null) => (id === null ? from.opened() : from.get(id)).catch(() => null);
+
+  const notThere = async (from: Kept<unknown>): Promise<Shown> => ((await from.damaged?.().catch(() => true)) === true ? "unread" : "missing");
 
   async function modelOf(id: string | null): Promise<LibraryModel | null> {
     const wanted = id ?? deps.views.view().id;
@@ -198,13 +200,14 @@ export function createBench(deps: BenchDeps): BenchDesk {
       if (walk.place()?.source.what === "walk") return "walking";
       if (what === "pc") {
         const saved = await pick(deps.pcs, id);
-        if (saved === null) return "missing";
+        if (saved === null) return notThere(deps.pcs);
         asked = { what, id };
         const place = walk.place();
         if (place?.source.what === "pc" && place.source.id === saved.id) return "shown";
         return walk.begin(pcSource(saved), -1) === null ? "locked" : "shown";
       }
-      if (what === "circuit" ? (await pick(deps.circuits, id)) === null : (await modelOf(id)) === null) return "missing";
+      if (what === "circuit" && (await pick(deps.circuits, id)) === null) return notThere(deps.circuits);
+      if (what === "model" && (await modelOf(id)) === null) return "missing";
       if (what === "model" && id !== null) {
         const model = await modelOf(id);
         if (model !== null && deps.views.view().id !== model.id) deps.views.show(model.id);

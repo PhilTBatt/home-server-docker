@@ -5,8 +5,9 @@ import { explainRoutes } from "./explain.js";
 import { readFrame, type LiveDesk } from "./live.js";
 import { photoRoutes, type PhotoOptions } from "./photo-routes.js";
 import { applyOps, catalogue, readCircuit, type Circuit, type Kind, type Op, type Part } from "./model.js";
-import { circuitIdPattern, CircuitsFileBad, CircuitsFull, mostCircuits, mostLessons, readLessons, Stale, summaryOf, type By, type CircuitStore, type OpsDone, type Saved } from "./store.js";
+import { circuitIdPattern, CircuitsFileBad, circuitsFileBad, CircuitsFull, mostCircuits, mostLessons, readLessons, Stale, summaryOf, type By, type CircuitStore, type OpsDone, type Saved } from "./store.js";
 
+export { circuitsFileBad };
 export const mostOps = 20;
 export const circuitBodyLimit = 80 * 1024;
 export const liveBodyLimit = 32 * 1024;
@@ -17,7 +18,6 @@ export const liveReaders = { error: "Only the hub's token, a login or Jarvis may
 export const opsCallers = { error: "Only the hub's token, a login or Jarvis may change a circuit this way" };
 export const noSuchCircuit = { error: "There's no saved circuit with that id" };
 export const circuitNotSaved = { error: "The saved circuits couldn't be saved" };
-export const circuitsFileBad = { error: "The saved circuits' file can't be read, so nothing changes until /data/circuits.json is fixed or removed" };
 export const circuitsFull = { error: `At most ${mostCircuits} circuits can be saved: remove one first` };
 export const staleCircuit = "That circuit has changed since it was read";
 export const nameShape = "name must be 1 to 40 plain letters, digits, spaces or . , : + & ( ) ' / _ - and start with a letter or digit";
@@ -136,12 +136,14 @@ export const circuitRoutes: FastifyPluginAsync<{ store: CircuitStore; live: Live
 
   app.get("/", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(circuitsOwn);
+    if (await store.damaged()) return reply.code(409).send(circuitsFileBad);
     return reply.send(await store.list());
   });
 
   app.get("/live", { logLevel: "warn" }, async (request, reply) => {
     const caller = request.caller;
     if (!isOwn(caller) && caller !== "jarvis") return reply.code(403).send(liveReaders);
+    if (await store.damaged()) return reply.code(409).send(circuitsFileBad);
     const saved = await store.opened();
     if (saved === null) return reply.send({ open: null, frame: null });
     const frame = live.get();
@@ -195,6 +197,7 @@ export const circuitRoutes: FastifyPluginAsync<{ store: CircuitStore; live: Live
 
   app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(circuitsOwn);
+    if (await store.damaged()) return reply.code(409).send(circuitsFileBad);
     const saved = circuitIdPattern.test(request.params.id) ? await store.get(request.params.id) : null;
     if (saved === null) return reply.code(404).send(noSuchCircuit);
     return reply.send(saved);

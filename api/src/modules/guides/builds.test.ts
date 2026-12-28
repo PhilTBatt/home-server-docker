@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { starters } from "../circuits/starters.js";
 import { buildsFile, buildsStore, createBuildStore, mostBuilds, readBuild, readBuildsFile, type Build } from "./builds.js";
-import { buildFrom, checkAgainFirst, checkedFirst, createGuideDesk, drawnId, inOrder, starterGuide, wiringOf, type GuideDesk } from "./open.js";
+import { buildFrom, checkAgainFirst, checkedFirst, circuitsUnread, createGuideDesk, drawnId, inOrder, removedSince, starterGuide, wiringOf, type GuideDesk } from "./open.js";
 import { guideFrom } from "./make.js";
 import type { Guide } from "./guides.js";
 import { createWalk, type Walk } from "./walk.js";
@@ -166,4 +166,28 @@ test("sliding the newer parts about in the studio isn't a change to the wiring e
   const slid = (id: string, kind: string, more: object) => ({ ...of(id), parts: of(id).parts.map((part) => (part.kind === kind ? { ...part, ...more } : part)) });
   for (const [id, kind, more] of [["joystick", "joystick", { value: 0.1, set: 0.9 }], ["weather-sensor", "bme", { value: 4, set: 0.1, count: 12 }], ["distance-sensor", "sonar", { value: 300 }]] as const) assert.equal(wiringOf(slid(id, kind, more)), wiringOf(of(id)), id);
   assert.notEqual(wiringOf(slid("dial-board", "dial", { value: 50 })), wiringOf(of("dial-board")));
+});
+
+test("carrying on with a build whose circuit can't be read doesn't say it's been removed; one that has been does", async () => {
+  for (const damaged of [true, false]) {
+    let there = true;
+    const saved = { id: "0a1b2c3d", name: "Porch light", circuit };
+    const circuits = { opened: async () => null, get: async () => (there ? saved : null), list: async () => ({ circuits: [], open: null, lessons: [], most: 30 }), damaged: async () => !there && damaged } as unknown as Parameters<typeof createGuideDesk>[0]["circuits"];
+    const walk = createWalk();
+    const desk = createGuideDesk({ walk, builds: createBuildStore({ file: await fresh() }), circuits });
+    await desk.open({ circuit: "0a1b2c3d" }, "phone");
+    for (const _ of [1, 2, 3]) walk.move("next");
+    walk.close();
+    there = false;
+    const back = await desk.open({ resume: true }, "voice");
+    assert.ok("moved" in back);
+    assert.equal(back.moved.say.includes(removedSince), !damaged);
+  }
+});
+
+test("with the saved circuits' file damaged, a circuit is said to be unreadable, never gone or not open", async () => {
+  const circuits = { opened: async () => null, get: async () => null, list: async () => ({ circuits: [], open: null, lessons: [], most: 30 }), damaged: async () => true };
+  const desk = createGuideDesk({ walk: createWalk(), builds: createBuildStore({ file: await fresh() }), circuits });
+  for (const ask of [{ circuit: "open" }, { circuit: "0000000a" }, { guide: "my example circuit" }]) assert.deepEqual(await desk.open(ask, "voice"), { code: 409, error: circuitsUnread }, JSON.stringify(ask));
+  assert.ok("moved" in (await desk.open({ starter: "one-led" }, "voice")), "a starter needs nothing saved");
 });

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { Caller } from "../../caller.js";
 import { defaults } from "./evolve.js";
-import { codeBrain, evolverDown, noMotors, noSuchRobot, noSuchRun, phoneWrites, robotRoutes, robotsGuest, robotsLocked, robotsOwn, robotsRead, runGoing, saidGenerations, staleRobot, startShape, tryShape } from "./routes.js";
+import { codeBrain, evolverDown, noMotors, noSuchRobot, noSuchRun, phoneWrites, robotRoutes, robotsFileBad, robotsGuest, robotsLocked, robotsOwn, robotsRead, runGoing, saidGenerations, staleRobot, startShape, tryShape } from "./routes.js";
 import { createRunner } from "./runner.js";
 import { createRunStore } from "./runs.js";
 import { createRobotStore } from "./store.js";
@@ -15,8 +15,9 @@ import { fakeEvolver, ids, outcomeOf, walker } from "./test-kit.js";
 const start = Date.parse("2026-12-24T03:00:00.000Z");
 const others: readonly Caller[] = ["wall", "deckbuilder", "location", "board", "none"];
 
-async function build() {
+async function build(broken?: string) {
   const folder = await mkdtemp(join(tmpdir(), "robots-routes-"));
+  if (broken !== undefined) await writeFile(join(folder, "robots.json"), broken);
   const store = createRobotStore({ file: join(folder, "robots.json"), newId: ids() });
   const runs = createRunStore({ folder: join(folder, "runs"), newId: ids() });
   const evolver = fakeEvolver();
@@ -30,7 +31,7 @@ async function build() {
     const reply = await app.inject({ method, url, headers: { "x-test-caller": caller }, ...(payload === undefined ? {} : { payload: payload as object }) });
     return { status: reply.statusCode, body: reply.json() as Record<string, any>, headers: reply.headers };
   };
-  return { app, store, runs, evolver, runner, mode, ask };
+  return { app, store, runs, evolver, runner, mode, ask, file: join(folder, "robots.json") };
 }
 
 const settings = { ...defaults, size: 6 };
@@ -212,4 +213,30 @@ test("a challenge try is scored by the evolver, never by what the phone says, an
   assert.equal((await ask("GET", `/robots/challenges/tries/${tryId}`)).body.robot.parts.length, 3);
   assert.deepEqual((await ask("DELETE", `/robots/challenges/tries/${tryId}`, undefined, "hub")).body, phoneWrites);
   assert.equal((await ask("DELETE", `/robots/challenges/tries/${tryId}`)).status, 200);
+});
+
+test("a damaged file is never shown as nothing saved: every read, run, try and change is a 409 that says so, with the file left as it was", async () => {
+  const { ask, file, store } = await build("{ not json");
+  for (const [method, url, payload, caller] of [
+    ["GET", "/robots", undefined, "login"],
+    ["GET", "/robots", undefined, "hub"],
+    ["GET", "/robots/00000001", undefined, "login"],
+    ["GET", "/robots/open", undefined, "jarvis"],
+    ["GET", "/robots/challenges", undefined, "login"],
+    ["GET", "/robots/challenges/tries/00000001", undefined, "login"],
+    ["POST", "/robots/challenges/sprint/tries", { saved: "00000001" }, "login"],
+    ["POST", "/robots/runs", going("00000001"), "login"],
+    ["POST", "/robots/runs/said", { robot: "open", goal: "far" }, "jarvis"],
+    ["POST", "/robots", { name: "Walker", robot: walker() }, "login"],
+    ["PUT", "/robots/00000001", { rev: 1, name: "Walker" }, "login"],
+    ["POST", "/robots/00000001/copy", {}, "login"],
+    ["DELETE", "/robots/00000001", undefined, "login"],
+    ["PUT", "/robots/open", { id: null }, "login"],
+  ] as const) {
+    const reply = await ask(method, url, payload, caller);
+    assert.deepEqual([reply.status, reply.body], [409, robotsFileBad], `${caller} ${method} ${url}`);
+  }
+  assert.equal(robotsFileBad.damaged, true, "which is how the studio tells it from any other refusal");
+  await assert.rejects(store.kept(), "how many there are isn't known, so the privacy page doesn't say none");
+  assert.equal(await readFile(file, "utf8"), "{ not json");
 });

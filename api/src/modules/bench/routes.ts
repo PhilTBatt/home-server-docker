@@ -13,6 +13,7 @@ export const benchGuest = { error: "The hub's in guest mode, so only a walk-thro
 export const benchLookGuest = { error: "The hub's in guest mode, so the workbench isn't turned until that's off" };
 export const benchShowShape = { error: `Send { what, id }: what ${benchKinds.join(", ")}, id the thing's own id, or null for the one that's open` };
 export const benchMissing = { error: "There's nothing like that to put on the workbench" };
+export const benchUnread = { error: "Your saved file for that can't be read just now, so it can't go on the workbench" };
 export const benchWalking = { error: "A walk-through is open on the workbench. Stop that first, then try again" };
 export const benchOwnPage = { error: "Only your phone's own page turns the workbench freely; anything else sends { step }" };
 export const benchNotUp = { error: "The wall isn't showing the workbench, so there's nothing to turn" };
@@ -54,6 +55,7 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
     const shown = await bench.showOnBench(asked.what, asked.id);
     if (shown === "locked") return reply.code(423).send(benchLocked);
     if (shown === "missing") return reply.code(404).send(benchMissing);
+    if (shown === "unread") return reply.code(409).send(benchUnread);
     if (shown === "walking") return reply.code(409).send(benchWalking);
     look.reset();
     const wall = options.openWall?.(request.caller === "jarvis" ? "jarvis" : "phone") ?? "off";

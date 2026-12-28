@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { envOf, evalNum, kindWords, type Design, type Joint, type Size } from "./model.js";
-import type { ForgeStore, Saved } from "./store.js";
+import { forgeFileBad, type ForgeStore, type Saved } from "./store.js";
 
 export type OpenPart = { id: string; name: string; shape: string; colour: string; at: (number | null)[]; turn: (number | null)[] };
 export type OpenDesign = { id: string; name: string; rev: number; sizes: Size[]; gap: number; parts: OpenPart[]; joints: Pick<Joint, "id" | "part" | "on" | "kind" | "axis">[]; driven: number; sure: Design["sure"]; note: string };
@@ -73,6 +73,7 @@ export function explainRoutes(app: FastifyInstance, store: ForgeStore, desk: Che
   app.get("/open", { logLevel: "warn" }, async (request, reply) => {
     const caller = request.caller;
     if (caller !== "login" && caller !== "hub" && caller !== "jarvis") return reply.code(403).send(openReaders);
+    if (await store.damaged()) return reply.code(409).send(forgeFileBad);
     const saved = await store.opened();
     const answer: Explained = saved === null ? { open: null, design: null, checks: null } : { open: openOf(saved), design: caller === "login" ? saved.design : withoutWords(saved.design), checks: desk.get(saved.id, saved.rev) };
     return reply.send(answer);

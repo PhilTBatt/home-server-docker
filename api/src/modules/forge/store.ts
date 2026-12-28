@@ -80,6 +80,8 @@ export function copyName(name: string, taken: readonly string[]): string {
   }
 }
 
+export const forgeFileBad = { error: "The saved designs' file can't be read, so nothing changes until /data/forge.json is fixed or removed", damaged: true };
+
 export class ForgeFileBad extends Error {
   constructor() {
     super("the saved designs' file is bad");
@@ -102,6 +104,7 @@ export type ForgeStore = {
   list(): Promise<ForgeView>;
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
+  damaged(): Promise<boolean>;
   add(name: string, design: Design, by: By, at: Date): Promise<Saved>;
   save(id: string, fields: { name?: string; design?: Design }, rev: number, by: By, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
@@ -178,6 +181,12 @@ export function createForgeStore(options: { file?: string; note?: ForgeNote; sav
         return now.designs.find((one) => one.id === now.open) ?? null;
       });
     },
+    damaged() {
+      return inTurn(async () => {
+        await loaded();
+        return bad;
+      });
+    },
     add(name, design, by, at) {
       return inTurn(async () => {
         const before = await writable();
@@ -242,7 +251,7 @@ export function createForgeStore(options: { file?: string; note?: ForgeNote; sav
     },
     kept() {
       return inTurn(async () => {
-        const now = await loaded();
+        const now = await writable();
         return { items: now.designs.length, oldest: now.designs.length === 0 ? null : (now.designs.map((one) => one.changed).sort()[0] ?? null) };
       });
     },

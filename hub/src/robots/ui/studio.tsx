@@ -43,9 +43,10 @@ export const awayWords = "Can't reach the hub. You can keep building: it saves b
 export const awayUnsavedWords = "Can't reach the hub, so this isn't saved yet. Keep going: it saves by itself when the hub's back.";
 const quiet: Told = { words: "", bad: false };
 
-export function troubleOf({ reach, loggedOut, failing, dirty }: { reach: Reach; loggedOut: boolean; failing: string | null; dirty: boolean }): Trouble | null {
+export function troubleOf({ reach, loggedOut, damaged = null, failing, dirty }: { reach: Reach; loggedOut: boolean; damaged?: string | null; failing: string | null; dirty: boolean }): Trouble | null {
   if (reach === "out" || loggedOut) return { words: loginWords, login: true };
   if (reach === "away") return { words: dirty ? awayUnsavedWords : awayWords, login: false };
+  if (damaged !== null) return { words: damaged, login: false };
   if (failing === null || !dirty) return null;
   return { words: `This isn't saved yet. ${sentence(failing)}`, login: false };
 }
@@ -104,7 +105,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   const [{ words: said, bad }, setSaid] = useState<Told>(quiet);
   const [reach, setReach] = useState<Reach>(() => hub.reach.now());
   const [slowly, setSlowly] = useState(false);
-  const [{ sending, failing, attempt, loggedOut }, setSaving] = useState<Saving>({ sending: false, failing: null, attempt: 0, loggedOut: false });
+  const [{ sending, failing, attempt, loggedOut, damaged }, setSaving] = useState<Saving>({ sending: false, failing: null, attempt: 0, loggedOut: false, damaged: null });
   const [pico, setPico] = useState<{ state: string; text: string; error: string | null } | null>(null);
   const picoClient = useRef<PicoClient | null>(null);
   const senseFeed = useRef<SenseFeed | null>(null);
@@ -112,8 +113,8 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   const say = (words: string, bad = false): void => setSaid((before) => ({ words: words === before.words ? `${words} ` : words, bad }));
   const dirty = dirtyOf(held);
   const out = reach === "out" || (loggedOut && reach !== "there");
-  const status = saveStatus({ loggedOut: out, loginWords, failing, dirty, sending, fresh: doc.id === null });
-  const trouble = useMemo(() => troubleOf({ reach, loggedOut: out, failing, dirty }), [reach, out, failing, dirty]);
+  const status = saveStatus({ loggedOut: out, loginWords, damaged, failing, dirty, sending, fresh: doc.id === null });
+  const trouble = useMemo(() => troubleOf({ reach, loggedOut: out, damaged, failing, dirty }), [reach, out, damaged, failing, dirty]);
   const told = useRef({ until: 0, untilSaved: false });
   useSaveNews(status, (words) => {
     if (Date.now() < told.current.until && !(told.current.untilSaved && status.kind === "saved")) return;

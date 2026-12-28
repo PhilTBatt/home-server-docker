@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { BinAsk, nameProblem as plainNameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
-import { loginWords, type Summary } from "../api.js";
+import { damaged, loginWords, type Summary } from "../api.js";
 import { limits } from "../model.js";
 import { readName } from "../store.js";
 import { DownIcon } from "./icons.js";
@@ -161,7 +161,7 @@ export function DesignsSheet(props: DesignsSheetProps) {
       {props.designs === null && props.unread !== true ? <p class="fg-muted">Loading the saved designs…</p> : null}
       {props.designs !== null && props.designs.length === 0 && !unsaved ? <p class="fg-muted">Nothing saved yet.</p> : null}
       <ul class="fg-saved-list">
-        {unsaved ? card("new", props.current.name, "Open now · saves on its first change", true) : null}
+        {unsaved ? card("new", props.current.name, props.note === damaged ? "Open now · can't save yet" : "Open now · saves on its first change", true) : null}
         {saved.map((one) => {
           const open = one.id === props.current.id;
           return card(one.id, one.name, `${open ? "Open now · " : ""}${counted(one.parts, "part")} · ${ago(one.changed, props.now)}`, open);

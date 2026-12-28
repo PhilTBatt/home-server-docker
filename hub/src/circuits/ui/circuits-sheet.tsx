@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { BinAsk, nameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
 import type { Board } from "../model.js";
-import type { Summary } from "../api.js";
+import { damaged, type Summary } from "../api.js";
 import { readName } from "../store.js";
 import { kitChecks } from "../kit-checks.js";
 import { lessons } from "../lessons.js";
@@ -174,10 +174,10 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
           Binned '{binned.name}'.{binned.wasOpen ? " A new, empty circuit is open instead." : ""}
         </p>
       ) : null}
-      {props.circuits === null ? <p class="cs-muted">{props.unread === true ? "They're still saved on the hub: they'll show here once it can be read." : "Loading the saved circuits…"}</p> : null}
+      {props.circuits === null && props.note !== damaged ? <p class="cs-muted">{props.unread === true ? "They're still saved on the hub: they'll show here once it can be read." : "Loading the saved circuits…"}</p> : null}
       {props.circuits !== null && props.circuits.length === 0 && !unsaved ? <p class="cs-muted">Nothing saved yet.</p> : null}
       <ul class="cs-saved-list">
-        {unsaved ? card("new", props.current.name, "Open now · saves on its first change", true) : null}
+        {unsaved ? card("new", props.current.name, props.note === damaged ? "Open now · can't save yet" : "Open now · saves on its first change", true) : null}
         {saved.map((one) => {
           const open = one.id === props.current.id;
           return card(one.id, one.name, `${open ? "Open now · " : ""}${counted(one.parts, "part")} · ${ago(one.changed, props.now)}`, open);

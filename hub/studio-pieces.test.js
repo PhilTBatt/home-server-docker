@@ -66,6 +66,17 @@ test("the save status puts a login first, then a failure while unsaved, then sen
   assert.deepEqual(["failing", "login", "saved", "new"].map((one) => autosave.shortStatus({ kind: one, words: "Words" })), ["Not saved", "Not logged in", "Words", "Words"]);
 });
 
+test("a damaged file comes before everything but a login, in its own words, and is said once without 'Not saved' in front", () => {
+  const words = autosave.damagedWords("circuits", "circuits.json");
+  assert.match(words, /^Your saved circuits can't be read: .*damaged.*left as it is\. .*this tab only.*api\/data\/circuits\.json/);
+  const base = { loggedOut: false, loginWords: "Log in first.", damaged: words, failing: null, dirty: false, sending: false, fresh: true };
+  for (const more of [{}, { dirty: true, failing: "Couldn't save" }, { sending: true, dirty: true }]) assert.deepEqual([autosave.saveStatus({ ...base, ...more }).words, autosave.shortStatus(autosave.saveStatus({ ...base, ...more }))], [words, "Can't save"], "never New, Saving or Saved");
+  assert.equal(autosave.saveStatus({ ...base, loggedOut: true }).kind, "login");
+  assert.equal(autosave.savedNews("saved", autosave.saveStatus(base)), words);
+  assert.equal(autosave.couldnt("open it", { why: "damaged", words }), words);
+  assert.equal(autosave.couldnt("open it", { why: "offline", words: "the hub didn't answer" }), "Couldn't open it: the hub didn't answer.");
+});
+
 test("the save status is said once when it changes, and only the changes worth saying", () => {
   const say = (/** @type {string} */ was, /** @type {string} */ kind) => autosave.savedNews(was, { kind, words: "the hub didn't answer" });
   assert.equal(say("saving", "saved"), "Saved");

@@ -118,10 +118,17 @@ test("a full list and a bad file both refuse to save, and the log holds ids and 
   const broken = join(await mkdtemp(join(tmpdir(), "forge-bad-")), "forge.json");
   await writeFile(broken, "{ not json");
   const bad = await build({ file: broken });
-  assert.deepEqual((await bad.as("login", "GET", "/forge/designs")).json().designs, []);
+  for (const [caller, url] of [["login", "/forge/designs"], ["hub", "/forge/designs"], ["login", "/forge/designs/00000001"], ["login", "/forge/open"], ["jarvis", "/forge/open"], ["jarvis", "/forge/shown"]] as const) {
+    const read = await bad.as(caller, "GET", url);
+    assert.deepEqual([read.statusCode, read.json()], [409, forgeFileBad], `${caller} GET ${url} never says nothing's saved`);
+  }
+  assert.equal(forgeFileBad.damaged, true, "which is how the studio tells it from any other refusal");
+  await assert.rejects(bad.store.kept(), ForgeFileBad, "how many there are isn't known, so the privacy page doesn't say none");
   await assert.rejects(bad.store.things(), ForgeFileBad, "a project asking which designs there are is told it can't be known");
   const refused = await bad.as("login", "POST", "/forge/designs", { name: "Example", design: example() });
   assert.deepEqual([refused.statusCode, refused.json()], [409, forgeFileBad]);
+  const checked = await bad.as("login", "PUT", "/forge/designs/00000001/checks", { rev: 1, checks: [{ id: "bed", group: "print", answer: "fine", say: "It fits the bed." }] });
+  assert.deepEqual([checked.statusCode, checked.json()], [409, forgeFileBad]);
   assert.equal(await readFile(broken, "utf8"), "{ not json");
   assert.ok(file.length > 0);
 });

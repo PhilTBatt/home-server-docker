@@ -223,7 +223,7 @@ Memory type: [Corsair, DDR5 notch](https://www.corsair.com/us/en/explorer/diy-bu
 
 - **The file** is `api/data/pc.json` (`/data/pc.json` in the container, mode 600, git-ignored): `{ builds, open, lessons }`. Each build is `{ id (8 hex), name, rev, changed, by: "phone" | "jarvis" | "claude", build }`. Written whole and atomically (`saveAtomically`), one change at a time.
 - **Limits:** 30 builds, names 1 to 40 characters by the model's name rule, the file 2 MB, 40 lesson ids of 1 to 32 `a-z 0-9 -`.
-- **If the file can't be read** or isn't exactly the right shape, the studio shows no saved builds and every change is refused with a 409 that says so, rather than writing over it, until the file is fixed or removed. One warning is logged.
+- **If the file can't be read** or isn't exactly the right shape, every read and every change is a 409 (`pcFileBad`, with `damaged: true`) that says so, rather than showing nothing saved or writing over it, until the file is fixed or removed; what the studio does then is in `docs/circuits.md`, "If the file can't be read". One warning is logged.
 - **If the disk is full,** the change isn't kept, the route answers 500 "The saved PC builds couldn't be saved", and a warning names the step only.
 - **Saving is optimistic:** `PUT /pc/:id` sends the `rev` it read; a stale one gets a 409 with `current: { rev, name, build, by }`.
 - **Logs** hold the step, id, rev and counts (parts, plugs, ops, made): never a build's or part's name. `GET /pc/open` logs only warnings.

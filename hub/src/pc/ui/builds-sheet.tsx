@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { BinAsk, nameProblem as plainNameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
-import { loginWords, type Summary } from "../api.js";
+import { damaged, loginWords, type Summary } from "../api.js";
 import { limits } from "../model.js";
 import { readName } from "../store.js";
 import { emptyCase, starters, type Starter } from "../starters.js";
@@ -185,7 +185,7 @@ export function BuildsSheet(props: BuildsSheetProps) {
       {props.builds === null && props.unread !== true ? <p class="pc-muted">Loading the saved builds…</p> : null}
       {props.builds !== null && props.builds.length === 0 && !unsaved ? <p class="pc-muted">Nothing saved yet.</p> : null}
       <ul class="pc-saved-list">
-        {unsaved ? card("new", props.current.name, "Open now · saves on its first change", true) : null}
+        {unsaved ? card("new", props.current.name, props.note === damaged ? "Open now · can't save yet" : "Open now · saves on its first change", true) : null}
         {saved.map((one) => {
           const open = one.id === props.current.id;
           return card(one.id, one.name, `${open ? "Open now · " : ""}${counted(one.parts, "part")} · ${ago(one.changed, props.now)}`, open);

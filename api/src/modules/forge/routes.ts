@@ -3,8 +3,9 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Caller } from "../../caller.js";
 import { checksShape, createCheckDesk, explainRoutes, readChecks, type CheckDesk } from "./explain.js";
 import { limits, readDesign, readName, readOps, type Design } from "./model.js";
-import { designIdPattern, ForgeFileBad, ForgeFull, mostDesigns, Stale, summaryOf, type By, type ForgeStore, type OpsDone, type Saved } from "./store.js";
+import { designIdPattern, ForgeFileBad, forgeFileBad, ForgeFull, mostDesigns, Stale, summaryOf, type By, type ForgeStore, type OpsDone, type Saved } from "./store.js";
 
+export { forgeFileBad };
 export const mostOps = limits.ops;
 export const designBodyLimit = limits.jsonBytes + 4096;
 export const opsBodyLimit = 64 * 1024;
@@ -12,7 +13,6 @@ export const forgeOwn = { error: "Only the hub's token or a login may read or ch
 export const opsCallers = { error: "Only the hub's token, a login or Jarvis may change a design this way" };
 export const noSuchDesign = { error: "There's no saved design with that id" };
 export const designNotSaved = { error: "The saved designs couldn't be saved" };
-export const forgeFileBad = { error: "The saved designs' file can't be read, so nothing changes until /data/forge.json is fixed or removed" };
 export const forgeFull = { error: `At most ${mostDesigns} designs can be saved: remove one first` };
 export const staleDesign = "That design has changed since it was read";
 export const nameShape = `name must be 1 to ${limits.name} plain letters, digits, spaces or . , : + & ( ) ' / _ × - and start with a letter or digit`;
@@ -57,6 +57,7 @@ export const forgeRoutes: FastifyPluginAsync<{ store: ForgeStore; checks?: Check
 
   app.get("/designs", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(forgeOwn);
+    if (await store.damaged()) return reply.code(409).send(forgeFileBad);
     return reply.send(await store.list());
   });
 
@@ -81,6 +82,7 @@ export const forgeRoutes: FastifyPluginAsync<{ store: ForgeStore; checks?: Check
 
   app.get<{ Params: { id: string } }>("/designs/:id", async (request, reply) => {
     if (!isOwn(request.caller)) return reply.code(403).send(forgeOwn);
+    if (await store.damaged()) return reply.code(409).send(forgeFileBad);
     const saved = designIdPattern.test(request.params.id) ? await store.get(request.params.id) : null;
     if (saved === null) return reply.code(404).send(noSuchDesign);
     return reply.send(saved);
@@ -171,6 +173,7 @@ export const forgeRoutes: FastifyPluginAsync<{ store: ForgeStore; checks?: Check
     const body = request.body;
     const checks = isObject(body) && Object.keys(body).sort().join(",") === "checks,rev" ? readChecks(body.checks) : null;
     if (!isObject(body) || checks === null || typeof body.rev !== "number" || !Number.isSafeInteger(body.rev) || body.rev < 1) return reply.code(400).send(checksShape);
+    if (await store.damaged()) return reply.code(409).send(forgeFileBad);
     const saved = await store.get(request.params.id);
     if (saved === null) return reply.code(404).send(noSuchDesign);
     if (saved.rev === body.rev) desk.put(saved.id, saved.rev, checks);

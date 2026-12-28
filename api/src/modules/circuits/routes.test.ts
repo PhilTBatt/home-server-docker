@@ -348,15 +348,18 @@ test("bodies over a route's limit are refused before they're read, and at 30 cir
   assert.equal((await as("login", "GET", "/circuits")).json().circuits.length, mostCircuits);
 });
 
-test("a bad file shows empty and every change is a 409 that says how to fix it, with the file left as it was", async () => {
+test("a damaged file is never shown as nothing saved: every read and every change is a 409 that says so and how to fix it, with the file left as it was", async () => {
   const dir = await mkdtemp(join(tmpdir(), "circuits-routes-"));
   const file = join(dir, "circuits.json");
   const bad = JSON.stringify({ circuits: [], open: "00000001", lessons: [] });
   await writeFile(file, bad);
   const { as } = await build({ file });
-  assert.deepEqual((await as("login", "GET", "/circuits")).json(), { circuits: [], open: null, lessons: [], most: mostCircuits });
-  assert.deepEqual((await as("jarvis", "GET", "/circuits/live")).json(), { open: null, frame: null });
-  assert.equal((await as("login", "GET", "/circuits/00000001")).statusCode, 404);
+  for (const [caller, url] of [["login", "/circuits"], ["hub", "/circuits"], ["login", "/circuits/00000001"], ["login", "/circuits/live"], ["jarvis", "/circuits/live"], ["login", "/circuits/open"], ["jarvis", "/circuits/open"]] as const) {
+    const reply = await as(caller, "GET", url);
+    assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [409, circuitsFileBad, "no-store"], `${caller} GET ${url}`);
+  }
+  assert.equal(circuitsFileBad.damaged, true, "which is how the studio tells it from any other refusal");
+  assert.equal((await as("wall", "GET", "/circuits")).statusCode, 403, "and only who may read them is told");
   const changes: [("POST" | "PUT" | "DELETE"), string, unknown][] = [
     ["POST", "/circuits", { name: "Example", circuit: example() }],
     ["PUT", "/circuits/00000001", { rev: 1, name: "Example" }],

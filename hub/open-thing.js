@@ -12,6 +12,7 @@ import { pageOf } from "./sections.js";
 export const goneWords = "That isn't there any more.";
 export const noStudioWords = "The studio it was made in isn't on this hub.";
 export const unreachedWords = "Couldn't reach the API.";
+export const damagedWords = "The hub can't read the file that was saved in: it's damaged, and it's been left as it is.";
 export const unreadWords = "That couldn't be opened just now. Try again in a moment.";
 
 /** @type {Readonly<Partial<Record<ThingKind, { page: string, asks: string | null }>>>} */
@@ -48,6 +49,7 @@ export function createOpenThing(deps) {
         const status = await deps.ask(studio.asks, { id: thing.id });
         if (status === null) return unreachedWords;
         if (status === 404) return goneWords;
+        if (status === 409) return damagedWords;
         if (status >= 400) return `It couldn't be opened: the API replied ${status}.`;
       }
       deps.studio(studio.page, thing.id);

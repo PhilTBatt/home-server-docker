@@ -6,7 +6,7 @@ The circuit studio and the PC studio are two pages of one kind: a standalone Pre
 - `back.ts`: `arrive(window)` in the entry before `render` (it also makes a double tap on the back arrow go back once, and finds the arrow by its label, "Back to the hub"); `useBack(open, close)` for every layer over the page; `goBack` on the back arrow.
 - `sheet.tsx`: `Sheet` for every window over the page (Escape, Tab kept inside, focus back, Back closes it). Never a `role="dialog"` of its own.
 - `history.ts`: 100 steps of undo and redo, merged runs, "Undid: ..." words, for a pure store with `past` and `future`.
-- `autosave.ts`: 800 ms after the last change, retries after 2, 5 and 15 s then every 30 s, the status words and what's said aloud, and the reload copy in `sessionStorage` read back through the model's strict reader.
+- `autosave.ts`: 800 ms after the last change, retries after 2, 5 and 15 s then every 30 s, the status words and what's said aloud, and the reload copy in `sessionStorage` read back through the model's strict reader. Also the words for a damaged file, and `couldnt`.
 - `keys.ts`: `useKeysRoom(studio)`, for the phone's keys coming up: the studio (and any sheet, by the `-typing` rules in its stylesheet) keeps to the room above them and the box being typed in comes into view. `window.scrollTo` doesn't bring back a page Chrome has pushed up, so it scrolls the studio's own top into view instead; a pinch to zoom isn't the keys.
 - `menu.ts`: the ⋯ menu's keys and focus. `icons.tsx`: the common icons.
 - `saved.tsx`: `nameProblem`, `savedOrder`, `RenameRow`, `BinAsk`. `lessons.tsx`: the lesson strip, the lessons and sources sheets, a guide's ticks.

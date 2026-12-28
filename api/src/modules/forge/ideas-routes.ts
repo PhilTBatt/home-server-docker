@@ -3,7 +3,7 @@ import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { fromOwnPage } from "../settings/flip.js";
 import { ideasWaitMs, jarvisFailures, mostNodes, mostRequest, mostThing, nodeIdPattern, takesEach, workIdPattern, type IdeasDesk, type IdeasFailure } from "./ideas.js";
 import { limits, readWords } from "./model.js";
-import { designIdPattern, type ForgeStore } from "./store.js";
+import { forgeFileBad, designIdPattern, type ForgeStore } from "./store.js";
 
 export const ideasNextWaitMs = 20_000;
 export const ideasSweepMs = 15_000;
@@ -120,7 +120,7 @@ export const ideasRoutes: FastifyPluginAsync<IdeasOptions> = async (app, options
     const words = asked(body.request, mostRequest, false);
     if (typeof body.id !== "string" || !designIdPattern.test(body.id) || !Number.isInteger(body.rev) || (body.rev as number) < 1 || words === null) return reply.code(400).send(changeShape);
     const saved = await store.get(body.id).catch(() => null);
-    if (saved === null) return reply.code(404).send(noDesignToChange);
+    if (saved === null) return (await store.damaged()) ? reply.code(409).send(forgeFileBad) : reply.code(404).send(noDesignToChange);
     if (saved.rev !== body.rev) return reply.code(409).send(designMovedOn);
     const view = await desk.view(now());
     const added = desk.ask({ kind: "change", request: words, id: saved.id, rev: saved.rev, design: saved.design }, now());

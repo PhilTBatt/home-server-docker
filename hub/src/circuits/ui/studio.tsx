@@ -5,7 +5,7 @@ import { canDraw3d } from "../can-3d.js";
 import { motionFromPad, motionFromPhone, type Pad } from "../tilt.js";
 import { ratings } from "../ratings.js";
 import { toLiveFrame, type RunFrame } from "../runner.js";
-import { createHub, loginDoor, loginWords, type Failure, type Hub, type Summary } from "../api.js";
+import { createHub, damaged as damagedLine, loginDoor, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { holePoint, noCover, type Box, type Cover, type Hit } from "../geometry.js";
 import { trayMark, type DrawerPart } from "../owned.js";
 import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type Doc, type StudioState } from "../store.js";
@@ -45,7 +45,7 @@ import { PracticeBoard } from "./practice.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
 import { BuildSheet } from "./build-door.js";
 import { capitalised, partLabel } from "../words.js";
-import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
 
 export type StudioContext = { state: StudioState; apply: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; controller?: RunController };
@@ -178,8 +178,11 @@ function boot(): Boot {
 }
 
 function failWords(failure: Failure): string {
-  if (failure.why === "login") return loginWords;
-  return `Couldn't save: ${failure.words}. Still trying.`;
+  return failure.why === "login" || failure.why === "damaged" ? failure.words : `Couldn't save: ${failure.words}. Still trying.`;
+}
+
+function listWords(failure: Failure): string {
+  return failure.why === "login" || failure.why === "damaged" ? failure.words : `Couldn't load your saved circuits: ${failure.words}. You can still build: it saves when the hub answers.`;
 }
 
 export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun, project }: StudioProps) {
@@ -209,6 +212,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [loggedOut, setLoggedOut] = useState(false);
   const outNow = useRef(false);
   outNow.current = loggedOut;
+  const [damaged, setDamaged] = useState(false);
   const [sending, setSending] = useState(false);
   const asked = useMemo(() => (typeof location === "undefined" ? null : askedPlace(location.hash)), []);
   const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | "build" | "practice" | null>(asked?.sheet ?? null);
@@ -217,7 +221,9 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [showJoined, setShowJoined] = useState(false);
   const [listing, setListing] = useState<Summary[] | null>(null);
   const [sheetNote, setSheetNote] = useState<string | null>(null);
-  const [unread, setUnread] = useState(false);
+  const [listNote, setListNote] = useState<string | null>(null);
+  const unread = useRef(false);
+  unread.current = listNote !== null;
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState<DrawerPart[] | null>(null);
   const [cover, setCover] = useState<Cover>(noCover);
@@ -237,6 +243,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const inFlight = useRef<Promise<boolean> | null>(null);
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
+  const listed = useRef<"no" | "asking" | "yes">("no");
+  const askedAgain = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
   const stage = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLElement | null>(null);
   const hintBar = useRef<HTMLDivElement | null>(null);
@@ -313,7 +321,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       heardDone(reply.value);
       return;
     }
-    setDoneNote(reply.why === "login" ? `Couldn't save that you finished this. ${loginWords}` : `Couldn't save that you finished this: ${reply.words}. Still trying.`);
+    setDoneNote(reply.why === "login" ? `Couldn't save that you finished this. ${loginWords}` : `Couldn't save that you finished this: ${reply.why === "damaged" ? "the hub's file of your circuits is damaged" : reply.words}. Still trying.`);
     trying.timer = window.setTimeout(() => void saveDoneNow.current(), retryDelay(trying.attempt));
     trying.attempt += 1;
   };
@@ -481,6 +489,13 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     };
   }, [tilt.source, controller]);
 
+  const answered = (failure: Failure | null): void => {
+    setLoggedOut(failure?.why === "login");
+    setDamaged(failure?.why === "damaged");
+    if (failure !== null) return;
+    setFailing((words) => (words === damagedLine ? null : words));
+    setLoadNote((note) => (note === damagedLine ? null : note));
+  };
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (inFlight.current !== null) return inFlight.current;
     const before = hisNow();
@@ -495,7 +510,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         attempt.current = 0;
         setFailing(null);
         setLoadNote(null);
-        setLoggedOut(false);
+        answered(null);
         setHis((state) => savedAs(state, reply.value.circuit.id, reply.value.rev, edits));
         if (before.doc.id === null) void hub.open(reply.value.circuit.id);
         return true;
@@ -509,7 +524,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         setHis(forgotten);
         return false;
       }
-      setLoggedOut(reply.why === "login");
+      answered(reply);
       setFailing(failWords(reply));
       const wait = retryDelay(attempt.current);
       attempt.current += 1;
@@ -521,48 +536,57 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     return run;
   }, [hub]);
 
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const list = await hub.list();
-      if (!live) return;
-      if (!list.ok) {
-        if (list.why === "login") {
-          setLoggedOut(true);
-          setLoadNote(loginWords);
-        } else setLoadNote(`Couldn't load your saved circuits: ${list.words}. You can still build: it saves when the hub answers.`);
-        setLoaded(true);
-        return;
-      }
-      setListing(list.value.circuits);
-      heardDone(list.value.lessons);
-      const here = hisNow();
-      if (!isDirty(here)) {
-        const wanted = here.doc.id !== null && list.value.circuits.some((one) => one.id === here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.circuits].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
-        if (wanted !== null) {
-          const got = await hub.get(wanted);
-          if (!live) return;
-          if (got.ok && !isDirty(hisNow())) {
-            setHis((state) => openCircuit(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit));
-            if (learningNow.current === null) setFitKey((key) => key + 1);
-            if (list.value.open !== got.value.id) void hub.open(got.value.id);
-          }
-        } else if (here.doc.id !== null) {
-          setHis((state) => openCircuit(state, { id: null, name: newName(list.value.circuits.map((one) => one.name)), rev: 0 }, emptyCircuit()));
-        } else setHis((state) => renamed(state, freeName(state.doc.name, list.value.circuits.map((one) => one.name))));
-      }
+  const load = useCallback(async (): Promise<void> => {
+    if (listed.current !== "no") return;
+    listed.current = "asking";
+    if (askedAgain.current.timer !== null) clearTimeout(askedAgain.current.timer);
+    const failed = (failure: Failure): void => {
+      listed.current = "no";
+      answered(failure);
+      setLoadNote(listWords(failure));
       setLoaded(true);
-    })();
-    void hub.drawer().then((parts) => {
-      if (live) setDrawer(parts);
-    });
+      askedAgain.current.timer = window.setTimeout(() => void load(), retryDelay(askedAgain.current.attempt));
+      askedAgain.current.attempt += 1;
+    };
+    const list = await hub.list();
+    if (!list.ok) return failed(list);
+    setListing(list.value.circuits);
+    setListNote(null);
+    heardDone(list.value.lessons);
+    const names = list.value.circuits.map((one) => one.name);
+    const there = (id: string | null): id is string => id !== null && list.value.circuits.some((one) => one.id === id);
+    const here = hisNow();
+    if (here.opened === 0 && !isDirty(here)) {
+      const wanted = there(here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.circuits].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
+      if (wanted !== null) {
+        const got = await hub.get(wanted);
+        if (!got.ok) return failed(got);
+        const now = hisNow();
+        if (now.opened === 0 && !isDirty(now)) {
+          setHis((state) => openCircuit(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit));
+          if (learningNow.current === null) setFitKey((key) => key + 1);
+          if (list.value.open !== got.value.id) void hub.open(got.value.id);
+        }
+      } else if (here.doc.id !== null) setHis((state) => openCircuit(state, { id: null, name: newName(names), rev: 0 }, emptyCircuit()));
+      else setHis((state) => renamed(state, freeName(state.doc.name, names)));
+    } else if (here.doc.id === null && !isDirty(here)) setHis((state) => renamed(state, freeName(state.doc.name, names)));
+    listed.current = "yes";
+    setLoadNote(null);
+    answered(null);
+    setLoaded(true);
+  }, [hub]);
+
+  useEffect(() => {
+    void load();
+    void hub.drawer().then(setDrawer);
     return () => {
-      live = false;
+      if (askedAgain.current.timer !== null) clearTimeout(askedAgain.current.timer);
+      listed.current = "yes";
     };
   }, [hub]);
 
   const dirty = isDirty(state);
-  const line = failing !== null && dirty ? failing : loadNote;
+  const line = damaged ? damagedLine : failing !== null && dirty ? failing : loadNote;
   useEffect(() => {
     const lesson = learning === null ? null : lessonById(learning.id);
     if (learning === null || lesson === null) {
@@ -582,7 +606,10 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
 
   useEffect(() => {
     const again = () => {
-      if (document.visibilityState === "visible" && isDirty(hisNow())) void saveNow();
+      if (document.visibilityState !== "visible") return;
+      if (isDirty(hisNow())) void saveNow();
+      if (unread.current && listed.current === "yes") void refresh();
+      void load();
     };
     window.addEventListener("online", again);
     document.addEventListener("visibilitychange", again);
@@ -590,6 +617,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       const here = now.current;
       if (learningNow.current !== null || document.visibilityState !== "visible" || here.doc.id === null || isDirty(here) || inFlight.current !== null || controller.snapshot().running) return;
       const seen = await hub.live();
+      if (seen.ok || seen.why !== "offline") answered(seen.ok ? null : seen);
       if (!seen.ok || seen.value.open === null || seen.value.open.id !== now.current.doc.id || seen.value.open.rev <= now.current.doc.rev) return;
       const got = await hub.get(seen.value.open.id);
       if (got.ok && got.value.id === now.current.doc.id && got.value.rev > now.current.doc.rev) setState((state) => outside(state, got.value));
@@ -708,13 +736,14 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   }, [drawer]);
 
   const refresh = useCallback(async () => {
-    setUnread(false);
+    setListNote(null);
     const list = await hub.list();
-    setUnread(!list.ok);
+    setListNote(list.ok ? null : couldnt("load your saved circuits", list));
     if (list.ok) {
       setListing(list.value.circuits);
       heardDone(list.value.lessons);
-    } else setSheetNote(list.why === "login" ? loginWords : `Couldn't load your saved circuits: ${list.words}.`);
+    }
+    if (list.ok || list.why === "damaged") answered(list.ok ? null : list);
     setClock(Date.now());
   }, [hub]);
 
@@ -751,7 +780,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     during(async () => {
       if (!(await settle())) return;
       const got = await hub.get(id);
-      if (!got.ok) return setSheetNote(`Couldn't open it: ${got.words}.`);
+      if (!got.ok) return setSheetNote(couldnt("open it", got));
       show({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit, false);
       void hub.open(id);
     });
@@ -769,10 +798,10 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     during(async () => {
       if (!(await settle())) return;
       const done = await hub.copy(id);
-      if (!done.ok) return setSheetNote(`Couldn't copy it: ${done.words}.`);
+      if (!done.ok) return setSheetNote(couldnt("copy it", done));
       await refresh();
       const got = await hub.get(done.value.circuit.id);
-      if (!got.ok) return setSheetNote(`Copied as '${done.value.circuit.name}', but couldn't open it: ${got.words}.`);
+      if (!got.ok) return setSheetNote(`Copied as '${done.value.circuit.name}'. ${couldnt("open it", got)}`);
       const from = (listing ?? []).find((one) => one.id === id)?.name ?? "the original";
       show({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit, false);
       setState((state) => ({ ...state, say: `This is the copy, '${got.value.name}'. '${from}' is still saved as it was.` }));
@@ -781,7 +810,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const onBin = (id: string) =>
     during(async () => {
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(`Couldn't bin it: ${done.words}.`);
+      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin it", done));
       const left = done.ok ? done.value.circuits : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
       if (id === now.current.doc.id) {
@@ -797,7 +826,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       const rev = mine ? now.current.doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
       const done = await hub.save(id, rev, { name });
-      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : `Couldn't rename it: ${done.words}.`);
+      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename it", done));
       else if (mine) setState((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
       await refresh();
     });
@@ -975,7 +1004,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     setWelcomeGone(true);
     if (first !== undefined) enterLesson(first, false);
   };
-  const status: SaveStatus = lesson !== null ? { kind: "new", words: lesson.title } : saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
+  const status: SaveStatus = lesson !== null ? { kind: "new", words: lesson.title } : saveStatus({ loggedOut, loginWords, damaged: damaged ? damagedLine : null, failing, dirty, sending, fresh: state.doc.id === null });
   const politeLine = useMemo(
     () => (
       <p class="cs-sr" aria-live="polite">
@@ -1316,7 +1345,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       </div>
       {trayShown ? <Tray hand={state.hand} marks={trayMarks} onPick={(kind) => setState((before) => pickKind(before, kind))} /> : null}
       {sheet === "circuits" ? (
-        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote} unread={unread} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} onChecks={() => setSheet("checks")} />
+        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote ?? listNote} unread={listNote !== null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} onChecks={() => setSheet("checks")} />
       ) : null}
       {sheet === "checks" ? (
         <KitChecksSheet

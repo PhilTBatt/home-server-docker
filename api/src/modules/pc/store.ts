@@ -94,6 +94,8 @@ export function copyName(name: string, taken: readonly string[]): string {
   }
 }
 
+export const pcFileBad = { error: "The saved PC builds' file can't be read, so nothing changes until /data/pc.json is fixed or removed", damaged: true };
+
 export class PcFileBad extends Error {
   constructor() {
     super("the saved builds' file is bad");
@@ -117,6 +119,7 @@ export type PcStore = {
   things(): Promise<Summary[]>;
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
+  damaged(): Promise<boolean>;
   add(name: string, build: Build, by: By, at: Date): Promise<Saved>;
   save(id: string, fields: { name?: string; build?: Build }, rev: number, by: By, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
@@ -196,6 +199,12 @@ export function createPcStore(options: { file?: string; note?: PcNote; save?: (f
         return now.builds.find((one) => one.id === now.open) ?? null;
       });
     },
+    damaged() {
+      return inTurn(async () => {
+        await loaded();
+        return bad;
+      });
+    },
     add(name, build, by, at) {
       return inTurn(async () => {
         const before = await writable();
@@ -266,7 +275,7 @@ export function createPcStore(options: { file?: string; note?: PcNote; save?: (f
     },
     kept() {
       return inTurn(async () => {
-        const now = await loaded();
+        const now = await writable();
         return { items: now.builds.length, oldest: now.builds.length === 0 ? null : (now.builds.map((one) => one.changed).sort()[0] ?? null) };
       });
     },

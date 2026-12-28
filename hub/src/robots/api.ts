@@ -2,12 +2,13 @@ import { readControls, type Controls } from "./controls.js";
 import { fits, limits as runLimits, nodeId, readLanes, readNodes, readSettings, type Lane, type Settings, type TreeNode } from "./evolve.js";
 import type { Frames, Outcome } from "./goals.js";
 import { readRobot, type Robot } from "./model.js";
+import { damagedWords } from "../studio/autosave.js";
 
 export type Summary = { id: string; name: string; rev: number; changed: string; parts: number; motors: number; grams: number };
 export type Listing = { robots: Summary[]; open: string | null; most: number };
 export type Saved = { id: string; name: string; rev: number; changed: string; robot: Robot };
 export type Current = { rev: number; name: string; robot: Robot };
-export type Failure = { ok: false; why: "login" | "offline" | "refused" | "gone" | "stale" | "odd"; words: string; current?: Current };
+export type Failure = { ok: false; why: "login" | "offline" | "refused" | "damaged" | "gone" | "stale" | "odd"; words: string; current?: Current };
 export type Reply<T> = { ok: true; value: T } | Failure;
 export type RunState = "running" | "done" | "stopped" | "failed";
 export type RunSummary = { id: string; name: string; robot: string; robotName: string; parent: { run: string; node: string } | null; goal: Settings["goal"]; kind: Settings["kind"]; hidden: number; bodies: boolean; seed: number; size: number; state: RunState; why: string | null; gen: number; until: { gen: number; at: string | null }; best: number | null; bestNode: string | null; alive: number; nodes: number; started: string; changed: string; perMinute: number | null; memory: number | null };
@@ -23,6 +24,7 @@ const idPattern = /^[0-9a-f]{8}$/;
 export const loginWords = "Log in on the hub's main page first, then come back.";
 export const offlineWords = "the hub didn't answer";
 export const oddWords = "the hub's answer wasn't what this page expects";
+export const damaged = damagedWords("robots", "robots.json");
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -231,6 +233,7 @@ async function asked<T>(ask: Ask, method: string, path: string, body: unknown, r
   if (reply === null) return { ok: false, why: "offline", words: offlineWords };
   if (reply.status === 401) return { ok: false, why: "login", words: loginWords };
   if (reply.status === 404) return { ok: false, why: "gone", words: errorOf(reply.json) };
+  if (reply.status === 409 && isObject(reply.json) && reply.json.damaged === true) return { ok: false, why: "damaged", words: damaged };
   if (reply.status === 409 && isObject(reply.json) && reply.json.current !== undefined) {
     const current = readCurrent(reply.json.current);
     return current === null ? { ok: false, why: "odd", words: oddWords } : { ok: false, why: "stale", words: errorOf(reply.json), current };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -17,7 +17,7 @@ import { hubSettings } from "../settings/registry.js";
 import type { Circuit } from "./model.js";
 import { createPhotoDesk, mostChecksADay } from "./photo.js";
 import { circuitMovedOn, dayIsFull, noCircuitForPhoto, noSuchCheck, notABoardPhoto, nothingToCompare, oneAtATime, photoForJarvis, photoFromPhone, photoGuest, photoLocked, photoOff, photoReaders, photoSweepMs, photoRoutes, whichCircuit, answerShape, checkNotOpen } from "./photo-routes.js";
-import { createCircuitStore } from "./store.js";
+import { circuitsFileBad, createCircuitStore } from "./store.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -273,6 +273,17 @@ test("a lockdown or guests that come while Jarvis is already waiting for a photo
     assert.deepEqual(desk.view(added.check, Date.now()), { state: "failed", why });
     await app.close();
   }
+});
+
+test("with the saved circuits' file damaged a photo is refused because they can't be read, not because the circuit's gone", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "circuits-photo-bad-")), "circuits.json");
+  await writeFile(file, "{ not json");
+  const app = Fastify();
+  app.decorateRequest("caller", "login");
+  photoRoutes(app, createCircuitStore({ file }), { on: true, origins: [own.origin] });
+  const reply = await app.inject({ method: "POST", url: "/photo-check", headers: { ...own, "content-type": "image/jpeg", "circuit-id": "0123abcd", "circuit-rev": "1" }, payload: madeJpeg({ scan, comment: true }) });
+  assert.deepEqual([reply.statusCode, reply.json()], [409, circuitsFileBad]);
+  await app.close();
 });
 
 test("a photo waiting through a lockdown nobody asked in is gone when it's over, not handed over then", async (t) => {

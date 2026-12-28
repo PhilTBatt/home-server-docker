@@ -8,7 +8,7 @@ import { readConfig } from "../../config.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import { createDrawer, type Drawer } from "../parts/drawer.js";
-import { changedSince, noCircuitOpen, nothingToResume, removedSince } from "./open.js";
+import { changedSince, circuitsUnread, noCircuitOpen, nothingToResume, removedSince } from "./open.js";
 import { guestBuildSay, guestSay, lockedSay } from "./routes.js";
 import { nothingOpen } from "./walk.js";
 
@@ -45,6 +45,15 @@ test("with no switch the walk-throughs are listed, nothing is open, and every ro
     }
   }
   assert.deepEqual((await app.inject({ url: "/guides", headers: hub })).json().open, null, "none of that started one");
+});
+
+test("with the saved circuits' file damaged a printed case still opens by name, and only a name nothing has says his circuits can't be read", async () => {
+  const { app, dir } = await appWith();
+  await writeFile(join(dir, "circuits.json"), "{ not json");
+  const ask = async (guide: string) => app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { guide } });
+  assert.equal((await ask("door case")).statusCode, 201);
+  const none = await ask("the kettle");
+  assert.deepEqual([none.statusCode, none.json().error], [409, circuitsUnread]);
 });
 
 test("Jarvis or the phone starts one, moves it, shows a wire and stops it, and both read the same step", async () => {

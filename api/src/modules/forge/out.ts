@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { LibraryRefused, type ModelLibrary } from "../modellibrary/library.js";
 import { stlTriangles } from "../modellibrary/mesh.js";
-import { designIdPattern, type ForgeStore } from "./store.js";
+import { forgeFileBad, designIdPattern, type ForgeStore } from "./store.js";
 
 export const mostModelBytes = 24 * 1024 * 1024;
 export const modelTypes: Readonly<Record<string, "stl" | "3mf">> = { "model/stl": "stl", "model/3mf": "3mf" };
@@ -40,7 +40,7 @@ export function outRoutes(app: FastifyInstance, store: ForgeStore, options: OutO
     const kind = modelTypes[String(request.headers["content-type"] ?? "").split(";")[0]?.trim() ?? ""];
     if (kind === undefined || !Buffer.isBuffer(request.body) || !looksLikeModel(request.body, kind)) return reply.code(415).send(notAModel);
     const saved = designIdPattern.test(request.params.id) ? await store.get(request.params.id).catch(() => null) : null;
-    if (saved === null) return reply.code(404).send(noDesignToSave);
+    if (saved === null) return (await store.damaged()) ? reply.code(409).send(forgeFileBad) : reply.code(404).send(noDesignToSave);
     const last = saw.get(saved.id);
     if (last !== undefined && last.rev === saved.rev && last.kind === kind && (await options.library.get(last.model).catch(() => null)) !== null) return reply.code(200).send({ model: { id: last.model, title: last.title }, kind });
     try {
@@ -59,6 +59,7 @@ export function outRoutes(app: FastifyInstance, store: ForgeStore, options: OutO
   app.get("/shown", { logLevel: "warn" }, async (request, reply) => {
     const caller = request.caller;
     if (caller !== "login" && caller !== "hub" && caller !== "jarvis") return reply.code(403).send(outReaders);
+    if (await store.damaged()) return reply.code(409).send(forgeFileBad);
     const saved = await store.opened();
     const last = saved === null ? undefined : saw.get(saved.id);
     if (saved === null || last === undefined) return reply.send({ open: saved === null ? null : saved.id, model: null });

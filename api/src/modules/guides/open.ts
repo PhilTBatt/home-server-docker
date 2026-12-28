@@ -24,6 +24,7 @@ export const neverKept: readonly string[] = ["starter-practice"];
 export const noSuchGuide = "There's no walk-through by that name";
 export const noCircuitOpen = "No circuit's open in the studio. Open one on your phone, then ask me again";
 export const noSuchCircuitHere = "There's no saved circuit with that id";
+export const circuitsUnread = "Your saved circuits can't be read just now, because their file's damaged, so I can't open one of them";
 export const nothingOnBoard = "There's nothing on that circuit's board yet. Add a part in the studio first";
 export const nothingToResume = "There's no build to carry on with";
 export const noModels = "Putting models together isn't on here";
@@ -86,7 +87,7 @@ export function isKept(id: string): boolean {
   return !neverKept.includes(id) && !isLesson(id);
 }
 
-export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore, "opened" | "get" | "list">; builds: BuildStore; model?: ModelGuide; now?: () => Date; note?: (line: string) => void }): GuideDesk {
+export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore, "opened" | "get" | "list"> & Partial<Pick<CircuitStore, "damaged">>; builds: BuildStore; model?: ModelGuide; now?: () => Date; note?: (line: string) => void }): GuideDesk {
   const { walk, circuits, builds } = deps;
   const now = deps.now ?? (() => new Date());
   let original: string[] = [];
@@ -133,6 +134,8 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
     return guide === null ? { code: 404, error: noSuchGuide } : begin(guide, by, { coded: (starters.find((one) => one.id === id)?.circuit.code ?? "") !== "" });
   }
 
+  const unread = async (): Promise<boolean> => (await circuits.damaged?.()) === true;
+
   async function named(name: string, by: By): Promise<OpenAnswer> {
     const written = guideById(name) ?? guideNamed(name);
     if (written !== null) return begin(written, by);
@@ -143,7 +146,8 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
     const full = saved === undefined ? null : await circuits.get(saved.id);
     if (full !== null) return made(full.circuit, `circuit-${full.id}`, full.name, by);
     const starter = starters.find((one) => plain(one.name) === wanted || one.id === name);
-    return starter === undefined ? { code: 404, error: noSuchGuide } : fromStarter(starter.id, by);
+    if (starter !== undefined) return fromStarter(starter.id, by);
+    return (await unread()) ? { code: 409, error: circuitsUnread } : { code: 404, error: noSuchGuide };
   }
 
   async function carryOn(id: string | true, by: By): Promise<OpenAnswer> {
@@ -168,7 +172,7 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
       guide = guideFrom(build.circuit, { id: build.id, title: build.title, coded: build.coded });
       if (build.id.startsWith("circuit-")) {
         const saved = await circuits.get(build.id.slice("circuit-".length));
-        if (saved === null) note = removedSince;
+        if (saved === null) note = (await unread()) ? "" : removedSince;
         else if (wiringOf(reached(saved.circuit).circuit) !== wiringOf(build.circuit)) note = changedSince;
       }
     }
@@ -199,6 +203,7 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
         return "error" in read ? read : begin(read.guide, by);
       }
       const saved = ask.circuit === "open" ? await circuits.opened() : circuitIdPattern.test(ask.circuit) ? await circuits.get(ask.circuit) : null;
+      if (saved === null && (await unread())) return { code: 409, error: circuitsUnread };
       if (saved === null) return { code: 404, error: ask.circuit === "open" ? noCircuitOpen : noSuchCircuitHere };
       return made(saved.circuit, `circuit-${saved.id}`, saved.name, by);
     },

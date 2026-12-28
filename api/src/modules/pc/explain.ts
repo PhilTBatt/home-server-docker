@@ -3,7 +3,7 @@ import { bootRun, type BootRun } from "./boot.js";
 import { checkBuild, type Check } from "./check.js";
 import { kindNames, placesOf, placeWords, socketWords, type Facts, type Have, type Kind, type PlugKind } from "./model.js";
 import { powerOf, type Power } from "./power.js";
-import type { PcStore, Saved } from "./store.js";
+import { pcFileBad, type PcStore, type Saved } from "./store.js";
 
 export type OpenPart = { id: string; kind: Kind; kindName: string; name: string; ref: string | null; guess: boolean; have: Have; paid: number | null; at: string | null; where: string | null; guessedPlace: boolean; facts: Facts };
 export type OpenPlug = { id: string; kind: PlugKind; from: string; to: string; where: string };
@@ -43,6 +43,7 @@ export function explainRoutes(app: FastifyInstance, store: PcStore, work: (saved
   app.get("/open", { logLevel: "warn" }, async (request, reply) => {
     const caller = request.caller;
     if (caller !== "login" && caller !== "hub" && caller !== "jarvis") return reply.code(403).send(openReaders);
+    if (await store.damaged()) return reply.code(409).send(pcFileBad);
     const saved = await store.opened();
     if (saved === null) {
       const none: Explained = { open: null, checks: null, power: null };

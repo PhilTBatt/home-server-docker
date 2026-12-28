@@ -95,6 +95,8 @@ export function copyName(name: string, taken: readonly string[]): string {
   }
 }
 
+export const circuitsFileBad = { error: "The saved circuits' file can't be read, so nothing changes until /data/circuits.json is fixed or removed", damaged: true };
+
 export class CircuitsFileBad extends Error {
   constructor() {
     super("the saved circuits' file is bad");
@@ -118,6 +120,7 @@ export type CircuitStore = {
   things(): Promise<{ id: string; name: string; changed: string }[]>;
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
+  damaged(): Promise<boolean>;
   add(name: string, circuit: Circuit, by: By, at: Date): Promise<Saved>;
   save(id: string, fields: { name?: string; circuit?: Circuit }, rev: number, by: By, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
@@ -197,6 +200,12 @@ export function createCircuitStore(options: { file?: string; note?: CircuitsNote
         return now.circuits.find((one) => one.id === now.open) ?? null;
       });
     },
+    damaged() {
+      return inTurn(async () => {
+        await loaded();
+        return bad;
+      });
+    },
     add(name, circuit, by, at) {
       return inTurn(async () => {
         const before = await writable();
@@ -267,7 +276,7 @@ export function createCircuitStore(options: { file?: string; note?: CircuitsNote
     },
     kept() {
       return inTurn(async () => {
-        const now = await loaded();
+        const now = await writable();
         return { items: now.circuits.length, oldest: now.circuits.length === 0 ? null : (now.circuits.map((one) => one.changed).sort()[0] ?? null) };
       });
     },

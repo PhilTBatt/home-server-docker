@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import Fastify from "fastify";
@@ -17,7 +17,7 @@ import { controlsPhone, controlsShape, driveCallers, driveGuest, driveLocked, dr
 import type { Robot } from "./model.js";
 import { createRunStore } from "./runs.js";
 import { setUpRobots } from "./setup.js";
-import { createRobotStore } from "./store.js";
+import { createRobotStore, robotsFileBad } from "./store.js";
 import { fakeEvolver, ids, walker } from "./test-kit.js";
 import { wallSays } from "./wall.js";
 
@@ -68,6 +68,16 @@ async function build(answer: "opened" | "private" | "binned" = "opened") {
   };
   return { app, set, store, mode, wall, opened, moved, firsts, logs, gadgets, controlsFile, evolver, ask, added };
 }
+
+test("with the saved robots' file damaged, driving one and what its sticks do both say it can't be read, never that there's no such robot or none's open", async () => {
+  const { app, ask, controlsFile, set } = await build();
+  await writeFile(join(dirname(controlsFile), "robots.json"), "{ not json");
+  for (const robot of ["open", "0000000a"]) assert.deepEqual(await ask("POST", "/robots/drive", { robot }), [409, robotsFileBad], robot);
+  assert.deepEqual(await ask("GET", "/robots/0000000a/controls"), [409, robotsFileBad]);
+  assert.deepEqual(await ask("PUT", "/robots/0000000a/controls", { controls: null }), [409, robotsFileBad]);
+  assert.equal(set.drive.current(), null);
+  await app.close();
+});
 
 test("changing the robot that's being driven doesn't change the one on the wall, so the phone's told it's an older one until it's started again", async () => {
   const { app, ask, added } = await build();

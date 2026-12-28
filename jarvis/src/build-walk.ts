@@ -182,7 +182,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
           if (status === 404 && word.kind === "start" && word.his === true) return null;
           if (status === 404 && word.kind === "start" && word.name === "pc") return { say: walkNoPcSay };
           if (status === 404) return { say: "I've no walk-through by that name. I have the room, filament box, door, window and doorway boards, the light strips, the door opener, the shortcut pad, the controller and the room box, and a case for each board." };
-          if (status === 409 && (word.kind !== "start" || word.his === true) && !errorOf(fields, status).startsWith("Guest")) return { say: `${errorOf(fields, status).replace(/[.\s]+$/, "")}.` };
+          if (status === 409 && !errorOf(fields, status).startsWith("Guest")) return { say: `${errorOf(fields, status).replace(/[.\s]+$/, "")}.` };
           if (status === 409) return { say: walkGuestSay };
           if (status === 423) return { say: walkLockedSay };
           return { say: failed(walkFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

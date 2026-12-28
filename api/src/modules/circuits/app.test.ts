@@ -116,7 +116,7 @@ test("forgetting also clears a circuits file that couldn't be read, so saving wo
   const store = createCircuitStore({ file, note: (facts) => void notes.push(String(facts.event)) });
   await assert.rejects(store.add("Example", example(), "phone", new Date()));
   const personal = circuitsStore(store, file);
-  assert.equal((await personal.count(new Date())).items, 0);
+  assert.equal((await personal.count(new Date())).items, null, "how many there were isn't known, so it doesn't say none");
   assert.equal(await personal.forget?.(new Date()), "forgot");
   assert.equal(await readFile(file, "utf8"), '{"circuits":[],"open":null,"lessons":[]}\n');
   assert.equal((await store.add("Example", example(), "phone", new Date())).rev, 1);

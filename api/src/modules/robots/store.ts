@@ -95,6 +95,8 @@ export function ranked(tries: readonly Try[], challenge: Challenge): Try[] {
   return tries.filter((one) => one.challenge === challenge.id).sort((a, b) => (beats(challenge, a.score, b.score) ? -1 : beats(challenge, b.score, a.score) ? 1 : a.at.localeCompare(b.at)));
 }
 
+export const robotsFileBad = { error: "The saved robots' file can't be read, so nothing changes until /data/robots.json is fixed or removed", damaged: true };
+
 export class RobotsFileBad extends Error {
   constructor() {
     super("the saved robots' file can't be read");
@@ -118,6 +120,7 @@ export type RobotStore = {
   things(): Promise<{ id: string; name: string; changed: string }[]>;
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
+  damaged(): Promise<boolean>;
   add(name: string, robot: Robot, at: Date): Promise<Saved>;
   save(id: string, fields: { name?: string; robot?: Robot }, rev: number, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
@@ -200,6 +203,10 @@ export function createRobotStore(options: { file?: string; note?: RobotNote; sav
       const now = await loaded();
       return now.robots.find((one) => one.id === now.open) ?? null;
     },
+    async damaged() {
+      await loaded();
+      return bad;
+    },
     add: (name, robot, at) =>
       inTurn(async () => {
         const now = await writable();
@@ -266,6 +273,7 @@ export function createRobotStore(options: { file?: string; note?: RobotNote; sav
       }),
     async kept() {
       const now = await loaded();
+      if (bad) throw new RobotsFileBad();
       const times = [...now.robots.map((one) => one.changed), ...now.tries.map((one) => one.at)].sort();
       return { items: now.robots.length + now.tries.length, oldest: times[0] ?? null };
     },

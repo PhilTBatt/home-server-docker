@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { FaultKind, FrameFault, LiveDesk, PartState } from "./live.js";
 import { buzzer, catalogue, netlistOf, picoPins, type Circuit, type Element, type Hole, type Kind, type LedColour, type Netlist, type Wire } from "./model.js";
 import { createSim, type Solved } from "./solver.js";
-import type { CircuitStore, Saved } from "./store.js";
+import { circuitsFileBad, type CircuitStore, type Saved } from "./store.js";
 
 export type OpenPin = { pin: number; name: string; at: Hole };
 export type OpenPart = { id: string; kind: Kind; name: string; at: Hole[]; value?: number; colour?: LedColour; set?: number; count?: number; pins?: OpenPin[] };
@@ -123,6 +123,7 @@ export function explainRoutes(app: FastifyInstance, store: CircuitStore, live: L
   app.get("/open", { logLevel: "warn" }, async (request, reply) => {
     const caller = request.caller;
     if (caller !== "login" && caller !== "hub" && caller !== "jarvis") return reply.code(403).send(openReaders);
+    if (await store.damaged()) return reply.code(409).send(circuitsFileBad);
     const saved = await store.opened();
     if (saved === null) {
       const none: Explained = { open: null, numbers: null };

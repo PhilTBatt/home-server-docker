@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { fromOwnPage } from "../settings/flip.js";
 import { checkIdPattern, comparedOf, createPcPhotoDesk, jarvisFailures, mostChecksADay, photoKinds, photoWaitMs, type Failure, type PcPhotoDesk, type PhotoKind } from "./photo.js";
-import { buildIdPattern, type PcStore } from "./store.js";
+import { pcFileBad, buildIdPattern, type PcStore } from "./store.js";
 
 export const photoNextWaitMs = 20_000;
 export const photoSweepMs = 15_000;
@@ -76,7 +76,7 @@ export const pcPhotoRoutes: FastifyPluginAsync<PcPhotoOptions> = async (app, opt
     const clean = cleanJpeg(request.body);
     if (clean === null) return reply.code(415).send(notAPcPhoto);
     const saved = await store.get(id).catch(() => null);
-    if (saved === null) return reply.code(404).send(noBuildForPhoto);
+    if (saved === null) return (await store.damaged()) ? reply.code(409).send(pcFileBad) : reply.code(404).send(noBuildForPhoto);
     if (saved.rev !== Number(rev)) return reply.code(409).send(buildMovedOn);
     const compared = comparedOf(saved.build, kind as PhotoKind, typeof part === "string" ? part : null);
     if (compared === null) return kind === "label" ? reply.code(404).send(noSuchPart) : reply.code(400).send(nothingFitted);

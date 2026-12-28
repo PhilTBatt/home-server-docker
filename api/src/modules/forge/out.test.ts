@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
@@ -10,22 +10,23 @@ import { createModelLibrary } from "../modellibrary/library.js";
 import { emptyDesign, type Design } from "./model.js";
 import { fileNameFor, looksLikeModel, noDesignToSave, noLibrary, notAModel, outFromPhone, outGuest, outReaders } from "./out.js";
 import { forgeRoutes } from "./routes.js";
-import { createForgeStore } from "./store.js";
+import { createForgeStore, forgeFileBad } from "./store.js";
 
 function block(): Design {
   return { ...emptyDesign(), parts: [{ id: "arm", name: "Example arm", colour: "blue", at: [0, 0, 0], turn: [0, 0, 0], shape: { kind: "box", size: [40, 12, 4] }, does: "" }] };
 }
 
-async function build(options: { library?: boolean } = {}) {
+async function build(options: { library?: boolean; damaged?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "forge-out-"));
   const shut = { guest: false };
   const store = createForgeStore({ file: join(dir, "forge.json") });
+  if (options.damaged === true) await writeFile(join(dir, "broken.json"), "{ not json");
   const library = createModelLibrary({ dir });
   const lines: string[] = [];
   const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void lines.push(line) } } });
   app.decorateRequest("caller", "none");
   app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "login"));
-  await app.register(forgeRoutes, { prefix: "/forge", store, ...(options.library === false ? {} : { library }), guest: () => shut.guest });
+  await app.register(forgeRoutes, { prefix: "/forge", store: options.damaged === true ? createForgeStore({ file: join(dir, "broken.json") }) : store, ...(options.library === false ? {} : { library }), guest: () => shut.guest });
   const saved = await store.add("Example hook (v2)", block(), "phone", new Date("2026-12-24T12:00:00.000Z"));
   await store.setOpen(saved.id);
   const send = (payload: Buffer, more: { caller?: Caller; type?: string; id?: string } = {}) => app.inject({ method: "POST", url: `/forge/designs/${more.id ?? saved.id}/library`, payload, headers: { "x-test-caller": more.caller ?? "login", "content-type": more.type ?? "model/3mf" } });
@@ -46,6 +47,12 @@ test("a design is saved to your models as a 3MF or an STL, marked as designed, u
   assert.deepEqual(models.map((model) => [model.origin, model.title, model.files[0]?.kind, model.files[0]?.as]).sort(), [["designed", "Example hook (v2)", "3mf", "example-hook-v2.3mf"], ["designed", "Example hook (v2)", "stl", "example-hook-v2.stl"]]);
   assert.equal(first.json().model.id, models.find((model) => model.files[0]?.kind === "3mf")?.id);
   assert.ok(lines.some((line) => line.includes('"step":"library"') && line.includes(saved.id)) && !lines.some((line) => line.includes("Example hook")), "the log has ids and sizes, not the name");
+});
+
+test("with the saved designs' file damaged a design isn't said to be gone when it's made a model", async () => {
+  const { send, library } = await build({ damaged: true });
+  const reply = await send(plainThreeMf());
+  assert.deepEqual([reply.statusCode, reply.json(), (await library.list()).length], [409, forgeFileBad, 0]);
 });
 
 test("what isn't a model, a design that isn't saved, guest mode and a hub with no library are each refused, and nothing is kept", async () => {

@@ -26,7 +26,7 @@ test("forgetting also clears a PC builds file that couldn't be read, so saving w
   const store = createPcStore({ file, note: (facts) => void notes.push(String(facts.event)) });
   await assert.rejects(store.add("Example", emptyBuild(), "phone", new Date()));
   const personal = pcStore(store, file);
-  assert.equal((await personal.count(new Date())).items, 0);
+  assert.equal((await personal.count(new Date())).items, null, "how many there were isn't known, so it doesn't say none");
   assert.equal(await personal.forget?.(new Date()), "forgot");
   assert.equal(await readFile(file, "utf8"), '{"builds":[],"open":null,"lessons":[]}\n');
   assert.equal((await store.add("Example", emptyBuild(), "phone", new Date())).rev, 1);

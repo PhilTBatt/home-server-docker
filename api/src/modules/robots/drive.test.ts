@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -297,7 +297,44 @@ test("what each robot's sticks do is kept in a file of its own that only the hub
   await writeFile(file, "{nope");
   assert.equal(await createKeptControls({ file, note: (facts) => void notes.push(facts) }).of("0000000a"), null);
   assert.deepEqual(notes, [{ event: "controls not read" }]);
-  assert.deepEqual([...(readControlsFile(JSON.stringify({ "0000000a": own, nope: own, "0000000c": { hipl: { to: "fly", flip: true } } })) ?? [])], [["0000000a", own]], "only what reads whole is used");
+  assert.equal(await readFile(`${file}.bad`, "utf8"), "{nope", "it's put to one side, so the next change to a stick doesn't write over it");
+  const next = createKeptControls({ file });
+  await next.set("0000000a", own);
+  assert.deepEqual([JSON.parse(await readFile(file, "utf8")), await readFile(`${file}.bad`, "utf8")], [{ "0000000a": own }, "{nope"]);
+  await next.forget();
+  await assert.rejects(readFile(`${file}.bad`, "utf8"), "forgetting takes that with it");
+  const shut = join(folder, "folder.json");
+  await mkdir(shut);
+  const closed = createKeptControls({ file: shut });
+  assert.equal(await closed.of("0000000a"), null);
+  await assert.rejects(closed.set("0000000a", own), /isn't written over/, "and one that can't be opened at all is left alone");
+  await assert.rejects(closed.forget(), "and is never said to be forgotten");
+  await rmdir(shut);
+  await writeFile(shut, JSON.stringify({ "0000000a": own }));
+  assert.deepEqual(await closed.of("0000000a"), own, "and read as soon as it can be, not remembered as empty");
+  const stuck = join(folder, "stuck.json");
+  await writeFile(stuck, "{nope");
+  await mkdir(join(`${stuck}.bad`, "full"), { recursive: true });
+  const unmoved = createKeptControls({ file: stuck });
+  assert.equal(await unmoved.of("0000000a"), null);
+  await assert.rejects(unmoved.set("0000000a", own), /isn't written over/, "nor is a damaged one that can't be put to one side");
+  assert.equal(await readFile(stuck, "utf8"), "{nope");
+  assert.deepEqual(readControlsFile(JSON.stringify({ "0000000a": own, nope: own, "0000000c": { hipl: { to: "fly", flip: true } } })), { whole: false, all: new Map([["0000000a", own]]) }, "only what reads whole is used");
+});
+
+test("a sticks file with one robot's part damaged keeps the others' and is put to one side whole, so the next change doesn't write over the damaged one", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "robots-controls-"));
+  const file = join(folder, "robots-controls.json");
+  const own: Controls = { hipl: { to: "rx", flip: true } };
+  const damaged = JSON.stringify({ "0000000a": own, "0000000b": { hipl: { to: "rx", flip: "yes" } } });
+  await writeFile(file, damaged);
+  const kept = createKeptControls({ file });
+  assert.deepEqual(await Promise.all([kept.of("0000000a"), kept.of("0000000b"), kept.of("0000000a")]), [own, null, own]);
+  assert.deepEqual([await readFile(`${file}.bad`, "utf8"), JSON.parse(await readFile(file, "utf8"))], [damaged, { "0000000a": own }]);
+  await kept.set("0000000c", own);
+  assert.deepEqual([await readFile(`${file}.bad`, "utf8"), JSON.parse(await readFile(file, "utf8"))], [damaged, { "0000000a": own, "0000000c": own }]);
+  assert.deepEqual(await createKeptControls({ file }).of("0000000a"), own, "a restart finds nothing wrong");
+  assert.equal(await readFile(`${file}.bad`, "utf8"), damaged);
 });
 
 test("what's kept for a motor the robot no longer has, or a way that motor can't move, is passed over and that motor is as it starts", () => {

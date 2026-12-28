@@ -1,18 +1,20 @@
 import { readBuild, type Build, type Kind } from "./model.js";
 import { catalogueUrl, readCatalogue, type Catalogue } from "./catalogue.js";
 import { cleaned, readDrawer, type DrawerPart } from "./owned.js";
+import { damagedWords } from "../studio/autosave.js";
 
 export type Summary = { id: string; name: string; rev: number; changed: string; by: string; parts: number; plugs: number };
 export type Listing = { builds: Summary[]; open: string | null; most: number };
 export type Saved = { id: string; name: string; rev: number; changed: string; by: string; build: Build };
 export type Current = { rev: number; name: string; build: Build; by: string };
-export type Failure = { ok: false; why: "login" | "offline" | "refused" | "gone" | "stale" | "odd"; words: string; current?: Current };
+export type Failure = { ok: false; why: "login" | "offline" | "refused" | "damaged" | "gone" | "stale" | "odd"; words: string; current?: Current };
 export type Reply<T> = { ok: true; value: T } | Failure;
 
 const idPattern = /^[0-9a-f]{8}$/;
 export const loginWords = "Log in on the hub's main page first, then come back.";
 export const offlineWords = "the hub didn't answer";
 export const oddWords = "the hub's answer wasn't what this page expects";
+export const damaged = damagedWords("PC builds", "pc.json");
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -103,6 +105,7 @@ async function asked<T>(ask: Ask, method: string, path: string, body: unknown, r
   if (reply === null) return { ok: false, why: "offline", words: offlineWords };
   if (reply.status === 401) return { ok: false, why: "login", words: loginWords };
   if (reply.status === 404) return { ok: false, why: "gone", words: errorOf(reply.json) };
+  if (reply.status === 409 && isObject(reply.json) && reply.json.damaged === true) return { ok: false, why: "damaged", words: damaged };
   if (reply.status === 409 && isObject(reply.json) && reply.json.current !== undefined) {
     const current = readCurrent(reply.json.current);
     return current === null ? { ok: false, why: "odd", words: oddWords } : { ok: false, why: "stale", words: errorOf(reply.json), current };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
@@ -14,7 +14,7 @@ import { createIdeasDesk, forModel, ideasKeptMs, ideasWaitMs, ideasWorkMs, mostN
 import { answerShape, changeShape, designMovedOn, ideasBusy, ideasDayFull, ideasForJarvis, ideasFromPhone, ideasGuest, ideasLocked, ideasOff, ideasRoutes, noSuchTake, notAPhoto, photoFromPhone, photoOff, noSuchWork, takesShape, thingShape, workNotOpen } from "./ideas-routes.js";
 import { emptyDesign, type Design } from "./model.js";
 import { forgeStore } from "./privacy.js";
-import { createForgeStore } from "./store.js";
+import { createForgeStore, forgeFileBad } from "./store.js";
 
 const start = Date.parse("2026-12-24T12:00:00.000Z");
 const origin = "https://hub.example.test";
@@ -55,6 +55,13 @@ test("FORGE_IDEAS is off unless on, needs logins and Jarvis's own token, and its
   assert.throws(() => readConfig({ ...on, FORGE_IDEAS: "yes" }), /FORGE_IDEAS/);
   assert.equal(hubSettings.find((entry) => entry.key === "FORGE_IDEAS")?.phone, "desk");
   assert.ok(notSwitches.includes("FORGE_IDEAS_A_DAY"));
+});
+
+test("with the saved designs' file damaged a change is refused because they can't be read, not because the design's gone, and none of the day's asks goes on it", async () => {
+  const { as, desk, dir } = await build();
+  await writeFile(join(dir, "forge.json"), "{ not json");
+  const reply = await as("login", "POST", "/forge/ideas/change", { id: "00000001", rev: 1, request: "Example change" });
+  assert.deepEqual([reply.statusCode, reply.json(), (await desk.view(start)).work], [409, forgeFileBad, null]);
 });
 
 test("switched off, every ideas route is a 404 and nothing is held", async () => {

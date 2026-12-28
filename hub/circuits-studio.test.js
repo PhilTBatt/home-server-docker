@@ -388,6 +388,55 @@ test("a saved list that couldn't be read never says it's loading, and logged out
   assert.match(sheet().textContent, /Saved · 1.*First/);
 });
 
+test("a Saved sheet that's open when the hub comes back shows what's saved and stops saying it couldn't be read, whether or not the studio had read it before", async (t) => {
+  const good = hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } });
+  for (const before of [false, true]) {
+    let away = !before;
+    /** @type {(() => void) | null} */
+    let answer = null;
+    const root = await studio(t, { hub: { ...good, list: async () => (away ? { ok: false, why: "offline", words: "the hub didn't answer" } : (await (answer === null ? null : new Promise((done) => (answer = () => done(null)))), good.list())) } });
+    const sheet = () => /** @type {Thing} */ (root.find(classed("cs-sheet"))).textContent;
+    away = true;
+    tap(root, classed("cs-name"));
+    await wait(20);
+    assert.match(sheet(), /Couldn't load your saved circuits: the hub didn't answer\./);
+    assert.equal(/They're still saved on the hub/.test(sheet()), !before);
+    away = false;
+    answer = () => undefined;
+    happens("online");
+    await wait(20);
+    if (before) assert.doesNotMatch(sheet(), /Couldn't load/, "it's being asked again");
+    /** @type {() => void} */ (answer)();
+    await wait(20);
+    assert.match(sheet(), /Saved · 1.*First/);
+    assert.doesNotMatch(sheet(), /Couldn't load|still saved on the hub|Loading/);
+    lib.render(null, root);
+    await wait(20);
+  }
+});
+
+test("with the hub's file damaged the sheet never says his circuits are still saved or loading, and a tick says why it wasn't kept, then is once it's mended", async (t) => {
+  const { at, hub } = ticksHub(["loop"]);
+  let bad = true;
+  const root = await studio(t, { hub: { ...hub, list: async () => (bad ? { ok: false, why: "damaged", words: lib.damaged } : hub.list()) } });
+  tap(root, classed("cs-name"));
+  await wait(20);
+  const sheet = /** @type {Thing} */ (root.find(classed("cs-sheet")));
+  assert.equal(sheet.find(classed("cs-note"))?.textContent, lib.damaged);
+  assert.doesNotMatch(sheet.textContent, /still saved on the hub|Loading|Nothing saved/);
+  tap(sheet, labelled("Close"));
+  await wait(10);
+  await openCheck(root, "LEDs");
+  tap(root, says("It works"));
+  await wait(20);
+  assert.match(root.textContent, /Couldn't save that you finished this: the hub's file of your circuits is damaged\. Still trying\./);
+  assert.deepEqual([at.sent, JSON.parse(kept.get("cs-done") ?? "")], [[], { "kit-led": true }]);
+  bad = false;
+  happens("online");
+  await wait(30);
+  assert.deepEqual(at.lessons, ["loop", "kit-led"]);
+});
+
 test("the photo check on a circuit that isn't saved says how to get it saved, since nothing here is called Save", async (t) => {
   const page = /** @type {any} */ (globalThis);
   const was = page.fetch;
