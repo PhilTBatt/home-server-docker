@@ -14,6 +14,7 @@ import type { LeaveView } from "../../trains/leave.js";
 import { gapFrom, type MyTrain } from "../../trains/my-train.js";
 import { afterWords, awayWords, busWords, changeLine, firstLine, goesFirst, whereLine } from "../../trains/my-train-words.js";
 import { nbsp } from "../day-bits.js";
+import { dayOffName } from "../day-night.js";
 import { bodyOf, clockOf, cut, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookReader, LookTab, LookTone } from "../types.js";
 import { listWords } from "./home-notes.js";
@@ -150,7 +151,7 @@ function todayBody(from: { now: Date; office: boolean | null; leave: LeaveView |
   const warmest = ahead === null ? null : warmRow(ahead, londonNow(now).day);
   return bodyOf({
     kick: "Good morning",
-    big: office === true ? "Office day" : office === false ? "Home day" : weekdayWords.format(now),
+    big: office === true ? "Office day" : (dayOffName({ date: londonNow(now).day, office, weekday: weekdayWords.format(now) }) ?? (office === false ? "Home day" : weekdayWords.format(now))),
     sub,
     rows: [["Leave by", leaving], warmest, ahead === null ? null : rainToday(ahead, now), ["First thing", leaving === null ? (beads[0]?.time ?? null) : null]],
     tone: "next",

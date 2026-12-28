@@ -549,3 +549,33 @@ test("a replacement bus is called one, not a train, and a watched train with no 
   const since = (more: object) => homeNotes({ ...quietRead, watched: [{ ...watched, ...more }] }, now, false)[0].since;
   assert.deepEqual([since({}), since({ late: 0 }), since({ late: 4, expected: "18:55", platform: "2" })], ["No live time yet", "On time", "Expected 18:55, platform 2"]);
 });
+
+test("Home doesn't say all good when Health would name something, and an alert that says it already isn't said twice", async () => {
+  const fine: HomeParts = { containers: async () => containers(), problems: async () => [], memoryBytes: () => 7.6 * 1024 ** 3 };
+  const server = async (more: HomeParts) => bodies(await homeLook({ ...fine, ...more })(ask)).server;
+  const said = async (more: HomeParts) => { const body = await server(more); return [body.big, body.sub, body.draw?.label, body.tone]; };
+  assert.deepEqual(await said({ looks: async () => [] }), ["All good", "Everything\u2019s running.", "Fine", "watch"]);
+  assert.deepEqual(await said({ looks: async () => ["The heat"] }), ["Apps are running", "The heat needs a look.", "Running", "next"]);
+  assert.deepEqual(await said({ looks: async () => ["The internet", "the heat"] }), ["Apps are running", "The internet and the heat need a look.", "Running", "next"]);
+  assert.deepEqual(await said({ looks: async () => ["The heat"], problems: async () => [{ code: "deals-limit", message: "The deal watcher has used today's calls." }] }), ["Apps are running", "The deal watcher has used today\u2019s calls.", "Running", "next"]);
+  assert.deepEqual(await said({ looks: async () => null }), ["Apps are running", "I couldn\u2019t run the server check just now.", "Running", "next"], "a check that didn't answer isn't a good one");
+  assert.deepEqual(await said({}), ["All good", "Everything\u2019s running.", "Fine", "watch"], "with no server check set up");
+  assert.deepEqual((await server({})).rows.at(-1), ["Memory", "5.2 of 7.6\u00a0GB"], "the same size as The server page gives");
+});
+
+test("a Saturday or a bank holiday tomorrow is called what it is on the night page, not a home day", async () => {
+  const big = async (date: string, weekday: string, office: boolean | null) => (await homeLook({ calendar: async () => calendar([five]), goodnight: async () => ({ ...goodnight, tomorrow: { ...goodnight.tomorrow, date, weekday, office } }), wakeAt: () => null })(ask)).night?.tabs[0].body?.big;
+  assert.deepEqual([await big("2026-05-16", "Saturday", false), await big("2026-05-25", "Monday", false), await big("2026-05-13", "Wednesday", false), await big("2026-05-16", "Saturday", true)], ["Saturday", "Spring bank holiday", "Home day", "Office day"]);
+});
+
+test("a print's day and time to go come from when it finishes, not from a count that was right a few minutes ago", () => {
+  const late = printing({ minutesLeft: 60, doneClock: "23:58", doneAt: "2026-05-12T22:58:00Z" });
+  const body = printTab(late, new Date("2026-05-12T22:03:00Z"))?.body;
+  assert.deepEqual([body?.sub, body?.rows.find(([name]) => name === "Left")], ["Done at about 23:58.", ["Left", "55\u00a0min"]]);
+  assert.equal(printTab(late, new Date("2026-05-12T10:00:00Z"))?.body.sub, "Done at about 23:58.");
+  assert.equal(printTab(printing({ minutesLeft: 60, doneClock: "00:20", doneAt: "2026-05-12T23:20:00Z" }), new Date("2026-05-12T22:20:00Z"))?.body.sub, "Done at about 00:20 tomorrow.");
+});
+
+test("eBay keeps its own small letter at the start of a note's second line", () => {
+  assert.equal(homeNotes({ ...quietRead, problems: [{ code: "deals-source", message: "The deal watcher can't check its searches: eBay refused the key." }] }, now, false)[0].since, "eBay refused the key");
+});

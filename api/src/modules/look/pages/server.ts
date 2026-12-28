@@ -175,14 +175,30 @@ function looksOf(health: HealthPage, report: DoctorReport, answers: InternetAnsw
   return [...all.filter((one) => one.state === "problem"), ...all.filter((one) => one.state === "warn")].map((one, i) => (i === 0 || one.name === appNames.kuma ? one.name : `${one.name.charAt(0).toLowerCase()}${one.name.slice(1)}`));
 }
 
+export function lookWords(names: readonly string[]): string {
+  return `${namesOf(names.map((name) => ({ name })))} ${names.length === 1 && !names[0].endsWith("s") ? "needs" : "need"} a look.`;
+}
+
+export function serverLooks(parts: Pick<ServerParts, "doctor" | "status" | "beszel" | "kuma" | "drill" | "answers">): (() => Promise<string[] | null>) | undefined {
+  if (parts.doctor === undefined) return undefined;
+  const { doctor } = parts;
+  return async () => {
+    const read = async <T>(asked: (() => Promise<T | null>) | undefined): Promise<T | null | undefined> => (asked === undefined ? undefined : within(asked()));
+    const [asked, status, heard, kuma, drill] = await Promise.all([read(doctor), read(parts.status), read(parts.beszel), read(parts.kuma), read(parts.drill)]);
+    if (asked === null || asked === undefined) return null;
+    const report = withDrill(asked, drill);
+    return looksOf(healthPage(report, status ?? null, seeing(heard), kuma), { ...report, checks: report.checks.filter((check) => check.name !== "Train times") }, parts.answers?.());
+  };
+}
+
 export function healthLine(apps: Apps, report: DoctorReport, health: HealthPage, answers?: InternetAnswer): string {
   const lines: string[] = [];
   if (apps.down.length > 0) lines.push(`${countWord(apps.down.length)} ${apps.down.length === 1 ? "app isn’t" : "apps aren’t"} running.`);
   if (apps.unwell.length > 0) lines.push(`${namesOf(apps.unwell)} ${apps.unwell.length === 1 ? "isn’t" : "aren’t"} well.`);
   const starting = health.groups.flatMap((group) => group.tiles).filter((tile) => tile.state === "warn").map((tile) => ({ name: appName(tile.id) }));
   if (starting.length > 0) lines.push(`${namesOf(starting)} ${starting.length === 1 ? "is" : "are"} still starting.`);
-  const others = looksOf(health, report, answers).map((name) => ({ name }));
-  if (others.length > 0) lines.push(`${namesOf(others)} ${others.length === 1 && !others[0].name.endsWith("s") ? "needs" : "need"} a look.`);
+  const others = looksOf(health, report, answers);
+  if (others.length > 0) lines.push(lookWords(others));
   if (lines.length === 0) return apps.sees === "ok" ? "Nothing needs you." : "Nothing the hub can check needs you. It can’t see the apps.";
   if (others.length === 0 && apps.sees === "ok") lines.push("The rest’s fine.");
   return lines.join(" ");

@@ -102,11 +102,11 @@ function sentence(text: string): string {
   return /[.!?\u2026]$/.test(text) ? text : `${text}.`;
 }
 
-export function kept<Value>(read: (signal: AbortSignal) => Promise<Value>, keepMs = doctorKeepMs, clock: () => number = () => performance.now()): () => Promise<Value> {
+export function kept<Value>(read: (signal: AbortSignal) => Promise<Value>, keepMs: number | (() => number) = doctorKeepMs, clock: () => number = () => performance.now()): () => Promise<Value> {
   let last: { at: number; answer: Promise<Value> } | null = null;
   return () => {
     const at = clock();
-    if (last !== null && at - last.at < keepMs) return last.answer;
+    if (last !== null && at - last.at < (typeof keepMs === "number" ? keepMs : keepMs())) return last.answer;
     const dropped = new AbortController();
     const timer = setTimeout(() => dropped.abort(new Error(`no answer within ${doctorWaitMs / 1000} seconds`)), doctorWaitMs);
     const asked = {

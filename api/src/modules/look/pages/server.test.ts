@@ -10,7 +10,7 @@ import { growthPage } from "../../wall/growth.js";
 import { appName, appNames, cityApps, downLine, whenShort, whenWords } from "../apps.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { answersWords, codeBody, codeDays, hoursWords, lookupSplit, mondayOf, namedDays, nightlyWords, serverLook, shareWords, upFor, yearDays, type ServerParts } from "./server.js";
+import { answersWords, codeBody, codeDays, hoursWords, lookupSplit, mondayOf, namedDays, nightlyWords, serverLook, serverLooks, shareWords, upFor, yearDays, type ServerParts } from "./server.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
@@ -387,4 +387,15 @@ test("a district's leftover memory is more of it when one of the three above is 
 test("the code's towers don't have a month's name before the month has begun", () => {
   const named = (to: string) => (codeBody({ total: 9, days: new Map([[to, 9]]), from: "2025-01-01", to, mine: true }, [], null, new Date(`${to}T10:00:00Z`)).draw as unknown as { months: [number, string][] }).months;
   assert.deepEqual([named("2026-04-30").at(-1), named("2026-05-01").at(-1)], [[11, "Apr"], [15, "May"]]);
+});
+
+test("Home is told exactly the names Health gives, and nothing when the server check couldn't be read", async () => {
+  const parts = (more: Partial<ServerParts> = {}): ServerParts => ({ doctor: async () => report(), beszel: async () => beszel(), ...more });
+  const names = async (more: Partial<ServerParts>) => serverLooks(parts(more))?.();
+  assert.deepEqual(await names({}), []);
+  assert.deepEqual([await names({ beszel: async () => warm(78, 97) }), await names({ kuma: async () => kuma("down") })], [["The heat", "the processor"], ["Uptime Kuma"]]);
+  assert.deepEqual([await names({ beszel: async () => warm(86) }), await names({ answers: () => ({ state: "silent", ms: null }) })], [["The heat"], ["The internet"]]);
+  assert.deepEqual(await names({ doctor: async () => report({ name: "Train times", state: "warn", detail: "", next: null }) }), [], "Home has the trains themselves");
+  assert.equal(await names({ doctor: async () => { throw new Error("no"); } }), null);
+  assert.equal(serverLooks({}), undefined);
 });

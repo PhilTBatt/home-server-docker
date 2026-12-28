@@ -43,13 +43,12 @@ export function sleepWords(wakeAt: string, minutes: number, left = ((clockMinute
   return left === 0 || left > mostSleep ? null : `${spanWords(left)} if you go now`;
 }
 
-function offName(page: GoodnightPage): string | null {
-  const { date, office, weekday } = page.tomorrow;
+export function dayOffName({ date, office, weekday }: { date: string; office: boolean | null; weekday: string }): string | null {
   return office === true ? null : (namedDay(date) ?? (["Saturday", "Sunday"].includes(weekday) ? weekday : null));
 }
 
 function dayLine(page: GoodnightPage): string | null {
-  const name = page.tomorrow.office === true ? "an office day" : (offName(page) ?? (page.tomorrow.office === false ? "a home day" : null));
+  const name = page.tomorrow.office === true ? "an office day" : (dayOffName(page.tomorrow) ?? (page.tomorrow.office === false ? "a home day" : null));
   return name === null ? null : `Tomorrow’s ${name}.`;
 }
 
@@ -69,7 +68,7 @@ export function nightBody(from: NightFrom): LookBody {
   const next = (timed.length === 0 ? coming : timed).slice(0, tideMost).map(tideItem);
   return bodyOf({
     kick: late ? "Goodnight" : "Tomorrow",
-    big: late ? "Sleep well" : page.tomorrow.office === true ? "Office day" : (offName(page) ?? (page.tomorrow.office === false ? "Home day" : page.tomorrow.weekday)),
+    big: late ? "Sleep well" : page.tomorrow.office === true ? "Office day" : (dayOffName(page.tomorrow) ?? (page.tomorrow.office === false ? "Home day" : page.tomorrow.weekday)),
     sub: page.sources.calendar === "failed" ? `${said}${said === "" ? "" : " "}I couldn’t read the calendar.` : said,
     rows: [
       late && wakeAt !== null ? ["Sleep", sleepWords(wakeAt, minutes, minutesTill(wakeAt, now))] : null,

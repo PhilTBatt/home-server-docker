@@ -197,3 +197,8 @@ test("a replacement bus, a delay with no time and a train that isn't on the boar
   assert.match(plain(await read(full({ train: async () => trains({ after: [row("07:59", { bus: true })] }, { bus: true, platform: null }) })), "yourtrain")[2], /^It’s a replacement bus\./);
   assert.deepEqual(plain(await read(full({ train: async () => trains({ after: [row("07:59", { bus: true })] }) })), "yourtrain")[3][0], ["If you miss it", "07:59, a bus"]);
 });
+
+test("a Saturday morning is called Saturday, not a home day", async () => {
+  const big = async (now: string) => (await morningLook(full({ office: () => false }))({ tab: null, guest: false, now: new Date(now), picked: null }))?.tabs.find((tab) => tab.id === "today")?.body?.big;
+  assert.deepEqual([await big("2026-05-16T06:10:00Z"), await big("2026-05-13T06:10:00Z")], ["Saturday", "Home day"]);
+});

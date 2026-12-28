@@ -541,3 +541,18 @@ test("the time limit a kept source gives its call is the doctor's longest wait, 
   t.mock.timers.tick(doctorWaitMs);
   assert.equal(answered?.aborted, false, "once it has answered, its limit is cleared");
 });
+
+test("how long an answer's kept can change, so one from just after the start isn't held for as long as the rest", async () => {
+  let at = 0;
+  let reads = 0;
+  const source = kept(async () => ++reads, () => (at < 300 ? 60 : 300), () => at);
+  assert.equal(await source(), 1);
+  at = 59;
+  assert.equal(await source(), 1);
+  at = 60;
+  assert.equal(await source(), 2);
+  at = 310;
+  assert.equal(await source(), 2);
+  at = 361;
+  assert.equal(await source(), 3);
+});

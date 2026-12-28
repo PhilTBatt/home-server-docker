@@ -89,7 +89,7 @@ function serverNotes(server: ServerSeen | null): LookNote[] {
 export function problemWords(message: string): [what: string, since: string] {
   const said = sentence(message).replace(/\.$/, "");
   const at = [said.indexOf(": "), said.indexOf(", so ")].filter((one) => one > 0 && one <= headMost).sort((a, b) => a - b)[0];
-  return at === undefined ? [said, "Now"] : [said.slice(0, at), capital(said.slice(at + 2))];
+  return at === undefined ? [said, "Now"] : [said.slice(0, at), said.startsWith("eBay", at + 2) ? said.slice(at + 2) : capital(said.slice(at + 2))];
 }
 
 function problemNotes(problems: readonly Problem[] | null): LookNote[] {

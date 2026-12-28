@@ -76,8 +76,8 @@ function doneWords(now: Pick<NowFacts, "doneAt">, at: Date): string | null {
   return now.doneAt === null ? null : `about ${sinceClock(now.doneAt, at)}`;
 }
 
-function minutesLeft(now: Pick<NowFacts, "doneAt" | "minutesLeft">, at: Date): number | null {
-  return now.minutesLeft === null || now.doneAt === null ? now.minutesLeft : Math.max(0, Math.round((Date.parse(now.doneAt) - at.getTime()) / 60_000));
+export function minutesLeft(now: { doneAt?: string | null; minutesLeft: number | null }, at: Date): number | null {
+  return now.minutesLeft === null || now.doneAt === null || now.doneAt === undefined ? now.minutesLeft : Math.max(0, Math.round((Date.parse(now.doneAt) - at.getTime()) / 60_000));
 }
 
 function layerWords(layer: number | null, layers: number | null): string | null {
