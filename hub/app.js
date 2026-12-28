@@ -20,6 +20,7 @@ import { createDayMapCard } from "./daymap-card.js";
 import { createEmailPage } from "./email-page.js";
 import { emailLinkIn, hiddenWords } from "./email-view.js";
 import { todayFirst, todayRows, todayWords } from "./today.js";
+import { backupLook, backupUnread, drawBackupIcon } from "./backup-card.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
 import { createHomeTiles } from "./home-tiles.js";
@@ -352,18 +353,6 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @typedef {object} CatchUpReport
  * @property {string} summary
  * @property {CatchUpRepo[]} repos
- */
-
-/**
- * @typedef {object} BackupRun
- * @property {string} time
- * @property {string | null} problem
- */
-
-/**
- * @typedef {object} BackupState
- * @property {BackupRun | null} lastRun
- * @property {string | null} lastSuccess
  */
 
 /**
@@ -963,12 +952,9 @@ async function loadWifi() {
     return false;
   }
   const wifi = /** @type {WifiReconnects} */ (got.reply);
-  if (wifi.total === 0) {
-    wifiText.textContent = "No reconnects logged.";
-    return;
-  }
-  const last = new Date(wifi.recent[0].time).toLocaleString();
-  wifiText.textContent = `${wifi.total} reconnect${wifi.total === 1 ? "" : "s"}, last at ${last}.`;
+  const [last] = wifi.recent;
+  const many = `${wifi.total} reconnect${wifi.total === 1 ? "" : "s"}`;
+  wifiText.textContent = wifi.total === 0 ? "No reconnects logged." : last === undefined ? `${many}, with no times kept.` : `${many}, last at ${new Date(last.time).toLocaleString()}.`;
 }
 
 
@@ -976,6 +962,8 @@ async function loadServer() {
   const got = await fetchReply("/api/system/status", "Couldn't load the server status");
   if ("text" in got) {
     serverText.textContent = got.text;
+    ringState.diskFree = null;
+    showRing();
     return false;
   }
   const status = /** @type {ServerStatus} */ (got.reply);
@@ -986,20 +974,11 @@ async function loadServer() {
   showRing();
 }
 
-/**
- * @param {BackupState} backup
- * @returns {string}
- */
-function backupSummary(backup) {
-  if (backup.lastRun === null) return "Never run.";
-  const ran = new Date(backup.lastRun.time).toLocaleString();
-  if (backup.lastRun.problem === null) return `Last ran ${ran}.`;
-  const lastGood = backup.lastSuccess === null ? "No good backup yet." : `Last good backup: ${new Date(backup.lastSuccess).toLocaleString()}.`;
-  return `The last run (${ran}) failed: ${backup.lastRun.problem}. ${lastGood}`;
-}
-
 async function loadBackup() {
   const got = await fetchReply("/api/system/backup", "Couldn't load the backup status");
+  const look = "text" in got ? backupUnread : backupLook(/** @type {import("./backup-card.js").BackupState} */ (got.reply), Date.now());
+  drawBackupIcon(byId("backup-icon"), look);
+  ringState.backupOld = look.old;
   if ("text" in got) {
     backupText.textContent = got.text;
     ringState.backup = "unread";
@@ -1007,10 +986,9 @@ async function loadBackup() {
     showRing();
     return false;
   }
-  const backup = /** @type {BackupState} */ (got.reply);
-  backupText.textContent = backupSummary(backup);
-  ringState.backup = backup.lastRun === null ? "off" : backup.lastRun.problem === null ? "ok" : "problem";
-  ringState.backupAt = backup.lastRun === null ? null : new Date(backup.lastRun.time).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+  backupText.textContent = look.words;
+  ringState.backup = look.ring;
+  ringState.backupAt = look.at;
   showRing();
 }
 

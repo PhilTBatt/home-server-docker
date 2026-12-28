@@ -49,6 +49,7 @@ export type Seen = {
   expiries: Got<ExpiryStatus[]> | null;
   watchers: WatcherView[] | null;
   backupExpected?: number;
+  locked?: boolean;
 };
 
 export type DoctorSources = {
@@ -61,6 +62,7 @@ export type DoctorSources = {
   expiries?: (now: Date) => Promise<ExpiryStatus[]>;
   watchers?: () => WatcherView[];
   backupExpected?: number;
+  locked?: () => boolean;
   waitMs?: number;
 };
 
@@ -252,6 +254,7 @@ function dealsCheck(seen: Seen): Check {
 
 function trainsCheck(seen: Seen): Check {
   const name = "Train times";
+  if (seen.features.trains && seen.locked === true) return { name, state: "off", detail: "Not asked while the hub's locked down, when it asks nothing outside the house.", next: null };
   if (!seen.features.trains || seen.trains === null) return waiting(name, "trains");
   if ("failed" in seen.trains) return { name, state: "problem", detail: sentence(`The departure board didn't answer: ${seen.trains.failed}`), next: "Ask again in a minute. If it keeps failing, docker compose logs --tail 20 api shows when it started." };
   return { name, state: "ok", detail: "The departure board answered.", next: null };
@@ -315,6 +318,7 @@ export async function runDoctor(
 ): Promise<DoctorReport> {
   const waitMs = sources.waitMs ?? doctorWaitMs;
   const expiries = sources.expiries;
+  const locked = sources.locked?.() === true;
   const [problems, status, backup, downloads, library, inbox, trains, expiring] = await Promise.all([
     read.problems(),
     read.status(),
@@ -322,8 +326,8 @@ export async function runDoctor(
     ask(sources.downloads, waitMs),
     ask(sources.library, waitMs),
     features.memoryInbox ? ask(() => sources.inbox(), waitMs) : null,
-    features.trains ? ask(() => sources.trains(), waitMs) : null,
+    features.trains && !locked ? ask(() => sources.trains(), waitMs) : null,
     features.expiryAlerts && expiries !== undefined ? ask(() => expiries(now), waitMs) : null,
   ]);
-  return examine({ features, problems, status, backup, heartbeat: sources.heartbeat?.last() ?? null, alerts: sources.alerts?.last() ?? null, downloads, library, inbox, trains, expiries: expiring, watchers: features.watchers && sources.watchers !== undefined ? sources.watchers() : null, ...(sources.backupExpected === undefined ? {} : { backupExpected: sources.backupExpected }) }, now);
+  return examine({ features, problems, status, backup, heartbeat: sources.heartbeat?.last() ?? null, alerts: sources.alerts?.last() ?? null, downloads, library, inbox, trains, expiries: expiring, watchers: features.watchers && sources.watchers !== undefined ? sources.watchers() : null, ...(sources.backupExpected === undefined ? {} : { backupExpected: sources.backupExpected }), ...(locked ? { locked } : {}) }, now);
 }

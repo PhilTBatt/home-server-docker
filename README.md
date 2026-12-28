@@ -468,6 +468,10 @@ The names, dates and notes go through ntfy.sh in the notifications and the daily
 
 The checks are asked at the same time, so one that doesn't answer holds the rest up by 6 seconds at most, which keeps the answer inside the 10 seconds Claude Code's hub tools wait and the 12 seconds Jarvis's code words wait. What qBittorrent, Jellyfin and the departure board answered is kept for 10 seconds, so the phone page asking for the doctor and for catch-up together makes one call to each of them, not two. Only an answer is kept: after a call that failed or didn't answer within the 6 seconds, the next ask tries again. It never reaches Docker, and never shows a key, a token or the Healthchecks address. The phone page shows it under "Is everything OK?", Claude Code reads it with `get_doctor`, the `server-doctor` skill (`.claude/skills/server-doctor/`) looks into anything that isn't fine with the hub's other read tools and suggests what to run, and Jarvis reads its summary out when you say "server check" (below).
 
+While the hub's locked down it doesn't ask the departure board, since the lockdown refuses every outside connection, so Train times is off with why, never a problem.
+
+On the phone's Health page, Backups has a green tick only for a good backup that's recent enough for the doctor (a week, or `BACKUP_STALE_DAYS` with `BACKUP_EXPECTED=on`). One that failed or is too old has a warning, with why, and one that hasn't run or can't be read has a grey clock. A backup from another day has its day on More's ring line, not only its time.
+
 ### Settings that look odd
 In plain words: some settings are allowed but wrong, like a home in another country, which gives you another country's weather. Ask Claude Code "is everything OK?" or "do any settings look odd?" and the `server-doctor` skill (`.claude/skills/server-doctor/`) reads how the hub is set up as one picture, says what doesn't add up and why, and says when it's guessing. It never changes a setting: you do, in `api/.env`. Record 0369.
 
@@ -2174,6 +2178,8 @@ What it shows, all numbers:
 - Whether this phone's browser and the wall's can see a game pad. A browser only says so once a button's been pressed on one that's connected to that screen while the check runs, and some only on the hub's https address, so it says when the page isn't on it. The wall cast from your phone works from that ("A controller on the phone that's casting", under Gadgets); the TV's own browser doesn't.
 
 With no screen open only the phone is checked, and it says so. Guest mode and a lockdown refuse a check and end one that's running. The last 20 are kept in `api/data/speed-checks.json` (mode 600), and you can forget them on What the hub knows about me. `GET /diagnostics/speed` (your phone's login, the hub's token or Jarvis's) gives them all, and `GET /diagnostics`, so Claude Code's `get_diagnostics`, the last three as `speed`. The log has one line a check, with counts and milliseconds.
+
+A check that ends early says how it ended. One that's lost, because the hub restarted part way, says there are no new numbers and to run it again, and one the hub doesn't answer within 15 seconds gives up.
 
 If the controller's leg is long while the phone's is short, the wait is between the controller and the server: xpadneo's Bluetooth settings are the next thing to try, by hand.
 

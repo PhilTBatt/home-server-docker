@@ -1,4 +1,5 @@
 // @ts-check
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { framesIn, padsSeen, straightAfter } from "./wall-speed.js";
 import { aimOf, endWords, isSpeedNow, middleOf, pageRows, runRows, shortWords, speedFrom, swipesOf, whenWords } from "./speed-check.js";
@@ -20,7 +21,11 @@ const mostMs = 60_000;
 const rings = [[0.5, 0.5], [0.14, 0.16], [0.86, 0.84], [0.84, 0.18], [0.16, 0.82], [0.5, 0.14], [0.3, 0.6], [0.72, 0.42]];
 /** @type {{ from: [number, number], to: [number, number], words: string }[]} */
 const lines = [{ from: [0.14, 0.5], to: [0.86, 0.5], words: "Swipe along the line, left to right." }, { from: [0.5, 0.86], to: [0.5, 0.14], words: "Now up the line, bottom to top." }];
+const askMostMs = 15_000;
 const noAnswer = "Couldn't reach the hub. Try again in a moment.";
+const stoppedSays = "Stopped before it was finished, so nothing was kept.";
+export const lostSays = "The check ended before it was finished, so there are no new numbers. Run it again.";
+export const doneSays = "Done. The numbers are on the card.";
 
 /** @param {string} id @returns {HTMLElement} */
 function part(id) {
@@ -68,11 +73,15 @@ export function createSpeedCard(sheets) {
   /** @type {{ at: number, spot: Spot } | null} */
   let down = null;
   let step = 0;
+  /** @type {{ last: string | null } | null} */
+  let before = null;
+  /** @type {SpeedRun | null} */
+  let newest = null;
 
   /** @param {string} path @param {object} [body] @returns {Promise<{ status: number, body: any }>} */
   const ask = async (path, body) => {
     try {
-      const reply = await fetch(`${speedPath}${path}`, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const reply = await fetch(`${speedPath}${path}`, body === undefined ? { cache: "no-store", signal: within(askMostMs) } : { method: "POST", signal: within(askMostMs), headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       return { status: reply.status, body: await reply.json().catch(() => null) };
     } catch {
       return { status: 0, body: null };
@@ -174,6 +183,12 @@ export function createSpeedCard(sheets) {
     watch();
   };
 
+  const endSays = () => {
+    if (before === null || newest === null || newest.at === before.last) return lostSays;
+    const how = endWords(newest);
+    return how === "" ? doneSays : `${how} What was measured is on the card.`;
+  };
+
   const showPages = () => {
     const words = running === null ? "" : running.stage === "pages" ? `The wall's going through its pages: ${running.page} of ${running.of}. You can close this and it'll carry on.` : "The wall's sending its numbers.";
     say.textContent = words;
@@ -186,7 +201,7 @@ export function createSpeedCard(sheets) {
       follow = null;
       const read = await load();
       if (read === false || running !== null) return watch();
-      over("Done. The numbers are on the card.");
+      over(endSays());
     }, followEveryMs);
   };
 
@@ -196,6 +211,7 @@ export function createSpeedCard(sheets) {
     follow = null;
     game = null;
     running = null;
+    before = null;
     go.hidden = true;
     next.hidden = true;
     area.hidden = true;
@@ -206,6 +222,7 @@ export function createSpeedCard(sheets) {
 
   const begin = async () => {
     start.disabled = true;
+    before = { last: newest?.at ?? null };
     step = 0;
     down = null;
     say.textContent = "Starting...";
@@ -213,7 +230,10 @@ export function createSpeedCard(sheets) {
     sheets.open(sheet, start);
     const reply = await ask("", {});
     if (reply.status !== 200 || !isSpeedNow(reply.body)) return over(wentWrong(reply));
-    if (!sheet.open) return void ask("/stop", { id: reply.body.id });
+    if (!sheet.open) {
+      over(stoppedSays);
+      return void ask("/stop", { id: reply.body.id });
+    }
     const mine = { id: reply.body.id, screens: 0, tapTimes: [], frames: [], pings: [], misses: [], swipes: [], presses: [], pads: padsSeen(navigator) };
     game = mine;
     requestAnimationFrame(() => loop(mine));
@@ -286,21 +306,22 @@ export function createSpeedCard(sheets) {
   sheet.addEventListener("close", () => {
     if (game === null) return;
     const { id } = game;
-    over("Stopped before it was finished, so nothing was kept.");
+    over(stoppedSays);
     void ask("/stop", { id });
   });
 
   /** @param {SpeedRun[]} runs @param {Record<string, string>} titles */
   const show = (runs, titles) => {
-    const [last, ...before] = runs;
+    const [last, ...earlier] = runs;
+    newest = last ?? null;
     part("speed-last").hidden = last === undefined;
     part("speed-when").textContent = last === undefined ? "It hasn't been run yet." : `Last run ${whenWords(last)}.${endWords(last) === "" ? "" : ` ${endWords(last)}`}`;
     part("speed-last").replaceChildren(...(last === undefined ? [] : runRows(last, titles).map(rowOf)));
     const pages = last === undefined ? [] : pageRows(last, titles);
     part("speed-pages").hidden = pages.length === 0;
     part("speed-pages-list").replaceChildren(...pages.map(rowOf));
-    part("speed-before").hidden = before.length === 0;
-    part("speed-before-list").replaceChildren(...before.map((run) => rowOf({ name: whenWords(run), words: shortWords(run) })));
+    part("speed-before").hidden = earlier.length === 0;
+    part("speed-before-list").replaceChildren(...earlier.map((run) => rowOf({ name: whenWords(run), words: shortWords(run) })));
   };
 
   /** @returns {Promise<boolean>} */
@@ -317,6 +338,7 @@ export function createSpeedCard(sheets) {
       running = view.running;
       if (running !== null && running.stage !== "phone") {
         start.disabled = true;
+        before ??= { last: view.runs[0]?.at ?? null };
         showPages();
         if (follow === null) watch();
       } else if (was !== null || follow === null) {

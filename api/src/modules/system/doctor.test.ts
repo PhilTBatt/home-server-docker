@@ -365,6 +365,18 @@ test("running the doctor asks only what's switched on, and never asks the board,
   assert.equal(listless.checks.find((check) => check.name === "Expiry list")?.state, "off");
 });
 
+test("locked down, the doctor doesn't ask the board, which the lockdown would refuse, and never calls that a problem", async () => {
+  const given = sources({ locked: () => true });
+  const report = await runDoctor(allOn, given, reads, now);
+  assert.equal(given.asked.includes("trains"), false);
+  assert.deepEqual(report.checks.find((check) => check.name === "Train times"), { name: "Train times", state: "off", detail: "Not asked while the hub's locked down, when it asks nothing outside the house.", next: null });
+  assert.equal(report.checks.some((check) => check.state === "problem"), false);
+  const open = await runDoctor(allOn, sources({ locked: () => false }), reads, now);
+  assert.equal(open.checks.find((check) => check.name === "Train times")?.state, "ok");
+  const off = await runDoctor({ ...allOn, trains: false }, sources({ locked: () => true }), reads, now);
+  assert.match(off.checks.find((check) => check.name === "Train times")?.detail ?? "", /^Off until /);
+});
+
 test("running the doctor lists the watchers only with their switch on and a list handed over", async () => {
   let asked = 0;
   const list = () => (asked++, [watcher("Jellyfin to answer", null)]);

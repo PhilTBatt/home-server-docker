@@ -28,6 +28,8 @@ test("the ring's words come from what's been read: how many are fine, the worst 
   assert.deepEqual(healthFace({ ...good, services: "problem", worst: "Jellyfin", fine: 17, alerts: "problem", alertsUp: 1 }), { title: "Needs a look: Jellyfin", count: "17/18", line: "Backup 03:05 · 65% disk free · 1 alert", look: true });
   assert.equal(healthFace({ ...good, backup: "problem" }).title, "The backup failed");
   assert.equal(healthFace({ ...good, backup: "problem" }).line, "Backup failed 03:05 · 65% disk free · no alerts");
+  const old = healthFace({ ...good, backup: "problem", backupOld: true });
+  assert.deepEqual([old.title, old.line], ["No recent backup", "Backup 03:05 · 65% disk free · no alerts"], "one that's only old didn't fail");
   assert.equal(healthFace({ ...good, alerts: "problem", alertsUp: 2 }).title, "An alert is up");
   assert.equal(healthFace({ ...good, backup: "unknown", backupAt: null }).title, "Checking", "one it can't read isn't all good");
   assert.equal(healthFace({ ...good, backup: "unread", backupAt: null }).title, "Couldn't check everything");

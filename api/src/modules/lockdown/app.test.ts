@@ -116,6 +116,19 @@ async function phoneApp(lockdown: Lockdown) {
   return { app, logIn };
 }
 
+test("locked down, the health page's doctor doesn't ask the departure board; a hub that isn't does", async () => {
+  let asked = 0;
+  const trains = async (lockdown: Lockdown) => {
+    const doctor = { downloads: async () => Promise.reject(new Error("unused")), library: async () => Promise.reject(new Error("unused")), trains: async () => (asked++, Promise.reject(new Error("no board here"))) };
+    const app = await buildApp({ logger: false, config: readConfig({ ...env, LOCKDOWN: "on", TRAINS: "on", RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board" }), lockdown, doctor });
+    return ((await app.inject({ url: "/system/doctor", headers: bearer })).json() as { checks: { name: string; state: string }[] }).checks.find((one) => one.name === "Train times")?.state;
+  };
+  const { lockdown } = await madeLockdown();
+  assert.deepEqual([await trains(lockdown), asked], ["problem", 1]);
+  await lockdown.lock("phone", new Date());
+  assert.deepEqual([await trains(lockdown), asked], ["off", 1]);
+});
+
 test("without logins per device nothing can undo it, the old token cookie included, and it says LOGIN_SESSIONS is needed", async () => {
   const { lockdown } = await madeLockdown();
   const app = await built({ LOCKDOWN: "on" }, { lockdown });

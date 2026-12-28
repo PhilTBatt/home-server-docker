@@ -644,6 +644,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     expiries: expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now),
     watchers: watching === undefined ? undefined : () => watching.list(),
     backupExpected: options.config.backupExpected?.staleDays,
+    locked: () => lockdownStore?.locked() === true,
     ...options.doctor,
   };
   const doctor: DoctorSources = { ...asked, downloads: kept(asked.downloads), library: kept(asked.library), trains: kept(() => asked.trains()) };

@@ -2,7 +2,7 @@
 
 /**
  * @typedef {"ok" | "problem" | "unknown" | "unread" | "off"} PartState
- * @typedef {{ services: PartState, backup: PartState, alerts: PartState, worst: string | null, doctor: "ok" | "warn" | "problem" | null, fine: number | null, counted: number | null, backupAt: string | null, diskFree: number | null, alertsUp: number | null }} RingState
+ * @typedef {{ services: PartState, backup: PartState, alerts: PartState, worst: string | null, doctor: "ok" | "warn" | "problem" | null, fine: number | null, counted: number | null, backupAt: string | null, diskFree: number | null, alertsUp: number | null, backupOld?: boolean }} RingState
  * @typedef {{ name: string, state: "ok" | "warn" | "problem" | "off" }} Check
  * @typedef {{ title: string, count: string, line: string, look: boolean }} HealthFace
  */
@@ -39,9 +39,9 @@ export function healthFace(ring) {
   const states = [ring.services, ring.backup, ring.alerts];
   const look = states.includes("problem");
   const unread = states.filter((state) => state === "unread").length;
-  const problem = ring.worst !== null ? `Needs a look: ${ring.worst}` : ring.backup === "problem" ? "The backup failed" : "An alert is up";
+  const problem = ring.worst !== null ? `Needs a look: ${ring.worst}` : ring.backup !== "problem" ? "An alert is up" : ring.backupOld === true ? "No recent backup" : "The backup failed";
   const parts = [
-    ring.backupAt === null ? null : ring.backup === "problem" ? `Backup failed ${ring.backupAt}` : `Backup ${ring.backupAt}`,
+    ring.backupAt === null ? null : ring.backup === "problem" && ring.backupOld !== true ? `Backup failed ${ring.backupAt}` : `Backup ${ring.backupAt}`,
     ring.diskFree === null ? null : `${ring.diskFree}% disk free`,
     ring.alertsUp === null ? null : ring.alertsUp === 0 ? "no alerts" : `${ring.alertsUp} ${ring.alertsUp === 1 ? "alert" : "alerts"}`,
   ];

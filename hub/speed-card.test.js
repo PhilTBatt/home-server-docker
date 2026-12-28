@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { followEveryMs, pressesWanted, tapsWanted } from "./speed-card.js";
+import { doneSays, followEveryMs, lostSays, pressesWanted, tapsWanted } from "./speed-card.js";
 
 const fromTheApi = fixture("speed-check", "fromTheApi");
 const id = "0a1b2c3d";
@@ -120,4 +120,70 @@ test("a check already going through the wall's pages is picked up when the page 
   assert.equal(hub.stopped.length, 0);
   const wrong = await checking({ "GET /api/diagnostics/speed": { running: null, runs: [{ at: "x" }], titles: {} } });
   assert.deepEqual([wrong.line(), wrong.page.shown("speed-last")], ["Couldn't read the hub's reply.", false]);
+});
+
+test("a check that ends early, or is lost when the hub restarts, says so and never that it's done", async () => {
+  const early = { ...fromTheApi.runs[0], at: "2026-12-26T08:05:00.000Z" };
+  for (const [runs, words] of /** @type {[any[], string][]} */ ([
+    [fromTheApi.runs, lostSays],
+    [[], lostSays],
+    [[{ ...early, end: "done" }, ...fromTheApi.runs], doneSays],
+    [[{ ...early, end: "no answer" }, ...fromTheApi.runs], "The wall's screen went quiet before it sent its numbers. What was measured is on the card."],
+    [[{ ...early, end: "stopped" }, ...fromTheApi.runs], "It was stopped part way. What was measured is on the card."],
+  ])) {
+    const { page, hub, play, say } = await checking();
+    hub.runs = fromTheApi.runs;
+    await page.pass(300_050);
+    await page.click("speed-start");
+    await play();
+    for (let i = 0; i < pressesWanted; i++) await page.click("speed-go");
+    await page.click("speed-next");
+    await page.pass(30);
+    Object.assign(hub, { running: null, runs });
+    await page.pass(followEveryMs + 50);
+    assert.deepEqual([say(), page.byId("speed-start").disabled], [words, false]);
+  }
+});
+
+test("a check that was already going when the page opened, and never came back, says it was lost", async () => {
+  let running = /** @type {any} */ ({ id, stage: "pages", screens: 1, presses: { phone: 5, pad: 0 }, answered: 5, page: 9, of: 17 });
+  const going = running;
+  let runs = fromTheApi.runs;
+  const { page, line } = await checking({ "GET /api/diagnostics/speed": () => ({ running, runs, titles: {} }) });
+  assert.match(line(), /9 of 17/);
+  running = null;
+  await page.pass(followEveryMs + 50);
+  assert.deepEqual([line(), page.byId("speed-start").disabled], [lostSays, false]);
+  running = going;
+  await page.pass(300_050, 10_000);
+  running = null;
+  runs = [{ ...fromTheApi.runs[0], at: "2026-12-26T08:05:00.000Z" }, ...fromTheApi.runs];
+  await page.pass(followEveryMs + 50);
+  assert.equal(line(), doneSays, "one that did come back is done, even though it wasn't started on this page");
+  running = going;
+  await page.pass(300_050, 10_000);
+  assert.match(line(), /9 of 17/);
+  running = null;
+  await page.pass(followEveryMs + 50);
+  assert.equal(line(), lostSays, "and the numbers from the one before aren't taken for the next one's");
+});
+
+test("shut while it's still starting, the button comes straight back and the hub is told to stop; one that never answers gives up", async () => {
+  /** @type {(value: unknown) => void} */
+  let answer = () => undefined;
+  const { page, hub, line } = await checking({ "POST /api/diagnostics/speed": () => new Promise((done) => (answer = done)) });
+  await page.click("speed-start");
+  page.byId("speed-sheet").close();
+  answer({ id, stage: "phone", screens: 1, presses: { phone: 0, pad: 0 }, answered: 0, page: 0, of: 17 });
+  await page.pass(30);
+  assert.deepEqual([hub.stopped, line(), page.byId("speed-start").disabled], [[{ id }], "Stopped before it was finished, so nothing was kept.", false]);
+  const hung = await checking({ "POST /api/diagnostics/speed": (/** @type {any} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, refuse) => signal.addEventListener("abort", () => refuse(signal.reason))) });
+  await hung.page.click("speed-start");
+  assert.equal(hung.say(), "Starting...");
+  await hung.page.pass(15_050);
+  assert.deepEqual([hung.say(), hung.page.byId("speed-start").disabled], ["Couldn't reach the hub. Try again in a moment.", false]);
+  const quiet = await checking({ "GET /api/diagnostics/speed": (/** @type {any} */ _ask, /** @type {AbortSignal | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason))) });
+  assert.equal(quiet.line(), "");
+  await quiet.page.pass(15_050);
+  assert.equal(quiet.line(), "Couldn't read the speed checks.");
 });
