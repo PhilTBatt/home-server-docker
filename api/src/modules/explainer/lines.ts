@@ -17,10 +17,10 @@ export const builtInLines: Readonly<Record<string, Readonly<Record<string, strin
     forecast: "This is the hub itself, and it has one ready. Every fifteen minutes it fetches a fresh one from a weather service, whether or not anybody asks.",
     numbers: "The numbers go out to Claude.",
     sentence: "Claude puts them into a sentence, and sends it back. Words again, never a voice.",
-    voice: "My voice is made here. This program reads each sentence aloud, as soon as it arrives.",
+    voice: "My voice reads each sentence as soon as it arrives. It's made in here, or by a company online. Whichever's been chosen.",
     anything: "All along, the screen has been asking the hub: anything new? The moment there is, it changes.",
     picture: "When I stop talking, up comes the weather, drawn from the hub's own numbers.",
-    both: "So your voice stays at home, and so does mine. What goes out to Claude is words and numbers, and words come back.",
+    both: "So your voice stays at home. What goes out is words and numbers, and never the sound of you.",
     end: "All that, for three words. It's twelve degrees, by the way.",
   },
   lock: {
