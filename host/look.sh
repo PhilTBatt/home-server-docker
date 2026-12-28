@@ -105,7 +105,7 @@ def from_url(value, label):
             note(part, label, 16)
 
 def setting(label, value):
-    if value.lower() in ("", "on", "off", "true", "false"):
+    if value.lower() in ("", "on", "off", "true", "false") or value in words.get(label, ()):
         return
     upper = label.upper()
     if value.startswith(("http://", "https://")) or url_name.search(upper):
@@ -114,6 +114,18 @@ def setting(label, value):
         note(value, label, 6)
     elif personal_name.search(upper) and len(value) >= 5:
         personal.setdefault(value, label)
+
+words, unset = {}, {}
+for path, shape in (("api/src/modules/settings/registry.ts", r'\{ key: "([A-Z][A-Z0-9_]+)"(.*)'), ("jarvis/src/switches.ts", r"^\s+(JARVIS_[A-Z0-9_]+):()")):
+    try:
+        code = small(os.path.join(root, path))
+    except Exception:
+        continue
+    for key, rest in re.findall(shape, code, re.M):
+        listed = re.search(r"\bwords: \[([^\]]*)\]", rest)
+        words[key] = set(re.findall(r'"([A-Za-z0-9-]+)"', listed.group(1))) if listed else set()
+        start = re.search(r'\bunset: "([a-z0-9-]+)"', rest)
+        unset[key] = f"{key} ({start.group(1)})" if start else key
 
 settings = set()
 for pattern in (".env", ".env.*", "*/.env", "*/.env.*", "host/*.env", "lab/token.env", "lab/anthropic.env"):
@@ -150,17 +162,6 @@ for folder in ("google", "spotify", "projector"):
                     note(line, f"a sign-in kept in {folder}/", 16)
 
 def switches():
-    words, unset = {}, {}
-    for path, shape in (("api/src/modules/settings/registry.ts", r'\{ key: "([A-Z][A-Z0-9_]+)"(.*)'), ("jarvis/src/switches.ts", r"^\s+(JARVIS_[A-Z0-9_]+):()")):
-        try:
-            code = small(os.path.join(root, path))
-        except Exception:
-            continue
-        for key, rest in re.findall(shape, code, re.M):
-            listed = re.search(r"\bwords: \[([^\]]*)\]", rest)
-            words[key] = set(re.findall(r'"([A-Za-z0-9-]+)"', listed.group(1))) if listed else set()
-            start = re.search(r'\bunset: "([a-z0-9-]+)"', rest)
-            unset[key] = f"{key} ({start.group(1)})" if start else key
     lines = ["What the settings files say. A container only picks up a change when it's made again, so one just changed may not be running yet."]
     for where, given in sorted(switched.items()):
         said, other = {}, []
@@ -257,8 +258,8 @@ repo_state() {
   if [ -z "${ahead:-}" ]; then
     say "How that compares with GitHub: couldn't tell."
   else
-    fetched=$(stat -c %Y "$(git rev-parse --git-path FETCH_HEAD)" 2> /dev/null)
-    say "Commits here that GitHub's main hasn't got: $ahead. Commits there that aren't here: $behind. (By what this copy last knew of GitHub${fetched:+; it last fetched $(date -u -d "@$fetched" +%Y-%m-%dT%H:%M:%SZ)}.)"
+    fetched=$({ stat -c %Y "$(git rev-parse --git-path FETCH_HEAD)"; git log -g -1 --date=unix --format=%gd refs/remotes/origin/main -- | grep -oE '[0-9]{9,}'; } 2> /dev/null | sort -n | tail -n 1)
+    say "Commits here that GitHub's main hasn't got: $ahead. Commits there that aren't here: $behind. (By what this copy last knew of GitHub${fetched:+; it last pushed or fetched $(date -u -d "@$fetched" +%Y-%m-%dT%H:%M:%SZ)}.)"
     [ "$ahead" -eq 0 ] || git log --format='  %h %s' -n 20 origin/main..HEAD | cut -c1-300
   fi
   changed=$(git --no-optional-locks status --porcelain --untracked-files=no 2> /dev/null)

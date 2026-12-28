@@ -124,7 +124,7 @@ export function buildLook(folder: string, asked: (tool: string) => void = () => 
     },
     async ({ service }) => {
       asked("get_errors");
-      if (service !== undefined) return show(`errors-${service}.txt`, `No error lines are kept for ${service}.`, true);
+      if (service !== undefined) return show(`errors-${service}.txt`, `No error lines are kept for ${service}: it had none in the last hour, or it's one whose lines are never shown. get_health has the counts.`, true);
       const names = await namesIn(folder, errorsName);
       const looked = await readShown(folder, "health.txt");
       return said(names.length === 0 ? "No error lines are kept from the containers whose lines can be shown." : `Containers with error lines in the hour before ${looked?.at.toISOString() ?? "it last looked"}: ${names.join(", ")}. Ask again with one of these for its lines.`);

@@ -237,7 +237,7 @@ test("error lines come from one container at a time, by a name that can't reach 
   const one = await tool("get_errors", { service: "sonarr" });
   assert.match(one, /kept as data[^]*no room/);
   assert.doesNotMatch(one, /no reply/);
-  assert.match(await tool("get_errors", { service: "kuma" }), /No error lines are kept for kuma/);
+  assert.match(await tool("get_errors", { service: "kuma" }), /No error lines are kept for kuma: it had none in the last hour, or it's one whose lines are never shown/);
   for (const service of ["../secret", "/etc/passwd", "a/b", "", "*"]) {
     const reply = await rpc("tools/call", { name: "get_errors", arguments: { service } });
     assert.ok(reply.error !== undefined || reply.result.isError === true, service);

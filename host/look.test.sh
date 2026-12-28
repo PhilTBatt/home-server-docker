@@ -185,6 +185,14 @@ check "and its own time, not the time it was copied" "2026-12-20" "$(date -u -r 
 repo=$(cat "$shown/repo.txt")
 check_has "the repo part says what it's on" "42: not on GitHub yet" "$repo"
 check_has "how far ahead of GitHub" "GitHub's main hasn't got: 1. Commits there that aren't here: 0." "$repo"
+touch -d '2026-12-05T12:00:00Z' "$server/.git/FETCH_HEAD"
+sed -i -E "s/ [0-9]+ [+-][0-9]{4}\t/ $(date -d '2026-12-28T00:36:00Z' +%s) +0000\t/" "$server/.git/logs/refs/remotes/origin/main"
+git -C "$server" gc -q 2> /dev/null
+run gather run
+check_has "and when it last heard from GitHub, a push counting as much as a fetch" "it last pushed or fetched 2026-12-28T00:36:00Z" "$(cat "$shown/repo.txt")"
+touch -d '2026-12-28T00:40:00Z' "$server/.git/FETCH_HEAD"
+run gather run
+check_has "whichever was later" "it last pushed or fetched 2026-12-28T00:40:00Z" "$(cat "$shown/repo.txt")"
 check_has "which tracked files are changed, by name only" "   M code.txt" "$repo"
 check_has "how many files git doesn't know" "besides the ignored ones: 1." "$repo"
 check "but never their names" "0" "$(grep -c mystery <<< "$repo")"
@@ -306,15 +314,16 @@ cat > "$server/api/src/modules/settings/registry.ts" << 'CODE'
   { key: "WALL_GLOW", name: "glow", category: "wall", words: ["off", "dim", "on"], phone: "desk" },
   { key: "WALL_LOOK", name: "look", category: "wall", words: ["new", "old"], unset: "old", phone: "desk" },
   { key: "FORECAST_SOURCE", name: "source", category: "day", words: ["both"], phone: "desk" },
+  { key: "FIND_PHONE_RING", name: "ring", category: "phone", words: ["until", "once"], phone: "desk" },
   { key: "MORNING", name: "morning", category: "day", phone: "both" },
 CODE
 printf '    JARVIS_VOICES: onOff(config.voices),\n    JARVIS_EARS: config.ears,\n' > "$server/jarvis/src/switches.ts"
-printf 'API_TOKEN=%s\nDEALS=on\nTALK="off" # not yet\nWALL_GLOW=dim\nMORNING=\nFORECAST_SOURCE=my-own-words\nHOME_PHONE=07700900123\nPLAIN=also-private\nDEALS=off\n' "$token" > "$server/api/.env"
+printf 'API_TOKEN=%s\nDEALS=on\nTALK="off" # not yet\nWALL_GLOW=dim\nMORNING=\nFORECAST_SOURCE=my-own-words\nHOME_PHONE=07700900123\nPLAIN=also-private\nFIND_PHONE_RING=until\nDEALS=off\n' "$token" > "$server/api/.env"
 printf 'JARVIS_VOICES=on\n' > "$server/jarvis/.env"
 printf 'OLD_ONE=on\n' > "$server/api/.env.bak"
 run gather
 switches=$(cat "$shown/switches.txt")
-check "each switch is under its file and how it's set, the lower line counting, with a word only if it's one the hub lists" "api/.env, off: DEALS, TALK|api/.env, dim: WALL_GLOW|api/.env, set to something that isn't shown here: FORECAST_SOURCE, MORNING|jarvis/.env, on: JARVIS_VOICES" "$(grep '\.env' <<< "$switches" | paste -sd'|')"
+check "each switch is under its file and how it's set, the lower line counting, with a word only if it's one the hub lists" "api/.env, off: DEALS, TALK|api/.env, dim: WALL_GLOW|api/.env, until: FIND_PHONE_RING|api/.env, set to something that isn't shown here: FORECAST_SOURCE, MORNING|jarvis/.env, on: JARVIS_VOICES" "$(grep '\.env' <<< "$switches" | paste -sd'|')"
 check_has "the ones in no file are named, with how one starts when the hub says" "most start off): JARVIS_EARS, WALL_LOOK (old)" "$switches"
 check "no other setting is there, by name or by value" "0" "$(grep -cE 'API_TOKEN|HOME_PHONE|PLAIN|OLD_ONE|private|my-own|0770|made-up' <<< "$switches")"
 
