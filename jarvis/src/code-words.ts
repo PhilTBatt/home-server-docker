@@ -19,12 +19,19 @@ function plainWords(text: string): string {
 export const fillersBefore = "please|oh|no|actually|thanks|thank you|okay|ok|jarvis";
 export const fillersAfter = "please|now|jarvis|thanks|thank you|cheers|then|ok|okay|for now|for a bit|for a while";
 
+const trimBefore = new RegExp(`^(?:(?:${fillersBefore}) )+`);
+const trimAfter = new RegExp(`(?: (?:${fillersAfter}))+$`);
+const askBefore = new RegExp(`^(?:(?:${askingWords}) )+`);
+
+export const noneOf = /^[\s"']*(?:(?:oh|actually|please|okay|ok|and|but)[\s,]+)*no\s+(?:more\s+|need for\s+)?(?:guest|quiet|gaming|game|coding|bedtime|bed|drive|driving|away|normal|conversation|page|film|movie|slideshow|lockdown|lock ?down|routine|tidy)\b/i;
+
 function trimmed(text: string): string {
-  return plainWords(text).replace(new RegExp(`^(?:(?:${fillersBefore}) )+`), "").replace(new RegExp(`(?: (?:${fillersAfter}))+$`), "");
+  if (noneOf.test(text)) return plainWords(text).replace(trimAfter, "");
+  return plainWords(text).replace(trimBefore, "").replace(trimAfter, "");
 }
 
 function asked(words: string): string {
-  return words.replace(new RegExp(`^(?:(?:${askingWords}) )+`), "").replace(/ for me$/, "");
+  return words.replace(askBefore, "").replace(/ for me$/, "");
 }
 
 export function onlyAddressed(text: string): boolean {
@@ -35,8 +42,16 @@ export function unaddressed(text: string): string {
   return text.replace(/[\u2018\u2019]/g, "'").replace(address, "");
 }
 
+const requests = new Map<string, string>();
+export const requestsKept = 64;
+
 export function requestIn(text: string): string {
-  return asked(trimmed(unaddressed(text)));
+  const before = requests.get(text);
+  if (before !== undefined) return before;
+  const request = asked(trimmed(unaddressed(text)));
+  if (requests.size >= requestsKept) requests.clear();
+  requests.set(text, request);
+  return request;
 }
 
 const trainAsking = /^(?:(?:tell me|give me|check|get|show me) (?:the |my )?|(?:what are|what're|what's|what is) (?:the|my) |(?:the|my) )/;
@@ -58,8 +73,13 @@ export const backWords = ["back", "go back", "back to the main page", "go back t
 export type WallTabWords = { id: string; title: string; say: string[]; private: boolean; of?: string; bare?: string[] };
 export type WallPageWords = { id: string; title: string; say: string[]; private: boolean; listed?: false; tabs?: WallTabWords[] };
 
+function withFirstTab(page: WallPageWords): WallTabWords {
+  const own = page.tabs?.find((tab) => tab.id === page.id);
+  return own === undefined || own.say.length === 0 ? page : { ...page, say: [...page.say, ...own.say] };
+}
+
 export function wallNames(pages: readonly WallPageWords[]): WallTabWords[] {
-  return pages.flatMap((page) => [page, ...(page.tabs ?? []).filter((tab) => tab.id !== page.id)]);
+  return pages.flatMap((page) => [withFirstTab(page), ...(page.tabs ?? []).filter((tab) => tab.id !== page.id)]);
 }
 
 export function wallNamed(pages: readonly WallPageWords[] | null | undefined, id: string): WallTabWords | undefined {
@@ -72,9 +92,18 @@ export function plainTitle(title: string): string {
 
 export const tabTitlesTaken = ["now", "do it"];
 
+const tabTitles = new WeakMap<WallTabWords, string>();
+
+function tabTitle(tab: WallTabWords): string {
+  const title = tabTitles.get(tab) ?? plainTitle(requestIn(tab.title));
+  tabTitles.set(tab, title);
+  return title;
+}
+
 function bareTabs(page: WallPageWords, request: string): WallTabWords[] {
-  if (tabTitlesTaken.includes(request)) return [];
-  return (page.tabs ?? []).filter((tab) => tab.bare?.includes(request) === true || plainTitle(requestIn(tab.title)) === plainTitle(request));
+  if (page.tabs === undefined || tabTitlesTaken.includes(request)) return [];
+  const title = plainTitle(request);
+  return page.tabs.filter((tab) => tab.bare?.includes(request) === true || tabTitle(tab) === title);
 }
 
 export function bareTabIn(said: string, pages: readonly WallPageWords[] | null, open: string | null = null): string | null {
@@ -96,7 +125,7 @@ export function claudePagesListed(pages: readonly WallPageWords[] | null | undef
 }
 export const serverWords = ["server check", "check the server", "how's the server", "how is the server", "how's the server doing", "how is the server doing", "is the server ok", "is the server okay"];
 export const explainWords = ["what's wrong with the server", "what is wrong with the server", "what's up with the server", "what is up with the server", "what's the matter with the server", "what is the matter with the server", "explain the server's problem", "explain the server problem", "explain the problem with the server", "explain the server"];
-const serverAfter = fillersAfter.split("|").filter((word) => word !== "ok" && word !== "okay").join("|");
+const serverAfter = new RegExp(`(?: (?:${fillersAfter.split("|").filter((word) => word !== "ok" && word !== "okay").join("|")}))+$`);
 export const questionWords = ["brain questions", "any brain questions", "ask me some brain questions", "ask me your brain questions", "any questions for me", "have you got any questions for me", "do you have any questions for me", "got any questions for me"];
 export const trainWords = ["train times", "train time", "trains", "next train", "next trains", "when's my train", "when is my train", "when's the next train", "when is the next train", "what time's my train", "what time is my train", "what time's the next train", "what time is the next train", "is my train on time", "are my trains on time", "are the trains on time", "how are the trains", "how are the trains looking"];
 
@@ -138,12 +167,12 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
   }
   if (neverMindWords.includes(words) && !/\?\s*$/.test(text)) return { kind: "never mind" };
   if (trainWords.includes(request) || trainWords.includes(request.replace(trainAsking, ""))) return { kind: "trains" };
-  const server = asked(plainWords(text).replace(new RegExp(`^(?:(?:${fillersBefore}) )+`), "").replace(new RegExp(`(?: (?:${serverAfter}))+$`), ""));
+  const server = asked(plainWords(text).replace(trimBefore, "").replace(serverAfter, ""));
   if (explainWords.includes(server)) return { kind: "explain" };
   if (serverWords.includes(server) || /^(?:do a|run a|give me a) server check$/.test(server)) return { kind: "server" };
   if (clock && timeWords.includes(request)) return { kind: "time" };
   if (clock && dateWords.includes(request)) return { kind: "date" };
-  if (questionWords.includes(words.replace(new RegExp(`^(?:(?:${askingWords}) )+`), ""))) return { kind: "questions" };
+  if (questionWords.includes(words.replace(askBefore, ""))) return { kind: "questions" };
   if (/^(?:(?:you can|can you|could you|would you|will you|just|please|now) )*stop listening(?: |$)/.test(words)) return { kind: "stop listening" };
   return null;
 }
@@ -255,13 +284,16 @@ export const hubOffNote = "notes, finding your phone, train times and the server
 export const noteTitle = "voice note";
 export const codeWordMs = 12_000;
 
+const stampFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const lineFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 export function londonStamp(at: Date): string {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((part) => [part.type, part.value]));
+  const parts = Object.fromEntries(stampFormat.formatToParts(at).map((part) => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 function londonParts(at: Date): Record<string, string> {
-  return Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((part) => [part.type, part.value]));
+  return Object.fromEntries(lineFormat.formatToParts(at).map((part) => [part.type, part.value]));
 }
 
 export const nightEndsHour = 4;

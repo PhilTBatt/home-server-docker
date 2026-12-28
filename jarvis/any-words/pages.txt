@@ -1,0 +1,1304 @@
+# page:daymap
+= show me my day
+Can you show me my day, please?
+My day, on the wall.
+Put my day up.
+Let's have a look at my day then.
+Right, I'm finally sat down, stick my day up on the wall would you.
+bring up my day
+Could I see my day, please, Jarvis?
+I want to see my day up there.
+Show me my, um, my day.
+Can you, actually yeah, show me my day.
+Oh come on, just show me my day.
+Show me my bloody day, will you.
+Give us a look at my day, mate.
+Whack my day up on the big screen, cheers.
+Any chance of seeing my day on the wall?
+Er, I'd like to see the your day page.
+Open the your day page.
+Travis, show me my day.
+me my day on the wall
+Show show me my day.
+Mmm, before I nod off, pop my day up for us.
+D'you wanna put my day on the wall for me?
+Gimme my day, up on the wall, ta.
+= show me the map of my day
+The map of my day, please.
+Pull up the map of my day.
+I'd like the map of today up on the wall.
+Hey Jarvis, can I see my day on the map?
+Lemme see that map of my day.
+Bung the day map up, pal.
+Where's that map of my day? Get it up on the wall.
+Um, the map thing, you know, the one of my day, put that up.
+I need the map of my day on the screen.
+get my day map up
+Let me see the map of my day, it's been a long one.
+Could you put, sort of, the map of my day up there?
+the map of my day jarvis
+= show me where i've been today
+Show me everywhere I've been today.
+Can you put where I've been today up on the wall?
+I wanna see where I've been today on a map.
+Go on, show us where I've been today.
+Honestly I've been all over the shop, show me where I've been today.
+Show me on the wall where I've, er, where I've been today.
+where I've been today, stick it up on the wall
+Let's see where I've been today, Jarvis, on the big screen.
+Service, show me where I've been today.
+Show me where I have been today please.
+= show me my day
+Can I see my day?
+Show my day on the wall.
+Where've I been today, show me.
+Get my day up.
+I've been all over the place, show me the map of where I've been today.
+Put the map of my day up, I want to show Sam how far we walked.
+I'm knackered and I want to see why, stick my day up on the map.
+Show me the, um, the day map thing, my day.
+Show me my day, not the calendar, the map of it.
+Go on then, show us where the hell I've been today.
+- Don't show me my day.
+- Do not put my day up on the wall, Sam's here.
+- Not my day, my calendar. > page:calendar
+- Show me my calendar. > page:calendar
+- I wasn't talking to you, I was telling Priya about my day.
+- Sam, how was your day?
+- That absolutely made my day.
+- It's just not been my day today, has it?
+- And then she said, show me the map, and he pulled it out of his coat.
+- What day is it today?
+- Did you show Alex the map of my day yesterday?
+- Jo, show me where you've been hiding the biscuits.
+- One day I'll show you round Fernbridge.
+- How was your day?
+- Don't show my day while Priya's here.
+- It's my day off tomorrow.
+- Show me a map of Fernbridge.
+
+# page:calendar
+= show me my calendar
+Calendar up.
+Can you put my calendar up, please?
+Stick the calendar on the wall.
+I need to see my calendar.
+Let me see the calendar a sec.
+Right, I've got no idea what I'm doing with my life, bung my calendar up on the wall.
+Get the calendar up, would you, mate.
+Pull the flipping calendar up.
+Calendar, on the wall, now please.
+Could I have a look at my calendar, Jarvis?
+Show me the, the, um, calendar.
+Can you open, er, what's it called, my calendar.
+Hey Jarvis, calendar on the big screen.
+I'd like my calendar up while I'm having my tea.
+Any chance you could show me the calendar?
+Give us a look at the calendar, pal.
+Pop my calendar up there, ta.
+bring my calendar up
+the calendar on the wall
+Travis, put my calendar on the wall.
+Show me my calender.
+Show me my calendar, show me my calendar.
+Whack the calendar up so I can plan this.
+Let's have the calendar up on the wall, then.
+Chuck my calendar on the wall, I wanna check something.
+D'you mind putting my calendar up on the wall for me?
+I want the calendar page.
+Calendar page please, Jarvis.
+Lemme see my calendar, will you.
+Go to my calendar.
+Actually, no, hang on, yeah, get my calendar up.
+How about you show me my calendar?
+You were meant to be showing me my calendar, get it up.
+switch the wall to my calendar
+= show me the week
+Show me my week.
+Can I see the week on the wall?
+Put the week up, please.
+Let's see the whole week, up on the wall.
+Um, I'd like to see my week laid out up there.
+Give us the week on the big screen.
+It's Monday, I'm not ready, just show me the week.
+Stick this week up on the wall, cheers.
+I wanna see what the week looks like, put it on the wall.
+Service, show me the week.
+= show me my calendar
+Calendar on the wall.
+Calendar up please.
+Can I see my calendar?
+Get my calendar up.
+Bring up the calendar.
+Me my calendar.
+I've got Priya on the phone trying to sort a date, stick my calendar up on the wall.
+Let me have a look at my calendar, I need to see what the week's like.
+Can you put the, what is it, the calendar page up for me?
+Chuck my sodding calendar up, I've no idea what I'm doing this week.
+- Don't show me my calendar.
+- No, do not put my calendar on the wall while Nan's here.
+- I wasn't talking to you, I was asking Sam to show me her calendar.
+- Priya, can you put it on the calendar in the kitchen?
+- What's on my calendar tomorrow?
+- Have I got anything on this week?
+- How much does an advent calendar cost?
+- I had a proper long week last week.
+- Not the calendar, show me the weather. > page:weather
+- Did you show Alex my calendar the other day?
+- He tore the page off the calendar and put it on the wall.
+- I like having the calendar up in the morning, it's handy.
+- Jo showed me the new office calendar, it's just dogs.
+- Don't put my calendar up, Sam's in here.
+- I got Nan a calendar with dogs on it.
+- Priya, can you show me your calendar?
+- Why was my calendar on the wall when I got in?
+
+# page:weather
+= show me the weather
+Weather on the wall.
+Can you show me the weather?
+Put the weather up, please.
+Stick the weather on the wall for us.
+Let's have a look at the weather.
+Right, I'm trying to work out if I need a coat, pop the weather up on the wall would you.
+I want to see the weather.
+Weather up, Jarvis, quick.
+Pull up the damn weather.
+Get the weather page up.
+Show me the, um, the weather.
+Can we, er, actually yeah, show me the weather.
+Could you possibly put the weather on the big screen?
+I'd love to see the weather up there, ta.
+Gimme the weather on the wall.
+me the weather on the wall
+Show me the whether.
+Travis, show me the weather.
+the weather page please
+Show show me the weather would you.
+Hey Jarvis, any chance of the weather up on the wall?
+Lemme see the weather before I take the dogs out.
+Bung the weather up, pal.
+I need the weather up on the wall while I get dressed.
+Open the weather.
+Whack the weather on the wall, mate, cheers.
+Oh for crying out loud, show me the weather.
+D'you wanna show me the weather, then?
+Mm, morning, weather on the wall please.
+Switch it to the weather page.
+I was after the weather page, put that up.
+= show me the forecast
+Forecast on the wall, please.
+Put the forecast up.
+Can I see the forecast?
+I'd like to see the forecast on the wall, Jarvis.
+Chuck the forecast up there, will you.
+Let me see the forecast, like, the whole thing.
+bring up the forecast
+Give us a look at the forecast.
+Show me the weather forecast.
+I need to see the forecast, get it up on the screen.
+Show us the forecast, I'm meant to be camping this weekend.
+Er, forecast, the, you know, the weather forecast, show me that.
+Service, show me the forecast please.
+= show me the weather
+How's the weather looking? Show me it on the wall.
+= show me the weather
+What's the weather doing?
+Weather please.
+Put the weather up.
+Show me the forecast.
+Stick the weather on the wall.
+I'm taking the dogs out in a minute, let's have a look at the weather.
+Do I need a coat, actually just put the weather page up and I'll look while I get dressed.
+Morning, get the weather up on the wall for us while I find my shoes.
+What's the bloody weather up to?
+- Will it rain tomorrow?
+- Don't show me the weather.
+- Do I need a coat today?
+- Do not put the forecast up, I can see out the window.
+- I'm feeling a bit under the weather.
+- Sam, did you see the weather out there?
+- I wasn't asking you, I was moaning to Priya about the weather.
+- And now the weather, with heavy showers moving in from the west.
+- How hot is it going to get on Saturday?
+- Not the weather, the trains, show me the trains. > page:train
+- They forecast a loss for the third year running.
+- The weather was awful when we went to Oakley.
+- Did you put the weather on the wall this morning?
+- Whatever the weather, we're going camping.
+- Don't show me the weather, I can see it's chucking it down.
+- Nan was going on about the weather for an hour.
+- Keep the weather up until ten. > keep-up-until
+- Are you feeling a bit under the weather, Sam?
+
+# page:train
+= show me my trains
+My trains, please.
+Trains on the wall.
+Can you put my trains up?
+Stick my trains up on the wall, I'm running late.
+I need to see my trains.
+Right, shoes on, coat on, show me my trains.
+Get my flipping trains up.
+Could you show me my trains please, Jarvis?
+Let's have my trains up on the wall.
+Show me my, er, my trains.
+Can you show, um, show us the trains?
+Pop the trains up there, ta.
+Open the your trains page.
+Hey Jarvis, bring up the trains.
+Show me my train's.
+me my trains
+Travis, show me my trains.
+Lemme see the trains, mate.
+Any chance you could stick the trains on the big screen?
+I wanna see my trains before I leave the house.
+the trains page
+Trains. On the wall. Now, please.
+Go on then, let's see what the damage is, show me my trains.
+Chuck my trains on the wall, pal.
+= show me my train
+Show us my train.
+I'd like to see my train on the wall.
+Put my train up on the wall, would you.
+Let me see my train, quick.
+Get my train up on the big screen so I can keep an eye on it.
+Is my train up there? Nah, put it on the wall.
+show show me my train
+= show me my journey
+Put my journey on the wall.
+Can I have my journey up, please?
+Whack my journey up on the wall while I eat this toast.
+Let's see my journey to work on the wall.
+I want my journey up there.
+Um, my journey, like, the train one, show me that.
+Service, show me my journey please.
+= show me the next train
+The next train, show me it.
+Can I see the next train on the wall?
+Put the next train up on the wall.
+Er, bung the next train up for us.
+I need the next train up on the screen, sharpish.
+Let me see the next train, Jarvis, cheers.
+= show me my trains
+Let me see my trains.
+Put the trains up.
+Get my trains up on the wall.
+I'm running late and I can't find my other shoe, stick my trains up on the wall so I can see them.
+Just getting my coat on, can you put the trains up so I can see which one I'm getting?
+My hands are full of toast, can you bring my trains page up on the big screen?
+Show me my trainers, no, trains.
+Bung the bloody trains up, I'm late.
+- When's my next train?
+- Is my train on time?
+- Don't show me my trains.
+- Do not put my trains up, I'm working from home.
+- Sam, show me the train tickets a sec.
+- I wasn't talking to you, I was telling Jo about my journey.
+- I need to train more before badminton.
+- He ran down the platform but the train had already gone.
+- How do you train a dog to sit?
+- Not my trains, the departure board. > page:departures
+- My train was rammed this morning, honestly.
+- Did you show me my trains earlier or did I dream it?
+- I lost my train of thought there.
+- Don't put the trains up, I'm working from home today.
+- I hate the trains at Christmas.
+- Sam, show me that train set you got for your nephew.
+
+# page:departures
+= show me the departure board
+Departure board, please.
+Departure board on the wall.
+Can you put the departure board up?
+Stick the departure board up there, mate.
+I want the departure board.
+Let's have the departure board up on the wall while I get ready.
+Right, everything's cancelled apparently, show me the departure board.
+Bring up the bloody departure board.
+Could I see the departure board, please?
+Show me the, um, the departure board.
+Give us the departure board, Jarvis.
+whack the departure board on the big screen
+Any chance of the departure board on the wall?
+Travis, show me the departure board.
+Show me the departed board, the departure board.
+You know the board, the, er, departure board, get that up.
+Hey Jarvis, I'd like to see the departure board.
+D'you wanna put the departure board up for me?
+= show me the departures
+Departures.
+Put the departures up.
+Can we have the departures on the wall, ta?
+Let me see the departures.
+I need the departures up, come on, I'm late.
+Pull up departures.
+Go to the departures page.
+Show me departure's.
+me the departures please
+Show me all the departures, pal, on the wall.
+Pop departures on the wall for us, cheers.
+Lemme see departures, quick quick.
+Can you, hang on, yeah, show me the departures.
+Departures page on the big screen, Jarvis, please.
+Bung up the departures, would you.
+I'm still half asleep, just put the departures on the wall.
+= show me the station board
+The station board, on the wall.
+Can you get the station board up?
+Show us the station board.
+I wanna see the station board.
+Chuck the station board up on the wall, will you?
+Station station board up please.
+Like, the station board, could you show me that?
+Service, can you show me the station board?
+Let's have a look at the station board then.
+It'd be good to see the station board up there.
+= show me the departure board
+Departures please.
+Get the departures up.
+Put the departure board on the wall.
+Can I see the train departures?
+Departures page.
+I've got my coat on already, put the departures up so I can see them while I find my shoes.
+I'm running late for work, let me see that departure board on the wall.
+Can you put up that page with the trains on it, the departures one?
+Show me the, er, the departures thing.
+Show me the departure bored.
+Bung the bloody departures up, I'm late.
+- Don't show me the departure board.
+- Do not put the departures up, I'm not going anywhere.
+- What time's the next departure from Fernbridge?
+- Sam, take a photo of the departure board for me when you get there.
+- We stood under the departure board for an hour in the cold.
+- It's a bit of a departure from his last album.
+- Not the departures, just my own train. > page:train
+- He looked up at the departure board and her flight was gone.
+- I wasn't talking to you, I was on about the board meeting.
+- Which platform does it go from?
+- Did they ever fix that station board at Oakley?
+- Why did the departure board go off?
+- Jo's got her leaving do on Friday, sad departure that.
+- The departure board at the station was broken this morning.
+- Don't put the departures up, I'm working from home.
+- Sam's flight's not on the departures board yet, she just texted me.
+- He made a big speech before his departure.
+
+# page:server
+= show me the server
+Server on the wall.
+Can you show me the server?
+Put the server up, please.
+Stick the server on the wall, would you.
+I want to see the server.
+Let's have the server up.
+Bring up the server page.
+Right, I've just pushed something daft, get the server up on the wall.
+Show me the damn server.
+Let me see the server, Jarvis.
+Show me the, um, server.
+Can you, er, can you put the server on the big screen?
+Give us a look at the server, pal.
+Any chance of a look at the server on the wall?
+I'd like the server up there while I'm working.
+Hey Jarvis, server page.
+Travis, show me the server.
+Service, show me the server.
+the server on the wall please
+me the server
+Show me the sever, the server.
+Pop the server up, ta.
+Lemme see how the server's looking, put it on the wall.
+Whack the server up on the wall, mate.
+Could I see the server, if you're not too busy?
+Open the server up on the big screen.
+Go on, show Sam the server, get it on the wall.
+Show us my server.
+Server. Wall. Come on.
+I need the server page up.
+Actually, you know what, put the server on the wall.
+= show me the city
+Show us the city.
+Put the city up on the wall.
+Can I see the city?
+I wanna see my little server city.
+Bung the city on the wall, it looks class.
+Let's have the city up, Jarvis.
+You know, the, like, city thing with the server in it, show me that.
+Get the city up on the big screen, please.
+Bring the server city up for us, cheers.
+I'd love the city on the wall tonight.
+Oh I love that one, show me the city.
+city on the wall please jarvis
+= show me the server
+Server page please.
+Stick the server up.
+Let me see the server.
+Get the server up on the wall.
+Can you put the server page up?
+Alex wants to see the little city thing, put the server up on the wall.
+I've just restarted a load of stuff, bring the server page up so I can have a look.
+I'm sat down with a brew now, let's have a look at the server on the big screen.
+Show me the, er, the server page.
+Show me the serve her.
+- Is the server up?
+- Don't show me the server.
+- Do not put the server on the wall while I've got people round.
+- How much disk space is left on the server?
+- The server at that restaurant was dead rude.
+- Priya, can you show me the server room at yours?
+- I wasn't talking to you, I was telling Alex about the city.
+- We're off into the city centre later.
+- What's the biggest city in the world?
+- The whole city went dark, and then the server farm blew up.
+- I like it when the server's on the wall, it's dead relaxing.
+- Why did the server go down last night?
+- City lost again, two nil.
+- Is the server alright? > server-check
+- Don't put the server up, nobody wants to see that.
+- Our server was lovely, we left her a big tip.
+- I need to show Sam the server cupboard at work.
+
+# page:security
+= show me the security
+Security on the wall.
+Can you show me the security page?
+Put security up, please.
+Stick the security page on the wall.
+I want to see the security.
+Let's have security up on the big screen.
+Get the bloody security page up, would you.
+I've gone all paranoid now, show me the security.
+Show me, um, show me the security.
+Could I have a look at the security page, Jarvis?
+Bring up security.
+Open security.
+Hey Jarvis, security page.
+Travis, show me the security.
+the security page please
+me the security
+Show me security, show me security.
+Give us the security page, mate.
+Pop the security up on the wall, ta.
+Any chance I could see the security up there?
+Whack security on the wall, will you.
+I'd like the security page up on the wall.
+Lemme see the, er, the security one.
+Go to security.
+D'you wanna put the security page on the wall for us?
+I need to see security, quick as you can.
+Before I go to bed, can you put security up on the wall?
+You know that page about, like, security, put that on.
+Security up there please, pal.
+= show me what's protected
+Can you show me what's protected?
+Show us what's protected.
+Put what's protected up on the wall.
+Let me see what's protected.
+I wanna see what's protected and what isn't, on the wall.
+Er, show me what is protected.
+Right then, let's see what's protected, get it up there.
+Show me on the big screen what's, um, what's protected.
+I'd like to see everything that's protected, up on the wall.
+Bung up what's protected, cheers.
+Chuck the what's protected page up, Jarvis.
+Service, show me what's protected.
+Could you show me exactly what's protected please?
+show me whats protected
+= show me the security
+Security page please.
+Get security up.
+Can I see the security page?
+Show me what you've got protected.
+Got a weird email about a login, so put the security page up for me.
+I want to check everything's locked down, stick security up on the wall.
+Alex is asking how the server's kept safe, can you show him the security page?
+Show me the, what's it called, the security page.
+Show me securities.
+Whack the security page up mate.
+- Is everything secure?
+- Don't show me the security.
+- Do not put the security page up.
+- Took an hour to get through security at the airport.
+- Alex, show security your pass and they'll let you in.
+- Call security, he shouted, and the doors slammed shut.
+- I wasn't on about you, I was telling Sam about the security at the gig.
+- Are red squirrels a protected species?
+- How much does a security camera cost?
+- What's a good way to keep my passwords protected?
+- Did anybody try to log in last night?
+- Job security's not what it was, is it?
+- Not security, show me the settings. > page:settings
+- Security wouldn't let us in last night.
+- Don't put security up while people are here.
+- Is the wifi secure?
+- I've got to do my security training at work.
+
+# page:how
+= show me how you work
+Can you show me how you work?
+Show us how you work, go on.
+Put how you work up on the wall.
+I want to see how you work.
+Let me see how you work, on the big screen.
+Sam's asking about you, show us how you work.
+Show me how the hell you work.
+Um, could you show me, like, how you work?
+Show me how you, er, how you actually work.
+D'you wanna show Priya how you work?
+I'd like to see how you work, please.
+Any chance you could show me how you work?
+me how you work
+Show me how your work, how you work.
+Lemme see how you work, mate.
+Hey Jarvis, show me how you work.
+Get the page up that shows how you work.
+Right, Alex doesn't believe me, show him how you work, up on the wall.
+Stick that how you work page up, ta.
+= show me how jarvis works
+How Jarvis works, on the wall.
+Put up how Jarvis works.
+Can you bring up the how Jarvis works page?
+Show me how Travis works.
+Open how Jarvis works.
+Let's see how Jarvis works, up there.
+Show Jo how Jarvis works, she's never seen it.
+I want the how Jarvis works page.
+Pop the how Jarvis works page on the wall for us.
+Whack up how Jarvis works, would you.
+the how jarvis works page please
+Bung how Jarvis works on the big screen, pal.
+Show me how service works, how Jarvis works.
+I need how Jarvis works up on the wall, Nan wants a look.
+= show me how you're built
+Show me how you're built.
+Can I see how you're built?
+Show us how you're put together.
+Put how you're built up on the wall, please.
+I wanna see how you're built, Jarvis.
+Let's have a look at how you're built, on the wall.
+show me how your built
+Actually, yeah, show me how you're, um, how you're built.
+Give us a look at how you're built, cheers.
+= show me how you work
+How Jarvis works page please.
+Put up the page about how you work.
+Can I see how you work?
+Show Alex how you work.
+Alex keeps asking how I built you, put the page up that shows how you work.
+Bring up that page with how you work on it, I want to show Priya the diagram.
+I want to see the how Jarvis works page on the big screen.
+Show me how, er, how you work.
+Go on, show us how the hell you work.
+- Don't show me how you work.
+- Do not put how you work on the wall again.
+- Sam, show me how this works, will you?
+- Show me how to tie a tie.
+- How does a heat pump work?
+- I wasn't asking you, I was asking Priya how she works with that racket on.
+- I like how you work, you know.
+- How's work going, Jo?
+- Show me how it's done, he said, and handed her the sword.
+- Did I show Alex how Jarvis works last time?
+- That's not how it works, mate.
+- They don't build them like that any more.
+- How long did it take to build you?
+- Sam, show me how this tin opener works.
+- Don't show me how you work, I built you.
+- They want me to show them how I work in the interview.
+
+# page:ask
+= show us what you can do
+Go on, show us what you can do.
+Can you show us what you can do?
+Jarvis, show everyone what you can do.
+Right, everyone's here, show us what you can do.
+Show Nan what you can do.
+Show Sam what you can do, please.
+Come on mate, show Priya what you can do.
+Er, show us, like, what you can do.
+Show them what you can bloody do.
+Could you show my mum what you can do?
+Show show mum what you can do.
+Show me what you can do.
+Let's show Alex what you can do, eh.
+D'you wanna show Jo what you can do?
+I want you to show my mum what you can do.
+Mum's here, can you, um, show her what you can do?
+Travis, show us what you can do.
+us what you can do
+Hey Jarvis, time to show off, show us what you can do.
+Put what you can do up on the wall.
+Stick a list of what you can do up on the wall.
+Show us everything you can do, up there on the big screen.
+Any chance you could show Nan what you can do, pal?
+= give us the tour
+Give us the tour, Jarvis.
+Can we have the tour?
+Give Sam the tour.
+The tour, please.
+Do the tour for us.
+Let's have the tour then.
+I'd like the tour, ta.
+Give my mum the tour, would you.
+Gimme the tour.
+Erm, can you give Priya the, um, the tour?
+service give us the tour
+Give us the grand tour, go on.
+= show us what you can do
+Put the Ask Jarvis page up.
+Ask Jarvis page on the wall, please.
+Can you open the Ask Jarvis page?
+Show me what I can ask you.
+I wanna see the page with all the stuff I can ask you.
+Whack up the things I can ask you, on the wall.
+Bring up that, you know, that ask Jarvis page.
+Let me see what I'm able to ask you, on the wall.
+I need the Ask Jarvis page up, Nan's got no clue what to say.
+Pop up what we can ask you, cheers.
+Get the ask jarvis one up
+= show mum what you can do
+Show my mum what you can do.
+Mum's here, give her the tour.
+Show Mum.
+Give us the tour.
+Show us what you can do then.
+My mum doesn't believe me about you, so go on, show her what you can do.
+Right Jarvis, I've got my mum round and she's never seen you before, show her what you can do.
+We've got people round, show us all what you're capable of.
+Show, um, show my mum what you do.
+Show mom what you can do.
+Go on, show off, show my mum what you can bloody do.
+- Don't show mum.
+- Do not show Mum what I got her for Christmas.
+- Sam, show us what you can do on that guitar.
+- We did the stadium tour when we were in Oakley.
+- Are they going on tour next year?
+- I wasn't talking to you, I was telling Alex to show us his moves.
+- There's not much you can do about it, is there?
+- Let's see what you can do, said the wizard, and the dragon laughed.
+- You can ask Jarvis yourself, Jo, he doesn't bite.
+- I showed Mum round the flat yesterday.
+- What can you do with leftover turkey?
+- Did you give Priya the tour when she was here?
+- Don't give us the tour, we've all seen it.
+- I'll show Mum the photos later.
+- What can I say to you? > what-can-i-say
+- Mum, come and see what the dogs have done.
+- Don't show Mum anything, she'll only worry.
+- We did a tour of the castle, it was boring.
+
+# page:library
+= show me the library
+Library, please.
+Library on the wall.
+Can you show me the library?
+Put the library up.
+Stick the library up on the wall for us.
+I want to see the library.
+Let's have the library up.
+I kept something in there, I'm sure of it, show me the library.
+Get the sodding library up.
+Show me the, er, the library.
+Can you put, um, actually yeah, the library, put that up.
+Could we have the library on the big screen, please?
+Open the library.
+Hey Jarvis, take me to the library page.
+Travis, show me the library.
+me the library
+the library on the wall please
+Library library, show me the library.
+Whack the library on the wall, mate.
+Give us a look at the library.
+I'd like the library up there, Jarvis, if you would.
+Any chance of the library on the wall?
+Switch the wall over to the library.
+D'you wanna get the library up for me?
+Library page. Quick.
+Pop the library page up, ta.
+You know the, like, library page, bring that up.
+Bring up the library so I can have a nosy.
+= show me my library
+My library, on the wall.
+Can I see my library?
+Put my library up on the wall, pal.
+I need my library up.
+Lemme see my library.
+Let me have a look at my library, please.
+Show us my library, go on.
+Bung my library up there.
+Service, show me my library.
+Chuck my library on the big screen, cheers.
+I wanna have a flick through my library, put it on the wall.
+Get my library up, would you, Jarvis.
+Um, my library, show me my library.
+I can't sleep, show me my library.
+Pull up my library.
+Mind showing me my library?
+= show me the library
+Can I see the library?
+Open the library page.
+Sam's round and we can't decide what to watch, put the library up on the wall so we can have a look.
+I've sat down with my tea and I fancy a browse, get my library up on the screen.
+I can't remember what films I've got, let's have the library page up.
+Show me the libr, um, the library.
+Show me the, is it the library page, yeah, that one, the library.
+Whack the library up, mate.
+- What time does the library shut?
+- Don't show me the library.
+- Do not put the library on the wall.
+- Priya works at the library on Marsh Lane.
+- Sam, can you take my books back to the library?
+- I wasn't talking to you, I was telling Nan about the library.
+- Is there a library in Fernbridge?
+- She found the body in the library, next to the candlestick.
+- What's the best charting library for TypeScript?
+- Not the library, the workbench. > page:bench
+- I used to love going to the library as a kid.
+- Did you show me the library yesterday?
+- Show me the way to the nearest library.
+- What time does the library in Fernbridge shut?
+- Don't put the library up, I know what I'm watching.
+- I need to take those books back to the library.
+- Which library did you use for the charts, Alex?
+
+# page:games
+= show me my games
+Games on the wall.
+Can you show me my games?
+Put my games up, please.
+Stick my games up on the wall, I can't decide what to play.
+I want to see my games.
+Let me see my games, Jarvis.
+Get my flipping games up.
+Show me my, um, games.
+Pop the games page up for us.
+Could I have the games page on the wall?
+Hey Jarvis, bring up my games.
+Travis, show me my games.
+Show me my game's.
+me my games on the wall
+the games page please
+Give us a look at my games, mate.
+Whack the games up on the big screen, ta.
+Lemme see all my games, like, the whole lot.
+Open the games page.
+Any chance you'll show me the games?
+Right, half an hour before bed, show us my games.
+Show Alex my games, get them up on the wall.
+= show me my play time
+Show me play time.
+Put my play time on the wall.
+Can I see my play time?
+I wanna see my playtime, on the wall.
+Play time, up on the wall, please.
+Let's have my play time up there.
+Er, my play time, show me that.
+Bung my play time up, pal.
+I'd like to see my play time, please, Jarvis.
+I dread to think, but go on, show me my play time.
+Service, show me my play time.
+show me my play play time
+Get my play time up on the big screen, cheers.
+= show me how long i've played
+Show me how long I've played for.
+Can you show me how long I've been playing, on the wall?
+Put how long I've played up on the wall.
+Sam reckons I'm addicted, show him how long I've played.
+Let me see how long I've, um, how long I've played.
+I need to see how long I've played, stick it up there.
+Show us how long I've played everything.
+Chuck up how long I've played, would you.
+Show me on the big screen how long I've actually played.
+= show me my games
+Games page.
+Put my games up.
+Can I see my games on the wall?
+Get the games page up for me.
+Let's see my play time.
+How long have I actually spent on games this week, put the page up.
+Alex reckons he plays more than me, so get my games up on the wall and we'll see.
+I dunno what to play tonight, stick my games page up so I can have a look.
+Show me my, um, my games.
+Show me my gains. Games, the games page.
+Chuck my games up, pal.
+- Don't show me my games.
+- Do not put my play time up, I don't wanna know.
+- Who won the game last night?
+- How long have I played this week?
+- Sam, bring your games round on Friday.
+- I wasn't talking to you, I was asking Priya about board games.
+- Stop playing games with me, he said, and locked the door.
+- What games are coming out next month?
+- I make browser games for a living, Nan.
+- When are the next Olympic Games?
+- How much is that game these days?
+- The kids next door are out at play time again, listen to them.
+- Did you show Alex my games last night?
+- I bought two games in the sale and haven't touched them.
+- Sam, show me your games, I might nick one.
+- Don't put my play time up, it's embarrassing.
+- Did you watch any of the games at the weekend?
+
+# page:music
+= show me what's playing
+Show us what's playing.
+Can you put what's playing up on the wall?
+What's playing, on the wall, please.
+Put the now playing page up.
+Now playing, on the wall.
+Stick what's playing up there, would you.
+I want to see what's playing.
+Let me see what's playing, on the big screen.
+Ooh I like this one, show me what's playing.
+Show me what's bloody playing, will you.
+Show me what's, um, what's playing.
+Can you, er, bring up the now playing page?
+Hey Jarvis, show me what's playing right now.
+Travis, show me what's playing.
+me what's playing
+show me whats playing on the wall
+Now playing page, Jarvis, ta.
+Pop up what's playing, mate.
+Could you show me what's playing at the minute, please?
+Lemme see what's playing, get it on the wall.
+I'd like what's playing up on the wall.
+Get now playing up on the wall for us.
+Any chance I can see what's playing up there?
+Go to now playing.
+Whack what's playing on the big screen, cheers.
+Open now playing, please.
+People are asking what this is, put what's playing on the wall.
+Bung the now playing up.
+Service, show me what's playing please.
+= show me the music
+Show me the music page.
+Put the music page up on the wall.
+Can I see the music on the wall?
+Music page, please.
+Let's have the music page up there.
+Show us the music, Jarvis.
+Bring up the music page.
+I need the music page on the wall.
+Show me the, like, the music page.
+Gimme the music page up on the big screen.
+Actually, hang on, yeah, show me the music.
+show me show me the music
+Chuck the music page on the wall, would you, pal.
+I wanna see the music page while we're having tea.
+D'you mind showing me the music?
+= show me what's playing
+Put what's playing on the wall.
+Music page please.
+Now playing on the wall.
+Can I see what's playing?
+Show me the now playing page.
+I like this one, bring the music up on the wall so I can see the cover.
+Can you put the music page up, I want to see who this is by.
+Everyone's round in a minute, have the now playing thing up on the big screen.
+Show me the, um, the music page.
+Show me what's plane, what's playing.
+Chuck the music page up, pal.
+- What's this song called?
+- Don't show me what's playing.
+- Do not put the music up on the wall.
+- Who's playing in the match tonight?
+- Sam, show me what you're playing.
+- I wasn't talking to you, I was telling Jo about the music at the wedding.
+- What's playing at the cinema this weekend?
+- The dogs are playing in the garden.
+- Time to face the music, he said, and drew his gun.
+- Did you like the music they had on at Priya's?
+- What sort of music was big in the eighties?
+- I love it when the music's up on the wall at a party.
+- Not the music, show me my games. > page:games
+- What's this song called? > claude:what-song
+- Don't show me the music, just play it.
+- Put some music on. > claude:play-something
+
+# page:bench
+= show me the workbench
+Workbench on the wall.
+Workbench, please, Jarvis.
+Can you show me the workbench?
+Put the workbench up.
+Stick the workbench up on the wall, would you.
+I want to see the workbench.
+Let's have the workbench up there.
+Right, I fancy making summat, get the workbench up.
+Where's the bloody workbench? Put it up on the wall.
+Show me the, um, workbench.
+Could I have the workbench on the big screen, please?
+Open the workbench.
+Travis, show me the workbench.
+me the workbench
+Show me the work bench.
+the workbench page
+Pop the workbench up for us, ta.
+Any chance of the workbench on the wall?
+Bring up the, er, you know, the workbench.
+Lemme see the workbench, mate.
+= show me my workbench
+My workbench, on the wall, please.
+Whack my workbench up on the wall.
+Can I see my workbench?
+I need my workbench up.
+Give us a look at my workbench.
+Get my workbench up there, cheers.
+Can you, actually yeah, show me my workbench.
+Hey Jarvis, I'd like my workbench on the wall.
+D'you wanna put my workbench up?
+Service, put my workbench on the wall.
+= take me to the workshop
+To the workshop, Jarvis.
+Can you take me to the workshop?
+Show us the workshop.
+Put the workshop on the wall.
+Let me see the workshop.
+I wanna go to the workshop page.
+Workshop up on the wall, please.
+Bung the workshop up, pal.
+Let's go to the workshop, get it up on the wall.
+Um, take me, take me to the workshop.
+Go on, show Sam the workshop, up on the big screen.
+Chuck the workshop on the wall.
+Could you bring up the workshop, please?
+Take take me to the workshop.
+I'm wide awake now, might as well, take me to the workshop.
+= show me the workbench
+Workbench please.
+Get my workbench up.
+Can you open the workbench?
+Put the workshop up.
+I've got the soldering iron warming up, stick the workbench on the wall.
+Right, let's get making something, take me to the workbench.
+I've finally got an hour to myself so let's have the workshop up on the wall.
+Show me the work bench, the, yeah, the workbench page.
+Show me the word bench. Workbench.
+Chuck the bloody workbench up will you.
+- Don't show me the workbench.
+- Do not put the workshop on the wall.
+- How much does a decent workbench cost?
+- Sam, can you clear your stuff off the workbench?
+- Priya's running a pottery workshop on Saturday.
+- I wasn't talking to you, I was telling Alex about his workshop.
+- We had a three hour workshop at work and I nearly died.
+- He left the hammer on the workbench and walked out into the snow.
+- He's been on the bench all season.
+- What's the best wood for a workbench?
+- Nan, did Grandad have a workshop?
+- Alex, take me to the workshop on Marsh Lane, my car's ready.
+- Not the workbench, the printer. > page:printer
+- I need to buy a new workbench.
+- Don't show the workbench, I'm eating.
+- Dad's in his workshop.
+- How much weight can a workbench hold?
+
+# page:printer
+= show me the printer
+Printer on the wall.
+Can you show me the printer?
+Put the printer up, please.
+Stick the printer on the wall so I can keep an eye on it.
+I want to see the printer.
+Let's have the printer up on the big screen.
+It's making a right funny noise, show me the printer.
+Get the damn printer up on the wall.
+Show me the, er, the printer.
+Could you put the printer page up, Jarvis?
+Hey Jarvis, printer page.
+Travis, show me the printer.
+me the printer
+the printer on the wall please
+Show me the print her, the printer.
+Give us a look at the printer, mate.
+Whack the printer up there, ta.
+Any chance of having the printer on the wall?
+Bring the printer up.
+Open the printer page, would you.
+Lemme see what the printer's up to, put it on the wall.
+D'you wanna stick the printer up on the wall for us?
+I need the printer page, quick.
+Can you, um, actually, yeah, put the printer on the wall.
+I'm not getting out of bed to check it, show me the printer.
+= show me my printer
+My printer, on the wall.
+Can I see my printer?
+Pop my printer up on the wall, cheers.
+Show Sam my printer, get it on the wall.
+I'd like to see my printer up there, please.
+Show us my printer, pal.
+Service, show me my printer.
+Pull up my printer.
+= show me the print
+Show us the print.
+Let me see the print.
+Can you put the print up on the wall?
+I wanna see how the print's getting on, stick it on the wall.
+Print on the wall, please.
+Could I see the print, Jarvis?
+Bung the print up on the big screen.
+Go on, let's have a look at the print, up on the wall.
+Show me the, like, the print that's going.
+Show me the print print please.
+How's it looking? Show me the print.
+= show me the printer
+Printer page.
+Let me see the printer.
+Pull the printer up.
+Can I have a look at the print?
+I'm stuck in bed, put the printer up so I can see how it's doing.
+Alex wants to see what I'm printing, can you get the printer up on the wall for him.
+I can hear it making a funny noise, let me see the printer on the big screen.
+Show me the, um, the 3D, the printer.
+Whack the bloody printer up on the wall.
+- Is the print finished yet?
+- Don't show me the printer.
+- Do not put the printer on the wall while I'm eating.
+- How much is a new printer?
+- Sam, does your printer at work do colour?
+- I wasn't talking to you, I was telling Jo about the printer.
+- The office printer's jammed again.
+- Always read the small print.
+- He pulled the last page off the printer and his face went white.
+- What's a good filament for my printer?
+- Did the printer finish last night?
+- That's a lovely print, Nan, where'd you get the frame?
+- Why did the printer stop?
+- Alex, show me your printer when I come round.
+- Don't put the printer up, I'm watching this.
+- The printer at work's jammed again.
+
+# page:sky
+= show me the night sky
+Night sky, please.
+Night sky on the wall.
+Can you show me the night sky?
+Put the night sky up.
+Stick the night sky on the wall, I'm winding down.
+I'd love to see the night sky up there.
+Let's have the night sky on the big screen.
+Get the night sky up, would you, mate.
+Show me the, um, the night sky.
+Hey Jarvis, bring up the night sky.
+Travis, show me the night sky.
+me the night sky
+Show me the knight sky.
+the night sky page
+Any chance of the night sky on the wall?
+Whack the night sky up, ta.
+I'm knackered, just put the night sky up for me.
+Can we have, er, the night sky, yeah, the night sky up on the wall?
+D'you wanna pop the night sky on the wall?
+Open the night sky page, please Jarvis.
+Priya's never seen it, show her the night sky, on the wall.
+= show me the sky
+Show us the sky.
+The sky, on the wall.
+Can I see the sky?
+Put the sky up on the wall, please.
+Let me see the sky, Jarvis.
+Bung the sky up there, pal.
+It's cloudy as hell out there so show me the sky on the wall.
+I want the sky up.
+Service, show me the sky.
+You know the sky page, um, that one, show me that.
+= show me the stars
+Stars on the wall, please.
+Show us the stars.
+Could you show me the stars?
+I wanna see the stars.
+Put the flipping stars up.
+Let's have the stars up on the wall.
+Lemme see the stars before I go to sleep.
+Chuck the stars up on the big screen, cheers.
+Show me the star's.
+Give us the stars, up on the wall.
+I need the stars up, I can't drop off.
+Show me the stars, like, on the wall.
+Stars stars, show me the stars.
+Stars up there, please, Jarvis, and ta.
+= show me the night sky
+Show me the stars.
+Night sky please.
+Put the sky up.
+Let me see the night sky.
+Stick the stars up on the wall.
+It's too cloudy to see anything out there, show me the night sky instead.
+I'm just lying here and can't sleep, put the stars up on the wall would you.
+Priya wants to see where the planets are, get the night sky up.
+Show me the, er, the sky, the night one.
+Show me the nights guy.
+Come on, give us the bloody stars.
+- What planets can I see tonight?
+- Don't show me the stars.
+- Do not put the night sky up yet.
+- Sam, come and look at the sky, it's gone all pink.
+- I wasn't talking to you, I was showing Jo the stars out the window.
+- How far away is the nearest star?
+- Two stars, that film, and that's being generous.
+- They looked up at the night sky and the ships were already there.
+- Rent's sky high round here.
+- Who stars in that new space film?
+- Did you see the stars when we were camping?
+- Why is the sky blue?
+- Not the sky, the weather, put the weather up. > page:weather
+- Show me the city under the stars. > page:window
+- That film got four stars.
+- Don't put the night sky up, it's too bright.
+- Did you see the sky tonight, Sam?
+
+# page:dealwatch
+= show me the deals
+Deals on the wall.
+Deals, please.
+Can you show me the deals?
+Put the deals up.
+Stick the deals up on the wall, I've just been paid.
+I want to see the deals.
+Let's have a look at the deals.
+Get the bloody deals up, I bet I've missed one.
+Show me the, er, deals.
+Could we have the deals on the big screen, please?
+Travis, show me the deals.
+me the deals
+Show me the deal's.
+Any chance of the deals up on the wall?
+Lemme see the deals, mate.
+Whack the deals up there, cheers.
+Can you, um, actually yeah, show us the deals.
+Hey Jarvis, bring up the deals.
+= show me my deals
+My deals, on the wall, please.
+Put my deals on the wall, pal.
+Can I see my deals?
+I'd like my deals up.
+Give us a look at my deals.
+Pop my deals up while the kettle's on.
+Service, show me my deals.
+I wanna check my deals, get them on the wall.
+Show me my, you know, my deals.
+= show me the deals page
+Deals page.
+Open the deals page.
+Can you go to the deals page, please?
+Bung the deals page on the wall.
+I need the deals page up, Jarvis.
+Show show me the deals page.
+the deals page on the wall ta
+= show me the deal watcher
+Deal watcher, on the wall.
+Put the deal watcher up.
+Let me see the deal watcher.
+Could you bring up the deal watcher?
+Show us the deal watcher, would you.
+Chuck that, like, deal watcher thing up on the wall.
+D'you wanna show me the deal watcher?
+Get the deal watcher up there, quick, before it sells out.
+I was hoping to see the deal watcher, put it up on the wall, Jarvis.
+I'd like to see the deal watch page, please.
+Right, let's not spend too much, but show me the deal watcher.
+= show me the deals
+Deals page, please.
+Let's see the deals.
+Can you get the deal watcher up?
+It's payday and I'm feeling dangerous, get the deals up on the wall.
+I'm just eating my dinner, stick the deals page up so I can have a nosey.
+I can't be bothered getting my phone out to check, show me the deals on the wall.
+Show me the, um, what's it called, the deal watcher.
+Chuck the bloody deals up.
+- Don't show me the deals.
+- Do not put my deals on the wall, I'm skint.
+- What's the big deal?
+- Are there any good deals on graphics cards?
+- Sam, deal the cards, will you?
+- I wasn't talking to you, I was telling Alex about the deals at the garage.
+- We've got a deal, he said, and they shook hands.
+- I got a great deal on this telly.
+- Deal with it later.
+- Has the price dropped on that monitor?
+- She deals with complaints all day.
+- Did you show me the deals this morning?
+- Not the deals, show me my calendar. > page:calendar
+- What's the deal with Alex lately?
+- Don't show me the deals, I'm skint.
+- Did I tell you about the deal Sam got on his laptop?
+- It's no big deal.
+
+# page:settings
+= show me the settings
+Settings.
+Settings on the wall, please.
+Can you show me the settings?
+Put the settings up.
+Stick the settings page on the wall.
+I want the settings page.
+Let me see the settings, Jarvis.
+Something's not right here, get the settings up for me.
+Oh for God's sake, just show me the settings.
+Show me the, um, the settings.
+Could you open settings, please?
+Go to settings.
+Hey Jarvis, settings page on the big screen.
+Travis, show me the settings.
+me the settings
+Show me the setting's.
+settings page please mate
+Any chance of the settings up there?
+Bring up the, er, you know, settings.
+D'you wanna get the settings up on the wall?
+Where've the settings gone? Put them up on the wall.
+= show me my settings
+Pop my settings up on the wall, ta.
+Can I see my settings?
+Lemme see my settings.
+I need my settings up, pal.
+Give us my settings, on the wall.
+Service, show me my settings.
+Can you, hang on, yeah, my settings, show me my settings.
+= show me my connections
+Show us my connections.
+Put my connections on the wall.
+I'd like to see my connections, please.
+Can you bring the connections up on the wall?
+Let's have the connections page up.
+Connections, on the wall, cheers.
+Whack the connections up there, will you.
+I wanna see what you're connected to, put my connections up.
+Show me the the connections.
+= show me my accounts
+My accounts, up on the wall.
+Could I have a look at my accounts, please?
+Put the accounts up on the big screen.
+Let me see my accounts, like, the ones you're hooked up to.
+Bung my accounts up on the wall, Jarvis.
+Get my accounts up, will you.
+I need to see which accounts are linked, show me my accounts.
+Um, show me, show me my accounts.
+= show me the settings
+Open your settings.
+Can I see the settings page?
+I need to get into the settings.
+I think I need to link my account again, put the settings page up on the wall for me.
+Something's gone a bit funny with my connections, get them up so I can have a look.
+Where do I change stuff, is it settings? Yeah, put the settings up.
+Show me the, no, not that, the settings.
+Show me the sittings page. Settings.
+Get the bloody settings up.
+- Don't show me the settings.
+- Do not put my accounts up on the wall.
+- What settings did I use for that last print?
+- Sam, check the settings on your phone.
+- I wasn't talking to you, I was telling Priya to look in her settings.
+- The connection's awful on this train.
+- By all accounts it was a great night.
+- She works in accounts, third floor.
+- It was a lovely setting for a wedding.
+- He's got connections, he said, dangerous ones.
+- Which setting do I wash wool on?
+- Did you change my settings last night?
+- Not the settings, show me security. > page:security
+- What are the best settings for printing PLA?
+- Don't change any of my settings.
+- Priya, go in your phone settings and turn it off there.
+- The table settings at that wedding were daft.

@@ -1,0 +1,1442 @@
+# trains
+= train times
+Trains please.
+Can you tell me the train times?
+What are the trains doing?
+Read me the trains, would you?
+Right, I'm stood here with one shoe on, what've we got for trains?
+Give us the train times, mate.
+Could you check the trains for me please, Jarvis?
+What's the craic with the trains?
+the train's times please
+How are the trains looking?
+Bloody trains, go on, what are they saying?
+Um, trains, can you, yeah, can you check the trains?
+I need the train times.
+Any chance of the train times, pal?
+Hey Jarvis, let's hear the trains.
+me the train times
+Lemme know the trains, cheers.
+I'd like to know what trains are coming up.
+Trains, trains, come on, what are the trains?
+What trains have I got this morning?
+D'you know what trains are coming?
+So, er, I should probably think about work, what are the trains like?
+Service, what are the trains?
+have a look at the trains for me ta
+= next train
+When's the next train?
+What time's my train?
+when is my train
+Next train, Jarvis, quick.
+How long till the next train?
+How long have I got before my train goes?
+What's the next train I can get?
+Time's the next train?
+I'm running late as usual, when's the next flipping train?
+When's the, um, the next train, sorry?
+Is there a train soon?
+Tell me when my next train is please.
+Travis, when's the next train?
+What's my next train, mate?
+I wanna know when the next train is.
+When when's the next train?
+Next one, the train I mean, when's it due?
+gimme the next train
+Would you mind telling me when the next train goes?
+Er, what time does my, like, my train go?
+Y'alright Jarvis, when's me next train?
+I've got to get to work, when's the train?
+Which train's next?
+= when's my train
+Any trains soon?
+What have we got for trains this morning?
+I'm running late, I've not even got my shoes on, when's the next train?
+Just putting my coat on now, can you tell me the next couple of trains?
+If I leave in about five minutes what trains are there?
+When's the, er, the next train?
+Next trains, trains.
+When's the next sodding train then?
+- Don't read me the trains.
+- I don't need the train times, I'm working from home.
+- Sam, have you checked the trains yet?
+- I missed my train by about ten seconds yesterday.
+- How do steam trains actually work?
+- Nan got me a train set for Christmas when I was six.
+- And then the train pulled out of the station and she was gone.
+- I wasn't talking to you, I was telling Priya about the trains.
+- Why are the trains always so expensive?
+- I've been training all week and my legs are dead.
+- Trains from Fernbridge. > claude:trains-from
+- Keep the trains up until I leave. > keep-trains-up
+- What time's the last train home tonight? > claude:last-train
+- I got the train times wrong yesterday and stood there for an hour.
+- Don't read me the trains, I'm off today.
+- Jo trains on Tuesdays, doesn't she?
+- How do they train guide dogs?
+
+# keep-trains-up
+= keep the trains up until i leave
+Can you keep the trains up until I leave?
+Leave the trains up till I go.
+Show me the trains until I've got to go.
+Trains up till I leave please.
+Keep the trains on the wall until I'm out the door.
+Could you leave the trains on screen until it's time for me to leave, please?
+Right, I'm faffing about here, just keep them trains up till I've gone, yeah?
+don't take the trains down until i leave
+I want the trains up until I have to go.
+I'd like the trains to stay up until I leave.
+Keep the bloody trains up till I leave, will you.
+Um, can you keep the, er, the trains up until I go?
+Jarvis, keep the trains up there till it's time to go.
+Hey Jarvis, leave the trains up until I need to leave.
+the trains up until I leave
+Keep the train's up until I leave.
+Keep keep the trains up till I go.
+Any chance you could keep the trains up till I'm off?
+Let's have the trains up until I leave.
+Stick the trains up and keep them there till I've got to go.
+Bung the trains up till I leave, mate.
+Pop the trains up for me till it's time to leave, ta.
+Whack the trains on the wall till I go, cheers.
+Chuck the trains up and leave them up until I'm gone.
+Can the trains stay up until I leave?
+I need to keep an eye on the trains, so leave them up till I go.
+Let me see the trains right up until I leave.
+Trains, keep them up, till I leave I mean.
+Hold the trains on the screen until I have to leave.
+Would you mind keeping the trains up until I set off?
+I keep losing track of time, so have the trains up till I need to go, would you?
+Have the trains up there until I set off, pal.
+keep trains up till i leave
+Travis, keep the trains up until I leave.
+Service, keep the trains up till I have to go.
+Can you, actually yeah, keep the trains up till I leave.
+Make the trains stay up till I head to the station.
+I'm still half asleep, just leave the trains up till I've got to leave.
+Keep showing me the trains until it's time to go.
+Gonna need the trains up until I leave, Jarvis.
+Trains on the big screen until I go, please.
+Don't let the trains disappear till I've left.
+D'you reckon you could keep the trains up until I'm off to work?
+Keep the trains up for me, like, till I actually leave.
+So the trains, yeah, can they just sort of sit there until I leave?
+= keep the trains up until i leave
+Keep the trains up till I go.
+Leave the trains up until I'm out the door.
+Leave the train times on till I leave.
+Can you keep the trains on the wall until I have to go?
+I'm still doing my hair and I keep missing the times, so leave the trains up until I leave please.
+I've got to find my shoes yet, just keep the trains showing till it's time to go.
+Don't let the trains disappear this morning, keep them there until I need to leave.
+Keep the trays up until I leave. The trains.
+Can you keep, er, the trains, keep them up until I've got to go.
+Keep the bloody trains up till I'm gone, I can't keep asking.
+- Don't keep the trains up.
+- You don't have to keep the trains up until I leave.
+- What trains are there? > trains
+- Priya, keep the trains up on your phone till I've gone, will you?
+- Why are the trains still up?
+- How long are the trains going to stay up for?
+- I can't keep up with all these train strikes.
+- I like it when the trains stay up until I leave.
+- Did you keep the trains up until I left yesterday?
+- I wasn't talking to you, I was telling Sam about the trains being held up.
+- Leave the train tickets on the side until I leave, Alex.
+- Keep the dogs in the kitchen until I leave.
+- And they kept the trains running right up until the day the war ended.
+- You don't need to keep the trains up, I'm at home today.
+- What time do I need to leave for the train?
+- They're keeping the trains running until midnight on New Year's Eve.
+- Sam left before the trains were back up and running.
+
+# time
+= what time is it
+What's the time?
+Time please.
+Have you got the time?
+Got the time, mate?
+What time is it now?
+What time's it, Jarvis?
+Hey Jarvis, what time is it?
+Could you tell me what the time is please?
+What's the bloody time?
+Ugh, what time is it?
+what time is it
+time is it
+Travis, what time is it?
+What what time is it?
+What times it?
+D'you know what time it is?
+What's the time, er, right now?
+Um, what, what time is it?
+Tell me the time, would you?
+Give us the time, pal.
+Gimme the time.
+I need to know the time.
+I want to know what time it is.
+Any chance you could tell me the time?
+I've totally lost track, what time are we on?
+What time is it, please, if you don't mind?
+Right, I've been sat at this desk forever, what's the time?
+Is it late? What time is it?
+How late is it?
+What's the time looking like?
+What time we at, Jarvis?
+Lemme know the time, ta.
+What hour is it even?
+Remind me what time it is.
+Say the time.
+Just the time, cheers.
+I can't see the clock from here, what does it say?
+Can you, um, like, tell me the time?
+What is the time then?
+So what's, sorry, what's the time?
+my phone's dead what's the time
+Jarvis, mate, time?
+Do you have the time there, Jarvis?
+The time, Jarvis, come on.
+What time do you make it?
+What's the current time?
+= what time is it
+Time?
+What's the time, Jarvis?
+Got the time?
+Time please, mate.
+I've just woke up and I can't see my phone, what time is it?
+My hands are covered in flour, can you tell me what the time is?
+Have I got time for a brew before, actually just tell me what time it is.
+What, um, what time is it?
+What the hell time is it?
+- What time is my train? > trains
+- What time does the shop on Marsh Lane open?
+- Don't tell me the time.
+- What time is it over where Priya's staying?
+- I had such a good time last night.
+- Sam, what time are you coming round?
+- It's about time they fixed that road.
+- What time did I go to bed last night?
+- How many times do I have to tell you, Alex?
+- And he looked up and said, what time is it, and nobody answered.
+- I wasn't asking you what time it was, I was asking Jo.
+- What time's bedtime set for?
+- What's the date today? > date
+- What's the best time to plant tomatoes?
+- What time's the film on, Sam?
+- We had a great time at Priya's.
+- What time is it in Tokyo?
+- It's about time you washed up, Sam.
+
+# date
+= what's the date
+What date is it?
+Date please.
+What's the date today, mate?
+What's today's date, Jarvis?
+Hey Jarvis, what date is it today?
+Could you tell me today's date please?
+Tell me the date.
+what is todays date
+the date today
+What's what's the date?
+Travis, what's the date?
+What's the bloody date today?
+Um, what's the, er, what's the date?
+D'you know what the date is?
+I need today's date for this form.
+I've no idea what the date is, what is it?
+Give us the date, pal.
+Gimme the date.
+What are we on today, date wise?
+What's the date, like, today?
+Any idea what the date is?
+Lost all track over Christmas, what date are we on?
+Which date is it today?
+What date is it, sorry?
+Remind me what the date is, ta.
+Today's date?
+Today's date, please, Jarvis.
+Is it the twelfth or the thirteenth today?
+What day of the month is it?
+What's the day and the date today?
+I'd like to know the date.
+Can you give me the date, please?
+Lemme have the date, cheers.
+Right, I'm filling in this sodding form, what's today's date?
+So, what is it today, the date I mean?
+Say what the date is.
+What's the full date today?
+Could I get the date, Jarvis?
+I want to know the date today.
+Any chance of the date?
+What number are we on this month, what's today?
+Service, what's today's date?
+What's the date now, is it past midnight yet?
+day it is today, what's the date
+What's the date then, Jarvis, go on.
+= what's the date
+What's today's date?
+Date today?
+What is the date today please?
+I'm filling this form in, what's the date?
+I've completely lost track over Christmas, what date are we on?
+Do you know what the date is, I've got to sign this and my phone's downstairs.
+What's the, um, the date?
+What's the day, no, the date, what's the date today?
+What's the bloody date?
+- What time is it? > time
+- I've got a date on Friday night.
+- What's the date of Sam's birthday?
+- Don't tell me the date, I'm depressed enough.
+- Is this milk out of date?
+- Priya, what date are you moving house?
+- When's the release date for that new game?
+- They went on one date and never spoke again.
+- What date did I finish the octopus?
+- I need to update my laptop.
+- I wasn't talking to you, I was asking Jo for the date of the wedding.
+- And the letter had no date on it, inspector.
+- These dates are lovely, where did you get them, Nan?
+- What date is the camping trip?
+- I've got a date tonight.
+- Sam, what's the use by date on that milk?
+- That kitchen looks so out of date.
+
+# morning-up
+= i'm up
+I'm up, I'm up.
+Alright, alright, I'm up.
+Okay I'm awake.
+Yes, yes, I'm awake now.
+I'm up now, Jarvis.
+Morning Jarvis, I'm up.
+Hey Jarvis, I'm awake, cheers.
+Right, that's me up.
+I'm out of bed.
+Yep, up, I'm up.
+im up mate
+I am up, I promise.
+I'm bloody up, alright.
+Ugh, fine, I'm awake.
+Um, yeah, I'm, I'm up.
+I'm properly up this time.
+I'm up and about.
+Up and at 'em, I'm awake.
+Feet are on the floor, I'm up.
+Okay, okay, you win, I'm up.
+Yeah yeah, I'm awake, pal.
+I've got up.
+I'm already up.
+I'm up, ta.
+Good morning, I'm awake.
+Me up, I'm up.
+Travis, I'm up.
+Service I'm awake.
+Am up.
+I'm stood up and everything, I'm up.
+You can finish the morning, I'm up.
+That's it, I'm wide awake now.
+I'm sat up, I'm awake, I'm good.
+Thank you Jarvis, I am awake.
+I'm, er, I'm awake, like, properly.
+I'm getting out of bed now, I'm up.
+Been up ages, mate, I'm awake.
+I'm up, thank you very much.
+No more waking me, I'm up for the day.
+I'm awake for good now.
+Up now, cheers Jarvis.
+Alright I'm up I'm up I'm up
+Flipping heck, I'm up, okay?
+Believe it or not, I'm actually awake.
+Consider me up.
+= i'm up
+I'm up now.
+Okay, I'm out of bed.
+Yep, I'm up, thanks.
+All right, I'm up, I'm up.
+I'm properly up now, feet on the floor and everything, so you can finish with the morning.
+I'm stood in the bathroom brushing my teeth already, I'm definitely up.
+I've been up since six actually, I couldn't sleep, so you needn't bother waking me.
+I'm, um, yeah, I'm up.
+I'm a wake, I'm a wake.
+I'm bloody up, all right?
+- Five more minutes. > morning-snooze
+- Stop. > morning-stop
+- I'm not up yet.
+- I'm not getting up, it's freezing.
+- I'm not awake.
+- Are you up, Sam?
+- I was up half the night with that bug.
+- What's up with the weather today?
+- I'm up for a game later if you are, Alex.
+- The dogs are up already.
+- When I'm up I'll put the kettle on, Priya.
+- What time was I up yesterday?
+- And she sat bolt upright and said, I'm awake.
+- I wish I was awake enough for this.
+- Is Sam up yet?
+- I was up all night with that bug.
+- I'm up for a pint later if you are.
+
+# morning-snooze
+= five more minutes
+Five more minutes, please.
+5 more minutes mate
+Give me five more minutes, Jarvis.
+Give us five more mins.
+Gimme another five.
+Just five more minutes.
+Another five minutes, please.
+Let me have five more minutes.
+Can I have five more minutes?
+Ugh, five more minutes.
+Five minutes more, go on.
+Mmm, five, five more minutes.
+Hey Jarvis, snooze it for five minutes.
+Snooze.
+Snooze please, Jarvis.
+Can you snooze that for me?
+Hit snooze, would you?
+I need five more minutes.
+I want five more bloody minutes.
+Nah, five more minutes.
+more minutes, five more minutes
+Five more minute's.
+Travis, five more minutes.
+Five five more minutes.
+Lemme sleep another five minutes.
+Come back in five minutes.
+Wake me again in five minutes.
+Try me again in five minutes, pal.
+Any chance of five more minutes?
+I'm not ready, give me five more.
+Um, can I get, like, five more minutes?
+Not yet, five more minutes.
+Five more minutes and then I'll get up, honest.
+Oh for crying out loud, another five minutes.
+It's too early for this, five more minutes, ta.
+Could I please have another five minutes in bed?
+I'd like five more minutes in bed.
+Let's have five more minutes, eh?
+Do one for five minutes, Jarvis.
+Leave me five more minutes, would you?
+Snooze the morning.
+Snooze the alarm, cheers.
+Bit longer, five more minutes.
+Ask me again in five, I'm half asleep.
+Another five mins wouldn't hurt, go on Jarvis.
+= five more minutes
+Five minutes, please.
+Give me five.
+Another five minutes, Jarvis.
+Oh no, it can't be morning already, let me have another five minutes.
+I went to bed way too late last night, just let me lie here for five more minutes.
+Mm, not yet, come back in five minutes, yeah?
+Five, um, five more min.
+Five more minutes, I'm knackered, I'll get up then, I promise.
+Shut up for five minutes, for crying out loud.
+- I'm up. > morning-up
+- I don't need five more minutes.
+- Don't snooze it, I've got to get going.
+- Sam, I'll be down in five minutes.
+- The pasta wants another five minutes.
+- Is my train in five minutes?
+- I overslept because I kept hitting snooze yesterday.
+- There's only five minutes left in the match.
+- How long is a snooze?
+- I wasn't talking to you, I was telling Priya I'd be five more minutes.
+- Give me five more minutes, said the bomb disposal man, sweating.
+- It's a five minute walk to the station.
+- You snooze you lose, Alex.
+- The pasta wants five more minutes, Sam.
+- I was five minutes late again yesterday.
+- He always says five more minutes and then he's in bed till noon.
+- I don't need five more minutes, I'm up.
+
+# morning-stop
+= stop the alarm
+Stop.
+Stop it, Jarvis.
+Stop that please.
+Please stop.
+Alarm off.
+Turn that alarm off, would you?
+Shut up.
+Shut up, Jarvis.
+Oh my god, stop.
+Will you stop that bloody racket?
+Turn the bloody alarm off.
+Be quiet.
+Quiet, please.
+Shush.
+Shh, Jarvis.
+Stop talking.
+Can you stop talking please?
+Enough.
+Okay, that's enough.
+Pack it in.
+Give it a rest, mate.
+Make it stop.
+stop stop stop
+Hey Jarvis, stop the alarm.
+Top the alarm.
+the alarm off
+Travis, stop.
+Service, stop the alarm.
+Stop the, um, the alarm.
+Can you, ugh, just stop the alarm?
+I want that alarm off.
+I'd like you to stop now please.
+Silence.
+Silence the alarm, cheers.
+Pipe down.
+Knock it off, pal.
+Alright alright, stop the noise.
+Kill the alarm.
+Cut it out, Jarvis.
+Would you mind turning that noise off?
+Any chance you could stop shouting at me?
+My head's banging, stop that alarm.
+Whack that alarm off, will you?
+Put a sock in it.
+Oi, stop the sodding alarm.
+Right, yeah, I heard you, stop now.
+= stop the alarm
+Stop now, please.
+Alright, stop.
+Enough, stop now.
+Shut that alarm up.
+Okay okay, I heard you, stop the alarm.
+It's too early for all this, just stop going on at me.
+Turn that alarm off, I've got the worst head.
+Stop, um, stop the alarm thing.
+Stop the a lamb.
+Oh for God's sake, turn the bloody alarm off.
+- Don't stop.
+- Don't stop the alarm, let it go on.
+- I'm awake now, I'm up. > morning-up
+- Sam, stop it, that tickles.
+- Which stop do I get off at for Oakley?
+- I'll meet you at the bus stop, Priya.
+- Did the alarm stop on its own yesterday?
+- Why did the alarm stop?
+- The smoke alarm needs a new battery.
+- She screamed at him to stop but he just kept driving.
+- I wasn't talking to you, I was telling the dog to stop.
+- It hasn't stopped raining since Tuesday.
+- I can't stop thinking about that film.
+- Don't stop, I'm listening to this.
+- Five more minutes. > morning-snooze
+- Whose car alarm is that?
+- Does the 7:40 stop at Oakley?
+
+# alarm-off
+= turn off the morning alarm
+Turn my alarm off.
+Cancel the morning alarm.
+Cancel my alarm, Jarvis.
+Can you switch the morning alarm off please?
+Morning alarm off.
+Switch my alarm off, would you?
+Hey Jarvis, turn my morning alarm off.
+I don't need the morning alarm, turn it off.
+I don't want my alarm on, switch it off.
+I'd like the morning alarm turned off.
+Could you please cancel my morning alarm?
+Knock the morning alarm off, mate.
+Kill my alarm.
+Bin the morning alarm, ta.
+Turn the bloody morning alarm off.
+No alarm for me, cancel it.
+Right, I've got nowt on, so turn the morning alarm off.
+Turn the, um, the morning alarm off.
+Can you, er, cancel my, like, my alarm?
+my alarm off please
+Turn turn my alarm off.
+Travis, cancel my alarm.
+Service, turn off my morning alarm.
+Turn off the mourning alarm.
+Cancel my alarms please
+Any chance you could turn my alarm off?
+Get rid of my alarm, cheers.
+Take the morning alarm off.
+I want the morning alarm off.
+Scrap my alarm, pal.
+Disable the morning alarm.
+Lose the morning alarm, will you Jarvis?
+Let's have the morning alarm off.
+I'm having a lie in, turn my alarm off.
+I fancy a proper sleep for once, cancel the alarm.
+D'you mind switching off my morning alarm?
+Drop the alarm for the morning, would you?
+I need my alarm turning off.
+Don't bother with my alarm, turn it off.
+Gonna need you to cancel my alarm, mate.
+Morning alarm, cancel it.
+The morning alarm, Jarvis, can you turn it off?
+Stick my alarm off, I'm on holiday.
+Sodding alarm, just cancel it for me.
+Turn off my wake up alarm.
+= turn off the morning alarm
+Alarm off for the morning please.
+Turn my morning alarm off.
+I don't want the alarm in the morning.
+Cancel the alarm.
+I've got nowhere to be, so you can switch my alarm off.
+I was out way too late, please get rid of my morning alarm.
+I'm on holiday now thank God, so cancel my morning alarm would you.
+Set my, no, cancel my alarm. Turn it off.
+Turn off my a alarm.
+Sod the alarm, turn it off, I'm having a lie in.
+- Don't turn my alarm off.
+- Do not cancel the morning alarm, I've got to be in the office.
+- Is my alarm off?
+- Did I turn my alarm off last night?
+- Sam, turn your alarm off, it's been going for ages.
+- Whose car alarm is that?
+- How do I turn off the smoke alarm?
+- I turned my alarm off by accident and slept till ten.
+- Why was my alarm off this morning?
+- And the thieves cut the wires and turned the alarm off.
+- I wasn't talking to you, I was telling Priya to cancel her alarm.
+- I hate the sound of my alarm.
+- Make sure my alarm's not off.
+- Don't turn my alarm off, I've got to be up.
+- What time's my alarm set for?
+- Next door's car alarm won't turn off.
+- I turned my alarm off in my sleep and missed the train.
+
+# alarm-yes
+= yes
+Yes please.
+Yeah.
+Yep.
+Yeah, go on.
+Yes, Jarvis.
+Yeah, that one.
+Aye.
+Aye, go on then.
+Yes, turn it off.
+Yeah, turn it off please.
+Yep, cancel it.
+Yes I do.
+I do, yeah.
+That's right.
+That's the one.
+Correct.
+Spot on, mate.
+Um, yeah.
+Er, yes, yeah.
+yes yes yes
+Yeah, obviously.
+Of course I bloody do.
+Yes, for crying out loud.
+Yeah cheers.
+Go for it.
+Please do.
+Sure, yeah.
+Yup, do it.
+Ye.
+Yes, that's what I mean.
+Too right, yeah.
+= tomorrow's
+Tomorrow's, yeah.
+Yeah, tomorrow's.
+Yes, the one tomorrow.
+Tomorrow's alarm, yes.
+I mean tomorrow's, yeah.
+Yeah, tomorrow morning's.
+Tomorrow's please, Jarvis.
+The one for tomorrow, mate.
+tomorrows
+Yeah, um, the tomorrow one.
+Tomorrow morning, yeah, turn it off.
+Yes, I'm off work, so tomorrow's.
+Tomorrow's one, ta.
+Travis, yes, tomorrow's.
+morrow's, yeah
+= yes
+Yep, that one.
+Yeah, the morning one.
+Yes please, turn it off.
+That's the one, I'm not in till late so I don't need it.
+Yeah tomorrow morning's, I'm having a lie in.
+Yes, that's the one I mean, the alarm for tomorrow.
+Um, yeah, yeah, tomorrow.
+Obviously tomorrow's, you muppet.
+- No. > alarm-no
+- Don't turn it off. > alarm-no
+- Nah, leave it on. > alarm-no
+- Yes Sam, I'm coming down now.
+- Tomorrow's going to be a long day.
+- What's tomorrow's weather like?
+- Did you say yes, Priya?
+- Yes! What a goal!
+- Is tomorrow a bank holiday?
+- And she said yes, and they were married by the spring.
+- I wasn't talking to you, I was saying yes to Jo.
+- Tomorrow's tea is in the fridge, Alex.
+- What happens if I say yes?
+- No, leave tomorrow's on.
+- No, not that one.
+- Yeah, Sam, I'll be down in a sec.
+- Hang on, no, I do need to be up tomorrow.
+
+# alarm-no
+= no
+Nope.
+Nah.
+No thanks.
+No, don't.
+No, Jarvis.
+Nah, you're alright.
+No, not tomorrow's.
+Um, no.
+Er, no, actually no.
+no no no
+God no.
+No way, I need that.
+No ta.
+Nah mate.
+No, I don't mean that one.
+Bloody hell, no.
+Absolutely not.
+Definitely not.
+Oh, no, I've got work.
+No, please don't turn it off.
+Know, don't turn it off.
+Not that one, no.
+= leave it
+Leave it on.
+Leave it as it is.
+Leave it alone, Jarvis.
+Nah, leave it be.
+No, leave it on please.
+Just leave it, mate.
+Leave tomorrow's on.
+Keep it on.
+Keep tomorrow's alarm on, ta.
+Actually, leave it.
+Oh, um, leave it, I'll need it.
+Don't touch tomorrow's.
+Forget it, leave the alarm on.
+Never mind, keep the alarm.
+Leave leave it on.
+eave it on
+Travis, leave it.
+I want it left on.
+I'd rather you left it on, please.
+I still need to get up tomorrow, so leave it.
+Better leave it, I'll only sleep in.
+Let it go off tomorrow, I need it.
+Don't cancel it.
+= no
+No, leave it on.
+No thanks, keep the alarm.
+No no, not tomorrow's, leave that one.
+No, I've got to be up for work tomorrow, so leave it how it is.
+God no, I'll never get up without it, leave the alarm on.
+Oh, no, sorry, I didn't mean that one, leave tomorrow's alone.
+Um, no, leave it.
+Yeah, no, actually no, keep it on.
+Hell no, I'd sleep till noon.
+- Yes. > alarm-yes
+- Don't leave it on. > alarm-yes
+- Yeah, tomorrow's alarm. > alarm-yes
+- No Sam, the blue one.
+- There's no milk left.
+- Leave it on the side, Priya, I'll wash it later.
+- I've got no idea how this works.
+- No smoking, it said on the door, and he lit one up anyway.
+- Did I leave it in the car?
+- How long should I leave it in the oven?
+- I wasn't talking to you, I said no to Alex.
+- Are there no biscuits?
+- They said no to my holiday request.
+- Yes.
+- No, wait, yeah, turn it off.
+- Yeah, no alarm tomorrow.
+- Sam, no, leave it, the dog's got it.
+- Actually turn it off, I'm not getting up.
+
+# awake
+= i'm awake
+I'm awake, Jarvis.
+Hey Jarvis, I'm awake.
+Morning, I'm awake.
+Right, I'm awake.
+I'm wide awake.
+Wide awake here, mate.
+I'm awake again.
+Can't sleep, I'm up again.
+I can't sleep, so I'm up.
+Okay, I'm up, morning.
+I've just woken up.
+Just woke up, Jarvis.
+I'm up and out of bed.
+I've got out of bed.
+I am awake, actually.
+im awake pal
+Um, I'm awake.
+I'm, uh, yeah, I'm awake.
+Travis, I'm awake.
+Service, I'm up.
+awake, I'm awake
+I'm a wake.
+I'm I'm awake.
+I'm flipping awake, aren't I.
+I'm bloody wide awake, may as well be up.
+Yeah, I'm awake now, cheers.
+Good morning Jarvis, I'm up now.
+I'm up early.
+I'm up already, me.
+Well, I'm awake, so that's that.
+The dogs got me up, I'm awake.
+I give up on sleep, I'm awake.
+Not asleep any more, I'm awake.
+I'm awake, sort of.
+Bleary but awake, Jarvis.
+Alright pal, I'm up.
+Top of the morning, I'm up.
+I'm up now, ta.
+Jarvis, I've woken up.
+I'm no longer asleep.
+Had my sleep, I'm up.
+You can wake up as well, I'm awake.
+Oh, hello, I'm awake then.
+Y'alright, I'm up.
+Up I get, I'm awake.
+= i'm awake
+I'm awake now.
+Morning, I'm up.
+I'm up and about.
+I'm not asleep any more.
+I know it's only five but I'm wide awake, so I'm getting up.
+I can't get back off to sleep so that's me up for the day.
+I've got an early train today, so I'm awake and you can go back to normal.
+I'm, uh, yeah, I'm awake now, morning.
+I was going to have a lie in but, no, that's it, I'm up.
+Well I'm sodding awake now, aren't I.
+- I'm not awake yet.
+- I'm not up, I'm just rolling over.
+- Don't wake up the house.
+- Is Sam awake?
+- I was awake till four last night.
+- How do I stay awake on the train?
+- Are the dogs awake?
+- I'm up to chapter nine of that book.
+- I'm up by two goals here, Alex.
+- The coffee keeps me awake.
+- I'm going back to sleep.
+- He's awake, doctor, he's finally awake.
+- I wasn't talking to you, I was telling Priya I'm awake.
+- I'm not awake, leave me alone.
+- Is Sam awake yet?
+- I was awake half the night with that dog.
+- How do people stay awake on night shifts?
+
+# bedtime
+= bedtime mode
+Bedtime.
+Bed time, Jarvis.
+I'm going to bed.
+I'm off to bed.
+I'm off to bed now, mate.
+Right, bed.
+Right, that's me done, I'm going to bed.
+Put bedtime mode on.
+Can you go into bedtime mode please?
+Hey Jarvis, bedtime.
+Stick bedtime on.
+Bung it in bedtime mode, cheers.
+Whack bedtime mode on, ta.
+Pop bedtime on for us.
+Switch to bedtime.
+Set it to bedtime mode.
+time mode, bedtime mode
+Bedtime mowed.
+Travis, bedtime mode.
+Service, I'm going to bed.
+bed bedtime mode please
+Bad time mode.
+im off to bed
+I'm knackered, I'm going to bed.
+I'm shattered, bedtime.
+Um, bed, bedtime mode.
+Can you, er, sort of do bedtime mode?
+I'm gonna go to bed.
+Time for bed.
+Time for bed, Jarvis.
+It's bedtime.
+I think it's bedtime, pal.
+I want bedtime mode on.
+I'd like bedtime mode, please.
+Let's have bedtime mode.
+Bloody hell it's late, I'm going to bed.
+Come on, bedtime mode, sharpish.
+I'm getting into bed now.
+Just getting in bed, Jarvis.
+Heading to bed, night.
+I'm turning in for the night.
+Night Jarvis, I'm off to bed.
+I'm hitting the hay.
+Any chance of bedtime mode?
+Going bed me, night night.
+= i'm going to bed
+Bedtime, mate.
+Going to bed now.
+Put it in bedtime mode.
+Right, that's me done, I'm going up to bed.
+It's gone midnight and I've got work, so I'm going to bed now, do your bedtime thing.
+I can't keep my eyes open, let's have bedtime mode on.
+I'll just watch, actually no, I'm going to bed.
+Bed time mowed please.
+I'm bloody shattered, bed.
+- I'm not going to bed yet.
+- Don't put bedtime mode on.
+- It's not bedtime yet.
+- Sam, are you going to bed?
+- I went to bed at two last night.
+- Nan always read us a bedtime story.
+- Is bedtime mode on?
+- What does bedtime mode do?
+- How much is a king size bed?
+- I wasn't talking to you, I was telling the dogs it's bedtime.
+- And the children were sent to bed without any supper.
+- I need to make the bed.
+- I hate going to bed on a Sunday.
+- Bedtime at half twelve. > bedtime-at
+- What time did I go to bed last night?
+- I'm not going to bed yet, I've got a game on.
+- Sam's kids fight him every single bedtime.
+- I'm going to have to buy a new bed soon.
+
+# bedtime-at
+= bedtime at half twelve
+Set bedtime for half twelve.
+Can you do bedtime at half twelve?
+Half twelve bedtime please.
+Hey Jarvis, bedtime at half twelve tonight.
+Put bedtime on at half twelve.
+Make bedtime half twelve, mate.
+bedtime at half 12
+bed time at 12:30
+Bedtime at, um, half twelve.
+Go into bedtime mode at half twelve.
+I'll be going to bed at half twelve, so set bedtime for then.
+Half twelve, bedtime, ta.
+I want bedtime to start at half twelve.
+Do bedtime at half past twelve, would you?
+One more match and then I'm done, bedtime at half twelve.
+time at half twelve, bedtime
+= set bedtime for 1 am
+Bedtime at one.
+Bedtime at 1 a.m. please.
+Bedtime at one in the morning, Jarvis.
+Can we do bedtime at one tonight?
+Stick bedtime on at 1am.
+Switch to bedtime at one o'clock.
+Set bed time for one a.m.
+I'm staying up a bit, so bedtime at one.
+Set, er, set bedtime for one.
+Set the bloody bedtime for one a.m.
+Travis, set bedtime for 1 am.
+Go to bedtime mode at one, cheers.
+Any chance of bedtime mode coming on at one in the morning?
+I'd like bedtime at one, please.
+= bedtime at 11
+Bedtime at eleven.
+Bedtime for eleven, pal.
+Set bedtime to 11 tonight.
+Early start, so bedtime at eleven please.
+Can you put it in bedtime mode at eleven?
+Let's have bedtime at eleven.
+Bedtime at 11 o'clock, Jarvis.
+Make it bedtime at eleven o'clock.
+I need bedtime mode at eleven, ta.
+bedtime at at eleven
+Eleven o'clock bedtime, please mate.
+Would you mind setting bedtime for eleven?
+Whack bedtime on at eleven tonight.
+Bedtime, at like eleven?
+At eleven, go to bedtime.
+= bedtime at half twelve
+Bedtime half twelve tonight.
+Make it half twelve for bedtime.
+Do bedtime at half twelve instead.
+Can bedtime be half twelve tonight?
+I'll go to bed at half twelve tonight, so do bedtime then.
+We've still got an episode and a half to go, so push bedtime to half twelve.
+Bedtime at twelve, er, no, half twelve.
+= set bedtime for 1 am
+Bedtime at one in the morning.
+Leave bedtime till 1am, I'm up late tonight.
+It's Friday, sod it, bedtime at 1 am.
+- Bedtime mode now please. > bedtime
+- Don't set bedtime for one.
+- What time is bedtime set for?
+- Is bedtime still at half twelve?
+- I was in bed by half twelve last night.
+- When I was a kid bedtime was at eight.
+- Sam, what time are you off to bed?
+- Half twelve's a daft bedtime on a work night.
+- Did bedtime come on at eleven yesterday?
+- I've got a dentist appointment at half twelve.
+- At one in the morning, long past her bedtime, she heard a knock.
+- I wasn't talking to you, I was telling Jo her bedtime's at nine.
+- What's a sensible bedtime for a ten year old?
+- What time was my bedtime when I was a kid, Nan?
+- Don't do bedtime at half twelve.
+- What time does bedtime start tonight?
+- Bedtime. > bedtime
+
+# normal
+= normal mode
+Normal mode please.
+Back to normal, Jarvis.
+Go back to normal.
+Go back to normal mode, would you?
+Can you go back to normal please?
+Put it back to normal mode.
+Put yourself back to normal, mate.
+Hey Jarvis, normal mode.
+Switch to normal.
+Switch to normal mode, ta.
+Set it to normal.
+Stick it back in normal mode.
+Bung normal mode on.
+Whack it back to normal, cheers.
+Pop it back to normal for us.
+Turn normal mode on.
+normal mowed
+Travis, normal mode.
+Service, back to normal please.
+mode, normal mode
+Back back to normal.
+back to normal
+Um, normal, normal mode.
+Can you, er, go to, like, normal mode?
+I want normal mode.
+I'd like you back in normal mode, please.
+I need it back to normal.
+Let's have normal mode back.
+Let's get back to normal, pal.
+Any chance of normal mode?
+Bloody hell, just go back to normal.
+Normal mode, for the love of god.
+Right, that's enough of that, back to normal mode.
+Come on, normal mode, chop chop.
+Could we have normal mode on again?
+Return to normal mode.
+Change the mode to normal.
+Get back in normal mode, you.
+Everything back to normal please, Jarvis.
+Be normal again.
+Just the normal mode, Jarvis, ta.
+You can go back to normal now.
+Mode back to normal, please.
+Resume normal mode.
+Gimme normal mode.
+= back to normal mode
+Put it back to normal.
+Go back to normal mode.
+Normal mode now.
+Right, that's me done gaming, back to normal mode.
+Everyone's gone so you can put the house back in normal mode.
+I'm finished with all that, just stick it on normal mode again would you?
+Back to, er, normal mode.
+Back to normal mowed.
+Oi, back to bloody normal mode.
+- Don't go back to normal mode.
+- Is that normal?
+- Are you in normal mode?
+- What does normal mode do?
+- When will the trains be back to normal?
+- It's not normal to eat that much cheese.
+- Sam, just act normal when she gets here.
+- What's a normal resting heart rate?
+- Things are finally getting back to normal at work.
+- Why did you go back to normal mode last night?
+- And after the storm, life in the village went back to normal.
+- I wasn't talking to you, I was telling Alex to be normal for once.
+- I prefer normal crisps to the fancy ones.
+- Is it normal for the printer to smell like that?
+- Don't go back to normal mode yet, we've got another round.
+- What does normal mode actually do?
+
+# im-back
+= i'm back
+I'm back, Jarvis.
+Hey Jarvis, I'm back.
+I'm home.
+I'm home, mate.
+Honey, I'm home.
+Guess who's back.
+Just got back.
+Just got in.
+I've just got home.
+Right, I'm back.
+Alright pal, I'm back.
+Y'alright Jarvis, I'm home.
+I am back, hello.
+I'm back now, ta.
+Back now.
+Back home, Jarvis.
+Home again.
+im home
+back, I'm back
+Travis, I'm back.
+Service, I'm home.
+I'm I'm back.
+I'm bach.
+Um, I'm back.
+I'm, er, I'm back, yeah.
+I'm back in the house.
+I'm back from work.
+I'm in, Jarvis.
+Finally bloody home.
+Flipping trains, but I'm home.
+What a day, I'm back.
+I'm soaked but I'm home.
+We're back.
+We're home, Jarvis.
+Hello, I'm here again.
+I've come back.
+I'm back early, as it goes.
+Only me, I'm back.
+Look alive, I'm home.
+Miss me? I'm back.
+Oh, thank god, I'm home.
+I'm back from my holiday.
+I have returned.
+That's me back, cheers.
+That's me home.
+= i'm back
+Normal mode.
+Put it back to normal.
+Okay I'm back at my desk, you can go back to normal.
+That took ages, anyway I'm back now so normal mode please.
+Just walked in, I'm soaked, but I'm back.
+Guess who's bloody back.
+- I'm not back yet.
+- My back is killing me.
+- I'm back at work on Monday.
+- I'm back to square one with this code.
+- Is Sam back yet?
+- When I'm back from the gym I'll cook, Priya.
+- I'll be back in a minute, Alex.
+- What time did I get back last night?
+- And he kicked the door in and shouted, I'm back.
+- I wasn't talking to you, I was telling Nan I'm back on Thursday.
+- I'm backing up my laptop.
+- Don't tell anyone I'm home.
+- I sent those trainers back.
+- I'll be back in ten minutes, Sam.
+- My back's killing me.
+- I'm not back till about six, start tea without me.
+- Is Priya back yet?
+
+# away
+= i'm going out
+I'm going out, Jarvis.
+I'm off out.
+I'm off out now, mate.
+Right, I'm off out.
+Hey Jarvis, I'm going out.
+I'm not going to be here.
+I won't be in.
+I won't be home.
+I'm popping out.
+I'm just nipping out.
+I'm nipping to the shops.
+I'm leaving the house.
+I'm leaving now, Jarvis.
+Away mode.
+Away mode please.
+Put away mode on.
+Stick away mode on, cheers.
+Whack it in away mode.
+Bung away mode on for us, pal.
+Can you switch to away mode?
+Can you set it to away please?
+im off out
+going out, I'm going out
+Travis, I'm going out.
+Service, away mode.
+A way mode.
+I'm I'm going out.
+Um, I'm going out.
+I'm, er, I'm off out in a sec.
+I'm gonna be out.
+I'm going away.
+I'm away.
+I'm going out for a bit.
+I'm out for the night.
+I'm bloody late, I'm going out.
+Got my coat on, I'm off out.
+Dogs need walking, I'm going out.
+I'm stepping out.
+There'll be nobody in, I'm going out.
+No one's gonna be here.
+I'd like away mode on.
+I want you in away mode.
+Let's have away mode on, I'm leaving.
+See you later Jarvis, I'm off out.
+I'm going out now, ta ra.
+Would you go into away mode, please, I'm off.
+= i'm going out
+I'm not here.
+I won't be here tonight.
+Going out now Jarvis.
+Right, I've got my coat on and I'm late, I'm going out.
+I won't be here for a bit, I'm out at Alex's, so go to away mode.
+Just so you know, I'm going out, so you've got the place to yourself.
+I'm, er, I'm going out in a sec.
+I'm going art.
+I'm buggering off out, mate.
+- I'm not going out.
+- Don't go into away mode.
+- I'm going out on Friday night.
+- Sam, are you going out tonight?
+- I'm not here to argue with you, Alex.
+- I'm going out of my mind with this bug.
+- Is away mode on?
+- What does away mode do?
+- The fire's going out.
+- Did you go into away mode yesterday?
+- Priya's going out with someone from work.
+- I wasn't talking to you, I was telling Jo I'm going out.
+- And she grabbed her coat and said, I'm going out.
+- I'm going out till 6. > away-until
+- I'm not going out in that rain.
+- Sam's going out at seven.
+- Are you going out tonight, Priya?
+
+# away-until
+= i'm away until sunday evening
+I'm away till Sunday evening.
+I won't be back until Sunday evening.
+I'm not here until Sunday evening, Jarvis.
+I'm not back till Sunday evening, mate.
+Hey Jarvis, I'm away until Sunday evening.
+Away mode until Sunday evening please.
+Stick it in away mode till Sunday evening, ta.
+Out until Sunday evening, me.
+I'm off to Nan's, I'm away until Sunday evening.
+I'm gone till Sunday evening.
+Um, I'm away until, er, Sunday evening.
+away until sunday evening
+I'm a way until Sunday evening.
+Until Sunday evening I'm away.
+Can you go into away mode until Sunday evening?
+= i'm going out till 6
+I'm off out till six.
+I'm out until six.
+I'm going out, back at six.
+Going out until 6 o'clock.
+I'm popping out, I'll be back at six.
+I won't be in till six, pal.
+Set away mode until six.
+Put away mode on till 6, cheers.
+Travis, I'm going out till 6.
+I'm going out till till six.
+I'm bloody late, I'm out till six.
+Right, I've got my shoes on, I'm going out till six.
+I'm nipping out, um, till about, yeah, till six.
+I'll be out until six, please, Jarvis.
+Nobody's home till six, I'm off out.
+= i'm away until friday
+I'm away till Friday.
+I won't be here until Friday.
+I'm not home till Friday.
+Away until Friday, Jarvis.
+Can you do away mode until Friday please?
+I'm going away until Friday.
+I'm off camping, I'm away till Friday.
+I'd like away mode on until Friday.
+Whack away mode on till Friday, would you?
+Service, I'm away until Friday.
+I'll be gone until Friday.
+Hey Jarvis, I'm not back until Friday.
+I'm not gonna be here till Friday, alright?
+Right, holiday, finally, I'm away until Friday.
+No one's in until Friday, away mode please.
+i'm away until friday mate
+= i'm away until sunday evening
+Away till Sunday evening.
+I won't be back till Sunday evening.
+I'm off to Nan's now and I won't be home until Sunday evening.
+Right, bag's packed, taxi's outside, I'm away till Sunday evening.
+I'm away till Saturday, no, Sunday evening.
+= i'm going out till 6
+I'm out till six.
+I'm going out, back at 6.
+I'm nipping to Sam's to help him shift a sofa, so I'm out until six.
+Going out till, um, six.
+I'm off out till bloody six, thanks to Alex.
+- I'm not away until Friday.
+- Don't set away mode until Sunday.
+- Sam's away until Sunday evening.
+- Priya, are you away until Friday?
+- I've got until Friday to finish this.
+- How long is away mode on until?
+- The shop on Marsh Lane is shut until six.
+- I was away until Sunday evening last week.
+- We're not eating till six.
+- I wasn't talking to you, I was telling Alex I'm away until Friday.
+- They won't be back until Friday, he said, and picked the lock.
+- I'm going out with Priya on Sunday evening.
+- How many sleeps until Friday?
+- I'm going out. > away
+- Sam's away until Sunday.
+- Am I away on Sunday evening?
+- The shop's shut until six.
+- I'm not going out till six.
+
+# claude:trains-from
+= trains from Fernbridge
+Train times from Fernbridge.
+Trains from Fernbridge please.
+What are the trains from Fernbridge?
+When's the next train from Fernbridge?
+Next train from Fernbridge, Jarvis.
+Hey Jarvis, what trains are there from Fernbridge?
+Can you check the trains from Fernbridge?
+Could you look up trains from Fernbridge for me please?
+I'm at Sam's, what are the trains from Fernbridge?
+I'll be going from Fernbridge, what trains are there?
+Fernbridge trains, please, mate.
+Tell me the trains from Fernbridge.
+Give us the trains from Fernbridge, pal.
+Gimme the trains out of Fernbridge.
+What's the craic with trains from Fernbridge?
+How's it looking for trains from Fernbridge?
+trains from fernbridge
+from Fernbridge, the trains from Fernbridge
+Trains from Fern Bridge.
+Train's from Fernbridge.
+Travis, trains from Fernbridge.
+Service, next trains from Fernbridge.
+Trains trains from Fernbridge.
+Um, trains from, er, Fernbridge.
+Can you get the trains, not from here, from Fernbridge?
+What time are the trains from, like, Fernbridge?
+What bloody trains are there from Fernbridge?
+Any trains from Fernbridge?
+Any chance of the trains from Fernbridge?
+I need the trains from Fernbridge.
+I want to know the next trains from Fernbridge.
+I'd like the train times from Fernbridge, please.
+Let's have the trains from Fernbridge.
+Let me hear the trains from Fernbridge.
+What's leaving from Fernbridge, train wise?
+Which trains go from Fernbridge next?
+When do the trains leave Fernbridge?
+What have we got leaving Fernbridge station?
+Departures from Fernbridge please.
+Find us a train from Fernbridge, ta.
+D'you know the train times from Fernbridge?
+Right, change of plan, I'm not going from mine, trains from Fernbridge.
+Lemme know what trains are going from Fernbridge.
+Read me the Fernbridge trains.
+Have a look what trains there are from Fernbridge, cheers.
+= trains from Fernbridge
+What trains are there from Fernbridge?
+Any trains out of Fernbridge?
+What's leaving Fernbridge?
+I'm not at my usual station today, I'm at Fernbridge, what trains have I got from there?
+Jo's stuck at Fernbridge in the rain, can you see what trains are going from there?
+I need to get out of here, tell me what the trains from Fernbridge are looking like.
+What are the trains like from, um, what's it called, Fernbridge?
+Train's from Fern Bridge.
+What bloody trains are actually running from Fernbridge?
+- What are the trains? > trains
+- Trains from Fernbridge are always late.
+- Don't bother with the trains from Fernbridge.
+- Sam, did you get the train from Fernbridge?
+- How far is it to Fernbridge?
+- What's the weather like in Fernbridge?
+- I got the train from Fernbridge last week and it was rammed.
+- Is there a decent chippy in Fernbridge?
+- I wasn't talking to you, I was telling Priya about the Fernbridge trains.
+- The next train to depart from Fernbridge was the one he'd be found on, inspector.
+- When did they build the station at Fernbridge?
+- Nan used to work on the trains at Fernbridge.
+- Keep the trains up till I've got to leave. > keep-trains-up
+- How far is Fernbridge from here?
+- Sam's moving to Fernbridge in the new year.
+- Don't bother with the trains from Fernbridge, Priya's picking me up.
+
+# claude:last-train
+= what time's the last train home tonight?
+When's the last train home tonight?
+Last train home tonight?
+What time is the last train home tonight, Jarvis?
+Hey Jarvis, when's the last train home tonight?
+Can you tell me when the last train home is tonight?
+Could you find out the last train home for tonight please?
+What's the last train I can get home tonight?
+What's the latest train home tonight?
+How late can I get a train home tonight?
+Latest I can get the train home tonight, what is it?
+I'm going out with Sam, what time's the last train home tonight?
+I don't wanna get stranded, when's the last train home tonight?
+Tell me the last train home tonight, mate.
+Give us the last train home tonight, pal.
+Gimme the time of the last train home tonight.
+Last train home tonight, what time, ta.
+last train home tonight
+time's the last train home tonight
+What time's the last trains home tonight?
+What time's the last train home to night?
+Travis, when's the last train home tonight?
+Service, what time's the last train home tonight?
+What what time's the last train home tonight?
+Um, what time's the, er, the last train home tonight?
+When's the, like, very last train home tonight?
+When's the last bloody train home tonight?
+I need to know the last train home tonight.
+I want the time of tonight's last train home.
+I'd like to know when the last train home is tonight, please.
+Any chance you could check the last train home tonight?
+D'you know what time the last train home is tonight?
+What time do I need to be on the last train home tonight?
+Tonight, what time's the last train home?
+Tonight's last train home, when is it?
+Look up the last train home tonight, cheers.
+Work out when the last train home is tonight, would you?
+When does the last train home go tonight?
+What time does the last train home leave tonight?
+Is there a late one tonight, what's the last train home?
+Coming home tonight, when's the last train?
+Getting home tonight, what's the last train I can catch?
+If I'm out late tonight, what's the last train home?
+Lemme know the last train home tonight.
+Check what time the final train home is tonight.
+Last one home tonight, the train, what time's it go?
+= what time's the last train home tonight?
+When's the last train home?
+How late do the trains run home tonight?
+Can you check the last train back home for tonight?
+We're thinking of stopping out for another couple, what time's the last train home?
+I'm out with work later and I don't want to pay for a taxi, when does the last train home go tonight?
+What's the latest train I could get home tonight without being stranded?
+What time is the, um, the last train home tonight?
+What times the last trained home tonight?
+- I missed the last train home last night.
+- What time's the next train? > trains
+- Sam, did you make the last train home?
+- We got the last train home and it was full of drunk people.
+- Don't look up the last train home, I'm getting a lift.
+- That was the last train home I'll ever get, honestly.
+- What time's the first train tomorrow morning?
+- Last train home sounds like a good name for a band.
+- I wasn't talking to you, I was asking Alex about the last train home.
+- She ran for the last train home, but the doors had already shut.
+- How long does the train home take?
+- Why was the last train home so late last night?
+- Tell Nan I got home alright tonight.
+- Don't let me miss the last train tonight.
+- It's like the last train home in here, everyone's asleep.
+- When's my next train? > trains

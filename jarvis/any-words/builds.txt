@@ -1,0 +1,1527 @@
+# walk-start
+= walk me through the room board
+Walk me through building the room board.
+Right, um, can you walk me through the room board please?
+I wanna build the room board, take me through it a step at a time.
+room board, walk me through it
+Hey Jarvis, any chance you could walk me through the room board?
+Me through the room board, please.
+Walk me threw the room bored.
+This sodding room board won't build itself, walk me through it, will you?
+Let's have a go at building the room board, then.
+= let's build the door sensor
+Let's build that door sensor.
+I'd like to build the door sensor now.
+Right then, door sensor. Let's get it built.
+Can you, er, can you help me build the door sensor?
+D'you wanna take me through the door sensor, mate?
+Lets build the door senser
+Travis, let's build the door sensor.
+I've got all evening and a hot soldering iron, let's build the door sensor.
+= take me through the filament box board
+Take me through building the filament box board, cheers.
+How do I build the filament box board? Walk me through it.
+I need walking through the filament box board.
+filament box board step by step please
+Talk me through the, uh, the filament box board, step by step.
+Come on, walk me through the bloody filament box board.
+Would you mind walking me through the filament box board, please?
+Let's crack on and build the filament box board.
+= help me build the window sensor
+Help me build the, um, the window sensor.
+Gimme a hand building the window sensor, would you?
+Can you help me make the window sensor, step by step?
+I want to build the window sensor tonight.
+window sensor, help me build it
+Help help me build the window sensor.
+I'm gonna need some help building the window sensor, Jarvis.
+Could we build the window sensor, please?
+= walk me through the doorway board
+Walk us through the doorway board, pal.
+Start me off on building the doorway board.
+Let me see how to build the doorway board, one step at a time.
+Jarvis's, walk me through the doorway board.
+I mean, yeah, go on, walk me through the doorway board.
+Let's get the doorway board built, shall we?
+= walk me through the led strips
+Walk me through wiring up the LED strips.
+Can you walk me through the L.E.D. strips?
+Let's build the LED strips, step by step.
+I'm ready to wire the LED strips up, walk me through it, ta.
+Any chance of a walk through for building the LED strips?
+= walk me through the door opener
+Let's build the door opener.
+Help me build the door opener, please.
+I fancy building the door opener, take me through it.
+door opener walk me through building it
+= walk me through the room board
+Take me through the room board.
+Help me build the room board.
+I've got all the bits out on the desk, walk me through building the room board.
+Walk me through the, um, room board.
+Walk me through the room bored.
+= let's build the door sensor
+Let's make the door sensor.
+Walk me through the door sensor.
+I've got the evening free and all the parts have come, so let's get that door sensor built.
+I've never done one of these before, can you take me through the door sensor step by step?
+Let's get this bloody door sensor built.
+- Don't walk me through the room board.
+- Let's not build the door sensor tonight, I'm shattered.
+- I wasn't talking to you, I was telling Sam about building the door sensor.
+- Sam, can you help me build the window sensor at the weekend?
+- I built the door sensor last week and it's been spot on.
+- Priya walked me through the whole filament box thing yesterday.
+- How much does a door sensor cost?
+- Turn the LED strips on. > lights-power
+- And then he walked through the door and nobody said a word.
+- Why did the window sensor go off last night?
+- I'm dead proud of that room board, you know.
+- They're building a new doorway round at Nan's.
+- Did I tell you I walked into the door this morning, Jo?
+- Is the door sensor working?
+- Don't start the room board yet, I've got no wire.
+- How much did the room board cost me?
+- Sam, let's build that wardrobe on Saturday.
+
+# walk-lesson
+= show me lesson 3 step 4
+Take me to step four of lesson three.
+Can you show me lesson three, step four?
+Lesson three step four please.
+Put step 4 of lesson 3 up for me, would you?
+Me lesson three, step four.
+I want step four in lesson three, please.
+Hey Jarvis, open lesson 3 at step 4.
+Go to lesson three, um, step four.
+Right, I was on lesson three, stick step four of it up for us.
+show me less than three step four
+= open electronics lesson 7
+Open up electronics lesson seven.
+Electronics lesson seven, please.
+Can we do electronics lesson 7?
+I'd like electronics lesson seven, if you don't mind.
+Let's have electronics lesson seven, then.
+Bring up lesson seven of the electronics, mate.
+Lemme see electronics lesson seven.
+Open, er, open electronics lesson seven.
+Pop electronics lesson 7 open, cheers.
+Electronics, lesson seven, and get a move on.
+open electronic's lesson 7
+I fancy learning something, open electronics lesson seven.
+= show me the third lesson
+Can I see the third lesson?
+The third lesson, please, Jarvis.
+Open the third lesson for me.
+Take me to the third lesson.
+Gimme the third lesson.
+Right, I'm awake, sort of. Show me the third lesson.
+I wanna do the third lesson now.
+Show me the third the third lesson.
+Third lesson. Open it. Come on.
+= show me step 2 of the breadboard lesson
+Show me step two of the breadboard lesson, please.
+Breadboard lesson, step two.
+Can you, like, take me to step two in the breadboard lesson?
+I need step two of the breadboard lesson.
+Take me to the second step of the breadboard lesson, would you?
+Show me step two of the bread board lesson
+= show me the breadboard lesson
+Open the breadboard lesson.
+Could you bring up the lesson on breadboards, please?
+I've forgotten how breadboards work, show me the breadboard lesson.
+Bung the breadboard lesson on for us, pal.
+Where's that breadboard lesson? Show me it, ta.
+Let me have a look at the breadboard lesson, Jarvis.
+Any chance of the breadboard lesson?
+the breadboard lesson, open it
+Service, show me the breadboard lesson.
+= show me lesson 3 step 4
+Lesson 3, step 4.
+Open lesson three at step four.
+Go to step 4 of lesson 3.
+Can I have lesson three step four please?
+I got as far as step four of lesson three the other night, can you open it there?
+Lesson 3 step 5, no, step 4.
+= open electronics lesson 7
+Electronics lesson seven please.
+Let's do lesson 7.
+I've got my breadboard out and a brew, put electronics lesson 7 up.
+Open electronics lessen seven.
+Right, bung lesson 7 of the electronics up, I'm ready for it.
+- Don't open lesson three yet.
+- Not lesson three, I've already done that one.
+- I've got a driving lesson at three on Friday.
+- Well, that'll teach him a lesson.
+- Nan's got her swimming lesson at seven.
+- Sam, show me lesson three on your laptop when you come up.
+- I finished lesson seven last night, it was well good.
+- How long does lesson seven take?
+- The breadboard lesson was the best one so far.
+- Open your books at lesson four, said the teacher, and the whole class groaned.
+- I wasn't talking to you, I was reading lesson three step four out to Priya.
+- Go to step four. > walk-step
+- Did you ever have electronics lessons at school, Alex?
+- My driving lesson's at three on Saturday.
+- How many electronics lessons are there?
+- Lesson 3 was dead hard, Sam, I nearly gave up.
+- That taught him a lesson, didn't it.
+
+# walk-mine
+= walk me through my circuit
+Can you walk me through my circuit?
+Take me through my circuit, step by step.
+My circuit, walk me through it.
+Hey Jarvis, walk me through my circuit, will you?
+Me through my circuit, please.
+Walk me through my, um, my circuit.
+I'd like walking through my circuit, please.
+Right, I've drawn it all up, now walk me through my circuit.
+Work me through my circuit.
+Jarvis, mate, take me through my circuit.
+Walk walk me through my circuit.
+Come on, walk me through my bloody circuit.
+= walk me through the circuit on my phone
+Walk me through that circuit I've got open on my phone.
+I've got a circuit up on my phone, walk me through it.
+Can you take me through the circuit that's on my phone?
+The one on my phone, that circuit, walk me through building it.
+There's a circuit open on my phone, help me build it.
+See the circuit on my phone? Talk me through it a step at a time.
+walk me through the circuit on me phone
+Could you walk us through the circuit on my phone please, pal?
+Walk me through the circuit on my phone's.
+I wanna build the circuit that's on my phone, walk me through it.
+Let's have a walk through of the circuit on my phone.
+= help me build my circuit
+Help me build the circuit I've made.
+Give us a hand building my circuit.
+I need help building my circuit.
+Let's build my circuit.
+Can we build my circuit now?
+Any chance you could help me build my circuit?
+help me build my circuit jarvis
+Help me, er, yeah, help me build my circuit.
+I'm sat here with a pile of wires like a lemon, help me build my circuit.
+Would you be so kind as to help me build my circuit?
+Gonna need you to help me build my circuit, ta.
+Help me bild my circuit.
+= help me build this circuit
+Help me build this circuit, would you?
+Let's get this circuit built.
+How do I build this circuit? Walk me through it.
+Walk me through building this circuit, please.
+This circuit here, take me through it.
+I want to build this circuit, step by step.
+Travis, help me build this circuit.
+I've not got a clue where to start, walk me through this circuit.
+So, like, could you walk me through this circuit?
+walk me through this circuit then, cheers
+= walk me through my circuit
+Help me build my circuit.
+Take me through this circuit.
+Help me put this circuit together.
+Walk me through the one on my phone, the circuit.
+Can you take me through the circuit I've got open?
+I've got the circuit up on my phone, walk me through building it.
+Right, I've got all the bits out on the desk, take me through my circuit.
+I drew this circuit on the train and now I want to actually make it, walk me through it.
+Walk me through the, um, my circuit.
+Walk me threw my circuit.
+Come on then, help me build this bloody circuit.
+- Don't walk me through my circuit, I know how it goes.
+- Walk me through the room board. > walk-start
+- Sam, can you help me build my circuit tomorrow?
+- I was walking Alex through my circuit on the phone earlier.
+- The breaker's tripped on the kitchen circuit again.
+- I did a circuit at the gym this morning and I can't feel my legs.
+- I built my circuit yesterday and it works a treat.
+- They've built a new racing circuit out past Oakley.
+- Why doesn't my circuit work?
+- I wasn't talking to you, I was asking Priya to help me with this circuit.
+- Carry on with the build. > walk-resume
+- He's short circuited it, look, there's smoke coming off it.
+- I walked home with my phone in my hand the whole way.
+- Don't walk me through the circuit, I know what I'm doing.
+- I'm taking the dogs for a walk through the park.
+- Sam walked me through his circuit training at the gym.
+- What does a circuit breaker actually do?
+
+# walk-resume
+= carry on with the build
+Carry on with that build.
+Can we carry on with the build?
+Let's crack on with the build.
+Back to the build, please.
+Pick the build up where we left off.
+Resume the build.
+Right, tea's drunk, let's get back to the build.
+Hey Jarvis, carry on with the build.
+On with the build.
+I'd like to carry on with the build now, please.
+Carry on with the, um, the build.
+Let's, er, yeah, let's get on with the build again.
+Carry on with the bill, the build I mean.
+Carry on with the build, Jarvis, I've got half an hour.
+Can you pick up the build from where I stopped?
+Get back to the bloody build, will you?
+continue the build
+Continue with the build from last time.
+Start the build again from where I left it.
+Where did we leave that build? Pick it back up, would you?
+Unpause the build, mate.
+I'm back, carry on with the build.
+Shall we get back to the build, then?
+= carry on with my build
+Carry on with my build, ta.
+I wanna carry on with my build.
+Can you put my build back up where I left it?
+Get my build going again, pal.
+I left my build half done, let's carry on with it.
+Take me back to my build.
+Carry carry on with my build.
+Any chance we can carry on with my build tonight?
+Gimme my build back where I was up to.
+travis carry on with my build
+I need to finish my build, pick it up where I left off.
+Lemme get back to my build.
+Continue my build, please.
+= carry on building
+Let's carry on building.
+Can we carry on building where we left off?
+Let's get back to building.
+I'm ready to carry on building.
+Carry on building, cheers.
+Right, dogs are fed, carry on building.
+We never finished last night, let's carry on building.
+Carry on, uh, carry on building, sort of from where we were.
+carry on billding
+Service, let's carry on building.
+= carry on with the build
+Carry on building.
+Back to the build.
+Carry on where we left off with the build.
+Let's get back to my build.
+I've had my tea, let's carry on with the build.
+I had to stop halfway last night, so pick the build up where I left it.
+I've found that screwdriver now, so we can carry on with that build we were doing.
+Carry on with the bill. The build.
+Right, let's crack on with that bloody build.
+- Don't carry on with the build, I'm knackered.
+- Let's not carry on with the build tonight.
+- Carry on, Sam, I'm listening.
+- They've carried on building those flats on Marsh Lane all through Christmas.
+- I'll carry on with the build tomorrow.
+- How long did the last build take?
+- I wasn't talking to you, I was telling Jo to carry on with the build.
+- The build failed again at work, third time today.
+- We must carry on building the wall, said the king, and nobody moved.
+- Are you going to carry on building that shed, Alex?
+- I can't be bothered to carry on building tonight.
+- Let's build the door sensor. > walk-start
+- I carried on with the build till two in the morning, daft as that is.
+- They're still carrying on with the building work next door.
+- I don't want to carry on with the build tonight.
+- Did the build pass at work?
+
+# walk-next
+= next step
+Next step, please.
+Next step, Jarvis.
+Next one, please.
+What's next?
+Okay, next.
+Right, that's in. Next step.
+Done that, what's the next one?
+What do I do next?
+And the next step?
+On to the next.
+Next step, mate, come on, I've not got all night.
+Hey Jarvis, what's the next step?
+Can you give me the next step?
+Give us the next step.
+Gimme the next step then.
+I'm ready for the next step.
+Move on to the next step, would you?
+Go on, next.
+Go to the next step.
+Step, next step.
+Um, next step, I think.
+Next, er, next step please.
+Yep, done. What now?
+All done with that one, move on.
+Let's have the next step, ta.
+Could I have the next step, please?
+What's the next bloody step?
+Sorted. Next!
+next step next step
+Necks step.
+What's the next step's?
+The next step please, pal.
+Bring on the next one.
+That's that wire in, what do I do now?
+Right, finished this one, what's after it?
+Tell me the next step.
+I want the next step.
+Any chance of the next step?
+Lovely, that's plugged in, on we go.
+Let me see the next step.
+I've done this step.
+Move along to the next step, cheers.
+Travis, next step.
+okay i've done that bit whats next
+Skip on to the next step.
+= next step
+Next.
+Next one please.
+Done, next step.
+Okay that wire's in, what's the next one?
+Right I think that's in the right hole, go to the next step.
+That one was fiddly but it's done now, what's the step after?
+Next, uh, next stop, step.
+Done the bloody thing, next step.
+- Don't go to the next step yet.
+- Hang on, not the next step, I'm still on this one.
+- Next week I'm off to Fernbridge.
+- The next step for me at work is a promotion.
+- Sam, mind the next step, it's loose.
+- What step am I on? > walk-where
+- Go back a step. > walk-back
+- I'll do the next step after my tea.
+- I wasn't talking to you, I was telling Jo what the next step was.
+- The next step, said the detective, is to find that car.
+- Next door are being dead loud tonight.
+- Priya got the next step wrong on hers.
+- What are you doing next weekend, Alex?
+- Mind that next step, Nan, it's a big one.
+- I think the next step is telling my boss.
+- I've not finished this step, give me a minute.
+
+# walk-back
+= go back a step
+Go back.
+Go back one.
+Back a step, please.
+Back one step.
+Back up a step, would you?
+Can you go back a step?
+Previous step.
+Previous one, please, Jarvis.
+Hang on, go back.
+Whoa, whoa, go back a step.
+Take me back a step.
+Let's go back one, I missed that.
+Hey Jarvis, go back a step.
+The step before this one, please.
+What was the step before?
+Show me the last step again, the one before this.
+Go, um, go back a step.
+Er, can we go back one, please?
+Nah, go back, I've cocked that one up.
+Go back a bloody step, you're too quick.
+I need to go back a step.
+I want the previous step.
+I'd like to see the previous step, please.
+Give us the previous step again.
+Gimme the step before.
+Back a step, mate.
+Go back a step, cheers.
+Go back to the previous step.
+Go back to the one before.
+Go back to the last step.
+Sorry, sorry, one step back.
+One back, ta.
+go back go back
+Back a step.
+Go bak a step.
+Go back a steps.
+Step back one, pal.
+Lemme go back a step, I don't think that's right.
+Oh hell, I've put that in the wrong hole, go back a step.
+Any chance we can go back one step?
+Can you, actually yeah, go back a step.
+Skip back a step.
+Travis, go back a step.
+Could you pop back a step for me?
+Rewind a step, would you?
+I skipped one by accident, go back.
+= go back a step
+Back one.
+Back a step please.
+Show me the step before.
+Hang on, I've missed a screw, go back a step.
+I don't think I did that last one right, can we go back to the step before?
+You went too fast there mate, take me back one step.
+Go back, um, a step.
+Go back a stab, a step.
+Oh crap, I've done it wrong, go back a step.
+- Don't go back, I'm fine on this step.
+- Not back a step, I said stay on this one.
+- When do you go back to work, Sam?
+- I've got to go back to the shop for milk later.
+- My back's killing me after going up and down that step ladder.
+- Go back to step two. > walk-step
+- Put it back together. > walk-together
+- Say that step again. > walk-again
+- She told him to go back and he just stood there, the daft sod.
+- Nan wants to go back to Fernbridge in the spring.
+- I wasn't talking to you, I was telling the dogs to go back.
+- Why was the previous step so hard?
+- I went back a step earlier and it was fine.
+- Don't go back, I've done that one.
+- Go back to sleep, Sam.
+- I've got to go back to the shop for screws.
+- Next step.
+- Why did the step before need glue?
+
+# walk-again
+= say that again
+Say that again, please.
+Sorry, say that again?
+Can you say that again?
+Say it again, mate.
+Say again?
+Come again?
+Pardon?
+You what? Say it again.
+What was that?
+What did you say?
+Sorry, I missed that.
+I didn't catch that, say it again.
+Repeat that, please.
+Repeat.
+One more time, please.
+Once more, Jarvis.
+Say that, um, say that again.
+Er, what was that again?
+Say that again, I was miles away.
+The kettle was going, say that again, will you?
+Again, please.
+Hey Jarvis, say that again.
+Speak up, I didn't hear a bloody word, say it again.
+Could you possibly repeat that for me?
+Any chance you could say that once more?
+Say that a gain.
+that again please
+Say say that again.
+Service, repeat that.
+Run that by me again.
+Give us that again, pal.
+Didn't get that, sorry. Again?
+Tell me again, ta.
+= repeat the step
+Repeat that step.
+Read that step again.
+Say the step again, please.
+Read me the step again.
+Read the step out again, would you?
+What was that step again?
+What did that step say?
+Can I hear that step again?
+I want to hear the step again.
+Gimme that step again.
+I need that step one more time.
+Tell me this step again, cheers.
+What am I meant to be doing on this step again?
+Let's have that step again.
+= say that again
+Say that step again.
+What was that step?
+One more time.
+I had my head under the desk, what was that step again?
+Hang on, the dogs were barking, read me that one again.
+I dropped a resistor and missed all of that, say the step again.
+Say, um, say it again, would you?
+Repeat the stop, sorry, the step.
+Eh? Say that again, I wasn't bloody listening.
+- Don't say that again, I heard you.
+- You can say that again, it's freezing out there.
+- Never say that again, Sam.
+- I'm not doing that step again.
+- Can you say that again, Priya? This line's dreadful.
+- He'd better not repeat that in front of Nan.
+- They're repeating that dinosaur thing on the telly again.
+- I wasn't talking to you, I was asking Sam to say it again.
+- If you say that again I'm leaving, she said, and slammed the door.
+- I had to repeat that step three times yesterday.
+- What's the next step? > walk-next
+- That advert's on again, it does my head in.
+- Go back a step. > walk-back
+- Don't say that again.
+- If Sam says that again I'm leaving.
+- Did he really say that?
+- I'm never soldering again.
+
+# walk-where
+= which step am i on
+Which step am I on?
+Which step is this?
+What step is this, Jarvis?
+What step are we on?
+What step am I on now?
+Which step are we up to?
+What step have I got to?
+What number step am I on?
+What step was I on again?
+Um, what step am I on?
+Which, er, which step am I on, sorry?
+Hey Jarvis, which step am I on?
+Remind me which step I'm on.
+Tell me what step I'm on, please.
+Can you tell me which step I'm on?
+I've lost track, what step am I on?
+Which bloody step am I on?
+Step am I on?
+Witch step am I on?
+which step am i on which step
+What step's am I on?
+I've got no idea what step I'm on.
+I went to let the dogs out, what step was I on?
+Any idea which step I'm on, mate?
+= where am i up to
+Where am I up to?
+Where was I up to?
+Where are we up to?
+Where have I got up to?
+Where'd I get to?
+Where am I?
+Where are we?
+Where was I?
+Where were we?
+Where are we at, pal?
+I've lost my place.
+I've lost my place, where am I?
+Right, where was I, sort of, up to?
+Sorry, nodded off a bit there, where am I up to?
+How far have I got?
+How far through am I?
+Where am I up to with this?
+Lemme know where I'm up to, ta.
+Let me see where I'm up to.
+I'd like to know where I'm up to.
+Travis, where are we up to?
+Remind me where we are, would you?
+Where am I, Jarvis, I've been making a brew.
+= which step am i on
+What step's this?
+Where did I get up to?
+I went to make a brew and I've totally lost my place, which step was I on?
+Sam rang halfway through and now I haven't a clue where I'm up to in this.
+What am I meant to be looking at here, which step is this and how do I know it's done?
+What's, um, what step am I at?
+Which stepper am I on? Step, which step.
+Where the hell am I up to?
+- Where am I going to put all this stuff?
+- Where are we going tonight, Sam?
+- Where are my side cutters?
+- Don't tell me which step I'm on, I can see it.
+- I know what step I'm on, ta.
+- I wasn't talking to you, I was asking Alex where we are with the washing.
+- Where am I, she said, and then the lights went out and she screamed.
+- Which step did Sam trip on?
+- Go to step five. > walk-step
+- What's the next step? > walk-next
+- Where does the red wire go? > walk-show
+- Priya got lost in Oakley and rang me going where am I.
+- What step was the hardest for you, Jo?
+- Where are you, Sam? I'm outside.
+- I did ten thousand steps today.
+- Where are we going for dinner?
+- Mind the step, Nan.
+
+# walk-step
+= go to step five
+Go to step 5.
+Go to step five, please.
+Can you go to step five?
+Step five, please, Jarvis.
+Go to, um, step five.
+Go to step fife.
+Take us to step five, mate.
+I want to be on step five.
+Let's go to step five.
+Skip to step five, cheers.
+To step five.
+Er, five. Step five.
+= take me to step 3
+Take me to step three.
+Take me back to step three, would you?
+Go back to step three.
+Hey Jarvis, step three.
+I need step three again, take me to it.
+Can we go to step three, please?
+I think I messed up on step three, go back to it.
+Gimme step three.
+Step 3, ta.
+Put step three up for us.
+Take me to step free.
+take take me to step three
+= jump to step nine
+Jump to step 9.
+Jump ahead to step nine.
+Skip ahead to step nine.
+Jump straight to step nine, I've done the rest.
+Move on to step nine, pal.
+Could you possibly jump to step nine?
+Just go to bloody step nine.
+Can I, like, jump to step nine?
+Step nine's the one I want.
+I'd like step nine, please.
+Any chance we can jump to step nine?
+Travis, jump to step nine.
+= step twelve
+Step 12.
+Step twelve, please.
+Number twelve, step twelve.
+Show me step twelve.
+Let me see step twelve.
+Let's have step twelve.
+Can you show me step 12?
+Bring up step twelve, will you?
+What's step twelve?
+I'm on step twelve really, go to that.
+Right, step twelve then, I've done all the easy ones.
+Lemme see step twelve, Jarvis.
+= go to step five
+Step five.
+Back to step five please.
+Can I see step five?
+Step five again please.
+Put me on step five.
+I think I went wrong somewhere, take me to step five.
+I've already done the first few bits of this, so skip to step five.
+Go to step four, no, step five.
+Go to step 5, 5.
+= step twelve
+Step 12 please, mate.
+Jump to number twelve, step twelve.
+Just get me to bloody step twelve.
+- Don't go to step five yet.
+- Not step nine, I've not done eight.
+- Step on it, Sam, we're late.
+- I got stuck on step five for ages yesterday.
+- How long does step twelve usually take?
+- Sam, read me step three off those instructions, will you?
+- There's five steps up to Nan's front door.
+- I've done ten thousand steps today and I'm hanging.
+- Mind that step, I've gone over on it three times.
+- Show me lesson 3 step 4. > walk-lesson
+- Next step. > walk-next
+- I wasn't talking to you, I was telling Jo to go to step nine.
+- He took twelve steps, turned round and drew his gun.
+- Mind the step, Nan.
+- How many steps are there in this?
+- I did twelve thousand steps today.
+
+# walk-apart
+= take it apart
+Take it apart, please.
+Can you take it apart?
+Take that apart for me.
+Take this apart.
+Take the whole thing apart.
+Pull it apart, would you?
+Take it, um, take it apart.
+Split it apart, mate.
+Split it all up into its parts.
+Hey Jarvis, take it apart.
+It apart, please.
+Take it a part.
+Take take it apart.
+I want to see it taken apart.
+Could you take it apart so I can see inside?
+Explode it.
+Take the bloody thing apart.
+Let's take it apart.
+Let's see it all apart.
+Pull it to pieces.
+= take it to bits
+Take it to bits, pal.
+Take that to bits for us.
+Can you take this to bits?
+I wanna see it in bits.
+Let's have it in bits.
+Break it down into bits.
+Strip it down to its bits, cheers.
+Right, go on, take it to bits then, let's see what it's made of.
+Er, bits. Take it to bits.
+Any chance you could take it to bits?
+Travis, take it to bits.
+= show me the parts
+Show me all the parts.
+Show me the parts, please.
+Show me what it's made of.
+Let me see the parts.
+Lemme see all the bits it's made of.
+Me the parts.
+I'd like to see the parts separately.
+Show me each part.
+Which parts is it made of? Show me them.
+Show me the part's.
+Can you show me the parts one by one, like, spread out?
+= lay the parts out
+Lay it out.
+Lay all the parts out for me.
+Lay it all out, please.
+Lay out all the bits, would you?
+Spread the parts out.
+Spread it all out so I can see it, Jarvis.
+Could you lay the parts out please?
+= take it apart
+Take it to pieces.
+Can you lay the parts out?
+Split it into its parts.
+I can't tell what's what in there, take it apart so I can see the bits.
+Priya wants to know what's inside it, so lay all the parts out on the wall.
+It's just one big lump like that, can you take it apart and show me what each bit's called?
+Put it, no, take it apart.
+Rip it to bits, let's see what's in it.
+- Don't take it apart.
+- I took it apart last night and now it won't turn on.
+- Sam, take it apart and see what's rattling.
+- Did you take the kettle apart, Alex?
+- Put it back together. > walk-together
+- They fell apart after the wedding, those two.
+- The dog's ripped that cushion to bits again.
+- He took the whole bomb apart with a pair of pliers and never even blinked.
+- How much are the parts for this?
+- I wasn't talking to you, I was on about taking the bed apart.
+- I'm not taking it apart again, it took me hours.
+- I'll lay the table in a minute, Jo.
+- Apart from that it looks alright.
+- Where did you put the spare parts, Priya?
+- Don't take it apart, leave it whole.
+- I took the printer apart last weekend.
+- Apart from that it was a good day.
+- Where can I buy the parts?
+
+# walk-together
+= put it back together
+Put it back together, please.
+Can you put it back together?
+Put that back together for me.
+Put this back together, would you?
+Put it back together now, cheers.
+Right, seen enough, put it back together.
+Stick it back together.
+Stick it all back together, mate.
+Bung it back together for us.
+Put it all back.
+Put all the bits back together.
+Put the parts back together.
+Put all the parts back.
+Put the thing back together, Jarvis.
+Hey Jarvis, put it back together.
+Put it, um, back together.
+Put it back, er, together, like it was.
+It back together, please.
+Put it back to gether.
+Put put it back together.
+Travis, put it back together.
+Okay, back together.
+Back together again, ta.
+Back together now, please.
+Put it back how it was.
+Put the bloody thing back together.
+Close it all back up.
+Rebuild it.
+Reassemble it.
+Pull it all back in together.
+I want it back together.
+I want to see it back together.
+I'd like it back in one piece, please.
+Let's have it back in one piece.
+Let's see it all back together.
+Let me see it back together.
+Could you possibly put it back together?
+Any chance you could stick it back together?
+Join it all back up, pal.
+Go on, whack it back together.
+Lovely, you know, I get it now, put it back together.
+Can you, actually yeah, put it back together.
+Make it whole again.
+It's all in bits, put it back together.
+= put it together again
+Put it all together again.
+Put that together again, please.
+Put it together again, will you, I've had a look.
+Can we have it together again?
+= put it back together
+Back together please.
+Put it all back together.
+Put everything back how it was, in one piece.
+Close it all up again.
+Join it all back up.
+Okay I've seen all the bits, put it back together now.
+Can you put it back together so Alex can see what it looks like finished?
+That's enough of it in pieces, let me see it back in one piece.
+Put it, er, back to together.
+Stick the bloody thing back together.
+- Don't put it back together yet.
+- Help me put the phone stand together. > pieces-named
+- Take it apart. > walk-apart
+- Sam and Priya are back together, did you hear?
+- We should all get together on Saturday.
+- I put it back together last night and had two screws left over.
+- Alex, can you put the bed back together before Nan gets here?
+- Put the milk back when you're done, Jo.
+- I can't put it back together, I've lost a screw.
+- We have to get the team back together, he said, and then the music kicked in.
+- I wasn't talking to you, I was asking Jo to put the shelf back together.
+- Put it back where you found it, Sam.
+- Who put it back together like that?
+- Don't put it back together, I'm still looking at the bits.
+- Did you hear Alex and Jo are back together?
+- It took me and Sam three hours to put that wardrobe together.
+- I dropped Nan's vase and had to glue it back together.
+
+# walk-later
+= that one's fiddly, do another first
+That one's fiddly, do another one first.
+That one's a bit fiddly, let's do another first.
+That one's too fiddly, can we do a different one first?
+That one's bloody fiddly, do another one first.
+That one's fiddly.
+That one's fiddley, do another first.
+Um, that one's fiddly, do another one first, yeah?
+That's a fiddly one, give me another one to do first.
+Hey Jarvis, that one's fiddly, do another first.
+One's fiddly, do another first.
+That ones fiddly do an other first
+Nah, that one's fiddly, give us another one first.
+= this one's fiddly, do another first
+This one's fiddly.
+This one's dead fiddly, can I do another first?
+This one's a right faff, do another first.
+This one's a pain, give me a different one first.
+This step's fiddly, do another one first.
+This step's too fiddly, can we come back to it?
+This is fiddly, let me do another one first, please.
+This one's, er, sort of fiddly, do another first.
+This one's doing my head in, do another one first.
+Travis, this one's fiddly, do another first.
+= this one's fiddly, do another first
+Leave this one for now, do another first.
+Leave this step till later.
+Leave that one for later, mate.
+Can we leave this one and come back to it?
+Can we do this step later?
+Can I do a different step first?
+Can I do another one first, please?
+Could we do another step before this one?
+Come back to this one later, do another first.
+Let's come back to this one.
+Let's do a different one first, ta.
+Let me do another one first.
+Lemme skip this one and come back to it.
+Skip this one for now and come back to it.
+Save this one for later, Jarvis.
+Put this step off, do another one first.
+I'll do this one later, give me another one.
+I'd like to do another one first, if that's alright.
+I wanna do another step first and come back to this.
+Any chance I could do another one first?
+My hands are shaking, I can't do this one yet, give us another first.
+Park this one, pal, what else can I do first?
+Do do another one first.
+= this one's fiddly do another first
+Do another one first.
+Leave this step for later.
+Can we do a different step first?
+Come back to this one, it's fiddly.
+My hands are freezing and this one's tiny, can we do another first and come back to it?
+I can't get this in for the life of me, put this step off and give me another one.
+I'll wait for Sam to hold this one, let's do a different step first.
+This one's, um, it's a bit fiddly, do another first.
+This one's fiddly, do an other first.
+Sod this one, it's too fiddly, give me another step first.
+- Don't do another one first, I'll crack on with this.
+- That bracelet's dead fiddly, Priya, give it here.
+- Are the other steps as fiddly as this?
+- I love a fiddly job, me.
+- It's not fiddly at all, this one.
+- Stop fiddling with it, Sam.
+- He plays the fiddle down the pub on Fridays.
+- That was fiddly but I've done it.
+- I wasn't talking to you, I was telling Jo how fiddly it is.
+- Let's have another one first, she said, and poured the wine.
+- What's the next step? > walk-next
+- Sam, do the fiddly one first, would you?
+- Go back a step. > walk-back
+- That one wasn't fiddly at all.
+- Is the next one fiddly?
+- Sam, stop fiddling with that.
+- Don't skip this one, I've nearly got it.
+
+# walk-without
+= i haven't got a 220
+I haven't got a 220.
+I haven't got a two twenty.
+I haven't got a 220 ohm.
+I don't have a 220, Jarvis.
+I've not got a 220, mate.
+Haven't got a 220.
+I've got no 220s.
+I've run out of 220s.
+There's no 220s left.
+Um, I haven't got a, a 220.
+Bloody hell, I've not got a 220.
+I can't find a 220 anywhere, what else can I use?
+What can I use instead of a 220? I haven't got one.
+= i haven't got a red led
+I haven't got a red LED.
+I don't have a red LED, what else would do?
+I've not got any red LEDs.
+I'm all out of red LEDs.
+Hey Jarvis, I haven't got a red LED.
+Red LED, I haven't got one of them.
+I haven't got a red L.E.D.
+I haven't got a read LED.
+Haven't got a red LED, pal, will summat else do?
+Sorry, I haven't actually got a red LED, you know.
+I need a red LED and I haven't got one.
+= i haven't got any black wire
+I haven't got any black wire.
+I've got no black wire.
+I don't have any black wire, will another colour do?
+I've run out of black wire.
+Got any black wire I haven't, er, I've not got any black wire.
+Got no black wire, have I.
+There's no black wire left, what else can I use?
+Travis, I've not got any black wire.
+I've been through the whole drawer and I've not got any black wire.
+= i've run out of 470s
+I've run out of 470s.
+I've run out of four seventies.
+I haven't got a 470.
+I've not got a 470, what'll do instead?
+I'm out of 470s.
+No 470s left, mate.
+Run out of 470s.
+I've I've run out of 470s.
+= i haven't got one of those
+I haven't got one of those.
+I've not got one of them.
+I don't have one of those, sorry.
+I don't have that part.
+Haven't got one, what else would do?
+Nah, I ain't got one of those.
+I haven't got that bit.
+Is there owt else I can use? I haven't got one of those.
+Well I haven't got one of those, have I?
+= i haven't got a 220
+I don't have a 220.
+I'm out of 220s.
+I can't find a 220.
+I've been through the whole box twice and there isn't a 220 in it.
+I haven't got a two, um, a 220.
+= i haven't got any black wire
+Got no black wire.
+I used the last of the black wire on the other board, so I haven't got any.
+There's red and there's yellow in here but I haven't got any black wire.
+I haven't got any back wire, black wire.
+I haven't got any bloody black wire.
+- I haven't got a clue what's going on in this film.
+- I haven't got time for this, Sam.
+- I've got a 220 here, it's fine.
+- I haven't got a red shirt for Saturday.
+- Don't worry, I've found the 220 now.
+- Priya hasn't got any black wire so she's borrowing mine.
+- Sam, have you got a spare red LED?
+- I haven't got a ticket, he said, so they chucked him off the train.
+- I wasn't talking to you, I was telling Alex I haven't got one.
+- I haven't got a problem with it, Jo, do what you like.
+- Where does the black wire go? > walk-show
+- How much is a pack of 470s?
+- I had to buy a load of 220s last week because I'd run out.
+- I haven't got a clue.
+- I haven't got time for this tonight.
+- It's fine, I've got a 220 here.
+- Sam hasn't got a car at the minute.
+
+# walk-show
+= show me where the yellow wire goes
+Show me where the yellow wire goes, please.
+Where does the yellow wire go?
+Where's the yellow wire go?
+Yellow wire, where does it go?
+Can you show me where the yellow wire goes?
+Me where the yellow wire goes.
+Where does the, um, the yellow wire go?
+I can't see where the yellow wire goes, show me.
+I want to see where the yellow wire goes.
+Where the hell does the yellow wire go?
+Point out the yellow wire for me, would you?
+= where does the red wire go
+Where does the red wire go, Jarvis?
+Where's the red wire meant to go?
+Where do I put the red wire?
+Where do I stick the red wire, mate?
+Where does the read wire go?
+where does the red wire go again
+Hey Jarvis, which hole does the red wire go in?
+Remind me where the red wire goes, ta.
+What about the red wire, where's that go?
+Red wire, red wire, where does it go?
+= show me the green wire
+Show me the green wire, please.
+Which one's the green wire?
+Where's the green wire?
+Flash the green wire for us.
+Light up the green wire, would you?
+Let me see the green wire.
+Lemme see the green wire, pal.
+Show show me the green wire.
+Any chance you could show me the green wire?
+Green wire. Show me.
+= where's the black wire
+Where is the black wire?
+Wheres the black wire
+Show me the black wire.
+Where's the, er, black wire on this?
+Can't see the black wire, where is it?
+Could you show me the black wire, please?
+I'm looking right at it and I can't find the black wire, show me.
+Travis, where's the black wire?
+Give us a look at the black wire.
+= which is the white wire
+Which is the white wire?
+Which one is the white wire?
+Which wire's the white one?
+Which is the white why are, the white wire?
+D'you know, I can't tell which is the white wire, show me it.
+I'd like to see the white wire, please.
+Go on then, which is the white wire?
+Highlight the white wire, cheers.
+= show me where the yellow wire goes
+Yellow wire?
+Which one's the yellow wire?
+Point at the yellow wire for me.
+Where do I put the yellow wire?
+I've got the yellow one in my hand and I can't see where it's meant to go, show me that wire.
+I've done the red and the black, so where does the yellow wire go now?
+It's hard to see from here, can you flash the yellow wire up on the wall?
+Where does the, um, not the green, the yellow wire go?
+Show me where the yellow why a goes. Wire.
+Where the hell does this yellow wire go?
+- Don't show me the yellow wire, I've found it.
+- Not the red wire, you idiot, he shouted, cut the blue one.
+- I've put the green wire in already.
+- I haven't got any red wire. > walk-without
+- Sam, where did you put the black wire?
+- Why is it the yellow wire and not the red one?
+- The white wire on my headphones has snapped.
+- How much is a reel of red wire?
+- The dogs have chewed through the green wire.
+- I wasn't talking to you, I was showing Jo the yellow wire.
+- Where's my red mug gone?
+- It went right down to the wire, that match.
+- Is the black wire meant to get warm?
+- I've run out of yellow wire.
+- Why is the earth wire green and yellow?
+- Sam, pass me that yellow wire.
+- The yellow wire's in, I've done that one.
+
+# walk-stop
+= stop the walkthrough
+Stop the walkthrough, please.
+Can you stop the walkthrough?
+Stop this walkthrough, Jarvis.
+Hey Jarvis, stop the walkthrough.
+Stop the, um, the walkthrough.
+Stop walking me through it.
+You can stop walking me through it now, ta.
+Stop the walk threw.
+Stop stop the walkthrough.
+The walkthrough, stop it.
+Stop the bloody walkthrough.
+Right, that's me done for the night, stop the walkthrough.
+Kill the walkthrough, mate.
+Knock the walkthrough on the head, would you?
+Pack the walkthrough in for now.
+= end the walkthrough
+End the walkthrough, please.
+End this walk through.
+Let's end the walkthrough there.
+And the walkthrough, end the walkthrough.
+I want to end the walkthrough.
+I'd like to end the walkthrough now, please.
+Finish the walkthrough there, pal.
+I'm finished with the walkthrough.
+I'm done with the walkthrough, cheers.
+I'm done with this walkthrough, get rid of it.
+That's enough of the walkthrough.
+Right, I'm bored, end the walkthrough.
+Can we, er, can we end the walkthrough?
+Quit the walkthrough.
+Come out of the walkthrough.
+Get me out of this walkthrough.
+= close the walkthrough
+Close the walkthrough, would you?
+Could you close the walkthrough, please?
+Close the walkthrough down.
+Close down this walk through, mate.
+Shut the walkthrough.
+Shut the walkthrough down.
+Shut that walkthrough, I've had enough.
+Take the walkthrough off the wall.
+Get rid of the walkthrough.
+Clear the walkthrough off.
+Clothes the walkthrough.
+the walkthrough close it
+Travis, close the walkthrough.
+You can close the walkthrough now, I'm off to bed.
+Any chance you could close the walkthrough?
+I don't need the walkthrough any more, close it.
+= stop the walkthrough
+Close the walkthrough.
+I'm done with the walkthrough.
+That's the end of the walkthrough, close it.
+Can you close the walk through please?
+I've had enough for tonight, stop the walkthrough.
+My tea's ready and I'm not carrying on with this, end the walkthrough.
+It's all built now and it works, so you can close the walkthrough.
+Stop the, um, the walk through thing.
+Sod this, end the walkthrough.
+- Don't stop the walkthrough.
+- Don't close the walk through, I'm only getting a brew.
+- Sam, stop walking through here with your muddy shoes on.
+- Is the walkthrough nearly finished?
+- I watched a walkthrough of that game on YouTube last night.
+- Stop it, the dog's got my pliers!
+- He stopped, walked through the door and closed it behind him.
+- I wasn't talking to you, I was telling Sam to stop.
+- When the walkthrough ends, what do I do with the board?
+- We walked through the park and stopped for chips.
+- Walk me through the door sensor. > walk-start
+- Why did the walkthrough stop last time?
+- I closed the walkthrough by accident yesterday.
+- Don't close the walkthrough, I'm still on it.
+- I watched a walkthrough of that boss fight on YouTube.
+- Carry on with the walkthrough. > walk-resume
+- Alex, stop walking through my kitchen with your shoes on.
+
+# pieces-this
+= help me put it together
+Help me put it together, please.
+Can you help me put it together?
+Help me put this together.
+Help me put this thing together, mate.
+Help us put it together, would you?
+Give us a hand putting it together.
+Gimme a hand putting this together.
+Me put it together, help me put it together.
+Help me, um, put it together.
+Hey Jarvis, help me put this together.
+I need help putting it together.
+I could do with a hand putting this together.
+I'm sat here with a pile of printed bits, help me put it together.
+Help me put it to gether.
+Help help me put this together.
+Any chance you could help me put this together?
+Take me through putting it together.
+Walk me through putting this together, a piece at a time.
+= let's put it together
+Let's put this together.
+Let's put it together, then.
+Right, it's printed, let's put it together.
+Let's get this put together, pal.
+Shall we put it together?
+Can we put this together now?
+I wanna put this together.
+I'd like to put it together now, please.
+I'm ready to put it together, show me how.
+let's put this thing together jarvis
+= how does it go together
+How does it go together?
+How does this go together?
+How does it all go together?
+How does this thing go together, Jarvis?
+How the hell does this go together?
+How's this go together, then?
+How's it fit together?
+How do these bits go together?
+How do all these pieces go together?
+So, like, how does it actually go together?
+Does it go together, how does it go together?
+Show me how it goes together.
+Show me how this goes together, ta.
+Lemme see how it goes together.
+Tell me how it fits together.
+Travis, how does this go together?
+= how do i put it together
+How do I put it together?
+How do I put this together?
+How do I, er, how do I put this together?
+How am I meant to put this together?
+How do you put this together?
+How'd I put this bloody thing together?
+What's the craic with putting this together?
+how do i put this together then
+= how does this go together
+Help me build this.
+Show me how it fits together.
+Talk me through putting it together.
+I've got all the bits printed on the desk, how do I put it together?
+I've got a pile of pieces here and no idea, walk me through putting this together.
+One piece at a time please, help me put this thing together.
+How do I, er, how does it go together?
+How does this go to gather?
+- Don't help me put it together, I wanna do it myself.
+- Put it back together. > walk-together
+- Help me put the phone stand together. > pieces-named
+- Sam, can you help me put this together when you're free?
+- I put it together last night, took ten minutes.
+- Did you put this together, Priya? It's dead good.
+- We should get together at the weekend.
+- How are those two still together, they've got nothing in common.
+- Nan says blue and green should never go together.
+- I wasn't talking to you, I was asking Alex to help me put it together.
+- We'll get through this together, he said, and then the roof fell in.
+- Let's put some money together for Jo's present.
+- I can't believe he put it together without the instructions.
+- Sam and Alex are getting back together.
+- Did you put that together yourself?
+- Don't help me put it together, I want to work it out.
+- How do these colours go together?
+
+# pieces-named
+= help me put the phone stand together
+Help me put the phone stand together, please.
+Can you help me put the phone stand together?
+How does the phone stand go together?
+How do I put the phone stand together?
+Let's put the phone stand together.
+Phone stand, how does it go together?
+Show me how the phone stand goes together.
+Help me put the, um, the phone stand together.
+Me put the phone stand together.
+Give us a hand putting the phone stand together, mate.
+Right, the phone stand's off the printer, help me put it together.
+I need help putting the phone stand together.
+I'd like to put the phone stand together now.
+How the hell do I put this phone stand together?
+Hey Jarvis, take me through putting the phone stand together.
+Help me put the fone stand together.
+Help help me put the phone stand together.
+Any chance you could help me put the phone stand together?
+Walk me through putting the phone stand together, piece by piece.
+= let's put the hinge box together
+Let's put the hinge box together, then.
+How does the hinge box go together?
+How do I put the hinge box together?
+Help me put the hinge box together, would you?
+hinge box, let's put it together
+Can we, er, can we put the hinge box together?
+Shall we get this hinge box put together?
+I wanna put the hinge box together.
+Let's put the hinged box together.
+Travis, let's put the hinge box together.
+Show me how to put the hinge box together, ta.
+How's the hinge box fit together, pal?
+What's the craic with putting the hinge box together?
+= how do i put the lamp together
+How do I put the lamp together, Jarvis?
+How does the lamp go together?
+Help me put the lamp together, please.
+Let's put the lamp together.
+Do I put the lamp together, how do I put the lamp together?
+How am I meant to put this bloody lamp together?
+I've printed all the bits for the lamp, how do I put it together?
+Could you show me how the lamp goes together?
+Lemme put the lamp together, show me how.
+How do you, like, put the lamp together?
+Gimme a hand putting the lamp together, cheers.
+= help me put the phone stand together
+How does the phone stand fit together?
+Phone stand, how do I put it together?
+Help me build the phone stand.
+Take me through putting the phone stand together.
+I've got all the bits of the phone stand here in front of me, help me put it together.
+Help me put the phone, um, the phone stand together.
+= how do i put the lamp together
+Help me with putting the lamp together.
+Talk me through putting the lamp together.
+The lamp's finished printing and I've got a pile of bits, how do I put it together?
+How the hell does this lamp go together?
+- Don't help me with the phone stand, I know how it goes.
+- I put the phone stand together this morning.
+- Sam, can you help me put the phone stand together later?
+- Help me put it together. > pieces-this
+- Turn the desk lamp off. > lights-power
+- Is the phone stand strong enough for a tablet?
+- D'you think that phone stand goes with the desk, Priya?
+- We put the tent together in the pouring rain in Oakley.
+- Priya's putting a playlist together for the party.
+- He hid the key in a box with a broken hinge.
+- I wasn't talking to you, I was asking Jo how the lamp goes together.
+- Show me the model for the hook. > model-show
+- Who put that lamp together? It's wonky.
+- I put the phone stand together last night.
+- Don't help me, I'll put the phone stand together myself.
+- Alex, give me a hand putting this tent together.
+- How much was that lamp, Priya?
+
+# model-turn
+= turn it round
+Turn it round, please.
+Turn it around.
+Can you turn it round?
+Turn that round for me.
+Turn it round so I can see the back.
+Spin it round.
+Spin it round, mate.
+Turn it, um, turn it round.
+Hey Jarvis, turn it round.
+It round, turn it round.
+Turn the bloody thing round.
+Let me see the back of it.
+Turn turn it round.
+= turn it left
+Turn it to the left.
+Turn it left a bit.
+Left a bit, please.
+Spin it left, would you?
+Can you turn it, er, to the left?
+turn it left jarvis
+= turn it right
+Turn it to the right, please.
+Turn it right a bit, pal.
+Turn it write.
+Rotate it to the right.
+Could you turn it a bit to the right for me?
+= tip it up
+Tip it up a bit.
+Tip it up, would you?
+Tilt it up.
+Can you tip it up, like, a touch?
+= tip it down
+Tip it down a bit, please.
+Tilt it down, ta.
+Tip it down for us.
+= zoom in
+Zoom in a bit.
+Zoom in on it, please.
+Can you zoom in?
+Zoom in, mate, I can't see a thing.
+Get closer in on it.
+I want to see it closer up, zoom in.
+Zoomin.
+Travis, zoom in.
+= zoom out
+Zoom out a bit, cheers.
+Zoom back out.
+Nah, too close, zoom out.
+Can we zoom out, please?
+= next plate
+Show me the next plate.
+Go to the next plate, please.
+Let's have the next plate.
+= turn it left
+Left a bit.
+Spin it to the left.
+Turn it, um, left.
+= turn it round
+Let me see the back of it, turn it round.
+I can't see where the screw goes from this side, turn it round for me.
+= zoom in
+Get in closer, zoom in.
+Zoo min.
+I can't see a bloody thing from here, zoom in.
+= tip it down
+Tip it down a bit so I can see the top.
+- Don't turn it round.
+- Turn left at the lights on Marsh Lane, Sam.
+- I missed the turning so I had to turn the car round.
+- I tipped the taxi driver a fiver.
+- He zoomed off on his bike before I could say owt.
+- I've got a Zoom with work at three.
+- Can you pass me the next plate, Jo? I'm washing up.
+- The camera zoomed in and you could see the killer in the mirror.
+- I wasn't talking to you, I was telling Alex to turn the sofa round.
+- It's my turn next, Sam.
+- Why does it keep turning left on its own?
+- Take it apart. > walk-apart
+- I turned it round last night and it looked worse.
+- Turn it off.
+- Turn it up, I love this song.
+- Turn left at Marsh Lane.
+- Sam, turn it round, you've got it upside down.
+- Don't zoom in, leave it there.
+- It's going to tip it down later.
+
+# model-show
+= show me the model for the hook
+Show me the model for the hook, please.
+Can you show me the model for the hook?
+Show me the hook's model.
+Show me the hook model.
+Show us the model for the hook, pal.
+Me the model for the hook.
+Let me see the model for the hook.
+Lemme see the hook's model.
+The model for the hook, put it up on the wall.
+Put the model for the hook on the wall.
+Stick the hook's model on the wall, would you?
+Bung the model for the hook up, mate.
+Bring up the model for the hook.
+Hook model. Show me.
+Hey Jarvis, show me the model for the hook.
+Show me the, um, the model for the hook.
+What does the model for the hook look like? Show me.
+I want to see the model for the hook.
+I'd like to see the hook's model, please.
+Any chance of seeing the model for the hook?
+Show show me the model for the hook.
+Show me the model for the hooks.
+Travis, show me the model for the hook.
+Show me the bloody model for the hook.
+I'm trying to remember what it looked like, show me the model for that hook.
+= show me the model for the cable clip
+Show me the model for the cable clip, cheers.
+Can I see the model for the cable clip?
+Cable clip, show me the model for it.
+Show me the cable clip's model.
+Show me the cable clip model, Jarvis.
+Let's see the model for the cable clip.
+Let's have a look at the cable clip's model.
+Give us a look at the model for the cable clip.
+Gimme the cable clip model on the wall.
+Pop the model for the cable clip on the wall, ta.
+Could you put the cable clip's model up, please?
+Pull up the model for the cable clip.
+Show me, er, the cable clip, the model for it.
+I need to see the model for the cable clip.
+Wanna see the model for the cable clip.
+show me the model for the cable clips
+Show me the model for the cable clip in 3D.
+D'you mind showing me the model for the cable clip?
+Can you, like, show me the model of the cable clip?
+= show me the model for the hook
+Put the hook's model up.
+Let me see the hook in 3D.
+I can't remember what that hook looks like, put the model for it up on the wall.
+Before I print it I want a proper look at the hook, show me its model.
+Sam wants to see the hook I'm printing, get the 3D model of it up for us.
+Show me the, uh, the model for the hook.
+Show me the model for the hoof, the hook.
+Show us the damn hook model.
+= show me the model for the cable clip
+Cable clip model on the wall, please.
+- Don't show me the model for the hook.
+- What model is your car, Alex?
+- She's a model, that one on the telly.
+- I hung my coat on the hook in the hallway.
+- Sam, show me the model you found for the hook when you get in.
+- I downloaded the model for the cable clip last night.
+- Which model of phone has Priya got?
+- I still need to find a decent model for the cable clip.
+- He's a bit of a role model to our Alex.
+- I wasn't talking to you, I was showing Jo the hook.
+- Help me put the phone stand together. > pieces-named
+- They've got a massive model railway over at Oakley.
+- Did you make the model for the hook yourself, Priya?
+- What model is Sam's car?
+- Don't show me the hook, I've seen it.
+- Is there a newer model of this printer?
+- She used to be a model, you know.

@@ -9,7 +9,7 @@ const mostNameChars = 24;
 
 function tvName(words: string, projector: boolean): string | null {
   const name = words.replace(/^the /, "").replace(/ tv$/, "");
-  if (name.length > mostNameChars || !namePattern.test(name) || name === "tv" || /^the |\b(?:and|or)\b/.test(name) || / tv$/.test(name)) return null;
+  if (name.length > mostNameChars || !namePattern.test(name) || name === "tv" || /^(?:it|that|this|them|there|here|other|other one)$/.test(name) || /^the |\b(?:and|or)\b/.test(name) || / tv$/.test(name)) return null;
   if (name === "projector" && !projector) return null;
   return name;
 }

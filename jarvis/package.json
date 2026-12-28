@@ -11,7 +11,8 @@
     "compare": "tsc && node dist/compare.js",
     "engine-check": "tsc && node dist/check-engine.js",
     "sound-test": "tsc && node dist/test-sound.js",
-    "lab-trial": "tsc && node dist/lab-trial.js"
+    "lab-trial": "tsc && node dist/lab-trial.js",
+    "any-words": "tsc && node dist/any-words-table.js"
   },
   "keywords": [],
   "author": "",

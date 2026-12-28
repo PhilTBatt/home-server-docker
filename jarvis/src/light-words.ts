@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import type { Did } from "./undo.js";
 import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type LightChange = { on: boolean } | { brightness: number } | { warmth: number } | { colour: string };
@@ -29,6 +30,7 @@ const levels: readonly [RegExp, number][] = [
   [new RegExp(`^turn (${thing}) up$`), brightTo],
 ];
 const percent = new RegExp(`^(?:set |turn |put |dim |brighten )?(${thing}) (?:down |up )?(?:to|at) ${amount}$`);
+const clockTime = / at (?:[1-9]|1[0-2]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/;
 const looks: readonly RegExp[] = [new RegExp(`^(?:make|turn|set|put|change) (${thing}) (?:to )?(${shades})$`), new RegExp(`^(${thing}) (?:to )?(${shades})$`)];
 
 function target(words: string): string | null {
@@ -55,7 +57,7 @@ function wordIn(said: string): LightWord | null {
     if (named !== null) return { kind: "level", target: named, change: { brightness: to } };
   }
   const sized = percent.exec(request);
-  if (sized !== null) {
+  if (sized !== null && !clockTime.test(request)) {
     const named = target(sized[1]);
     const value = Object.hasOwn(tens, sized[2]) ? tens[sized[2]] : Number(sized[2]);
     if (named === null || value > 100) return null;
@@ -97,6 +99,14 @@ export function lightDoes(word: LightWord): string {
 export const lightsOffNote = "the room's lights are off in the hub, so set LIGHTS=on in api/.env and restart the hub";
 export const wallSwitchAsk = "Is the wall switch on?";
 
+function lightDid(word: LightWord): Did {
+  const { name } = called(word);
+  const what = "on" in word.change ? `turned ${name} ${word.change.on ? "on" : "off"}` : "brightness" in word.change ? `set ${name} to ${word.change.brightness} percent` : `made ${name} ${word.shade ?? "another colour"}`;
+  if (!("on" in word.change)) return { what, undo: { kind: "none", why: "I can't see how it was before" } };
+  const back = !word.change.on;
+  return { what, undo: { kind: "hub", steps: [{ method: "POST", path: "/lights/set", body: { target: word.target, on: back } }], say: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${called(word).are} ${back ? "on" : "off"} now.` } };
+}
+
 export async function lightAction(token: string | null, word: LightWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
   const { name, are } = called(word);
   const problem = `I couldn't set ${name}.`;
@@ -107,7 +117,7 @@ export async function lightAction(token: string | null, word: LightWord, signal:
       const Name = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
       const quiet = fields.silent.length;
       if (fields.changed.length === 0) return { say: `${Name} ${are === "are" ? "aren't" : "isn't"} answering. ${wallSwitchAsk}` };
-      return { say: `${Name} ${are} ${wanted(word)}.${quiet === 0 ? "" : ` ${quiet === 1 ? "One of them isn't" : `${quiet} of them aren't`} answering. ${wallSwitchAsk}`}` };
+      return { say: `${Name} ${are} ${wanted(word)}.${quiet === 0 ? "" : ` ${quiet === 1 ? "One of them isn't" : `${quiet} of them aren't`} answering. ${wallSwitchAsk}`}`, did: lightDid(word) };
     }
     if (status === 404 && fields.error === "There's no light or group of lights called that") return { say: `I don't know a light called ${word.target}.`, note: "the hub only knows the lights named in LIGHTS_BULBS and WLED_STRIPS in api/.env, and the wooden lamp once the room box has its Light part ticked on the phone's Gadgets page" };
     if (status === 404 && fields.error === "No lights are set up yet") return { say: "No lights are set up yet.", note: "the hub is waiting for LIGHTS_BULBS, WLED for a strip or PICO_GADGETS for the room box's lamp, in api/.env" };

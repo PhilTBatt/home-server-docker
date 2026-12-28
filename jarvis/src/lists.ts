@@ -47,7 +47,7 @@ function withCommas(said: string, words: string): string {
 
 function itemsOf(said: string, words: string): string[] | null {
   const parts = withCommas(said, words).split(/, (?:and )?| and /).map((part) => part.replace(/^(?:some|a|an|the) (?=\S)/, "").trim()).filter((part) => part !== "" && part !== "and");
-  if (parts.length === 0 || parts.length > listItemsAtOnce) return null;
+  if (parts.length === 0 || parts.length > listItemsAtOnce || parts.some((part) => /^(?:not|no|never) |\blist\b/.test(part))) return null;
   if (parts.some((part) => listsPronounItems.includes(part) || [...part].length > listItemMost)) return null;
   if (parts.slice(1).some((part) => listInstructionStarts.includes(part.split(" ")[0]))) return null;
   return [...new Set(parts.map(withPoints))];

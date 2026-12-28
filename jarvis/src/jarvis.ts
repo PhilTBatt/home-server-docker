@@ -149,7 +149,9 @@ import { houseWordsOf } from "./stays-home.js";
 import { phrases, phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
 import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phrase-tool.js";
 import { phraseServer } from "./phrase-tool-sdk.js";
-import { changesThings, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
+import { createLoosely } from "./loose.js";
+import { changesThings, idsOf, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
+import { createStopMoving } from "./stopping.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, keptFeatures, watchHubFeatures } from "./hub-features.js";
 import { canFollow, emailOff, followedLine, hubWith, offeredBy, withHub } from "./twins.js";
@@ -335,6 +337,7 @@ try {
       photos: his.phone ? photos : undefined,
       email: his.emailReader === true ? (word, signal) => onEmailWord(config.hubToken, word, signal, { locked: () => lockdownWatch?.locked() === true }) : undefined,
       setPhrase: (said) => isSetPhrase(said, noEmail),
+      loosely: createLoosely({ pages: () => pageWords?.current() ?? null, ids: (said) => idsOf(said, noEmail) }),
     };
     const setPhrases = guest || hubNow === undefined || !config.hubActions ? undefined : phraseList(offeredBy(his), allowedHubTools(hubNow));
     const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, (said) => wayOf(said, noEmail), (said) => changesThings(said, noEmail));
@@ -636,6 +639,7 @@ try {
     routines: routineList,
     starts: routineList === undefined || config.hubToken === null ? undefined : { words: createStartWords(config.hubToken, routineList, { places: config.places === true }), news: watchStarts({ token: config.hubToken, signal: closing.signal, fresh: () => void routineList.list(), places: config.places === true }) },
     carefulHearing: true,
+    stopMoving: createStopMoving(config.hubToken),
     ...(config.ears === "wake" ? { wakeWhy: wakeDoor(config.ears, config.earsToken) } : {}),
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,

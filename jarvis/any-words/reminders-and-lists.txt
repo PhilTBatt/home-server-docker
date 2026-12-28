@@ -1,0 +1,1502 @@
+# reminder-snooze
+= snooze
+Snooze it.
+Snooze that, would you?
+Can you snooze that one please?
+Um, snooze, snooze.
+Hey Jarvis, snooze that reminder.
+oh give over, snooze it for now
+Just hit snooze on that, mate.
+Snooze the bloody thing.
+I'd like to snooze that reminder, please.
+snooze this please travis
+Ugh. Snooze.
+Can you, er, yeah, snooze that one for me.
+Any chance of a snooze on that reminder?
+= snooze it for 10 minutes
+Give us ten more minutes on that one.
+Snooze that for ten minutes, ta.
+10 minute snooze please.
+Right, I've got my hands full, snooze that for ten minutes would you.
+snooze for 10
+Can you push that reminder back ten minutes?
+Bug me about it again in ten minutes.
+Remind me again in, um, ten minutes.
+Ask me again in 10 minutes, Jarvis.
+I'm in the middle of something, remind me again in ten.
+it for ten minutes, snooze it
+Service, snooze it for 10 minutes.
+= remind me again in half an hour
+Remind me again in 30 minutes.
+Remind me again in thirty minutes, cheers.
+Snooze it half an hour.
+Can you give me that reminder again in half an hour?
+Not yet, I'm mid game, remind me again in half an hour.
+Half an hour, then remind me again.
+Could you remind me, er, remind me about that again in half an hour?
+mind me again in half an hour
+Remind remind me again in half an hour.
+I want reminding again in half an hour.
+= remind me again in an hour
+Snooze that for an hour, pal.
+Give it an hour and remind me again.
+Remind me about it again in an hour, will you?
+I'll do it after tea, so remind me again in an hour.
+Let's have that reminder again in 1 hour.
+snooze it for an hour jarvis im knackered
+Remind me again in our.
+= remind me again in 2 hours
+Snooze that reminder for two hours.
+Can you nag me about that again in two hours?
+Yeah, I mean, not now, remind me again in two hours.
+Remind me again in to hours.
+Two hours, Jarvis, then remind me again.
+= snooze it for 10 minutes
+Ten more minutes.
+Remind me again in ten minutes.
+Give me ten minutes and tell me again.
+I'm in the middle of something, give me another shout in ten minutes.
+Snooze it for five, no, ten minutes.
+= remind me again in an hour
+Snooze that for an hour.
+Ask me again in an hour.
+I'm stuck on this call for ages, remind me about that again in an hour.
+I've got no shoes on and it's chucking it down out there, so tell me again in an hour.
+Remind me again in, um, an hour.
+Not bloody now, remind me again in an hour.
+- Don't snooze it, I'm doing it now.
+- Do not snooze that one.
+- I hit snooze about six times this morning.
+- Did I snooze that one already?
+- Sam, don't let me snooze tomorrow, will you?
+- The dog's having a snooze on the sofa.
+- How long does a snooze last?
+- Remind me to ring Priya in half an hour. > claude:remind-me
+- Set a timer for half an hour. > claude:timer
+- I wasn't talking to you, I said I could do with a snooze.
+- And then she hit snooze and missed her own wedding.
+- You snooze, you lose, pal.
+- I've done it, no need to snooze it. > reminder-done
+- I always snooze my alarm twice.
+- Don't snooze it, I'll do it now.
+- How long did I snooze for this morning?
+- You don't need to remind me again.
+
+# reminder-done
+= done
+Done, cheers.
+Yep, done.
+All done, Jarvis.
+Done done.
+Um, yeah, done.
+You can put that one down as done.
+That one's done.
+Mark that as done, please.
+Can you mark that reminder as done?
+Tick that reminder off, would you.
+yeah thats done mate
+You can tick that one off.
+Dun.
+= i've done it
+I've already done it.
+Yeah yeah, I've done it.
+I did it ages ago.
+I've bloody done it, all right?
+Did that earlier, ta.
+I've just this second done it.
+Hey Jarvis, I've done that.
+Already did it, thanks.
+Oh, that, yeah, I sorted that this morning.
+I've only just sat down and yes, I've done it.
+Been there, done that one already, Jarvis.
+Already done, pal, but cheers.
+been and done it
+I've, um, I've done that one actually.
+of done it
+Service, I've done it.
+That's already been done.
+Done it before you even said, mate.
+Right, I've been and sorted that, so it's done.
+Yes, thank you, I have done it.
+= it's done
+It's all done now.
+That's sorted now, thanks.
+Its done travis.
+That's that done, then.
+Yeah it's sorted, you can mark it done.
+It's done, stop your nagging.
+'s done
+Sorted, that one.
+= got it
+Got it, thanks.
+Got it, Jarvis.
+Yep, got it, ta.
+Okay, got it.
+Yeah, um, got it, cheers.
+= i've done it
+Done that.
+Yep, did it.
+All done, cheers.
+Already done.
+Sorted.
+Yeah I did that about ten minutes ago, you can tick it off.
+Oh, that one, yeah, I sorted it when I got in from work.
+Yes yes, I've literally just done it, thank you.
+I haven't, oh wait, no, I have done that.
+It's dun.
+Bloody hell, yes, it's done.
+- I haven't done it yet.
+- Not done yet, give me a minute.
+- I'm nearly done.
+- Are you done?
+- Don't mark it as done, I'll forget.
+- Have I done that already?
+- I've done my back in.
+- Sam, have you done the washing up?
+- When will the print be done? > printer-when
+- I wasn't talking to you, I was telling Priya I've done it.
+- What's done is done, said the detective.
+- I've not got it, it's in the other room.
+- I'll have it done by tonight.
+- What have you done? > what-changed
+- I've not done it yet.
+- I'll do it when I've finished my tea.
+- Look what the dog's done now.
+- Sam, are you done in the bathroom?
+
+# reminder-cancel
+= cancel it
+Cancel that.
+Can you cancel it please?
+Just cancel it, would you.
+Oh, cancel that one, mate.
+Um, cancel, cancel it.
+cancel it jarvis
+Yeah, no, cancel it.
+Go on, cancel it, I can't be bothered.
+Cancel this travis.
+it, cancel it
+I'd like you to cancel that, please.
+= cancel that reminder
+Cancel the reminder.
+Can you cancel that reminder for me?
+Bin that reminder, would you?
+Get rid of that reminder.
+I don't need that reminder now, cancel it.
+Hey Jarvis, cancel that reminder you just gave me.
+Never mind that reminder, cancel it.
+Scrap that reminder, ta.
+That reminder, cancel it.
+Cancel that, er, that reminder.
+Cancel cancel that reminder.
+I want that reminder cancelled.
+Could you please cancel the reminder you just read out?
+Chuck that reminder, I'm not going now.
+Plans have changed, so cancel that reminder for me.
+You can cancel that reminder, Jarvis, it's raining anyway.
+Counsel that reminder.
+that reminder can you cancel it
+Service, cancel that reminder please.
+Any chance you could cancel that reminder?
+Drop that reminder, pal, it's not happening.
+I'm not doing that today, cancel the bloody reminder.
+Cancel that reminder just this once.
+Bin it off, that reminder, I don't need it today.
+Right, I'm in bed already, so cancel that reminder.
+Skip that reminder this time.
+Lose the reminder, cheers.
+= forget it
+Forget it, mate.
+Nah, forget it.
+Oh, forget about it.
+Ah just forget it, Jarvis.
+Forget that one, I'm not doing it.
+Um, you know what, forget it.
+Forget it for today.
+= cancel that reminder
+Cancel that one.
+Don't need that reminder.
+Bin that reminder.
+You can cancel that reminder now.
+Get rid of that reminder please.
+Oh no, that's not happening any more, cancel that reminder.
+Priya's already sorted that, so you can cancel the reminder.
+We're not even going now because it's chucking it down, so cancel that reminder.
+Cancel that, um, that reminder you just said.
+Can sell that reminder.
+Sod that, cancel the reminder.
+- Don't cancel it, I still need to do it.
+- Do not cancel that reminder.
+- Don't let me forget it.
+- Did you cancel that reminder?
+- Did they cancel the train?
+- I nearly forgot it this morning.
+- Sam, can you cancel the pizza?
+- They cancelled it after one series, gutted.
+- How do I cancel a reminder?
+- Stop reminding me about that for good. > reminder-stop
+- Cancel my day off. > day-off-undo
+- I wasn't talking to you, I was telling Alex to cancel it.
+- Forget it, he said, and walked off into the rain.
+- How much does it cost to cancel the gym?
+- Don't cancel that reminder, I still need it.
+- Remind me about that again in ten minutes. > reminder-snooze
+- They cancelled my dentist without even sending a reminder.
+- Yeah, I've done that one. > reminder-done
+
+# reminder-stop
+= stop reminding me
+Stop reminding me about that.
+Will you stop reminding me?
+Right, you can stop reminding me about this now.
+Please stop reminding me about it.
+Stop bloody reminding me.
+Can you, um, can you stop reminding me about that one?
+I want you to stop reminding me about that.
+Quit reminding me.
+Give over reminding me about that, will you?
+Don't remind me about that again.
+Don't ever remind me about that again.
+Never remind me about that again, Jarvis.
+You don't need to keep reminding me about that any more.
+I don't need reminding about that any more.
+No more reminders about that, please.
+Hey Jarvis, stop reminding me of that every flipping week.
+stop reminding me mate i dont need it anymore
+reminding me, stop reminding me
+Stop stop reminding me.
+Travis, stop reminding me.
+Service, stop reminding me about that.
+Top reminding me about that.
+Pack in the reminders about that one, would you.
+Enough now, stop reminding me about it.
+I'd like you to stop giving me that reminder.
+You can knock that reminder on the head for good.
+= cancel it for good
+Cancel that for good.
+Can you cancel that reminder for good, please?
+Cancel that one permanently.
+Get rid of that reminder for good.
+Bin that reminder for good, mate.
+Delete that reminder altogether.
+I never want to hear that reminder again.
+That reminder, just, er, cancel it forever.
+Cancel it for ever, Jarvis.
+Cancel it full good.
+Scrap that reminder completely, not just today.
+Turn that reminder off for good, ta.
+Kill that reminder for good.
+I've sold the thing, so cancel that reminder for good.
+Let's have that reminder gone for good.
+Cancel it, and I mean every time, not just this one.
+End that reminder for good, cheers.
+Could you please stop that reminder coming back?
+Any chance you could cancel that reminder permanently?
+for good, cancel it for good
+= stop reminding me
+You can stop reminding me about that.
+Cancel that reminder for good.
+I don't need that reminder any more.
+I did that weeks ago, stop reminding me about it.
+We don't even have that bin now, so get rid of that reminder for good.
+You say this every single week and I always do it anyway, stop reminding me.
+Remind me, no, stop reminding me about that.
+Stop remind in me.
+Yeah alright, stop bloody reminding me.
+- Don't stop reminding me, I'll only forget.
+- Do not cancel it for good.
+- Cancel it just for today. > reminder-cancel
+- Snooze it. > reminder-snooze
+- My mum won't stop reminding me about the wedding.
+- That song keeps reminding me of school.
+- Did I tell you to stop reminding me?
+- Sam, stop reminding me about the washing up, I'll do it.
+- When do you stop reminding me?
+- Stop the music. > music-pause
+- It's gone for good, she said, and shut the lid.
+- I wasn't talking to you, I was telling Priya to stop reminding me.
+- Are you reminding me about that again tomorrow?
+- Is that show cancelled for good?
+- You remind me of my uncle.
+- Don't stop reminding me, I'll forget.
+- Can you stop Sam reminding me about the party?
+- Why didn't you remind me yesterday?
+
+# note
+= note this buy milk
+Note this down, buy milk.
+Make a note, buy milk.
+Take a note. Buy milk.
+Can you make a note to buy milk?
+Um, note this, buy milk.
+Hey Jarvis, note this, buy milk.
+Jot this down, buy milk.
+Note to self, buy milk.
+Quick note, buy milk, ta.
+note this by milk
+Write this down, buy milk.
+= make a note of this the boiler code is on the fridge
+Make a note, the boiler code is on the fridge.
+Note this, the boiler code's on the fridge.
+Can you make a note that the boiler code is on the fridge?
+Could you note down that the boiler code is on the fridge, please?
+I want to make a note, the boiler code is on the fridge.
+Before I forget, make a note that the boiler code is on the fridge.
+Jot down that the boiler code's on the fridge, would you mate.
+a note of this, the boiler code is on the fridge
+Take a bloody note, the boiler code is on the fridge.
+right down that the boiler code is on the fridge
+Make a, er, make a note. The boiler code is on the fridge.
+= take a note call the garage
+Note down call the garage.
+Take a note for me, call the garage.
+Lemme leave a note, call the garage.
+Make a quick note, Jarvis, call the garage.
+Can you take a note? Call the garage.
+I need to make a note, call the garage.
+Bung a note down for me, call the garage.
+Take a take a note, call the garage.
+Service, take a note, call the garage.
+Stick this in my notes, call the garage.
+Save a note saying call the garage.
+= note this idea a lamp shaped like an octopus
+Note this idea down, a lamp shaped like an octopus.
+Make a note of an idea, a lamp shaped like an octopus.
+Right, I've just had an idea in the bath, note this, a lamp shaped like an octopus.
+Take a note, idea, a lamp shaped like an octopus.
+Any chance you could note down an idea, a lamp shaped like an octopus.
+Travis, note this idea, a lamp shaped like an octopus.
+Can you, um, note an idea, like, a lamp shaped like an octopus?
+= take a note that Sam's birthday is the fourth of May
+Make a note that Sam's birthday's the fourth of May.
+Note this, Sam's birthday is the 4th of May.
+Write down that Sam's birthday is the 4th of May, cheers.
+Sam's birthday is the fourth of May, make a note of that.
+Jarvis, can you note that Sam's birthday is May the fourth?
+= note this buy milk
+Take a note, buy milk.
+I've got my hands full, make a note for me, buy milk.
+= take a note call the garage
+Write this down, call the garage.
+Note, call the garage.
+I'm driving in a sec so take this down as a note, call the garage.
+Make a, um, make a note, call the garage.
+Note this before I bloody forget, call the garage.
+- Don't make a note of that.
+- Do not note this down, it's a secret.
+- Did you make a note of the boiler code?
+- Sam left a note on the fridge.
+- He couldn't hit the high note to save his life.
+- What does my last note say?
+- Add milk to the shopping list. > list-add
+- Remind me at six to call the garage. > claude:remind-me
+- Priya, can you make a note of the boiler code for me?
+- I wasn't talking to you, I was telling Alex to take a note.
+- She left him a note and drove off, that's how it ends.
+- I'm rubbish at taking notes in meetings.
+- How many notes have I got?
+- My laptop's a notebook, technically.
+- Sam left me a note on the fridge.
+- Don't make a note of that, I was only joking.
+- She can't half hold a note, that singer.
+- Did you call the garage, Priya?
+
+# list-add
+= add milk to the shopping list
+Stick milk on the shopping list.
+Can you add milk to the shopping list please?
+Bung milk on the shopping list, would you mate.
+milk on the shopping list
+Shopping list, add milk.
+We're out of milk, whack it on the shopping list.
+Add, um, add milk to the shopping list.
+Hey Jarvis, pop some milk on the shopping list.
+I need milk, put it on the shopping list.
+Some muppet's finished the bloody milk, put milk on the shopping list.
+Milk to the shopping list.
+At milk to the shopping list.
+Can you, actually yeah, milk, add milk to the shopping list.
+= put milk on my list
+Stick milk on my list, ta.
+Get milk on my list.
+Add milk to my list, Jarvis.
+I want milk on my list.
+Chuck milk on my list, pal.
+= add milk and eggs to the shopping list
+Put milk and eggs on the shopping list.
+Could you put some milk and some eggs on the shopping list?
+Pop eggs and milk on the shopping list, cheers.
+Right, I'm making pancakes, so add milk and eggs to the shopping list.
+Shopping list needs milk and eggs adding.
+Milk and eggs, stick them on the shopping list.
+add milk and and eggs to the shopping list
+Travis, add milk and eggs to the shopping list.
+= add paint to the diy list
+Put paint on the DIY list.
+Can you stick paint on the D.I.Y. list?
+I need paint, whack it on the DIY list.
+Any chance you could add paint to my DIY list?
+DIY list, er, add paint.
+Let's have paint on the DIY list.
+paint to the diy list please
+= add tent pegs to the camping list
+Put tent pegs on the camping list.
+We lost half the tent pegs last time, add tent pegs to the camping list.
+Camping list, tent pegs, add them please.
+Bung some tent pegs on the camping list, will you?
+I'd like tent pegs adding to the camping list.
+Service, add tent pegs to the camping list.
+= add bread, butter and jam to the shopping list
+Put bread, butter and jam on the shopping list.
+Bread, butter, jam, all on the shopping list please.
+Add bread and butter and jam to my shopping list.
+Can you get bread, butter and, um, jam on the shopping list?
+Gonna need bread, butter and jam, stick them on the shopping list.
+= add milk to the shopping list
+Milk on the shopping list please.
+Put milk on my shopping list.
+I've just used the last of the milk, stick some on the shopping list.
+Add, um, milk, to the shopping list.
+Shove milk on the bloody shopping list before I forget again.
+= add milk and eggs to the shopping list
+Shopping list, milk and eggs.
+Can you add milk and eggs to the shopping list?
+I'm doing a fry up at the weekend so put milk and eggs on the shopping list.
+= add paint to the diy list
+Paint on the DIY list.
+Put paint on the D I Y list.
+I'm looking at that wall and it's a state, add paint to the DIY list.
+- Don't add milk to the shopping list.
+- Do not put eggs on the list, we've got loads.
+- Is milk on the shopping list?
+- Did you add milk to the shopping list?
+- Sam, stick milk on the shopping list, it's on the fridge.
+- Add a cable clip to the print list. > print-add
+- Take milk off the shopping list. > list-remove
+- What's on the shopping list? > list-read
+- I put milk on the list this morning.
+- I wasn't talking to you, I was asking Priya to add eggs to her list.
+- He was right at the top of the killer's list.
+- How much is milk these days?
+- Add a light for the desk to the build list. > build-add
+- We put a shelf up at the weekend, bit of DIY.
+- Don't add milk to the shopping list, there's two in the fridge.
+- Take the eggs off the shopping list.
+- Sam, put milk on your list, I'm not going to the shop.
+
+# list-read
+= what's on the shopping list?
+What's on the shopping list then?
+Whats on the shopping list
+Can you tell me what's on the shopping list?
+Hey Jarvis, what's on the shopping list?
+What have I got on the shopping list?
+What's the craic with the shopping list, what's on it?
+So I'm stood in the shop like a lemon, what's on the shopping list?
+What's, um, what's on the shopping list?
+on the shopping list, what's on it
+What's on this shopping list, Travis?
+What was on the shopping list again?
+What is it I've put on the shopping list?
+= read me the shopping list
+Read out the shopping list.
+Read the shopping list, please.
+Give us the shopping list.
+Shopping list, read it out.
+Could you read me the shopping list, mate?
+I need the shopping list reading out.
+Run me through the shopping list.
+Lemme hear the shopping list.
+me the shopping list, read me the shopping list
+Red me the shopping list.
+Read read me the shopping list.
+Just read me the bloody shopping list.
+I'd like to hear the shopping list, please.
+Go through the shopping list for me, would you?
+= what's on my list?
+What have I got on my list?
+Tell me what's on my list.
+Read me my list, Jarvis.
+Can you, er, read my list out?
+what's on my list then pal
+= what's on the diy list?
+What have I got on the DIY list?
+Read me the DIY list.
+DIY list, what's on it?
+What's on my D.I.Y. list, mate?
+Any chance you could read out the DIY list?
+What do I need off the DIY list?
+Tell us what's on the DIY list, ta.
+= what's on the camping list?
+Read me the camping list.
+We're packing the car, what's on the camping list?
+Can you go through the camping list for me?
+Service, what's on the camping list?
+What's still on the camping list?
+I wanna know what's on the camping list.
+Let's have the camping list, read it out.
+= what's on the shopping list?
+Shopping list, what's on it?
+I'm just about to nip to the shop, what's on the shopping list?
+I've got my coat on and Sam's waiting in the car, so quickly, read me what's on the shopping list.
+What's on the, er, shopping list?
+What's on the shopping lift?
+What the hell have I put on the shopping list?
+= what's on the diy list?
+Read us the DIY list.
+What's on my DIY list?
+I've got nothing on this weekend so I might actually fix something, what's on the DIY list?
+- Don't read me the shopping list, I've got it here.
+- What's on the print list? > print-read
+- What's next on the build list? > build-next
+- What's on my calendar tomorrow? > claude:calendar-ask
+- What's on telly tonight?
+- Sam, what's on your shopping list?
+- I left the shopping list on the side.
+- Add crisps to the shopping list. > list-add
+- Clear the shopping list. > list-clear
+- Not the shopping list.
+- I wasn't talking to you, I was asking Priya what's on the list.
+- Did you read the list of people they killed off?
+- I read a list of the best films ever, it was crap.
+- Why do we even have a shopping list?
+- Don't read the list out, Sam's here and his present's on it.
+- What's on the build list? > build-next
+- Sam, have you got the shopping list?
+
+# list-remove
+= take milk off the shopping list
+Can you take milk off the shopping list?
+Get milk off the shopping list.
+Milk off the shopping list, please.
+I've got milk, take it off the shopping list.
+Take the milk off the shopping list, ta.
+Take, um, take milk off the shopping list.
+Hey Jarvis, take milk off the shopping list.
+Sam's already bought milk so take it off the shopping list.
+milk off the shopping list take it off
+Take milk of the shopping list.
+Whip milk off the shopping list, would you?
+Shopping list, take milk off it.
+= cross milk off my list
+Cross off milk on my list.
+Take milk off my list, Jarvis.
+Scrub milk off my list, mate.
+You can cross milk off my list.
+Tick milk off my list.
+cross milk off my list travis
+= remove milk from the shopping list
+Delete milk from the shopping list.
+I want milk removing from the shopping list.
+Remove remove milk from the shopping list.
+We don't need milk any more, remove it from the shopping list.
+Can you remove milk from the, er, from the shopping list?
+move milk from the shopping list, remove it
+Please remove milk from the shopping list.
+= take paint off the diy list
+Get paint off the DIY list.
+Cross paint off the DIY list, cheers.
+I've got loads of paint in the shed, take it off the DIY list.
+Could you remove paint from the DIY list?
+Paint can come off the DIY list now.
+Any chance you can take paint off my DIY list?
+Service, take paint off the D.I.Y. list.
+= take tent pegs off the camping list
+Remove tent pegs from the camping list.
+Found the tent pegs, cross them off the camping list.
+Tent pegs, off the camping list, please mate.
+Take the bloody tent pegs off the camping list.
+I'd like tent pegs taking off the camping list.
+Can you scratch tent pegs off the camping list?
+= take eggs off the shopping list
+Eggs, take them off the shopping list.
+Nah, we've got eggs, take eggs off the shopping list.
+Bin eggs off the shopping list.
+Let's have eggs off the shopping list.
+Can you, actually yeah, eggs, take eggs off the shopping list.
+= take milk off the shopping list
+Milk off the shopping list.
+Remove milk from shopping.
+We don't need milk, take it off the shopping list.
+Cross the milk off the shopping list please.
+Can you delete milk from the shopping list?
+I've just been in the fridge and there's loads of milk, so take that off the shopping list.
+Sam picked some milk up on the way home so you can knock it off the shopping list.
+I'm stood in the shop and I've got the milk, cross it off the shopping list.
+Take, um, what was it, milk, take milk off the shopping list.
+Take the milk of the shopping list.
+Get that bloody milk off the shopping list, I've got three bottles.
+- Don't take milk off the shopping list.
+- Do not remove the eggs from the list.
+- Did you take milk off the shopping list?
+- Is milk still on the shopping list?
+- Take the hook off the print list. > print-remove
+- Clear the whole shopping list. > list-clear
+- Add milk to the shopping list. > list-add
+- Sam, cross milk off the list when you've got it.
+- The milk's gone off.
+- I wasn't talking to you, I was telling Priya to take eggs off her list.
+- They took him off the guest list and he went mental.
+- Take that off the build list. > build-off
+- That's one more thing off my list, thank god.
+- What's twenty percent off milk?
+- Is milk on the shopping list?
+- Don't take milk off the list, we still need it.
+- Sam, take the milk out of the bag before it goes warm.
+- The milk's off, it stinks.
+
+# list-clear
+= clear the shopping list
+Can you clear the shopping list?
+Clear my shopping list, please.
+Clear the whole shopping list.
+Clear off the shopping list, mate.
+Hey Jarvis, clear the shopping list.
+Um, clear the, er, the shopping list.
+We've done the big shop, so clear the shopping list.
+Shopping list, clear it.
+the shopping list, clear it all
+Clear clear the shopping list.
+Clear this shopping list Travis.
+Shopping's all done, clear the shopping list, ta.
+Right, I'm back from the shops and I'm shattered, clear the shopping list for me.
+Clear everything off the shopping list.
+I want the shopping list cleared.
+Clear the bloody shopping list.
+= empty the shopping list
+Empty my shopping list.
+Could you empty the shopping list please?
+Empty the shopping list out, would you?
+Wipe the shopping list.
+Take everything off the shopping list.
+Delete everything on the shopping list.
+Get rid of everything on the shopping list.
+Any chance you can empty the shopping list?
+MT the shopping list.
+Service, empty the shopping list.
+I'd like the shopping list emptying, cheers.
+Start the shopping list from scratch, wipe the lot.
+Bin the lot off the shopping list.
+Let's have an empty shopping list.
+Remove all the items from the shopping list.
+= clear the diy list
+Empty the DIY list.
+Clear my DIY list, Jarvis.
+All the jobs are finished, clear the DIY list.
+Wipe the D.I.Y. list clean.
+Can you, you know, clear out the DIY list?
+Take the whole lot off the DIY list.
+DIY list, empty it, pal.
+= clear the camping list
+Empty the camping list.
+We're home from camping, so clear the camping list.
+Wipe the camping list, will you?
+Camping list, clear the lot.
+Clear everything off the camping list please mate.
+I need the camping list clearing.
+clear the camp in list
+= clear the shopping list
+Clear the shopping list please.
+Can you clear out the shopping list?
+Just got back from the shop with everything, so empty the shopping list.
+Everything on that shopping list is about a month old, just wipe the lot.
+I've got my hands full of bags here, but clear the shopping list for me, I got it all.
+Clear the DIY, no, the shopping list.
+Clear the shopping lists.
+Bin everything on the bloody shopping list.
+- Don't clear the shopping list.
+- Do not empty the shopping list, I've not been yet.
+- Did you clear the shopping list?
+- Is the shopping list empty?
+- Take milk off the shopping list. > list-remove
+- Clear the can't do list. > cant-do-clear
+- The shelves were empty when I went shopping.
+- Sam, clear the table when you've finished the shopping list.
+- What happens if I clear the shopping list?
+- I wasn't talking to you, I was telling Sam to empty the shopping bags.
+- He cleared the building before the bomb went off.
+- Read me the shopping list. > list-read
+- I'm not clear on what's on the list.
+- Who emptied the shopping list?
+- Don't clear the shopping list, I've not been yet.
+- Sam, did you clear the table?
+
+# print-add
+= add a hook for the hallway to the print list
+Put a hook for the hallway on the print list.
+Stick a hook for the hallway on the print list.
+Can you add a hook for the hallway to the print list please?
+a hook for the hallway to the print list
+Print list, add a hook for the hallway.
+I need a hook for the hallway, bung it on the print list.
+Coats are all over the bloody floor, put a hook for the hallway on the print list.
+Add a, um, a hook for the hallway to the print list.
+Hey Jarvis, add a hook for the hallway to the print list.
+I want a hook for the hallway on the print list.
+Add a hook for the hallway to the prints list.
+Any chance of getting a hook for the hallway on the print list?
+= put a cable clip on the print list
+Add a cable clip to the print list.
+Whack a cable clip on the print list, mate.
+Cable clip, on the print list, ta.
+Could you put a cable clip on my print list?
+Pop a cable clip on the print list for me.
+Put a cable clip on the, er, the print list.
+put a cable clip on the printer list
+Let's have a cable clip on the print list.
+Chuck a cable clip on the print list, would you?
+Put put a cable clip on the print list.
+Service, put a cable clip on the print list.
+= add a phone stand to the print list
+Put a phone stand on the print list.
+Stick a phone stand on the print list, cheers.
+Priya wants a phone stand, add a phone stand to the print list.
+Phone stand, add it to the print list.
+Can you, actually yeah, add a phone stand to the print list.
+I'd like to add a phone stand to the print list.
+Get a phone stand on the print list, pal.
+Ad a phone stand to the print list.
+= add a drawer knob to the print list
+Put a drawer knob on the print list, Jarvis.
+Right, the drawer's knackered again, so stick a drawer knob on the print list.
+Gonna need a drawer knob on the print list.
+I wanna put a drawer knob on the print list.
+Bung a drawer knob on the print list.
+Travis, add a drawer knob to the print list.
+Would you mind popping a drawer knob on the print list?
+= put a spare battery cover for the remote on the print list
+Add a spare battery cover for the remote to the print list.
+Stick a spare battery cover for the remote on the print list, will you?
+Print list, a spare battery cover for the remote, add that.
+Can you add, like, a spare battery cover for the remote to the print list?
+= add a hook for the hallway to the print list
+Hallway hook on the print list please.
+My coat's on the floor again, so stick a hook for the hallway on the print list.
+Add a, er, a hook for the hallway to the print list.
+= put a cable clip on the print list
+Can you put cable clip on my print list?
+There's wires all over this desk, add a cable clip to the list of things to print.
+Put a table clip, no, cable clip on the print list.
+Whack a cable clip on the print list mate.
+- Don't add a hook to the print list.
+- Do not put a cable clip on the print list, I bought some.
+- Is the hook on the print list?
+- Did I put a phone stand on the print list?
+- Add screws to the DIY list. > list-add
+- Design me a hook for the hallway. > design-new
+- What's on the print list? > print-read
+- Sam, print the guest list out for me, would you?
+- I put the hook up in the hallway.
+- That song's got a cracking hook.
+- I wasn't talking to you, I was telling Alex what's on the print list.
+- How much would a cable clip cost to buy?
+- Add printer ink to the shopping list. > list-add
+- She left the phone off the hook.
+- Take the cable clip off the print list.
+- What's on the print list?
+- Don't add that to the print list, I'll just buy one.
+- I hung my coat on the hook in the hallway.
+
+# print-read
+= what's on the print list?
+Whats on the print list
+Can you tell me what's on the print list?
+What's on my print list, Jarvis?
+Hey Jarvis, what's on the print list?
+What have I got on the print list?
+What was on the print list again?
+What's, um, what's on the print list?
+Print list, what's on it?
+on the print list, what's on it
+What's on this print list, Travis?
+What's the craic with the print list, what's on it?
+What things have I put on the print list?
+What's on the prince list?
+What's on the bloody print list?
+= read me the print list
+Read the print list out.
+Read out my print list, please.
+Give us the print list, mate.
+Could you read me the print list?
+Lemme hear the print list.
+Run through the print list for me.
+me the print list, read it out
+Red me the print list.
+Read me read me the print list.
+Go on, read me the print list then.
+I'd like to hear the print list.
+Print list, read it out, ta.
+Right, the printer's sat there doing nothing, read me the print list.
+Any chance you could read out the print list?
+Service, read me the print list.
+Let's have the print list, pal, read it to me.
+= what's left on the print list?
+What have I got left on the print list?
+What's still on the print list?
+What have I still got to make on the print list?
+What's left to make off the print list?
+Is there owt left on the print list, and what is it?
+What's outstanding on the print list?
+What do I still need to print off the print list?
+Tell me what's left on the print list, cheers.
+Can you, er, tell me what's left on that print list?
+I wanna know what's left on the print list.
+So what's left on the print list, then?
+What is left on the print list?
+= what's on the print list?
+Print list?
+Read out the print list.
+What have I got left to print?
+What's still to print?
+Tell me what's on my print list.
+The printer's just finished, what's still left on the print list?
+I'm in the mood to get some printing done, read me what's on the print list.
+Go through the print list for me, I can't remember what I put on it.
+What's on the, uh, the printer, the print list?
+What the hell have I still got on that print list?
+- Don't read me the print list.
+- What's printing? > printer-what
+- When will the print be done? > printer-when
+- How's the print going? > printer-status
+- What's on the shopping list? > list-read
+- Not the print list, I don't want that.
+- Put a cable clip on the print list. > print-add
+- Sam, have you read the list I printed?
+- Why is the print list so long?
+- I can't read this, the print's tiny.
+- I wasn't talking to you, I was showing Alex the print list.
+- Did the print come out all right?
+- Always read the small print, he said, and signed it anyway.
+- Can you print the guest list?
+- Don't read me the print list, I know what's on it.
+- Did you read the small print, Priya?
+- The print list is getting a bit daft now, isn't it, Alex.
+- Alex, what have you got left to print?
+
+# print-tick
+= tick the hook off the print list
+Can you tick the hook off the print list?
+Tick off the hook on the print list.
+Tick the hook off my print list, please.
+The hook's printed, tick it off the print list.
+The hook's come out lovely, tick it off the print list.
+Tick the, um, the hook off the print list.
+Hey Jarvis, tick the hook off the print list.
+the hook off the print list, tick it off
+Take the hook off the print list, no, sorry, tick the hook off the print list.
+Tick tick the hook off the print list.
+Tick the hook of the print list.
+Print list, tick off the hook.
+I'd like the hook ticking off the print list.
+= mark the hook as printed on the print list
+Mark the hook as made on the print list.
+Mark the hook as done on the print list.
+On the print list, mark the hook as printed.
+Put the hook down as printed on the print list.
+Mark the hook printed on the print list, ta.
+Could you mark the hook as printed on the print list?
+Mark the hook is printed on the print list.
+= tick the cable clip off the print list
+That's the cable clip made, tick it off the print list.
+Mark the cable clip as printed on the print list.
+Tick the bloody cable clip off the print list, it's finally worked.
+Any chance you can tick the cable clip off the print list?
+Cable clip's done, so tick that off the print list, mate.
+Travis, tick the cable clip off the print list.
+Give the cable clip a tick on the print list.
+Mark the cable clip as made on the print list, Jarvis.
+I want to tick the cable clip off the print list.
+tick cable clip off print list
+You can tick the cable clip off the print list now.
+= tick the phone stand off the print list
+Mark the phone stand as done on the print list.
+Phone stand, tick it off the print list, cheers.
+I've made the phone stand, tick it off the print list.
+Would you tick the phone stand off the print list for me?
+Fourth go and it's worked, tick the phone stand off the print list.
+Can you, er, mark the phone stand as printed on the print list?
+Get the phone stand ticked off on the print list.
+The phone stand's finished printing, so mark it as made on the print list.
+Service, tick the phone stand off the print list.
+Let's tick the phone stand off the print list.
+Phone stand's printed, stick a tick by it on the print list, pal.
+= tick the hook off the print list
+Hook's printed, tick it off the print list.
+Mark the hook as printed on the print list.
+The hook's come out lovely, tick that off the print list.
+Tick the book, no, the hook, off the print list.
+= tick the cable clip off the print list
+Tick off the cable clip on the print list.
+Cable clip's done, tick it off the print list.
+I've just peeled the cable clip off the bed and it's perfect, so mark it as made on the print list.
+That sodding cable clip finally printed, tick it off the print list.
+- Don't tick the hook off the print list, it snapped.
+- Do not mark the hook as printed yet.
+- Did you tick the hook off the print list?
+- Is the cable clip ticked off on the print list?
+- Take the hook off the print list, I'm never making it. > print-remove
+- Sam, tick the hook off the list on the fridge, will you?
+- Mark's print is hanging in the hallway.
+- Did the hook print all right?
+- The clock's tick is doing my head in.
+- I wasn't talking to you, I was telling Priya I'd ticked the hook off.
+- Tick the milk off the shopping list. > list-remove
+- The dog had a tick, we got it off with tweezers.
+- The hook's not printed yet.
+- He left a mark on the print, so they caught him.
+- Is the hook on the print list?
+- Add a hook to the print list.
+- Sam, have you ticked your chores off the list?
+
+# print-remove
+= take the hook off the print list
+Can you take the hook off the print list?
+Get the hook off the print list.
+Take the hook off my print list, please.
+I bought one in the end, so take the hook off the print list.
+Take the, er, the hook off the print list.
+Hey Jarvis, take the hook off the print list.
+hook off the print list please mate, take it off
+Print list, take the hook off it.
+Take the hook of the print list.
+Take take the hook off the print list.
+I don't want the hook any more, take it off the print list.
+Whip the hook off the print list, would you?
+I'd like the hook taking off the print list.
+= remove the hook from the print list
+Delete the hook from the print list.
+Remove the hook from my print list, ta.
+Can you, um, remove the hook from the print list?
+move the hook from the print list, remove it
+I want the hook deleting from the print list.
+Get rid of the hook from the print list.
+= take the cable clip off the print list
+Remove the cable clip from the print list.
+Nah, I'm not making the cable clip, take it off the print list.
+Bin the cable clip off the print list.
+Take the bloody cable clip off the print list.
+Any chance you could take the cable clip off the print list?
+Cable clip, off the print list, cheers.
+Travis, take the cable clip off the print list.
+Scrap the cable clip, get it off the print list.
+Drop the cable clip from the print list, pal.
+Take the cable clips off the print list.
+Can you delete the cable clip off the print list, Jarvis?
+= remove the phone stand from the print list
+Take the phone stand off the print list.
+Changed my mind, remove the phone stand from the print list.
+Lose the phone stand from the print list.
+Could you remove the phone stand from the print list please?
+Phone stand can come off the print list, I'm not doing it.
+Delete the phone stand off my print list.
+Sam doesn't want it now, so take the phone stand off the print list.
+Service, remove the phone stand from the print list.
+Remove the, you know, the phone stand from the print list.
+Let's have the phone stand off the print list.
+I wanna get the phone stand off the print list.
+= take the hook off the print list
+Remove the hook from the print list.
+Hook off the print list.
+Get rid of the hook on the print list.
+I don't need the hook any more, take it off the print list.
+Sam's given me a spare one, so you can take the hook off the list of things to print.
+I've been looking at the print list and I'm never going to make the hook, so get it off there.
+Take the cable, no, the hook off the print list.
+Bin the bloody hook off the print list.
+= remove the cable clip from the print list
+Cable clip off the print list, please.
+Take the cable clip off the print list.
+Take the cable click, the cable clip, off the print list.
+- Don't take the hook off the print list.
+- Do not remove the cable clip from the print list, I still want it.
+- Tick the hook off the print list, it's made. > print-tick
+- Did you take the hook off the print list?
+- Take milk off the shopping list. > list-remove
+- How do I get the print off the bed?
+- Sam, can you take the coats off the hook?
+- Take that off the build list. > build-off
+- The print came off the wall last night.
+- I wasn't talking to you, I was telling Alex the hook's off the print list.
+- They took her name off the list and printed it again.
+- Who took the hook off the print list?
+- Not the hook, leave that on the print list.
+- He got off the hook in the end.
+- Don't take the hook off the print list, I still want it.
+- Is the hook still on the print list?
+- Sam, take your coat off that hook.
+- I took the cable clip off the wall and it snapped.
+
+# not-now
+= not now
+Not now, Jarvis.
+Not now, mate.
+Um, not now.
+Not right now, thanks.
+Nah, not now.
+not now travis im busy
+Oh, not now, please.
+Not bloody now.
+Now's not a good time.
+Not now, I'm on the phone.
+It's not a good time, pal.
+Not just now, ta.
+Can we not do this now?
+Not not now.
+Hey Jarvis, not now.
+Knot now.
+I'm in the middle of a match, not now.
+Service, not now.
+Yeah, no, not now, sorry.
+= tell me later
+Tell me that later.
+Tell me about it later.
+Can you tell me later?
+Could you tell me about that later, please?
+Tell us later, mate.
+Later, Jarvis, tell me later.
+I'm half asleep here, tell me later.
+me later, tell me later
+Save it for later.
+Hold that thought, tell me later.
+I'm knackered, just, er, tell me later.
+I'd rather hear it later.
+Say it again later, cheers.
+Try me again later.
+Give us it later, will you?
+Leave it for now and tell me later.
+Any chance you could tell me later?
+Let's hear it later.
+Come back to me later with that.
+Later, mate, I'm in the shower.
+Ask me later.
+= remind me later
+Remind me about that later.
+Can you remind me later?
+Remind me later on, would you?
+Remind me later, Jarvis, I've got my hands full.
+Remind remind me later.
+I want reminding later, not now.
+mind me later
+Yeah, uh, remind me later.
+= remind me later
+Later.
+Not right now.
+In a bit, mate.
+Can you tell me again later?
+I'm right in the middle of a game, can you tell me that again in half an hour?
+I've just walked in the door, let me get sat down and tell me later on.
+Now's not a great time, I've got someone here, say it again in a bit.
+Yeah, no, um, not now, later.
+Tell me latter.
+Not now, for God's sake, I'm busy.
+- Now's fine, go on.
+- Don't tell me later, tell me now.
+- Not now, Sam, I'm talking to Jarvis.
+- I'll tell you later.
+- Remind me later today to ring Nan. > claude:remind-me
+- See you later, mate.
+- He's not in right now, love, can I take a message?
+- I wasn't talking to you, I said I'd do it later.
+- What time is it now? > time
+- Did you say you'd tell me later?
+- Is it going to rain later? > claude:weather-ask
+- Not now, not ever, she said, and slammed the door.
+- Why not now?
+- Sooner or later it'll break.
+- See you later, Sam!
+- I'll do it now, it's fine.
+- Did she say she was coming now or later?
+- You don't need to tell me again.
+
+# again-in
+= again in an hour
+Again in an hour, please.
+Say that again in an hour.
+Tell me that again in an hour, mate.
+Can you say that again in an hour?
+Um, again in, er, an hour.
+Try me again in 1 hour.
+in an hour, say that again in an hour
+Again in our.
+Give it an hour and tell me again.
+I'm watching something, tell me again in an hour.
+In an hour, Jarvis, tell me then.
+Come back to me with that in an hour.
+= say that again in 20 minutes
+Tell me again in twenty minutes.
+Again in 20 minutes, ta.
+20 minutes, then tell me again.
+Could you tell me that again in twenty minutes please?
+I'm just in the shower, say that again in 20 minutes.
+that again in 20 minutes
+Say say that again in twenty minutes.
+Give me 20 minutes and say it again.
+Any chance you could tell me that again in twenty minutes?
+Travis, say that again in 20 minutes.
+= tell me in half an hour
+Tell me that in half an hour.
+Again in half an hour, pal.
+Tell me in thirty minutes.
+Can you, um, tell me in half an hour instead?
+I'm on a work call, tell me in half an hour.
+Say that again in 30 minutes, would you?
+Not now, half an hour, tell me then.
+I'd like to hear that in half an hour.
+half an hour jarvis tell me again in half an hour
+Tell me in half an hour, for crying out loud, I'm eating.
+Let's have that again in half an hour.
+= again in 2 hours
+Tell me again in two hours.
+Say that again in a couple of hours, two hours, yeah.
+Two hours, then say it again.
+I'm off to bed for a nap, tell me again in 2 hours.
+Again in too hours.
+Service, tell me that again in two hours.
+= tell me again in ten minutes
+Say it again in 10 minutes.
+Again in ten, cheers.
+Gimme ten minutes and tell me again.
+I want telling again in ten minutes.
+Hold on to that and tell me in ten minutes.
+Bother me with that again in ten bloody minutes.
+= tell me again in an hour
+Again in an hour please.
+Say it again in an hour.
+Ask me that in an hour.
+Can you tell me that in an hour?
+I'm on a call, tell me again in an hour.
+I'm right in the middle of something, say that again in an hour, yeah?
+= say that again in 20 minutes
+Tell me in twenty minutes.
+Try me again in 20 minutes, I'm cooking.
+Give me 20 minutes and then say that again, I'm just about to get in the shower.
+Say that again in, um, twenty minutes.
+Bloody hell, I'm busy, tell me again in twenty minutes.
+Say that a gain in 20 minutes.
+- Don't tell me again in an hour.
+- Do not say that again.
+- Say that again. > say-again
+- I'll be back in an hour.
+- The film starts again in twenty minutes.
+- Remind me to check the oven in twenty minutes. > claude:remind-me
+- Set a timer for half an hour. > claude:timer
+- Sam, tell me again in an hour, I'm busy.
+- Did you tell me that an hour ago?
+- What time will it be in two hours?
+- I wasn't talking to you, I was telling Priya to ask me again in an hour.
+- We meet again in one hour, said the villain.
+- Is it going to rain again in an hour? > claude:weather-ask
+- Will it take half an hour again?
+- I'll be there again in an hour, Alex.
+- Don't tell me again in an hour, once was enough.
+- It'll be raining again in twenty minutes, just watch.
+
+# claude:remind-me
+= remind me at nine to lock up
+Remind me to lock up at nine.
+Can you remind me to lock up at nine?
+At nine, remind me to lock up.
+Give us a nudge at nine to lock up.
+Um, remind me at, er, nine to lock up.
+Hey Jarvis, remind me to lock up at 9.
+me to lock up at nine, remind me
+I need reminding to lock up at nine o'clock.
+Set a reminder for nine to lock up.
+Don't let me forget to lock up at nine.
+I'll forget otherwise, so remind me at nine to lock up, ta.
+Remind me at nine to look up, I mean lock up.
+Nine o'clock, remind me to lock up, Travis.
+= remind me in twenty minutes to check the print
+Remind me to check the print in 20 minutes.
+In twenty minutes, remind me to check the print.
+Give me a shout in twenty minutes to check the print.
+Can you tell me to check the print in twenty minutes?
+Set a reminder to check the print in 20 minutes, please.
+remind remind me to check the print in twenty minutes
+I want a reminder in twenty minutes to check the print.
+Nudge me in 20 minutes, mate, I need to check the print.
+Remind me to, you know, check the print, in like twenty minutes.
+= remind me to ring Nan on Sunday at two
+On Sunday at two, remind me to ring Nan.
+Remind me to ring Nan at 2 on Sunday.
+Could you remind me to ring Nan on Sunday at 2 o'clock, please?
+Stick a reminder in for Sunday at two to ring Nan.
+Sunday at two, ring Nan, remind me.
+I keep flipping forgetting, so remind me to ring Nan on Sunday at two.
+Put a reminder on for ringing Nan, Sunday at two.
+Any chance you could remind me to ring Nan on Sunday at two?
+Service, remind me to ring Nan on Sunday at two.
+= remind me tomorrow morning at eight to take the bins out
+Remind me to take the bins out at eight tomorrow morning.
+Tomorrow at 8 in the morning, remind me to take the bins out.
+Set us a reminder for 8am tomorrow to take the bins out.
+I need to take the bloody bins out at eight tomorrow morning, remind me.
+Can you, actually yeah, remind me to take the bins out tomorrow at eight in the morning.
+Bung a reminder on for eight tomorrow morning, take the bins out.
+Let's have a reminder at eight tomorrow morning to take the bins out.
+I'd like reminding to take the bins out tomorrow morning at eight.
+= remind me every Monday at seven in the evening to water the plants
+Every Monday at 7pm, remind me to water the plants.
+Remind me to water the plants every Monday at seven in the evening.
+Set a reminder for every Monday, seven in the evening, water the plants.
+Can you remind me to water the plants at 7 in the evening every Monday, cheers?
+Mondays at seven in the evening, water the plants, remind me every week.
+Water the plants, every Monday, 7pm, remind me, would you pal?
+= remind me at nine to lock up
+Nine o'clock, remind me to lock up.
+Give me a reminder at nine to lock up.
+Can you remind me to lock up at 9?
+I always forget when I'm gaming, so remind me at nine to lock up.
+I left the back door open all last night, so at nine can you tell me to lock up?
+Sam's gone home so it's on me tonight, remind me at nine to lock up.
+Remind me at eight, no, nine, to lock up.
+Remind me at nine to, um, to lock up.
+Give us a shout at nine to bloody lock up.
+- Don't remind me.
+- Do not remind me about the bins tonight.
+- Sam, remind me to lock up later, will you?
+- That reminds me of when we went camping.
+- What reminders have I got? > claude:reminders-read
+- Remind me again in half an hour. > reminder-snooze
+- Did you remind me to lock up last night?
+- He reminds me of my old boss.
+- I wasn't talking to you, I was asking Priya to remind me.
+- Stop reminding me about that. > reminder-stop
+- Remind her at nine, he whispered, and the line went dead.
+- Set a timer for twenty minutes. > claude:timer
+- Why didn't you remind me about the bins?
+- I locked up at nine.
+- Don't remind me to lock up, I've done it.
+- Sam, remind me to lock up when we go.
+- That reminds me, I never locked up.
+
+# claude:timer
+= set a timer for ten minutes
+Set a ten minute timer.
+Timer, ten minutes.
+Can you set a timer for ten minutes please?
+Ten minute timer, ta.
+Stick a timer on for ten minutes.
+Whack ten minutes on the timer, mate.
+Hey Jarvis, set a timer for 10 minutes.
+a timer for ten minutes
+Set a, um, a timer for ten minutes.
+Start a timer for ten minutes.
+Set set a timer for ten minutes.
+Set a time for ten minutes, a timer.
+I need a timer for ten minutes.
+Give us a ten minute timer.
+Put ten minutes on the clock, Jarvis.
+= set a timer for 25 minutes
+Set a timer for twenty five minutes.
+25 minute timer please.
+Count down twenty five minutes for me.
+Bung a timer on for 25 minutes, would you?
+Can you, actually yeah, do me a timer, twenty five minutes.
+I'd like a timer for twenty-five minutes.
+Any chance of a 25 minute timer?
+Travis, set a timer for 25 minutes.
+= set a pizza timer for twelve minutes
+Set a timer for the pizza, twelve minutes.
+Pizza timer, 12 minutes.
+Can you put a twelve minute timer on for the pizza?
+Pizza's in the oven, set a pizza timer for twelve minutes.
+I need twelve minutes on a timer for this pizza.
+Start a pizza timer, er, twelve minutes.
+Stick a 12 minute pizza timer on, cheers.
+= set a timer for an hour and a half
+Set a timer for one and a half hours.
+Timer for an hour and a half, please pal.
+Set a ninety minute timer.
+Set a timer for 90 minutes.
+I want a timer for an hour and a half.
+Let's have an hour and a half on the timer.
+Pop a timer on, hour and a half.
+Set a timer for an our and a half.
+= set a timer for 45 seconds
+Forty five second timer.
+Quick, set a timer for forty five seconds.
+Gimme a 45 second timer.
+Time me forty five seconds.
+45 seconds on the timer, go.
+Service, set a timer for 45 seconds.
+Just a bloody timer for forty five seconds, please.
+= set a timer for ten minutes
+Ten minute timer.
+Set me a ten minute timer please.
+10 minutes on the timer.
+Can you time ten minutes for me?
+Pasta's just gone in, stick a timer on for ten minutes.
+I'm just gonna shut my eyes, put a timer on for 10 minutes.
+I've got dough all over my hands, can you do me a ten minute timer?
+Set a timer for five, no, ten minutes.
+Set a bloody timer, ten minutes, I burnt it last time.
+- Don't set a timer.
+- Do not set a timer for ten minutes, I've got one going.
+- How long's left on the timer? > claude:timer-left
+- The timer's broken on the oven.
+- Did you set a timer?
+- Sam, stick the oven timer on for ten minutes.
+- Remind me in ten minutes to turn the oven off. > claude:remind-me
+- I'll be ten minutes.
+- You've got ten minutes before this whole place blows.
+- Ten minutes ago you said it was done.
+- I wasn't talking to you, I was telling Alex to set a timer.
+- He's a proper old timer, that bloke.
+- Gaming mode for an hour. > mode-for
+- How do I set the timer on the microwave?
+- I'll be ten minutes, Sam.
+- Don't set a timer for ten minutes, I'll just watch it.
+- That oven timer went off ten minutes ago.
+- There's only ten minutes left of this film.
+
+# claude:reminders-read
+= what reminders have I got?
+What reminders have I got set?
+What reminders are set?
+Read me my reminders.
+Read out my reminders, please.
+Can you tell me what reminders I've got?
+List my reminders.
+My reminders, what are they?
+Have I got any reminders?
+Any reminders set?
+Hey Jarvis, what reminders have I got?
+What, um, what reminders have I got on?
+reminders have I got
+What reminders have I got Travis?
+What reminder's have I got?
+What have I asked you to remind me about?
+What are you gonna remind me about?
+What are you supposed to be reminding me of?
+Go through my reminders for me, would you?
+Run us through my reminders, mate.
+I can't remember what I've set, what reminders have I got?
+Lemme hear my reminders.
+I want to know what reminders I've got.
+Give us my reminders, ta.
+What bloody reminders have I got on the go?
+Let's have a list of my reminders.
+Read read me my reminders.
+Service, what reminders have I got?
+Are there any reminders on for me?
+I'd like to hear all my reminders.
+Which reminders have I got coming up?
+What's in my reminders?
+Any chance you could read out my reminders, pal?
+= what reminders have I got today?
+Any reminders today?
+What reminders are there for today?
+Read me today's reminders, please.
+Have I got any reminders set for today, Jarvis?
+What are you reminding me about today?
+Today's reminders, what are they?
+Can you, er, tell me my reminders for today?
+What reminders have I got left today?
+= what reminders have I got tomorrow?
+Any reminders for tomorrow?
+What reminders are set for tomorrow?
+Read out tomorrow's reminders.
+Have I got owt set to remind me tomorrow?
+What reminders have I got on tomorrow then, cheers?
+= what reminders have I got?
+What are my reminders?
+Tell me what reminders are set.
+I've got a feeling I asked you to remind me of loads this week, what's on there?
+Before I go to bed, what reminders have you got set for me?
+What have I asked you to remind me about, I've forgotten the lot.
+What remainders have I got?
+What the hell have I got reminders for?
+- Don't read me my reminders.
+- Remind me at nine to lock up. > claude:remind-me
+- Cancel that reminder. > reminder-cancel
+- What have I got on tomorrow? > claude:calendar-ask
+- Not my reminders, my calendar. > claude:calendar-ask
+- That was a good reminder of why I hate camping.
+- Sam, have you got any reminders on your phone?
+- I wasn't talking to you, I was telling Priya about the reminders.
+- How do reminders work?
+- Did that reminder go off last night?
+- A reminder that the pool closes in ten minutes.
+- What's on my list? > list-read
+- Can you do reminders that repeat?
+- I had a reminder from the dentist this morning.
+- Remind me to ring Nan at six.
+- That reminds me, Sam, you owe me a tenner.
+- Delete all my reminders.
+- Why didn't you remind me about the bins yesterday?
+
+# claude:timer-left
+= how long's left on the timer?
+How long is left on the timer?
+How long left on the timer?
+How long has the timer got left?
+How much time's left on the timer?
+How's the timer looking?
+What's left on the timer?
+What's the timer on?
+What's the timer at, Jarvis?
+Where's the timer up to?
+Timer, how long left?
+Um, how long's, er, left on the timer?
+Hey Jarvis, how long's left on the timer?
+long's left on the timer
+How longs left on the timer Travis
+How long's left on the time er?
+How how long's left on the timer?
+Service, how long's left on the timer?
+Can you tell me how long's left on the timer?
+Could you check how long is left on the timer, please?
+How many minutes left on the timer, mate?
+When does the timer go off?
+When's my timer going off?
+When's the timer done?
+Is there long left on the timer?
+Has the timer got long left?
+How long till the timer goes off?
+How much bloody longer on that timer?
+I need to know how long's left on the timer.
+I'm starving here, how long's left on the timer?
+Give us the time left on the timer, ta.
+Any chance you could tell me how long the timer's got to go?
+How long's my timer got to go?
+Tell me what's left on that timer, pal.
+Lemme know how long's left on the timer.
+Timer check, how long have I got left on it?
+I'd like to know how much time is left on the timer.
+What's the craic with the timer, how long's left?
+= how long's left on the pizza timer?
+How long has the pizza timer got left?
+Pizza timer, how long left?
+How long till the pizza timer goes off?
+What's left on the pizza timer, mate?
+Can you tell me how long's left on the timer for the pizza?
+When's the pizza timer going off?
+How much longer on the pizza timer, cheers?
+= how long's left on the timer?
+What's the timer at?
+How much longer on the timer?
+I've got pasta on and I've completely lost track, how long's the timer got to go?
+I'm upstairs with my headphones on, how many minutes are left on that timer?
+I want to nip to the loo before it goes off, how long's left on the timer?
+How long's left on the, um, the timer?
+How long's left on the time, the timer?
+How long's left on this bloody timer?
+- Set a timer for ten minutes. > claude:timer
+- Don't tell me how long's left on the timer.
+- How long's left on the print? > printer-when
+- Sam, how long's left on the oven timer?
+- How long until my holiday? > claude:countdown
+- How long does pizza take in the oven?
+- There's ten seconds left on the timer, cut the red wire!
+- I wasn't talking to you, I was asking Priya how long she's got left.
+- Did the timer go off?
+- Why didn't the timer go off?
+- How long was the timer I set last night?
+- Turn left at the lights, then it's not long.
+- When do the trains go? > trains
+- I left the timer in the kitchen.
+- How long does it take to boil an egg?
+- How long's left on the lease at Sam's flat?
+- Don't tell me how long's left, it stresses me out.
+- I left the kitchen timer at Nan's.

@@ -1,0 +1,1694 @@
+# patches-waiting
+= any patches waiting
+Any patches waiting?
+Are there any patches waiting to go in?
+Patches waiting?
+What patches are waiting?
+what patches have I got waiting
+Is there anything waiting to go in on the patch front?
+Have I got any patches sat there waiting?
+Right, um, are there any patches I haven't put in yet?
+Which patches still need to go in?
+Which batches are waiting?
+How many batches of patches are waiting to go in?
+Can you tell me what patches are still waiting, please?
+Hey Jarvis, any patches waiting to be put in?
+Jarvis, what's waiting to go in, patch wise?
+Any patches still to go in, mate?
+Is there a patch waiting, or are we all up to date?
+Do I need to put any patches in?
+I want to know what patches are waiting.
+I need to know which patches haven't gone in yet.
+Let's have the list of patches that are waiting.
+Lemme know what patches are waiting to go in.
+Gimme the patches that are waiting.
+What's the craic with the patches, any still waiting?
+Are there any bloody patches left to put in?
+How many more sodding patches have I got waiting?
+I've lost track, um, which patches are still waiting to go in?
+Can you, er, actually yeah, any patches waiting?
+Are there any, are there any patches waiting?
+Before I head to bed, are there any patches waiting to go in?
+So I uploaded a couple of batches earlier, are any of them still waiting to go in?
+Have all the patches gone in or are some still waiting?
+Is every patch in, or is there summat still waiting?
+Any chance of telling me which patches are waiting?
+Would you mind checking if any patches are waiting?
+What's in the patch queue?
+Anything in the patch queue?
+Got any patches that need putting in, pal?
+patches still waiting to go in, is there any
+What patches are outstanding?
+Which batch is waiting to go in next?
+patches waiting to go in
+any patch's waiting
+Travis, any patches waiting?
+Service, are there any patches waiting to go in?
+are any any patches waiting
+there any patches waiting to go in.
+What patch is are waiting to go in?
+= any patches waiting
+Any patches to go in?
+What patches have I got waiting?
+Have I got patches waiting to go in?
+How many patches are waiting?
+I'm sat at the server now, are there any patches still waiting to go in?
+I can't remember if I ran the last lot, is there a batch of patches still waiting?
+Before I go to bed, are there any patches that haven't gone in yet?
+Any, um, patches, any batches of patches waiting?
+Are there any more bloody patches waiting?
+- Don't tell me what patches are waiting.
+- I wasn't talking to you, I was telling Priya there's patches waiting.
+- Sam, are there any patches waiting on your work laptop?
+- There's a few patches waiting but I'll sort them tomorrow.
+- What patches went in last? > patches-went
+- I've got a patch waiting to be sewn on my jeans.
+- The nurse said the patches are waiting at the chemist.
+- How long do nicotine patches take to work?
+- There's someone waiting to go in the bathroom.
+- And they were all stood there waiting to go in when the doors slammed shut.
+- Is anybody waiting to go in before me?
+- Windows has got updates waiting again, it's a joke.
+- I hate it when there's loads of patches waiting.
+- There's a patch of damp on Nan's ceiling.
+- Don't put any patches in tonight.
+- Sam's outside waiting to go in.
+- Is that game getting a patch this week?
+
+# patches-went
+= what patches went in last
+What patches went in last?
+What went in last?
+Which patches went in last?
+Last patches that went in?
+What was the last patch that went in?
+what was the last batch of patches
+Which batch went in most recently?
+What did I put in last, patch wise?
+Remind me which patches went in last.
+Can you tell me what the last batch was, please?
+Jarvis, what was the last batch that went in?
+Hey Jarvis, which patches went in last time?
+What was the last lot of patches, mate?
+What was in the last batch that went in?
+I can't remember which patches I put in last, what were they?
+Um, what was the, er, the last patch that went in?
+What was the last, no hang on, which patches went in last?
+Which patches have just gone in?
+What's the most recent patch that's gone in?
+What patch number are we up to, what went in last?
+I want to know what patches went in last.
+I need to know the last patch that went in.
+Let me see which patches went in last.
+Lemme know what the last batch to go in was.
+Any chance of telling me what went in last?
+Give us the last patches that went in.
+What was the last bloody patch that went in?
+Which patch was it that went in last then?
+So I ran the patch script earlier, what actually went in?
+I ran the patches last night half asleep, which ones went in?
+When I last ran the patch script, what went in?
+Which ones went in last, of the patches I mean?
+What patches got installed last?
+What was the latest batch to go in?
+Tell me the last batch.
+Tell me what went in last.
+Sorry, what were the last patches to go in again?
+Which batch was it that went in last?
+last batch that went in, what was it
+what patches did we just put in
+Newest patches that went in, what are they?
+was the last batch that went in
+What patch is went in last?
+Travis, what went in last?
+Service, what was the last batch?
+what went what went in last
+What patch's went in last?
+which patches when in last
+= what went in last
+What was the last batch?
+What did we put in last?
+What's the last patch that went in?
+I've lost track of where we're up to, which patches went in last?
+Before I start on the next lot, what was the last batch that went in?
+I did one the other night and I can't remember which, what patch went in most recently?
+What, um, what patches went in last?
+What the hell did I put in last, which patch was it?
+- Don't tell me what went in last.
+- What patches are waiting? > patches-waiting
+- Teach me the last patch. > teach
+- I wasn't asking you, I was asking Alex what went in last.
+- The last patch went in fine, by the way.
+- Who went in last?
+- What goal went in last?
+- Which ingredient goes in last, the eggs or the flour?
+- The last batch of cookies came out burnt.
+- Priya, what was in that last batch of brownies you made?
+- He was the last one that went in and nobody ever saw him again.
+- I like it when a batch goes in without any bother.
+- The last ball went in off the post, honestly.
+- What went in last night's curry?
+- Which patches are still waiting to go in?
+- Who went in last, you or Sam?
+- That last batch of cookies was burnt.
+
+# build-next
+= what's next on the build list
+What's next on the build list?
+What's on the build list?
+Build list.
+Read me the build list.
+Can you read out the build list, please?
+What's next to build?
+What are we building next?
+What have I got on the build list?
+What have I asked for on the build list?
+Jarvis, what's the next thing on the build list?
+Hey Jarvis, read us the build list.
+Give us the build list, mate.
+Lemme hear the build list.
+Let me see what's on the build list.
+Let's have a look at the build list.
+I want to hear what's on the build list.
+I'd like to know what's next on the build list.
+I need to know what's coming up on the build list.
+Any chance of hearing the build list?
+Is there anything on the build list?
+Anything on the build list?
+How's the build list looking?
+What's the craic with the build list?
+What's left on the build list?
+Which thing's next on the build list then?
+Um, what's, er, what's on the build list at the minute?
+What's on the, sorry, the build list, what's next on it?
+I've got a bit of time tonight, what's next on the build list?
+Right I'm sat down with a brew and a free evening, what's next to build off the list?
+What did I put on the build list?
+What stuff's on the build list?
+I can't remember what I've asked for, what's on the build list?
+What the hell is on the build list?
+How long's this bloody build list, what's on it?
+Tell me what's next on the build list, cheers.
+Tell me the build list, ta.
+Go through the build list with me.
+Run me through the build list.
+What's top of the build list?
+whats up next on the build list
+build list, what's next
+Next on the build list?
+What's next on the built list?
+What's next on the bill list, the build list.
+Travis, what's on the build list?
+Service, what's next on the build list?
+me the build list
+What's what's next on the build list?
+= what's next on the build list
+Build list, what's next?
+I've got a free Saturday for once, what's next on the build list?
+I've forgotten half of what I asked for, what's on the build list these days?
+That last patch is on and working, so what's up next on the build list?
+What's next on the, um, the build list?
+What's next on the bill list, the build list?
+What the hell's next on the build list?
+- Don't read me the build list.
+- Add a doorbell to the build list. > build-add
+- Take the last one off the build list. > build-off
+- I was telling Sam about the build list, not you.
+- What are they building next to the station?
+- What's next to the building on Marsh Lane?
+- I love having a build list, keeps me sane.
+- The build failed again at work.
+- Alex, what's on your build list for this sprint?
+- And next on the build, the team tackle the garage roof.
+- The build list is getting ridiculous.
+- How long does it take to build a shed?
+- They're building next door again, it's so loud.
+- What's on the shopping list? > list-read
+- What's next week looking like?
+- Don't put that on the build list.
+- Who built this house?
+
+# build-add
+= add a light for the desk to the build list
+Add a light for the desk to the build list.
+Put a light for the desk on the build list.
+Stick a light for the desk on the build list.
+Can you add a light for the desk to the build list, please?
+Bung a light for the desk on the build list, would you.
+Build list, add a light for the desk.
+Um, can you pop a, er, a light for the desk on the build list?
+I want a light for the desk on the build list.
+Jarvis, get a light for the desk on the build list.
+right I can't see a thing I'm doing over here, whack a light for the desk on the build list
+Travis, add a light for the desk to the build list.
+= put bin day on the wall on the build list
+Put bin day on the wall on the build list.
+Add bin day on the wall to the build list.
+Chuck bin day on the wall on the build list, mate.
+I'd like bin day on the wall added to the build list.
+Can you, actually yeah, add bin day on the wall to the build list?
+I keep forgetting the flipping bins, so add bin day on the wall to the build list.
+Any chance of getting bin day on the wall on the build list?
+bin day on the wall to the build list, add it
+= add a doorbell camera to the build list
+Add a doorbell camera to the build list.
+Put a doorbell camera on the build list, ta.
+Hey Jarvis, stick a doorbell camera on the build list.
+Could you please add a doorbell camera to my build list?
+Bung a doorbell camera on the build list.
+Another one for the build list, a doorbell camera.
+I need a doorbell camera on the build list.
+Add add a doorbell camera to the build list.
+a doorbell camera to the build list
+Get a bloody doorbell camera on the build list.
+= add a page for the dogs' walks to the build list
+Add a page for the dogs' walks to the build list.
+Put a page for the dogs' walks on the build list.
+Let's have a page for the dogs' walks on the build list.
+Whack a page for the dogs' walks on the build list, cheers.
+Can we get a page for the dogs' walks on the build list?
+Before I forget, a page for the dogs' walks needs to go on the build list.
+Service, put a page for the dogs' walks on the build list.
+= add a sleep timer for the telly to the build list
+Add a sleep timer for the telly to the build list.
+Put a sleep timer for the telly on the build list.
+Pop a sleep timer for the telly on the build list, please mate.
+I wanna put a sleep timer for the telly on the build list.
+Stick a, you know, a sleep timer for the telly on the build list.
+Would you add a sleep timer for the telly to the build list?
+Lemme add a sleep timer for the telly to the build list.
+add a sleep timer for the telly to the built list
+= add a plant watering reminder to the build list
+Add a plant watering reminder to the build list.
+Put a plant watering reminder on the build list.
+Chuck a plant watering reminder on the build list.
+Can a plant watering reminder go on the build list?
+Idea for the build list, a plant watering reminder, add that.
+= add a light for the desk to the build list
+Build list, a light for the desk.
+Stick a desk light on the build list.
+Can you add a light for the desk to my build list?
+New one for the build list, a light for the desk.
+I can't see a thing when I'm soldering, so put a light for the desk on the build list.
+Before I forget, because I will, a light for the desk wants to go on the build list.
+I've just had an idea, get a light for the desk down on the build list for the next chat.
+Add a, um, a light, for the desk, to the build list.
+Add a light for the desk to the bill list. Build list.
+Whack a light for the desk on the build list, mate.
+- Don't add a light for the desk to the build list.
+- Do not put anything else on the build list.
+- What's on the build list? > build-next
+- Take that off the build list. > build-off
+- Sam, add your bits to the build list when you get to work.
+- I might add a light for the desk one day.
+- I already put bin day on the build list.
+- Did I add the doorbell to the build list?
+- Alex said he'd put it on the build list at work.
+- I wasn't talking to you, I was telling Jo what I'd put on the build list.
+- How do I add something to the build list?
+- They added a lift to the building last year.
+- I was going to add a doorbell camera to the build list but I can't be bothered.
+- Sam's got a build list as long as your arm for his kitchen.
+- Don't put a light for the desk on the build list, I've bought one.
+- Turn the desk light on. > lights-power
+- Sam's building a desk out of old pallets.
+
+# build-off
+= take that off the build list
+Take that off the build list.
+Take the last one off the build list.
+Take the last thing I asked for off the build list.
+Can you take that off the build list, please?
+Remove that from the build list.
+Remove the last one from the build list.
+Get that off the build list.
+Scrap the last thing on the build list.
+Bin the last one off the build list.
+Delete the last thing I put on the build list.
+Drop the last one off the build list, mate.
+Knock that last one off the build list.
+Whip that off the build list, would you.
+Actually, take that back off the build list.
+Actually nah, take that off the build list.
+Changed my mind, take it off the build list.
+Jarvis, take that last one off the build list.
+Hey Jarvis, can you get rid of the last thing on the build list?
+Oh no, that's a daft idea, take it off the build list.
+I don't want that on the build list any more, take it off.
+I don't want that last one on the build list.
+Um, take that, er, take that one off the build list.
+Can you, sorry, that last one, take it off the build list.
+Undo that last build list thing.
+Undo what I just added to the build list.
+Take that bloody thing off the build list.
+Get that crap off the build list, the last one I said.
+That last one on the build list, get shot of it.
+Any chance you could take the last one off the build list?
+I'd like the last one taken off the build list.
+I need that last one off the build list.
+Build list, take the last one off.
+Whatever I just put on the build list, take it off.
+Pull the last thing back off the build list, ta.
+You heard me wrong there, take that off the build list.
+That's not what I said, take it off the build list.
+Cancel the last thing I added to the build list.
+Let's have that last one off the build list, cheers.
+Lose the last one on the build list.
+scratch that last one from the build list
+take it off the build list
+right I've thought about it and it's pointless, so take that last one off the build list
+that off the build list
+Take that of the build list.
+Travis, take the last one off the build list.
+Service, remove that from the build list.
+Take take that off the build list.
+Take that off the built list.
+= take that off the build list
+Take that back off the build list.
+Remove that last one from the build list.
+Scrap that one off the build list.
+Get that off the build list please.
+Can you take the last thing off the build list?
+That was a daft idea, take it off the build list.
+Actually I've just thought, you can do that already, so take that last one off the build list.
+I only said it because Alex was winding me up, take that back off the build list.
+Take that off the shopping, no, the build list.
+Take that off the billed list.
+Nah, bin that last one off the build list, mate.
+- Don't take that off the build list.
+- Do not take anything off the build list.
+- Leave that on the build list.
+- Add a doorbell to the build list. > build-add
+- What's on the build list? > build-next
+- Did you take that off the build list?
+- Sam, take that off your build list, it's done.
+- I was telling Priya to take it off the build list, not you.
+- Take your coat off and sit down.
+- I should probably take a few things off the build list at some point.
+- Alex got taken off the build at work.
+- They had to take the roof off the building.
+- Why did the last one come off the build list?
+- Don't take that off the build list, I still want it.
+- Put that on the build list. > build-add
+- What's on the build list? > page:roadmap
+- Take that off the shopping list. > list-remove
+
+# server-check
+= how's the server
+How's the server?
+Server check.
+Check the server.
+Check on the server.
+Is the server alright?
+Is the server okay?
+How's the server doing?
+How's the server getting on?
+Give the server a check.
+Give the server a once over.
+Can you check the server for me, please?
+Do a server check.
+Do us a server check, mate.
+Run a server check.
+Jarvis, how's the server looking?
+Hey Jarvis, is the server happy?
+Hey Jarvis, server check please.
+Y'alright, how's the server doing today?
+What's the craic with the server today, all good?
+How's my server holding up?
+I'd like a server check.
+I want to know how the server's doing.
+I need a quick server check.
+Let's have a server check.
+Let me see how the server's getting on.
+Lemme know if the server's alright.
+Any chance of a quick server check?
+Everything alright with the server?
+Everything okay on the server?
+Is the server healthy?
+What's the state of the server?
+How's the bloody server doing?
+Um, how's the, er, the server doing?
+Can you, uh, check the, you know, the server?
+Check the, yeah, check the server.
+Tell me how the server is, cheers.
+Have a quick look at the server and tell me how it's doing.
+I'm off to work in a minute, how's the server?
+Before I go to sleep, is the server doing alright?
+Not heard owt from the server in a while, how's it doing?
+server status
+hows the server doing
+the server doing alright
+Travis, how's the server?
+Service, server check.
+How's the servers doing?
+Sever check.
+Check check the server.
+How is this server doing?
+= how's the server doing
+Server check please.
+Everything okay with the server?
+Something's running slow tonight, can you check the server for me?
+I'm away all weekend so before I go, how's the server looking?
+I pulled the wrong plug out earlier, is the server okay?
+Check the, um, check the server.
+How's the service doing? The server.
+Has the server crapped itself or is it alright?
+- Don't check the server.
+- Do not do a server check now.
+- What's wrong with the server? > server-explain
+- Quiz me on my server. > quiz
+- Sam, can you check the server when you get in to work?
+- I was asking Alex how the server was, not you.
+- The server at the restaurant was lovely.
+- Did you check the server last night?
+- How much does a new server cost?
+- I need to buy more storage for the server.
+- The game servers are down again.
+- Our server brought the wrong starters.
+- And then the hacker walked right into the server room.
+- I'll check the server later.
+- Restart the server.
+- Don't check the server now.
+- We've got a server down at work.
+
+# server-explain
+= what's wrong with the server
+What's wrong with the server?
+What's up with the server?
+What's the matter with the server?
+What's gone wrong with the server?
+What's happened to the server?
+What's broken on the server?
+What's the problem with the server?
+Why's the server playing up?
+Why is the server being weird?
+Why is the server struggling?
+Can you tell me what's wrong with the server, please?
+Can you work out what's wrong with the server?
+Find out what's wrong with the server.
+Jarvis, what's wrong with the server?
+Hey Jarvis, what's up with the server?
+Hey, what's going wrong on the server?
+What the hell's wrong with the server?
+What's wrong with the bloody server now?
+What's the sodding server's problem?
+Oh for, what's up with the server this time?
+What's the matter with the server, mate?
+I want to know what's wrong with the server.
+I need to know what's up with the server.
+I'd like you to explain what's wrong with the server.
+Explain what's wrong with the server.
+Any idea what's wrong with the server?
+D'you know what's up with the server?
+Any chance you can figure out what's wrong with the server?
+Um, what's, er, what's wrong with the server?
+What's wrong with, like, the server?
+What's the, I mean, what's wrong with the server?
+There's something wrong with the server, what is it?
+The server's not right, what's the matter with it?
+The server's playing up, what's wrong with it?
+Everything's crawling tonight, what's wrong with the server?
+right I've just got in and half my stuff isn't working, what's up with the server
+Summat's up with the server, what is it?
+What's making the server play up?
+What's going on with the server, why's it broken?
+Tell us what's wrong with the server.
+Lemme know what's up with the server, will you.
+What's ailing the server today then?
+whats wrong with the server
+wrong with the server, what is it
+Travis, what's wrong with the server?
+Service, what's the matter with the server?
+What's wrong wrong with the server?
+What's up with the sever?
+Watts wrong with the server?
+= what's wrong with the server
+What's going on with the server?
+Everything's really slow tonight, what's up with my server?
+I've just got in and half my stuff isn't loading, what's the matter with the server?
+Can you have a look into the server and tell me what's wrong with it?
+What's wrong with the service, the server?
+- Don't tell me what's wrong with the server.
+- There's nothing wrong with the server.
+- How's the server? > server-check
+- Server check. > server-check
+- I wasn't asking you, I was asking Priya what's wrong with the server.
+- Alex, what's wrong with the server at your place?
+- What was wrong with the server at that restaurant, she was so rude?
+- I know what's wrong with the server, leave it.
+- What's wrong with the printer?
+- What's wrong with this picture?
+- And he goes, what's wrong with the server, and the whole room went dark.
+- What's wrong with you today, Sam?
+- I fixed what was wrong with the server this morning.
+- There's nothing wrong with the server, it's my laptop.
+- The server at that restaurant was lovely.
+- The game servers are down again, Alex.
+
+# teach
+= teach me the last patch
+Teach me the last patch.
+Teach me the latest patch.
+Teach me about the new patch.
+Teach me about the last one, the last patch.
+Can you teach me the last patch?
+Can you teach me the latest patch, please?
+Would you teach me what the last patch does?
+Jarvis, teach me the last patch.
+Hey Jarvis, teach me about the newest patch.
+Teach us the last patch, mate.
+Go on then, teach me the last patch.
+Give me a lesson on the last patch.
+Gimme a lesson on the latest patch.
+Do me a lesson on the new patch.
+I want to learn the last patch.
+I wanna learn about the latest patch.
+I'd like to learn the last patch, please.
+I need you to teach me the latest patch.
+Let's learn the last patch.
+Let's have a lesson on the last patch.
+Let's do the last patch lesson.
+Any chance of teaching me the last patch?
+Any chance of a lesson on the newest patch?
+Help me learn the last patch.
+Help me understand the last patch, teach it me.
+Take me through the last patch, teach me it bit by bit.
+Teach me the, um, the last patch.
+Teach me the, er, what is it, the latest patch.
+Can you, actually yeah, teach me the last patch.
+Time to learn summat, teach me the last patch.
+right I put that patch in and I've no idea what it does, teach me it
+I haven't got a clue what that last patch did, teach me it.
+I've got ten minutes before my train, teach me the last patch.
+Teach me the bloody last patch.
+Teach me that new patch we just put in.
+Teach me the most recent patch, ta.
+I'm ready to learn the last patch.
+Start teaching me the last patch.
+Could you be a star and teach me the new patch?
+teach me the latest patch cheers
+last patch, teach me it
+me the last patch, teach me
+Teach me the last patches.
+Travis, teach me the last patch.
+Service, teach me the latest patch.
+Teach teach me the last patch.
+Teach me the last batch, the patch.
+Teach me about the last patch, Jarvis.
+= teach me the last patch
+Teach me the new patch.
+Teach me about the latest patch.
+Quiz me on the last patch.
+Take me through the last patch, one question at a time.
+Teach me what's in the last patch.
+I put it in without really reading it, so teach me the last patch.
+I've got twenty minutes and a brew, teach me about the new patch.
+I want to actually understand what we just added, teach me the latest patch.
+Teach me the last batch, no, patch.
+I haven't got a bloody clue what that last patch did, teach me it.
+- Don't teach me the last patch.
+- Not now, I don't want a lesson on the patch.
+- What patches went in last? > patches-went
+- Quiz me on patches. > quiz
+- Sam's going to teach me to drive.
+- Priya, will you teach me how to sew a patch on?
+- That'll teach me.
+- The last patch taught me loads.
+- I need to teach the dogs to stay off the veg patch.
+- I was telling Alex you can teach me patches, not asking you.
+- Did you teach me the last patch yesterday?
+- The last patch broke that game, honestly.
+- And that will teach you to cross me, said the wizard.
+- Don't teach me the last patch now, I'm shattered.
+- What went in last? > patches-went
+- Nan taught me how to patch my jeans.
+- Teach me how to make a curry.
+- When did the last patch go in?
+
+# quiz
+= quiz me on my server
+Quiz me on my server.
+Quiz me about the server.
+Give me a quiz on my server.
+Test me on my server.
+Can you quiz me on my server, please?
+Right, um, quiz me on my, er, my server.
+Hey Jarvis, let's do a quiz on my server.
+See how well I know my server, quiz me on it.
+I've got five minutes, gimme a server quiz.
+Travis, quiz me on my server.
+Quiz me on my sever.
+= quiz me on trains
+Quiz me on trains.
+Test me on the trains bit.
+Give us a quiz on trains, mate.
+Let's have a trains quiz.
+I want a quiz about trains.
+I'm stood on the platform bored stiff, quiz me on trains.
+quiz me on train's
+= quiz me on the wall
+Quiz me on the wall.
+Do me a quiz about the wall.
+Jarvis, test me on the wall.
+Can we do a quiz on the wall?
+Fire some quiz questions at me about the wall.
+Go on, quiz me about the wall.
+me on the wall, quiz me on the wall
+= test me on security
+Test me on security.
+Quiz me on security.
+I need testing on security, go on.
+Any chance of a security quiz?
+Give me a bloody hard time on security, quiz me.
+Quiz, security please.
+= quiz me about patches
+Quiz me about patches.
+Test me on patches.
+Lemme have a quiz on patches.
+Service, quiz me on patches.
+Start a quiz about patches.
+= quiz me on the API
+Quiz me on the API.
+Test me on the API, would you.
+I wanna be quizzed on the API.
+quiz me on the a p i
+= quiz me on the microphone
+Quiz me on the microphone.
+Ask me quiz questions about the microphone.
+Let's see what I know about the microphone, quiz me.
+= quiz me on privacy
+Quiz me on privacy.
+Could I have a quiz on privacy, ta?
+Quiz quiz me on privacy.
+= quiz me on Jarvis
+Quiz me on Jarvis.
+Quiz me on yourself, Jarvis.
+Test me on yourself, Jarvis.
+= quiz me on my server
+Give me the server quiz.
+I'm stuck in here folding washing, so quiz me on my server.
+Quiz me on my, um, server.
+= quiz me on trains
+Trains quiz, please.
+Test me on trains.
+Sam reckons I don't know how my own stuff works, so quiz me on the trains bit.
+I'm just waiting for the kettle to boil, give us a quiz about trains.
+Quiz me on train's.
+Go on, clever clogs, bloody quiz me on trains.
+- Don't quiz me on my server.
+- I don't want a quiz right now.
+- Do not start another quiz.
+- Stop the quiz. > quiz-stop
+- Teach me the last patch. > teach
+- Sam, quiz me on my French later, will you?
+- There's a pub quiz on Thursday in Oakley.
+- Are you coming to the quiz with me and Priya?
+- And welcome back to the quiz, fingers on buzzers.
+- I got four out of five on that server quiz yesterday.
+- I've got a security test at work tomorrow.
+- I'm testing the microphone, one two, one two.
+- What's on the wall?
+- The police quizzed him about the trains for hours.
+- There's a pub quiz on Marsh Lane on Thursday.
+- Don't quiz me now, I'm knackered.
+- Who won the quiz last night?
+- Sam, quiz me on my lines for the play.
+
+# quiz-stop
+= stop the quiz
+Stop the quiz.
+End the quiz.
+Quiz over.
+Finish the quiz there.
+Cancel the quiz.
+Stop quizzing me.
+Can you stop the quiz, please?
+Can we stop the quiz now?
+Could we leave the quiz there, mate?
+That's enough quiz for now.
+That's enough questions, end the quiz.
+I'm done with the quiz.
+I'm done with this quiz, ta.
+I've had enough of this quiz.
+I want to stop the quiz.
+I wanna finish the quiz now.
+I'd like to end the quiz there, please.
+I need to stop the quiz, someone's at the door.
+Let's stop the quiz.
+Let's call it a day on the quiz.
+Let's end it there, stop the quiz.
+Jarvis, stop the quiz.
+Hey Jarvis, end the quiz please.
+Stop the bloody quiz.
+Oh sod this quiz, stop it.
+Enough of the damn quiz.
+Knock the quiz on the head.
+Pack the quiz in now.
+Pack it in with the quiz, will you.
+Jack the quiz in, I'm knackered.
+No more quiz.
+No more quiz questions, please.
+Stop asking me quiz questions.
+Um, can we, er, stop the quiz?
+Can you, actually yeah, just end the quiz.
+Stop the, stop the quiz.
+Quit the quiz.
+Get me out of this quiz.
+I can't be bothered finishing this, end the quiz.
+right my tea's ready so stop the quiz there
+my train's here, end the quiz
+Any chance we can stop the quiz?
+Quiz finished, what did I get?
+End the quiz and tell me my score.
+Bin the quiz off.
+the quiz off, stop the quiz
+Travis, stop the quiz.
+Service, end the quiz.
+stop the quizz
+End end the quiz.
+Stop the quids, the quiz.
+= stop the quiz
+End quiz.
+No more questions.
+That's enough quiz.
+My tea's ready so let's leave the quiz there, what did I get?
+I'm getting every single one wrong here, just end the quiz and tell me my score.
+I'm falling asleep, call it a day on the quiz.
+Can we, um, can we finish the quiz?
+Stop the kwiz.
+Sod this quiz, I'm done, stop.
+- Don't stop the quiz.
+- Do not end the quiz yet.
+- Keep going with the quiz, I'm enjoying it.
+- I'm not done with the quiz.
+- What time does the pub quiz finish?
+- When does the quiz end?
+- Sam, stop quizzing me about my weekend.
+- I wasn't talking to you, I was telling Alex the pub quiz is over.
+- How many questions are left in the quiz?
+- Hang on, let me think about it.
+- They cancelled the quiz at the Oakley pub.
+- And that's the end of the quiz, goodnight everybody.
+- Don't stop there, next question.
+- Don't stop the quiz, I'm winning.
+- There's a pub quiz on Thursday, you coming, Alex?
+- He got every question right on that quiz show.
+
+# brain-questions
+= brain questions
+Brain questions.
+Any brain questions?
+Any brain questions for me?
+Ask me some brain questions.
+Ask me a brain question.
+Got any questions for me?
+Have you got any questions for me?
+Are there any questions you want to ask me?
+Is there anything you want to ask me?
+Is there anything you want to know about me?
+Anything you need to know from me?
+What do you want to know about me?
+What do you wanna ask me?
+Can you ask me your brain questions, please?
+Do you have any brain questions, mate?
+Jarvis, have you got any questions for me?
+Hey Jarvis, brain questions.
+Hey Jarvis, ask me something for your brain.
+Go on, ask me your questions.
+Go on then, hit me with your brain questions.
+Let's do brain questions.
+Let's have some brain questions.
+Let's fill in some gaps in your brain, ask me a question.
+Let's do a couple of your brain questions before bed.
+Fill in the gaps in your brain, ask me something.
+Are there any gaps in your brain I can fill?
+What gaps have you got in your brain, ask me about them.
+I want to do some brain questions.
+I'd like to answer some brain questions.
+I'm free for some brain questions.
+I've got five minutes to kill, ask me some brain questions.
+right the kettle's on so I've got a sec, any brain questions
+Um, any, er, any brain questions?
+Have you got, like, any brain questions you want to ask?
+Can you, actually yeah, do the brain questions.
+Any chance of some brain questions?
+Gimme a brain question.
+Give us your brain questions then.
+Lemme have a few brain questions.
+Chuck us a brain question.
+Any bloody brain questions, or do you know it all?
+What are you missing about me, ask me.
+What don't you know about me yet, ask away.
+Ask me something you don't know about me.
+any questions for me
+brain question's
+me some brain questions
+Travis, any brain questions?
+Service, have you got any questions for me?
+Brian questions.
+Brain brain questions.
+D'you have any questions for me, Jarvis?
+= ask me some brain questions
+Brain questions please.
+Any brain questions today?
+Do you want to ask me anything for the brain?
+Go on, ask me a brain question.
+I've got five minutes while the kettle boils, ask me some brain questions.
+I'm stuck on this train with nothing to do, have you got any questions for me about my brain?
+Is there anything missing in my brain you want to ask me about?
+Ask me a, um, a brain question.
+Any brian questions, brain questions?
+Come on then, hit me with your brain questions, pal.
+- Don't ask me any brain questions.
+- No more questions please.
+- I haven't got time for brain questions.
+- Quiz me on my server. > quiz
+- Sam, have you got any questions for me before I go?
+- I've got a question for you.
+- Any questions from the back of the room?
+- They always ask if you've got any questions for them at the end of the interview.
+- I've got brain fog today, honestly.
+- Your brain questions last night were weird.
+- The doctor asked her some questions about her brain scan.
+- I wasn't talking to you, I was asking Jo if she had any questions.
+- Can I ask you some questions?
+- How many questions have you asked me this week?
+- I've got a question about brains.
+- Quiz me on dinosaurs. > quiz
+- Don't ask me any brain questions, I'm knackered.
+- Sam, any questions for me before I go?
+
+# whats-new
+= what's new
+What's new?
+What's new with you?
+What's new in you?
+What's new with you, Jarvis?
+Hey Jarvis, what's new?
+Hey Jarvis, what's new with you then?
+What have you got that's new?
+What can you do that's new?
+What new things can you do?
+What new stuff can you do now?
+Can you do anything new?
+Anything new with you?
+Anything new in you since last time?
+Have you got any new tricks?
+Learnt any new tricks lately?
+Have you learned anything new?
+What's changed with you?
+What's changed in you since I last asked?
+What's different about you?
+What's different about you since that update?
+What did the last update give you?
+Tell me what's new with you, please.
+Tell us what's new with you, mate.
+Tell me your new features.
+Can you tell me what's new in you?
+I want to know what's new with you.
+I'd like to hear what new things you can do.
+I need to know what's new in you.
+Let's hear what's new with you.
+Let's have your new stuff then.
+Lemme hear what's new with you.
+Any chance of telling me what's new with you?
+What's the craic, what's new with you?
+Um, what's, er, what's new with you?
+What's, like, new in you then?
+What can you, sorry, what's new, what can you do now?
+So I've been putting patches in you all week, what can you do now that you couldn't?
+right come on then what's new with you
+What the hell's changed with you?
+What bloody new things have you got?
+What can you do now that you couldn't before?
+Got any new features?
+Run me through what's new with you.
+whats new
+whats new in you
+new with you
+Travis, what's new?
+What's new with you, service?
+What's what's new?
+Watts new with you?
+What's knew with you?
+What's new, Jarvis?
+= what's new with you
+Got any new tricks?
+I did a big update last night, so what's new in you?
+I've not kept track of what I've put in you lately, what can you do that's new?
+Alex wants to know what you've learned since he was last here, what's new with you?
+What's, er, what's changed in you?
+Go on then, what the hell's new with you?
+- Don't tell me what's new.
+- What's new on Spotify this week?
+- Is there anything new on YouTube?
+- What patches went in last? > patches-went
+- What can I say to you? > what-can-i-say
+- Sam, what's new with you, how's the job?
+- Hiya Priya, long time no see, what's new?
+- I wasn't talking to you, I was asking Alex what's new with him.
+- I need a new keyboard.
+- That's what's new about it, he said, the engine's at the back.
+- What's the new barman called?
+- So what's new, you're always late.
+- I like finding out what's new with you.
+- What's my new password?
+- Happy New Year!
+- What's new on Netflix?
+- I need some new trainers.
+- Happy new year!
+- Sam, what's new with you?
+
+# whats-new-more
+= tell me the rest
+Tell me the rest.
+The rest.
+The rest, please.
+Yes.
+Yeah.
+Yep.
+Yes please.
+Yeah go on.
+Yeah, go on then.
+Go on.
+Go on then.
+Aye, go on.
+Go for it.
+Sure.
+Sure, why not.
+Okay, go ahead.
+Yeah, why not.
+Yeah, tell me the rest.
+Yes, tell me the rest please.
+Can you tell me the rest?
+I want to hear the rest.
+I'd like the rest, please.
+I'd love to hear the rest.
+I need to hear the rest of that.
+Let's hear the rest.
+Let's have the rest then.
+Lemme hear the rest.
+Gimme the rest.
+Give us the rest, mate.
+Um, yeah, go on.
+Er, yes, the rest please.
+Uh, yeah, sure.
+Nah, actually yeah, go on, tell me the rest.
+Yes Jarvis.
+Yeah, Jarvis, let's hear the rest.
+Hey Jarvis, tell me the rest.
+Keep going.
+Carry on.
+Carry on, what else is new?
+What else?
+What else is there?
+What's the rest?
+What are the others?
+And the rest?
+Is there more, go on.
+Hell yes.
+Bloody hell yeah, go on.
+Yeah all right, I've got a minute, let's hear them.
+right my tea's got another five minutes so go on tell me the rest
+read me the rest of what's new
+Yeah yeah go on.
+Tell me the wrest.
+me the rest
+Travis, the rest please.
+= tell me the rest
+Yeah, go on.
+Sure, go on then.
+Tell me the rest of them.
+Yeah I've got a minute, let's hear the rest of what's new.
+Ooh I like that one, yeah, what else is new?
+Go on then, I'm only brushing my teeth, give me the rest.
+Um, yeah, yeah, the rest please.
+Hell yeah, tell me the rest.
+- No.
+- No thanks.
+- Nah, you're alright.
+- Not now.
+- Maybe later.
+- Don't tell me the rest.
+- No, that's enough, ta.
+- I'm going for a rest.
+- The rest of the pizza's in the fridge, Sam.
+- Leave the rest for tomorrow.
+- And the rest, as they say, is history.
+- Yes Mum, I'll ring Nan tomorrow.
+- I need a rest day from the gym.
+- I'll have the rest later.
+- No, that'll do.
+- Nah, not now, I'm late.
+- Give us the rest of that sandwich, Sam.
+- I don't need the rest, thanks.
+
+# what-can-i-say
+= what can I say
+What can I say to you?
+What can I say to you, Jarvis?
+What can I ask you?
+What can I ask you to do?
+What sort of things can I say to you?
+What kind of stuff can I ask you for?
+What things can I ask for?
+What do you understand?
+What commands do you know?
+What commands are there?
+What are your commands?
+What code words do you know?
+What words do you know?
+Which words work on you?
+What am I allowed to ask you?
+What can I get you to do?
+What can you do?
+What can you do, Jarvis?
+What can you do for me?
+What can you help with?
+What are you able to do?
+Hey Jarvis, what can I ask you?
+Can you tell me what I can say to you, please?
+Tell me some things I can say to you.
+Tell me what I can ask you.
+Give me some examples of what I can say.
+Gimme a few things I can say to you.
+Give us an idea of what I can ask you, mate.
+I want to know what I can say to you.
+I'd like to know what I can ask you to do.
+I need a list of what I can say to you.
+Let's hear what I can say to you.
+Lemme know what I can ask you.
+Any chance of a list of things I can say?
+Send me the list of things I can say.
+Show me what I can say.
+Um, what can I, er, what can I ask you?
+What can I, like, actually say to you?
+I never know what to ask you, what can I say?
+I've forgotten half of what you do, what can I ask you?
+right Sam wants to have a go on you, what can we say
+What the hell can I ask you?
+What can I bloody say to you that works?
+How do I talk to you, what works?
+what can i say
+can I say to you
+What can I say, service?
+Travis, what can I ask you?
+What can what can I say to you?
+What can I see to you, what can I say?
+Help, what can I say?
+= what can i say to you
+What can I say?
+What sort of things can I ask you to do?
+Give me some things I can say to you.
+I always end up saying the same three things, what else can I say to you?
+I'm sure there's loads I'm missing, what can I ask you to do?
+Sam wants a go and doesn't know what to say, what can she ask you?
+What can I, um, what can I say to you?
+What can I say to ewe?
+What the hell am I allowed to say to you?
+- What can I say, I'm a genius.
+- What can I say to Priya to cheer her up?
+- What can I say to get out of going on Saturday?
+- Don't tell me what I can say.
+- What can't you do? > cant-do-list
+- What can you do that's new? > whats-new
+- Sam, what can I ask you to bring on Friday?
+- I wasn't talking to you, I was asking Jo what I can say in the card.
+- What can I ask for in a pay review?
+- What can I say, the lad just can't cook.
+- I told Alex what he can say to you.
+- You can't say that!
+- And she said, what can I say, darling, I was young.
+- What did I say to you yesterday?
+- What can I say, I'm just that good.
+- Show us what you can do. > page:ask
+- What did I say to you earlier?
+
+# cant-do-list
+= read me the can't do list
+Read me the can't do list.
+Read the can't do list.
+The can't do list.
+Can't do list, please.
+What's on the can't do list?
+What couldn't you do?
+What couldn't you do this week?
+What can't you do?
+What haven't you been able to do this week?
+What have you not managed this week?
+What have you failed at this week?
+What did you fail to do this week?
+What did I ask for that you couldn't do?
+What have I asked you for that you couldn't do?
+Which things couldn't you do this week?
+Can you read out the can't do list, please?
+Could you tell me what you couldn't do this week?
+Jarvis, what couldn't you do this week?
+Hey Jarvis, read us the can't do list.
+Give us the can't do list, mate.
+Gimme the list of stuff you can't do.
+Lemme hear what you couldn't do.
+Let me see the can't do list.
+Let's have the can't do list.
+Let's hear what you couldn't do this week.
+I want to hear the can't do list.
+I'd like to know what you couldn't do this week.
+I need to know what you weren't able to do this week.
+Any chance of hearing the can't do list?
+Is there anything on the can't do list?
+Anything you couldn't do this week?
+How's the can't do list looking?
+What's this week's can't do list?
+Um, what's, er, what's on the can't do list?
+What could you, I mean, what couldn't you do this week?
+The, you know, the can't do list, read it me.
+What the hell couldn't you do this week?
+Go on, what did you mess up this week, read me the can't do list.
+What bloody things couldn't you do this week?
+right I'm sat with a brew, go through the can't do list with me
+Run me through what you couldn't do.
+What did you get stuck on this week?
+Tell me what you couldn't do, ta.
+Tell me everything you couldn't do for me this week.
+whats on the cant do list
+what couldnt you do this week
+me the can't do list
+Travis, read me the can't do list.
+What couldn't you do, service?
+Read me the can do list, the can't do one.
+Read read me the can't do list.
+The Kant do list, read me it.
+= what couldn't you do this week
+What's on your can't do list?
+I've got five minutes while my tea's in the oven, go through what you couldn't do this week.
+You kept saying you couldn't do stuff, so read me that list of things you can't do.
+I want to fix a few of your gaps tonight, tell me everything you couldn't do this week.
+What couldn't you, um, do this week?
+Read me the can do, the can't do list.
+What were you too bloody thick to do this week?
+- Don't read me the can't do list.
+- Clear the can't do list. > cant-do-clear
+- How could you improve? > how-could-you-improve
+- What can you do? > what-can-i-say
+- Sam, what couldn't you do on that exam paper?
+- What can't dogs eat?
+- I can't do Thursday, can you do Friday?
+- I was telling Priya about your can't do list, not you.
+- I can't do this any more, she sobbed.
+- What couldn't I do with a million quid, eh?
+- What can't you do on a provisional licence?
+- I like that you keep a can't do list.
+- I can't do the washing up tonight, I'm shattered.
+- I can't do Thursday, I'm at Nan's.
+- Why can't you do that?
+- Don't read me the can't do list, it's depressing.
+- Sam can't do the washing up to save his life.
+
+# cant-do-clear
+= clear the can't do list
+Clear the can't do list.
+Empty the can't do list.
+Wipe the can't do list.
+Forget the can't do list.
+Clear out the can't do list.
+Delete the can't do list.
+Delete everything on the can't do list.
+Get rid of everything on the can't do list.
+Can you clear the can't do list, please?
+Could you empty the can't do list for me?
+Would you mind wiping the can't do list?
+Jarvis, clear the can't do list.
+Hey Jarvis, empty the can't do list.
+Hey Jarvis, can you wipe the can't do list, ta?
+Clear off everything on the can't do list, mate.
+Bin the can't do list.
+Bin everything on the can't do list, cheers.
+Scrap the can't do list and start fresh.
+Start the can't do list again from scratch.
+Reset the can't do list.
+Chuck everything off the can't do list.
+Take everything off the can't do list.
+I want the can't do list cleared.
+I'd like to clear the can't do list.
+I need the can't do list emptying.
+I wanna wipe the can't do list.
+Let's clear the can't do list.
+Let's have a clean can't do list.
+Lemme clear the can't do list.
+Any chance you could clear the can't do list?
+Clear the bloody can't do list.
+Get that sodding can't do list cleared.
+Um, clear the, er, the can't do list.
+Clear the, what's it called, the can't do list.
+Can you, actually yeah, just empty the can't do list.
+Can't do list, clear it.
+The can't do list, wipe it.
+I've sorted all of those, clear the can't do list.
+We've fixed everything on there, so empty the can't do list.
+right I've been through all of them so wipe the can't do list please
+it's a new week, clear the can't do list
+Make the can't do list empty.
+clear the cant do list
+the can't do list, clear
+Travis, clear the can't do list.
+Service, empty the can't do list.
+Clear clear the can't do list.
+Wipe the Kant do list.
+Clear the can do list, the can't do one.
+= clear the can't do list
+Wipe the can't do list please.
+Empty that can't do list.
+Can you clear out the can't do list?
+Bin everything on your can't do list.
+I've sorted all them now, so you can empty the can't do list.
+The can't do list is full of old stuff that works now, wipe the lot.
+Start fresh on the can't do list, would you, clear everything off it.
+Clear the, um, the things you can't do, the can't do list.
+Clear the can do list. Can't do.
+Bin that bloody can't do list.
+- Don't clear the can't do list.
+- Do not wipe the can't do list yet.
+- Not the can't do list, leave that alone.
+- Read me the can't do list. > cant-do-list
+- Did you clear the can't do list?
+- When did I last clear the can't do list?
+- Sam, can you clear the table?
+- I'll clear the can't do list at the weekend.
+- I was telling Priya I'd emptied the can't do list, not you.
+- I can't do the list tonight, I'm too tired.
+- Is the can't do list empty?
+- And then she wiped the whole list and walked out.
+- What happens if I clear the can't do list?
+- He's got a list of things he can't do since his operation.
+- Don't clear the can't do list, I've not read it yet.
+- I can't do Thursday, Sam, sorry.
+- Why is there so much on the can't do list?
+
+# how-could-you-improve
+= how could you improve
+How could you improve?
+How can you improve?
+How could you be better?
+How could you get better?
+How can I make you better?
+How do we make you better?
+What would make you better?
+What should you learn?
+What should you learn to do next?
+What do you need to learn?
+What do you need to get better at?
+What could you do better?
+What do you reckon you should learn?
+Where could you improve?
+Any ideas for how you could improve?
+Got any ideas for improving yourself?
+Can you suggest how you could improve, please?
+Can you think of any ways you could be better?
+Jarvis, how could you improve?
+Hey Jarvis, what would make you better?
+Hey Jarvis, what should you learn to do?
+Give us some ideas for making you better, mate.
+Gimme some ways you could improve.
+Lemme know how you could improve.
+Let's hear how you could improve.
+Let's work out how to make you better, any ideas?
+I want to know how you could improve.
+I'd like to know what would make you better.
+I need some ideas for improving you.
+Tell me how you could improve.
+Any chance you could tell me how you'd improve?
+Um, how could you, er, how could you improve?
+How could you, like, get better at this?
+How could, no, what should you learn next?
+How the hell can we make you better?
+How could you be less bloody useless?
+What would make you less crap?
+You keep getting stuck, how could you get better?
+I've got the weekend free to work on you, how could you improve?
+right I'm in the mood to fix you up a bit, what would make you better
+Suggest some improvements to yourself.
+What fixes would help you most?
+What improvements could we make to you?
+how could you improve
+how would you improve yourself
+could you improve, how could you
+Travis, how could you improve?
+How could you improve, service?
+How how could you improve?
+How could you in prove?
+What would make you a better assistant?
+= how could you improve
+How can you get better?
+What should you learn next?
+How would you make yourself better?
+What would make you more useful?
+You've got a few things wrong lately, how could you improve?
+I've got the weekend free to work on you, what should you learn to do?
+Look at all the stuff you couldn't do for me this week, how could you get better?
+How could you, er, how could you improve?
+You're a bit crap sometimes, how could you improve?
+- Don't tell me how you could improve.
+- How could I improve my badminton?
+- How can I improve my running?
+- How could you forget the milk, Sam?
+- How could you!
+- How could you do this to me, she screamed.
+- What couldn't you do this week? > cant-do-list
+- What's new with you? > whats-new
+- You could improve, you know.
+- You've improved loads lately.
+- What should I learn to cook this week?
+- I wasn't asking you, I was asking Alex how he could improve his CV.
+- Get better soon, Nan.
+- What would make this curry better?
+- What can't you do? > cant-do-list
+- Don't improve anything, you're fine as you are.
+- The weather could improve by the weekend, couldn't it?
+
+# what-did-i-miss
+= what did I miss
+What did I miss?
+What have I missed?
+Did I miss anything?
+Have I missed anything?
+Have I missed anything important?
+Did I miss owt?
+Anything I missed?
+Anything I should know about since I've been gone?
+What's happened while I've been out?
+What's gone on while I was out?
+What's happened since I left?
+What happened while I was asleep?
+Did anything happen while I was away?
+Can you catch me up, please?
+Catch me up.
+Catch me up on what I missed.
+Fill me in on what I missed.
+Bring me up to speed on what I've missed.
+Jarvis, what did I miss?
+Hey Jarvis, what have I missed?
+Hey Jarvis, I'm back, did I miss anything?
+I'm home, what did I miss?
+I've just got in, what have I missed, mate?
+Just got back from work, anything I missed?
+I want to know what I missed.
+I'd like to know what I've missed today.
+I need catching up on what I missed.
+Tell me what I missed.
+Tell us what I've missed.
+Give us a quick catch up on what I missed.
+Gimme what I missed.
+Lemme know what I missed.
+Let's hear what I missed.
+Any chance of telling me what I missed?
+Um, did I, er, did I miss anything?
+What did I, you know, what have I missed?
+What the hell did I miss?
+What have I bloody missed now?
+right I've been stuck on a train for two hours, what have I missed
+I've had my headphones on all afternoon, did I miss anything?
+What's been going on while I've been out?
+Morning, what did I miss overnight?
+Y'alright, what've I missed?
+what did i miss
+did I miss anything while I was out
+I miss anything?
+Travis, what did I miss?
+Service, have I missed anything?
+What what did I miss?
+What did I Miss, Jarvis?
+What did I mist?
+= what did i miss
+Miss much?
+I've been asleep all afternoon, what did I miss?
+Just got in and my phone's been dead since lunch, have I missed anything?
+I had my headphones on for the last couple of hours so what did I miss?
+What did I, um, have I missed anything?
+Whatd I miss?
+Alright, what the hell did I miss?
+- Don't tell me what I missed.
+- I missed my train.
+- Did I miss my train?
+- Did I miss the last goal, Sam?
+- I miss my mum's cooking.
+- What did I miss in the last episode, Priya?
+- I wasn't talking to you, I was asking Alex what I missed in the meeting.
+- You didn't miss much, mate.
+- I've missed you, she said, and burst into tears.
+- I think I missed a spot when I was painting.
+- He missed an open goal from two yards.
+- I hate missing things when I'm at work.
+- What bus did I just miss?
+- I miss you.
+- I missed the train.
+- Did you miss me?
+- Don't tell me what I missed, I'm watching it later.
+
+# hows-my-day
+= how's my day
+How's my day?
+How is my day?
+How's my day looking?
+How's my day going?
+How's my day shaping up?
+How's today looking?
+How's today looking for me?
+How's my day been so far?
+What's my day like?
+What does my day look like?
+What does today look like for me?
+What's left of my day?
+Where am I up to with my day?
+Can you tell me how my day's looking, please?
+Can you run me through my day?
+Run through my day with me.
+Give me a rundown of my day.
+Give us a rundown of my day, mate.
+Gimme my day.
+Jarvis, how's my day looking?
+Hey Jarvis, how's my day?
+Hey Jarvis, what's my day looking like?
+Morning Jarvis, how's my day looking?
+Morning mate, what's my day looking like?
+Tell me about my day.
+Talk me through my day.
+I want to know how my day's looking.
+I'd like to hear how my day's going.
+I need to know what my day looks like.
+Let's hear how my day's looking.
+Let's have a look at my day.
+Let me see how my day's looking.
+Lemme know how my day's shaping up.
+Any chance of a rundown of my day?
+What's the craic with my day?
+How bad's my day looking?
+How's my bloody day looking?
+Um, how's, er, how's my day looking?
+How's my, sort of, my day going so far?
+What's my, sorry, how's my day looking today?
+right I'm up, just about, how's my day looking
+I've only just woken up, how's my day looking then?
+I've got my brew, go on, how's my day going to look?
+I'm halfway through already, how's my day going?
+What's happened today and what have I got left?
+hows my day
+my day looking like
+How's my days looking?
+Travis, how's my day?
+Service, how's my day looking?
+How's how's my day looking?
+House my day looking?
+= how's my day looking
+How's my day going so far?
+How's today going?
+How am I doing today?
+I've just sat down with a brew, so how's my day looking?
+I've completely lost track, what have I done today and what's left?
+Give me a run down of my day, what's happened and what's still to come.
+How's my, er, how's my day look?
+How screwed is my day looking?
+- Don't tell me how my day's looking.
+- My day was awful, thanks for asking.
+- How was your day, Sam?
+- How's your day going, Priya?
+- I was asking Jo how her day's going, not you.
+- How's my hair looking?
+- It's been a long day.
+- That's made my day, that has.
+- You won't believe the day I've had, Alex.
+- How many days till Christmas?
+- Go ahead, make my day, he growled.
+- How's my dad?
+- How's my curry coming along, Sam?
+- One of these days I'll get up on time.
+- My day was awful, don't ask.
+- It's my day off, leave me alone, Alex.
+- How's Nan doing today, Priya?
+
+# looking-at
+= what am I looking at
+What am I looking at?
+What am I looking at here?
+What's this page?
+What is this page?
+What's this page showing?
+What does this page show?
+What does this page do?
+What's this page for?
+What's this page about?
+What's this on the wall?
+What's that on the wall?
+What's on the wall right now?
+What's this I'm looking at?
+What's all this on the wall?
+What's all this then, on the wall?
+What does all this on the wall mean?
+Can you explain this page, please?
+Can you tell me what I'm looking at?
+Could you talk me through this page?
+Explain this page to me.
+Explain what's on the wall.
+Jarvis, what am I looking at?
+Hey Jarvis, what's this page?
+Hey Jarvis, what's this up on the wall?
+Tell me what this page is.
+Tell us what I'm looking at, mate.
+Give us an idea what this page is showing.
+I want to know what this page is.
+I'd like you to explain this page.
+I need to know what I'm looking at here.
+Lemme know what I'm looking at.
+Any chance of explaining this page?
+Any idea what I'm looking at here?
+Um, what am I, er, looking at?
+What is, like, what is this page?
+What's this, um, this thing on the wall?
+What the hell am I looking at?
+What the hell is this page?
+What's this bloody page meant to be?
+I don't get this page, what is it?
+I haven't got a clue what this page is, explain it.
+I've just walked in, what's this on the wall?
+right I'm stood in front of the wall and I'm baffled, what am I looking at
+There's loads of numbers on this page, what's it showing me?
+What do all these numbers on this page mean?
+Remind me what this page shows.
+what am i looking at
+am I looking at, what is this
+Travis, what am I looking at?
+What am I looking at, service?
+What's what's this page?
+What's this page is showing?
+Watt am I looking at?
+= what am i looking at
+What's this page showing me?
+Explain this page.
+I've just walked in and there's a load of numbers up there, what am I looking at?
+Sam's asking what this page is, can you tell us what it's showing?
+I know I made this but I can't remember what for, what is this page?
+What am I, um, what's this I'm looking at?
+What am I looking hat?
+- Don't explain the page.
+- What are you looking at, Sam?
+- What are you looking at, he snarled across the bar.
+- I'm looking at new trainers.
+- What page are you on in that book, Priya?
+- I was looking at flats in Fernbridge earlier.
+- Look at this, Alex.
+- What am I looking for again?
+- I wasn't talking to you, I was asking Jo what I'm looking at on her phone.
+- What was that page I had up yesterday?
+- I love how this page looks.
+- I'm looking at the wrong page, silly me.
+- I need a picture to go on the wall in the hallway.
+- What does Sam look like?
+- I'm looking at getting a new bike.
+- What page are you on in that book?
+- Don't explain it, I know what this page is.
+
+# no-i-meant
+= no, I meant the other one
+No, I meant the other one.
+No, the other one.
+Not that one, the other one.
+Nah, I meant the other one, mate.
+Sorry, I meant the other one.
+Um, no, I, er, I meant the other one.
+Wrong one, I meant the other one.
+Jarvis, no, the other one.
+That's not the one, I wanted the other one.
+Oh for, no, the other bloody one.
+I meant the other one
+I meant the udder one, the other one.
+Travis, no, I meant the other one.
+= sorry, I meant tomorrow
+Sorry, I meant tomorrow.
+No, I meant tomorrow.
+No, tomorrow, not today.
+Oh hang on, I meant tomorrow, sorry.
+Not today, I meant tomorrow.
+Actually, I meant tomorrow.
+Whoops, my mistake, I meant tomorrow.
+Er, sorry, tomorrow I meant.
+I said today but I meant tomorrow.
+I meant I meant tomorrow.
+= not that, I wanted the kitchen light
+Not that, I wanted the kitchen light.
+No, I meant the kitchen light.
+No no, the kitchen light.
+Sorry pal, I meant the kitchen light.
+That's wrong, it's the kitchen light I wanted.
+I wanted the kitchen light, not that one.
+No you daft thing, I meant the kitchen light.
+Hey Jarvis, not that, I meant the kitchen light.
+= no, I meant the desk lamp
+No, I meant the desk lamp.
+Nah, the desk lamp I meant.
+Not that light, the desk lamp.
+Oh, I meant the desk lamp, please.
+right that's lit up the whole room and I only meant the desk lamp
+No service, I meant the desk lamp.
+= no, I meant thirty percent
+No, I meant thirty percent.
+Sorry, I meant 30%.
+Not that much, I meant thirty percent.
+No, I said thirty percent.
+You misheard me, I meant thirty percent.
+= no, I meant the shopping list
+No, I meant the shopping list.
+Wrong list, I meant the shopping list.
+Not that list, I wanted the shopping list.
+Sorry, that should have been the shopping list.
+= no, I meant the bedroom telly
+No, I meant the bedroom telly.
+Not that telly, the bedroom one.
+Wrong telly, mate, I meant the bedroom one.
+I'd like it on the bedroom telly, not that one.
+= no, i meant the other one
+I should have said, sorry, it was the other one I meant.
+= no, i meant the desk lamp
+No, the desk lamp.
+Not that, I wanted the desk lamp.
+You've gone and done the wrong one, it was the desk lamp I wanted.
+No no, I can see why you thought that, but I meant the desk lamp.
+No, I meant the, um, the desk lamp.
+No, I meant the death lamp, desk lamp.
+= sorry, i meant tomorrow
+Bloody hell, no, I meant tomorrow.
+- No, I mean it, I'm knackered.
+- No, that's right, cheers.
+- I meant to ring Nan yesterday.
+- I've been meaning to do that for weeks.
+- No, I didn't mean anything by it.
+- Sam, no, I meant the other one, by the sink.
+- I wasn't talking to you, I meant Priya.
+- That's not what I meant, she said, slamming the door.
+- What's that meant to mean?
+- I meant what I said.
+- We were meant to go to Oakley on Saturday.
+- No, that's the one I meant, perfect.
+- That's the one I wanted, ta.
+- You know what I meant.
+- I didn't mean to wake you, Sam.
+- No, that's what I meant, that's right.
+- What did she mean by that?

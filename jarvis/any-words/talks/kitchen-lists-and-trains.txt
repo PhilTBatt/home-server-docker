@@ -1,0 +1,192 @@
+# Chilli on the hob
+Add kidney beans to the shopping list. => add kidney beans to the shopping list
+and chopped tomatoes => add chopped tomatoes to the shopping list
+Oh, and an onion. => add an onion to the shopping list
+How long does a chilli need to simmer for? => claude
+And if I double it? => claude
+Set a timer for forty minutes then. => claude
+Actually we've got an onion, take that back off the list. => take an onion off the shopping list
+Right, what's on there now? The shopping list, I mean. => what's on the shopping list?
+Sam, can you pass us that wooden spoon? => nothing
+
+# Roast for four
+What temperature do I do roast potatoes at? => claude
+What about parsnips? => claude
+Stick that up on the wall, would you? => put that on the wall
+Put gravy and stuffing on the shopping list, and turn the ceiling light on, I can't see a thing. => add gravy and stuffing to the shopping list ; turn the ceiling light on
+Bit brighter. => brighten the ceiling light
+Do that again. => brighten the ceiling light
+No, that's blinding, seventy percent. => set the ceiling light to 70 percent
+Add carrots, no, not carrots, cabbage to the shopping list. => add cabbage to the shopping list
+That'll do, never mind the rest. => nothing
+
+# Baking with Priya
+Put butter and eggs on the shopping list. => add butter and eggs to the shopping list
+And some sandpaper. => add sandpaper to the shopping list
+No, I meant the DIY list for that one. => undo that ; add sandpaper to the diy list
+Wood glue as well. => add wood glue to the diy list
+Priya, is that a tablespoon or a teaspoon? => nothing
+How many grams is a cup of flour? => claude
+And sugar? => claude
+Send that to my phone. => send that to my phone
+Oh, and take the butter off the shopping list, there's loads in the fridge. => take butter off the shopping list
+
+# Off to the shop
+What's on the shopping list? => what's on the shopping list?
+Sorry, missed that, one more time. => say that again
+Take the bread off, I got some yesterday. => take bread off the shopping list
+Milk too. => take milk off the shopping list
+Actually no, put the milk back on. => add milk to the shopping list
+What about the camping one? => what's on the camping list?
+Add a gas canister to that. => add a gas canister to the camping list
+And tent pegs. => add tent pegs to the camping list
+Right, I've lost my phone, ring it for us. => find my phone
+Found it. => found it
+
+# Sorting all three lists
+Read me the DIY list. => what's on the diy list?
+Get rid of the paint, that's done. => take paint off the diy list
+and the brackets => take the brackets off the diy list
+Now the shopping one. => what's on the shopping list?
+Stop, stop, that's enough. => stop
+Clear the shopping list, I've been to the shop. => clear the shopping list
+Yes, clear it. => clear the shopping list
+Now add coffee and, um, no, just coffee. => add coffee to the shopping list
+What's the best way to get paint off a carpet? => claude
+
+# Print list clear out
+What's on the print list? => what's on the print list?
+Tick the hook off, I made that last week. => tick the hook off the print list
+Same for the cable clip. => tick the cable clip off the print list
+Add a lid for the coffee tin, no wait, a lid for the sugar tin. => add a lid for the sugar tin to the print list
+And a drawer handle. => add a drawer handle to the print list
+How strong is PLA compared to PETG? => claude
+Which one would you use for a handle? => claude
+Actually, that lid for the sugar tin, take it off the print list. => take the lid for the sugar tin off the print list
+So what's left on there? => what's on the print list?
+
+# Wrong list
+Add a cable clip to the shopping list. => add a cable clip to the shopping list
+No, sorry, I meant the print list. => undo that ; add a cable clip to the print list
+And a hook for the bathroom. => add a hook for the bathroom to the print list
+Put batteries on the shopping list and screws on the DIY one. => add batteries to the shopping list ; add screws to the diy list
+Rawl plugs as well. => add rawl plugs to the diy list
+Actually, cancel that. => undo that
+Yeah, Jo, I'm just talking to the wall, give me a sec. => nothing
+What did I put on the print list, read it out. => what's on the print list?
+
+# Notes before bed
+Make a note, the boiler man's coming Thursday. => note this the boiler man's coming thursday
+Another one, Sam's borrowed the drill. => note this sam's borrowed the drill
+And one more, ask Priya about the tent. => note this ask priya about the tent
+Remind me about the boiler man on Wednesday night. => claude
+Turn the ceiling light off. => turn the ceiling light off
+Same for the lamps. => turn the lamps off
+No, leave the desk lamp on. => turn the desk lamp on
+Down to ten percent. => set the desk lamp to 10 percent
+Turn the, actually no, leave it, that's fine. => nothing
+Bedtime mode. => bedtime mode
+
+# Checking on the printer
+How's the print going? => how's the print
+And when's it going to be done? => when will it be done
+What's it even printing? I've forgotten. => what's printing
+Turn the printer light on so I can have a look. => turn the printer light on
+Ok, off again. => turn the printer light off
+Why does the first layer keep lifting at the corners? => claude
+Would a brim help? => claude
+Does the printer need anything doing to it? => what does the printer need
+Alright, and how's the print now? => how's the print
+
+# A hook for the leads
+Design me a hook for the dog leads. => design me a hook for the dog leads
+Make it thicker. => make it thicker
+And 10 mm taller. => make it 10 mm taller
+Alex, don't touch that, it's still hot. => nothing
+How much weight would a printed hook hold? => claude
+Put a hook for the dog leads on the print list, and a cable clip. => add a hook for the dog leads to the print list ; add a cable clip to the print list
+Actually, not the cable clip, take it off. => take the cable clip off the print list
+Show me the model for the hook for the dog leads. => show me the model for the hook for the dog leads
+Turn it round. => turn it round
+And again. => turn it round
+
+# Office morning
+Five more minutes. => five more minutes
+Alright, alright, I'm up. => i'm up
+Get the lights on and tell me the trains. => turn the lights on ; train times
+Say that again, I was brushing my teeth. => say that again
+Show me today's weather. => show me today's weather
+Do I need a coat for that? => claude
+Actually, stick the trains up on the wall. => show me the trains
+And keep them there till I go. => keep the trains up until i leave
+Where's my phone? => find my phone
+Got it, stop ringing. => found it
+
+# Not going in after all
+I'm going in tomorrow. => i'm going in tomorrow
+Actually no, I'm working from home tomorrow. => i'm working from home tomorrow
+Show me tomorrow's weather. => show me tomorrow's weather
+And Saturday? => show me saturday's weather
+Is that warm enough to do the garden? => claude
+Fair enough. Add compost to the DIY list. => add compost to the diy list
+Oh, and gloves. => add gloves to the diy list
+Turn the lights off, no, on, I'm not going to bed yet. => turn the lights on
+Bit dimmer though. => dim the lights
+
+# Which train
+Show me the calendar. => show me the calendar
+No, I meant the trains. => show me the trains
+Read them out for me. => train times
+Bit louder, I'm in the hall. => louder
+And a bit more. => louder
+Which one gets me in before nine? => claude
+What about the one after that? => claude
+I'm going out till six. => i'm going out till 6
+And turn the lights off. => turn the lights off
+No, back on, Sam's still here. => turn the lights on
+
+# Camping weekend
+Show me Friday's weather. => show me friday's weather
+What about Saturday? => show me saturday's weather
+And Sunday? => show me sunday's weather
+Put waterproofs on the camping list, looks grim. => add waterproofs to the camping list
+And firelighters and a torch. => add firelighters and a torch to the camping list
+What's the best way to keep a tent dry inside? => claude
+Save that to the brain. => save that to the brain
+Read us the camping list then. => what's on the camping list?
+Alright, stop talking, I've got it. => nothing
+
+# Dog duty
+Have the dogs been fed? => have the dogs been fed today?
+And walked? => have the dogs been walked?
+Right, I've just fed them now. => i've fed the dogs
+Show me tonight's weather before I take them out. => show me tonight's weather
+And tomorrow? => show me tomorrow's weather
+Who's a good girl? Come on then, get your lead. => nothing
+Can dogs eat peanut butter? => claude
+What about grapes? => claude
+We're back, I've walked the dogs, and stick the lamps on. => i've walked the dogs ; turn the lamps on
+Put dog food on the shopping list as well. => add dog food to the shopping list
+
+# Where's that phone
+Find my phone. => find my phone
+Got it, you can stop. => found it
+Oh for crying out loud, I've put it down again. Ring it again. => find my phone
+Jo, is it under your cushion? => nothing
+Found it, it was in the fridge. => found it
+Turn the desk lamp on. => turn the desk lamp on
+No, I meant the ceiling light. => undo that ; turn the ceiling light on
+Turn that off again, and what time is it? => turn the ceiling light off ; what time is it
+Is it normal to lose your phone three times a day? => claude
+
+# Tea's burning and he won't shut up
+Pause the music and read me the shopping list. => pause the music ; what's on the shopping list?
+Stop talking, bloody hell. => nothing
+Music back on. => resume the music
+Skip this one. => next song
+And again, this one's crap too. => next song
+You're too loud. => quieter
+No, I meant the music, put that on thirty. => undo that ; set the music volume to 30
+Add rice to the shopping list, actually no, don't bother. => nothing
+Turn the spare room TV off. => turn the spare room tv off
+And the other one. => turn the bedroom tv off

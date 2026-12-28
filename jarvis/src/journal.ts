@@ -84,7 +84,7 @@ export function correctionQuestion(said: string, changes: readonly Done[]): stri
 
 export const changeKeptMs = 24 * 60 * 60_000;
 export const changesTold = 30;
-const stepPath = /^\/(?:(?:lists|spotify|wall)\/[A-Za-z0-9%._~/-]{1,200}|routines\/[0-9a-f]{8}\/skip)$/;
+const stepPath = /^\/(?:(?:lists|spotify|wall)\/[A-Za-z0-9%._~/-]{1,200}|lights\/set|routines\/[0-9a-f]{8}\/skip)$/;
 
 function isStepPath(path: string): boolean {
   return stepPath.test(path) && !/%(?:2f|5c)/i.test(path) && new URL(path, "http://hub").pathname === path;

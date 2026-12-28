@@ -60,6 +60,9 @@ test("dimming, a percentage, warm, cool and a colour are caught", () => {
 
 test("a question, something that isn't a light, the printer's light, a TV and the hub's modes are never light words", () => {
   for (const said of ["Mum turned the lights off.", "Never turn the lights off.", "The dog knocked my lamp off.", "Warren said lights on.", "Are the lights on?", "are the lights on", "Is the lamp on", "Turn the heating on.", "Turn the printer light on.", "Turn the bedroom TV off.", "Why are the lights blue", "Turn it off", "Lights", "Turn the lights on and the lamp off", "What colour are the lights?", "Party lights on", "Gaming mode", "Bedtime", "Make the lights beige"]) assert.equal(lightWordIn(said), null, said);
+  for (const said of ["Lights at 7", "Dim the lights at 10", "Turn the lights down at eleven"]) assert.equal(lightWordIn(said), null, `${said}: a time, not a brightness`);
+  assert.deepEqual(lightWordIn("Lights at 10 percent"), { kind: "level", target: "lights", change: { brightness: 10 } });
+  assert.deepEqual(lightWordIn("Lights to 10"), { kind: "level", target: "lights", change: { brightness: 10 } });
   assert.notEqual(tvWordIn("Turn the bedroom TV off."), null, "the TV's words are still the TV's");
   assert.deepEqual(modeWordIn("Gaming mode", "normal"), { kind: "set mode", mode: "gaming" });
   assert.deepEqual(modeWordIn("Bedtime", "normal"), { kind: "set mode", mode: "bedtime" });
@@ -69,15 +72,19 @@ test("the hub is asked once with the words for the light and only the change, an
   let reply: { status: number; body: unknown } = { status: 200, body: { changed: ["big light", "desk"], silent: [] } };
   const hub = await standIn(() => reply);
   try {
-    assert.deepEqual(await lightAction("t0k", word("Lights on."), signal, hub.url), { say: "The lights are on." });
+    const on = await lightAction("t0k", word("Lights on."), signal, hub.url);
+    assert.equal(on.say, "The lights are on.");
+    assert.deepEqual(on.did, { what: "turned the lights on", undo: { kind: "hub", steps: [{ method: "POST", path: "/lights/set", body: { target: "lights", on: false } }], say: "The lights are off now." } });
     assert.deepEqual(hub.seen[0], { method: "POST", url: "/lights/set", body: '{"target":"lights","on":true}', auth: "Bearer t0k" });
-    assert.deepEqual(await lightAction("t0k", word("Turn the desk lamp off"), signal, hub.url), { say: "The desk lamp is off." });
-    assert.deepEqual(await lightAction("t0k", word("Lights to 30 percent"), signal, hub.url), { say: "The lights are at 30 percent." });
+    assert.equal((await lightAction("t0k", word("Turn the desk lamp off"), signal, hub.url)).say, "The desk lamp is off.");
+    const level = await lightAction("t0k", word("Lights to 30 percent"), signal, hub.url);
+    assert.equal(level.say, "The lights are at 30 percent.");
+    assert.equal(level.did?.undo.kind, "none", "a brightness has nothing to go back to, and he says so");
     assert.equal(hub.seen[2].body, '{"target":"lights","brightness":30}');
-    assert.deepEqual(await lightAction("t0k", word("Make the lights blue"), signal, hub.url), { say: "The lights are blue." });
+    assert.equal((await lightAction("t0k", word("Make the lights blue"), signal, hub.url)).say, "The lights are blue.");
     assert.equal(hub.seen[3].body, '{"target":"lights","colour":"blue"}');
     reply = { status: 200, body: { changed: ["big light"], silent: ["a secret name"] } };
-    assert.deepEqual(await lightAction("t0k", word("Lights off"), signal, hub.url), { say: "The lights are off. One of them isn't answering. Is the wall switch on?" });
+    assert.equal((await lightAction("t0k", word("Lights off"), signal, hub.url)).say, "The lights are off. One of them isn't answering. Is the wall switch on?");
     reply = { status: 200, body: { changed: [], silent: ["a secret name"] } };
     assert.deepEqual(await lightAction("t0k", word("Turn the lamp on"), signal, hub.url), { say: "The lamp isn't answering. Is the wall switch on?" });
     reply = { status: 404, body: { error: "There's no light or group of lights called that" } };

@@ -218,3 +218,12 @@ test("Claude is told each page with its tabs in a short list, by the names the h
   assert.deepEqual(tabsToSay(null), {});
   assert.ok(phrases.some((phrase) => phrase.id === "next-tab") && phrases.some((phrase) => phrase.id === "tab-name"));
 });
+
+test("a page's first tab can be asked for by its own words, and puts the page itself up", () => {
+  for (const page of pages) {
+    const own = page.tabs?.find((tab) => tab.id === page.id);
+    for (const say of own?.say ?? []) assert.deepEqual(codeWordIn(say, true, true, true, pages), { kind: "page", id: page.id }, say);
+  }
+  assert.deepEqual(codeWordIn("Show me the robots learning to walk.", true, true, true, pages), { kind: "page", id: "robots" });
+  assert.equal(names.filter((one) => one.id === "robots").length, 1);
+});

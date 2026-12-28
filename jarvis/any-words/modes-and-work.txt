@@ -1,0 +1,1718 @@
+# gaming
+= gaming mode
+Gaming mode please.
+Game mode.
+Gaming time!
+Switch to gaming mode.
+Can you put it in gaming mode?
+Could you pop gaming mode on for me, please?
+Stick gaming mode on.
+Bung it in gaming mode, mate.
+Whack game mode on, cheers.
+Chuck us into gaming mode, would you?
+Right, work's done, dinner's done, let's have gaming mode on.
+Right I've been staring at spreadsheets all day and my brain's gone, so just put gaming mode on will you.
+I want gaming mode on.
+I'd like gaming mode, please.
+I need gaming mode on, Jarvis.
+Let's go gaming mode.
+Hey Jarvis, gaming mode.
+Jarvis, can we go into game mode?
+Go into gaming mode, Jarvis, ta.
+Any chance of gaming mode?
+D'you wanna put gaming mode on?
+Put the bloody gaming mode on.
+Gaming mode, come on, hurry up.
+Oh for crap's sake, gaming mode. Gaming.
+Um, gaming mode, I think. Yeah, gaming mode.
+Can you, er, sort of switch it over to gaming mode?
+Put the, uh, the gaming mode on.
+Can you, actually yeah, gaming mode on.
+Set the hub to gaming mode.
+Flip the hub over to game mode for us.
+Hub in gaming mode, please.
+Turn on game mode.
+Turn gaming mode on, pal.
+It's gaming time, Jarvis.
+It's Friday night, Alex is coming on in a bit, get gaming mode on.
+Time to play some games, put it in gaming mode.
+Gonna play for a bit, so gaming mode please.
+Lemme have gaming mode.
+Gimme game mode.
+start gaming mode
+gaming mode on
+switch switch to gaming mode
+to gaming mode please
+Travis, gaming mode.
+Service, put game mode on.
+Gayming mode on please
+Game in mode, please.
+= gaming mode
+Game mode please.
+Gaming mode on.
+Go into gaming mode.
+Alex is online already, get us in gaming mode.
+That's work done for the day thank God, put gaming mode on.
+I've got my headset on and a drink, so switch to gaming mode please.
+Gaming, er, gaming mode.
+Game in mode please. Gaming mode.
+Whack gaming mode on, let's bloody go.
+- Don't go into gaming mode.
+- Do not turn game mode on, I'm working.
+- Not gaming mode, no.
+- I wasn't talking to you, I was telling Sam about gaming mode.
+- Sam, does your telly have a game mode?
+- What does gaming mode actually do?
+- Are we in gaming mode?
+- Did you put gaming mode on last night?
+- I like how it looks in gaming mode.
+- Gaming mode for two hours. > mode-for
+- Gaming mode until nine. > mode-until
+- Room to gaming. > room-scene
+- Show me my games. > page:games
+- Turn gaming mode off. > normal
+- And he goes, right, game mode's on, and then the whole screen just dies.
+- How much is a gaming chair these days?
+- Turn off gaming mode.
+- Is gaming mode on?
+- I'm not gaming tonight.
+- What time are you gaming, Alex?
+
+# coding
+= coding mode
+Coding mode please.
+Code mode.
+Coding time.
+Switch to coding mode.
+Can you switch over to coding mode?
+Could you put coding mode on for me please, Jarvis?
+Stick coding mode on.
+Pop it in coding mode, would you?
+Whack coding mode on, ta.
+Bung us in code mode, mate.
+Right, I've got a coffee, I've got my headphones, coding mode.
+Right I keep putting this off and I really should get on with it, so go on, coding mode.
+I want coding mode on.
+I'd like code mode, please.
+I need coding mode.
+Let's have coding mode, then.
+Hey Jarvis, coding mode.
+Jarvis, go into code mode.
+Go to coding mode, Jarvis, cheers.
+Any chance you could stick it in coding mode?
+D'you mind putting coding mode on?
+Get the sodding coding mode on.
+Coding mode. Coding mode! Come on.
+Damn it, just put code mode on.
+Er, coding mode, yeah.
+Can you, um, do the coding mode thing? Put it on, I mean.
+Put the, erm, put coding mode on.
+Go into, no hang on, yeah, coding mode.
+Set the hub to coding mode.
+Hub to code mode please.
+Turn on coding mode.
+Turn code mode on, pal.
+It's coding time.
+I'm gonna write some code, put coding mode on.
+Gonna do a bit on my side project, so coding mode please.
+Lemme get into coding mode.
+Gimme coding mode, will you.
+Time to get some work done, switch it to coding mode.
+start coding mode
+coding mode on
+coding coding mode please
+into coding mode
+Travis, coding mode.
+Service, switch to code mode.
+Coding mowed please.
+Code in mode on.
+= coding mode
+Coding mode on please.
+Put coding mode on.
+Go to coding mode.
+Time to do some coding.
+Right, headphones on, coding mode.
+I'm gonna get a couple of hours on this project, put it in coding mode.
+I've got my brew and I'm sat at my desk, let's do coding mode.
+Code, um, coding mode.
+Coding mode, let's get this bloody thing finished.
+- Don't put coding mode on.
+- Do not switch to coding mode yet.
+- Not coding mode.
+- I wasn't talking to you, I was on about coding mode to Priya.
+- Alex, have you got a coding mode on yours?
+- What's different in coding mode?
+- Is coding mode on?
+- Why did it go into coding mode?
+- I get loads done in coding mode.
+- Coding mode for two hours. > mode-for
+- Coding mode until half ten. > mode-until
+- Show me the code. > tab:code
+- Come out of coding mode. > normal
+- What's the code for the back gate?
+- She types for about three seconds and goes, I'm in, like that's what coding is.
+- I was coding till two in the morning last night.
+- Don't put coding mode on, I'm playing something.
+- Sam's thinking of learning to code.
+- I've been coding all day at work and my eyes hurt.
+- What's the code for your front door, Alex?
+
+# mode-for
+= gaming mode for an hour
+Gaming mode for an hour please.
+Can you put gaming mode on for an hour?
+Stick gaming mode on for an hour, mate.
+Give us an hour of gaming mode.
+Game mode, one hour.
+I want gaming mode for an hour, then put it back.
+Right, I've earned this, gaming mode for the next hour.
+Um, gaming mode for, like, an hour?
+Let's have gaming mode on just for an hour, Jarvis.
+Hour of gaming mode, go on.
+gaming mode for one hour
+gaming mode for for an hour
+= coding mode for 2 hours
+Coding mode for two hours.
+Could you do coding mode for the next two hours, please?
+I've got two hours before Sam gets here, so coding mode for two hours.
+Bung coding mode on for two hours, ta.
+Two hours of coding mode please.
+Hey Jarvis, code mode for 2 hours.
+I need coding mode for a couple of hours, two hours, yeah.
+Coding mode for the next, er, two hours.
+Travis, coding mode for two hours.
+coding mode for too hours
+= gaming mode for 30 minutes
+Gaming mode for half an hour.
+Just half an hour of game mode, please.
+Go on then, half an hour, gaming mode.
+Whack gaming mode on for thirty minutes.
+Quick half hour in gaming mode, Jarvis.
+Can you, actually yeah, gaming mode for half an hour.
+Any chance of gaming mode for half an hour?
+Put the bloody gaming mode on for half an hour.
+Lemme have thirty minutes of gaming mode.
+mode for half an hour, gaming
+= coding mode for 45 minutes
+Coding mode for forty five minutes.
+Pop coding mode on for the next forty-five minutes, would you?
+Set the hub to coding mode for 45 minutes, please.
+I'd like coding mode for three quarters of an hour.
+Forty five minutes of coding mode, then back to normal.
+= bedtime mode for 3 hours
+Bedtime mode for three hours.
+I feel rough, can you put bedtime mode on for three hours?
+Three hours of bedtime mode, please, I'm shattered.
+Go into bedtime mode for the next three hours.
+Bed time mode for 3 hours, Jarvis.
+I'm having a kip, so bedtime mode for three hours.
+= gaming mode for 90 minutes
+Gaming mode for an hour and a half.
+Switch to gaming mode for ninety minutes.
+Can we do gaming mode for, you know, an hour and a half?
+= gaming mode for an hour
+Gaming mode for the next hour.
+Stick gaming mode on for an hour.
+Put gaming mode on, just for an hour.
+Alex is online so give me an hour of gaming mode then put it back.
+Gaming mode for, um, an hour.
+Gaming mowed for an hour.
+Bloody hell I need a break, gaming mode for an hour.
+= coding mode for 2 hours
+Coding mode, two hours.
+Coding mode for the next two hours please.
+I need to get my head down and finish this, put coding mode on for two hours.
+Can you do coding mode for one, no, two hours?
+- Don't put gaming mode on for an hour.
+- Do not go in coding mode for two hours, I'm off out.
+- Not gaming mode for an hour, no.
+- I was in gaming mode for about four hours yesterday.
+- How long's gaming mode on for?
+- Sam, give me an hour, I'm coding.
+- I wasn't talking to you, I said I'd play for an hour.
+- Gaming mode. > gaming
+- Coding mode until six. > mode-until
+- How much longer have I got in gaming mode?
+- Set a timer for an hour. > claude:timer
+- Did coding mode stay on for the full two hours?
+- He sat there gaming for eleven hours straight and the pizza bloke just left.
+- Show me the weather for an hour. > page-for
+- Wasn't gaming mode only meant to be on for half an hour?
+- I've been gaming for an hour and I'm still rubbish.
+- How long is gaming mode on for?
+- Don't put gaming mode on for an hour, I'm going to bed.
+- Sam's laptop was in gaming mode for two hours and it nearly melted.
+
+# mode-until
+= gaming mode until 9
+Gaming mode until nine.
+Gaming mode till nine please.
+Can you put gaming mode on until nine o'clock?
+Stick gaming mode on till 9, mate.
+Right, I've got till nine and then I've really got to do the washing, gaming mode till nine.
+I want gaming mode until nine, then back to normal.
+Um, gaming mode until, er, nine.
+Hey Jarvis, game mode until nine.
+Leave it in gaming mode till nine.
+Whack game mode on till nine, cheers.
+gaming mode til nine
+gaming mode until until nine
+= coding mode until half past ten
+Coding mode until half ten.
+Could you do coding mode till half ten, please?
+Coding till half ten, so put coding mode on till then.
+Pop us in coding mode until ten thirty.
+I need coding mode on until half ten, Jarvis.
+Code mode until 10:30.
+Until half past ten, coding mode.
+Coding mode, yeah, until half ten, ta.
+Travis, coding mode till half ten.
+Get coding mode on until half ten, will you, for flip's sake.
+= gaming mode until 11pm
+Gaming mode until eleven tonight.
+Gaming mode till eleven at night, please.
+Set the hub to gaming mode until eleven PM.
+Any chance of gaming mode till eleven tonight?
+Let's have gaming mode on till eleven tonight, Alex is on.
+Put the bloody gaming mode on until eleven tonight.
+= coding mode until midday
+Coding mode until twelve noon.
+Coding mode till midday, would you?
+I'd like coding mode on until noon.
+Bung coding mode on till dinner time, midday.
+Go into coding mode and stay there until midday.
+= bedtime mode until 8 in the morning
+Bedtime mode until eight in the morning.
+Bedtime mode till eight tomorrow morning, please.
+Stay in bedtime mode until 8am.
+Can you, erm, put bedtime mode on till eight AM?
+I'm done in, bedtime mode until eight in the morning.
+Bed time mode till 8 a.m.
+= gaming mode until quarter to seven
+Gaming mode until 6:45.
+Gaming mode till quarter to seven.
+Gaming mode, just till quarter to seven, I'm out after that.
+Lemme have gaming mode till quarter to seven.
+mode until quarter to seven, gaming mode
+= gaming mode until 9
+Gaming mode till nine.
+Put gaming mode on until nine.
+Sam's just come online so give me gaming mode until nine o'clock.
+Gaming mode until eight, no, nine.
+= coding mode until half past ten
+Coding mode till half ten.
+Can I have coding mode until half ten?
+I've got one bug left and then I'm off to bed, so stick coding mode on till half past ten.
+I need to get my head down and finish this, put me in coding mode until 10:30.
+Coating mode until half past ten.
+Stick bloody coding mode on till half ten.
+- Don't leave gaming mode on until nine.
+- Do not do coding mode until half ten, I've changed my mind.
+- Not until nine, no.
+- I was in coding mode until about two last night.
+- What time's gaming mode on until?
+- Is it in gaming mode until nine or ten?
+- Sam, I'm gaming till nine, then I'll come down.
+- I wasn't talking to you, I was telling Jo I'm on till nine.
+- Gaming mode for an hour. > mode-for
+- Coding mode. > coding
+- I'm away until nine. > away-until
+- Keep this up until nine. > keep-up-until
+- He said he wouldn't stop coding until the whole city was back online.
+- The shop's open until half ten.
+- Why did gaming mode go off before nine?
+- How long have I been in gaming mode?
+- Don't put gaming mode on until nine.
+- I was gaming until nine last night.
+- Sam's coding until half ten and then coming round.
+
+# guest-on
+= guest mode on
+Guest mode please.
+Guest mode.
+Turn on guest mode.
+Can you turn guest mode on?
+Could you put guest mode on for us please, Jarvis?
+Stick guest mode on.
+Bung guest mode on, mate.
+Whack guest mode on, ta.
+Pop it into guest mode, would you?
+Sam's here, put guest mode on.
+Right, I've got people round and they all want a go at talking to you, so stick guest mode on.
+I want guest mode on.
+I'd like guest mode on, please.
+I need guest mode.
+Let's have guest mode on, then.
+Hey Jarvis, guest mode.
+Jarvis, go into guest mode.
+Switch to guest mode, Jarvis, cheers.
+Any chance of guest mode?
+D'you wanna stick it in guest mode?
+Turn the bloody guest mode on.
+Guest mode, come on, they're all waiting.
+How many times, guest mode on!
+Um, guest mode, please.
+Can you do the, er, the guest mode? Turn it on, I mean.
+Turn the, um, the guest mode on.
+Put it in, what's it called, guest mode.
+Can you, actually yeah, guest mode on.
+Set the hub to guest mode.
+Start guest mode.
+Start a guest chat.
+Priya wants to have a chat with you, so guest mode on please.
+Let Nan have a go, put guest mode on.
+My mates wanna talk to you, go into guest mode.
+Lemme have guest mode on for this lot.
+Gimme guest mode.
+We've got guests, so switch guest mode on.
+enable guest mode
+go in guest mode
+guest guest mode on
+on guest mode please
+Travis, guest mode on.
+Service, turn on guest mode.
+Guessed mode on.
+Guest mowed please, Jarvis.
+= guest mode on
+Put guest mode on.
+Can you go in guest mode?
+We've got a guest, guest mode.
+Sam's just got here and he's going to be messing about with you, so go into guest mode.
+I'm letting Priya have a go on you, start a guest chat first.
+I don't want this going in with my stuff, my mate's here, put guest mode on.
+Turn on, um, what is it, guest mode.
+Alex wants to talk rubbish to you, whack guest mode on.
+- Don't turn guest mode on.
+- Do not go into guest mode.
+- Not guest mode, it's only me.
+- I wasn't talking to you, I was explaining guest mode to Sam.
+- Is guest mode on?
+- What can people do in guest mode?
+- Did guest mode come on last night?
+- Turn guest mode off. > guest-off
+- Show me what guests see. > tab:guests
+- We've got guests coming on Saturday.
+- Alex, what's the guest wifi on yours?
+- And tonight's special guest, all the way from Oakley, give them a big hand!
+- Guest mode's a good idea, I reckon.
+- Be my guest, mate, help yourself.
+- We don't need guest mode, it's only me here.
+- We had a guest speaker at work today, dead boring.
+- What does guest mode actually do?
+
+# guest-off
+= guest mode off
+Guest mode off please.
+Turn guest mode off.
+Turn off guest mode, would you?
+Can you turn guest mode off now?
+Could you switch guest mode off for me, please?
+End guest mode.
+Stop guest mode.
+Leave guest mode.
+Come out of guest mode.
+Get out of guest mode, Jarvis.
+Knock guest mode off, mate.
+Knock guest mode on the head.
+Kill guest mode.
+Right, they've all gone home, thank god, take guest mode off.
+Right that's Sam and Priya off down the road, so you can turn guest mode off now.
+I want guest mode off.
+I'd like guest mode turned off, please.
+I need you out of guest mode.
+Let's have guest mode off.
+Hey Jarvis, guest mode off.
+Jarvis, end guest mode, ta.
+No more guest mode, everyone's gone.
+Any chance you could turn guest mode off?
+D'you wanna come out of guest mode now?
+Turn the bloody guest mode off.
+Guest mode off, for crying out loud.
+Off, guest mode, off!
+Um, turn off the guest mode.
+Can you, er, sort of end the guest mode thing?
+Turn the, uh, the guest mode off.
+Guest mode, yeah, turn it off.
+Can you, actually yeah, guest mode off.
+Finish guest mode, cheers.
+Exit guest mode.
+Take the hub out of guest mode.
+Nan's gone to bed, guest mode off please.
+We're done with guest mode, turn it off.
+It's just me now, turn guest mode off.
+Lemme out of guest mode.
+End the guest chat.
+disable guest mode
+switch guest mode off
+turn turn guest mode off
+off guest mode
+Travis, guest mode off.
+Service, end guest mode.
+Guessed mode off please.
+Guest mode of, please.
+= turn guest mode off
+You can stop guest mode now.
+No more guest mode.
+They've all gone home, turn guest mode off.
+Alex has just left so you can take guest mode off now.
+That's everyone out the door finally, let's have guest mode off.
+Turn the, er, guest mode off.
+Turn guessed mode off.
+Get bloody guest mode off, it's only me here.
+- Don't turn guest mode off yet.
+- Do not end guest mode, Sam's still here.
+- Leave guest mode on.
+- I wasn't talking to you, I told Alex guest mode was off.
+- Is guest mode off?
+- Did guest mode turn itself off?
+- Why did guest mode go off?
+- When does guest mode end?
+- Turn guest mode on. > guest-on
+- Jo, tell the guests it's nearly time to leave.
+- The guests all left before the murder, that's how he knew.
+- How do I turn guest mode off?
+- I forgot to turn guest mode off last night.
+- Turn quiet mode off. > quiet-mode-off
+- Leave guest mode on till Sunday.
+- Is guest mode still on?
+- Don't turn off guest mode, Sam's still here.
+
+# office-in
+= I'm going in tomorrow
+I'm going into the office tomorrow.
+Going in tomorrow.
+Office tomorrow.
+Office day tomorrow, Jarvis.
+Make tomorrow an office day.
+Can you make tomorrow an office day, please?
+Could you put me down as in the office tomorrow?
+Put tomorrow down as an office day, mate.
+I'm in the office tomorrow.
+I'll be in the office tomorrow, just so you know.
+I'm gonna be in the office tomorrow.
+I've gotta go into the office tomorrow.
+Right so Priya's called some meeting and now I've got to go into the office tomorrow, bloody typical.
+Bloody hell, I'm going into the office tomorrow.
+Um, I'm going in tomorrow.
+I'm going, er, into the office tomorrow.
+Tomorrow, I'm, uh, I'm going in.
+Tomorrow's an office day.
+Tomorrow I'm going into the office, Jarvis.
+Hey Jarvis, I'm going in tomorrow.
+I need tomorrow to be an office day.
+I want tomorrow set as an office day.
+I'm off to the office tomorrow.
+Sort it so I'm in the office tomorrow, ta.
+Stick me down for the office tomorrow.
+Change tomorrow to an office day, would you?
+I've changed my mind, I'm going in tomorrow.
+Actually, yeah, I am going into the office tomorrow.
+going into the office tomorrow
+im going in to the office tomorrow
+going to the office tomorrow I am
+Travis, I'm going in tomorrow.
+I'm I'm going into the office tomorrow.
+I'm going in to morrow.
+= I'm going into the office today
+I'm going in today.
+Office today.
+I'm in the office today, Jarvis.
+Make today an office day.
+Can you make today an office day?
+Right, I'm up, I'm dressed, I'm going into the office today.
+Er, I'm going into the office today after all.
+Today's an office day, mate.
+Turns out I'm going in today, cheers for nothing, Alex.
+I've gotta go in today.
+Set today as an office day please.
+Service, I'm going into the office today.
+going in today
+= i'm going in tomorrow
+Office day tomorrow.
+Going into work tomorrow.
+They've moved the meeting so I'm going into the office tomorrow after all.
+I was meant to be at home but I'm going in tomorrow now.
+I'm working from home, no, I'm going into the office tomorrow.
+I've got to drag my arse into the office tomorrow.
+= i'm going into the office today
+Change of plan, there's a thing on at work so I'm going in to the office today.
+I'm, um, I'm going into the office today.
+- I'm not going into the office tomorrow. > office-home
+- Don't make tomorrow an office day.
+- Am I in the office tomorrow?
+- Is tomorrow an office day?
+- Sam, are you going in tomorrow?
+- I went into the office yesterday.
+- I wasn't talking to you, I was telling Jo I'm in tomorrow.
+- Priya's going into the office tomorrow.
+- I hate going into the office.
+- I might go in tomorrow, not sure yet.
+- I'm working from home tomorrow. > office-home
+- I'm going in the shower.
+- We're going in tomorrow at dawn, sergeant, get your men ready.
+- What time do I need to leave if I go in tomorrow?
+- How much is a new office chair?
+- Am I going in tomorrow?
+- Sam's going in tomorrow.
+- I'm not going in tomorrow. > not-going
+
+# office-home
+= I'm working from home today
+I'm working from home today, Jarvis.
+Working from home today.
+Work from home today.
+I'm WFH today.
+Home day today.
+Make today a home day.
+Can you make today a home day, please?
+Could you put me down as working from home today?
+I'm not going in today.
+I'm not going into the office today, I'm working from home.
+Right the trains are a shambles and it's chucking it down, so I'm working from home today.
+Sod that, I'm working from home today.
+Um, I'm working from home today.
+I'm gonna work from home today, I think. Yeah, I am.
+I'm, er, I'm at home today, working.
+Today I'm working from home, mate.
+Hey Jarvis, I'm working from home today.
+I'm staying home and working today.
+I'll be working from home today, cheers.
+I want today as a home day.
+Set today as a working from home day.
+Not in the office today, working from home.
+Actually, I'm working from home today.
+im working from home today mate
+i'm wfh today ta
+working working from home today
+Travis, I'm working from home today.
+I'm walking from home today.
+= I'm working from home tomorrow
+Working from home tomorrow.
+I'm working from home tomorrow, Jarvis.
+I'm WFH tomorrow.
+Make tomorrow a home day.
+Can you make tomorrow a home day?
+Tomorrow's a home day.
+I'm not going in tomorrow, I'm working from home.
+I'm not going into the office tomorrow, I'll work from home.
+Put me down as working from home tomorrow, would you?
+Stick tomorrow down as a home day, ta.
+Priya's cancelled the meeting, so I'm working from home tomorrow.
+I'd like tomorrow to be a home day, please.
+Tomorrow I'm, um, working from home.
+Change tomorrow to a home day.
+I'm gonna be working from home tomorrow, pal.
+Bloody office is shut, I'm working from home tomorrow.
+Lemme work from home tomorrow, set it as a home day.
+i'm working from home to morrow
+Service, I'm working from home tomorrow.
+= i'm working from home today
+WFH today.
+Not going into the office today.
+I feel a bit rough so I'm gonna work from home today.
+= i'm working from home tomorrow
+I'm at home tomorrow, not the office.
+The trains are on strike so I'm gonna be working from home tomorrow.
+I'm in the off, no, I'm working from home tomorrow.
+Sod the office, I'm working from home tomorrow.
+- I'm not working from home today.
+- Don't make today a home day.
+- Am I working from home today?
+- Is tomorrow a home day?
+- Sam, are you working from home today?
+- I worked from home yesterday.
+- I wasn't talking to you, I was telling Alex I'm at home today.
+- Priya's working from home today.
+- I love working from home.
+- Might work from home tomorrow, we'll see.
+- I'm going into the office today. > office-in
+- I'm off today. > day-off
+- What time will I be home today?
+- Make money working from home today, call now for your free starter pack!
+- How many days have I worked from home this month?
+- Sam's working from home today.
+- I wish I was working from home today.
+- Are you working from home tomorrow, Priya?
+- I worked from home yesterday and got nowt done.
+
+# day-off
+= I'm off tomorrow
+I'm off tomorrow, Jarvis.
+Off tomorrow.
+Day off tomorrow.
+I've got tomorrow off.
+I've got the day off tomorrow.
+Make tomorrow a day off.
+Can you make tomorrow a day off, please?
+Could you put tomorrow down as a day off?
+Stick tomorrow down as a day off, mate.
+I'm having a day off tomorrow.
+I'm taking tomorrow off.
+Booked tomorrow off.
+I've booked the day off tomorrow, so no alarm and none of that.
+Right, I've had it with this week, I'm taking a day off tomorrow.
+Thank bloody god, I'm off tomorrow.
+Um, I'm off tomorrow.
+I'm, er, off work tomorrow.
+I'm not working tomorrow, it's a day off.
+Tomorrow's a day off.
+Tomorrow I'm off, mate, day off.
+Hey Jarvis, I'm off tomorrow.
+I'm on holiday tomorrow, make it a day off.
+I want tomorrow as a day off.
+I'd like tomorrow set as a day off, please.
+Let's make tomorrow a day off.
+No work for me tomorrow, I've got the day off.
+Set tomorrow as a day off, ta.
+I'm off sick tomorrow.
+Actually yeah, I'm having tomorrow off.
+got a day off tomorrow
+im off work tomorrow
+off off tomorrow
+I'm of tomorrow.
+Travis, I'm off tomorrow.
+= I'm off today
+I'm off today, Jarvis.
+Day off today.
+I've got today off.
+Make today a day off.
+Can you make today a day off?
+I'm having a day off today.
+I'm taking today off, I feel like death.
+Leave me alone, I'm off today.
+I'm off sick today.
+Ugh, I'm, um, I'm off today.
+Today's a day off, pal.
+I'm not working today, I've got the day off.
+Put today down as a day off, would you?
+Service, I'm off today.
+im off today mate
+= i'm off tomorrow
+I'm not working tomorrow.
+I've booked tomorrow off work so there's no need to get me up.
+I'm, um, I'm off tomorrow by the way.
+No bloody work tomorrow, I'm off.
+= i'm off today
+Today's a day off.
+I'm having today off.
+Forget the train and all that, I've taken a day off today.
+Oh, I forgot to say last night, make today a day off.
+- I'm not off tomorrow.
+- Don't make tomorrow a day off.
+- Am I off tomorrow?
+- Is it a day off tomorrow?
+- Sam, are you off tomorrow?
+- I was off yesterday.
+- I wasn't talking to you, I was telling Priya I'm off tomorrow.
+- Alex is off tomorrow.
+- I could do with a day off.
+- I'm off to the shop.
+- I'm off to bed. > bedtime
+- I'm working from home tomorrow. > office-home
+- Cancel my day off tomorrow. > day-off-undo
+- This milk's off.
+- Take the day off tomorrow, detective, that's an order.
+- When's my next day off?
+- Sam's off tomorrow.
+- I'm not off tomorrow, worst luck.
+- I'm off to Nan's tomorrow.
+- I wish I was off tomorrow.
+
+# day-off-undo
+= cancel my day off
+Cancel my day off please.
+Cancel the day off.
+Can you cancel my day off?
+Could you call off my day off, please?
+Call the day off off.
+Scrap my day off.
+Bin the day off, mate.
+Bin off my day off, Jarvis, would you?
+Undo my day off.
+I'm not off after all.
+I'm working after all.
+Turns out I'm working after all.
+Right, something's gone wrong at work and nobody else can fix it, so cancel my day off.
+Bloody hell, cancel my day off, I'm working after all.
+Um, cancel the, er, the day off.
+Can you, actually yeah, cancel my day off.
+I'm not, like, off any more. Cancel the day off.
+Hey Jarvis, cancel my day off.
+I don't want the day off any more, cancel it.
+I want my day off cancelled.
+I need to cancel my day off.
+Any chance you can cancel my day off?
+Forget the day off, I'm working after all.
+I'm not having the day off after all.
+No day off for me after all.
+Get rid of my day off.
+Take my day off out.
+cancel the day off ta
+cancel cancel my day off
+my day off, cancel it
+I'm not of after all.
+Travis, cancel my day off.
+Council my day off.
+= cancel my day off tomorrow
+Cancel my day off tomorrow, please.
+Cancel tomorrow's day off.
+I'm not off tomorrow after all.
+I'm working tomorrow after all.
+Scrap the day off tomorrow, mate.
+Tomorrow's not a day off after all.
+Can you take tomorrow's day off off?
+Erm, I'm not taking tomorrow off after all.
+Priya needs me, so cancel my day off tomorrow.
+Service, cancel my day off tomorrow.
+= cancel my day off today
+Cancel today's day off.
+I'm not off today after all.
+I'm working today after all.
+Today's not a day off after all, cheers.
+Flipping heck, cancel my day off today, I'm needed.
+Undo today's day off, would you?
+= cancel my day off
+I'm not off any more.
+I'm not having the day off now.
+Work's rung and they need me in, so cancel my day off.
+I know I said I was off but Priya's poorly and I've got to cover, so I'm working after all.
+Cancel my, um, my day off.
+Cancel my day of, please.
+No bloody day off for me, I'm working after all.
+= cancel my day off tomorrow
+Scrap tomorrow's day off.
+I got my dates in a muddle, so I'm not off tomorrow after all.
+- Don't cancel my day off.
+- Do not cancel the day off, I've earned it.
+- Did you cancel my day off?
+- Is my day off cancelled?
+- They'd better not cancel my day off.
+- Sam had his day off cancelled last week.
+- I wasn't talking to you, I was telling Jo about my day off.
+- Work cancelled my day off last year and I was fuming.
+- All leave is cancelled, everyone back to the station, now!
+- I'm off tomorrow. > day-off
+- What happens if I cancel my day off?
+- Cancel the print. > claude:stop-print
+- How was your day off, Alex?
+- The day off was brilliant.
+- Sam had to cancel his day off.
+- When's my next day off?
+- I wish I could cancel Mondays.
+
+# work-off
+= day off
+Day off please.
+A day off.
+Off sick.
+It's a day off.
+Day off, mate.
+Day off, Jarvis.
+Oh, day off, definitely.
+Um, day off.
+Er, a day off, I think. Yeah, day off.
+I mean a day off.
+I meant a day off.
+I'm having a day off.
+I'm taking the day off.
+I've got the day off.
+I'm off sick.
+I'm sick.
+I'm ill, mate, I'm off.
+I'm poorly, so off sick.
+Off. I'm off.
+A proper day off, no work.
+Not working at all, day off.
+Booked it off.
+I've booked it off as holiday.
+Annual leave.
+It's holiday, a day off.
+Day off, cheers.
+Day off, ta.
+Bloody day off, obviously.
+A day off, what d'you think?
+The first one, day off.
+Make it a day off.
+Make it a day off please, I feel rough.
+Put it down as a day off.
+Call it a day off.
+Let's call it a day off, yeah?
+I'd like a day off, please.
+I want a day off.
+Well I've got a stinking cold and I've been up all night, so, off sick.
+Neither really, well, no, day off.
+Sick day.
+Sick day, pal.
+It's a sick day.
+Day, um, day off.
+the day off one
+a day off mate
+day day off
+Dave off.
+Day of, please.
+Of sick.
+= day off
+I'm off.
+Not working.
+I've booked it off.
+Neither, I'm off that day.
+I've got the day off, finally, I had some holiday left to use up.
+Oh, I took it as leave, didn't I, so yeah, day off.
+I'm not going in and I'm not working from home either, I've got it off.
+Working from, no, actually, it's a day off.
+A day of.
+Day off, thank God, I'm doing sod all.
+- Not a day off.
+- It's not a day off, I'm working from home. > work-home
+- Don't make it a day off.
+- Working from home. > work-home
+- I don't know yet.
+- Neither, forget it. > never-mind
+- Sam, is it your day off?
+- I had a day off last week.
+- What's the difference?
+- I wasn't talking to you, I was asking Priya if she's off sick.
+- He's off sick again, that's the third time this month.
+- You're off the case, take a day off, that's an order.
+- What happens if it's a day off?
+- I wish I had more days off.
+- It's not a day off, I wish.
+- Sam's got the day off, jammy sod.
+- When's my next day off?
+- I'm off to the shop, back in ten.
+
+# work-home
+= working from home
+Working from home, please.
+From home.
+WFH.
+Home.
+I'm working from home.
+I'm working from home, mate.
+From home, Jarvis.
+Oh, working from home.
+Um, working from home.
+Er, from home, yeah.
+I mean working from home.
+I meant working from home.
+Just working from home.
+I'm just working from home.
+I'm still working, just from home.
+Still working, but at home.
+I'll be working at home.
+Gonna work from home.
+I'm gonna be working from home.
+Home day.
+It's a home day.
+Make it a home day.
+Put it down as a home day, would you?
+Put me down as working from home.
+The second one, working from home.
+Second one, from home.
+Not a day off, I'm working from home.
+No, I'm working, just not in the office.
+I wish it was a day off, but nah, working from home.
+Working from bloody home, obviously.
+Working from home, come on, keep up.
+Working from home, cheers.
+From home, ta.
+I'd like to work from home.
+I want to work from home.
+Let's say working from home.
+Well the trains are all over the place and I've still got loads on, so working from home.
+Working, er, from home, I mean.
+Work, um, working from home.
+I'll be at my desk here, working from home.
+Work from home.
+from home mate
+working working from home
+walking from home
+from hom
+Working form home.
+Service, working from home.
+W F H.
+= working from home
+From home today.
+Just working from home, mate.
+No, not off, I'm working from home.
+I wish it was a day off, but no, I'm working from home.
+It's not a holiday or anything, I've still got to work, just from home.
+I've got loads on, so not a day off, I'll be working from home.
+It's a day, um, no, working from home.
+Walking from home, working from home.
+Not off, worse luck, bloody working from home.
+- Not working from home.
+- I'm not working from home, it's a day off. > work-off
+- Don't put me down as working from home.
+- A day off. > work-off
+- Not sure, ask me later.
+- What does working from home change?
+- Sam, are you working from home?
+- Priya's working from home, not me.
+- I worked from home last week.
+- I wasn't talking to you, I'm on the phone about working from home.
+- Working from home is great until the dogs kick off.
+- Earn thousands working from home with this one simple trick!
+- What time will Sam be home?
+- Off sick. > work-off
+- Never mind. > never-mind
+- It's a day off. > day-off
+- Sam's working from home so he can let the plumber in.
+- I'm not working from home, I'm in the office. > office-in
+- Do you think working from home is better for you?
+
+# not-going
+= I'm not going into work
+I'm not going into work, Jarvis.
+I'm not going to work.
+Not going into work.
+Not going to work, mate.
+I ain't going into work.
+I'm not gonna go into work.
+Um, I'm not going into work.
+I'm not, er, I'm not going into work.
+Sod it, I'm not going into work.
+Right I've thought about it and nah, I'm not going to work.
+Hey Jarvis, I'm not going into work.
+im not going in to work me
+Travis, I'm not going into work.
+I'm not not going into work.
+= I'm not going into work tomorrow
+I'm not going into work tomorrow, Jarvis.
+I'm not going to work tomorrow.
+Not going into work tomorrow.
+I won't be going into work tomorrow.
+I won't be going to work tomorrow, just so you know.
+Tomorrow I'm not going into work.
+Tomorrow, um, I'm not going to work.
+No way am I going into work tomorrow, I'm not doing it.
+Stuff that, I'm not going into work tomorrow.
+I've decided I'm not going into work tomorrow, mate.
+I'm not gonna be going to work tomorrow, pal.
+There's no trains or owt, so I'm not going to work tomorrow.
+I don't wanna go into work tomorrow so I'm not going.
+I shan't be going into work tomorrow.
+Service, I'm not going to work tomorrow.
+not going to work to morrow
+i am not going into work tomorrow ta
+= I'm not going to work today
+I'm not going to work today, Jarvis.
+I'm not going into work today.
+Not going to work today.
+Not going into work today, mate.
+I won't be going into work today.
+Today I'm not going to work.
+I'm, like, not going into work today.
+Nah, I'm not going to work today.
+Ugh, I'm not going into work today, no chance.
+Right I've looked out the window and it's horrible, I'm not going to work today.
+Bloody trains, I'm not going into work today.
+Just so you know, I'm not going to work today, cheers.
+I can't be doing with it, I'm not going into work today.
+Can you sort it out, I'm not going to work today.
+going to work today, not, I'm not going
+I'm not going in to work today.
+I am not going to work today.
+= i'm not going into work tomorrow
+Not going to work tomorrow.
+I'm not going in to work tomorrow.
+The trains are all cancelled so I'm not going into work tomorrow.
+I'm going, no, I'm not going into work tomorrow.
+= i'm not going to work today
+Not going into work today.
+I feel like death and I've not slept, I'm not going into work today.
+I'm not, um, I'm not going to work today.
+Sod it, I'm not going to work today.
+- I'm going into work tomorrow. > office-in
+- Am I going to work tomorrow?
+- Sam's not going into work today.
+- Why aren't you going to work, Alex?
+- I didn't go into work yesterday.
+- I'm not going to work out what's wrong with it tonight.
+- That's not going to work.
+- It's not going to work today, the glue needs to dry first.
+- I wasn't talking to you, I was telling Priya I'm not going in.
+- I'm not going to work tomorrow, I'm working from home. > office-home
+- I wish I wasn't going into work tomorrow.
+- I'm not going to work there any more, she said, and she slammed the door.
+- I might not go into work tomorrow, I'll see how I feel.
+- If I'm not going into work, does my alarm still go off?
+- I'm not going to the pub tonight.
+- Sam's not going into work tomorrow.
+- It's not going to work, the bolt's too short.
+- I'm not going to work out today.
+- Am I not going into work tomorrow?
+
+# lockdown
+= lock the hub down
+Lockdown.
+Lock down.
+Lock it down.
+Lock it all down.
+Lock down the hub.
+Lock the hub down please, Jarvis.
+Can you lock the hub down?
+Could you lock everything down for me, please?
+Lock everything down.
+Go into lockdown.
+Put the hub in lockdown.
+Put it on lockdown, mate.
+Stick the hub in lockdown.
+Whack it in lockdown.
+Lockdown, now.
+Lock it down, quick!
+Lock the bloody hub down.
+Right there's something dodgy going on with the server and I don't like it, lock it all down.
+I think somebody's got in, lock the hub down.
+I want the hub locked down.
+I'd like the hub locked down, please.
+I need you to lock the hub down.
+Let's lock it down.
+Let's have a lockdown on the hub.
+Hey Jarvis, lockdown.
+Jarvis, lock it down.
+Lock it all down, Jarvis, ta.
+Any chance you can lock the hub down?
+D'you wanna lock the hub down for us?
+Um, lock the hub down.
+Lock the, er, the hub down.
+Can you, actually yeah, lock everything down.
+Lock it, you know, lock it all down.
+Start a lockdown.
+Start lockdown.
+Full lockdown.
+Full lockdown please, mate.
+Hub lockdown.
+Lockdown mode.
+Initiate lockdown.
+We're going into lockdown, lock the hub down.
+Oh hell, lock it down, lock it all down.
+lock the whole hub down
+lock lock it down
+the hub down, lock it
+Travis, lockdown.
+Service, lock the hub down.
+Look the hub down.
+Lock the hop down please.
+= lock the hub down
+Lockdown now.
+Something weird's going on with my logins, lock the hub down now.
+I think somebody's got on my account, lock it all down please.
+I don't recognise that device, so lock the whole hub down till I've had a look.
+Lock, er, lock down the hub.
+Lock the whole bloody thing down.
+- Don't lock the hub down.
+- Do not lock it down, it's fine.
+- No lockdown, thanks.
+- Is the hub locked down?
+- What does lockdown do?
+- Remember lockdown, when we all made banana bread?
+- I wasn't talking to you, I was telling Sam about lockdown.
+- Sam, did you lock the back door?
+- Sir, the facility is going into lockdown!
+- End the lockdown. > lockdown-undo
+- Did you go into lockdown last night?
+- I got into running during lockdown.
+- How much is a good bike lock?
+- When was the first lockdown?
+- Write down the lock code for the shed.
+- I got really into baking in lockdown.
+- Don't lock the hub down, I'm only testing.
+- Did you lock the back door, Sam?
+- The news said the whole school went into lockdown.
+
+# lockdown-undo
+= undo the lockdown
+Undo lockdown.
+Undo the lockdown please, Jarvis.
+End lockdown.
+End the lockdown.
+Lift the lockdown.
+Lift lockdown, would you?
+Can you end the lockdown?
+Could you lift the lockdown for me, please?
+Come out of lockdown.
+Get out of lockdown, mate.
+Take the hub out of lockdown.
+Take it off lockdown.
+Turn lockdown off.
+Turn off the lockdown.
+Lockdown off.
+Stop the lockdown.
+Cancel the lockdown.
+Call off the lockdown, it's fine.
+Unlock the hub.
+Unlock everything.
+Unlock it all, cheers.
+Right, panic over, it was only the backup being weird, so undo the lockdown.
+False alarm, lift the lockdown.
+I want the lockdown lifted.
+I'd like to end the lockdown, please.
+I need you out of lockdown.
+Let's have the lockdown off now.
+Hey Jarvis, undo the lockdown.
+Jarvis, end lockdown, ta.
+Any chance you can undo that lockdown?
+D'you wanna lift the lockdown now?
+Turn the bloody lockdown off.
+Oh for crying out loud, undo the lockdown, it was a joke.
+Um, undo the, er, the lockdown.
+Can you, you know, un-lockdown it?
+Can you, actually yeah, end the lockdown.
+Lockdown, um, lift it please.
+We can come out of lockdown now.
+No more lockdown, undo it.
+I didn't mean to lock you down, undo the lockdown.
+Put it back how it was before the lockdown.
+Finish the lockdown, pal.
+Gonna need you to end the lockdown.
+do the lockdown, undo it
+undo undo the lockdown
+lift the lock down
+and the lockdown please, end it
+Travis, lift the lockdown.
+Service, undo lockdown.
+= undo the lockdown
+Take the lockdown off.
+Turn lockdown off please.
+I hit lockdown by mistake, can you undo it?
+It's only me messing about, there's nothing wrong, so end the lockdown.
+Everything's fine now, you can lift the lockdown and let me back in.
+Undo the, um, the lockdown.
+Undo the lock down, I mean, end it.
+Lift the bloody lockdown, I'm stood here like a lemon.
+- Don't undo the lockdown.
+- Do not lift the lockdown yet.
+- Leave it in lockdown.
+- Lock the hub down. > lockdown
+- Is the lockdown over?
+- Are we still in lockdown?
+- When did lockdown end?
+- I wasn't talking to you, I said to Sam they lifted lockdown in the summer.
+- Sam, unlock the back door, will you?
+- The minister says they'll lift the lockdown on Monday.
+- I remember when lockdown ended, we went straight to the pub.
+- How do I undo a lockdown?
+- Can you unlock my phone?
+- Undo that. > undo
+- Commander, lift the lockdown, my people are still in there!
+- Don't lift the lockdown yet.
+- Nan learned to knit in lockdown.
+- When did the lockdown start?
+- Go into lockdown.
+
+# lockdown-yes
+= yes
+Yeah.
+Yep.
+Yup.
+Aye.
+Yes please.
+Yes, please, Jarvis.
+Yeah, do it.
+Do it.
+Yes, do it.
+Yes, lock it.
+Yes, lock everything down.
+Yeah, lock it all down.
+Lock it down, yes.
+Go on.
+Go on then.
+Yeah, go on, mate.
+Go for it.
+Go ahead.
+Yes, now.
+Yes, quick!
+Yes, hurry up.
+Yes, bloody hell, yes.
+Yes, that's what I said.
+Of course, yes.
+Obviously, yes.
+Yeah, obviously.
+Definitely.
+Yeah, definitely, lock it.
+Absolutely.
+I do, yes.
+Yeah, I'm sure.
+I'm sure, lock it.
+Um, yes.
+Er, yeah, yeah, do it.
+Uh, yep, please.
+Yeah, I think so, yeah, do it.
+No, wait, yes. Yes, do it.
+That's right, yes.
+Correct.
+Sure.
+Ok.
+Okay, do it.
+Right, yes, lock it.
+Yes, everything.
+Everything, yeah.
+Yes, I want it locked down.
+Please do.
+Sounds good, do it.
+Yes, ta.
+Yeah, cheers.
+yes jarvis
+yeah yeah yeah
+yes yes
+yes lock everything town
+Yes, look everything down.
+Yes, Travis.
+= yes
+Yeah, go on.
+Yep, do that.
+Yeah do it, I've just had a really weird email and I'm not taking any chances.
+Yes please, something's not right on there and I'd rather be safe.
+Yes, lock everything down, I'll sort out whatever it breaks in the morning.
+No, wait, yes, do it.
+Yeah, um, yeah, lock it down.
+Yes, bloody hell, get on with it.
+- No.
+- Nah, don't.
+- No, don't lock it down.
+- Don't do it.
+- Do not lock anything down.
+- Not yet.
+- No, leave it.
+- Never mind. > never-mind
+- What would that do?
+- Yes, Sam, I'm coming, two minutes.
+- I wasn't talking to you.
+- Wait, what does lock everything down mean?
+- Yeah, no, leave it, it's fine.
+- Did you just say lock everything down?
+- Hang on, let me have a look first.
+- Not everything, no.
+- Not yet, hang on.
+- Don't lock anything down.
+
+# routine
+= I'm heading out
+I'm heading out, Jarvis.
+Right, I'm heading out.
+Heading out.
+Heading out now, mate.
+I'm heading out now.
+Okay, I'm heading out, see you later.
+Um, I'm heading out.
+I'm, er, heading out now.
+Hey Jarvis, I'm heading out.
+Shoes on, keys, wallet, right, I'm heading out.
+Run I'm heading out.
+Do the I'm heading out routine.
+Can you run the heading out routine, please?
+im heading out ta
+I'm I'm heading out.
+Travis, I'm heading out.
+I'm headin' out.
+= film night
+Film night, Jarvis.
+Film night please.
+Start film night.
+Run film night.
+Can you run the film night routine?
+Could you do film night for us, please?
+Stick film night on, Jarvis.
+Whack film night on, mate.
+Let's have film night.
+It's film night!
+Film night time, go on.
+Right, popcorn's done, Sam's on the good side of the sofa as per bloody usual, start film night.
+I want film night on.
+I'd like to start film night.
+Kick off film night, would you?
+Um, film night, please.
+Can you, actually yeah, start film night.
+Do the, er, the film night routine.
+Put the sodding film night routine on.
+Any chance of running film night?
+run the film night routine
+film film night
+Filmed night, please.
+Service, run film night.
+= tidy up
+Tidy up, mate.
+Run tidy up.
+Start tidy up, please.
+Do the tidy up routine.
+Can you run the tidy up routine?
+Go on, run tidy up, would you?
+Hey Jarvis, tidy up.
+I want the tidy up routine on.
+Start the, um, the tidy up routine.
+Tidy up routine, mate, cheers.
+Right, this place is a tip, run the tidy up routine.
+Kick off the tidy up routine, ta.
+Give us the tidy up routine.
+run tidy up jarvis
+Tidy up, Travis.
+Tidy-up routine please.
+= I'm heading out
+Heading out now.
+I'm off out.
+I'm going out.
+Right, I'm away, heading out.
+Do the heading out routine.
+I've got my shoes on and my bag, so that's me, I'm heading out.
+I'm late, I'm late, I'm heading out, sort the room out for me.
+I'm, er, where's my keys, right, I'm heading out.
+I'm heading ow. Out.
+I'm heading out, mate, laters.
+= film night
+Do film night.
+Let's have film night, Sam's here and we've got the popcorn.
+Run my film night routine please.
+- Don't run film night.
+- Do not start tidy up yet.
+- I'm not heading out.
+- Not film night, no.
+- I'm heading out at six, so I've got a bit of time.
+- Is film night on tonight?
+- What does the tidy up routine do?
+- Sam, are you heading out?
+- Sam, tidy up before Nan gets here.
+- I need to tidy up at some point this weekend.
+- Film night was brilliant last week.
+- I wasn't talking to you, I told Jo I'm heading out.
+- Did film night run last night?
+- Skip film night tonight. > routine-skip
+- Room to film. > room-scene
+- She's heading out into the storm with nothing but a torch.
+- Alex is heading out in a minute.
+- When does tidy up start itself?
+- I'm not heading out till seven.
+- Are you heading out tonight, Alex?
+- Film night was a laugh last week.
+- He was heading out the door when the phone rang.
+
+# routine-next
+= what's my next routine
+What's my next routine, Jarvis?
+What is the next routine?
+What's the next routine?
+When's my next routine?
+When is the next routine?
+Next routine?
+What routine's next?
+Which routine is next?
+Which routine's up next?
+Which routine runs next?
+What's the next routine to go off?
+What's the next routine that'll start itself?
+When does the next routine start?
+When does my next routine kick in?
+What time's the next routine?
+What time is my next routine?
+Can you tell me what my next routine is?
+Could you tell me when the next routine is, please?
+Tell me my next routine.
+Tell us the next routine, mate.
+I want to know what my next routine is.
+I'd like to know when my next routine is.
+I need to know when the next routine starts.
+Lemme know what the next routine is.
+Gimme the next routine, when is it?
+Right, I've lost track of what you've got set up, what's the next routine?
+I'm about to jump in the shower and I don't want everything going off, so when's the next routine?
+Hey Jarvis, what's my next routine?
+What's my next routine, mate, and when is it?
+So, um, what's the next routine?
+What's the, er, what's my next routine?
+What's my, you know, next routine thing?
+When's the, uh, next routine due?
+When's the next bloody routine?
+Come on, what's the next routine?
+Any idea what my next routine is?
+D'you know when my next routine is?
+What's the craic with my next routine, when is it?
+What have you got as my next routine?
+How long till my next routine?
+Is my next routine soon, or what? When is it?
+whats my next routine then
+my next routine, what is it
+when when's my next routine
+the next routine
+Travis, what's my next routine?
+Service, when's the next routine?
+What's my next routing?
+What's my necks routine?
+= what's my next routine
+Which routine's next?
+What routine is coming up?
+I'm just about to get in the bath, what's the next routine and when's it going to start?
+Is there a routine about to kick in, and if so which one's next?
+I can't remember what I've set you up to do tonight, what's my next routine?
+What's the, er, the next routine?
+Go on then, what bloody routine have I got next?
+- Skip my next routine. > routine-skip
+- Don't tell me my next routine.
+- What routines are due today? > routines-due
+- What was my last routine?
+- Sam, what's your morning routine?
+- I wasn't talking to you, I was asking Priya about her next routine.
+- And for her next routine, she'll be on the uneven bars.
+- My next routine needs more steps in it.
+- Can we make a new routine?
+- When's my next train? > trains
+- What does my next routine actually do?
+- I need a better skincare routine.
+- What's next on the build list? > build-next
+- The next routine is the dance one, she's been practising all week.
+- What's my skincare routine meant to be?
+- Skip the next routine. > routine-skip
+- Don't start the next routine.
+- The dogs need a proper routine, they're all over the place.
+
+# routines-due
+= what routines are due
+Which routines are due?
+What routines are due today?
+Which routines are due next?
+What routines are coming up?
+Which routines are coming up today?
+What routines have I got coming up?
+Any routines due?
+Any routines coming up?
+Are there any routines due today?
+Have I got any routines due?
+Routines due?
+Upcoming routines.
+What are my upcoming routines?
+What are the next few routines?
+What are the next three routines?
+What are my next routines?
+Can you tell me which routines are due?
+Could you tell me what routines are coming up, please?
+Tell me what routines are due.
+Tell us which routines are due, mate.
+Read me the routines that are due.
+Run through the routines that are coming up, would you?
+List the routines that are due.
+Give us the routines due today, cheers.
+Gimme the upcoming routines.
+Lemme hear what routines are due.
+I want to know which routines are due.
+I'd like to know what routines are coming up.
+I need to know what routines are due today.
+Right, before I get settled down with my tea, what routines are due?
+I've set up that many of these things I can't keep track, which routines are coming up?
+Hey Jarvis, what routines are due?
+What routines are due, Jarvis?
+So, um, what routines are due?
+What, er, what routines have you got coming up?
+Which routines are, like, due today?
+What bloody routines are due today?
+Come on, which routines are due?
+D'you know what routines are due today?
+What's the craic with my routines, which ones are due?
+What routines are gonna start themselves today?
+Which routines are going to run today?
+What routines have you got lined up for today?
+what routines are due then
+routines are due today, which ones
+what what routines are coming up
+Travis, what routines are due?
+Service, which routines are due today?
+What routines are dew?
+What routine's are coming up today?
+= what routines are due
+Which routines are next?
+What routines have you got left today?
+I'm about to go to bed, what routines are due to go off?
+The lights went off on their own last night and I jumped, what routines are coming up?
+Before I start a film, which routines are going to start themselves?
+What routines, er, what routines are due next?
+What routines are do today?
+What bloody routines are about to kick off?
+- What's my next routine? > routine-next
+- Don't tell me what routines are due.
+- Skip today's routine. > routine-skip
+- Do not run any routines today.
+- What routines ran yesterday?
+- How do I make a routine?
+- Sam, what routines do the dogs have at yours?
+- I wasn't talking to you, I said my gym routines are due a change.
+- The routines are due to be judged after the break, stay with us.
+- I've got loads of routines now.
+- What reminders are due today? > claude:reminders-read
+- What bills are due?
+- When are the library books due back?
+- I like how the routines just run by themselves.
+- I need a better gym routine.
+- When's the rent due?
+- Don't run any routines tonight.
+- Make a new routine for film night.
+
+# routine-skip
+= skip my next routine
+Skip the next routine.
+Skip the next routine please, Jarvis.
+Can you skip my next routine?
+Could you skip the next routine for me, please?
+Give the next routine a miss.
+Miss out the next routine, would you?
+Don't run my next routine.
+Don't bother with the next routine, mate.
+I want to skip my next routine.
+Right, Nan's asleep on the sofa so whatever's coming, skip the next routine.
+Um, skip my, er, my next routine.
+Skip the bloody next routine.
+skip skip my next routine
+my next routine, skip it
+Travis, skip my next routine.
+= skip my routine today
+Skip today's routine.
+Skip the routine today.
+Don't run my routine today.
+Don't do the routine today, ta.
+No routine today, please.
+Leave the routine today.
+Not today.
+Nah, not today.
+Not today, mate.
+Not today, Jarvis, cheers.
+Hey Jarvis, don't run the routine today.
+I don't want the routine today.
+Give my routine a miss today.
+Can you, actually yeah, skip the routine today.
+skip to day's routine
+= skip film night today
+Skip film night today, please.
+No film night today.
+Don't run film night today.
+Don't start film night today, everyone's bailed.
+Give film night a miss today, mate.
+Any chance you can skip film night today?
+I'd like to skip film night today.
+Film night, um, skip it today.
+Service, skip film night today.
+= skip tidy up tomorrow
+Skip tidy up tomorrow, please.
+Skip tomorrow's tidy up.
+Don't run tidy up tomorrow.
+Don't do the tidy up routine tomorrow, I'm having a lie in.
+Can you skip the tidy up routine tomorrow?
+Let's skip tidy up tomorrow.
+Tomorrow, er, skip tidy up.
+Give the tidy up routine a miss tomorrow, would you?
+skip tidy up to morrow
+= skip I'm heading out today
+Skip the heading out routine today.
+Don't run I'm heading out today.
+Give I'm heading out a miss today, I'm stopping in.
+= skip my next routine
+Skip the next one, the routine.
+Don't do my next routine.
+Miss out my next routine.
+Leave out the next routine, just this once.
+I'm staying up late, so don't let the next routine start.
+= skip film night today
+Don't do film night today.
+Alex has cancelled on me, so skip the film night routine today.
+Skip, um, film night, skip it today.
+Can't be bothered with bloody film night today, skip it.
+- Don't skip my next routine. > routine-run-after-all
+- Do not skip film night, Sam's really looking forward to it.
+- What's my next routine? > routine-next
+- Did you skip my routine today?
+- Was film night skipped today?
+- Can I skip a routine?
+- Skip this song. > music-next
+- I skipped my gym routine today.
+- Sam, are we skipping film night today?
+- I wasn't talking to you, I was telling Alex to skip leg day.
+- You don't skip a routine, darling, not if you want to win nationals.
+- Let's skip dinner and get chips.
+- We skipped film night last week.
+- Not today's weather, tomorrow's. > tab:tomorrow
+- What happens if I skip tidy up?
+- Run film night. > routine
+- Don't skip film night today, Priya's still coming.
+- I skipped the gym again today.
+- Did we skip film night last week?
+- Sam, you can't just skip breakfast every day.
+
+# routine-run-after-all
+= do run it
+Do run it after all.
+Run it after all.
+Run it today after all.
+Do run it today.
+Don't skip it.
+Don't skip it after all.
+Actually, don't skip it.
+Can you run it after all?
+Could you run it after all please, Jarvis?
+Let it run.
+Let it run after all, mate.
+Go on, let it run.
+I've changed my mind, run it after all.
+Changed my mind, don't skip it.
+Right, I know I said skip it, but Priya's coming now, so do run it.
+I do want it after all, run it.
+I want it to run after all.
+I'd like it to run after all, please.
+Um, do run it, actually.
+Don't, er, don't skip it.
+No, wait, don't skip it.
+Hey Jarvis, do run it after all.
+Unskip it.
+Un-skip that routine, would you?
+Put it back on, don't skip it.
+Any chance you can run it after all?
+Oh, bloody hell, just run it after all.
+Run the routine after all, ta.
+Do the routine after all, cheers.
+Let my routine run after all.
+Don't skip my routine.
+Don't skip the routine after all, pal.
+I shouldn't have skipped that, let it run.
+do do run it
+skip it, no, don't skip it
+Travis, do run it.
+Service, run it after all.
+Do run hit after all.
+= don't skip film night
+Don't skip film night after all.
+Do run film night after all.
+Run film night after all, please.
+Film night's back on, don't skip it.
+Let film night run after all, mate.
+Actually yeah, don't skip film night.
+Sam's made it after all, so don't skip film night.
+= don't skip tidy up
+Do run tidy up after all.
+Don't skip the tidy up routine, I've changed my mind.
+Run the tidy up routine after all.
+Can you, um, not skip tidy up after all?
+= do run it
+Actually, do run it today.
+Turns out I'm staying in tonight, so do run it like normal.
+I know I said skip it but, um, do run it.
+Do run it today, forget what I said about skipping.
+Oh go on then, bloody run it after all.
+= don't skip film night
+Actually Alex can make it now, so don't skip film night.
+Don't skip, er, film night, I want it on.
+- Do not run it.
+- Don't run it after all.
+- Yeah, skip it.
+- Leave it skipped.
+- Skip film night tomorrow as well. > routine-skip
+- Did it run after all?
+- Will it still run?
+- Is film night still skipped?
+- Sam, don't skip the intro, I like it.
+- I wasn't talking to you, I told Alex not to skip breakfast.
+- Don't skip this song.
+- If you see a bear, do not run, it'll chase you.
+- I'm going for a run after all.
+- What's the next routine? > routine-next
+- Run it a bath, the poor thing's filthy.
+- We did film night after all, it was great.
+- Don't run it today.
+- Did it run today?
+- Skip it again tomorrow.
+- Sam, run it under the cold tap.
+- I don't skip leg day.

@@ -17,6 +17,7 @@ const starting = /^(?:can you |could you |will you |please )?(?:design|make|mode
 const designing = /^(?:can you |could you |will you |please )?design (?:me |us )?(.+)$/;
 const changing = /^make (?:it|the design|the model|the part) (.+)$|^(?:give|add) (?:it|the design|the model|the part) (.+)$|^(?:change|alter) (?:it|the design|the model|the part) (?:so|to) (.+)$/;
 const shaping = /\d|\b(?:mm|cm|millimetres?|centimetres?|half|twice|double|size|taller|shorter|wider|narrower|thicker|thinner|longer|deeper|shallower|bigger|smaller|larger|slimmer|chunkier|stronger|sturdier|tighter|looser|rounder|round|rounded|square|squarer|flat|flatter|hollow|solid|holes?|slots?|edges?|corners?|walls?|base|lid|lip|rim|gap|hook|handle|chamfer|fillet|radius|diameter|width|height|depth|length|thickness|clearance|angle)\b/;
+const aTime = /^\S+ it (?:for |at |to )?(?:(?:half|quarter|five|ten|twenty|twenty five|\d{1,2})(?: past| to)? )?(?:\d{1,2}(?:[: .]\d\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|midnight|midday|noon)(?: ?(?:am|pm|a m|p m|o'?clock))?(?: (?:in the (?:morning|evening|afternoon)|at night|tonight|tomorrow|today|instead|for bedtime))*$/;
 const pronouns = /^(?:it|that|this|them|something|one|anything|a thing)$/;
 
 function alone(said: string): DesignWord | null {
@@ -29,6 +30,7 @@ function alone(said: string): DesignWord | null {
   const change = changing.exec(request);
   if (change !== null) {
     const words = request.replace(/\s+/g, " ").trim();
+    if (aTime.test(words)) return null;
     return [...words].length > designWordsMost || (/^\S+ it /.test(words) && !shaping.test(words.replace(/^\S+ it /, ""))) ? null : { kind: "change", words };
   }
   return null;

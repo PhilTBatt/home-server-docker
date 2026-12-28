@@ -1,0 +1,194 @@
+# Gaming with Sam, getting set up
+Right, room to gaming please. => room to gaming
+and put gaming mode on for two hours => gaming mode for 2 hours
+actually make that three => gaming mode for 3 hours
+Sam, your controller's under the cushion mate. => nothing
+Make the strips purple. => make the strips purple
+same for the desk lamp => make the desk lamp purple
+nah, blue actually => make the desk lamp blue
+How many people have ever finished a game they bought in a sale? => claude
+Kill the ceiling light and knock the music down to twenty. => turn the ceiling light off ; set the music volume to 20
+
+# Losing at the game and taking it out on Jarvis
+Music volume thirty five. => set the music volume to 35
+no, lower, fifteen => set the music volume to 15
+You're dead loud and all, quieter. => speak quieter
+bit more => quieter
+oh my god stop talking, I'm trying to concentrate => nothing
+Turn the lamps off. => turn the lamps off
+No, I meant the ceiling light, not the lamps. => undo that ; turn the ceiling light off
+actually cancel that, I can't see the buttons => undo that
+Sam, he's behind you, behind you! => nothing
+What's the best way to beat a boss with two health bars? => claude
+
+# One more match and then Sam's off home
+When's the next train? Sam's got to get off in a bit. => train times
+say that again, I missed it => say that again
+stick that on the wall then => put that on the wall
+And keep it up until half ten. => keep this up until half past ten
+Is there a bus he could get instead? => claude
+Gaming mode till eleven. => gaming mode until 11
+no, ten => gaming mode until 10
+Pause the music a sec, his mum's on the phone. => pause the music
+right, back on => resume the music
+
+# Film night, getting the room right
+Run film night. => film night
+Hmm, bit dark, lamps to twenty percent. => set the lamps to 20 percent
+bit brighter => set the lamps to 40 percent
+and the strips, make them red => make the strips red
+no, too much, orange => make the strips orange
+How long is the average film these days? => claude
+and what about in the eighties? => claude
+Turn the projector on, no, hang on, the bedroom telly. => turn the bedroom tv on
+Priya, do you want salted or sweet? => nothing
+Add popcorn to the shopping list, we've just had the last of it. => add popcorn to the shopping list
+
+# A film on the projector and he can't settle
+Projector on please. => turn the projector on
+and put the wall on it => open the hub on the projector
+Set the room for a film. => set the room for a film
+Actually, desk lamp on, I can't see my tea. => turn the desk lamp on
+no, sorry, I meant the lamps => undo that ; turn the lamps on
+thirty percent => set the lamps to 30 percent
+Alex, budge up, you're in the good seat. => nothing
+This film's rubbish, turn the projector off and stick the lights on. => turn the projector off ; turn the lights on
+
+# Jarvis going off in the middle of the film
+What did you hear then? => what did you hear
+That wasn't me, that was the telly. => that wasn't me
+Quiet mode. => quiet mode on
+and dim the lights while you're at it => dim the lights
+a bit more => set the lights to 10 percent
+I wasn't talking to you, I was talking to Jo. => nothing
+What does a film producer actually do? => claude
+alright, that'll do, shush => nothing
+Film's done, quiet mode off and lights back up to eighty percent. => quiet mode off ; set the lights to 80 percent
+
+# After the film, everything off and up to bed
+Lights on. => turn the lights on
+ow, too bright, forty percent => set the lights to 40 percent
+Turn the projector off. => turn the projector off
+and the bedroom telly => turn the bedroom tv off
+the other one as well => turn the spare room tv off
+What time is it? => what time is it
+Bloody hell. Show me tomorrow's weather. => show me tomorrow's weather
+and Saturday => show me saturday's weather
+Lovely. Room to bed, and turn the desk lamp off. => room to bed ; turn the desk lamp off
+
+# Music while he's working from home
+Play some quiet piano music while I work. => claude
+Music volume twenty five. => set the music volume to 25
+bit low that, forty => set the music volume to 40
+Skip this song. => next song
+and again => next song
+no, go back, that one was alright => previous song
+Coding mode for two hours. => coding mode for 2 hours
+Pause the music, I've got a call. => pause the music
+Hiya, yeah, can you hear me alright? => nothing
+Right, call's done, carry on with the music. => resume the music
+
+# Hunting for a decent song
+Next song. => next song
+do that again => next song
+one more => next song
+oh, go back one, I liked that => previous song
+What's this song called? => claude
+and who's it by? => claude
+Turn the music down, no, just pause it. => pause the music
+actually put it back on => resume the music
+Set the music to thirty and turn the desk lamp on. => set the music volume to 30 ; turn the desk lamp on
+
+# Louder, but not you
+Louder please. => louder
+No, I meant the music. Fifty percent. => undo that ; set the music volume to 50
+sixty => set the music volume to 60
+Next track. => next song
+God no, not that, the previous one. => previous song
+How many songs does the average person know off by heart? => claude
+What's your volume at the minute? => what's your volume
+set it to fifty => set your volume to 50
+Never mind the music, pause it, I need to think. => pause the music
+
+# This telly, that telly
+Turn the spare room telly on. => turn the spare room tv on
+and put the wall on it => open the hub on the spare room tv
+now put the wall on the bedroom one as well => open the hub on the bedroom tv
+Show me the server. => show me the server
+no, I meant the calendar => show me the calendar
+keep that up for an hour => keep this up for an hour
+What's the difference between OLED and LCD? => claude
+Actually turn the spare room telly off, nobody's in there. => turn the spare room tv off
+and the other one => turn the bedroom tv off
+
+# Jo's round and the projector's on
+Switch the bedroom telly off and the projector on. => turn the bedroom tv off ; turn the projector on
+open the hub on it => open the hub on the projector
+Show me tonight's weather. => show me tonight's weather
+and tomorrow? => show me tomorrow's weather
+what about Saturday => show me saturday's weather
+Jo, have you got a coat with you? => nothing
+Put batteries on my shopping list. => add batteries to the shopping list
+and crisps => add crisps to the shopping list
+no, not crisps, popcorn => undo that ; add popcorn to the shopping list
+Projector off now please. => turn the projector off
+
+# Showing Priya round the wall
+Show me the weather. => show me the weather
+What am I looking at? Go on, tell Priya. => what am i looking at
+alright, that's plenty, stop talking => nothing
+Now show her the calendar. => show me the calendar
+Next tab. => next tab
+and the next one => next tab
+no, the one before => previous tab
+Go back to the weather. => show me the weather
+Priya, do you want a brew? => nothing
+Make this a favourite and then close it. => make this a favourite ; go back
+
+# Showing Alex the server and the trains
+Put the server page up for a minute. => show me the server for a minute
+same for the trains => show me the trains for a minute
+no wait, keep that one up => keep this up
+How's the server doing? => how's the server
+Put the calendar up, no, the holiday page. => show me the holiday page
+keep that up for ten minutes => keep this up for 10 minutes
+Alex, that's the one I was telling you about. => nothing
+actually, let it go => let it go
+What's the longest railway in the world? => claude
+and in Europe? => claude
+
+# A slideshow for Sam
+Show me the visual pages. => show me the visual pages
+every twenty seconds => every 20 seconds
+bit slow that, go faster => faster
+Sam, look at this one, it's mint. => nothing
+ooh, stay on this one => stay on this one
+carry on then => carry on
+next => next page
+no, back one => previous page
+What am I looking at here? => what am i looking at
+Right, stop the show and show me the calendar. => stop the show ; show me the calendar
+
+# Slideshow going with the music on
+Show me the data pages every thirty seconds. => show me the data pages every 30 seconds
+actually make it two minutes => every 2 minutes
+loop it => loop it
+Next page. => next page
+and again => next page
+Next song as well, this one's boring. => next song
+Pause the show, I want to read this. => pause the show
+go on then => carry on
+What's a good way to explain a graph to someone who hates maths? => claude
+Stop the show, no, leave it, just pause the music. => pause the music
+
+# Home with Sam and ordering him about
+I'm back. => i'm back
+Lights on and the bedroom telly on. => turn the lights on ; turn the bedroom tv on
+Turn the strips on, no, off, they're doing my head in. => turn the strips off
+and the desk lamp => turn the desk lamp off
+no, back on again => turn the desk lamp on
+Add pizza and garlic bread to the shopping list. => add pizza and garlic bread to the shopping list
+take the garlic bread off, Sam won't eat it => take garlic bread off the shopping list
+what's on there now => what's on the shopping list
+Clear the shopping list. => clear the shopping list
+actually no, leave it => nothing

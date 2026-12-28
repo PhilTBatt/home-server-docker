@@ -1,0 +1,1701 @@
+# bench-point
+= is it this one
+This one?
+Is it this hole?
+This hole here?
+Is this the hole you mean?
+Right, um, is it this one here?
+Is it, er, is it this one?
+Am I on the right hole?
+Have I got my finger on the right hole?
+Is my finger in the right place?
+Is this the one, Jarvis?
+Jarvis, is it this one?
+Hey Jarvis, am I pointing at the right hole?
+Is it this bloody hole or not?
+So it's this one, is it?
+Is it this one, mate?
+You mean this one, yeah?
+This one, innit?
+Do you mean this hole here?
+D'you mean this one?
+Where my finger is now, is that the one?
+I've got my finger on one, is that it?
+Tell me if I'm pointing at the right one.
+Right I've been squinting at this thing for ages, is it this hole I'm on?
+Which way do I need to go from here to hit the right hole?
+Do I need to move my finger left or right?
+Am I close? Is it this hole?
+Can you tell me if this is the hole, please?
+Could you check I'm pointing at the right hole please?
+I think it's this one, is it?
+I want to know if this is the right hole.
+is this the right hole
+is it this one or the one next to it
+it this one
+Is it is it this one?
+Is it this won?
+Is this the right whole?
+Travis, is it this one?
+Service, is this the one?
+Is it like, this one, or am I one off?
+Is that the hole, where I'm pointing?
+Nah hang on, is it this one then?
+Oh for crying out loud, is it this one?
+Sorry, is it, um, this hole, the one I'm touching?
+Is this it, where my finger is?
+Am I on the right row here, with my finger?
+Finger's on it now, is this the right one?
+Any chance you can tell me if this is the right hole?
+= is this the right one
+Is it here?
+This hole?
+Am I on the right one?
+Here, yeah?
+I can't see what number that is, is my finger on the right hole?
+I've counted along twice and I keep losing it, is it this one I'm pointing at?
+Hold on, let me get my finger on it, right, is that the one?
+Is it this, um, no, this one here?
+Is it this bloody one or not?
+- It isn't this one.
+- Don't tell me if it's this one, I want to work it out.
+- Sam, is it this one you wanted from the shop?
+- I like this one best, it's got the better colour.
+- This one time in Fernbridge we got chased by a goose.
+- And he pointed at the door and said is it this one, and she ran.
+- I wasn't talking to you, I was asking Priya if it's this one.
+- Is this the one where the ship sinks at the end?
+- Not this one, the other telly.
+- This one's my favourite song on the album.
+- Which one was it yesterday, do you remember?
+- Is it this Friday that Alex is coming round?
+- I put my finger on it earlier, it was the battery all along.
+- Is this the right train for Oakley?
+- This one's my favourite song.
+- Sam, is this one your coat?
+- Not this one, I know that.
+- Is this the one where he dies at the end?
+
+# bench-step
+= is that right
+Is that right, Jarvis?
+Jarvis, have I done that right?
+Hey Jarvis, is this right?
+Have I done it right?
+Did I do that right?
+Does that look right to you?
+Does this look right?
+Look right to you, mate?
+That right, yeah?
+Right, um, is that right?
+I've put it in, is that right?
+I've stuck the wire in, have I got it right?
+Is that, er, is that how it's meant to be?
+Have I put that in the right place?
+Is that in right?
+Is that correct?
+Did I get that step right?
+Can you check that step for me?
+Could you check what I've just done please?
+Can you have a look at that and tell me if it's right?
+Have a look at this step, would you?
+Check that for us, is it right?
+Tell me if that's right.
+Tell me if I've cocked that up.
+Have I messed that up?
+Have I bloody got it right this time?
+For the love of, is it right now?
+Is it right now?
+Is that any good?
+How's that, is it right?
+That look alright to you?
+Is that alright, what I've just done?
+I reckon that's right, is it?
+I want to know if I've done that step right.
+I'd like you to check the step I've just done.
+Any chance you can check that last bit I did?
+So I've, um, I've put the wire where you said I think, have I got that right?
+Right I've been faffing with this for ten minutes, please tell me that's right.
+is that right or not
+have i done this step right
+that right
+I got that right?
+Is that write?
+Is that is that right?
+Travis, have I got it right?
+Service, is that right?
+Is this step right, cheers?
+Is that it done properly?
+Have I, sort of, got that right?
+= is that right
+Is this right?
+That right?
+Have I done that right?
+How's that, have I got it right?
+I've put the red one in there, is that right?
+I'm not sure if I've counted the holes properly, have a look, is that right?
+Right, that's the resistor in and it took me three goes, have I done it right?
+Is that, um, is that right?
+Come on, is that right or have I cocked it up?
+- That's right.
+- Yeah that's right, he moved to Oakley last year.
+- That isn't right.
+- Is it right that the shop shuts at four on Sundays?
+- Turn right at the lights and it's on Marsh Lane.
+- Don't check it yet, I haven't done it. > bench-wait
+- Priya, is that right, did you really say that?
+- I wasn't asking you if it's right, I was talking to Sam.
+- And she said is that right, and he just walked off.
+- Is my right shoe by the door?
+- I got it right last time, first go.
+- What did I get wrong on that quiz yesterday?
+- He's never right about anything, that bloke.
+- All right, see you later Alex.
+- Is the time on that clock right?
+- Is that right, Sam, you're moving to Oakley?
+- That's not right, he should've been sent off for that.
+- Turn right at the lights, is it?
+- Why isn't it lighting up? > bench-why
+
+# bench-see
+= can you see it
+Can you see it from there?
+Can you see this alright?
+Can you see it okay, Jarvis?
+Jarvis, can you see the board?
+Hey Jarvis, can you see what I'm doing?
+Are you able to see the board?
+Can you actually see the board or not?
+Can you see any of this?
+D'you see the board?
+Do you see it?
+You see the board alright, mate?
+Can you see the board from that angle?
+Is my hand in the way?
+Is my arm blocking the camera?
+Am I in the way?
+Is anything in the way of the board?
+What's in the way, can you see it?
+Have you got a good view of the board?
+Have you got a clear view?
+Have you got eyes on the board?
+Is the board in shot?
+Is the board in view?
+Is the camera on the board?
+Tell me if you can see the board.
+Let me know if you can see it.
+Can you, um, can you see it?
+Can you, er, like, see what I'm doing here?
+Can you bloody see it or what?
+Oh come on, can you see it now?
+Can you see it now I've moved?
+I've moved the lamp, can you see the board now?
+Right, I've shuffled the board over a bit, can you see it alright?
+I just want to know if you can see the board.
+I need to know you can see this.
+Any chance you can see it from there?
+Could you tell me whether you can see my board, please?
+You can see it, yeah?
+You can see what I'm doing, right?
+can you see the breadboard
+can you see my hands
+you see the board
+Can you sea the board?
+Can you see the bored?
+Can you can you see it?
+Travis, can you see it?
+Service, can you see this?
+Is it too dark for you to see the board?
+Can you see the thing or am I sat in front of it?
+How's the view, can you see the board okay?
+= can you see the board
+Can you see my board okay?
+I've moved the lamp out the way, can you see the board now?
+My big head's probably in the way, can you see what I'm doing?
+I've turned it round so the chip's facing up, can you see it now?
+Can you, um, can you see the board?
+Can you even see the bloody board?
+- I can't see it.
+- Can you see the telly from there, Sam?
+- Don't look at my board.
+- Can you see if there's any milk left, Alex?
+- I can see it now, thanks.
+- And she whispered, can you see it, out there in the fog?
+- Not you Jarvis, I'm asking Jo if she can see it.
+- Can you see the sea from Nan's house?
+- Did you see that goal last night?
+- I wish you could see the look on Priya's face.
+- Can you see who's at the door?
+- We'll see about that.
+- I'm going to see Alex on Friday, can you believe it?
+- See you later, Priya.
+- I can see the sea from here.
+- Can you see if Sam's replied?
+- You can't see it from the bedroom.
+- Did you see the match last night?
+
+# bench-board
+= check the whole board
+Check the whole board for me.
+Can you check the whole board?
+Can you check my wiring?
+Could you check over the board please, Jarvis?
+Jarvis, check the board.
+Hey Jarvis, check the whole thing.
+Give the board a once over.
+Give the whole board a look over, would you?
+Have a look at the whole board.
+Have a look over my wiring, mate.
+Look over the whole board.
+Look over everything on the board.
+Go over the whole board with me, see if it's right.
+Is the whole board right?
+Is all my wiring right?
+Is everything on the board where it should be?
+Are all the wires in the right place?
+Does the whole board match the drawing?
+Compare the board to the drawing.
+Check it all against the drawing.
+Check the board against the drawing please.
+Check every wire.
+Check all the wires for us.
+Check all of it, the whole board.
+Um, can you check the, er, the whole board?
+Check the, um, the wiring.
+Check the bloody wiring, will you?
+Just check the damn board.
+I want you to check the whole board.
+I'd like the whole board checked please.
+I need you to check my wiring.
+Any chance of you checking the whole board?
+Let's have the whole board checked before I plug it in.
+Before I put the battery in, check the whole board.
+Right I don't trust myself, so check the whole board over for me would you.
+I've probably got something wrong somewhere, can you look over the whole board?
+See if the wiring's right, the whole lot.
+check the whole board cheers
+check my whole board jarvis
+the whole board, check it
+the whole board for me
+Check the hole board.
+Check the whole bored.
+Check check the wiring.
+Cheque the wiring.
+Travis, check my wiring.
+Check my wirings.
+Run your eye over the whole board, ta.
+D'you wanna check the whole board for me?
+Have I wired the whole thing up right?
+= check the whole board
+Check it all.
+Check all my wiring.
+Have a look at all of it.
+I think that's everything in, can you check the whole board for me?
+Before I plug this in and blow it up, check the wiring against the drawing.
+I've lost track of what I've done, so go over the whole board and see if it's right.
+Check the, um, bored, the whole board.
+Check the whole bloody board, something's not right.
+- Don't check the board.
+- Don't check the wiring yet, I'm not finished.
+- Did you check the board yesterday?
+- Sam, can you check the board in the kitchen for the wifi code?
+- Check the departure board. > page:departures
+- I wasn't talking to you, Alex is checking the wiring.
+- The electrician came to check the wiring at Nan's.
+- He said he'd checked the whole thing twice, and then it exploded.
+- What does the wiring in a plug look like?
+- How much does it cost to get a house's wiring checked?
+- I already checked the whole board myself.
+- The board of directors checked the whole thing over.
+- I like a chess board that's made of proper wood.
+- Not the whole board, I'll do it myself.
+- Don't check the board yet, I've not finished.
+- There's an electrician coming to check the wiring at Nan's.
+- Check the departures board, Sam, what platform is it?
+- Did you check the board before I plugged it in?
+
+# bench-part
+= what's this part
+What's this part, Jarvis?
+Jarvis, what is this part?
+Hey Jarvis, what's this bit I'm holding?
+What's this component?
+What component is this?
+What sort of part is this?
+What kind of part is this?
+What's this little part?
+What's this thing I'm holding, which part is it?
+What part am I holding?
+Which part have I got here?
+Which part have I picked up?
+What's this part called?
+What do you call this part?
+What's the name of this part?
+Can you tell me what this part is?
+Could you tell me what this part is please?
+Tell me what this part is.
+Tell us what this bit is, mate.
+Any idea what this part is?
+D'you know what this part is?
+Do you know what this component is?
+Um, what's this part?
+What's this, er, this part here?
+What, sorry, what part is this again?
+What the hell is this part?
+What's this bloody part meant to be?
+What on earth is this bit?
+I've got no idea what this part is, what is it?
+I want to know what this part is.
+I need to know what part this is.
+Right so I've tipped the whole box out and found this, what part is it?
+Is this a resistor or what, what part is it?
+Have a look at this part and tell me what it is.
+Can you identify this part?
+Any chance you know which part this is?
+This part, what is it?
+This bit here, what is it?
+what part is this one
+whats this part i've got
+this part i'm holding, what is it
+What's this bits?
+What's what's this part?
+What's this port I'm holding, this part here?
+Travis, what's this part?
+Service, what part is this?
+What's this part, cheers?
+What's this part when it's at home?
+The part in my hand, what is it?
+Lemme show you this part, what is it?
+= what's this part
+What's this?
+What part is this?
+Which bit's this?
+What's this bit I'm holding?
+What have I got here?
+I've found this in the bottom of the bag, what part is it?
+There's two that look exactly the same, which part is this one in my hand?
+Have a look at this and tell me what it is, I've lost the label.
+What's this, um, this little part?
+What's this port, no, part?
+What the hell's this bit?
+- I love this part.
+- This is the best bit of the film, watch.
+- What's this bit of the song called?
+- Don't tell me what this part is, I'll guess.
+- What part of Oakley does Priya live in?
+- Sam, what's this bit in the fridge?
+- I wasn't talking to you, I was asking Alex which part he got in the play.
+- What part of no don't you understand, he shouted.
+- That part's been lost for weeks.
+- How much does a part like this cost new?
+- What's the hardest part of learning Kotlin?
+- Which part did you say was broken yesterday?
+- Not this part, the other one.
+- For the most part it was a good day.
+- Who plays the main part in that show?
+- What's this part of the film about?
+- Which part did I put in last?
+- Sam, what's this bit of fluff on my jumper?
+- This part's easy.
+- What's this song?
+
+# bench-piece
+= which piece is this
+Which piece is this, Jarvis?
+Jarvis, what piece is this?
+Hey Jarvis, which piece am I holding?
+Which piece have I got?
+Which piece have I got here?
+What piece am I holding?
+Which printed piece is this?
+Which one of the pieces is this?
+Which of the printed pieces is this?
+What number piece is this?
+Is this the first piece or which one is it?
+Can you tell me which piece this is?
+Could you tell me which piece this is please?
+Tell me which piece this is.
+Tell us which piece this one is, mate.
+D'you know which piece this is?
+Any idea which piece this is?
+Um, which piece is this?
+Which, er, which piece is this one?
+Which piece, sorry, which piece is this I've got?
+Which bloody piece is this?
+What the hell piece is this one?
+They all look the same, which piece is this?
+Right they've all come off the plate and I've mixed them up, which piece is this?
+I've lost track, which piece have I got in my hand?
+I want to know which piece this is.
+I need to know which piece I've got.
+Have a look at this piece and tell me which one it is.
+Look at this piece, which is it?
+This piece, which one is it?
+This piece here, what is it?
+The piece I'm holding, which one is it?
+What's this printed piece?
+What is this printed bit?
+Any chance you know which piece I'm holding?
+Which piece would this be then?
+What's this piece called?
+which piece is this one
+what piece is this i'm holding
+piece is this
+Which peace is this?
+What peace is this?
+Which which piece is this?
+Witch piece is this?
+Travis, which piece is this?
+Service, which piece is this?
+Which piece is this, ta?
+Lemme hold it up, which piece is it?
+Can you see which piece I've got in my hand?
+= which piece is this
+What's this bit?
+Which one's this?
+Which part is this?
+What bit have I got here?
+I've got two that look exactly the same, which one's this in my hand?
+I'm holding it up to the camera, can you tell me which piece it is?
+They've all come off the printer and got mixed up, so which one's this I'm holding?
+Which, um, which piece is this?
+What the hell is this bit?
+- Which piece is missing from the jigsaw, Nan?
+- Don't tell me which piece this is.
+- I want a piece of toast.
+- What a piece of rubbish.
+- Priya, which piece of cake do you want?
+- I wasn't talking to you, I was asking Jo which piece she's on.
+- And the detective said, which piece is this, and held it to the light.
+- What's this piece of music? > claude:what-song
+- Which piece did I print yesterday?
+- He gave me a piece of his mind.
+- How many pieces does the phone stand have?
+- I've already got that piece on, it's fine.
+- It's not this piece I'm worried about, it's the battery.
+- Which chess piece moves in an L shape? > claude:chat
+- How many pieces are there altogether?
+- Sam, which piece of cake do you want?
+- What a piece of junk.
+- Don't tell me which piece it is, let me work it out.
+
+# bench-where
+= where does this go
+Where does this go, Jarvis?
+Jarvis, where does this go?
+Hey Jarvis, where's this go?
+Where's this meant to go?
+Where do I put this?
+Where do I stick this?
+Where am I putting this?
+Where should this go?
+Where's this supposed to go then?
+Um, where does this go?
+Where does, er, where does this go?
+Where the hell does this go?
+Where does this bloody thing go?
+Can you tell me where this goes?
+Could you tell me where this goes please?
+Tell me where this goes.
+Tell us where this goes, mate.
+Show me where this goes.
+I need to know where this goes.
+I haven't got a clue where this goes, where does it go?
+What I'm holding, where does it go?
+Where d'you want this?
+Right I've picked this up and now I've forgotten, where does it go?
+Any idea where this goes?
+wheres this go
+does this go
+Wears this go?
+Where where does this go?
+Travis, where does this go?
+Service, where do I put this?
+= where does this wire go
+Where's this wire go?
+Where do I plug this wire in?
+Where does this, um, this wire go?
+Which holes does this wire go in?
+This wire, where does it go?
+Where's this wire meant to go, mate?
+Where do I stick this flipping wire?
+Could you tell me where this wire goes please, Jarvis?
+I've got a wire in my hand, where does it go?
+Where does this why are go?
+= where does this part go
+Where do I put this part?
+This part, where's it go?
+Tell me where this part goes, cheers.
+Which hole does this part go in?
+Where on the board does this part go?
+= where does this piece go
+Where do I fit this piece?
+Where does this peace go?
+Where's this piece meant to go then?
+This piece here, where does it slot in?
+= where does this go
+Where's this go?
+And this one, where?
+What about this bit?
+This goes where?
+I've got this little thing with two legs in my hand, where's it meant to go?
+Can you see what I'm holding? Tell me where to stick it.
+I found this one on the floor so I must've missed it, where does it go?
+Where does, er, where does this fella go?
+Wear does this go?
+Where the hell does this go, then?
+- Where does this road go?
+- Where does this train go? > trains
+- Where did this go last time?
+- Don't tell me where this goes, I'll work it out.
+- Priya, where does this go, top shelf or bottom?
+- I wasn't talking to you, I was asking Sam where the plates go.
+- And he looked at the map and said, where does this go?
+- I know where this goes.
+- Where does all my money go?
+- Where does the time go, honestly?
+- Where did Alex go?
+- I don't like where this is going.
+- Where do the dogs go when I'm away?
+- This wire doesn't go anywhere, it's a spare.
+- Where does this road go, Alex?
+- Sam, where do these plates go?
+- I know where this one goes, don't tell me.
+
+# bench-why
+= why isn't it lighting up
+Why isn't it lighting up, Jarvis?
+Jarvis, why won't it light up?
+Hey Jarvis, why isn't the LED lighting up?
+Why isn't the LED on?
+Why's the LED not lighting?
+Why's it not lit up?
+How come it's not lighting up?
+How come the LED isn't on?
+It's not lighting up, why?
+It won't light up, what have I done wrong?
+The LED's not coming on, what's wrong with it?
+The LED isn't lighting, can you see why?
+Nothing's lighting up, what's wrong with the board?
+Um, why isn't it lighting up?
+Why isn't it, er, why isn't it working?
+Why won't the bloody thing light up?
+Why the hell isn't it lighting?
+Oh come on, why isn't it lighting up?
+Can you tell me why it's not lighting up?
+Could you have a look at why it won't light up please?
+Tell me why it isn't lighting up.
+Work out why it's not lighting up, would you?
+Any idea why it's not lighting up, mate?
+D'you know why it won't light?
+I want to know why it's not lighting up.
+I need to know why this LED won't come on.
+Have a look at the board and tell me why it's not working.
+Why isn't my circuit working?
+Why doesn't the circuit work?
+What's wrong with my circuit?
+What's stopping it lighting up?
+What's up with this board, it won't light?
+Right I've plugged the battery in and done everything you said, so why isn't it lighting up?
+I've done it all and nothing, why's it not working?
+It should be lit by now, why isn't it?
+why isnt it lighting up
+why wont the led light
+isn't it lighting up
+Why isn't it lightning up?
+Why isn't it lighten up?
+Why why isn't it lighting up?
+Travis, why isn't it lighting up?
+Service, why won't it light up?
+Why isn't it writing up, the LED?
+Why's it dead, the LED?
+Why's the light on the board not coming on?
+Any chance you can see why it's not lighting up?
+= why isn't it lighting up
+Why won't it light?
+Why's it not working?
+What's wrong with it, it won't light up.
+Why isn't the LED coming on?
+I've done everything you said and it's still not lighting up, why not?
+I've pushed the battery in and nothing's happening, why isn't it working?
+I've checked it twice now and the little light's still dead, what have I done wrong?
+Why isn't, er, why isn't it lighting?
+- Why isn't the bedroom light on?
+- Why did the lights go off?
+- It's lighting up now, never mind.
+- Don't tell me why it isn't lighting up.
+- Why isn't Sam lighting the barbecue?
+- I wasn't talking to you, I was asking Alex why his phone won't light up.
+- And she kept asking why isn't it lighting up, and the ship just drifted past.
+- Why isn't the server working? > server-explain
+- Why won't my mum's boiler light?
+- I love it when it's all lit up.
+- Why was it not working yesterday, did we ever find out?
+- Lighten up, it was only a joke.
+- Why do LEDs only light up one way round? > claude:chat
+- The lighthouse isn't lit any more, it closed years ago.
+- Why isn't the bathroom light working, Sam, did you do something?
+- It's lighting up now, brilliant.
+- Why isn't the bus here yet?
+- Why isn't there any light on that side of the moon?
+
+# bench-wait
+= hang on
+Hang on, Jarvis.
+Jarvis, hang on a sec.
+Hey Jarvis, hold on a minute.
+Hang on a tick.
+Hang on a mo.
+Hold on a sec.
+Hold on, hold on.
+Hold up.
+Hold your horses.
+Wait.
+Wait a minute.
+Wait a sec, mate.
+Wait there a second.
+Wait for me.
+Wait up.
+Wait, wait, wait, I'm not there yet.
+Just wait a moment please.
+Give me a minute.
+Give me a sec.
+Give us a sec.
+Gimme a minute, will you?
+One second.
+One sec, Jarvis.
+One minute please.
+Just a second.
+Just a minute.
+Two seconds.
+Not yet.
+I'm not ready yet.
+I'm not ready, hang on.
+I'm not done yet, give me a sec.
+Bear with me a second.
+Bear with, bear with.
+Um, hang on.
+Hang, er, hang on a sec, yeah?
+Bloody hell, hang on will you?
+Will you just wait a minute?
+Slow down, I'm not there yet, give me a minute.
+Don't move on yet.
+Don't go on yet, I'm still doing this one.
+Right hang on, I've got a wire stuck behind the desk, give me a second.
+Can you wait a second please?
+Could you hold on while I sort this?
+I need a minute.
+I'd like a minute to sort this out please.
+Any chance you can wait a second?
+hang on a sec jarvis
+on a minute
+Hand on a minute.
+Hang on hang on.
+Travis, hang on.
+Service, hold on a sec.
+= hang on a minute
+Hang on.
+One sec.
+Hold on, I've dropped the screw.
+Hang on a minute, the dog's got hold of the wire.
+Wait there, I've not finished that one yet, I need to find my glasses.
+Hang, hang on a sec.
+Okay next, no, wait, hang on.
+Hold your horses mate.
+- Hang on to that for me, Sam.
+- Don't hang on, just go. > bench-carry-on
+- Don't wait for me. > bench-carry-on
+- I'm not waiting any more, let's go. > bench-carry-on
+- It'll hang on the wall by the door.
+- Hang on, Priya, I'll be down in a minute.
+- And then he shouted hang on, and the rope snapped.
+- I can't wait for Friday.
+- How long do I have to wait for the train? > trains
+- Hold on tight, says the bloke on the ride.
+- I had to wait a minute at the lights this morning.
+- He told us to hang on for an hour at the station.
+- What's the longest anyone's ever hung on a bar for? > claude:chat
+- Did you wait for me yesterday?
+- I wasn't talking to you, I was telling Alex to hold on.
+- I'm not waiting, carry on.
+- How long's the wait at the chippy?
+- Sam, hang on to that for me.
+- I can't wait for the weekend.
+
+# bench-carry-on
+= carry on
+Carry on, Jarvis.
+Jarvis, carry on.
+Hey Jarvis, you can carry on now.
+Carry on then.
+Carry on please, mate.
+Right, carry on.
+Okay, go on.
+Go on then.
+Go on then, I'm ready.
+Go ahead.
+Keep going, Jarvis.
+Keep going then.
+Okay keep going.
+Ready when you are.
+I'm ready now.
+Okay I'm ready.
+I'm ready to go.
+Ready to carry on.
+I'm back, carry on.
+I'm good to go.
+All set, carry on.
+You can keep going now.
+You can go on now.
+Um, yeah, carry on.
+Yeah, er, I'm ready.
+Can you, um, can you carry on now?
+Can you carry on please?
+Could you keep going please?
+Let's carry on.
+Let's keep going.
+Let's crack on.
+Crack on then, mate.
+Bloody carry on then.
+Come on, carry on, I haven't got all night.
+I want to carry on now.
+I'd like to carry on please.
+Right sorry about that, the dogs wanted letting out, carry on.
+Sorry, that's me sorted, you can carry on.
+You don't need to wait any more, carry on.
+Stop waiting, I'm ready.
+im ready carry on
+on, carry on
+Carrie on.
+Carry on carry on.
+Carry and on, Jarvis, keep going.
+Travis, carry on.
+Service, I'm ready.
+I'm reddy.
+= i'm ready
+Ready now.
+Okay, ready.
+Right, keep going.
+Found the resistor, it was on the floor, so carry on.
+Sorry about that, I had to let the dogs out, I'm ready to carry on now.
+Got my tea, got my glasses, okay you can keep going.
+I'm red, I'm ready.
+Go on then, crack on, I'm bloody ready.
+- Don't carry on.
+- Don't carry on yet. > bench-wait
+- I'm not ready. > bench-wait
+- Not ready yet. > bench-wait
+- Did you see that old Carry On film last night?
+- Sam, are you ready to go?
+- What a carry on that was.
+- Can I take this as carry on luggage?
+- He can't carry on like that, she said, and slammed the door.
+- Tea's ready, Alex!
+- I wasn't talking to you, I was telling Jo to carry on.
+- Is the print ready? > printer-status
+- What's going on?
+- I'm nearly ready. > bench-wait
+- I'll be ready at eight.
+- I'm not ready yet.
+- Hang on, don't carry on, I've dropped it.
+- Tea's ready, Alex.
+
+# bench-dropped
+= i've dropped it
+I've dropped it, Jarvis.
+Jarvis, I've dropped it.
+Hey Jarvis, I've dropped one.
+Oh, I've dropped it.
+Oh crap, I've dropped it.
+Bloody hell, I've dropped it.
+Damn, dropped it.
+Dropped it.
+Dropped one.
+Sorry, I've dropped it.
+Sorry mate, dropped it.
+Um, I've dropped it.
+I've, er, I've dropped it.
+I think I've dropped it.
+I've only gone and dropped it.
+I've gone and dropped one.
+Whoops, dropped it.
+Oops, I dropped one.
+I've dropped the thing.
+I've dropped it on the floor.
+It's fallen on the floor.
+It's gone on the floor.
+It's rolled under the desk.
+It's pinged off somewhere.
+It's gone under the bed, give me a sec.
+I've dropped it and I can't find it.
+I've lost it, it's gone on the carpet.
+Where's it gone, I've dropped it.
+Right brilliant, I've just dropped it and it's bounced off under the desk somewhere.
+Hang on, I've dropped it.
+Wait, I've dropped one.
+Give me a minute, I've dropped it.
+Can you wait, I've dropped it.
+Could you give me a second please, I've dropped one.
+Butterfingers, I've dropped it.
+i've dropped it again
+dropped it cheers
+have dropped it
+I've I've dropped it.
+I've drop it.
+I've dropped hit.
+Travis, I've dropped it.
+Service, I've just dropped one.
+= i've dropped the wire
+Dropped the wire.
+Oh no, I've dropped the wire.
+I just dropped the, um, the wire.
+The wire's gone on the floor.
+The wire's fallen down the back of the desk.
+Dropped the bloody wire.
+= i've dropped it
+Oh, I dropped it.
+I've just dropped one.
+Wait, dropped it on the floor.
+It's pinged off under the desk, give me a minute while I find it.
+Hold on, I've dropped the little thing and it's gone somewhere in the carpet.
+Stop a sec, I've dropped it and I need to get my torch out.
+I've, um, I've dropped it.
+I've dropped at it, dropped it.
+Bugger, I've dropped it.
+- I haven't dropped it.
+- Don't drop it.
+- I dropped my phone in the bath last week.
+- The temperature's dropped a lot today.
+- Sam's dropped the kids off at school.
+- Alex, I think you've dropped something.
+- He dropped it off the bridge and nobody ever saw it again.
+- The wifi's dropped again.
+- Has the price dropped on that monitor?
+- I've dropped a message in the group chat.
+- I wasn't talking to you, I was telling Priya I dropped it.
+- Can you drop the volume a bit? > music-volume
+- When did they drop the new album?
+- I nearly dropped it, but it's fine.
+- What happens if I drop the battery? > claude:chat
+- I nearly dropped it.
+- I've dropped Sam at the station.
+- It's dropped cold tonight.
+- Don't worry, I've not dropped it.
+- He dropped it from the roof and it still works.
+
+# bench-done
+= done
+Done, Jarvis.
+Jarvis, that's done.
+Hey Jarvis, I've done it.
+Right, done.
+Okay, done.
+Yep, done.
+I've done that.
+I've done it.
+I've done that one.
+I've done that step.
+That step's done.
+This step's done.
+That's that done.
+That's that one done.
+That's it done.
+That's it in.
+All done with that one.
+Finished that one.
+Finished that step.
+I've finished this step.
+That one's finished.
+Sorted.
+That's sorted.
+That's in.
+It's in.
+It's in now.
+Um, done.
+Er, yeah, I've done that one now.
+I think that's, um, yeah, that's done.
+Bloody done it.
+Finally, that's done.
+Done, get a move on.
+Done, what's next?
+Done that, mate.
+Done that, cheers.
+Done it, ta.
+Right that took far longer than it should have but it's done.
+Okay so I've put it in where you said and that's done.
+That's done now, thank you.
+That's done, can we go to the next one please?
+im done with this step
+thats done jarvis
+dun
+'s done
+Done done.
+That's dun.
+Done, that is.
+Travis, that's done.
+Service, done.
+= done
+Done that one.
+Right, that's in.
+Finished that bit.
+Got it in eventually, fiddly little thing, so what's the next step?
+Both ends are in and it's not wobbling about, so that's done.
+Hang on, I've nearly got it, nearly, right, that's done now.
+I've, um, I've done that one.
+Dun, next step.
+Finally, that's bloody done.
+- I'm not done.
+- Not done yet. > bench-wait
+- That's not done. > bench-wait
+- Don't move on, I haven't done it. > bench-wait
+- Is it done?
+- When will it be done? > printer-when
+- Have you done your homework, Sam?
+- Well done.
+- What's done is done, she said, and shut the lid.
+- I wasn't talking to you, I was telling Priya the washing's done.
+- I've not done that one yet. > bench-wait
+- What have you done?
+- I'm done with this job, I'm going to hand my notice in.
+- How do you like your steak done?
+- Did I get everything done yesterday?
+- He'd never done it before, he told the judge.
+- I'm not done yet.
+- Is the washing done?
+- Sam, are you done in the bathroom?
+- Hang on, don't go on yet, it's fallen out.
+
+# printer-status
+= how's the print going
+How's the print getting on?
+How's the print coming along?
+How's my print doing?
+How's that print looking?
+How's it going with the print?
+Hey Jarvis, how's the print?
+Jarvis, how's the 3D print going?
+How's the print, mate?
+How far along is the print?
+How far through is the print?
+How far's the print got?
+What percent is the print at?
+What layer is the print on?
+What's the print up to?
+What's the state of the print?
+What's the craic with the print?
+What's happening with the print?
+Is the print alright?
+Is the print okay?
+Is the print finished?
+Has the print finished?
+Has the print finished yet or what?
+Has the print failed?
+Did the print work?
+Is it still printing?
+Print status.
+Print progress please.
+Give me an update on the print.
+Give us an update on the print, would you?
+Gimme a print update.
+Um, how's the, er, how's the print going?
+How's the, sorry, how's the print doing down there?
+How's the bloody print going?
+Tell me that sodding print hasn't failed.
+Can you check on the print?
+Could you tell me how the print's getting on please?
+Can you see how the print's doing for me?
+I want to know how the print's going.
+I'd like a print update.
+Let's have a print update.
+Any chance of an update on the print?
+Right I left that thing going hours ago, how's the print doing?
+I've not looked at it since this morning, is the print going alright?
+hows the print going jarvis
+the print going alright
+How's the prince going?
+How's the prints doing?
+How's how's the print going?
+Travis, how's the print?
+Service, how's the print getting on?
+How's the printer getting on with that print?
+= how's the print going
+How's my print?
+Is the print done yet?
+How long's left on the print?
+Is the printer finished?
+What's the print at?
+I'm in bed and I can't see the printer from here, how's it getting on with that print?
+I'm trying to work out if I can go out, when's the print going to be finished?
+It's gone very quiet over there, has the print finished or has it failed?
+How's the, um, the printer doing?
+How's the prince going? The print.
+Is that bloody print still going?
+- I need to print a letter for Nan.
+- Don't tell me how the print's going.
+- How do I print from my phone?
+- What does the small print say?
+- Sam, how's the print shop job going?
+- I like that print on Priya's wall.
+- How did the print turn out yesterday, Alex, was yours any good?
+- And he ran down to the press room shouting how's the print going.
+- I wasn't talking to you, I was asking Jo how her prints sold.
+- How's the wall looking?
+- Pause the print. > claude:pause-print
+- Stop the print. > claude:stop-print
+- How much filament is left? > claude:filament
+- How much did the printer cost?
+- What's on the print list? > print-read
+- How much does it cost to print one of those?
+- I need to print a letter at work tomorrow.
+- Sam, how's your printer? Did you get it fixed?
+- That print on the wall's a bit wonky.
+
+# printer-what
+= what's printing
+What's printing, Jarvis?
+Jarvis, what's printing?
+Hey Jarvis, what's on the printer?
+What's printing right now?
+What's printing at the moment?
+What's being printed?
+What's it printing?
+What's the printer making?
+What's the printer doing, what's it making?
+What's on the printer at the moment?
+What have I got printing?
+What have I got on the printer?
+What did I leave printing?
+What did I set printing?
+What am I printing again?
+What are we printing?
+What are you printing?
+What's that I'm printing?
+Which model's printing?
+Which model is on the printer?
+What thing is the printer printing?
+Um, what's printing?
+What's, er, what's the printer making?
+What's the printer, um, what's it printing?
+What the hell's printing up there?
+What's that bloody printer making?
+What's it printing now, mate?
+Can you tell me what's printing?
+Could you tell me what the printer's making please?
+Tell me what's printing.
+Tell us what's on the printer.
+Remind me what I'm printing.
+I can't remember what I'm printing, what is it?
+I want to know what's printing.
+I'd like to know what the printer's making.
+Right I can hear the printer going and I've forgotten what I put on, what is it printing?
+D'you know what's printing?
+Any idea what's on the printer?
+Is it the octopus that's printing or what is it?
+whats printing
+whats on the printer jarvis
+on the printer right now, what's that
+What's sprinting on the printer?
+What's painting on the printer?
+What's what's printing?
+Travis, what's printing?
+Service, what's on the printer?
+What's the print that's on?
+Name of the thing that's printing?
+What's on the printer, ta?
+= what's the printer printing
+What's printing?
+What's it printing at the moment?
+What's on the printer right now?
+I can hear the printer going from down here, what's it doing?
+I set something off this morning and I've forgotten what, what's on the printer?
+Sam's asking what that is on the printer, what am I printing?
+What's the, um, what's the printer printing?
+What's the print her printing?
+What the hell is that thing printing?
+- What should I print next? > print-read
+- What's on the print list? > print-read
+- Don't print anything.
+- What did I print yesterday?
+- What's printing on fabric like? > claude:chat
+- Sam, what are you printing at work?
+- There's a mug on top of the printer.
+- I wasn't talking to you, I was asking Alex what he's printing.
+- And the forger said, what's printing tonight, boys?
+- What printer do you recommend? > claude:chat
+- I like watching it when it's printing.
+- What's on the telly?
+- What's on the wall?
+- Put the printer up. > page:printer
+- What can I make from my parts? > claude:parts-ask
+- When was printing invented?
+- How long's left on the print? > printer-when
+- What's the best printer for photos?
+- What should I print next?
+- Don't tell me what's printing, it's a surprise for Alex.
+
+# printer-when
+= when will the print be done
+When will the print be done, Jarvis?
+Jarvis, when's the print done?
+Hey Jarvis, when will the print finish?
+When's the print finishing?
+When does the print finish?
+When's the print going to be done?
+When's the print gonna be finished?
+When's my print done?
+When will my print be ready?
+When's it done printing?
+When will it finish printing?
+What time will the print be done?
+What time does the print finish?
+What time's the print done?
+What time is the print due to finish?
+How long left on the print?
+How long's left on the print?
+How long until the print's done?
+How long till the print's finished?
+How long has the print got left?
+How much longer is the print going to be?
+How much longer on the print, mate?
+How many hours left on the print?
+Print time left?
+Print finish time please.
+Will the print be done by tonight?
+Will the print be done before bed?
+Um, when will the print be done?
+When will the, er, when's the print finished?
+When's the bloody print going to be done?
+How long is this flipping print going to take?
+Can you tell me when the print will be done?
+Could you tell me what time the print finishes please?
+Tell me when the print's due to finish.
+Any idea when the print will be done?
+D'you know when the print finishes?
+I want to know when the print will be done.
+I need to know how long the print's got left.
+Right I want to go to sleep but that thing's still whirring, when's the print finished?
+I'm trying to plan my evening, what time's the print going to be done?
+when will the print be done ta
+hows long left on the print
+will the print be done, when
+When will the prince be done?
+When will the prints be done?
+When when will the print be done?
+Travis, when's the print done?
+Service, how long left on the print?
+When'll the print be done, cheers?
+= when will the print be done
+What time will it finish printing?
+I want to go to bed but not with that thing going, when will the print be done?
+I'm popping out in a bit, will you tell me what time the print finishes?
+It's been going since this morning, how much longer has the print got?
+When will the, um, the print be done?
+When will the prince be done? The print.
+How much bloody longer is this print going to take?
+- When the print's done, turn the printer light off. > claude:later
+- Tell me when the print's done. > claude:watcher
+- When did the print finish yesterday?
+- Don't tell me when the print will be done.
+- When will the washing be done, Sam?
+- I wasn't talking to you, I was asking Priya when her book goes to print.
+- And the editor yelled, when will it be done, we go to press at ten!
+- How long left on my timer? > claude:timer-left
+- How long until Christmas? > claude:countdown
+- What time's the next train? > trains
+- I love it when a print's done and it just pops off.
+- When will the council be done with the roadworks on Marsh Lane?
+- How long does it take to learn piano? > claude:chat
+- When did I buy the printer?
+- When I'm done I'll print it.
+- When did I start printing that?
+- Stop the print when it's done with this layer.
+- I'll be done printing these by Friday.
+- Sam, when will your prints from the photo shop be ready?
+
+# printer-needs
+= what does the printer need
+What does the printer need doing?
+What does the printer need, Jarvis?
+Jarvis, does the printer need anything?
+Hey Jarvis, does the printer need any looking after?
+Does the printer need any maintenance?
+Does the 3D printer need cleaning?
+Does the printer need a clean or owt?
+Does my printer need any upkeep?
+Does anything on the printer need doing?
+Is there anything the printer needs?
+Is there any maintenance due on the printer?
+Is the printer due any maintenance?
+Is the printer due a service?
+Is the printer due anything?
+Is anything due on the printer?
+What's due on the printer?
+What maintenance does the printer need?
+What upkeep's due on the printer?
+What jobs need doing on the printer?
+What do I need to do to look after the printer?
+What needs doing on the printer?
+Any printer jobs due?
+Any printer maintenance due?
+Printer upkeep.
+Printer maintenance, anything due?
+Um, does the printer need anything?
+Does the, er, does the printer need any upkeep doing?
+What does the, um, what does the printer need?
+What does that bloody printer need now?
+What the hell does the printer want doing to it now?
+Can you tell me what the printer needs?
+Could you tell me if the printer needs any maintenance please?
+Tell me what upkeep the printer needs.
+Tell us if the printer needs owt doing.
+I want to know if the printer needs anything.
+I'd like to know what upkeep's due on the printer.
+Right I've got a free afternoon, is there anything the printer needs doing to it?
+I've been hammering that printer lately, is it due any maintenance?
+When's the printer's next bit of upkeep due?
+Does the printer need oiling or anything, mate?
+Has the printer got any upkeep coming up?
+does the printer need anything
+what does the printer need cheers
+does the printer need
+the printer need anything doing
+What does the print a need?
+What does the printers need?
+Does does the printer need anything?
+Travis, what does the printer need?
+Service, does the printer need any upkeep?
+= what does the printer need
+Printer need anything?
+Any jobs to do on the printer?
+I've got half an hour spare, does the printer need any looking after?
+I've not cleaned or greased the printer in ages, is anything due on it?
+Before I start this big print, is there any upkeep the printer needs?
+What does the, er, the printer need doing?
+What does that bloody printer want now?
+- I need a new printer.
+- The printer needs to go in the spare room.
+- What does the printer need to run on, normal plug? > claude:chat
+- Do I need more filament? > claude:filament
+- Don't tell me what the printer needs.
+- What did the printer need last month?
+- Sam, does the printer at your work need ink?
+- I wasn't talking to you, I was asking Jo what her printer needs.
+- I don't need the printer today.
+- Does the car need a service?
+- And the old man said, a printer needs only ink and patience.
+- What do the dogs need from the shop?
+- I cleaned the printer yesterday.
+- Does the server need anything? > server-check
+- Why do printers need levelling? > claude:chat
+- The printer at work needs toner.
+- Do you need a printer for your course, Sam?
+- The printer doesn't need anything, I did it all yesterday.
+
+# design-new
+= design me a hook for the hallway
+Design a hook for the hallway.
+Can you design me a hook for the hallway?
+Could you design a hook for the hallway please?
+Jarvis, design me a hallway hook.
+Hey Jarvis, can you design a hook for the hallway?
+Design us a hook for the hallway, mate.
+I want you to design a hook for the hallway.
+I'd like you to design me a hook for the hallway.
+I need a hook for the hallway designing.
+Um, design me a, er, a hook for the hallway.
+Can you, like, design a hook to go in the hallway?
+Right I'm sick of coats all over the floor, design me a hook for the hallway would you.
+Just design me a bloody hook for the hallway.
+Model me a hook for the hallway.
+Make me a 3D model of a hook for the hallway.
+Come up with a design for a hallway hook.
+Any chance you could design me a hook for the hallway?
+Have a go at designing a hook for the hallway.
+Get Claude to design a hook for the hallway.
+Let's design a hook for the hallway.
+Knock up a design for a hallway hook, cheers.
+design me a hook for the hallway jarvis
+me a hook for the hallway, design one
+Design me a hook for the whole way, the hallway.
+Travis, design me a hook for the hallway.
+Service, design a hook for the hallway.
+= design a model for a cable clip
+Design me a cable clip.
+Design a cable clip.
+Can you design a cable clip for me to print?
+I want a cable clip designing.
+Could you design me a model of a cable clip please?
+Come up with a cable clip I can print.
+Design me a, um, a cable clip.
+Draw me up a cable clip to print.
+Will you design me a sodding cable clip?
+Design me a cable click, a clip I mean.
+Design design me a cable clip.
+Gimme a design for a cable clip.
+= design me a headphone stand
+Design a headphone stand.
+Can you design me something to stand my headphones on, a headphone stand?
+I'd love a headphone stand, can you design one?
+Design us a headphone stand to print.
+design a headphone stand for me ta
+= design me a box for my dice
+Can you design a box for my dice?
+Design a little dice box for me to print, a box for my dice.
+I need a box for my dice, design me one.
+Please design me a box for my dice.
+= design me a hook for the hallway
+Can you design me a hallway hook?
+I want a hook for the hallway, design me one.
+The coats keep ending up on the floor, design me a hook for the hallway.
+Design me a, um, a hook, for the hallway.
+Design me a bloody hook for the hallway, I'm sick of tripping over bags.
+= design a model for a cable clip
+Cable clip, design me one to print.
+There's wires all over the back of this desk, can you design me a cable clip I can print?
+Design me a table, no, cable clip.
+- Don't design anything.
+- Don't design me a hook for the hallway.
+- Put a hook for the hallway on the print list. > print-add
+- Find me a model of a cable clip. > claude:model-find
+- I like the design of that hook.
+- Who designed the first lightbulb? > claude:chat
+- Sam's designing a kitchen for her mum.
+- I wasn't talking to you, I was asking Alex to design me a logo.
+- And the architect said, design me a tower that touches the sky.
+- Did you design that hook yesterday?
+- How much does a hook for the hallway cost?
+- Priya, can you design the invites for the party?
+- What does a graphic designer earn? > claude:chat
+- I hung my coat on the hook in the hallway.
+- Add cable clips to the diy list. > list-add
+- Tick the cable clip off the print list. > print-tick
+- Don't design me a hook, I've bought one.
+- Is the hook for the hallway finished?
+- Sam designed me a birthday card.
+- Who designed this kitchen, it's awful.
+- How strong is a printed hook?
+
+# design-change
+= make it 5 mm taller
+Make it five millimetres taller.
+Make it 5 millimetres taller please.
+Can you make it 5 mil taller?
+Can you make it five mil taller, mate?
+Could you make it 5mm taller?
+It needs to be 5 mm taller.
+I want it 5 mm taller.
+I'd like it five millimetres taller.
+Stick another 5 mm on the height.
+Add 5 mm to the height.
+Um, make it, er, 5 mm taller.
+Raise the height by five millimetres.
+Jarvis, make it 5 mm taller.
+Right I've measured it and it's a bit short, make it 5 mm taller.
+Make it 5 mm tall her.
+make it five mm taller cheers
+= make it thicker
+Make it a bit thicker.
+Can you make it thicker?
+Make it thicker, Jarvis.
+Make the thing thicker, it's too thin.
+It's too thin, make it thicker.
+It needs to be thicker.
+I want it thicker.
+Thicken it up a bit.
+Can you, um, can you make it thicker?
+Make it bloody thicker, it'll snap like that.
+It'll snap like that, can you make it thicker please?
+Any chance you could make it thicker?
+it thicker please
+Make it ticker, thicker.
+Make make it thicker.
+= give it a rounder edge
+Give it rounder edges.
+Can you give it a rounder edge?
+Make the edge rounder.
+Make the edges a bit rounder please.
+Round the edges off.
+Round off the edges for me, would you?
+I'd like the edges rounder.
+The edges are too sharp, make them rounder.
+Give it a rounder hedge, edge.
+= make it 10 mm wider
+Make it ten millimetres wider.
+Can you make it 10 mm wider please?
+It wants to be 10 mm wider.
+Widen it by ten mil.
+= make it 5 mm taller
+Five mil taller.
+Can you make it 5 millimetres taller?
+It's a touch too short for my phone, so make it 5 mm taller.
+Make it 5 mm wider, no, taller.
+= make it thicker
+Thicker, please.
+I'm worried it'll snap the first time I drop it, so make it thicker.
+That looks dead flimsy to me up there on the wall, thicken it up.
+That's bloody paper thin, make it thicker.
+- Don't make it taller.
+- Don't change the design.
+- Make the lights warmer. > lights-look
+- Make the lights brighter. > lights-level
+- I wish I was five centimetres taller.
+- Sam, make it a big one, I'm starving.
+- I wasn't talking to you, I was telling Priya to make the curry thicker.
+- And the king said, make it taller, so they built it taller.
+- He's got thicker hair than me.
+- Did you make it thicker yesterday?
+- I didn't make it to the gym.
+- How do I make gravy thicker? > claude:chat
+- I'll never make it on time.
+- Make it quick, Alex, the taxi's here.
+- It's not thicker than the last one.
+- Design me a cable clip. > design-new
+- Don't make it any taller.
+- How tall is it?
+- Sam's taller than me by about an inch.
+- Make it quick, Sam, I've got a train in ten minutes.
+
+# drive-on
+= turn drive mode on
+Drive mode on.
+Drive mode please.
+Drive mode, Jarvis.
+Jarvis, drive mode.
+Hey Jarvis, turn on drive mode.
+Turn on drive mode.
+Can you turn drive mode on?
+Can you put drive mode on please?
+Could you start drive mode for me?
+Could we have drive mode on?
+Stick drive mode on.
+Bung drive mode on, mate.
+Whack drive mode on.
+Pop drive mode on, would you?
+Chuck it in drive mode.
+Put it in drive mode.
+Put the robot in drive mode.
+Go to drive mode.
+Get drive mode going.
+Fire up drive mode.
+Switch drive mode on.
+Switch on drive mode.
+Start up drive mode.
+Let's have drive mode on.
+Let's go into drive mode.
+Let me drive the robot.
+I want to drive the robot.
+I wanna drive the robot.
+I'd like to drive the robot please.
+I want drive mode on.
+I need drive mode.
+Um, drive mode.
+Turn, er, turn drive mode on.
+Can you, actually yeah, turn drive mode on.
+Turn bloody drive mode on.
+Just put drive mode on, will you?
+Right the robot's on the floor and charged up, get drive mode on.
+Robot's ready, so let's have a go, stick it in drive mode.
+Any chance of drive mode?
+Time to drive the robot, drive mode on.
+drive mode on cheers
+turn on drive mode jarvis
+drive mode on now
+mode on, drive mode
+Drive mowed on.
+Turn dive mode on, drive mode.
+Turn turn drive mode on.
+Turn drive mode on, on the robot.
+Travis, drive mode.
+Service, start drive mode.
+Gimme drive mode.
+= drive mode
+I've got the robot on the floor and it's switched on, so go into drive mode.
+Sam wants a go at driving the robot round the room, put drive mode on for him.
+Clear a space, right, that's it, let's have drive mode on the wall.
+Start, um, driving mode, no, drive mode.
+Dive mode. Drive mode.
+Get drive mode on, I wanna chase the dog with it.
+- Don't turn drive mode on.
+- Do not go into drive mode.
+- Not drive mode.
+- Turn drive mode off. > drive-off
+- Is drive mode on?
+- What's drive mode? > claude:chat
+- Put the drive mode page up. > page:drive
+- Turn gaming mode on. > gaming
+- I'm learning to drive in the new year.
+- Sam, can you drive me to the station?
+- I wasn't talking to you, I was telling Alex to put the car in drive.
+- And she screamed drive, drive, and he floored it.
+- How full is the hard drive?
+- I like it when drive mode's on.
+- Did I leave drive mode on last night?
+- How long does it take to drive to Fernbridge? > claude:chat
+- That noise is driving me mad.
+- Teach the robot to walk. > claude:robot-run
+- Don't go into drive mode, the dogs are in the way.
+- I'm too tired to drive, Sam, you do it.
+- The drive to Oakley took two hours.
+- My car's got a sport mode and I never use it.
+
+# drive-off
+= turn drive mode off
+Drive mode off.
+Drive mode off please.
+Jarvis, drive mode off.
+Hey Jarvis, turn drive mode off.
+Can you turn drive mode off?
+Can you turn off drive mode please?
+Could you stop drive mode for me?
+Could you come out of drive mode?
+Come out of drive mode.
+Get out of drive mode.
+Get it out of drive mode.
+Take it out of drive mode.
+Switch drive mode off.
+Switch off drive mode.
+Shut drive mode down.
+Shut off drive mode.
+Knock drive mode off.
+Kill drive mode.
+Close drive mode.
+Quit drive mode.
+Finish drive mode.
+End drive mode please, mate.
+No more drive mode.
+I'm done with drive mode.
+I'm done driving, turn drive mode off.
+I've finished driving the robot, drive mode off.
+I want drive mode off.
+I'd like drive mode off please.
+I need drive mode off now.
+Let's have drive mode off.
+Let's come out of drive mode.
+Um, drive mode off.
+Turn, er, drive mode off.
+Can you, um, stop drive mode?
+Turn the bloody drive mode off.
+Turn the damn thing out of drive mode.
+Just stop drive mode, will you?
+Right that's enough of chasing the dogs round with it, turn drive mode off.
+That'll do for the robot today, drive mode off.
+Any chance you can turn drive mode off?
+Drive mode can go off now.
+You can turn drive mode off now, cheers.
+stop drive mode jarvis
+drive mode off ta
+off drive mode
+Turn drive mowed off.
+Drive mode of.
+Turn turn drive mode off.
+Travis, exit drive mode.
+Service, drive mode off.
+D'you wanna turn drive mode off?
+= turn drive mode off
+Stop driving now.
+I'm done driving, end drive mode.
+Alright, the robot's back where it lives, drive mode off.
+I've crashed it into the bed twice now, that'll do, stop drive mode.
+That's enough messing about with the robot for one night, turn drive mode off.
+Turn drive, um, drive mode off.
+Turn dive mode off, drive mode.
+Get out of sodding drive mode.
+- Don't turn drive mode off.
+- Don't stop drive mode, I'm still driving it.
+- Turn drive mode on. > drive-on
+- Is drive mode off?
+- Why did drive mode go off?
+- Did you turn drive mode off last night?
+- Turn off gaming mode. > normal
+- I wasn't talking to you, I was telling Sam to stop driving so fast.
+- And he told the driver to turn off at the next exit.
+- Alex, turn off the drive when you see the red gate.
+- There's a car parked across the drive.
+- Unplug the hard drive when you're finished, Jo.
+- What happens when drive mode goes off? > claude:chat
+- I like it better with drive mode off.
+- Put the drive page up. > page:drive
+- Stop the music. > music-pause
+- Don't turn drive mode off, I'm still using it.
+- Sam's car won't go into drive.
+
+# drive-cameras-off
+= turn the cameras off
+Cameras off.
+Cameras off please.
+Jarvis, cameras off.
+Hey Jarvis, turn the cameras off.
+Can you turn the cameras off?
+Can you turn off the cameras please?
+Could you switch the cameras off for me?
+Switch the cameras off.
+Switch off the cameras.
+Shut the cameras off.
+Shut off the cameras.
+Kill the cameras.
+Knock the cameras off, mate.
+Stop the cameras.
+Turn the robot's cameras off.
+Turn off the robot's cameras.
+Turn the cameras off on the robot.
+I want the cameras off.
+I'd like the cameras off please.
+I need the cameras off now.
+Let's have the cameras off.
+Get the cameras off.
+Um, turn the cameras off.
+Turn the, er, the cameras off.
+Can you, um, can you get the cameras off?
+Turn the bloody cameras off.
+Turn those damn cameras off, will you?
+Right I'm getting changed, so turn the cameras off would you.
+Any chance you can turn the cameras off?
+turn the cameras off cheers
+the cameras off
+Turn the camera's off.
+Turn turn the cameras off.
+Turn the cameras of.
+Travis, turn the cameras off.
+Service, cameras off.
+= turn the camera off
+Camera off.
+Camera off, Jarvis.
+Can you turn the camera off please?
+Turn that camera off.
+Turn the robot's camera off.
+Switch the robot's camera off.
+Turn the camera off on the robot, ta.
+I don't want the camera on, turn it off.
+I don't like that camera looking at me, turn it off.
+Could you, like, turn the camera off?
+Turn the bloody camera off.
+turn the camera off mate
+Turn the camber off, the camera.
+= turn the cameras off
+Switch the robot's cameras off.
+Can you turn that camera off?
+I'm getting changed, turn the cameras off.
+Priya doesn't like it looking at her, can you switch the robot's camera off?
+I've finished driving it about now, so turn its cameras off.
+Turn the camera's off now please.
+Turn that creepy sodding camera off.
+- Don't turn the cameras off.
+- Do not switch the camera off.
+- Turn the cameras on.
+- Are the cameras off?
+- Is the camera on?
+- Why did the camera go off?
+- Did you turn the cameras off last night?
+- Sam, turn your camera off, you're breaking up.
+- I wasn't talking to you, I was telling Priya to turn her camera off.
+- And then the guard turned the cameras off and they crept in.
+- How much does a decent camera cost? > claude:chat
+- There's a speed camera on Marsh Lane.
+- Turn drive mode off. > drive-off
+- My phone's camera is broken.
+- I prefer it when the cameras are off.
+- Alex left his camera on the train.
+- Turn the mic off. > stop-listening
+- Don't turn the cameras off, I'm driving it.
+- My camera turned itself off halfway through the wedding.
+- They caught him on the speed cameras.

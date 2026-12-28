@@ -298,6 +298,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28 JARVIS_HUB_ACTIONS: Ask me to have a look for robot parts, or for something like cheap Roombas, and I'll go through your own eBay searches there and then and tell you what's worth a look.
 - 2026-12-28: There's a list of sixty cheap things worth having under Hunt on the Deals page, most of them robot parts. Each says what's inside, what it's good for and roughly what to pay, and a star saves it for later.
 - 2026-12-28: There's a ready-made list of 71 eBay searches for robot parts and scrap: old Roombas, motors, wheels, servos, cracked phones, till screens. Copy it in once, and they stay off until you ask me or the Deals page to have a look.
+- 2026-12-28 JARVIS_HUB_TOOLS: You can say things your own way now. Stick that lamp on, whack the weather up, or I'm off to bed all work straight away, without asking Claude. If I can't place every word, it goes to Claude as before.
+- 2026-12-28 JARVIS_HUB_TOOLS: Carry on from the last thing I did. Brighter, and the ceiling light, no, I meant the desk lamp, or actually scrap that. Ask for two things in one breath and I'll do both.
+- 2026-12-28 JARVIS_HUB_TOOLS: Say stop, however you like, and a robot you're driving and the door stop as well as me.
 
 ## Already told
 

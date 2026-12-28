@@ -1,0 +1,1604 @@
+# claude:weather-ask
+= will it rain tomorrow?
+Rain tomorrow?
+Is it gonna rain tomorrow?
+Any rain tomorrow?
+Do you know if it's meant to rain tomorrow?
+Right, I've got washing to hang out tomorrow, is it going to chuck it down or what?
+Tell me if it'll be raining tomorrow, please.
+Is it, um, is it supposed to rain tomorrow?
+Tomorrow, will it be wet out?
+Is it going to bloody rain again tomorrow?
+I need to know if it's raining tomorrow.
+it gonna rain tomorrow
+What are the chances of rain tomorrow, Jarvis?
+Will it reign tomorrow?
+Is it going to be dry tomorrow or are we getting rain?
+What's the craic with the rain tomorrow, is it coming or not?
+= what's the temperature outside right now?
+How cold is it outside right now?
+What temperature is it out there at the minute?
+how warm is it outside at the moment
+Hey Jarvis, what's it at outside, like, how many degrees right now?
+Go on, how many degrees is it outside now?
+Is it, er, what's the temperature outside at the moment?
+I'd like to know how cold it is out right now, ta.
+The temperature outside right now?
+It feels like the flipping Arctic, what's the actual temperature outside now?
+= what's the weather doing this weekend?
+What's the weather like this weekend?
+How's the weather looking for the weekend?
+Weekend weather?
+Is it gonna be nice out this weekend, weather wise?
+What's the forecast for this weekend, mate?
+Any idea what the weather's up to this weekend?
+Travis, what's the whether like this weekend?
+We're thinking of taking the dogs somewhere this weekend, so what's the weather gonna be like?
+Gimme the forecast for the weekend.
+What what's the weather going to be like at the weekend?
+= do I need a coat today?
+Am I gonna need a coat today?
+Is it coat weather today?
+Should I take a coat today, do you reckon?
+Um, coat today, or will I be all right without?
+I'm about to walk out the door, do I want a coat on today or not?
+Will I be cold without a coat today?
+Jarvis, d'you think I need my coat today?
+= is it going to snow tonight?
+Is it snowing tonight?
+Any chance of snow tonight?
+Are we getting any snow tonight then?
+Come on, tell me it's going to snow tonight, is it?
+somebody at work said snow tonight, is that right, is it going to snow
+Will there be snow, like, tonight?
+= will it rain tomorrow?
+Is it going to rain tomorrow?
+Is it meant to rain tomorrow?
+Do I need a brolly tomorrow?
+I want to get the washing out tomorrow, is it going to rain?
+We're meant to be having a kickabout tomorrow and I'm not doing it in the wet, will it rain?
+Nan wants to go for a walk tomorrow and I said I'd check, is it going to rain?
+Is it going to rain today, no, tomorrow?
+Is it bloody raining again tomorrow?
+- Don't tell me if it's going to rain tomorrow, I'd rather not know.
+- I wasn't talking to you, I was asking Sam if it'll rain tomorrow.
+- Sam, did your mum say it was meant to rain tomorrow?
+- And that's all from me, now over to Alex with the weather for tomorrow.
+- It's raining again, I can't believe it.
+- Nan says it always rains the second she hangs her washing out.
+- I've been a bit under the weather this week.
+- Did you get rained on walking home, Priya?
+- How do clouds turn into rain? > claude:chat
+- Why is it always colder at the top of a hill? > claude:chat
+- Tell me when it starts raining. > claude:watcher
+- Not the weather, I've already looked at that.
+- She looked out of the window and said it's going to snow tonight, and then the lights went.
+- It rained the whole time we were in Oakley.
+- Don't tell me it's going to rain tomorrow.
+- What was that film, the one with all the rain?
+- Sam, did you get rained on?
+
+# claude:calendar-ask
+= what have I got on tomorrow?
+What am I doing tomorrow?
+Anything on tomorrow?
+What's in my calendar for tomorrow?
+Have I got owt on tomorrow?
+Can you tell me what I've got on tomorrow, please?
+Right, brain's gone, what am I meant to be doing tomorrow?
+What's, um, what's on my calendar tomorrow?
+What does tomorrow look like for me?
+What's happening tomorrow, Jarvis, have I got any plans in?
+Talk me through what's in the calendar tomorrow.
+have I got on tomorrow
+Tomorrow, what have I got in the diary?
+What have I got want tomorrow, in my calendar?
+Please tell me I've got nothing in the calendar tomorrow.
+= when's my dentist appointment?
+When am I at the dentist?
+What day's my dentist appointment?
+Dentist, when is it?
+when is the dentist's appointment again
+I can't for the life of me remember when I'm at the dentist, when is it?
+Can you check my calendar for when the dentist is?
+Hey Jarvis, um, the dentist, when have I got that booked in?
+What time and day am I seeing the dentist?
+When's this sodding dentist appointment then?
+= am I free on Friday night?
+Am I doing anything Friday night?
+Have I got anything on Friday night?
+Is Friday night free?
+Friday night, am I busy?
+Sam wants to do something Friday night, have I got anything in the calendar for then?
+Do I have plans on Friday night, or, you know, am I free?
+I'm free Friday night, aren't I?
+Check if I'm free Friday night, would you?
+Am I three on Friday night, or have I got something on?
+= what's my next meeting?
+What meeting have I got next?
+Next meeting?
+What's the next meeting I've got, mate?
+Which meeting's up next for me?
+I need to know what my next meeting is.
+Quick one, what's my next meeting, like, what is it about?
+Service, what's my next meeting?
+= what have I got on this weekend?
+Am I up to anything this weekend?
+What's in the diary this weekend?
+Have I got plans in for the weekend?
+What's this weekend looking like for me, am I busy?
+Anything in my calendar this weekend, or is it just me and the dogs?
+Lemme know what I've got on this weekend, cheers.
+= what have I got on tomorrow?
+What's on tomorrow?
+Anything in my calendar tomorrow?
+Have I got anything on tomorrow?
+What's my day look like tomorrow?
+I'm just setting my alarm, what have I got on tomorrow, is there anything early?
+Sam's asking if I'm free tomorrow, what've I got in the calendar?
+I know there's something tomorrow and I can't for the life of me think what, what's in my calendar?
+What have I got on, um, tomorrow?
+What have I got on to morrow?
+What crap have I got on tomorrow?
+- Don't tell me what I've got on tomorrow, I'll only stress about it.
+- I wasn't talking to you, I was asking Jo what she's got on tomorrow.
+- Priya, what have you got on tomorrow?
+- What did you have on yesterday, that blue jacket?
+- He said he'd got nothing on tomorrow and then he turned up in a suit, brilliant.
+- I had a dentist appointment last week and it was awful.
+- I need to buy a calendar for Nan.
+- And what do you have on tomorrow, detective? Same as you, a murder.
+- How does an advent calendar work out which door goes where? > claude:chat
+- I've got loads on at work at the moment, it's mad.
+- Not my calendar, I meant Sam's one on his phone.
+- Who invented the calendar? > claude:chat
+- Tell me when my next meeting starts. > claude:watcher
+- What have you got on tomorrow, Priya?
+- I've got loads on tomorrow so I'm going to stay in.
+- What should I wear tomorrow?
+- I had nothing on yesterday and it was bliss.
+
+# claude:bins
+= which bins are out this week?
+What bins is it this week?
+Which bin this week?
+Bins this week?
+What colour bin is it this week, do you know?
+Which bins have I got to put out this week?
+Right, next door's got theirs out already, which bins is it this week?
+Can you tell me what bins are going out this week please?
+Is it, um, which one is it for the bins this week?
+What are they taking this week, bins wise?
+which bin's are out this week
+Which beans are out this week?
+I need to know which bins go out this week.
+Jarvis, which bins this week, mate?
+I can never remember the flipping bins, which ones go this week?
+= which bin goes out tomorrow?
+What bin is it tomorrow?
+Which bin are they emptying tomorrow?
+Bin tomorrow, which one?
+Which bin do I need to put out for tomorrow?
+What colour bin goes out tomorrow?
+Tomorrow morning's bin, which one is it?
+Hey Jarvis, erm, what bin's getting collected tomorrow?
+I'm stood outside in my slippers, which bin is it for tomorrow?
+bin goes out tomorrow which one is it
+Which been goes out tomorrow?
+= when does the recycling go out next?
+When's the next recycling collection?
+When's recycling day?
+Recycling, when's that next going?
+When are they next coming for the recycling?
+The recycling's overflowing, when does it next get collected?
+When do I next need to put the recycling out?
+What day's the recycling, like, the next one?
+I'd like to know when the next recycling day is, ta.
+When's the, er, the recycling next going out?
+= is it the brown bin this week?
+Is it brown bin week?
+Brown bin this week, yeah?
+Are they doing the brown bin this week?
+Does the brown bin go this week or not?
+Is it this week they take the brown bin?
+I think it's the brown one this week, the bin, is that right?
+Is is it the brown bin this week, Travis?
+= when's bin day?
+What day do the bins go?
+Bin day, when is it?
+What day are the bins getting done?
+When do the bin men come?
+When have I got to get the bins out by, what day is it?
+Any chance you know what day the bins go?
+= which bins are out this week?
+What bin is it this week?
+Which bin goes out this week?
+Is it recycling this week?
+What bins do I need to put out this week?
+Is it the black bin or the brown one this week?
+Next door have put theirs out already, which bins are we on this week?
+I'm just taking the dogs out and I might as well do it now, which bins go out this week?
+I forgot last time and it was overflowing, so which bins is it this week?
+Which, er, which bins are out this week?
+Which bins are how this week?
+Which bloody bin is it this week?
+- Don't bother telling me about the bins this week, I've done them.
+- I wasn't talking to you, I was asking Sam which bins are out.
+- Sam, take the bins out when you go, will you?
+- He went through the bins and found the letter, that's how they caught him.
+- One of the dogs has been in the bin again.
+- Chuck it in the bin, it's knackered.
+- I hate bin day, the lorry wakes me up every time.
+- How do bin lorries crush all that rubbish? > claude:chat
+- Did you put the brown bin out last night, Alex?
+- The recycle bin on my laptop's full.
+- What actually happens to recycling once it's collected? > claude:chat
+- I've been out this week, that's why I'm tired.
+- Remind me at eight to put the bins out. > claude:later
+- Sam, did you put the bins out?
+- The bins stink in this heat.
+- Remind me to put the bins out at eight. > claude:remind-me
+- Bin that page. > review-bin
+
+# claude:deliveries
+= any deliveries today?
+Anything being delivered today?
+Have I got any parcels coming today?
+Deliveries today?
+Am I expecting any deliveries today?
+Is there anything coming in the post today?
+I'm working from home today, is owt getting delivered?
+Can you check if I've got any deliveries today please?
+What's, um, what's getting delivered today, if anything?
+Do I need to stay in for a delivery today?
+Hey Jarvis, any packages turning up today?
+any delivery's today
+Is there a parcel due today, mate?
+Today, have I got anything arriving?
+Let me know what's getting dropped off today.
+I want to know if I've got any deliveries today.
+Any any deliveries today?
+= when's my parcel coming?
+When's my parcel getting here?
+Where's my parcel?
+When will my parcel turn up?
+Parcel, when's it coming?
+What day is my parcel meant to arrive?
+Where's my flipping parcel, when's it coming?
+I've been waiting ages for this parcel, when's it due?
+When's the, er, the parcel supposed to be here?
+Jarvis, how long till my parcel gets here, do we know?
+When's my partial coming?
+Any news on when my parcel's coming?
+= has my filament been delivered yet?
+Has the filament turned up yet?
+Did my filament get delivered?
+Has my filament come?
+Filament, has that been delivered yet?
+Is my filament here yet, or is it still out for delivery?
+Can you, um, can you see if my filament's been delivered?
+Tell me if the filament order's arrived yet.
+I'm dying to get printing, has my filament been dropped off yet?
+my filament been delivered yet
+= what have I got being delivered this week?
+What deliveries have I got this week?
+What parcels are coming this week?
+What's on its way to me this week?
+What am I getting delivered this week, I've lost track?
+Anything getting delivered this week, and what is it?
+Run me through this week's deliveries.
+I've ordered all sorts, what's actually arriving this week?
+This week's deliveries, what've we got?
+Give us a list of what's getting delivered this week, cheers.
+What's due to be delivered, you know, this week?
+= any deliveries today?
+Any parcels today?
+Have I got a delivery today?
+What's getting delivered today?
+I'm trying to decide if I can go out, are there any deliveries coming today?
+The dogs are going mad at the window, am I expecting any parcels today?
+I've ordered that much stuff I've lost track, what deliveries have I got today?
+Any, um, any deliveries due today?
+Any deliveries tomorrow, no, today I mean?
+Is any of my crap being delivered today?
+- Don't tell me about my deliveries, it might be a present.
+- I wasn't asking you, I was asking Priya if she's got any deliveries today.
+- Sam, can you grab my parcel off next door?
+- The parcel was ticking and nobody wanted to open it.
+- I took a parcel in for Jo this morning.
+- His delivery of that joke was terrible.
+- I used to do parcel deliveries when I was a student.
+- How much does it cost to send a parcel abroad? > claude:chat
+- Let me know when my parcel's been delivered. > claude:watcher
+- We should get a takeaway delivered tonight, what do you fancy, Alex?
+- The delivery driver was dead nice about the dogs.
+- How do delivery drivers work out which way round to go? > claude:chat
+- They delivered next door's parcel here again.
+- Sam had her baby, it was a long delivery.
+- Do they do free delivery?
+- I took a delivery in for next door today.
+
+# claude:countdown
+= how long until my holiday?
+How long till my holiday?
+How many days till I go on holiday?
+Holiday countdown, how long's left?
+How far off is my holiday?
+When do I go on holiday, like, how long have I got left?
+How long have I got to wait for my holiday?
+Work's doing my head in, how long is it till my holiday?
+Can you tell me how long it is until my holiday please?
+How long until, um, until my holidays?
+long until my holiday
+How long until my holy day?
+I want to know how long it is till I'm on holiday, Jarvis.
+Is it long now till my holiday?
+= how many days until Christmas?
+How many days till Christmas?
+How many sleeps till Christmas?
+How long's left till Christmas?
+Days until Christmas?
+Christmas, how many days away is it?
+How many more days is it to Christmas, do you know?
+I've not bought a single present, how many days till Christmas have I got?
+How close are we to Christmas now, in days?
+How many, er, how many days is it until Christmas?
+Hey Jarvis how many day's until Christmas
+Work out how many days it is till Christmas for me.
+= how long is it until my birthday?
+How long till my birthday?
+How many days until my birthday?
+How far away's my birthday?
+When's my birthday, I mean, how long have I got till it?
+My birthday, how long is that off?
+Is it ages till my birthday still, how long?
+Go on, how many sleeps until my birthday?
+Service, how long is it until my birthday?
+= how many weeks until the camping trip?
+How many weeks till we go camping?
+Camping trip, how many weeks is it?
+How many weeks have I got before the camping trip?
+What is it now, like, how many weeks till camping?
+I need to sort the tent out, how many weeks is it until the camping trip?
+In weeks, how far off's the camping trip?
+Give us the number of weeks till camping, would you?
+= how long until payday?
+How long till payday?
+When's payday, how many days?
+I'm skint, how long until I get paid?
+How many days till I get paid?
+Payday, how far off is it?
+Is it payday soon, how long have I got?
+How long until pay day, mate, please say it's soon?
+= how long until my holiday?
+How many days till my holiday?
+When's my holiday, how long have I got to wait?
+How long before I go on holiday?
+I'm sick of this weather, how long is it until my holiday?
+I've had a day of it at work, please tell me how long I've got till my holiday.
+I need to sort my packing out, how many days have I got before my holiday?
+How long until my, um, my holiday?
+How bloody long is it till my holiday?
+- Don't tell me how long it is until my holiday, it'll depress me.
+- I wasn't talking to you, I was asking Jo how long till her holiday.
+- Alex, how long until you're ready?
+- Ten, nine, eight, seven, six, we have ignition.
+- How long is a piece of string, eh?
+- It took me ages to get back from my holiday last year.
+- Christmas was lovely, wasn't it, Nan?
+- How long does it take to boil an egg? > claude:chat
+- Start the countdown, he shouted, and the whole crew ran.
+- Sam's birthday was days ago and I completely forgot.
+- When was Christmas first celebrated? > claude:chat
+- How long until the pasta's done, Priya?
+- Tell me when there's a week left until my holiday. > claude:watcher
+- How long was your holiday, Priya?
+- My last holiday went way too fast.
+- How long does it take to get to the airport?
+- Don't tell me how long it is till my holiday, it'll only depress me.
+
+# claude:film-get
+= can you get The Paper Lighthouse?
+Get The Paper Lighthouse.
+Get me The Paper Lighthouse.
+Download The Paper Lighthouse.
+Can you download The Paper Lighthouse for me please?
+I haven't got The Paper Lighthouse, can you grab it?
+Can you find The Paper Lighthouse and download it?
+Any chance of getting The Paper Lighthouse downloaded?
+Sam won't shut up about The Paper Lighthouse, can you get it for me?
+The Paper Lighthouse, um, can you download that one?
+I want The Paper Lighthouse downloading.
+the paper light house, can you download it
+Can you get, what's it called, The Paper Lighthouse, get that for us?
+Stick The Paper Lighthouse on to download, ta.
+Could you please get hold of The Paper Lighthouse for my library?
+Get the bloody Paper Lighthouse downloaded, I've been meaning to for weeks.
+= download season two of Copper Harbour
+Get season two of Copper Harbour.
+Can you download Copper Harbour season 2?
+Copper Harbour season two, get that downloading.
+I need the second season of Copper Harbour, can you get it?
+I've finished the first lot of Copper Harbour, can you get season two?
+Grab us series two of Copper Harbour, would you mate?
+Get the, er, the second series of Copper Harbour downloaded.
+Can you get Copper Harbor season to, the second one, downloaded?
+Jarvis, could you go and get season two of Copper Harbour?
+I'd like you to download all of Copper Harbour season two.
+= get Dust and Thunder in 4K
+Download Dust and Thunder in 4K.
+Dust and Thunder, get it in 4K if you can.
+Can you get me the 4K version of Dust and Thunder?
+Grab Dust and Thunder, and I want it in 4K.
+I want Dust and Thunder downloading in four K.
+Could you, um, could you get Dust and Thunder, like, the 4K one?
+get dust and thunder in for k
+Get us a 4K copy of Dust and Thunder please.
+= add The Salt Road to my downloads
+Put The Salt Road on to download.
+Add The Salt Road to the download queue.
+The Salt Road, add that to the downloads.
+Can you get The Salt Road downloading?
+I fancy The Salt Road at some point, get it downloading, will you?
+Set The Salt Road off downloading.
+Can we get The Salt Road, I haven't got it, so it'll need downloading.
+Hey Jarvis, bung The Salt Road on the download list.
+Pop The Salt Road in my downloads, cheers.
+Travis, download The Salt Road.
+Request The Salt Road for me.
+= can you get The Paper Lighthouse?
+Download The Paper Lighthouse please.
+Can we get The Paper Lighthouse on here?
+I want to watch The Paper Lighthouse, can you get hold of it?
+Get The Paper Lighthouse for us, ta.
+Priya keeps going on about The Paper Lighthouse, can you download it?
+We haven't got The Paper Lighthouse, so could you get it for the weekend?
+Someone at work was raving about, what was it, The Paper Lighthouse, get that for me.
+Can you get The, um, The Paper Lighthouse?
+Can you get the paper light house?
+Get me The bloody Paper Lighthouse, everyone's seen it but me.
+- Don't download The Paper Lighthouse, I've already got it.
+- I wasn't talking to you, I was telling Sam to get The Paper Lighthouse.
+- Priya, did you ever get The Paper Lighthouse?
+- I never really got The Paper Lighthouse, it made no sense to me.
+- Have you seen The Paper Lighthouse, Jo?
+- I downloaded season two of Copper Harbour last week.
+- Get to the harbour, he yelled, before the thunder starts.
+- Who wrote The Paper Lighthouse? > claude:chat
+- Do not get The Salt Road, it's meant to be rubbish.
+- Did you say Dust and Thunder was good, Alex?
+- Tell me when The Paper Lighthouse has finished downloading. > claude:watcher
+- Play The Salt Road. > claude:film-play
+- Get us a brew while you're up, Sam.
+- What's The Paper Lighthouse about?
+- Don't get The Paper Lighthouse, I've seen it.
+- Sam, can you get the paper on your way back?
+- We watched The Paper Lighthouse last night.
+
+# claude:film-play
+= play The Paper Lighthouse
+Can you play The Paper Lighthouse?
+Put The Paper Lighthouse on.
+Stick The Paper Lighthouse on, mate.
+The Paper Lighthouse, please.
+Let's have The Paper Lighthouse on.
+I wanna watch The Paper Lighthouse.
+Right, I've got my tea and a blanket, whack The Paper Lighthouse on.
+Can we, um, can we watch The Paper Lighthouse?
+Get The Paper Lighthouse playing.
+Hey Jarvis, start The Paper Lighthouse for me.
+play the paper lighthouse's
+Paper Lighthouse, play it.
+Play play The Paper Lighthouse.
+I'm in the mood for The Paper Lighthouse, start it up, would you?
+Just put the flipping Paper Lighthouse on, will you?
+= play the next episode of Copper Harbour
+Next episode of Copper Harbour.
+Put the next Copper Harbour on.
+Can you play the next Copper Harbour episode please?
+Stick the next one of Copper Harbour on.
+Copper Harbour, next episode, go on.
+I want to watch the next episode of Copper Harbour.
+Let's have the next Copper Harbour, I can't leave it there.
+Can you put on, er, the next episode of Copper Harbour?
+the next episode of copper harbour play it
+Play the next episode of Copper Harbor, Travis.
+= play Dust and Thunder on the spare room TV
+Put Dust and Thunder on in the spare room.
+Stick Dust and Thunder on the spare room telly.
+Can you play Dust and Thunder on the telly in the spare room?
+Dust and Thunder on the spare room TV, please.
+I'm in the spare room, can you get Dust and Thunder playing on the TV in here?
+Spare room TV, um, play Dust and Thunder on that.
+I'd like Dust and Thunder on the TV in the spare room, Jarvis.
+Bung Dust and Thunder on the spare room telly, ta.
+Play dust in thunder on the spare room TV.
+= play season one episode three of The Salt Road
+Put on The Salt Road, season one, episode three.
+The Salt Road season 1 episode 3, play that.
+Can you play episode three of the first season of The Salt Road?
+Start The Salt Road from season one episode three.
+I want The Salt Road, um, season one, episode three.
+Whack on series one episode three of The Salt Road.
+play the salt road s1 e3
+= carry on The Paper Lighthouse where I left off
+Pick up The Paper Lighthouse where I stopped.
+I fell asleep halfway through The Paper Lighthouse, put it on from where I left off.
+Can you carry on with The Paper Lighthouse from where I was?
+Keep going with The Paper Lighthouse from where I got to.
+Put The Paper Lighthouse back on where I left it, cheers.
+= play The Paper Lighthouse
+Stick The Paper Lighthouse on the telly.
+Can we watch The Paper Lighthouse?
+Start The Paper Lighthouse.
+Popcorn's done and Priya's got the blanket, put The Paper Lighthouse on.
+We've been arguing about it for twenty minutes and Sam's won, so play The Paper Lighthouse.
+I'm having a lazy one tonight, get The Paper Lighthouse going on the TV.
+Play the, um, The Paper Lighthouse.
+Play the paper light house.
+Put the bloody Paper Lighthouse on already.
+- Don't play The Paper Lighthouse, I'm saving it for Sam.
+- I wasn't talking to you, I was telling Jo to put The Paper Lighthouse on.
+- Alex, what did you think of The Paper Lighthouse?
+- They're turning The Paper Lighthouse into a play, apparently.
+- I watched The Paper Lighthouse last night and cried like a baby.
+- The next episode of Copper Harbour is on Tuesday nights, right after the news.
+- Is The Paper Lighthouse any good? > claude:chat
+- Do not put Copper Harbour on without me, Priya.
+- Who's in Dust and Thunder? > claude:chat
+- Coming up next, Dust and Thunder, but first, the headlines.
+- Download The Salt Road for me. > claude:film-get
+- Not The Salt Road, I'm sick of that.
+- I like it when we watch Copper Harbour together.
+- Play The Paper Lighthouse at nine. > claude:later
+- Don't play The Paper Lighthouse without me.
+- Who's in The Paper Lighthouse?
+- I cried at the end of The Paper Lighthouse.
+- Sam, have you seen The Paper Lighthouse?
+
+# claude:football
+= who's playing tonight?
+Who's on tonight in the football?
+Any football tonight?
+What's the match tonight?
+Who's playing in the footy tonight?
+What football's on tonight then?
+What games are on tonight?
+Football tonight, who is it?
+I've got a free evening, who's playing tonight?
+Is there a, um, is there a match on tonight, and who is it?
+Hey Jarvis, who's playing the football tonight?
+who is playing to night
+Tell me what matches there are tonight, no spoilers.
+Tonight's football, who've we got?
+I'm after some footy tonight, who's playing?
+= did Fernbridge win?
+Did Fernbridge win their match?
+How did Fernbridge get on?
+Fernbridge, did they win?
+Go on, did Fernbridge do it?
+Did they win, Fernbridge, like, in the end?
+Please tell me Fernbridge won.
+I missed the match, did Fernbridge win or what?
+Jarvis, did Fernbridge actually win for once?
+did fern bridge win
+= what time's the Oakley match on Saturday?
+What time do Oakley kick off on Saturday?
+When's kick off for Oakley on Saturday?
+Oakley on Saturday, what time?
+What time are Oakley playing Saturday?
+Is it three o'clock or what, the Oakley match on Saturday?
+Can you tell me when the Oakley game starts on Saturday please?
+Me and Alex are going Saturday, what time's the Oakley match start?
+Saturday's Oakley game, er, what time's that on?
+What times the oakley match on saturday
+= where are Fernbridge in the table?
+Where's Fernbridge in the league?
+What position are Fernbridge in?
+How far up the table are Fernbridge?
+Fernbridge, whereabouts are they in the table now?
+Are Fernbridge still near the bottom of the table, where are they?
+I daren't look, where are Fernbridge in the table?
+What place are Fernbridge sat in, in the league?
+Give us Fernbridge's league position, mate.
+= who have Oakley got next?
+Who are Oakley playing next?
+Who's Oakley's next game against?
+Oakley's next match, who is it?
+Who do Oakley play next, do you know?
+Who've Oakley got coming up next?
+Travis, who are Oakley up against next?
+= who's playing tonight?
+Any football on tonight?
+What football's on tonight?
+Is there a match on tonight?
+What are tonight's games, football I mean?
+I've got a free night and a beer in the fridge, who's playing tonight?
+Alex wants to come round and watch a match, is there any football on tonight?
+Don't tell me any scores, just tell me who's playing tonight.
+Who's, um, who's playing the football tonight?
+Whose playing tonight?
+What footy's on tonight, pal?
+- Don't tell me the score, I'm watching it later.
+- I wasn't talking to you, I was asking Sam who's playing tonight.
+- And Fernbridge win it in the last minute, would you believe it!
+- I'm playing badminton tonight with work.
+- Alex, are you playing tonight?
+- Did you win at cards, Nan?
+- Who's playing that music so loud?
+- I've put a football on my shopping list already.
+- How does the offside rule work? > claude:chat
+- What time are we setting off on Saturday, Jo?
+- Why are football pitches striped? > claude:chat
+- No spoilers, I'm recording the Fernbridge match.
+- The table in the kitchen's covered in stuff.
+- Tell me when Fernbridge score. > claude:watcher
+- Are you playing tonight, Sam, or is your knee still bad?
+- I'm playing badminton tonight.
+- Who's playing the baddie in that new film?
+- Don't tell me who won tonight, I'm watching it later.
+
+# claude:friends-on
+= who's online?
+Who's on?
+Anyone online?
+Is anybody on at the minute?
+Which of my mates are online?
+Are any of my friends online?
+Who's about for a game?
+I fancy a game, who's online?
+Can you see who's online for me please?
+Who's, um, who's on right now?
+Jarvis, who's online, mate?
+whose online
+Check who's online, would you?
+Any of the lads on?
+Let me know which friends are online.
+Who have we got online then?
+Is there anyone on, or am I playing on my own like a sad case?
+I want to know who's online.
+= is Sam online?
+Is Sam on?
+Sam online?
+Has Sam come on yet?
+Can you check if Sam's online?
+Is Sam on his computer, like, is he online?
+Sam said he'd be on, is he online?
+Is Sam on yet, or is he still faffing about?
+Any sign of Sam online?
+See if Sam's online for me, ta.
+Is, er, is Sam online at the moment?
+Is some online, Sam I mean?
+= what's Alex playing?
+What game's Alex on?
+What's Alex on at the minute, what game?
+Which game is Alex playing?
+Alex, what's he playing right now?
+Can you see what Alex is playing?
+Find out what game Alex is playing, would you?
+Alex is always on something, what's he playing?
+What is it Alex is playing, um, do you know?
+Service, what's Alex playing?
+= is anyone playing anything?
+Is anybody in a game?
+Are any of my mates playing anything?
+Anyone gaming right now?
+Is anyone actually playing a game or are they just sat there online?
+Any of my friends in a game at the moment?
+Is there anyone, you know, playing anything?
+Hey Jarvis, are any of the lot playing something?
+anyone playing anything
+= who's online?
+Any of my mates online?
+Is anyone on to play something?
+I've got an hour before tea, are any of my friends online?
+I don't fancy playing on my own tonight, see who's online for me.
+Just turned the computer on, who's on at the minute?
+Who's, um, who's online tonight?
+Whose online?
+Are any of that lot on, or have they all got bloody lives?
+- Don't tell me who's online, I'm meant to be working.
+- I wasn't talking to you, I was asking Priya who's online.
+- Sam, are you getting online in a bit or what?
+- I ordered it online last night.
+- Who's there? Who is it? Show yourself!
+- Is it cheaper online or in the shop, Jo?
+- Alex, stop playing with that, you'll break it.
+- Who's in the shower?
+- How do online games keep everyone in sync? > claude:chat
+- Tell me when Sam comes online. > claude:watcher
+- I'm not online tonight, tell the lads sorry when you see them, Priya.
+- They met online and got married a year later.
+- Who's playing in the football tonight? > claude:football
+- Is it cheaper online?
+- Who's on the phone, Sam?
+- Is the server online? > server-check
+- I met her online, actually.
+
+# claude:filament
+= how much black filament have I got?
+How much black filament's left?
+How much of the black filament have I got left?
+Black filament, how much is there?
+Have I got much black filament left?
+What have I got left of the black filament?
+Am I running out of black filament?
+Can you check how much black filament I've got please?
+How's the black filament looking, how much is left?
+How much, um, how much black have I got left, filament I mean?
+how much black fillament have i got
+How much black filament is there on the spool, Jarvis?
+I need to know how much black filament's left before I start owt big.
+Tell us how much black filament I've got left.
+Is there plenty of black filament or is it nearly gone?
+= how much white PLA is left?
+How much white PLA have I got?
+White PLA, how much is left?
+Have we got a lot of white PLA left?
+How many grams of white PLA are left?
+Do you know how much white PLA is left on the roll?
+What's left of the white P L A?
+I've been hammering the white PLA, how much is left?
+Go on, what are we down to on the white PLA?
+= have I got enough grey filament for the octopus?
+Is there enough grey filament to print the octopus?
+Will the grey filament do the octopus?
+Do I have enough grey filament left for an octopus?
+Grey filament, is there enough for the octopus?
+Is there enough grey left on the roll to do the octopus?
+Will I run out of grey filament if I print the octopus?
+Can I print the octopus in grey, or, like, have I not got enough filament?
+Hey Jarvis, is there, er, enough grey filament for the octopus?
+Have I got enough gray filament for the octopuses?
+= what colours of filament have I got?
+Which colours of filament have I got?
+What colour filaments have I got in?
+Filament colours, what have we got?
+List the filament colours I've got.
+What filament have I got, colour wise?
+I can't remember what I bought, what colours of filament are there?
+Run through my filament colours, would you mate?
+What colors of filament do I have?
+= which filament's running low?
+Is any filament running low?
+Any of my filament nearly out?
+What filament am I low on?
+Which rolls of filament are nearly empty?
+Do I need to order any filament, is owt low?
+Is there any filament I'm about to run out of?
+Tell me which filament's getting low.
+= how much black filament have I got?
+How much black filament is left?
+Have I got much black filament?
+How much of the black filament have we got?
+I want to print that phone stand tonight, how much black filament is there?
+I'm about to order some more so tell me how much black filament I've got left.
+That roll's looking a bit thin on the printer, how much black filament have I got left?
+How much white, no, black filament have I got?
+How much black filler mint have I got?
+How much bloody black filament have I got left?
+- Don't tell me how much filament I've got left, I know it's bad.
+- I wasn't talking to you, I was asking Alex how much filament he's got.
+- Sam, chuck us that roll of black filament.
+- How is filament made? > claude:chat
+- How much does a roll of filament cost? > claude:chat
+- The old light bulbs had a filament in them that glowed.
+- I got filament all over the carpet again.
+- The black one's my favourite, it hides everything.
+- What's the difference between PLA and PETG? > claude:chat
+- Did you move my white filament, Priya?
+- I had grey paint left over from the hallway.
+- Tell me when the black filament's nearly out. > claude:watcher
+- We're running low on milk, Jo.
+- How much does black filament cost?
+- I don't like the black filament, it shows every mark.
+- Add black filament to the shopping list.
+- What temperature does black filament print at?
+
+# claude:restart-app
+= restart Jellyfin
+Restart Jellyfin please.
+Can you restart Jellyfin?
+Give Jellyfin a restart.
+Jellyfin's playing up, restart it, would you?
+Turn Jellyfin off and on again.
+Jellyfin needs a restart.
+Reboot Jellyfin.
+Kick Jellyfin for me, it wants restarting.
+Do us a favour and restart Jellyfin.
+Restart, um, restart Jellyfin.
+restart jelly fin
+Jellyfin's gone all weird, give it a restart, mate.
+I want Jellyfin restarting.
+Bloody Jellyfin's stuck again, restart it.
+Could you bounce Jellyfin for me please?
+start Jellyfin, restart it I mean
+= restart Sonarr
+Can you restart Sonarr for me?
+Sonarr's stopped finding anything, give it a restart.
+Sonarr needs restarting.
+Give Sonarr a reboot.
+Sonarr, restart that one.
+Turn Sonarr off and back on again, please.
+Jarvis, restart Sonarr, ta.
+Restart sonar on the server.
+I think Sonarr's crashed, can you restart it?
+= restart the Minecraft server
+Reboot the Minecraft server.
+Can you restart the Minecraft server please?
+The Minecraft server's lagging like hell, restart it.
+Minecraft server needs a restart.
+Give the Minecraft server a restart, mate.
+Sam can't get on, so restart the Minecraft server, will you?
+Bounce the, er, the Minecraft server.
+Hey Jarvis, restart the mine craft server.
+Off and on again with the Minecraft server, please.
+= restart Home Assistant
+Give Home Assistant a restart.
+Can you reboot Home Assistant?
+Home Assistant wants restarting.
+Home Assistant's frozen, can you restart it for me?
+Restart Home Assistance.
+I need you to restart Home Assistant.
+Any chance you could restart Home Assistant?
+= restart Immich
+Can you restart Immich?
+Immich isn't loading my photos, restart it.
+Give Immich a quick restart, cheers.
+Immich needs, you know, turning off and on again.
+Reboot Immich, would you?
+= restart Jellyfin
+Can you restart Jellyfin for me?
+The film keeps freezing, restart Jellyfin please.
+I'm sat here with my tea going cold and nothing'll play, can you restart Jellyfin?
+Alex can't get on to watch anything, so give Jellyfin a quick restart.
+Restart jelly fin.
+Bloody Jellyfin's playing up again, restart it.
+- Don't restart Jellyfin, Sam's watching something.
+- I wasn't talking to you, I was telling Alex to restart his laptop.
+- Did you restart Jellyfin last night?
+- Do not restart the Minecraft server, we're in the middle of something.
+- Is Jellyfin running? > claude:chat
+- They restarted the match after the crowd trouble.
+- My laptop wants to restart for updates again.
+- What does restarting an app actually fix? > claude:chat
+- Jo, have you tried turning it off and on again?
+- I had to restart Home Assistant three times yesterday, it was a nightmare.
+- We'll have to restart the film, I missed the beginning, Sam.
+- Restart Jellyfin at four in the morning. > claude:later
+- How much does it cost to run a Minecraft server? > claude:chat
+- Don't restart Jellyfin, Sam's halfway through a film.
+- Why did Jellyfin restart last night?
+- I had to restart my work laptop twice today.
+- Have you got Jellyfin at yours, Alex?
+
+# claude:pause-print
+= pause the print
+Pause the print please.
+Can you pause the print?
+Pause that print a sec.
+Hold the print.
+Put the print on hold.
+Print, pause it.
+Pause the printer.
+Pause the, um, the 3D print.
+Quick, pause the print!
+Stick the print on pause for me.
+The print's making a funny noise, pause it while I look.
+Pause what's printing.
+Whoa whoa whoa, pause the print.
+Pause the prints.
+paws the print
+Jarvis, pause the print, will you?
+Get the print paused, mate.
+I need the print pausing.
+Could you pause the print for a minute, please?
+Pause it, the print, not the telly.
+Freeze the print where it is, I'll carry it on in a bit.
+Let's pause the print, I wanna check something.
+Halt the print for now, we'll carry on after.
+Pause the bloody print!
+Can the print be paused, like, now please?
+the print pause it
+Hey Jarvis, I've got a headache, pause the print for a bit, would you?
+= pause the octopus print
+Pause the octopus.
+Can you pause the octopus print for me?
+The octopus that's printing, pause it.
+Put the octopus print on pause.
+Hold off on the octopus print for a minute.
+Octopus print, pause that please.
+Pause, er, pause printing the octopus.
+The octopus is lifting off the bed, pause the print of it.
+Pause the octopus's print.
+Pop the octopus print on hold, ta.
+I want the octopus print paused.
+= pause the phone stand print
+Pause the phone stand.
+Can you pause the phone stand that's printing?
+Phone stand print, pause it.
+Stick the phone stand print on hold a sec.
+Pause the print of the phone stand please, mate.
+Give the phone stand print a pause.
+Could you just, um, pause the phone stand print?
+I'm changing the colour, so pause the phone stand print.
+= pause the print
+Pause print.
+Can you pause the print please?
+Hold the print there a minute, pause it.
+Put the print on pause.
+I need to get something off the bed, pause the print.
+It's making a horrible noise and I'm downstairs, pause the print while I come and look.
+I'm on a call and I can't hear a thing over the printer, can you pause the print?
+Pause the, um, the print.
+Paws the print.
+Pause the bloody print, it's gone all stringy.
+- Don't pause the print, it's nearly done.
+- I wasn't talking to you, I was telling Alex to pause his print.
+- Do not pause the printer whatever you do.
+- Did the print pause itself in the night?
+- Sam, pause the telly a sec, I need to tell you something.
+- There was a long pause and then she printed the letter.
+- Cancel the print, it's ruined. > claude:stop-print
+- Pause the print at midnight. > claude:later
+- Is it bad for a print to be paused halfway? > claude:chat
+- I had to pause the octopus print twice yesterday.
+- The dog left a paw print on the kitchen floor.
+- Not the print, leave that going.
+- Have you paused it, Priya, or is it still playing?
+- Is the print paused?
+- Pause the music.
+- Sam, did you pause the print?
+- How long's left on the print?
+
+# claude:stop-print
+= cancel the print
+Cancel the print please.
+Can you cancel the print?
+Stop the print for good.
+Kill the print.
+Abort the print.
+Scrap the print.
+Bin the print off.
+Print's gone to spaghetti, cancel it.
+Cancel this print, it's gone wrong.
+Knock the print on the head, it's ruined.
+Call the print off.
+Stop printing altogether, I don't want it any more.
+I want the print cancelling.
+Cancel the, um, the print that's on.
+The print, cancel it, it's a mess.
+Jarvis, cancel the flipping print!
+council the print
+Cancel cancel the print.
+Could you cancel what's printing please, mate?
+Oh for, it's come off the bed again, cancel the print.
+Get rid of the print that's running, just cancel it.
+End the print now, it's not worth finishing.
+Give up on that print, cancel it.
+We're done with this print, stop it completely.
+Any chance you can cancel the print?
+the print cancel that
+= cancel the octopus print
+Cancel the octopus.
+Stop the octopus print for good.
+Kill the octopus print, it's knackered.
+Can you cancel printing the octopus?
+The octopus print's failed, cancel it.
+Octopus print, bin it off.
+Abort the octopus print please.
+I don't want the octopus any more, cancel the print of it.
+Cancel the, er, octopus that's printing.
+Cancel the octopus's print, Travis.
+Scrap the octopus print, would you?
+= cancel the phone stand print
+Cancel the phone stand.
+Can you cancel the phone stand print?
+Phone stand print, cancel that please.
+Scrap the phone stand print, I've got the size wrong.
+Kill the phone stand print.
+Stop the phone stand print completely, it's rubbish.
+Hey Jarvis, um, cancel the phone stand that's printing.
+I want the phone stand print cancelled.
+Abort the phone stand print, mate, it's all stringy.
+= cancel the print
+Stop the print.
+Stop printing.
+Cancel that print.
+It's turned into spaghetti, stop the print.
+I've just realised I sent it the wrong file, so cancel the print.
+It's come off the bed and it's just dragging it about, stop that print before it makes a mess.
+Pause, no, cancel the print.
+Cancel the prince, the print.
+For hell's sake, stop the print.
+- Don't cancel the print, it's fine.
+- I wasn't talking to you, I was telling Jo to cancel her gym.
+- Do not cancel the octopus print, I can save it.
+- Did you cancel the print last night?
+- Pause the print, don't cancel it. > claude:pause-print
+- They cancelled the train again this morning.
+- Sam, did you cancel the pizza?
+- I had to cancel a print yesterday and I was gutted.
+- Stop the presses, he shouted, print the story!
+- Why do prints turn into spaghetti? > claude:chat
+- If it fails again I'll have to cancel the print, but give it a chance for now.
+- The phone stand came out great, didn't it, Alex?
+- Cancel the print if it's not done by midnight. > claude:later
+- Don't cancel the print.
+- How long's left on the print?
+- Why did the print stop?
+- Sam, cancel your gym thing before they charge you again.
+
+# claude:later
+= turn the lights off at eleven
+Lights off at eleven.
+At eleven, turn the lights off.
+Can you turn the lights off at 11 o'clock?
+Turn the lights out at eleven, please.
+Get the lights off at eleven for me.
+I want the lights off at eleven.
+When it gets to eleven, turn the lights off.
+Knock the lights off at eleven, would you mate?
+Come eleven o'clock, lights off please, Jarvis.
+Turn the, um, the lights off at eleven.
+I'll only fall asleep with them on, so turn the lights off at eleven.
+the lights off at 11
+Turn the light's off at eleven.
+Eleven o'clock, kill the lights.
+= turn the TV off in an hour
+Telly off in an hour.
+In an hour, turn the TV off.
+Can you switch the telly off in an hour?
+Give it an hour and turn the TV off.
+Turn the TV off an hour from now.
+I'm gonna nod off to this, turn the telly off in an hour.
+Turn the TV off in, er, one hour, please.
+Knock the telly off in an hour, ta.
+turn the tv off in our, an hour I mean
+= turn the desk lamp on at seven in the morning
+Desk lamp on at seven in the morning.
+At seven in the morning, turn the desk lamp on.
+Can you put the desk lamp on at 7am?
+Stick the desk lamp on at seven tomorrow morning, mate.
+I want the desk lamp coming on at seven in the morning.
+Have the desk lamp on for seven in the morning, would you?
+Get the desk lamp to come on at 7 a.m. please.
+= turn the led strip on when it gets dark
+When it gets dark, turn the led strip on.
+LED strip on when it gets dark, please.
+Stick the led strip on once it's dark.
+As soon as it goes dark, put the led strip on.
+Can you turn the led strip on when it goes dark out?
+I'd like the led strip to come on when it gets dark.
+Wait till it's dark and then turn the led strip on.
+= turn the lamps off when the film finishes
+When the film finishes, turn the lamps off.
+Lamps off once the film's done.
+Can you turn the lamps off when the film ends?
+After the film's over, knock the lamps off.
+When this film's finished, um, turn the lamps off, will you?
+Hey Jarvis, soon as the film finishes, get the lamps off.
+Turn the lamps off at the end of the film, cheers.
+= turn the lights off at eleven
+Can you turn the lights off at 11?
+Lights out at eleven please.
+Set the lights to go off at eleven.
+I'll only fall asleep with them on, so knock the lights off at eleven for me.
+I'm going to read for a bit, but at eleven I want the lights turning off.
+Leave the lights as they are for now and then turn them off when it gets to eleven.
+Turn the lights off at ten, no, eleven.
+Turn the light's off at a eleven.
+Get the bloody lights off at eleven so I actually go to sleep.
+- Don't turn the lights off at eleven, I'll still be up.
+- I wasn't talking to you, I was telling Sam to turn his lights off at eleven.
+- The lights went off at eleven last night, it was dead weird.
+- Turn the lights off. > lights-power
+- And at eleven o'clock the lights went out all over the village.
+- Alex, can you turn the TV off in an hour when you go to bed?
+- Why did the lights go off at eleven? > claude:chat
+- I like the lights being off by eleven on a work night.
+- What time does it get dark in winter? > claude:chat
+- My alarm went off at seven in the morning on a Sunday, I could've cried.
+- The shop turns its lights off at eleven to save money, apparently.
+- We'll be back at eleven, Jo, so leave the lights on.
+- It took an hour to fix the telly.
+- Do not turn the lamps off when the film finishes, I need to see the stairs.
+- They turn the street lights off at eleven round here.
+- Did the lights go off at eleven last night?
+- Sam, get the lights off by eleven, you've got school.
+
+# claude:watcher
+= tell me when the download finishes
+Let me know when the download's done.
+Give us a shout when the download finishes.
+When the download finishes, tell me.
+Can you tell me when that download's finished?
+Tell me once it's finished downloading.
+Shout me when the download's done, mate.
+I want to know when the download finishes.
+Keep an eye on the download and tell me when it's done.
+Let me know as soon as the download's finished, please.
+Tell me when the, um, the download's finished.
+me when the download finishes
+Tell me when the down load finishes.
+Download, let me know when that's done, cheers.
+I'm sick of checking it, just tell me when the download's done.
+= tell me when the print's done
+Let me know when the print's finished.
+Give me a shout when the print's done.
+When the print finishes, let me know.
+Can you tell me when the print's finished?
+Watch the print and tell me when it's done.
+Soon as the print's finished, tell me, will you?
+Print's got ages left, so let me know when it's done.
+Tell me when the prince done, the print.
+I wanna know when the print's done, Jarvis.
+= tell me when Sam comes online
+Let me know when Sam's on.
+Tell me if Sam gets online.
+When Sam comes online, give us a shout.
+Can you let me know when Sam comes online?
+I'm waiting on Sam, tell me when he's online.
+Give me a nudge when, er, when Sam gets online.
+Watch for Sam coming online and tell me.
+Sam's meant to be on soon, shout me when he's online.
+= let me know if it starts raining
+Tell me if it starts raining.
+If it starts raining, tell me.
+Give us a shout if it starts to rain.
+I've got washing out, let me know if it starts raining.
+Can you warn me if it starts raining?
+Keep an eye out for rain and tell me if it starts.
+Hey Jarvis, um, let me know if it starts chucking it down.
+= let me know when my parcel's been delivered
+Tell me when my parcel's been delivered.
+Tell me when my parcel turns up.
+When my parcel gets delivered, let me know.
+Can you tell me as soon as my parcel's delivered, please?
+Shout up when my parcel's been delivered, would you?
+I won't hear the door, so tell me when my parcel's been delivered.
+Travis, let me know when my parcel's here.
+= tell me when the download finishes
+Shout when the download finishes.
+Give me a shout when that download's finished.
+Can you tell me when it's finished downloading?
+Tell me once the download's done.
+I'm going to go and make some tea, let me know when the download finishes.
+This download's going to take forever, so just tell me when it's done, yeah?
+I don't want to keep checking on it, so can you say when the download's finished?
+Tell me when the, um, the download finishes.
+Tell me when the down load finish is.
+Give us a nudge when this bloody download's finally done.
+- Don't tell me when the download finishes, I'll see it.
+- I wasn't talking to you, I was asking Sam to tell me when he's ready.
+- Alex, give us a shout when tea's ready.
+- Has the download finished? > claude:chat
+- You never told me when the print finished last time, Jo.
+- Tell me when it's over, I can't look, she said, hiding behind her hands.
+- It started raining as soon as we got to the park.
+- Let me know if you want a brew, Priya.
+- Do not tell me when Sam comes online, I'm busy.
+- The download finished ages ago.
+- How do rain sensors know it's raining? > claude:chat
+- Is Sam online yet or what? > claude:friends-on
+- Did my parcel come? > claude:deliveries
+- Has the download finished?
+- Don't tell me when the download finishes.
+- Show me the downloads. > tab:downloads
+- Sam, tell me when you've finished in the bathroom.
+
+# claude:model-find
+= find me a headphone stand to print
+Find a headphone stand I can print.
+Can you find me a headphone stand to 3D print?
+Look for a headphone stand to print.
+I want to print a headphone stand, find me one.
+Have a look for a headphone stand model, would you?
+Search for a 3D model of a headphone stand.
+Headphone stand, find me one to print.
+My headphones keep ending up on the floor, find me a stand for them to print.
+Find me a, um, a stand for headphones that I can print.
+Any good headphone stands out there to print?
+See if you can dig out a headphone stand for the printer, mate.
+Get me a model for a headphone stand, I'll print it later.
+find me a head phone stand to print
+me a headphone stand to print, find one
+I need a headphone stand model for the 3D printer.
+= find me a dinosaur to print
+Find a dinosaur I can print.
+Can you find a 3D model of a dinosaur?
+I fancy printing a dinosaur, find me one.
+Look for a dinosaur to 3D print, please.
+Let's have a dinosaur, find me one to print.
+Are there any decent dinosaur models I can print?
+Find us a dinosaur for the printer, would you, Jarvis?
+Dinosaur, um, find one of them to print.
+Find me a dino to print, mate.
+Find me a dinosaur's to print.
+= find me a plant pot to print
+Can you find a plant pot model to print?
+Have a hunt for a plant pot I can print.
+I need a plant pot to print, can you find one?
+Nan wants a plant pot, find me one I can print her.
+Look up a 3D model for a plant pot.
+Plant pot to print, find one, ta.
+Search for a printable plant pot.
+Find me a plant plot to print, a pot, for a plant.
+= find me a cable tidy for my desk to print
+Can you find me a desk cable tidy I can print?
+Look for a cable tidy for my desk, one I can print.
+My desk's a right mess of wires, find me a cable tidy to print for it.
+I want to print something to tidy the cables on my desk, find me a model.
+Find a 3D model for a cable tidy, it's for my desk.
+Desk cable tidy, find me one of them to print, please.
+= find me a dice tower to print
+Look for a dice tower I can print.
+Can you find a dice tower model for the printer?
+We've got a game on Friday, find me a dice tower to print.
+Find us a, like, a dice tower to 3D print.
+Dice tower, any models of that I can print?
+Hey Jarvis, see if there's a good dice tower to print.
+I'd love a dice tower, have a look for one to print.
+= find me a headphone stand to print
+Get me a headphone stand to print.
+My headphones keep falling off the desk, find me a stand for them that I can print.
+See if anyone's made a decent headphone stand I could print, would you?
+I've got the printer sat there doing nothing, so find me a headphone stand to print on it.
+Find me a phone stand, no, a headphone stand to print.
+Find me a head phone stand to, er, to print.
+Find us a bloody headphone stand to print, will you.
+- Don't find me another headphone stand, I've got one.
+- I wasn't talking to you, I was asking Alex to find me a headphone stand.
+- Did you find that headphone stand you were after, Priya?
+- I found a dinosaur fossil on the beach when I was a kid.
+- Sam, can you find my headphones?
+- He couldn't find the model anywhere, she'd vanished from the catwalk.
+- How much does a dice tower cost? > claude:chat
+- What was the biggest dinosaur? > claude:chat
+- The headphone stand I printed snapped.
+- Nan's got a lovely plant pot on her step.
+- I'm not printing any more dinosaurs, there's no room.
+- Can you see my headphones anywhere, Jo?
+- How do I look after a house plant? > claude:chat
+- Find my headphones.
+- Where can I buy a headphone stand?
+- Don't bother finding a headphone stand, I've got one.
+- How long did the headphone stand take to print?
+
+# claude:parts-ask
+= what can I make from my parts?
+What can I build with my parts?
+What could I make with the parts I've got?
+Got any ideas for what I can make with my parts?
+Look at my parts and tell me what I can make.
+What can I knock up out of my parts?
+I'm bored, what can I build out of the parts I've got?
+My parts, what can I make with them?
+Give me something to build from the parts I've got in.
+Is there anything I can make with my parts?
+What can I, um, what can I make out of my parts?
+What can I make from my part's?
+Right, I've got a drawer full of parts, what can I make with them?
+What projects could I do with the parts I've already got?
+Suggest something I can make from my parts, please.
+I want to make something with my parts, what are my options?
+Jarvis, what can I make with all these parts, mate?
+can I make from my parts, what
+= what can I make with my servo?
+What could I build with my servo?
+Got a servo here, what can I make with it?
+Any ideas for something to make with my servo?
+What's a fun thing to make with the servo I've got?
+My servo's just sat there, what can I do with it?
+What can I make with the, er, the servo?
+Give us an idea for what to build with my servo.
+What can I make with my serve oh, the servo?
+I'd like to make something with my servo, what can I do?
+= have I got the parts to make a night light?
+Can I make a night light with the parts I've got?
+Do my parts cover making a night light?
+Have I got everything I need to build a night light?
+Night light, have I got the parts for that?
+I fancy building a night light, do I have the parts?
+Could I make a night light, like, with just the parts I've got?
+Check if I've got the parts for a night light, would you?
+Hey Jarvis, are there enough parts in the drawer for me to make a night light?
+= have I got the parts to build a little robot?
+Could I build a little robot with the parts I've got?
+Do I have enough parts to make a small robot?
+Little robot, have I got the parts for one?
+I wanna build a little robot, have I got the bits for it?
+Have I got what I need in my parts to build a little robot?
+Are my parts enough for a little robot or not?
+Is there, um, are there enough parts here to make a little robot?
+= what can I make with a button and a buzzer?
+I've got a button and a buzzer, what can I make?
+What could I build out of a button and a buzzer?
+Button and a buzzer, what can I make with them?
+Any ideas for a button and a buzzer, summat I can make?
+What's something daft I can make with a buzzer and a button?
+Give me an idea, I've only got a button and a buzzer, what can I build?
+= what can I make from my parts?
+Any ideas for my parts, what can I make?
+Got any projects I can do with my parts?
+What can I make with what's in my parts box?
+I'm bored and it's raining, what can I make out of the parts I've got?
+I've got all these electronics parts sat in a drawer, what could I build from them?
+Alex is round and we want to build something, what can we make from my parts?
+What can I, um, make from my, my parts?
+What the hell can I make with all these parts I've bought?
+- Don't tell me what to make, I've already picked something.
+- I wasn't talking to you, I was asking Sam what he can make from his parts.
+- What parts of town do you like, Jo?
+- What can I make for tea? > claude:chat
+- He makes a living selling car parts.
+- Sam, have you seen my box of parts?
+- The best part was when the robot fell over.
+- How does a servo work? > claude:chat
+- I had a night light shaped like a moon when I was little.
+- She only got a small part in the play.
+- The parts came yesterday and I've not even opened them.
+- I can't make it tonight, sorry, Alex.
+- Do not make anything from my parts, Priya, they're for a project.
+- Press the buzzer if you know the answer!
+- What can I make for tea?
+- The car's still in the garage waiting on parts.
+- I've got some parts coming on Friday.
+- Don't buy me any more parts for Christmas, Sam.
+
+# claude:chat
+= how does a heat pump work?
+How do heat pumps work?
+Can you explain how a heat pump works?
+Heat pumps, how do they work?
+What's the deal with heat pumps, how do they actually work?
+Explain a heat pump to me like I'm five.
+Next door's having a heat pump put in, how does one of them work?
+How does a, um, a heat pump work, like, really?
+I don't get how a heat pump works, tell me.
+does a heat pump work how
+How does a heap pump work?
+Tell me how a heat pump works, would you mate?
+Go on then Jarvis, how does a heat pump work?
+= what was the biggest dinosaur ever?
+What's the biggest dinosaur there's ever been?
+Biggest dinosaur ever, what was it?
+Which dinosaur was the biggest of all time?
+What dinosaur was the biggest ever, do you know?
+Me and Sam are arguing, what was the biggest ever dinosaur?
+What was, er, what was the biggest dinosaur that ever lived?
+I wanna know what the biggest dinosaur ever was.
+What was the biggest dinosaurs ever?
+= how long do you boil an egg for?
+How long should I boil an egg?
+How many minutes does an egg need boiling for?
+Boiled egg, how long does it take?
+How long does an egg want in boiling water?
+I'm stood here with a pan and an egg, how long do I boil it?
+What's the right amount of time to boil an egg?
+How long do I, um, boil an egg for, again?
+how long do you boil and egg for
+= tell me a joke
+Got any jokes?
+Go on, tell us a joke.
+Make me laugh, tell me a joke.
+I've had a crap day, tell me a joke.
+Do you know any good jokes?
+Give us a joke, Jarvis.
+Can you tell me a joke, please?
+Let's have a joke then.
+Tell me a, tell me a joke.
+= why is the sky blue?
+What makes the sky blue?
+How come the sky's blue?
+Sky's blue, why's that?
+What's the reason the sky's blue?
+Do you know why the sky is blue?
+I've always wondered, why's the sky blue?
+Why is this guy blue, the sky I mean?
+= how are you doing?
+Y'alright, Jarvis?
+How's it going, mate?
+You all right?
+How are you today, pal?
+How you doing, Jarvis?
+Hey Jarvis, what's up, how are you?
+= make the hole bigger
+Can you make the hole bigger?
+Make the hole a bit bigger, the screw won't fit.
+The hole's too small, make it bigger.
+Could you make that hole bigger please?
+Open the hole up a bit, make it bigger.
+Travis, make the hole bigger.
+= how does a heat pump work?
+What does a heat pump actually do?
+Explain how a heat pump works.
+Tell me how a heat pump works.
+How's a heat pump work then?
+Nan's getting a heat pump and I nodded like I knew what it was, how does it work?
+I don't get how you can heat a house from cold air, how does a heat pump work?
+Me and Alex are arguing about heat pumps, can you tell us how they work?
+How does a, um, heat pump work?
+How the hell does a heat pump work?
+- Don't tell me how a heat pump works, I'm trying to sleep.
+- I wasn't talking to you, I was asking Priya how her heat pump's doing.
+- Sam, do you know how a heat pump works?
+- The heat pump man's coming on Tuesday, Nan.
+- Not another joke, please.
+- And that, children, was the biggest dinosaur that ever lived.
+- He told me a joke at work and I didn't get it.
+- I've boiled the eggs, Jo, they're on the side.
+- What have I got on tomorrow morning? > claude:calendar-ask
+- Will it rain on Sunday? > claude:weather-ask
+- You're such a joke, Alex.
+- Blue skies all week, Nan said.
+- Do not explain it, I'll look it up myself.
+- How are you, Nan, did you sleep all right?
+- I know how a heat pump works, don't bother.
+- Sam, how does your heat pump cope in winter?
+- Tonight on the show, how does a heat pump work? We find out.
+- What's the weather doing? > page:weather
+
+# claude:backup-ask
+= when did I last back up?
+When was my last backup?
+When was the last backup?
+Last backup, when was it?
+How long ago did I last back up?
+When did the last backup run?
+How old's my last backup?
+What date was the last backup?
+Can you tell me when I last backed up, please?
+How long's it been since I backed up?
+I've got a horrible feeling it's been ages, when did I last back up?
+When did I, um, when did I last do a backup?
+When did I last back pack up, back up?
+did I last back up, when was it
+When's the last time everything got backed up?
+Has it been a while since my last backup, when was it?
+Jarvis, when did I last back up, mate?
+I need to know when the last backup was.
+Remind me when I last backed up.
+Any idea when I last did a backup?
+= did last night's backup work?
+Did the backup work last night?
+Did the backup run last night?
+Last night's backup, did it go all right?
+Was last night's backup OK?
+Did last night's backup finish?
+Can you check last night's backup worked?
+Is last night's backup done, or did it fall over?
+How did the backup go last night?
+The power went off for a bit, did last night's backup still work?
+Did last nights back up work?
+Tell me the backup worked last night, please.
+Hey Jarvis, um, did the backup go through last night?
+= when was the server last backed up?
+When did the server last get backed up?
+Server backup, when was the last one?
+How long since the server was backed up?
+When was the last time the server got backed up?
+What day was the server last backed up?
+Can you see when the server was last backed up?
+I'm about to mess about with the server, when was it last backed up?
+When was the, er, the server's last backup?
+When was the service last backed up, the server I mean?
+Give us the date of the server's last backup, ta.
+= when were my photos last backed up?
+When did my photos last get backed up?
+My photos, when were they last backed up?
+What was the last time my photos got backed up?
+How long ago were my photos backed up?
+Check when my photos were last backed up, would you?
+When was the last backup of my photos, like?
+I'd hate to lose my photos, when were they last backed up?
+= when did I last back up?
+When did I last do a backup?
+I've got a horrible feeling I've not done one for ages, when was my last backup?
+Alex just lost all his photos and it's put the wind up me, when did I last back up?
+When did I last, um, back up?
+When did I last pack up, back up?
+When the hell did I last back up?
+- Don't back up now, I'm using it.
+- I wasn't talking to you, I was asking Jo when she last backed up.
+- Sam, back up a bit, you're stood on the dog.
+- He backed the car up into the gate.
+- Officer needs backup, repeat, officer needs backup!
+- What's the best way to back up a laptop? > claude:chat
+- The traffic was backed up all the way to Oakley.
+- When did we last go to Marsh Lane, Priya?
+- I should really back my photos up at some point.
+- Do not run a backup tonight.
+- Tell me if a backup fails. > claude:watcher
+- My back's killing me, I was up all last night.
+- How often should you back up your stuff? > claude:chat
+- Back up a bit, Sam, you're on my foot.
+- Don't back up now.
+- Do I need a bigger drive for backups?
+- When did I last ring Nan?
+
+# claude:robot-run
+= start a robot run
+Start a new robot run.
+Can you start a robot run?
+Get a robot run going.
+Kick off a robot run.
+Robot run, start one.
+Set a robot run off, please.
+I want to start a robot run.
+Let's have a robot run going.
+Start a, um, a robot run.
+Fire up a robot run for me, Jarvis.
+Start a row bot run.
+a robot run start one
+Right, I'm off to make a brew, get a robot run started.
+Could you start us a run in the robotics studio?
+Stick a robot run on, mate.
+Start start a robot run.
+= teach the robot to walk
+Start teaching the robot to walk.
+Get the robot learning to walk.
+Can you start teaching the robot to walk please?
+I want the robot to learn to walk, set that going.
+Robot, walking, start teaching it that.
+Set the robot off learning to walk.
+Start training the robot to walk.
+Let's teach the robot how to walk, get it started.
+Kick off a run to teach the robot, um, to walk.
+It keeps falling over, get it training, teach the robot to walk.
+Teach the robot too walk.
+Start a walking run for the robot.
+= teach the robot arm to pick up a cube
+Start teaching the robot arm to pick up a cube.
+Get the robot arm learning to pick a cube up.
+Can you train the robot arm to pick up a cube?
+Robot arm, start teaching it to pick up a cube.
+I want the robot arm to learn picking up a cube, start that off.
+Start a run to teach the robot arm picking up a cube.
+Hey Jarvis, set the robot arm off learning to pick up a cube, would you?
+Teach the robot arm how to, er, grab a cube and pick it up.
+Teach the robot harm to pick up a cube.
+= teach the robot dog to jump
+Start teaching the robot dog to jump.
+Can you get the robot dog learning to jump?
+Robot dog, teach it to jump.
+Start training the robot dog to jump, please.
+I fancy seeing the robot dog jump, start teaching it.
+Set a run going to teach the robot dog to jump, cheers.
+Get the robot dog trained up to jump, start that now, mate.
+= start teaching the robot to balance
+Teach the robot to balance.
+Get the robot learning to balance.
+Can we start the robot learning how to balance?
+Robot needs to learn to balance, kick that off.
+Start the robot training on balancing, will you?
+Set the robot learning to, like, balance.
+= start a robot run
+Robot run please.
+Set a robot run going.
+Can you get a robot run started?
+Start teaching a robot.
+I'm off to bed so the computer's free, get a robot run going for me.
+Let's see what it comes up with this time, start a robot run in the studio.
+Nothing's using the graphics card, so you may as well kick off a robot run.
+Start a, um, a robot, a robot run.
+Start a robot ran. Run.
+Get a robot run on the go, mate.
+- Don't start a robot run, the server's busy.
+- I wasn't talking to you, I was telling Sam about the robot run.
+- Do not start teaching the robot anything tonight.
+- Did the robot run finish last night?
+- Run, the robots are coming, get to the ship!
+- Sam, teach the dog to sit, would you?
+- I'm going for a run in the morning.
+- How do robots learn to walk? > claude:chat
+- Nan wants a robot vacuum for the front room.
+- The robot run took all night and it still can't stand up.
+- I love it when the robot falls over, it's hilarious.
+- Alex danced like a robot all night.
+- Start a robot run at midnight. > claude:later
+- Tell me when the robot run's done. > claude:watcher
+- Is there a robot run going?
+- Don't start a robot run, I'm using the computer.
+- Run, Sam, the robot's after you!
+- I went for a run this morning and nearly died.

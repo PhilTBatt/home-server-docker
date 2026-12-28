@@ -1,0 +1,1389 @@
+# music-pause
+= pause the music
+Music off.
+Pause it, the music I mean.
+Can you pause the music for a sec?
+Could you pause the music please, my phone's going.
+Right, hang on, I can't hear myself think, pause the music would you.
+Pause the bloody music.
+Pause the, um, the music.
+Can you, er, can you just pause Spotify?
+Hey Jarvis, pause the tunes a minute.
+Pause the tunes, mate.
+Give the music a pause, cheers.
+Pause what's playing on Spotify.
+I need the music paused, I'm on a call in a minute.
+Any chance of pausing that music?
+I want the music paused.
+Would you mind pausing the music, Jarvis?
+the music pause it
+the music please
+pause pause the music
+Paws the music.
+Pores the music, please.
+service pause the music
+Travis, pause the music.
+Let's have the music on pause for a bit.
+Play, no, not play, pause the music.
+Music, pause, now, please, quick.
+D'you wanna pause the music, pal?
+= stop the music
+Stop the music!
+Stop the damn music, I'm trying to work.
+Kill the music.
+Cut the music, would you?
+Knock the music off, ta.
+Turn the music off please.
+turn that music off
+Can we have the music off now?
+Shut the music up, it's doing my head in.
+No more music, thanks.
+Stop playing music, Jarvis.
+Mm, stop the music, I'm falling asleep here.
+Right, that's enough music for one night, turn it off.
+I'd like the music to stop now, please.
+Can you stop Spotify?
+Whack the music off, somebody's at the door.
+Stop the, you know, the songs.
+Mute the music a minute, I need to hear this.
+Mute Spotify, quick.
+the music off
+Stop the musics.
+Make the music stop, I'm begging you.
+= pause the music
+Pause that. The music.
+Music off a sec.
+Can you stop the music?
+Stop the tunes please.
+Hang on, my mum's ringing, pause the music.
+I can't hear myself think, can you stop the music for a bit?
+Someone's at the door I think, pause the music so I can hear.
+Pause the, er, the music, yeah.
+Shut that bloody music up.
+- Don't pause the music.
+- Do not stop the music, I'm enjoying this one.
+- I wasn't talking to you, leave the music on.
+- Sam, can you stop the music on your laptop?
+- Why did the music stop?
+- Did you pause the music when the phone rang?
+- And then the music stops and everyone in the bar turns round.
+- I hate it when they stop the music halfway through a set.
+- Pause the print. > claude:pause-print
+- Stop talking. > stop
+- Turn the music down to 20 percent. > music-volume
+- Is the music paused?
+- We used to play that party game where the music stops and you grab a chair.
+- What's the best way to mute music in a video editor?
+- Don't stop the music, I love this one.
+- Please don't stop the music is such a tune.
+- Why does the music keep stopping?
+- Alex, can you pause your music, I'm on a call.
+
+# music-play
+= resume the music
+Unpause the music.
+Music back on.
+Put the music back on.
+Can you put the music back on please?
+Right, she's gone, stick the music back on.
+Bung the music back on, mate.
+Okay, I'm off the phone, music back on please.
+Unpause Spotify, ta.
+Pick the music back up where it was.
+Pick up where we left off with the music.
+Start the music up again.
+start the music again please jarvis
+Get the music going again, would you?
+Get the bloody music back on.
+Carry on with the music.
+Carry on playing, that was just the door.
+You can carry on with the tunes now.
+Keep the music going, Jarvis, I've finished my call.
+Un, um, unpause the music.
+Can you, like, resume the music?
+Let's have the music back.
+I want my music back on.
+I'd like the music back on now, please.
+Any chance of having the music back?
+Hey Jarvis, resume the, er, the music.
+Play the music again from where it stopped.
+Continue the music.
+Continue playing Spotify.
+Unmute the music, will you?
+Un-mute Spotify.
+Resume Spotify.
+the music back on
+resume resume the music
+Resumed the music.
+On pause the music.
+Rezoom the music, please.
+this resume the music
+Travis, put the music back on.
+It's too quiet in here now, put that music back on.
+Pop the tunes back on, pal.
+Whack it back on, the music, I was enjoying that.
+Give us the music back.
+Pause, I mean unpause, the music.
+D'you wanna start the music back up?
+Gimme my music back.
+Alright, as you were, music on again.
+Would you be so kind as to resume the music?
+= resume the music
+Play the music again.
+You can put the music back on now.
+Start the music again please.
+Right, I'm off the phone, you can carry on with the music now.
+Sorry, that was the door, stick the music back on from where it was.
+I only paused it to talk to Sam, get the music going again would you?
+Can you un, unpause the, the music.
+Oi, where's my music gone, put the bloody thing back on.
+- Don't put the music back on.
+- Do not resume the music, I'm still on the phone.
+- Not yet, leave the music paused.
+- I wasn't talking to you, I was asking Priya to put her music back on.
+- Alex, put your music back on if you want, I'm done.
+- Did the music come back on by itself last night?
+- Why did the music start again?
+- And the band carried on playing while the ship went down.
+- I need to update my resume before the music job closes.
+- The kids next door carried on playing football till ten.
+- Carry on with the slideshow. > show-go-on
+- Play my gym playlist. > claude:play-something
+- Is the music paused or has it finished?
+- I might put the music back on later, I dunno.
+- Don't put the music back on, I've got a headache.
+- The music at Alex's party was shocking.
+- What was that music in the film last night?
+- Sam, are you still paying for your music thing?
+
+# music-next
+= next song
+Next song, please.
+Skip.. skip this song.
+Skip this one, I can't stand this song.
+Skip the song, cheers.
+Can you skip this track?
+Could you go to the next song please?
+Put the next song on.
+Stick the next one on, this song's rubbish.
+Ugh, not this one again, next song.
+Oh no, no thanks, skip this song.
+Skip this bloody song.
+Right, I've heard this about nine times today, can we have the next track.
+Next, um, next song.
+Can you, er, skip, skip this track for me?
+Hey Jarvis, next tune.
+Next tune, mate.
+Give us the next song.
+Gimme the next track.
+Bored of this song, move on to the next one.
+I don't like this song, skip it.
+I want the next song.
+I'd like to skip this song, if that's alright.
+Let's have the next track, Jarvis.
+Any chance of skipping this tune?
+Whack the next song on, would you?
+Skip forward a song.
+Go forward one track.
+Jump to the next song.
+Move the music on a song.
+Change the song, skip to the next one.
+song skip please
+next song next song
+Necks song.
+Next songs.
+Next on, next song, please.
+skip the songs please jarvis one forward
+the next track
+Skips this song.
+Service, next song.
+Travis, skip this track.
+Go back, no wait, not back, next song.
+Pass, next song.
+Nah, skip that song.
+What's the next song, go on, put it on.
+Would you mind skipping this one, it's a bit of a dirge, next song please.
+Skip this sodding track before I throw something.
+Forward a track, ta.
+Spotify, I mean Jarvis, next track.
+Can we get the next song on, you know, something that isn't this one?
+= next song
+Next.. next track please.
+Skip this one, song's rubbish.
+Next tune.
+Not this song again, put the next one on.
+I've heard this about nine times today, go to the next song will you.
+Oh I can't stand this one, whack the next track on.
+Skip the, er, skip the song.
+Necks song please.
+Get this crap off, next song.
+- Don't skip this song.
+- Do not go to the next song, I love this one.
+- What's the next song on the playlist?
+- Sam, skip this song on your phone, it's awful.
+- I always skip this track on the album.
+- Did you just skip that song?
+- Why did it skip to the next song on its own?
+- And for our next song, here's one you might remember.
+- I need to learn the next song before band practice.
+- Next page. > show-next
+- Next tab. > next-tab
+- Go back a song. > music-previous
+- What time's the next train? > trains
+- Their next song's supposed to come out in March.
+- The skip's coming Tuesday for the old carpets.
+- What's the next song?
+- Don't skip this one, I love it.
+- The next track on their album's the best thing they've done.
+- Sam, you skipped my song, you muppet.
+- Go to the next step.
+
+# music-previous
+= go back a song
+Previous song, please.
+Previous track.
+Go back a track, Jarvis.
+Back a song.
+Back one track please.
+Can you go back a song?
+Could you go back to the last song please?
+Go back to the song before this one.
+Put the previous song back on.
+Play the previous track again.
+Play the last song again, the one before this.
+Ooh, I missed that one, go back a song.
+Oh no, I was enjoying that, go back to the previous song.
+Damn, I didn't mean to skip that, go back a track.
+Hang on, I liked that one, stick the last song back on.
+Bung the last song back on, will you?
+Whack that last tune on again.
+Go back one, um, one song.
+Go, er, go back a track would you?
+Can you like go to the previous song?
+Hey Jarvis, last song again please.
+Give us that last song again.
+Gimme the last track back.
+I want the song before this one.
+I'd like the previous song again, please.
+Let's have that last track again, mate.
+Any chance of going back a song?
+Skip back a song.
+Skip backwards one track.
+Rewind to the previous song.
+One song back, ta.
+Jump back a track.
+Take it back a song, pal.
+Next, no, previous song.
+previous previous song
+Previous songs.
+Previously song.
+go back a son
+Go back at rack, go back a track.
+back a track
+this go back a song
+Travis, previous track.
+Service, go back a song.
+Wrong way, go back to the last track.
+What was that one before this, go back to it, that song.
+That song before was a belter, put it back on.
+Bloody hell, go back a song, I was listening to that.
+D'you mind going back a track?
+Return to the previous track.
+= previous song
+Go back to the last song.
+Play the last song again.
+Can you put the last track back on?
+Go back to the song before.
+Oh, I was singing along to that one and I've gone and skipped it by accident, go back to it.
+I was in the shower and missed most of that last one, can you go back a song?
+Hang on, that one just before this was a tune, put that song back on.
+Go forward a, no, go back a song.
+Previous sung, please.
+This one's crap, go back to the last song.
+- Don't go back a song.
+- Do not play the previous song again, please.
+- What was the previous song called?
+- Who was that last track by?
+- Alex, go back a song on yours, I want to hear that bit.
+- Did you go back a track just then?
+- Let's go back to basics on this track layout.
+- And then they go back to the song they danced to at the wedding.
+- I'd go back to Fernbridge just for the song they had on in that pub.
+- Go back a page. > show-back
+- Previous tab. > previous-tab
+- Next song. > music-next
+- The previous version of that song was miles better.
+- Why does it always go back a song when I press that button?
+- Her previous album was better than this track.
+- Don't go back a song, I like this one.
+- What was that last song called?
+- They played their old songs first and then the new ones.
+- Go back to sleep, Sam, it's only six.
+
+# music-volume
+= set the music volume to 40
+Music volume 40.
+Music to 40 percent.
+Can you put the music on 40?
+Turn the music down to 40, would you?
+Turn the music to, um, forty.
+Spotify volume forty percent please.
+Stick the music at 40, mate.
+I'd like the music at 40 percent.
+the music volume to 40
+Set the music volume to for tea.
+music volume four zero
+Music on 60, no, music on 40.
+= set the music volume to 25
+Spotify volume 25 percent.
+Spotify to twenty five.
+Can you get the music volume down to 25 please?
+Right, neighbours are in, knock the music down to 25 percent.
+Whack Spotify down to 25.
+25 percent on the music volume, ta.
+Hey Jarvis, set the, er, the Spotify volume to 25.
+Let's have the music at twenty five percent.
+set set the music volume to 25
+Travis, music volume 25.
+I want the music volume at 25.
+= set the music volume to 10
+Music down to ten percent.
+Turn the bloody music down to 10.
+Any chance you could drop the music to 10 percent?
+I'm trying to read, put the music volume on 10.
+Pop the music right down to ten, please.
+Just, like, set the music volume at ten.
+Music at 10, Jarvis, cheers.
+= set the music volume to 70
+Music up to 70.
+Crank the music up to seventy percent.
+I love this one, turn the music up to 70.
+Turn Spotify up to 70 percent, pal.
+Gimme the music at seventy.
+Could you raise the music volume to 70 please?
+Bung the music up to 70, I'm in the shower.
+music 70 percent
+= set the music volume to 50
+Put the music on half volume.
+Music at half, please.
+Set the music to fifty percent volume.
+Make the music volume, you know, fifty.
+Can we have Spotify at 50 percent volume?
+the spotify volume at 50
+D'you wanna put the music at 50 for us?
+= set the music volume to 100
+Music on full.
+Full volume on the music, let's go.
+Turn the music all the way up to a hundred.
+Music volume one hundred percent.
+Max out the music volume.
+= set the music volume to 40
+Music to 40.
+Music volume forty please.
+Put the music at 40 percent.
+Can you turn the music to 40?
+Spotify at forty.
+I'm about to go on a call with Sam so take the music to 40 percent, would you?
+This tune's great but I can't hear myself think, stick the music volume on 40.
+Er, music at 30, no, 40. Music volume 40.
+Set the music volume two forty percent.
+Whack the bloody music to 40, mate.
+Right, neighbours are in, so let's have the music volume at forty and no more.
+- Don't put the music up to 70.
+- Do not set the music volume to 100, you'll wake Nan.
+- What's the music volume set to?
+- Is the music at 40 percent or 50?
+- Did you turn the music down to 25 while I was out?
+- Sam, turn your music down to 10, I'm on a call.
+- Set your volume to 40. > volume-set
+- Set the alarm volume to 25. > volume-set
+- Set the lights to 40 percent. > lights-level
+- They had the music at 100 decibels in there, my ears were ringing.
+- There's 40 songs on that playlist.
+- And he turns the music up to full and drives straight through the gate.
+- How loud is 70 percent on the music, roughly?
+- Put the bedroom TV volume on 25.
+- I'd never have the music at 100 in this house.
+- What's the music volume on at the minute?
+- Don't touch the music volume.
+- I've got about 40 albums of his music.
+- Alex, turn your music down, it's gone midnight.
+
+# quieter
+= speak quieter
+Quieter.
+Quieter, please.
+A bit quieter, Jarvis.
+Bit quieter mate, ta.
+Can you talk a bit quieter?
+Could you speak more quietly please?
+Turn yourself down.
+Turn yourself down a notch.
+Turn your voice down a bit.
+Turn your voice down, bloody hell.
+Keep your voice down.
+Keep your voice down, everyone's asleep.
+You're too loud.
+You're a bit loud, mate.
+Not so loud, Jarvis.
+Not so loud, my head's banging.
+Indoor voice please, pal.
+Lower your voice.
+Flipping heck, you're loud, turn yourself down would you.
+I've got a headache coming on, so can you, like, speak a bit softer?
+Talk softer, please.
+Speak, um, speak quieter.
+Can you, er, turn your, turn your voice down?
+Hey Jarvis, talk quieter.
+Quieten your voice down a bit.
+Take your voice down a peg.
+Knock your volume down a bit.
+Your volume, bring it down a touch.
+Drop your volume a little, cheers.
+I need you to be quieter when you talk.
+I'd like you a bit quieter, please.
+I want you to speak quieter.
+Any chance of you talking a bit quieter?
+Do you have to shout? Speak quieter.
+No need to shout, mate, turn it down a bit, your voice I mean.
+Stop shouting at me.
+You don't have to yell, I'm right here, talk quieter.
+Mmm, too loud, talk quieter.
+Quiet a, please, quieter.
+Speak quiet, uh.
+speak speak quieter
+Quite a bit quieter please
+Talk quiet her.
+turn your self down
+yourself down a bit
+Travis, speak quieter.
+Service, a bit quieter please.
+Louder, no, sorry, quieter.
+Tone your volume down, will you?
+D'you wanna speak a bit more quietly?
+= turn yourself down
+Talk a bit quieter please.
+Can you keep your voice down?
+Lower your voice a bit.
+My head's banging this morning, can you speak a bit more quietly?
+Nan's asleep in the next room so can you talk a bit quieter.
+You nearly gave me a heart attack then, turn your voice down a notch.
+Can you, um, be a bit quieter when you talk?
+Speak quiet her.
+Bloody hell, stop shouting at me.
+- Don't talk any quieter, I can barely hear you as it is.
+- Do not turn yourself down.
+- Sam, keep your voice down, Nan's asleep.
+- Turn the music down a bit.
+- The printer's a lot quieter since I oiled it.
+- Is there a quieter fan I could get for the server?
+- And she whispered, speak quieter or they'll hear us.
+- The dogs have been quieter today, haven't they?
+- Why do you talk quieter at night?
+- Were you quieter yesterday or am I going deaf?
+- I wasn't talking to you, I was telling Alex to be quieter.
+- Quiet mode on. > quiet-mode-on
+- Set your volume to 20. > volume-set
+- Stop talking. > stop
+- Marsh Lane's quieter than it used to be.
+- Don't get any quieter, I can hardly hear you as it is.
+- Turn the music down a bit. > music-volume
+- It's a lot quieter round here since the students left.
+- Sam, keep your voice down, I'm on a call.
+
+# louder
+= speak louder
+Louder.
+Louder, please.
+A bit louder, Jarvis.
+Bit louder, mate.
+Speak up.
+Speak up, I can't hear you.
+Speak up a bit, would you?
+Can you talk a bit louder?
+Could you speak a little louder please?
+Turn yourself up.
+Turn yourself up a notch, ta.
+Turn your voice up a bit.
+Raise your voice a bit.
+You're too quiet.
+You're too quiet, turn yourself up.
+You're a bit quiet, mate, speak up.
+I can hardly hear you over the kettle, talk louder.
+I can't bloody hear you, speak up.
+Stop mumbling and speak up.
+Stop whispering, I'm miles away, talk louder.
+Right, I've got the extractor on and the printer going, so you'll have to talk a bit louder.
+Talk, um, talk louder.
+Can you, er, speak, speak up?
+Hey Jarvis, talk louder.
+Bump your volume up a bit.
+Knock your voice up a bit, pal.
+Whack your volume up a touch.
+Your volume, bring it up a bit.
+I need you to be louder.
+I'd like you to talk a bit louder, please.
+I want you louder than that, turn your voice up.
+Any chance of you speaking up?
+Let's have you a bit louder.
+Give it some welly when you talk, I can't hear you, louder.
+Make your voice louder.
+Go up a step on your voice.
+louder louder
+Loud her.
+Speak allowed, speak louder.
+speak a bit loud a
+Talk louder that.
+up a bit speak up
+yourself up a bit
+Travis, speak up.
+Service, louder please.
+Quieter, no, I mean louder.
+You're mumbling, speak up.
+Project, man, speak louder.
+D'you think you could be a bit louder when you talk?
+= speak up
+Bit louder mate.
+Turn your voice up.
+I've got the extractor fan going and I can't hear you, speak up a bit.
+You're mumbling again, can you turn yourself up?
+I'm in the shower, you'll have to talk louder than that.
+Speak, um, can you speak louder please?
+Speak up a bit, Travis.
+Speak up, I can't hear a damn word you're saying.
+- Don't speak any louder.
+- Do not turn yourself up.
+- Alex, speak up, you're on speaker.
+- Turn the music up a bit.
+- Actions speak louder than words, don't they?
+- The server fan's getting louder every week.
+- Why are you louder in the mornings?
+- Were you louder yesterday?
+- And the general shouts, louder, I can't hear you.
+- I wasn't talking to you, I was telling Nan to speak up.
+- You really should speak up at work more, that's what Priya said to me.
+- Turn the bedroom telly up.
+- Set your volume to 80. > volume-set
+- Say that again. > say-again
+- Which one's louder, this drill or the old one?
+- Don't get any louder, it's midnight.
+- The neighbours are getting louder every week.
+- Nan, you'll have to speak up, it's a bad line.
+- Why were you so loud this morning?
+
+# quiet-mode-on
+= turn on quiet mode
+Quiet mode.
+Quiet mode, please.
+Quiet mode on, mate.
+Go quiet mode.
+Go into quiet mode.
+Can you go into quiet mode?
+Could you put quiet mode on please?
+Stick quiet mode on.
+Bung quiet mode on, would you?
+Pop yourself in quiet mode.
+Whack quiet mode on, ta.
+Switch to quiet mode.
+Switch quiet mode on, Jarvis.
+Get quiet mode on, everyone's in bed.
+Right, Nan's staying over and she's just gone up, so quiet mode please.
+Put the bloody quiet mode on.
+Quiet mode, now, before you wake the whole house.
+Turn on, um, quiet mode.
+Can you, er, do the quiet mode thing?
+Turn the, what's it called, quiet mode on.
+Hey Jarvis, quiet mode.
+Hey Jarvis, let's have quiet mode on.
+I want quiet mode on.
+I'd like you in quiet mode, please.
+I need quiet mode for a bit.
+Any chance of quiet mode?
+Time for quiet mode, I think.
+We'll have quiet mode tonight, cheers.
+Start quiet mode.
+Enable quiet mode.
+Activate quiet mode, pal.
+Normal volume, no, scrap that, quiet mode on.
+Turn all your volumes down.
+Turn everything you say down.
+Put everything you say on quiet, alarms, reminders, the lot.
+Mm, put quiet mode on, I'm shattered.
+quiet quiet mode on
+Quite mode on.
+Quiet mowed.
+Quiet mode's on, please, turn it on.
+Turn on quite mode please
+on quiet mode please
+quiet mode in
+Travis, quiet mode.
+Service, turn quiet mode on.
+D'you wanna go in quiet mode for us?
+Sam's asleep on the settee, go into quiet mode.
+Set yourself to quiet mode.
+= quiet mode on
+Quiet mode please.
+Put quiet mode on.
+Can you do quiet mode?
+Talk quieter from now on, quiet mode.
+Everyone's gone to bed so stick yourself in quiet mode.
+Nan's asleep next door, can you go on quiet mode for me?
+It's gone midnight and you're booming, put quiet mode on will you.
+Bloody hell you're loud, quiet mode.
+- Don't go into quiet mode.
+- Do not turn quiet mode on, I need to hear the alarm.
+- Is quiet mode on?
+- What does quiet mode do?
+- Did you go into quiet mode last night?
+- Why are you in quiet mode?
+- Sam, put your phone on quiet mode, we're about to start.
+- The dishwasher's got a quiet mode but it takes four hours.
+- Turn quiet mode off. > quiet-mode-off
+- I wasn't talking to you, I meant the quiet mode on the printer.
+- And he whispers, we're in quiet mode now, nobody breathe.
+- I like it when you're in quiet mode.
+- It's dead quiet in here tonight.
+- Go to bedtime mode. > bedtime
+- Does this fan have a quiet mode?
+- Don't go quiet on me now, Sam.
+- We ended up sat in the quiet carriage all the way to Fernbridge.
+- Alex's new dishwasher has got a quiet mode, he won't shut up about it.
+
+# quiet-mode-off
+= turn off quiet mode
+Quiet mode off.
+Quiet mode off, please.
+Switch quiet mode off, Jarvis.
+Can you turn quiet mode off?
+Could you come out of quiet mode please?
+Come out of quiet mode.
+Get out of quiet mode.
+No more quiet mode, ta.
+End quiet mode.
+Stop quiet mode.
+Knock quiet mode off, mate.
+Whack quiet mode off, everyone's up.
+Leave quiet mode.
+Take yourself off quiet mode.
+Right, they've all gone home, you can turn quiet mode off now.
+Turn the bloody quiet mode off, I can't hear a word.
+Turn off, um, quiet mode.
+Can you, er, quiet mode, turn it off.
+Hey Jarvis, quiet mode off.
+I want quiet mode off.
+I'd like quiet mode off now, please.
+I don't need quiet mode any more, turn it off.
+Any chance of turning quiet mode off?
+You can drop quiet mode now, pal.
+Quiet mode's done, switch it off.
+Disable quiet mode.
+Quiet mode on, no, off, quiet mode off.
+quiet mode off off
+Quite mode off.
+Quiet mode of.
+quiet mowed off please
+off quiet mode
+Travis, turn quiet mode off.
+= back to normal volume
+Normal volume.
+Normal volume, please.
+Go back to normal volume.
+Put your volume back to normal.
+Can you go back to your normal volume?
+Back to your usual volume, mate.
+Put your volumes back how they were.
+Talk at normal volume again.
+You can talk at your normal volume again now.
+Let's have you back at normal volume, Jarvis.
+Service, back to normal volume.
+Your volume, um, back to normal, cheers.
+Normal volume again, Nan's gone home.
+D'you wanna go back to normal volume?
+= turn quiet mode off
+Normal volume again please.
+You can stop being quiet now, quiet mode off.
+Everyone's up now so you don't need to be on quiet mode any more.
+I can hardly hear you, you're still in quiet mode from last night, take it off.
+Nan's gone home so put the volumes back to normal, ta.
+Turn quite mode off.
+Quiet mode, um, off, turn it off.
+Sod quiet mode, back to normal volume.
+- Don't turn quiet mode off.
+- Do not go back to normal volume yet, Nan's still asleep.
+- Is quiet mode off?
+- Why did quiet mode turn off?
+- Did you turn quiet mode off this morning?
+- What's your normal volume?
+- Sam, take your phone off quiet mode.
+- I wasn't talking to you, I was telling Jo to turn quiet mode off on the dishwasher.
+- Quiet mode on. > quiet-mode-on
+- Back to normal mode. > normal
+- And just like that, everything was back to normal.
+- The volume of water in a normal bath is what, about eighty litres?
+- How do I turn quiet mode off on my headphones?
+- I'd leave it in quiet mode if I were you, Alex.
+- Leave quiet mode on for now.
+- Turn quiet mode on.
+- Don't turn quiet mode off, Sam's asleep.
+- Is quiet mode on?
+- The dishwasher's got a quiet mode, you can't even hear it.
+
+# volume-tell
+= what's your volume?
+What volume are you at?
+What volume are you on, Jarvis?
+How loud are you?
+How loud are you at the minute?
+How loud are you set?
+How loud have I got you?
+What are your volumes?
+What are all your volumes at?
+What's your volume at right now?
+What's your volume set to?
+Can you tell me your volume?
+Could you tell me what volume you're on please?
+Tell me your volume.
+Tell us your volumes, mate.
+Your volume, what is it?
+Your volume's at what?
+What percent is your volume?
+What number's your volume on?
+I want to know what volume you're at.
+I'd like to know how loud you're set, please.
+I need to know your volumes.
+Any idea what volume you're on?
+Remind me what your volume is.
+Lemme know what volume you're at, ta.
+What's, um, what's your volume?
+What's your, er, your loudness thing set to, your volume?
+Hey Jarvis, what are your volumes?
+Hey Jarvis, how loud are you right now?
+Right, I've been fiddling with you all morning and lost track, what volume are you on?
+What the hell volume are you on?
+How bloody loud are you set?
+What's the craic with your volumes, what are they at?
+Read me your volumes.
+Read out your volume settings.
+Give us your volume, pal.
+Give me your volumes, one by one.
+What have I got your volume set at?
+What volume did I leave you on?
+What's you volume?
+What is your volumes?
+Watts your volume?
+is your volume at, what is it
+what what volume are you at
+how allowed are you, how loud
+Travis, what's your volume?
+Service, what volume are you at?
+D'you know what volume you're at?
+Is your volume at 40 or 60 or what?
+Where's your volume at?
+= what's your volume
+How loud are you right now?
+What volume are you on?
+What's your volume at?
+What's the volume on you at the minute?
+I can't tell if it's me or you but you sound dead quiet, what volume are you at?
+Before Alex gets here and you deafen the lot of us, tell me how loud you're set.
+It's gone midnight and Nan's asleep next door, so how loud have I got you turned up?
+What's your, um, your volume on at the moment?
+What's your volumes, your volume, what number is it?
+- Set your volume to 40. > volume-set
+- What's the volume of a sphere?
+- What volume is that book, two or three?
+- Sam, what volume's your telly on?
+- How loud are the trains from Priya's flat?
+- Do you know how loud you are in the mornings? It's horrible.
+- How loud were you in the night, did you wake anyone?
+- I don't care what your volume is.
+- How loud is a jet engine?
+- I wasn't asking you how loud you are, I was asking Alex.
+- And he shouts, how loud are you gonna scream now?
+- Turn yourself up. > louder
+- What volume is the bedroom TV at?
+- Don't tell me your volume.
+- What's the volume of the bath in litres?
+- How loud was that gig in Fernbridge?
+- What's the volume of a cylinder?
+- Sam, how loud is your telly, I can hear it through the wall.
+- Don't tell me your volume, I can hear it.
+
+# volume-set
+= set your volume to 60
+Your volume to 60.
+Put your volume on 60.
+Can you set your volume to sixty percent?
+Turn yourself to 60, please.
+Stick yourself on 60 percent, mate.
+Set your, um, your volume to 60.
+Go to 60 percent volume when you talk.
+I'd like your voice at 60 percent, please.
+I can't hear you over this fan, put your voice up to 60.
+set your volume to sixty jarvis
+Set you're volume to 60.
+your volume 60
+= set your volume to 20
+Your voice, put it on 20 percent.
+Drop your volume to twenty.
+Bung your volume down to 20, everyone's in bed.
+Turn your bloody volume down to 20.
+Any chance of you being at 20 percent volume?
+Your volume at 40, no, 20, your volume at 20.
+Travis, set your volume to 20.
+= set the alarm volume to 40
+Alarm volume 40.
+Alarm volume forty percent please.
+Can you put the alarm's volume on 40?
+Set the alarms to 40 percent volume.
+I want the alarm at 40 percent volume.
+Turn the alarm volume down to 40, it nearly gave me a heart attack this morning.
+The alarm volume, stick it on forty.
+Pop the alarm volume at 40, cheers.
+set set the alarm volume to 40
+alarms volume for tea, forty
+= set the alarm volume to 80
+Whack the alarm volume up to 80, I keep sleeping through it.
+Alarm volume to eighty, ta.
+Could you raise the alarm volume to 80 please?
+Let's have the alarm volume on 80 percent.
+Hey Jarvis, alarm volume, er, 80.
+= set the reminders volume to 30
+Reminders volume 30.
+Reminder volume thirty percent.
+Put reminders on 30 percent volume.
+Can you turn the reminders volume to thirty?
+I'd like the volume of the reminders at 30, please.
+Reminders, like, volume-wise, set them to 30.
+Knock the reminders' volume down to 30, pal.
+the reminders volume to 30
+Service, reminders volume 30.
+= set the reminders volume to 55
+Reminders volume up to fifty five.
+Set the volume for reminders at 55 percent.
+Gimme the reminders volume at 55.
+D'you wanna put the reminder volume on 55?
+= set your volume to 60
+Your volume to 60 please.
+Put your voice at 60 percent.
+Can you talk at volume 60?
+Set yourself to sixty percent volume.
+I've got the extractor fan going and I can hardly hear you, put your volume up to 60.
+You're, um, you're a bit quiet, make your volume 60.
+Turn your bloody self to 60 percent volume.
+= alarm volume 40
+Alarm volume to forty please.
+Have the alarm at 40 percent volume.
+That alarm nearly gave me a heart attack this morning, set its volume to 40.
+Set the alarms volume at 40, no wait, yeah, 40.
+Put the alarm volume on 40, would you?
+- Don't set your volume to 60.
+- Do not change the alarm volume.
+- Is your volume at 60?
+- What's the alarm volume set to?
+- Did you set your volume to 20 last night?
+- Set the music volume to 60. > music-volume
+- Sam, set your alarm volume to 40 or you'll never wake up.
+- Put the bedroom telly on volume 20.
+- Set the lights to 60. > lights-level
+- Set an alarm for 6:40.
+- I had 30 reminders go off yesterday.
+- How loud is 60 percent on you?
+- Why's the reminders volume only 30?
+- He's got 60 volumes of that comic on his shelf.
+- And the alarm goes off at 40 minutes past midnight, and nobody's there.
+- What's your volume set to?
+- Your volume's fine, leave it.
+- The speed limit's 60 on that road, slow down.
+- Sam, how loud do you have your alarm?
+
+# say-word
+= cholmondeley is pronounced chumley
+Cholmondeley's pronounced chumley.
+You say cholmondeley as chumley.
+Say cholmondeley like chumley.
+When you say cholmondeley, say chumley.
+Can you say cholmondeley as chumley from now on?
+Cholmondeley, right, that's said chumley.
+Just so you know, cholmondeley is pronounced chumley.
+Cholmondeley is, um, pronounced chumley.
+Hey Jarvis, cholmondeley is pronounced chumley, believe it or not.
+I know it's daft, but cholmondeley is pronounced chumley.
+From now on pronounce cholmondeley chumley, please.
+The word cholmondeley is said like chumley, mate.
+you pronounce cholmondeley as chumley
+Service, cholmondeley is pronounced chumley.
+= quinoa is pronounced keen-wah
+Quinoa's pronounced keen-wah.
+Say quinoa like keen-wah, would you?
+Pronounce quinoa as keen-wah.
+It's not kwin-oh-a, quinoa is pronounced keen-wah.
+Could you pronounce quinoa keen-wah please?
+I want you to say quinoa as keen-wah.
+You're supposed to say quinoa like keen-wah, pal.
+Quinoa, you say it, er, you say it keen-wah.
+quinoa quinoa is pronounced keen-wah
+Quinoa is pronounce keen-wah.
+= gnocchi is pronounced nyocky
+You say gnocchi nyocky.
+Gnocchi is bloody pronounced nyocky, not guh-nochi.
+I'd like you to say gnocchi as nyocky.
+Say gnocchi like, you know, nyocky.
+How you say gnocchi is nyocky, for future reference.
+Any chance you could say gnocchi as nyocky from now on?
+Gnocchi's said nyocky, ta.
+Jarvis, learn this, gnocchi is pronounced nyocky.
+gnocchi is pronounced nyocky so say it like that
+= scone is pronounced skon
+Scone's pronounced skon, end of.
+We say scone as skon in this house.
+Scone is said skon, Jarvis, not the other way.
+Right, important one this, scone is pronounced skon.
+When you read out scone, say it skon.
+Scone, that's skon, pronounce it like that from now on.
+I need you to pronounce scone as skon.
+Travis, scone is pronounced skon.
+= Priya is pronounced pree-ya
+Priya's name is pronounced pree-ya.
+Say Priya like pree-ya, please.
+You pronounce Priya pree-ya, mate.
+The name Priya is, like, pronounced pree-ya.
+Can you say Priya's name as pree-ya, she's getting fed up.
+Whenever you say Priya, say it pree-ya.
+= cholmondeley is pronounced chumley
+It's not Chol-mon-deley, Cholmondeley is said Chumley.
+Cholmondeley is said like Chumley.
+You pronounce Cholmondeley Chumley.
+Say Cholmondeley as Chumley from now on.
+You keep getting this wrong, mate, Cholmondeley is pronounced Chumley.
+When you see Cholmondeley, say it Chumley, yeah?
+I know it looks nothing like it, but Cholmondeley is actually pronounced Chumley.
+Cholmondeley is, um, it's pronounced Chumley.
+= gif is pronounced jif
+GIF is said jif.
+Say gif like jif.
+For the last bloody time, gif is pronounced jif.
+- How is cholmondeley pronounced?
+- How do you say gnocchi?
+- Is scone pronounced skon or skoan?
+- Don't say quinoa like keen-wah.
+- You say tomato, I say tomahto.
+- You say that like it's a bad thing.
+- The patient was pronounced dead at ten past four.
+- I now pronounce you husband and wife.
+- The curve on that print's really pronounced.
+- Forget how to say cholmondeley. > forget-word
+- Sam says scone as skoan, he's wrong.
+- I can never pronounce cholmondeley.
+- Alex, say gnocchi for me, go on.
+- Why do you say quinoa as keen-wah?
+- Say that again. > say-again
+- Nan says it like it's a swear word.
+- How do you pronounce Cholmondeley?
+- Don't start saying gif as jif, I was joking.
+- Priya reckons gif is pronounced jif but she's wrong.
+- Forget how to say Cholmondeley. > forget-word
+
+# say-that-word
+= it's pronounced chumley
+That's pronounced chumley.
+No, it's pronounced chumley.
+No, no, it's chumley.
+It's said chumley, mate.
+You say it chumley.
+You said that wrong, it's chumley.
+You pronounced that wrong, it's pronounced chumley.
+Er, I think you'll find it's pronounced chumley.
+Bloody hell, no, it's pronounced chumley.
+Actually, it's pronounced chumley.
+That word's pronounced chumley, not like it's spelt.
+its pronounced chumley
+it's it's pronounced chumley
+Hey Jarvis, that's pronounced chumley.
+= it's pronounced skon
+It's skon, not skoan.
+That's skon, Jarvis, pronounced skon.
+Nah, it's pronounced skon.
+Wrong, it's pronounced skon.
+Mate, no, that's pronounced skon.
+Pronounce it skon.
+Can you say it skon?
+Skon, it's pronounced skon.
+I'd like you to say that as skon, please.
+pronounced skon
+= it's pronounced pree-ya
+Her name's pronounced pree-ya.
+It's pree-ya, that's how you say it.
+That name's pronounced pree-ya, please.
+Say it like pree-ya.
+No, um, it's pronounced pree-ya.
+You're saying that wrong, it's pronounced pree-ya.
+It's meant to be pronounced pree-ya.
+Service, it's pronounced pree-ya.
+= it's pronounced keen-wah
+You should've said keen-wah, that's how it's pronounced.
+That one's pronounced keen-wah.
+Oh come on, it's pronounced keen-wah, everyone knows that.
+Could you pronounce that keen-wah please?
+It's pronounce keen-wah.
+It's, like, pronounced keen-wah.
+Nope, keen-wah, it's pronounced keen-wah.
+It's not said like that, it's said keen-wah.
+= it's pronounced nyocky
+That's not how you say it, it's pronounced nyocky.
+The proper way to say that is nyocky.
+It's pronounced nyocky, you donut.
+Close, but it's pronounced nyocky.
+Next time say that as nyocky, ta.
+that's pronounced nyocky
+Travis, it's pronounced nyocky.
+= it's pronounced chumley
+No, it's chumley. It's pronounced chumley.
+That's pronounced chumley, mate.
+It's said chumley.
+I know it's spelt mad but it's actually pronounced chumley.
+Everyone gets that one wrong, it's pronounced chumley.
+= it's pronounced neesh
+It's pronounced neesh. Not nitch.
+You keep saying it wrong, it's pronounced neesh.
+It's pronounced nitch, no wait, neesh. It's pronounced neesh.
+It's, er, it's pronounced neesh.
+Bloody hell, no, it's pronounced neesh.
+- How's it pronounced?
+- Is it pronounced chumley or not?
+- It's pronounced weird, isn't it?
+- It's not pronounced chumley.
+- Don't say it like that.
+- I don't know how it's pronounced.
+- Sam, it's pronounced skon, stop arguing.
+- That's wrong, it's Tuesday today.
+- He's got a very pronounced limp, that fella.
+- It's a really pronounced wobble on that layer.
+- The judge pronounced him guilty.
+- No, it's fine.
+- What's it pronounced like in French?
+- I told Nan it's pronounced nyocky and she laughed at me.
+- And then the teacher goes, it's pronounced lee-oh, and everyone giggles.
+- Say that again. > say-again
+- How is it pronounced?
+- Sam says it's pronounced differently in Scotland.
+- I've no idea how that's pronounced.
+- She had a really pronounced limp.
+
+# forget-word
+= forget how to say cholmondeley
+Forget how I told you to say cholmondeley.
+Forget how to pronounce cholmondeley.
+Can you forget how to say cholmondeley?
+Go back to saying cholmondeley the normal way.
+Go back to your usual way of saying cholmondeley.
+Say cholmondeley how you used to.
+Say cholmondeley the way you did before I changed it.
+Forget the pronunciation of cholmondeley.
+Forget how to say, um, cholmondeley.
+Stop saying cholmondeley my way.
+Undo how I taught you to say cholmondeley.
+Hey Jarvis, forget how to say cholmondeley.
+Service, forget how to say cholmondeley please.
+how to say cholmondeley forget that
+Drop the way I told you to pronounce cholmondeley.
+= forget how to say quinoa
+Forget how to say quinoa, please.
+Forget how to bloody say quinoa.
+Forget my way of saying quinoa, mate.
+I want you to forget how to pronounce quinoa.
+Could you put quinoa back to how you normally say it?
+Pronounce quinoa the normal way again, ta.
+Quinoa, forget how to say it.
+Quinoa sounds worse now, go back to how you said it before.
+Forget, er, how to pronounce, um, quinoa.
+forget forget how to say quinoa
+Any chance you could go back to saying quinoa the old way?
+Just say quinoa however you normally would, forget what I said.
+= forget how to pronounce gnocchi
+Forget how to say gnocchi.
+Forget what I said about how to say gnocchi.
+Forget the way I told you to say gnocchi, Jarvis.
+I'd like you to go back to the usual way of saying gnocchi.
+Right, I got that wrong, gnocchi, forget how I said to pronounce it.
+Scrap the pronunciation for gnocchi.
+Get rid of the way I taught you to say gnocchi.
+Bin off my pronunciation of gnocchi, would you?
+Say gnocchi normally again.
+Forgot how to say gnocchi, I mean forget how to say gnocchi.
+Unlearn how to say gnocchi, pal.
+= forget how to say scone
+Forget how to pronounce scone, Sam's won that one.
+Whack scone back to how you used to say it.
+I need you to forget how to say scone.
+Let's forget how I told you to pronounce scone.
+Take off that pronunciation I gave you for scone.
+Say scone your own way again, not mine.
+You know how I told you to say scone, forget that, cheers.
+Travis, forget how to say scone.
+= forget how to say cholmondeley
+Forget the way I taught you to say cholmondeley.
+Undo how you say cholmondeley.
+I preferred how you said cholmondeley before, go back to that.
+You know how I told you to pronounce cholmondeley, well forget that, just say it your usual way.
+Forget how to, um, how to say cholmondeley.
+= forget how to pronounce scone
+Forget what I said about how to say scone.
+Sam reckons I taught you scone wrong, so go back to your normal way of saying it.
+You sound like a right idiot saying scone like that, go back to how you said it before.
+- I always forget how to say cholmondeley.
+- Don't forget how to say cholmondeley.
+- Do not forget how to pronounce quinoa, I've only just taught you.
+- Did you forget how to say gnocchi?
+- Sam forgot how to say quinoa in front of the waiter.
+- How do you say cholmondeley?
+- Forget it. > never-mind
+- Forget the holiday page. > forget-page
+- Cholmondeley is pronounced chumley. > say-word
+- Never forget how to say thank you, that's what Nan always says.
+- She hit her head and forgot how to say her own name.
+- I'll never forget how to pronounce it now.
+- Have you forgotten how to say scone?
+- Can people forget how to speak a language?
+- Alex, if you forget how to say it, just point at the menu.
+- Don't forget how to say scone, it took me ages to teach you.
+- Sam, you've forgotten how to say please.
+
+# claude:play-something
+= play something quiet
+Stick something quiet on.
+Can you put something quiet on?
+Put some quiet music on, please.
+Play some quiet tunes, mate.
+I'm knackered, play something quiet.
+Right, long day, feet up, put something quiet on Spotify would you.
+Play something, um, quiet.
+Let's have some quiet music on.
+I fancy something quiet, music-wise, play me something.
+Hey Jarvis, play us something quiet.
+play something quite, something quiet
+Place something quiet.
+= play my gym playlist
+Put my gym playlist on.
+Gym playlist, please.
+Gym playlist on, let's go.
+Bung the gym playlist on, ta.
+Could you play my gym playlist please?
+Play the bloody gym playlist.
+I want my gym playlist on.
+Start my gym playlist, Jarvis.
+Play my, er, my gym one, the gym playlist.
+my gym playlist play it
+Play my Jim playlist.
+Service, play my gym playlist.
+= play some jazz
+Stick some jazz on.
+Jazz, please, Jarvis.
+Can we have a bit of jazz on?
+Whack some jazz on, Priya's coming round.
+Any chance of some jazz?
+I'd like some jazz on, please.
+Play play some jazz.
+Play, no, not rock, play some jazz.
+Get some jazz going, pal.
+= play some drum and bass
+Drum and bass, now, stick it on.
+Put a bit of drum and bass on.
+I need some drum and bass on to clean this kitchen.
+Chuck some drum and bass on, would you?
+Gimme some drum and bass.
+Play some drum and base.
+some drum and bass please
+= play the Velvet Kettles
+Put the Velvet Kettles on.
+Play a bit of the Velvet Kettles, cheers.
+I'm in the mood for the Velvet Kettles, put them on Spotify.
+D'you wanna stick the Velvet Kettles on?
+Can you play, like, some Velvet Kettles stuff?
+Travis, play the Velvet Kettles.
+= play something quiet
+Put something quiet on.
+Can we have some quiet music on?
+Bit of quiet music please.
+I've got a banging headache, stick some quiet music on would you.
+Play some, um, something quiet.
+= play my gym playlist
+Gym playlist please.
+Right, I'm doing press ups before I change my mind, get my gym playlist on.
+Can you play, what's it called, my gym playlist.
+Whack the bloody gym playlist on.
+- Don't play my gym playlist.
+- Do not put jazz on, I beg you.
+- Sam, play something quiet on your phone, will you?
+- How many songs are on my gym playlist?
+- Did you play some jazz last night while I was asleep?
+- Carry on playing. > music-play
+- Nan used to play jazz piano in a pub in Oakley.
+- What should I add to my gym playlist?
+- The Velvet Kettles are playing Fernbridge in June.
+- Why do people like drum and bass?
+- And she says, play something quiet, and he sits down at the piano.
+- I went to play something the other night and the TV was dead.
+- Is jazz older than blues?
+- What song is this? > claude:what-song
+- Let's play a game, something quiet, like cards.
+- What was that quiet song from earlier?
+- Don't play my gym playlist, I've only just woken up.
+- It's gone quiet in here.
+- Alex, do you want to play something?
+- My gym's shut on Mondays.
+
+# claude:what-song
+= what song is this?
+What's this song?
+What's this song called?
+What's this tune, mate?
+What's playing?
+What's playing right now?
+What song's playing?
+Which song is this?
+What track is this, Jarvis?
+What's the name of this song?
+Name of this song, please?
+Name that tune.
+Can you tell me what song this is?
+Could you tell me what's playing please?
+Do you know what song this is?
+D'you know what this tune is?
+Tell me what song this is.
+Tell us what this track's called, ta.
+I want to know what this song is.
+I'd love to know what song this is.
+I need to know what this song's called.
+Any idea what song this is?
+Lemme know what song's on.
+What is this, the song that's on?
+This song, what is it?
+This one that's on now, what's the song called?
+Oh I know this, what is it, what song is this?
+Right, this has been bugging me all day, what's this song called?
+What the hell song is this?
+What's this bloody song called, it's on the tip of my tongue.
+What's, um, what's this song?
+What song, er, what song is this one?
+Hey Jarvis, what's this one called, this song?
+Hey Jarvis, what are we listening to?
+What are we listening to here?
+What am I listening to?
+What's on Spotify right now?
+What's Spotify playing?
+This is a banger, what song is it?
+Ooh, I like this, what song is it?
+what song is it
+Song is this?
+What's on is this, what song is this?
+Watch song is this?
+What what song is this
+What's songs playing?
+Travis, what song is this?
+Service, what's playing?
+What's that song you've got on?
+What's the craic with this tune, what's it called?
+= what song is this?
+What's this one called that's playing?
+What's this tune?
+I know this one, it's on the tip of my tongue, what's this song called?
+I've got my headphones on and I can't get to my phone, what's this track that's playing?
+Priya's asking what this song is and I've no idea, what is it?
+What's this, er, this song that's on?
+What sung is this?
+What the hell is this song?
+- What song should I put on next?
+- What song did they have at Alex's wedding?
+- What's this song about?
+- What a song!
+- I don't care what song this is.
+- Sam, what song was that you were humming?
+- What song was number one in 1999?
+- And he turns to her in the car and goes, what song is this?
+- I know what song this is, don't tell me.
+- What film is this?
+- Next song. > music-next
+- Put the now playing page up. > page:music
+- This song's rubbish.
+- I wasn't asking you what song this is, I was asking Jo.
+- Which song would you have at your funeral, Priya?
+- What song did Sam play at the party last week?
+- What song should I learn on the guitar?
+- This song is so good.
+- Don't tell me what song it is, I'm trying to guess.
+
+# claude:queue-song
+= queue Paper Lanterns next
+Paper Lanterns next.
+Put Paper Lanterns on next.
+Stick Paper Lanterns on next, mate.
+Play Paper Lanterns after this.
+Play Paper Lanterns after this song, please.
+Can you queue up Paper Lanterns next?
+Could you play Paper Lanterns next please?
+Queue, um, Paper Lanterns, next.
+I want Paper Lanterns on next.
+I'd like to hear Paper Lanterns after this one.
+Let's have Paper Lanterns next, Jarvis.
+When this one's done, play Paper Lanterns.
+Once this song finishes stick Paper Lanterns on.
+Any chance of Paper Lanterns next?
+Hey Jarvis, queue Paper Lanterns up after this one.
+Cue Paper Lanterns next.
+Q Paper Lanterns next.
+paper lanterns next please
+queue queue paper lanterns next
+Service, queue Paper Lanterns next.
+Oh, you know what'd be good after this, Paper Lanterns, line that up next.
+= add Copper Rain to the queue
+Queue Copper Rain.
+Queue up Copper Rain, would you?
+Bung Copper Rain in the queue.
+Pop Copper Rain in the queue, ta.
+Chuck Copper Rain on the queue, pal.
+Can you add Copper Rain to the queue?
+Copper Rain, add it to the queue.
+Stick that song Copper Rain in the queue, cheers.
+I need Copper Rain in the queue.
+Add Copper Rain to the bloody queue.
+Add, er, what's it called, Copper Rain, to the queue.
+Add Copper Rain to the cue.
+Copper Rain to the queue
+Get Copper Rain queued up for me, please.
+Travis, add Copper Rain to the queue.
+= queue Slow Tuesday by the Velvet Kettles next
+Queue up Slow Tuesday by the Velvet Kettles after this.
+Put Slow Tuesday by the Velvet Kettles on next, please.
+Slow Tuesday, the Velvet Kettles one, play that next.
+Can you, like, queue Slow Tuesday next, by the Velvet Kettles?
+Gimme Slow Tuesday by the Velvet Kettles next.
+D'you wanna put the Velvet Kettles' Slow Tuesday on next?
+Line up Slow Tuesday by the Velvet Kettles for next.
+Would you play Slow Tuesday by the Velvet Kettles after this one, Jarvis?
+= queue Paper Lanterns next
+Can you queue up Paper Lanterns?
+I like this one so don't stop it, but can we have Paper Lanterns after it?
+Priya's never heard it, so when this one's finished put Paper Lanterns on.
+What's it called, um, Paper Lanterns, queue that next.
+Get Paper bloody Lanterns on next, I'm sick of this.
+Add Paper Lanterns to the queue so it's up next.
+- Don't queue Paper Lanterns.
+- Do not put Copper Rain on next.
+- What's in the queue?
+- Is Paper Lanterns on next?
+- Did you queue Paper Lanterns or did it just come on?
+- Sam, queue Copper Rain on your phone.
+- The queue at the post office was out the door.
+- I hung paper lanterns in the garden last summer.
+- Next song. > music-next
+- Take Copper Rain out of the queue.
+- How long was the queue for the Velvet Kettles?
+- And they're all queueing in the copper-coloured rain, dead moody.
+- Who wrote Paper Lanterns?
+- Add paper lanterns to the shopping list. > list-add
+- It was a slow Tuesday at work, next to nothing on.
+- Who sings Paper Lanterns?
+- We used to make paper lanterns at school, me and Jo.
+- Don't queue Paper Lanterns again, I've heard it to death.
+- The queue at the post office was round the corner.

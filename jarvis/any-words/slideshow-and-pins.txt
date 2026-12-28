@@ -1,0 +1,1610 @@
+# keep-up
+= keep this up
+Leave this up.
+Can you keep this page up please?
+Don't go back yet, I'm still reading it.
+pin this
+Pin this one up there, would you?
+Right, I'm still halfway through this, so just leave it up there, yeah?
+Could you leave that on the wall for me please, Jarvis?
+Stop it going back, I want this one left up.
+I want this to stay up.
+Don't let this page disappear on me.
+Keep the, um, keep this page where it is.
+um can you leave this one up
+Keep it up there, mate.
+Let's have this one stay on the wall.
+I'd like this page kept up, if you don't mind.
+Any chance you could leave this up there?
+Don't you bloody dare go back, leave this page up.
+Oi, I'm reading that, keep it up.
+Leave it on there, ta.
+Hey Jarvis, hold this page.
+This page, can you, er, not go back from it? Just keep it up.
+I need this one to stay put on the wall.
+I'm gonna be looking at this for a bit, don't take it down.
+Would you mind not going back, I haven't finished with this page.
+Travis, keep this up.
+Service, leave this page up please.
+This up please, don't go back.
+Keep keep this page up.
+Keep this paige up.
+Jarvis's, pin it.
+= keep the weather up
+Leave the weather up.
+Can you pin the weather page?
+I want the weather kept up there.
+Don't take the weather down, I keep looking at it.
+Jarvis, let's have the weather stay up on the wall.
+the weather up, keep it up
+Keep the, er, the weather one up, would you mate?
+Weather page, leave it up please.
+keep the whether up
+= keep the calendar up
+Leave the calendar up on the wall, cheers.
+Pin the calendar for us.
+I'd like the calendar to stay up, please.
+Can you, like, not go back from the calendar? Keep it up.
+Calendar, keep that up there Jarvis.
+Don't let the calendar vanish again, just leave the bloody thing up.
+= keep this up
+Keep this on the wall.
+Pin this.
+Leave this up please.
+Don't go back, leave it on this.
+I'm still reading and you keep whipping it away, keep this page up.
+I'm cooking off this so keep it up on the wall for me.
+Keep this, yeah, keep this one up.
+Stop changing the bloody page, keep this up.
+= keep the weather up
+I'm waiting for this rain to stop so keep the weather up on the wall.
+Keep the whether up.
+- Don't keep this page up any more. > let-go
+- Keep it up, Sam, you're doing great.
+- Put the weather up. > page:weather
+- Keep the trains up. > keep-trains-up
+- Keep this up for an hour. > keep-up-for
+- Are you keeping this page up?
+- I can't keep this up much longer, I'm shattered.
+- Priya, don't go back to bed, we're leaving in ten minutes.
+- I wasn't talking to you, I was telling Alex to keep his guard up.
+- We can't keep this up forever, she said, and then the door flew open.
+- I've gone and forgotten the pin for my card.
+- Do you reckon the weather will keep up all weekend? > claude:weather-ask
+- I like it when you keep the weather up in the morning.
+- Keep up the good work.
+- I can't keep up with all these emails.
+- You don't have to keep this up, I've read it.
+- Sam couldn't keep up on the run.
+
+# keep-up-for
+= keep this up for an hour
+Leave this up for an hour.
+Can you keep this page up for an hour please?
+Pin this for an hour.
+an hour, keep this up for an hour
+For the next hour, leave this on the wall.
+I want this one up there for an hour.
+Right, I'm gonna be faffing with this for a while, so keep it up for an hour, yeah?
+Hold this page for, um, for an hour.
+Don't go back for an hour.
+Jarvis, let's have this stay up for an hour.
+Give us an hour of this on the wall, don't let it go back.
+Keep this up for 1 hour.
+Keep this up for an our.
+Service, keep this page up for an hour.
+= keep the weather up for 20 minutes
+Leave the weather up for twenty minutes.
+Could you leave the weather page on the wall for 20 minutes?
+Keep the weather, er, keep the weather up for about twenty minutes, would you?
+I'd like the weather up for the next 20 minutes please.
+Any chance of the weather staying up for 20 minutes, mate?
+Pin the weather for 20 mins.
+Weather, twenty minutes, keep it up there.
+the weather up for 20 minutes please
+Just keep the bloody weather up for twenty minutes, will you.
+For twenty minutes, Jarvis, keep the weather up.
+Keep the whether up for 20 minutes.
+= keep the calendar up for five minutes
+Leave the calendar up for 5 minutes.
+Can you hold the calendar on the wall for five minutes?
+I need the calendar up there for five minutes while I sort my week out.
+Calendar, keep it up five minutes, ta.
+Keep the calendar up for, like, five minutes.
+Hey Jarvis, pin the calendar for five minutes would you.
+Don't take the calendar down for five minutes.
+Let me have the calendar up for five more minutes, don't go back.
+Keep keep the calendar up for 5 mins.
+= keep this up for half an hour
+Leave this page up for half an hour.
+Half an hour on this one please, don't go back before then.
+Keep this up for thirty minutes.
+Can you, actually yeah, keep this up for half an hour.
+I want this page left up for half an hour.
+Pin this for the next thirty minutes, cheers.
+D'you mind leaving this up for half an hour?
+Stick with this page for half an hour, pal, I'm copying it down.
+Travis, leave this up for 30 minutes.
+= keep this up for an hour
+Keep this on the wall for an hour.
+Can this stay up for an hour?
+Hold this page for an hour, I'm working off it.
+I'm gonna be looking at this while I cook, so leave it up for the next hour.
+= keep the weather up for 20 minutes
+Weather up for 20 minutes please.
+I'm waiting to see if this rain shifts, so keep the weather on the wall for twenty minutes.
+Keep the weather up for, er, 20 minutes.
+Leave the bloody weather up for 20 minutes, it keeps disappearing.
+- Don't keep this up for an hour, it'll burn into the screen.
+- How long are you keeping this up for?
+- Keep this up. > keep-up
+- Keep the weather up until nine. > keep-up-until
+- I was up for an hour last night with the dogs.
+- Sam, can you keep the dogs up there for twenty minutes while I hoover?
+- They kept the show up for an hour, then the whole tent came down.
+- Did you keep the weather up for an hour yesterday?
+- I don't think I can keep this pace up for another hour, Alex.
+- Set a timer for 20 minutes. > claude:timer
+- He's been up for five minutes and he's already moaning.
+- What's the weather doing for the next hour? > claude:weather-ask
+- Not for an hour, no, I wasn't talking to you.
+- I can't keep this up for another hour, I'm knackered.
+- Keep it up, Sam, you're nearly there.
+- Don't keep the weather up, I've seen it.
+- They reckon the rain'll keep up for a few hours.
+
+# keep-up-until
+= keep this up until 9
+Leave this up until nine.
+Can you keep this page up till 9 please?
+Pin this until nine o'clock.
+Keep this on the wall till nine, would you mate.
+Until nine, leave this one up.
+I want this left up until 9 o'clock.
+Don't go back till nine.
+Hold this page until, um, until nine.
+Jarvis, I'd like this to stay up there till nine.
+Right, I'm cooking and I need to see this, so keep it up until nine, yeah?
+this up until nine, don't go back
+Keep this up until 9:00.
+Service, keep this up till 9.
+Can you keep this up, er, not go back like, until nine?
+= keep the weather up until half past ten
+Leave the weather up till half ten.
+Can the weather stay up until 10:30?
+Keep the weather on the wall till half past ten please.
+I need the weather up there until half ten.
+Weather page, up till half ten, ta.
+Would you be able to leave the weather up until half past ten, Jarvis?
+Pin the weather till ten thirty.
+Till half past ten, just keep the sodding weather up.
+the weather up until half ten please
+Keep the whether up until half past 10.
+= keep the calendar up until six
+Leave the calendar up until 6.
+Calendar stays up till six, please.
+I want the calendar on the wall until six o'clock, don't take it down.
+Keep the calendar, uh, yeah the calendar, up till six.
+Hey Jarvis, any chance you could keep the calendar up until six?
+Hold the calendar there till 6 o'clock mate.
+Keep keep the calendar up until six.
+Don't let the calendar go back before six, keep it up.
+Pin the calendar till six for us.
+= keep this up until quarter past seven
+Leave this up until 7:15.
+Can you leave this page up till quarter past seven?
+This one, keep it up till quarter past seven.
+I'd like this kept up until quarter past 7 please.
+Let's keep this on the wall till seven fifteen.
+Stay on this page, I mean keep it up, until quarter past seven.
+Don't take this down until quarter past seven, I'm watching it.
+Travis, pin this until 7:15.
+gonna need this up there till quarter past seven, so leave it up
+= keep this up until 9
+Leave this up till nine.
+Keep this on the wall until nine o'clock.
+Don't take this down before nine, keep it up till then.
+I'm just nipping in the shower, keep this up until 9 would you.
+Keep this up until, um, nine.
+= keep the weather up until half past ten
+Weather up until half past ten please.
+Can you keep the weather on the wall until 10:30?
+I'm waiting for a gap in the rain to walk the dogs, so keep the weather up until half ten.
+Keep the whether up until half past ten.
+Keep the damn weather up till half ten, it keeps vanishing.
+- Don't keep this up until nine, I'm off to bed at eight.
+- Until when are you keeping this up?
+- I was up until half past ten last night.
+- Keep the weather up for an hour. > keep-up-for
+- Nan stays up till nine and then she's out like a light.
+- We'll be on the wall until six, sergeant, and then they'll come.
+- Sam, keep the dogs up here until six, will you?
+- Did you keep the calendar up until six like I asked?
+- What's on my calendar until six? > claude:calendar-ask
+- I wasn't talking to you, I said I can't stay up until nine.
+- I'm away until nine. > away-until
+- What time is it, is it nine yet? > time
+- The shop's only open until half past ten.
+- I can't keep this up until Christmas.
+- Don't keep the weather up until half ten, take it down now.
+- Sam kept me up until two in the morning.
+- How long is this page staying up?
+
+# let-go
+= let it go
+You can let that go now.
+Right, I'm done with this, let it go.
+Unpin it.
+Stop keeping this up.
+You don't need to keep this up any more.
+Can you let go of this page now please?
+let go of that page
+Jarvis, let the page go.
+I'm finished with that, mate, you can let it go.
+No need to hold this page any longer.
+Okay, you can, um, you can let go of it.
+Unpin this page, would you?
+Stop holding this one.
+Don't keep this up any longer.
+Let this one go, ta.
+Let go of the page you're holding.
+Cheers, that doesn't have to stay up now.
+I don't need this pinned any more.
+Could you stop pinning this please?
+Take the pin off this page.
+Go on then, let it go, I've read it.
+Er, you can stop keeping that one up now.
+Let the bloody thing go, I've finished reading.
+You've had this up for ages, let go of it now would you.
+I'd like you to let this page go.
+I want this unpinned.
+Hey Jarvis, stop keeping this page up.
+That's enough of that page, let it go now.
+It doesn't need to stay up any more, this.
+D'you wanna let go of that now?
+Any chance you could unpin that?
+Forget what I said about keeping it up, let it go.
+You can go back to normal with this page, stop holding it up.
+Nah, you're alright, you can let this go now.
+Let, let go of this page.
+Let let it go.
+Travis, let it go.
+Service, let go of this.
+go of it, let go of it
+un pin this
+Letter go, Jarvis, let this page go.
+let that one go please mate
+Release this page.
+Quit holding this page up.
+I mean, you can sort of let go of this now, I'm done.
+This can go whenever, I don't need it keeping up.
+= let it go
+You can let it go now.
+Let go of that page.
+Let that page go.
+Stop keeping that page up.
+I'm done reading that, you don't have to keep it up there any more.
+I asked you to keep that page up earlier but I've finished with it now, so let it go.
+We've finished cooking, so you can stop holding that page on the wall.
+Keep that, no, let it go.
+Let it, uh, let it go.
+Let the damn page go.
+- Don't let it go.
+- Don't let go of this page yet. > keep-up
+- Let it go, Sam, it was years ago.
+- Let's go, we're late, get your shoes on.
+- Let go of my hand, she screamed, and he let go.
+- I wasn't talking to you, I was telling the dog to let go of the ball.
+- They're singing that let it go song again, make it stop.
+- Work had to let someone go last week.
+- Why did you let that page go?
+- Let me go and get my glasses first.
+- I just can't seem to let it go, you know, what Alex said.
+- Have you let go of that page yet?
+- Priya, let go of the lead when you're through the gate.
+- Don't let it go yet, I'm still reading.
+- Sam, let go of the dog.
+- I had to let it go in the end, he was never going to apologise.
+- They let half the team go in January.
+
+# loop
+= loop it
+Loop this.
+Put it on a loop.
+Can you loop the slideshow please?
+Keep the show going round and round.
+Make it loop.
+Loop the pages, mate.
+I want this on repeat, the slideshow.
+When it gets to the end start it again, just keep looping.
+Jarvis, stick this on a loop.
+Can we have the slides on a loop?
+Let's have this slideshow going round in a loop.
+Could you, um, loop the show?
+Loop them, please.
+Bung the slideshow on loop.
+Don't stop at the end, loop it.
+Right, I want this running all day, so just loop it, yeah?
+set the slideshow to loop
+Loop the bloody thing.
+Any chance you can loop these?
+Have the slideshow start over when it finishes.
+I'd like the show to loop round.
+Whack it on loop, ta.
+Slides on a loop please, Jarvis.
+Can you make the slideshow, er, repeat itself, like go round again?
+Just keep going round the pages, loop them.
+Travis, loop it.
+Service, loop the slide show.
+Loupe the slides.
+the slideshow, loop the slideshow
+Loop loop the show.
+Leave it looping, would you?
+It keeps stopping at the end, put it on a loop.
+D'you reckon you could loop that slideshow?
+= loop the data pages
+Put the data pages on a loop.
+Can you loop the data pages for me?
+Let's have the data pages looping on the wall.
+Data pages, on a loop, please.
+I want the data pages going round and round.
+Loop the, uh, the data pages.
+Hey Jarvis, stick the data ones on loop.
+= loop the visual pages
+Can I get the visual pages on a loop?
+Loop the visual ones please.
+Whack the visual pages on a loop would you mate.
+I'd like the visual pages looping.
+visual pages loop them
+Just loop the visual pages on the wall, cheers.
+= loop the slideshow
+Loop it please.
+Keep it going round.
+Can you loop these?
+Have the slideshow on repeat.
+People are coming round in a bit, so just keep the slideshow going round and round.
+When it gets to the end just start the slides again, keep looping them.
+I like having this on in the background, leave the slideshow looping.
+Loop the, um, the slides thing.
+Loop the slide show, not once, on a loop.
+Just loop the damn thing.
+- Don't loop it.
+- Stop looping the slideshow. > show-stop
+- Is the slideshow on a loop?
+- I've been walking the dogs round the loop at Marsh Lane.
+- Keep me in the loop, Sam.
+- My code's stuck in an infinite loop again.
+- Loop the lead round the gate, Priya.
+- They're trapped in a time loop, that's the whole film.
+- Loop the song. I wasn't talking to you, Jarvis, I was telling Alex.
+- Why does it keep looping?
+- Did you loop the slides last night?
+- I don't want them looped, once through is enough.
+- What's a loop in TypeScript? > claude:chat
+- Don't loop it, once is plenty.
+- We did a loop round the reservoir with the dogs.
+- Keep me in the loop, yeah Sam?
+- Why is it looping?
+
+# faster
+= go faster
+Faster please.
+Speed it up a bit.
+Can you make it go quicker?
+Quicker.
+Speed the slides up.
+This is dragging, speed the slideshow up will you.
+Move through them faster.
+Right, I've seen most of these, so go a bit quicker, yeah?
+Jarvis, speed this up.
+These pages are up too long, make it faster.
+Could you speed the slideshow up please?
+I want it going faster than this.
+Um, a bit faster.
+Bit quicker, mate.
+Get a bloody move on, speed the slides up.
+It's too slow, this slideshow, speed it up.
+Any chance of the show going a bit faster?
+Hurry it up a bit.
+I'd like the pages to change faster.
+Flick through them quicker.
+Crank the speed up on the slideshow.
+Can you, like, speed up, I mean the slides?
+Pick the pace up a bit.
+Make the slideshow quicker, ta.
+They're not changing fast enough, go faster.
+Hey Jarvis, faster on the slideshow.
+Let's have the slides going quicker.
+D'you mind speeding the show up a touch?
+up the speed of the slides
+Come on, faster than that.
+speed up the slideshow
+Don't leave each one up so long, go faster.
+Shorter on each page please, speed it up.
+Whizz through these a bit quicker, would you?
+Up a bit, speed the show up a bit.
+Travis, go faster.
+Service, speed it up.
+it up, speed it up
+Go go faster.
+Speed the shoe up, speed up the show.
+Speed it, er, yeah, speed it up.
+Still too slow, faster.
+Give us a bit more speed on the slides.
+Sort of, you know, faster, the slideshow.
+Turn the speed up on this show.
+I haven't got all day, speed these pages up.
+= go faster
+Go a bit faster.
+Bit quicker please.
+Make the slideshow go quicker.
+Can you speed the slides up?
+It's too slow, speed it up.
+We'll be here all night at this rate, make the slideshow go faster.
+I've seen most of these already so can you go through the slides a bit faster?
+You're leaving each one up far too long, speed the show up a bit.
+Can it go, like, a bit faster?
+Speed up the slight show.
+Get a bloody move on with these slides.
+- Don't go any faster.
+- Not so fast. > slower
+- Is that the fastest it goes?
+- Sam, slow down, you don't need to drive any faster.
+- Faster, faster, he shouted, they're right behind us.
+- I need a faster laptop.
+- How can I make the server faster?
+- I wasn't talking to you, I was telling the dogs to speed up.
+- My broadband's supposed to be getting faster next month.
+- Who's faster, a cheetah or a greyhound? > claude:chat
+- He got done for speeding up Marsh Lane.
+- Did you speed the show up?
+- I like it when the slides go faster.
+- Don't go any faster, I can't read them.
+- My car goes faster than that.
+- Is the train faster than driving to Oakley?
+- Slow the slideshow down. > slower
+
+# slower
+= go slower
+Slower please.
+Slow it down a bit.
+Can you slow the slides down?
+Slow the slideshow down, I can't read them.
+Whoa, too fast, slow down.
+Not so quick with the pages.
+They're flying past, slow them down would you.
+Jarvis, slow it down.
+Could you make the slideshow a bit slower please?
+Bit slower, mate.
+Right, I'm trying to actually read these, so go slower, yeah?
+I want it going slower.
+Give me longer on each page.
+Leave each one up a bit longer.
+Um, slower, slower than that.
+Bloody hell, slow down, I've not read that one.
+Any chance of slowing the show down?
+I'd like more time on each slide.
+It's changing too fast, slow it down.
+Take the speed down on the slides.
+Can you, like, go a bit slower on the slideshow?
+Ease off a bit, slow the show down.
+Slow the pages down, ta.
+Let's have it slower.
+Hey Jarvis, slow the slideshow.
+Turn the speed down on this slideshow.
+D'you mind going a bit slower through these?
+I can't keep up, slow the slides down.
+Drop the speed of the slideshow a bit.
+Take your time with the pages, go slower.
+Longer on each one please.
+Slower than this.
+slow down the slides
+Don't change them so quickly.
+Calm it down a bit, the pages are going too fast.
+Travis, slow down.
+Service, slow the show down.
+it down, slow it down
+Slow slow it down.
+Slow the slide's down.
+Go a bit, er, slower.
+Still too quick, slow it down again.
+I mean it's a nice slideshow but it wants to be slower.
+Make the slides change slower, please Jarvis.
+Knock the speed down on the show, pal.
+Sort of a bit slower, you know, the slides.
+= slow it down
+Bit slower.
+Can you slow the slideshow down?
+Too fast, slow down.
+I can't read them before they've gone, slow the slides down a bit.
+Nan's trying to look at the photos and they're flying past, make it go slower.
+I've barely got my glasses on and it's moved on, can the slideshow go slower?
+Slow, um, slow the show down.
+Go faster, no, I mean slower.
+Bloody hell, slow down, I'm not a robot.
+- Don't slow it down.
+- Sam, slow down, it's a thirty here.
+- I'm doing it in the slow cooker.
+- Slow down, she's not worth it, he said, and the car swerved.
+- Why's the server so slow? > server-explain
+- Trains always run slower on a Sunday.
+- I wasn't talking to you, I told Alex to eat slower.
+- Is this slower than it was before?
+- Can you slow the print down?
+- Work's been a bit slow this week.
+- Did you slow the slides down yesterday?
+- I don't want it any slower.
+- That's too slow. > faster
+- Don't slow it down, it's fine.
+- The internet's slow tonight.
+- Sam, slow down, it's icy.
+- Why's the server so slow?
+
+# show-every
+= every 30 seconds
+Every thirty seconds.
+Change the page every 30 seconds.
+Swap them every thirty seconds please.
+Make it every half a minute.
+Can you change pages every 30 seconds?
+I want a new page every thirty seconds.
+Er, every thirty seconds, please.
+Next one every 30 seconds, Jarvis.
+Do thirty seconds a page.
+Let's go with a different one every 30 seconds.
+Have it flip over every thirty seconds, would you?
+Every 30 secs, mate.
+every thirty second's
+Change pages every, um, thirty seconds.
+Set the slideshow to every thirty seconds.
+Thirty seconds on each page, ta.
+= change pages every 2 minutes
+Every two minutes.
+New page every two minutes, cheers.
+Can you swap the page every 2 minutes please?
+I'd like them to change every two minutes.
+Right, they're going a bit mad, so just change it every two minutes, yeah?
+Two minutes a page.
+Jarvis, every 2 minutes.
+Move on every two minutes would you.
+Have each page up for two minutes then swap it.
+change pages every too minutes
+pages every two minutes, change them
+Could you, like, change them every two minutes?
+Bloody well change the page every two minutes, not whenever you fancy.
+= every 60 seconds
+Change it every minute.
+Once a minute, change the page.
+Every sixty seconds, change the page.
+A new page every minute please.
+Go to the next one every minute, mate.
+I want the slides to change every minute.
+Service, change pages every minute.
+Every every minute.
+= every ten seconds
+Every 10 seconds.
+Swap pages every ten seconds.
+Ten seconds each, please.
+Any chance they could change every ten seconds?
+Flick over every ten seconds, Jarvis.
+Hey Jarvis, change the page every 10 seconds.
+Do them, uh, do them every ten seconds.
+Make the pages change every ten seconds, would you?
+Travis, every ten seconds.
+= every 30 seconds
+Every thirty seconds please.
+Change it every 30 seconds.
+New page every 30 seconds.
+Swap the pages every thirty seconds.
+It's going too fast to read, do every 30 seconds instead.
+= change pages every 2 minutes
+Change the page every two minutes.
+Switch page every 2 minutes.
+I want it on in the background, so just change pages every two minutes.
+Change pages every ten, no, every two minutes.
+Flip the damn pages every 2 minutes.
+- Don't change every 30 seconds.
+- Every thirty seconds she asks me if I'm done yet.
+- How often does it change, is it every two minutes?
+- The trains go every ten minutes from Fernbridge.
+- Remind me to stretch every two hours. > claude:remind-me
+- Show me every page. > tab:pages
+- Show me the data pages every 30 seconds. > slideshow
+- Every minute counts, detective, she could be anywhere.
+- I wasn't talking to you, I was saying the dogs bark every ten seconds.
+- Sam, stir it every two minutes or it'll catch.
+- I don't want it changing every minute.
+- Is that every single minute or just when it feels like it?
+- Not every 30 seconds, that's way too much.
+- That smoke alarm's been beeping every 30 seconds, it's driving me mad.
+- Don't change pages every 30 seconds, it makes me dizzy.
+- The trains are only every two hours on a Sunday.
+- Why does it change every 2 minutes?
+
+# slideshow
+= show me the data pages
+Let me see the data pages.
+Put the data pages on the wall.
+Can you go through the data pages?
+Data pages please.
+Stick the data pages up, would you?
+I want to see the data pages.
+Give us a slideshow of the data pages.
+Run through the, er, the data pages for me.
+Jarvis, start the data pages.
+Gimme the data pages, mate.
+Right, I'm having my tea, so show me the data pages while I eat.
+Flick through the data ones on the wall please.
+Any chance of the data pages?
+me the data pages
+Service, show me the data pages.
+Show me the dater pages.
+Whack the data pages on, ta.
+= show me the visual pages
+I'd like the visual pages up please.
+Let's have the visual pages.
+Pop the visual pages on the wall.
+Could I see the visual pages?
+Visual ones, on the wall, go.
+Show me the bloody visual pages.
+Hey Jarvis, do a slideshow of the visual pages.
+Lemme see the visual pages.
+Show me the, um, what d'you call it, the visual pages.
+Show show me the visual pages.
+= show me the visual pages every 30 seconds
+Visual pages, every thirty seconds.
+Can you show me the visual pages, changing every 30 seconds?
+Put the visual pages up, thirty seconds each.
+I want the visual pages on the wall every thirty seconds.
+Run the visual pages every half a minute please, Jarvis.
+Show me the visual pages every, uh, every thirty seconds.
+= show me the data pages shuffled
+Shuffle the data pages.
+Show me the data pages in a random order.
+Data pages, shuffled, please.
+Can we have the data pages on shuffle?
+Put the data pages up but, like, shuffled.
+Mix the data pages up and show me them.
+Travis, show me the data pages, shuffled.
+= show me what's on
+Show us what's on.
+Let's see what's on.
+Can you show me what's on please?
+Go on, show me what's on then.
+I wanna see what's on, stick it on the wall.
+= show me the data pages
+Put the data pages on.
+Run through the data pages on the wall for me.
+I'm just having my tea, cycle through the data pages while I eat.
+= show me the visual pages every 30 seconds
+Show me the visual pages, change them every 30 seconds.
+Alex is round and I want it to look good in here, show me the visual pages every thirty seconds.
+Show me the, um, visual pages every, er, thirty seconds.
+Show me the visual pager's every 30 seconds.
+= show me what's on
+Go on then, show us what's on.
+Show me what the hell's on.
+- Don't show me the data pages.
+- What's on telly tonight?
+- What's on my calendar tomorrow? > claude:calendar-ask
+- Show me the weather page. > page:weather
+- How many data pages are there?
+- I wasn't talking to you, I was showing Sam the pages.
+- Turn to page forty, class, and show me what you've got.
+- Are the data pages any good?
+- I've used all my data and it's only the tenth.
+- Sam's got a slideshow to do for work, pages and pages of it.
+- Show me every page. > tab:pages
+- Which pages are my favourites? > favourite-read
+- I quite like the visual pages, you know.
+- Did you show Priya the visual pages?
+- Stop showing me the data pages. > show-stop
+- Don't show me the visual pages, I'm trying to work.
+- Sam, show me what's on your phone.
+
+# show-next
+= next
+Next one please.
+Skip this one.
+Next page.
+Go to the next one.
+Seen it, next.
+Can you go to the next page please?
+Move on.
+Skip it, mate.
+On to the next.
+Nah, not that one, next.
+Right, I've read that one, go on to the next page.
+Jarvis, next page.
+Next slide please.
+I'd like to see the next one.
+What's the next page, let me see it.
+Boring, skip.
+Um, next.
+Can we skip this page?
+Go forward one.
+Let's have the next one then.
+Skip this bloody page.
+Forward a page.
+Don't care about this one, skip it.
+Crack on to the next page, would you?
+Give us the next one.
+Could you, er, move it on to the next one?
+Skip ahead one, ta.
+I want the next page.
+Next one, Jarvis, cheers.
+Any chance of the next slide?
+I've seen this one loads, skip it please.
+Bin this one off, go to the next page.
+Flip to the next page.
+Show me the next one.
+Hey Jarvis, skip this page.
+Next next.
+Nex page please.
+page, next page
+Travis, next one.
+Service, skip it.
+Necks page.
+Jump to the next slide.
+Can you, actually yeah, just skip this one.
+Move the slideshow on one.
+You know, the next one, go to the next one.
+That one's dull, next please.
+= next
+Next, please.
+Next one, please.
+Move on to the next one.
+I've already seen this one, go on to the next.
+Boring, I'm not bothered about that one, skip to the next.
+I'm eating so I can't get up, just move it on to the next page for me.
+Go back, no, next one.
+Skip this crap.
+- Don't skip this one, I'm reading it. > show-stay
+- When's the next train? > trains
+- Next song. > music-next
+- What's next on the build list? > build-next
+- See you next week, Alex.
+- Sam, you're next in the shower.
+- Next, he said, and the whole queue shuffled forward.
+- Go to the next tab. > next-tab
+- I might skip breakfast today.
+- Not the next one, no.
+- I wasn't talking to you, I told Priya to skip the next exit.
+- How many pages are there next?
+- We need to hire a skip for the garden.
+- Wait, don't skip this one.
+- Who's next in the shower?
+- Sam's next, then it's my go.
+- What did he say next?
+
+# show-back
+= previous page
+Go back one.
+Previous.
+The one before, please.
+Can you go back a page?
+Back a page.
+Back one, mate.
+Wait, go back to the last one.
+What was that last page, go back to it.
+Hang on, I missed that, go back one.
+Show me the previous one again.
+Go to the page before this.
+I want the one before this.
+Jarvis, go back one page.
+Hey Jarvis, the previous slide please.
+Whoa whoa, back up, I was reading the last one.
+Can we have the last page back up?
+Um, back, back one.
+Back to the one we just had.
+I didn't finish that last one, go back to it please.
+Let me see that last one again.
+Oi, I was reading that, go back a page.
+Previous slide.
+Could you flick back a page?
+Skip back one, ta.
+Bloody hell, too quick, go back one.
+Any chance you could go back to the one before?
+I'd like to see the previous page again.
+Right, the one before this had something on it, go back one.
+Go backwards one page.
+Put the last one back up, would you?
+Can you, er, go back, like, one page?
+The last one, show me the last one again.
+Rewind a page.
+Give us the previous page.
+Lemme see the page before.
+Previous one, Jarvis, cheers.
+Take me back one slide.
+Travis, previous page.
+Service, go back one.
+back one, go back one
+Previews page, the one before this.
+Go go back one page.
+the page before please
+One back.
+Step back a page would you.
+What did that one say, go back to the page before.
+= previous page
+Back.
+Back one.
+Go back a page.
+Can I see the last one again?
+Hang on, go back.
+Oh I was still reading that, can you go back to the one before?
+I looked away for two seconds and missed it, go back a page would you?
+What was that one? Go back to the last slide, I want a proper look.
+Next, no wait, previous.
+Previous paige.
+Oi, go back, I was looking at that.
+- Don't go back a page.
+- Go back a song. > music-previous
+- Go back to the previous tab. > previous-tab
+- Go back a step in the build. > walk-back
+- What time's the last train? > claude:last-train
+- Did you go back one just then?
+- My previous job was miles better than this.
+- Sam, go back and lock the door.
+- There's no going back now, she whispered.
+- I wasn't talking to you, I was telling Alex to go back one junction.
+- I've got to go back to Oakley on Friday.
+- I'm on the last page of my book.
+- Put it back the way it was. > undo
+- Go back to sleep, Sam, it's only six.
+- I'll be back in a minute.
+- He went back to the shop and they'd shut.
+- Don't go back, carry on.
+
+# show-pause
+= pause the slideshow
+Pause.
+Pause it there.
+Can you pause the slides please?
+Hold the slideshow a sec.
+Pause the show, Jarvis.
+Right, hang on, pause that while I answer the door.
+Freeze the slideshow.
+Put the slideshow on pause.
+Pause that, would you?
+Hold on, pause it.
+Could you pause the slideshow for a minute, mate?
+I want the slideshow paused.
+Stick the slides on pause.
+Hey Jarvis, pause it.
+Pause the bloody slides.
+Um, pause, pause it.
+I need you to pause the show for a bit.
+Let's pause the slideshow there.
+Any chance you could pause this slideshow?
+Give the slides a pause, ta.
+Pause please, I'm on the phone.
+Hold the slides there a minute.
+Can you, er, pause the, the slideshow?
+D'you wanna pause that for us?
+I'd like to pause the slideshow, please.
+Just pause the pages a second.
+pause the slide show
+Pause the pages.
+Quick, pause it.
+Pause that slideshow, pal, I'm popping out for two minutes.
+the slideshow, pause it
+Travis, pause the slideshow.
+Service, pause.
+Paws the slideshow.
+Pause pause.
+Paused the slideshow please.
+the slides pause them
+Slideshow on hold please.
+Hit pause on the slideshow.
+Can we have a pause on the slides?
+Whack pause on would you.
+Pause the show, I can't look at it right now.
+Bung it on pause for now.
+I mean, just pause it, the slideshow.
+Would you mind pausing the show for me?
+= pause the slideshow
+Pause that.
+Pause it a sec.
+Can you pause the slides?
+Pause it there please.
+Hold the slideshow a minute.
+Someone's at the door, pause the slideshow.
+Pause the show for a bit, I need to go and let the dogs out.
+Oh hang on, I want to show Priya this one, pause the slides there.
+Pause, um, pause the slideshow.
+Oi, pause the bloody slides, I was looking at that.
+- Don't pause it.
+- Pause the music. > music-pause
+- Pause the print. > claude:pause-print
+- Is the slideshow paused?
+- Sam, pause the film, I need the loo.
+- There was a long pause, and then he said yes.
+- Why did you pause the slideshow?
+- The dog's got mud all over his paws.
+- I wasn't talking to you, I was asking Priya to pause her game.
+- Did you pause it earlier on or did it stop by itself?
+- I pressed pause on the telly and it did nothing.
+- No need to pause it, I'm only getting a brew.
+- Don't pause it, keep going.
+- There was this really awkward pause and then everyone laughed.
+
+# show-stay
+= stay on this one
+Stay here.
+Stay on this page please.
+Can you stay on this one?
+Stop on this page, I'm reading it.
+Don't move on from this one.
+Hold on this page.
+Stick on this page, mate.
+Jarvis, stay on this.
+Don't change the page.
+Wait, stay on that one.
+Ooh, stay there, that's a good one.
+I want to stay on this page.
+Leave it on this one.
+Let's stop on this one for a bit.
+Right, this is the one I wanted, so stay on it, yeah?
+Don't skip off this one, stay here.
+Could you stay on this slide please?
+Um, stay, stay on this page.
+Hang on, don't go to the next one, stay on this.
+Stay on this bloody page, will you.
+Hey Jarvis, stay on that page.
+I'd like it to stay on this one.
+Any chance we can stay on this page?
+Keep it on this one, don't change.
+Stay put on this page.
+This one, stay on this one.
+No, no, don't go on to the next, stay here.
+Can you, like, stay on this page and not change it?
+Just leave it here on this page, ta.
+Settle on this one.
+Stay with this page.
+D'you mind staying on this one?
+I haven't finished this one, stay on it.
+Er, can we stay on this slide?
+Stay right there on that page.
+Don't you dare change it, I'm reading this one.
+stay on this page jarvis
+Travis, stay on this one.
+Service, stay here.
+on this page, stay on this page
+Stay stay on this one.
+Stay on this won.
+Stay on this paige please.
+Stop changing the page, I like this one.
+Lemme look at this one, stay on it.
+I need it to stop here, on this page.
+= stay on this one
+Stay here a sec.
+Stop on this one.
+Wait, stay on that.
+Ooh, I've not seen this one before, stay on this page.
+Don't move on yet, I want to show Priya this, stay on this one.
+I'm just writing something down off this so stay on this page for me.
+Go back, no, that's it, stay on this one.
+Stay on, er, this page.
+Oi, stay on this one you muppet.
+- Don't stay on this one, skip it. > show-next
+- Stay there, boy. Good dog.
+- Sam, stay here with Nan while I get the car.
+- Are we staying on this page?
+- We're staying at Alex's on Saturday.
+- Stay with me, stay with me, he shouted over the sirens.
+- I might stay in tonight.
+- Why does it always stay on that page?
+- I wasn't talking to you, I said the dogs can stay here.
+- Stay on the train till Fernbridge and I'll meet you there.
+- Did it stay on this page all night?
+- I don't want to stay on this one all day.
+- How long does each page stay on for?
+- Is Alex staying here tonight?
+- You don't need to stay on this one, move on.
+- Tell the dogs to stay.
+- We stayed there last summer, it was lovely.
+
+# show-go-on
+= resume the slideshow
+Carry on.
+Go on then, carry on with the slides.
+Keep going.
+Resume.
+Can you carry on with the slideshow please?
+Start the slideshow back up.
+Unpause it.
+Right, I'm back, carry on with the slideshow.
+Get the slides moving again.
+Resume the show, Jarvis.
+You can carry on now.
+Okay, keep going with the pages.
+Continue the slideshow.
+Let it carry on, mate.
+Pick the slideshow back up, would you?
+Hey Jarvis, keep the slideshow going.
+Um, yeah, carry on.
+I want the slides going again.
+Could you un-pause the slideshow?
+Go on, carry on with the show.
+Crack on with the slideshow.
+Let's get the slideshow going again.
+Take it off pause.
+Carry on with the bloody slides then.
+Any chance you could resume the slides?
+I'd like the show to carry on now, please.
+Play the slideshow again from where it was.
+Off you go again with the slides, ta.
+Continue.
+Can you, er, carry on, like, with the pages?
+Resume the slides.
+Done reading, you can keep going.
+Set the slideshow off again from here.
+As you were, carry on with the slideshow.
+Keep it going, the slideshow.
+D'you wanna carry on with the slideshow now?
+You can start moving through the pages again.
+Travis, carry on.
+Service, resume the slideshow.
+on with the slideshow, carry on
+Carry carry on.
+Resumed the slideshow please.
+Un pause the slides.
+Slideshow, keep going.
+Alright, I'm ready, carry on with the slides.
+I've finished with this one, carry on with the show.
+= resume the slideshow
+Carry on with the slideshow.
+Slideshow back on.
+Start the slideshow again.
+Next pages, keep them coming.
+Right, carry on with the pages.
+Okay we've all had a look at that one, carry on with the slideshow.
+Sorry, I was just showing Priya that page, you can start the slideshow going again now.
+I've finished reading this one so let the slideshow carry on.
+Carry, um, carry on with the show.
+Get on with the bloody slideshow then.
+- Don't carry on with the slideshow.
+- Carry on playing the music. > music-play
+- Carry on with my build where we left off. > walk-resume
+- What's going on?
+- Keep going, Alex, you've nearly got it.
+- We can't carry on like this, she said, and shut the door.
+- Did the slideshow carry on after I went out?
+- He does go on and on, doesn't he?
+- I wasn't talking to you, I told Sam to carry on without me.
+- Can I take a carry on bag on the train?
+- I need to update my resume. I mean my CV.
+- Go on, you have the last biscuit.
+- It doesn't need to resume yet.
+- Don't carry on yet, I'm reading this one.
+- Go on, Sam, have the last slice.
+- I can't keep going like this, I need a holiday.
+- We had to sit through his whole holiday slideshow.
+
+# show-stop
+= stop the slideshow
+Stop.
+Stop it now please.
+Can you stop the slides?
+End the slideshow.
+That's enough of the slideshow.
+Turn the slideshow off.
+I'm done with the slideshow.
+Stop the show, Jarvis.
+Knock the slideshow off.
+Kill the slideshow.
+Right, that'll do, stop the slides.
+Could you stop the slideshow please, mate?
+No more slideshow.
+I want the slideshow off.
+Get rid of the slideshow.
+Stop the bloody slideshow.
+Um, stop, stop the show.
+I've had enough of this slideshow, turn it off.
+Hey Jarvis, stop the slideshow, ta.
+Pack in the slideshow, would you?
+Switch the slides off.
+Quit the slideshow.
+Finish the slideshow there.
+Any chance you could stop the slides now?
+I'd like you to end the show please.
+You can stop the slideshow now, cheers.
+We're done with the slides.
+Stop flicking through pages.
+Can you, er, stop the, the slideshow thing?
+Slideshow off.
+Let's stop the slideshow.
+stop the slide show
+I don't want the slideshow any more.
+Cancel the slideshow.
+Close the slideshow.
+D'you mind ending the slideshow?
+It's doing my head in, stop the slideshow.
+Travis, stop the slides.
+Service, stop the show.
+the slideshow, stop it
+Stop stop the slideshow.
+Stop the slide's.
+Stop the sly show, the slideshow.
+Give it a rest with the slideshow, stop it.
+Yeah you can sort of stop the slides, I'm off out.
+Oi, stop the show.
+= stop the slideshow
+Stop the slides.
+That'll do, stop the show.
+Stop it there.
+OK I've seen enough now, you can stop the slideshow.
+It keeps changing while I'm trying to read it, stop the slideshow.
+People have gone home, so you can stop the slide show now.
+Stop the, um, the slides thing.
+Stop the slight show.
+Stop the bloody slideshow, it's making me dizzy.
+- Don't stop the slideshow.
+- Stop the print. > claude:stop-print
+- Stop the music. > music-pause
+- Stop on this page. > show-stay
+- Did the slideshow stop?
+- Does the train stop at Oakley?
+- Stop it, Sam, that tickles.
+- Stop, police, he yelled, and they all ran for it.
+- I wasn't talking to you, I told the dog to stop barking.
+- I'll have to stop at the shop on the way home.
+- Why does it stop after ten pages?
+- We've got to go, the show starts at eight.
+- Stop the quiz. > quiz-stop
+- Don't stop the slideshow, I like this one.
+- Stop it Sam, that tickles.
+- When does the slideshow stop?
+- We sat through his holiday slideshow for two hours, it never stopped.
+
+# that-wall
+= put that on the wall
+Show that on the wall.
+Can you stick that on the wall please?
+Pop that up on the wall.
+Stick what you just said on the wall.
+Bung that on the wall, mate.
+I want that on the wall.
+Put your answer on the wall.
+Hang on, I didn't catch all that, put it on the wall for me.
+Let me see that on the wall.
+Could you put that answer up on the wall?
+On the wall, that, please.
+Jarvis, chuck that on the wall.
+Write that up on the wall.
+Can I have that on the big screen?
+Put that up there so I can read it.
+Um, can you put that, what you just said, on the wall?
+I'd like to see that written down on the wall.
+Whack that on the wall, ta.
+Too long, just put it on the bloody wall.
+Any chance of getting that on the wall?
+Right, I won't remember any of that, so stick it up on the wall would you.
+Throw that up on the wall.
+Hey Jarvis, show what you just told me on the wall.
+Let's have that up on the wall.
+Get that on the wall.
+Lemme see that up on the wall.
+Can you, er, put that on, on the wall for me?
+That answer, stick it on the wall.
+Display that on the wall please.
+Put all that on the wall.
+D'you wanna put that on the wall for us?
+I need that up on the wall, it's a lot to take in.
+Send that to the wall.
+Would you mind popping that on the wall so I can read it?
+Make that a card on the wall.
+that on the wall please
+Travis, put that on the wall.
+Service, show that on the wall.
+Put that on the war.
+Put put that on the wall.
+Put that on the wool please.
+put the last thing you said on the wall
+Can you like show me that on the wall instead of saying it?
+Give us that on the wall, pal.
+Your last answer, on the wall, please.
+= put that on the wall
+Stick that on the wall.
+Can you put that up on the wall?
+Show me that on the wall.
+That, on the wall, please.
+I didn't catch half of that, put what you just said on the wall.
+Hang on, Sam wants to read that as well, can you stick it up on the wall for us?
+I'll have forgotten all that by the time I'm in the kitchen, so put that answer up on the wall.
+Put that on the, um, on the wall.
+Put that on the war, the wall.
+Bung that on the bloody wall.
+- Don't put that on the wall.
+- Put the weather on the wall. > page:weather
+- Send that to my phone. > that-phone
+- Sam, can you put that picture on the wall for me?
+- I need to paint that wall.
+- What's on the wall right now?
+- There was blood all over the wall, and that was when she screamed.
+- Did you put that on the wall?
+- I wasn't talking to you, I told Priya to hang that on the wall.
+- The dogs keep scratching that wall.
+- How do I get that mark off the wall?
+- Nan's got that one on her wall as well.
+- No, not on the wall.
+- That wall's not straight, you know.
+- Don't put that on the wall, Sam's here.
+- Sam, can you hang that picture on the wall?
+- What's that mark on the wall?
+- I'm going to put that shelf on the wall this weekend.
+
+# that-phone
+= send that to my phone
+Send it to my phone.
+Can you send that to my phone please?
+Ping that over to my phone.
+Stick that on my phone.
+Get that on my phone, would you?
+I want that on my phone.
+Pop what you just said on my phone.
+Right, I'm heading out in a sec, so send that to my phone.
+Could you put that answer on my phone?
+Whack that over to my phone, mate.
+Jarvis, send that to my phone.
+Phone, send that to my phone.
+I'll read it later, send it to my phone.
+Bung it on my phone, ta.
+Let me have that on my phone.
+Can I get that on my phone?
+Send your answer to my phone.
+Um, send that, send that to my phone.
+Any chance you could send that to my phone?
+Drop that in my phone's inbox.
+I'd like that sent to my phone please.
+Just send it to my bloody phone, I can't listen to all that.
+Hey Jarvis, chuck that on my phone.
+Send me that on my phone.
+Fire that over to my phone.
+Can you, er, send what you said to, to my phone?
+Send what you just told me to my phone.
+I need that on my phone, I'll never remember it.
+Put it on my phone for later.
+Forward that to my phone.
+D'you mind sending that to my phone?
+Shove that on my phone, pal.
+Would you send that last answer to my phone?
+Let's get that sent to my phone.
+Send all that to my phone, cheers.
+that to my phone please
+Travis, send that to my phone.
+Service, send it to my phone.
+Send that to my fone.
+Send send that to my phone.
+Sent that to my phone please.
+Copy that over to my phone.
+Gimme that on my phone, will you.
+You know what, just send that to my phone.
+That's too much to take in, stick it on my phone.
+Can that go to my phone?
+= send that to my phone
+To my phone please, that.
+Can you put that on my phone?
+Send me that.
+Stick that on my phone please.
+That's really useful but I'm about to go out, send it to my phone so I've got it.
+I won't remember any of that, can you send it over to my phone?
+My hands are covered in glue, just send what you said to my phone.
+Send that to, um, my phone please.
+Bung that on my phone, cheers.
+- Don't send that to my phone.
+- Where's my phone? > find-phone
+- Ring my phone. > find-phone
+- Did you send that to my phone?
+- Sam, send that photo to my phone when you get a sec.
+- I need to charge my phone.
+- She'd sent it to his phone, and he never even saw it.
+- Not to my phone, no.
+- I wasn't talking to you, I asked Alex to send it to my phone.
+- Is that my phone or yours?
+- Put that on the wall. > that-wall
+- How do I send a text from my phone to my laptop?
+- I dropped that phone down the stairs last week.
+- Don't send that to my phone, I've got enough on there.
+- Priya, send that photo to my phone, will you?
+- My phone's on two percent.
+
+# that-brain
+= save that to the brain
+Save that in the brain.
+Can you save that to the brain please?
+Put that in the brain.
+Stick that in the brain, would you?
+Keep that in the brain.
+Bung that in the brain, mate.
+I want that saved in the brain.
+Pop what you just said in the brain.
+Save your answer to the brain.
+That's worth keeping, save it to the brain.
+Jarvis, save that to the brain.
+Right, that's actually useful, so stick it in the brain, yeah?
+Get that in the brain.
+Could you add that to the brain?
+File that in the brain.
+Um, save that, save that to the brain.
+Chuck that last answer in the brain.
+I'd like to keep that in the brain please.
+Any chance you could save that to the brain?
+Drop that in the brain's inbox.
+Whack that in the brain, ta.
+Save the last thing you said to the brain.
+Hey Jarvis, put that answer in the brain.
+Store that in the brain.
+Just save it to the bloody brain, would you.
+Save what you just told me in the brain.
+Can you, er, save that, like, to the brain?
+Let's have that in the brain.
+Send that to the brain.
+I'll want that later, save it in the brain.
+That answer, save that to the brain.
+D'you wanna save that to the brain for us?
+Log that in the brain.
+Would you mind saving that to the brain?
+I need that in the brain so I don't lose it.
+The brain wants that, save it in there.
+that to the brain please
+Travis, save that to the brain.
+Service, save that in the brain.
+Save that to the brane.
+Safe that to the brain.
+Save save that to the brain.
+to the brain, save that to the brain
+Lob that in the brain, cheers.
+Save all of that to the brain, Jarvis.
+Oh that's a good one, get that saved to the brain.
+= save that to the brain
+Stick that in my brain inbox.
+Save that answer to the brain.
+Can you add that to my brain?
+Keep that one in the brain.
+That's actually really useful, save it to the brain for me.
+I'll never remember all that, pop it in the brain, would you?
+I'm walking the dogs so I can't write it down, save what you just said to the brain.
+Save that to the, er, the brain.
+Save that to the Brian, the brain.
+- Don't save that to the brain.
+- Save a note that the MOT's in March. > note
+- My brain's not working today.
+- Did you save that to the brain?
+- Send that to my phone. > that-phone
+- Keep that page you made. > keep-page
+- Sam, use your brain for once.
+- He's got a bullet in his brain and he's still talking.
+- I wasn't talking to you, I was saying that film melted my brain.
+- What have you got in the brain about the boiler?
+- How big is a dinosaur's brain? > claude:chat
+- No, don't bother putting that in the brain.
+- That's a proper brain teaser, that.
+- That did my brain in.
+- What's in my brain about capacitors?
+
+# favourite-add
+= make this a favourite
+Add this to my favourites.
+Can you make this page a favourite please?
+Favourite this.
+Stick this in my favourites.
+Star this page.
+I love this page, add it to my favourites.
+Put this one in my favourites.
+Pop this page in my favourites, would you?
+I want this as a favourite.
+Jarvis, favourite this page.
+Mark this as a favourite.
+Right, I use this one all the time, so make it a favourite.
+Could you add this one to my favourites?
+Save this page to my favourites, mate.
+This one's a favourite, add it.
+Bung this in with my favourites.
+Can this be one of my favourites?
+Make this one of my favourite pages.
+I'd like this page in my favourites please.
+Um, add this, add this page to favourites.
+Hey Jarvis, whack this page in my favourites.
+Give this page a star.
+Any chance you can make this one a favourite?
+Set this as a favourite.
+Chuck this page on my favourites, ta.
+Let's have this one in the favourites.
+Can you, er, put this in my, my favourites?
+This page, make it a favourite.
+Add the page that's up to my favourites.
+Just make this a bloody favourite, will you.
+D'you wanna add this to my favourites?
+Stick a star on this one, cheers.
+I want this page starred.
+Put this down as one of my favourites.
+Add what's on the wall to my favourites.
+Get this page in my favourites list.
+I need this in my favourites.
+this to my favourites please
+Travis, make this page a favourite.
+Service, add this to my favourites.
+Make this a favorite.
+Add add this to my favourites.
+Make this a favourites.
+a favourite, make this a favourite
+Would you mind adding this page to my favourites?
+Lemme have this one as a favourite.
+= make this a favourite
+Favourite this page.
+Add this to favourites.
+Save this page as a favourite.
+Put this in my favourites.
+I'm always asking for this one, make it one of my favourites.
+I like this, so can you add this page to my favourites so it comes up first?
+I had to hunt for this on the map again, so make this page a favourite please.
+Add this to my, um, what is it, my favourites.
+Make this a flavour it. A favourite.
+This page is class, chuck it in my favourites.
+- Don't make this a favourite.
+- Take this off my favourites. > favourite-remove
+- What are my favourite pages? > favourite-read
+- Is this one a favourite?
+- This is my favourite song.
+- Sam, you're my favourite, you know that.
+- Prawn cocktail's my favourite, get some of them, Priya.
+- You always were father's favourite, he sneered.
+- I wasn't talking to you, I said this is Nan's favourite programme.
+- Did I make this a favourite already?
+- What's your favourite dinosaur? > claude:chat
+- I'm not sure about this page, it's hardly going to be a favourite, is it Sam?
+- Who's the favourite to win on Saturday?
+- What's your favourite film?
+- Which pages are in my favourites?
+
+# favourite-remove
+= take this off my favourites
+Remove this from my favourites.
+Can you take this page off my favourites please?
+Unfavourite this.
+This isn't a favourite.
+Unstar this page.
+Get this out of my favourites.
+I don't want this in my favourites any more.
+Take the star off this page.
+This page shouldn't be in my favourites, take it off.
+Jarvis, take this one off my favourites.
+Drop this from my favourites, mate.
+Could you remove this page from my favourites?
+Bin this off my favourites.
+Right, I never look at this one, so take it off my favourites, yeah?
+Lose this one from my favourites.
+Um, take this, take this off my favourites.
+I'd like this page out of my favourites please.
+This isn't one of my favourites any more.
+Any chance you could take this out of my favourites?
+Hey Jarvis, unfavourite this page.
+Get this bloody page off my favourites.
+Whip this off my favourites, would you?
+Kick this one out of my favourites.
+Can you, er, get rid of this from my, my favourites?
+I want this taken off my favourites.
+No longer a favourite, this one, take it off.
+Make this not a favourite.
+Stop this being a favourite.
+Delete this from my favourites.
+This page, off my favourites please.
+Take what's on the wall off my favourites.
+D'you wanna take this off my favourites for us?
+I've gone off this page, take it out of the favourites.
+Un-star this one, ta.
+Let's have this one off my favourites.
+Pull this page from my favourites.
+this off my favourites please
+Travis, take this off my favourites.
+Service, remove this page from my favourites.
+un favourite this page
+Take this of my favourites.
+Take take this off my favourites.
+Take this off my favorites.
+Would you mind taking this one out of my favourites?
+It doesn't need to be a favourite any more, this page.
+Clear this one out of my favourites, cheers.
+= take this off my favourites
+Remove this favourite.
+Not a favourite any more, this.
+Unfavourite this page.
+Take this one out of my favourites.
+I don't want this in my favourites.
+I never look at this page, take it off my favourites.
+I must've added this by accident, can you get it out of my favourites?
+This was only a favourite for the holiday, so you can take it off now.
+Take this off my, er, favourites.
+This page is crap, get it off my favourites.
+- Don't take this off my favourites.
+- Make this a favourite. > favourite-add
+- Take milk off the shopping list. > list-remove
+- Take this off the wall. > back
+- Is this off my favourites now?
+- Why did you take this off my favourites?
+- Sam, take your boots off, that's my favourite rug.
+- They took my favourite crisps off the shelves.
+- Take off your mask, he said, my favourite little thief.
+- I wasn't talking to you, I told Alex to take my favourite mug off the side.
+- This is one of my favourites, this page.
+- Did you take my favourites off or did I?
+- He's not my favourite person, put it that way.
+- Is this one of my favourites?
+- That's not my favourite, I like the green one better.
+- Sam, take this off the table so we can eat.
+
+# favourite-read
+= what are my favourite pages
+Which pages are my favourites?
+Read me my favourite pages.
+Tell me my favourite pages please.
+Which pages have I starred?
+What have I got in my favourites?
+Favourite pages, what are they?
+Can you list my favourite pages?
+Go through my favourite pages for me.
+Remind me what my favourite pages are.
+Jarvis, what pages are in my favourites?
+What pages have I got as favourites?
+Read out my favourites, the pages.
+I want to know which pages I've starred.
+Right, I've forgotten what I've put in there, what are my favourite pages?
+Could you read out my favourite pages, mate?
+What's in my favourites?
+Give us a list of my favourite pages.
+Um, what, what are my favourite pages again?
+Which ones have I made favourites, the pages?
+Hey Jarvis, tell me which pages are favourites.
+I'd like to hear my favourite pages please.
+Any chance you could read me my favourite pages?
+What the hell are my favourite pages?
+Run through my favourite pages, ta.
+How many pages have I starred and what are they?
+What pages did I favourite?
+Let's hear my favourite pages.
+Can you, er, tell me my, like, favourite pages?
+Name my favourite pages.
+D'you know what my favourite pages are?
+My favourite pages, read them out would you.
+Gimme my favourite pages, in order.
+Which pages have I got a star on?
+What's on my list of favourite pages?
+Tell us what pages I've got in my favourites, pal.
+Say my favourite pages.
+I need to know what my favourite pages are.
+are my favourite pages, what are they
+Travis, what are my favourite pages?
+Service, read me my favourite pages.
+What are my favorite pages?
+Which which pages are my favourites?
+Witch pages are my favourites?
+What are my favourite page's?
+Lemme hear which pages are my favourites.
+What pages do I have starred at the minute?
+= what are my favourite pages
+What have I got as favourite pages?
+Tell me my favourite pages.
+I can't remember which ones I starred, read my favourite pages out.
+I'm on the other side of the room and can't see the wall, what are my favourite pages again?
+Remind me what pages I've got in my favourites, in order.
+What are my, um, favourite pages?
+What are my favorite pagers?
+What the hell have I got starred, tell me my favourite pages.
+- Don't read me my favourite pages.
+- Add this page to my favourites. > favourite-add
+- What's my favourite colour?
+- What are your favourite films? > claude:chat
+- Sam, what were your favourite pages in that comic?
+- These are my favourite trainers, look at the state of them.
+- She read him her favourite pages, and he fell asleep in the chair.
+- Read me my shopping list. > list-read
+- I wasn't talking to you, I was asking Priya what her favourites are.
+- My favourite page is the one with the trains on.
+- Did you read Alex my favourite pages?
+- How do favourite pages work?
+- Is the weather one of my favourite pages?
+- Make this page a favourite.
+- What's my favourite film?
+- Priya, which pages in that book were your favourites?
+- My favourite page is the night sky one.

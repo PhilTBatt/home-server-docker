@@ -1,0 +1,1138 @@
+# lights-power
+= turn the lights on
+lights on please
+Can you turn the lights on?
+Right, I'm sat here in the dark like a mug, stick the lights on would you.
+Turn the, um, the lights on.
+Can you, actually yeah, lights on.
+It's pitch black in here mate, bung the lights on.
+the lights on
+Travis, turn the lights on.
+Give us some light in here, Jarvis, lights on.
+Turn turn the lights on.
+Any chance of getting the lights on?
+I can't see a thing, whack the lights on, ta.
+I'd like the lights on now please.
+light's on please
+= turn the lights off
+lights off
+Turn the bloody lights off.
+Could you get the lights off for me please?
+Kill the lights.
+I'm knackered, just, er, knock the lights off will you.
+Right I'm getting into bed now so you can switch the lights off, cheers.
+Lights out, Jarvis.
+Why are these lights still on? Turn them off.
+I want all the lights off.
+service lights off
+Hey Jarvis, can we have the lights off in here?
+turn off all the lights in my room
+Oh for God's sake, lights, off, now.
+Do us a favour and switch the lights off, pal.
+= turn the lamps off
+lamps off
+Can you turn both the lamps off please?
+Leave the big light, just, like, switch the lamps off.
+Pop the lamps off for us.
+The lamps can go off now, ta.
+I don't need the lamps on any more, turn them off.
+= turn the ceiling light on
+ceiling light on
+Bung the ceiling light on, would you?
+I need the, erm, the ceiling light on for a sec.
+Let's have the ceiling light on.
+Jarvis can you put the ceiling light on please mate
+Sealing light on, please.
+= switch the led strip off
+LED strip off.
+Turn the LED strip off please, it's doing my head in.
+Can you knock that LED strip off?
+the l e d strip off
+Switch off, um, what's it called, the LED strip.
+Get rid of the LED strip, I mean turn it off.
+= turn the desk lamp on
+desk lamp on
+Can I have the desk lamp on?
+I'm gonna do a bit of soldering, whack the desk lamp on.
+Desk lamp, Jarvis, turn it on would you.
+Lemme have the desk lamp on, please.
+= turn the lights off
+Lights off please.
+Can you get the lights? Off, I mean.
+Knock the lights off, would you?
+I'm in bed now and I've left all the lights on, turn them off for me.
+Right, my head's banging, can we have the lights off in here please.
+I can't be bothered getting up, just switch the lights off.
+Turn the, er, the lights off.
+Sod these lights, get them off.
+= turn the lamp on
+Lamp on.
+Can I have the lamp on please?
+Pop the lamp on, mate.
+My hands are full, can you stick the lamp on for us?
+Turn the lamb on. The lamp.
+- Don't turn the lights on.
+- Do not turn the lights off, I'm still reading.
+- Sam, can you turn the lights off when you come up?
+- I wasn't talking to you, I was telling Priya to get the lights on.
+- And then he turned the lights off and she screamed.
+- Did you turn the lights off last night?
+- The traffic lights were on red the whole way down Marsh Lane.
+- I like it when the lights are off and it's just the telly.
+- How much do new ceiling lights cost?
+- Why did the lights go off?
+- Are the lights on? > claude:lights-which
+- Turn the lights off at eleven. > claude:later
+- Turn the printer light on. > printer-light
+- Alex always leaves the lamps on when he goes out.
+- Did I leave the lights off downstairs?
+- No, leave the lights on, I'm still reading.
+- Sam, get the lights when you come out of the bathroom, will you?
+- I need to buy a new bulb for that lamp at the weekend.
+- The power went and all the lights on our street were off.
+
+# lights-level
+= dim the lights
+Dim the lights a bit.
+It's way too bright in here, can you dim the lights?
+Bring the lights down a touch, would you?
+Can you make the lights, um, a bit dimmer?
+lights down a bit
+Bloody hell that's bright, turn the lights down.
+Take the lights down a notch, mate.
+I'd like the lights a bit lower please.
+Me eyes are killing me, dim the lights will you.
+Jarvis, lights a bit less bright, ta.
+dim dim the lights please
+I want it a bit darker in here, just dim the lights.
+Not off, just, you know, dim the lights.
+him the lights a little bit
+= brighten the lights
+Lights brighter.
+Can you turn the lights up a bit?
+It's a bit gloomy, brighten the lights up would you.
+Make the lights a bit brighter, pal.
+I need the lights brighter than this, I can't see what I'm doing.
+Hey Jarvis, could we have the lights, like, brighter?
+Lights up a touch please.
+= lights to 30 percent
+Set the lights to thirty percent.
+Lights at 30%.
+Can you stick the lights on thirty percent?
+Put the lights down to, er, thirty percent please.
+Thirty percent on the lights, cheers.
+the lights to 30%
+I want the lights at 30 percent, not whatever this is.
+Lights, um, let's say thirty percent.
+Drop the lights to thirty per cent would you mate.
+= brighten the lamps
+Lamps up a bit.
+Can you make the lamps brighter please?
+The lamps are too dim, brighten them up.
+Turn the lamps up a bit, Jarvis, I'm trying to read.
+Give us a bit more out of the lamps, would you, brighter.
+Any chance you could brighten the lamps?
+= set the desk lamp to 60 percent
+Desk lamp sixty percent.
+Put the desk lamp on 60%, please.
+Can you do the desk lamp at, um, sixty percent?
+Travis, desk lamp to 60 percent.
+I'd like the desk lamp at sixty percent please.
+Right, the desk lamp, make that sixty percent.
+Whack the desk lamp up to 60%.
+= led strip to full brightness
+LED strip to a hundred percent.
+Turn the LED strip all the way up to 100%.
+Can I get the LED strip on full brightness?
+LED strip, full whack, please.
+= set the ceiling light to 10 percent
+Ceiling light ten percent.
+Knock the ceiling light right down to 10%, ta.
+Can the ceiling light go down to ten percent please?
+= dim the lights
+Bit dimmer in here please.
+Lights down a bit.
+Can you make the lights less bright?
+Not so bright with the lights, mate, I've only just opened my eyes.
+We're about to stick something on to watch, so can you take the lights down a bit for us?
+Dim the, um, the lights a touch.
+= set the desk lamp to 60 percent
+Desk lamp 60%.
+Desk lamp on sixty percent, ta.
+I'm trying to solder here and I can't see a thing, put the desk lamp up to 60 percent.
+Desk lamp to 40, no, sorry, 60 percent.
+Put the sodding desk lamp at sixty percent.
+- Don't dim the lights, I'm still working.
+- Do not touch the brightness of the lights.
+- Sam, dim the lights a bit when you sit down, would you?
+- I wasn't talking to you, I was asking Jo to turn the lamps down.
+- The lights dimmed and the whole audience went quiet.
+- What percent are the lights on?
+- Why are the lights so dim in here?
+- They always dim the lights at the cinema about ten minutes late.
+- Alex isn't the brightest lamp in the shop, is he?
+- Thirty percent of people never change their light bulbs.
+- Did you dim the lights just then?
+- Set the music to thirty percent. > music-volume
+- Dim the lights at ten o'clock. > claude:later
+- Can you even get dimmable bulbs for that lamp?
+- Don't dim the lights, I'm still reading.
+- Sam, dim your headlights when you pull in, will you?
+- How bright is the desk lamp right now? > lights-look
+- She said the cinema didn't even dim the lights till the trailers were done.
+
+# lights-look
+= make the lights warm
+Warm lights please.
+Can you make the lights a bit warmer in here?
+Give us a nice warm light, would you, on all the lights.
+These lights are too harsh, make them warm.
+I want the lights warm and cosy, like, you know, warm.
+Set the lights to warm.
+lights warm
+Can we have the lights, um, a warm colour?
+Do the lights in warm, ta.
+= make the lights blue
+Blue lights.
+Turn the lights blue.
+Can you, er, make the lights blue please?
+I fancy blue, change the lights to blue.
+Right, let's have the lights blue tonight, shall we.
+the lights blue
+Turn the lights blew, please.
+Stick the lights on blue, mate.
+Make all these bloody lights blue.
+Any chance of blue lights in here, Jarvis?
+= turn the lamps cool
+Cool white on the lamps, no, just cool.
+Set the lamps to cool.
+Can you switch the lamps to the cool light?
+I'd like the lamps cool, please.
+Lamps cool.
+The lamps look a bit yellow, turn them cool will you.
+= set the led strip to purple
+LED strip purple.
+Make the LED strip purple.
+Can the LED strip go purple please?
+I wanna see the LED strip in purple.
+Bung the LED strip on purple, cheers.
+Travis make the led strip purple
+Change that LED strip to, erm, purple.
+The LED strip, right, can you do that purple.
+= make the desk lamp red
+Desk lamp red.
+Turn the desk lamp red, would you?
+Could you put the desk lamp on red for me?
+Red please, on the, uh, the desk lamp.
+Let's have the desk lamp red, pal.
+= make the lights white
+Put the lights back to white.
+Just normal white lights please.
+I've had enough of the disco, make the lights white.
+Can I just have white lights, please?
+Lights white, service.
+= make the lamps green
+Make make the lamps green.
+Can you change the lamps to green?
+Lamps green please, Jarvis.
+Pop the lamps to green for us.
+I need the lamps green, I mean, go on, green lamps.
+= make the led strip pink
+LED strip pink please.
+D'you wanna turn the LED strip pink for me?
+Swap the LED strip to pink.
+= make the lights warm
+Can we have it a bit warmer in here, the lights I mean?
+It's like a dentist's in here, can you make the lights warm instead of that horrible white?
+Make the, er, make the lights warm.
+Lights to warm, ta.
+= make the lights blue
+Can you turn the lights blue?
+Priya's coming round and she loves blue, so go on, do the lights blue for us.
+Lights red, no, sorry, blue. Make the lights blue.
+Bung the bloody lights on blue will you.
+- Don't make the lights blue.
+- Do not change the colour of the lights again.
+- I wasn't talking to you, I was telling Sam about the blue lights.
+- Priya, can you make the lights warm on your side?
+- There were blue lights flashing all down Marsh Lane last night.
+- The lights turned red and the whole ship started shaking.
+- What colour are the lights set to?
+- Do you do warm white bulbs in the bayonet fitting?
+- I like it when the lights are purple.
+- Why have the lights gone green?
+- It's nice and warm in here.
+- We got stuck at a red light by Oakley for ages.
+- Jo painted her lamps pink, they look awful.
+- Don't make the lights blue again, it does my head in.
+- Is it still warm out?
+- Why did the lights go purple last night?
+- Sam reckons blue light keeps you awake.
+
+# wake-light
+= when's my wake-up light
+When's my wake up light on?
+What time's the wake-up light tomorrow?
+wake up light when
+Hey Jarvis, when does my wake-up light start?
+When do the lights come on in the morning?
+What time do the lights come up in the morning?
+Remind me, when are the lights coming on in the morning?
+Er, what time are you, um, doing the wake-up light?
+What time are you gonna fade the lights up in the morning?
+When are you waking me up with the lights?
+Is the wake-up light set, and what for?
+I wanna know when the wake-up light is.
+Tell me what time the wake-up light's coming on.
+What's my wake-up light set to?
+How early are the lights coming on in the morning, mate?
+I'd like to know when my lights come on tomorrow morning.
+Can you check when the morning light comes on?
+Right I'm off to sleep, what time's the light gonna wake me?
+What's the craic with the wake-up light, what time is it?
+So when's this wake-up light then?
+When when's my wake-up light?
+Travis, what time is the wake-up light?
+When's my wakeup lights?
+my wake up light, when is it
+Service, when do the lights come on in the morning?
+What time's the bloody wake-up light on in the morning?
+Go on then, when's the wake-up light?
+Lemme know what time the wake-up light is, ta.
+When will the lights, you know, fade up in the morning?
+What time does the light start coming up tomorrow?
+What time will my lights wake me up?
+Could you tell me when the wake-up light is, please?
+The wake-up light, Jarvis, when's it due?
+Give us the time of the wake-up light.
+When's the next wake-up light?
+Do you know when the wake-up light is, pal?
+Did I, sort of, when's the wake-up light meant to come on?
+Let me see, when's my wake-up light again?
+When do my lights dim for bed?
+What time do the lights go down for bed?
+When are the lights gonna start dimming tonight for bed?
+what time do the lights dim at night
+When do you turn the lights down for bedtime?
+Any idea when the lights fade up in the morning?
+What time is the wake up light tomorrow then, cos I'm knackered?
+= when's my wake-up light
+What time do the lights come on in the morning?
+Wake-up light, what time?
+When are the lights waking me up?
+What's the wake-up light set for?
+When will my lights fade up tomorrow?
+I'm about to crash, what time's that light thing gonna start waking me up?
+Remind me what time the bedroom lights start coming up in the morning, I can never remember what I set it to.
+Just getting into bed, so when's the wake-up light due to come on, is it half six or seven?
+When's the, um, the wake up light, what time's that on?
+What bloody time is that wake-up light going off in the morning?
+- Don't bother with the wake-up light.
+- Turn the lights on in the morning, Sam, I'm not getting up first.
+- When did the lights come on this morning?
+- Why didn't the wake-up light come on?
+- I love that wake-up light, it's so much better than an alarm.
+- Priya's got one of those wake-up lights, hers was fifty quid.
+- And when the lights came on in the morning, the house was empty.
+- When do the lights go up on Marsh Lane for Christmas?
+- I wasn't talking to you, I was telling Alex about the wake-up light.
+- What time does it get light in the morning?
+- Turn the lights on at seven in the morning. > claude:later
+- What time is it? > time
+- How much is a wake-up light these days?
+- When do the traffic lights change on this road?
+- The wake-up light's the best thing I've done in this room, honestly.
+- Sam, what time do you get up in the morning?
+- Why did the lights come on so early this morning?
+
+# room-scene
+= room to gaming
+Set the room to gaming.
+Room gaming.
+Can you put the room in the gaming scene?
+Gaming lights, please.
+Gaming scene, cheers.
+Right, Sam's online, get the room set up for gaming would you.
+Do the, um, the gaming scene.
+Set the room up for a bit of gaming, mate.
+I want the room on gaming.
+Jarvis, scene gaming.
+the room to gaming
+Let's have the room how I like it for gaming.
+room two gaming
+= film scene
+Film mode.
+Set the room for a film.
+Room to film.
+Can you set the room up for a film please?
+We're gonna stick a film on, set the room up for it.
+Sort the room out for a film, will you.
+Put the, er, the film scene on.
+I'd like the film scene, please.
+Travis, film scene.
+Film lights, ta.
+Make the room right for watching a film.
+Change the room to film, pal.
+Any chance of the film scene?
+set the room for a film
+= room to bed
+Scene bed.
+Bed scene please.
+Can you set the room to bed?
+Put the room on the bed scene.
+I'm shattered, stick the room on bed.
+Room, um, room to bed please.
+Give us the bed scene, Jarvis.
+Set set the room to bed.
+= room to reading
+Reading scene.
+Set the room for reading.
+I'm gonna read my book for a bit, can you do the reading scene?
+Reading lights, please.
+Bung the reading scene on.
+Room to, uh, reading.
+Can you make the room, like, right for reading?
+room to redding
+Whack the room on reading, would you.
+Sodding hell, that's not it, I want the reading scene.
+I need the room set for reading, ta.
+= room to gaming
+Gaming lights please.
+Get the room ready for gaming.
+Alex is on his way up, get the room set for gaming would you.
+Set the room up for, er, gaming.
+= film scene
+Put the room in film mode.
+Right, I've got my popcorn and I can't see the screen for glare, set the room for a film.
+Make the room all, you know, film mode.
+Sort the bloody room out for a film.
+= scene bed
+Room to bed.
+I'm knackered, can you put the room on the bed scene.
+- Don't set the room for a film.
+- Do not put the gaming scene on, I'm working.
+- Gaming mode. > gaming
+- Film night. > routine
+- Did you see that scene where the dinosaur eats the lawyer?
+- That bed scene went on way too long.
+- I wasn't talking to you, I said the gaming room at Alex's is massive.
+- Sam, set the room up for a film while I get the popcorn.
+- What scene is the room on?
+- There's not enough room for a gaming chair in here.
+- I'm going to bed. > bedtime
+- He walks into the room, gets on the bed and starts reading.
+- What's a good film for tonight?
+- I like how the room looks in the film scene.
+- Are the gaming lights still on?
+- Don't set the room for a film yet, I'm still reading.
+- There's a scene in that film where the whole room goes dark.
+- Gaming mode for an hour. > mode-for
+- Sam, is your room big enough for a gaming chair?
+
+# tv-power
+= turn on the bedroom tv
+Bedroom TV on.
+Can you turn the bedroom telly on?
+Stick the bedroom telly on, would you.
+Bung the bedroom TV on, mate.
+I wanna watch summat in bed, put the bedroom TV on.
+Switch on the, um, the bedroom telly.
+the bedroom TV on
+Jarvis, get the bedroom telly on for us, ta.
+Any chance you could turn the bedroom TV on?
+Bedroom TV, can you, yeah, just turn it on.
+I'd like the bedroom TV on please.
+Travis, turn on the bedroom TV.
+= turn off the bedroom tv
+bedroom tv off
+Turn the bedroom telly off please.
+Put the bedroom TV to sleep.
+Turn that bloody bedroom telly off.
+I'm falling asleep here, knock the bedroom TV off will you.
+Can you switch off the TV in the bedroom?
+I'm done with the bedroom telly, turn it off.
+The bedroom TV can go off now, cheers.
+turn turn the bedroom TV off
+Nobody's watching the bedroom telly, switch it off.
+Bedroom T.V. off, please.
+Right, er, bedroom telly off, I need some kip.
+I want the bedroom TV off now.
+= switch the spare room tv off
+Spare room TV off.
+Can you turn the spare room telly off?
+I've left the telly on in the spare room, turn it off would you.
+Get the spare room TV off, please, Jarvis.
+Put the spare room telly to sleep.
+Did I leave the spare room TV on? Just, like, turn it off anyway.
+spear room TV off
+The TV in the spare room, switch it off please.
+Kill the telly in the spare room.
+= turn on the spare room tv
+Spare room telly on.
+Nan's here, stick the TV on in the spare room.
+Could you turn the spare room TV on, please?
+Pop the spare room telly on, pal.
+Let's have the spare room TV on.
+I need the, uh, spare room TV on.
+Switch the TV on in the spare room, ta.
+Get us the spare room telly on.
+= turn on the bedroom tv
+Bedroom telly on.
+Put the bedroom TV on.
+Can you get the telly on in the bedroom?
+Stick the bedroom telly on, would you, my hands are covered in pizza.
+Right, I've just got in and I'm not moving, so get that bedroom TV going for me.
+Turn the bed, uh, the bedroom TV on.
+= switch the spare room tv off
+Spare room telly off.
+Turn the TV off in the spare room.
+I think Sam's gone home and left the telly on in the spare room, can you switch it off?
+Turn the spear room TV off please.
+Kill that bloody telly in the spare room, will you.
+- Don't turn the bedroom TV off, I'm watching it.
+- Do not put the telly on in the spare room, Nan's asleep.
+- Sam, turn the bedroom telly off when you're done.
+- I wasn't talking to you, I was asking Priya if the telly was on.
+- Is the bedroom TV on?
+- What's on telly tonight?
+- How much is a new TV for the spare room?
+- Did you turn the bedroom TV off last night?
+- I fell asleep with the bedroom telly on again.
+- And the TV turned itself on in the spare bedroom, and nobody was there.
+- Alex is sleeping in the spare room tonight.
+- Why does the bedroom TV keep turning itself off?
+- Turn the bedroom TV off at midnight. > claude:later
+- Put the wall on the bedroom TV. > tv-open
+- Turn the bedroom lights off. > lights-power
+- Don't turn the bedroom telly off, I'm watching that.
+- Is the spare room TV still on?
+- Sam, turn that telly off when you come up.
+- How much is a new TV for the bedroom?
+
+# tv-open
+= open the hub on the bedroom tv
+Hub on the bedroom TV.
+Can you open the hub on the bedroom telly?
+Put the wall on the bedroom TV.
+Stick the wall up on the bedroom telly, would you.
+Get the hub up on the bedroom TV please.
+I want the wall on the bedroom TV.
+the hub on the bedroom TV
+Bung yourself up on the, er, put the hub on the bedroom telly.
+Let's have the hub open on the bedroom TV, mate.
+Open open the hub on the bedroom TV.
+Could I get the wall on my bedroom telly, please?
+Right, I'm in bed now, so put the wall on the bedroom telly.
+Can you, um, show the hub on the bedroom TV?
+Travis, open the hub on the bedroom TV.
+Bedroom telly, stick the hub on it, ta.
+I'd like to see the hub on the bedroom TV.
+= put the wall on the projector
+Wall on the projector.
+Open the hub on the projector.
+Can you put the wall up on the projector please?
+Whack the hub on the projector, pal.
+Get the wall on the projector for us, Jarvis.
+I wanna see the wall big, stick it on the projector.
+the wall on the projector please
+Let's, um, let's have the hub on the projector.
+Any chance of the hub on the projector?
+Projector, can you, yeah, put the wall on it.
+Hub up on the projector, cheers.
+I need the wall on the projector.
+Sam wants to see it, open the wall on the projector.
+put the wall on the project her
+Chuck the wall on the projector would you.
+= open the hub on the spare room tv
+Hub on the spare room TV.
+Put the wall on the spare room telly.
+Can you open the hub on the spare room TV please?
+Open up the hub on that TV in the spare room.
+I'm working in the spare room today, get the wall up on the TV in there.
+Spare room telly, put the hub on it.
+I'd like the wall on the spare room TV, please mate.
+Get the bloody hub on the spare room telly.
+Pop the hub on the spare room TV, would you, Jarvis?
+open the hub on the spare room tele
+Could we have the wall on the, uh, spare room TV?
+Give us the hub on the spare room TV.
+= open the hub on the bedroom tv
+Hub on the bedroom telly please.
+Can you get the hub up on the bedroom TV?
+Stick the wall on the bedroom telly.
+Put yourself up on the bedroom TV.
+I want the hub on the bedroom TV.
+I'm just getting into bed, can you put the hub on the bedroom telly so I can see it from here?
+The bedroom TV's just sat there doing nothing, get the wall up on it.
+Open the hub on the, um, the bedroom one, the bedroom TV.
+Open the hob on the bedroom TV.
+Chuck the bloody hub on the bedroom telly, will you?
+= put the wall on the projector
+Alex is round and I want to show him, so can we have the wall up on the projector please?
+- Don't open the hub on the bedroom TV.
+- Do not put the wall on the projector.
+- I was thinking of putting the TV on the wall in the spare room.
+- Sam, can you hang that picture on the wall by the telly?
+- What's the bracket called for putting a TV on the wall?
+- I wasn't talking to you, I was showing Jo the hub on the bedroom telly.
+- Is the hub open on the spare room TV?
+- He put his fist through the wall next to the TV.
+- Why's the wall not showing on the projector?
+- I like having the hub on the bedroom TV.
+- Shine the projector at that wall there, Alex.
+- Did the hub open on the bedroom TV last night?
+- Turn the bedroom TV on. > tv-power
+- Put that on the wall. > that-wall
+- There's a new coffee place called the Hub in Oakley.
+- Is the hub open on the bedroom TV?
+- Don't put the hub on the bedroom telly, Jo's asleep.
+- I was thinking of hanging the TV on the bedroom wall.
+- How much is a decent projector these days, do you reckon?
+- Priya, have you seen the hub on my bedroom telly yet? It's class.
+
+# projector-on
+= turn the projector on
+projector on please
+Can you turn the projector on?
+Stick the projector on.
+Bung the projector on, would you mate.
+Film time, get the projector on.
+Get the projector going, please.
+Turn the, um, the projector on.
+the projector on
+Whack the projector on, pal.
+Right, we've got popcorn, we've got blankets, projector on please.
+Fire up the projector.
+Fire the projector up for us, ta.
+I want the projector on.
+I'd like the projector on, please, Jarvis.
+Could you pop the projector on for me?
+Hey Jarvis, projector on.
+Jarvis, can you, er, put the projector on.
+Any chance of getting the projector on?
+Turn turn the projector on.
+Travis, turn the projector on.
+Let's have the projector on.
+Start the projector up please.
+Projector, on, now.
+Turn the bloody projector on.
+Can we get the projector on in here?
+Would you mind turning the projector on?
+I need the projector on, like, now.
+Chuck the projector on, cheers.
+Power up the projector.
+Power the projector on please.
+Project her on, please.
+Give us the projector on, mate, we're ready.
+You can put the projector on now.
+Why isn't the projector on yet? Go on, turn it on.
+Projector please, Jarvis, turn it on.
+Can you, actually yeah, projector on.
+I'm gonna need the projector switching on.
+Go on then, projector on.
+D'you wanna turn the projector on for us?
+Get that projector switched on will you.
+projectors on please
+Erm, projector, yeah, on please.
+Wake the projector up.
+I said turn the projector on.
+turn on the projector please service
+Sam's here so, you know, stick the projector on.
+Be a love and turn on the projector.
+= turn the projector on
+Projector on please.
+Get the projector going.
+Can we have the projector on?
+Fire up the projector, will you.
+Stick the projector on, mate.
+Right, popcorn's done, everyone's sat down, let's have the projector on.
+Could you switch the projector on for me, I've got a plate in each hand.
+I can't be bothered getting up, just turn the projector on would you.
+Turn the, er, what's it called, the projector on.
+Project her on.
+Get the bloody projector on, they've kicked off.
+- Don't turn the projector on.
+- Do not switch the projector on yet, I'm still setting up.
+- Sam, turn the projector on while I get the drinks.
+- Is the projector on?
+- Why is the projector on?
+- How much is a decent projector?
+- They had a massive projector on at the pub for the match.
+- I wasn't talking to you, I was telling Alex my projector's on its way.
+- The teacher turned the projector on and the class went quiet.
+- Did you turn the projector on last night?
+- I love having the projector on when it's raining.
+- What's on the projector?
+- What's the bulb life on that projector?
+- Put the wall on the projector. > tv-open
+- Turn the projector on at eight. > claude:later
+- Don't turn the projector on, it's too light in here.
+- Is the projector still on?
+- We had to wait ages for the teacher to turn the projector on.
+- Turn the projector off. > projector-off
+
+# projector-off
+= turn the projector off
+projector off please
+Can you turn the projector off?
+Knock the projector off, would you.
+Kill the projector.
+We're done with the film, turn the projector off.
+Turn the, er, the projector off.
+the projector off
+I'm off to bed, switch the projector off, ta.
+Turn that sodding projector off.
+Shut the projector down please.
+Get the projector off, mate.
+Put the projector to sleep, please.
+Projector can go off now, cheers.
+Hey Jarvis, projector off.
+Jarvis, can you turn off the projector please?
+Could you switch off the projector for me?
+I want the projector off.
+I don't need the projector any more, turn it off.
+Film's finished, projector off.
+Travis, turn the projector off.
+Turn turn off the projector.
+Would you mind turning the projector off?
+Power off the projector.
+Power the projector down, please.
+That projector fan's doing my head in, turn it off.
+You can switch the projector off now, pal.
+Project her off please.
+Why's the projector still on? Turn it off.
+Projector, off, please, Jarvis.
+Right, that was rubbish, turn the projector off.
+Any chance you could get the projector off?
+I'd like the projector turned off, please.
+Can you, um, actually, yeah, projector off.
+Nobody's watching it, switch that projector off.
+Let's have the projector off now.
+Projector off, I'm shattered.
+Turn the projector of please.
+D'you mind switching the projector off?
+Go on, turn the projector off then.
+Erm, the projector, can you turn that off.
+We've finished, so, like, put the projector to sleep.
+switch the projector off will you jarvis
+I left the projector on, turn it off for us.
+Get that projector switched off, please.
+Oi, projector off.
+I need the projector off, it's too bright.
+= turn the projector off
+Projector off please.
+Can you turn that projector off?
+I'm done with the projector.
+Film's finished, everyone's gone home, you can switch the projector off now.
+I can hear that projector fan whirring from my bed, turn it off would you?
+Right, I'm off to sleep in a sec so get the projector shut down please.
+Turn the project off, the projector.
+Um, can you, the projector, can you turn it off?
+Turn the sodding projector off, it's blinding me.
+- Don't turn the projector off.
+- Do not switch the projector off, we're halfway through.
+- Sam, turn the projector off when you go up.
+- Is the projector off?
+- Why did the projector turn off?
+- Did I turn the projector off?
+- I wasn't talking to you, I was telling Jo to leave the projector alone.
+- And then the projector cut off and everyone in the cinema groaned.
+- How do I take the lens cap off the projector?
+- There's twenty percent off projectors this week.
+- The projector keeps turning itself off, it's really annoying.
+- I like the room with the projector off.
+- Turn the projector off when the film ends. > claude:later
+- Turn the bedroom telly off. > tv-power
+- Turn the projector on. > projector-on
+- Don't turn the projector off, we're still watching.
+- Did I leave the projector on last night?
+- Sam, does your projector turn off by itself?
+- The projector at work kept switching off in the middle of my demo.
+
+# printer-light
+= turn the printer light on
+Printer light on.
+Can you turn the printer's light on?
+Stick the light on in the printer, would you.
+I can't see the print, put the printer light on.
+Bung the printer light on, mate.
+Switch on the, um, the printer light.
+the printer light on
+Light on in the printer, please.
+I wanna see how that print's looking, turn the printer light on.
+Jarvis, printer light on please.
+Hey Jarvis, can we have the printer's light on?
+Travis, turn on the printer light.
+Any chance of the printer light on?
+Lemme see it, printer light on, ta.
+I'd like the light on the printer turned on please.
+Whack the printer light on, will you.
+Turn turn the printer light on.
+Could you put the light on for the 3D printer?
+3D printer light on, please.
+Pop the printer light on for us, pal.
+Need the printer's light on, can't see a sodding thing in there.
+Printer light, can you, yeah, turn it on.
+print a light on please
+It's dark in that printer, get its light on.
+= turn the printer light off
+printer light off
+Can you turn the printer's light off?
+Turn the bloody printer light off, I'm trying to sleep.
+Knock the printer light off, would you.
+Switch the light off on the printer, please.
+That printer light's really bright, turn it off.
+Printer light off, cheers.
+Kill the printer light.
+I want the printer light off.
+You can turn the light off in the printer now.
+the printers light off
+The, er, printer light, switch it off, please mate.
+Could you get the 3D printer's light off for me?
+Jarvis, the printer light, off please.
+Right, seen enough, printer light off.
+Don't need the printer light now, turn it off, ta.
+I can't get to sleep with that printer light on, switch it off please.
+Can you, like, turn off the printer light?
+Service, printer light off.
+Would you mind switching the printer light off?
+Printer light off again, please.
+= turn the printer light on
+Light on in the printer please.
+Can you put the printer light on?
+Pop the light on the printer.
+I can't see what this print's doing, stick the printer light on would you.
+Alex wants to see the print going, so can you get the light on in the printer for him?
+Turn the, er, the printer, the light on the printer, turn it on.
+= turn the printer light off
+Printer light off.
+That printer light's shining right in my eyes and I'm trying to sleep, turn it off.
+Kill the bloody printer light.
+- Don't turn the printer light on.
+- Do not turn the printer light off, the camera needs it.
+- Sam, is the printer light on over there?
+- Why is the printer light flashing?
+- Is the printer light on?
+- There's a red light on the printer at work, it's out of paper.
+- I wasn't talking to you, I was telling Priya about the printer light.
+- How much is a new light for the printer?
+- What light filament have I got for the printer?
+- The printer light's lovely, it makes everything look posh.
+- Did the printer light come on by itself last night?
+- I might print a light shade next.
+- Turn the lights off. > lights-power
+- Turn the printer light off when the print's done. > claude:later
+- Turn the printer off, Alex, it's stinking the room out.
+- There's a light on the printer at work that won't stop flashing.
+- Don't turn the printer light on, it'll wake Sam up.
+- Turn the desk lamp on. > lights-power
+
+# claude:door-open
+= open the door
+Open the bedroom door.
+Can you open my door please?
+Get the door for us, would you, open it.
+door open please
+Open the, um, the door.
+Pop the door open, mate.
+the door open please
+Jarvis, open my bedroom door.
+I'd like the door open, please.
+Could you get my bedroom door open, ta?
+Right, my hands are full, open the bedroom door would you.
+Travis, open the door.
+Open open the door.
+Let's have the door open, it's stuffy in here.
+Any chance you could open the bedroom door?
+I want the door open.
+Can you, actually yeah, open the door.
+Open the bloody door.
+D'you mind opening the bedroom door?
+Bedroom door, Jarvis, open it.
+Open the daw please.
+= let the dogs out
+Can you let the dogs out?
+The dogs want out, open the door for them.
+Let the dogs out of my room please.
+Dogs need to get out, open the door, mate.
+Open the door for the dogs.
+Let them dogs out, would you, they're scratching at the door.
+let the dog's out
+Could you, er, let the dogs out for me?
+The dogs are whining, let them out.
+Get the door for the dogs, cheers.
+I need you to let the dogs out.
+Go on, let the dogs out, Jarvis.
+Oh for God's sake, let the dogs out, they won't shut up.
+The dogs wanna go out, open the door will you.
+Hey Jarvis, the dogs are at the door, let them out please.
+= let the dogs in
+Can you let the dogs in?
+The dogs are outside my room, open the door for them.
+Let the dogs in please, I can hear them crying.
+Open the door so the dogs can come in, ta.
+Dogs want in, open up.
+Um, yeah, let the dogs in would you.
+I want the dogs in here with me, open the door.
+Pop the door open and let the dogs in, pal.
+Let the dogs into my room.
+= open the door for the dogs
+Let the dogs out.
+Can you open my door, the dogs want out.
+Door please, dogs are scratching.
+Open the bedroom door for the dogs.
+I'm still in bed and the dogs are sat staring at the door, can you open it for them?
+Jarvis, the dogs are whining to get out of my room, open the door before one of them has an accident.
+Dogs want out mate, get the door.
+I've got my hands full here, open up for the dogs would you.
+Open the, um, the door, the dogs need to go out.
+Let the dog's out.
+For God's sake open the door, the dogs are doing my head in.
+- Don't open the door.
+- Do not let the dogs out, I've just cleaned the floor.
+- Sam, can you get the door? It'll be the pizza.
+- Is the door open?
+- Who let the dogs out?
+- Did you let the dogs out earlier?
+- Why is the door open?
+- I wasn't talking to you, I was asking Priya to let the dogs out.
+- She opened the door and there was nobody there.
+- How does the door opener work?
+- The train doors wouldn't open at Fernbridge this morning.
+- Show me the front door. > tab:frontdoor
+- I've just walked the dogs. > dogs-walked
+- Close the door. > claude:door-shut
+- Open the door at eight in the morning. > claude:later
+- That job really opened doors for Alex.
+- Don't open the door, the dogs are filthy.
+- Sam, can you let the dogs out when you go down?
+- Is my door open?
+- She opened the door and the dogs were gone.
+
+# claude:door-shut
+= close the door
+Shut the door.
+Can you close the door please?
+Close my bedroom door.
+Shut the bedroom door, would you.
+door shut please
+Close the, er, the door.
+Pull the door to, mate.
+Push the door shut for us, ta.
+the door closed please
+Jarvis, shut my door.
+Hey Jarvis, can you shut the bedroom door?
+There's a right draught in here, shut the door.
+Were you born in a barn? Close the door.
+Get that door shut, would you.
+I'd like the door shut, please.
+I want my bedroom door closed.
+Shut the bloody door, it's freezing.
+Travis, close the door.
+Close close the door.
+Any chance you could close the bedroom door?
+I'm on a call in a sec, close the door please.
+Bedroom door, can you, yeah, shut it.
+Could you get the door shut for me?
+The dogs are in now, shut the door.
+Dogs are out, close the door behind them.
+Let's have the door shut.
+Can we have the door closed in here, please?
+D'you mind shutting the door?
+You can close the door now, cheers.
+Go on, shut the door, Jarvis.
+clothes the door please
+Shut that door, pal, it's loud out there.
+I need the door closed, I'm going to sleep.
+You've left the door open, shut it will you.
+Would you mind closing my bedroom door?
+Door's open, close it please.
+Um, can you, like, close the door?
+Close the bedroom door please service.
+The smell of Nan's cooking's coming in, close my door.
+Shut the door please, there's a good lad.
+I can hear the telly downstairs, shut my bedroom door.
+Swing the door shut, would you?
+Keep the heat in, shut the door.
+Right, night then, close the door for us.
+Gimme some peace, close the door.
+= close the door
+Door shut, please.
+Can you close my door?
+Close the bedroom door.
+I'm about to jump on a call and they're all shouting downstairs, so can you shut my door?
+I've just got into bed and I've left the flipping door open again, close it for me.
+There's a right draught coming in off the landing, get that door shut, would you?
+Open, no, sorry, close the door.
+Were you born in a barn? Shut the bloody door.
+- Don't close the door, the dogs aren't in yet.
+- Do not shut the door.
+- Sam, shut the door on your way out.
+- Is the door shut?
+- Did I close the door this morning?
+- Why did the door close?
+- I wasn't talking to you, I was telling Jo to shut the door.
+- He slammed the door shut and ran down the stairs.
+- The shop on Marsh Lane's closing its doors for good.
+- I sleep better with the door shut.
+- The fridge door won't close properly.
+- Mind the closing doors, please.
+- Open the door. > claude:door-open
+- Shut the door at eleven tonight. > claude:later
+- How long does the door take to close?
+- Don't shut the door, the dog's still coming in.
+- Did I close the door when I left this morning?
+- Sam, shut the door behind you.
+- Is the door closed?
+
+# claude:room-warm
+= how warm is it in here?
+How hot is it in here?
+What's the temperature in here?
+What temperature is my room?
+How warm's my room?
+Room temperature.
+Can you tell me how warm it is in here?
+It's boiling, what's the temperature in this room?
+Is it cold in here or is it just me, what's the temperature?
+What's the, um, the temperature in here?
+temperature in here please
+Jarvis, how warm is the room?
+Hey Jarvis, what's the temperature in my room?
+How cold is it in here, mate?
+I'm sweating, how hot is it in this room?
+What's it at in here, temperature wise?
+How many degrees is it in here?
+Give us the temperature in here, would you.
+warm is it in here
+Travis, how warm is it in here?
+I wanna know how warm it is in my bedroom.
+I'd like to know the room temperature, please.
+How warm is is it in this room?
+Bloody hell it's cold, what's the temperature in here?
+What's the bedroom temperature, ta?
+What are we on in here, how many degrees?
+Tell me the temperature of the room.
+What's my room sat at, temperature wise?
+Any idea how warm it is in here?
+How toasty is it in here, then?
+Lemme know how warm the room is.
+Can you check the temperature in here, pal?
+So, er, how warm is it in my room right now?
+What's the thermometer say in here?
+What does the room sensor say the temperature is?
+How warm is it in hear?
+D'you know what temperature it is in here?
+Is it actually warm in here, what's it saying?
+It's freezing in here innit, what is it, how many degrees?
+What's the temp in here?
+Temp in my room, please.
+Could you check how warm my room is, please?
+Right now, in here, what's the temperature?
+How's the temperature looking in here?
+I want the temperature in here, like, the actual number.
+= how warm is it in here?
+How hot is it in this room?
+What temp is it in here?
+Is it warm in here or is it just me? What's it actually at?
+I'm sweating like mad here, what's the temperature in this room?
+Just come in and it feels like an oven, how warm is it in here?
+Go on, settle this, Priya says it's boiling, how warm is it in here right now?
+How, um, how warm is it in the room?
+How one is it in here? How warm.
+Bloody hell, how hot is it in here?
+- It's lovely and warm in here.
+- Don't tell me how warm it is.
+- Sam, are you warm enough in there?
+- How warm is it outside? > claude:weather-ask
+- How hot does the nozzle get on the printer?
+- I wasn't talking to you, I was asking Priya if she's warm enough.
+- Make the lights warm. > lights-look
+- What temperature do you cook a chicken at?
+- It's getting hot in here, said the man, and then the volcano went off.
+- How warm should a bedroom be at night?
+- How warm will it be tomorrow? > claude:weather-ask
+- Was it this cold in here last winter?
+- The room upstairs at Alex's is always roasting.
+- How hot is the server running? > tab:health
+- Do you do warm milk, she asked, and the barman laughed.
+- How warm is it going to be outside tomorrow?
+- It's lovely and warm in here, Nan, come and sit down.
+- What temperature should I cook a chicken at?
+- I told him it was too warm in here to sleep.
+
+# claude:lights-which
+= which lights are on?
+What lights are on?
+What lights have I got on?
+Which lights are on at the minute?
+Are any lights on?
+Have I left any lights on?
+Did I leave any lights on in here?
+Can you tell me which lights are on?
+Which of the lights are, um, on right now?
+lights are on which ones
+Jarvis, what lights are on?
+Hey Jarvis, are any of the lights still on?
+I'm in bed, which lights are still on?
+Tell me which lights are on, please.
+Is there a light on somewhere?
+Any lights on, mate?
+Travis, which lights are on?
+Which which lights are on?
+I wanna know what lights are on.
+I'd like to know which lights are on, please.
+Which light's are on?
+witch lights are on
+Give us a list of the lights that are on, ta.
+Go on, which lights have I left on?
+Lemme know which lights are on, would you.
+What's on, light wise?
+Which lights have been left on, pal?
+What have we got on, lights I mean?
+Which bloody lights are on now?
+Have you got any lights on in here?
+Could you check which lights are on?
+Do I have any lights on?
+Right, I'm out and I can't remember, have I left any lights on?
+Er, lights, which ones are on?
+So which lights are actually on?
+How many lights are on, and which ones?
+Can you have a look what lights are on, cheers?
+Which ones are on, the lights?
+Name me the lights that are on.
+Out of all the lights, which are on?
+Is anything still on, lights wise?
+D'you know which lights are on?
+What lights are, like, switched on at the moment?
+Let me see, which lights are on?
+Check the lights for me, are any on?
+Before I nod off, are there any lights on?
+= which lights are on?
+Any lights still on?
+Are there any lights on anywhere?
+Tell me which lights are on.
+I'm in bed now and I can't remember, which lights did I leave on?
+I'm just at the station and I've got a feeling I left something on, which lights are on at home?
+Before I go up, can you check what lights are still on?
+Which, um, which lights have we got on at the minute?
+What bloody lights are on in this house?
+- Turn the lights on. > lights-power
+- Which lights should I buy for the garden?
+- Don't leave the lights on, Sam.
+- Which lights did you put in your kitchen, Priya?
+- I wasn't talking to you, I was asking Alex which lights he's got.
+- Are the traffic lights on Marsh Lane still broken?
+- What time do the lights come on in the morning? > wake-light
+- The lights are on but nobody's home with that one.
+- Which light bulbs last the longest?
+- She looked up at the house and every light was on.
+- Why are the lights on?
+- Nan never leaves a light on, she's obsessed.
+- What was on the telly last night?
+- Which films are on tonight?
+- Which lights were on the tree at your mum's?
+- Which lights should I buy for the hallway?
+- Turn on the lights that were on before. > lights-power
+- Alex, which lights did you say were on the tree?
+- The lights are on but nobody's home, that's him all over.

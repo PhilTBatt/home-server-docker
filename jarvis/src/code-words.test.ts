@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { beforeSignOff, yesOrDone, pagePutUp, longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, closeWallPage, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
+import { requestIn, beforeSignOff, yesOrDone, pagePutUp, longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, closeWallPage, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
 import { ringStopIn } from "./interrupt.js";
 
 const stillOpen = new Set<() => unknown>();
@@ -943,4 +943,10 @@ test("that's all after a real request sends the request, as a code word or to Cl
   assert.equal(beforeSignOff("Got it. That's all.", (before) => before === "Got it."), "Got it.", "unless it answers something");
   for (const said of ["Yes.", "Yeah, lovely.", "Oh yep", "All done."]) assert.equal(yesOrDone(said), true, said);
   for (const said of ["No, thanks.", "Lovely.", "Yesterday.", "Got it."]) assert.equal(yesOrDone(said), false, said);
+});
+
+test("no guest mode means there isn't one, and no, guest mode is somebody changing his mind", () => {
+  for (const said of ["No guest mode.", "No quiet mode, please.", "Oh no drive mode.", "No film night.", "No lockdown, thanks.", "No more gaming mode."]) assert.match(requestIn(said), /^(?:oh )?no /, said);
+  assert.equal(requestIn("No, guest mode."), "guest mode");
+  assert.equal(requestIn("No turn the lights off."), "turn the lights off");
 });

@@ -58,6 +58,10 @@ test("power goes to the TV's own route and the answer is said with its name", as
   }
 });
 
+test("a TV is never one called it, that or the other one, which mean something he's just said", () => {
+  for (const said of ["Turn it on the TV.", "Turn that TV off.", "Turn the other TV on.", "Open the hub on it.", "Put the hub on the other one TV."]) assert.equal(tvWordIn(said), null, said);
+});
+
 test("opening the hub asks the TV's open route, and says it asked, never that it's open", async () => {
   const hub = await standIn(() => ({ status: 200, body: { opened: true } }));
   assert.deepEqual(await tvAction("t", { kind: "open", id: "projector", name: "projector" }, signal, hub.url), { say: "I've asked the projector to open the hub." });

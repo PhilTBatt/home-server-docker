@@ -1,0 +1,1650 @@
+# find-phone
+= find my phone
+Where's my phone?
+Ring my phone.
+Ping my phone, would you?
+Can you ring my phone please?
+phone, where is it, ring it
+I've lost my phone again.
+Right, I've put my phone down somewhere and I've no clue where, give it a ring would you.
+Where the bloody hell is my phone?
+Where have I put my phone?
+I can't find my phone.
+Can't find my phone anywhere, mate.
+Make my phone ring.
+Make my phone make a noise so I can find it.
+Um, can you, er, find my phone?
+Can you, actually yeah, ring my phone.
+Jarvis, where's my phone gone?
+Help me find my phone, Jarvis.
+I need to find my phone, I'm late.
+Hey Jarvis, I've lost my phone, give it a ring.
+Give my phone a buzz.
+Give us a ring on my phone, I've lost it.
+Any chance you could find my phone for me?
+Could you possibly help me look for my phone?
+D'you know where my phone is?
+have you seen my phone
+Ring my sodding phone, it's down the sofa somewhere.
+I want you to ring my phone.
+I'd like you to find my phone, please.
+I think I've left my phone in the, uh, the kitchen or summat, can you ring it?
+Sorry, I've lost my phone. Again. Ring it please.
+Phone's gone missing, ping it for us.
+My phone's gone walkabout, can you make it ring?
+Set my phone off so I can hear where it is.
+Lemme find my phone, ring it will you?
+Just ring my phone, quick, I need to go.
+Beep my phone.
+Where's my mobile?
+Can you call my phone so I can find it?
+Find me phone, cheers.
+my phone
+the phone, find my phone
+Find find my phone.
+Travis, find my phone.
+service where's my phone
+Fined my phone.
+Wear's my phone?
+Ring my fone please
+= find my phone
+Where's my phone gone?
+Ring my phone please.
+I've lost my phone.
+Can you make my phone ring?
+I'm late, I've got my keys, I've got my bag and no phone, can you ring it for me?
+It was on the bed a minute ago, I swear, make my phone make a noise will you.
+I think my phone's gone down the back of the sofa again, give it a ring.
+Where's my, um, where's my phone?
+Fine my phone.
+Where the hell is my phone?
+- Don't ring my phone, it's right here.
+- Do not find my phone, I've got it in my hand.
+- I wasn't talking to you, I was asking Sam where his phone is.
+- Sam, have you seen Jo's phone?
+- Priya, can you ring my phone, I think it's in your car.
+- I lost my phone on holiday once and never got it back.
+- She couldn't find her phone, so she walked home in the dark.
+- How much is a new phone these days?
+- Is my phone charged?
+- I need to get a new case for my phone.
+- Did you ring my phone last night at three in the morning?
+- My phone rang all through the meeting, it was so embarrassing.
+- Found my phone, it was in my coat. > found-phone
+- I was on the phone to Nan for an hour.
+- I found my phone, stop ringing it.
+- My phone's ringing, hang on, Priya.
+- Alex, have you lost your phone again?
+- I'm thinking of getting a new phone in the sales.
+
+# found-phone
+= found it
+I've found it.
+Found my phone!
+Found it, cheers.
+Got it, I've found it, ta.
+Yeah, found it mate, it was down the sofa.
+I've found my phone, thanks.
+Alright, alright, I've found it.
+Okay I found it, you can stop ringing.
+Stop ringing my phone.
+Stop ringing.
+Stop the ringing.
+Stop pinging my phone.
+Can you stop ringing my phone please?
+Could you stop the ringing now, please? I've found it.
+Jarvis, I've found it, stop ringing.
+Stop ringing it, Jarvis, I've got it here.
+Hey Jarvis, found my phone.
+Stop the bloody ringing.
+Stop the flipping ringing, I've found it.
+Turn the ringing off.
+Switch off the ringing.
+Cancel the ringing.
+Kill the ringing.
+Er, found it, um, stop ringing.
+Stop, um, stop ringing my phone.
+Can you, oh, found it.
+Oh there it is, found it.
+Ah, found it, it was under the pillow the whole time like an idiot.
+I've got my phone now, you can stop ringing it.
+I found the phone.
+It's alright, I've found my phone.
+Silence the ringing, would you?
+Mute the ringing.
+End the ringing.
+You can stop pinging it now, I've found it.
+Nah it's fine, found it.
+Found it, it was in my pocket.
+I want you to stop ringing my phone now.
+Stop buzzing my phone.
+Stop beeping my phone, I've found it.
+i've found it you can stop now
+found it thank you
+'ve found it
+the ringing, stop the ringing
+Found found it.
+Travis, I've found it.
+I've found it. Service, stop ringing.
+Stop wringing my phone.
+I found it's.
+= i've found my phone
+Got it.
+Found it, thanks.
+Okay, I've got my phone.
+You can stop ringing it now.
+Stop ringing my phone please.
+It was down the side of the bed, I've found it.
+It was in my coat pocket the whole time, you can stop the ringing.
+It's alright, I was literally sat on it, stop ringing my phone.
+Found, er, yeah, found it.
+Fowned my phone.
+Alright alright, shut the bloody thing up, I've found it.
+- I haven't found it yet, keep going.
+- I still haven't found my phone.
+- Don't stop ringing it, I can nearly hear it.
+- Do not stop ringing my phone, I'm still looking.
+- Not found it yet.
+- Sam, have you found it?
+- Have you found it?
+- Did Priya say she'd found it?
+- I found it really hard to stay awake in that meeting.
+- I thought I'd found it but it was only the remote.
+- My ears won't stop ringing after that gig.
+- I found it a bit boring, that film.
+- And then the detective said he'd found it in the garden.
+- Ring it again, I still can't see it. > find-phone
+- Sam found his phone in the fridge once.
+- Don't stop ringing it, I'm still looking.
+- Where's my phone? > find-phone
+
+# stop-ring
+= make it stop
+Got it.
+Yep, got it.
+Got it, cheers.
+Got it, ta.
+Okay, got it, thanks mate.
+Right, I've got it.
+You can stop.
+You can stop now.
+You can stop now, thanks, it's in my hand.
+Alright, you can stop.
+Shut up!
+Oh shut up, I've got it.
+Shut it up.
+Turn it off.
+Turn it off, I've got it.
+Can you turn it off please?
+Turn the bloody thing off.
+Make it stop, please.
+Make it bloody stop!
+Jarvis, make it stop.
+Hey Jarvis, stop.
+Stop, Jarvis, I've got it.
+Okay, stop.
+Stop stop stop.
+Stop, um, stop it, I've got it.
+Er, yeah, you can, you can stop.
+Could you make it stop now, please?
+Switch it off.
+Switch it off now, would you.
+Stop my phone.
+Stop my phone, will you?
+Can you stop my phone, I've got it here.
+Can you, uh, make my phone stop?
+Silence my phone.
+Shut my phone up.
+Shut my phone up would you, it's doing my head in.
+I want it to stop now.
+Right, that's enough, got it, you can stop.
+Will you stop, I've got it in my hand.
+Blimey that's loud, turn it off.
+Alright alright, I've got it, pack it in.
+stop now i've got it
+make it stop make it stop
+it stop, make it stop
+Stop peeing my phone.
+Stop pinning my phone.
+Stop wringing it.
+Travis, stop.
+Service, turn it off.
+Stopped. Stop.
+= got it
+Stop.
+Found it, you can stop.
+Yep, got it, thanks.
+Stop ringing my phone.
+It was down the side of the bed the whole time, you can stop now.
+It's in my hand, stop ringing it.
+Got it, it was under the dog, you can stop my phone now.
+Stop, um, stop pinging my phone.
+Stop wringing my phone.
+Alright, shut up, I've got it.
+- Don't stop, I can nearly hear it.
+- Do not stop yet, I'm still looking.
+- Don't turn it off, I still don't know where it is.
+- Keep going, I haven't got it yet.
+- Sam, stop what you're doing and help me look.
+- Shut up a sec, Sam, I'm trying to hear where it's coming from.
+- I've not got it yet.
+- Has it stopped?
+- Did it stop, Sam, or can you still hear it?
+- Is it coming from upstairs?
+- Why did it stop?
+- I wasn't telling you to stop, I was talking to the dog.
+- It's not in here, stop looking under there, Sam, try the kitchen.
+- Who's ringing me?
+- Don't stop yet, I still can't find it.
+- Have you got it, Sam?
+- My phone stopped working yesterday.
+
+# stop
+= stop talking
+Shut up.
+Shut up, Jarvis.
+Oh, shut up.
+Be quiet.
+Be quiet, please.
+Quiet.
+Stop.
+Stop it, Jarvis.
+Stop there.
+Stop there, that's plenty.
+Stop talking now, please.
+Please stop talking.
+Can you stop talking?
+Could you be quiet for me, please?
+Will you just stop talking?
+Jarvis, stop talking.
+Hey Jarvis, shush.
+Shush.
+Shh, stop talking.
+Shut your gob.
+Shut your trap, Jarvis.
+Bloody hell, stop talking.
+Shut the hell up.
+Pack it in, stop talking.
+Oh my god, stop, I didn't ask for my life story.
+Alright, alright, stop, I get it.
+Yeah yeah, okay, stop.
+Stop, um, stop talking.
+Can you, er, can you just, stop.
+Okay that's enough, stop talking.
+Enough talking.
+Stop now, mate.
+Pipe down.
+Give it a rest, Jarvis.
+Zip it.
+Hush now.
+I want you to stop talking.
+I need you to be quiet, I'm on a call.
+Any chance you could stop talking?
+Stop reading that out.
+Stop wittering on.
+You can stop talking now, ta.
+stop stop
+talking, stop talking
+Stop stop talking.
+Travis, shut up.
+Service, stop talking.
+Stop torquing.
+stop talking jarvis's
+= stop talking
+Enough.
+Okay, stop.
+That's enough, thanks.
+Alright alright, I've got it, you can stop talking now.
+Stop there, somebody's at the door.
+Yeah okay I get the idea, no need to read the whole thing out.
+Stop, stop, um, stop talking a sec.
+- Don't stop, keep going, I'm listening.
+- Do not stop talking, this is interesting.
+- Sam, stop it, that tickles.
+- I couldn't stop laughing at that film.
+- The bus stop's just round the corner on Marsh Lane.
+- And then he shouted stop and the whole street turned round.
+- He just wouldn't stop talking, honestly, the whole train could hear him.
+- Which stop do I get off at for Fernbridge?
+- Why did you stop talking?
+- Has it stopped raining yet?
+- I told Alex to shut up and he went in a huff.
+- The dogs won't stop barking.
+- I wasn't telling you to shut up, I was telling Sam.
+- Don't stop, I'm listening.
+- Does this train stop at Oakley?
+- I'll meet you at the bus stop on Marsh Lane.
+
+# never-mind
+= never mind
+Nevermind, Jarvis.
+Never mind, mate.
+Oh, never mind.
+Ah never mind, I'll do it myself.
+Never mind, it doesn't matter.
+It doesn't matter.
+Doesn't matter, forget it.
+Forget it.
+Oh, forget it.
+Forget I asked.
+Forget I said anything.
+Forget about it, Jarvis.
+Nah, forget it.
+Nah, never mind.
+Um, never mind.
+Er, actually, never mind.
+Can you, um, actually no, never mind.
+Turn the, uh, no, never mind.
+I was gonna ask, oh, never mind.
+Right, what was I going to say, I've forgotten, never mind.
+Hey Jarvis, never mind.
+Jarvis, never mind.
+Never mind, thanks though.
+Don't worry about it.
+Don't worry about it, Jarvis, it's fine.
+No worries, never mind.
+That's all, thanks.
+That's all, ta.
+That is all, thank you.
+Okay, that's all.
+That's all, cheers mate.
+Oh for hell's sake, never mind.
+Sod it, never mind.
+Bloody hell, never mind, forget it.
+You know what, never mind.
+It's fine, never mind.
+Nothing, never mind.
+Oh, nothing, sorry.
+Sorry, never mind, carry on.
+Please just forget it.
+Leave it, never mind.
+Yeah, no, it's alright, never mind.
+never mind
+mind, never mind
+Never never mind.
+Never mined.
+Neva mind.
+Travis, never mind.
+Service, never mind.
+= never mind
+Nevermind.
+Doesn't matter.
+Oh, never mind, I've found it.
+Actually I've just done it myself, never mind.
+No you're alright mate, never mind, it's not important.
+What's the, er, no, never mind.
+Can you, um, actually forget I said anything.
+Oh sod it, never mind.
+- Never mind him, Sam, he's just in a mood.
+- I never mind waiting for the train if it's sunny.
+- Nan would never mind you staying over.
+- Don't forget it's bin day tomorrow, Sam.
+- That's all he ever talks about.
+- That's all the milk we've got left, Sam.
+- And that's all we have time for tonight, goodnight.
+- She said never mind and slammed the door.
+- Is that all he said?
+- I'll never forget it as long as I live.
+- Do you mind if I open a window, Sam?
+- Why does it matter?
+- I told Priya never mind, we'll go next week.
+- Never mind the dogs, what about my carpet?
+- Nan said never mind about the parcel.
+- I never mind getting up early.
+- Don't forget it.
+
+# stop-listening
+= stop listening
+Stop listening, Jarvis.
+Stop listening to me.
+Stop listening for a bit.
+Can you stop listening?
+Can you stop listening please?
+Could you please stop listening to us now?
+Jarvis, stop listening.
+Hey Jarvis, stop listening.
+Mute your mic.
+Mute the mic.
+Mute your microphone.
+Mute the microphone, please.
+Mic off.
+Microphone off.
+Turn your microphone off.
+Turn the mic off.
+Turn your mic off, would you, Jarvis?
+Switch your mic off, ta.
+Switch the microphone off in here.
+Turn off the microphone.
+Stop bloody listening.
+Will you stop sodding listening to everything I say.
+Stop earwigging.
+Stop eavesdropping, Jarvis.
+I want you to stop listening.
+I'd like you to stop listening now.
+I need you to stop listening, I've got a work call.
+Any chance you could stop listening for a bit?
+Right, I've got people round and I don't want you chipping in, so stop listening.
+You keep waking up at the telly, just stop listening.
+Um, stop, stop listening.
+Can you, er, like, mute your mic?
+Turn the, um, the microphone off.
+Stop listening, mate.
+You can stop listening now.
+Go on, stop listening.
+Kill the mic.
+Kill your microphone, Jarvis.
+Knock your mic off, pal.
+Let's have the mic off.
+Just stop listening, okay?
+Don't listen any more, mute the mic.
+stop listening now
+listening, stop listening
+Stop stop listening.
+Travis, stop listening.
+Service, mute your mic.
+Mute the mike.
+Stop listing to me, mute the mic.
+stop listen in
+= stop listening
+Stop listening to us.
+Mute the microphone.
+Turn your mic off.
+Stop listening now, please.
+Sam's about to tell me something private, so turn your microphone off.
+I'm on the phone to work in a sec and I don't want you chipping in, stop listening.
+We're only nattering in here and you keep piping up, so switch your mic off, would you?
+Stop, um, stop listening.
+Stop listing, please.
+Oi, earwig, stop bloody listening.
+- Don't stop listening, I've not finished.
+- Do not mute your mic.
+- Are you listening?
+- Is your microphone on?
+- Sam, you never listen to me.
+- Stop listening to that rubbish, Sam, put some proper music on.
+- I stopped listening to him after about ten minutes.
+- Alex, you're on mute, mate, turn your mic on.
+- He told her to mute her microphone and she hung up on him.
+- How much is a decent microphone?
+- Did you stop listening last night?
+- Why did your mic go off earlier?
+- I can't stop listening to that new album.
+- Don't stop listening.
+- Sam never stops listening to that album.
+- Stop listening to him, Priya, he's winding you up.
+
+# misheard
+= you misheard me
+You misheard.
+You misheard that.
+You've misheard me.
+You've misheard me there, mate.
+You heard me wrong.
+You heard that wrong.
+You heard wrong.
+That's not what I said.
+That's not what I said, Jarvis.
+Jarvis, that's not what I said.
+Hey Jarvis, you misheard me.
+No, that isn't what I said.
+No no no, that's not what I said at all.
+I didn't say that.
+I didn't say that, you misheard.
+I never said that.
+Nah, I never said that, pal.
+You got that wrong, I didn't say that.
+Er, no, you misheard me.
+Um, that's, that's not what I said.
+I think you misheard me.
+I think you might have misheard me there, sorry.
+Sorry Jarvis, you've misheard that.
+What? No, you misheard me.
+Bloody hell, that's not what I said.
+That's not what I bloody said.
+You've got cloth ears, that's not what I said.
+Oh for crap's sake, you heard me wrong.
+You've heard me wrong again.
+You have misheard me.
+You've totally misheard me.
+You misheard what I said.
+You didn't hear me right.
+You didn't hear that right.
+I don't know what you think I said but you misheard me.
+Not what I said, mate.
+You've not heard me right there.
+That's nothing like what I said.
+Wrong, that's not what I said.
+no you misheard me
+misheard me
+'s not what I said
+You miss heard me.
+You Miss Hurd me.
+You you misheard me.
+Travis, you misheard me.
+Service, that's not what I said.
+= you misheard me
+No, you've got that wrong, I never said that.
+No mate, that's nothing like what I said, forget that one.
+I had my mouth full, sorry, you heard that all wrong, ignore it.
+I think you caught the wrong words there, that's not what I asked you.
+No, I said, never mind, you misheard me.
+Clean your bloody ears out, I didn't say that.
+- You didn't mishear me.
+- You heard me right.
+- Did you mishear me?
+- Sam, you misheard me, I said Tuesday.
+- I misheard Priya and turned up an hour early.
+- That's not what Jo said when I asked her.
+- Did I say that right?
+- He said he'd misheard the judge, but nobody believed him.
+- I think I misheard you, say that again. > say-again
+- What did you think you heard? > wake-heard
+- I didn't say that to Alex, did I, Sam?
+- It wasn't misheard, that was exactly right.
+- How often do you mishear people?
+- Sorry, I misheard you, Sam, say it again?
+- I thought she said Tuesday but I'd misheard.
+- You heard me right the first time.
+
+# wake-what
+= what woke you up
+What set you off?
+What set you off then?
+What set you off just now?
+What the hell set you off?
+What woke you?
+What woke you up just then?
+Why did you wake up?
+Why'd you wake up?
+Why did you wake up then, nobody said anything.
+Why did you just wake up?
+What made you wake up?
+What made you wake up, Jarvis?
+Jarvis, what woke you up?
+Hey Jarvis, what set you off?
+Um, what, what woke you up?
+Er, why did you, like, wake up just then?
+Can you tell me what woke you up?
+Could you tell me why you woke up please?
+Tell us what set you off.
+Tell me what woke you.
+I want to know what woke you up.
+I'd like to know what set you off.
+I didn't say your name, so what woke you up?
+Nobody was talking to you, what set you off?
+Why the bloody hell did you wake up?
+What's set you off now?
+What's woken you up?
+What's woken you up this time, pal?
+What was it that woke you up?
+What was it that set you off?
+Go on, what set you off?
+Why did you wake up on your own?
+How come you woke up?
+How come you woke up just then?
+What triggered you?
+What triggered you just now?
+Lemme know what woke you up.
+Any idea what set you off?
+D'you know what woke you up?
+You woke up for no reason, what set you off?
+what set you off
+woke you up, what was it
+set you off then
+What what woke you up?
+What wok you up?
+What's et you off?
+Travis, what woke you up?
+Service, what set you off?
+= what woke you up
+Why did you wake up then?
+Why've you just woken up?
+Did something wake you up? What was it?
+I never said your name, so what woke you up?
+We were just sat here talking about dinner and you came on, what set you off?
+I was on a work call then and you piped up out of nowhere, what woke you?
+What, um, what was it that woke you up?
+What woke chew up?
+- What woke Sam up?
+- What time did I wake up this morning?
+- What set the smoke alarm off?
+- Don't tell me what woke you up, I don't care.
+- Nothing set you off, go back to sleep, Sam.
+- The dogs woke me up at five again.
+- Sam, what woke you up? You look knackered.
+- Why did I wake up with a headache?
+- He asked what woke her up and she said the thunder.
+- What set Jo off crying?
+- I know what woke you up, you don't have to tell me.
+- What time do we need to set off, Sam?
+- What did you hear just then? > wake-heard
+- What woke me up last night, was it the dogs?
+- What time do I wake up tomorrow?
+- Priya, what set the smoke alarm off?
+- I wasn't talking to you. > not-me
+
+# wake-heard
+= what did you hear
+What did you hear then?
+What did you hear just then?
+What did you hear, Jarvis?
+Jarvis, what did you hear?
+Hey Jarvis, what did you think you heard?
+What did you think you heard?
+What did you think I said?
+What do you think I said?
+What d'you think I said?
+What did you think I said there, mate?
+What did you actually hear?
+What on earth did you hear?
+What the hell did you hear?
+What the hell did you think I said?
+What did Whisper hear?
+What did Whisper think I said?
+Um, what did you, what did you hear?
+Er, what did you hear, like, just now?
+Can you tell me what you heard?
+Could you tell me what you heard, please?
+Tell me what you heard.
+Tell us what you heard.
+Tell me what you thought I said.
+I want to know what you heard.
+I'd like to know what you heard just then.
+Show me what you heard.
+Lemme know what you heard.
+Go on then, what did you hear?
+Right, that answer made no sense, what did you hear?
+That's a weird answer, what did you think I said?
+What was it you heard?
+What was it you thought I said?
+What words did you hear?
+What did you get from that, what did you hear?
+What did you hear me say?
+What did you just hear me say?
+What exactly did you hear?
+Wait, what did you hear?
+Hang on, what did you think you heard?
+Bloody hell, what did you think I said?
+What have you heard there?
+what did you hear
+did you hear then, what did you hear
+What did you here?
+What did you hear hear then?
+What did whispers hear?
+Travis, what did you hear?
+Service, what did you hear?
+What did you think I sad?
+= what did you hear
+What did you just hear?
+That wasn't what I asked for at all, what did you hear me say?
+I've got a mouthful of toast so God knows, what did you think I said then?
+The telly was on when I said that, what did you actually hear?
+What did you, er, what did you hear just then?
+What did you here then?
+- What did you hear about Jo's new job, Sam?
+- Did you hear that, Sam?
+- Can you hear me?
+- I didn't hear the door go.
+- Did you hear the dogs barking last night?
+- What did Priya hear?
+- Don't tell me what you heard.
+- I heard you the first time.
+- And what did you hear that night, the inspector asked.
+- What did Sam think I said?
+- I hear it's meant to rain all week.
+- Did you hear back from Alex about Saturday?
+- What did you say? > say-again
+- What woke you up? > wake-what
+- Did you hear that noise?
+- What did you hear about the new game, Alex?
+- I didn't hear what you said.
+- Have you heard from Sam?
+
+# not-me
+= that wasn't me
+That was not me.
+That wasn't me, mate.
+That wasn't me, that was the telly.
+That was the telly.
+That was the telly, Jarvis.
+That was the TV.
+That was just the TV.
+It was the telly, not me.
+It was the TV, ignore it.
+Wasn't me, that was the telly.
+No, that was the telly.
+Nah, that was the telly, pal.
+Er, that wasn't me.
+Um, that was, that was the telly.
+That, uh, that wasn't me talking.
+Jarvis, that wasn't me.
+Hey Jarvis, that wasn't me.
+Sorry, that was the television.
+Sorry Jarvis, that was the telly, not me.
+That was the bloody telly.
+That was the sodding TV again.
+Oh for hell's sake, that was the telly.
+That was the film, not me.
+That was someone on the telly.
+That was somebody on the TV.
+That was the YouTube video, not me.
+That was my video, that wasn't me.
+I didn't say anything, that was the telly.
+I didn't say anything, that wasn't me.
+I didn't say Hey Jarvis, that was the TV.
+I wasn't talking to you.
+I wasn't talking to you, that was the telly.
+I never said your name, that was the telly.
+Nobody said your name, that was the TV.
+You woke up for nowt, that was the telly.
+False alarm, that wasn't me.
+False alarm, that was the telly.
+Ignore that, it was the telly.
+Ignore that, that wasn't me.
+Please ignore that, it was the TV.
+It's just the telly, that wasn't me.
+that wasn't me
+was the telly
+wasn't me that was the tv
+That was the tele.
+That that wasn't me.
+That was a telly, not me.
+Travis, that wasn't me.
+Service, that was the TV.
+= that wasn't me
+I didn't say that.
+Not me, that.
+Ignore that, it was somebody on the telly.
+No, that was Sam talking, I never said anything.
+You've just heard the TV again, that wasn't me talking to you.
+That, er, that was the tele, not me.
+That was the bloody telly, you daft thing.
+- That was me.
+- Yeah, that was me, I did say your name.
+- It wasn't me who finished the milk, Sam.
+- That was a good film on the telly last night.
+- Was that the telly or the front door?
+- That was the TV I wanted to buy, but it's sold out.
+- He kept saying it wasn't me, it wasn't me, and the police still took him in.
+- That wasn't my idea, it was Priya's.
+- That wasn't me in the photo, Nan, that was Alex.
+- Was that you, Sam?
+- That wasn't the telly, that was me.
+- How big was the telly at Jo's house?
+- Who was that on the telly?
+- It wasn't me that ate your yoghurt, Sam.
+- That was me, sorry, I was mumbling.
+- That was the best telly I've seen in ages.
+- And then he looked at the policeman and said it wasn't me.
+
+# say-again
+= say that again
+Say it again.
+Say that again, please.
+Say that again, Jarvis.
+Jarvis, say that again.
+Hey Jarvis, say that again?
+Can you say that again?
+Can you say that again please, I missed it.
+Could you repeat that, please?
+Can you repeat that?
+Repeat that.
+Repeat that, would you.
+Repeat that for me, ta.
+Repeat what you just said.
+Come again?
+Come again, mate?
+Pardon?
+Pardon, what did you say?
+Sorry, what?
+Sorry, what did you say?
+Sorry, I missed that.
+Sorry, I didn't catch that, say it again.
+I didn't catch that.
+I didn't hear you, say that again.
+I missed that, what was it?
+What did you say?
+What did you just say?
+What did you say, Jarvis?
+What was that?
+What was that you said?
+You what?
+You what, mate?
+Eh? Say that again.
+Um, say, say that again?
+Er, sorry, can you, can you repeat that?
+Say it one more time.
+One more time, please, I wasn't listening.
+Say that once more.
+Bloody dogs, I couldn't hear a word, say that again.
+What the hell did you just say?
+Give us that again, I didn't hear you.
+Tell me that again.
+Tell me again.
+Lemme hear that again.
+I'd like to hear that again.
+Any chance you could repeat that?
+say that again
+that again, say that again
+Say that a gain.
+Say say that again.
+Travis, say that again.
+Service, repeat that.
+Repeat's that, please.
+= say that again
+Say again?
+Repeat that please.
+Can you say it again?
+Sorry, I had the tap running, what did you just say?
+I had my headphones on and only caught the end, say that again.
+Hang on, the dogs were barking, can you repeat that?
+Say, um, say that again for me.
+You what? Say that again, I didn't hear a bloody word.
+- Don't say that again.
+- Do not repeat that to anyone, Sam.
+- Say that again and you're walking home, Sam.
+- Never say that again.
+- Did I say that right?
+- I'm not going to say it again, get off the sofa.
+- She asked him to say it again, and he couldn't.
+- Not again, that's the third time this week the train's been late.
+- Sam, what did you say to Priya?
+- What did Jo say about Saturday?
+- You don't have to say it again, I heard you.
+- History repeats itself, that's what Nan says.
+- Why did you say that? > why
+- What did you hear? > wake-heard
+- Say that again and I'm telling Nan.
+- Put this song on repeat.
+- What did Sam say again about Friday?
+
+# why
+= why did you say that
+Why did you just say that?
+Why'd you say that?
+Why did you say that, Jarvis?
+Jarvis, why did you say that?
+Hey Jarvis, why did you just say that?
+Why are you saying that?
+Why are you telling me that?
+Why are you telling me this now?
+Why did you tell me that?
+Why've you told me that?
+What did you say that for?
+What d'you say that for?
+What are you telling me that for?
+What are you telling us that for, mate?
+What made you say that?
+What's made you say that?
+How come you said that?
+How come you're telling me that?
+Um, why, why did you say that?
+Er, why did you just, like, say that?
+Can you tell me why you said that?
+Could you tell me why you just said that, please?
+Tell me why you said that.
+Tell us why you said that then.
+Why the hell did you say that?
+Why the bloody hell are you telling me that?
+Go on, why did you say that?
+Nobody asked you, why did you say that?
+I didn't ask you anything, why did you say that?
+You just came out with that on your own, why?
+I want to know why you said that.
+I'd like to know why you said that.
+Any reason you just said that?
+What was that for, why did you say that?
+Why did you do that?
+Why did you just do that?
+Why did you do that just then?
+Why did that happen?
+Why did that just happen?
+Wait, why did you say that?
+Oi, why did you say that?
+why did you say that
+did you say that for, why
+why why did you say that
+Y did you say that?
+Why did you sat that?
+Travis, why did you say that?
+Service, why did you just say that?
+= why did you say that
+I didn't ask you anything, so why did you say that?
+I was miles away there, what made you pipe up with that all of a sudden?
+Nobody said a word to you and you just started talking, why did you say it?
+Why did you, er, why did you say that just then?
+Why did you say hat, that?
+- Why did Sam say that?
+- Why did you say that to Priya, Sam? She was upset.
+- Don't tell me why you said that, I don't care.
+- Why did I say that? I'm such an idiot.
+- Why did they do that to the ending, it was a great film.
+- He asked her why she said that and she just shrugged.
+- I don't know why Alex said that.
+- Why do people say touch wood?
+- Why did the train get cancelled this morning?
+- I know why you said that, it's fine.
+- What did you just say? > say-again
+- What did you just change? > what-changed
+- Nan always says that, I don't know why.
+- Why did Sam say that to her?
+- Why did you say that, Priya, he was only being nice.
+- Don't say that in front of Nan.
+- Why did they cancel that show?
+
+# what-changed
+= what did you just do
+What did you do?
+What did you just do, Jarvis?
+Jarvis, what did you do?
+Hey Jarvis, what have you done?
+What have you done?
+What have you done now?
+What have you just done?
+What have you gone and done?
+What've you done now, mate?
+What did you change?
+What did you just change?
+What have you changed?
+What have you just changed?
+What's just changed?
+What did you do just then?
+What did you do there?
+What did you do there, pal?
+Um, what, what did you just do?
+Er, what did you change, like, just now?
+Wait, what did you just do?
+Hang on, what did you just change?
+What the hell did you just do?
+What the bloody hell have you done?
+What was the last thing you did?
+What was the last thing you changed?
+What's the last thing you changed?
+Tell me what you just did.
+Tell me what you changed.
+Tell us what you've done.
+Can you tell me what you just did?
+Could you tell me what you just changed, please?
+I want to know what you just did.
+I'd like to know what you changed.
+Lemme know what you just did.
+Something's different, what did you change?
+I wasn't looking, what did you just do?
+Did you just do something? What was it?
+Go on then, what have you done?
+Remind me what you just did.
+Remind me what you changed.
+D'you mind telling me what you just did?
+what did you just do
+did you just do, what was that you did
+What did did you just do?
+What have you dun?
+What did you just due?
+Travis, what did you do?
+Service, what did you just change?
+What did you chain just now?
+= what did you just do
+What was that you just did?
+What've you done?
+What just changed?
+What did you do then?
+Something went off when I said that, what did you actually just do?
+I was only half listening, what have you just gone and changed?
+Hang on, the room looks different, what did you change just now?
+Wait, what did, um, what did you just do?
+What the hell have you just done?
+- What did you do last night, Sam?
+- What have you done to your hair, Priya?
+- What did Alex do at the weekend?
+- What did I do with my keys?
+- Look what you've done, Sam, it's all over the carpet.
+- What did you do that for? > why
+- Don't tell me what you did, just leave it.
+- And she said, what have you done, and he dropped the knife.
+- What have I got to do tomorrow?
+- What did they change in the new version of that game?
+- Undo what you just did. > undo
+- I know what you just did, it's fine.
+- What did we do for Nan's birthday last year?
+- What did you do at the weekend, Alex?
+- What do you do when you're bored?
+- Look what you've done, there's tea all over the rug, Sam.
+- What did I just do with my keys?
+
+# undo
+= undo that
+Undo.
+Undo it.
+Undo that, please.
+Undo that, Jarvis.
+Jarvis, undo that.
+Hey Jarvis, undo it.
+Undo that last thing.
+Undo the last thing you did.
+Undo what you just did.
+Undo what you did there, mate.
+Undo that last change.
+Can you undo that?
+Can you undo that please?
+Could you undo that for me?
+Could you undo what you just did, please?
+Um, undo, undo that.
+Er, no, undo that.
+Can you, no, actually, undo that.
+No no no, undo that.
+Oh no, undo that, quick.
+Undo that right now.
+Bloody hell, undo that.
+Undo the sodding thing.
+Crap, that's not what I wanted, undo it.
+I didn't want that, undo it.
+I want you to undo that.
+I'd like to undo that.
+I need you to undo that last change.
+Let's undo that.
+Any chance you can undo that?
+Put it back how it was.
+Put it back the way it was.
+Put that back how it was, please.
+Put it back, I liked it before.
+Change it back.
+Change that back, would you.
+Change it back to how it was.
+Nah, put it back how it was, ta.
+Take that back, undo it.
+Reverse that.
+Reverse what you just did.
+Revert that.
+Revert that last change.
+Sorry, that was a mistake, undo it.
+undo that
+that, undo that
+Un do that.
+Undue that.
+And do that. No, undo that.
+Undo undo it.
+Travis, undo that.
+Service, undo it.
+= undo that
+Undo please.
+Change that back.
+Can you undo that last thing?
+Oh no, that's not what I meant, undo that.
+That looks worse than it did before, put it back the way you had it.
+I didn't want you to do that, I was only thinking out loud, undo it.
+Undo, um, whatever you just did.
+On do that.
+What the hell have you done, undo that.
+- Don't undo that.
+- Do not undo it, I like it like this.
+- No need to undo it, it's fine.
+- Sam, undo your seatbelt, we're here.
+- How do I undo a commit?
+- She undid the lock and crept into the house.
+- What's done is done, you can't undo it, Sam.
+- Can you undo things?
+- Did you undo that last night?
+- I had to undo all of Alex's work today, it was a nightmare.
+- Undo the last three things you did. > undo-some
+- What did you just do? > what-changed
+- I can't undo this jar, Sam, you have a go.
+- Sam, put that knife back where you got it.
+- Don't undo that, it's perfect.
+- I can't undo this knot, Sam, you have a go.
+- What did you just change? > what-changed
+- What's the shortcut for undo on a Mac?
+
+# undo-some
+= undo the last two things
+Undo the last two.
+Undo your last two changes.
+Can you undo the last two things you did?
+Um, undo the last, the last two things.
+Jarvis, undo the last two things please.
+Bloody hell, undo the last two things you did.
+undo the last 2 things
+the last two things, undo them
+Undo the last couple of things, the last two.
+Right, I liked it better before, so undo the last two changes, would you.
+Undo the last too things.
+I want the last two changes undone.
+Put the last two things back how they were.
+= undo the last three things
+Undo the last three.
+Undo the last 3 things.
+Could you undo your last three changes, please?
+Er, can you undo, like, the last three things?
+Undo the last three things you did, Jarvis.
+Nah, I don't like any of that, undo the last three things.
+undo last three changes
+I'd like you to undo the last three changes.
+Undo undo the last three things.
+Undo the last three bloody things you did.
+Undue the last three things.
+Any chance you could undo the last three things?
+Travis, undo the last three things.
+= undo the last four things
+Undo the last four.
+Undo the last 4 changes.
+Hey Jarvis, undo the last four things you did.
+Go on, undo the last four things, mate.
+Can you, actually yeah, undo the last four things.
+Undo the last four changes, ta.
+Undo the last for things.
+I need you to undo the last four things.
+Everything's gone wrong, undo the last four things.
+Service, undo the last four changes.
+Undo your last four things, cheers.
+= undo the last five things
+Undo the last five.
+Undo the last 5 things.
+Undo the last five changes, please.
+Oh crap, undo the last five things.
+Undo all of the last five things you did.
+Let's undo the last five changes.
+You've messed it all up, undo the last five things you did.
+Uh, undo the, um, the last five things.
+Jarvis, can you undo your last five changes?
+Undo the last five things you changed, pal.
+undo the last five things now
+= undo the last two things
+Undo those last two things please.
+Take back the last two things you did.
+I didn't mean either of those, undo the last two things.
+Undo the last, um, two things.
+= undo the last 3 changes
+Can you undo the last three changes?
+Alex was messing about with you while I was in the loo, undo the last three things.
+Undo the last two, no, three things.
+Bloody Alex, undo the last three things he did.
+- Don't undo the last two things.
+- Do not undo the last three changes, I want them.
+- Undo that. > undo
+- The last two episodes were rubbish.
+- What were the last three books you read, Sam?
+- The last two things on the list were eggs and milk.
+- I had to undo the last three weeks of work today.
+- Did you undo the last two things or just the one?
+- She undid the last two buttons on her coat.
+- How do I undo the last two commits?
+- Sam, undo those last two screws, will you?
+- The last four trains were all late.
+- Can you undo more than five things?
+- What were the last three things you did?
+- Don't undo the last two, they're fine.
+- I've got two things left to do.
+- I wish I could undo the last three years.
+
+# conversation
+= let's have a chat
+Let's chat.
+Let's chat, Jarvis.
+Jarvis, let's chat.
+Hey Jarvis, let's have a chat.
+Let's have a conversation.
+Let's have a little chat, mate.
+Let's have a natter.
+Let's have a proper chat.
+Can we have a chat?
+Can we have a conversation, please?
+Can we chat for a bit?
+Could we have a chat, please?
+D'you fancy a chat?
+Fancy a chat, Jarvis?
+Conversation mode.
+Conversation mode, please.
+Conversation mode on.
+Start conversation mode.
+Start a conversation.
+Turn conversation mode on.
+Turn on conversation mode, would you.
+Switch conversation mode on, ta.
+Stick conversation mode on.
+Whack conversation mode on, mate.
+Go into conversation mode.
+Put conversation mode on.
+Um, let's, let's have a chat.
+Er, can you, like, go into conversation mode?
+Can you, yeah, conversation mode on.
+I want to have a chat with you.
+I want to chat.
+I'd like to have a conversation.
+I fancy a chat.
+I wanna chat for a bit.
+I need a chat, Jarvis.
+Any chance of a chat?
+I'm bored, let's have a chat.
+I'm fed up of saying your name every time, put conversation mode on.
+Right, it's been a long day, let's have a chat, you and me.
+Bloody hell, just put conversation mode on.
+Start the sodding conversation mode.
+let's chat
+have a chat, let's have a chat
+Lets have a chat.
+Let's let's have a chat.
+Conversation mowed on.
+Conversation's mode, please.
+Travis, let's have a chat.
+Service, start conversation mode.
+= let's have a chat
+Conversation mode please.
+Can we chat?
+Let's talk for a bit.
+Have a chat with me.
+I've got loads to ask you, so stay listening and we'll have a conversation.
+I'm lying here wide awake, let's just have a chat.
+I want to talk something through with you without saying Hey Jarvis every time.
+Start a, um, conversation mode.
+I'm bored as hell, let's have a natter.
+- Let's not have a chat now, I'm knackered.
+- Don't start conversation mode.
+- Do not turn conversation mode on.
+- Sam, sit down, we need to have a chat.
+- I had a nice chat with Nan yesterday.
+- What does conversation mode do?
+- Is conversation mode on?
+- We had a really weird conversation at work about pigeons.
+- And then he said, let's have a chat, and shut the office door.
+- Priya wants to have a chat about the holiday.
+- Put it in the group chat, Sam.
+- End conversation mode. > conversation-end
+- Did you start conversation mode last night?
+- I had a chat with my boss about it.
+- Let's not have a chat about that now, Sam.
+- Priya wants a chat with me later, sounds ominous.
+- That's not really a conversation for the dinner table.
+
+# conversation-end
+= end conversation mode
+End conversation.
+End the conversation.
+End the conversation, please.
+End conversation mode, Jarvis.
+Jarvis, end the conversation.
+Hey Jarvis, end conversation mode.
+That's all for now.
+That's all for now, thanks.
+That's all for now, mate, cheers.
+Right, that's all for now, I'm off to bed.
+Okay, that's all for tonight.
+That'll be all.
+That'll be all, Jarvis.
+That'll be all, thank you.
+Stop conversation mode.
+Stop the conversation.
+Turn conversation mode off.
+Turn off conversation mode, please.
+Switch conversation mode off, ta.
+Conversation mode off.
+Knock conversation mode off.
+Can you end conversation mode?
+Can you end the conversation now, please?
+Could you turn conversation mode off for me?
+Um, end the, end the conversation.
+Er, that's, that's all for now.
+Can you, uh, like, stop conversation mode?
+Come out of conversation mode.
+Get out of conversation mode.
+Leave conversation mode.
+I'm done chatting.
+I'm done talking to you now, cheers.
+We're done chatting, thanks.
+Conversation over.
+End of conversation.
+I want to end the conversation.
+I'd like to end this conversation now.
+I need to go, end the conversation.
+Let's end the conversation there.
+Let's leave it there for now.
+Alright, enough chatting, end the conversation.
+Bloody hell, end the conversation.
+Turn this flipping conversation mode off.
+Nice chatting to you, that's all for now.
+Anyway, I've got to get on, that's all for now.
+end conversation mode
+conversation, end the conversation
+And conversation mode, end conversation.
+End end conversation mode.
+Travis, end conversation.
+Service, that's all for now.
+End conversation mowed.
+Thats all for now
+= that's all for now
+That's all, thanks.
+We're done, ta.
+End the conversation please.
+You can stop listening now.
+OK that's everything I wanted, you can come out of conversation mode.
+Right, my tea's ready so I'll leave it there, end the conversation.
+Good chat that, I'm going to get on now, so that's all.
+That's, um, yeah, that's all for now.
+And conversation mode, end conversation mode.
+Right, shut up now, conversation over.
+- Don't end the conversation yet.
+- Do not end conversation mode, I've got loads more to ask.
+- That's all right, take your time.
+- That's all the eggs we've got, Sam.
+- I'm not done chatting yet.
+- Is conversation mode still on?
+- How do I end conversation mode?
+- I tried to end the conversation with Alex but he kept going.
+- She ended the conversation by hanging up on him.
+- That's not all, there's more.
+- Did that conversation with Jo ever happen?
+- Is that all you know about it?
+- What was the end of that conversation about, Sam?
+- Don't end the conversation yet, I've got another question.
+- That's all the milk we've got left.
+- Sam ended the conversation and walked off.
+
+# two-at-once
+= show me the weather and then the trains
+Weather and then trains, please.
+Show me the weather then the trains.
+Can you show me the weather and then the trains?
+Um, show me the weather and, er, then the trains.
+I'm off out in a bit, show me the weather and then the trains, would you.
+Jarvis, show us the weather and then the trains.
+Let me see the weather and then the trains, ta.
+me the weather and then the trains
+Show me the whether and then the train's.
+= projector on and show me the server
+Stick the projector on and show me the server.
+Turn the projector on and show me the server, please.
+Can you turn the projector on and then show me the server?
+Whack the projector on and show us the server, mate.
+Er, projector on, um, and show me the server.
+Turn the bloody projector on and show me the server.
+projector on then show me the server
+Travis, projector on and show me the server.
+= gaming mode then show me the weather for a minute
+Gaming mode, then show me the weather for a minute.
+Put gaming mode on and then show me the weather for a minute.
+Can you do gaming mode and show me the weather for a minute?
+Gaming mode please, and then the weather for one minute.
+Hey Jarvis, gaming mode, then show me the weather for 1 minute.
+Right, I'm about to have a game, so gaming mode on, then show me the weather for a minute.
+I want gaming mode and then show me the weather for a minute.
+gaming mowed then show me the weather for a minute
+= turn the lights off and turn the bedroom tv off
+Lights off and bedroom telly off.
+Turn the lights off and the bedroom TV off.
+Can you turn the lights and the bedroom telly off?
+I'm knackered, lights off and bedroom telly off please.
+Turn the lights off, then turn the bedroom TV off, cheers.
+Knock the lights off and the bedroom telly off, pal.
+Switch the, um, the lights off and then the bedroom TV off.
+Turn turn the lights off and turn the bedroom TV off.
+= turn the desk lamp on and show me the trains
+Desk lamp on and show me the trains.
+Pop the desk lamp on and show me the trains, would you?
+Could you put the desk lamp on and then show me the trains, please?
+Desk lamp on, then trains.
+Any chance of the desk lamp on and the trains up?
+Service, desk lamp on and show me the trains.
+I'd like the desk lamp on and then show me the trains.
+= find my phone and turn the lights on
+Ring my phone and turn the lights on.
+Turn the lights on and find my phone.
+I can't see a thing and I've lost my phone, stick the lights on and ring it.
+Can you find my phone and get the lights on, please?
+Find my phone and stick the bloody lights on.
+= turn the lights on, show me the weather and then the trains
+Lights on, weather, then trains.
+Turn the lights on, then show me the weather, then show me the trains.
+Morning, lights on please, then show me the weather and then the trains.
+Can you put the lights on, show me the weather and then show me the trains?
+Uh, lights on, weather up, and then the trains, cheers.
+= show me the weather and then the trains
+Show me the weather, then the trains.
+Put the weather up and after that the trains.
+I'm trying to get out the door, show me the weather and then put the trains up.
+Show me the, um, the weather and then the trains.
+= projector on and show me the server
+Stick the projector on and put the server up.
+Turn the projector on and show me the server page.
+Alex is round and he wants to see how it all runs, so get the projector on and then show us the server.
+Projector on and show me the sever.
+Get the bloody projector on and put the server up.
+= gaming mode then show me the weather
+Gaming mode and show me the weather.
+I've finished work and I'm done thinking for the day, put gaming mode on and then show me the weather.
+- Don't show me the weather and the trains.
+- Do not turn the lights off and the telly off, I'm still watching this.
+- Sam, can you turn the lights off and lock the back door?
+- He turned the lights off and then the telly and went to bed.
+- The weather was awful and then the trains were all cancelled.
+- I love it when the lights are off and the telly's on.
+- Did you turn the lights off and the telly off last night?
+- Are the lights on and the telly off?
+- Priya, get the projector out and show Jo the holiday photos.
+- First you do the washing up and then you walk the dogs, Sam.
+- The weather and the trains are all Nan ever talks about.
+- I wasn't talking to you, I was telling Sam to turn the lights off and come up.
+- How much is a projector and a decent screen?
+- What's the difference between gaming mode and coding mode?
+- Sam came round and then we watched a film.
+- Don't turn the projector on and don't show me the server.
+- They cancelled the first train and then the second one was late.
+
+# keep-page
+= keep this page
+Keep that page.
+Keep the page.
+Keep this one.
+Keep this page, please.
+Keep this page, Jarvis.
+Jarvis, keep this page.
+Hey Jarvis, save this page.
+Save this page.
+Save that page.
+Save the page.
+Save this one, mate.
+Save that page for later.
+Save this page for me, ta.
+Can you keep this page?
+Can you save this page, please?
+Could you keep that page for me, please?
+Could you hang on to this page?
+Hang on to this page.
+Hold on to that page, will you.
+Um, keep, keep this page.
+Er, can you, like, save this page?
+Can you, oh that's nice, yeah, keep that page.
+Oh I like that, keep that page.
+That's a good one, keep that page.
+That's bloody brilliant, keep that page.
+Don't lose this page, keep it.
+Don't bin that page, save it.
+I want to keep this page.
+I wanna keep that page.
+I'd like to keep this page.
+I'd like you to save that page.
+I need to keep this page.
+Let's keep this page.
+Let's keep that one.
+Any chance you can save this page?
+Right, that's exactly what I was after, keep this page would you.
+Keep this page so I can look at it again.
+Keep the page you just made.
+Save the page you just made.
+Keep the bloody page.
+Yeah, keep that one, cheers.
+keep this page
+this page, keep it
+Keep this paige.
+Keep keep this page.
+Save this's page.
+Travis, keep this page.
+Service, save that page.
+Keep's this page.
+= keep this page
+Save this one.
+Keep this.
+Can you save this page?
+Hang on to this page for me.
+Oh that's actually really good, don't lose it, save that page for me.
+I'll want this again when I'm packing, so keep this page please.
+I haven't got time to read it all now, save the page and I'll look later.
+Get rid of, no, sorry, keep this page.
+That's mint, that, keep the page.
+- Don't keep this page.
+- Do not save that page, it's rubbish.
+- I don't want to keep this page.
+- Sam, keep your finger on that page while I find my glasses.
+- I can't keep up with this book, I'm still on page ten.
+- Did you keep that page?
+- Do you keep the pages you make?
+- She tore out the page and kept it in her pocket.
+- I kept losing my page last night, I need a bookmark.
+- What's on this page?
+- We need to save up for the holiday.
+- How do I save a page on my phone?
+- Forget the holiday page. > forget-page
+- I'm glad I kept that page.
+- Don't keep this page, it's no good.
+- Did I keep that page or not?
+- Sam, keep your page folded down so you don't lose your place.
+- I kept turning the page and nothing happened.
+
+# forget-page
+= forget the holiday page
+Forget the holiday page, please.
+Forget the holiday page, Jarvis.
+Jarvis, forget the holiday page.
+Hey Jarvis, forget the holiday page.
+Forget that holiday page.
+Forget my holiday page.
+Forget about the holiday page.
+Can you forget the holiday page?
+Can you forget the holiday page for me, ta?
+Could you please forget the holiday page?
+Could you get rid of the holiday page, please?
+Get rid of the holiday page.
+Get rid of that holiday page, mate.
+Delete the holiday page.
+Delete my holiday page, would you?
+Can you delete the holiday page?
+Remove the holiday page.
+Bin the holiday page.
+Bin off the holiday page, pal.
+Chuck the holiday page.
+Chuck out the holiday page, will you.
+Scrap the holiday page.
+Ditch the holiday page, cheers.
+Um, forget the, the holiday page.
+Er, can you, like, forget the holiday page?
+Can you, actually yeah, get rid of the holiday page.
+You can forget the holiday page now.
+You can bin the holiday page now, we've been.
+We're back now, so forget the holiday page.
+I don't need the holiday page any more, get rid of it.
+I don't want the holiday page any more, delete it.
+I want the holiday page gone.
+I want you to forget the holiday page.
+I'd like you to forget the holiday page.
+I need the holiday page deleting.
+Let's get rid of the holiday page.
+Any chance you could bin the holiday page?
+Forget the bloody holiday page.
+Get rid of the sodding holiday page.
+Right, holiday's done and I'm skint, so you can forget the holiday page.
+The holiday page, forget it.
+forget the holiday page
+the holiday page, get rid of it
+Forget the holiday paige.
+Forget the holidays page.
+Forget forget the holiday page.
+Forget the holly day page.
+Travis, forget the holiday page.
+Service, delete the holiday page.
+= forget the holiday page
+Holiday page, forget it.
+Delete the holiday page please.
+I don't need the holiday page any more.
+We're back now, so you can forget the holiday page.
+The whole trip's been called off so there's no point keeping the holiday page, get rid of it.
+That holiday page you kept for me, you can forget that one now.
+Forget the, um, the holiday page.
+Bin the holiday page, mate.
+- Don't forget the holiday page.
+- Do not delete the holiday page.
+- I don't want you to forget the holiday page.
+- Did you forget the holiday page?
+- Have you still got the holiday page?
+- Forget the holiday, Sam, we can't afford it.
+- I forgot to book the holiday off work.
+- Sam, don't forget your passport for the holiday.
+- I'll never forget that holiday in the caravan.
+- He told her to forget the holiday and she burst into tears.
+- When did I make the holiday page?
+- What's on the holiday page?
+- Keep this page. > keep-page
+- The holiday company's website lost my page again.
+- Don't forget the holiday page, I want to see it later.
+- Show me the holiday page. > page-for
+- I'll never forget that holiday.
+- Did I forget to book my holiday at work?
+
+# door-stop
+= stop the door
+Stop the door!
+Stop the door, stop the door!
+Stop that door!
+Stop the door now.
+Stop the door right there.
+Whoa, stop the door!
+Jarvis, stop the door.
+Hey Jarvis, stop the door.
+Oh no, stop the door!
+Um, stop the door.
+Can you stop the door?
+Can you stop the door please?
+Will you stop the door!
+Stop the bloody door!
+Stop the door, the dog's in the way.
+The dog's in the way, stop the door!
+Hang on, stop the door.
+Wait, stop the door!
+No no, stop the door!
+Quick, stop the door.
+Stop the door, stop it.
+Stop it, stop the door!
+Stop the door, will you.
+Stop the door, mate.
+Stop the door where it is.
+Freeze the door.
+Halt the door.
+Stop the door moving.
+Stop the door closing!
+Stop the door from closing!
+Stop the door shutting!
+Stop my door.
+Stop the bedroom door.
+Door, stop!
+Stop, the door!
+Stop stop stop, the door!
+Make the door stop.
+I need the door to stop.
+Just stop the door!
+Emergency, stop the door.
+Hold the door.
+My hand's in it, stop the door!
+Service, stop the door.
+Stop the doors.
+stop the daw
+stop the door jarvis
+- Don't stop the door.
+- Did the door stop?
+- Why did the door stop?
+- Is the door shut?
+- Open the door.
+- Close the door.
+- The door stop's gone missing again.
+- Can you print me a door stop?
+- She stopped at the door.
+- Stop at the door and wipe your feet, Sam.
+- Someone's at the door.
+- Stop the music. > music-pause
+- And then he shouted, stop, and the door slammed.
+- Leave the door, Alex, he'll get it.

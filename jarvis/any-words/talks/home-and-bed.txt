@@ -1,0 +1,187 @@
+# in from work
+Alright, I'm back. => i'm back
+Stick the lights on, would you? => turn the lights on
+Bit dimmer. => dim the lights
+And a bit more. => set the lights to 10 percent
+What did I miss? => what did i miss
+Has anyone fed the dogs? => has anyone fed the dogs?
+And have they been walked? => have the dogs been walked?
+Right, well, I've just fed them now. => i've fed the dogs
+Put the lights back up a bit. => brighten the lights
+
+# soaked through off the train
+Lights on, and make them warm. => turn the lights on ; make the lights warm
+What's the best way to dry out wet trainers? => claude
+And what about a leather bag? => claude
+Priya, chuck us a towel, would you? => nothing
+How's the print going? => how's the print going
+And when's it going to be done? => when will the print be done
+Turn the bedroom telly on. => turn the bedroom tv on
+Actually no, turn it back off, I'm getting in the shower. => turn the bedroom tv off
+
+# home late with the shopping
+Turn the lamps on. => turn the lamps on
+No, I meant the ceiling light. => undo that ; turn the ceiling light on
+Forty percent on that. => set the ceiling light to 40 percent
+Any important emails? => any important emails
+Stop, stop, that'll do. => nothing
+What's on the shopping list? => what's on the shopping list?
+Stick milk on it. => add milk to the shopping list
+And bread. => add bread to the shopping list
+Ceiling light down to twenty now. => set the ceiling light to 20 percent
+
+# back from the pub with Sam
+Lights on, no, just the lamps. => turn the lamps on
+Make them orange. => make the lamps orange
+Sam, do you want a brew or are you going straight up? => nothing
+Guest mode on, and quiet mode as well, next door are asleep. => guest mode on ; quiet mode on
+Show me tomorrow's weather. => show me tomorrow's weather
+And Saturday? => show me saturday's weather
+Make the lamps, er, green, no, blue. => make the lamps blue
+How long does it take to sober up after four pints? => claude
+Right, Sam's gone, guest mode off and quiet mode off. => guest mode off ; quiet mode off
+
+# reading in bed
+Bedtime at half eleven. => bedtime at half eleven
+No, make it half twelve. => claude
+Turn the ceiling light off. => turn the ceiling light off
+Same for the desk lamp. => turn the desk lamp off
+Actually put that back on, I'm still reading. => turn the desk lamp on
+Twenty percent though. => set the desk lamp to 20 percent
+Why do we dream? => claude
+And how long does one last? => claude
+When's my wake-up light? => when's my wake-up light
+
+# can't settle
+Bedtime mode. => bedtime mode
+Turn the lights off, and the bedroom telly. => turn the lights off ; turn the bedroom tv off
+You're a bit loud, quieter. => quieter
+And again. => quieter
+Too quiet now, back up one. => louder
+What time is it? => what time is it
+Turn my alarm off. => turn my alarm off
+Yeah, tomorrow's. => tomorrow's
+Alright, stop talking, I'm trying to sleep. => nothing
+
+# early start tomorrow
+I'm going in tomorrow. => i'm going in tomorrow
+Alarm volume forty. => alarm volume 40
+No, fifty. => alarm volume 50
+Remind me at seven to put my laptop in my bag. => claude
+Turn the lights off, no, just the ceiling light. => turn the ceiling light off
+And the lamps. => turn the lamps off
+Actually no, lamps back on for a minute. => turn the lamps on
+And dim them right down to ten percent. => set the lamps to 10 percent
+Quiet mode on and then bedtime mode, ta. => quiet mode on ; bedtime mode
+
+# not a morning person
+Five more minutes. => five more minutes
+Ugh, another five. => five more minutes
+Alright, alright, I'm up. => i'm up
+Lights on. => turn the lights on
+God that's bright, take them down to twenty. => set the lights to 20 percent
+Show me the weather. => show me the weather
+And the trains. => show me the trains
+Keep them up till I leave. => keep the trains up until i leave
+Actually put the weather back up a sec. => show me the weather
+
+# running late
+What time is it? => what time is it
+Turn the lights up a bit. => brighten the lights
+Bit more. => brighten the lights
+Train times? => train times
+Sorry, say that again. => say that again
+Jo, have you seen my pass anywhere? => nothing
+Where's my phone? => where's my phone
+Found it. => found it
+Right, lights off, and I'm heading out. => turn the lights off ; i'm heading out
+
+# slow morning at home
+I'm off today. => i'm off today
+No, sorry, I'm working from home today. => i'm working from home today
+How's my day looking? => how's my day looking
+Put the lamps on and make them cool. => turn the lamps on ; make the lamps cool
+How long do you boil an egg for if you want it runny? => claude
+And a big one? => claude
+Put eggs on the shopping list. => add eggs to the shopping list
+Actually cancel that, there's a box in the cupboard. => undo that
+Lamps to seventy percent. => set the lamps to 70 percent
+
+# on a call at the desk
+Quiet mode. => quiet mode on
+No, I meant dim the lights. => undo that ; dim the lights
+Desk lamp to eighty percent. => set the desk lamp to 80 percent
+No, sixty. => set the desk lamp to 60 percent
+Sorry Alex, ignore that, I was talking to the house. => nothing
+Actually, yeah, do put quiet mode on. => quiet mode on
+Right, call's finished, turn quiet mode back off. => quiet mode off
+How loud are you now? => how loud are you
+Make it fifty. => set your volume to 50
+
+# messing with the colours
+Make the strips purple. => make the strips purple
+And the lamps. => make the lamps purple
+Nah, make the lamps pink. => make the lamps pink
+Go on, strips as well. => make the strips pink
+What colour goes best with pink? => claude
+Skip this song. => skip this song
+Do that again. => skip this song
+Turn the strips off. => turn the strips off
+Hmm, no, back on again. => turn the strips on
+Leave it like that, that's perfect. => nothing
+
+# he keeps getting it wrong
+Turn the desk lamp off. => turn the desk lamp off
+No, not the desk lamp, I meant the ceiling light. => undo that ; turn the ceiling light off
+Add mints to the shopping list. => add mints to the shopping list
+No, I said mince, not mints. => undo that ; add mince to the shopping list
+What did you hear? => what did you hear
+Are you going deaf or something? => claude
+Show me the calendar. => show me the calendar
+No, sorry, I meant tomorrow's weather. => show me tomorrow's weather
+Right, shush now. => nothing
+
+# the telly keeps waking him
+Room to film. => room to film
+That wasn't me, that was the TV. => that wasn't me that was the tv
+What set you off? => what set you off
+Oh, shut up. => nothing
+Quiet mode, and dim the lamps. => quiet mode on ; dim the lamps
+Bit more. => set the lamps to 10 percent
+Who directed the first Alien film? => claude
+And the second one? => claude
+You're doing my head in, stop listening. => stop listening
+
+# he won't stop talking
+What's new with you? => what's new with you
+Alright, that's enough, stop talking. => nothing
+You're so loud, turn yourself down a bit. => quieter
+Bit more. => quieter
+No, that's too much, put it back how it was. => undo that
+Why are you always so cheerful? => claude
+Do you ever get bored of me? => claude
+Turn the strips on, no, the lamps. => turn the lamps on
+And the desk lamp off. => turn the desk lamp off
+Oh, never mind. => nothing
+
+# up in the night
+Turn the desk lamp on and put it to ten percent. => turn the desk lamp on ; set the desk lamp to 10 percent
+Still too bright, five. => set the desk lamp to 5 percent
+What time is it? => what time is it
+Quiet mode, sorry, I should've said. => quiet mode on
+How much sleep do you actually need? => claude
+What if you're twenty four? => claude
+Turn the lamp off, no, leave it on, turn quiet mode off. => quiet mode off
+Right, desk lamp off now. => turn the desk lamp off
+
+# settling everyone down
+I've walked the dogs. => i've walked the dogs
+And fed them. => i've fed the dogs
+Turn the spare room telly off. => turn the spare room tv off
+And the other one. => turn the bedroom tv off
+Come on you two, off the bed, go on, down. => nothing
+Quiet mode on. => quiet mode on
+Actually no, cancel that. => undo that
+Show me tonight's weather. => show me tonight's weather
+And tomorrow? => show me tomorrow's weather
+Pause the music and turn the strips off. => pause the music ; turn the strips off

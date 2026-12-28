@@ -48,6 +48,7 @@ import { listWordIn, type ListWord } from "./lists.js";
 import { reviewWordIn, reviewWords, type ReviewWord } from "./page-review.js";
 import { snoozeWordIn } from "./snooze.js";
 import { ringStopIn, stopWordIn, stopWords } from "./interrupt.js";
+import { doorStopIn, doorStopWords } from "./stopping.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
 import { pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeStartIn, pageModeStartWords, type PageModeWord } from "./page-mode.js";
 import { hubApiUrl } from "./hub-tools.js";
@@ -150,6 +151,7 @@ export const matchers = {
   "pageReview.wordIn": { run: (said) => named(reviewWordIn(said)), kinds: { start: true, next: true, finished: true, "needs work": true, bin: true, unbin: true } satisfies Record<ReviewWord, boolean> },
   conversationWordIn: { run: (said) => named(conversationWordIn(said)), kinds: { start: true, end: true } satisfies Record<ConversationWord, boolean> },
   stopWordIn: { run: (said) => yes("stop", stopWordIn(said)), kinds: { stop: true } },
+  doorStopIn: { run: (said) => yes("door stop", doorStopIn(said)), kinds: { "door stop": true } },
   "pageMode.endIn": { run: (said) => named(pageModeEndIn(said)), kinds: { done: true, cancel: true, keep: true } satisfies Record<PageModeWord, boolean> },
   "pageMode.startIn": { run: (said) => { const found = pageModeStartIn(said); return found === null ? null : { kind: "start", topic: found.topic }; }, kinds: { start: true } },
   codeWordIn: {
@@ -350,7 +352,8 @@ export const phrases: readonly Phrase[] = [
   { id: "review-unbin", matcher: "pageReview.wordIn", kind: "unbin", does: "bring the binned page that's on the wall back, as not reviewed", says: reviewWords.unbin, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PAGE_REVIEW"] },
   { id: "conversation", matcher: "conversationWordIn", kind: "start", does: "keep listening while you keep talking, with no Hey Jarvis, only your voice", says: conversationStartWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_CONVERSATION", "JARVIS_VOICES"] },
   { id: "conversation-end", matcher: "conversationWordIn", kind: "end", does: "end conversation mode", says: conversationEndWords, phone: "to Claude", typed: "to Claude", when: "in conversation mode", switches: ["JARVIS_CONVERSATION"] },
-  { id: "stop", matcher: "stopWordIn", kind: "stop", does: "stop him talking, and ask nothing", says: stopWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_INTERRUPT"] },
+  { id: "door-stop", matcher: "doorStopIn", kind: "door stop", does: "stop the door where it is", says: doorStopWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "stop", matcher: "stopWordIn", kind: "stop", does: "stop him talking, and ask nothing; a robot being driven and a moving door stop too", says: stopWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_INTERRUPT"] },
   { id: "never-mind", matcher: "codeWordIn", kind: "never mind", does: "drop it, with no follow-up", says: neverMindWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "trains", matcher: "codeWordIn", kind: "trains", does: "read the next trains", says: trainWords, parts: "[tell me, check or what are] the trains", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["TRAINS"] },
   { id: "server-check", matcher: "codeWordIn", kind: "server", does: "say the server check", says: serverWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },

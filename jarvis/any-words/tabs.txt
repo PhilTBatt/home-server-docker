@@ -1,0 +1,3141 @@
+# tab:commute
+= show me my commute
+commute on the wall please
+Can you stick my commute up?
+Right, let's have a look at this commute of mine then.
+Could I see my commute stats, please?
+Put the commute tab up, would you?
+I want to see my commute.
+Jarvis, commute stats on the wall.
+um, show me the, er, the commute
+Get my bloody commute up on the wall.
+me my commute stats
+Show show me the commute.
+Show me my commute's stats.
+Any chance of seeing my commute up there?
+gimme the commute page mate
+Open up my commute, ta.
+Bring up the commute thing, you know, with all the stats.
+Let me see my commute, Travis.
+I've been on trains all sodding week, show me my commute stats.
+= show me my commute
+How's my commute been lately? Stick it up.
+Put my commute on the wall please.
+commute stats
+Right, how much of my life have I lost to that commute? Show me.
+can I see how my commute's been going
+Let's have the commute page up.
+Um, my commute, the, the stats for it.
+Gimme my commute numbers
+Bring up how long it's been taking me to get to work.
+I want to see how long my commute's been taking this week
+show us the commute
+Show me how my trips to the office have been.
+Pull my commute up for Priya, she doesn't believe me.
+Open my commute
+Hey Jarvis, the commute stats, please, if you would.
+my come mute stats
+me my commute
+Go on, depress me, get my commute up.
+Any chance of seeing my commute figures?
+Could you show me what my commute's been like this month?
+Travis show me my commute.
+Get the commute thing up, the one that says how late I've been getting in.
+Let me have a look at the commute, I reckon it's getting worse.
+show me the trains, no, not the trains, my commute
+I'd like my commute up on the big screen while I have my brew.
+Stick my flipping commute stats on the wall, I'm gonna moan at my boss with them.
+- Don't show me my commute, I'm depressed enough.
+- How long was my commute today?
+- Sam, show me your commute on your phone.
+- My commute was hell this morning.
+- He showed me his commute and it's two hours each way.
+- Did you have a good commute?
+- Show me my trains. > page:train
+- I can't be doing with this commute any more, Alex.
+- How long did my commute take today? > claude:chat
+- Don't put my commute up, I've only just sat down.
+- Show me the trains, I've got my commute to do. > page:train
+- They were saying on the radio the average commute's gone up again.
+
+# tab:today
+= show me today
+Show me what happened today.
+let's see what's gone on today then
+Can you put today's events up on the wall?
+Right, I've been out since seven, show me everything that happened today.
+Pop today up for us.
+I want to see what's happened today.
+hey jarvis put up what happened today
+Er, today, show me, um, today's events.
+today's events on the wall now please
+Flipping heck, what a day, go on, show me today.
+me what happened today
+Show me today's event's.
+Let me see today, mate.
+Could I possibly see today's events, please?
+Give us a look at what happened today.
+Open the what happened tab, ta.
+Bring today up, would you Jarvis?
+I'd like to see what went on today, up there on the wall.
+= show me what happened today
+What's happened today then?
+Let's see everything that's gone on today.
+Can I have a look at what's gone on today?
+Give us a rundown of today on the wall.
+um, today, what happened, put it up
+Show me everything that happened in the house today.
+I've been out since seven, show me what's been happening today
+Bring up what's gone on here today.
+List everything that happened today, on the screen.
+so what's gone off today then, get it up
+The what happened page, for today, please.
+Pull up today, the list of what's happened.
+I'm dead on my feet, just show me what went on today.
+Jarvis, what happened today, up on the wall, ta.
+not yesterday, today, show me what happened today
+Has anything exciting happened today? Go on, let's see it.
+= show me today's events
+Put today up on the wall.
+today's events please
+Show us today's events, mate.
+I want to see today's events
+Can you open up today's events for me?
+Let me see how today went, all the events.
+show me to day's events
+Any chance I can see the events from today?
+Let me see today, start to finish.
+- Don't show me today, I'd rather forget it.
+- What happened today at work, Sam?
+- How's my day? > hows-my-day
+- Today's been sodding awful.
+- You'll never guess what happened today.
+- And today's top story, the events that shocked a small town.
+- What's the date today? > date
+- How's my day looking? > hows-my-day
+- Show me the map of my day. > page:daymap
+- You'll never guess what happened today, Priya.
+- Show me today's weather. > page:weather
+- And then today of all days the boiler packs in.
+
+# tab:goodnight
+= goodnight
+Night night, Jarvis.
+Right, that's me done, goodnight mate.
+Night then, Jarvis.
+Good night, see you in the morning.
+nighty night
+Um, yeah, goodnight.
+G'night Jarvis.
+Ta for today, good night Jarvis.
+good knight
+Good night, Travis.
+night night pal
+Put the goodnight page up, please.
+Can I see the goodnight tab?
+Goodnight, goodnight.
+Goodnight you flipping robot.
+= show me tomorrow
+Go on then, show us tomorrow before I drop off.
+Let me see tomorrow.
+Stick tomorrow up on the wall.
+Could you, um, show me tomorrow?
+= goodnight
+Night, Jarvis.
+Goodnight mate.
+Night night then.
+Right, goodnight.
+Okay, I'm done for the day, goodnight.
+That's me, I can't keep my eyes open, night night.
+I've got to be up at stupid o'clock so I'm calling it, goodnight Jarvis.
+Good, um, goodnight.
+Good knight.
+Night, you daft sod.
+= show me goodnight
+Put the goodnight page up.
+Let me see the goodnight tab before I drop off.
+= goodnight
+Right, I'm off to sleep, goodnight.
+Good night mate, see you in the morning.
+Yeah I'm knackered, night night pal
+Get the goodnight page up.
+= show me tomorrow
+Put tomorrow up before I nod off, let's see what I'm in for.
+let's have a look at my day tomorrow
+What have I got on tomorrow? Stick it on the wall.
+Can I see tomorrow before bed please?
+- Goodnight Nan, speak soon.
+- It was a good night, we should do it again.
+- Did you say goodnight to Priya?
+- I'm not saying goodnight yet, I'm still up.
+- He kissed her goodnight and switched off the lamp.
+- Don't show me tomorrow, I don't want to think about it.
+- Show me tomorrow's weather. > tab:tomorrow
+- Say goodnight to Nan for me, Alex.
+- We had a really good night at Jo's.
+- And then she kissed him goodnight and shut the door.
+- Did you say goodnight to Sam?
+- Show me what it's doing outside tomorrow, weather wise. > tab:tomorrow
+
+# tab:month
+= show me the month
+Whack the month up on the wall.
+Can I see this month?
+I need to see the whole month.
+Show us my month, pal.
+this month on the wall please
+Let's have the month view up.
+me this month
+Show me this this month.
+Sorry, can you, actually yeah, show me the month.
+I'd like to look at the full month, if that's alright.
+Open the month tab on the calendar.
+Right so I'm trying to plan a weekend away, show me the whole month would you.
+Jarvis, get the sodding month up.
+could you put my month on the wall
+Show me the, you know, the month, on the calendar.
+Bring up the calendar month, cheers.
+Give me the month at a glance on the wall, please.
+= show me the month
+Put the whole month up.
+Can I see the calendar for the month?
+let's have a look at this month
+What's my month looking like? Stick it on the wall.
+Month view please.
+the full month on the calendar, ta
+Um, show us the month, not just the week.
+I need to see the whole month at once.
+Bring up my month, I'm trying to plan a weekend away.
+how's this month looking, calendar wise
+Show me everything I've got on this month.
+Open the calendar on the month.
+I want the whole month on the calendar, not just these few days
+my month please Jarvis
+Could you stick this month's calendar up? Priya wants to know when I'm free.
+lemme see the month
+me the month please
+Whack the month up on the wall, would you?
+I wanna see how busy I am this month
+Right, where are we, let me see the whole of this month.
+Show me the calendar, the, er, the month one.
+All of this month, on the wall.
+Give me the month at a glance.
+Any chance of the monthly calendar?
+Flip the calendar to the month
+What does the rest of the month look like? Put it up.
+show me the week, actually no, the month
+- Don't show me this month, it's rammed.
+- What month is it?
+- It's been a long month.
+- How many days are there this month?
+- Priya's off work for a month.
+- Show me my calendar. > page:calendar
+- It's been a long month, Sam.
+- Show me the week, never mind the month. > page:calendar
+- What month are we in?
+- How much did I spend this month? > claude:chat
+- My phone contract goes up next month.
+- Don't put the whole month up, it stresses me out.
+
+# tab:reminder
+= show me my reminders
+Stick my reminders up please.
+Put the reminders on the wall, ta.
+I want to see all my reminders.
+er, can you show me the, the reminders
+Show me my reminder's.
+the reminders up on the wall
+Can I have a look at my reminders, mate?
+Reminders on the wall, now.
+Open my reminders, would you Jarvis.
+Gimme my reminders up there on the screen.
+Flipping hell, show me the reminders before I miss something.
+= what do I need to remember
+What have I got to remember?
+Right, what am I supposed to be remembering?
+what do I, um, what do I need to remember
+Let's see what I need to remember, then.
+I know I've forgotten something, show me what I need to remember.
+Service, what do I need to remember?
+= show me my reminders
+Reminders please.
+Can I see my reminders?
+Put my reminders up.
+I know I've forgotten something, show me my reminders.
+I'm heading out in a minute, let me see the reminders on the wall.
+I asked you to remind me about a load of stuff this week, get my reminders up.
+Show me my, um, my reminders.
+Show me my remind us. Reminders.
+Bung my bloody reminders up on the wall.
+= show me my reminders
+Have I got any reminders set? Let's see them.
+Let me see all my reminders
+reminders please mate
+Bring up the reminders before I forget something.
+I know I'm forgetting something, show me my reminders
+Can I check my reminders on the wall?
+What reminders have I got coming up?
+get my list of reminders up
+show me my remainders
+What have I asked you to remind me about?
+I've a head like a sieve, get my reminders up on the wall.
+= what do I need to remember
+What am I supposed to be remembering?
+Is there anything I need to remember?
+Um, what was it I had to remember, stick it up.
+- Remind me to put the bins out at eight. > claude:remind-me
+- What reminders have I got? > claude:reminders-read
+- Don't show me my reminders while people are here.
+- Do you remember that film with the lighthouse?
+- I can't remember where I put my shoes.
+- She just needs to remember to breathe, said the midwife.
+- Stop reminding me. > reminder-stop
+- Remind me to ring Nan. > claude:remind-me
+- Delete all my reminders.
+- Don't show my reminders when people are round.
+- I sent Sam a reminder about the money.
+- Remind me to take the bins out at seven. > claude:chat
+- Don't show me my reminders, I've had enough nagging.
+
+# tab:monday
+= what's on Monday
+So, what's on Monday then?
+What is on Monday?
+What's on this Monday, Jarvis?
+um, what's, what's on monday
+What's on for Monday, mate?
+Watts on Monday?
+= show me Monday
+Stick Monday up on the wall.
+Can you show me Monday, please?
+Right, dreading it already, but let me see Monday.
+monday on the wall ta
+Go on, give us a look at Monday.
+Open the Monday tab on the calendar.
+me monday
+Show me bloody Monday then.
+Could I see, er, Monday's calendar?
+Bring Monday up would you pal.
+I need to see my Monday.
+= what's on Monday
+What have I got on Monday?
+Am I doing anything Monday?
+what's happening Monday then
+Right, Monday, what's the damage?
+Have I got owt on Monday?
+What does my Monday look like?
+Is there anything in the calendar for Monday?
+I wanna see what I've got Monday
+Go on, ruin my weekend, what's on Monday?
+what's in the diary for Monday
+How's Monday shaping up?
+What's on Sunday, no wait, Monday.
+so Monday, what've I got on
+Bloody hell it's nearly Monday, what have I got on?
+Whats on mon day
+= show me Monday
+Put Monday up on the calendar.
+Let me see Monday
+Get Monday up, I need to know if I'm free.
+show us Monday mate
+Monday please, on the wall.
+Show me everything I've got down for Monday.
+Can you bring up my plans for Monday?
+My Monday, how busy is it, stick it up.
+I'd like to see Monday on the calendar, please.
+Sam wants to do something Monday, let me have a look at it on the calendar.
+chuck Monday's calendar up
+- Don't show me Monday, let me enjoy my weekend.
+- I hate Mondays.
+- Is Monday a bank holiday?
+- Sam, what's on telly Monday?
+- See you on Monday then, mate.
+- What time's my dentist on Monday? > claude:calendar-ask
+- It happened on a Monday, officer, I remember it clearly.
+- Don't tell me what's on Monday, I'm still enjoying my Sunday.
+- Can you move my dentist on Monday to Tuesday? > claude:chat
+- What time's the first train on Monday? > claude:chat
+- Alex, are you back in the office Monday?
+
+# tab:saturday
+= what's on Saturday
+What's on this Saturday?
+Go on, what's on Saturday, make my week.
+what is on on saturday
+Right Jarvis, what's happening on Saturday?
+What's on Satur, Saturday?
+= show me Saturday
+Whack Saturday up there for me.
+Let's have a look at Saturday.
+I'd like to see Saturday, please.
+saturday up on the wall
+Can you pull up my Saturday?
+show us saturday jarvis
+Me Saturday.
+Get Saturday up, I'm trying to see if I'm free for badminton.
+Would you put Saturday's plans on the wall?
+Show show me Saturday.
+Um, Saturday, can I see Saturday?
+Hurry up and show me Saturday.
+= what's on Saturday
+Have I got plans Saturday?
+what am I up to Saturday
+Jo's asking about Saturday, what have I got on?
+What's going on this Saturday?
+er, Saturday, what's, what have I got
+Anything happening Saturday?
+Not Friday, Saturday, what's on Saturday?
+Did I put anything in for Saturday?
+What's the plan for Saturday?
+What have I got lined up for Saturday
+whats on saturday jarvis
+Hey Jarvis, Saturday, have I got much on?
+What's on Satur day.
+= show me Saturday
+Am I free Saturday? Stick it up so I can see.
+Stick Saturday on the wall.
+Let's see Saturday then.
+Saturday's plans please
+I'm sure there was something on Saturday, show us.
+Pull up Saturday for me.
+Can you get the calendar up for Saturday?
+Is Saturday busy? Let me have a look.
+Show me what's booked in for Saturday.
+open the calendar at Saturday
+I need to see Saturday before I say yes to Alex.
+Could you just pop Saturday up?
+Show me my Saturday
+Do us a favour and put up what I'm doing Saturday.
+- Not Saturday, I'm busy.
+- Sam, are you free on Saturday?
+- What's on at the pictures on Saturday?
+- We had a great time last Saturday.
+- Don't put Saturday up, it's a surprise for Priya.
+- Does the tip open on Saturday?
+- Show me the fixtures for Saturday. > page:football
+- It's Saturday tomorrow, get in.
+- Is it going to rain on Saturday? > claude:chat
+- Sam, what are you doing Saturday?
+- Put the barbers in the calendar for Saturday. > claude:chat
+- Don't show me Saturday, I know it's rammed.
+
+# tab:tonight
+= show me tonight's weather
+Tonight's weather, please.
+Stick tonight's weather on the wall.
+Er, weather for tonight, on the wall.
+Let me see tonight's forecast.
+I'm taking the dogs out later, show me the weather for tonight.
+the weather tonight, put it up would you
+I want tonight's weather up.
+me tonight's weather
+Show me tonight's whether.
+Jarvis, tonight's weather, quick.
+Can you show us the weather for tonight, mate?
+Bring up tonight's bloody weather.
+Give us the tonight tab on the weather.
+I'd like to see, um, tonight's weather, ta.
+Open tonight's forecast on the wall.
+Show show me the tonight's weather.
+Can I have tonight's weather up, cheers?
+= show me tonight's weather
+What's the weather like tonight?
+What's it doing outside tonight, weather wise?
+Put tonight's weather up.
+weather tonight please
+Is it gonna be cold tonight? Show me the forecast.
+Show me the weather for tonight.
+How's the weather looking this evening?
+let me see what the weather's up to tonight
+Forecast for tonight.
+tonight's forecast, stick it on the wall
+I'm out with Priya tonight, get the weather up for this evening.
+Do I need a coat tonight? Put the weather up.
+Um, the weather, for tonight I mean, not tomorrow.
+Gimme tonight's weather
+What's the forecast this evening, Jarvis?
+to night's weather
+Right, I've got to walk the dogs later, what's the weather doing tonight?
+Is it going to chuck it down tonight? Let's see the forecast.
+Open the weather on tonight.
+Can I have a look at the weather for later on tonight?
+show me tonight's whether
+I wanna know if it'll freeze tonight, bring the weather up.
+The weather this evening, if you don't mind.
+tomorrow's, no sorry, tonight's weather
+Let's have tonight's weather then, see if the bins are gonna blow over.
+Any chance of seeing tonight's weather?
+Pull up the forecast for tonight, will you?
+- Will it rain tonight? > claude:weather-ask
+- Do I need a coat tonight? > claude:weather-ask
+- Don't show me tonight's weather, I'm not going out.
+- The weather was grim last night.
+- And finally, tonight's weather, brought to you by Oakley Carpets.
+- What's on telly tonight?
+- Sam, have you seen the weather tonight, it's chucking it down.
+- What are we doing tonight, Sam?
+- Will it rain before nine tonight, yes or no? > claude:chat
+- Show me tonight's sky. > page:sky
+- Don't put tonight's weather up, I'm not going anywhere.
+- And tonight's weather is brought to you by some double glazing firm, look at that.
+
+# tab:tomorrow
+= show me tomorrow's weather
+Tomorrow's weather, if you would.
+Bung tomorrow's weather up on the wall.
+Can I see the weather for tomorrow, please?
+right, what am I wearing, show me the weather for tomorrow
+tomorrow's forecast on the wall
+Lemme see tomorrow's weather.
+Tomorrow's weather, Jarvis, come on.
+Show me, like, the weather, for tomorrow.
+me tomorrow's weather
+Show me tomorrows whether.
+I need to see tomorrow's forecast before I go up.
+Get tomorrow's damn weather up.
+Open the tomorrow tab on the weather, cheers.
+I wouldn't mind seeing tomorrow's weather.
+Hey Jarvis, weather, tomorrow, on the wall.
+Would you mind putting tomorrow's weather up?
+show me the, no, yeah, show me tomorrow's weather
+= show me tomorrow's weather
+Weather tomorrow.
+Weather for tomorrow please.
+Tomorrow's weather on the wall.
+Put tomorrow's weather up.
+Can I see the weather for tomorrow?
+I'm playing football tomorrow, stick tomorrow's weather up on the wall.
+I'm trying to work out what coat to take, let me see tomorrow's weather.
+Bring up the weather, not today's, tomorrow's.
+Show me tomorrows, er, whether, the weather.
+Let's see how crap the weather is tomorrow.
+= show me tomorrow's weather
+What's the weather doing tomorrow?
+Is it going to be nice tomorrow? Stick the forecast up.
+Put the weather up for tomorrow, I'm working out what to wear.
+forecast for tomorrow please
+tomorrows weather jarvis
+Can I see what it's doing tomorrow, weather wise?
+Let's see if it's raining tomorrow, get the weather up.
+Show us the weather tomorrow
+I need the weather for tomorrow, I'm off up a hill with Jo.
+er, the weather, tomorrow's, on the wall
+Get tomorrow's forecast up, would you mate?
+What's it gonna be like out tomorrow? Show me the weather.
+I'd like to see tomorrow's weather, please.
+tonight's weather, nah, tomorrow's
+How's the weather looking for tomorrow?
+the whether for tomorrow, show me that
+- Will it rain tomorrow? > claude:weather-ask
+- Don't put tomorrow's weather up.
+- How cold's it going to be tomorrow? > claude:weather-ask
+- Tomorrow's weather had better be nice for the barbecue, Jo.
+- What have I got on tomorrow? > claude:calendar-ask
+- I'm not bothered about tomorrow's weather.
+- She read out tomorrow's weather and burst into tears.
+- Don't show me tomorrow's weather, I'll only get upset.
+- The weather was awful yesterday.
+- Sam, did you see the weather at Oakley?
+- If the weather's nice tomorrow we'll go to Nan's.
+- If the weather's rubbish tomorrow we'll just stop in, Jo.
+- Show me tomorrow, what I've got on. > tab:goodnight
+
+# tab:week
+= show me the week's weather
+The week's weather, please.
+Can you show me this week's weather?
+Put the weather for the week on the wall.
+Let's see the weather for the whole week.
+seven day forecast on the wall ta
+I want to see the weather all week, not just today.
+Weather for the week, Jarvis.
+Um, the week, show me the week's weather.
+Show me the weeks whether.
+me the week's weather
+We might go camping, stick the week's weather up would you.
+Bring up this week's forecast.
+Show me the flipping weather for this week.
+Could I have a look at the week's weather please, mate?
+open the week tab on the weather
+Give us this week's weather up there.
+Any chance of the week's forecast on the wall?
+= show me the week's weather
+Stick the weather for the week up.
+Can I see the weather for the whole week?
+seven day forecast on the wall please
+What's the weather looking like this week, bung it on the wall.
+Let me see the forecast for the next seven days.
+I've got washing to plan, get the week's forecast up, would you?
+Weather for the week, cheers.
+the weekly weather, pop it up
+Give us the week ahead, weather wise.
+Um, the weather, the, the whole week one.
+Show me the weather all week.
+Show me the forecast for this week, pal.
+Jarvis, weekly forecast.
+Not just today's weather, I want to see the whole week.
+Get me the week's whether up.
+Go to the week bit on the weather page.
+Let's have the seven day weather up while I sort out badminton.
+How's the weather shaping up this week, put it on the screen.
+Right, before I plan owt, can you chuck the week's weather on the wall?
+i wanna see what the weather's doing for the rest of the week
+Could I have the week on the weather page, please?
+Is it gonna be crap all week? Get the week's weather up.
+this weeks weather on the telly mate
+Weather, week view.
+Flip the weather over to the week.
+Actually no, not tomorrow's weather, the week's.
+Bring up the bloody weather for the week, will you?
+- Is it going to be nice this week? > claude:weather-ask
+- Don't show me the week's weather, I'll only get upset.
+- We've had some weather this week, haven't we?
+- The weather's been awful all week.
+- Sam said the weather was lovely the week they went.
+- What day's going to be the driest this week? > claude:weather-ask
+- Don't put the week's weather up, I'll only get depressed.
+- The weather's been rubbish all week, hasn't it, Priya?
+- Tomorrow's weather, please. > tab:tomorrow
+- And that's your weather for the week, back to you in the studio.
+- What have I got on this week?
+- Will it rain at all this week? > claude:weather-ask
+
+# tab:nexttrains
+= show me the trains after that
+Let's see the train after that.
+What if I miss it, show me the trains after that one.
+Can you put the trains after that on the wall?
+trains after that please
+the train after that, let me see it
+Go on, show us the trains after that, mate.
+Show me the train's after that.
+me the trains after that
+I'm never making that one, show me the bloody train after that.
+Jarvis, um, the ones after, show me the trains after that.
+I want to see the trains after that.
+Pop the trains after that up, ta.
+Show me the, er, show me the train after that one.
+Could I see the trains that come after that, please?
+Open the after that tab on my trains.
+Give us a look at the train after that.
+Stick the next few trains after that on the wall.
+= show me the trains after that
+And the trains after that one?
+What about the one after that, can I see the later trains?
+I'm not making that train, get the ones after it up.
+Put the next few trains after this one on the wall.
+the train after that
+Let me see the train after that one.
+Can you show the later trains?
+I'll miss that. Show me what trains come after it.
+Um, the train, the ones after that, stick them up.
+trains after the next one please
+Which trains are there after this one? Bung them up.
+Give us the trains after that, I'm still in my dressing gown.
+If I miss this train what's after it, put it on the screen.
+I'd like to see the trains following that one.
+Show me the next trains after this one.
+Not that train, the ones after.
+The trains's after that.
+Go to the after that bit on my trains.
+Pop up the trains that come after that one, ta.
+Jarvis, what's the train after that look like, on the wall.
+bugger that one, show us the trains after it
+Any chance of seeing the later trains, the ones after mine?
+Get the following trains up, would you?
+Right, that one's packed, let's have a look at the trains after.
+See the trains after that, please.
+Have a look at the train after next for me and stick it on the wall.
+Can we have the next lot of trains up, the ones after this?
+- What time does the train after that get in?
+- Don't bother showing me the trains after that, I'll make this one.
+- We went to Fernbridge and got a train after that.
+- After that the train just stopped in a field for an hour.
+- Is the train after that one any quieter?
+- Show me the trains. > page:train
+- What are you doing after that, Sam?
+- Don't bother with the trains after that, I'll get this one.
+- What time's the last train home? > claude:last-train
+- Show me the next train. > page:train
+- I got the train after that and it was dead quiet.
+- After that we changed trains at Fernbridge and walked.
+
+# tab:stationtwo
+= show me my second station
+Second station on the wall, please.
+Can you put my second station up?
+Let me see my second favourite station.
+Not Fernbridge, my second one, show me my second station.
+um, show me my, my second station
+me my second station
+Show me my 2nd station.
+I want the departures for my second favourite station up on the wall.
+Stick the second station's board up, mate.
+Jarvis, second favourite station, let's see it.
+Open my second station, ta.
+Give us a look at the second station.
+Get my second bloody station up.
+could i see the second station please
+I'd like to see my second station's departures.
+Show me the second favourite tab on departures.
+bring up station two
+= show me my second station
+Second station, please.
+Get my second station up on the wall.
+Can I see my number two station?
+Put up the departures for my second favourite station.
+the second station on my favourites
+What's leaving from my second station? Pop it on the screen.
+Let's have station two up.
+Stick the second favourite on, the station one.
+Um, my other, my second station's departures.
+Station number two, cheers.
+I want the board for my second station.
+Show me departures from my second favourite.
+Give us a look at my second favourite station, will you?
+Go to the second station on departures.
+Not the first station, the second one.
+Bring up station 2.
+I'm going from my second station today so get that board up.
+hey jarvis second station departures
+My second station, stick it on the telly.
+Could you flick to the second of my favourite stations?
+No, not my third station, sorry, my second.
+Lemme see the trains out of my second station.
+Chuck my second train station up there, pal.
+the departure board for my 2nd station
+Would you mind putting my second favourite station on the wall?
+Right, coat's on, where's my second station? Get it up.
+Show me the seconds station, my favourites.
+Bloody hell, just put my second station up.
+- Don't show me my second station.
+- It's the second station after Marsh Lane, Nan, you can't miss it.
+- What's my second station?
+- He was murdered at the second station on the line.
+- Is there a cafe at my second station?
+- Show me my third station. > tab:stationthree
+- It's the second station after the tunnel, you can't miss it.
+- Don't show my second station, I'm not going that way.
+- Hang on a second, I'm at the station.
+- Show me my third station, please. > tab:stationthree
+- Get off at the second station, Jo, and I'll meet you there.
+- Which one's my second favourite station?
+
+# tab:stationthree
+= show me my third station
+third station up please
+Pop my third station on the wall.
+Can I see my third favourite station?
+Right, go to my third station, let's see the board.
+Show me my, uh, third station.
+me my third station
+Show me my 3rd station.
+Let's have my third station up there.
+I need to see the departures at my third station.
+Jarvis, would you show me the third station?
+Whack the third station up, cheers.
+show us the third favourite tab on departures
+I wanna see my third station.
+Show show me my third station.
+Oh for crap's sake, my third station, show me my third station.
+Open the board for my third favourite station.
+Bring up station three, please.
+= show me my third station
+Third station on the wall, please.
+Can you get my third station up?
+station three
+Pop up the board for my third favourite station.
+What's going from my third station? Stick it up.
+I need my third station's departures.
+Let me see the third one of my favourite stations.
+Er, my second, no, my third station.
+Show me what's leaving my third favourite station.
+Give us station number three.
+Departures for my number three station, ta.
+My third favourite, the station, bung it on the wall.
+Flip departures over to my third station.
+The third station I've saved, can I have that up?
+i want my third station up
+I'm at Priya's tonight so I'll need my third station on the screen.
+Could we have a look at the trains from my third station?
+Jarvis, station 3 on the wall.
+Me third station, please.
+Go across to the third station.
+Whack my third station's board on.
+Right, one more, put the third favourite station up.
+See my 3rd station.
+The turd station. Third! My third station.
+Any chance of my third station, mate?
+Not my fourth station, I said my third.
+Let's be having my third station then.
+Put the sodding third station up, I'm late.
+- Don't open my third station.
+- We got off at the third station by mistake.
+- Which one's my third station again?
+- That's the third station they've closed this year.
+- Sam, get off at the third station and I'll pick you up.
+- Show me my second station. > tab:stationtwo
+- That's the third station they've shut this year.
+- Not my third station, leave it as it is.
+- Third time lucky, eh Sam, at the station?
+- My second station, not that. > tab:stationtwo
+- How do I change my third station?
+- The killer was seen at a third station, inspector.
+
+# tab:stationfour
+= show me my fourth station
+Fourth station, please.
+Let's have a look at my fourth station.
+Can you get my fourth station up on the wall?
+Show me my forth station.
+show me my 4th station
+my fourth favourite station, put it up
+Er, number four, show me my fourth station.
+I'd like my fourth station on the wall.
+Chuck my fourth station up, mate.
+me my fourth station
+Jarvis, let me see the fourth station.
+Could you open the fourth favourite on departures?
+Show me the bloody fourth station, not the third.
+I'm going to Alex's, show me my fourth station's departures.
+Give us my fourth favourite station up there, ta.
+Any chance I can see my fourth station?
+bring station four up
+= show me my fourth station
+Fourth station, ta.
+Get station four up on the wall.
+Can I have my fourth favourite station on the screen?
+What about my fourth station, let's see that board.
+Put my fourth station up, would you?
+departures from my fourth station please
+I'd like a look at my number four station.
+The last of my favourites, the fourth station, pop that up.
+Um, station, station four.
+Show me the board for my fourth favourite.
+My forth station, stick it on.
+Bring my fourth station's trains up.
+Give us the fourth station I saved.
+Go to station 4 on departures.
+Is there owt leaving my fourth station? Put it on the wall.
+Let me see trains from my fourth station.
+no no not three, my fourth station
+Jarvis, can we have the fourth station up?
+Switch departures to my fourth favourite.
+I never use it but show me my fourth favourite station.
+Flick over to my 4th station, please.
+Hiya, um, number four, the station, on the wall.
+Bung the fourth station on the telly while I find my shoes.
+Want to see my fourth station.
+Come on, I've asked twice, my fourth station.
+Whack up departures for favourite number four.
+The fourth of my stations, can you put it up?
+- Don't show me the fourth station.
+- Do I even have a fourth station?
+- The fourth station has a lift, Nan.
+- It's the fourth station you come to, just past Oakley.
+- He got as far as the fourth station before the police caught him.
+- Show me the departure board. > page:departures
+- Platform four, Alex, not platform five.
+- Leave my fourth station off, I never go there.
+- It was the fourth station we'd tried and still no toilets.
+- Third station, please, not the fourth. > tab:stationthree
+- May the fourth be with you.
+- What have I got as my fourth station?
+
+# tab:anystation
+= show me another station
+Can I see another station?
+Let me see a different station.
+another station please
+Put another station up, would you?
+Not one of mine, show me another station.
+me another station
+Show me an other station.
+I want to look at another station's departures.
+um, can you show me, like, another station
+Jarvis, open another station.
+I'd like to see a different station on the wall, please.
+Give us another station, mate.
+Go to the another station tab.
+Stick a different station's board up, ta.
+Show me another flipping station, not these four.
+Let's have another station up on the departures.
+Would you bring up another station for me?
+= show me another station
+A different station, please.
+Can I look up another station?
+Let me pick another station.
+I want to see departures from some other station.
+Not one of my favourites, a different station.
+Pop up the any station one.
+Can we try another station?
+Show me departures for a station that's not on my list.
+Get another station on the board.
+Is there a way to see a different station? Put it up.
+um, can you do, like, another station
+Another station on the wall, cheers.
+I need to look at a station I've not saved.
+Departures, but for a different station.
+None of these are any good, give us another station.
+Bring up the bit where I can choose any station.
+Let's have a look at a different station's board.
+Sam's coming from somewhere else, so let me look up a different station.
+Go to another station on the departures page.
+other station please
+Swap to a different station, will you?
+Show us any other station.
+Stick up the one where I type a station in.
+I'd like to check a station that isn't one of mine.
+Jarvis, an other station.
+Not that station, I want to look at another.
+Where do I put in a different station? Get that up.
+Bloody favourites, I want another station.
+- Is there another station near Oakley?
+- They're building another station at Marsh Lane.
+- Don't show me another station.
+- Put another radio station on, Sam.
+- We had to change at another station.
+- Trains from Fernbridge. > claude:trains-from
+- We'll have to find another station, this one's shut.
+- Put another station on, Alex, I hate this song.
+- Don't go to another station, stay on that one.
+- They're building another station out past Oakley.
+- Can you get me trains from Marsh Lane? > claude:trains-from
+- Show me my second station. > tab:stationtwo
+
+# tab:health
+= show me the server's health
+Can you put the server health up?
+Server health on the wall, please.
+Right, something sounds like a hairdryer in there, show me how the server is.
+Show me the alerts.
+let's see the alerts then
+I want to see how the server's health is.
+Pop the health tab up, mate.
+Er, show me the, the server's health.
+me the server's health
+Show me the servers help, health.
+Jarvis, get the sodding alerts up on the wall.
+Could I see the server's health please?
+Open the health bit on the server.
+Give us a look at the server's health.
+Show me the health.
+I'd like to look at the alerts, ta.
+show us how the server is
+= show me the server's health
+Can I see how healthy the server is?
+Get the server's health up.
+Put the server alerts up.
+Any alerts on the server? Stick them on the wall.
+Let me see the health of the server.
+the server health page thing
+Show me if the server's got any alerts.
+It's been making a funny noise, bung the server's health up.
+I'd like to see how the server's holding up, on the screen please.
+Um, the server, its, its health.
+Give us the health bit of the server.
+Go to health on the server page.
+What alerts have we got? Put them up on the wall.
+Is the server poorly? Show me its health.
+Pop the health of the server on the telly, would you?
+Jarvis, alerts on the wall.
+Bring up the server's alerts, mate.
+Right, summat's up, let me see the server health.
+Show me the service health. The server's health.
+Flip to the health tab.
+Let's have a look at the alerts from the server.
+get us the servers health up ta
+I want the health one, for the server.
+Chuck the bloody server health up, it's dead slow today.
+Can you put the list of alerts on the screen?
+Have a look at the server's health with me, get it on the wall.
+- Check the server. > server-check
+- What's wrong with the server? > server-explain
+- Don't show me the alerts now, I'm watching something.
+- My health's not been great lately.
+- Is the server alright?
+- It's a health and safety thing, Sam.
+- Show me the server. > page:server
+- How's the server doing? > server-check
+- The NHS has issued a new health alert this morning.
+- Don't put the server's health up, I know it's bad.
+- My health's not great at the minute, Jo, to be honest.
+
+# tab:memory
+= show me the memory
+Show me what's using the memory.
+Can you stick the memory up on the wall?
+memory tab on the server please
+Let me see what's eating all the memory.
+Something's hogging it, show me what's using all the memory.
+Show me the swap.
+let's have a look at the swap
+Um, memory, show me the server's memory.
+me what's using the memory
+Show me the memories, the memory on the server.
+I want to see the server's memory, ta.
+Put the bloody memory up.
+Jarvis, bring up the memory.
+Could I have a look at the memory on the server, please?
+Get us the memory graph up, mate.
+Open up memory on the server, cheers.
+show me the ram on the server
+I'd like the memory up on the wall.
+= show me the memory
+Server memory, please.
+How much memory's the server using? Put it on the wall.
+Get the memory up.
+What's eating all the RAM? Stick it up.
+Can I see what's using the memory?
+Put the memory usage on the wall.
+Let me see the RAM on the server.
+show us whats hogging the memory
+Show me how full the memory is.
+Um, the server's, what's it called, the memory.
+I want to see the swap.
+Is it swapping again? Pop the swap up on the screen.
+Go to the memory bit of the server.
+Bung the RAM usage up, would you?
+Give us a look at the memory, something's eating it.
+Jarvis, memory on the wall.
+Which apps are using the most memory? Show me on the wall.
+Flip over to memory on the server page.
+What's taking up all the bloody memory, put it up there.
+Bring up memory use for the server, please.
+The memory tab, cheers.
+I'd like the memory up while I restart things.
+See the memory. The ram and that.
+Can we have the server's memory on the telly?
+Chuck up the memory and swap.
+- How much memory is free?
+- I've got a terrible memory.
+- Don't show me the memory.
+- That brings back memories, that does.
+- He'd lost his memory and she had to tell him who he was.
+- How much memory should I put in a new PC?
+- Sam, do you want to swap?
+- I've got a terrible memory for faces, me.
+- Do you want to see the memory card, Sam, it's in the drawer.
+- How much memory should I buy for a new PC? > claude:chat
+- Show me what you know about me. > tab:brain
+
+# tab:network
+= show me the network
+Show me all my devices.
+Stick the network up on the wall.
+Can I see everything that's on the network?
+devices on the wall please
+Let me see the devices, mate.
+Er, the network, can you show me the network?
+me the network
+I want to see all the devices on the wifi.
+Jarvis, get the network up, someone's nicking my internet.
+Show me all my device's.
+Open the network tab, ta.
+Could you bring up the home network please?
+= what's on the network
+What's on the wifi?
+So what's on my network then?
+Right, what the hell's on the wifi?
+What's on the, um, the network?
+what is on the wi-fi jarvis
+= what's on the network
+Everything on the network, let's see it.
+Get the network up on the wall.
+Which devices are connected? Put them up.
+Can I see all the devices on the network?
+Stick my devices on the wall.
+Who's on the wifi? Show me the list.
+Let me see everything that's connected to the wifi.
+show us what's hooked up to the network
+Pop up the list of devices.
+What's connected to the network right now?
+Um, the network, can you, yeah, the network please.
+Jarvis, network devices.
+I think someone's nicked our wifi, show me what's on it.
+Give us the network page of the server.
+How many things are on my network? Bung it up on the wall.
+= show me the network
+Show me every device I've got connected.
+I want to see the devices on my wifi.
+Bring the network up, would you?
+Go to network on the server.
+Is my phone on the network? Get the devices up.
+Let's have a look at the net work.
+All my devices on the wall, please.
+Whack the bloody network up, half the house is offline.
+Right, new telly's plugged in, let's see it on the network, put the devices up.
+Could you put my connected devices on the screen?
+Have a look at what's on the wifi with me, on the wall.
+- The network's down at work again.
+- Is the wifi working?
+- Don't show me the network.
+- Sam, are you on the wifi?
+- What's my network cable made of?
+- They cancelled it, the network said nobody was watching.
+- Show me the wifi code. > tab:wifi
+- It's the biggest show on the network, that.
+- What's the wifi password? > tab:wifi
+- Why's the network so slow tonight?
+- Don't put the network up, Alex is just leaving.
+- He's good at networking, Priya, he knows everyone.
+
+# tab:growth
+= show me how the city was built
+Can you show me how the city grew?
+Let's watch the city growing.
+Show me how far we've come.
+show me how far you've come mate
+Put the city growing up on the wall, please.
+Alex is here, show us how the city was built.
+I want to see how the city grew.
+Um, show me the, the city, how it was built.
+me the city growing
+Show me how the city was billed.
+Go on Jarvis, show me how far we've come.
+Stick up how the city was built, ta.
+I'd love to see the city growing from the start.
+Could I see how the city's grown, please?
+Open the how it was built tab on the server.
+Give us a look at how far you've come.
+Right, months of my bloody life, show me how the city was built.
+= show me how the city was built
+Can we watch the city being built?
+Put the timeline up.
+How did the city get built? Stick it on the wall.
+Let me see the city grow.
+Get up the timeline of how the city was built.
+the city growing, pop it on
+I want to see how far we've come with all this.
+Show Sam how the city was built, on the wall.
+Play the city growing from the start.
+Um, the city, the, how it got built, that one.
+Give us the building of the city.
+Let's see how the city's grown since day one.
+Show us the city going up bit by bit.
+Priya wants to see how far I've come with it, get the timeline up.
+Bring up how it was built, the city.
+Can I see the city's timeline?
+Go to how it was built on the server page.
+How far have we come, eh? Get it on the screen.
+Jarvis, city timeline please.
+I'd love to see the city growing again.
+show me how the city was billed
+Stick on that thing where the city builds itself up.
+Bung the history of the city up, how it all got built.
+Right, sit down Jo, watch this. Put the city growing on.
+From nothing to now, show me the city being put together.
+Let's have a look back at how the city came to be built.
+Whack the bloody timeline up, I want to show off.
+- How was the city built?
+- Don't show me how the city was built, I've seen it.
+- This city's grown so much since I was a lad.
+- How far is it to the city?
+- They built the city on a swamp, that's why it sank.
+- We've come too far to give up now, Captain.
+- Show me the city at night. > page:window
+- How was Rome built, then?
+- Don't play the city growing again, Jarvis, we've all seen it.
+- The city was built on seven hills, and by the third century it had a wall.
+- Show me the city. > page:server
+- Look how far you've come with your running, Alex.
+
+# tab:code
+= show me the code
+Stick the code up on the wall.
+Can you show me my GitHub?
+Let me see the tests.
+github on the wall please
+I want to see my repos.
+Er, show me my, my GitHub.
+me my repos
+Show me my get hub.
+Show me the coat, the code.
+Bring up my repos, mate.
+Jarvis, open the code tab.
+Could I have a look at the tests, please?
+Get the damn code up.
+Right, what have I broken, show me the tests.
+Give us the code on the big screen, ta.
+I'd like to see GitHub up there.
+Let's have a look at my repos then.
+show us the code for the server
+= show me the code
+Get my github up.
+Put the code on the wall.
+Can I see my repos?
+Did the tests pass? Stick the tests up.
+Let me see github.
+my repos please
+Pop the code up, would you, I want to show Alex.
+Show me how the tests are doing.
+Um, git, github, on the wall.
+Give us a look at the tests.
+Jarvis, git hub.
+What have I pushed lately? Bring my github up.
+I'd like to see my repositories.
+Go to the code on the server page.
+Bung the tests on the screen while I make a brew.
+Are the tests green? Let me see them up there.
+Can we have the code page up?
+Show me all my repositories on github.
+Flip over to the code tab.
+I wanna see the code, mate.
+Let's have a look at my git repos.
+Stick github on the telly, ta.
+Are the bloody tests still failing, get them up on the wall.
+See the code. The code for the hub.
+Right, back to work, code up on the wall please.
+Any chance of my GitHub on the big screen?
+- Did the tests pass?
+- What's the code for the gate, Sam?
+- Don't show me the code, I've been staring at it all day.
+- Coding mode. > coding
+- Show me the wifi code. > tab:wifi
+- He cracked the code just before the bomb went off.
+- How many tests are there?
+- What's the code for the door at Jo's flat?
+- I've been writing code all day, I'm knackered.
+- Coding mode, please. > coding
+- Don't show me the code, I've seen enough of it today.
+- Sam's got her driving test on Friday, tests make her nervous.
+
+# tab:blocked
+= what's blocked
+What's been blocked?
+So what's blocked then, Jarvis?
+um, what's, what's blocked
+What's getting blocked?
+what is blocked
+Watts blocked?
+= show me what's blocked
+Can you put what's blocked up on the wall?
+Let me see what's blocked.
+Show us what's being blocked, mate.
+I want to see what's blocked, please.
+me what's blocked
+Go on, let's have a look at what's blocked.
+Open the what's blocked tab on the server.
+Stick what's blocked up there, ta.
+Show me what's blocked, for flip's sake, this page won't load.
+Could I see everything that's blocked?
+Bring up what's blocked would you.
+= what's blocked
+What's been blocked today?
+Put what's blocked on the wall.
+Let me see what's getting blocked.
+Has anything been blocked? Show me the list.
+Can I see everything that's blocked?
+the blocked list please
+Get the blocked stuff up.
+What have you blocked, Jarvis? Pop it on the screen.
+I'd like to see what the server's been blocking.
+Um, what's, what's blocked at the minute?
+Give us the list of what's been blocked.
+Go to what's blocked on the server page.
+= show me what's blocked
+Show me all the things that got blocked.
+Stick the blocked page up, would you?
+Something's not loading, let's see what's blocked.
+Bring up what the server's blocked.
+How much stuff's been blocked? Bung it up on the wall.
+Show us the blocked ones.
+Whats block, show me what's blocked.
+Is owt blocked? Put it up there.
+Right, who's been trying it on, show me what's been blocked.
+Flip to the blocked tab.
+Have we blocked anything this week? On the wall please.
+See what's blocked, cheers.
+Let's have a nosy at what's been blocked.
+Why won't this bloody site open, get what's blocked up.
+- The sink's blocked again.
+- My nose is completely blocked.
+- Don't show me what's blocked.
+- How many ads did you block today?
+- I blocked him ages ago.
+- Is Marsh Lane still blocked off?
+- The exit's blocked, we'll have to go through the vents!
+- The sink's blocked again, Sam.
+- My nose is blocked, I sound awful.
+- What road's blocked, the one by Oakley?
+- I've blocked him, Priya, he kept texting.
+- Can you block that number for me?
+
+# tab:frontdoor
+= show me the front door
+Can you put the front door up on the wall?
+front door on the wall please
+Let me see the front door.
+Who's been knocking on my server, show me the front door.
+Um, the front door, show me the front door.
+me the front door
+Show me the front, front door.
+I want to see the front door.
+Jarvis, bring up the front door.
+Open the front door tab on security.
+Stick the front door up, mate.
+Could I have a look at the front door page, please?
+Get the bloody front door up on the screen.
+show us the front door ta
+I'd like the front door tab up on the wall.
+Let's have a look at the front door on the security page.
+= show me the front door
+Front door on the wall, please.
+Put the front door up.
+Can I see the front door?
+Let me see the front door a sec.
+Get the front door on the screen.
+Is the front door alright? Show me it.
+Stick the front door up on the telly.
+the front door one, on security
+Go to the front door on the security page.
+Pop up the front door, would you?
+Um, the door, the front door, bring it up.
+Give us a look at the front door.
+Jarvis, front door.
+Let's have the front door up there.
+How's the front door looking? Bung it on the wall.
+Not the guests one, the front door.
+Me the front door, please.
+I'd like a look at the front door before I go up to bed.
+Show us the front door, mate.
+Flip security over to the front door.
+Could you bring the front door up on the big screen?
+Whack the front door on, I heard something.
+See the front door.
+Any chance of the front door on the wall, pal?
+Oh for, the front door, I said show me the bloody front door.
+Right, security, front door bit, get it up.
+Switch to the front door tab.
+- Is the front door locked?
+- Don't show me the front door.
+- Sam, there's someone at the front door.
+- Open the bedroom door for the dogs. > claude:door-open
+- She crept up to the front door and it was already open.
+- I painted the front door last summer.
+- How much is a new front door?
+- Sam, someone's at the front door!
+- Open the front door.
+- Did I lock the front door?
+- Leave the front door off the wall, Jo's asleep.
+- She painted her front door bright yellow.
+- He crept up to the front door and it was already open.
+
+# tab:keys
+= show me the passwords and keys
+Show me the keys.
+Can you put the passwords and keys up?
+Passwords tab on the wall, please.
+Let me see the keys and passwords.
+I need to see how old the passwords are, so show me the passwords and keys.
+Er, show me the passwords and, um, the keys.
+me the passwords and keys
+Show me the pass words and keys.
+Jarvis, open the passwords tab.
+I want the passwords and keys page up.
+Stick the keys up on the wall, mate.
+Get the bloody keys up on the security page.
+could i have a look at the keys please
+Bring up the passwords bit on security.
+Give us the keys and passwords up there, ta.
+Let's have the keys tab up.
+= show me the passwords and keys
+Passwords and keys on the wall, please.
+Put the keys up.
+Can I see the passwords page?
+Get the passwords and keys up.
+Let me see the keys on the security page.
+the passwords bit of security
+Which passwords and keys have I got? Stick them up.
+Are any of my keys old? Put the keys on the screen.
+Pop up passwords, would you?
+I need to see my keys and passwords.
+Um, the passwords, and the, the keys.
+Go to passwords on security.
+Give us the keys and passwords.
+Show me how my passwords are doing.
+Jarvis, passwords and keys.
+Do any passwords need changing? Bring them up on the wall.
+Flip over to the passwords tab.
+Show us the passwords, the security one.
+How safe are my passwords? Show me the page.
+Nobody's in, so stick the passwords and keys on the wall.
+Let's have a look at the API keys and passwords.
+Security, keys, on the wall.
+I'd like the passwords and that on the screen while I sort them.
+Bung the bloody passwords up, I'm trying to tidy the security.
+Right, not the front door, the passwords and keys.
+Have a look at the keys with me, the ones for the server.
+See the passwords and the keys, ta.
+- Where are my keys?
+- Don't show me the passwords with people here.
+- Sam, have you got your keys?
+- I need to change my email password.
+- Give me the keys and nobody gets hurt!
+- How do I make a strong password?
+- Show me the wifi password. > tab:wifi
+- Where are my car keys?
+- What's the wifi password again? > tab:wifi
+- Don't put my passwords up while Alex is here!
+- Sam, chuck us the keys, would you?
+- I've forgotten my Netflix password again.
+- What key's this song in?
+
+# tab:guests
+= show me what guests see
+Show me what guests can see.
+Can you put up what guests see?
+Let me see what the guests can see.
+Right, Priya's coming round, show me what guests can see on here.
+guests tab on the wall please
+I want to see what a guest can see.
+Um, guests, show me what, what guests see.
+me what guests can see
+Show me what guest's see.
+Show me what guessed, what guests see.
+Jarvis, open up the guests tab.
+Stick what guests can see up on the wall, mate.
+Could I look at what guests see, please?
+Give us a look at what guests can see.
+Show me exactly what the hell guests can see.
+bring up the guests bit on security ta
+= show me what guests see
+What do guests see? Put it up on the wall.
+Can I see what a guest can see?
+Get up what guests get to see.
+Let me see what guests are allowed to see.
+Stick the guests tab up.
+What can Sam see as a guest? Show me the guests page.
+the guests bit on security please
+Show me what visitors can see.
+Pop up what a guest would see, would you?
+I'd like to see what my guests can see.
+Um, guests, what they, what they see.
+Go to guests on the security page.
+Give us a look at what guests can get at.
+Jarvis, what do guests see, on the screen.
+Before Priya gets here, show me what guests can see on this.
+How much can guests see? Bung it on the wall.
+Bring up the guest view.
+What's a guest allowed to look at? Pop it up there.
+Show us what the guest sees.
+Show me what guess can see. Guests.
+Flip security over to guests.
+Mates are coming round, let me check what they see as guests.
+Right, I'm paranoid now, what can guests see, get it up.
+I want the one that says what guests see.
+See what guests see, please.
+Chuck up what guests can and can't see.
+Let's have the guests page of security up.
+What the hell can guests see on here? Show me.
+- Guest mode on. > guest-on
+- We've got guests coming at six.
+- Don't show me what guests see.
+- Can guests see my calendar?
+- Sam, show the guests where to put their coats.
+- How many guests did they have at the wedding?
+- How many guests are coming to the wedding, Jo?
+- Tonight's guests are a chef, a comedian and a man with a parrot.
+- Don't show me what guests see, I've checked it.
+- Did the guests see the dogs when they came in?
+- The guests can see the sea from their window, it's lovely.
+
+# tab:backup
+= show me the backups
+Show me the backup.
+Backups on the wall, please.
+Can you stick the backups up?
+Let me see the backups.
+I've just deleted something I shouldn't have, show me the backups.
+Er, the, um, the backups, show me them.
+me the backups
+Show me the back ups.
+Show me the backup's.
+Jarvis, get the bloody backups up.
+I'd like to see the backups, ta.
+Open the backups tab on security.
+Could I have a look at the backup, please mate?
+Pop the backups up on the wall.
+let's have a look at the backups then
+Bring up my backups would you.
+= show me the backups
+Stick the backups up on the wall, would you?
+backups please
+Can I have a look at the backups?
+Right, before I go breaking anything, let me see the backups.
+Pull up the backup page, mate.
+Let's have a gander at the backups then.
+Open the backups tab.
+Show us the backups, cheers.
+Um, can you bring up the, er, the backups?
+I want to see the list of backups.
+Put the server backups on the screen for me.
+Go to security and then backups.
+gimme the backups
+Show me when everything last got backed up, the backups page I mean.
+Bung the backup stuff up there so I can see it.
+I'd like to see how the backups are getting on, stick them up.
+Any chance of the backups on the telly?
+Travis, show me the backups.
+Get the bloody backups up, I've asked you twice.
+Can we see the backups, please, Jarvis?
+Lemme check over the backups, whack them on the wall.
+Actually no, not the network, show me the backups.
+I'm half asleep but just, yeah, the backups, let me see them.
+Would you mind putting up the bit with all my backups on?
+Bring the backup tab up, the one in security.
+Need to see the backups before I update the server, pop them up will you?
+- Did the backup run last night?
+- When was the last backup?
+- Don't show me the backups.
+- Back up a bit, Sam, you're on my foot.
+- We need backup down here, officer!
+- Is there a backup of my photos?
+- Go back. > back
+- Don't bother with the backups now.
+- Did the backup run last night? > claude:chat
+- Sam, have you got a backup of those photos?
+- Run a backup now.
+- We've always got Alex as backup if somebody drops out of badminton.
+- He said the backup generator would kick in and then the whole ship went dark.
+
+# tab:listens
+= show me how you listen
+Can you show me how you listen?
+Put how you listen up on the wall.
+I want to see how you listen to me.
+Right, you keep mishearing me, show me how you listen.
+Show Sam how you listen, go on.
+um, show me how, how you listen
+me how you listen
+Show me how you listened.
+Let's see how you listen then, Jarvis.
+Open the he listens tab, please.
+the he listens page on the wall ta
+Let me see how your listening works.
+Give us a look at how you listen, mate.
+Bring up the bit about how you listen.
+Could I see how Jarvis listens?
+Show me how the hell you listen.
+I'd like to see how you hear me say your name.
+= show me how you listen
+Put up the page about how you listen.
+Can I see how you listen to me?
+Let me see how your listening works, on the wall.
+Stick the listening one up, the bit where it shows how you hear me.
+show us how you listen mate
+Open the he listens tab.
+Pull up how you hear what I'm saying.
+Priya wants to see how you listen, get it up on the screen for her.
+Go to how you work and show the listening bit.
+Er, can you show me the, the thing with how you listen?
+I want to see how you hear me.
+Show me how you hear me when I talk.
+Bring up the listening tab, please.
+how you listen, on the wall please
+Let's have a look at how you listen, then.
+Jarvis, give us a look at how your ears work.
+Whack up that page on how you listen, ta.
+Any chance you could show me how you turn what I say into words?
+You keep mishearing me so go on, show me how you listen.
+Could we have the listening part of how Jarvis works?
+Show me how Jarvis listens.
+Chuck the how you listen page on the telly.
+Not how you think, I mean how you listen, show me that one.
+I'd like to see the steps you go through when you're listening to me.
+Right, it's late but show me that how you listen thing again.
+Get up the bit about your microphone and how you hear me.
+- Stop listening. > stop-listening
+- Are you even listening?
+- Don't show me how you listen.
+- You never listen to me, Sam.
+- How do you listen to podcasts, Priya?
+- Listen, I'll show you how it's done, kid.
+- Show me how you think. > tab:thinks
+- Are you listening to me? > claude:chat
+- Stop listening.
+- You never listen, do you, Sam?
+- Don't show me how you listen, I've seen it.
+- What did I listen to yesterday?
+
+# tab:thinks
+= show me how you think
+Can you put how you think up on the wall?
+Let me see how you think.
+Go on then clever clogs, show me how you think.
+I want to see how you think, please.
+Er, show me how you, um, how you think.
+me how you think
+Show me how you thing.
+Show me how you thinks.
+Open the he thinks tab.
+Jarvis, show us how you think.
+How you think, on the wall, cheers.
+Let's have a look at how you think, mate.
+I'd love to see how you do your thinking.
+bring up the page on how you think
+Could I see how Jarvis thinks?
+Stick up the thinking bit of how you work.
+What goes on in that bloody head, show me how you think.
+= show me how you think
+Put how you think up on the wall.
+Can I see how you think?
+Open the thinking tab, please.
+let's see how you think then
+Give us a look at how you think, pal.
+Pull up the page that shows how you think.
+I want to see how you work out what I'm after.
+Stick up the bit about how you think, Alex doesn't believe me.
+Go to how you work, the thinking part.
+Show me how your thinking works.
+Um, show me, what was it, how you think.
+Bring up he thinks.
+Let me see what goes on when you're thinking, stick it on the screen.
+Could you put the how Jarvis thinks page on for me?
+Show me how Jarvis thinks.
+Whack the thinking one up, not the listening one.
+how you think, get it up on the telly
+Right, what's going on in there, show me how you think.
+I'd love to see how you think, bung it up.
+Show us how you decide what to do when I ask you something.
+Any chance of seeing how you think, Jarvis?
+Can you show Priya how you think, on the big screen?
+Actually, scrap that, let me have how you think instead.
+Get that page up with how you make your mind up about what I said.
+Pop the how you think tab on for us.
+Sorry, can't sleep, show me how you think on the wall.
+- What do you think?
+- How do you think it went, Sam?
+- Don't show me how you think.
+- I think so, yeah.
+- Show me how you work. > page:how
+- You think you can show me how to fight, old man?
+- Think of a number between one and ten.
+- What do you think of my new desk? > claude:chat
+- I don't know how you think, Sam, I really don't.
+- Show me the tiny AI thinking. > tab:tiny
+- How do you think the match will go tonight? > claude:chat
+- Don't show me how you think again, it's boring.
+- Think about it and tell me tomorrow.
+
+# tab:answers
+= show me how you answer
+Show me how you talk.
+Can you show me how you answer me?
+Put how you answer up on the wall, please.
+Let me see how you talk.
+I want to see how you do your answers.
+um, show me how you, like, talk
+me how you answer
+Show me how you answers.
+Show me how you torque, how you talk.
+Open the he answers tab, ta.
+Jarvis, show us how you answer.
+Priya wants to know where the voice comes from, show her how you talk.
+Let's see how you talk then, mate.
+the he answers page on the wall
+Could I have a look at how you answer?
+Bring up how you flipping talk.
+Give us the bit about how you answer.
+= show me how you answer
+Stick up how you answer me.
+Can I see how you talk?
+Open the he answers tab.
+Let me see how your voice works, put it on the wall.
+Pull up the page on how you answer.
+let's have how you answer up there
+Show us how you talk back to me.
+Bring up the answering bit of how Jarvis works.
+Show me how Jarvis answers.
+Erm, how you answer, can you put that up?
+I want to see how you come out with your answers.
+Go on, get the how you talk page up for Jo.
+Give us a look at how you do your talking.
+Right, seen how you listen, now show me how you answer.
+Whack the answers tab on, the one about how you work.
+Could you please show me how you talk?
+Pop up the part where it shows how you say things out loud.
+I'd like to see how you turn words into that voice of yours, on the screen.
+Any chance of a look at how you answer people?
+how you talk on the telly please
+Jarvis, bring up that page with how you speak.
+Chuck up the bit about how you reply to me.
+Show me where it explains how you answer me.
+Bloody hell, just show me how you answer.
+Let's see how you talk, mate, put it up nice and big.
+Not the brain, I meant how you answer, show me that.
+- Answer the phone, Sam.
+- Don't show me how you answer.
+- You talk too much.
+- Show me the answers to the quiz.
+- How do you talk to a girl like that?
+- Why do you talk so fast?
+- Answer me, will you? > claude:chat
+- What's the answer to seven across?
+- Don't talk so loud.
+- Sam, can you answer the door?
+- Look at how you talk to your mother, Alex.
+- Why do you answer so slowly these days? > claude:chat
+- Show me the answers to last night's quiz.
+
+# tab:brain
+= show me my brain
+Show me the brain.
+Put the brain up on the wall.
+Can I see my brain, please?
+Show me what you know.
+let's see what you know then
+Um, the brain, show me the, the brain.
+me the brain
+Show me my brian.
+Go on Jarvis, show us everything you know.
+I want to see the brain.
+Open up the brain, mate.
+Bring my brain up, ta.
+Show my bloody brain.
+Could you put what you know up on the wall?
+Stick my brain up there, I want to see what I've got in it.
+I'd like to have a look at the brain.
+Open the what he knows tab.
+= show me my brain
+Put my brain up on the wall.
+Can I see the brain?
+let's have a look at the brain
+Pull up everything you know about me.
+Stick the brain on the telly, would you?
+Show us the brain, Jarvis.
+I want to see what you know.
+Bring my brain up, please.
+Get the brain page up, mate.
+Er, can you show me the, the brain thing?
+Let me see all the stuff you've got stored in the brain.
+Whack the brain up there so Priya can see it.
+Show me what you've learnt about me, on the screen.
+me my brain
+Go to the brain.
+gimme the brain
+I'd like to see what you've got in that brain of yours.
+Any chance you could pop the brain up?
+Right, I added loads to it earlier so let's see my brain.
+Show me the brain page, ta.
+Could I have what you know about me up on the wall?
+The brain, please, not how you think, the actual brain.
+Chuck up the page with all the things you know.
+Bung my brain on the big screen, cheers.
+Jo's asking what you know about her, so get the brain up and we'll look.
+Oh, and open up my brain while I make a brew.
+- Save that to the brain. > that-brain
+- Any brain questions? > brain-questions
+- My brain's fried.
+- Don't show me the brain.
+- What do you know about giraffes?
+- The surgeon held up the brain and everyone went quiet.
+- Sam, use your brain.
+- My brain hurts, I'm off to bed.
+- Sam's got a brain like a sieve.
+- Do you know what time the shop shuts? > claude:chat
+- Don't put my brain up while Alex is here.
+- How big is a T. rex brain? > claude:chat
+- The surgeon said they'd have to operate on his brain tonight.
+
+# tab:tiny
+= show me the tiny AI
+Open the tiny AI.
+Can you put the tiny AI up on the wall?
+tiny ai on the wall please
+Let me see the tiny AI.
+Alex, watch this, show us the tiny AI.
+Er, that, um, tiny AI, show me it.
+me the tiny ai
+Show me the tiny eye.
+Show me the tiny A.I. please.
+Show me the tiny hey I.
+Jarvis, tiny AI, up on the wall.
+I want to see the tiny AI, mate.
+Bring up that little tiny AI, ta.
+Go to the tiny AI tab.
+Could I have a look at the tiny AI?
+Get the bloody tiny AI up.
+Let's see the tiny AI learning.
+= show me the tiny AI
+Stick the tiny AI up for us.
+Can I see the tiny AI?
+let's have the tiny ai
+Open up that tiny AI page.
+Pull the tiny AI up on the big screen, please.
+Give us a look at the tiny AI, mate.
+Bring up the little AI, would you?
+Alex hasn't seen the tiny AI yet, get it up.
+Um, tiny AI, please.
+I want to have a play with the tiny AI, put it up.
+Whack the tiny AI on the telly.
+Let me see the tiny AI doing its thing.
+Show us the tiny eye, the AI one.
+Show me that little AI you've got in there.
+Could we get the teeny tiny AI on the wall, please?
+Right, I'm bored, chuck the tiny AI on.
+I'd like to watch the tiny AI work.
+Any chance of the tiny AI, Jarvis?
+Pop up the little AI so I can see how it thinks.
+Bring me up the, not the brain, the tiny AI.
+Travis, open the tiny AI.
+Show me the tiny A.I. again, will you?
+bung the tiny ai up there ta
+Get the sodding tiny AI up, I said.
+Can you put the wee little AI page on for Jo?
+- What's a tiny AI?
+- Don't open the tiny AI.
+- How big is the tiny AI?
+- It's only a tiny flat but it's cheap.
+- AI's going to take all our jobs, Nan.
+- The tiny AI's been a right laugh to build.
+- Did you see that tiny dog?
+- Is the tiny AI any good? > claude:chat
+- Don't put the tiny AI on, it's distracting.
+- Sam's reckoning that AI is going to take all our jobs.
+- There's a tiny spider on that wall.
+- I've got a tiny bit of AI work to finish for Priya.
+- How many brain cells has the tiny AI got? > claude:chat
+
+# tab:doit
+= show me what you can get done
+Can you show me what you can get done?
+Let's see what you can get done, then.
+Put up what you can get done on the wall.
+Open the do it tab, please.
+Um, show me the stuff you can get done.
+me what you can get done
+Show me what you can get done, Jarvis.
+Show me what you can, what you can get done.
+I want to see what you can get done for me.
+Go to the do it tab, mate.
+Bring up all the things you can get done.
+I'd like to see everything you can get done around here.
+Could I see what sort of things you can get done?
+the do it page on the wall ta
+Right, earn your keep, show me what you can get done.
+Give us a look at what you can get done.
+Show Priya what you can get done.
+= show me what you can get done
+Put up the list of things you can get done.
+Can I see what you can get done for me?
+Open the do it tab.
+Let me see what jobs you can do for me.
+Pull up the do it page, please.
+Stick up everything I can tell you to do.
+let's see what you can get done then
+Show us what sort of jobs you'll do.
+I want to see all the jobs you can get done, on the wall.
+Go to ask Jarvis and then do it.
+Right, what can you actually get done, show me the list.
+Bring up the do it bit, mate.
+Er, show me the, um, what you can get done.
+Give us a look at the jobs you can do round the house.
+Could you put up what you're able to get done for Priya to see?
+Whack the do it list on the telly.
+Jarvis, get up the page of stuff you can do for me, the do it one.
+I'd like to see which jobs I can hand over to you.
+Not what you can find out, what you can get done, show me that.
+Show me the things you can do when I tell you to, like lights and that.
+Chuck up the do it section, ta.
+Any chance of seeing what you can get done?
+I keep forgetting what I can get you to do, stick the do it page up.
+Pop the list up of all the jobs you'll do for me.
+Show me every job you can get done, cheers.
+Sam wants to know what jobs you can do, put them up on the screen.
+- Just do it, Sam.
+- I can't get anything done today.
+- Did you get it done?
+- Don't show me what you can get done.
+- What can I say? > what-can-i-say
+- Get it done by Friday or you're finished.
+- What can I get done before work tomorrow? > claude:chat
+- Just do it, Alex, stop faffing.
+- Did you get everything done today, Sam?
+- Show me what you can make. > tab:makeme
+- I've got loads of jobs to do in the garden.
+- Don't do it yet.
+
+# tab:findout
+= show me what you can find out
+Can you show me what you can find out?
+Put up what you can find out.
+Let me see the things you can find out.
+Open the find out tab, ta.
+find out tab on the wall please
+Er, show me what you can, um, find out.
+me what you can find out
+Show me what you can fined out.
+Go on then, show us what you can find out.
+Jarvis, let's see what you can find out.
+I want to see the sort of stuff you can find out for me.
+Go to the find out page, mate.
+Bring up what you can find out, would you?
+Could I have a look at what you can find out, please?
+Show Nan what you can find out.
+I'd like to see everything you can find out.
+Stick what you can find out on the big screen.
+= show me what you can find out
+Put up what you can find out for me.
+Can I see the sort of things you can find out?
+Open the find out tab.
+let's have a look at what you can find out
+Pull up the find out page, would you?
+Show us what you can look up.
+Stick the find out list on the wall.
+I want to see what kind of questions you can find answers to.
+Bring up all the stuff you can look up for me.
+Go to ask Jarvis, the find out bit.
+Um, what you can find out, show me that.
+Give us the find out page, pal.
+Let me see everything you're able to find out.
+Whack up the list of what I can ask you to look up.
+Could you please put what you can find out on the telly?
+Show me the things you can look up for us.
+Any chance of the find out one, Jarvis?
+I'd like to see what you can find out, cheers.
+Right, Jo's not convinced, so show her what you can find out.
+Chuck the find out section up there.
+Not what you make, no, what you can find out, get that up.
+Get up the page that tells me what you can look up.
+Show me what sort of info you can dig up, on the screen.
+Pop up the find out tab, ta.
+Sat here with nothing to ask you, so show me what you can find out.
+Bung up the list of things you know how to find out.
+- What did you find out? > research-findings
+- I'll find out tomorrow.
+- Don't show me what you can find out.
+- See what you can find out from Sam.
+- When she finds out she's going to go mad.
+- Can you find out what time the chippy shuts?
+- Can you find out what time the post office shuts? > claude:chat
+- Find out who won the match. > claude:chat
+- Did you find out what was wrong with the car, Sam?
+- Don't let Priya find out about the party.
+- I'll find out on Monday if I got it.
+- When she finds out what he did she's going to go mad.
+
+# tab:makeme
+= show me what you can make
+Can you show me what you can make?
+Put up the things you can make.
+Let's see what you can make then, Jarvis.
+Open the make me tab, please.
+make me tab on the wall
+Um, show me what, like, what you can make for me.
+me what you can make
+Show me what you can mike.
+Show me what you can make, mate.
+I want to see what you can make.
+Go to the make me page, ta.
+Bring up all the stuff you can make.
+Right, I'm bored, show me what you can make.
+Could I see what sort of things you can make me?
+Give us a look at what you can make.
+I'd like to see everything you can make for me.
+Stick up what you can bloody make then.
+= show me what you can make
+Can I see what you can make me?
+Open the make me tab.
+let's see what you can make then
+Pull up the list of what you can make for me.
+Stick the make me page on the wall, please.
+Show us what you're able to make.
+Give us a look at the stuff you can make, mate.
+Bring up make me.
+I want to see all the sorts of things you can make.
+Go to ask Jarvis and open the make me bit.
+Er, can you show me what, what you can make?
+Get the make me list up, I fancy having you build something.
+Let me see what I could get you to make.
+Whack what you can make on the telly, will you?
+Could I have the page that says what you can make, please?
+Show me what kind of things you make.
+I'd like to see everything you could make for me.
+Any chance of a look at what you can make, Jarvis?
+Chuck up the make me section, cheers.
+Right, never mind what you can find out, show me what you can make.
+Pop up what you can make for us.
+Alex wants to see what you can make, get it on the screen.
+Bung the make me tab up there.
+Show me the list of stuff you can make me.
+What you can make, on the wall, now, ta.
+- Make me a brew, Sam.
+- What can I make with eggs and an onion?
+- Don't show me what you can make.
+- You make me laugh.
+- Let's make a page. > page-mode
+- Show me what you made at school, love.
+- Can you make me a page about sharks? > claude:chat
+- What can I make with eggs and a tin of beans? > claude:chat
+- Don't make me come down there.
+- You make me laugh, you do.
+- Show me what you can get done. > tab:doit
+- What make is that car?
+
+# tab:media
+= what's new to watch
+So what's new to watch then?
+Anything on? Um, what's new to watch?
+What is new to watch, Jarvis?
+What's new to watch tonight?
+What's new to, to watch?
+watts new to watch
+= show me what's new to watch
+Show me the media.
+Put what's new to watch on the wall.
+Can you show us what's new to watch, please?
+Let me see the new stuff to watch.
+I've got my tea and I'm sat down, show me what's new to watch.
+me what's new to watch
+Bring up the media, mate.
+Open the what's new tab in the library.
+Stick the media up on the wall, ta.
+I'd like to see what's new in the library to watch.
+Give us the bloody media page.
+= show me what's new to watch
+What's new to watch?
+Anything new to watch?
+Put up what's new in the library.
+Any new films or shows in, let me see them.
+I've got my tea on my knee and nothing to watch, show me what's new.
+Sam's coming round later and we want a film, put what's new to watch on the wall.
+I've finished that series now, show me what new stuff there is to watch.
+Show me what's, um, what's new to watch.
+What's knew to watch?
+What the hell's new to watch, I've seen everything.
+= show me what's new to watch
+Stick up what's new to watch, please.
+What have we got that's new to watch?
+Anything new to watch on there?
+let's see what's new to watch
+Pull up the new films and shows.
+Right, tea's ready and I need something on, what's new to watch?
+Show us the new stuff to watch, mate.
+Bring up what's just come in to watch.
+Can I see what's new in the library?
+Erm, put up the, the new things to watch.
+I want to see what new films and telly we've got in.
+Go on, what's new to watch then, Jarvis?
+Whack the media page up.
+new stuff to watch please
+- What's new? > whats-new
+- I bought a new watch.
+- Don't show me what's new to watch.
+- The media are all over it.
+- Is there a new series of that out yet?
+- Watch this, Sam.
+- Show me the library. > page:library
+- What's new with you, Sam?
+- Is that a new watch?
+- Don't show me what's new to watch, I'm going to bed.
+- The media are having a field day with this.
+- I need a new watch, this strap's had it.
+- Don't show me what's new, I'm watching the old one again.
+- What's new in the shops this week? > claude:chat
+
+# tab:downloads
+= what's downloading
+What's downloading at the moment?
+What is downloading, Jarvis?
+er, what's, what's downloading
+So what's downloading right now, mate?
+What's down loading?
+= show me the downloads
+Show me my downloads.
+Stick the downloads up on the wall.
+Can I see my downloads, please?
+downloads on the wall ta
+Let me see the downloads.
+Why's everything so slow, show me what's downloading.
+me the downloads
+Show me my download's.
+Open the downloads tab in the library.
+I want to see what's downloading.
+Get the damn downloads up.
+Bring up my downloads, would you?
+= show me the downloads
+Downloads on the wall.
+What's downloading?
+Put the downloads up.
+Let me see my downloads.
+I stuck a load of stuff on earlier, show me the downloads so I can see how far it's got.
+I want something to watch with my tea, put the downloads tab up and I'll see what's nearly there.
+The internet's crawling, show me what's downloading at the minute.
+Show me the, uh, downloads.
+Show me the down loads.
+What the hell's downloading? Show me.
+= show me the downloads
+Can I see how the downloads are getting on?
+Open the downloads tab.
+What's downloading at the minute?
+let's have a look at the downloads
+Pull my downloads up, would you?
+Is there owt downloading, put it up for us.
+Bring up the stuff that's downloading.
+Um, downloads, please, Jarvis.
+Show us what's still downloading.
+Whack the downloads on the telly, ta.
+I want to see how far along my downloads are.
+Any chance of the downloads page?
+Get the downloads up, that film's taking forever.
+- Has it finished downloading?
+- Don't download that, it's dodgy.
+- Where's the downloads folder on this laptop?
+- Can you get The Paper Lighthouse? > claude:film-get
+- Sam's downloading something massive again.
+- He'd downloaded every file before the alarm went off.
+- Don't show me the downloads.
+- How do I download that app on my phone?
+- Don't show my downloads, Nan's here.
+- Sam, have you downloaded the game yet?
+- I put it in the Downloads folder on my laptop.
+- Download that film for me.
+- Why are my downloads so slow? > claude:chat
+- Priya, did you download the tickets?
+- Don't show me the downloads, they've only just started.
+
+# tab:everything
+= show me my films
+Stick all my films up on the wall.
+Can I see my films, please?
+Let me have a look at my films, we can't decide.
+me my films
+films up on the wall mate
+Show me my film's.
+= show me my shows
+Put my shows up on the wall.
+Um, my shows, let me see my shows.
+I want to see all the shows I've got.
+Jarvis, bring up my shows, ta.
+= show me everything in the library
+Let's see everything in the library.
+Could you put everything in the library up?
+Open the everything tab in the library.
+everything in the library on the wall
+Show me the whole bloody library, everything in it.
+Give us everything we've got in the library.
+Priya wants to pick, show us everything that's in the library.
+= show me my films
+Stick my films up on the wall.
+Can I see all the films I've got?
+let's have a look through my films
+Pull up my film collection, mate.
+Show us my films, I can't think what to put on.
+Bring up all my movies.
+Um, get my films up, please.
+I want to see the full list of my films.
+Whack all of my films on the screen so Sam can pick one.
+= show me my shows
+Put my shows up, would you?
+Can I have a look at all my TV shows?
+Open up my shows.
+Give us the list of telly shows I've got.
+I'd like to see every show I've got, please.
+let's see my shows then
+Not the films, the shows, show me my shows.
+= show me everything in the library
+Pull up the whole library.
+Everything in the library, up on the wall, ta.
+Go to the library and open the everything tab.
+Let me see the lot, every film and show in the library.
+Show me all the stuff in the library, not just the new bits.
+Could you bring up everything we've got in the library?
+Chuck the full library on the telly.
+Any chance of seeing everything that's in my library, Jarvis?
+- Show me the library. > page:library
+- Play The Paper Lighthouse. > claude:film-play
+- Don't show me my films.
+- What films have I got with dinosaurs in?
+- I've seen all my films about ten times.
+- He told her everything in the library that night.
+- Is the library open on Sunday?
+- Show me what's new to watch. > tab:media
+- What's a good film for a rainy Sunday? > claude:chat
+- Priya's got everything in that library sorted by colour.
+- I've got to take my books back to the library on Saturday.
+- Don't put my films up, we're watching the football.
+- How many films have I got? > claude:chat
+
+# tab:whichgames
+= show me which games I play
+Show me which games.
+Can you put up which games I play?
+Let's see which games I play then.
+Open the which games tab.
+which games on the wall please
+I want to see which games I actually play.
+Er, show me which, um, which games I play.
+me which games i play
+Show me witch games I play.
+Show me which game's I play.
+Jarvis, which games do I play, get it up on the wall.
+I spend a fortune on these, show me which games I play.
+Bring up which games I've been playing, mate.
+Could I see which games I play the most?
+Give us a look at which games I play, ta.
+Go to the which games bit.
+Show us which bloody games I play.
+= show me which games I play
+Put up which games I play.
+Can I see which games I've been playing the most?
+let's see which games I play then
+Pull up the list of games I play.
+Stick up all the games I play, would you?
+Show us which games I'm always on.
+I want to see which games I put the hours into.
+Bring up the which games page, please.
+Er, which games I play, can you show me that?
+Give us a look at what games I play, mate.
+Go to games, then which games.
+Get up which games I spend all my time on.
+Let me see the games I play, all of them.
+Whack which games I play on the telly, Alex wants a nosy.
+I'd like to see my games split up by which ones I play.
+Could you show me which games I play most, please?
+Any chance of seeing which games I play, Jarvis?
+Chuck the which games one up.
+Show me the breakdown of which games I play.
+Not the one I'm on now, all the games I play, show me those.
+Right, let's settle this, put up which games I actually play.
+Pop up the games I've been playing, all of them, cheers.
+which games do i play, stick it on the wall
+Bung up that page with the games I play on it.
+Show me what games eat up my evenings, the which games page.
+- Show me my games. > page:games
+- Which games are in the sale?
+- Which games did you play as a kid?
+- Don't show me which games I play.
+- What game should I play tonight?
+- Which games console did Sam get?
+- Sam, show me which game you were on about.
+- Which games are on the telly tonight? > claude:chat
+- Which games should I get in the sale? > claude:chat
+- Sam, which games are you bringing round?
+- Don't show me which games I play, it's depressing.
+- Show me the game I'm playing. > tab:gamenow
+- I used to play games all night when I was a student.
+
+# tab:gamenow
+= show me what I'm playing
+Show me the game I'm playing.
+Can you put the game I'm playing up on the wall?
+Stick up what I'm playing.
+Let me see the game I'm on now.
+Um, show me the, the game I'm playing now.
+me the game i'm playing
+Show me what I'm plain.
+I'd like to see the game I'm playing on the wall, please.
+Jarvis, what I'm playing, get it on the wall.
+Open the playing now tab on games.
+show us the game i'm in mate
+Go on, show Alex what I'm playing.
+Bring up the game I'm playing right now, ta.
+Could I see the page for the game I'm playing?
+playing now tab please, the games one
+Give us a look at the game I'm playing.
+Get the flipping game I'm playing up.
+= show me what I'm playing
+Put the game I'm playing up on the wall.
+Can I see the game I'm on right now?
+Open the playing now tab in games.
+let's have the game I'm playing up there
+Pull up what I'm playing at the minute.
+Stick up the game I'm on.
+Show us the game I'm playing, mate.
+Bring up the page for the game I'm playing now.
+I want to see the stuff about this game I'm playing.
+Um, the game I'm playing, put that up, please.
+Get my current game up on the screen.
+Go to games and show the one I'm playing now.
+Give us a look at what game I'm in the middle of.
+Let me see the game I've got on, on the wall.
+Whack this game I'm playing up on the big screen.
+Could you show me the game that I'm playing at the moment?
+Right, I've just loaded it up, so show me what I'm playing.
+I'd like the game I'm playing on the wall, ta.
+Any chance of the current game, Jarvis?
+Chuck up the info for whatever game I'm playing.
+Not all my games, just the one I'm playing now, show me it.
+Pop up what I'm playing on the PC right now.
+the game i'm playing now, on the telly please
+Show me what game I've got running.
+Jo wants to know what I'm playing, stick it up on the wall for her.
+Bung up the playing now page, the games one.
+- Show me what's playing. > page:music
+- What am I playing at?
+- Who's online? > claude:friends-on
+- Don't show me the game I'm playing.
+- I'm playing with Sam later.
+- What game are you playing, Alex?
+- How long have I been playing this game?
+- What song's playing? > claude:chat
+- I'm playing badminton on Thursday.
+- Sam, what are you playing at?
+- Don't put my game up, I'm streaming.
+- Show me which games I play. > tab:whichgames
+- How do I beat the boss in this game I'm playing? > claude:chat
+
+# tab:upnext
+= show me the queue
+Show me what's up next.
+Can you put the queue up on the wall?
+Let me see what's up next.
+the queue on the wall please
+What songs have I got coming, show me the queue.
+Er, show me what's, um, what's up next.
+me the queue
+Show me the cue.
+Show me the Q.
+Jarvis, let's have a look at the queue.
+Stick the music queue up, mate.
+I want to see what's up next.
+Open the up next tab, ta.
+Bring up the bloody queue, who put this on?
+Could I see the song queue, please?
+Give us a look at what's coming up next in the queue.
+I'd like to see the queue on the wall.
+= show me the queue
+What's up next, show me.
+Put the queue up.
+Can I see the music queue?
+Up next tab please.
+Show me what songs are coming up.
+Sam's been adding rubbish to it all night, get the queue up on the wall.
+I've forgotten what I put on, let me see what's coming up next on the wall.
+This is a good one, can you show me what's queued up after it?
+Show me the, um, the up next.
+Get the damn queue up, I bet it's all Alex's.
+= show me the queue
+Stick the queue up, would you?
+Can I see what songs are coming up next?
+let's see the queue
+Open the up next tab.
+Pull up the music queue.
+Show us what's in the queue, mate.
+Which songs are up next, put them on the wall.
+Bring up what's playing after this one.
+Um, show me the, the queue, the music one.
+I want to see what's next in the queue.
+Show me the queue on Spotify, please.
+Get the queue up, I swear I've heard this song three times.
+Give us a look at which tunes are coming up.
+Any chance of the song queue on the telly, Jarvis?
+Whack up next on the screen, ta.
+- Next song. > music-next
+- Queue Paper Lanterns next. > claude:queue-song
+- The queue at the chippy was massive.
+- Don't show me the queue, I want a surprise.
+- Up next, the news where you are.
+- What's next on the build list? > build-next
+- Sam, are you in the queue yet?
+- The queue for the bar was horrendous.
+- Alex, did you queue all this rubbish?
+- What's up, Sam?
+- I'm up next at the dentist, I'll ring you back.
+- The queue at the chippy was out the door.
+- Add this one to the queue.
+- Show me the download queue. > tab:downloads
+- Don't show me the queue, I like the surprise.
+- What's up next on BBC One? > claude:chat
+
+# tab:frame
+= show me the last frame
+Put the timelapse on the wall.
+Show me the timelapse.
+Can I see the last frame of the print?
+let me see the print timelapse
+Um, show me the, the time lapse.
+me the timelapse
+Show me the last flame.
+Show me the times lapse.
+That print came out mint, show us the timelapse.
+Jarvis, stick the last timelapse up.
+I want to see the last timelapse, please.
+Open the last frame tab on the printer.
+Get the bloody timelapse up, mate.
+Could I have a look at the last frame?
+Bring the print timelapse up on the wall, ta.
+Let's watch the last timelapse.
+Give us the last frame from the printer.
+= show me the last frame
+Timelapse up, please.
+Let's see the last frame off the printer.
+Can you get me that timelapse of the print?
+Go on then, play us the timelapse, I've been waiting all day for this.
+the last picture the printer took, can I see it
+I want to watch the print timelapse back.
+Whack the last timelapse on the wall, Sam's never seen one.
+Um, the timelapse thing, from the 3D printer, stick that up.
+Any chance of a look at the last frame of the print?
+Where's my timelapse then? Get it up here.
+Pull up the, er, the last, the last frame.
+show me how the last print grew, the timelapse of it
+Bung the bloody timelapse up, will you?
+Could I have the time lapse from the printer on the wall please, Jarvis?
+me the last frame
+I'd like to see the final frame from the printer camera
+Right, I've got a brew, I've got a biscuit, let's have that print timelapse.
+Actually no, not the plate, the last frame, show me that.
+show us the time laps of the print
+Give us the sped up video of the print, the timelapse.
+lemme see the last frame it took of the print
+The printer's last frame, if you wouldn't mind.
+Show me that last photo from the printer's camera.
+Ooh, did it do a timelapse? Let me see it.
+Jarvis, timelapse, wall, now, cheers.
+- How's the print? > printer-status
+- Put that photo in a frame, Sam.
+- He bowled a strike in the last frame.
+- Don't show me the timelapse.
+- Did the timelapse record alright?
+- How do you make a timelapse on a phone?
+- She's got a bike with a steel frame.
+- Don't bother with the timelapse.
+- Sam, you should do a timelapse of the sunset on your phone.
+- The last frame of that film was so creepy.
+- How do I make a timelapse on my phone? > claude:chat
+- He won the last frame of the snooker, somehow.
+- How's the print going? > printer-status
+
+# tab:plate
+= show me the plate
+Show me the print plate.
+Can you put the plate up on the wall?
+print plate on the wall please
+Let me see the plate.
+Er, show me the, um, the print plate.
+me the print plate
+Show me the plait.
+Show me the print plates, plate.
+I'm downstairs with a brew, show me the print plate.
+Jarvis, let's have a look at the plate.
+Open the plate tab on the printer.
+I want to see what's on the print plate.
+Stick the print plate up, mate.
+Could I see the printer's plate, please?
+Get the damn plate up on the wall.
+Bring up the plate on the printer, ta.
+Give us a look at the print plate.
+= show me the plate
+What's sat on the print plate? Stick it up.
+Plate view, please.
+Let me have a look at the printer's plate.
+Can you put the build plate on the wall?
+I wanna see how it's all laid out on the plate, for the print
+get the plate up mate
+Pull the print plate up, I can't remember where I put everything on it.
+Show us the plate on the printer.
+Er, the plate, the printing one, let's see that.
+Could you bring up the printer plate please, Jarvis?
+Bung the print plate up on the big screen.
+I need to see the plate that's printing.
+the plate for the 3D printer, up on the wall, ta
+Show me what's laid out on the plate of the printer.
+Hey Jarvis, can I, um, can I get the print plate up?
+let's have the plate up then, the whole build plate
+Give me a look at that plate the printer's doing.
+Printer. The plate. On the wall. Come on.
+show me the print plait
+Open the plate tab on the printer page.
+Is there a picture of the plate? The print one? Show me it.
+I'm half asleep but just show me the plate, the printer one, quick.
+Whack up the layout of the print plate.
+service show me the build plate
+Not the timelapse, sorry, the plate, show me the plate.
+I'd love to see the plate for this print.
+Throw the sodding build plate on the wall would you.
+- Put your plate in the dishwasher, Sam.
+- Is the print plate clear?
+- I've got a lot on my plate.
+- Don't show me the plate.
+- Have you cleaned the print plate?
+- Show me the printer. > page:printer
+- Did you get the number plate?
+- Priya, pass me that plate, would you?
+- Don't put the plate up.
+- I dropped a plate and it smashed everywhere.
+- What temperature should the build plate be for PETG? > claude:chat
+- The number plate's fallen off my mate's car.
+- He's stepping up to the plate, bases loaded.
+
+# tab:models
+= show me the models
+Show me the models you found.
+Can you put the models up on the wall?
+Show me the model search.
+Let me see the models you found, mate.
+models on the wall ta
+Um, those models you found, show me them, the models.
+me the models you found
+Show me the model's.
+Show me the modals you found.
+Right, what have you dug up, show me the models you found.
+Jarvis, bring the model search up.
+I want to have a look at the models.
+Open the models tab on the printer.
+Could I see the models, please?
+Get the bloody models up then.
+Give us a look at the models you've found.
+Let's see that model search.
+= show me the models
+Let's see what models you found.
+Models you dug up for me, on the wall please.
+Get the model search up.
+Can I have a look through them 3D models you found?
+bring up the models, the ones to print
+Right then, what've you got, show us the models you found online.
+I want to see the printable models you went looking for.
+Pop the model search on the wall, ta.
+Um, those models, the ones you were searching for, can you stick them up?
+Go to the models tab on the printer.
+Any chance I could see the models from the search?
+Did you find any models? Let me see them then.
+Stick the bloody models up, I want to pick one to print.
+Jarvis, the found models, please and thank you.
+show me the model's you found
+the models you found for the printer, let's have them
+gimme the list of 3D models you turned up
+Open up that model search again, I never picked one.
+Actually, hang on, not the plate, show me the models.
+I'd like to browse the models you found while my tea's in the oven.
+Could you put all them printing models up so Alex can choose?
+whack the 3D printing models on the wall pal
+models models show me the 3D models
+Show me the search results for models to print.
+Where are them models you found me? Put them up.
+Let me flick through the models for the printer.
+Erm, 3D models. Up. On the wall. Cheers.
+- Show me the model for the hook. > model-show
+- She used to be a model.
+- Don't show me the models.
+- How many models have I printed?
+- Which model of phone is that, Sam?
+- The models walked out in the rain and nobody clapped.
+- What's a language model?
+- Don't show me the models yet, I'm still on this.
+- My nan used to collect model trains.
+- Which AI models are the best at coding right now? > claude:chat
+- She was a model in Milan before she did telly.
+- Alex, are those models on your shelf hand painted?
+
+# tab:robots
+= show me the robots learning to walk
+Show me the robots walking.
+Can you show me them learning to walk?
+Put the robots learning to walk on the wall.
+Let me see the robots walking.
+Show us the robot exploring.
+um, show me the, the robots walking
+me the robots learning to walk
+Show me the robot's walking.
+Show me the robots learning to work, to walk.
+Sam's never seen this, show us the robots learning to walk.
+Jarvis, robots walking, on the wall.
+I want to watch the robots walking.
+Open the learning to walk tab.
+Could I see the robots exploring, please?
+Get those daft robots walking up on the wall.
+Bring up the robots learning to walk, ta.
+let's see the robots walk then mate
+= show me the robots learning to walk
+Let's see the little robots walking.
+Robots learning to walk, on the wall please.
+Are the robots walking yet? Let me have a look at them.
+Put the walking robots up.
+I wanna watch them robots try and walk
+Can you bring up the, um, the robots, the ones that keep falling over learning to walk?
+Give us the walking robots, Priya wants a laugh.
+How are they getting on with walking, them robots? Stick them up so I can see.
+Oh go on, put the robots learning to walk on, it cheers me up.
+Get the robots exploring up on the wall.
+I'd like to see the robots having a wander, the exploring thing.
+the robots learning to walk please jarvis
+Whack the wobbly walking robots on, will you?
+show me how the robots are walking now
+Jarvis, could I see your robots learn to walk?
+Learning to walk. The robots. Up there. Ta.
+Let me watch the robot exploring.
+I've had a rubbish day, just show me the daft robots trying to walk.
+Pull up the simulation with the robots learning how to walk.
+Sorry, not the family tree, the robots walking, that one.
+show me the robot's walking about
+Bung them robots up, the ones teaching themselves to walk.
+Any chance of watching the robots walk for a bit?
+Where are my walking robots? Get them on the screen.
+Er, robots, walking, you know, the evolving ones that learn to walk, show me that.
+- Show me the robots. > page:robots
+- How far can the robot walk now?
+- The baby's learning to walk.
+- Don't show me the robots walking.
+- I've walked the dogs. > dogs-walked
+- The robots walked out of the factory and the city went dark.
+- Are the robots any good at walking yet?
+- Don't put the walking robots on, they put me off my work.
+- Jo's little one is learning to walk, bless him.
+- I'm off to walk the dogs, back in twenty minutes.
+- How do real robots learn to walk? > claude:chat
+- And in tonight's programme, the robots that can walk up stairs.
+- Start drive mode. > drive-on
+
+# tab:familytree
+= show me the family tree
+Show me the robot family tree.
+Can you put the robots' family tree up?
+family tree on the wall please
+Let me see the robot family tree.
+Er, the family tree, the robots one, show me it.
+me the robot family tree
+Show me the families tree.
+Show me the robots family three.
+Jarvis, pull up the family tree.
+Which one came from which, show me the robots' family tree.
+I'd like to see the family tree, ta.
+Open the family tree tab on the robots.
+Stick the robot family tree up, mate.
+Could I have a look at the robots family tree?
+Get the flipping family tree up.
+Give us the family tree of the robots.
+Let's see the family tree then.
+= show me the family tree
+The robots' family tree, please.
+Let's have a look at which robot came from which, the family tree.
+Can you get the robot family tree up?
+Stick up the family tree for them robots.
+I want to see who's descended from who, robot wise, the family tree one
+Family tree on the wall, ta.
+Bring up the family tree, I want to see how far back the best robot goes.
+Um, the tree thing, the robots, their family tree, put it up.
+Could I see the family tree of the robots please, Jarvis?
+Oh, what's it called, the family tree. Yeah. Show me that.
+Whack the robot family tree up, Alex won't believe me.
+give us the family tree mate
+Let me see all the robot generations on the family tree.
+Pull the robots' family tree up on the big screen.
+Open the family tree tab.
+I'd like the evolution family tree up, please.
+Show me how the robots are all related, the family tree.
+the robot's family tree lets see it
+Right, not the walking, I meant the family tree, show me the family tree.
+Any chance of a gander at the robots' family tree?
+Get that flipping family tree up, I've asked twice.
+Where's the family tree gone? The robot one. Put it back up.
+show me the family three for the robots
+Jarvis, robot family tree, when you're ready.
+I need to see the parents and the children, you know, for the robots, on the tree.
+Lemme see that robot family tree again, it's mint.
+Chuck the family tree on the wall while I eat this.
+- Nan's been doing our family tree.
+- Don't show me the family tree.
+- Which robot's the oldest in the family tree?
+- Sam, have you ever done your family tree?
+- A tree came down on the family car.
+- According to the family tree, the duke was her grandfather.
+- Show me the robots. > page:robots
+- Mum's been doing our family tree on one of them websites.
+- How do I trace my family tree back to the 1800s? > claude:chat
+- Sam, your family tree must be a right mess.
+- That tree in the garden needs cutting back.
+
+# tab:moon
+= show me the moon
+Can you put the moon up on the wall?
+moon on the wall please
+Let me see the moon.
+It's cloudy out, show me the moon on here.
+Um, the moon, show me the moon.
+me the moon
+Show me the the moon.
+Show me the moo, the moon.
+I want to see the moon.
+Jarvis, let's have a look at the moon.
+Stick the moon up there, mate.
+Open the moon tab on the night sky.
+Could I see the moon, please?
+Bring up the moon would you.
+Give us a look at the moon, ta.
+Get the bloody moon up.
+I'd love to see the moon up there on the wall.
+= show me the moon
+Moon please.
+Put the moon up.
+Can I see the moon?
+Let's have the moon on the wall.
+Get the moon page up.
+It's too cloudy to see it out the window, show me the moon.
+I was just out with the dogs and it looked massive, put the moon up on the wall.
+Priya's asking if it's a full one tonight, bring the moon up so we can see.
+Show me the, er, the moon.
+Show me the moo, moon.
+Stick the moon up, pal.
+= show me the moon
+Let's have a look at the moon.
+Put the moon up on the wall.
+What's the moon looking like tonight? Show me it.
+moon please jarvis
+Can I see the moon? It's too cloudy out there.
+Stick the moon up, would you, Jo wants to see what phase it's on.
+I wanna see what phase the moon is, put it up
+Um, the moon, can you, yeah, bring the moon up.
+Give us the moon on the big screen.
+Is it a full moon? Show me the moon.
+Ooh, get the moon up, it's meant to be a big one.
+Whack the flipping moon up there, pal.
+I'd love to see tonight's moon.
+Sorry, not the planets, I wanted the moon up.
+- Is it a full moon tonight?
+- Priya's over the moon about it.
+- Don't show me the moon.
+- When did people first land on the moon?
+- Sam, come and look at the moon.
+- By the light of the moon he turned into a wolf.
+- Show me the night sky. > page:sky
+- How far away is the moon?
+- He's been over the moon since he got that job.
+- Don't put the moon up, I want the planets. > tab:planets
+- They said the moon landing was on telly again last night.
+- Who was the first man on the moon? > claude:chat
+- Don't put the moon up.
+- Jo's over the moon about her new job.
+
+# tab:planets
+= show me the planets
+Put the planets up on the wall.
+Can I see the planets, please?
+planets on the wall ta
+Let me see the planets.
+Er, show me the, um, planets.
+me the planets
+Show me the planet's.
+Show me the plan it's, the planets.
+Jarvis, let's have the planets up.
+I fancy a bit of space, show me the planets.
+I want to see where the planets are, stick them on the wall.
+Open the planets tab on the night sky.
+Whack the planets up, mate.
+Could you bring up the planets for us?
+Get the sodding planets up.
+Give us a look at the planets.
+Go to the planets bit of the night sky.
+= show me the planets
+Planets on the wall, please.
+Let me see what planets are up tonight.
+Get the planets up.
+I can see something dead bright out the window, stick the planets up so I can see which one it is.
+Can you bring the planets up, Jarvis?
+which planets are out, let's have them on the wall
+I'd like to look at the planets.
+Put up where Jupiter and Saturn and that lot are, the planets.
+Um, planets. The, the planets page. Yeah, that.
+Give us a look at the planets, will you?
+Whack the planets up there for us.
+Any chance of seeing the planets tonight?
+show me where all the planets are in the sky
+Pull up the planets, Sam reckons that's Mars over the roof.
+the planets please mate
+show me the planet's
+Actually, not the moon, the planets, can I see the planets?
+Come on, planets, I haven't got all night.
+Let's see where the planets are at the minute.
+I want the planets on the big screen while I get the telescope out.
+Could you kindly put the planets on the wall?
+Bung them planets up, Mars and Venus and whatnot.
+Lemme have a nosy at the planets.
+Is Venus out? Show us the planets.
+Er, you know, Saturn, Jupiter, all them, the planets, show me.
+this show me the planets tonight
+- How many planets are there?
+- Which planet's the biggest?
+- What planet are you on, Sam?
+- Don't show me the planets.
+- There's a documentary about the planets on later.
+- Their planet was dying and only one ship was left.
+- Is that bright thing a planet?
+- Don't show me the planets, I'm trying to sleep.
+- How many planets are there? > claude:chat
+- What planet is he on, honestly?
+- It's a film about two planets smashing into each other.
+- Priya, have you got that planets book of mine?
+
+# tab:spacestation
+= show me the space station
+Can you put the space station up on the wall?
+space station on the wall please
+Let me see the space station.
+Where's that thing got to, show me the space station.
+Um, show me the, the space station.
+me the space station
+Show me the space stations.
+Show me the spaced station.
+Jarvis, bring up the space station.
+I want to see the space station.
+Stick the space station up, mate.
+Open the space station tab on the night sky.
+Could I have a look at the space station, please?
+Alex is into this stuff, show him the space station.
+Get the bloody space station up.
+Give us the space station on the wall, ta.
+Let's see where the space station is, up on the wall.
+= show me the space station
+Where's the space station right now? Put it on the wall.
+ISS on the wall, please.
+Let's see the space station.
+Can you get the International Space Station up for me?
+I want to see where the space station is.
+Pop the space station up, I think it's going over in a bit.
+Bring up the, um, what's it, the ISS.
+Oh, is it coming over tonight? Show us the space station.
+stick the space station up mate
+Jarvis, could I have the space station please?
+I'd love to see where the ISS has got to.
+Give me the space station map, where it is over the earth.
+Whack the bloody space station up before it's gone past.
+Track the space station for me on the wall.
+Open the space station tab.
+the space station lets have a look at it
+Show me the I S S.
+show me the space stations
+Pull the space station up, Alex is stood outside in the cold looking for it.
+No not the planets, the space station, get that up.
+Any chance I can see the space station?
+When's the ISS passing over? Get the space station up and let me see.
+Lemme see that space station thing.
+Half asleep here but I want the space station up.
+Er, the astronauts, you know, the space station, show me where they are.
+Put the ISS up there will you, ta.
+- When's the space station going over?
+- Who's on the space station at the moment?
+- Don't show me the space station.
+- There's no space at the station to park.
+- We've lost contact with the space station, sir.
+- Did you see the space station last night, Sam?
+- Show me my second station. > tab:stationtwo
+- How many people are on the space station? > claude:chat
+- Don't bother putting the space station up.
+- I'll meet you at the station at six, Jo.
+- They docked with the space station and then the aliens turned up.
+- Sam, can you move your car, there's no space.
+- What time's the next train from the station? > trains
+
+# tab:everydeal
+= show me every deal
+Show me all my deals.
+Can you put all the deals up on the wall?
+all the deals on the wall please
+Let me see every single deal.
+Not just the top ones, show me all the deals.
+Um, deals, show me all, all of the deals.
+me every deal
+Show me all my deal's.
+Show me every teal, every deal.
+Jarvis, bring up every deal you've got.
+I want to see all my deals.
+Stick every deal up, mate.
+Open the everything tab on the deals.
+Could I have a look at all the deals, please?
+I've just been paid, show me every bloody deal.
+Give us all the deals up there, ta.
+Let's see all the deals then.
+= show me every deal
+All the deals, on the wall.
+Let me see every single deal you've got.
+Put all my deals up.
+Can I have the full list of deals please?
+Go on, what've you found, show us all the deals.
+I want to see all of the deals, not just the best ones.
+Stick every deal up, I'm feeling dangerous with my money.
+Um, deals. All of them. Yeah, everything.
+Get the whole lot of deals up on the wall.
+Give us all the deals, Jarvis, every last one.
+I'd like to go through all my deals one by one.
+Bring up the full deals list, ta.
+every deal please mate
+Whack all them deals up there.
+Could you pop every deal you know about on the wall?
+show me all the deal's
+Not just the top one, all the deals, show me all the deals.
+I've just been paid, let's see all the deals.
+Any chance of the whole deals list?
+Pull up every deal, I'm not missing owt this time.
+the deals, all of them, let's have a look
+Can you, er, can you show me every, every deal?
+Lemme scroll through all of my deals.
+Where's the rest of the deals? Put them all up.
+Come on, every flipping deal, up on the wall.
+all the deals jarvis
+- Show me the deals. > page:dealwatch
+- It's a done deal.
+- Don't show me all the deals, I'm skint.
+- Any good deals on tellies at the minute?
+- Every deal has a catch, Mr Vane.
+- Sam, you deal, I'll get the drinks.
+- What's the big deal?
+- Don't show me all the deals, I'll only spend money.
+- It's no big deal, Sam.
+- What's the deal with airline food?
+- Deal or No Deal's on in a minute.
+- Which of my deals is the best one? > claude:chat
+- Alex, deal the cards then.
+
+# tab:switches
+= show me the switches
+Show me the switchboard.
+Can you put the switches up on the wall?
+switches on the wall please
+Let me see all the switches.
+Er, the switches, can you, um, show me them, the switches.
+me the switches
+Show me the switch is.
+Show me the switch board.
+Jarvis, bring the switchboard up.
+I want to see the switches.
+Open the switches tab in settings.
+Stick the switches up, mate.
+Could I have a look at the switchboard, please?
+Something's turned off that shouldn't be, show me the switches.
+Get the damn switches up.
+Give us a look at the switches, ta.
+Let's have the switches page up.
+= show me the switches
+Let's see the switchboard.
+Switches up on the wall please.
+Can you bring up all the switches?
+I want to see what's switched on and off, the switches page.
+Get the switchboard up, I want to turn something off on it.
+Pop the switches up, ta.
+Um, the settings with all the switches on, can I see that?
+Open the switches tab in the settings.
+Go to the switches.
+put the switchboard on the wall jarvis
+I need the switches, where are they, stick them up.
+Give us a look at your switches.
+Right, let's have the switches, I'm sick of one of these nudges.
+Could I have the switchboard up, please?
+Whack the bloody switches up will you.
+show me the switch board
+Show me all your on and off switches.
+the switches in settings let me see them
+Pull up that switches page, the one where I can turn bits of you off.
+Any chance of seeing the switches?
+Not the wifi one, the switches, show me those.
+I'd like to go through the switches in the settings.
+Where do I turn your features on and off? The switches, put them up.
+lemme see the switches a sec
+Er, what do you call it, the switchboard. That. On the wall.
+show me the switches switches
+Bung the hub's switches up there, Sam wants to see what you can do.
+- Switch the lights off. > lights-power
+- Where's the light switch?
+- Don't show me the switches.
+- How much are new keyboard switches?
+- Show me the settings. > page:settings
+- Sam, have you still got your Switch?
+- The switchboard put her through to the wrong man.
+- Don't touch the switches, Alex, I'm wiring that.
+- Switch the lights on. > lights-power
+- Is the Nintendo Switch any good?
+- Don't open the switchboard.
+- He flicked the switches and the whole ship went dark.
+- How do I wire a light switch? > claude:chat
+
+# tab:wifi
+= show me the wifi code
+Show me the wifi password.
+Can you put the wifi code up on the wall?
+wifi code on the wall please
+Priya's here and she's got no signal, show us the wifi code.
+Um, the wifi thing, the code, show me the wifi code.
+me the wifi code
+Show me the why fi code.
+Show me the wife I code.
+Jarvis, stick the wifi password up.
+Let's have the wifi code up so Sam can scan it.
+Open the join the wifi tab.
+Could you put the wi-fi password on the big screen, please?
+Get the bloody wifi code up, Alex is moaning.
+Bring up the Wi-Fi, ta.
+I need the wifi code up on the wall, mate.
+Give us the wifi code up there.
+Show me the wifi.
+= show me the wifi code
+Put the wifi password up, Jo's just got here.
+Wi-Fi code on the wall, please.
+Can you get the QR code up for the wifi?
+Priya needs to get on the wifi, stick the code up.
+Let's have the wifi details up on the screen.
+Bring up the join the wifi thing.
+wifi password please jarvis, on the wall
+I need the Wi-Fi password, put it up so I can type it in.
+How does Sam get on the wifi? Pop the code up.
+Um, the code, the one you scan for the wifi, show me that.
+Give us the wifi password up there mate, cheers.
+Whack the wifi QR up, my new laptop won't stop asking.
+show me the why fi code
+Could you please show our guests the Wi-Fi code?
+Open the join the Wi-Fi tab.
+I want that wifi code on the big screen.
+Where's the wifi password? Get it on the wall.
+the wi-fi password I can never remember the sodding thing, show me it
+Get the internet password up, the wifi one.
+Any chance of the wifi code? Alex has no signal in here.
+Can I, er, can I see the wifi password?
+me the wifi password
+Pull up the thing that lets people join my Wi-Fi.
+I'd like the Wi-Fi sign in code on the wall for when they turn up.
+Bung the wifi code on the telly wall, they're all asking for it.
+Lemme scan the wifi code.
+Right, everyone wants the wifi, show them the code.
+- What's on the wifi? > tab:network
+- Is the wifi working?
+- Don't show them the wifi code.
+- The wifi's rubbish in here.
+- Sam, what's your wifi password at yours?
+- How fast is the wifi?
+- They gave us the wifi code when we checked in.
+- Is the wifi down?
+- Why's the wifi so slow today? > claude:chat
+- Don't put the wifi password up, I don't trust him.
+- Sam, did you change your wifi password?
+- They've got free wifi on the train now.
+- Show me the devices on the network. > tab:network
+
+# tab:pages
+= show me all the pages
+Show me every page.
+Can you put all the pages up on the wall?
+every page on the wall please
+Let me see the pages.
+I can't remember what it's called, show me all the pages.
+Um, show me the, the map of maps.
+me all the pages
+Show me the page is.
+Show me all the, all the pages.
+Jarvis, bring up the map of maps.
+I want to see every page you've got.
+Open the every page tab in settings.
+Stick the pages up, mate.
+Could I have a look at all the pages, please?
+Get every flipping page up.
+Give us the map of maps, ta.
+Let's see all your pages then.
+= show me all the pages
+Every page, on the wall.
+Let me see all your pages.
+What pages have you got? Put them all up.
+Can you bring up the list of every page?
+Get the map of maps up.
+I can't remember what it's called, just show me every page and I'll find it.
+Open the map with all the pages on.
+Pop all the pages up so I can pick one, ta.
+Um, the page with all the other pages on it, that one.
+I want to see everything you can put on the wall, all the pages.
+Give us the full list of pages, Jarvis.
+Go to every page, the one in the settings.
+map of maps please mate
+Where's that big map of pages? Stick it up.
+Could I have a look at all of the pages, please?
+Show me the whole lot, all your pages.
+Whack every flipping page up there, I'm lost.
+the pages all of them let's see
+show me all the page's
+Any chance of the map of all the pages?
+Pull up the full set of pages, Sam wants to see how many there are.
+Er, not the switches, the, the pages, all the pages.
+Lemme see the page list.
+I'd like the map of maps on the wall.
+all the pages jarvis, quick
+Let's have every page you've got up there at once so I can choose.
+show me the map of maths, the pages one
+- Show me the page you made. > page:built
+- How many pages has that book got?
+- Next page. > show-next
+- Don't show me all the pages.
+- I read about ten pages and fell asleep.
+- Review the pages. > review-start
+- Show me the map. > page:map
+- How many pages does that book have, Jo?
+- Let's review the pages. > review-start
+- What are my favourite pages? > favourite-read
+- I've read about ten pages and I'm already asleep.
+- Priya, have you got all the pages of that form?
+
+# tab-name
+= tonight
+Tonight, please.
+the tonight tab
+Go to tonight.
+Um, tonight.
+Click on tonight, would you?
+Jarvis, tonight.
+Let's have the tonight one.
+Over to tonight, mate.
+tonight tonight
+Too night.
+Flick it to tonight, ta.
+Can you go on the tonight tab?
+No, sorry, not that one, the tonight tab.
+I want the tonight bit.
+The tab that says tonight.
+= tomorrow
+Tomorrow, please.
+the tomorrow tab
+Go to tomorrow.
+Er, tomorrow.
+Switch to the tomorrow tab.
+Tomorrow, Jarvis.
+Open tomorrow.
+Pop it on tomorrow, cheers.
+Tomorrow tomorrow.
+To morrow.
+Can I have the tomorrow one, mate?
+Tomorrow, come on, tomorrow, the bloody tomorrow tab.
+I'd like the tomorrow tab, please.
+Could you flick over to tomorrow?
+Right, that's today done, go to tomorrow.
+= the week
+The week, please.
+the week tab
+Go to the week.
+Um, the, the week.
+Jarvis, the week.
+The weak.
+Hop over to the week, would you?
+Let's have the week.
+Click the week.
+Give us the week one, mate.
+Can you change it to the week?
+The one that says the week.
+I'm after the week tab, ta.
+Get it on the week.
+= tonight
+Tonight please.
+Just tonight.
+Tonight, the tonight one.
+= tomorrow
+Tomorrow please.
+The tomorrow tab.
+Tonight, no, tomorrow.
+Go on, tomorrow then mate.
+= the week
+The week please.
+The week one, I want to see if it's going to be dry for the camping.
+Click on the week, my hands are covered in flour.
+- Not tonight.
+- I'll do it tomorrow.
+- See you tomorrow, mate.
+- Sam, are you coming round tonight?
+- It's been a hell of a week.
+- What am I having for tea tonight?
+- What have I got on tomorrow? > claude:calendar-ask
+- I'm off tomorrow. > day-off
+- Remind me tomorrow to ring Nan. > claude:remind-me
+- Next tab. > next-tab
+- Don't go to tomorrow.
+- Tonight, we ride at dawn!
+- Is Priya away the week after?
+- I wasn't talking to you, I said tomorrow to Sam.
+- Go back. > back
+- See you tomorrow.
+- I'm out tonight.
+- It's been a long week.
+- Tomorrow never dies is on the telly.

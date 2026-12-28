@@ -1,0 +1,201 @@
+# Room board at the bench, short of parts
+Walk me through the room board. => walk me through the room board
+Right, next step then. => next step
+And the next one. => next step
+Um, where does the yellow wire go? => show me where the yellow wire goes
+and the green one? => show me where the green wire goes
+I haven't got a 220. => i haven't got a 220
+Or a red LED, come to think of it. => i haven't got a red led
+What are the colour bands on a 10k resistor? => claude
+and a 4.7k? => claude
+Stop the walkthrough, I'm starving. => stop the walk through
+
+# A fiddly step with Sam hanging about
+Can you walk me through the room board please? => walk me through the room board
+Go to step five. => go to step 5
+No, six. => go to step 6
+Sam, don't touch that, it's still hot. => nothing
+Say that step again. => say that again
+This one's fiddly, do another one first. => that one's fiddly do another first
+Pause the music and stick the desk lamp on. => pause the music ; turn the desk lamp on
+bit brighter => brighten the desk lamp
+Where am I up to? => where am i up to
+Right, go back a step then. => go back a step
+
+# Picking the build back up from last night
+Carry on with the build. => carry on with the build
+Where was I? => where am i
+Take it apart so I can see the bits. => take it apart
+and back together again => put it back together
+Done that one. => done
+Show me where the red wire goes, no, the black one. => show me where the black wire goes
+What does a pull-up resistor actually do? => claude
+So why's it ten k and not one k? => claude
+Take me back to step three on the build. => go to step 3
+Close the walkthrough and pause the music, I'm done in. => stop the walk through ; pause the music
+
+# Coding for the evening
+Coding mode for two hours. => coding mode for 2 hours
+Actually make it three. => coding mode for 3 hours
+Show me the server. => show me the server
+Keep that up for an hour. => keep this up for an hour
+Set the music volume to twenty. => set the music volume to 20
+Bit more, thirty. => set the music volume to 30
+What's the difference between a mutex and a semaphore? => claude
+Which one would I want for a job queue? => claude
+You can stop keeping the server up now. => let it go
+Right, I'm finished, back to normal mode. => normal mode
+
+# Gaming with Alex round
+Gaming mode until nine. => gaming mode until 9
+No, I meant ten. => gaming mode until 10
+Alex, grab the other controller, it's on the bed. => nothing
+Make the lights blue. => make the lights blue
+and the lamps purple => make the lamps purple
+Nah, make them the same as the lights. => make the lamps blue
+Bedtime at half twelve. => bedtime at half twelve
+Make that one o'clock. => claude
+How long does it take to finish Hollow Knight? => claude
+Quiet mode, and pause the music. => quiet mode ; pause the music
+
+# Sorting out tomorrow, home not office
+I'm going in tomorrow. => i'm going in tomorrow
+No, sorry, I meant I'm working from home tomorrow. => i'm working from home tomorrow
+Show me tomorrow's weather. => show me tomorrow's weather
+and tonight's? => show me tonight's weather
+What's my next routine? => what's my next routine
+Skip it. => skip my next routine
+No, actually, do run it. => do run it
+Do I normally go in on a Thursday? => claude
+And what about Friday? => claude
+Never mind. => nothing
+
+# Skiving, then thinking better of it
+Turn off the morning alarm. => turn off the morning alarm
+No, leave it. => leave it
+I'm not going into work tomorrow. => i'm not going into work tomorrow
+Um, day off. => day off
+Oh, actually, cancel that, I'm not off after all. => cancel my day off
+I'm working from home tomorrow. => i'm working from home tomorrow
+And today as well. => i'm working from home today
+How do I ask my boss if I can finish early on Friday? => claude
+Too polite, make it shorter. => claude
+
+# Getting out the door on an office day
+Lights on. No, just the lamps. => turn the lamps on
+And the ceiling light, fifty percent. => set the ceiling light to 50 percent
+I'm going in today. => i'm going in today
+Show me the trains. => show me the trains
+Keep them up till I leave. => keep the trains up until i leave
+I've fed the dogs and I've walked them. => i've fed the dogs ; i've walked the dogs
+Do I need a coat? => claude
+What about a brolly? => claude
+Turn the lights off, I'm going out till six. => turn the lights off ; i'm going out till 6
+Make that seven, I've got football. => i'm going out till 7
+
+# The server and what's gone in
+Server check. => server check
+Go on then, what's wrong with it? => what's wrong with the server
+Show me the server page. => show me the server
+Any patches waiting, and what went in last? => any patches waiting ; what went in last
+What's next on the build list? => what's next on the build list
+Add bin day on the wall to the build list. => add bin day on the wall to the build list
+No, take that off again. => take that off the build list
+How long do hard drives usually last? => claude
+And SSDs? => claude
+Show me the server again. => show me the server
+
+# Late night ideas for the build list
+Add a light for the desk to the build list. => add a light for the desk to the build list
+And a clock for the spare room. => add a clock for the spare room to the build list
+Actually no, take the last one off. => take the last one off the build list
+What's new with you? => what's new
+Tell me the rest. => tell me the rest
+Say that again, I was yawning. => say that again
+Alright, stop talking. => nothing
+Is it worth learning Kotlin if I already know TypeScript? => claude
+Quick server check and then bedtime mode. => server check ; bedtime mode
+
+# Keeping pages up on the wall
+Show me the weather. => show me the weather
+Keep it up for twenty minutes. => keep this up for 20 minutes
+No, an hour. => keep this up for an hour
+Now show me the calendar. => show me the calendar
+Keep that one up until nine. => keep this up until 9
+Go back to the weather, actually. => show me the weather
+Next tab. => next tab
+And again. => next tab
+No, too far, the one before. => previous tab
+Okay, you can let it go now. => let it go
+
+# Showing Priya what the wall does
+Show me the server for a minute. => show me the server for a minute
+Same for the trains. => show me the trains for a minute
+Priya, that's the one I was on about the other night. => nothing
+Show me the data pages. => show me the data pages
+bit slower => slower
+Every thirty seconds. => every 30 seconds
+Pause it there. => pause it
+Okay, carry on. => carry on
+No, not those, show me the visual ones. => show me the visual pages
+Stop the show and put the lights on. => stop the show ; turn the lights on
+
+# Changing his mind about everything
+Turn the desk lamp on. => turn the desk lamp on
+No, I meant the ceiling light. => undo that ; turn the ceiling light on
+And the lamps as well. => turn the lamps on
+Nah, undo that. => undo that
+Add bin bags to the shopping list. => add bin bags to the shopping list
+No, the DIY list. => undo that ; add bin bags to the diy list
+and wood glue => add wood glue to the diy list
+Actually scrap both of those, undo the last two things. => undo the last two things
+What did you just do? => what did you just do
+Right, turn that ceiling light off as well. => turn the ceiling light off
+
+# Fed up with him getting it wrong
+Show me the calendar. => show me the calendar
+No, the weather, I said the weather. => show me the weather
+What did you hear? => what did you hear
+Speak louder. => louder
+Flipping heck, too loud, undo that. => undo that
+Set your volume to forty. => set your volume to 40
+No, the music, I meant the music. => undo that ; set the music volume to 40
+Why are voice assistants always so thick? => claude
+Is that your best excuse? => claude
+Just shut up, Jarvis. => nothing
+
+# Sorting favourites and binning a page
+Show me the holiday page. => show me the holiday page
+Make this a favourite. => make this a favourite
+No, actually, take it off again. => take this off my favourites
+Bin this page. => bin this page
+Oh no, I didn't mean that, bring it back. => bring that page back
+Show me the server, no, the calendar, and keep it up. => keep the calendar up
+What am I looking at? => what am i looking at
+Go up a level. => up a level
+Do that again. => up a level
+Which pages are my favourites? => what are my favourite pages
+
+# Doorway board with the printer going
+How's the print going? => how's the print
+And when will it be done? => when will it be done
+Turn the printer light on. => turn the printer light on
+and off again => turn the printer light off
+Walk me through the doorway board. => walk me through the doorway board
+Skip this song. => next song
+Do that again, this one's rubbish as well. => next song
+Right, next step on the board. => next step
+Set a timer for ten minutes. => claude
+Actually make it fifteen. => claude
+
+# Home from the office with a bit left to do
+I'm back. => i'm back
+Lights on and show me the calendar. => turn the lights on ; show me the calendar
+And tomorrow's weather. => show me tomorrow's weather
+Dim the lights. => dim the lights
+Bit more. => set the lights to 10 percent
+Gaming mode, no, coding mode, for an hour. => coding mode for an hour
+Jo, are you stopping for tea? => nothing
+Bedtime at eleven, and turn the lamps off. => bedtime at 11 ; turn the lamps off
+Actually, back on again. => turn the lamps on
+What's a good tea I can do in twenty minutes? => claude

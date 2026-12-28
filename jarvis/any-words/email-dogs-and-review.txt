@@ -1,0 +1,1849 @@
+# look-up
+= look up how tall giraffes are
+Google how tall giraffes are.
+Can you look up how tall giraffes are for me?
+Search how tall giraffes are, will you?
+Right, me and Sam are having an argument here, look up how tall giraffes are.
+Hey Jarvis, look up how tall a giraffe is.
+Um, can you, er, google how tall giraffes are?
+Just bloody google how tall giraffes are.
+up how tall giraffes are
+look up how tall giraffe's are
+Have a quick look online for how tall giraffes are, cheers.
+I want you to look up how tall giraffes are.
+Look look up how tall giraffes are.
+D'you wanna google how tall giraffes are for us, mate?
+Do a web search for how tall giraffes are.
+Could you please search online and see how tall giraffes are?
+= search the web for the best pizza dough
+google the best pizza dough
+Look up the best pizza dough.
+Can you find the best pizza dough online?
+I'm making pizza tonight and I've not got a clue, so, um, look up the best pizza dough for me.
+Have a search on the web for the best pizza dough, please, Jarvis.
+Travis, search the web for the best pizza dough.
+Gimme a web search on the best pizza dough.
+Search the, uh, search the internet for the best pizza dough.
+Any chance you could google the best pizza dough?
+I'd like you to search the web for the best pizza dough, ta.
+Get on Google and look up the best pizza dough, pal.
+See what the internet reckons is the best pizza dough.
+the web for the best pizza dough please
+Look on the internet for the best pizza dough, would you?
+= google when the clocks change
+Look up when the clocks change.
+look up when the clock's change
+Search the web for when the clocks change.
+I can never remember, can you google when the clocks change?
+Can you check online when the clocks change?
+Stick when the clocks change into Google for me.
+Lemme know when the clocks change, just google it.
+Jarvis, go on the web and look up when the clocks change.
+Could you, sort of, look up when the clocks change?
+Find out online when the clocks change, please.
+Search for when the clocks change, Jarvis.
+I need you to google when the clocks change, I'm sick of getting it wrong.
+Do us a favour and look up when the clocks change.
+Google it, would you, when the clocks change.
+Have a google of when the clocks change.
+= look up how tall giraffes are
+Search how tall a giraffe is.
+Can you look up how tall giraffes are?
+Look online for how tall giraffes are.
+Check the internet for how tall giraffes are.
+Alex reckons they're ten metres, so look up how tall giraffes really are.
+There's one on the telly and it looks massive, can you look up how tall giraffes are?
+I don't want a guess, actually look it up on the web, how tall are giraffes?
+Look up how, um, how tall giraffes get.
+Look up how tall draughts are. Giraffes.
+Google how bloody tall giraffes are.
+- Look up, there's a massive spider on the ceiling.
+- Don't look it up, I want to guess.
+- Don't google how tall giraffes are, I already know.
+- Sam, can you google when the clocks change on your phone?
+- I looked up how tall giraffes are last night.
+- Things are looking up for them this season.
+- And then she googled his name and went completely white.
+- I wasn't talking to you, I was asking Priya to look up the pizza place.
+- What was that thing you looked up earlier?
+- I'm always looking stuff up and forgetting it.
+- Search my email for the pizza order. > email-question
+- Look in my email and see when my MOT is. > email-question
+- What did you find out? > research-findings
+- How often do people google themselves, d'you reckon?
+- I'll look it up myself later.
+- You have to look up at a giraffe, they're massive.
+- Don't look it up, I want to guess how tall giraffes are.
+- Sam looked up how tall giraffes were and won a fiver.
+- Things are looking up at work, finally.
+
+# research-findings
+= what did you find
+So what did you find?
+What'd you find then?
+What did you find, Jarvis?
+Go on then, what did you find?
+Um, what did you, er, what did you find?
+did you find anything
+Did you find anything good?
+Right, I've got a brew and I'm sat down, tell me what you found.
+Tell me what you found.
+did you find in the end
+What did did you find?
+Jarvis, did you find owt?
+Did you find summat then?
+Come on, what did you bloody find?
+Let's hear what you found.
+I'd like to hear what you found, please.
+Hey Jarvis, any luck with that research?
+= what did you find out
+What did you manage to find out?
+Did you find anything out?
+Have you found anything out yet?
+So, like, what did you find out in the end?
+What did you find out then, mate?
+What did this find out, Jarvis, what did you find out?
+I want to know what you found out.
+Could you tell me what you found out, please?
+what did you fined out
+Any chance of telling me what you found out?
+Find anything out, pal?
+= what have you found
+What have you found so far?
+What've you found, Jarvis?
+Have you found anything?
+Found anything yet?
+have you found
+What's the craic with that research, found anything?
+How's the research going?
+How are you getting on with that research?
+Is that research done yet?
+Have you finished that research?
+Are you still researching that thing or what?
+What did the research turn up?
+What did the research say?
+Give us the results of that research then.
+Give me the research findings.
+What's come out of that research you were doing?
+Travis, what have you found?
+Let me hear the research, you've had ages.
+Y'alright Jarvis, how's that research looking?
+I asked you to research something for me, how's it going?
+Read me out what the research found, cheers.
+= what did you find out
+Find anything?
+What did your research find?
+How did the research go?
+I'm back now, what did you find?
+You've been at that a good while, have you found anything out yet?
+That thing I asked you to look into before tea, what did you find out?
+What did you, um, find out in the end?
+What did you fined out?
+Go on then, what the hell did you find?
+- How did you find the film, Sam?
+- Where did you find that hoodie, Jo?
+- And what did you find in the basement, detective?
+- Don't tell me what you found yet.
+- I found it, it was down the back of the sofa.
+- What did Priya find in the loft?
+- I'm just reading this new research about dinosaurs.
+- Did you find out about the job, Alex?
+- I wasn't talking to you, I was asking Sam what he'd found.
+- What did you change? > what-changed
+- Find my phone, will you? > find-phone
+- Find me a phone stand to print. > claude:model-find
+- What did you find in my email about the parcel? > email-question
+- I find that really hard to believe.
+- What did you find at the car boot, Nan?
+- Find out how much a new boiler costs. > look-up
+- They found out he'd been lying the whole time.
+
+# email-important
+= anything important in my email
+Is there anything important in my email?
+Anything important in my inbox?
+Anything in my emails I need to know about?
+Have I got anything important in my email, Jarvis?
+Jarvis, is there owt important in my emails?
+important in my email
+Er, is there anything, um, anything important in my email?
+Anything worth knowing in my email?
+Is there summat important in my email or is it all rubbish?
+Anything anything important in my email?
+Please tell me if there's anything important in my email.
+Hey Jarvis, morning, anything in the inbox that actually matters?
+= any important emails
+Any important emails for me?
+Any important emails today?
+Have I had any important emails?
+Have I got any important emails, mate?
+Got any important emails, pal?
+are there any important emails
+Any emails I should care about?
+Any emails that matter?
+Tell me the important emails.
+Give us the important emails, cheers.
+I just want the important emails, not all the bloody junk.
+Any important email's?
+Ooh, before I forget, any important emails?
+Travis, any important emails?
+= what's important in my email
+Tell me what's important in my email.
+Lemme know what's important in my email.
+I need to know what's important in my email.
+What matters in my email?
+So, like, what's important in my email this morning?
+I've not looked at my email in days, what's important in there?
+What in my inbox is actually important?
+= check my email
+Can you check my email?
+Check my emails, please.
+Have a look at my email for me.
+Check my inbox, would you?
+Can you, actually yeah, check my email.
+Have a quick check of my email, ta.
+Give my email a quick check.
+my email check it please
+Jarvis check my email
+Go through my email, will you, I can't be arsed.
+= check my email for anything important
+Check my email for owt important.
+Have a look through my email for anything important.
+Could you check my email for anything important, please?
+Go and see if there's anything important in my email.
+Go through my inbox and tell me if there's anything important.
+Can you check my, uh, my email for anything important?
+I've been in meetings all day, check my email for anything important, would you?
+= anything important in my email
+Any important emails?
+Check my emails.
+Anything in my email I need to know about?
+Is there anything in my inbox that matters?
+I've not looked at my email in three days, is there anything important?
+I'm waiting to hear about a parcel and a dentist thing, check my email for anything important.
+I can't face opening it myself, what's important in my email?
+Any, er, any important emails in there?
+Check my, not messages, my email, anything important?
+Is it all junk or is there any email I actually give a damn about?
+- Don't check my email.
+- Not my email, leave that alone.
+- Sam, have you checked your email?
+- I'll check my email when I get in.
+- Show me my email on the wall. > page:mail
+- Check my email for my order number. > email-question
+- What's my email address?
+- I hate checking my email on a Monday.
+- She never checks her email, that's how he got away with it.
+- Did you check my email last night?
+- I wasn't talking to you, I was telling Priya to check her inbox.
+- Is there anything important in my calendar today? > claude:calendar-ask
+- How do I stop getting so many emails?
+- It's important that you email her back, Alex.
+- Send Sam an email.
+- It's important that you email Priya back, Alex.
+
+# email-question
+= check my email for my order number
+Can you check my email for my order number?
+Look in my email for my order number.
+Find my order number in my emails.
+What's my order number? It'll be in my email.
+They want my order number, it's in my email somewhere, can you dig it out?
+Um, can you, like, get my order number out of my email?
+email for my order number
+Search my email for my order number, Jarvis.
+I need my order number out of my email, please.
+= ask my email when's my mot
+When's my MOT? It'll be in my email.
+Check my email for when my MOT is.
+Have a look in my email and see when my MOT is.
+Does my email say when my MOT is?
+Look through my emails and tell me when my M.O.T. is.
+Jarvis, find out from my email when my MOT is, would you?
+I've got no idea when my bloody MOT is, look in my email.
+ask my email wens my mot
+= what did the letting agent say in their email
+What did the letting agent's email say?
+Tell me what the letting agent said in their email.
+What did the letting agent put in that email?
+What's the letting agent want in their email?
+What does the email from the letting agent say, mate?
+Read us what the letting agent said in their email.
+So the letting agent emailed, what did they, um, what did they say?
+did the letting agent say in their email
+= is there an email about my parcel
+Is there anything in my email about my parcel?
+Have I had an email about my parcel?
+Any emails about my parcel?
+Check if there's an email about my parcel, please.
+I'd love to know where my parcel's got to, is there an email about it?
+Hey Jarvis, have I got an email about my parcel?
+See if there's an email about my parcel, ta.
+Is there is there an email about my parcel?
+= has the garage emailed me
+Have the garage emailed me yet?
+Has the garage emailed?
+Did the garage email me?
+Have I had an email from the garage?
+Anything from the garage in my email?
+Has the garage emailed me back or are they ignoring me?
+Any email off the garage, Jarvis?
+Travis has the garage emailed me
+= when's my flight in my email
+Look in my email and tell me when my flight is.
+When's my flight? Check my email.
+Can you find when my flight is in my emails?
+What time's my flight, it's in my email.
+Check my email for my flight time.
+Er, my flight, when is it, it's in my email.
+Lemme know when my flight is, it's in my inbox.
+= check my email for my order number
+Find my order number in my email.
+What's my order number, it's in my email.
+Look in my emails for my order number.
+I'm on the phone to them and they want my order number, can you look in my email for it?
+Can you check my, um, my emails for the order number?
+= has the garage emailed me
+Any email from the garage?
+Is there anything from the garage in my email?
+They said they'd let me know about the car by dinner, has the garage emailed yet?
+Has the bloody garage emailed me back yet?
+- Don't go looking in my email for it.
+- Any important emails? > email-important
+- Reply to the letting agent saying that's fine. > email-reply
+- Show me my emails. > page:mail
+- Sam, did the garage ever email you?
+- The garage emailed me yesterday, it's all sorted.
+- I'll have a look in my email for the order number in a minute.
+- He checked her email and found out about the flight.
+- I don't want to know what the letting agent said.
+- I wasn't talking to you, I was asking Jo if she got the email.
+- How much does an MOT cost?
+- When's my next train? > trains
+- I need to email the garage at some point.
+- Put the parcel by the door, Alex.
+- Has the garage emailed you, Priya?
+- I've already emailed the garage.
+- Don't check my email, I'm on holiday.
+- What's the order number on your one, Sam?
+
+# email-reply
+= reply to the letting agent saying thursday's fine
+Can you reply to the letting agent saying Thursday's fine?
+Reply to the letting agent and say Thursday's fine.
+Email the letting agent back and tell them Thursday's fine.
+Tell the letting agent Thursday's fine, reply to their email.
+Write back to the letting agent saying Thursday is fine.
+Um, reply to the, er, the letting agent, say Thursday's fine.
+Hey Jarvis, reply to the letting agent saying Thursday's fine, please.
+to the letting agent saying thursday's fine reply to them
+Do us a reply to the letting agent, just saying Thursday's fine.
+Right, the letting agent wants to come round, so email them back saying Thursday's fine.
+reply to the letting agent saying thursdays fine
+I want to reply to the letting agent saying Thursday's fine.
+Send a reply back to the letting agent saying Thursday's fine, cheers.
+Draft a reply to the letting agent saying Thursday's fine.
+Can you write the letting agent an email back, just, you know, Thursday's fine.
+= write an email back to the garage asking when it'll be ready
+Email the garage back asking when it'll be ready.
+Reply to the garage asking when it'll be ready.
+Reply to the garage and ask when it'll be ready.
+Write back to the garage and ask them when it'll be ready.
+Can you email the garage back and ask when it'll be ready?
+Ask the garage when it'll be ready, reply to their email.
+I need to write back to the garage asking when it'll be ready.
+Write a reply to the garage, ask them when it'll be ready, Jarvis.
+right an email back to the garage asking when it'll be ready
+Reply to the bloody garage and ask when it'll be ready.
+Could you please draft an email back to the garage asking when it'll be ready?
+Knock up a reply to the garage asking when it'll be ready, ta.
+Email back the garage, like, asking when it'll be ready.
+I'd like to reply to the garage asking when it'll be ready.
+= email the landlord back saying thanks
+Reply to the landlord saying thanks.
+Write back to the landlord and say thanks.
+Email the landlord back and just say thanks.
+Can you reply to the landlord's email saying thanks?
+Jarvis, email the landlord back, just say thanks.
+Drop the landlord an email back saying thanks, would you?
+Give the landlord a quick reply saying thanks.
+email the email the landlord back saying thanks
+Tell the landlord thanks, reply to his email.
+Any chance you could email the landlord back saying thanks?
+He's sorted the boiler, bless him, email the landlord back saying thanks.
+Write the landlord a reply that says thanks.
+Travis, email the landlord back saying thanks.
+I wanna email the landlord back saying thanks.
+Lemme reply to the landlord, just saying thanks.
+= reply to the letting agent saying thursday's fine
+Email the letting agent back, Thursday's fine.
+Write back to the letting agent and say Thursday's fine.
+The letting agent's emailed again about coming round, write them a reply saying Thursday's fine.
+Reply to the, um, the letting agent, say Thursday's fine.
+Reply to the letting agent saying Tuesday, no, Thursday's fine.
+Reply to that bloody letting agent, say Thursday's fine.
+= write an email back to the garage asking when it'll be ready
+Email the garage back and ask when it'll be ready.
+I've got no car and I'm getting the bus like a mug, write back to the garage asking when it'll be ready.
+- Don't reply to the letting agent.
+- Don't email the landlord back, I'll ring him.
+- Has the letting agent replied to my email? > email-question
+- What did the landlord say in his email? > email-question
+- Send the reply. > email-send
+- Sam, can you reply to the letting agent when you get a sec?
+- I've already replied to the garage.
+- She emailed him back saying thanks and never heard from him again.
+- Did I ever reply to the letting agent?
+- I wasn't talking to you, I was telling Alex to email the garage back.
+- Make a note that Thursday's fine for the letting agent. > note
+- How do you say thanks politely in an email?
+- The landlord said Thursday's fine.
+- I hate replying to emails.
+- Has the letting agent replied?
+- Don't reply to the letting agent yet.
+- Sam, can you reply to the letting agent, I'm driving.
+- Read me the email from the garage.
+- The garage said it'll be ready Thursday.
+
+# email-send
+= send the email
+Send that email.
+Send that email now, please.
+Can you send the email?
+Just send the bloody email.
+Go on, send the email, Jarvis.
+Yeah that's fine, send the email.
+Email's good, send it off.
+Um, yeah, send the, send the email.
+Could you send that email for me, please?
+I want you to send the email.
+the email send it
+Jarvis, send the email will you.
+Fire that email off, mate.
+Ping that email off, cheers.
+Get that email sent.
+send the send the email
+= send my reply
+Send the reply.
+Can you send my reply?
+Send that reply off.
+Send off my reply, would you?
+That reply's fine, send it.
+Go ahead and send my reply.
+Hey Jarvis, send my reply.
+I'd like to send my reply now.
+Er, send my reply, I suppose.
+my reply send it
+Get my reply sent off, pal.
+Send my reply before I change my mind.
+Please send that reply I just did.
+Travis send my reply
+= send it
+Send it, please.
+Just send it.
+Yeah, send it.
+Go on then, send it.
+Can you send it now?
+Alright, that'll do, send it.
+Send it, Jarvis.
+Okay, sounds good, send it off.
+Yep, ta, send it.
+Right, go on, uh, send it.
+Will you send it for me?
+Send it off then, mate.
+Perfect, get it sent.
+Lovely, that, ping it over to them.
+scent it, send it
+= send the email
+Send my reply.
+Okay, send the reply.
+Can you send that email for me?
+That sounds about right to me, send the reply.
+I haven't got my phone on me, can you just send that email?
+Yeah, I'm happy with how that reads, go ahead and send the email off.
+Send the, um, the reply.
+Sent the email, please.
+- Don't send it.
+- Don't send that email yet.
+- Do not send my reply, I've not read it.
+- Send that to my phone. > that-phone
+- Sam, send it to me on Spotify, will you?
+- He'd already sent the email before he realised.
+- I sent the email this morning.
+- When did the garage send me that email? > email-question
+- Send it back if it doesn't fit, Jo.
+- I wasn't talking to you, I was telling Priya to send it.
+- Should I send it, or is it a bit rude?
+- Not that one, don't send that.
+- I'll send it myself in a minute.
+- That smell's sending me west.
+- Don't send the email yet.
+- Did I send that email to Priya?
+- Sam's going to send me the photos later.
+- Can I send a parcel from the shop on Marsh Lane?
+
+# email-gone
+= note that
+Note that down.
+Make a note of that.
+Can you note that down for me?
+Um, note that, please.
+Jot that down, would you?
+Write that down for me, Jarvis.
+Get that written down, mate.
+right that down
+Pop that in my notes.
+Oh nice one, make a note of that, cheers.
+Take a note of that, will you?
+= save that
+Save that for me.
+Can you save that?
+Save that somewhere, please.
+Hey Jarvis, save that.
+Hang on to that for me.
+I want you to save that.
+Er, yeah, save that.
+save save that
+Keep that somewhere safe, ta.
+Save that, I'll only lose it otherwise.
+= tell me more
+Tell me more about that.
+Tell us a bit more.
+Can you tell me more?
+Go on, tell me more.
+What else does it say?
+What else did it say?
+Anything else in that email?
+What did the rest of it say?
+me more about it
+Give us a bit more detail on that.
+I want to hear more about that.
+Uh, more on that, please, Jarvis.
+Is that all it said?
+= remember that
+Remember that for me.
+Can you remember that?
+Remember that, will you?
+Remember that, Jarvis, because I bloody won't.
+Commit that to memory, would you?
+Try and remember that one, pal.
+Please remember that.
+You'll have to, like, remember that for me.
+I need you to remember that.
+Travis, remember that.
+Bung that in your memory, would you?
+= save that
+Write that down for me.
+Keep that.
+Tell me a bit more.
+That sounds important, can you keep hold of that for me?
+I'm half way through cooking, remember that for later will you.
+Go on then, tell me more about that one, what else was in it?
+Can you, um, save that somewhere?
+Safe that for me. Save.
+Bloody hell, right, make a note of that.
+- Don't save that.
+- No need to remember that.
+- Save this page. > keep-page
+- Note that the boiler man's coming on Tuesday. > note
+- Remind me to ring the garage tomorrow. > claude:remind-me
+- Do you remember that holiday in Fernbridge, Sam?
+- I can't remember that bloke's name.
+- Say that again. > say-again
+- She said she'd tell me more when the police had gone.
+- I wasn't talking to you, I was telling Jo to save that for later.
+- I've already written that down.
+- Save us some of that pizza, Alex.
+- Remember that time the dogs ate the cake?
+- He should have noted that down.
+- I'll remember that, thanks.
+- Do you remember that film with the submarine?
+- You don't need to tell me more, that'll do.
+
+# see-screen
+= i can see the screen for the next hour
+I can see the screen for the next hour, Jarvis.
+For the next hour I can see the screen.
+I'm sat in front of the screen for the next hour.
+I'll be able to see the screen for the next hour.
+I can, um, I can see the screen for the next hour or so.
+can see the screen for the next hour
+I'm looking at the screen for the next hour, so keep it short.
+Jarvis, I've got the screen in front of me for the next hour.
+I can see the screen for an hour, mate, no need to read it all out.
+I can sea the screen for the next hour
+= i can see the screen until 9
+I can see the screen till nine.
+Until nine I can see the screen.
+I'm gonna be in front of the screen until 9.
+I can see the screen up until nine o'clock.
+Hey Jarvis, I can see the screen until nine.
+I'll be able to see the screen until, er, nine.
+I'm here looking at the screen till 9, pal.
+Just so you know, I can see the screen until nine.
+i can see the screen until nine
+= i can see the screen
+I can see the screen, you know.
+I can see the bloody screen, Jarvis.
+Mate, I can see the screen.
+I can actually see the screen now.
+Yeah yeah, I can see the screen, you don't have to read me the lot.
+I'm looking at the screen.
+I'm looking right at the screen, so just keep it short.
+I've got eyes on the screen now.
+You don't need to read it all out, I can see the screen.
+Right, I'm sat down now and I can see the screen.
+I can see the screen from here.
+Um, I can see the screen again.
+Travis, I can see the screen.
+I can I can see the screen
+= i can see the wall
+I can see the wall now, Jarvis.
+I can see the wall from here, cheers.
+I'm looking at the wall.
+I can see the wall, so, you know, don't say it all.
+I'm facing the wall now, I can see it.
+I can see the wall fine, ta.
+= i can see the projector
+I can see the projector now.
+I can see the projector from bed, mate.
+Jarvis, I can see the projector.
+I'm watching the projector, I can see it fine.
+= i can see the tv
+I can see the telly.
+I can see the TV from where I'm sat.
+I'm in front of the telly now, I can see it.
+Er, I can see the TV, Jarvis.
+I can see the T.V. now.
+= i can see the screen
+I can see the wall from here.
+I've got the screen in front of me, so keep it short.
+I can see the screen, you don't need to read it all out.
+You're rabbiting on a bit, I can see the screen.
+I'm sat right in front of the wall now so I can see everything, just give me the short version.
+I can see the, um, the screen.
+I can sea the screen.
+= i can see the screen until 9
+Up to nine o'clock I can see the screen, so keep it brief.
+I can see the bloody screen until 9, you don't have to read it to me.
+- I can't see the screen. > cant-see-screen
+- I can't see the wall from in here. > cant-see-screen
+- Can you see the screen, Sam?
+- Can you see the board? > bench-see
+- I can see a massive crack in the screen.
+- What am I looking at on the wall? > looking-at
+- I could see the screen from the back row, just about.
+- Turn the TV on so I can see it. > tv-power
+- I can see why they cancelled it.
+- I can see the bus coming down Marsh Lane.
+- He said, I can see the screen, and then the lights went out.
+- Is the screen on in the spare room?
+- I wasn't talking to you, I was telling Priya I can see the telly fine.
+- I like a telly you can see from the kitchen.
+- I'll see you on the screen in a bit, Nan.
+- Can you see my screen, Alex?
+- I can see the sea from here, it's lovely.
+- I could hardly see the screen from where we were sat in the cinema.
+
+# cant-see-screen
+= i can't see the screen
+I can't see the screen, Jarvis.
+I can't see the screen from here.
+I can't see the bloody screen from here, just tell me.
+Can't see the screen, mate.
+I cannot see the screen.
+Um, I can't, I can't see the screen.
+can't see the screen
+I can't see the screen any more.
+Hey Jarvis, I can't see the screen.
+I'm in the kitchen, I can't see the screen.
+I'm lying here with my eyes shut, I can't see the screen, read it out.
+I can't actually see the screen right now.
+I cant see the scream, the screen I mean
+Sorry pal, I can't see the screen.
+I've got my back to the screen, I can't see it.
+You'll have to say it out loud, I can't see the screen.
+= i can't see the wall
+I can't see the wall from here.
+I can't see the wall now.
+Can't see the wall, Jarvis, you'll have to tell me.
+I'm in bed facing the other way, I can't see the wall.
+I can't see the wall, you know, so say it all.
+Er, I can't see the wall any more.
+i cant see the wall
+= i can't see the projector
+I can't see the projector from here.
+I can't see the projector now, mate.
+Can't see the projector, sorry.
+Travis, I can't see the projector.
+I can't see the the projector.
+= i can't see the tv
+I can't see the telly.
+I can't see the telly from in here, Jarvis.
+Can't see the TV from the kitchen.
+I can't see the TV now, so read it all out, please.
+= i'm not looking at the screen
+I'm not looking at the screen any more.
+Jarvis, I'm not looking at the screen.
+I'm not even looking at the screen, just say it.
+Not looking at the screen, mate, tell me the whole thing.
+I'm, uh, I'm not looking at the screen now.
+not looking at the screen now
+= i'm not looking at the wall
+Can't see it, I'm not looking at the wall.
+I'm not looking at the wall now, Jarvis.
+I'm not looking at the wall any more, you can talk properly.
+I'm sorting the washing, I'm not looking at the wall.
+I'm not really, like, looking at the wall.
+= i can't see the screen
+I'm not looking at the screen.
+I can't see what you've put up.
+I'm lying down facing the other way, I can't see the screen.
+I'm in the kitchen with my hands in the sink, I can't see the wall.
+I've taken my contacts out so I can't see the screen, you'll have to say it.
+I can't, um, I can't see the screen mate.
+I can't sea the screen.
+I can't see the bloody screen, can I?
+- I can see the screen. > see-screen
+- I can see the wall now. > see-screen
+- Sam can't see the screen from that end of the sofa.
+- Can you see the screen or is it too bright, Nan?
+- Why can't I see the trains page?
+- I can't see the point of that.
+- I couldn't see the screen last time, some bloke's head was in the way.
+- I can't see my keys anywhere, have you had them, Sam?
+- He said he can't see the screen without his glasses.
+- I can't see it raining today.
+- Don't look at the screen, Priya, it's a surprise.
+- I wasn't talking to you, Jo said she can't see the telly.
+- Turn the bedroom telly off, I'm not watching it. > tv-power
+- What's on the screen? > looking-at
+- I can see the screen now.
+- Sam says she can't see the screen from the back row.
+- Can you see the screen?
+- I can't see the point.
+
+# dogs-fed
+= i've fed the dogs
+I've just fed the dogs.
+Just fed the dogs.
+I fed the dogs.
+Jarvis, I've fed the dogs.
+I've fed the dogs, Jarvis.
+I've given the dogs their food.
+I've given the dogs their dinner.
+Just gave the dogs their tea.
+Right, that's me fed the dogs.
+Um, I've, er, I've fed the dogs.
+fed the dogs
+i've fed the dog's
+I've fed the bloody dogs, before you ask.
+Hey Jarvis, just so you know, I've fed the dogs.
+Can you log that I've fed the dogs?
+Mark the dogs as fed.
+Put down that I've fed the dogs, please.
+I've done the dogs' food.
+I've sorted the dogs' dinner out.
+We've fed the dogs.
+Sam can sit back down, I've fed the dogs.
+Travis, I've fed the dogs.
+I've I've fed the dogs.
+Yeah so I've, you know, fed the dogs.
+The little beggars were screaming the house down, so I've fed the dogs.
+Log the dogs as fed, cheers.
+= the dogs have been fed
+The dogs have been fed, mate.
+Dogs have been fed.
+Dogs are fed.
+The dogs are fed now, Jarvis.
+Dogs fed.
+That's the dogs fed.
+Dogs've been fed, ta.
+Both dogs have been fed.
+Er, the dogs have been fed, yeah.
+Make a note the dogs have been fed.
+have been fed the dogs have
+Let the hub know the dogs have been fed, please.
+= the dogs have had their dinner
+The dogs have had their tea.
+The dogs have had their food.
+Dogs have had their dinner, pal.
+The dogs have eaten.
+Dogs have been given their dinner.
+The dogs have, um, had their dinner now.
+Both the dogs have had their dinner, Jarvis.
+= i've fed the dogs
+Fed the dogs.
+The dogs have been fed.
+Dogs have had their tea.
+I've just given the dogs their dinner, so that's done.
+Before you ask, I've already fed both the dogs.
+Sam fed the dogs when he got in, so they've been done.
+I've fed the, er, the dogs, yeah.
+Greedy little sods have been fed, the dogs.
+- Have the dogs been fed? > dogs-fed-asked
+- Has anyone fed the dogs yet? > dogs-fed-asked
+- I haven't fed the dogs yet.
+- I've not fed the dogs.
+- The dogs haven't had their dinner.
+- I've walked the dogs. > dogs-walked
+- Remind me to feed the dogs at six. > claude:remind-me
+- Sam, have you fed the dogs?
+- I need to feed the dogs in a bit.
+- Did I feed the dogs last night? > dogs-fed-asked
+- He fed the dogs and locked the farmhouse door behind him.
+- I'm fed up with these dogs.
+- Don't put down that I've fed the dogs, that was yesterday's.
+- I've fed the cat next door.
+- Jo said she'd feed the dogs when she gets in.
+- The dogs are fed up of this rain.
+- I'll feed the dogs in a minute.
+
+# dogs-walked
+= i've walked the dogs
+I've just walked the dogs.
+Just walked the dogs.
+I walked the dogs.
+Jarvis, I've walked the dogs.
+I've walked the dogs, Jarvis.
+I've been out with the dogs.
+Just got back from walking the dogs.
+Just got in from the dog walk.
+I've given the dogs their walk.
+Um, I've, uh, walked the dogs.
+walked the dogs
+i've walked the dog's
+Hey Jarvis, I've walked the dogs, in case anyone asks.
+I'm absolutely soaked but I've walked the dogs.
+I've walked the bloody dogs, alright?
+Can you log that I've walked the dogs?
+Mark the dogs as walked, please.
+Put down that I've walked the dogs, cheers.
+That's me walked the dogs.
+I've done the dog walk.
+Travis, I've walked the dogs.
+I've walked walked the dogs.
+Yeah, I've, like, already walked the dogs.
+Priya needn't bother now, I've walked the dogs.
+= we took the dogs out
+We took the dogs out for a walk.
+We've taken the dogs out.
+We've just had the dogs out.
+Took the dogs out.
+I took the dogs out.
+I've taken the dogs out for their walk, mate.
+We've been out with the dogs.
+Er, we took the dogs out, me and Sam.
+the dogs out we took them
+We've took the dogs out, pal.
+= the dogs have been walked
+Dogs have been walked.
+The dogs are walked, Jarvis.
+Dogs walked.
+That's the dogs walked.
+The dogs have had their walk.
+Both dogs have been walked, ta.
+The dogs have been out for their walk.
+Dogs've had their walk, mate.
+Make a note the dogs have been walked, please.
+The dogs, erm, the dogs have been walked.
+Log it, would you, the dogs have been walked.
+= i've walked the dogs
+Dogs are walked.
+Walked the dogs.
+We've had the dogs out.
+The dogs have been walked.
+Sam took the dogs round the block before, so they've been walked.
+I'm soaked through but the dogs have had their walk, put that down.
+Just in, we did the long way round the park with the dogs.
+I've, um, I've walked the dogs.
+I've walked the docks, the dogs.
+I've walked the bloody dogs and I'm covered in mud.
+- Have the dogs been walked? > dogs-walked-asked
+- Has anyone walked the dogs? > dogs-walked-asked
+- I haven't walked the dogs yet.
+- The dogs haven't been out today.
+- I've fed the dogs. > dogs-fed
+- I'm going to walk the dogs now.
+- Remind me to walk the dogs after work. > claude:remind-me
+- Sam, have you walked the dogs?
+- Can someone take the dogs out?
+- She walked the dogs along the cliff every morning until the day she vanished.
+- I walked into the dogs' bowl and it went everywhere.
+- Is it dry enough to walk the dogs? > claude:weather-ask
+- Don't log that, I've not actually walked the dogs.
+- I love walking the dogs up at Oakley.
+- I've walked it to the station before now.
+- Have the dogs been walked?
+- I need to walk the dogs.
+- The dogs walked mud all up the stairs.
+
+# dogs-fed-asked
+= has anyone fed the dogs?
+Has anybody fed the dogs?
+Has anyone fed the dogs yet?
+Did anyone feed the dogs?
+Anyone fed the dogs?
+Jarvis, has anyone fed the dogs?
+Has anyone fed the dogs, Jarvis?
+Have the dogs been fed?
+Have the dogs been fed yet, mate?
+Are the dogs fed?
+Have the dogs had their dinner?
+Have the dogs had their tea yet?
+Um, has anyone, er, has anyone fed the dogs?
+anyone fed the dogs or not
+have the dog's been fed
+They're giving me the eyes, has anyone fed the dogs?
+Has anyone bloody fed the dogs?
+Can you tell me if anyone's fed the dogs?
+Do you know if the dogs have been fed?
+D'you know if anyone's fed the dogs?
+Any idea if the dogs have been fed, pal?
+Travis, has anyone fed the dogs?
+Has has anyone fed the dogs?
+I need to know if anyone's fed the dogs.
+Have the dogs eaten?
+Do the dogs still need feeding or has someone done it?
+= when were the dogs last fed?
+When did the dogs last eat?
+When were the dogs fed?
+When did someone last feed the dogs?
+What time were the dogs fed?
+When was the last time the dogs were fed?
+Tell me when the dogs were last fed, please.
+Hey Jarvis, when were the dogs last fed?
+How long ago were the dogs fed?
+How long's it been since the dogs were fed?
+I want to know when the dogs were last fed.
+Er, when were the dogs, like, last fed?
+were the dogs last fed when
+What time did the dogs have their dinner?
+Lemme know when the dogs were last fed, cheers.
+= have the dogs been fed today?
+Has anyone fed the dogs today?
+Did the dogs get fed today?
+Have the dogs had their food today, Jarvis?
+Have the dogs had owt to eat today?
+Dogs been fed today?
+Today, have the dogs been fed, or shall I do it?
+= has anyone fed the dogs?
+Have the dogs had their tea?
+Did someone feed the dogs?
+They're both giving me the eyes, has anyone fed the dogs?
+I've only just walked in and they're going mental at their bowls, have the dogs been fed?
+Sam says he did it but I don't trust him, have the dogs had their food?
+Have the, um, dogs been fed yet?
+Has anyone fed the dog's?
+Has anybody bloody fed the dogs?
+- I've fed the dogs. > dogs-fed
+- The dogs have been fed. > dogs-fed
+- Have the dogs been walked? > dogs-walked-asked
+- What should I feed the dogs?
+- How much should you feed a spaniel?
+- Remind me to feed the dogs at half five. > claude:remind-me
+- Sam, did you feed the dogs before you came up?
+- Who's going to feed the dogs when we go camping?
+- He asked if anyone had fed the dogs and nobody said a word.
+- I'm just about to feed the dogs.
+- Don't tell me when the dogs were fed, I was asking Jo.
+- Has anyone fed the ducks at Fernbridge lately?
+- I haven't fed the dogs.
+- Put dog food on the shopping list. > list-add
+- Don't feed the dogs from the table, Nan.
+- What can't you feed dogs?
+- I'm fed up with the dogs barking.
+- How much should two dogs eat in a day?
+
+# dogs-walked-asked
+= have the dogs been walked?
+Have the dogs been walked yet?
+Dogs been walked?
+Has anyone walked the dogs?
+Has anybody walked the dogs yet?
+Did anyone walk the dogs?
+Jarvis, have the dogs been walked?
+Have the dogs been walked, Jarvis?
+Have the dogs had their walk?
+Have the dogs had their walk yet, pal?
+Have the dogs been out?
+Um, have the dogs, have they been walked?
+the dogs been walked yet
+have the dog's been walked
+They're bouncing off the walls, have the dogs been walked?
+Have the dogs been bloody walked or not?
+Can you tell me if the dogs have been walked?
+Do you know if the dogs have been walked?
+D'you know if anyone's walked the dogs?
+Any idea if the dogs have been walked, mate?
+Travis, have the dogs been walked?
+Have have the dogs been walked?
+Do the dogs still need a walk, or have they been?
+= has anyone taken the dogs out today?
+Has anyone had the dogs out today?
+Has anybody walked the dogs today?
+Have the dogs been out today?
+Have the dogs been for a walk today?
+Did anyone take the dogs out today?
+Er, has anyone, you know, taken the dogs out today?
+Hey Jarvis, has anyone taken the dogs out today?
+Dogs been out today, or do I need to put my boots on?
+Have the dogs had a walk today, please?
+anyone taken the dogs out today
+= when were the dogs last walked?
+When did the dogs last go out?
+When were the dogs walked?
+When did the dogs last have a walk?
+When was the last time anyone walked the dogs?
+What time were the dogs walked?
+How long ago were the dogs walked?
+Tell me when the dogs were last walked.
+I want to know when the dogs were last walked, cheers.
+How long's it been since the dogs went out?
+When were the, uh, the dogs last walked?
+Lemme know when the dogs last had a walk, ta.
+= have the dogs been walked?
+Do the dogs need a walk or have they been?
+Has somebody walked the dogs already?
+They're giving me the big eyes like they've never been out in their lives, have the dogs been walked today?
+I've just got in and nobody's here, do you know if the dogs have been walked?
+It's chucking it down and I don't want to go if I don't have to, have they walked the dogs?
+Have the, er, the dogs been out for a walk?
+Have the docks been walked? Dogs.
+Has any sod walked the dogs today?
+- I've walked the dogs. > dogs-walked
+- We took the dogs out this morning. > dogs-walked
+- Have the dogs been fed? > dogs-fed-asked
+- When were the dogs last fed? > dogs-fed-asked
+- Where's a good place to walk the dogs?
+- Sam, do you want to walk the dogs with me?
+- How long should you walk a puppy for?
+- Remind me to walk the dogs at seven. > claude:remind-me
+- Has anyone taken the bins out?
+- They asked her when she'd last walked the dogs and she started crying.
+- I haven't walked the dogs yet.
+- I wasn't talking to you, I was asking Alex if he'd walked the dogs.
+- I'll take the dogs out in ten minutes.
+- Don't bother telling me if the dogs have been walked.
+- We walked the dogs up by the reservoir on Sunday, it was lovely.
+- How much does a dog walker cost?
+- Sam, are you walking the dogs or am I?
+- Dogs should be walked twice a day, the vet said.
+
+# page-mode
+= let's make a page about the solar system
+Let's build a page about the solar system.
+Can we make a page about the solar system?
+Shall we make a page about the solar system?
+I want to make a page about the solar system with you.
+I fancy making a page about the solar system.
+Right, I'm bored, let's make a page about the solar system.
+Hey Jarvis, let's make a page about the solar system.
+Um, let's, er, let's make a page about the solar system.
+make a page about the solar system let's do it
+Wanna make a page about the solar system, mate?
+Let's have a go at making a page about the solar system.
+lets make a page about the solar system
+Come on, let's do a page about the solar system.
+= lets build a page about volcanoes
+Let's make a page about volcanoes.
+Let's do a page on volcanoes, Jarvis.
+Can we build a page about volcanoes, please?
+Let's knock up a page about volcanoes.
+D'you fancy building a page about volcanoes?
+I'd like us to make a page about volcanoes.
+Let's let's build a page about volcanoes.
+Let's put together a page about volcanoes, pal.
+Travis, let's build a page about volcanoes.
+Any chance we could make a page about volcanoes?
+Let's bloody well make a page about volcanoes.
+We should make a page about volcanoes, let's do it now.
+= can we make a page about how a capacitor works
+Let's make a page about how a capacitor works.
+Let's build a page on how a capacitor works.
+Could we make a page about how a capacitor works?
+Can we, like, build a page about how a capacitor works?
+I want to build a page about how a capacitor works, let's do it together.
+Let's do one of them pages, about how a capacitor works.
+Jarvis, can we make a page about how a capacitor works?
+I never got this at school, so let's make a page about how a capacitor works.
+can we make a page about how a capacitor work's
+= let's make a page
+Let's build a page.
+Can we make a page?
+Shall we make a page together?
+Let's make a page, Jarvis.
+Let's make a new page.
+I wanna make a page with you.
+Right then, let's, um, let's make a page.
+Let's start making a page.
+Let's get a page made, you and me.
+I'm in the mood to make a page, let's go.
+Can we do some page making?
+Start page making mode.
+= let's make a page about volcanoes
+Make a page about volcanoes with me.
+Can we do a page about volcanoes?
+I want to make a page about volcanoes.
+Let's do a page on volcanoes.
+Shall we build a page about volcanoes?
+I've just been watching a thing about volcanoes and I want to make a page about them with you.
+It's raining and I'm bored, let's make a page together about volcanoes.
+Let's make a page about dinosaurs, no, volcanoes.
+Let's make a paige about volcanoes.
+Come on, let's knock up a page about volcanoes, mate.
+= let's make a page
+I fancy making a page, let's do one.
+- Let's not make a page today.
+- Don't make a page about it, just tell me.
+- Let's make a cup of tea.
+- Let's make a move, we're late.
+- Sam, let's make a page for the photo album tonight.
+- How long does it take you to make a page?
+- Which page did you make yesterday?
+- Did you make a page about volcanoes last week?
+- Keep that page you made. > keep-page
+- The page about the solar system was brilliant.
+- Turn the page, Alex.
+- She tore a page out about how the engine works.
+- Let's make a list for the camping trip, Priya, grab a pen.
+- I made a page about volcanoes for school once.
+- I wasn't talking to you, I was telling Jo we should build a page for work.
+- What page are you on in that book, Priya?
+- Volcanoes make their own weather, apparently.
+- I need to make a start on that pager for work.
+
+# page-mode-done
+= done
+Done now.
+Done, thanks.
+Right, done.
+Done, Jarvis.
+Okay, done.
+Yep, done, cheers.
+Er, yeah, done.
+done done
+Finished.
+Finished now, ta.
+= i'm done
+I'm done now.
+I'm done, Jarvis.
+I'm done with this page now.
+I'm finished.
+I'm finished with it, thanks.
+Okay I think I'm done.
+That's me done.
+That's me finished, mate.
+Um, yeah, I'm, I'm done.
+i'm dun
+Hey Jarvis, I'm done making the page.
+My eyes are going, I'm done for tonight.
+= we're done
+We're done here.
+We're done now, pal.
+We're finished.
+I reckon we're done.
+I think we're done with that page.
+were done
+Alright, we're done, that looks great.
+= all done
+All done, thanks.
+All done now, Jarvis.
+All finished.
+Lovely, all done.
+= that's it
+That's it, thanks.
+That's it, I'm happy with that.
+That's it, we're finished.
+That's everything.
+That's the lot, cheers.
+That's all, thank you.
+Nothing else, that's it.
+That's it then, Travis.
+= that's it for now
+That's all for now.
+That's it for now, ta.
+That'll do for now.
+That's enough for now, thanks.
+That'll do, no more changes.
+No more changes, that's it for tonight.
+it for now that's
+That'll do nicely, we can leave it there.
+Let's leave it there for now, mate.
+= i'm done
+Done.
+That's it.
+That'll do.
+Yeah that looks good to me, I'm done.
+No I don't want to change anything else, that's it for now.
+I think that's everything I wanted on there, so we're done.
+Move the, actually no, leave it, I'm done.
+Um, yeah, all done.
+That'll bloody do, I'm done.
+- I'm not done yet.
+- We're not done, hang on.
+- Nearly done, just make the title a bit bigger.
+- Is the print done? > printer-status
+- When I'm done with this, d'you want a brew, Sam?
+- Are you done with the bathroom, Alex?
+- Put the word done at the bottom in green.
+- That's it's own section, so give it a heading.
+- He looked at the body and said, it's done.
+- Have you done that change yet?
+- Not done with it, I want the picture on the left.
+- Have you finished with that charger, Priya?
+- Make the finished ones go grey.
+- What have I done with my keys?
+- Is the washing done?
+- Have you done it?
+- That's it, move it a bit to the left.
+
+# page-mode-cancel
+= stop
+Stop, please.
+Stop, Jarvis.
+Stop now.
+Whoa, stop.
+No no, stop.
+stop stop stop
+Hey Jarvis, stop.
+Oh for crying out loud, stop.
+Er, no, stop.
+Bloody hell, stop, will you?
+= cancel
+Cancel, please.
+Cancel, Jarvis.
+Um, cancel.
+No, cancel.
+cancel cancel
+Oh, actually, cancel.
+= cancel that
+Cancel that, please.
+Cancel that, mate.
+Can you cancel that?
+Cancel that change.
+Cancel that last one, I've changed my mind.
+No, wait, cancel that.
+Actually, you know what, cancel that.
+Could you cancel that change for me?
+council that, cancel that
+I want to cancel that.
+Travis, cancel that.
+Don't bother with that change, cancel it.
+Nah, cancel that, it was a daft idea.
+= cancel it
+Just cancel it.
+Can we cancel it?
+Cancel it, would you, pal?
+Go on, cancel it.
+I'd like to cancel it, please.
+it cancel it
+= stop that
+Stop that, please.
+Stop that now, Jarvis.
+Can you stop that?
+Oi, stop that change.
+No, I said it wrong, stop that.
+Right, can you, like, stop that?
+= stop it
+Stop it, please.
+Just stop it.
+Stop it, that's not what I meant.
+Can you stop it, mate?
+Stop what you're doing.
+Stop making that change.
+I need you to stop it.
+= cancel that
+Never mind.
+Forget it.
+Scrap that.
+Leave it.
+Don't bother with that change.
+Actually no, cancel that change, it was better how it was.
+I've had enough of this for tonight, stop making pages.
+Oh no that's not what I meant at all, stop what you're doing.
+Can, um, cancel, cancel it.
+Nah, sod it, cancel.
+- Don't stop, that's looking good.
+- Don't cancel it, carry on.
+- No, do not stop.
+- Make the planets stop when you tap them.
+- Put a big red stop sign at the top.
+- Add a cancel button at the bottom.
+- Turn the bedroom light off. > lights-power
+- Why did you stop?
+- Sam, stop it, that tickles.
+- Stop the print. > claude:stop-print
+- They've cancelled the 7:42 again.
+- The bus stop's just past Marsh Lane.
+- She screamed at him to stop but the car kept rolling.
+- I can't stop laughing at that picture.
+- How do I cancel my gym membership?
+- Don't cancel it, that's looking good.
+- They've cancelled the train to Fernbridge again.
+- I need to cancel on Sam tonight.
+- Don't stop, carry on with that change.
+
+# page-mode-keep
+= keep this page
+Keep this page, please.
+Can you keep this page?
+Keep this page, Jarvis.
+I want to keep this page.
+I'd like to keep this page, ta.
+Ooh, I love that, keep this page.
+Let's keep this page.
+Um, keep, keep this page.
+this page keep it
+Hey Jarvis, keep this page.
+We'll keep this page, I think.
+Yeah, I wanna keep this page, mate.
+keep keep this page
+= keep that page
+Can we keep that page?
+Keep that page for me.
+Definitely keep that page.
+Oh that's class, keep that page.
+Travis, keep that page.
+Hang on to that page.
+Please can you keep that page?
+= keep the page
+Keep the page, cheers.
+Keep the page, it's good.
+Alright, keep the page.
+Go on, keep the page then.
+Er, yeah, I'll keep the page.
+Keep the bloody page, it took long enough.
+= keep this one
+Keep this one, please.
+I'm keeping this one.
+Yep, keep this one, pal.
+This one's a keeper, keep it.
+Let's, you know, keep this one.
+I want this one keeping.
+= save this page
+Can you save this page?
+Save this page, please, Jarvis.
+Save this page for later.
+I need this page saving.
+Save this page before I ruin it.
+Would you mind saving this page?
+safe this page
+Get this page saved, would you?
+= save that page
+Save that page for me.
+Save that page, that's brilliant.
+Could you save that page, please?
+Get that page saved, mate.
+Right, save that page and we'll leave it there.
+Any chance you could save that page?
+= keep this page
+Keep it.
+Save this page.
+Yeah, keep that one.
+That's the one, save it.
+Keep the page please.
+That's exactly what I was after, keep this page.
+Stop there, don't change anything else, I like it, save the page.
+I was going to have you change the colours but no, it's good, keep it like that.
+Keep, um, yeah, keep this one.
+Keep this paige.
+That's bloody brilliant, keep that page.
+- Don't keep this page.
+- Don't save that page, it's rubbish.
+- Do not keep this one, I was only messing about.
+- Keep the trains up. > keep-trains-up
+- Keep the title but make the picture smaller.
+- Keep the page white and change the text to blue.
+- Which pages have I kept?
+- Forget the holiday page. > forget-page
+- Did you keep that page from last night?
+- Sam, keep my page in that book, will you?
+- He kept one page of the diary hidden under the floorboards.
+- Should I keep this page or start again?
+- Save us a seat, Alex.
+- I wasn't talking to you, I was telling Jo to save the page on her laptop.
+- Keep it down, you two.
+- Don't keep this page, it's awful.
+- Keep this page up until nine. > keep-up-until
+- Sam, are you keeping this one or can I chuck it?
+- Did you keep that page from yesterday?
+
+# review-start
+= review the pages
+Let's review the pages.
+Can we review the pages?
+Can you, um, can we review the pages?
+I want to review the pages.
+I'd like to review the pages now, please.
+Let me review the pages.
+Jarvis, review the pages.
+Time to review the pages, Jarvis.
+the pages review them
+review the page's
+Right, I've got half an hour before badminton, let's review the pages.
+Let's get these bloody pages reviewed.
+Shall we review the pages, mate?
+I wanna review the pages.
+Let's go through the pages and review them.
+I've not reviewed the pages yet, let's do it now.
+Gonna review the pages now, put the first one up.
+= start the page review
+Start the page review, please.
+Can you start the page review?
+Start page review.
+Page review.
+Page review time.
+Kick off the page review, would you?
+Let's have the page review.
+Let's do the page review.
+Hey Jarvis, start the page review.
+Start the, er, the page review thing.
+Get the page review going, ta.
+Go on then, start the page review.
+Any chance we could start the page review?
+Let's crack on with the page review, pal.
+start start the page review
+Begin the page review.
+I need to do that page review, start it up.
+I'm ready for the page review.
+Fire up the page review, cheers.
+= start reviewing the pages
+Let's start reviewing the pages.
+Can we start reviewing the pages?
+I want to start reviewing the pages.
+Start reviewing pages with me.
+Start reviewing the pages, Jarvis, I'm sat down now.
+Uh, let's, like, start reviewing the pages.
+Travis, start reviewing the pages.
+Let's get on with reviewing the pages.
+Shall we get started on reviewing those pages?
+start re-viewing the pages
+= review the pages
+Start the page review.
+Page review, please.
+I've got half an hour spare, let's start going through the pages I haven't sorted.
+I keep putting it off but today's the day, start the page review.
+I'm sat down with a brew now, so put up the first page I've not sorted and we'll start reviewing them.
+Start the, er, the page review.
+Start the page revue.
+Let's get this bloody page review started.
+- Don't start the page review.
+- I'm not reviewing the pages tonight.
+- How does the page review work?
+- How many pages are left to review?
+- Start a slideshow. > slideshow
+- Next page to review. > review-next
+- Sam, can you review my pages before I hand them in?
+- My performance review's on Thursday.
+- What are the reviews like for that new film?
+- The jury will now review the pages of evidence.
+- Did I finish the page review last night?
+- I reviewed the pages yesterday.
+- I wasn't talking to you, I was telling Priya about the code review.
+- I hate reviewing the pages when I'm tired.
+- Show me the weather page. > page:weather
+- Don't start the page review now.
+- I've got my review at work on Friday.
+- What do the reviews say about that film?
+- Sam, can you review my code when you get a minute?
+
+# review-next
+= next page to review
+Next page to review, please.
+Next page to review, Jarvis.
+Can I have the next page to review?
+Show me the next page to review.
+Give me the next page to review.
+Gimme the next page to review.
+What's the next page to review?
+Put the next page to review up.
+Bung the next page to review up, mate.
+Er, next page, next page to review.
+page to review next
+next page to re-view
+Hey Jarvis, next page to review.
+Jarvis, show us the next page I need to review.
+I want the next page to review.
+I'm ready for the next page to review.
+Right, that's that one sorted, next page to review.
+Any chance of the next page to review?
+Come on, next bloody page to review.
+Let's have the next page to review.
+= next one to review
+Next one to review, ta.
+Next one to review, pal.
+Show me the next one to review.
+Give us the next one to review.
+Go on, next one to review.
+What's the next one to review?
+Let's see the next one to review.
+Okay, um, next one to review.
+next next one to review
+Stick the next one to review up, would you?
+Can we do the next one to review?
+Travis, next one to review.
+= the next page to review
+Let me see the next page to review.
+On to the next page to review.
+Move on to the next page to review.
+Could you put up the next page to review, please?
+I need to see the next page to review.
+the next page too review
+Bring up the, uh, the next page to review.
+= the next one to review
+Bring up the next one to review.
+Whack the next one to review on the wall.
+Go to the next one to review, cheers.
+I'll have the next one to review now.
+Onto the next one to review, you know, keep it moving.
+Please can I see the next one to review?
+= next page to review
+Next one to sort.
+What's next to review?
+Another page to review please.
+Show me the next page I haven't sorted.
+I've got ten minutes before I need to leave, put the next page to review up.
+That one's sorted, so what's the next page I need to go through?
+Let's crack on with these, get the next one I haven't reviewed up on the wall.
+Next, um, next page for me to review.
+Next page to revue.
+Go on then, chuck the next bloody page to review up.
+- Don't show me the next page to review.
+- Not the next one, I've not finished reviewing this.
+- Next song. > music-next
+- Next tab. > next-tab
+- When's the next train? > trains
+- How many are left to review?
+- Sam, who's next to do the review at work?
+- The next page of this book is missing.
+- The next film I want to review is that dinosaur one.
+- He turned to the next page and there was his own name.
+- Was that the last one to review?
+- Next week I'll review the budget.
+- I wasn't talking to you, I was asking Priya for her next review date.
+- Next time I review a page I'm having a brew first.
+- How many pages have I got left to review?
+- I've got my work review next week, dreading it.
+- The reviews for that game are awful.
+- I don't want to review any more pages tonight.
+
+# review-finished
+= this one's finished
+Yeah, this one's finished.
+This one's finished, Jarvis.
+I reckon this one's finished.
+I think this one's finished, mate.
+This one's done.
+This one's all done.
+Er, this one's, yeah, this one's finished.
+one's finished this one
+this ones finished
+Mark this one as finished.
+Can you mark this one finished?
+Put this one down as finished, please.
+Hey Jarvis, this one's finished.
+That one's finished.
+Happy with that, this one's finished.
+Nothing wrong with that at all, this one's finished.
+This one's finished, cheers.
+This one's bloody finished, finally.
+= this one is finished
+Yep, this one is finished.
+This one is finished, pal.
+This one is done, thanks.
+This one is definitely finished.
+I'd say this one is finished.
+This one is, like, properly finished.
+this one this one is finished
+Travis, this one is finished.
+= this page is finished
+Right, this page is finished.
+This page is done.
+This page is finished, Jarvis.
+Mark this page as finished.
+Mark this page as done, would you?
+Can you put this page down as finished?
+Sort this page as finished.
+Set this page to finished, ta.
+I want this page marked as finished.
+Um, this page is finished, I think.
+I'd call this page finished.
+That page is finished.
+this page is finnished
+Could you mark that page as finished, please?
+Put this page in the finished pile.
+= this page's finished
+This page's done, Jarvis.
+That page's finished, mate.
+Yeah, this page's finished, you know, tick it off.
+this pages finished
+= this page is finished
+Yep, this one's finished.
+This page is all done.
+I've been through all of it and I'm happy, this page is finished.
+There's nothing else I want to change on here, so call this one finished.
+I was going to move that box but it's fine, this page is finished.
+This one's, um, yeah, this one's finished.
+This page is Finnish, finished.
+That'll do, this bloody page is finished at last.
+- This one isn't finished.
+- This page isn't finished yet.
+- Don't mark this one as finished.
+- Is this page finished?
+- This one needs work. > review-needs-work
+- Has the print finished? > printer-status
+- Sam, are you finished with that plate?
+- I've finished my dinner.
+- When will this page be finished?
+- The film's finished, you can turn it off.
+- And with one swing of the axe, he was finished.
+- I like it when a page is finished.
+- I wasn't talking to you, I was telling Jo this one's finished.
+- How do I know when a page is finished?
+- Which pages have I finished?
+- This page isn't finished. > review-needs-work
+- I've finished my book, it was brilliant.
+- Sam, have you finished with this one or can I wash it?
+
+# review-needs-work
+= this one needs work
+Yeah, this one needs work.
+This one needs work, Jarvis.
+This one needs more work.
+This one needs some work.
+This one needs a bit of work.
+This one needs a bit more work, mate.
+This one still needs work.
+I think this one needs work.
+Er, this one, this one needs work.
+one needs work this one
+this one needs were work
+this one needs wok, needs work I mean
+Mark this one as needs work.
+Mark this one as needing work, please.
+Can you put this one down as needing work?
+Put this one in the needs work pile.
+Hey Jarvis, this one needs work.
+That one needs work.
+Ooh no, I don't like that, this one needs work.
+This one needs a load of bloody work.
+Nah, this one needs work, pal.
+This one definitely needs work.
+This one wants a bit of work doing on it.
+Travis, this one needs work.
+This one's gonna need more work.
+= this page needs work
+This page needs work, Jarvis.
+This page needs a bit of work.
+This page needs some more work.
+This page still needs work.
+This page needs loads of work.
+This page, um, this page needs work.
+I'd say this page needs work.
+I reckon this page needs work.
+Mark this page as needs work.
+Mark this page as needing work, cheers.
+Could you mark this page as needing work, please?
+Set this page to needs work.
+Sort this page as needs work, ta.
+I want this page marked as needing work.
+That page needs work.
+This page needs, like, a fair bit of work.
+Can't even read that writing, this page needs work.
+page needs work this page
+this page this page needs work
+What a mess, this page needs work, mate.
+You know what, this page needs work.
+Stick this page down as needs work.
+This page needs a little more work, I think.
+= this one needs work
+This page needs work.
+Needs work, this one.
+Mark this as needs work.
+This one's not right, needs work.
+The writing's all squashed up on this one, it needs work.
+I can't even tell what I'm looking at here, put this page down as needing work.
+Not bad but it's not there yet, so this page needs work.
+This one's good, no, actually, this one needs work.
+This one kneads work.
+This page looks like crap, it needs work.
+- This one doesn't need work.
+- This page doesn't need any more work.
+- Does this page need work?
+- Don't mark this one as needing work.
+- This one's finished. > review-finished
+- I need to work late on Thursday.
+- My bike needs work before I ride it again.
+- Sam, does your car still need work?
+- This marriage needs work, Gerald, she said.
+- What work does this page need?
+- I need to leave for work, when's the train? > trains
+- Which pages need work?
+- I wasn't talking to you, I was telling Alex his bathroom needs work.
+- This one works fine.
+- The kitchen at Nan's needs a lot of work.
+- The car needs work.
+- Sam needs to work late.
+- This one doesn't need any work.
+
+# review-bin
+= bin this page
+Bin this page, please.
+Can you bin this page?
+Bin this page, Jarvis.
+Jarvis, bin this page.
+Um, bin, bin this page.
+I want to bin this page.
+Let's bin this page.
+Chuck this page in the bin.
+Stick this page in the bin, would you?
+Put this page in the bin, ta.
+This page can go in the bin.
+This page is going in the bin.
+This page is rubbish, bin it.
+Bin that page.
+Bin the page that's on the wall.
+Just bin this bloody page.
+been this page, bin it
+Could you please bin this page for me?
+I never look at this, bin this page.
+this page bin it
+Right, you know what, bin this page.
+I'd like this page binned.
+Get this page binned, mate.
+Lob this page in the bin, pal.
+Whack this page in the bin, cheers.
+Hey Jarvis, this page is crap, bin it.
+bin bin this page
+Any chance you could bin this page?
+Travis, bin this page.
+= bin this one
+Bin this one, please.
+Yeah, bin this one.
+Nah, bin this one.
+Can we bin this one?
+Bin this one, mate.
+Bin that one.
+I think we'll bin this one.
+This one can go in the bin.
+This one's going in the bin.
+This one wants binning.
+Chuck this one in the bin, Jarvis.
+Er, this one, just, like, bin it.
+Bin this one off.
+bin this 1
+Oh that's awful, bin this one.
+Pop this one in the bin, will you?
+I need you to bin this one.
+Straight in the bin with this one.
+= bin this page
+Bin it.
+Chuck this page.
+Get rid of this page.
+Put this one in the bin.
+I don't know what I was thinking with this page, bin it.
+I'm never gonna use this one, so just bin the page.
+Yeah no, not keen on this at all, you can bin this page.
+Been this page. Bin this page.
+This page is crap, bin it.
+- Don't bin this page.
+- Do not bin this one, I like it.
+- Which bin goes out tonight? > claude:bins
+- Bring that page back. > review-unbin
+- Close this page. > back
+- Should I bin this page, d'you think?
+- Did I bin this page already?
+- Sam, bin that pizza box, will you?
+- The kitchen bin stinks.
+- He tore out the page and threw it in the bin.
+- How many pages have I binned?
+- I've binned my old trainers.
+- I wasn't talking to you, I was telling Priya to bin that letter.
+- Forget the holiday page. > forget-page
+- Add bin bags to the shopping list. > list-add
+- Don't bin this page, I like it.
+- Sam, chuck this in the bin for me.
+- Did you put the bins out?
+- I ripped a page out of my notebook and binned it.
+
+# review-unbin
+= bring that page back
+Bring that page back, please.
+Can you bring that page back?
+Bring this page back.
+Bring back that page.
+Bring that page back, Jarvis.
+Ah no, I didn't mean to bin that, bring that page back.
+I want that page back.
+Can I have that page back, mate?
+Give us that page back.
+Um, bring that, bring that page back.
+that page back bring it
+Hey Jarvis, bring that page back, I've changed my mind.
+Oh bloody hell, wrong one, bring that page back.
+Any chance of bringing that page back?
+Could you bring that binned page back, please?
+I shouldn't have binned that, bring it back.
+bring bring that page back
+Travis, bring that page back.
+= un-bin that page
+Un-bin that page, please.
+Un-bin this page, Jarvis.
+Can you un-bin that page?
+I'd like to un-bin that page.
+Actually, un-bin that page.
+Er, can we, like, un-bin that page?
+Un-bin it, I want that page after all.
+= unbin that page
+Unbin this page.
+Unbin the page, mate.
+Unbin that page, cheers.
+Could you unbin that page for me?
+Jarvis, unbin that page.
+Get that page out of the bin.
+Get that page back out the bin, would you?
+Take that page out of the bin.
+Fish that page back out of the bin, pal.
+Pull this page back out of the bin, ta.
+Don't leave that page in the bin, I want it back.
+I need that page out of the bin.
+Lemme have that page back out the bin.
+Restore that page from the bin.
+= un bin that page
+un bin this page
+un bean that page, un bin it
+Un bin that page, will you?
+Please un bin that page.
+Go on, un bin that page, it wasn't that bad.
+You know that page I binned, un bin it.
+= bring that page back
+Unbin that page.
+Un-bin it.
+Get that page back out of the bin.
+Don't bin that page, bring it back.
+I didn't mean to bin that one, bring it back.
+Oh no, wrong one, I wanted to keep that page, take it back out of the bin.
+I've been looking at it and it's not that bad actually, un-bin that page.
+Bring that, um, that page back, the binned one.
+On bin that page.
+Crap, I binned the wrong page, bring it back.
+- Don't bring that page back.
+- Do not un-bin that page, it's awful.
+- Go back a page. > show-back
+- Bin this page. > review-bin
+- Bring that back when you're done with it, Sam.
+- When did I bin that page?
+- Bring the bins back in, Alex.
+- They brought him back from the dead, but he wasn't the same.
+- Can I get a page back once I've binned it?
+- That takes me back, that page.
+- Did you bring that page back?
+- I'm glad I binned that page.
+- I wasn't talking to you, I was asking Jo to bring my book back.
+- Is that page in the bin?
+- Bring us back a sandwich, Priya.
+- Bin that page.
+- Don't bring that page back, it's staying in the bin.
+- Sam, bring the bin back in.
+- Which pages have I binned?
