@@ -237,6 +237,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 256
     env_file:
       - ./api/.env
     environment:
@@ -312,6 +313,7 @@ services:
       - jarvis
       - designer
       - evolver
+      - tools
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health',{headers:{authorization:'Bearer '+process.env.API_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 1m
@@ -329,8 +331,11 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 64
     logging:
       driver: none
+    networks:
+      - tools
 
   jarvis:
     image: node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
@@ -342,6 +347,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 512
     tmpfs:
       - /tmp:size=128m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
       - /home/node:size=128m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
@@ -701,3 +707,7 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
   look-out:
+  tools:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

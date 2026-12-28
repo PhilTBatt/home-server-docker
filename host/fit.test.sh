@@ -159,7 +159,7 @@ PY
   restore docker-compose.yaml
 done
 
-change docker-compose.yaml $'    init: true\n    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n    env_file:\n      - ./api/.env' $'    init: true\n    env_file:\n      - ./api/.env'
+change docker-compose.yaml $'    init: true\n    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n    pids_limit: 256' $'    init: true\n    pids_limit: 256'
 check "the hub's container without any of the three says all three" "wrong containers: api is one of ours and can write its own files (read_only: true), keeps Linux's special powers (cap_drop: ALL), could gain more (no-new-privileges)" "$(fit | grep '^wrong ')"
 restore docker-compose.yaml
 
