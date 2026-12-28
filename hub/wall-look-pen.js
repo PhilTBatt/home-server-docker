@@ -39,6 +39,7 @@ const grainMask = 4095;
 const sheetsHeld = 4;
 const floorsHeld = 2;
 const unseen = 0.002;
+export const bareFill = 0.5;
 export const keptGlowFrom = 100;
 export const keptGlowPixels = 5_000_000;
 const glowsAskedHeld = 24;
@@ -76,6 +77,17 @@ function hexOf(rgb) {
 /** @param {number[]} rgb @param {number} by @returns {number[]} */
 function lit(rgb, by) {
   return rgb.map((x) => Math.round(Math.max(0, Math.min(255, by <= 1 ? x * by : x + (255 - x) * (by - 1)))));
+}
+
+/** @param {string} a @param {string} b @param {number} t @returns {string} */
+function between(a, b, t) {
+  const y = parts(b);
+  return hexOf(parts(a).map((x, i) => x + (y[i] - x) * (Math.round(t * 30) / 30)));
+}
+
+/** @param {string} hex @returns {typeof pools} */
+export function groundPools(hex) {
+  return [...pools, [1280, 430, 760, 0.8, between(hex, "#2A2F6A", 0.55), 0.34], [1720, 1000, 760, 0.7, between(hex, "#123F4A", 0.5), 0.26]];
 }
 
 export class Pen {
@@ -146,11 +158,7 @@ export class Pen {
 
   /** @param {string} a @param {string} b @param {number} t @returns {string} */
   blend(a, b, t) {
-    const step = Math.round(t * 30) / 30;
-    return this.keep(`b${a}${b}${step}`, () => {
-      const y = parts(b);
-      return hexOf(parts(a).map((x, i) => x + (y[i] - x) * step));
-    });
+    return this.keep(`b${a}${b}${Math.round(t * 30) / 30}`, () => between(a, b, t));
   }
 
   /** @param {string} hex @param {number} by @param {number} [alpha] @returns {number} */
@@ -459,9 +467,7 @@ export class Pen {
       const g = /** @type {CanvasRenderingContext2D} */ (s.getContext("2d"));
       g.fillStyle = lookTheme.bg;
       g.fillRect(0, 0, 480, 270);
-      /** @type {typeof pools} */
-      const all = [...pools, [1280, 430, 760, 0.8, this.blend(hex, "#2A2F6A", 0.55), 0.34], [1720, 1000, 760, 0.7, this.blend(hex, "#123F4A", 0.5), 0.26]];
-      for (const [x, y, r, sq, h, a] of all) {
+      for (const [x, y, r, sq, h, a] of groundPools(hex)) {
         g.save();
         g.translate(x / 4, y / 4);
         g.scale(1, sq);
@@ -635,7 +641,7 @@ export class Pen {
     const S = this.scatter;
     const so = S > 0.02 ? a * (1 - ease(S * 1.5)) : a;
     if (this.bare) {
-      this.area(q, lookTheme.deep, so * 0.5);
+      this.area(q, "slab", so * bareFill);
       if (!e.bare) this.line(q, "slab", 1.5, so * 0.7, { shut: 1 });
       return;
     }
@@ -674,8 +680,8 @@ export class Pen {
     k.arc(x, y, size, 0, 7);
     const under = Math.min(1, a) * 0.94, over = Math.min(1, a) * 0.82;
     const all = 1 - (1 - under) * (1 - over);
-    k.globalAlpha = this.bare ? under : all;
-    k.fillStyle = lookTheme.deep;
+    k.globalAlpha = this.bare ? Math.min(1, a) * bareFill : all;
+    k.fillStyle = c;
     if (!this.bare) {
       const g = k.createRadialGradient(x - size * 0.35, y - size * 0.4, size * 0.1, x, y, size);
       g.addColorStop(0, this.laid(lookTheme.deep, c, over / all));

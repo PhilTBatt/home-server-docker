@@ -1,5 +1,5 @@
 // @ts-check
-import { ease, lookTheme, mix, noiseFrom } from "./wall-look-pen.js";
+import { bareFill, ease, lookColours, lookTheme, mix, noiseFrom } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {import("./wall-look-pen.js").Point} Point */
@@ -236,7 +236,7 @@ export const look = {
     pen.line(path, "stone", 2, 0.7 * f.a);
     for (let j = 0; j < 6; j++) {
       const [x, y] = seat(j);
-      disc(pen, x, y, 60, lookTheme.deep, f.a);
+      disc(pen, x, y, 60, pen.laid(lookTheme.bg, lookColours.slab, bareFill), f.a);
       pen.arc(x, y, 60, 0, 6.3, "stone", 2, f.a);
     }
   },

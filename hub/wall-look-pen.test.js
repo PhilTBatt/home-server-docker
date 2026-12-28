@@ -1,7 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptGlowFrom, keptGlowPixels, lookTall, lookWide, Pen } from "./wall-look-pen.js";
+import { keptGlowFrom, keptGlowPixels, lookTall, lookTheme, lookWide, Pen } from "./wall-look-pen.js";
+import { standInCanvas } from "./wall-look-canvas-rig.js";
+import { lookFiles } from "./wall-look-pages.js";
+import { nothingThere } from "./wall-look-things.js";
 
 /** @typedef {{ alpha: number, image: any, to: number[] }} Drawn */
 
@@ -102,4 +105,44 @@ test("a change of background blends two that are ready, never stretching the sma
   assert.equal(whole().length, 2, "never more than two of them, however many pages are gone through");
   assert.equal(whole().reduce((sum, one) => sum + one.stretched, 0), 5);
   assert.deepEqual(pen.floors.map((one) => one.tone), ["next", "field"]);
+});
+
+/** @param {string} colour @returns {number} */
+function bright(colour) {
+  const parts = colour.startsWith("#") ? [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)) : (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  return parts.reduce((sum, one) => sum + one, 0);
+}
+
+test("a drawing that can't be read has nothing in it darker than the wall behind it, on any page and any tab, so nothing in it is a black hole", async () => {
+  const { context } = standInCanvas();
+  /** @type {string[]} */
+  const holes = [];
+  let filled = 0;
+  let where = "";
+  context.fill = () => {
+    if (typeof context.fillStyle !== "string" || context.globalAlpha < 0.05) return;
+    filled++;
+    if (bright(context.fillStyle) < bright(lookTheme.bg)) holes.push(`${where}: ${context.fillStyle}`);
+  };
+  const pen = new Pen(context, () => /** @type {any} */ ({ getContext: () => standInCanvas().context }));
+  const ids = Object.keys(lookFiles).filter((id) => !lookFiles[id].includes("/dist/"));
+  assert.ok(ids.length > 20);
+  for (const id of ids) {
+    const { look } = await import(lookFiles[id]);
+    /** @type {Record<string, any>} */
+    const made = await import(`./wall-look-fixtures/${id}.js`).catch(() => ({}));
+    const pages = Object.values(made).flatMap((one) => (Array.isArray(one?.tabs) ? [one] : Array.isArray(one?.home?.tabs) ? [one.home] : []));
+    for (const page of pages.length === 0 ? [{ tabs: [{ id, body: { draw: null, tone: "stone", state: "failed" } }] }] : pages) {
+      for (const tab of page.tabs) {
+        where = `${id} ${tab.id}`;
+        pen.bare = true;
+        const draws = Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, null]));
+        const f = { t: 6, tab: tab.id, from: tab.id, e: 1, a: 1, draw: null, draws, body: tab.body ?? { draw: null, tone: "stone" }, page, flip: false, pick: null, still: true, spin: 0, look: null };
+        if (look.bare === undefined) nothingThere(pen, 0, 1);
+        else look.bare(pen, f);
+      }
+    }
+  }
+  assert.ok(filled > 200, String(filled));
+  assert.deepEqual([...new Set(holes)], []);
 });

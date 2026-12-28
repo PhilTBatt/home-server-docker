@@ -36,6 +36,7 @@ paths:
   - "hub/trackpad.test.js"
   - "hub/wall-cast-talk.js"
   - "hub/wall-cast.js"
+  - "hub/wall-look-pen.js"
 ---
 
 # Steering, pairing, casting and sorting the wall
@@ -54,3 +55,4 @@ paths:
 - `POST /wall/page/move` is a thin route over `movePage` in `wall/routes.ts`: the switch, the callers and the shape are checked in the route, and the move itself is the one function. The same function, with `openAsked` and going home, is handed to the gadgets module as `WallDoes` (`handed`), which is how a gadget moves pages with `WALL_TRACKPAD` off. Change a move there, never in a copy.
 - Since the controls module (`controls.md`), `WallDoes` has `back` too: one page back along the way he came (`trail.ts`), where the `close` move is still all the way back to the main page.
 - The phone's side of the wand is in `hub/app.js` (`loadWandState`, `sendWandMove`, `wandGesture`), and each of its asks carries `within(wandWaitMs)`: one look at a time and one move at a time are out, so a fetch with no end would leave the tab saying it's joined, or the aim dead, for good. A look that fails clears `wand.state`, so nothing old is said as what it points at now. The TVs, the projector and pairing have their own ends (`tvMostMs`, longer than an LG TV takes to wake, and `controlMostMs`).
+- A drawing the wall can't read (`bare`): `Pen` fills everything in `slab` at `bareFill` and nothing in it is ever darker than the wall's own ground (`lookTheme.bg`), or it reads as a hole. A `bare()` that fills by hand uses `pen.laid(lookTheme.bg, lookColours.slab, bareFill)`; `hub/wall-look-pen.test.js` runs every page's through and looks.

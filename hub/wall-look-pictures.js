@@ -1,5 +1,5 @@
 // @ts-check
-import { ease, lookTheme } from "./wall-look-pen.js";
+import { bareFill, ease, lookColours, lookTheme } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {{ image: HTMLImageElement | null, state: "loading" | "ready" | "none", at: number, used: number }} Kept */
@@ -158,8 +158,8 @@ export function poster(pen, item, x, y, w, h, a, o = {}) {
     k.beginPath();
     k.rect(-w / 2, -h / 2, w, h);
     if (pen.bare) {
-      k.globalAlpha = a * 0.7;
-      k.fillStyle = lookTheme.deep;
+      k.globalAlpha = a;
+      k.fillStyle = pen.laid(lookTheme.bg, lookColours.slab, bareFill);
       k.fill();
       k.strokeStyle = pen.colour("slab");
       k.lineWidth = 1.5;

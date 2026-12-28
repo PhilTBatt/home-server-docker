@@ -906,6 +906,7 @@ A drawn wall with real words over it, on unless `WALL_LOOK=old` (above). Every p
 - Under the panel go at most two notes: what needs you, worst first. They're left off when there isn't room.
 - What Jarvis says goes in a box at the top, two lines at a time.
 - What comes up by itself, first one first: your phone ringing, the page you opened, leave now, Jarvis while he's talking or listening, good morning, night, resting, then Home. "Back" puts good morning away once you've said you're up.
+- A drawing that can't be read is a pale grey outline of itself with three arcs asking again over it, never a black shape.
 - At night and at rest it's dim and nothing moves. With `WALL_CITY_STANDBY` the city sleeps on it, otherwise it's the clock and one line. Locked down, the drawing goes, what it had read is dropped, and only the clock and "Locked down" are left.
 - Slow screens: if frames take too long it draws fewer grains, then none, then a still picture, by itself, and remembers that for a week in that browser. `WALL_LOW_POWER` and a browser that asks for less motion are still from the start.
 - A screen that was in the new look opens in it, without waiting for the hub's first answer, and nothing shows while the page is still loading. If the new look's own file hasn't come 6 seconds after it's wanted, the old wall shows until it has.
