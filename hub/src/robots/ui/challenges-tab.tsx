@@ -101,7 +101,7 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
           </Panel>
         );
       })}
-      <Note>The score that counts is the server's: it runs your saved robot through the same physics, so the board can't be talked into anything. What you watch here is the same run on your phone.</Note>
+      <Note>The score that counts is the server's: it runs your saved robot through the same physics, so the board can't be talked into anything. What you watch here is the same run, worked out on this page.</Note>
     </div>
   );
 }

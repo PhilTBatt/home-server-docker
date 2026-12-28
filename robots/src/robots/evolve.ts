@@ -10,6 +10,7 @@ export type Genome = { brain: number[]; body: number[] };
 export type Gene = { low: number; high: number; sigma: number; wrap: boolean };
 export type TreeNode = { id: string; gen: number; branch: number; parent: string | null; from: number; score: number; outcome: Outcome; genome: Genome };
 export type Branch = { id: number; alive: boolean; born: number; from: string | null; best: string | null; pool: Genome[]; ranks: number[]; scores: number[] };
+export type Lane = Omit<Branch, "pool" | "ranks">;
 export type Run = { v: 1; settings: Settings; gen: number; rand: number; branches: Branch[]; nodes: TreeNode[] };
 export type Score = (robot: Robot) => Outcome;
 
@@ -301,17 +302,13 @@ export function readOutcome(value: unknown): Outcome | null {
   return value as unknown as Outcome;
 }
 
-const nodeId = /^\d{1,4}-\d{1,2}$/;
+export const nodeId = /^\d{1,4}-\d{1,2}$/;
 
-export function readRun(value: unknown): Run | null {
-  if (!isObject(value) || Object.keys(value).sort().join(",") !== "branches,gen,nodes,rand,settings,v" || value.v !== 1) return null;
-  const settings = readSettings(value.settings);
-  const gen = whole(value.gen, 0, limits.generations);
-  const rand = whole(value.rand, 0, limits.seed);
-  if (settings === null || gen === null || rand === null || !Array.isArray(value.branches) || value.branches.length < 1 || value.branches.length > limits.branches || !Array.isArray(value.nodes) || value.nodes.length > limits.nodes) return null;
+export function readNodes(value: unknown): TreeNode[] | null {
+  if (!Array.isArray(value) || value.length > limits.nodes) return null;
   const nodes: TreeNode[] = [];
   const ids = new Set<string>();
-  for (const one of value.nodes as unknown[]) {
+  for (const one of value as unknown[]) {
     if (!isObject(one) || Object.keys(one).sort().join(",") !== "branch,from,gen,genome,id,outcome,parent,score") return null;
     const genome = readGenome(one.genome);
     const outcome = readOutcome(one.outcome);
@@ -324,25 +321,52 @@ export function readRun(value: unknown): Run | null {
     ids.add(one.id);
     nodes.push({ id: one.id, gen: at, branch, parent: one.parent, from, score: one.score, outcome, genome });
   }
+  return nodes;
+}
+
+function readLane(one: Record<string, unknown>, ids: ReadonlySet<string>): Lane | null {
+  const id = whole(one.id, 0, 99);
+  const born = whole(one.born, 0, limits.generations);
+  const scores = numbers(one.scores, limits.generations, -1e9, 1e9);
+  if (id === null || born === null || scores === null || typeof one.alive !== "boolean") return null;
+  if ((one.from !== null && (typeof one.from !== "string" || !ids.has(one.from))) || (one.best !== null && (typeof one.best !== "string" || !ids.has(one.best)))) return null;
+  return { id, alive: one.alive, born, from: one.from, best: one.best, scores };
+}
+
+export function readLanes(value: unknown, nodes: readonly TreeNode[]): Lane[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > limits.branches) return null;
+  const ids = new Set(nodes.map((node) => node.id));
+  const lanes: Lane[] = [];
+  for (const one of value as unknown[]) {
+    const lane = isObject(one) && Object.keys(one).sort().join(",") === "alive,best,born,from,id,scores" ? readLane(one, ids) : null;
+    if (lane === null || lanes.some((other) => other.id === lane.id)) return null;
+    lanes.push(lane);
+  }
+  return lanes;
+}
+
+export function readRun(value: unknown): Run | null {
+  if (!isObject(value) || Object.keys(value).sort().join(",") !== "branches,gen,nodes,rand,settings,v" || value.v !== 1) return null;
+  const settings = readSettings(value.settings);
+  const gen = whole(value.gen, 0, limits.generations);
+  const rand = whole(value.rand, 0, limits.seed);
+  const nodes = readNodes(value.nodes);
+  if (settings === null || gen === null || rand === null || nodes === null || !Array.isArray(value.branches) || value.branches.length < 1 || value.branches.length > limits.branches) return null;
+  const ids = new Set(nodes.map((node) => node.id));
   const branches: Branch[] = [];
-  const seen = new Set<number>();
   for (const one of value.branches as unknown[]) {
     if (!isObject(one) || Object.keys(one).sort().join(",") !== "alive,best,born,from,id,pool,ranks,scores") return null;
-    const id = whole(one.id, 0, 99);
-    const born = whole(one.born, 0, limits.generations);
+    const lane = readLane(one, ids);
     const ranks = numbers(one.ranks, limits.sizeHigh, -1, limits.sizeHigh);
-    const scores = numbers(one.scores, limits.generations, -1e9, 1e9);
-    if (id === null || seen.has(id) || born === null || ranks === null || scores === null || typeof one.alive !== "boolean" || !Array.isArray(one.pool) || one.pool.length > limits.sizeHigh) return null;
-    if ((one.from !== null && (typeof one.from !== "string" || !ids.has(one.from))) || (one.best !== null && (typeof one.best !== "string" || !ids.has(one.best)))) return null;
+    if (lane === null || branches.some((other) => other.id === lane.id) || ranks === null || !Array.isArray(one.pool) || one.pool.length > limits.sizeHigh) return null;
     const genomes: Genome[] = [];
     for (const raw of one.pool as unknown[]) {
       const genome = readGenome(raw);
       if (genome === null) return null;
       genomes.push(genome);
     }
-    if (one.alive && genomes.length !== settings.size) return null;
-    seen.add(id);
-    branches.push({ id, alive: one.alive, born, from: one.from, best: one.best, pool: genomes, ranks, scores });
+    if (lane.alive && genomes.length !== settings.size) return null;
+    branches.push({ id: lane.id, alive: lane.alive, born: lane.born, from: lane.from, best: lane.best, pool: genomes, ranks, scores: lane.scores });
   }
   return { v: 1, settings, gen, rand, branches, nodes };
 }

@@ -1,5 +1,5 @@
 import { readControls, type Controls } from "./controls.js";
-import type { Branch, Settings, TreeNode } from "./evolve.js";
+import { fits, limits as runLimits, nodeId, readLanes, readNodes, readSettings, type Lane, type Settings, type TreeNode } from "./evolve.js";
 import type { Frames, Outcome } from "./goals.js";
 import { readRobot, type Robot } from "./model.js";
 
@@ -10,8 +10,8 @@ export type Current = { rev: number; name: string; robot: Robot };
 export type Failure = { ok: false; why: "login" | "offline" | "refused" | "gone" | "stale" | "odd"; words: string; current?: Current };
 export type Reply<T> = { ok: true; value: T } | Failure;
 export type RunState = "running" | "done" | "stopped" | "failed";
-export type RunSummary = { id: string; name: string; robot: string; robotName: string; parent: { run: string; node: string } | null; goal: string; kind: string; hidden: number | null; bodies: boolean; seed: number; size: number; state: RunState; why: string | null; gen: number; until: { gen: number; at: string | null }; best: number | null; bestNode: string | null; alive: number; nodes: number; started: string; changed: string; perMinute: number | null; memory: number | null };
-export type RunView = RunSummary & { base: Robot; tree: TreeNode[]; branches: Omit<Branch, "pool" | "ranks">[] };
+export type RunSummary = { id: string; name: string; robot: string; robotName: string; parent: { run: string; node: string } | null; goal: Settings["goal"]; kind: Settings["kind"]; hidden: number; bodies: boolean; seed: number; size: number; state: RunState; why: string | null; gen: number; until: { gen: number; at: string | null }; best: number | null; bestNode: string | null; alive: number; nodes: number; started: string; changed: string; perMinute: number | null; memory: number | null };
+export type RunView = RunSummary & { base: Robot; tree: TreeNode[]; branches: Lane[] };
 export type Runs = { runs: RunSummary[]; going: string | null; paused: boolean; down: boolean; most: number };
 export type TryRow = { id: string; challenge: string; who: "you" | "evolver"; name: string; score: number; facts: string; at: string };
 export type Board = { id: string; name: string; rules: string[]; unit: string; better: "more" | "less"; mark: number | null; board: TryRow[] };
@@ -83,15 +83,33 @@ export function readDone(value: unknown): { robot: Summary; rev: number } | null
 
 const states: readonly string[] = ["running", "done", "stopped", "failed"];
 
+function numberOrNull(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
+}
+
+function readParent(value: unknown): { ok: true; parent: RunSummary["parent"] } | null {
+  if (value === null) return { ok: true, parent: null };
+  if (!isObject(value) || typeof value.run !== "string" || !idPattern.test(value.run) || typeof value.node !== "string" || !nodeId.test(value.node)) return null;
+  return { ok: true, parent: { run: value.run, node: value.node } };
+}
+
 export function readRunSummary(value: unknown): RunSummary | null {
-  if (!isObject(value) || typeof value.id !== "string" || !idPattern.test(value.id) || typeof value.state !== "string" || !states.includes(value.state)) return null;
+  if (!isObject(value) || typeof value.id !== "string" || !idPattern.test(value.id) || typeof value.robot !== "string" || !idPattern.test(value.robot) || typeof value.state !== "string" || !states.includes(value.state)) return null;
   const name = clean(value.name, 40);
   const robotName = clean(value.robotName, 40);
+  const settings = readSettings({ goal: value.goal, seed: value.seed, size: value.size, kind: value.kind, hidden: value.hidden, bodies: value.bodies });
+  const parent = readParent(value.parent);
   const until = value.until;
-  if (name === null || robotName === null || !isObject(until) || typeof until.gen !== "number" || typeof value.gen !== "number" || typeof value.goal !== "string") return null;
-  const numberOrNull = (one: unknown): number | null => (typeof one === "number" && Number.isFinite(one) ? one : null);
-  const parent = isObject(value.parent) && typeof value.parent.run === "string" && typeof value.parent.node === "string" ? { run: value.parent.run, node: value.parent.node } : null;
-  return { id: value.id, name, robot: String(value.robot), robotName, parent, goal: value.goal, kind: String(value.kind), hidden: numberOrNull(value.hidden), bodies: value.bodies === true, seed: numberOrNull(value.seed) ?? 0, size: numberOrNull(value.size) ?? 0, state: value.state as RunState, why: clean(value.why, 200), gen: value.gen, until: { gen: until.gen, at: clean(until.at, 30) }, best: numberOrNull(value.best), bestNode: clean(value.bestNode, 8), alive: numberOrNull(value.alive) ?? 0, nodes: numberOrNull(value.nodes) ?? 0, started: clean(value.started, 30) ?? "", changed: clean(value.changed, 30) ?? "", perMinute: numberOrNull(value.perMinute), memory: numberOrNull(value.memory) };
+  const gen = whole(value.gen);
+  const alive = whole(value.alive);
+  const nodes = whole(value.nodes);
+  const toGen = isObject(until) ? whole(until.gen) : null;
+  const best = value.best;
+  const bestNode = value.bestNode;
+  if (name === null || name === "" || robotName === null || settings === null || parent === null || !isObject(until) || toGen === null || gen === null || gen > runLimits.generations || alive === null || nodes === null) return null;
+  if (!numberOrNull(best) || (bestNode !== null && (typeof bestNode !== "string" || !nodeId.test(bestNode))) || (best === null) !== (bestNode === null) || !numberOrNull(value.perMinute) || !numberOrNull(value.memory)) return null;
+  if ((value.why !== null && typeof value.why !== "string") || (until.at !== null && typeof until.at !== "string")) return null;
+  return { id: value.id, name, robot: value.robot, robotName, parent: parent.parent, ...settings, state: value.state as RunState, why: clean(value.why, 200), gen, until: { gen: toGen, at: clean(until.at, 30) }, best, bestNode, alive, nodes, started: clean(value.started, 30) ?? "", changed: clean(value.changed, 30) ?? "", perMinute: value.perMinute, memory: value.memory };
 }
 
 export function readRuns(value: unknown): Runs | null {
@@ -107,12 +125,14 @@ export function readRuns(value: unknown): Runs | null {
 
 export function readRunView(value: unknown): RunView | null {
   const summary = readRunSummary(value);
-  if (summary === null || !isObject(value) || !Array.isArray(value.tree) || !Array.isArray(value.branches)) return null;
+  if (summary === null || !isObject(value)) return null;
   const base = readRobot(value.base);
-  if ("problem" in base) return null;
-  for (const node of value.tree as unknown[]) if (!isObject(node) || typeof node.id !== "string" || !isObject(node.genome) || !Array.isArray(node.genome.brain) || !Array.isArray(node.genome.body) || !isObject(node.outcome) || typeof node.score !== "number") return null;
-  for (const branch of value.branches as unknown[]) if (!isObject(branch) || typeof branch.id !== "number" || !Array.isArray(branch.scores)) return null;
-  return { ...summary, base: base.robot, tree: value.tree as TreeNode[], branches: value.branches as RunView["branches"] };
+  const tree = readNodes(value.tree);
+  if ("problem" in base || tree === null) return null;
+  const branches = readLanes(value.branches, tree);
+  const { goal, seed, size, kind, hidden, bodies } = summary;
+  if (branches === null || !fits({ v: 1, settings: { goal, seed, size, kind, hidden, bodies }, gen: summary.gen, rand: 0, branches: [], nodes: tree }, base.robot)) return null;
+  return { ...summary, base: base.robot, tree, branches };
 }
 
 function readTryRow(value: unknown): TryRow | null {

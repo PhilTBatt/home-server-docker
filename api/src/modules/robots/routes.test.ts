@@ -97,6 +97,7 @@ test("a run is started from the phone with its settings checked, one at a time, 
   evolver.down = true;
   const down = await ask("POST", "/robots/runs", going("00000001"));
   assert.deepEqual([down.status, down.body, runner.active()], [503, evolverDown, null]);
+  assert.deepEqual((await ask("GET", "/robots/runs")).body.runs, [], "nothing was started, so there's no empty line left behind");
   evolver.down = false;
   const began = await ask("POST", "/robots/runs", going("00000001"));
   assert.deepEqual([began.status, began.body.run.state, began.body.run.until.gen, began.body.run.goal, runner.active()], [201, "running", 20, "far", began.body.run.id]);
@@ -177,6 +178,11 @@ test("the phone steers a run: stop a branch, branch from an ancestor, fork a new
   const fork = await ask("POST", `/robots/runs/${id}/fork`, { node, name: "Stay up", goal: "push", generations: 10 });
   assert.deepEqual([fork.status, fork.body.run.goal, fork.body.run.parent, fork.body.run.robotName], [201, "push", { run: id, node }, "Walker"]);
   await ask("POST", `/robots/runs/${fork.body.run.id}/stop`, {});
+  const wasLine = (await ask("GET", `/robots/runs/${id}`)).body;
+  evolver.down = true;
+  assert.equal((await ask("POST", `/robots/runs/${id}/carry-on`, { generations: 10, minutes: 30 })).status, 503);
+  assert.deepEqual((await ask("GET", `/robots/runs/${id}`)).body, wasLine, "a line that couldn't be carried on is left as it was");
+  evolver.down = false;
   const on = await ask("POST", `/robots/runs/${id}/carry-on`, { generations: 10, minutes: 30 });
   assert.deepEqual([on.status, on.body.run.until.gen, on.body.run.until.at, runner.active()], [201, 14, new Date(start + 30 * 60_000).toISOString(), id]);
   assert.equal((await ask("POST", `/robots/runs/${id}/carry-on`, { generations: 10, minutes: null })).status, 409);

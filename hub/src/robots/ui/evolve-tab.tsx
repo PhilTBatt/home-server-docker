@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { BinAsk } from "../../studio/saved.js";
 import { sentence, type Hub, type RunSummary, type RunView } from "../api.js";
 import { begin, defaults, limits as runLimits, robotFor, splitAt, stopBranch, type Branch, type Run, type Settings, type TreeNode } from "../evolve.js";
 import { exploredWords, flat, goalOf, goals, type GoalId, type Scene } from "../goals.js";
@@ -11,6 +12,7 @@ import { Choice, Note, Panel, saveFirst, Slide, type Say } from "./bits.js";
 
 export type Line = { id: string; name: string; local: boolean; state: "running" | "done" | "stopped" | "failed"; why: string | null; gen: number; untilGen: number; base: Robot; settings: Settings; tree: TreeNode[]; branches: Omit<Branch, "pool" | "ranks">[]; perMinute: number | null; memory: number | null; parent: { run: string; node: string } | null };
 export type EvolveProps = {
+  on: boolean;
   away: boolean;
   robot: Robot;
   robotId: string | null;
@@ -27,13 +29,14 @@ export const pollMs = 3000;
 export const rowTall = 44;
 export const genWide = 22;
 export const treePad = 24;
+export const hereName = "On this page";
 
 export function lineOfRun(run: Run, base: Robot, state: Line["state"], untilGen: number, perMinute: number | null): Line {
-  return { id: "local", name: "Here on the phone", local: true, state, why: null, gen: run.gen, untilGen, base, settings: run.settings, tree: run.nodes, branches: run.branches, perMinute, memory: null, parent: null };
+  return { id: "local", name: hereName, local: true, state, why: null, gen: run.gen, untilGen, base, settings: run.settings, tree: run.nodes, branches: run.branches, perMinute, memory: null, parent: null };
 }
 
 export function lineOfView(view: RunView): Line {
-  return { id: view.id, name: view.name, local: false, state: view.state, why: view.why, gen: view.gen, untilGen: view.until.gen, base: view.base, settings: { goal: view.goal as GoalId, seed: view.seed, size: view.size, kind: view.kind === "net" ? "net" : "pattern", hidden: view.hidden !== null ? view.hidden : view.base.brain.kind === "net" ? view.base.brain.hidden : defaults.hidden, bodies: view.bodies }, tree: view.tree, branches: view.branches, perMinute: view.perMinute, memory: view.memory, parent: view.parent };
+  return { id: view.id, name: view.name, local: false, state: view.state, why: view.why, gen: view.gen, untilGen: view.until.gen, base: view.base, settings: { goal: view.goal, seed: view.seed, size: view.size, kind: view.kind, hidden: view.hidden, bodies: view.bodies }, tree: view.tree, branches: view.branches, perMinute: view.perMinute, memory: view.memory, parent: view.parent };
 }
 
 export function scoreWords(goal: string, score: number): string {
@@ -50,6 +53,14 @@ export const slowWords = "Only a robot that stands on three omni wheels learns t
 
 export function blind(robot: Robot, settings: Pick<Settings, "kind">): boolean {
   return settings.kind !== "net" || !robot.parts.some((part) => part.kind === "distance");
+}
+
+export function newest(one: RunSummary, view: RunView | null): RunSummary {
+  return view !== null && view.id === one.id && view.gen > one.gen ? view : one;
+}
+
+export function takenWords(now: Robot, taken: Robot, bodies: boolean): string {
+  return bodies || JSON.stringify([now.parts, now.joints]) !== JSON.stringify([taken.parts, taken.joints]) ? "body and brain" : "brain";
 }
 
 export function nodeFacts(node: TreeNode): string[] {
@@ -104,7 +115,7 @@ export function EvolveTab(props: EvolveProps) {
   useEffect(() => setSettings((before) => (before.kind === brainKind && before.hidden === brainHidden ? before : { ...before, kind: brainKind, hidden: brainHidden })), [brainKind, brainHidden]);
   const [generations, setGenerations] = useState(10);
   const [hours, setHours] = useState(0);
-  const [local, setLocal] = useState<{ run: Run; base: Robot; going: boolean; until: number; perMinute: number | null } | null>(null);
+  const [local, setLocal] = useState<{ run: Run; base: Robot; going: boolean; stopping: boolean; until: number; perMinute: number | null } | null>(null);
   const [runs, setRuns] = useState<{ runs: RunSummary[]; going: string | null; paused: boolean; down: boolean } | null>(null);
   const [shown, setShown] = useState<string>("local");
   const [view, setView] = useState<RunView | null>(null);
@@ -113,6 +124,8 @@ export function EvolveTab(props: EvolveProps) {
   const [forkGoal, setForkGoal] = useState<GoalId>("push");
   const [room, setRoom] = useState("0");
   const [second, setSecond] = useState<string | null>(null);
+  const [binning, setBinning] = useState(false);
+  const [lost, setLost] = useState<string | null>(null);
   const worker = useRef<Worker | null>(null);
   const localNow = useRef(local);
   localNow.current = local;
@@ -125,26 +138,42 @@ export function EvolveTab(props: EvolveProps) {
     if (got.ok) setRuns(got.value);
     setUnread(got.ok ? null : `Couldn't read the server's lines. ${sentence(got.words)}`);
   };
+  const looked = useRef(shown);
+  looked.current = shown;
+  const show = (id: string): void => {
+    setShown(id);
+    setPicked(null);
+    setBinning(false);
+    setLost(null);
+  };
   const loadView = async (id: string): Promise<void> => {
     const got = await hub.run(id);
+    if (looked.current !== id) return;
     if (got.ok) setView(got.value);
+    setLost(got.ok ? null : `Couldn't read that line. ${sentence(got.words)}`);
+    if (got.ok || got.why !== "gone") return;
+    show("local");
+    setView(null);
+    props.say("That line isn't there any more.", true);
+    void loadRuns();
   };
   useEffect(() => {
+    if (!props.on) return undefined;
     void loadRuns();
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       void loadRuns();
     }, pollMs * 2);
     return () => window.clearInterval(timer);
-  }, [props.away]);
+  }, [props.away, props.on]);
   useEffect(() => {
-    if (shown === "local") return undefined;
+    if (shown === "local" || !props.on) return undefined;
     void loadView(shown);
     const timer = window.setInterval(() => {
       if (!document.hidden && runs?.going === shown) void loadView(shown);
     }, pollMs);
     return () => window.clearInterval(timer);
-  }, [shown, runs?.going]);
+  }, [shown, runs?.going, props.away, props.on]);
 
   const cantEvolve = robot.joints.every((joint) => joint.motor === null) ? "It has no motors yet, so there's nothing to evolve." : robot.brain.kind === "code" ? "Its brain is your own code, which evolution can't change. Switch to a pattern or a net in Brain." : null;
 
@@ -152,21 +181,21 @@ export function EvolveTab(props: EvolveProps) {
     worker.current?.terminate();
     const made = new Worker("dist/robots-worker.js", { type: "module" });
     worker.current = made;
-    setLocal({ run, base, going: true, until: run.gen + count, perMinute: null });
-    setShown("local");
+    setLocal({ run, base, going: true, stopping: false, until: run.gen + count, perMinute: null });
+    show("local");
     made.onmessage = (event: MessageEvent<FromEvolve>) => {
       const message = event.data;
       const before = localNow.current;
       if (before === null) return;
       if (message.type === "gen") setLocal({ ...before, run: message.run, perMinute: message.ms > 0 ? Math.round((60000 / message.ms) * 10) / 10 : before.perMinute });
       else {
-        setLocal({ ...before, going: false });
+        setLocal({ ...before, going: false, stopping: false });
         if (message.why === "failed") props.say("The evolution stopped: the physics didn't load.", true);
       }
     };
     made.onerror = () => {
       const before = localNow.current;
-      if (before !== null) setLocal({ ...before, going: false });
+      if (before !== null) setLocal({ ...before, going: false, stopping: false });
       props.say("The evolution stopped: its worker couldn't start.", true);
     };
     const message: ToEvolve = { type: "start", base, run, generations: count };
@@ -174,14 +203,17 @@ export function EvolveTab(props: EvolveProps) {
   };
   const startLocal = (): void => {
     runWorker(robot, begin(robot, settings), generations);
-    setPicked(null);
   };
   const moreLocal = (): void => {
-    if (local !== null) runWorker(local.base, local.run, generations);
+    if (local === null) return;
+    const was = picked;
+    runWorker(local.base, local.run, generations);
+    if (shown === "local") setPicked(was);
   };
   const stopLocal = (): void => {
     const message: ToEvolve = { type: "stop" };
     worker.current?.postMessage(message);
+    if (local !== null) setLocal({ ...local, stopping: true });
   };
 
   const act = async <T,>(work: () => Promise<{ ok: true; value: T } | { ok: false; words: string }>, then: (value: T) => void): Promise<void> => {
@@ -201,8 +233,7 @@ export function EvolveTab(props: EvolveProps) {
     void act(
       () => hub.start(props.robotId as string, name, settings, Math.max(10, generations * 10), hours > 0 ? hours * 60 : null),
       (run) => {
-        setShown(run.id);
-        setPicked(null);
+        show(run.id);
         props.say(`Started on the server: ${run.name}, to generation ${run.until.gen}.`);
       },
     );
@@ -213,6 +244,7 @@ export function EvolveTab(props: EvolveProps) {
   const robotOf = (from: Line, one: TreeNode): Robot => robotFor(from.base, from.settings, one.genome);
   const best = line === null ? null : line.tree.reduce<TreeNode | null>((top, one) => (top === null || one.score > top.score ? one : top), null);
   const others = (runs?.runs ?? []).filter((one) => one.id !== shown && one.bestNode !== null);
+  const against = others.some((one) => one.id === second) ? second : null;
 
   const steerLocal = (change: (run: Run, base: Robot) => Run | null, words: string): void => {
     if (local === null || local.going) return props.say("Stop it first, then change its branches.", true);
@@ -222,8 +254,8 @@ export function EvolveTab(props: EvolveProps) {
     props.say(words);
   };
   const race = async (): Promise<void> => {
-    if (line === null || best === null || second === null) return;
-    const got = await hub.run(second);
+    if (line === null || best === null || against === null) return;
+    const got = await hub.run(against);
     if (!got.ok) return props.say(sentence(got.words), true);
     const other = lineOfView(got.value);
     const top = other.tree.reduce<TreeNode | null>((most, one) => (most === null || one.score > most.score ? one : most), null);
@@ -231,6 +263,7 @@ export function EvolveTab(props: EvolveProps) {
     props.onReplay([robotOf(line, best), robotOf(other, top)], `Race: 1 is ${line.name}, 2 is ${other.name}`, sceneFor(line.settings.goal, other.settings.goal, Number(room)));
   };
 
+  if (!props.on) return null;
   return (
     <div class="rb-tray rb-tray-tall" aria-label="Evolve">
       {cantEvolve !== null ? <Note tone="warn">{cantEvolve}</Note> : null}
@@ -259,11 +292,12 @@ export function EvolveTab(props: EvolveProps) {
             </button>
           ) : null}
           {local?.going === true ? (
-            <button type="button" class="rb-pill" onClick={stopLocal}>
-              Stop
+            <button type="button" class="rb-pill" disabled={local.stopping} onClick={stopLocal}>
+              {local.stopping ? "Stopping…" : "Stop"}
             </button>
           ) : null}
         </div>
+        <Note>A run here lasts as long as this page stays open. It carries on while you use the other tabs.</Note>
         <Slide label="Server" value={hours} min={0} max={12} step={1} shown={hours === 0 ? `${Math.max(10, generations * 10)} generations` : `${Math.max(10, generations * 10)} generations or ${hours} h`} onInput={setHours} />
         <div class="rb-row">
           <button type="button" class="rb-pill rb-main" disabled={cantEvolve !== null || busy || runs?.going != null} onClick={startServer}>
@@ -282,21 +316,30 @@ export function EvolveTab(props: EvolveProps) {
       <Panel title="Lines">
         <div class="rb-lines" role="list">
           {local !== null ? (
-            <button type="button" role="listitem" class={`rb-line${shown === "local" ? " rb-on" : ""}`} onClick={() => (setShown("local"), setPicked(null))}>
-              <span class="rb-line-name">Here on the phone</span>
-              <span class="rb-facts">{`${goalOf(local.run.settings.goal)?.name ?? ""}, generation ${local.run.gen}${local.going ? ", going" : ""}`}</span>
-            </button>
+            <div role="listitem">
+              <button type="button" class={`rb-line${shown === "local" ? " rb-on" : ""}`} aria-pressed={shown === "local" ? "true" : "false"} onClick={() => show("local")}>
+                <span class="rb-line-name">{hereName}</span>
+                <span class="rb-facts">{`${goalOf(local.run.settings.goal)?.name ?? ""}, generation ${local.run.gen}${local.going ? ", going" : ""}`}</span>
+              </button>
+            </div>
           ) : null}
-          {(runs?.runs ?? []).map((one) => (
-            <button type="button" role="listitem" class={`rb-line${shown === one.id ? " rb-on" : ""}`} onClick={() => (setShown(one.id), setPicked(null))}>
-              <span class="rb-line-name">{one.name}</span>
-              <span class="rb-facts">{`${goalOf(one.goal)?.name ?? one.goal}, generation ${one.gen} of ${one.until.gen}, ${one.state === "running" ? "going" : one.state === "failed" ? "stopped with a fault" : one.state}${one.best === null ? "" : `, best ${scoreWords(one.goal, one.best)}`}`}</span>
-            </button>
+          {(runs?.runs ?? []).map((given) => newest(given, view)).map((one) => (
+            <div role="listitem">
+              <button type="button" class={`rb-line${shown === one.id ? " rb-on" : ""}`} aria-pressed={shown === one.id ? "true" : "false"} onClick={() => (one.id === shown ? void loadView(one.id) : undefined, show(one.id))}>
+                <span class="rb-line-name">{one.name}</span>
+                <span class="rb-facts">{`${goalOf(one.goal)?.name ?? one.goal}, generation ${one.gen} of ${one.until.gen}, ${one.state === "running" ? "going" : one.state === "failed" ? "stopped with a fault" : one.state}${one.best === null ? "" : `, best ${scoreWords(one.goal, one.best)}`}`}</span>
+              </button>
+            </div>
           ))}
           {unread !== null ? <Note tone="warn">{unread}</Note> : runs === null ? <Note>Reading the server's lines…</Note> : null}
           {local === null && runs !== null && runs.runs.length === 0 ? <Note>No lines yet. Evolve here for a few generations, or start one on the server.</Note> : null}
         </div>
       </Panel>
+      {line === null && shown !== "local" ? (
+        <Panel title={runs?.runs.find((one) => one.id === shown)?.name ?? "That line"}>
+          <Note tone={lost === null ? "plain" : "warn"}>{lost ?? "Reading it…"}</Note>
+        </Panel>
+      ) : null}
       {line !== null ? (
         <Panel title={`${line.name}: generation ${line.gen}`}>
           <p class="rb-facts">{`${goalOf(line.settings.goal)?.name ?? ""}, ${line.settings.kind} brain${line.settings.bodies ? ", bodies too" : ""}, seed ${line.settings.seed}${line.perMinute === null ? "" : `, ${line.perMinute} generations a minute`}${line.memory === null ? "" : `, ${line.memory} MB at most`}${best === null ? "" : `. Best: ${scoreWords(line.settings.goal, best.score)}`}`}</p>
@@ -317,13 +360,13 @@ export function EvolveTab(props: EvolveProps) {
                 <button type="button" class="rb-pill rb-main" onClick={() => props.onReplay([robotOf(line, node)], `Generation ${node.gen}, branch ${node.branch + 1} of ${line.name}`, sceneFor(line.settings.goal, line.settings.goal, Number(room)))}>
                   Replay it
                 </button>
-                <button type="button" class="rb-pill" onClick={() => props.onTake(robotOf(line, node), `took generation ${node.gen}'s ${line.settings.bodies ? "body and brain" : "brain"}`)}>
+                <button type="button" class="rb-pill" onClick={() => props.onTake(robotOf(line, node), `took generation ${node.gen}'s ${takenWords(robot, robotOf(line, node), line.settings.bodies)}`)}>
                   Make it my robot
                 </button>
-                <button type="button" class="rb-pill" disabled={busy} onClick={() => (line.local ? steerLocal((run, base) => splitAt(run, base, node.id), "A new branch starts from there next time it runs.") : void act(() => hub.split(line.id, node.id), (next) => (setView(next), props.say("A new branch starts from there."))))}>
+                <button type="button" class="rb-pill" disabled={busy} onClick={() => (line.local ? steerLocal((run, base) => splitAt(run, base, node.id), "A new branch starts from there next time it runs.") : void act(() => hub.split(line.id, node.id), (next) => (looked.current === next.id ? setView(next) : undefined, props.say("A new branch starts from there."))))}>
                   Branch from here
                 </button>
-                <button type="button" class="rb-pill" disabled={busy || !(line.branches.find((one) => one.id === node.branch)?.alive ?? false)} onClick={() => (line.local ? steerLocal((run) => stopBranch(run, node.branch), "That branch stops there.") : void act(() => hub.stopBranch(line.id, node.branch), (next) => (setView(next), props.say("That branch stops there."))))}>
+                <button type="button" class="rb-pill" disabled={busy || !(line.branches.find((one) => one.id === node.branch)?.alive ?? false)} onClick={() => (line.local ? steerLocal((run) => stopBranch(run, node.branch), "That branch stops there.") : void act(() => hub.stopBranch(line.id, node.branch), (next) => (looked.current === next.id ? setView(next) : undefined, props.say("That branch stops there."))))}>
                   Stop this branch
                 </button>
               </div>
@@ -331,7 +374,7 @@ export function EvolveTab(props: EvolveProps) {
                 <div class="rb-fork">
                   <Choice label="A new line's goal" value={forkGoal} options={goals.map((goal) => ({ id: goal.id, name: goal.name }))} onPick={setForkGoal} />
                   <div class="rb-row rb-wrap">
-                    <button type="button" class="rb-pill" disabled={busy || runs?.going != null} onClick={() => void act(() => hub.fork(line.id, node.id, readName(`${goalOf(forkGoal)?.name ?? "Fork"} from ${node.id}`.slice(0, limits.name)) ?? "Fork", forkGoal, Math.max(10, generations * 10)), (run) => (setShown(run.id), setPicked(null), props.say(`A new line started from that ancestor: ${run.name}.`)))}>
+                    <button type="button" class="rb-pill" disabled={busy || runs?.going != null} onClick={() => void act(() => hub.fork(line.id, node.id, readName(`${goalOf(forkGoal)?.name ?? "Fork"} from ${node.id}`.slice(0, limits.name)) ?? "Fork", forkGoal, Math.max(10, generations * 10)), (run) => (show(run.id), props.say(`A new line started from that ancestor: ${run.name}.`)))}>
                       Start a new line from it
                     </button>
                     <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.keep(line.id, node.id, readName(`${props.robotName} gen ${node.gen}`.slice(0, limits.name)) ?? "Kept"), (done) => (props.say(`Saved as ${done.robot.name}.`), props.onOpenRobot(done.robot.id)))}>
@@ -364,16 +407,19 @@ export function EvolveTab(props: EvolveProps) {
                   Carry on
                 </button>
               ) : null}
-              <button type="button" class="rb-pill rb-danger" disabled={busy} onClick={() => void act(() => hub.removeRun(line.id), () => (setShown("local"), setView(null), props.say("That line is gone.")))}>
-                Bin this line
-              </button>
+              {binning ? null : (
+                <button type="button" class="rb-pill rb-danger" disabled={busy} onClick={() => setBinning(true)}>
+                  Bin this line
+                </button>
+              )}
             </div>
           ) : null}
+          {!line.local && binning ? <BinAsk prefix="rb" what="line" name={line.name} busy={busy} onKeep={() => setBinning(false)} onBin={() => void act(() => hub.removeRun(line.id), () => (show("local"), setView(null), props.say(`${line.name} is binned.`)))} /> : null}
           {best !== null && others.length > 0 ? (
             <div class="rb-race">
               <h4 class="rb-sub">Race its best against another line's</h4>
-              <Choice label="Against" value={second ?? ""} options={others.map((one) => ({ id: one.id, name: one.name }))} onPick={setSecond} />
-              <button type="button" class="rb-pill" disabled={second === null} onClick={() => void race()}>
+              <Choice label="Against" value={against ?? ""} options={others.map((one) => ({ id: one.id, name: one.name }))} onPick={setSecond} />
+              <button type="button" class="rb-pill" disabled={against === null} onClick={() => void race()}>
                 Race them
               </button>
             </div>

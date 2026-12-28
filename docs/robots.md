@@ -38,7 +38,7 @@ A simulated servo gets 70% of its stall torque and a turning motor 90%, and neve
 ## The tabs
 - **Build**: tap a part, then a pad on it, to add another there; mirrored parts are added in pairs. Set a joint's range, a part's size, a weight. Press play to drop it under gravity, drive each motor by hand with a slider, slow it down, leave a trail. Undo, redo, autosave and the saved list are the shared studio's. A part that would reach more than 600 mm from the middle isn't added, because the hub can't keep a robot that big.
 - **Brain**: a pattern (one wave a motor), a net, or MicroPython that runs on the Circuit studio's simulated Pico with the robot's servos and sensors as its pins. An older program gets a note above it saying what to change: a servo's ends used to be 1000 and 2000 µs, so asking for 30 degrees now gives 15; a distance sensor used to be a voltage, which now always reads 0; and a TT motor used to have one pin. It's spotted by the old numbers in the text, so sums you wrote your own way can be missed. Your program is never changed for you.
-- **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it on the ground its run was for (the stairs, the shoves, the weight, the mark), stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, and two lines' bests can race.
+- **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page, and carry on while you use the studio's other tabs but end if you close it or go elsewhere; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it on the ground its run was for (the stairs, the shoves, the weight, the mark), stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, a line is binned only after it asks, and two lines' bests can race. A run that couldn't be started leaves nothing behind, and one that couldn't be carried on is left as it was. Taking a robot from a line says when its body changes as well as its brain.
 - **Challenges**: seven, each with its rules and a board of your tries and the evolver's. The two over a metre are judged up to the line and no further. The highest step is the one it's standing on at the end. (Scores from before 25 Dec stay as they were given: a metre's joules then counted all 15 seconds.) The top three can go to the print list. A design's strength is an estimate with a range, from PLA's sheet figures, and says what it leaves out.
 - **For real**: the parts list, the printed parts sent to the model library as STL, the wiring as a pin table and as a circuit, the brain as MicroPython, how to put it together and centre the servos, what the simulator leaves out, what to try when it walks worse than on screen, and how to keep it safe.
 
@@ -77,6 +77,8 @@ A family tree holds 600 robots. Once it's full, each new best takes the place of
 
 ## Runs on the server
 A long run goes to the `robots` container (the decision record "Evolution runs in a container of its own" says why). It only runs when you, Jarvis or Claude Code start one. It stops at the generation or the time you gave, one run at a time. It waits while Jarvis is listening or speaking. If the hub or the container restarts, it carries on from the last generation saved. Your phone gets an ordinary notification when it ends, and when it finds something much better (a quarter better, ten minutes apart at most); both wait until morning at bedtime like any other.
+
+The phone reads a run as strictly as it reads a robot, with the engine's own readers (`readSettings`, `readNodes` and `readLanes` in `evolve.ts`): one wrong thing in it and it says so, and draws none of it.
 
 The container has no ports, no folders, no settings and no way out to the network, a read-only filesystem, 512 MB, one processor and the lowest priority. Measured on two cores outside Docker: about 50 MB idle, 265 MB at most while running, 12 generations a minute for the four-legger at 3 branches of 16. **It hasn't been measured on the server itself.**
 
@@ -130,9 +132,7 @@ Saved robots and tries are in `api/data/robots.json` (30 robots, the top 10 trie
 
 ## Known gaps
 Found by the review on 24 Dec and left for a later round:
-- A run in the page ("Evolve here") is lost if you leave the Evolve tab while it's going.
 - The simulated Pico has one tilt sensor and works four distance sensors, so a second tilt reads as level there and a fifth distance sees nothing, in both studios.
-- The phone reads a run's summary less strictly than it reads a robot.
 - A drive uses the robot as it was when you pressed the button. Start it again after changing it.
 
 ## Not built yet

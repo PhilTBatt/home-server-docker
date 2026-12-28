@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { startPico, type PicoClient } from "../../circuits/pico-client.js";
 import { keepIn, readKept, retryDelay, saveAfterMs, saved, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { createHub, loginWords, sentence, uploadModel, type Hub, type Reach } from "../api.js";
@@ -89,6 +89,9 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   const setState = (next: State): void => write({ ...now.current, state: next });
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<TabId>("build");
+  const [evolved, setEvolved] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const places = useRef<Partial<Record<TabId, number>>>({});
   const [sheet, setSheet] = useState<SheetOpen>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -195,6 +198,15 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   }, [state.robot, doc.name, doc.id, doc.rev, dirty, sending, out, attempt]);
 
   const picoAsk = useRef(0);
+  const turnTo = (next: TabId): void => {
+    if (body.current !== null) places.current[tab] = body.current.scrollTop;
+    if (next === "evolve") setEvolved(true);
+    setTab(next);
+  };
+  useLayoutEffect(() => {
+    if (body.current !== null) body.current.scrollTop = places.current[tab] ?? 0;
+  }, [tab]);
+
   const stopPico = (): void => {
     picoAsk.current += 1;
     picoClient.current?.close();
@@ -310,7 +322,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
         <TopBar name={doc.name} status={status} canUndo={state.past.length > 0 && watch === null} canRedo={state.future.length > 0 && watch === null} menuOpen={menuOpen} onUndo={() => edit(store.undo)} onRedo={() => edit(store.redo)} onName={() => (setMenuOpen(false), setSheet({ kind: "saved" }))} onMenu={setMenuOpen} onNew={() => (setMenuOpen(false), setSheet({ kind: "starters" }))} onWall={onWall} onDrive={onDrive} onProject={project === undefined ? undefined : () => (setMenuOpen(false), setSheet({ kind: "project" }))} />
         <nav class="rb-tabs" role="tablist" aria-label="Robotics studio">
           {tabs.map((one) => (
-            <button type="button" role="tab" class={`rb-tab${tab === one.id ? " rb-on" : ""}`} aria-selected={tab === one.id ? "true" : "false"} data-tab={one.id} onClick={() => setTab(one.id)}>
+            <button type="button" role="tab" class={`rb-tab${tab === one.id ? " rb-on" : ""}`} aria-selected={tab === one.id ? "true" : "false"} data-tab={one.id} onClick={() => turnTo(one.id)}>
               {one.name}
             </button>
           ))}
@@ -342,7 +354,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
             {said}
           </p>
         </div>
-        <div class="rb-body" role="tabpanel">
+        <div ref={body} class="rb-body" role="tabpanel">
           {tab === "build" ? <BuildTab state={state} onResize={(id, k, value) => edit((before) => store.resize(before, id, k, value))} onJoint={(id, fields) => edit((before) => store.setJoint(before, id, fields))} onGrams={(id, grams) => edit((before) => store.setGrams(before, id, grams))} onRemove={(id) => edit((before) => store.remove(before, id))} onMirror={(mirror) => setState(store.setMirror(state, mirror))} onStarters={() => setSheet({ kind: "starters" })} onModel={() => setSheet({ kind: "model" })} /> : null}
           {tab === "brain" ? (
             <BrainTab
@@ -365,7 +377,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
               onPad={onDrive}
             />
           ) : null}
-          {tab === "evolve" ? <EvolveTab away={trouble !== null} robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words, scene) => (setWatch({ robots, label: words, scene }), setRunKey(runKey + 1), setPlaying(true))} onTake={take} onOpenRobot={(id) => void keeper.open(id)} say={say} /> : null}
+          {evolved || tab === "evolve" ? <EvolveTab on={tab === "evolve"} away={trouble !== null} robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words, scene) => (setWatch({ robots, label: words, scene }), setRunKey(runKey + 1), setPlaying(true))} onTake={take} onOpenRobot={(id) => void keeper.open(id)} say={say} /> : null}
           {tab === "challenges" ? <ChallengesTab away={trouble !== null} robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onWatch={(challenge: Challenge) => (setWatch({ robots: [state.robot], label: challenge.name, scene: challenge.scene }), setRunKey(runKey + 1), setPlaying(true))} onPrint={print} say={say} /> : null}
           {tab === "real" ? <RealTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} name={doc.name} onPrint={print} say={say} /> : null}
         </div>

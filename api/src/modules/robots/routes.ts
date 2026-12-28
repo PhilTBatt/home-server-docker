@@ -106,7 +106,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     return "problem" in read ? null : read.robot;
   };
   const evolvable = (robot: Robot): typeof noMotors | typeof codeBrain | null => (robot.joints.every((joint) => joint.motor === null) ? noMotors : robot.brain.kind === "code" ? codeBrain : null);
-  const started = async (reply: FastifyReply, record: RunRecord) => {
+  const started = async (reply: FastifyReply, record: RunRecord, before: RunRecord | null = null) => {
     if (runner.active() !== null) return reply.code(409).send(runGoing);
     try {
       await runs.put(record);
@@ -115,7 +115,8 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     }
     const began = await runner.start(record);
     if (began !== "started") {
-      await runs.put({ ...record, state: "stopped", why: began === "busy" ? "another run was going" : "the evolver wasn't answering" });
+      if (before === null) await runs.remove(record.id);
+      else await runs.put(before).catch(() => undefined);
       return reply.code(began === "busy" ? 409 : 503).send(began === "busy" ? runGoing : evolverDown);
     }
     app.log.info({ robots: { step: "run", id: record.id, goal: record.run.settings.goal, until: record.until.gen } }, "started a robot run");
@@ -255,7 +256,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if (record.state === "running") return reply.code(409).send({ error: "That run is already going" });
     const until = untilFrom(request.body, record.run.gen, now());
     if (until === null) return reply.code(400).send(untilShape);
-    return started(reply, { ...record, until, state: "running", why: null });
+    return started(reply, { ...record, until, state: "running", why: null }, record);
   });
 
   app.post<{ Params: { id: string; branch: string } }>("/runs/:id/branches/:branch/stop", { bodyLimit: smallBody }, async (request, reply) => {

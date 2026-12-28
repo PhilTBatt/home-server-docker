@@ -10,7 +10,7 @@ import { build } from "esbuild";
 const here = new URL(".", import.meta.url).pathname;
 const folder = mkdtempSync(join(tmpdir(), "robots-studio-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
-const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: 0, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
+const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: seen.x, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
 const built = await build({
   stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export * as words from "./src/robots/ui/studio.tsx"; export * as api from "./src/robots/api.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
   bundle: true,
@@ -127,7 +127,7 @@ const windowHeard = new Thing(9, "#window");
 const session = new Map();
 /** @type {any[]} */
 const workers = [];
-const physics = { broken: false, asked: 0, ticks: /** @type {number[]} */ ([]), sims: /** @type {any[]} */ ([]), scenes: /** @type {any[]} */ ([]), commands: /** @type {number[][]} */ ([]) };
+const physics = { broken: false, asked: 0, x: 0, ticks: /** @type {number[]} */ ([]), sims: /** @type {any[]} */ ([]), scenes: /** @type {any[]} */ ([]), commands: /** @type {number[][]} */ ([]) };
 class Worked {
   constructor() {
     this.sent = /** @type {any[]} */ ([]);
@@ -136,7 +136,9 @@ class Worked {
   postMessage(/** @type {any} */ message) {
     this.sent.push(message.type);
   }
-  terminate() {}
+  terminate() {
+    this.ended = true;
+  }
 }
 const clock = { at: Date.parse("2026-12-25T10:00:00.000Z"), next: 1 };
 /** @type {Map<number, { at: number, every: number, work: () => void }>} */
@@ -206,7 +208,12 @@ function server() {
     if (path === "/api/robots/wall") return [200, made.wall];
     if (path === "/api/robots/drive") return [200, { driving: null, pad: "none", padSay: "No controller is connected yet." }];
     if (path === "/api/robots/runs") return [200, { runs: made.runs, going: null, paused: false, down: false, most: 24 }];
-    if (path.startsWith("/api/robots/runs/")) return [200, made.runs.find((/** @type {any} */ run) => path.endsWith(run.id))];
+    if (path.startsWith("/api/robots/runs/")) {
+      const run = made.runs.find((/** @type {any} */ one) => path.endsWith(one.id));
+      if (run === undefined) return [404, { error: "There's no run with that id" }];
+      if (method === "DELETE") made.runs = made.runs.filter((/** @type {any} */ one) => one !== run);
+      return [200, method === "DELETE" ? { runs: [] } : run];
+    }
     if (id !== undefined && one === undefined) return [404, { error: "There's no saved robot with that id" }];
     if (method === "PUT" && body.rev !== one.rev) return [409, { error: "That robot has changed since it was read", current: { rev: one.rev, name: one.name, robot: one.robot } }];
     if (method === "DELETE") return made.robots.delete(id), [200, { robots: [...made.robots.values()].map(summary), open: null, most: 30 }];
@@ -279,7 +286,7 @@ beforeEach(async () => {
   shown = null;
   session.clear();
   workers.length = 0;
-  Object.assign(physics, { broken: false, asked: 0, scenes: [], commands: [] });
+  Object.assign(physics, { broken: false, asked: 0, x: 0, scenes: [], commands: [] });
   await go(400);
 });
 
@@ -908,7 +915,261 @@ test("a robot that's new and hasn't been changed is told what makes it save, not
   await tap(button("Evolve"));
   await go(100);
   await tap(button("Run on the server"));
-  assert.deepEqual([live(), isBad()], ["This robot is new, so it saves on its first change. Change something, then try again.", true]);
+  const told = "This robot is new, so it saves on its first change. Change something, then try again.";
+  assert.deepEqual([live(), isBad()], [told, true]);
+  await tap(button("Challenges"));
+  await go(100);
+  await tap(all((one) => one.localName === "button" && one.textContent === "Try my robot")[1]);
+  assert.deepEqual([classed("rb-said").map((one) => one.textContent), physics.scenes.length], [[told], 0]);
+  await tap(button("For real"));
+  await tap(button("Open the wiring in the Circuit studio"));
+  assert.ok(classed("rb-note-warn").some((one) => one.textContent === told));
+  session.set("rb-robot", JSON.stringify({ id: null, name: keeper.newName, rev: 0, robot: wheels, dirty: false, savedName: keeper.newName }));
+  await page(on);
+  await tap(button("Close"));
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  assert.match(classed("rb-sheet-body")[0].textContent, /This robot is new, so it saves on its first change\. Then this button works\./);
+});
+
+test("a branch's late answer never leaves the line he's picked since stuck on being read, whether it was started or stopped", async () => {
+  for (const [press, ask] of /** @type {const} */ ([["Branch from here", "split"], ["Stop this branch", "stopBranch"]])) {
+    const on = server();
+    on.open = on.put("Wheels", wheels);
+    on.runs = [ran(wheels, "far", "00000001"), ran(wheels, "push", "00000002")];
+    await page(on);
+    await tap(button("Evolve"));
+    await go(200);
+    await tap(classed("rb-line")[0]);
+    await go(100);
+    const first = await on.hub.run("00000001");
+    /** @type {() => void} */
+    let answer = () => undefined;
+    on.hub[ask] = () => new Promise((done) => (answer = () => done(first)));
+    await tap(all((one) => one.localName === "g").at(-1));
+    assert.equal(button(press).disabled, false, press);
+    await tap(button(press));
+    await tap(classed("rb-line")[1]);
+    await go(100);
+    const tray = () => classed("rb-body")[0].textContent;
+    assert.match(tray(), /push run: generation 3/, press);
+    answer();
+    await go(2000);
+    assert.deepEqual([/push run: generation 3/.test(tray()), /Reading it/.test(tray())], [true, false], press);
+  }
+});
+
+test("everything Evolve refuses or can't do is said as a sentence in the warning colour, and what it does isn't", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.runs = [ran(wheels, "far", "00000001"), ran(wheels, "push", "00000002")];
+  await page(on);
+  await tap(button("Evolve"));
+  await go(200);
+  const said = () => [live(), isBad()];
+  on.hub.start = async () => ({ ok: false, why: "refused", words: "the evolver is busy" });
+  await tap(button("Run on the server"));
+  assert.deepEqual(said(), ["The evolver is busy.", true]);
+  await tap(button("Evolve here"));
+  workers.at(-1).onerror();
+  await go(40);
+  assert.deepEqual(said(), ["The evolution stopped: its worker couldn't start.", true]);
+  await tap(button("Evolve here"));
+  workers.at(-1).onmessage({ data: { type: "done", why: "failed" } });
+  await go(40);
+  assert.deepEqual(said(), ["The evolution stopped: the physics didn't load.", true]);
+  await tap(button("Evolve here"));
+  const run = evolve.generation(evolve.begin(wheels, { ...evolve.defaults, size: 4 }), wheels, (/** @type {any} */ robot) => ({ score: robot.brain.hz, distance: 1, side: 0, climbed: 0, upright: 1, fell: null, energy: 1, stalled: 0, crossed: null, reached: 0, seconds: 6, broke: false }));
+  workers.at(-1).onmessage({ data: { type: "gen", run, ms: 1000 } });
+  await go(40);
+  await tap(all((one) => one.localName === "g")[0]);
+  await tap(button("Branch from here"));
+  assert.deepEqual(said(), ["Stop it first, then change its branches.", true]);
+  workers.at(-1).onmessage({ data: { type: "done", why: "reached" } });
+  await go(40);
+  await tap(button("Branch from here"));
+  assert.deepEqual(said(), ["A new branch starts from there next time it runs.", false]);
+  await tap(button("Branch from here"));
+  assert.deepEqual(said(), ["That can't be done here.", true], "four is the most that go at once");
+  await tap(button("Carry on here"));
+  assert.equal(classed("rb-node-card").length, 1, "the one he'd picked is still picked when it carries on");
+  workers.at(-1).onmessage({ data: { type: "done", why: "reached" } });
+  await go(40);
+  const real = on.hub.run;
+  await tap(classed("rb-pill").filter((one) => one.textContent === "push run")[0]);
+  on.hub.run = async () => ({ ok: false, why: "offline", words: api.offlineWords });
+  await tap(button("Race them"));
+  assert.deepEqual(said(), ["The hub didn't answer.", true]);
+  on.hub.run = async () => ({ ok: true, value: { ...on.runs[1], tree: [] } });
+  await tap(button("Race them"));
+  assert.deepEqual(said(), ["That line has nothing to race yet.", true]);
+  on.hub.run = real;
+  await tap(classed("rb-line")[1]);
+  await go(200);
+  await tap(all((one) => one.localName === "g")[0]);
+  on.hub.attempt = async () => ({ ok: true, value: { scored: false, why: "It never got on the stairs.", facts: "" } });
+  await tap(button("Enter: Climb the highest step"));
+  assert.deepEqual(said(), ["Climb the highest step: It never got on the stairs.", true]);
+  on.hub.attempt = async () => ({ ok: true, value: { scored: true, score: 20, facts: "", place: 0, board: [] } });
+  await tap(button("Enter: Climb the highest step"));
+  assert.deepEqual(said(), ["Climb the highest step: 20 mm, number 1 on the board.", false]);
+});
+
+test("what couldn't be copied or sent to print is said in the warning colour, wherever it was pressed", async () => {
+  const on = server();
+  on.open = on.put("Crawler", crawler);
+  on.boards = [{ id: "step", name: "Climb", rules: [], unit: "mm", better: "more", mark: null, board: [{ id: "0000000b", challenge: "step", who: "you", name: "Crawler", score: 30, facts: "", at: "" }] }];
+  await page(on);
+  const said = () => [live(), isBad()];
+  await tap(button("For real"));
+  await tap(button("Copy it"));
+  assert.deepEqual(said(), ["Couldn't copy it. Select the program and copy it by hand.", true]);
+  await tap(button("Copy the centring program"));
+  assert.deepEqual(said(), ["Couldn't copy it.", true]);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => undefined } });
+  await tap(button("Copy it"));
+  assert.deepEqual(said(), ["Copied the program.", false]);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  const real = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async () => Promise.reject(new Error("no signal")));
+  await tap(button("Printed parts to the library and print list"));
+  await go(100);
+  globalThis.fetch = real;
+  assert.match(live(), /^Couldn't send .* to the model library\. The hub didn't answer\.$/);
+  assert.equal(isBad(), true);
+  await tap(button("Challenges"));
+  await go(100);
+  on.hub.tried = async () => ({ ok: false, why: "gone", words: "There's no such try" });
+  await tap(button("To the print list"));
+  assert.deepEqual(said(), ["There's no such try.", true]);
+  on.hub.attempt = async () => ({ ok: false, why: "login", words: api.loginWords });
+  await tap(all((one) => one.localName === "button" && one.textContent === "Try my robot")[1]);
+  assert.deepEqual(classed("rb-said").map((one) => one.textContent), [`No score. ${api.loginWords}`]);
+  const bare = { ...wheels, parts: wheels.parts.filter((/** @type {any} */ one) => one.kind === "battery") };
+  assert.deepEqual(await words.sendToPrint(on.hub, async () => assert.fail("nothing to send"), bare, "Wheels"), { words: "It has no printed parts.", bad: true });
+});
+
+test("Saved isn't left on the page once it isn't true, a save that hangs is noticed, and what's waited longest is saved the moment the hub's back", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  const saves = async (/** @type {number} */ hz) => {
+    await beat(hz);
+    await go(1200);
+  };
+  await saves(2);
+  assert.deepEqual([live(), status()], ["Saved", "Saved"]);
+  on.broken = { status: 500, json: { error: "The saved robots couldn't be saved" } };
+  await saves(2.1);
+  assert.deepEqual([live(), status()], ["", "Not saved"]);
+  on.broken = null;
+  await go(6000);
+  await saves(2.2);
+  assert.equal(live(), "Saved");
+  on.down = true;
+  await go(keeper.lookEveryMs + 100);
+  assert.deepEqual([live(), troubled().length], ["", 1]);
+  await saves(2.3);
+  await go(40_000);
+  const slowest = on.asked.length;
+  await go(keeper.lookEveryMs + 100);
+  assert.ok(!on.asked.slice(slowest).some((/** @type {string} */ one) => one.startsWith("PUT")), "by now it's only tried twice a minute");
+  on.down = false;
+  await go(keeper.lookEveryMs + 200);
+  assert.deepEqual([on.robots.get(on.open).robot.brain.hz, status()], [2.3, "Saved"], "but it doesn't wait for that");
+  on.slow = `PUT /api/robots/${on.open}`;
+  await saves(2.4);
+  assert.deepEqual([status(), troubled()], ["Saving…", []]);
+  on.down = true;
+  await go(keeper.lookEveryMs + 100);
+  assert.deepEqual(troubled(), [[words.awayUnsavedWords, null]]);
+  on.slow = "";
+  on.down = false;
+  on.arrive();
+  await go(keeper.lookEveryMs + 200);
+  assert.deepEqual([troubled(), status()], [[], "Saved"]);
+});
+
+test("a list that's still coming says it's being read, scores come back with the hub, and why a run ended is a sentence that's only a warning for a fault", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.runs = [{ ...ran(wheels, "far", "00000001"), why: "it reached the time you set" }, { ...ran(wheels, "push", "00000002"), state: "failed", why: "the simulation broke" }];
+  const tray = () => classed("rb-body")[0].textContent;
+  const warned = () => classed("rb-note-warn").map((one) => one.textContent);
+  await page(on);
+  on.slow = "GET /api/robots/runs";
+  await tap(button("Evolve"));
+  assert.match(tray(), /Reading the server's lines…/);
+  assert.doesNotMatch(tray(), /No lines yet/);
+  on.slow = "";
+  on.arrive();
+  await go(100);
+  assert.doesNotMatch(tray(), /Reading the server's lines…/);
+  await tap(classed("rb-line")[0]);
+  await go(200);
+  assert.match(tray(), /It reached the time you set\./);
+  assert.ok(!warned().includes("It reached the time you set."));
+  await tap(classed("rb-line")[1]);
+  await go(200);
+  assert.ok(warned().includes("The simulation broke."));
+  on.slow = "GET /api/robots/challenges";
+  await tap(button("Challenges"));
+  assert.match(tray(), /Reading the scores…/);
+  assert.doesNotMatch(tray(), /Nobody has scored yet/);
+  on.slow = "";
+  on.arrive();
+  await go(100);
+  assert.match(tray(), /Nobody has scored yet/);
+  on.boards = [{ id: "step", name: "Climb", rules: [], unit: "mm", better: "more", mark: null, board: [{ id: "0000000b", challenge: "step", who: "you", name: "Wheels", score: 30, facts: "", at: "" }] }];
+  on.down = true;
+  await go(keeper.lookEveryMs + 100);
+  on.down = false;
+  await go(keeper.lookEveryMs + 200);
+  assert.match(tray(), /30 mmYou: Wheels/, "without leaving the tab");
+});
+
+test("once a drive has ended, by itself, with B or in a lockdown, nothing goes on saying the robot's on the wall", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  const body = () => classed("rb-sheet-body")[0];
+  const start = () => all((one) => one.localName === "button" && one.textContent === "Drive it on the TV", body())[0];
+  const driven = { driving: { robot: on.open, name: "Wheels" }, padSay: "Your controller's connected." };
+  on.hub.driveOn = async () => ((on.driven = driven), { ok: true, value: { ...driven, say: "Wheels is on the wall. Your controller's connected." } });
+  await tap(start());
+  assert.match(body().textContent, /It's on the TV now\. Your controller's connected\./);
+  assert.ok(all((one) => one.getAttribute("role") === "status", body()).some((one) => one.textContent.startsWith("It's on the TV now")), "and it's read out");
+  on.driven = {};
+  await go(2200);
+  assert.ok(start() !== undefined);
+  assert.doesNotMatch(`${body().textContent} ${live()}`, /on the wall|on the TV now/);
+  on.hub.driveOn = async () => ({ ok: true, value: { driving: null, padSay: "None.", say: "It's ready, but that page is private while guests are here." } });
+  await tap(start());
+  assert.deepEqual([live(), isBad()], ["It's ready, but that page is private while guests are here.", true]);
+  assert.match(body().textContent, /It's ready, but that page is private/);
+});
+
+test("the drive sheet stops saying what's on the TV when it can't tell, and a drive that couldn't start says why", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.driven = { driving: { robot: on.open, name: "Wheels" }, padSay: "Your controller's connected." };
+  await page(on);
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  const sheet = () => classed("rb-sheet-body")[0].textContent;
+  assert.match(sheet(), /It's on the TV now/);
+  on.down = true;
+  await go(2200);
+  assert.match(sheet(), /Couldn't read what's on the TV\. The hub didn't answer\./);
+  assert.doesNotMatch(sheet(), /It's on the TV now|controller's connected/);
+  on.hub.driveOn = async () => ({ ok: false, why: "offline", words: api.offlineWords });
+  await tap(all((one) => one.localName === "button" && one.textContent === "Drive it on the TV", classed("rb-sheet-body")[0])[0]);
+  assert.deepEqual([live(), isBad()], ["The hub didn't answer.", true]);
 });
 
 test("a failed copy or bin is said on the sheet it was pressed on, and one tap copies once", async () => {
@@ -933,4 +1194,114 @@ test("a failed copy or bin is said on the sheet it was pressed on, and one tap c
   on.arrive();
   await go(200);
   assert.equal(button("Copy").disabled, false);
+});
+
+test("a run on this page carries on while he's on another tab, and what he'd picked for it is still there", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  await tap(button("Evolve"));
+  await go(100);
+  await tap(button("Climb a step"));
+  classed("rb-body")[0].scrollTop = 340;
+  await tap(button("Evolve here"));
+  const [worker] = workers;
+  await tap(button("Build"));
+  assert.equal(classed("rb-body")[0].scrollTop, 0, "each tab opens at its own top");
+  await beat(2.1);
+  let run = evolve.begin(wheels, { ...evolve.defaults, goal: "step", size: 4 });
+  run = evolve.generation(run, wheels, (/** @type {any} */ robot) => ({ score: robot.brain.hz, distance: 1, side: 0, climbed: 0, upright: 1, fell: null, energy: 1, stalled: 0, crossed: null, reached: 0, seconds: 6, broke: false }));
+  const asked = on.asked.length;
+  await go(7000);
+  assert.ok(!on.asked.slice(asked).includes("GET /api/robots/runs"), "a tab that isn't up asks for nothing");
+  worker.onmessage({ data: { type: "gen", run, ms: 1000 } });
+  await go(40);
+  await tap(button("Evolve"));
+  await go(100);
+  assert.equal(worker.ended, undefined);
+  assert.equal(classed("rb-body")[0].scrollTop, 340);
+  const tray = classed("rb-body")[0].textContent;
+  assert.match(tray, /On this pageClimb a step, generation 1, going/);
+  assert.match(tray, /as long as this page stays open/, "and it says what would end it");
+  assert.equal(button("Climb a step").getAttribute("aria-pressed"), "true");
+  await tap(button("Stop"));
+  assert.equal(button("Stopping…").disabled, true, "it says it heard, since the generation it's on is finished first");
+  worker.onmessage({ data: { type: "done", why: "stopped" } });
+  await go(40);
+  assert.equal(button("Stopping…"), undefined);
+  render(null, shown);
+  shown = null;
+  await go(40);
+  assert.equal(worker.ended, true);
+});
+
+test("a line from the server isn't binned by one tap, one that can't be read says so, and one that's gone goes", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.runs = [ran(wheels, "far", "00000001"), ran(wheels, "push", "00000002")];
+  await page(on);
+  await tap(button("Evolve"));
+  await go(200);
+  on.slow = "GET /api/robots/runs/00000001";
+  await tap(classed("rb-line")[0]);
+  await go(40);
+  assert.match(classed("rb-body")[0].textContent, /far runReading it…$/);
+  on.slow = "";
+  on.arrive();
+  await go(100);
+  on.runs[0].gen = 2;
+  await go(6100);
+  assert.match(classed("rb-line")[0].textContent, /generation 3 of 3/, "the list and the line below it never say two different generations");
+  await tap(button("Bin this line"));
+  assert.equal(on.runs.length, 2);
+  await tap(button("Keep it"));
+  assert.ok(button("Bin this line") !== undefined);
+  await tap(button("Bin this line"));
+  await tap(button("Bin it"));
+  await go(100);
+  assert.deepEqual([on.runs.map((/** @type {any} */ one) => one.id), live()], [["00000002"], "far run is binned."]);
+  on.broken = { status: 500, json: { error: "the hub is unwell" } };
+  await tap(classed("rb-line")[0]);
+  await go(100);
+  assert.match(classed("rb-body")[0].textContent, /Couldn't read that line\. The hub is unwell\./);
+  on.broken = null;
+  on.runs = [];
+  await tap(classed("rb-line")[0]);
+  await go(200);
+  assert.deepEqual([live(), isBad(), classed("rb-line").length], ["That line isn't there any more.", true, 0]);
+});
+
+test("taking a robot from a line says when its body changes too, even when only the brain was bred", async () => {
+  const on = server();
+  on.open = on.put("Crawler", crawler);
+  const plain = ran(wheels, "far", "00000001");
+  plain.bodies = false;
+  for (const node of plain.tree) node.genome.body = [];
+  on.runs = [plain];
+  await page(on);
+  await tap(button("Evolve"));
+  await go(200);
+  await tap(classed("rb-line")[0]);
+  await go(200);
+  await tap(all((one) => one.localName === "g")[0]);
+  await tap(button("Make it my robot"));
+  assert.equal(live(), "Your robot took generation 0's body and brain. Undo puts it back.");
+  await tap(all((one) => one.localName === "g")[1]);
+  await tap(button("Make it my robot"));
+  assert.match(live(), /^Your robot took generation \d's brain\. Undo puts it back\.$/);
+});
+
+test("the phone reads a run as strictly as a robot: one wrong thing in it and it's refused, not half drawn", () => {
+  const good = JSON.parse(JSON.stringify(ran(wheels, "explore", "00000001")));
+  assert.deepEqual(api.readRunView(good), good);
+  const from = (/** @type {(run: any) => void} */ change) => {
+    const bad = JSON.parse(JSON.stringify(good));
+    change(bad);
+    return bad;
+  };
+  for (const change of [(/** @type {any} */ r) => (r.goal = "fly"), (/** @type {any} */ r) => (r.kind = "code"), (/** @type {any} */ r) => (r.hidden = 0), (/** @type {any} */ r) => (r.bodies = "yes"), (/** @type {any} */ r) => (r.seed = -1), (/** @type {any} */ r) => (r.gen = 1.5), (/** @type {any} */ r) => (r.nodes = "3"), (/** @type {any} */ r) => (r.robot = "../x"), (/** @type {any} */ r) => (r.parent = { run: "00000002" }), (/** @type {any} */ r) => (r.best = null), (/** @type {any} */ r) => (r.perMinute = "fast"), (/** @type {any} */ r) => (r.until = { gen: "3", at: null }), (/** @type {any} */ r) => delete r.why]) {
+    assert.equal(api.readRunSummary(from(change)), null, String(change));
+    assert.equal(api.readRuns({ runs: [from(change)], going: null }), null);
+  }
+  for (const change of [(/** @type {any} */ r) => delete r.tree[0].outcome.distance, (/** @type {any} */ r) => (r.tree[1].parent = "77-7"), (/** @type {any} */ r) => r.tree[0].genome.brain.pop(), (/** @type {any} */ r) => (r.tree[0].from = null), (/** @type {any} */ r) => (r.branches[0].best = "9-9"), (/** @type {any} */ r) => (r.branches[0].alive = 1), (/** @type {any} */ r) => (r.branches[1].id = 0), (/** @type {any} */ r) => (r.branches = []), (/** @type {any} */ r) => (r.base.parts[0].kind = "engine")]) assert.equal(api.readRunView(from(change)), null, String(change));
 });
