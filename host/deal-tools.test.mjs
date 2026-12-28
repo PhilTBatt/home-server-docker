@@ -82,6 +82,12 @@ test("the report shows status, every switched-on search on one line and each sea
   assert.ok(!text.includes("Empty"));
 });
 
+test("the report says why a search is worth it, beside the search and its matches", () => {
+  const lines = render({ status: {}, searches: [search("servos", { why: "servos to\u0007 move an arm" }), search("plain")], matches: [{ id: "servos", name: "Servos", group: "electronics", checkedAt: null, count: 1, guidePrice: null, why: "servos to move an arm", listings: [listing("1")] }] });
+  assert.equal(lines.filter((line) => line.endsWith("worth it for: servos to move an arm")).length, 2, lines.join("\n"));
+  assert.equal(lines.filter((line) => line.includes("worth it for")).length, 2);
+});
+
 test("the report says what the API said for each part when the watcher is off", () => {
   const off = { error: "The deal watcher is switched off" };
   const lines = render({ status: off, searches: off, matches: off });

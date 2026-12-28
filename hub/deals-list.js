@@ -40,6 +40,7 @@ export function searchesTitle(on, unread) {
  * @property {string} id
  * @property {string} name
  * @property {string | null} group
+ * @property {string | null} [why]
  * @property {string} source
  * @property {string} checkedAt
  * @property {number} count
@@ -47,7 +48,7 @@ export function searchesTitle(on, unread) {
  */
 
 /**
- * @typedef {{ search: string, source: string, listing: DealListing }} FoundListing
+ * @typedef {{ search: string, source: string, listing: DealListing, why?: string | null }} FoundListing
  * @typedef {{ title: string, sub: string, price: string, pill: { text: string, great: boolean } | null, facts: string[], link: string | null }} ListingView
  */
 
@@ -108,7 +109,7 @@ function betterFirst(a, b) {
  * @returns {FoundListing[]}
  */
 function listingsIn(groups) {
-  return groups.flatMap((group) => group.listings.map((listing) => ({ search: group.name, source: group.source, listing })));
+  return groups.flatMap((group) => group.listings.map((listing) => ({ search: group.name, source: group.source, listing, why: group.why ?? null })));
 }
 
 /**
@@ -133,7 +134,7 @@ export function typesFound(groups) {
  * @param {FoundListing} found
  * @returns {ListingView}
  */
-export function listingView({ search, source, listing }) {
+export function listingView({ search, source, listing, why = null }) {
   const postage = listing.postage === null ? "postage not shown" : listing.postage === 0 ? "free postage" : `+ ${formatMoney(listing.postage)} postage`;
   const auction = listing.buying.includes("AUCTION") && !listing.buying.includes("FIXED_PRICE");
   const under = typeof listing.underGuide === "number" ? (listing.underGuide < 0 ? `${-listing.underGuide}% over guide` : `${listing.underGuide}% under guide`) : null;
@@ -143,6 +144,7 @@ export function listingView({ search, source, listing }) {
     price: formatMoney(listing.price),
     pill: listing.great === true ? { text: "Great deal", great: true } : typeof listing.underGuide === "number" && listing.underGuide > 0 ? { text: `${listing.underGuide}% under`, great: false } : null,
     facts: [
+      why === null ? null : `Worth it for: ${why}`,
       listing.postage === null || listing.postage === 0 ? `${formatMoney(listing.price)}, ${postage}` : `${formatMoney(listing.price)} ${postage} = ${formatMoney(listing.total)}`,
       listing.condition,
       auction ? (listing.endsAt === null ? "Auction" : `Auction, ends ${new Date(listing.endsAt).toLocaleString()}`) : null,

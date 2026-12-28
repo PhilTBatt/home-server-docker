@@ -11,6 +11,7 @@ export type DealPageRow = {
   id: string;
   name: string;
   group: string | null;
+  why?: string;
   source: string;
   snoozed: boolean;
   problem: boolean;
@@ -66,6 +67,7 @@ export function dealPage(watcher: DealWatcher, guides: Guides, now: Date): DealP
         id: search.id,
         name: search.name,
         group: search.group,
+        ...(search.why === null ? {} : { why: search.why }),
         source: search.source,
         snoozed: search.snoozed,
         problem: search.problem !== null,

@@ -7,7 +7,7 @@ import type { DealWatcher, MatchGroup, MatchedListing, SearchStatus } from "./wa
 const now = new Date("2026-11-30T12:00:00Z");
 
 function status(id: string, name: string, extra: Partial<SearchStatus> = {}): SearchStatus {
-  return { id, name, group: "ram", kind: null, on: true, source: "ebay", query: "example", everyMinutes: 30, lastChecked: "2026-11-30T11:55:00.000Z", watchingSince: "2026-11-20T09:00:00.000Z", matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: 10000, hidden: null, options: null, notes: [], callsToday: 0, health: [], ...extra };
+  return { id, name, group: "ram", kind: null, why: null, on: true, source: "ebay", query: "example", everyMinutes: 30, lastChecked: "2026-11-30T11:55:00.000Z", watchingSince: "2026-11-20T09:00:00.000Z", matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: 10000, hidden: null, options: null, notes: [], callsToday: 0, health: [], ...extra };
 }
 
 function listing(id: string, total: number, extra: Partial<MatchedListing> = {}): MatchedListing {
@@ -23,7 +23,7 @@ function watcher(searches: SearchStatus[], listings: Record<string, MatchedListi
       Object.entries(listings).map(([id, all]) => {
         const kept = keep === undefined ? all : all.filter((one) => keep(one as unknown as Listing));
         fake.kept += all.length - kept.length;
-        return { id, name: id, group: null, kind: null, source: "ebay", checkedAt: "2026-11-30T11:55:00.000Z", count: kept.length, guidePrice: null, listings: kept };
+        return { id, name: id, group: null, kind: null, why: null, source: "ebay", checkedAt: "2026-11-30T11:55:00.000Z", count: kept.length, guidePrice: null, listings: kept };
       }),
   };
   return fake as unknown as DealWatcher & { kept: number };
@@ -46,6 +46,12 @@ const listings = {
   gpu: [],
   cpu: [listing("6", 100, { buying: ["AUCTION"], underGuide: null }), listing("7", 2000, { variations: true, option: null })],
 };
+
+test("a row says why its search is worth it when I've said, and nothing about it when I haven't", () => {
+  const page = dealPage(watcher([status("ram", "DDR4 RAM", { why: "two sticks for the server" }), status("ssd", "NVMe SSD")], {}), {}, now);
+  assert.deepEqual(page.rows.map((row) => ["why" in row, row.why]), [[true, "two sticks for the server"], [false, undefined]]);
+  assert.equal(aiDealPage(page, false).rows[0].why, "two sticks for the server", "it's my own words, so it's there with eBay's prices off");
+});
 
 test("electronics come after everything else on the prices page, however far under they are", () => {
   const page = dealPage(watcher([status("servo", "Servo lots", { group: "electronics", kind: "robot parts" }), ...searches], { ...listings, servo: [listing("9", 1000)] }), {}, now);

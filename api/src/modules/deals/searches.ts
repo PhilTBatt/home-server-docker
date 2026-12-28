@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { unseenCharacters } from "../../unseen.js";
 
 export const conditionIds: Record<string, string> = {
   "new": "1000",
@@ -50,6 +51,7 @@ export type Search = {
   name: string;
   group: Group | null;
   kind: Kind | null;
+  why: string | null;
   on: boolean;
   source: string;
   query: string;
@@ -121,6 +123,7 @@ const moreFilePattern = /^[a-z0-9][a-z0-9-]{0,40}\.json$/;
 const notSearchFiles = ["searches.json", "state.json"];
 const ebayOnly = ["conditions", "buying", "endingWithinHours", "ukOnly", "categoryId", "sellerMinPercent", "sellerMinFeedback", "details", "detailsMode", "hideDetails", "collectionMiles", "freePostage", "autoCorrect", "sellerType", "postageShown", "returnsOnly", "endingSoonMinutes", "hideVariations", "readOptions"];
 const maxProblemsShown = 5;
+export const longestWhy = 120;
 export const maxHiddenDetails = 3;
 const controlCharacters = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
 const idPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -133,6 +136,7 @@ const searchSettings = [
   "name",
   "group",
   "kind",
+  "why",
   "switch",
   "source",
   "query",
@@ -254,6 +258,13 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
   const kind = has("kind") ? raw.kind : null;
   if (has("kind") && !(electronicsKinds as readonly unknown[]).includes(kind)) problems.push(`kind must be one of: ${electronicsKinds.join(", ")}`);
   else if (has("kind") && group !== "electronics") problems.push("kind only works in the electronics group");
+
+  let why: string | null = null;
+  if (has("why")) {
+    why = typeof raw.why === "string" ? raw.why.trim() : "";
+    const plain = why !== "" && [...why].length <= longestWhy && !controlCharacters.test(why) && why.replace(unseenCharacters, "") === why;
+    if (!plain) problems.push(`why must be 1 to ${longestWhy} characters of plain text on one line, like "two geared wheels and a laser"`);
+  }
 
   const source = has("source") ? raw.source : "ebay";
   if (typeof source !== "string" || !sources.includes(source)) problems.push(`source must be one of: ${sources.join(", ")}`);
@@ -446,6 +457,7 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
     name,
     group: group as Group | null,
     kind: kind as Kind | null,
+    why,
     on: raw.switch === "on",
     source: source as string,
     query,

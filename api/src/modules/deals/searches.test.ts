@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { alwaysExcluded } from "./match.js";
-import { avoidLists, conditionIds, defaultLimits, electronicsKinds, fingerprint, groups, loadSearches, maxSearches, readSearches, type Search } from "./searches.js";
+import { avoidLists, conditionIds, defaultLimits, electronicsKinds, fingerprint, groups, loadSearches, longestWhy, maxSearches, readSearches, type Search } from "./searches.js";
 
 const sources = ["ebay"];
 const made: string[] = [];
@@ -50,6 +50,7 @@ test("the smallest search gets every default written out", () => {
     name: "OptiPlex 7070 SFF",
     group: null,
     kind: null,
+    why: null,
     on: true,
     source: "ebay",
     query: "optiplex 7070 sff",
@@ -132,6 +133,7 @@ test("a search with every setting is read as given, with prices in pence", () =>
     name: "OptiPlex 7070 SFF",
     group: "whole pc",
     kind: null,
+    why: null,
     on: false,
     source: "ebay",
     query: "optiplex 7070 sff",
@@ -886,6 +888,14 @@ test("an electronics search can say which kind it's for, and only an electronics
   for (const odd of ["robots", "", null, 1]) assert.match(problemWith({ group: "electronics", kind: odd }), /kind must be one of: robot parts, phones, laptops, boards, screens and tills, tools/);
   for (const other of [{}, { group: "other" }, { group: "ram" }]) assert.match(problemWith({ ...other, kind: "tools" }), /kind only works in the electronics group/);
   assert.equal(fingerprint(one({ group: "electronics", kind: "tools", name: "New name" })), fingerprint(one()), "neither the group nor the kind starts a search fresh");
+});
+
+test("a search can say in a few words why it's worth it, in plain text on one line, without starting fresh", () => {
+  assert.equal(one().why, null);
+  assert.equal(one({ why: "  two geared wheels and a laser " }).why, "two geared wheels and a laser");
+  assert.equal(one({ why: "x".repeat(longestWhy) }).why?.length, longestWhy);
+  for (const odd of ["", "   ", 5, null, ["a"], "two\nlines", "x".repeat(longestWhy + 1), "hid\u200bden", "tag\u{e0041}"]) assert.match(problemWith({ why: odd }), /why must be 1 to 120 characters of plain text on one line/, JSON.stringify(odd));
+  assert.equal(fingerprint(one({ why: "for its motors" })), fingerprint(one()));
 });
 
 test("Claude's tools and the phone know every group, and the tools every kind", async () => {

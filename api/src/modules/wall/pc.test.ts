@@ -29,7 +29,7 @@ function example(): Build {
 const open: Saved = { id: "0123abcd", name: "Example desk PC", rev: 3, changed: now.toISOString(), by: "phone", build: example() };
 
 function status(id: string, group: string, query: string, extra: Partial<SearchStatus> = {}): SearchStatus {
-  return { id, name: `Example ${id}`, group, kind: null, on: true, source: "ebay", query, everyMinutes: 30, lastChecked: now.toISOString(), watchingSince: now.toISOString(), matches: 1, total: 1, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: null, options: null, notes: [], callsToday: 0, health: [], ...extra };
+  return { id, name: `Example ${id}`, group, kind: null, why: null, on: true, source: "ebay", query, everyMinutes: 30, lastChecked: now.toISOString(), watchingSince: now.toISOString(), matches: 1, total: 1, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: null, options: null, notes: [], callsToday: 0, health: [], ...extra };
 }
 
 function listing(id: string, total: number): MatchedListing {
@@ -50,8 +50,8 @@ function watcher(asked: string[]): DealWatcher {
     matches: (): MatchGroup[] => {
       asked.push("matches");
       return [
-        { id: "cpu", name: "cpu", group: "cpu", kind: null, source: "ebay", checkedAt: now.toISOString(), count: 1, guidePrice: null, listings: [listing("111", ebayPrice)] },
-        { id: "psu", name: "psu", group: "power supply", kind: null, source: "ebay", checkedAt: now.toISOString(), count: 1, guidePrice: null, listings: [listing("222", 4321)] },
+        { id: "cpu", name: "cpu", group: "cpu", kind: null, why: null, source: "ebay", checkedAt: now.toISOString(), count: 1, guidePrice: null, listings: [listing("111", ebayPrice)] },
+        { id: "psu", name: "psu", group: "power supply", kind: null, why: null, source: "ebay", checkedAt: now.toISOString(), count: 1, guidePrice: null, listings: [listing("222", 4321)] },
       ];
     },
   };

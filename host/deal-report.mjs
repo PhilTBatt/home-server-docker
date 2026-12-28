@@ -29,7 +29,7 @@ function printSearches(searches) {
     const hidden = search.hidden ? Object.entries(search.hidden).filter(([, count]) => count > 0).map(([rule, count]) => `${rule} ${count}`).join(", ") : "";
     const health = Array.isArray(search.health) ? search.health.map((note) => note.kind).join(", ") : "";
     const flags = [search.snoozed ? "snoozed" : "", search.problem ? `problem: ${plain(search.problem, 80)}` : ""].filter(Boolean).join(" ");
-    console.log(`  ${search.id} | ${search.matches ?? "?"}/${search.total ?? "?"} | ${search.complete === false ? "INCOMPLETE" : "ok"} | ${search.everyMinutes}m | ${search.guidePrice === null ? "no guide" : pounds(search.guidePrice)} | ${time(search.lastChecked)} | ${search.callsToday} | ${hidden || "-"} | ${health || "-"}${flags ? ` | ${flags}` : ""}`);
+    console.log(`  ${search.id} | ${search.matches ?? "?"}/${search.total ?? "?"} | ${search.complete === false ? "INCOMPLETE" : "ok"} | ${search.everyMinutes}m | ${search.guidePrice === null ? "no guide" : pounds(search.guidePrice)} | ${time(search.lastChecked)} | ${search.callsToday} | ${hidden || "-"} | ${health || "-"}${flags ? ` | ${flags}` : ""}${search.why ? ` | worth it for: ${plain(search.why, 120)}` : ""}`);
   }
 }
 
@@ -58,7 +58,7 @@ function printMatches(groups) {
   for (const group of groups) {
     const listings = Array.isArray(group.listings) ? group.listings : [];
     if (listings.length === 0) continue;
-    console.log(`  -- ${group.name} (${group.id}, ${group.group ?? "no group"}), guide ${group.guidePrice === null ? "none" : pounds(group.guidePrice)}, ${group.count} matches, checked ${time(group.checkedAt)}`);
+    console.log(`  -- ${group.name} (${group.id}, ${group.group ?? "no group"}), guide ${group.guidePrice === null ? "none" : pounds(group.guidePrice)}, ${group.count} matches, checked ${time(group.checkedAt)}${group.why ? `, worth it for: ${plain(group.why, 120)}` : ""}`);
     for (const listing of listings) console.log(listingLine(listing));
   }
 }

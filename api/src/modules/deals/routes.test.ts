@@ -24,7 +24,7 @@ const status: WatcherStatus = {
 };
 
 const searches: SearchStatus[] = [
-  { id: "optiplex", name: "OptiPlex", group: "whole pc", kind: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: "2026-11-18T11:55:00.000Z", watchingSince: "2026-11-17T09:00:00.000Z", matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 1, alertsPerDay: null, guidePrice: 12000, hidden: { words: 4 }, options: null, notes: [], callsToday: 0, health: [] },
+  { id: "optiplex", name: "OptiPlex", group: "whole pc", kind: null, why: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: "2026-11-18T11:55:00.000Z", watchingSince: "2026-11-17T09:00:00.000Z", matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 1, alertsPerDay: null, guidePrice: 12000, hidden: { words: 4 }, options: null, notes: [], callsToday: 0, health: [] },
 ];
 
 const matched: MatchedListing = {
@@ -64,18 +64,20 @@ const groups: MatchGroup[] = [
     name: "OptiPlex",
     group: "whole pc",
     kind: null,
+    why: null,
     source: "ebay",
     checkedAt: "2026-11-18T11:55:00.000Z",
     count: 1,
     guidePrice: 12000,
     listings: [matched],
   },
-  { id: "ram", name: "DDR4 RAM", group: "ram", kind: null, source: "ebay", checkedAt: "2026-11-18T11:50:00.000Z", count: 0, guidePrice: null, listings: [] },
+  { id: "ram", name: "DDR4 RAM", group: "ram", kind: null, why: null, source: "ebay", checkedAt: "2026-11-18T11:50:00.000Z", count: 0, guidePrice: null, listings: [] },
 ];
 
 const cutsValue: SearchCuts = {
   id: "optiplex",
   name: "OptiPlex",
+  why: null,
   query: "optiplex 7070 sff",
   asWatched: 5,
   without: [
@@ -109,7 +111,7 @@ const explainedValue: Explained = {
     inStock: true,
     note: null,
   },
-  searches: [{ id: "optiplex", name: "OptiPlex", on: true, snoozed: false, option: null, verdict: "match", says: "It's a current match.", alert: "It alerted at 2026-11-18 12:30.", reasons: [] }],
+  searches: [{ id: "optiplex", name: "OptiPlex", why: null, on: true, snoozed: false, option: null, verdict: "match", says: "It's a current match.", alert: "It alerted at 2026-11-18 12:30.", reasons: [] }],
   about: "This checks the search's filters and rules.",
 };
 
@@ -149,7 +151,7 @@ function fakeWatcher(summary: RunSummary = { ran: true, checked: 2, alerts: 1, f
     },
     hidden: (id, now) => {
       seen.hiddenAsked.push([id, now.toISOString()]);
-      return id === "optiplex" ? { id, name: "OptiPlex", checkedAt: "2026-11-18T11:55:00.000Z", hidden: { words: 4 }, examples: { words: ["Dell OptiPlex 7070 Micro"] } } : null;
+      return id === "optiplex" ? { id, name: "OptiPlex", why: null, checkedAt: "2026-11-18T11:55:00.000Z", hidden: { words: 4 }, examples: { words: ["Dell OptiPlex 7070 Micro"] } } : null;
     },
     matches: (now, most) => {
       seen.matchTimes.push(now.toISOString());
@@ -412,6 +414,7 @@ const okFull: FullReply = {
   status: "ok",
   searchId: "optiplex",
   searchName: "OptiPlex",
+  searchWhy: null,
   fetchedAt: "2026-11-18T12:00:00.000Z",
   listing: matched,
   full: {
@@ -879,7 +882,7 @@ test("a search's hidden examples come from its last check, and an odd or unknown
   const { app } = buildApp(watcher);
   const found = await app.inject({ method: "GET", url: "/deals/searches/optiplex/hidden" });
   assert.equal(found.statusCode, 200);
-  assert.deepEqual(found.json(), { id: "optiplex", name: "OptiPlex", checkedAt: "2026-11-18T11:55:00.000Z", hidden: { words: 4 }, examples: { words: ["Dell OptiPlex 7070 Micro"] } });
+  assert.deepEqual(found.json(), { id: "optiplex", name: "OptiPlex", why: null, checkedAt: "2026-11-18T11:55:00.000Z", hidden: { words: 4 }, examples: { words: ["Dell OptiPlex 7070 Micro"] } });
   assert.deepEqual(seen.hiddenAsked, [["optiplex", new Date(start).toISOString()]]);
   const missing = await app.inject({ method: "GET", url: "/deals/searches/ram/hidden" });
   assert.deepEqual([missing.statusCode, missing.json()], [404, { error: "That isn't one of the searches, or it has nothing checked in the last six hours" }]);
@@ -1079,7 +1082,7 @@ test("the AI's route for a search's hidden titles only answers while listings fo
   assert.equal(seen.hiddenAsked.length, 0);
   const { app } = buildApp(watcher, allOn, true);
   const found = await app.inject({ method: "GET", url: "/deals/ai/searches/optiplex/hidden" });
-  assert.deepEqual([found.statusCode, found.json()], [200, { note: aiNote, id: "optiplex", name: "OptiPlex", checkedAt: "2026-11-18T11:55:00.000Z", hidden: { words: 4 }, examples: { words: ["Dell OptiPlex 7070 Micro"] } }]);
+  assert.deepEqual([found.statusCode, found.json()], [200, { note: aiNote, id: "optiplex", name: "OptiPlex", why: null, checkedAt: "2026-11-18T11:55:00.000Z", hidden: { words: 4 }, examples: { words: ["Dell OptiPlex 7070 Micro"] } }]);
   const missing = await app.inject({ method: "GET", url: "/deals/ai/searches/ram/hidden" });
   assert.deepEqual([missing.statusCode, missing.json()], [404, { error: "That isn't one of the searches, or it has nothing checked in the last six hours" }]);
   const odd = await app.inject({ method: "GET", url: "/deals/ai/searches/Bad%20Id/hidden" });

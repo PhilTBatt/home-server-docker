@@ -292,6 +292,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: The Robotics studio has the printed rover as a starter, at its real size and weight. Evolve it for Explore a room before you've built it.
 - 2026-12-28: The deal watcher takes 300 searches now, twice what it did. Go over that and it leaves out only the extra ones, tells you which, and carries on with the rest.
 - 2026-12-28: Searches for robot parts and other electronics can go in a group of their own now. They never buzz your phone and never mix with the PC parts. Have a look under Deals, By type, when you feel like it.
+- 2026-12-28: A deal search can carry a few words on why it's worth it, like two geared wheels and a laser. You'll see them on the Deals page, and I read them too.
 
 ## Already told
 

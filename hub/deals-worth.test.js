@@ -23,6 +23,13 @@ test("the phone's Worth it? card lists every search with its price now, my norma
   assert.match(view.wide, /^Wider UK deals: No UK deals feed/);
 });
 
+test("a row's own note is said with its price, and an odd one is refused", () => {
+  const noted = { ...reply, rows: [{ ...row, why: "two sticks for the server" }, row] };
+  assert.ok(isDealPageReply(noted));
+  assert.deepEqual(worthCard(/** @type {import("./deals-worth.js").DealPageReply} */ (noted)).lines.map((one) => one.why), ["Worth it for: two sticks for the server", ""]);
+  for (const why of [5, "", "x".repeat(121), "hid\u200bden"]) assert.equal(isDealPageReply({ ...reply, rows: [{ ...row, why }] }), false, String(why));
+});
+
 test("more rows than the wall shows are checked too, and anything else is refused", () => {
   const many = { ...reply, rows: Array.from({ length: 40 }, (_, i) => ({ ...row, id: `s${i}` })) };
   assert.ok(isDealPageReply(many));

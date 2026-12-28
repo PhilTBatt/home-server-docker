@@ -97,6 +97,7 @@ Every search needs `id`, `name`, `switch` and `query`. Everything else is option
 | `switch` | `on` or `off`, written out. Off searches are never sent to eBay. |
 | `group` | Which kind of part it's for: `whole pc`, `server`, `cpu`, `motherboard`, `ram`, `storage`, `graphics`, `power supply`, `case`, `cooling`, `network`, `expansion`, `ups`, `electronics` or `other`. Claude's tools can ask for one group's matches. `electronics` works differently from the rest: see "Electronics" below. |
 | `kind` | For the `electronics` group only: `robot parts`, `phones`, `laptops`, `boards`, `screens and tills` or `tools`. |
+| `why` | A short note on why it's worth it, like `"two geared wheels and a laser"`: 120 characters at most, plain text on one line. It's shown on the Deals page (under Searches, on Worth it, and at the top of each listing's details) and in everything Claude and Jarvis read about the search. Changing it doesn't start the search fresh. |
 | `source` | `ebay` (the default) or `hotukdeals`. See "HotUKDeals" below. |
 | `query` | The keywords, as typed into eBay. All words must match. `(a, b)` means either. 100 characters at most, no `*`. |
 | `minPrice`, `maxPrice` | Pounds, for the item itself. A `minPrice` keeps out accessories and too-good-to-be-true listings. |
@@ -459,6 +460,8 @@ All behind the API token, and all 404 with "The deal watcher is switched off" wh
 - `GET /deals/categories/<number>/details`: one category's item details and their values.
 - `POST /deals/searches/<id>/snooze` with `{"hours": 24}` (or nothing, for until woken), and `POST /deals/searches/<id>/wake`.
 - `GET /deals/ai/matches`, `GET /deals/ai/listing/<item number>` and `GET /deals/ai/explain?item=<item>&search=<id>`: the same listings and explanations, for the MCP tools. 403 while `DEALS_AI=off`. The first takes `search=<id>` on its own, or any of `searches=<id>,<id>`, `group=<group>`, `words=<words>` and `ids=<id>,<id>`, with `maxTotal=<pounds>` and `limit=<1 to 50>` alongside one of those.
+
+Each reply about a search has its `why`, my own words, or `null` (`GET /deals/page` leaves it out when there isn't one, and `GET /deals/listing` calls it `searchWhy`).
 
 Nothing here changes `searches.json`, and there is still no route that buys, bids, makes an offer or messages anyone.
 

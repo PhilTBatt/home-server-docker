@@ -1023,6 +1023,7 @@ test("matches lists each search's current listings, cheapest first, with only wh
       name: "OptiPlex",
       group: null,
       kind: null,
+      why: null,
       source: "ebay",
       checkedAt: at(0).toISOString(),
       count: 2,
@@ -1053,7 +1054,7 @@ test("matches lists each search's current listings, cheapest first, with only wh
         },
       ],
     },
-    { id: "ram", name: "DDR4 RAM", group: null, kind: null, source: "ebay", checkedAt: at(0).toISOString(), count: 0, listings: [] },
+    { id: "ram", name: "DDR4 RAM", group: null, kind: null, why: null, source: "ebay", checkedAt: at(0).toISOString(), count: 0, listings: [] },
   ]);
 });
 
@@ -1105,8 +1106,8 @@ test("searches reports each search's settings and how its last check went", asyn
   world.found.set("optiplex", listings(1, 2));
   await watcher.run(at(0));
   assert.deepEqual(watcher.searches(at(1)), [
-    { id: "optiplex", name: "OptiPlex", group: null, kind: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: at(0).toISOString(), watchingSince: at(0).toISOString(), matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: {}, options: null, notes: [] , callsToday: 1, health: [] },
-    { id: "ram", name: "DDR4 RAM", group: null, kind: null, on: false, source: "ebay", query: "ddr4 2x16gb", everyMinutes: 60, lastChecked: null, watchingSince: null, matches: null, total: null, complete: null, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: null, options: null, notes: [] , callsToday: 0, health: [] },
+    { id: "optiplex", name: "OptiPlex", group: null, kind: null, why: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: at(0).toISOString(), watchingSince: at(0).toISOString(), matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: {}, options: null, notes: [] , callsToday: 1, health: [] },
+    { id: "ram", name: "DDR4 RAM", group: null, kind: null, why: null, on: false, source: "ebay", query: "ddr4 2x16gb", everyMinutes: 60, lastChecked: null, watchingSince: null, matches: null, total: null, complete: null, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: null, options: null, notes: [] , callsToday: 0, health: [] },
   ]);
 });
 
@@ -2453,6 +2454,7 @@ test("each search keeps up to three titles for each reason it hid listings, from
   assert.deepEqual(watcher.hidden("optiplex", at(1)), {
     id: "optiplex",
     name: "OptiPlex",
+    why: null,
     checkedAt: at(0).toISOString(),
     hidden: { words: 4, price: 1 },
     examples: { words: ["OptiPlex 7070 Micro one", "OptiPlex 7070 Micro two", "OptiPlex 7070 Micro three"], price: ["OptiPlex 7070 SFF dear"] },
@@ -2577,6 +2579,22 @@ test("an electronics search says which of its alert settings do nothing, and why
   const explained = await watcher.explain("110000000001", "servos", at(1));
   assert.ok(explained.status === "ok");
   assert.equal(explained.value.searches[0].alert, "Electronics searches never send an alert: what they find waits on the Deals page.");
+});
+
+test("why a search is worth it goes with everything it's shown in", async () => {
+  const why = "servos to move an arm";
+  const { world, watcher } = richSetup([{ ...servos, why, exclude: ["horn"] }]);
+  world.found.set("servos", [listing(1, { id: "110000000001", ref: "v1|110000000001|0", title: "servo job lot" }), listing(2, { title: "servo job lot horn" })]);
+  world.fullReply = fullOf(listing(1, { title: "servo job lot" }));
+  world.itemReply = { full: fullOf(listing(1, { title: "servo job lot" })), categoryIds: [], options: null };
+  await watcher.run(at(0));
+  assert.equal(watcher.searches(at(1))[0].why, why);
+  assert.equal(watcher.matches(at(1))[0].why, why);
+  assert.equal(watcher.hidden("servos", at(1))?.why, why);
+  const full = await watcher.full("110000000001", at(1));
+  assert.equal(full.status === "ok" ? full.searchWhy : full.status, why);
+  const explained = await watcher.explain("110000000001", "servos", at(1));
+  assert.equal(explained.status === "ok" ? explained.value.searches[0].why : explained.status, why);
 });
 
 test("no digest is sent unless one is set", async () => {
@@ -2868,8 +2886,8 @@ test("a search's cuts are read from its source as one lookup, for switched-off s
   });
   assert.deepEqual(await watcher.cuts("optiplex", at(0)), { status: "unknown" });
   await watcher.run(at(0));
-  assert.deepEqual(await watcher.cuts("optiplex", at(1)), { status: "ok", value: { id: "optiplex", name: "OptiPlex", query: "optiplex 7070 sff", ...cuts, lastCheck: { at: at(0).toISOString(), total: 0, read: 0, complete: true } } });
-  assert.deepEqual(await watcher.cuts("ram", at(2)), { status: "ok", value: { id: "ram", name: "DDR4 RAM", query: "ddr4 2x16gb", ...cuts, lastCheck: null } });
+  assert.deepEqual(await watcher.cuts("optiplex", at(1)), { status: "ok", value: { id: "optiplex", name: "OptiPlex", why: null, query: "optiplex 7070 sff", ...cuts, lastCheck: { at: at(0).toISOString(), total: 0, read: 0, complete: true } } });
+  assert.deepEqual(await watcher.cuts("ram", at(2)), { status: "ok", value: { id: "ram", name: "DDR4 RAM", why: null, query: "ddr4 2x16gb", ...cuts, lastCheck: null } });
   assert.deepEqual(await watcher.cuts("nope", at(3)), { status: "unknown" });
   assert.deepEqual(asked, ["optiplex", "ram"]);
   assert.equal(watcher.status().callsToday, 15);
@@ -3078,7 +3096,7 @@ test("explaining a listing that fits a checked search says whether it's a match,
   assert.equal(first.status, "ok");
   if (first.status !== "ok") return;
   const sinceStart = "No alert for it since the API started at 2026-11-18 12:00: alerts are kept in memory only, so any from before a restart aren't known.";
-  assert.deepEqual(first.value.searches, [{ id: "optiplex", name: "OptiPlex", on: true, snoozed: false, option: null, verdict: "match", says: "It's a current match, first seen at 2026-11-18 12:00.", alert: `It was already listed when the search started watching at 2026-11-18 12:00, so it was counted as seen, not alerted. ${sinceStart}`, reasons: [] }]);
+  assert.deepEqual(first.value.searches, [{ id: "optiplex", name: "OptiPlex", why: null, on: true, snoozed: false, option: null, verdict: "match", says: "It's a current match, first seen at 2026-11-18 12:00.", alert: `It was already listed when the search started watching at 2026-11-18 12:00, so it was counted as seen, not alerted. ${sinceStart}`, reasons: [] }]);
   assert.deepEqual(items.asked, ["110000000001"]);
   assert.equal(first.value.item.total, 9100);
   assert.match(first.value.about, /eBay's own word matching can't be checked here/);
