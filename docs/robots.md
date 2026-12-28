@@ -111,6 +111,7 @@ Robot evolution's first tab walks the best robot each time a better one was foun
 - **Everything else** is on the right stick and the triggers, and stays where you push it.
 - **What moves what** on that page (which can't be changed until what you'd set has been read) changes any of it, a motor at a time, or turns one the other way round. It's kept with the robot (`robots-controls.json`), works while you're driving, and Put them back undoes it.
 - **It's the robot as it was when you pressed the button.** Change it while it's on the TV and Drive it on the TV says so, beside Start it again, which drives it as it is now. It isn't swapped by itself, since that would put it back where it started in the middle of a drive and make legs learn their strides again after every change.
+- Once a drive has ended (B, three quiet minutes, guest mode or a lockdown) the studio stops saying it's on, within a couple of seconds.
 - **A** puts it back where it started. **B or Y** leaves. The other buttons keep their usual jobs. It ends by itself after three minutes with nothing pressed.
 - It says why when a robot can't be driven: no motors, legs whose brain has no beat yet, a brain that's your own code, or nothing put on a stick. With no controller connected it says so and joins in when one is.
 - The controller's service on the server has to be a version from this patch or later. README's "A game controller, straight to the server" has the two lines, and the phone and the wall both say so until it is.

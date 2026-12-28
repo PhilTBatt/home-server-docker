@@ -80,7 +80,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
     if (got.ok) then(got.value);
     else tell(sentence(got.words), true);
   };
-  const start = (): Promise<void> => act(() => hub.driveOn(robotId as string), (next) => (setNow(next), tell(next.say, next.driving === null)));
+  const start = (): Promise<void> => act(() => hub.driveOn(robotId as string), (next) => (setNow(next), next.driving === null ? tell(next.say, true) : setTold(null)));
   const stop = (): Promise<void> => act(() => hub.driveStop(), (next) => (setNow(next), tell("Stopped. The controller's buttons do their usual jobs again.", false)));
   const put = (next: Controls | null): void => {
     const before = kept;
@@ -113,7 +113,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
         {told !== null && (told.bad || !going) ? <Note tone={told.bad ? "warn" : "plain"}>{told.words}</Note> : null}
         {unread !== null ? <Note tone="warn">{unread}</Note> : null}
         {mine && now?.older === true && !dirty ? <Note tone="warn">{olderWords}</Note> : null}
-        {nowSaid !== null ? <Note>{nowSaid}</Note> : now !== null && cant === null ? <Note>{now.padSay}</Note> : null}
+        <div role="status">{nowSaid !== null ? <Note>{nowSaid}</Note> : now !== null && cant === null ? <Note>{now.padSay}</Note> : null}</div>
         <Note>{drivenWords}</Note>
       </Panel>
       {joints.length > 0 ? (

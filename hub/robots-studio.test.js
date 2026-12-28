@@ -344,6 +344,7 @@ test("a tab left open shows a robot changed on another screen within seconds, an
   on.elsewhere(on.open, heavier(wheels, 80));
   await go(keeper.lookEveryMs + 100);
   assert.deepEqual([weighed(kept().robot), status(), live()], [80, "Saved", "Another screen changed this robot. Undo goes back to how it was here."]);
+  assert.equal(isBad(), false, "that's news, not a fault");
   await beat(2.2);
   await go(1200);
   const { robot, rev } = on.robots.get(on.open);
@@ -662,10 +663,11 @@ test("a robot too big for the hub to keep is never made: it's said, nothing chan
   await go(200);
   await tap(all((one) => one.localName === "g")[0]);
   await tap(button("Make it my robot"));
-  assert.deepEqual([live(), kept().robot.brain.hz], [store.tooFar, 2], "nor one the evolver stretched");
+  assert.deepEqual([live(), isBad(), kept().robot.brain.hz], [store.tooFar, true, 2], "nor one the evolver stretched");
   await tap(all((one) => one.localName === "g")[1]);
   await tap(button("Make it my robot"));
   assert.match(live(), /^Your robot took generation \d's body and brain\. Undo puts it back\.$/);
+  assert.equal(isBad(), false);
 });
 
 /** @param {any} base @param {string} goal @param {string} id */
@@ -1216,6 +1218,7 @@ test("a run on this page carries on while he's on another tab, and what he'd pic
   const [worker] = workers;
   await tap(button("Build"));
   assert.equal(classed("rb-body")[0].scrollTop, 0, "each tab opens at its own top");
+  assert.doesNotMatch(classed("rb-body")[0].textContent, /What to get good at/, "and Evolve's isn't drawn under it");
   await beat(2.1);
   let run = evolve.begin(wheels, { ...evolve.defaults, goal: "step", size: 4 });
   run = evolve.generation(run, wheels, (/** @type {any} */ robot) => ({ score: robot.brain.hz, distance: 1, side: 0, climbed: 0, upright: 1, fell: null, energy: 1, stalled: 0, crossed: null, reached: 0, seconds: 6, broke: false }));
@@ -1277,6 +1280,41 @@ test("a line from the server isn't binned by one tap, one that can't be read say
   await tap(classed("rb-line")[0]);
   await go(200);
   assert.deepEqual([live(), isBad(), classed("rb-line").length], ["That line isn't there any more.", true, 0]);
+});
+
+test("a line's answer that comes after another was picked changes nothing, a line can't be raced against itself, and off the tab no line is asked for", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.runs = [ran(wheels, "far", "00000001"), ran(wheels, "push", "00000002")];
+  await page(on);
+  await tap(button("Evolve"));
+  await go(200);
+  on.slow = "GET /api/robots/runs/00000001";
+  await tap(classed("rb-line")[0]);
+  await tap(classed("rb-line")[1]);
+  await go(100);
+  const tray = () => classed("rb-body")[0].textContent;
+  assert.match(tray(), /push run: generation 3/);
+  on.slow = "";
+  on.arrive();
+  await go(100);
+  assert.match(tray(), /push run: generation 3/, "the one he picked last is the one that's shown");
+  await tap(classed("rb-pill").filter((one) => one.textContent === "far run")[0]);
+  assert.equal(button("Race them").disabled, false);
+  await tap(classed("rb-line")[0]);
+  await go(100);
+  assert.match(tray(), /far run: generation 3/);
+  assert.equal(button("Race them").disabled, true);
+  const before = on.asked.length;
+  await tap(button("Build"));
+  await go(200);
+  assert.deepEqual(on.asked.slice(before).filter((/** @type {string} */ one) => one.includes("/runs")), []);
+  const most = evolve.limits.nodes;
+  evolve.limits.nodes = on.runs[0].tree.length;
+  await tap(button("Evolve"));
+  await go(200);
+  assert.match(tray(), /The tree is full, so the smallest steps in it make way for new bests\./);
+  evolve.limits.nodes = most;
 });
 
 test("taking a robot from a line says when its body changes too, even when only the brain was bred", async () => {
@@ -1356,6 +1394,11 @@ test("a net that had learnt something is never emptied without a word: a new sen
   }
   assert.deepEqual([live(), isBad(), brain().hidden], [store.netGoneWords, true, 6]);
   assert.match(tray(), /It's empty, so it does nothing until evolution fills it in\./);
+  await go(9500);
+  cells.value = "7";
+  cells.fire("input");
+  await go(2000);
+  assert.deepEqual([live().trim(), status()], [store.netGoneWords, "Saved"], "they're up for ten seconds from the last of the slide");
   await tap(button("Undo"));
   assert.deepEqual(brain(), learnt.brain, "a whole slide is one step back");
   const state = store.initial(learnt);
@@ -1415,6 +1458,42 @@ test("what he'd set on the sticks is never written over because it couldn't be r
   flip.fire("change");
   await go(100);
   assert.deepEqual(on.sticks[on.open], { ...set, [left]: { to: "rx", flip: false } }, "the other wheel's is still there");
+});
+
+test("a robot whose own sticks couldn't be read isn't called one that can't be driven", async () => {
+  const on = server();
+  on.open = on.put("Crawler", crawler);
+  const legs = crawler.joints.filter((/** @type {any} */ one) => one.motor !== null).map((/** @type {any} */ one) => one.id);
+  on.sticks[on.open] = Object.fromEntries(legs.map((/** @type {string} */ id) => [id, { to: "rx", flip: false }]));
+  await page(on);
+  const real = on.hub.controls;
+  on.hub.controls = async () => ({ ok: false, why: "offline", words: api.offlineWords });
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  const start = () => all((one) => one.localName === "button" && one.textContent === "Drive it on the TV", classed("rb-sheet-body")[0])[0];
+  assert.doesNotMatch(classed("rb-sheet-body")[0].textContent, /hasn't got one yet/, "that's only so of the sticks a robot starts with");
+  on.hub.controls = real;
+  await go(2200);
+  assert.doesNotMatch(classed("rb-sheet-body")[0].textContent, /hasn't got one yet/);
+  assert.equal(start().disabled, false);
+  delete on.sticks[on.open];
+  await tap(button("Close"));
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  assert.match(classed("rb-sheet-body")[0].textContent, /hasn't got one yet/);
+});
+
+test("a sensor the simulated Pico hasn't got is named above his program", async () => {
+  const on = server();
+  const two = ["tilt", "tilt"].reduce((robot, kind) => store.add({ ...store.initial(robot), mirror: false }, store.padsOf(robot, "body").find((/** @type {any} */ one) => one.face === "+y"), kind).robot, wheels);
+  const names = two.parts.filter((/** @type {any} */ one) => one.kind === "tilt").map((/** @type {any} */ one) => one.id);
+  assert.equal(names.length, 2);
+  on.open = on.put("Tilter", { ...two, brain: { kind: "code", source: "print(1)" } });
+  await page(on);
+  await tap(button("Brain"));
+  assert.deepEqual(classed("rb-note-warn").map((one) => one.textContent), [`The simulated Pico has one tilt sensor, so nothing answers for ${names[1]} here. On a real Pico it works.`]);
 });
 
 test("a try's answer that comes after he's left Challenges is said where he is", async () => {
