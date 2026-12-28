@@ -6,7 +6,7 @@ import test from "node:test";
 import { boardShared, gadgetBoot, gadgetProgram, gadgetUpdate } from "../circuits/board-files.js";
 import { boardRefused, sensorsOff } from "../sensors/routes.js";
 import { driveModeKeys } from "../drive/who.js";
-import { bootFile, gadgetParts, manifestOf, readParts, readSaved, rootOf } from "./pico.js";
+import { bootFile, gadgetParts, manifestOf, pinShared, readParts, readSaved, rootOf } from "./pico.js";
 import { fileUnknown, noRoot, noSensors, notPico, partsShape, picoOff, picoShape, setupShape } from "./pico-routes.js";
 import { readSetupAsk, secretsText, setupText } from "./pico-setup.js";
 import { gadgetRoutes } from "./reach.js";
@@ -57,7 +57,7 @@ test("a Pico gadget is added, has its parts changed and is set up only by the ph
   const seen = await app.inject({ url: "/gadgets/pico", headers: hub });
   assert.equal(seen.statusCode, 200);
   assert.deepEqual(seen.json().kinds.map((kind: { id: string }) => kind.id), ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test", "robot", "nunchuk", "camera", "handheld"]);
-  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "dialtwo", "oled", "buzz", "sensors", "filament", "door", "window", "light", "tags", "run", "wheels", "sweep", "nunchuk"]);
+  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "dialtwo", "oled", "buzz", "sensors", "filament", "door", "window", "light", "tags", "run", "wheels", "sweep", "trolley", "nunchuk"]);
   assert.equal(seen.json().rootThere, true);
   const ask = { method: "POST" as const, url: "/gadgets/pico", payload: { kind: "controller", name: "Sofa controller", parts: ["screen"] } };
   for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }, { headers: fromServer(pad.token) }]) assert.ok([401, 403].includes((await app.inject({ ...ask, ...who })).statusCode));
@@ -203,4 +203,14 @@ test("the registry, the manifest and the set-up file hold together", () => {
   assert.equal(rootOf("not a certificate"), null);
   assert.equal(rootOf(""), null);
   assert.equal(typeof X509Certificate, "function");
+});
+
+test("a robot moves on wheels or on the trolley's thread, never both, and the trolley comes with the wheels' files it's built on", () => {
+  assert.deepEqual(readParts(["trolley"], "robot"), ["trolley"]);
+  for (const both of [["wheels", "trolley"], ["trolley", "sweep"]]) {
+    assert.equal(readParts(both, "robot"), null, both.join());
+    assert.match(pinShared(both)?.error ?? "", /fit one at a time$/);
+  }
+  for (const kind of ["nunchuk", "test"] as const) assert.equal(readParts(["trolley"], kind), null, kind);
+  assert.deepEqual(manifestOf(["trolley"]).files.map((file) => file.name).filter((name) => !name.startsWith("gadget_")), ["part_trolley.py", "part_wheels.py", "drive_mix.py"]);
 });

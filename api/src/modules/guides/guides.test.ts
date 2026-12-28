@@ -6,8 +6,8 @@ import { starters } from "../circuits/starters.js";
 import { checkSkipped, diagrams, doneMost, endName, firstPower, guideById, guideNamed, guides, heldBetween, mainsLine, poweredBy, powerOut, powerOutFirst, powerOutIfIn, powerSteps, sayMost, shapeOf, shortMost, shownFor, wireLabels, wiresOf, type Guide } from "./guides.js";
 
 test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
-  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller", "robot"]);
-  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", "room-box-board", null, null, null, null, null]);
+  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller", "robot", "trolley"]);
+  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", "room-box-board", null, null, null, null, null, null]);
   const names = guides.flatMap((guide) => guide.names);
   assert.equal(new Set(names).size, names.length, "no name starts two walk-throughs");
   for (const guide of guides) {
@@ -122,7 +122,7 @@ test("a supply whose leads aren't red and black is measured before it meets a li
 
 test("running the set-up file says beforehand that Thonny's red Connection lost is right and that Stop halts the Pico", () => {
   const setups = guides.flatMap((guide) => guide.steps.filter((step) => /set-up file in Thonny/.test(step.say)).map((step) => ({ id: guide.id, say: step.say })));
-  assert.deepEqual(setups.map((one) => one.id), ["shortcut-pad", "controller", "robot"]);
+  assert.deepEqual(setups.map((one) => one.id), ["shortcut-pad", "controller", "robot", "trolley"]);
   for (const { id, say } of setups) assert.match(say, /says Connection lost in red\. That's right\. Don't press Stop, which halts it\./, id);
 });
 
@@ -145,7 +145,7 @@ test("a gadget's set-up file is made in the laptop's browser, where it runs, and
 });
 
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 183);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 200);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);
@@ -239,7 +239,7 @@ test("a step that plugs something in is a power step in every guide, and one tha
   }
   assert.deepEqual(Object.fromEntries(guides.map((guide) => [guide.id, guide.steps.filter((step) => shapeOf(guide, step).kind === "power").map((step) => step.id)])), {
     room: ["run"], "filament-box": ["run"], door: ["run"], window: ["run"], doorway: ["run"], "room-box": ["run"],
-    strips: ["flash", "limit"], "door-opener": ["mains", "supply"], "shortcut-pad": ["flash", "setup", "buzz", "power"], controller: ["flash", "setup", "power"], robot: ["flash", "setup", "spin", "both", "aim", "hand", "floor"],
+    strips: ["flash", "limit"], "door-opener": ["mains", "supply"], "shortcut-pad": ["flash", "setup", "buzz", "power"], controller: ["flash", "setup", "power"], robot: ["flash", "setup", "spin", "both", "aim", "hand", "floor"], trolley: ["flash", "setup", "turn", "touch", "empty"],
   });
   for (const [id, lists] of Object.entries(powerSteps)) for (const step of [...lists.in, ...lists.out, ...lists.on]) assert.ok(guideById(id)?.steps.some((one) => one.id === step), `${id} ${step}`);
   const swap = guideById("doorway") as Guide;

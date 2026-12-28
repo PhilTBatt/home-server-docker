@@ -27,6 +27,7 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "run", name: "Run from the studio", files: ["part_run.py"], kinds: ["test"] },
   { id: "wheels", name: "Wheels", files: ["part_wheels.py", "drive_mix.py"], kinds: ["robot", "test"] },
   { id: "sweep", name: "Sweeping distance sensor", files: ["part_sweep.py"], kinds: ["robot", "test"] },
+  { id: "trolley", name: "Trolley on a thread", files: ["part_trolley.py", "part_wheels.py", "drive_mix.py"], kinds: ["robot"] },
   { id: "nunchuk", name: "Nunchuk", files: ["part_nunchuk.py", "nunchuk.py", "nunchuk_usb.py", "drive_mix.py"], kinds: ["nunchuk", "test"] },
 ];
 
@@ -74,6 +75,8 @@ export function readParts(value: unknown, kind: GadgetKind): string[] | null {
 
 export const samePin: readonly { parts: readonly [string, string]; error: string }[] = [
   { parts: ["buzz", "light"], error: "The light and the buzz motor use the same pin, GP22: fit one at a time" },
+  { parts: ["wheels", "trolley"], error: "The wheels and the trolley use the same pin, GP2: fit one at a time" },
+  { parts: ["sweep", "trolley"], error: "The sweeping sensor and the trolley use the same pin, GP3: fit one at a time" },
 ];
 
 export function pinShared(parts: unknown): { error: string } | null {

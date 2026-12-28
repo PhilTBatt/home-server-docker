@@ -34,7 +34,7 @@ test("with no switch the walk-throughs are listed, nothing is open, and every ro
   const listed = await app.inject({ url: "/guides", headers: hub });
   assert.equal(listed.statusCode, 200);
   assert.deepEqual(listed.json().open, null);
-  assert.deepEqual(listed.json().guides.map((one: { id: string }) => one.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller", "robot"]);
+  assert.deepEqual(listed.json().guides.map((one: { id: string }) => one.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller", "robot", "trolley"]);
   assert.deepEqual((await app.inject({ url: "/guides/open", headers: jarvis })).json(), { open: null });
   assert.deepEqual([...wallTokenRoutes].filter((route) => route.includes("/guides")), []);
   const routes: [string, string, unknown?][] = [["GET", "/guides"], ["GET", "/guides/open"], ["GET", "/guides/room"], ["POST", "/guides/open", { guide: "room" }], ["POST", "/guides/open/move", { to: "next" }], ["POST", "/guides/open/show", { colour: "red" }], ["DELETE", "/guides/open"]];
@@ -350,7 +350,7 @@ test("a case, the PC and putting things apart still open and move by the same wo
   assert.equal((await post("phone", "/guides/open/move", { to: "apart" })).json().open.guide, "case-door");
   assert.deepEqual((await app.inject({ method: "DELETE", url: "/guides/open", headers: jarvis })).json(), { open: null, say: "Walk-through closed." });
   const missing = await post("jarvis", "/guides/open", { guide: "the kettle" });
-  assert.deepEqual([missing.statusCode, (missing.json() as unknown as { guides: unknown[] }).guides.length], [404, 11]);
+  assert.deepEqual([missing.statusCode, (missing.json() as unknown as { guides: unknown[] }).guides.length], [404, 12]);
 });
 
 test("a build that was closed says so, and one a restart of the hub took away doesn't, so a page can tell which to open again", async () => {

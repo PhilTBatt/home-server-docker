@@ -312,7 +312,7 @@ test("every part the hub offers one of his gadgets has its own pins, so nothing 
   const pinsOf = (text) => {
     const named = Object.fromEntries([...text.matchAll(/^([A-Z]+) = (\d+)$/gm)].map((found) => [found[1], Number(found[2])]));
     const used = [...text.matchAll(/\bPin\((\w+)/g)].flatMap((found) => (/^\d+$/.test(found[1]) ? [Number(found[1])] : named[found[1]] === undefined ? [] : [named[found[1]]]));
-    const rows = [...text.matchAll(/^(?:ROWS|COLS) = \(([\d, ]+)\)$/gm)].flatMap((found) => found[1].split(",").map(Number));
+    const rows = [...text.matchAll(/^(?:ROWS|COLS|COILS) = \(([\d, ]+)\)$/gm)].flatMap((found) => found[1].split(",").map(Number));
     const keys = [...(/^KEYS = \((.*)\)$/m.exec(text)?.[1] ?? "").matchAll(/, (\d+)\)/g)].map((found) => Number(found[1]));
     return new Set([...used, ...rows, ...keys]);
   };
@@ -327,7 +327,7 @@ test("every part the hub offers one of his gadgets has its own pins, so nothing 
     /** @type {Map<number, any>} */
     const taken = new Map();
     for (const part of parts) {
-      for (const pin of new Set(part.files.flatMap((/** @type {string} */ name) => [...pinsOf(onDisk(name))]))) {
+      for (const pin of new Set(part.files.filter((/** @type {string} */ name) => part.id !== "trolley" || name !== "part_wheels.py").flatMap((/** @type {string} */ name) => [...pinsOf(onDisk(name))]))) {
         if (shared.has(pin)) continue;
         for (const other of taken.get(pin) ?? []) {
           if (other.reads && part.reads) continue;

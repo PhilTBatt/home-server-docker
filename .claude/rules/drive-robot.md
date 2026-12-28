@@ -5,6 +5,9 @@ paths:
   - "hub/circuits/boards/drive_mix.py"
   - "hub/drive-robot.test.js"
   - "docs/drive-robot.md"
+  - "hub/circuits/boards/part_trolley.py"
+  - "hub/drive-trolley.test.js"
+  - "docs/drive-trolley.md"
 ---
 
 # The robot in drive mode
@@ -22,3 +25,7 @@ paths:
 - `mine["sweep"]` is how the two parts meet: the wheels read `clear` (0 to 1000, how much of forwards is allowed), write `on`, call `tick()`, and `take()` the echoes. A robot without it drives.
 - PIO would give a pulse only when the timer asks, but the simulated Pico runs PIO on the wall clock, so nothing about it could be read off the pins. That's why this is PWM.
 - `hub/drive-robot.test.js` reads pulses off the simulated pins, with the real `gadget_main.py` and link. `DRIVE_SAY=yes` prints the measured stops. A new way to stop gets a test that reads the pins, never the program's own word.
+- **The trolley (`part_trolley.py`, `docs/drive-trolley.md`) is `Wheels` with another motor**: it overrides `fit`, `hold`, `put`, `off`, `read`, `add` and `why`, and takes everything about when it may move from `Wheels`. A change to `obey`, `tick` or `mind` is a change to both, so run both tests. It never makes the wheels' own pins (`fit` is its own), and it's offered to a robot only: a test board's other parts use its pins.
+- Its steps are made in `turnover`, a hard timer of its own at 400 a second, and the ends are read there, before the step: never move the reading to the 20 ms tick or the main loop. It makes no step without `Wheels.tick` having set `now`, and none towards an end that's touched. The same rules as the wheels' timer: whole numbers, nothing made, nothing that can raise.
+- An end blocks the way the motor was turning when it was met (`stops` and `known` are the motor's way, after `ways`), whichever wire said so, so swapped wires still stop it and a flip in the menu can't send it into the block. Met again within `LEAVING` steps, it blocks the same way as last time: that's a contact that chatters as the trolley sets off.
+- It reports an end as `near`, because the hub, the screens and the 3DS all know that word and refuse a new one.

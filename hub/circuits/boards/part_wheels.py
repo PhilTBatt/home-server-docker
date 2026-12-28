@@ -83,8 +83,7 @@ class Wheels:
     def __init__(self, link, mine):
         self.link = link
         self.mine = mine
-        pins = Pin(LEFT, Pin.OUT, value=0), Pin(RIGHT, Pin.OUT, value=0), Pin(BACK, Pin.OUT, value=0)
-        self.motors = [PWM(pin, freq=50, duty_ns=0) for pin in pins]
+        self.fit()
         self.boot = binascii.hexlify(os.urandom(4)).decode()
         self.n = 0
         self.got = 0
@@ -111,6 +110,10 @@ class Wheels:
         self.timer = machine.Timer(-1)
         self.beat()
 
+    def fit(self):
+        pins = Pin(LEFT, Pin.OUT, value=0), Pin(RIGHT, Pin.OUT, value=0), Pin(BACK, Pin.OUT, value=0)
+        self.motors = [PWM(pin, freq=50, duty_ns=0) for pin in pins]
+
     def beat(self):
         self.timer.init(period=TICK_MS, callback=self.tick, hard=True)
 
@@ -119,7 +122,7 @@ class Wheels:
         self.beats = (self.beats + 1) & WRAP
         if time.ticks_diff(now, self.alive) < HUNG_MS:
             self.dog.feed()
-        on, go, kind, full, held, ways, trims = self.plan
+        on, go, kind, full, held, ways, _ = self.plan
         if self.heard and not 0 <= time.ticks_diff(now, self.fresh) <= STOP_MS:
             self.heard = False
         going = go and self.heard and kind == self.kind and ways == self.ways
@@ -127,6 +130,7 @@ class Wheels:
         idle = not (on and self.heard)
         for i in range(3):
             self.aims[i] = held[i] + (full[i] - held[i]) * clear // 1000 if going else 0
+        self.hold()
         drive_mix.ramp(self.now, self.aims, TICK_MS)
         for i in range(3):
             self.gone[i] = (self.gone[i] + self.now[i]) & WRAP
@@ -134,6 +138,16 @@ class Wheels:
                 idle = False
         self.quiet = 0 if not idle else self.quiet + 1 if self.quiet < REST else REST
         awake = self.quiet < REST
+        self.put(awake)
+        if self.sweep is not None:
+            self.sweep.on = awake
+            self.sweep.tick()
+
+    def hold(self):
+        pass
+
+    def put(self, awake):
+        trims = self.plan[6]
         for i in range(3):
             width = 0
             if awake and (i < 2 or self.kind == "three"):
@@ -146,9 +160,11 @@ class Wheels:
             if width != self.sent[i]:
                 self.sent[i] = width
                 self.motors[i].duty_ns(width * 1000)
-        if self.sweep is not None:
-            self.sweep.on = awake
-            self.sweep.tick()
+
+    def off(self):
+        self.sent = [0, 0, 0]
+        for motor in self.motors:
+            motor.duty_ns(0)
 
     def mind(self, now):
         if self.beats != self.counted:
@@ -158,9 +174,7 @@ class Wheels:
             print("the wheels' timer stopped, starting it again")
             self.halt()
             self.now = [0, 0, 0]
-            self.sent = [0, 0, 0]
-            for motor in self.motors:
-                motor.duty_ns(0)
+            self.off()
             self.checked = now
             self.beat()
 
@@ -211,13 +225,16 @@ class Wheels:
         self.heard = False
         self.plan = IDLE[:2] + self.plan[2:]
 
+    def read(self, order):
+        return planned(order)
+
     def obey(self, status, order, took):
         now = time.ticks_ms()
         self.due = now
         if status == 0:
             self.due = time.ticks_add(now, SOON_MS)
             return
-        plan = planned(order) if status == 200 else None
+        plan = self.read(order) if status == 200 else None
         if plan is None:
             self.halt()
             self.due = time.ticks_add(now, AGAIN_MS)

@@ -10,6 +10,7 @@ This is the front page: what the hub's end does. Each other piece has a page of 
 | Cameras: a phone, a tablet or a camera board | `drive-cameras.md` |
 | Controllers and the Nunchuk | `drive-controllers.md` |
 | The robot: its program and putting it together | `drive-robot.md` |
+| A camera that goes back and forth on a thread, from the starter kit | `drive-trolley.md` |
 | The pretend robot and room, with nothing built | `drive-pretend.md` |
 | Away from home, and your own controller | `drive-away.md` |
 | The 3DS | `drive-3ds.md` |
