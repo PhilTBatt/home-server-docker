@@ -105,6 +105,13 @@ test("the studio's own code never writes HTML, has no comments and only fetches 
   assert.match(api, /catalogueUrl\(kind\)/, "the parts lists come from the catalogue's own address");
 });
 
+test("what's wrong has a row of its own above Turn it on, Costs and 3D, never over the top of them", () => {
+  const css = sheets.get("pc.css") ?? "";
+  assert.match(css, /\n\.pc-stage:has\(> \.pc-view\):has\(\.pc-line-bad\) \{\n {2}display: flex;\n {2}flex-direction: column;/);
+  assert.match(css, /\n\.pc-stage:has\(\.pc-line-bad\) > \.pc-view \{\n {2}position: relative;\n {2}flex: 1 1 0;\n {2}min-height: 0;/, "and they scroll in what's left");
+  assert.match(css, /\n\.pc-stage:has\(> \.pc-view\):has\(\.pc-line-bad\) > \.pc-lines \{\n {2}position: static;\n {2}order: -1;/);
+});
+
 test("every button is a real button with a type, icon-only ones are named, and the studio has its extension points", () => {
   for (const name of own.filter((one) => one.startsWith("ui/"))) {
     const text = sources.get(`src/pc/${name}`) ?? "";

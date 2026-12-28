@@ -16,9 +16,10 @@ export async function pcPhotoCheckOn(): Promise<boolean> {
   }
 }
 
-export function usePcPhotoCheck(): boolean {
+export function usePcPhotoCheck(read: boolean): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    if (!read) return;
     let alive = true;
     void pcPhotoCheckOn().then((value) => {
       if (alive) setOn(value);
@@ -26,7 +27,7 @@ export function usePcPhotoCheck(): boolean {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [read]);
   return on;
 }
 

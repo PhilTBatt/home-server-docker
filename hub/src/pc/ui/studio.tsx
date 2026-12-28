@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { useKeysRoom } from "../../studio/keys.js";
 import { createHub, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { checkBuild, type Check } from "../check.js";
 import { layoutOf, noCover, type Cover } from "../layout.js";
@@ -61,6 +62,19 @@ function kept(): StudioState | null {
   return read === null ? null : restored(read);
 }
 
+function listWords(failure: Failure): string {
+  return failure.why === "login" ? loginWords : `Couldn't load your saved builds: ${failure.words}.`;
+}
+
+function loadWords(failure: Failure, what: string): string {
+  if (failure.why === "login") return loginWords;
+  return `Couldn't ${what}: ${failure.words}. You can still build: it saves when the hub answers.`;
+}
+
+function couldnt(what: string, failure: Failure): string {
+  return failure.why === "login" ? loginWords : `Couldn't ${what} it: ${failure.words}.`;
+}
+
 function failWords(failure: Failure): string {
   if (failure.why === "login") return loginWords;
   return `Couldn't save: ${failure.words}. Still trying.`;
@@ -86,6 +100,9 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const [menu, setMenu] = useState(false);
   const [listing, setListing] = useState<Summary[] | null>(null);
   const [sheetNote, setSheetNote] = useState<string | null>(null);
+  const [listNote, setListNote] = useState<string | null>(null);
+  const [asked, setAsked] = useState(0);
+  const unread = useRef(false);
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState<DrawerPart[] | null>(null);
   const [cover, setCover] = useState<Cover>(noCover);
@@ -95,7 +112,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const [showIds, setShowIds] = useState<{ ids: readonly string[]; key: number } | null>(null);
   const [welcomeGone, setWelcomeGone] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
-  const [typing, setTyping] = useState(false);
   const now = useRef(state);
   now.current = state;
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -104,8 +120,18 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const stage = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLElement | null>(null);
   const studio = useRef<HTMLDivElement>(null);
+  const typing = useKeysRoom(studio);
   const [polite, setPolite] = useState({ words: "", count: 0 });
   const announce = useCallback((words: string) => setPolite((before) => ({ words, count: before.count + 1 })), []);
+  const heard = useCallback((reply: { ok: true } | Failure) => {
+    if (reply.ok) {
+      setLoggedOut(false);
+      setLoadNote((note) => (note === loginWords ? null : note));
+    } else if (reply.why === "login") {
+      setLoggedOut(true);
+      setLoadNote(loginWords);
+    }
+  }, []);
   const hisNow = (): StudioState => own.current ?? now.current;
   const setHis = (change: (state: StudioState) => StudioState): void => {
     if (own.current !== null) own.current = change(own.current);
@@ -145,7 +171,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     },
   });
   const learning = lessons.learning !== null;
-  const photoOn = usePcPhotoCheck();
+  const photoOn = usePcPhotoCheck(listing !== null);
   const allSheets: readonly PcSheet[] = photoOn ? [...givenSheets, { id: "photo", name: "Is my build right?", render: (props) => <PcPhotoSheet build={props.build} id={props.state.doc.id} rev={props.state.doc.rev} unsaved={isDirty(props.state)} onClose={props.onClose} onShow={(ids) => props.show(ids)} /> }] : givenSheets;
 
   const flashStep = (step: { target?: { what: string; id: string } } | undefined) => {
@@ -158,24 +184,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const redoNow = useCallback(() => {
     flashStep(now.current.future[now.current.future.length - 1]);
     setState(redo);
-  }, []);
-
-  useEffect(() => {
-    const port = window.visualViewport;
-    if (port === null || port === undefined) return;
-    const fit = () => {
-      const open = window.innerHeight - port.height > 120;
-      const element = studio.current;
-      if (element !== null) element.style.height = open ? `${Math.round(port.height)}px` : "";
-      if (open && (port.offsetTop > 0 || window.scrollY > 0)) window.scrollTo(0, 0);
-      setTyping(open);
-    };
-    port.addEventListener("resize", fit);
-    port.addEventListener("scroll", fit);
-    return () => {
-      port.removeEventListener("resize", fit);
-      port.removeEventListener("scroll", fit);
-    };
   }, []);
 
   const saveNow = useCallback(async (): Promise<boolean> => {
@@ -221,24 +229,34 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
 
   useEffect(() => {
     let live = true;
+    const failed = (failure: Failure, what: string) => {
+      unread.current = true;
+      setLoggedOut(failure.why === "login");
+      setLoadNote(loadWords(failure, what));
+      setLoaded(true);
+    };
     void (async () => {
+      unread.current = false;
       const list = await hub.list();
       if (!live) return;
       if (!list.ok) {
-        if (list.why === "login") {
-          setLoggedOut(true);
-          setLoadNote(loginWords);
-        } else setLoadNote(`Couldn't load your saved builds: ${list.words}. You can still build: it saves when the hub answers.`);
-        setLoaded(true);
-        return;
+        setListNote(listWords(list));
+        return failed(list, "load your saved builds");
       }
+      setListNote(null);
+      setLoadNote(null);
+      setLoggedOut(false);
       setListing(list.value.builds);
       const here = hisNow();
-      if (!isDirty(here)) {
+      const touched = here.opened > 0 || here.past.length > 0 || here.future.length > 0;
+      if (!isDirty(here) && touched) {
+        if (here.doc.id === null) setHis((state) => renamed(state, freeName(state.doc.name, list.value.builds.map((one) => one.name))));
+      } else if (!isDirty(here)) {
         const wanted = here.doc.id !== null && list.value.builds.some((one) => one.id === here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.builds].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
         if (wanted !== null) {
           const got = await hub.get(wanted);
           if (!live) return;
+          if (!got.ok && got.why !== "gone") return failed(got, "open your last build");
           if (got.ok && !isDirty(hisNow())) {
             setHis((state) => openBuild(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.build));
             if (own.current === null) setFitKey((key) => key + 1);
@@ -256,7 +274,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     return () => {
       live = false;
     };
-  }, [hub]);
+  }, [hub, asked]);
 
   const dirty = isDirty(state);
   const line = failing !== null && dirty ? failing : loadNote;
@@ -284,6 +302,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       const here = now.current;
       if (document.visibilityState !== "visible" || here.doc.id === null || isDirty(here) || inFlight.current !== null) return;
       const seen = await hub.opened();
+      heard(seen);
       if (!seen.ok || seen.value.open === null || seen.value.open.id !== now.current.doc.id || seen.value.open.rev <= now.current.doc.rev) return;
       const got = await hub.get(seen.value.open.id);
       if (got.ok && own.current === null && got.value.id === now.current.doc.id && got.value.rev > now.current.doc.rev && !isDirty(now.current)) setState((state) => outside(state, got.value));
@@ -293,7 +312,23 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       document.removeEventListener("visibilitychange", again);
       clearInterval(look);
     };
-  }, [hub, saveNow]);
+  }, [hub, saveNow, heard]);
+
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible" && unread.current) setAsked((times) => times + 1);
+    };
+    window.addEventListener("online", look);
+    window.addEventListener("pageshow", look);
+    document.addEventListener("visibilitychange", look);
+    const timer = window.setInterval(look, lookEveryMs);
+    return () => {
+      window.removeEventListener("online", look);
+      window.removeEventListener("pageshow", look);
+      document.removeEventListener("visibilitychange", look);
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (flash === null) return;
@@ -364,10 +399,20 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
 
   const refresh = useCallback(async () => {
     const list = await hub.list();
-    if (list.ok) setListing(list.value.builds);
-    else setSheetNote(list.why === "login" ? loginWords : `Couldn't load your saved builds: ${list.words}.`);
+    if (list.ok) {
+      setListing(list.value.builds);
+      if (unread.current) setAsked((times) => times + 1);
+    }
+    setListNote(list.ok ? null : listWords(list));
+    heard(list);
     setClock(Date.now());
-  }, [hub]);
+  }, [hub, heard]);
+
+  useEffect(() => {
+    if (sheetNote === null || sheet === "builds") return;
+    setSheetNote(null);
+    setState((before) => ({ ...before, say: sheetNote }));
+  }, [sheetNote, sheet]);
 
   const settle = async (): Promise<boolean> => {
     if (!isDirty(hisNow())) return true;
@@ -403,7 +448,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       if (lessons.learning !== null) lessons.leave();
       if (!(await settle())) return;
       const got = await hub.get(id);
-      if (!got.ok) return setSheetNote(`Couldn't open it: ${got.words}.`);
+      if (!got.ok) return setSheetNote(couldnt("open", got));
       showBuild({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.build, false);
       void hub.open(id);
     });
@@ -418,7 +463,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       if (lessons.learning !== null) lessons.leave();
       if (!(await settle())) return;
       const done = await hub.copy(id);
-      if (!done.ok) return setSheetNote(`Couldn't copy it: ${done.words}.`);
+      if (!done.ok) return setSheetNote(couldnt("copy", done));
       await refresh();
       const got = await hub.get(done.value.build.id);
       if (!got.ok) return setSheetNote(`Copied as '${done.value.build.name}', but couldn't open it: ${got.words}.`);
@@ -430,7 +475,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const onBin = (id: string) =>
     during(async () => {
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(`Couldn't bin it: ${done.words}.`);
+      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin", done));
       const left = done.ok ? done.value.builds : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
       if (id === hisNow().doc.id) {
@@ -447,7 +492,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       const rev = mine ? hisNow().doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
       const done = await hub.save(id, rev, { name });
-      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : `Couldn't rename it: ${done.words}.`);
+      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename", done));
       else if (mine) setHis((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
       await refresh();
     });
@@ -663,7 +708,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
           <Tray hand={handKind} marks={trayMarks} onPick={(kind) => setSheet(kind)} onCables={() => setState((before) => cablesOn(before, true))} />
         )
       ) : null}
-      {sheet === "builds" ? <BuildsSheet current={hisNow().doc} learning={lessons.status} onLessons={() => { setSheet(null); lessons.open(); }} builds={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onStarter={onStarter} /> : null}
+      {sheet === "builds" ? <BuildsSheet current={hisNow().doc} learning={lessons.status} onLessons={() => { setSheet(null); lessons.open(); }} builds={listing} note={sheetNote ?? listNote} unread={listNote !== null && listing === null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onStarter={onStarter} /> : null}
       {sheet === "wall" ? <WallSheet what="pc" id={state.doc.id} unsaved={dirty} prefix="pc" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
       {sheet === "checks" ? <ChecksSheet build={state.build} checks={checks} power={power} onClose={() => setSheet(null)} onShow={show} /> : null}
       {sheet !== null && sheet.startsWith("extra:") ? (allSheets.find((one) => `extra:${one.id}` === sheet)?.render({ ...context, onClose: () => setSheet(null) }) ?? null) : null}

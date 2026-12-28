@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { useKeysRoom } from "../../studio/keys.js";
 import { createHub, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { madeChecks, summaryOf, type Check, type Group } from "../checks.js";
 import { holeOps, hollowOps, lidOps, newPartOps, nextColour, type MakerId } from "../makers.js";
@@ -46,6 +47,19 @@ function kept(): StudioState | null {
   return read === null ? null : restored(read);
 }
 
+function listWords(failure: Failure): string {
+  return failure.why === "login" ? loginWords : `Couldn't load your saved designs: ${failure.words}.`;
+}
+
+function loadWords(failure: Failure, what: string): string {
+  if (failure.why === "login") return loginWords;
+  return `Couldn't ${what}: ${failure.words}. You can still build: it saves when the hub answers.`;
+}
+
+function couldnt(what: string, failure: Failure): string {
+  return failure.why === "login" ? loginWords : `Couldn't ${what} it: ${failure.words}.`;
+}
+
 function failWords(failure: Failure): string {
   if (failure.why === "login") return loginWords;
   return `Couldn't save: ${failure.words}. Still trying.`;
@@ -71,10 +85,12 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const [menu, setMenu] = useState(false);
   const [listing, setListing] = useState<Summary[] | null>(null);
   const [sheetNote, setSheetNote] = useState<string | null>(null);
+  const [listNote, setListNote] = useState<string | null>(null);
+  const [asked, setAsked] = useState(0);
+  const unread = useRef(false);
   const [busy, setBusy] = useState(false);
   const [fitKey, setFitKey] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
-  const [typing, setTyping] = useState(false);
   const [built, setBuilt] = useState<BuildReply | null>(null);
   const [boxes, setBoxes] = useState<Boxes>({});
   const [engineNote, setEngineNote] = useState<string | null>(null);
@@ -86,29 +102,22 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
   const studio = useRef<HTMLDivElement>(null);
+  const typing = useKeysRoom(studio);
   const inspector = useRef<HTMLElement | null>(null);
   const [polite, setPolite] = useState({ words: "", count: 0 });
   const announce = useCallback((words: string) => setPolite((before) => ({ words, count: before.count + 1 })), []);
 
-  useEffect(() => () => forge.stop(), [forge]);
-
-  useEffect(() => {
-    const port = window.visualViewport;
-    if (port === null || port === undefined) return;
-    const fit = () => {
-      const open = window.innerHeight - port.height > 120;
-      const element = studio.current;
-      if (element !== null) element.style.height = open ? `${Math.round(port.height)}px` : "";
-      if (open && (port.offsetTop > 0 || window.scrollY > 0)) window.scrollTo(0, 0);
-      setTyping(open);
-    };
-    port.addEventListener("resize", fit);
-    port.addEventListener("scroll", fit);
-    return () => {
-      port.removeEventListener("resize", fit);
-      port.removeEventListener("scroll", fit);
-    };
+  const heard = useCallback((reply: { ok: true } | Failure) => {
+    if (reply.ok) {
+      setLoggedOut(false);
+      setLoadNote((note) => (note === loginWords ? null : note));
+    } else if (reply.why === "login") {
+      setLoggedOut(true);
+      setLoadNote(loginWords);
+    }
   }, []);
+
+  useEffect(() => () => forge.stop(), [forge]);
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (inFlight.current !== null) return inFlight.current;
@@ -152,20 +161,27 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
 
   useEffect(() => {
     let live = true;
+    const failed = (failure: Failure, what: string) => {
+      unread.current = true;
+      setLoggedOut(failure.why === "login");
+      setLoadNote(loadWords(failure, what));
+      setLoaded(true);
+    };
     void (async () => {
+      unread.current = false;
       const list = await hub.list();
       if (!live) return;
       if (!list.ok) {
-        if (list.why === "login") {
-          setLoggedOut(true);
-          setLoadNote(loginWords);
-        } else setLoadNote(`Couldn't load your saved designs: ${list.words}. You can still build: it saves when the hub answers.`);
-        setLoaded(true);
-        return;
+        setListNote(listWords(list));
+        return failed(list, "load your saved designs");
       }
+      setListNote(null);
+      setLoadNote(null);
+      setLoggedOut(false);
       setListing(list.value.designs);
-      let missed: string | null = wantedId === null || list.value.designs.some((one) => one.id === wantedId) || (now.current.doc.id === wantedId && isDirty(now.current)) ? null : missedWords.gone;
-      if (wantedId !== null && wantedId !== now.current.doc.id && missed === null) {
+      const touched = now.current.opened > 0 || now.current.past.length > 0 || now.current.future.length > 0;
+      let missed: string | null = wantedId === null || touched || list.value.designs.some((one) => one.id === wantedId) || (now.current.doc.id === wantedId && isDirty(now.current)) ? null : missedWords.gone;
+      if (wantedId !== null && !touched && wantedId !== now.current.doc.id && missed === null) {
         if (isDirty(now.current)) await saveNow();
         const got = isDirty(now.current) ? null : await hub.get(wantedId);
         if (!live) return;
@@ -179,11 +195,14 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         missed = got === null ? missedWords.unsaved : got.why === "gone" ? missedWords.gone : missedWords.failed;
       }
       const here = now.current;
-      if (!isDirty(here)) {
+      if (!isDirty(here) && touched) {
+        if (here.doc.id === null) setState((state) => renamed(state, freeName(state.doc.name, list.value.designs.map((one) => one.name))));
+      } else if (!isDirty(here)) {
         const wanted = here.doc.id !== null && list.value.designs.some((one) => one.id === here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.designs].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
         if (wanted !== null) {
           const got = await hub.get(wanted);
           if (!live) return;
+          if (!got.ok && got.why !== "gone") return failed(got, "open your last design");
           if (got.ok && !isDirty(now.current)) {
             setState((state) => openDesign(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design));
             setFitKey((key) => key + 1);
@@ -199,7 +218,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     return () => {
       live = false;
     };
-  }, [hub]);
+  }, [hub, asked]);
 
   const dirty = isDirty(state);
   const line = failing !== null && dirty ? failing : (loadNote ?? engineNote);
@@ -226,6 +245,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       const here = now.current;
       if (document.visibilityState !== "visible" || here.doc.id === null || isDirty(here) || inFlight.current !== null) return;
       const seen = await hub.opened();
+      heard(seen);
       if (!seen.ok || seen.value.open === null || seen.value.open.id !== now.current.doc.id || seen.value.open.rev <= now.current.doc.rev) return;
       const got = await hub.get(seen.value.open.id);
       if (got.ok && got.value.id === now.current.doc.id && got.value.rev > now.current.doc.rev && !isDirty(now.current)) setState((state) => outside(state, got.value));
@@ -235,7 +255,23 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       document.removeEventListener("visibilitychange", again);
       clearInterval(look);
     };
-  }, [hub, saveNow]);
+  }, [hub, saveNow, heard]);
+
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible" && unread.current) setAsked((times) => times + 1);
+    };
+    window.addEventListener("online", look);
+    window.addEventListener("pageshow", look);
+    document.addEventListener("visibilitychange", look);
+    const timer = window.setInterval(look, lookEveryMs);
+    return () => {
+      window.removeEventListener("online", look);
+      window.removeEventListener("pageshow", look);
+      document.removeEventListener("visibilitychange", look);
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (lit.lit.length === 0) return;
@@ -275,10 +311,20 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
 
   const refresh = useCallback(async () => {
     const list = await hub.list();
-    if (list.ok) setListing(list.value.designs);
-    else setSheetNote(list.why === "login" ? loginWords : `Couldn't load your saved designs: ${list.words}.`);
+    if (list.ok) {
+      setListing(list.value.designs);
+      if (unread.current) setAsked((times) => times + 1);
+    }
+    setListNote(list.ok ? null : listWords(list));
+    heard(list);
     setClock(Date.now());
-  }, [hub]);
+  }, [hub, heard]);
+
+  useEffect(() => {
+    if (sheetNote === null || sheet === "designs") return;
+    setSheetNote(null);
+    setState((before) => ({ ...before, say: sheetNote }));
+  }, [sheetNote, sheet]);
 
   const settle = async (): Promise<boolean> => {
     if (!isDirty(now.current)) return true;
@@ -313,7 +359,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     during(async () => {
       if (!(await settle())) return;
       const got = await hub.get(id);
-      if (!got.ok) return setSheetNote(`Couldn't open it: ${got.words}.`);
+      if (!got.ok) return setSheetNote(couldnt("open", got));
       showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false);
       void hub.open(id);
     });
@@ -326,7 +372,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     during(async () => {
       if (!(await settle())) return;
       const done = await hub.copy(id);
-      if (!done.ok) return setSheetNote(`Couldn't copy it: ${done.words}.`);
+      if (!done.ok) return setSheetNote(couldnt("copy", done));
       await refresh();
       const got = await hub.get(done.value.design.id);
       if (!got.ok) return setSheetNote(`Copied as '${done.value.design.name}', but couldn't open it: ${got.words}.`);
@@ -338,7 +384,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const onBin = (id: string) =>
     during(async () => {
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(`Couldn't bin it: ${done.words}.`);
+      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin", done));
       const left = done.ok ? done.value.designs : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
       if (id === now.current.doc.id) {
@@ -354,7 +400,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       const rev = mine ? now.current.doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
       const done = await hub.save(id, rev, { name });
-      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : `Couldn't rename it: ${done.words}.`);
+      if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename", done));
       else if (mine) setState((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
       await refresh();
     });
@@ -562,33 +608,35 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         <button type="button" class="fg-round fg-fit" aria-label="Fit it all in view" onClick={() => setFitKey((key) => key + 1)}>
           <FitIcon />
         </button>
-        <div class="fg-bars">{bars}</div>
-        <div class="fg-lines" hidden={line === null && hint === null && start === null && state.say === null && loaded}>
-          {line !== null ? (
-            <p class="fg-line fg-line-bad" role="alert">
-              <span>{line}</span>
-              {loggedOut ? (
-                <a class="fg-pill" href="/#forge">
-                  Log in
-                </a>
-              ) : null}
-            </p>
-          ) : null}
-          {!loaded ? <p class="fg-line">Loading your designs…</p> : null}
-          {hint !== null ? (
-            <p class="fg-line fg-line-hint">
-              <span>{hint}</span>
-              <button type="button" class="fg-round fg-small" aria-label="Cancel" onClick={() => setState(cancel)}>
-                <CloseIcon />
-              </button>
-            </p>
-          ) : null}
-          {start !== null ? (
-            <p class="fg-line fg-line-start">
-              <span>{start}</span>
-            </p>
-          ) : null}
-          {state.say !== null ? <p class="fg-line fg-line-say">{state.say}</p> : null}
+        <div class={line === null ? "fg-over" : "fg-over fg-over-told"}>
+          <div class="fg-lines" hidden={line === null && hint === null && start === null && state.say === null && loaded}>
+            {line !== null ? (
+              <p class="fg-line fg-line-bad" role="alert">
+                <span>{line}</span>
+                {loggedOut ? (
+                  <a class="fg-pill" href="/#forge">
+                    Log in
+                  </a>
+                ) : null}
+              </p>
+            ) : null}
+            {!loaded ? <p class="fg-line">Loading your designs…</p> : null}
+            {hint !== null ? (
+              <p class="fg-line fg-line-hint">
+                <span>{hint}</span>
+                <button type="button" class="fg-round fg-small" aria-label="Cancel" onClick={() => setState(cancel)}>
+                  <CloseIcon />
+                </button>
+              </p>
+            ) : null}
+            {start !== null ? (
+              <p class="fg-line fg-line-start">
+                <span>{start}</span>
+              </p>
+            ) : null}
+            {state.say !== null ? <p class="fg-line fg-line-say">{state.say}</p> : null}
+          </div>
+          <div class="fg-bars">{bars}</div>
         </div>
         {welcome.some((one) => one !== null) && state.say === null ? <div class="fg-welcome-row">{welcome}</div> : null}
         {!readOnly && part !== null && state.tool === null && poses === null && !docked ? <Inspector design={state.design} part={part} box={boxes[part.id]} actions={actions} onSize={(element) => (inspector.current = element)} /> : null}
@@ -596,7 +644,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         {menu ? <button type="button" class="fg-menu-back" aria-label="Close the menu" onClick={() => setMenu(false)}></button> : null}
       </div>
       {!readOnly && !typing && !docked ? <Tray onAdd={onAdd} extra={givenPanels.map((panel, at) => panel.tray?.(context, used[at]) ?? null)} /> : null}
-      {sheet === "designs" ? <DesignsSheet current={state.doc} designs={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={() => void onNew()} /> : null}
+      {sheet === "designs" ? <DesignsSheet current={state.doc} designs={listing} note={sheetNote ?? listNote} unread={listNote !== null && listing === null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={() => void onNew()} /> : null}
       {sheet === "checks" ? <ChecksSheet checks={checks} offers={offers} busy={checking} onClose={() => setSheet(null)} onShow={(check) => show(check.at === null ? check.parts.flatMap((id) => (boxes[id] === undefined ? [] : [{ box: boxes[id] as Boxes[string], tone: check.answer === "problem" ? ("problem" as const) : check.answer === "unknown" ? ("unknown" as const) : ("show" as const) }])) : [{ box: check.at, tone: check.answer === "problem" ? "problem" : check.answer === "unknown" ? "unknown" : "show" }], check.parts)} /> : null}
       {sheet === "sizes" ? <SizesSheet design={state.design} onOps={(ops) => void apply(ops)} onClose={() => setSheet(null)} /> : null}
       {sheet === "parts" ? (

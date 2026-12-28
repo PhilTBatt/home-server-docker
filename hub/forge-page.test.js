@@ -112,6 +112,14 @@ test("the studio's own code never writes HTML, never runs words as code, has no 
   for (const [name, text] of sources) for (const [, path] of text.matchAll(/["`](\/api\/[a-z][^"`$?]*)/g)) assert.match(path, /^\/api\/(forge|bench|model-library|print-list|mode|system\/features)(\/|$)/, `${name}: ${path}`);
 });
 
+test("what's wrong and the bars under it are one stack over the bed, never on top of each other or the Fit button, and the bed can be turned through the gaps", () => {
+  assert.match(body(".fg-over-told"), /right: 68px;[^]*display: flex;\s*flex-direction: column;[^]*pointer-events: none;/);
+  assert.deepEqual([body(".fg-over-told .fg-lines"), body(".fg-over-told .fg-bars")].map((one) => one.trim()), ["position: static;", "position: static;"]);
+  assert.match(body(".fg-over"), /display: contents;/, "with nothing wrong they're where they always were");
+  const over = (/** @type {string} */ name) => Number(/z-index: (\d+);/.exec(body(name))?.[1] ?? 0);
+  assert.ok(over(".fg-lines") > over(".fg-bars"), "and the words still go over the bars, which come after them now");
+});
+
 test("every button is a real button with a type, icon-only ones are named, and the studio has its extension points", () => {
   for (const [name, text] of sources) {
     if (!name.includes("/ui/")) continue;

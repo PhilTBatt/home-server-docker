@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { BinAsk, nameProblem as plainNameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
-import type { Summary } from "../api.js";
+import { loginWords, type Summary } from "../api.js";
 import { limits } from "../model.js";
 import { readName } from "../store.js";
 import { DownIcon } from "./icons.js";
@@ -18,6 +18,7 @@ export type DesignsSheetProps = {
   current: { id: string | null; name: string };
   designs: readonly Summary[] | null;
   note: string | null;
+  unread?: boolean;
   busy: boolean;
   now: number;
   onClose: () => void;
@@ -135,7 +136,16 @@ export function DesignsSheet(props: DesignsSheetProps) {
 
   return (
     <Sheet title="Saved designs" onClose={props.onClose}>
-      {props.note !== null ? <p class="fg-note">{props.note}</p> : null}
+      {props.note !== null ? (
+        <p class="fg-note fg-load-bad" role="alert">
+          <span>{props.note}</span>
+          {props.note === loginWords ? (
+            <a class="fg-pill" href="/#forge">
+              Log in
+            </a>
+          ) : null}
+        </p>
+      ) : null}
       <div class="fg-row fg-new-row fg-sheets-first">
         <button type="button" class="fg-pill fg-tall" disabled={props.busy} onClick={props.onNew}>
           <strong>New design</strong>
@@ -148,7 +158,7 @@ export function DesignsSheet(props: DesignsSheetProps) {
           Binned '{binned.name}'.{binned.wasOpen ? " A new, empty design is open instead." : ""}
         </p>
       ) : null}
-      {props.designs === null ? <p class="fg-muted">Loading the saved designs…</p> : null}
+      {props.designs === null && props.unread !== true ? <p class="fg-muted">Loading the saved designs…</p> : null}
       {props.designs !== null && props.designs.length === 0 && !unsaved ? <p class="fg-muted">Nothing saved yet.</p> : null}
       <ul class="fg-saved-list">
         {unsaved ? card("new", props.current.name, "Open now · saves on its first change", true) : null}

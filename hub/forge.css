@@ -332,12 +332,33 @@
   clip-path: inset(50%);
 }
 
+.fg-over {
+  display: contents;
+}
+
+.fg-over-told {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 68px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.fg-over-told .fg-lines,
+.fg-over-told .fg-bars {
+  position: static;
+}
+
 .fg-lines {
   position: absolute;
   top: 8px;
   left: 8px;
   right: 8px;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -746,6 +767,18 @@
   height: 100dvh;
   max-height: none;
   border-radius: 0;
+}
+
+.fg-typing .fg-sheet-layer {
+  position: absolute;
+}
+
+.fg-typing .fg-sheet {
+  max-height: 100%;
+}
+
+.fg-typing .fg-sheet-full {
+  height: 100%;
 }
 
 .fg-name-icon {
@@ -1240,6 +1273,8 @@
 
 .fg-canvas[hidden],
 .fg-sketch[hidden],
+.fg-over[hidden],
+.fg-over-told[hidden],
 .fg-numrows[hidden],
 .fg-numrow[hidden],
 .fg-bars[hidden],

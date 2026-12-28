@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { BinAsk, nameProblem as plainNameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
-import type { Summary } from "../api.js";
+import { loginWords, type Summary } from "../api.js";
 import { limits } from "../model.js";
 import { readName } from "../store.js";
 import { emptyCase, starters, type Starter } from "../starters.js";
@@ -19,6 +19,7 @@ export type BuildsSheetProps = {
   current: { id: string | null; name: string };
   builds: readonly Summary[] | null;
   note: string | null;
+  unread?: boolean;
   busy: boolean;
   now: number;
   onClose: () => void;
@@ -138,7 +139,16 @@ export function BuildsSheet(props: BuildsSheetProps) {
 
   return (
     <Sheet title="Saved builds" onClose={props.onClose}>
-      {props.note !== null ? <p class="pc-note">{props.note}</p> : null}
+      {props.note !== null ? (
+        <p class="pc-note pc-load-bad" role="alert">
+          <span>{props.note}</span>
+          {props.note === loginWords ? (
+            <a class="pc-pill" href="/#pc">
+              Log in
+            </a>
+          ) : null}
+        </p>
+      ) : null}
       {props.onLessons !== undefined ? (
         <div class="pc-row pc-new-row">
           <button type="button" class="pc-pill pc-tall" onClick={props.onLessons}>
@@ -172,7 +182,7 @@ export function BuildsSheet(props: BuildsSheetProps) {
           Binned '{binned.name}'.{binned.wasOpen ? " A new, empty build is open instead." : ""}
         </p>
       ) : null}
-      {props.builds === null ? <p class="pc-muted">Loading the saved builds…</p> : null}
+      {props.builds === null && props.unread !== true ? <p class="pc-muted">Loading the saved builds…</p> : null}
       {props.builds !== null && props.builds.length === 0 && !unsaved ? <p class="pc-muted">Nothing saved yet.</p> : null}
       <ul class="pc-saved-list">
         {unsaved ? card("new", props.current.name, "Open now · saves on its first change", true) : null}

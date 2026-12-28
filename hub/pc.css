@@ -809,6 +809,18 @@
   border-radius: 0;
 }
 
+.pc-typing .pc-sheet-layer {
+  position: absolute;
+}
+
+.pc-typing .pc-sheet {
+  max-height: 100%;
+}
+
+.pc-typing .pc-sheet-full {
+  height: 100%;
+}
+
 .pc-name-icon {
   position: relative;
   display: inline-flex;
@@ -891,6 +903,23 @@
   inset: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.pc-stage:has(> .pc-view):has(.pc-line-bad) {
+  display: flex;
+  flex-direction: column;
+}
+
+.pc-stage:has(.pc-line-bad) > .pc-view {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.pc-stage:has(> .pc-view):has(.pc-line-bad) > .pc-lines {
+  position: static;
+  order: -1;
+  padding: 8px 8px 0;
 }
 
 .pc-bench {

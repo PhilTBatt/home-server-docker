@@ -31,7 +31,7 @@ function useShelf(props: FgContext): Shelf {
 
 function ShelfBody(props: FgContext & { onClose: () => void }) {
   const open = async (thing: Thing) => {
-    if (!(await props.settle())) return;
+    if (!(await props.settle())) return props.openSheet(null);
     props.replace(thing.make(), thing.name);
     props.openSheet(null);
     props.say(`${thing.watch} Press Run.`);
