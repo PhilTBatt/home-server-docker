@@ -242,6 +242,115 @@ test("what he was thinking out loud goes from the sheet with the cards, and come
   assert.equal(page.text("think-words"), "Paint the shed blue");
 });
 
+test("what Jarvis last heard and answered goes from the talk box as guests come, and in a lockdown, with Recent; a note he's typing stays", async () => {
+  const id = "00000000000000a1";
+  const answered = { id, state: "answered", heard: "what's in my diary", text: "Dentist at 3.", question: null, asks: 0, voiceComing: false, voice: false, voices: 0 };
+  for (const [change, words] of /** @type {[Record<string, unknown>, string][]} */ ([[{ "/api/mode": mode("guest") }, "Hidden while guests are here."], [{ "/api/lockdown": { locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone", unreadable: false, pinSet: true } }, "Hidden while the hub's locked down."]])) {
+    const page = await openPage({ features: { ...featuresOf("all") }, replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, notMe: true }, "/api/talk/not-me": () => replied(202, { id }), [`/api/talk/${id}`]: answered } });
+    page.byId("talk-sheet").hidden = false;
+    await page.click("talk-not-me");
+    await page.pass(1_000);
+    assert.deepEqual([page.text("talk-heard"), page.text("talk-answer")], ["what's in my diary", "Dentist at 3."]);
+    await page.click("talk-recent");
+    assert.equal(page.shown("recent-sheet"), true);
+    Object.assign(page.replies, change);
+    await page.pass(11_000);
+    assert.deepEqual([page.shown("talk-heard"), page.shown("talk-answer"), page.text("talk-status"), page.shown("recent-sheet")], [false, false, words, false]);
+    page.forget();
+    await page.pass(5_000);
+    assert.equal(page.asked(`/api/talk/${id}`), 0, "and it isn't asked for again");
+    Object.assign(page.replies, { "/api/mode": mode("normal"), "/api/lockdown": pageReplies()["/api/lockdown"] });
+    await page.pass(11_000);
+    assert.deepEqual([page.shown("talk-sheet"), page.text("talk-status")], [true, ""], "and never still says so once they've gone or it's undone");
+  }
+  const quiet = await openPage({ features: { ...featuresOf("all") }, replies: { ...pageReplies(), "/api/talk/status": { jarvis: true } } });
+  await quiet.click("open-note");
+  quiet.byId("note-text").value = "half a note";
+  quiet.replies["/api/mode"] = mode("guest");
+  await quiet.pass(11_000);
+  assert.deepEqual([quiet.byId("note-dialog").open, quiet.byId("note-text").value, quiet.text("talk-status")], [true, "half a note", ""]);
+});
+
+test("a lockdown undone while the phone couldn't look is heard of on its next look: the talk box and Email stop saying they're hidden", async () => {
+  const id = "00000000000000a1";
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, notMe: true }, "/api/talk/not-me": () => replied(202, { id }), [`/api/talk/${id}`]: { id, state: "answered", heard: "what's in my diary", text: "Dentist at 3.", question: null, asks: 0, voiceComing: false, voice: false, voices: 0 } } });
+  const { "/api/lockdown": open, "/api/email": email } = /** @type {Record<string, any>} */ (page.replies);
+  await page.open("calendar/email");
+  page.byId("talk-sheet").hidden = false;
+  await page.click("talk-not-me");
+  await page.pass(1_000);
+  assert.equal(page.shown("email-hidden"), false);
+  Object.assign(page.replies, { "/api/lockdown": { ...open, locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone" }, "/api/email": () => replied(423, { error: "The hub's locked down" }) });
+  await page.pass(11_000);
+  const says = "Hidden while the hub's locked down.";
+  assert.deepEqual([page.text("talk-status"), page.shown("email-hidden"), page.text("email-hidden")], [says, true, says]);
+  page.replies["/api/lockdown"] = offline;
+  await page.pass(11_000);
+  assert.equal(page.text("talk-status"), says, "not known to be over yet");
+  Object.assign(page.replies, { "/api/lockdown": open, "/api/email": email });
+  await page.pass(11_000);
+  assert.deepEqual([page.text("talk-status"), page.shown("email-hidden")], ["", false]);
+});
+
+test("guests coming while Jarvis sorts what he'd been thinking out loud don't stop the page following it", async () => {
+  const id = "00000000000000a1";
+  const entry = "00000000000000e1";
+  const thought = { id, startedAt: "2026-12-18T09:00:00.000Z", until: "2026-12-18T10:00:00.000Z", seconds: 60, live: false, next: 2, waiting: 0, pieces: [{ n: 1, state: "heard", words: "the shed needs painting" }], version: 1, sorted: null };
+  const look = { thinks: true, canSend: true, shut: null, held: true, thought, sorting: false };
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, thinks: true, thinking: true }, "GET /api/talk/think": look, "POST /api/talk/think": { id, key: "ab".repeat(16), next: 2, seconds: 60 }, [`/api/talk/think/${id}/sort`]: () => replied(202, { id: entry }), [`/api/talk/${entry}`]: { id: entry, state: "taken", heard: null, text: null, question: null, asks: 0, voiceComing: false, voice: false, voices: 0 } } });
+  await page.click(page.byId("think-buttons").querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === "Sort it"));
+  await page.pass(1_000);
+  assert.equal(page.text("talk-status"), "Jarvis is listening to it...");
+  Object.assign(page.replies, { "/api/mode": mode("guest"), "GET /api/talk/think": { ...look, shut: "guest", thought: null } });
+  await page.pass(11_000);
+  page.forget();
+  await page.pass(3_000);
+  assert.deepEqual([page.text("talk-status"), page.asked(`/api/talk/${entry}`) > 1], ["Jarvis is listening to it...", true]);
+});
+
+test("a question he's being asked goes with its answers when guests come; in a lockdown it stays as it is, and nothing's said to be hidden", async () => {
+  const lock = { "/api/lockdown": { locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone", unreadable: false, pinSet: true } };
+  const seen = async (/** @type {Record<string, unknown>} */ change) => {
+    const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, taps: true }, "/api/talk/answers": { taps: true, key: "ab".repeat(8), answers: ["done"], question: "Reminder: ring the clinic." } } });
+    await page.pass(3_000);
+    const box = () => [page.text("talk-status"), page.text("talk-asked"), page.shown("talk-taps")];
+    assert.deepEqual(box(), ["Jarvis is asking:", "Reminder: ring the clinic.", true]);
+    Object.assign(page.replies, change);
+    await page.pass(11_000);
+    const said = box();
+    page.replies["/api/talk/answers"] = { taps: true, key: null, answers: [] };
+    await page.pass(3_000);
+    return [...said, page.shown("talk-sheet")];
+  };
+  const id = "00000000000000a1";
+  const answer = { id, state: "waiting", heard: null, text: null, question: null, asks: 0, voiceComing: false, voice: false, voices: 0 };
+  const late = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, taps: true, notMe: true }, "/api/talk/answers": { taps: true, key: null, answers: [] }, "/api/talk/not-me": () => replied(202, { id }), [`/api/talk/${id}`]: () => answer } });
+  late.byId("talk-sheet").hidden = false;
+  await late.click("talk-not-me");
+  await late.pass(1_000);
+  late.replies["/api/mode"] = mode("guest");
+  await late.pass(11_000);
+  Object.assign(answer, { state: "answered", heard: "what's in my diary", text: "Dentist at 3." });
+  await late.pass(5_000);
+  assert.deepEqual([late.shown("talk-heard"), late.shown("talk-answer"), late.text("talk-status")], [false, false, "Hidden while guests are here."], "an answer still on its way as they came never shows");
+  late.replies["/api/talk/not-me"] = offline;
+  await late.click("talk-not-me");
+  late.replies["/api/mode"] = mode("normal");
+  await late.pass(11_000);
+  assert.equal(late.text("talk-status"), "Couldn't reach the API.", "only the line about guests goes with them");
+  late.replies["/api/talk/not-me"] = () => replied(202, { id });
+  await late.click("talk-not-me");
+  await late.pass(1_000);
+  late.replies["/api/talk/answers"] = { taps: true, key: "ab".repeat(8), answers: ["done"], question: "Reminder: ring the clinic." };
+  await late.pass(3_000);
+  assert.equal(late.text("talk-answer"), "Dentist at 3.");
+  Object.assign(late.replies, lock);
+  await late.pass(11_000);
+  assert.deepEqual([late.shown("talk-answer"), late.text("talk-asked"), late.shown("talk-taps")], [false, "Reminder: ring the clinic.", true], "a lockdown hides the old answer and leaves what he's being asked, which he can still tap");
+  assert.deepEqual(await seen({ "/api/mode": mode("guest") }), ["Hidden while guests are here.", "", false, true]);
+  assert.deepEqual(await seen(lock), ["Jarvis is asking:", "Reminder: ring the clinic.", true, false], "and the box shuts itself once it's been answered");
+});
+
 test("coming out of guest mode brings everything back at once", async () => {
   const good = pageReplies();
   const page = await openPage({ features: featuresOf("all"), replies: { ...good, ...guestReplies() } });

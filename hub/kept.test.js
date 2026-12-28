@@ -340,6 +340,9 @@ test("who asks to hear of a lockdown is told as it starts and as it ends, again 
   const kept = createKept({ guest: () => false, loggedIn: () => true, locked: (locked) => told.push(locked) });
   for (const seen of [null, false, false, true, true, null, true, false, false]) kept.lockSeen(seen);
   assert.deepEqual(told, [true, true, false]);
+  told.length = 0;
+  for (const seen of [true, null, false, null, false]) kept.lockSeen(seen);
+  assert.deepEqual(told, [true, false], "one undone while it couldn't tell is still said to be over, once");
 });
 
 test("an answer from before a lockdown, come late, never says it's over", async () => {

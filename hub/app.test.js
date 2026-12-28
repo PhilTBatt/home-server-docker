@@ -145,7 +145,7 @@ test("a whole answer out loud can be stopped and the words stay up, with the res
       const ended = [];
       const sound = { stopped: false, end: () => ended.forEach((work) => work()) };
       sounds.push(sound);
-      return { connect: () => {}, start: () => {}, stop: () => ((sound.stopped = true), sound.end()), addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ work) => ended.push(work) };
+      return { connect: () => {}, start: () => {}, stop: () => ((sound.stopped = true), void setImmediate(sound.end)), addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ work) => ended.push(work) };
     }
   }
   const held = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
@@ -174,6 +174,11 @@ test("a whole answer out loud can be stopped and the words stay up, with the res
     assert.deepEqual([sounds.length, page.text("talk-play")], [5, "Stop"]);
     for (const sound of sounds.slice(2)) sound.end();
     assert.equal(page.text("talk-play"), "Play again");
+    await page.click("talk-play");
+    assert.equal(page.text("talk-play"), "Stop");
+    page.replies["/api/talk/answers"] = () => replied(401, { error: "Unauthorized" });
+    await page.pass(3_500);
+    assert.deepEqual([page.shown("login-form"), sounds.slice(5).map((one) => one.stopped), page.text("talk-play")], [true, [true, true, true], "Play again"], "he doesn't go on talking on the login page");
   } finally {
     if (held === undefined) Reflect.deleteProperty(globalThis, "AudioContext");
     else Object.defineProperty(globalThis, "AudioContext", held);
@@ -268,6 +273,137 @@ test("a login that runs out brings the login box back, with why, and stops every
   await page.pass(30_000);
   const looks = page.asked("/api/talk/answers");
   assert.ok(looks > 5 && looks <= 31_000 / 1_500 + 1, `one loop asks what he can tap, not two: ${looks}`);
+});
+
+test("a note he was writing as his login ran out opens again once he's back in, saying it wasn't sent", async () => {
+  const page = await openPage({ features: { ...featuresOf("most"), memoryUpload: true }, replies: { ...pageReplies(), "/api/auth/login": { ok: true } } });
+  const runOut = async () => {
+    const good = page.replies["/api/bins"];
+    page.replies["/api/bins"] = () => replied(401, { error: "Unauthorized" });
+    await page.pass(31_000);
+    assert.equal(page.shown("login-form"), true);
+    page.replies["/api/bins"] = good;
+    page.byId("login-form").requestSubmit();
+    await page.settle();
+    assert.equal(page.shown("dashboard"), true);
+  };
+  await page.click("open-note");
+  page.byId("note-text").value = "half a note";
+  await runOut();
+  assert.deepEqual([page.byId("note-dialog").open, page.byId("note-text").value, page.text("note-status")], [true, "half a note", "Your login ran out before this was sent. Your note is still here."]);
+  page.byId("note-dialog").close();
+  await page.pass(5);
+  page.replies["/api/auth/logout"] = { ok: true };
+  await page.click("logout");
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.byId("note-dialog").open, false, "it's opened once, not at every login after");
+  await runOut();
+  assert.equal(page.byId("note-dialog").open, false, "one he'd shut himself stays shut");
+  await page.click("open-note");
+  page.byId("note-form").reset();
+  page.byId("note-text").value = "";
+  page.byId("note-title").value = "";
+  await runOut();
+  assert.equal(page.byId("note-dialog").open, false, "an empty one has nothing to come back to");
+  await page.click("open-note");
+  page.byId("note-text").value = "half a note";
+  page.replies["/api/system/features"] = { ...featuresOf("most"), memoryInbox: false, memoryUpload: false };
+  await runOut();
+  assert.equal(page.byId("note-dialog").open, false, "with notes switched off since, there's nowhere for it to go");
+});
+
+test("an answer he was waiting for as his login ran out still comes once he's back in, and logging out himself leaves nothing of it on the page", async () => {
+  const page = await talkingPage({ "/api/auth/login": { ok: true }, "/api/auth/logout": { ok: true } });
+  await page.pass(700);
+  page.replies["/api/talk/status"] = () => replied(401, { error: "Unauthorized" });
+  await page.hide(false);
+  assert.equal(page.shown("login-form"), true);
+  await page.pass(8 * 60_000, 10_000);
+  page.replies["/api/talk/status"] = { jarvis: true, taps: false, notMe: true };
+  const runOut = async () => {
+    const good = page.replies["/api/talk/status"];
+    page.replies["/api/talk/status"] = () => replied(401, { error: "Unauthorized" });
+    await page.hide(false);
+    page.replies["/api/talk/status"] = good;
+    page.byId("login-form").requestSubmit();
+    await page.settle();
+    page.forget();
+  };
+  page.byId("login-form").requestSubmit();
+  await page.pass(1_500);
+  assert.equal(page.text("talk-status"), "Waiting for Jarvis to pick it up...", "his seven minutes to answer start again, however long he was logged out");
+  page.replies[talkPath] = offline;
+  await page.pass(3_500);
+  await runOut();
+  await page.pass(1_000);
+  assert.deepEqual([page.asked(talkPath), page.text("talk-status")], [1, "Waiting for Jarvis to pick it up..."], "nor does one missed look count with the ones from before");
+  page.replies[talkPath] = talkView({ state: "answered", heard: "what's on today", text: "Dentist at 3." });
+  await page.pass(10_000);
+  assert.deepEqual([page.shown("talk-sheet"), page.text("talk-answer"), page.text("talk-status")], [true, "Dentist at 3.", ""]);
+  await runOut();
+  await page.pass(3_000);
+  assert.equal(page.asked(talkPath), 0, "one that's been answered isn't asked for again");
+  await page.click("talk-not-me");
+  await page.click("logout");
+  assert.equal(page.shown("login-form"), true);
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  page.forget();
+  await page.pass(3_000);
+  assert.deepEqual([page.shown("talk-sheet"), page.byId("talk-answer").hidden, page.asked(talkPath)], [false, true, 0]);
+});
+
+test("a login that runs out while he's holding the talk button lets the microphone go and says so, and what he was thinking out loud isn't asked for until he's back in", async () => {
+  const stops = { tracks: 0 };
+  const wired = { connect: () => {}, disconnect: () => {} };
+  class Sound {
+    sampleRate = 16_000;
+    destination = {};
+    audioWorklet = { addModule: async () => {} };
+    resume = async () => {};
+    createMediaStreamSource = () => wired;
+    createGain = () => ({ gain: {}, ...wired });
+  }
+  class Worklet {
+    port = { onmessage: null };
+    connect() {}
+    disconnect() {}
+  }
+  const thought = { id: talkId, startedAt: "2026-12-14T08:00:00.000Z", until: "2026-12-14T09:00:00.000Z", seconds: 60, live: false, next: 2, waiting: 0, pieces: [], version: 1, sorted: { question: null, headlines: "Paint the shed blue" } };
+  const page = await openPage({ features: { talk: true }, around: { AudioContext: Sound, AudioWorkletNode: Worklet }, replies: { "/api/talk/status": { jarvis: true, thinks: true, thinking: true }, "/api/talk/think": { thinks: true, canSend: true, shut: null, held: true, thought, sorting: false }, "/api/auth/login": { ok: true } } });
+  Object.assign(globalThis.navigator, { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => (stops.tracks += 1), addEventListener: () => {} }] }) } });
+  assert.equal(page.text("think-words"), "Paint the shed blue");
+  page.byId("talk").dispatchEvent(pageEvent("keydown", { key: "Enter" }));
+  await page.settle();
+  assert.equal(page.text("talk-status"), "Listening: let go to send.");
+  const good = page.replies["/api/talk/status"];
+  page.replies["/api/talk/status"] = () => replied(401, { error: "Unauthorized" });
+  await page.hide(false);
+  assert.deepEqual([page.shown("login-form"), stops.tracks, page.text("talk-status")], [true, 1, "Your login ran out, so that wasn't sent. Hold the button and say it again."]);
+  page.forget();
+  await page.pass(2 * 60_000, 5_000);
+  assert.equal(page.asked("/api/talk/think"), 0);
+  page.replies["/api/talk/status"] = good;
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.asked("/api/talk/think"), 1);
+});
+
+test("Log in tapped twice sends one login, not two, and a wrong token twice counts once", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const page = await openPage({ features: {}, replies: { "/api/health": () => replied(401, {}), "/api/auth/login": () => new Promise((done) => void waiting.push(done)) } });
+  page.byId("login-form").requestSubmit();
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.asked("/api/auth/login", "POST"), 1);
+  waiting[0](replied(401, {}));
+  await page.settle();
+  assert.equal(page.text("message"), "Wrong token.");
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.asked("/api/auth/login", "POST"), 2, "and he can try again");
 });
 
 test("logging back in straight away leaves one loop asking what he can tap, whether the last ask was waiting its turn or on its way", async () => {

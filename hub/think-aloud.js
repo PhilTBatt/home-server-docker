@@ -152,6 +152,7 @@ export function countWords(pieces) {
 export const keptWords = "Only the words are kept, never the sound. Close this page and what's landed is kept for an hour, ready when you come back: only what you've said since the last piece is lost. If Jarvis restarts, he carries on where he was.";
 export const answerWords = "Tap Answer it, or hold the talk button while you answer.";
 export const offlineNote = "The signal's gone: still trying to send the last piece.";
+export const loggedOutNote = "Your login ran out, so it stopped listening there. What you'd said is still here.";
 export const sleepWords = "This browser can't keep the screen on, so keep it awake yourself.";
 export const shutWords = { guest: "The hub's in guest mode, so Jarvis isn't listening. What he heard is hidden and kept for an hour.", locked: "The hub is locked down, so nothing more goes to Claude. What Jarvis heard is kept for an hour." };
 export const cantSendWords = "It can't be sent to the brain from here.";
@@ -224,6 +225,7 @@ export function createThinkAloud(parts) {
   let pumping = false;
   let holding = false;
   let closed = false;
+  let loggedOut = false;
   let entry = "";
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let looking;
@@ -381,10 +383,10 @@ export function createThinkAloud(parts) {
     try {
       for (;;) {
         const piece = sent.find((one) => one.state === "sending");
-        if (piece === undefined || piece.pcm === null || mine === null || at !== run) return;
+        if (piece === undefined || piece.pcm === null || mine === null || at !== run || loggedOut) return;
         piece.tries += 1;
         const got = await ask(`/${mine.id}/pieces/${piece.n}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "talk-think-key": mine.key }, body: piece.pcm });
-        if (at !== run) return;
+        if (at !== run || loggedOut || got.status === 401) return;
         if (got.status === 202) {
           piece.state = "landed";
           piece.pcm = null;
@@ -424,6 +426,7 @@ export function createThinkAloud(parts) {
   }
 
   async function look(finding = false) {
+    if (loggedOut) return;
     const at = run;
     const before = shuts;
     const got = await ask("", {});
@@ -728,6 +731,22 @@ export function createThinkAloud(parts) {
       if (shown.stage === "sent" || shown.stage === "gone" || (shown.stage === "starting" && thought === null)) reset();
       else if (["starting", "talking", "answering", "finishing", "sorting"].includes(shown.stage)) shown.stage = "kept";
       draw();
+    },
+    away() {
+      loggedOut = true;
+      const heard = recording !== null;
+      if (heard) letMicrophoneGo();
+      if (shown.stage === "starting") run += 1;
+      if (shown.stage === "starting" && thought === null) reset();
+      else if (["starting", "talking", "answering", "finishing", "sorting"].includes(shown.stage)) Object.assign(shown, { stage: "kept", ...(heard ? { note: loggedOutNote } : {}) });
+      draw();
+    },
+    back() {
+      if (!loggedOut) return;
+      loggedOut = false;
+      for (const one of sent) if (one.state === "sending") one.cutAt = parts.now();
+      void pump();
+      if (!["off", "sent", "gone"].includes(shown.stage)) void look();
     },
     seen() {
       if (recording === null) return;

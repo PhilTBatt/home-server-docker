@@ -145,6 +145,12 @@ export function createRecentSheet(sheets, follow, confirmIt = (question) => wind
     clear.hidden = true;
   };
 
+  const hide = () => {
+    run++;
+    blank();
+    sheet.close();
+  };
+
   /**
    * @param {import("./changes-card.js").Change} change
    * @param {HTMLButtonElement} button
@@ -263,10 +269,8 @@ export function createRecentSheet(sheets, follow, confirmIt = (question) => wind
      */
     guests(on) {
       guests = on;
-      if (!on) return;
-      run++;
-      blank();
-      sheet.close();
+      if (on) hide();
     },
+    hide,
   };
 }

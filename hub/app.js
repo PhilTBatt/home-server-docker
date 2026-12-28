@@ -18,7 +18,7 @@ import { isDealPageReply, worthCard } from "./deals-worth.js";
 import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
 import { createEmailPage } from "./email-page.js";
-import { emailLinkIn } from "./email-view.js";
+import { emailLinkIn, hiddenWords } from "./email-view.js";
 import { todayFirst, todayRows, todayWords } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
@@ -727,8 +727,8 @@ const talkMostMisses = 3;
 const changesSettleMs = 1_500;
 const askingWords = "Jarvis is asking:";
 const gaveUpWords = "Stopped waiting: Jarvis took longer than 7 minutes.";
-/** @type {{ asks: number, late: string, misses: number, context: AudioContext | null, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null }} */
-const talking = { asks: 0, late: "", misses: 0, context: null, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], settled: null };
+/** @type {{ asks: number, late: string, misses: number, context: AudioContext | null, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null, again: string | null }} */
+const talking = { asks: 0, late: "", misses: 0, context: null, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], settled: null, again: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -745,6 +745,8 @@ const ringState = newRing();
 /** @type {{ locked: boolean | null, logins: number | null }} */ const securitySeen = { locked: null, logins: null };
 /** @type {Features | null} */ let knownFeatures = null;
 let modeRun = 0;
+let noteLeft = false;
+let loggingIn = false;
 /** @type {number | undefined} */ let homeTimer;
 /** @type {number | undefined} */ let opensTimer;
 /** @type {{ timer: number | undefined, tries: number, run: number, read: boolean }} */ const readingFeatures = { timer: undefined, tries: 0, run: 0, read: false };
@@ -822,7 +824,7 @@ function showView(loggedIn) {
   logoutStatus.textContent = "";
   clearTimeout(readingFeatures.timer);
   readingFeatures.run += 1;
-  if (!loggedIn) stopTaps();
+  if (!loggedIn) leaveTalk();
   if (!loggedIn) void kept.forget();
   if (!loggedIn) levels.leaveOvers();
   if (!loggedIn) stopScan();
@@ -841,6 +843,7 @@ function showView(loggedIn) {
     opensTimer = setInterval(sendWaiting, sendEveryMs);
     modeTimer = setInterval(watchMode, modeEveryMs);
     levels.start();
+    backToTalk();
     if (leaveAsked.onMyWay) {
       leaveAsked.onMyWay = false;
       sayOnMyWay(onMyWayLate);
@@ -864,9 +867,17 @@ function readFeatures() {
 
 function loginGone() {
   if (dashboard.hidden) return;
+  noteLeft = noteDialog.open && `${noteTitle.value}${noteText.value}`.trim() !== "";
   sheets.closeAll();
   showView(false);
   message.textContent = loginGoneText;
+}
+
+function openLeftNote() {
+  if (!noteLeft || openNoteButton.hidden) return;
+  noteLeft = false;
+  openNote();
+  noteStatus.textContent = "Your login ran out before this was sent. Your note is still here.";
 }
 
 function refreshDownloads() {
@@ -1992,6 +2003,8 @@ function guestsChanged() {
   findBox.again();
   think.guests(modeSeen === "guest");
   recentSheet.guests(modeSeen === "guest");
+  if (modeSeen === "guest") hushTalk("guest");
+  else unhushTalk("guest");
   refreshHome();
 }
 
@@ -2985,6 +2998,7 @@ function showHome(features) {
   if (!counting) countShown(levels.now(), "tab");
   counting = true;
   if (!keptOnly) takeShortcut();
+  if (!keptOnly) openLeftNote();
   if (wand.shown) loadWandState();
   if (!moved) refreshHome();
 }
@@ -3565,7 +3579,10 @@ function hubLocked(locked) {
     loadedAt.delete("deliveries-card");
   }
   emailLocked(locked);
-  if (locked) refreshHome();
+  if (!locked) return unhushTalk("locked");
+  recentSheet.hide();
+  hushTalk("locked");
+  refreshHome();
 }
 
 /**
@@ -4224,7 +4241,7 @@ async function loadTalkStatus() {
   thinks = running && isObject(got.reply) && got.reply.thinks === true;
   showThinkButton();
   if (!("text" in got) && isObject(got.reply) && got.reply.thinking === true) think.found();
-  if (!("text" in got)) photoIn.offer(running && isObject(got.reply) && got.reply.photos === true);
+  if (!("text" in got) && (running || !photoIn.has())) photoIn.offer(running && isObject(got.reply) && got.reply.photos === true);
   if (running && isObject(got.reply) && got.reply.taps === true) startTaps();
 }
 
@@ -4247,6 +4264,47 @@ async function sendNotMe() {
     talkStatus.textContent = "Couldn't reach the API.";
   }
   talkNotMe.disabled = false;
+}
+
+function leaveTalk() {
+  talking.again = talking.pollTimer === undefined ? null : talking.id;
+  stopTaps();
+  stopVoice();
+  showPlay();
+  if (hold.holding()) talkStatus.textContent = holdWords.loggedOut;
+  hold.drop();
+  think.away();
+}
+
+function backToTalk() {
+  think.back();
+  if (talking.again === null) return;
+  talking.id = talking.again;
+  talking.again = null;
+  talking.since = Date.now();
+  talking.misses = 0;
+  talking.pollTimer = setTimeout(pollTalk, talkPollMs);
+}
+
+/**
+ * @param {"guest" | "locked"} why
+ */
+function hushTalk(why) {
+  if (think.stage() === "sorting" || (talking.id === null && talkHeard.hidden && talkAnswer.hidden && (why === "locked" || talkAsked.hidden))) return;
+  clearTalk();
+  if (why === "guest") {
+    talkTaps.replaceChildren();
+    talkTaps.hidden = true;
+    drawAsked();
+  }
+  talkStatus.textContent = hiddenWords[why];
+}
+
+/**
+ * @param {"guest" | "locked"} why
+ */
+function unhushTalk(why) {
+  if (talkStatus.textContent === hiddenWords[why]) talkStatus.textContent = "";
 }
 
 function startTaps() {
@@ -4744,7 +4802,7 @@ async function answerTalk(yes) {
     talkStatus.textContent = yes ? "Told him yes." : "Told him no.";
   } catch {
     if (talking.id !== id) return;
-    talking.late = "Couldn't reach the API, so your answer wasn't sent.";
+    talking.late = "Couldn't reach the API, so your answer may not have got there.";
     talkStatus.textContent = talking.late;
     talking.asks = 0;
   }
@@ -4851,6 +4909,7 @@ function closeTalk() {
   think.close();
   photoIn.forget();
   clearTalk();
+  talking.again = null;
   talkSheet.hidden = true;
 }
 talkClose.addEventListener("click", closeTalk);
@@ -5577,11 +5636,14 @@ window.addEventListener("online", () => {
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (loggingIn) return;
+  loggingIn = true;
   const response = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token: tokenInput.value }),
   }).catch(() => null);
+  loggingIn = false;
   if (response === null) {
     message.textContent = "Couldn't reach the hub. Try again.";
   } else if (response.ok) {
@@ -5605,6 +5667,7 @@ logoutButton.addEventListener("click", async () => {
   if (response !== null && (response.ok || response.status === 401)) {
     if ("caches" in window) void window.caches.delete("hub-shared-file").catch(() => false);
     showView(false);
+    closeTalk();
     message.textContent = "Logged out.";
     return;
   }

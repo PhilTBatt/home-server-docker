@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, mock, test } from "node:test";
 import { openPage, replied } from "./page-rig.js";
-import { againIn, answerMostMs, cantSendWords, clockWords, countWords, createCutter, createThinkAloud, dropMs, keptWords, lookMs, loudness, offlineNote, pieceLeastMs, pieceMostMs, readLook, sendForMs, shutWords, sleepWords, slowLookMs, sortMostMs, thinkMostMs, thinkView } from "./think-aloud.js";
+import { againIn, answerMostMs, cantSendWords, clockWords, countWords, createCutter, createThinkAloud, dropMs, keptWords, loggedOutNote, lookMs, loudness, offlineNote, pieceLeastMs, pieceMostMs, readLook, sendForMs, shutWords, sleepWords, slowLookMs, sortMostMs, thinkMostMs, thinkView } from "./think-aloud.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const rate = 16_000;
@@ -480,6 +480,100 @@ test("closing the sheet while he's talking stops listening and keeps what's land
   assert.deepEqual([one.labels(), one.full()], [["Back to it", "Throw it away"], false]);
   await one.tap("back");
   assert.deepEqual(one.labels(), ["Carry on", "Sort it", "Throw it away"]);
+});
+
+test("a login that runs out while he's talking stops the microphone, asks the hub for nothing until he's back in, and then sends what he'd said", async () => {
+  let gone = false;
+  const one = rig({ hub: () => (gone ? replied(401, { error: "Unauthorized" }) : undefined) });
+  one.think.start();
+  await settle();
+  await one.talk(20);
+  gone = true;
+  const before = one.asks.length;
+  one.think.away();
+  await settle();
+  assert.equal(one.asks.length, before, "what he's just said waits, since a dead login can't send it");
+  assert.equal(one.mic.at(-2), "stop", "nothing listens on the login page");
+  assert.deepEqual([one.view().note, one.labels()], [loggedOutNote, ["Carry on", "Sort it", "Throw it away"]]);
+  const asked = one.asks.length;
+  await one.pass(3 * slowLookMs + sendForMs);
+  assert.equal(one.asks.length, asked, "each ask with a dead login is one the hub counts against him");
+  gone = false;
+  one.think.back();
+  await one.pass(3_000);
+  assert.equal(one.hub.thought.pieces.length, 1);
+  assert.deepEqual(one.view().pieces, ["heard"], "what he'd said since the last piece isn't lost, however long he took");
+  await one.tap("carry");
+  assert.equal(one.view().line, "Listening. Say whatever comes: a pause is fine.");
+
+  const caught = rig({ hub: (ask) => (gone && ask.method === "POST" ? replied(401, { error: "Unauthorized" }) : undefined) });
+  caught.think.start();
+  await settle();
+  gone = true;
+  await caught.talk(26);
+  assert.doesNotMatch(caught.view().counts, /lost/, "a piece refused for the login is still to be sent, not lost");
+
+  const opening = rig();
+  opening.think.start();
+  opening.think.away();
+  await settle();
+  assert.deepEqual([opening.none(), opening.mic.at(-1) === "open"], [true, false], "one still opening is let go");
+  opening.think.back();
+  await settle();
+  assert.equal(opening.asks.length, 0, "with nothing going there's nothing to ask for");
+});
+
+test("a login that runs out with a piece on its way, or waiting for the signal, asks nothing more, and the piece still goes once he's back in", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  let away = true;
+  const slow = rig({ hub: (ask) => (away && ask.path.endsWith("/pieces/1") ? /** @type {any} */ (new Promise((_done, refuse) => void waiting.push(refuse))) : undefined) });
+  slow.think.start();
+  await settle();
+  await slow.talk(26);
+  assert.equal(waiting.length, 1);
+  slow.think.away();
+  await slow.pass(sendForMs + 1000);
+  waiting[0](new TypeError("fetch failed"));
+  await slow.pass(10_000);
+  assert.equal(slow.posted("/pieces/1").length, 1);
+  assert.doesNotMatch(slow.view().counts, /lost/, "it isn't lost for a request that ended while he was logged out");
+  slow.think.back();
+  await settle();
+  waiting[1](new TypeError("fetch failed"));
+  away = false;
+  await slow.pass(slowLookMs + 5_000);
+  assert.deepEqual(slow.view().pieces, ["heard", "heard"], "nor for a first try that fails as he comes back");
+
+  const dipped = rig({ hub: (ask) => (ask.path.endsWith("/pieces/1") ? /** @type {any} */ (Promise.reject(new TypeError("fetch failed"))) : undefined) });
+  dipped.think.start();
+  await settle();
+  await dipped.talk(25.5);
+  const tries = dipped.posted("/pieces/1").length;
+  assert.ok(tries > 0);
+  dipped.think.away();
+  await dipped.pass(30_000);
+  assert.equal(dipped.posted("/pieces/1").length, tries);
+});
+
+test("a login that runs out as he carries on lets the microphone go before it's heard anything, and says nothing about listening", async () => {
+  const one = rig();
+  one.think.start();
+  await settle();
+  await one.talk(4);
+  one.think.close();
+  await one.pass(2_000);
+  await one.tap("back");
+  one.think.away();
+  assert.equal(one.view().note, "", "it wasn't listening");
+  one.think.back();
+  await settle();
+  one.mic.length = 0;
+  one.think.act("carry");
+  one.think.away();
+  await one.pass(5_000);
+  assert.deepEqual(one.mic, ["open", "stop"]);
+  assert.deepEqual([one.think.stage(), one.view().note], ["kept", ""]);
 });
 
 test("closing the sheet while he's sorting, or before the microphone opens, never leaves the talk button dead or listening", async () => {

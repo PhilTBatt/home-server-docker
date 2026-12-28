@@ -97,6 +97,17 @@ test("a brush of the button, one let go before the microphone's ready, and one d
   assert.deepEqual([gone.seen.stopped, third.hold.holding(), gone.seen.posts.length], [1, false, 0]);
 });
 
+test("a recording refused because the login ran out says that, and to say it again", async () => {
+  const mic = microphone();
+  const { hold, said, sent } = parts(mic);
+  globalThis.fetch = /** @type {any} */ (async () => ({ status: 401, json: async () => ({ error: "Unauthorized" }) }));
+  await hold.start();
+  mic.seen.port.onmessage({ data: new Float32Array(16_000).fill(0.2) });
+  await new Promise((done) => setTimeout(done, talkLeastMs + 20));
+  await hold.finish();
+  assert.deepEqual([said.at(-1), sent], [holdWords.loggedOut, []]);
+});
+
 test("with Jarvis away, no secure page or the microphone refused it never records, and says why", async () => {
   const mic = microphone();
   const away = parts(mic, { asleep: () => true });

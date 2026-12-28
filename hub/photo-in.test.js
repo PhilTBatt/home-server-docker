@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { drawnOn, goesWords, jpegOf, mostPhotoBytes, mostTyped, plainAsk } from "./photo-in.js";
+import { drawnOn, goesWords, jpegOf, mostPhotoBytes, mostTyped, offWords, plainAsk } from "./photo-in.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const key = "ab".repeat(16);
@@ -156,9 +156,20 @@ test("guest mode or the switch going off takes a photo that's waiting off the pa
   page.byId("talk-sheet").hidden = false;
   assert.equal(page.shown("photo-in"), false);
   await page.pick();
+  page.byId("photo-in-text").value = "which way round?";
+  page.replies["/api/talk/status"] = { jarvis: false };
+  await page.pass(31_000);
+  assert.deepEqual([page.shown("photo-in"), page.byId("photo-in-text").value], [true, "which way round?"], "Jarvis being started again takes nothing of his");
   page.replies["/api/talk/status"] = { jarvis: true };
   await page.pass(31_000);
   assert.deepEqual([page.shown("photo-in"), page.byId("talk-photo").hidden, page.byId("photo-in-picture").width], [false, true, 1]);
+  assert.equal(page.text("talk-status"), offWords, "and never without a word");
+  page.replies["/api/talk/status"] = { jarvis: true, photos: true };
+  await page.pass(31_000);
+  assert.equal(page.shown("talk-photo"), true);
+  page.replies["/api/talk/status"] = { jarvis: false };
+  await page.pass(31_000);
+  assert.equal(page.shown("talk-photo"), false, "with no photo waiting there's none to lose, and no one to show one to");
 });
 
 test("a spoken question carries the photo's key too, and a recording with no photo carries none", async () => {

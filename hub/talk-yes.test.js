@@ -100,7 +100,7 @@ test("an answer the hub couldn't take, or that never reached it, leaves the same
   const offline = page(["unreachable"]);
   offline.showTalkView(offline.view(3, "Cancel the reminder?"));
   await offline.answerTalk(true);
-  assert.equal(offline.parts.talkStatus.textContent, "Couldn't reach the API, so your answer wasn't sent.");
+  assert.equal(offline.parts.talkStatus.textContent, "Couldn't reach the API, so your answer may not have got there.");
   offline.showTalkView(offline.view(3, "Cancel the reminder?"));
   assert.deepEqual([offline.parts.talkYes.disabled, offline.talking.asks], [false, 3]);
   const closed = page([{ status: 409, body: null }]);

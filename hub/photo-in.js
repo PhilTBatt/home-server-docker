@@ -4,6 +4,7 @@ import { photoQuality, photoSize } from "./notebook.js";
 export const mostPhotoBytes = 2 * 1024 * 1024;
 export const mostTyped = 200;
 export const plainAsk = "What is this?";
+export const offWords = "The photo's been taken off: Jarvis can't be shown one just now.";
 export const goesWords = "This goes to Claude with your next question: hold the talk button, or type it. It's made smaller first, what the phone wrote in it (where and when) is left out, and the hub keeps it only until Jarvis has looked.";
 
 /**
@@ -115,7 +116,10 @@ export function createPhotoIn(parts) {
     /** @param {boolean} on */
     offer(on) {
       offered = on;
-      if (!on && held) forget();
+      if (!on && held) {
+        forget();
+        parts.say(offWords);
+      }
       draw();
     },
     has: () => held,

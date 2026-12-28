@@ -15,6 +15,7 @@ export const holdWords = {
   silent: "Nothing was recorded: the browser hadn't let the page use sound yet. Hold the button again.",
   sending: "Sending...",
   unreachable: "Couldn't reach the API.",
+  loggedOut: "Your login ran out, so that wasn't sent. Hold the button and say it again.",
 };
 
 /**
@@ -138,7 +139,7 @@ export function createHoldTalk(parts) {
       const reply = await response.json().catch(() => null);
       const told = typeof reply === "object" && reply !== null ? /** @type {Record<string, unknown>} */ (reply) : {};
       if (response.status !== 202 || typeof told.id !== "string") {
-        parts.say(`Couldn't send it: ${typeof told.error === "string" ? told.error : `the API replied ${response.status}`}.`);
+        parts.say(response.status === 401 ? holdWords.loggedOut : `Couldn't send it: ${typeof told.error === "string" ? told.error : `the API replied ${response.status}`}.`);
         parts.unsent(response.status);
         return;
       }

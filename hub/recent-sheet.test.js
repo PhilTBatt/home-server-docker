@@ -118,6 +118,24 @@ test("in guest mode Recent shows nothing, and guest mode starting closes it and 
   assert.equal(page.text("recent-empty"), "Hidden while the hub's in guest mode.");
 });
 
+test("an answer on its way when a lockdown or guests come is never put into the closed Recent", async () => {
+  const good = pageReplies();
+  for (const change of [{ "/api/lockdown": { locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone", unreadable: false, pinSet: true } }, { "/api/mode": { .../** @type {Record<string, unknown>} */ (good["/api/mode"]), mode: "guest" } }]) {
+    const page = await recentPage({ "/api/lockdown": good["/api/lockdown"] });
+    const reply = page.replies["/api/recent"];
+    /** @type {(reply: unknown) => void} */
+    let answer = () => {};
+    page.replies["/api/recent"] = () => new Promise((done) => (answer = done));
+    await page.click("recent-open");
+    Object.assign(page.replies, change);
+    await page.pass(11_000);
+    assert.equal(page.shown("recent-sheet"), false);
+    answer(typeof reply === "function" ? reply({ method: "GET", path: "/api/recent", body: null }) : reply);
+    await page.settle();
+    assert.equal(page.byId("recent-list").querySelectorAll("li").length, 0, Object.keys(change)[0]);
+  }
+});
+
 test("Clear Recent asks first, then empties it and reads it again", async () => {
   const page = await recentPage({ "DELETE /api/recent": () => replied(200, { cleared: 2 }) });
   await page.click("recent-open");

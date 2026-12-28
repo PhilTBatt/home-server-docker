@@ -132,6 +132,7 @@ export function createKept(given) {
   let modeRead = false;
   let turn = 0;
   let locksHeard = 0;
+  let toldLocked = false;
 
   const box = async () => (given.caches === undefined ? null : await given.caches.open(keptCache).catch(() => null));
 
@@ -149,7 +150,9 @@ export function createKept(given) {
     locksHeard += 1;
     lock.seen = locked;
     if (locked === true) void forget();
-    if (locked !== null && locked !== (was === true)) given.locked?.(locked);
+    if (locked === null || (locked ? was === true : !toldLocked)) return;
+    toldLocked = locked;
+    given.locked?.(locked);
   };
 
   /** @returns {boolean | null} */
