@@ -16,7 +16,7 @@ Phil wants films that explain how things work, made from his designs, by him, by
 One format, version 1, in `hub/src/explainer/format.ts`, read by one strict reader that refuses anything it doesn't know. Nothing in it is ever run. A moment says everything seen in it, so moments can be reordered. What a machine does comes from the Design studio's own engine, and a film stops where the machine does.
 
 ## Confidence and the case against
-Fairly high: the lock needed cutaways, springs and a wrong key, and they all fit. The case against: a film can only do what the studio has a word for. A new kind of picture means a change to the studio, with its tests, where a program could just do it.
+Fairly high: the lock needed cutaways, springs and a wrong key, the hub's film needed screens and things travelling, and both fit. The case against: a film can only do what the studio has a word for. A new kind of picture means a change to the studio, with its tests, where a program could just do it.
 
 ## Consequences
 - Claude can write one and be told in a sentence what's wrong with it.

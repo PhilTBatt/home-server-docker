@@ -11,7 +11,7 @@ There were two more questions. Which voice, since `JARVIS_VOICE=elevenlabs` send
 ## Options considered
 - **The phone sends the words**: not chosen. It's the route the rule is about.
 - **The browser's own voice**: free and quick, but it isn't Jarvis, it's different on every device, and it can't go in a saved video.
-- **ElevenLabs**: a better voice. Not chosen: a ready-made film is over 300 words, and all of it would be sent out and paid for, and again whenever a line changed.
+- **ElevenLabs**: a better voice. Not chosen: the two ready-made films are over 300 words each, and all of it would be sent out and paid for, and again whenever a line changed.
 - **Clips made by hand and kept in the repo**: right for the ready-made films, and nothing for the ones Phil makes. The clips would also be out of date whenever a word changed.
 - **Making each line as the film plays**: nothing to keep, but a line takes a second or more, so films would stall, and a video couldn't wait for it.
 - **Make each line once on the server, and keep it**: chosen.

@@ -413,7 +413,7 @@ const mineA = () => ({ "0000000a": filmOf("Example film") });
 test("the shelf has the films that come with the hub and his own, and tapping one plays it with its name at the top", async (t) => {
   const home = house(mineA());
   const root = await studio(t, home);
-  assert.deepEqual(names(root, "xp-card"), ["How a lock knows its key"]);
+  assert.deepEqual(names(root, "xp-card"), ["How a lock knows its key", "How my hub works"]);
   assert.deepEqual(names(root, "xp-row-button"), ["Example film"]);
   assert.ok(offers(root, "Make one"));
   assert.equal(find(root, "xp-back").attributes.href, "/#workshop");
@@ -432,7 +432,7 @@ test("with nothing saved yet the shelf says so, and offers to make one", async (
   const root = await studio(t, house());
   assert.match(text(root, "xp-list"), /Nothing yet/);
   assert.ok(offers(root, "Make one"));
-  assert.equal(names(root, "xp-card").length, 1);
+  assert.equal(names(root, "xp-card").length, 2);
 });
 
 test("a film asked for in the address opens, and one that's gone says so", async (t) => {
@@ -507,11 +507,9 @@ test("with no hub to ask, the films that come with it still play, and his own li
 });
 
 test("a film that can't be fetched, or whose file is wrong, says so on the shelf and leaves nothing half open", async (t) => {
-  let away = true;
-  const root = await studio(t, house(), { get: async (/** @type {string} */ path) => (away ? Promise.reject(new Error("404")) : getFilm(path)) });
-  await tap(root, "How a lock knows its key");
+  const root = await studio(t, house());
+  await tap(root, "How my hub works");
   assert.deepEqual([text(root, "xp-title"), text(root, "xp-problem")], ["Explainers", "Couldn't fetch this film from the hub. Is it reachable?"]);
-  away = false;
   await tap(root, "How a lock knows its key");
   await tap(root, "Back to all the films");
   assert.equal(text(root, "xp-problem"), null, "it's gone once something else has opened");
@@ -537,7 +535,7 @@ test("guests see the films that come with the hub and nothing of his, and nothin
   const home = house(mineA());
   home.guest = true;
   const root = await studio(t, home);
-  assert.deepEqual([names(root, "xp-card").length, names(root, "xp-row-button"), offers(root, "Make one")], [1, [], false]);
+  assert.deepEqual([names(root, "xp-card").length, names(root, "xp-row-button"), offers(root, "Make one")], [2, [], false]);
   assert.match(root.textContent, /Guest mode is on, so your own films stay hidden until it's off\./);
   await tap(root, "How a lock knows its key", 200);
   assert.deepEqual(await items(root), ["Save it as a video", "About this film"]);
@@ -617,13 +615,13 @@ test("his film that's still opening, being made or listed when guests arrive nev
 
 test("a message that names his film goes when guests arrive, and one about a film that comes with the hub doesn't", async (t) => {
   const home = house({ "0000000a": { ...filmOf("Example film"), moments: [] } });
-  const root = await studio(t, home, { get: async () => Promise.reject(new Error("404")) });
+  const root = await studio(t, home);
   await tap(root, "Example film");
   assert.match(String(text(root, "xp-problem")), /^Example film: 'moments' needs at least 1\.$/);
   home.guest = true;
   await pass(10_000);
   assert.doesNotMatch(root.textContent, /Example/);
-  await tap(root, "How a lock knows its key");
+  await tap(root, "How my hub works");
   await pass(20_000);
   assert.match(String(text(root, "xp-problem")), /Couldn't fetch this film/);
 });

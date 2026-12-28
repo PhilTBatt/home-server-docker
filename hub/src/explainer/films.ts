@@ -6,6 +6,7 @@ export type Get = (path: string) => Promise<unknown>;
 
 export const builtIns: readonly BuiltIn[] = [
   { id: "lock", name: "How a lock knows its key", about: "Why one key turns a door lock and every other key doesn't.", minutes: "2 and a half minutes" },
+  { id: "hub", name: "How my hub works", about: "From somebody asking about the weather to the answer on the wall.", minutes: "2 and a half minutes" },
 ];
 
 export const getFile: Get = async (path) => {
