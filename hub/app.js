@@ -294,6 +294,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
 /**
  * @typedef {object} PlayingNow
  * @property {boolean} playing
+ * @property {unknown} [progressMs]
  * @property {{ name: string, by: string[] } | null} item
  * @property {{ name: string } | null} device
  */
@@ -752,6 +753,9 @@ let loggingIn = false;
 /** @type {number | undefined} */ let homeSaidTimer;
 const homeSaidMs = 2 * 60_000;
 const playingSettlesMs = 3_000;
+const pausedBarMs = 2 * 60 * 60_000;
+const pausedAtKey = "music-paused";
+/** @type {string | null} */ let pausedAt = null;
 const ringingWords = "Ringing the phone. Tap the phone button again to stop it.";
 /** @type {Map<string, number>} */
 const loadedAt = new Map();
@@ -4205,6 +4209,27 @@ function isPlayingNow(reply) {
   return itemOk && deviceOk;
 }
 
+/**
+ * @param {boolean} paused
+ * @param {unknown} progressMs
+ * @returns {boolean}
+ */
+function pausedTooLong(paused, progressMs) {
+  try {
+    pausedAt = window.localStorage.getItem(pausedAtKey) ?? pausedAt;
+  } catch {}
+  const place = typeof progressMs === "number" ? String(progressMs) : "";
+  const [since, where] = (pausedAt ?? "").split(" ");
+  const passed = Date.now() - Number(since);
+  if (paused && pausedAt !== null && where === place && passed >= 0) return passed >= pausedBarMs;
+  pausedAt = paused ? `${Date.now()} ${place}` : null;
+  try {
+    if (pausedAt === null) window.localStorage.removeItem(pausedAtKey);
+    else window.localStorage.setItem(pausedAtKey, pausedAt);
+  } catch {}
+  return false;
+}
+
 async function loadPlaying() {
   const got = await fetchReply("/api/spotify/playing", "Couldn't check Spotify");
   if ("text" in got || !isPlayingNow(got.reply)) {
@@ -4216,7 +4241,7 @@ async function loadPlaying() {
   const item = playing.item;
   const words = item === null ? "" : item.by.length === 0 ? item.name : `${item.name} - ${item.by.join(", ")}`;
   spotifyNow.textContent = item === null ? "Nothing playing." : `${playing.playing ? "Playing" : "Paused"}: ${words}`;
-  nowPlaying.hidden = item === null;
+  nowPlaying.hidden = pausedTooLong(item !== null && !playing.playing, playing.progressMs) || item === null;
   nowPlaying.classList.toggle("paused", !playing.playing);
   playingPause.setAttribute("aria-label", playing.playing ? "Pause" : "Play");
   playingTitle.textContent = words;

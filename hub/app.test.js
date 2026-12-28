@@ -567,6 +567,40 @@ test("pausing the music leaves its bar up with Play on it, which plays it again,
   assert.deepEqual(page.byId("playing-pause").children.map((/** @type {any} */ one) => [one.getAttribute("class"), one.children.length]), [["when-playing", 2], ["when-paused", 1]]);
 });
 
+test("music that's been paused for two hours lets go of its bar, however often the app's opened, and the bar's back when it plays or is paused somewhere new", async () => {
+  /** @type {Map<string, string>} */
+  const kept = new Map();
+  const localStorage = { getItem: (/** @type {string} */ key) => kept.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void kept.set(key, value), removeItem: (/** @type {string} */ key) => void kept.delete(key) };
+  const paused = { playing: false, progressMs: 83_412, item: { name: "A song title", by: ["An artist"] }, device: null };
+  const open = async (/** @type {unknown} */ reply) => {
+    const page = await openPage({ features: { spotify: true }, replies: { "/api/spotify/playing": reply } });
+    Object.assign(page.view, { localStorage });
+    return page;
+  };
+  const first = await open({ ...paused, playing: true });
+  first.replies["/api/spotify/playing"] = paused;
+  await first.pass(31_000);
+  assert.equal(first.shown("now-playing"), true);
+  assert.match(kept.get("music-paused") ?? "", /^\d{13} 83412$/, "when and how far in, and never the song");
+  const twoHours = 2 * 60 * 60_000;
+  kept.set("music-paused", `${Date.now() - twoHours + 45_000} 83412`);
+  await first.pass(30_000);
+  assert.equal(first.shown("now-playing"), true, "a little under two hours");
+  await first.pass(30_000);
+  assert.deepEqual([first.shown("now-playing"), first.text("spotify-now")], [false, "Paused: A song title - An artist"], "Listen still says what it was");
+  const again = await open(paused);
+  kept.set("music-paused", `${Date.now() - twoHours} 83412`);
+  await again.pass(31_000);
+  assert.equal(again.shown("now-playing"), false, "opening the app again doesn't start it over");
+  again.replies["/api/spotify/playing"] = { ...paused, progressMs: 90_000 };
+  await again.pass(30_000);
+  assert.equal(again.shown("now-playing"), true, "paused somewhere else is a new pause");
+  kept.set("music-paused", `${Date.now() - twoHours} 90000`);
+  again.replies["/api/spotify/playing"] = { ...paused, playing: true, progressMs: 91_000 };
+  await again.pass(30_000);
+  assert.deepEqual([again.shown("now-playing"), kept.size], [true, 0]);
+});
+
 test("Find my phone stops saying it's ringing when the ring's over, and why it couldn't doesn't stay on Home for good", async () => {
   const page = await openPage({ features: { findPhone: true }, replies: { "POST /api/phone/find": { sent: true, seconds: 30 } } });
   await page.click("find-phone");
