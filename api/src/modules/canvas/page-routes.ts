@@ -46,6 +46,8 @@ export const keptIsOtherKind = { error: "A kept page of the other kind has that 
 export const noDraftToReplace = { error: "No draft from Jarvis has that id, so nothing was replaced: a change replaces a draft he made, never makes a new page or changes a kept one" };
 export const draftReadsJarvis = { error: "Only Jarvis reads a draft's page, with his own token, while CANVAS_JARVIS_PAGES is on" };
 export const notServed = "Not found";
+const boxSays = (words: string): string => `<!doctype html><title>Home Hub</title><p style="font:40px/1.4 sans-serif;margin:64px;max-width:24em">${words}</p>`;
+export const goneFromBox = boxSays("This page can't be shown just now. It may have gone from the hub, or be hidden while guests are here or the hub's locked down.");
 export const likeTakes = { error: "Like takes { like }: this, for the page from Claude on the wall now or else the newest draft, or a draft's or kept page's id or title" };
 export const likeForJarvis = { error: "A page is read as the look for a new one only by Jarvis, while CANVAS_JARVIS_PAGES is on" };
 export const noPageLikeThat = { error: "No draft or kept page has that id or title, and for this, no page from Claude is on the wall and there are no drafts" };
@@ -186,8 +188,9 @@ export const pageBoxRoutes: FastifyPluginAsync<{ store: ClaudePages; guest: () =
 
   app.get<{ Params: { key: string } }>("/p/:key", quiet, async (request, reply) => {
     reply.headers(sandboxHeaders(hubOrigin));
-    const found = fromSandbox(request) && !options.locked() ? options.store.byKey(request.params.key, now()) : null;
-    if (found === null || (found.page.private && options.guest())) return reply.code(404).send(notServed);
+    if (!fromSandbox(request)) return reply.code(404).send(notServed);
+    const found = options.locked() ? null : options.store.byKey(request.params.key, now());
+    if (found === null || (found.page.private && options.guest())) return reply.code(404).send(goneFromBox);
     return reply.code(200).send(wrapPage(found.page.body.html, pageGuard));
   });
 };

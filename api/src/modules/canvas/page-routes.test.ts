@@ -14,7 +14,7 @@ import { sandboxHeaders } from "./box.js";
 import { sandboxPolicy } from "./box-policy.js";
 import { createClaudePages, draftKeptMs, keyPattern, type ClaudePages, type Page } from "./claude-pages.js";
 import { pageGuard } from "./guard.js";
-import { claudePageWallReach, claudePagePrivate, draftReadsJarvis, noDraftToReplace, onlyJarvisReplaces, guestPagesDesk, claudePagesOff, hubOrigin, noPageShowing, noSuchDraft, noSuchStoredPage, pageAddress, pageBodyBytes, pageForPhoneOnly, pageNotListed, pageNotOnWall, pagePrivateInGuest, jarvisPageLocked, likeForJarvis, likeTakes, noPageLikeThat, pagesFromClaudeCode, pageServeRoute, pageTakesNoMessage, pagesReaders, sandboxOrigin, tooManyPages, tooManyPagesKept, wallKeepsShowing } from "./page-routes.js";
+import { claudePageWallReach, claudePagePrivate, draftReadsJarvis, noDraftToReplace, onlyJarvisReplaces, goneFromBox, guestPagesDesk, claudePagesOff, hubOrigin, noPageShowing, noSuchDraft, noSuchStoredPage, pageAddress, pageBodyBytes, pageForPhoneOnly, pageNotListed, pageNotOnWall, pagePrivateInGuest, jarvisPageLocked, likeForJarvis, likeTakes, noPageLikeThat, pagesFromClaudeCode, pageServeRoute, pageTakesNoMessage, pagesReaders, sandboxOrigin, tooManyPages, tooManyPagesKept, wallKeepsShowing } from "./page-routes.js";
 import { jarvisNeedsToken, pagesOff } from "./routes.js";
 
 const switches = ["DAILY_SUMMARY", "DEALS", "TRAIN_ALERTS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "MORNING", "SWITCHES"];
@@ -286,8 +286,16 @@ test("like: a private page isn't read while the hub is in guest mode, and nothin
   desk.closePage(Date.now());
   assert.equal((await like("this")).statusCode, 404, "no draft a guest may see");
   mode.now = "normal";
+  const key = await keyOf(app, "secret-plan");
+  assert.equal((await app.inject({ method: "GET", url: `/p/${key}`, headers: sandbox })).statusCode, 200);
   state.locked = true;
   assert.deepEqual([(await like("secret plan")).statusCode, (await like("secret plan")).json()], [423, jarvisPageLocked]);
+  const shut = await app.inject({ method: "GET", url: `/p/${key}`, headers: sandbox });
+  assert.deepEqual([shut.statusCode, shut.body], [404, goneFromBox], "where the page would be, it says why it may not be there, in the same words as for a page that's gone: nobody has to log in to ask");
+  assert.match(goneFromBox, /It may have gone from the hub, or be hidden while guests are here or the hub's locked down\./);
+  assert.equal((await app.inject({ method: "GET", url: `/p/${key}` })).body, "Not found", "and nothing about it anywhere else");
+  state.locked = false;
+  assert.equal((await app.inject({ method: "GET", url: `/p/${"0".repeat(24)}`, headers: sandbox })).body, goneFromBox);
 });
 
 test("the hub refuses a page's markup with the scan's words, a page over its size in bytes, and anything off the format, before anything is saved", async () => {

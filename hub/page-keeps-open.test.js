@@ -1,6 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepClashWords } from "./claude-pages-phone.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pages } from "./sections.js";
@@ -283,6 +284,48 @@ test("opening a page or a research report brings it into view, and Back or Close
   }
   await page.back();
   assert.equal(page.shown("page-home"), true, "no steps of Back are left over");
+});
+
+test("a page from Claude opens at a size that can be read, from its left edge each time", async () => {
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: claudePages() });
+  await page.open("jarvis/claude");
+  const box = page.byId("cpg-frame");
+  await openClaudePage(page, "a");
+  assert.equal(box.style["--cpg-scale"], "0.8");
+  assert.equal(box.querySelector(".cpg-whole").querySelectorAll("iframe").length, 1);
+  box.scrollLeft = 400;
+  await page.click("cpg-close");
+  await openClaudePage(page, "b");
+  assert.deepEqual([box.scrollLeft, box.querySelectorAll(".cpg-whole").length, box.querySelectorAll("iframe").length], [0, 1, 1]);
+});
+
+test("what came of a press on one of Claude's pages is said beside that page, or at the top once it isn't there to say it beside", async () => {
+  const wall = { showOn: ["wall", "phone"] };
+  const page = await openPage({ features: { ...featuresOf("all"), modes: false }, replies: { ...pageReplies(), "/api/canvas/pages": { drafts: [claudePage("a", wall), claudePage("b", wall)], kept: [] }, "POST /api/canvas/pages/show": { ok: true }, "POST /api/canvas/pages/forget": () => replied(500, { error: "no" }) } });
+  await page.open("jarvis/claude");
+  const row = (/** @type {string} */ id) => page.page.querySelector(`[data-page="draft.jarvis.${id}"]`);
+  const press = (/** @type {string} */ id, /** @type {string} */ words) => page.click(row(id).querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === words));
+  await press("b", "Show on the wall");
+  assert.deepEqual([/It's on the wall\./.test(row("b").textContent), /It's on the wall/.test(row("a").textContent), /It's on the wall/.test(page.text("cpg-summary"))], [true, false, false]);
+  await press("a", "Forget");
+  assert.deepEqual([/The hub couldn't save that, so nothing's changed\./.test(row("a").textContent), /It's on the wall/.test(row("b").textContent)], [true, false]);
+  page.replies["POST /api/canvas/pages/forget"] = { ok: true };
+  page.replies["/api/canvas/pages"] = { drafts: [claudePage("b", wall)], kept: [] };
+  await press("a", "Forget");
+  assert.match(page.text("cpg-summary"), /Forgotten\.$/);
+  await press("b", "Show on the wall");
+  await press("b", "Open");
+  page.replies["/api/canvas/pages"] = { drafts: [claudePage("b", wall), claudePage("e", wall)], kept: [] };
+  await page.pass(125_000, 5_000);
+  assert.ok(row("e") !== null, "the list's been read again since");
+  assert.doesNotMatch(`${page.text("cpg-summary")} ${row("b").textContent}`, /It's on the wall/, "what came of the last press goes once he's gone on to something else, not up to the top with no page to its name");
+  assert.equal(row("b").querySelectorAll("p").some((/** @type {any} */ one) => one.getAttribute("role") === "status"), false, "with no empty line left where it was");
+  page.replies["/api/canvas/pages"] = { drafts: [claudePage("b", wall), claudePage("e", wall)], kept: [{ ...research("b"), state: "kept", keptAt: "2026-12-14T08:06:00.000Z", goesAt: null }] };
+  await page.pass(125_000, 5_000);
+  await press("b", "Keep");
+  assert.ok(row("b").textContent.includes(keepClashWords), "a page it can't keep says why beside itself");
+  assert.equal(row("b").querySelectorAll("p").find((/** @type {any} */ one) => one.textContent === keepClashWords)?.getAttribute("role"), "status");
+  assert.equal(page.text("cpg-summary").includes(keepClashWords), false);
 });
 
 test("opening one page after another is one step of Back, and the last one's the one that shows", async () => {

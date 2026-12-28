@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { actionNote, dayMs, folderChoices, keptByFolder, listSummary, mostFolders, pageRow, readFolders, readListedPage, readPageList, sourceAnchor, whenLine } from "./claude-pages-phone.js";
+import { actionNote, dayMs, folderChoices, keptByFolder, listSummary, mostFolders, pageRow, phoneScale, readFolders, readListedPage, readPageList, sourceAnchor, whenLine } from "./claude-pages-phone.js";
 import { sourceLinks } from "./claude-page.js";
 import { wiringProblems } from "./card-wiring.js";
 
@@ -41,6 +41,8 @@ test("each row says what the page is, who made it, and when a draft goes, and th
   assert.equal(listSummary({ drafts: [draft], kept: [kept], dropped: 1 }), "1 draft and 1 kept. Drafts go after 7 days unless you keep them. One page couldn't be read.");
   for (const status of [0, 403, 404, 409, 500]) assert.doesNotMatch(actionNote("keep", status), /^Kept/, String(status));
   assert.equal(actionNote("keep", 200), "Kept.");
+  for (const what of /** @type {const} */ (["keep", "folder", "forget"])) assert.equal(actionNote(what, 500), "The hub couldn't save that, so nothing's changed. If its disk is full, Health says so.");
+  assert.equal(actionNote("keep", 503), "The hub can't read its saved pages, so nothing's changed.");
   const phoneOnly = readListedPage(listed({ showOn: ["phone"] }), "draft");
   assert.ok(phoneOnly !== null);
   assert.equal(pageRow(phoneOnly, now).show, false, "no Show on the wall for a page sent for the phone only");
@@ -78,6 +80,24 @@ test("the gallery is in the From Claude card, shown only while the features list
   assert.match(phone, /confirm\(`Forget/, "forgetting asks first");
   assert.doesNotMatch(phone, /innerHTML|insertAdjacentHTML|outerHTML|postMessage/);
   assert.match(read("style.css"), /\.cpg-frame \.cp-frame \{[^}]*transform: scale\(var\(--cpg-scale\)\);/);
+});
+
+test("a page opens big enough to read and to press on a phone, and what doesn't fit is swiped to", () => {
+  const smallestText = 18;
+  const smallestButton = 56;
+  for (const width of [296, 348, 416]) {
+    assert.ok(smallestText * phoneScale(width) >= 12, `text at ${width}`);
+    assert.ok(smallestButton * phoneScale(width) >= 44, `buttons at ${width}`);
+  }
+  assert.equal(phoneScale(1080), 0.9, "a screen with room shows more of it");
+  assert.equal(phoneScale(2400), 1);
+  const pages = readFileSync(new URL("../.claude/skills/wall/pages.md", import.meta.url), "utf8");
+  assert.match(pages, /no text under \*\*18px\*\*/, "what pages are told, which the sizes above come from");
+  assert.match(pages, /buttons at least 56px tall/);
+  const style = read("style.css");
+  assert.match(style, /\.cpg-frame \{[^}]*overflow: auto hidden;/);
+  assert.match(style, /\.cpg-whole \{[^}]*width: calc\(1200px \* var\(--cpg-scale\)\);[^}]*height: calc\(540px \* var\(--cpg-scale\)\);/);
+  assert.match(read("index.html"), /as wide as the wall, so swipe it sideways for the rest/);
 });
 
 const folders = [{ id: "folderday", title: "Your day" }, { id: "folderserver", title: "Server" }, { id: "folderhouse", title: "Around the house" }];

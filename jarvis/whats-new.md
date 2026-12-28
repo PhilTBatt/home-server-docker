@@ -261,6 +261,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: What you've half typed about a part, a spool, a project or something for the Log isn't lost if you go back or guests turn up. Open it again on your phone and it's there, marked as not saved.
 - 2026-12-28: A search on your phone's Media tab has a way back now: tap Back to the library, or press the phone's own back.
 - 2026-12-28: A scene you're half way through making on your phone is kept if you go back or your login runs out: open New scene again and it's all there.
+- 2026-12-28: Pages I make open big enough to read on your phone now, on the Claude view of my page. Swipe one sideways to see the rest of it.
 
 ## Already told
 

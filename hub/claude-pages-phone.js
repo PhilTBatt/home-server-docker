@@ -18,6 +18,7 @@ export const dayMs = 86_400_000;
 const listedOnly = ["made", "keptAt", "goesAt", "showOn", "folder", "guess", "report"];
 const folderIdShape = /^[a-z]{1,20}$/;
 export const mostFolders = 8;
+export const phoneLeast = 0.8;
 const timeShape = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 /**
@@ -118,11 +119,19 @@ export function whenLine(page, now) {
 
 /**
  * @param {ListedPage} page
+ * @returns {string}
+ */
+function pageKey(page) {
+  return `${page.state}.${page.from}.${page.id}`;
+}
+
+/**
+ * @param {ListedPage} page
  * @param {number} now
  * @returns {PageRow}
  */
 export function pageRow(page, now) {
-  return { key: `${page.state}.${page.from}.${page.id}`, page, title: page.title, line: `${kindName(page.type)} · ${senderName(page.from)} · ${whenLine(page, now)}`, summary: page.summary, links: sourceLinks(page.sources), keep: page.state === "draft", show: page.showOn.includes("wall") };
+  return { key: pageKey(page), page, title: page.title, line: `${kindName(page.type)} · ${senderName(page.from)} · ${whenLine(page, now)}`, summary: page.summary, links: sourceLinks(page.sources), keep: page.state === "draft", show: page.showOn.includes("wall") };
 }
 
 /**
@@ -147,6 +156,8 @@ export function actionNote(what, status) {
   if (status === 404) return "That page has gone already.";
   if (status === 409) return what === "show" ? "That page was sent for the phone only, so it doesn't go on the wall." : "Thirty pages are kept already: forget one first.";
   if (status === 0) return "Couldn't reach the API.";
+  if (status === 500 && what !== "show") return "The hub couldn't save that, so nothing's changed. If its disk is full, Health says so.";
+  if (status === 503) return "The hub can't read its saved pages, so nothing's changed.";
   return `The API replied ${status}.`;
 }
 
@@ -183,7 +194,7 @@ export function sourceAnchor(doc, link) {
   return anchor;
 }
 
-const gallery = { list: /** @type {PageList | null} */ (null), note: "", busy: false, choosing: /** @type {string | null} */ (null) };
+const gallery = { list: /** @type {PageList | null} */ (null), note: "", noteOn: "", busy: false, choosing: /** @type {string | null} */ (null) };
 
 /**
  * @param {string} id
@@ -193,6 +204,14 @@ function part(id) {
   const found = document.getElementById(id);
   if (found === null) throw new Error(`missing #${id}`);
   return found;
+}
+
+/**
+ * @param {number} width
+ * @returns {number}
+ */
+export function phoneScale(width) {
+  return Math.max(phoneLeast, frameScale(width, Number.POSITIVE_INFINITY));
 }
 
 /** @type {import("./claude-page.js").PageFrame | null} */
@@ -255,8 +274,11 @@ function showOpened(page) {
  */
 function frameHere() {
   if (phoneFrame !== null) return phoneFrame;
+  const holder = document.createElement("div");
+  holder.className = "cpg-whole";
+  part("cpg-frame").append(holder);
   phoneFrame = createPageFrame({
-    holder: part("cpg-frame"),
+    holder,
     doc: document,
     win: window,
     focusBack: false,
@@ -273,6 +295,8 @@ function frameHere() {
  * @param {ListedPage} page
  */
 function openOnPhone(page) {
+  gallery.note = "";
+  gallery.noteOn = "";
   if (page.report !== undefined) {
     showOpened(page);
     drawReport(document, part("cpg-report"), page.report);
@@ -288,10 +312,9 @@ function openOnPhone(page) {
   }
   const frame = frameHere();
   showOpened(page);
-  const holder = part("cpg-frame");
-  const scale = frameScale(holder.clientWidth, Number.POSITIVE_INFINITY);
-  holder.style.setProperty("--cpg-scale", String(scale));
-  holder.style.height = `${Math.round(540 * scale)}px`;
+  const box = part("cpg-frame");
+  box.style.setProperty("--cpg-scale", String(phoneScale(box.clientWidth)));
+  box.scrollLeft = 0;
   frame.open({ ...page, ageMs: 0 }, Date.now());
   part("cpg-open").scrollIntoView({ block: "start" });
 }
@@ -306,6 +329,7 @@ async function act(what, page, folder) {
   gallery.choosing = null;
   if (what === "keep" && keepClash(gallery.list, page)) {
     gallery.note = keepClashWords;
+    gallery.noteOn = pageKey(page);
     draw();
     return;
   }
@@ -322,6 +346,7 @@ async function act(what, page, folder) {
     gallery.busy = false;
   }
   gallery.note = actionNote(what, status);
+  gallery.noteOn = pageKey(page);
   if (status === 200 && opened !== null && isOpen(page) && opened.page.state === page.state) {
     if (what === "forget") closeOpened(false);
     if (what === "keep") opened.page = { ...opened.page, state: "kept" };
@@ -356,9 +381,20 @@ function words(tag, className, text) {
   return one;
 }
 
+/**
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+function noteLine(text) {
+  const line = words("p", "cpg-line small", text);
+  line.setAttribute("role", "status");
+  return line;
+}
+
 function draw() {
   const list = gallery.list;
-  part("cpg-summary").textContent = list === null ? "Loading..." : `${listSummary(list)}${gallery.note === "" ? "" : ` ${gallery.note}`}`;
+  const noted = list !== null && [...list.drafts, ...list.kept].some((page) => pageKey(page) === gallery.noteOn);
+  part("cpg-summary").textContent = list === null ? "Loading..." : `${listSummary(list)}${gallery.note === "" || noted ? "" : ` ${gallery.note}`}`;
   if (list === null) return;
   const now = Date.now();
   const folders = list.folders ?? null;
@@ -401,7 +437,7 @@ function draw() {
         const actions = document.createElement("div");
         actions.className = "cpg-actions";
         actions.append(button("Open", () => openOnPhone(page)), ...(row.keep ? [button("Keep", () => (folders === null ? void act("keep", page) : choose(row.key)))] : []), ...(folders !== null && !row.keep ? [button("Folder", () => choose(row.key))] : []), ...(row.show ? [button("Show on the wall", () => void act("show", page))] : []), button("Forget", () => void act("forget", page)));
-        one.append(words("h5", "cpg-title", row.title), words("p", "cpg-line small", row.line), words("p", "cpg-summary", row.summary), ...(row.links.length === 0 ? [] : [links]), actions, ...(folders !== null && gallery.choosing === row.key ? [chooser(page, folders)] : []));
+        one.append(words("h5", "cpg-title", row.title), words("p", "cpg-line small", row.line), words("p", "cpg-summary", row.summary), ...(row.links.length === 0 ? [] : [links]), actions, ...(noted && gallery.noteOn === row.key ? [noteLine(gallery.note)] : []), ...(folders !== null && gallery.choosing === row.key ? [chooser(page, folders)] : []));
         return one;
       }),
     ];

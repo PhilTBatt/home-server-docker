@@ -5333,14 +5333,17 @@ dialog::backdrop {
 }
 
 .cpg-frame {
-  position: relative;
   width: 100%;
-  height: 0;
-  overflow: hidden;
+  overflow: auto hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #000;
-  --cpg-scale: 0.25;
+  --cpg-scale: 0.8;
+}
+.cpg-whole {
+  width: calc(1200px * var(--cpg-scale));
+  height: calc(540px * var(--cpg-scale));
+  overflow: hidden;
 }
 
 .cpg-frame .cp-frame {

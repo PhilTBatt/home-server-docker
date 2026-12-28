@@ -95,7 +95,7 @@ parent.postMessage({ hub: "page", v: 1, type: "answered", value: "B" }, "*");
 
 ## 4. How it must look
 
-The wall is 1280 × 720. Your page gets the box inside its frame: **1200 × 540** CSS pixels. The wall scales it down for the phone, with black bars, so design for the wall only. The frame already shows the title, the summary, who made it, the sources and its own Keep and Back buttons. Don't draw those.
+The wall is 1280 × 720. Your page gets the box inside its frame: **1200 × 540** CSS pixels. The phone shows it at four fifths of that size, swiped sideways for the rest, so design for the wall only. The frame already shows the title, the summary, who made it, the sources and its own Keep and Back buttons. Don't draw those.
 
 - **Fit:** everything fits 1200 × 540 with no scrolling. Set `html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }`.
 - **Black:** background `#000` (or transparent). The projector shows black as nothing, so dark is the canvas, not a choice.
