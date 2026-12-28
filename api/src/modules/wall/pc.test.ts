@@ -41,7 +41,7 @@ function watcher(asked: string[]): DealWatcher {
   const fake = {
     status: () => {
       asked.push("status");
-      return { lastRun: now.toISOString() };
+      return { lastRun: now.toISOString(), problems: [] };
     },
     searches: () => {
       asked.push("searches");

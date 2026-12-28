@@ -1,6 +1,7 @@
 import type { DealPage, DealPageRow } from "../../deals/page.js";
 import type { GuideStep } from "../../deals/guides.js";
-import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, within, wordsOf } from "../parts.js";
+import { dayOf, sinceClock } from "../media-words.js";
+import { bodyOf, cut, emptyBody, failedBody, pageOf, within, wordsOf } from "../parts.js";
 import type { LookBody, LookReader, LookTone, LookWords } from "../types.js";
 
 export const bestShown = 6;
@@ -12,7 +13,7 @@ export const nameMost = 40;
 
 export type DealsLookParts = { page?: () => Promise<DealPage | null>; alertsToday?: () => number | null };
 export type DealRow = { key: string; name: string; price: string; yours: string; under: number; words: string };
-export type DealOne = { name: string; price: string | null; tone: LookTone; at: number | null; steps: { at: number; to: number; words: string }[]; from: string };
+export type DealOne = { name: string; price: string | null; tone: LookTone; at: number | null; steps: { at: number; to: number; words: string }[]; from: string; when: string };
 export type DealDot = { key: string; under: number };
 
 const groupNames: Record<string, string> = { "whole pc": "PCs", server: "Servers", cpu: "Processors", motherboard: "Motherboards", ram: "Memory", storage: "Storage", graphics: "Graphics", "power supply": "Power supplies", case: "Cases", cooling: "Cooling", network: "Network", expansion: "Cards to add", ups: "Battery backup" };
@@ -44,18 +45,23 @@ function dayWords(day: string, now: Date): string {
   return `${days.format(at)}${at.getUTCFullYear() === now.getUTCFullYear() ? "" : ` ${at.getUTCFullYear()}`}`;
 }
 
+function asOf(row: Pick<DealPageRow, "checked">, now: Date): string | null {
+  return row.checked === null || dayOf(Date.parse(row.checked)) === dayOf(now) ? null : sinceClock(row.checked, now);
+}
+
 export function wordsFor(row: DealPageRow, now: Date): LookWords {
   const since = row.history.at(-1)?.from;
   const link: [string, string | null] = ["The link", row.matches === null || row.matches === 0 ? null : "is on your phone"];
   const rows: [string, string | null][] = [["Your price", row.guide === null ? "not set yet" : poundsOf(row.guide)], ["Since", row.guide === null || since === undefined ? null : dayWords(since, now)], link];
   const kick = row.name;
   if (row.matches === null) return wordsOf({ kick, big: "Not checked", sub: row.problem ? "I couldn’t look for this one. Your phone says why, under Deals." : "I haven’t had an answer for it in the last six hours.", rows });
-  if (row.matches === 0) return wordsOf({ kick, big: "Nothing listed", sub: row.snoozed ? "I looked and there’s none just now. It’s snoozed." : "I looked and there’s none just now. I’ll buzz you when one turns up.", rows });
+  if (row.matches === 0) return wordsOf({ kick, big: "Nothing listed", sub: row.problem ? "There was none when I last looked. I can’t look just now, and your phone says why." : row.snoozed ? "I looked and there’s none just now. It’s snoozed." : "I looked and there’s none just now. I’ll buzz you when one turns up.", rows });
   if (row.best === null) return wordsOf({ kick, big: "Check the options", sub: `${row.matches} listed, but the price depends on which one you pick.`, rows });
-  const of = row.matches === 1 ? "The only one listed." : `The cheapest of ${row.matches}.`;
+  const when = asOf(row, now);
+  const of = `${row.matches === 1 ? "The only one listed" : `The cheapest of ${row.matches}`}${when === null ? "" : ` at ${when}`}.`;
   if (!priced(row)) return wordsOf({ kick, big: poundsOf(row.best), sub: `${of} You haven’t set a price for it, so I can’t say if it’s good.`, rows });
   const apart = row.under === 0 ? "Right at your price." : `${apartWords(row.under)} your price.`;
-  return wordsOf({ kick, big: poundsOf(row.best), sub: `${apart} ${of}${row.under < 0 && !row.snoozed ? " I’ll buzz you when a cheaper one turns up." : ""}`, rows });
+  return wordsOf({ kick, big: poundsOf(row.best), sub: `${apart} ${of}${row.under < 0 && !row.snoozed && !row.problem ? " I’ll buzz you when a cheaper one turns up." : ""}`, rows });
 }
 
 export function toneFor(row: DealPageRow): LookTone {
@@ -72,8 +78,9 @@ export function oneOf(row: DealPageRow, now: Date): DealOne {
   const low = all.length === 0 ? 0 : Math.min(...all);
   const high = all.length === 0 ? 1 : Math.max(...all);
   const level = (pence: number) => (high === low ? 0.5 : Math.round(((pence - low) / (high - low)) * 1000) / 1000);
+  const last = asOf(row, now);
   const drawn = steps.length > 0 ? steps.map((step, index) => ({ at: at(starts[index]), to: level(step.pence), words: poundsOf(step.pence) })) : row.guide === null ? [] : [{ at: 0, to: level(row.guide), words: poundsOf(row.guide) }];
-  return { name: cut(row.name, nameMost), price: row.best === null ? null : poundsOf(row.best), tone: toneFor(row), at: row.best === null ? null : level(row.best), steps: drawn, from: steps.length === 0 || long < 20 * 86_400_000 ? "" : months.format(new Date(first)) };
+  return { name: cut(row.name, nameMost), price: row.best === null ? null : poundsOf(row.best), tone: toneFor(row), at: row.best === null ? null : level(row.best), steps: drawn, from: steps.length === 0 || long < 20 * 86_400_000 ? "" : months.format(new Date(first)), when: last === null ? "cheapest right now" : `cheapest at ${last}` };
 }
 
 function rowOf(row: DealPageRow & { best: number; under: number; guide: number }): DealRow {
@@ -109,16 +116,23 @@ function picked(rows: readonly DealPageRow[], now: Date): { picks: Record<string
   return { picks: Object.fromEntries(rows.map((row) => [row.id, wordsFor(row, now)])), ones: Object.fromEntries(rows.map((row) => [row.id, oneOf(row, now)])) };
 }
 
+const notLooking = "I can’t look just now. Your phone says why, under Deals.";
+
+function stopped(page: DealPage): boolean {
+  return page.unread || page.rows.every((row) => row.problem);
+}
+
 export function worthBody(page: DealPage, alerts: number | null, now: Date): LookBody {
   const good = page.rows.filter(priced).filter((row) => worthIt(row) && !row.snoozed);
   const close = page.rows.filter(priced).filter((row) => row.under < 0 && row.under >= -closeWithin && !row.snoozed).sort((a, b) => b.under - a.under);
   const rows: [string, string | null][] = [["Under your price", `${good.length} of ${page.watching}`], ["Alerts today", alerts === null ? null : String(alerts)]];
   if (good.length === 0) {
     const near = close[0];
+    if (stopped(page)) return emptyBody({ kick: "Nothing under your prices", big: "None that I know of", sub: notLooking, rows: [rows[0], ["Checked", page.checked === null ? null : sinceClock(page.checked, now)]], tone: "watch" });
     return emptyBody({ kick: "Nothing under your prices", big: "None just now", sub: near === undefined ? "I’m still looking, and I’ll buzz you when one turns up." : `${close.length === 1 ? "One is" : `${close.length} are`} getting close. The nearest is ${cut(near.name, 40)}, ${-near.under}% over.`, rows, tone: "watch" });
   }
   const best = good[0];
-  return bodyOf({ kick: "Best right now", big: best.under === 0 ? "At your price" : `${best.under}% under`, sub: `${cut(best.name, 60)}, ${poundsOf(best.best)}. Your price is ${poundsOf(best.guide)}.`, rows: [...rows, ["The links", "are on your phone"]], tone: "watch", draw: { kind: "best", rows: good.slice(0, bestShown).map(rowOf), ...picked(good.slice(0, bestShown), now) } });
+  return bodyOf({ kick: asOf(best, now) === null ? "Best right now" : "Best when I last looked", big: best.under === 0 ? "At your price" : `${best.under}% under`, sub: `${cut(best.name, 60)}, ${poundsOf(best.best)}. Your price is ${poundsOf(best.guide)}.`, rows: [...rows, ["The links", "are on your phone"]], tone: "watch", draw: { kind: "best", rows: good.slice(0, bestShown).map(rowOf), ...picked(good.slice(0, bestShown), now) } });
 }
 
 export function everyBody(page: DealPage, now: Date): LookBody {
@@ -127,7 +141,7 @@ export function everyBody(page: DealPage, now: Date): LookBody {
   const groups = groupsOf(page.rows);
   const worth = worthCount(page);
   const top = page.rows.filter(priced).find((row) => worthIt(row) && !row.snoozed) ?? null;
-  return bodyOf({ kick: page.watching === 1 ? "The one I’m watching" : `All ${page.watching}`, big: worth === 0 ? "None under yet" : `${worth} worth it`, sub: groups.length === 0 ? "None of them has a price to compare just now." : "Left of the line is under your price.", rows: [["Getting close", close === 0 ? null : String(close)], ["Nothing listed", none === 0 ? null : String(none)], ["Checked", page.at === null ? null : clockOf(page.at)]], tone: "jarvis", draw: { kind: "all", groups, parked: parkedOf(page.rows), best: top === null ? null : { key: top.id, name: cut(top.name, 24), price: poundsOf(top.best) }, ...picked(page.rows, now) } });
+  return bodyOf({ kick: page.watching === 1 ? "The one I’m watching" : `All ${page.watching}`, big: worth === 0 ? "None under yet" : `${worth} worth it`, sub: groups.length === 0 ? "None of them has a price to compare just now." : "Left of the line is under your price.", rows: [["Getting close", close === 0 ? null : String(close)], ["Nothing listed", none === 0 ? null : String(none)], ["Checked", page.checked === null ? null : sinceClock(page.checked, now)]], tone: "jarvis", draw: { kind: "all", groups, parked: parkedOf(page.rows), best: top === null ? null : { key: top.id, name: cut(top.name, 24), price: poundsOf(top.best) }, ...picked(page.rows, now) } });
 }
 
 export function dealsLook(parts: DealsLookParts): LookReader | undefined {
@@ -138,17 +152,18 @@ export function dealsLook(parts: DealsLookParts): LookReader | undefined {
     if (guest) return pageOf({ ...page, under: "Private while guests are here", tabs: [{ id: "dealwatch", name: "Worth it now", body: emptyBody({ kick: "Deals", big: "Not just now", sub: "What’s being watched is private while guests are here." }) }] });
     const deals = await within(read());
     if (deals === null) return pageOf({ ...page, under: "Not answering", tabs: [{ id: "dealwatch", name: "Worth it now", body: failedBody("the deals") }] });
-    if (deals.watching === 0) return pageOf({ ...page, under: "Nothing’s being watched", tabs: [{ id: "dealwatch", name: "Worth it now", body: emptyBody({ kick: "Deals", big: "No searches on", sub: "Switch some on in your list of searches, and what’s worth buying turns up here." }) }] });
     const under = deals.watching === 1 ? "One thing he’s watching for you" : `${deals.watching} things he’s watching for you`;
-    if (deals.at === null) return pageOf({ ...page, under, tabs: [{ id: "dealwatch", name: "Worth it now", body: bodyOf({ state: "waiting", kick: "Deals", big: "Having a look", sub: "I’ve only just started, so nothing’s been checked yet.", tone: "watch" }) }] });
-    if (deals.rows.every((row) => row.matches === null)) return pageOf({ ...page, under, tabs: [{ id: "dealwatch", name: "Worth it now", body: failedBody("the deals", null, [["Last try", clockOf(deals.at)]]) }] });
+    if (deals.unread && deals.watching === 0) return pageOf({ ...page, under: "Not answering", tabs: [{ id: "dealwatch", name: "Worth it now", body: { ...failedBody("your searches"), sub: "I can’t read your list of searches. Your phone says why, under Deals." } }] });
+    if (deals.at === null) return pageOf({ ...page, under: deals.watching === 0 ? "Just starting" : under, tabs: [{ id: "dealwatch", name: "Worth it now", body: bodyOf({ state: "waiting", kick: "Deals", big: "Having a look", sub: "I’ve only just started, so nothing’s been checked yet.", tone: "watch" }) }] });
+    if (deals.watching === 0) return pageOf({ ...page, under: "Nothing’s being watched", tabs: [{ id: "dealwatch", name: "Worth it now", body: emptyBody({ kick: "Deals", big: "No searches on", sub: "Switch some on in your list of searches, and what’s worth buying turns up here." }) }] });
+    if (deals.rows.every((row) => row.matches === null)) return pageOf({ ...page, under, tabs: [{ id: "dealwatch", name: "Worth it now", body: failedBody("the deals", null, [["Last try", sinceClock(deals.at, now)]]) }] });
     const one = pick === null ? undefined : deals.rows.find((row) => row.id === pick);
     return pageOf({
       ...page,
       under,
       opens: one === undefined ? null : "onedeal",
       tabs: [
-        { id: "dealwatch", name: "Worth it now", body: worthBody(deals, parts.alertsToday?.() ?? null, now) },
+        { id: "dealwatch", name: "Worth it now", body: worthBody(deals, dayOf(Date.parse(deals.at)) === dayOf(now) ? (parts.alertsToday?.() ?? null) : null, now) },
         { id: "everydeal", name: "Everything", body: everyBody(deals, now) },
         one === undefined ? null : { id: "onedeal", name: cut(one.name, nameMost), of: "dealwatch", body: bodyOf({ ...wordsFor(one, now), tone: toneFor(one), draw: { kind: "one", one: oneOf(one, now) } }) },
       ],

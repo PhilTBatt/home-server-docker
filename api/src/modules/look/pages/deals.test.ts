@@ -4,15 +4,15 @@ import type { DealPage, DealPageRow } from "../../deals/page.js";
 import { wideSlot } from "../../deals/page.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookPage, LookWords } from "../types.js";
-import { apartWords, bestShown, dealsLook, groupsOf, oneOf, parkedOf, poundsOf } from "./deals.js";
+import { apartWords, bestShown, dealsLook, groupsOf, oneOf, parkedOf, poundsOf, wordsFor } from "./deals.js";
 
 const at = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now: at, picked: null };
-const row = (id: string, more: Partial<DealPageRow> = {}): DealPageRow => ({ id, name: `Thing ${id}`, group: "ram", source: "ebay", snoozed: false, problem: false, matches: 14, best: 1099, under: 27, verdict: "great", guide: 1500, history: [], ...more });
+const row = (id: string, more: Partial<DealPageRow> = {}): DealPageRow => ({ id, name: `Thing ${id}`, group: "ram", source: "ebay", snoozed: false, problem: false, checked: "2026-05-12T17:20:00.000Z", matches: 14, best: 1099, under: 27, verdict: "great", guide: 1500, history: [], ...more });
 const over = (id: string, by: number, more: Partial<DealPageRow> = {}): DealPageRow => row(id, { under: -by, best: 1500 + by * 15, verdict: "over", ...more });
 const empty = (id: string, matches: number | null): DealPageRow => row(id, { matches, best: null, under: null, verdict: "empty" });
 const pla = row("pla", { name: "PLA filament, 1 kg", group: null, history: [{ pence: 1900, from: "2025-09-10" }, { pence: 1750, from: "2025-10-20" }, { pence: 1500, from: "2025-11-03" }] });
-const pageWith = (rows: DealPageRow[], more: Partial<DealPage> = {}): DealPage => ({ kind: "dealwatch", at: "2026-05-12T17:20:00.000Z", watching: rows.length, worth: rows.filter((one) => one.verdict === "great" || one.verdict === "under").length, great: 1, prices: true, rows, wide: wideSlot, ...more });
+const pageWith = (rows: DealPageRow[], more: Partial<DealPage> = {}): DealPage => ({ kind: "dealwatch", at: "2026-05-12T17:20:00.000Z", checked: "2026-05-12T17:20:00.000Z", unread: false, watching: rows.length, worth: rows.filter((one) => one.verdict === "great" || one.verdict === "under").length, great: 1, prices: true, rows, wide: wideSlot, ...more });
 const all = [pla, row("mem", { name: "32 GB laptop memory", best: 4100, guide: 5200, under: 21, verdict: "under" }), over("ssd", 4, { group: "storage" }), over("fan", 12), over("pc", 60, { group: "whole pc" }), empty("none", 0), empty("asleep", null), row("free", { guide: null, under: null, verdict: "none" }), row("pick", { best: null, under: null, verdict: "check" })];
 
 function fine(words: LookWords): void {
@@ -115,4 +115,33 @@ test("none worth it says what's nearest, and one that can't be read never passes
 test("money and distance read the way they're said", () => {
   assert.deepEqual([1500, 1099, 9, 123_400].map(poundsOf), ["£15", "£10.99", "£0.09", "£1,234"]);
   assert.deepEqual([27, 0, -8].map(apartWords), ["27% under", "At your price", "8% over"]);
+});
+
+test("a list of searches that can't be read is never no searches on, and a hub that's just started is having a look", async () => {
+  const lost = body(await read(pageWith([], { unread: true })), "dealwatch");
+  assert.deepEqual([lost?.state, lost?.kick, lost?.big, lost?.sub], ["failed", "No answer", "From your searches", "I can’t read your list of searches. Your phone says why, under Deals."]);
+  assert.equal(body(await read(pageWith([], { at: null, checked: null })), "dealwatch")?.big, "Having a look");
+  assert.equal(body(await read(pageWith([])), "dealwatch")?.big, "No searches on");
+});
+
+test("what's checked is the last real look, with its day, and he never says he's looking when he can't", async () => {
+  const night = new Date("2026-05-12T23:05:00Z");
+  const page = await read(pageWith(all, { at: "2026-05-12T23:04:00.000Z" }), { now: night });
+  assert.deepEqual(body(page, "everydeal")?.rows.at(-1), ["Checked", "18:20 yesterday"]);
+  const best = body(page, "dealwatch");
+  assert.equal(best?.kick, "Best when I last looked");
+  assert.equal((best?.draw?.picks as Record<string, LookWords>).pla.sub, "27% under your price. The cheapest of 14 at 18:20 yesterday.");
+  assert.equal(oneOf(pla, night).when, "cheapest at 18:20 yesterday");
+  assert.equal(oneOf(pla, at).when, "cheapest right now");
+  const refused = [empty("none", 0), over("ssd", 4)].map((one) => ({ ...one, problem: true }));
+  const none = body(await read(pageWith(refused)), "dealwatch");
+  assert.deepEqual([none?.big, none?.sub, none?.rows], ["None that I know of", "I can’t look just now. Your phone says why, under Deals.", [["Under your price", "0 of 2"], ["Checked", "18:20"]]]);
+  assert.equal(body(await read(pageWith([over("ssd", 4)], { unread: true })), "dealwatch")?.big, "None that I know of", "a list that's broken since stops every check");
+  assert.deepEqual(refused.map((one) => /buzz/.test(wordsFor(one, at).sub)), [false, false]);
+});
+
+test("alerts today aren't yesterday's still, before the first check after midnight", async () => {
+  const rows = async (now: string) => body(await read(pageWith(all, { at: "2026-05-12T22:58:00.000Z" }), { now: new Date(now) }), "dealwatch")?.rows.map(([name]) => name);
+  assert.deepEqual(await rows("2026-05-12T22:59:00Z"), ["Under your price", "Alerts today", "The links"]);
+  assert.deepEqual(await rows("2026-05-12T23:01:00Z"), ["Under your price", "The links"]);
 });

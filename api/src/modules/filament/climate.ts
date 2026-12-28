@@ -48,10 +48,14 @@ export function climateStep(now: number, spools: readonly Spool[], kept: BoxKept
   return { box: { wetSince, told: kept.told || due }, boxChanged: kept.wetSince === null || due, damp: due, out };
 }
 
+export function isDamp(humidity: number | null, above: number): boolean {
+  return humidity !== null && humidity > above;
+}
+
 export function boxView(now: number, kept: BoxKept, reading: BoxReading | null, above: number, sensors: boolean): BoxView {
   if (!sensors || reading === null) return { state: "no sensor", humidity: null, temp: null, at: null, above, dampSince: null, line: sensors ? "The filament box's sensor board hasn't sent a reading yet" : "No sensor in the filament box yet, so the hub only counts how long each spool has been out" };
   if (!fresh(reading, now)) return { state: "quiet", humidity: null, temp: null, at: reading.at, above, dampSince: null, line: "The filament box's sensor has gone quiet" };
-  const damp = reading.humidity !== null && reading.humidity > above;
+  const damp = isDamp(reading.humidity, above);
   return { state: damp ? "damp" : "fine", humidity: reading.humidity, temp: reading.temp, at: reading.at, above, dampSince: damp ? kept.wetSince : null, line: reading.humidity === null ? "The box's sensor sent no humidity" : damp ? `Over ${above}%: time to dry the desiccant or the spools if it stays there` : `Dry enough (${above}% or under)` };
 }
 

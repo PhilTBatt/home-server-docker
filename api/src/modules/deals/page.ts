@@ -13,6 +13,7 @@ export type DealPageRow = {
   source: string;
   snoozed: boolean;
   problem: boolean;
+  checked: string | null;
   matches: number | null;
   best: number | null;
   under: number | null;
@@ -23,10 +24,11 @@ export type DealPageRow = {
 
 export type WideSlot = { state: "none"; why: string };
 
-export type DealPage = { kind: "dealwatch"; at: string | null; watching: number; worth: number; great: number; prices: boolean; rows: DealPageRow[]; wide: WideSlot };
-export type DealWallPage = { kind: "dealwatch"; guest: boolean; at: string | null; watching: number; worth: number; great: number; rows: DealPageRow[]; more: number; wide: WideSlot };
+export type DealPage = { kind: "dealwatch"; at: string | null; checked: string | null; unread: boolean; watching: number; worth: number; great: number; prices: boolean; rows: DealPageRow[]; wide: WideSlot };
+export type DealWallPage = { kind: "dealwatch"; guest: boolean; at: string | null; watching: number; worth: number; great: number; rows: Omit<DealPageRow, "checked">[]; more: number; unread?: true; wide: WideSlot };
 
 export const wideSlot: WideSlot = { state: "none", why: "No UK deals feed has terms that clearly allow the hub to read it yet, so this part waits for one" };
+export const unreadList = "deals-list";
 export const wallRowsMost = 30;
 export const wallStepsMost = 6;
 
@@ -50,9 +52,10 @@ function cheapest(listings: MatchedListing[]): MatchedListing | null {
 
 export function dealPage(watcher: DealWatcher, guides: Guides, now: Date): DealPage {
   const groups = new Map(watcher.matches(now, 50, priced).map((group) => [group.id, group]));
-  const rows = watcher
-    .searches(now)
-    .filter((search) => search.on)
+  const status = watcher.status(now);
+  const searches = watcher.searches(now).filter((search) => search.on);
+  const checked = searches.reduce<string | null>((latest, { lastChecked }) => (lastChecked !== null && (latest === null || lastChecked > latest) ? lastChecked : latest), null);
+  const rows = searches
     .map((search): DealPageRow => {
       const best = cheapest(groups.get(search.id)?.listings ?? []);
       const fresh = groups.has(search.id) || search.matches === 0;
@@ -65,6 +68,7 @@ export function dealPage(watcher: DealWatcher, guides: Guides, now: Date): DealP
         source: search.source,
         snoozed: search.snoozed,
         problem: search.problem !== null,
+        checked: search.lastChecked,
         matches,
         best: shown?.total ?? null,
         under: shown?.underGuide ?? null,
@@ -75,7 +79,7 @@ export function dealPage(watcher: DealWatcher, guides: Guides, now: Date): DealP
     })
     .sort((a, b) => order[a.verdict] - order[b.verdict] || (b.under ?? -Infinity) - (a.under ?? -Infinity) || a.name.localeCompare(b.name, "en-GB"));
   const great = rows.filter((row) => row.verdict === "great").length;
-  return { kind: "dealwatch", at: watcher.status(now).lastRun, watching: rows.length, worth: great + rows.filter((row) => row.verdict === "under").length, great, prices: true, rows, wide: wideSlot };
+  return { kind: "dealwatch", at: status.lastRun, checked, unread: status.problems.some((problem) => problem.code === unreadList), watching: rows.length, worth: great + rows.filter((row) => row.verdict === "under").length, great, prices: true, rows, wide: wideSlot };
 }
 
 export function aiDealPage(page: DealPage, ai: boolean): DealPage {
@@ -85,6 +89,6 @@ export function aiDealPage(page: DealPage, ai: boolean): DealPage {
 
 export function dealWallPage(page: DealPage | null, guest: boolean): DealWallPage {
   if (guest || page === null) return { kind: "dealwatch", guest, at: null, watching: 0, worth: 0, great: 0, rows: [], more: 0, wide: wideSlot };
-  const rows = page.rows.slice(0, wallRowsMost).map((row) => ({ ...row, history: row.history.slice(-wallStepsMost) }));
-  return { kind: "dealwatch", guest: false, at: page.at, watching: page.watching, worth: page.worth, great: page.great, rows, more: page.rows.length - rows.length, wide: page.wide };
+  const rows = page.rows.slice(0, wallRowsMost).map(({ checked: _, ...row }) => ({ ...row, history: row.history.slice(-wallStepsMost) }));
+  return { kind: "dealwatch", guest: false, at: page.checked, watching: page.watching, worth: page.worth, great: page.great, rows, more: page.rows.length - rows.length, ...(page.unread ? { unread: true as const } : {}), wide: page.wide };
 }

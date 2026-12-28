@@ -89,7 +89,7 @@ async function hubWith(lines: Record<string, string>, mode = "normal") {
     library: { shelves: async () => ({ kind: "library", shelves: [] }), shown: () => null },
     football: { read: () => league, refresh: async () => league, start: () => {}, stop: () => {} },
     footballWatched: { load: async () => ({ ids: [], at: null }) },
-    dealWatcher: { searches: () => [], status: () => ({ alertsToday: 0 }), problems: () => [], matches: () => [] },
+    dealWatcher: { searches: () => [], status: () => ({ alertsToday: 0, problems: [] }), problems: () => [], matches: () => [] },
     projects: { read: () => ({ source: { state: "ok", why: null }, at, projects: [] }), refresh: async () => {}, start: () => {}, stop: () => {} },
     projectsNext: { read: async () => ({ state: "ok", steps: {} }) },
     diagnostics: { since: () => ran, fresh: async () => ran, latest: () => ran },

@@ -18,6 +18,8 @@ paths:
   - "api/src/modules/sensors/recent.ts"
   - "api/src/modules/sensors/recent.test.ts"
   - "api/src/modules/sensors/test-board.ts"
+  - "api/src/modules/sensors/page.ts"
+  - "hub/wall-sensors*"
   - "mcp/src/sensors-tools.ts"
   - "hub/room-lights.js"
   - "hub/room-door.js"
@@ -30,6 +32,7 @@ paths:
 
 # The room box, its lamp and reading its sensors back
 
+- The wall's Sensors page (`sensors/page.ts`, `hub/wall-sensors.js`): damp is the workshop's own `isDamp` over `FILAMENT_DRY_HUMIDITY`, sent as `filament.damp` (the line it's over) only while it is. `silent` (quiet boards beyond the ones shown) and `guest` are there only when needed too, since a screen from before them takes exact keys.
 - The room box (kind `roombox`, patch 788; "The room box" in `docs/circuits.md`). Its parts: `sensors` is `part_sensors.py` over `room_sensors.py` (which finds a BME280, SHT40, VEML7700 or BH1750 by scanning the bus, the same finder `room.py` and `filament_box.py` use) and `tags` is `part_tags.py` over `mfrc522.py`. A part's pins are the constants at the top of its file and the pin plan is `roomBoxPins` in `hub/src/circuits/lessons.ts`, README and `docs/circuits.md`: change them together.
 - **A tag is a button, never a second tag system.** The tags part sends `link.press(name, "down")` then `"up"`, so what a tag does is the one button table, a new tag is learnt through `seen` like a new button, and the never-list, guest mode and lockdown are the presses' own. Don't give tags a route, a store or a list of flows of their own; the phone's NFC tags (`api/src/modules/nfc/`) are the phone's and stay separate.
 - A tag may not have `talk`: it carries `notFor: "tag"` in `moves.ts`, and `barredFor(kind, id, button)` refuses it when it is set, read or tapped, because only a finger on a button may start the microphone.

@@ -1,6 +1,23 @@
 // @ts-check
 
 /**
+ * @param {readonly { code?: unknown }[]} problems
+ * @returns {boolean}
+ */
+export function unreadList(problems) {
+  return problems.some((problem) => problem.code === "deals-list");
+}
+
+/**
+ * @param {number} on
+ * @param {boolean} unread
+ * @returns {string}
+ */
+export function searchesTitle(on, unread) {
+  return unread && on === 0 ? "Searches: can't be read just now" : `Searches: ${on} switched on`;
+}
+
+/**
  * @typedef {object} DealListing
  * @property {string} title
  * @property {number} price

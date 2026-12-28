@@ -1,9 +1,9 @@
 // @ts-check
-import { dealCaps, historyText, isDealWatchPage, money, verdictWords } from "./wall-dealwatch.js";
+import { dealCaps, historyText, isDealWatchPage, money, unreadWords, verdictWords } from "./wall-dealwatch.js";
 
 /**
  * @typedef {import("./wall-dealwatch.js").DealWatchRow} DealWatchRow
- * @typedef {{ kind: "dealwatch", at: string | null, watching: number, worth: number, great: number, prices: boolean, rows: DealWatchRow[], wide: { state: "none", why: string } }} DealPageReply
+ * @typedef {{ kind: "dealwatch", at: string | null, watching: number, worth: number, great: number, prices: boolean, unread?: boolean, rows: DealWatchRow[], wide: { state: "none", why: string } }} DealPageReply
  * @typedef {{ id: string, name: string, verdict: string, tone: string, line: string, history: string }} WorthLine
  * @typedef {{ summary: string, lines: WorthLine[], steps: { name: string, text: string }[], wide: string }} WorthCardView
  */
@@ -35,6 +35,6 @@ export function worthCard(reply) {
     return { id: row.id, name: row.name, verdict: verdictWords[row.verdict] === "" ? "" : `${verdictWords[row.verdict]}${under}`, tone: row.verdict, line: [now, normal, matches, row.snoozed ? "snoozed" : ""].filter((one) => one !== "").join(" · "), history: historyText(row.history) };
   });
   const steps = reply.rows.filter((row) => row.history.length > 1).map((row) => ({ name: row.name, text: row.history.map((step) => `${money(step.pence)} from ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${step.from}T12:00:00Z`))}`).join(", then ") }));
-  const summary = reply.rows.length === 0 ? "No searches are switched on." : `${reply.worth} of ${reply.watching} worth a look now${reply.great > 0 ? `, ${reply.great} great` : ""}.`;
+  const summary = reply.rows.length === 0 ? (reply.unread === true ? `${unreadWords}.` : "No searches are switched on.") : `${reply.worth} of ${reply.watching} worth a look now${reply.great > 0 ? `, ${reply.great} great` : ""}.`;
   return { summary, lines, steps, wide: `Wider UK deals: ${reply.wide.why}.` };
 }

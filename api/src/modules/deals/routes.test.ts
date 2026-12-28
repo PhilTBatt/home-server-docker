@@ -1081,7 +1081,7 @@ test("the watcher's page is off unless DEALS_PAGE is on, and then gives one row 
   assert.equal(response.headers["cache-control"], "no-store");
   const page = response.json();
   assert.deepEqual([page.kind, page.watching, page.worth, page.great, page.prices], ["dealwatch", 1, 1, 0, true]);
-  assert.deepEqual(page.rows, [{ id: "optiplex", name: "OptiPlex", group: "whole pc", source: "ebay", snoozed: false, problem: false, matches: 2, best: 10199, under: 15, verdict: "under", guide: 12000, history: [{ pence: 12000, from: "2026-11-10" }] }]);
+  assert.deepEqual(page.rows, [{ id: "optiplex", name: "OptiPlex", group: "whole pc", source: "ebay", snoozed: false, problem: false, checked: "2026-11-18T11:55:00.000Z", matches: 2, best: 10199, under: 15, verdict: "under", guide: 12000, history: [{ pence: 12000, from: "2026-11-10" }] }]);
   for (const words of ["Dell", "ebay.co.uk", "Sometown", "110000000001", "Core i5"]) assert.ok(!response.body.includes(words), words);
 });
 

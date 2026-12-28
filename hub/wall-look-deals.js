@@ -6,7 +6,7 @@ import { ease, lookTheme, mix } from "./wall-look-pen.js";
 /** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
 /** @typedef {import("./wall-look-pen.js").LookSpot} LookSpot */
 /** @typedef {{ key: string, name: string, price: string, yours: string, under: number, words: string }} DealRow */
-/** @typedef {{ name: string, price: string | null, tone: string, at: number | null, steps: { at: number, to: number, words: string }[], from: string }} DealOne */
+/** @typedef {{ name: string, price: string | null, tone: string, at: number | null, steps: { at: number, to: number, words: string }[], from: string, when?: string }} DealOne */
 /** @typedef {{ name: string, dots: { key: string, under: number }[] }} DealGroup */
 /** @typedef {{ name: string, keys: string[] }} DealParked */
 /** @typedef {{ key: string, x: number, y: number, r: number, c: string, under: number }} Dot */
@@ -177,7 +177,7 @@ function paintOne(pen, f, one) {
     }
     pen.lamp(1250, 500, 240, one.tone, 0.4 * a);
     pen.text(one.price, 1250, 490, 120, lookTheme.ink, a, "center", 700);
-    pen.text("cheapest right now", 1250, 590, 36, lookTheme.soft, a, "center", 500, true);
+    pen.text(one.when ?? "cheapest right now", 1250, 590, 36, lookTheme.soft, a, "center", 500, true);
     return;
   }
   const e = ease(a * 1.3);
@@ -217,7 +217,7 @@ function paintOne(pen, f, one) {
   const near = Math.abs(mine - y) < 110;
   const at = !near ? y : y <= mine ? Math.max(250, mine - 130) : Math.min(745, mine + 90);
   pen.text(one.price, x1 - 74, at - 14, 62, one.tone, a, "right", 700);
-  pen.text("cheapest right now", x1 - 74, at + 40, 32, lookTheme.soft, a, "right", 500, true);
+  pen.text(one.when ?? "cheapest right now", x1 - 74, at + 40, 32, lookTheme.soft, a, "right", 500, true);
 }
 
 /** @param {LookFrame} f @returns {DealOne | null} */
@@ -230,7 +230,7 @@ function opened(f) {
 /** @param {unknown} value @returns {boolean} */
 function isOne(value) {
   const one = /** @type {any} */ (value);
-  return typeof one === "object" && one !== null && typeof one.name === "string" && (one.price === null || typeof one.price === "string") && typeof one.tone === "string" && (one.at === null || typeof one.at === "number") && typeof one.from === "string" && Array.isArray(one.steps) && one.steps.length <= 12 && one.steps.every((/** @type {any} */ step) => typeof step?.at === "number" && typeof step.to === "number" && typeof step.words === "string");
+  return typeof one === "object" && one !== null && typeof one.name === "string" && (one.price === null || typeof one.price === "string") && typeof one.tone === "string" && (one.at === null || typeof one.at === "number") && typeof one.from === "string" && (one.when === undefined || typeof one.when === "string") && Array.isArray(one.steps) && one.steps.length <= 12 && one.steps.every((/** @type {any} */ step) => typeof step?.at === "number" && typeof step.to === "number" && typeof step.words === "string");
 }
 
 /** @param {unknown} ones @returns {boolean} */

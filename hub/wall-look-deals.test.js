@@ -52,6 +52,18 @@ test("pointing at one opens it, pointing again puts the list back, and one opene
   assert.ok(words.includes("Your price") && words.includes("cheapest right now") && !words.some((one) => /was|usually|lowest|history/i.test(one)), words.join());
 });
 
+test("a price found yesterday is drawn with when, and one from an older hub is still drawn", () => {
+  const draw = /** @type {any} */ (sets.full.tabs[0].body.draw);
+  const old = { ...draw.ones.pla, when: "cheapest at 18:20 yesterday" };
+  const page = /** @type {any} */ ({ ...sets.full, tabs: [{ ...sets.full.tabs[0], body: { ...sets.full.tabs[0].body, draw: { ...draw, ones: { ...draw.ones, pla: old } } } }] });
+  assert.equal(look.fits("dealwatch", page.tabs[0].body.draw), true);
+  const { pen, written } = paper();
+  look.paint(pen, frameOf(page, "dealwatch", { pick: "pla" }));
+  const words = written.map((one) => one.words);
+  assert.deepEqual([words.includes("cheapest at 18:20 yesterday"), words.includes("cheapest right now")], [true, false]);
+  assert.equal(look.fits("dealwatch", { ...draw, ones: { pla: { ...old, when: 5 } } }), false);
+});
+
 test("a drawing it doesn't know is refused, never half drawn", () => {
   const good = /** @type {any} */ (sets.full.tabs[0].body.draw);
   for (const bad of [{}, { ...good, rows: [] }, { ...good, rows: [{ key: "a" }] }, { ...good, ones: null }, { ...good, ones: { a: { name: "a" } } }, { kind: "one", one: null }, { ...sets.full.tabs[1].body.draw, groups: [{ name: "x", dots: [{ key: 5 }] }] }]) assert.equal(look.fits("dealwatch", /** @type {any} */ (bad)), false, JSON.stringify(bad).slice(0, 60));

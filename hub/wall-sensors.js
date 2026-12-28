@@ -9,7 +9,7 @@ const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour
 /**
  * @typedef {{ name: string, temp: number | null, humidity: number | null, quiet: boolean }} AirPart
  * @typedef {{ name: string, open: boolean | null, since: string | null, quiet: boolean }} OpenPart
- * @typedef {{ kind: "sensors", boards: number, room: AirPart | null, filament: AirPart | null, door: OpenPart | null, window: OpenPart | null }} SensorsPage
+ * @typedef {{ kind: "sensors", boards: number, room: AirPart | null, filament: (AirPart & { damp?: number }) | null, door: OpenPart | null, window: OpenPart | null, silent?: number, guest?: true }} SensorsPage
  * @typedef {{ label: string, value: string, sub: string, tone: "ok" | "warm" | "quiet" }} Tile
  * @typedef {{ headline: string, sub: string, tone: "ok" | "quiet", big: { temp: string, humidity: string, label: string, quiet: boolean } | null, tiles: Tile[] }} SensorsView
  */
@@ -55,6 +55,16 @@ function isAir(value) {
  * @param {unknown} value
  * @returns {boolean}
  */
+function isBox(value) {
+  if (!isObject(value) || !("damp" in value)) return isAir(value);
+  const { damp, ...air } = value;
+  return numberOrNone(damp, 0, 100) && isAir(air) && typeof air.humidity === "number" && air.humidity > Number(damp);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
 function isOpening(value) {
   if (value === null) return true;
   if (!isObject(value) || Object.keys(value).sort().join(",") !== "name,open,quiet,since") return false;
@@ -69,9 +79,11 @@ function isOpening(value) {
  * @returns {value is SensorsPage}
  */
 export function isSensorsPage(value) {
-  if (!isObject(value) || Object.keys(value).sort().join(",") !== "boards,door,filament,kind,room,window" || value.kind !== "sensors") return false;
+  if (!isObject(value) || value.kind !== "sensors" || Object.keys(value).filter((key) => key !== "silent" && key !== "guest").sort().join(",") !== "boards,door,filament,kind,room,window") return false;
+  if ("guest" in value && (value.guest !== true || value.boards !== 0)) return false;
   if (typeof value.boards !== "number" || !Number.isInteger(value.boards) || value.boards < 0 || value.boards > 16) return false;
-  return isAir(value.room) && isAir(value.filament) && isOpening(value.door) && isOpening(value.window);
+  if ("silent" in value && !(typeof value.silent === "number" && Number.isInteger(value.silent) && value.silent > 0 && value.silent <= value.boards)) return false;
+  return isAir(value.room) && isBox(value.filament) && isOpening(value.door) && isOpening(value.window);
 }
 
 /**
@@ -91,8 +103,18 @@ export function sensorsWhen(at, now) {
  * @returns {Tile}
  */
 function openTile(label, part, now) {
-  if (part.quiet || part.open === null || part.since === null) return { label, value: "Not heard from", sub: part.name, tone: "quiet" };
+  if (part.quiet || part.open === null || part.since === null) return { label, value: part.quiet ? "Not heard from" : "No reading", sub: part.name, tone: "quiet" };
   return { label, value: part.open ? "Open" : "Shut", sub: `since ${sensorsWhen(part.since, now)}`, tone: part.open ? "warm" : "ok" };
+}
+
+/**
+ * @param {AirPart & { damp?: number }} part
+ * @returns {Tile}
+ */
+function boxTile(part) {
+  if (part.quiet || part.humidity === null) return { label: "Filament box", value: part.quiet ? "Not heard from" : "No reading", sub: part.name, tone: "quiet" };
+  const words = part.damp === undefined ? "humidity" : `damp: over ${part.damp}%`;
+  return { label: "Filament box", value: `${Math.round(part.humidity)}%`, sub: part.temp === null ? words : `${words} \u00b7 ${part.temp.toFixed(1)}\u00b0`, tone: part.damp === undefined ? "ok" : "warm" };
 }
 
 /**
@@ -101,6 +123,7 @@ function openTile(label, part, now) {
  * @returns {SensorsView}
  */
 export function sensorsView(page, now) {
+  if (page.guest === true) return { headline: "Not shown to guests", sub: "What the sensors say is private while guests are here", tone: "quiet", big: null, tiles: [] };
   if (page.boards === 0) return { headline: "No boards yet", sub: "Build one in the circuit studio, then add it on your phone under More, My room", tone: "quiet", big: null, tiles: [] };
   const room = page.room;
   const big = room === null ? null : { temp: room.temp === null ? "\u2013" : `${room.temp.toFixed(1)}\u00b0`, humidity: room.humidity === null ? "" : `${Math.round(room.humidity)}% humidity`, label: room.quiet ? `${room.name} \u00b7 not heard from` : room.name, quiet: room.quiet };
@@ -108,7 +131,7 @@ export function sensorsView(page, now) {
   const tiles = [];
   if (page.door !== null) tiles.push(openTile("Door", page.door, now));
   if (page.window !== null) tiles.push(openTile("Window", page.window, now));
-  if (page.filament !== null) tiles.push(page.filament.quiet || page.filament.humidity === null ? { label: "Filament box", value: "Not heard from", sub: page.filament.name, tone: "quiet" } : { label: "Filament box", value: `${Math.round(page.filament.humidity)}%`, sub: page.filament.temp === null ? "humidity" : `humidity \u00b7 ${page.filament.temp.toFixed(1)}\u00b0`, tone: "ok" });
-  const quiet = [room, page.door, page.window, page.filament].filter((part) => part !== null && part.quiet).length;
-  return { headline: big === null ? "The sensors" : "Your room", sub: quiet === 0 ? `${page.boards} ${page.boards === 1 ? "board" : "boards"}, all heard from` : `${quiet} of them not heard from for 5 minutes`, tone: "ok", big, tiles };
+  if (page.filament !== null) tiles.push(boxTile(page.filament));
+  const quiet = page.silent ?? [room, page.door, page.window, page.filament].filter((part) => part !== null && part.quiet).length;
+  return { headline: big === null ? "The sensors" : "Your room", sub: quiet === 0 ? `${page.boards} ${page.boards === 1 ? "board" : "boards"}, all heard from` : page.boards === 1 ? "Not heard from in the last 5 minutes" : `${quiet} of ${page.boards} not heard from in the last 5 minutes`, tone: "ok", big, tiles };
 }

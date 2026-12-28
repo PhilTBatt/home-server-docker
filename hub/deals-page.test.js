@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { bestDeals, listingAddress, listingView, partTypeName, typesFound } from "./deals-list.js";
+import { bestDeals, listingAddress, listingView, partTypeName, searchesTitle, typesFound, unreadList } from "./deals-list.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
@@ -119,4 +120,14 @@ test("a search's hidden examples, once looked at, last through a refresh until t
   await page.pass(301_000);
   assert.equal(said(), false);
   assert.equal(button().hasAttribute("hidden"), false);
+});
+
+test("searches that couldn't be read are never none switched on", () => {
+  assert.equal(searchesTitle(0, false), "Searches: 0 switched on");
+  assert.equal(searchesTitle(0, true), "Searches: can't be read just now");
+  assert.equal(searchesTitle(4, true), "Searches: 4 switched on", "the ones read before a list broke are still known");
+  assert.deepEqual([unreadList([{ code: "deals-source" }]), unreadList([{ code: "deals-list" }]), unreadList([])], [false, true, false]);
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /searchSections\(searches \?\? \[\], searches === null \|\| unreadList\(status\.problems\)\)/);
+  assert.match(app, /searchesTitle\(on\.length, unread\)/);
 });

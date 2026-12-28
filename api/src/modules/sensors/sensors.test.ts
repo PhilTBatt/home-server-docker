@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createBoards } from "./boards.js";
-import { sensorsWallPage } from "./page.js";
+import { boxView } from "../filament/climate.js";
+import { guestSensorsPage, sensorsWallPage } from "./page.js";
 import { sensorsStore } from "./privacy.js";
-import { createSensors, gapMs, keptMs, mostSteps, quietAfterMs, readKept, stepMs, type Reading } from "./sensors.js";
+import { createSensors, gapMs, keptMs, mostSteps, quietAfterMs, readKept, stepMs, type BoardView, type Reading } from "./sensors.js";
 
 const start = Date.parse("2026-12-22T10:00:00.000Z");
 const at = (ms: number) => new Date(start + ms);
@@ -161,4 +162,15 @@ test("Forget empties the readings in memory and on disk and keeps the boards and
   await assert.rejects(stat(readings), "nothing in memory writes it back");
   assert.equal(boards.whose(token), "room");
   for (const words of [store.title, store.holds, store.kept]) assert.match(words, /^[\x20-\x7E]{1,240}$/);
+});
+
+test("the wall's box is damp by the workshop's own line, a quiet board with no place on the page is counted, and guests get nothing but that they're guests", () => {
+  const board = (role: BoardView["role"], more: Partial<BoardView> = {}): BoardView => ({ id: role, name: role, role, heardAt: null, quiet: false, temp: 21, humidity: null, light: null, pressure: null, motion: null, open: null, trend: [], ...more });
+  const damp = (humidity: number, above?: number) => sensorsWallPage([board("filament", { humidity })], above).filament?.damp;
+  assert.deepEqual([damp(20), damp(20.1), damp(46), damp(46, 50), damp(51, 50)], [undefined, 20, 20, undefined, 50]);
+  for (const humidity of [20, 20.1, 46]) assert.equal(boxView(0, { wetSince: null, told: false }, { at: new Date(0).toISOString(), humidity, temp: 21 }, 20, true).state === "damp", damp(humidity) !== undefined, "the phone's box and the wall's agree");
+  assert.equal(sensorsWallPage([board("room", { humidity: 90 })]).room !== null && "damp" in (sensorsWallPage([board("room", { humidity: 90 })]).room as object), false, "a damp room isn't a damp box");
+  assert.equal(sensorsWallPage([board("room"), board("room", { id: "b", quiet: true })]).silent, 1);
+  assert.equal("silent" in sensorsWallPage([board("room", { quiet: true })]), false, "one that's on the page is seen there");
+  assert.deepEqual(guestSensorsPage(), { kind: "sensors", boards: 0, room: null, filament: null, door: null, window: null, guest: true });
 });

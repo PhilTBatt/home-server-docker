@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aiDealPage, dealPage, dealWallPage, wallRowsMost, wideSlot } from "./page.js";
+import { aiDealPage, dealPage, dealWallPage, unreadList, wallRowsMost, wideSlot } from "./page.js";
 import type { Listing } from "./source.js";
 import type { DealWatcher, MatchGroup, MatchedListing, SearchStatus } from "./watcher.js";
 
@@ -17,7 +17,7 @@ function listing(id: string, total: number, extra: Partial<MatchedListing> = {})
 function watcher(searches: SearchStatus[], listings: Record<string, MatchedListing[]>): DealWatcher & { kept: number } {
   const fake = {
     kept: 0,
-    status: () => ({ lastRun: "2026-11-30T11:55:00.000Z" }),
+    status: () => ({ lastRun: "2026-11-30T11:57:00.000Z", problems: [] }),
     searches: () => searches,
     matches: (_now: Date, _most?: number, keep?: (listing: Listing) => boolean): MatchGroup[] =>
       Object.entries(listings).map(([id, all]) => {
@@ -61,7 +61,7 @@ test("each switched-on search gets one row: its cheapest known price now, my own
       ["gpu", "empty", null, 10000, null],
     ],
   );
-  assert.deepEqual([page.kind, page.at, page.watching, page.worth, page.great, page.prices], ["dealwatch", "2026-11-30T11:55:00.000Z", 6, 2, 1, true]);
+  assert.deepEqual([page.kind, page.at, page.watching, page.worth, page.great, page.prices], ["dealwatch", "2026-11-30T11:57:00.000Z", 6, 2, 1, true]);
   assert.deepEqual(page.rows[0].history, [{ pence: 12000, from: "2026-10-01" }, { pence: 10000, from: "2026-11-20" }]);
   assert.equal(fake.kept, 2, "an auction's bid and a listing whose option isn't known are never the best price");
   assert.deepEqual(page.wide, wideSlot);
@@ -70,7 +70,7 @@ test("each switched-on search gets one row: its cheapest known price now, my own
 test("no title, link, seller, town or listing id reaches the page: only search names, prices and my own normal prices", () => {
   const text = JSON.stringify(dealPage(watcher(searches, listings), {}, now));
   for (const words of ["Seller title", "ebay.co.uk", "Sometown", "ZZ9", "summary words", "private", '"1"', "itm"]) assert.ok(!text.includes(words), words);
-  for (const row of dealPage(watcher(searches, listings), {}, now).rows) assert.deepEqual(Object.keys(row), ["id", "name", "group", "source", "snoozed", "problem", "matches", "best", "under", "verdict", "guide", "history"]);
+  for (const row of dealPage(watcher(searches, listings), {}, now).rows) assert.deepEqual(Object.keys(row), ["id", "name", "group", "source", "snoozed", "problem", "checked", "matches", "best", "under", "verdict", "guide", "history"]);
 });
 
 test("a search not checked in the last six hours shows nothing now, not an old count", () => {
@@ -107,4 +107,13 @@ test("the pasted fixture in hub/wall-dealwatch.test.js is this output", () => {
   const fixtureListings = { ram: [listing("1", 7900)], ssd: [listing("3", 6000, { underGuide: -20, great: false })], case: [listing("4", 3000, { underGuide: null, great: false })], drive: [listing("5", 9500)], gpu: [] };
   const page = dealWallPage(dealPage(watcher(fixtureSearches, fixtureListings), { ram: [{ pence: 12000, from: "2026-10-01" }, { pence: 10000, from: "2026-11-20" }] }, now), false);
   assert.equal(JSON.stringify(page), '{"kind":"dealwatch","guest":false,"at":"2026-11-30T11:55:00.000Z","watching":5,"worth":2,"great":1,"rows":[{"id":"ram","name":"DDR4 RAM","group":"ram","source":"ebay","snoozed":false,"problem":false,"matches":2,"best":7900,"under":21,"verdict":"great","guide":10000,"history":[{"pence":12000,"from":"2026-10-01"},{"pence":10000,"from":"2026-11-20"}]},{"id":"drive","name":"8TB drive","group":"storage","source":"ebay","snoozed":true,"problem":false,"matches":2,"best":9500,"under":5,"verdict":"under","guide":10000,"history":[]},{"id":"ssd","name":"NVMe SSD","group":"storage","source":"ebay","snoozed":false,"problem":false,"matches":2,"best":6000,"under":-20,"verdict":"over","guide":5000,"history":[]},{"id":"case","name":"Tower case","group":"case","source":"hotukdeals","snoozed":false,"problem":false,"matches":2,"best":3000,"under":null,"verdict":"none","guide":null,"history":[]},{"id":"gpu","name":"Graphics card","group":"graphics","source":"ebay","snoozed":false,"problem":false,"matches":0,"best":null,"under":null,"verdict":"empty","guide":10000,"history":[]}],"more":0,"wide":{"state":"none","why":"No UK deals feed has terms that clearly allow the hub to read it yet, so this part waits for one"}}');
+});
+
+test("it says when anything was really last checked, not when the watcher last tried, and whether the list could be read at all", () => {
+  const tried = watcher([status("ram", "DDR4 RAM", { lastChecked: "2026-11-30T08:10:00.000Z" }), status("ssd", "NVMe SSD", { lastChecked: "2026-11-30T09:30:00.000Z" }), status("off", "Off", { on: false, lastChecked: "2026-11-30T11:00:00.000Z" })], {});
+  const page = dealPage(tried, {}, now);
+  assert.deepEqual([page.at, page.checked, page.unread, page.rows.map((row) => row.checked)], ["2026-11-30T11:57:00.000Z", "2026-11-30T09:30:00.000Z", false, ["2026-11-30T08:10:00.000Z", "2026-11-30T09:30:00.000Z"]]);
+  const broken = { ...watcher([], {}), status: () => ({ lastRun: "2026-11-30T11:57:00.000Z", problems: [{ code: unreadList, message: "no" }] }) } as unknown as DealWatcher;
+  const none = dealPage(broken, {}, now);
+  assert.deepEqual([none.unread, none.watching, none.checked, dealWallPage(none, false).unread, dealWallPage(none, true).unread], [true, 0, null, true, undefined]);
 });

@@ -6,6 +6,7 @@ import { capNotification, dealNotification, digestNotification, endingNotificati
 import { alwaysExcluded, cautions, chooseOption, hasPhrase, isAuctionOnly, isGreat, priceKnown, priorityFor, readsOptions, ruleChecks, standing, totalPrice, underGuide, unitPrice, whyNot, withOption, type UnitPrice } from "./match.js";
 import { avoidLists, defaultLimits, fingerprint, type Limits, type Quiet, type Search, type SearchList } from "./searches.js";
 import { SourceError, type Categories, type CategoryDetails, type Cuts, type DetailNames, type FullListing, type Listing, type ListingOption, type Source } from "./source.js";
+import { unreadList } from "./page.js";
 import { emptyMemory, maxSeenPerSearch, type Memory, type Seen, type Store } from "./store.js";
 
 export type WatcherOptions = {
@@ -1071,7 +1072,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
 
   function problems(): Problem[] {
     const found: Problem[] = [];
-    if (listProblem !== null) found.push({ code: "deals-list", message: `The deal watcher's search list has a problem: ${listProblem}.` });
+    if (listProblem !== null) found.push({ code: unreadList, message: `The deal watcher's search list has a problem: ${listProblem}.` });
 
     const failing = [...failures].filter(([, failure]) => needsAPerson.includes(failure.reason) || failure.runs >= runsBeforeProblem || failure.long);
     if (failing.length > 0) {

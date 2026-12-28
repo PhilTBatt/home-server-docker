@@ -43,6 +43,7 @@ test("only the first rows fit; the rest are counted for the phone", () => {
   assert.equal(view.rows.length, dealRowsShown);
   assert.equal(view.more, "+ 6 more on the phone");
   assert.equal(dealWatchView({ ...fixture, rows: [], watching: 0 }).empty, "No searches are switched on yet");
+  assert.equal(dealWatchView({ ...fixture, rows: [], watching: 0, unread: true }).empty, "The list of searches can't be read just now");
 });
 
 test("anything that isn't the page's shape is refused: words with hidden characters, odd numbers, unknown verdicts, too many rows", () => {

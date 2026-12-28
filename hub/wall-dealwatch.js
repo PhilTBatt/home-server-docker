@@ -10,7 +10,7 @@ const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
  * @typedef {"great" | "under" | "over" | "check" | "none" | "empty" | "hidden"} DealVerdict
  * @typedef {{ pence: number, from: string }} GuideStep
  * @typedef {{ id: string, name: string, group: string | null, source: string, snoozed: boolean, problem: boolean, matches: number | null, best: number | null, under: number | null, verdict: DealVerdict, guide: number | null, history: GuideStep[] }} DealWatchRow
- * @typedef {{ kind: "dealwatch", guest: boolean, at: string | null, watching: number, worth: number, great: number, rows: DealWatchRow[], more: number, wide: { state: "none", why: string } }} DealWatchPage
+ * @typedef {{ kind: "dealwatch", guest: boolean, at: string | null, watching: number, worth: number, great: number, rows: DealWatchRow[], more: number, unread?: boolean, wide: { state: "none", why: string } }} DealWatchPage
  * @typedef {{ id: string, name: string, kind: string, best: string, normal: string, verdict: string, tone: "mint" | "blue" | "warm" | "grey", fill: number, tick: number | null, history: string }} DealWatchLine
  * @typedef {{ count: string, label: string, sub: string, great: string }} DealWatchBig
  * @typedef {{ guest: string, big: DealWatchBig, rows: DealWatchLine[], more: string, empty: string, wide: { title: string, text: string }, note: string }} DealWatchView
@@ -115,6 +115,8 @@ export function historyText(steps) {
   return before === undefined ? `Normal since ${shortDay(now.from)}` : `Normal since ${shortDay(now.from)}, was ${money(before.pence)}`;
 }
 
+export const unreadWords = "The list of searches can't be read just now";
+
 /** @type {Record<DealVerdict, string>} */
 export const verdictWords = { great: "Great deal", under: "Worth it", over: "Over normal", check: "Check options", none: "No normal price", empty: "Nothing now", hidden: "" };
 /** @type {Record<DealVerdict, "mint" | "blue" | "warm" | "grey">} */
@@ -162,7 +164,7 @@ export function dealWatchView(page) {
     },
     rows: shown.map(lineOf),
     more: left > 0 ? `+ ${left} more on the phone` : "",
-    empty: page.rows.length === 0 ? "No searches are switched on yet" : "",
+    empty: page.rows.length > 0 ? "" : page.unread === true ? unreadWords : "No searches are switched on yet",
     wide,
     note,
   };

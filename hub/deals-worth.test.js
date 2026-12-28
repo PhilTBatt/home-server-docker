@@ -38,3 +38,10 @@ test("the phone asks for GET /deals/page only when the features list says dealsP
   assert.match(app, /@property \{boolean\} \[dealsPage\]/);
   assert.match(index, /<div id="page-deals" class="tab" hidden>[^]*?<div id="view-deals-worth" class="stack view" hidden>\n\s+<section id="deals-worth" class="card" hidden>/);
 });
+
+test("a list that can't be read isn't no searches switched on", () => {
+  const none = { kind: "dealwatch", at: null, watching: 0, worth: 0, great: 0, prices: true, rows: [], wide: { state: "none", why: "x" } };
+  assert.equal(isDealPageReply({ ...none, checked: null, unread: true }), true);
+  assert.equal(worthCard(/** @type {any} */ ({ ...none, unread: true })).summary, "The list of searches can't be read just now.");
+  assert.equal(worthCard(/** @type {any} */ (none)).summary, "No searches are switched on.");
+});
