@@ -21,6 +21,7 @@ export const icyAt = 2;
 export const eveningFrom = 17 * 60;
 export const nightFrom = 18 * 60;
 export const nightUntil = 8 * 60;
+export const nightOver = 5 * 60;
 const hourMs = 3_600_000;
 const dayMs = 24 * hourMs;
 
@@ -106,7 +107,7 @@ export function dayHours(hours: AheadHour[], date: string, from = 0, until = 24 
 
 export function nightHours(hours: AheadHour[], now: Date): AheadHour[] {
   const { day, minutes } = londonNow(now);
-  const evening = minutes < nightUntil ? dayFrom(day, -1) : day;
+  const evening = minutes < nightOver ? dayFrom(day, -1) : day;
   const morning = dayFrom(evening, 1);
   return hours.filter((hour) => (hour.date === evening && minutesOf(hour.time) >= nightFrom) || (hour.date === morning && minutesOf(hour.time) < nightUntil));
 }

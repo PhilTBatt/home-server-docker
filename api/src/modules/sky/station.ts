@@ -71,7 +71,7 @@ export function createSpaceStation(settings: SkySettings, deps: { fetcher?: type
     if (path === null || !fileIsFresh(path, now)) return null;
     if (kept === null || now >= kept.until || now < kept.from) {
       const pass = nextPass(path, eye, now);
-      kept = { pass, from: now, until: pass === null ? now + passKeptMs : Date.parse(pass.ends) + 60_000 };
+      kept = { pass, from: now, until: pass === null ? now + passKeptMs : Date.parse(pass.ends) };
     }
     return { pass: kept.pass, fileFrom: new Date(path.created).toISOString() };
   };

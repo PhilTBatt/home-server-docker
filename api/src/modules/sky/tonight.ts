@@ -176,9 +176,9 @@ export function sceneOf(settings: SkySettings, eye: Eye, at: number, facing: num
 }
 
 function steps(from: number, to: number): number[] {
-  const list: number[] = [];
-  for (let at = Math.ceil(from / stepMs) * stepMs; at <= to; at += stepMs) list.push(at);
-  return list.length === 0 ? [from] : list;
+  const list = [from];
+  for (let at = (Math.floor(from / stepMs) + 1) * stepMs; at <= to; at += stepMs) list.push(at);
+  return list;
 }
 
 export function pickOf(settings: SkySettings, eye: Eye, noon: number, dark: Darkness, clouds: Clouds, now: number): SkyPick | null {

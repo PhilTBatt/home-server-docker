@@ -1,10 +1,10 @@
 import { aheadOf, dayFrom, dayHours, frostHour, heaviest, hoursBetween, isWindy, likelyChance, minutesOf, nextHours, nightHours, shownChance, staysDry, wetSpell, type Ahead, type AheadHour } from "../../forecast/ahead.js";
 import { capital, isWetSky, wetName } from "../../forecast/words.js";
-import { hereWords, takeWords, tomorrowWords, tonightWords, weekWords, type WeatherWords } from "../../forecast/said.js";
+import { dryDaytime, hereWords, takeWords, tomorrowWords, tonightWords, weekWords, type WeatherWords } from "../../forecast/said.js";
 import type { ForecastRead, Sky } from "../../forecast/types.js";
 import type { Outing } from "../../outings/outings.js";
 import { londonNow } from "../../trains/alerts.js";
-import { bodyOf, failedBody, pageOf, within } from "../parts.js";
+import { bodyOf, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone } from "../types.js";
 
 export type WeatherParts = { read?: () => ForecastRead; football?: (now: Date) => Promise<{ from: Date; until: Date } | null> };
@@ -31,7 +31,7 @@ export function skyTonight(hours: AheadHour[]): SkyDraw {
 export function skyOnDay(ahead: Ahead, date: string): SkyDraw | null {
   const day = ahead.days.find((one) => one.date === date);
   if (day === undefined) return null;
-  const wet = day.rainChance === null ? isWetSky(day.sky) : day.rainChance >= likelyChance;
+  const wet = !dryDaytime(ahead, date) && (day.rainChance === null ? isWetSky(day.sky) : day.rainChance >= likelyChance);
   const cloud = wet ? 1 : isWetSky(day.sky) ? 1 : cloudOf(day.sky);
   return { cloud, wet: wet ? (wetAmount[day.sky] ?? 0.6) : 0, snow: wet && snowy(day.sky), frost: day.high !== null && Math.round(day.high) <= 0, sun: !wet && cloud < 1 && day.sky !== "unknown", night: false };
 }
@@ -67,6 +67,7 @@ export function weekDraw(ahead: Ahead): Record<string, unknown> {
 
 function notKnown(kick: string, credit: string, ahead: Ahead): LookBody {
   if (ahead.state === "waiting") return bodyOf({ state: "waiting", tone: "jarvis", kick, big: "Not yet", sub: "The hub hasn\u2019t had a forecast yet. It\u2019s asking now.", credit });
+  if (ahead.state === "ok" && !ahead.stale) return { ...emptyBody({ kick, big: "Can\u2019t say yet", sub: "The forecast came with gaps in it, so I won\u2019t guess." }), credit };
   return { ...failedBody("the forecast"), kick: "No answer", sub: ahead.from === null ? "I\u2019ll keep trying." : `It last worked at ${ahead.from}. I\u2019ll keep trying.`, credit };
 }
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { drawMoon, faceSize, isMoon, newFace, rowsAtOnce, seaAt, shadeFace, sunFrom, workFace } from "./wall-look-moon.js";
 import { Pen } from "./wall-look-pen.js";
+import { drawn } from "./wall-look-fixtures/drawn.js";
 import * as fixtures from "./wall-look-fixtures/sky.js";
 import { around, freeSpot, inside, linesOn, look, middle, place, shareInside, smoothed, turned, viewFor } from "./wall-look-sky.js";
 
@@ -60,6 +61,22 @@ test("the view fits what matters: the pick whole and inside, and all of a pass",
 test("a name goes in the first free place, never on another and never off the drawing", () => {
   assert.deepEqual(freeSpot([[800, 300, 900, 340]], [[850, 310, 950, 350], [910, 310, 990, 350]]), [910, 310, 990, 350]);
   assert.equal(freeSpot([], [[600, 300, 720, 340], [1800, 300, 1900, 340], [800, 780, 900, 820]]), null);
+});
+
+test("the moon's name keeps off the planet he asked about when the moon's right beside it", () => {
+  const page = structuredClone(fixtures.full);
+  const draw = page.tabs.find((/** @type {any} */ tab) => tab.id === "planets").body.draw;
+  const planet = draw.planets.find((/** @type {any} */ one) => one.name === draw.planet);
+  for (const [az, alt] of [[-2, 7], [2, 7], [0, 6], [4, 0], [0, -6]]) {
+    draw.moon = { ...fixtures.full.tabs[0].body.draw.moon, az: planet.az + az, alt: planet.alt + alt };
+    const { written } = drawn(look, page, "planets");
+    const view = viewFor({ facing: draw.facing, alt: planet.alt });
+    const spot = place(view, planet.az, planet.alt);
+    const name = written.find((one) => one.words === "The moon");
+    assert.ok(spot !== null && written.some((one) => one.words === draw.planet));
+    if (name === undefined) continue;
+    assert.ok(name.box[2] < spot.x - 65 || name.box[0] > spot.x + 65 || name.box[3] < spot.y - 65 || name.box[1] > spot.y + 65, `${az} ${alt}: ${name.box}`);
+  }
 });
 
 test("a path given in whole degrees is smoothed, and keeps its two ends", () => {

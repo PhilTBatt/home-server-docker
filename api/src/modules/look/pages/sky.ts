@@ -1,6 +1,6 @@
 import type { ForecastRead } from "../../forecast/types.js";
 import type { StationPass } from "../../sky/passes.js";
-import { sceneOf, skyEye, skyTonight, clockAt, halfHourWord, hourWord, londonNoon, type SkyHour, type SkyScene, type SkyTonight } from "../../sky/tonight.js";
+import { sceneOf, skyEye, skyTonight, clockAt, hourWord, londonNoon, type SkyHour, type SkyScene, type SkyTonight } from "../../sky/tonight.js";
 import { directionOf, type SkySettings } from "../../sky/sky.js";
 import { stationCredit, type SpaceStation, type StationView } from "../../sky/station.js";
 import { londonNow } from "../../trains/alerts.js";
@@ -42,7 +42,7 @@ export function cloudWords(sky: SkyTonight, now: number): string | null {
   if (clouds.state === "unknown") return null;
   if (clouds.state === "cloudy") return "cloudy all night";
   if (clouds.allNight) return "clear all night";
-  return clouds.now || clouds.from <= now ? `clear until ${hourWord(clouds.to)}` : `clear by ${hourWord(clouds.from)}`;
+  return clouds.now || clouds.gone === null ? `clear until ${hourWord(clouds.to)}` : `clear by ${hourWord(clouds.from)}`;
 }
 
 function drawOf(scene: SkyScene, more: Record<string, unknown> = {}): Record<string, unknown> {
@@ -131,7 +131,7 @@ export function stationBody(settings: SkySettings, view: StationView, hours: rea
   const scene = sceneOf(settings, skyEye(settings), starts, pass.facing);
   return bodyOf({
     kick: passKick(pass, now),
-    big: up ? "Look up now" : `Look up at\u00a0${halfHourWord(starts).replace(" ", "\u00a0")}`,
+    big: up ? "Look up now" : `Look up at\u00a0${clockAt(starts)}`,
     sub: `${minuteWords[pass.minutes] ?? `${pass.minutes} minutes`}, ${across}.${clearAt(hours, starts)}`,
     tone: "jarvis",
     rows: [["Bright", pass.bright], ["Highest", `${pass.highest}°, ${directionOf(pass.facing)}`], ["Remind you", !reminders || up || remind <= now ? null : `${clockAt(remind)}? Just ask`]],

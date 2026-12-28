@@ -135,7 +135,7 @@ test("Tonight counts the wet hours, then the frost, and says when it's dry again
   assert.deepEqual(tonightWords(dry, evening), { big: "Dry all night", sub: "No colder than 5\u00b0.", rows: [["Coldest", "5\u00b0 at 18:00"], ["Wind", "6 mph at 18:00"]] });
 });
 
-test("after midnight Tonight means the hours to eight, and from eight in the morning it means this evening", () => {
+test("after midnight Tonight means the hours to eight, and from five in the morning it means this evening", () => {
   const late = new Date("2026-12-23T01:20:00Z");
   const after = aheadOf(readOf(hoursFrom("2026-12-23T01:00:00.000Z", 48, wetNight)), late) as Ahead;
   assert.deepEqual(nightHours(after.hours, late).map((hour) => hour.time), ["01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00"]);
@@ -143,6 +143,30 @@ test("after midnight Tonight means the hours to eight, and from eight in the mor
   const morning = new Date("2026-12-23T08:05:00Z");
   const next = aheadOf(readOf(hoursFrom("2026-12-23T08:00:00.000Z", 48, wetNight)), morning) as Ahead;
   assert.deepEqual([nightHours(next.hours, morning)[0].date, nightHours(next.hours, morning)[0].time], ["2026-12-23", "18:00"]);
+  const early = (clock: string) => {
+    const at = new Date(`2026-12-23T${clock}:00Z`);
+    return nightHours((aheadOf(readOf(hoursFrom("2026-12-23T04:00:00.000Z", 48)), at) as Ahead).hours, at)[0];
+  };
+  assert.deepEqual(["04:59", "05:00", "07:30"].map((clock) => [early(clock).date, early(clock).time]), [["2026-12-23", "04:00"], ["2026-12-23", "18:00"], ["2026-12-23", "18:00"]], "up at half seven, tonight is the one to come");
+});
+
+test("dry all day looks as far as ten at night, however early he's up", () => {
+  const seven = new Date("2026-12-22T07:00:00Z");
+  const at = (wetTime: string, change: Partial<ForecastHour> = { sky: "rain", rainChance: 80, rainMm: 1 }) => aheadOf(readOf(hoursFrom("2026-12-22T07:00:00.000Z", 48, (time, index) => (index < 24 && time === wetTime ? change : {}))), seven) as Ahead;
+  assert.deepEqual([aheadLine(at("19:00"), seven), dryLine(at("19:00"), seven)], ["Rain likely at seven.", "It\u2019s dry till seven."]);
+  assert.deepEqual([aheadLine(at("21:00"), seven), dryLine(at("21:00"), seven)], ["Rain likely at nine.", "It\u2019s dry till nine."]);
+  assert.deepEqual([aheadLine(at("22:00"), seven), dryLine(at("22:00"), seven)], ["Dry all day.", "It\u2019s dry all day."]);
+});
+
+test("a chance of rain first thing tomorrow is only said as a chance, and a snowy week isn't said to be rain", () => {
+  const first = (rainChance: number) => aheadOf(readOf(hoursFrom("2026-12-22T18:00:00.000Z", 48, (time, index) => (index > 6 && time === "07:00" ? { rainChance } : {})), daysFrom("2026-12-22", [{}, {}])), evening) as Ahead;
+  assert.equal(tomorrowWords(first(35), evening)?.sub, "It might rain first thing, dry by eight.");
+  assert.equal(tomorrowWords(first(75), evening)?.sub, "Rain first thing, dry by eight.");
+  const january = new Date("2027-01-12T10:00:00Z");
+  const said = (changes: Partial<ForecastDay>[]) => weekWords(aheadOf(readOf(hoursFrom("2027-01-12T10:00:00.000Z", 2), daysFrom("2027-01-12", changes)), january) as Ahead, january)?.sub;
+  const snow: Partial<ForecastDay> = { sky: "snow", rainChance: 80, rainMm: 3 };
+  const rain: Partial<ForecastDay> = { sky: "rain", rainChance: 80, rainMm: 3 };
+  assert.deepEqual([said([{}, snow, snow, {}]), said([{}, snow, rain, {}]), said([{}, snow, {}, {}]), said([{}, rain, {}, {}])], ["Snow likely on two of the four days.", "Rain or snow likely on two of the four days.", "Wednesday\u2019s the snowy one.", "Wednesday\u2019s the wet one."]);
 });
 
 test("the night the clocks go back has its extra hour and no gap in it", () => {

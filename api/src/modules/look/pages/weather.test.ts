@@ -55,6 +55,15 @@ test("rain is only drawn when it's raining, or on the night or day it's likely",
   assert.equal(wetOf(raining, "weather"), 0.35);
 });
 
+test("a tomorrow that's only wet in the night is dry by day in its words and its drawing", async () => {
+  const wetDays = days.map((day, index) => (index === 1 ? { ...day, sky: "rain" as const, rainChance: 85 } : day));
+  const wetAt = (from: string, to: string) => hours((time, date) => (date === "2026-12-23" && time >= from && time < to ? { sky: "rain", rainChance: 85, rainMm: 1 } : {}));
+  const night = bodyIn(await page({ read: readOf({ days: wetDays, hours: wetAt("03:00", "06:00") }) }), "tomorrow");
+  assert.deepEqual([night.big, night.sub, (night.draw as { wet: number }).wet], ["5\u00b0 and dry", "Dry all day.", 0]);
+  const noon = bodyIn(await page({ read: readOf({ days: wetDays, hours: wetAt("12:00", "14:00") }) }), "tomorrow");
+  assert.deepEqual([noon.big, noon.sub, (noon.draw as { wet: number }).wet], ["5\u00b0 and wet", "Rain likely at midday.", 0.7]);
+});
+
 test("the line has each hour's clock and only the chances worth showing", async () => {
   const draw = bodyIn(await page({ read: readOf() }), "weather").draw as { hours: { hour: string; temp: number; rain: number | null }[]; night: boolean };
   assert.equal(draw.hours.length, 12);
@@ -82,6 +91,22 @@ test("an old forecast says when it's from, a failed one with nothing says so, an
   assert.deepEqual([none.state, none.big, none.sub, none.draw], ["failed", "From the forecast", "It last worked at 18:00. I\u2019ll keep trying.", null]);
   const waiting = bodyIn(await page({ read: readOf({ state: "waiting", fetchedAt: null, now: null, hours: [], days: [] }) }), "week");
   assert.deepEqual([waiting.state, waiting.big], ["waiting", "Not yet"]);
+});
+
+test("a forecast with gaps in it is never called no answer: the week is said from the days it has, and a night with an hour missing says it can't tell", async () => {
+  const blank = { high: null, low: null, rainChance: null, rainMm: null, sky: "unknown" as const };
+  const last = days.map((day, index) => (index === 6 ? { ...day, ...blank } : day));
+  const week = bodyIn(await page({ read: readOf({ days: last }) }, { now: new Date("2026-12-22T18:24:00Z") }), "week");
+  assert.deepEqual([week.state, week.big, (week.draw as { days: unknown[] }).days.length], ["ok", "Cold and dry", 7]);
+  const spring = (list: ForecastDay[]) => list.map((day, index) => ({ ...day, date: `2026-12-${26 + index}`.replace("2026-12-32", "2027-01-01") }));
+  const later = { now: new Date("2026-12-26T18:24:00Z") };
+  const sub = async (list: ForecastDay[]) => bodyIn(await page({ read: readOf({ days: spring(list), hours: [] }) }, later), "week").sub;
+  assert.equal(await sub(last.slice(1)), "", "no rain likely isn't said with a day not known");
+  assert.equal(await sub(last.map((day, index) => (index === 1 ? { ...day, rainChance: 90 } : day))), "Rain likely on two of the six days I know about.");
+  const gap = bodyIn(await page({ read: readOf({ hours: hours((time) => (time === "02:00" ? { rainChance: null, rainMm: null, sky: "unknown" } : {})) }) }), "tonight");
+  assert.deepEqual([gap.state, gap.kick, gap.big, gap.draw], ["empty", "Tonight", "Can\u2019t say yet", null]);
+  const old = bodyIn(await page({ read: readOf({ stale: true, hours: [], now: null }) }), "tonight");
+  assert.deepEqual([old.state, old.kick], ["failed", "No answer"]);
 });
 
 test("yesterday's column goes at midnight, even when the forecast is still the old one", async () => {

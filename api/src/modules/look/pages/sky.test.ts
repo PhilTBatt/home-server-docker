@@ -67,14 +67,28 @@ test("the planets: the one to look for, what it's by, and the others", () => {
   assert.deepEqual([body.kick, body.big, body.sub], ["Up now", "Jupiter", "The very bright one, in Leo."]);
   assert.deepEqual(body.rows, [["Mars", "next to it"], ["Telescope", "not needed"]]);
   assert.match(planetsBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", many("cloudy", 12)))).sub, /It’s cloudy all night, though\.$/);
-  assert.equal(planetsBody(at(evening)).kick, "Tonight, after ten");
+  assert.equal(planetsBody(at(evening)).kick, "Up now", "it's been up since before twenty to ten");
+  assert.equal(planetsBody(at("2026-12-22T19:00:00Z")).kick, "Tonight, after ten");
+});
+
+test("what's up or best now is said to be, at any minute, and never a quarter of an hour late", () => {
+  const late = (clock: string) => at(`2027-03-10T${clock}:00Z`);
+  for (const clock of ["21:01", "21:14", "23:58"]) assert.equal(planetsBody(late(clock)).kick, "Up now", clock);
+  const best = (clock: string) => tonightBody(at(clock)).rows.find((row) => row[0] === "Best at")?.[1];
+  assert.deepEqual([best("2027-03-30T21:20:00Z"), best("2027-03-30T22:58:00Z"), best("2027-03-30T23:01:00Z")], ["22:45", "now", "now"], "past its best, it's best now, not at the next quarter");
+});
+
+test("a sky that's clear when it gets dark is clear until the cloud comes, not clear by then", () => {
+  const dusk = (skies: Weather[]) => tonightBody(at("2026-12-22T16:30:00Z", hoursFrom("2026-12-22T16:00:00Z", skies))).rows.find((row) => row[0] === "Clouds")?.[1];
+  assert.equal(dusk([...many("clear", 6), ...many("cloudy", 12)]), "clear until ten");
+  assert.equal(dusk([...many("cloudy", 6), ...many("clear", 12)]), "clear by ten");
 });
 
 test("the space station: when, for how long, which way, whether it'll be clear, and a reminder only when reminders are on", () => {
   const sky = at(evening);
   const clear = hoursFrom("2026-12-22T21:00:00Z", many("clear", 30));
   const body = stationBody(sea, view(pass), clear, sky, true);
-  assert.deepEqual([body.kick, body.big, body.sub], ["Tomorrow, 18:12", "Look up at\u00a0six", "Four minutes, west to east. It’ll be clear."]);
+  assert.deepEqual([body.kick, body.big, body.sub], ["Tomorrow, 18:12", "Look up at\u00a018:12", "Four minutes, west to east. It’ll be clear."]);
   assert.deepEqual(body.rows, [["Bright", "very"], ["Highest", "61°, south"], ["Remind you", "18:10? Just ask"]]);
   assert.ok(body.credit?.startsWith("Space station: NASA"));
   const plain = stationBody(sea, view(pass), null, sky);

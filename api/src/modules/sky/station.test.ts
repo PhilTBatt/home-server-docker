@@ -195,6 +195,14 @@ test("it's read once a day, only when it's asked for, and once an hour while it 
   assert.equal(await station.ready(start + stationStaleMs + 1), null, "over three days old it goes");
 });
 
+test("a pass that's over gives way to the next one, not a minute later", async () => {
+  const station = createSpaceStation(home, { fetcher: (async () => new Response(file)) as typeof fetch });
+  const first = (await station.ready(start))?.pass;
+  assert.ok(first);
+  assert.equal(station.view(Date.parse(first.ends) - 60_000)?.pass?.starts, first.starts);
+  assert.notEqual(station.view(Date.parse(first.ends) + 31_000)?.pass?.starts, first.starts);
+});
+
 test("two asks at once share one read, and a file that comes back wrong takes the old one away", async () => {
   let asks = 0;
   let text = file;

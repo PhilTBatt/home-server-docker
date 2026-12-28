@@ -194,12 +194,18 @@ function sky(pen, f, draw) {
   const on = main === undefined ? [] : linesOn(view, main);
   const box = on.length === 0 ? null : around(on);
   if (box !== null) taken.push([box[0] - 40, box[1] - 40, box[2] + 40, box[3] + 40]);
+  const planetAt = planet === undefined ? null : place(view, planet.az, planet.alt);
+  const near = box !== null && moonAt !== null && moonAt.x > box[0] - 70 && moonAt.x < box[2] + 70 && moonAt.y > box[1] - 70 && moonAt.y < box[3] + 70;
+  const r = near ? 40 : 58;
+  if (draw.moon !== null && inside(moonAt, 40)) taken.push(about(moonAt.x, moonAt.y, r * 2 + 8, r * 2 + 8));
+  if (inside(planetAt, 24)) {
+    const { x, y } = planetAt;
+    taken.push(about(x, y, 150, 150));
+    label(planet.name, 44, [[x, y - 98], [x, y + 98], [x + 84, y, 1], [x - 84, y, -1]], "next", 700, false, a);
+  }
   if (draw.moon !== null && inside(moonAt, 40)) {
-    const near = box !== null && moonAt.x > box[0] - 70 && moonAt.x < box[2] + 70 && moonAt.y > box[1] - 70 && moonAt.y < box[3] + 70;
-    const r = near ? 40 : 58;
     pen.lamp(moonAt.x, moonAt.y, r * 3.2, "#D9DDF5", 0.5 * a * Math.max(0.2, draw.moon.lit));
     drawMoon(pen, moonAt.x, moonAt.y, r, draw.moon, a);
-    taken.push(about(moonAt.x, moonAt.y, r * 2 + 8, r * 2 + 8));
     label("The moon", 32, [[moonAt.x, moonAt.y + r + 36], [moonAt.x, moonAt.y - r - 30], [moonAt.x + r + 14, moonAt.y, 1], [moonAt.x - r - 14, moonAt.y, -1]], lookTheme.ink, 600, false, a);
   }
 
@@ -228,10 +234,12 @@ function sky(pen, f, draw) {
     const c = one.name === "Mars" ? "#FF8A5C" : one.name === "Saturn" ? "#FFE1A8" : "#FFF1D0";
     pen.lamp(spot.x, spot.y, mine ? 80 : 30 - one.mag * 2, c, a);
     pen.lamp(spot.x, spot.y, mine ? 26 : 12, "#FFFFFF", a);
-    taken.push(about(spot.x, spot.y, mine ? 150 : 36, mine ? 150 : 36));
-    if (mine) pen.lock(spot.x, spot.y, 130, 130, "next", a, a);
-    const gap = mine ? 84 : 26;
-    label(one.name, mine ? 44 : 32, mine ? [[spot.x, spot.y - gap - 14], [spot.x, spot.y + gap + 14], [spot.x + gap, spot.y, 1]] : [[spot.x + gap, spot.y, 1], [spot.x - gap, spot.y, -1], [spot.x, spot.y + 40], [spot.x, spot.y - 40]], mine ? "next" : one.name === "Mars" ? "bad" : lookTheme.ink, 700, false, a);
+    if (mine) {
+      pen.lock(spot.x, spot.y, 130, 130, "next", a, a);
+      continue;
+    }
+    taken.push(about(spot.x, spot.y, 36, 36));
+    label(one.name, 32, [[spot.x + 26, spot.y, 1], [spot.x - 26, spot.y, -1], [spot.x, spot.y + 40], [spot.x, spot.y - 40]], one.name === "Mars" ? "bad" : lookTheme.ink, 700, false, a);
   }
 
   if (draw.pass !== undefined) pass(pen, f, view, draw.pass, label);
