@@ -16,7 +16,7 @@ export const pageOffWords = "the deal watcher's page is switched off (DEALS_PAGE
 
 const searchIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const drawerIdPattern = /^[0-9a-f]{8}$/;
-const mostRows = 150;
+const mostRows = 300;
 const mostDrawer = 500;
 const mostPence = 10_000_000;
 

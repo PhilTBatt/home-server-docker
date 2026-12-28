@@ -216,6 +216,9 @@ test("the deal watcher's own problems are a problem, but a used-up day of calls 
   assert.deepEqual([limit.state, limit.detail], ["warn", "The deal watcher has used today's 5000 calls and carries on tomorrow."]);
   assert.equal(checkOf({ ...healthy(), problems: [problem("expiry-list", "x"), problem("disk-low", "y")] }, "Deal watcher").state, "ok");
   for (const code of ["deals-list", "deals-state"] as const) assert.equal(checkOf({ ...healthy(), problems: [problem(code, "z")] }, "Deal watcher").state, "problem", code);
+  const extra = checkOf({ ...healthy(), problems: [problem("deals-left-out", "It left out Odd one.")] }, "Deal watcher");
+  assert.deepEqual([extra.state, extra.detail], ["warn", "It left out Odd one."]);
+  assert.match(extra.next ?? "", /switched-off ones count too/);
 });
 
 test("train times are a problem when the board doesn't answer, with the board's own reason", () => {

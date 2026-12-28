@@ -1,5 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import type { Search } from "./searches.js";
+import { maxSearches, type Search } from "./searches.js";
 
 export type GuideStep = { pence: number; from: string };
 export type Guides = Record<string, GuideStep[]>;
@@ -12,7 +12,7 @@ export type GuideBook = {
 export type GuideLog = (facts: { event: "unreadable" | "unsaved"; searches?: number }, line: string) => void;
 
 export const guideStepsKept = 12;
-export const guideSearchesKept = 150;
+export const guideSearchesKept = maxSearches;
 export const mostGuidePence = 10_000_000;
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { alwaysExcluded } from "./match.js";
-import { avoidLists, conditionIds, defaultLimits, fingerprint, loadSearches, readSearches, type Search } from "./searches.js";
+import { avoidLists, conditionIds, defaultLimits, fingerprint, loadSearches, maxSearches, readSearches, type Search } from "./searches.js";
 
 const sources = ["ebay"];
 const made: string[] = [];
@@ -202,7 +202,7 @@ test("limits outside their ranges are refused by name", () => {
 });
 
 test("an empty list of searches is fine", () => {
-  assert.deepEqual(readSearches(listOf(), sources), { searches: [], limits: defaultLimits, quiet: null, postcode: null, files: [], digest: null, digestHealth: false });
+  assert.deepEqual(readSearches(listOf(), sources), { searches: [], limits: defaultLimits, quiet: null, postcode: null, files: [], digest: null, digestHealth: false, leftOut: [] });
 });
 
 test("searches keep the order they were written in", () => {
@@ -250,10 +250,27 @@ test("a file that's too big is refused before it's parsed", () => {
   assert.equal(problemIn(big), "the file is too big");
 });
 
-test("more than 150 searches are refused", () => {
-  const many = Array.from({ length: 151 }, (_, i) => ({ ...smallest, id: `s${i}` }));
-  assert.equal(problemIn(listOf(...many)), "there can be 150 searches at most, counting every file");
-  assert.equal(readSearches(listOf(...many.slice(0, 150)), sources).searches.length, 150);
+test("over the most searches there can be, only the extra ones are left out, by name, and the rest carry on", () => {
+  const many = Array.from({ length: maxSearches + 2 }, (_, i) => ({ ...smallest, id: `s${i}`, name: `Search ${i}`, switch: "off" }));
+  const full = readSearches(listOf(...many.slice(0, maxSearches)), sources);
+  assert.deepEqual([full.searches.length, full.leftOut], [maxSearches, []]);
+  const over = readSearches(listOf(...many), sources);
+  assert.deepEqual(over.searches.map((search) => search.id), many.slice(0, maxSearches).map((search) => search.id));
+  assert.deepEqual(over.leftOut, [`Search ${maxSearches}`, `Search ${maxSearches + 1}`]);
+});
+
+test("a switched-on search is only left out once every switched-off one has been, and the order stays the list's own", () => {
+  const list = Array.from({ length: maxSearches + 2 }, (_, i) => ({ ...smallest, id: `s${i}`, name: `Search ${i}`, switch: i >= maxSearches ? "on" : "off" }));
+  const read = readSearches(listOf(...list), sources);
+  assert.deepEqual(read.leftOut, [`Search ${maxSearches - 2}`, `Search ${maxSearches - 1}`]);
+  assert.deepEqual(read.searches.slice(-3).map((search) => search.id), [`s${maxSearches - 3}`, `s${maxSearches}`, `s${maxSearches + 1}`]);
+  const allOn = readSearches(listOf(...list.map((search) => ({ ...search, switch: "on" }))), sources);
+  assert.deepEqual(allOn.leftOut, [`Search ${maxSearches}`, `Search ${maxSearches + 1}`]);
+});
+
+test("an extra search with a bad setting is still named as a problem, so a slip never hides behind the limit", () => {
+  const many = Array.from({ length: maxSearches + 1 }, (_, i) => ({ ...smallest, id: `s${i}`, switch: i === maxSearches ? "maybe" : "off" }));
+  assert.equal(problemIn(listOf(...many)), `search ${maxSearches + 1} (s${maxSearches}): switch must be on or off`);
 });
 
 test("a search that isn't a group of settings is refused by its place in the list", () => {
@@ -908,8 +925,10 @@ test("a problem in another file is reported with that file's name, and an id can
   assert.equal(problem(JSON.stringify({ searches: [{ ...smallest }] })), "catalogue.json search 1 (optiplex): its id is used by an earlier search");
   assert.equal(problem(JSON.stringify({ searches: [{ ...smallest, id: "x", switch: "maybe" }] })), "catalogue.json search 1 (x): switch must be on or off");
   assert.equal(problem("x".repeat(256 * 1024 + 1)), "catalogue.json: the file is too big");
-  const many = JSON.stringify({ searches: Array.from({ length: 150 }, (_, i) => ({ ...smallest, id: `s${i}` })) });
-  assert.equal(problem(many), "there can be 150 searches at most, counting every file");
+  const many = JSON.stringify({ searches: Array.from({ length: maxSearches }, (_, i) => ({ ...smallest, id: `s${i}`, name: `Extra ${i}` })) });
+  assert.equal(problem(many), "");
+  const over = readSearches(main, sources, { "catalogue.json": many });
+  assert.deepEqual([over.searches.length, over.searches[0]?.id, over.leftOut], [maxSearches, "optiplex", [`Extra ${maxSearches - 1}`]], "every file counts, and the last file's last searches go first");
 });
 
 test("the extra files are read from the same folder as searches.json, and a missing one is a problem", async () => {

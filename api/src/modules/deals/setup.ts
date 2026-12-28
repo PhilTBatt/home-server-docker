@@ -28,7 +28,7 @@ export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir 
   return createDealWatcher({
     loadSearches: async () => {
       const list = await loadSearches(join(dir, "searches.json"), Object.keys(sources));
-      if (guides !== undefined) await guides.note(list.searches, new Date()).catch(() => undefined);
+      if (guides !== undefined && list.leftOut.length === 0) await guides.note(list.searches, new Date()).catch(() => undefined);
       return list;
     },
     sources,

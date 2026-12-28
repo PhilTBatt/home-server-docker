@@ -88,7 +88,7 @@ Copy `api/src/modules/deals/searches.example.json` to `deals/searches.json` and 
 }
 ```
 
-Every search needs `id`, `name`, `switch` and `query`. Everything else is optional. There can be 150 searches at most, counting every file.
+Every search needs `id`, `name`, `switch` and `query`. Everything else is optional. There can be 300 searches at most, counting every file, switched on or off. Over that, only the extra ones are left out and the rest carry on: the last switched-off ones go first, and a switched-on one goes only when there are over 300 switched on. The ones left out are named under Searches on the Deals page, in `GET /deals/status` (`leftOut`) and in the server's alerts, until you take some out. An extra one with a mistake in it is still reported as a mistake.
 
 | Setting | What it does |
 |---|---|
@@ -130,6 +130,17 @@ Every search needs `id`, `name`, `switch` and `query`. Everything else is option
 A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly remove a price limit. If the file has a problem, nothing is checked, and the problem (which search, which setting) shows in `/system/alerts`, and on the phone, until it's fixed.
 
 `limits` is optional: `callsPerDay` (default 3000, eBay's own default limit for this API is 5,000 a day; each restart of the API checks every search straight away, so leave room for a few of those), `alertsPerDay` (60) and `alertsPerCheck` (5).
+
+**What eBay's limit allows.** eBay's page (https://developer.ebay.com/develop/api/buy/api_call_limits, read 28 December 2026) gives the Browse API 5,000 calls a day, one figure for every method the watcher uses. It's calls that run out, not searches: a switched-off search uses none, and a switched-on one uses at least one each time it's checked. So how often matters more than how many. With the default 3,000 calls and one call a check:
+
+| Checked every | Calls a day each | Searches that fit |
+|---|---|---|
+| 30 minutes | 48 | 62 |
+| 2 hours | 12 | 250 |
+| 6 hours | 4 | 750 |
+| day | 1 | 3,000 |
+
+A search with more than 200 results takes up to three calls a check, and hidden details as many again. That's why the 300 can be a count of what's in your files, there to bound the memory and the pages, while `callsPerDay` is what keeps you inside eBay's limit. eBay's page doesn't say when its day starts; developers on its forum say midnight in California, 08:00 here. The watcher's day starts at midnight here, so one of eBay's days can hold parts of two of the watcher's: keep `callsPerDay` at 4,000 or less and that never comes to 5,000 while the checks are spread out.
 
 `postcode` is optional: your postcode for searches with `collectionMiles`. Its first half alone (`"AB1"`) is accepted too, but whether eBay works with only half wasn't tested, so check the first results. It's only ever sent to eBay inside those searches. Git ignores this file, so it stays on the server.
 
@@ -308,7 +319,7 @@ bash host/hub-post.sh /deals/searches/optiplex-7070-sff/wake
 When a snooze ends, listings that appeared meanwhile alert in the usual way, cheapest first. Snoozes are kept in `state.json`, so they survive a restart. With `DEALS_SEEN=memory`, a search that was snoozed for more than a day and restarted in between starts fresh with a "now watching" message instead. Snoozing a search also clears any problem it was showing.
 
 ## The catalogue
-`api/src/modules/deals/catalogue.example.json` holds 115 searches, every one switched off, across all the groups: 28 whole PCs, workstations and small servers, 16 CPUs, 7 motherboards and 3 CPU-and-board bundles, 8 kinds of RAM, 9 kinds of storage, 8 graphics cards, 4 power supplies, 8 cases, 3 coolers and a fan pack, network cards, USB Wi-Fi, a gigabit powerline kit, storage cards, an M.2 NVMe to PCIe adapter, a UPS, and 12 HotUKDeals searches. With your own searches that's 150 at most, so the catalogue leaves room for 35 of yours. To use it:
+`api/src/modules/deals/catalogue.example.json` holds 115 searches, every one switched off, across all the groups: 28 whole PCs, workstations and small servers, 16 CPUs, 7 motherboards and 3 CPU-and-board bundles, 8 kinds of RAM, 9 kinds of storage, 8 graphics cards, 4 power supplies, 8 cases, 3 coolers and a fan pack, network cards, USB Wi-Fi, a gigabit powerline kit, storage cards, an M.2 NVMe to PCIe adapter, a UPS, and 12 HotUKDeals searches. With 300 searches at most, the catalogue leaves room for 185 more. To use it:
 1. Copy it to `deals/catalogue.json`.
 2. Add `"more": ["catalogue.json"]` to `deals/searches.json`, and switch on the searches you want in your copy. Or add `"more": [{ "file": "catalogue.json", "switch": "on" }]` to switch them all on without touching the copy; then a newer catalogue is just a fresh copy. That switches every one on at once, without step 3's checks, and with all of them on they need more eBay calls a day than the default `callsPerDay` of 1000 (the last point under "How much to trust it").
 3. Before switching one on, check its words with `/deals/details?q=...` and its category with `/deals/categories?q=...`, and set your own guide price.

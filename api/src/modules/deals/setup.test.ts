@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "../../config.js";
+import { maxSearches } from "./searches.js";
 import { dealGuidesFor, dealWatcherFor } from "./setup.js";
 
 const made: string[] = [];
@@ -243,6 +244,21 @@ test("with DEALS_PAGE on, each check notes my own guide prices in guides.json (m
   for (const fragment of ["1100000000", "Dell", "seller", "ebay", "9100", "9200", "9300"]) assert.ok(!text.includes(fragment), fragment);
   assert.equal((await stat(join(dir, "guides.json"))).mode & 0o777, 0o600);
   assert.deepEqual(await guides.read(), { optiplex: [{ pence: 12000, from: "2026-11-10" }] });
+});
+
+test("going over the most searches there can be never forgets a guide price: the history waits until they fit again", async () => {
+  const many = Array.from({ length: maxSearches }, (_, i) => ({ ...optiplex, id: `s${i}`, switch: "off", guidePrice: 100 + i, guideDate: "2026-11-10" }));
+  const dir = await folder(many);
+  fakeInternet(() => []);
+  const guides = dealGuidesFor({ features: { deals: true }, ...settings(), deals: { ...settings().deals, page: true } } as Pick<Config, "features" | "deals" | "ntfyTopic">, dir);
+  assert.ok(guides !== undefined);
+  const watcher = dealWatcherFor(settings(), dir, undefined, guides);
+  await watcher.run(noon);
+  assert.equal(Object.keys(await guides.read()).length, maxSearches);
+  await writeFile(join(dir, "searches.json"), JSON.stringify({ searches: [{ ...optiplex, id: "one-more", switch: "on" }, ...many] }));
+  await watcher.run(later);
+  assert.equal(watcher.status(later).leftOut.length, 1);
+  assert.ok((await guides.read())[`s${maxSearches - 1}`] !== undefined, "the one left out keeps its history");
 });
 
 test("with DEALS_PAGE off, the folder holds no guides.json", async () => {

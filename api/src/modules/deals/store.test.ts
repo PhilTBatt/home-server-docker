@@ -3,7 +3,8 @@ import { after, test } from "node:test";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStore, emptyMemory, maxSeenPerSearch, readMemory, writeMemory, type Memory } from "./store.js";
+import { maxSearches } from "./searches.js";
+import { createStore, emptyMemory, maxSeenPerSearch, maxSeenSaved, readMemory, writeMemory, type Memory } from "./store.js";
 
 const made: string[] = [];
 
@@ -259,8 +260,8 @@ test("counters that don't look right start again from zero", () => {
 });
 
 test("as many searches are read as the search list allows, and no more", () => {
-  const many = Object.fromEntries(Array.from({ length: 160 }, (_, i) => [`s${i}`, goodSearch]));
-  assert.equal(readMemory(stateWith(many), true)?.searches.size, 150);
+  const many = Object.fromEntries(Array.from({ length: maxSearches + 10 }, (_, i) => [`s${i}`, goodSearch]));
+  assert.equal(readMemory(stateWith(many), true)?.searches.size, maxSearches);
 });
 
 test("150 searches with 2,000 seen listings each still fit in a state file that loads", () => {
@@ -273,6 +274,19 @@ test("150 searches with 2,000 seen listings each still fit in a state file that 
   const loaded = readMemory(writeMemory(memory, true), true);
   assert.equal(loaded?.searches.size, 150);
   assert.equal(loaded?.searches.get("search-number-149")?.seen.size, maxSeenPerSearch);
+});
+
+test("a full list of searches that have all seen as much as they can still fits, each keeping its newest", () => {
+  const memory = emptyMemory();
+  memory.counters = { day: "2026-11-18", calls: 1, alerts: 1, capNoted: false };
+  const start = Date.parse("2026-11-18T10:00:00.000Z");
+  const seen = new Map(Array.from({ length: maxSeenPerSearch }, (_, i) => [String(110_000_000_000 + i), { first: "2026-11-18T10:00:00.000Z", last: new Date(start + i * 1000).toISOString(), price: 12_345, ending: true as const }]));
+  for (let n = 0; n < maxSearches; n++) memory.searches.set(`search-number-${n}`, { criteria: "0123456789abcdef", since: "2026-11-18T10:00:00.000Z", checked: "2026-11-18T10:00:00.000Z", wide: false, known: true, seen });
+  const loaded = readMemory(writeMemory(memory, true), true);
+  assert.equal(loaded?.searches.size, maxSearches);
+  const kept = loaded?.searches.get(`search-number-${maxSearches - 1}`)?.seen;
+  assert.equal(kept?.size, Math.floor(maxSeenSaved / maxSearches));
+  assert.deepEqual([kept?.has(String(110_000_000_000 + maxSeenPerSearch - 1)), kept?.has("110000000000")], [true, false]);
 });
 
 test("only the most recently seen listings are kept when a search has too many", () => {
@@ -417,15 +431,15 @@ test("odd calls today and odd last-match times are dropped, and calls today need
   const noDay = readMemory(JSON.stringify({ counters: { day: "yesterday" }, searches: {}, callsToday: { optiplex: 3 } }), true);
   assert.equal(noDay?.callsToday.size, 0);
   assert.deepEqual(readMemory(JSON.stringify({ counters: { day: "2026-11-18", calls: 0, alerts: 0, capNoted: false }, searches: {}, callsToday: [1, 2] }), true)?.callsToday, new Map());
-  const many = Object.fromEntries(Array.from({ length: 160 }, (_, i) => [`s${i}`, 1]));
-  assert.equal(readMemory(JSON.stringify({ counters: { day: "2026-11-18", calls: 0, alerts: 0, capNoted: false }, searches: {}, callsToday: many }), true)?.callsToday.size, 150);
+  const many = Object.fromEntries(Array.from({ length: maxSearches + 10 }, (_, i) => [`s${i}`, 1]));
+  assert.equal(readMemory(JSON.stringify({ counters: { day: "2026-11-18", calls: 0, alerts: 0, capNoted: false }, searches: {}, callsToday: many }), true)?.callsToday.size, maxSearches);
 });
 
 test("no more snoozes or counts are read than there can be searches", () => {
-  const many = Object.fromEntries(Array.from({ length: 160 }, (_, i) => [`s${i}`, 1]));
-  const snoozes = Object.fromEntries(Array.from({ length: 160 }, (_, i) => [`s${i}`, null]));
+  const many = Object.fromEntries(Array.from({ length: maxSearches + 10 }, (_, i) => [`s${i}`, 1]));
+  const snoozes = Object.fromEntries(Array.from({ length: maxSearches + 10 }, (_, i) => [`s${i}`, null]));
   const memory = readMemory(JSON.stringify({ counters: { day: "2026-11-18", calls: 0, alerts: 0, capNoted: false }, searches: {}, alertsToday: many, snoozed: snoozes }), true);
-  assert.deepEqual([memory?.alertsToday.size, memory?.snoozed.size], [150, 150]);
+  assert.deepEqual([memory?.alertsToday.size, memory?.snoozed.size], [maxSearches, maxSearches]);
 });
 
 test("the day the digest last went is kept, and anything odd there is dropped", () => {

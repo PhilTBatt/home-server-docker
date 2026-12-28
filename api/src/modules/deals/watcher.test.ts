@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import { ebayMessages } from "./ebay.js";
-import { readSearches, type Search, type SearchList } from "./searches.js";
+import { maxSearches, readSearches, type Search, type SearchList } from "./searches.js";
 import { SourceError, type DetailNames, type FailReason, type FullListing, type ItemRead, type Listing, type ListingOption, type SearchResult, type Source } from "./source.js";
 import { emptyMemory, readMemory, writeMemory, type Store } from "./store.js";
 import { createDealWatcher, inQuiet, queryTerms } from "./watcher.js";
@@ -556,6 +556,20 @@ test("a broken list stops every check and is reported, and fixing it clears the 
   assert.equal(world.calls.length, 2);
 });
 
+test("searches over the most there can be are named, the rest are checked as usual, and taking some out clears it", async () => {
+  const spare = Array.from({ length: maxSearches + 11 }, (_, i) => ({ id: `s${i}`, name: `Spare ${i}`, switch: "off", query: "spare thing" }));
+  const { world, watcher } = setup([...spare, optiplex]);
+  const summary = await watcher.run(at(0));
+  assert.deepEqual([summary.checked, world.calls.map((call) => call.id)], [1, ["optiplex"]]);
+  const names = Array.from({ length: 12 }, (_, i) => `Spare ${maxSearches - 1 + i}`);
+  assert.deepEqual(watcher.status(at(0)).leftOut, names);
+  assert.deepEqual(watcher.problems(), [{ code: "deals-left-out", message: `The deal watcher takes ${maxSearches} searches at most, so it left out ${names.slice(0, 10).join(", ")} and 2 more. The rest carry on.` }]);
+  assert.equal(watcher.searches(at(0)).length, maxSearches);
+  world.list = listOf([optiplex]);
+  await watcher.run(at(35));
+  assert.deepEqual([watcher.problems(), watcher.status(at(35)).leftOut], [[], []]);
+});
+
 test("a broken list on the very first run is reported and nothing is checked or saved", async () => {
   const { world, watcher } = setup();
   world.list = new Error("there's no searches.json in the deals folder");
@@ -1097,14 +1111,14 @@ test("searches reports each search's settings and how its last check went", asyn
 
 test("the status starts empty and then counts the day's calls and alerts", async () => {
   const { world, watcher } = setup([optiplex], { limits: { callsPerDay: 500, alertsPerDay: 20 } });
-  assert.deepEqual(watcher.status(), { lastRun: null, callsToday: 0, callsPerDay: 3000, alertsToday: 0, alertsPerDay: 60, note: null, problems: [], quiet: null, digest: null });
+  assert.deepEqual(watcher.status(), { lastRun: null, callsToday: 0, callsPerDay: 3000, alertsToday: 0, alertsPerDay: 60, note: null, problems: [], quiet: null, digest: null, leftOut: [] });
   assert.deepEqual(watcher.problems(), []);
   assert.deepEqual(watcher.searches(), []);
   assert.deepEqual(watcher.matches(at(0)), []);
   await watcher.run(at(0));
   world.found.set("optiplex", listings(1, 2));
   await watcher.run(at(30));
-  assert.deepEqual(watcher.status(), { lastRun: at(30).toISOString(), callsToday: 2, callsPerDay: 500, alertsToday: 2, alertsPerDay: 20, note: null, problems: [], quiet: null, digest: null });
+  assert.deepEqual(watcher.status(), { lastRun: at(30).toISOString(), callsToday: 2, callsPerDay: 500, alertsToday: 2, alertsPerDay: 20, note: null, problems: [], quiet: null, digest: null, leftOut: [] });
 });
 
 test("a search that names a source the watcher doesn't have is reported, not run", async () => {

@@ -290,6 +290,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Say walk me through the rover and I'll take you through building it, from the first wheel to the floor.
 - 2026-12-28: No printer yet? There's a paper pattern for the same robot on card or a takeaway tub. Print it on A4 at full size, stick it down and cut round it. It's in the docs folder, with the printed robot's guide.
 - 2026-12-28: The Robotics studio has the printed rover as a starter, at its real size and weight. Evolve it for Explore a room before you've built it.
+- 2026-12-28: The deal watcher takes 300 searches now, twice what it did. Go over that and it leaves out only the extra ones, tells you which, and carries on with the rest.
 
 ## Already told
 

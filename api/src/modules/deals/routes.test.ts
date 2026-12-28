@@ -20,6 +20,7 @@ const status: WatcherStatus = {
   problems: [{ code: "deals-source", message: "The deal watcher can't check a search (ram): couldn't reach eBay." }],
   quiet: null,
   digest: null,
+  leftOut: [],
 };
 
 const searches: SearchStatus[] = [

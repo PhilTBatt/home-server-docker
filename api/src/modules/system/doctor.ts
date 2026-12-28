@@ -246,8 +246,9 @@ function dealsCheck(seen: Seen): Check {
   const name = "Deal watcher";
   if (!seen.features.deals) return off(name, "DEALS");
   const mine = seen.problems.filter((problem) => problem.code.startsWith("deals-"));
-  const serious = mine.filter((problem) => problem.code !== "deals-limit");
+  const serious = mine.filter((problem) => problem.code !== "deals-limit" && problem.code !== "deals-left-out");
   if (serious.length > 0) return { name, state: "problem", detail: mine.map((problem) => problem.message).join(" "), next: "The hub page's Deals section, or get_deal_status and get_deal_searches, say more, and docs/deals.md explains each setting." };
+  if (mine.some((problem) => problem.code === "deals-left-out")) return { name, state: "warn", detail: mine.map((problem) => problem.message).join(" "), next: "Take out searches you don't use, or a file you don't need from more in deals/searches.json: switched-off ones count too, and go first." };
   if (mine.length > 0) return { name, state: "warn", detail: mine.map((problem) => problem.message).join(" "), next: "Nothing to do unless it happens most days, when fewer or less frequent searches would help." };
   return { name, state: "ok", detail: "No problems.", next: null };
 }

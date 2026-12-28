@@ -8,6 +8,8 @@ import { dealCaps, historyText, isDealWatchPage, money, unreadWords, verdictWord
  * @typedef {{ summary: string, lines: WorthLine[], steps: { name: string, text: string }[], wide: string }} WorthCardView
  */
 
+export const mostWorthRows = 300;
+
 /**
  * @param {unknown} value
  * @returns {value is DealPageReply}
@@ -15,7 +17,7 @@ import { dealCaps, historyText, isDealWatchPage, money, unreadWords, verdictWord
 export function isDealPageReply(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const reply = /** @type {Record<string, unknown>} */ (value);
-  if (typeof reply.prices !== "boolean" || !Array.isArray(reply.rows) || reply.rows.length > 150) return false;
+  if (typeof reply.prices !== "boolean" || !Array.isArray(reply.rows) || reply.rows.length > mostWorthRows) return false;
   const rows = /** @type {unknown[]} */ (reply.rows);
   const asWall = { kind: reply.kind, guest: false, at: reply.at, watching: reply.watching, worth: reply.worth, great: reply.great, more: 0, wide: reply.wide };
   for (let at = 0; at < rows.length; at += dealCaps.rows) if (!isDealWatchPage({ ...asWall, rows: rows.slice(at, at + dealCaps.rows) })) return false;

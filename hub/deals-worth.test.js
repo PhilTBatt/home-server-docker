@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isDealPageReply, worthCard } from "./deals-worth.js";
+import { isDealPageReply, mostWorthRows, worthCard } from "./deals-worth.js";
 
 const row = { id: "ram", name: "DDR4 RAM", group: "ram", source: "ebay", snoozed: false, problem: false, matches: 2, best: 7900, under: 21, verdict: "great", guide: 10000, history: [{ pence: 12000, from: "2026-10-01" }, { pence: 10000, from: "2026-11-20" }] };
 const reply = { kind: "dealwatch", at: "2026-11-30T11:55:00.000Z", watching: 3, worth: 1, great: 1, prices: true, wide: { state: "none", why: "No UK deals feed has terms that clearly allow the hub to read it yet" }, rows: [row, { ...row, id: "ssd", name: "NVMe SSD", best: 6000, under: -20, verdict: "over", guide: 5000, history: [], snoozed: true }, { ...row, id: "gpu", name: "Graphics card", matches: null, best: null, under: null, verdict: "empty", history: [] }] };
@@ -28,6 +28,16 @@ test("more rows than the wall shows are checked too, and anything else is refuse
   assert.ok(isDealPageReply(many));
   assert.equal(isDealPageReply({ ...many, rows: [...many.rows, { ...row, verdict: "buy" }] }), false);
   for (const bad of [null, [], { ...reply, prices: "yes" }, { ...reply, kind: "deals" }, { ...reply, rows: [{ ...row, name: "" }] }]) assert.equal(isDealPageReply(bad), false);
+});
+
+test("every search the watcher can hold still fits the phone's card and the PC studio's prices", () => {
+  const most = Number(/export const maxSearches = (\d+);/.exec(readFileSync(new URL("../api/src/modules/deals/searches.ts", import.meta.url), "utf8"))?.[1]);
+  assert.ok(most > 150);
+  assert.equal(mostWorthRows, most);
+  assert.equal(Number(/const mostRows = (\d+);/.exec(readFileSync(new URL("./src/pc/deals-client.ts", import.meta.url), "utf8"))?.[1]), most);
+  const full = { ...reply, watching: most, rows: Array.from({ length: most }, (_, i) => ({ ...row, id: `s${i}` })) };
+  assert.ok(isDealPageReply(full));
+  assert.equal(isDealPageReply({ ...full, rows: [...full.rows, row] }), false);
 });
 
 test("the phone asks for GET /deals/page only when the features list says dealsPage, and the card sits on the Deals page", () => {

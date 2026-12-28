@@ -4,7 +4,7 @@ import type { Notification } from "../notify/notifier.js";
 import type { Problem } from "../system/alerts.js";
 import { capNotification, dealNotification, digestNotification, endingNotification, guideIsStale, heldNotification, moreNotification, watchingNotification, type Started } from "./alert.js";
 import { alwaysExcluded, cautions, chooseOption, hasPhrase, isAuctionOnly, isGreat, priceKnown, priorityFor, readsOptions, ruleChecks, standing, totalPrice, underGuide, unitPrice, whyNot, withOption, type UnitPrice } from "./match.js";
-import { avoidLists, defaultLimits, fingerprint, type Limits, type Quiet, type Search, type SearchList } from "./searches.js";
+import { avoidLists, defaultLimits, fingerprint, maxSearches, type Limits, type Quiet, type Search, type SearchList } from "./searches.js";
 import { SourceError, type Categories, type CategoryDetails, type Cuts, type DetailNames, type FullListing, type Listing, type ListingOption, type Source } from "./source.js";
 import { unreadList } from "./page.js";
 import { emptyMemory, maxSeenPerSearch, type Memory, type Seen, type Store } from "./store.js";
@@ -37,6 +37,7 @@ export type WatcherStatus = {
   problems: Problem[];
   quiet: { from: string; to: string; allow: "none" | "great"; now: boolean } | null;
   digest: { at: string; sentToday: boolean; skippedToday: boolean } | null;
+  leftOut: string[];
 };
 
 export type SearchStatus = {
@@ -263,6 +264,7 @@ const digestWindowMinutes = 180;
 const noMatchDays = 7;
 const manyRead = 200;
 const explainedMost = 5;
+const leftOutNamed = 10;
 const endedKept = 1000;
 const cutsCallsShare = 0.25;
 const cutsCallsMost = 9;
@@ -1074,6 +1076,12 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
     const found: Problem[] = [];
     if (listProblem !== null) found.push({ code: unreadList, message: `The deal watcher's search list has a problem: ${listProblem}.` });
 
+    const leftOut = list?.leftOut ?? [];
+    if (leftOut.length > 0) {
+      const more = leftOut.length > leftOutNamed ? ` and ${leftOut.length - leftOutNamed} more` : "";
+      found.push({ code: "deals-left-out", message: `The deal watcher takes ${maxSearches} searches at most, so it left out ${leftOut.slice(0, leftOutNamed).join(", ")}${more}. The rest carry on.` });
+    }
+
     const failing = [...failures].filter(([, failure]) => needsAPerson.includes(failure.reason) || failure.runs >= runsBeforeProblem || failure.long);
     if (failing.length > 0) {
       const [, worst] = failing.reduce((a, b) => (worstFirst.indexOf(b[1].reason) < worstFirst.indexOf(a[1].reason) ? b : a));
@@ -1121,6 +1129,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
         note,
         problems: problems(),
         digest: list === null || list.digest === null ? null : digestStatus(list.digest, now),
+        leftOut: [...(list?.leftOut ?? [])],
       };
     },
 

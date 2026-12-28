@@ -103,6 +103,20 @@ test("Check now checks and says how it went from any view, and a hub it can't re
   assert.deepEqual([page.byId("deals-list").children.length, page.byId("deals-best").children.length, page.shown("deals-type"), page.text("deals-type-note")], [0, 0, false, ""]);
 });
 
+test("Searches names every search the hub left out for being over the most there can be, and says nothing when there's none", async () => {
+  const replies = pageReplies();
+  const status = /** @type {any} */ (replies["/api/deals/status"]);
+  const page = await openPage({ features: { deals: true }, replies: { ...replies, "/api/deals/status": { ...status, leftOut: ["Odd motor", "Spare wheel"] } } });
+  await page.open("deals/searches");
+  const said = () => page.byId("deals-searches").textContent;
+  assert.match(said(), /Left out: 2 searches over the most there can be/);
+  assert.match(said(), /Odd motor/);
+  assert.match(said(), /Spare wheel/);
+  page.replies["/api/deals/status"] = { ...status, leftOut: [] };
+  await page.pass(301_000);
+  assert.doesNotMatch(said(), /Left out/);
+});
+
 test("a search's hidden examples, once looked at, last through a refresh until that search is checked again", async () => {
   const replies = pageReplies();
   const searches = /** @type {any} */ (replies["/api/deals/searches"]);

@@ -44,6 +44,7 @@ export type Store = {
 
 const maxFileLength = 48 * 1024 * 1024;
 export const maxSeenPerSearch = 2000;
+export const maxSeenSaved = 300_000;
 const searchIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const listingIdPattern = /^[A-Za-z0-9|:.-]{1,64}$/;
 const postIdPattern = /^hukd-[0-9]{1,12}$/;
@@ -133,12 +134,18 @@ export function readMemory(text: string, keepSeen: boolean): Memory | null {
   return memory;
 }
 
+function seenToSave(seen: Map<string, Seen>, most: number): Map<string, Seen> {
+  return seen.size <= most ? seen : new Map([...seen].sort((a, b) => b[1].last.localeCompare(a[1].last)).slice(0, most));
+}
+
 export function writeMemory(memory: Memory, keepSeen: boolean): string {
   const searches: Record<string, unknown> = {};
+  const remembering = [...memory.searches.values()].filter((search) => keepSeen && search.known);
+  const share = remembering.reduce((sum, search) => sum + search.seen.size, 0) > maxSeenSaved ? Math.floor(maxSeenSaved / remembering.length) : maxSeenPerSearch;
   for (const [id, search] of memory.searches) {
     const saved: Record<string, unknown> = { criteria: search.criteria, since: search.since, checked: search.checked, wide: search.wide };
     if (search.matched !== undefined) saved.matched = search.matched;
-    if (keepSeen && search.known) saved.seen = Object.fromEntries(search.seen);
+    if (keepSeen && search.known) saved.seen = Object.fromEntries(seenToSave(search.seen, share));
     const held = (keepSeen ? 0 : (search.held ?? 0)) + (search.owed ?? 0);
     if (held > 0) saved.held = held;
     searches[id] = saved;

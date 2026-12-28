@@ -99,13 +99,14 @@ export type SearchList = {
   files: string[];
   digest: number | null;
   digestHealth: boolean;
+  leftOut: string[];
 };
 
 export const defaultLimits: Limits = { callsPerDay: 3000, alertsPerDay: 60, alertsPerCheck: 5 };
 
 const maxFileLength = 256 * 1024;
 const latestDigest = 20 * 60 + 59;
-export const maxSearches = 150;
+export const maxSearches = 300;
 const maxMoreFiles = 5;
 const moreFilePattern = /^[a-z0-9][a-z0-9-]{0,40}\.json$/;
 const notSearchFiles = ["searches.json", "state.json"];
@@ -578,6 +579,12 @@ export function moreFiles(text: string): string[] {
   }
 }
 
+export function fitSearches(searches: Search[], most = maxSearches): { kept: Search[]; leftOut: Search[] } {
+  if (searches.length <= most) return { kept: searches, leftOut: [] };
+  const staying = new Set([...searches.filter((search) => search.on), ...searches.filter((search) => !search.on)].slice(0, most));
+  return { kept: searches.filter((search) => staying.has(search)), leftOut: searches.filter((search) => !staying.has(search)) };
+}
+
 export function readSearches(text: string, sources: string[], more: Record<string, string | null> = {}): SearchList {
   const opening: string[] = [];
   const parsed = parseJson(text, "", opening);
@@ -612,9 +619,6 @@ export function readSearches(text: string, sources: string[], more: Record<strin
     problems.push(...unknownSettings(content, ["searches"]).map((problem) => `${file}: ${problem}`));
     lists.push({ label: `${file} `, raw: content.searches, on });
   }
-  const count = lists.reduce((sum, list) => sum + list.raw.length, 0);
-  if (count > maxSearches) fail([...problems, `there can be ${maxSearches} searches at most, counting every file`]);
-
   const searches: Search[] = [];
   const seenIds = new Set<string>();
   for (const list of lists) {
@@ -631,7 +635,8 @@ export function readSearches(text: string, sources: string[], more: Record<strin
   }
 
   if (problems.length > 0) fail(problems);
-  return { searches, limits, quiet, postcode, files, digest, digestHealth: parsed.digestHealth === "on" };
+  const { kept, leftOut } = fitSearches(searches);
+  return { searches: kept, limits, quiet, postcode, files, digest, digestHealth: parsed.digestHealth === "on", leftOut: leftOut.map((search) => search.name) };
 }
 
 export async function loadSearches(path: string, sources: string[]): Promise<SearchList> {
