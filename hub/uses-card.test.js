@@ -23,7 +23,7 @@ test("the list is most used first, the phone's pages and views and the wall's pa
   assert.deepEqual(rows.map((row) => [row.name, row.where, row.last30]), [["Travel", "phone", 31], ["Your trains", "wall", 12], ["Travel: Boards", "phone", 4]], "tiles, sheets and a wall page that's gone aren't pages, so they're left out");
   assert.deepEqual(never.map((row) => [row.name, row.where]), [["Health", "phone"], ["The server", "wall"]], "Deals and the trackpad are switched off, so it's not there to open; the sky has no name, so it's not there either");
   const dealsOn = usesRows(read, phoneNames({ ...on, deals: true }));
-  assert.deepEqual(dealsOn.never.map((row) => row.name).slice(0, 2), ["Deals", "Deals: By type"]);
+  assert.deepEqual(dealsOn.never.map((row) => row.name).slice(0, 2), ["Deals", "Deals: Types"]);
   assert.equal(useLine(rows[0]), "Phone · 40 in all · last 14 Dec");
   assert.equal(useLine(never[1]), "Wall · never opened");
   assert.deepEqual(usesRows(read, phoneNames({ ...on, trackpad: true })).never.map((row) => row.name), ["Health", "Wall: Trackpad", "The server"]);

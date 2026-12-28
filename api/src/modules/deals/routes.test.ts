@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { createGuideBook, type GuideBook } from "./guides.js";
 import { aiNote, deals, fitted, itemNumberFrom } from "./routes.js";
+import type { ScanAsk, Scanned, ScanStart, ScanView } from "./scan.js";
 import type { Categories, CategoryDetails, Listing } from "./source.js";
 import type { DealWatcher, Explained, ExplainReply, FullReply, LookupReply, MatchGroup, MatchedListing, NamesReply, RunSummary, SearchCuts, SearchStatus, WatcherStatus } from "./watcher.js";
 
@@ -126,6 +127,10 @@ function fakeWatcher(summary: RunSummary = { ran: true, checked: 2, alerts: 1, f
     hiddenAsked: [] as [string, string][],
     snoozes: [] as [string, string | null][],
     wakes: [] as string[],
+    scans: [] as ScanAsk[],
+    scanReply: { status: "unknown" } as ScanStart,
+    scanned: { callsLeft: 700, scan: null } as Scanned,
+    scanDone: Promise.resolve() as Promise<void>,
     fulls: [] as string[],
     names: [] as [string, string, string | null][],
     nameTimes: [] as string[],
@@ -197,6 +202,12 @@ function fakeWatcher(summary: RunSummary = { ran: true, checked: 2, alerts: 1, f
       seen.explained.push([item, search]);
       return seen.explainReply;
     },
+    scan: async (ask) => {
+      seen.scans.push(ask);
+      return seen.scanReply;
+    },
+    scanned: () => seen.scanned,
+    scanDone: () => seen.scanDone,
   };
   return { watcher, seen };
 }
@@ -221,6 +232,85 @@ function buildApp(watcher: DealWatcher | undefined, features = allOn, ai = false
   return { app, clock, waits };
 }
 
+const scanShown: ScanView = {
+  asked: "robot parts",
+  startedAt: "2026-11-18T12:00:00.000Z",
+  finishedAt: "2026-11-18T12:00:20.000Z",
+  running: false,
+  calls: 3,
+  searches: [{ id: "servos", name: "Servo lots", kind: "robot parts", why: "servos to move an arm", matches: 1, total: 1, complete: true, problem: null }],
+  leftOut: ["Old phones"],
+  stopped: null,
+  count: 1,
+  listings: [{ ...matched, search: "servos", searchName: "Servo lots", searchWhy: "servos to move an arm", source: "ebay", conditionNote: "front is scratched", collection: "only" }],
+};
+
+test("a look starts from a kind, a group, some words or search ids, and answers straight away with where it's got to", async () => {
+  const { watcher, seen } = fakeWatcher();
+  const { app } = buildApp(watcher);
+  seen.scanReply = { status: "started", scanned: { callsLeft: 747, scan: { ...scanShown, running: true, finishedAt: null, listings: [] } } };
+  for (const ask of [{ kind: "robot parts" }, { group: "electronics" }, { words: "old  roombas" }, { searches: ["servos", "phones"] }]) {
+    const response = await app.inject({ method: "POST", url: "/deals/scan", payload: ask });
+    assert.deepEqual([response.statusCode, response.json().callsLeft, response.json().scan.running], [202, 747, true]);
+  }
+  assert.deepEqual(seen.scans, [{ kind: "robot parts" }, { group: "electronics" }, { words: "old  roombas" }, { searches: ["servos", "phones"] }]);
+  seen.scanned = { callsLeft: 700, scan: scanShown };
+  const now = await app.inject({ method: "GET", url: "/deals/scan" });
+  assert.deepEqual([now.statusCode, now.headers["cache-control"], now.json()], [200, "no-store", { callsLeft: 700, scan: scanShown }]);
+});
+
+test("an odd look is refused with what to send, and one that can't start says why", async () => {
+  const { watcher, seen } = fakeWatcher();
+  const { app } = buildApp(watcher);
+  const send = async (payload: Record<string, unknown>) => {
+    const response = await app.inject({ method: "POST", url: "/deals/scan", payload });
+    return [response.statusCode, response.json().error] as [number, string];
+  };
+  for (const odd of [{}, { kind: "robot parts", group: "electronics" }, { all: true }]) assert.deepEqual(await send(odd), [400, "Send one of: kind, group, words, or searches with a list of search ids"]);
+  assert.match((await send({ kind: "robots" }))[1], /^kind must be one of: robot parts, phones/);
+  assert.match((await send({ group: "gadgets" }))[1], /^group must be one of: whole pc/);
+  for (const words of ["", "  ", "the", 5, "x".repeat(61), "two\nlines"]) assert.match((await send({ words }))[1], /^words must be a few words/, String(words));
+  for (const searches of [[], "servos", ["Bad"], [5], Array(301).fill("a")]) assert.match((await send({ searches }))[1], /^searches must be a list of 1 to 300 search ids/);
+  assert.deepEqual(seen.scans, []);
+  const replies: [ScanStart, number, RegExp][] = [
+    [{ status: "unknown" }, 404, /None of your searches is for that/],
+    [{ status: "running" }, 409, /still going/],
+    [{ status: "waiting" }, 429, /eBay asked the watcher to wait/],
+    [{ status: "list", message: "searches must be a list in [ ]" }, 409, /The search list has a problem: searches must be a list/],
+    [{ status: "limit", leftOut: ["Servo lots"] }, 429, /aren't enough eBay calls left today for that look/],
+  ];
+  for (const [reply, code, words] of replies) {
+    seen.scanReply = reply;
+    const [status, error] = await send({ kind: "tools" });
+    assert.equal(status, code);
+    assert.match(error, words);
+  }
+});
+
+test("Claude waits for the look to finish, gets the listings only while listings for AI are on, and the counts either way", async () => {
+  const { watcher, seen } = fakeWatcher();
+  const on = buildApp(watcher, allOn, true);
+  let finish = () => {};
+  seen.scanDone = new Promise((resolve) => {
+    finish = resolve;
+  });
+  seen.scanned = { callsLeft: 700, scan: { ...scanShown, running: true } };
+  const slow = await on.app.inject({ method: "GET", url: "/deals/ai/scan?wait=yes" });
+  assert.deepEqual([slow.json().scan.running, on.waits], [true, [45_000]], "it stops waiting before the tool would give up");
+  finish();
+  seen.scanned = { callsLeft: 700, scan: scanShown };
+  const done = await on.app.inject({ method: "GET", url: "/deals/ai/scan?wait=yes" });
+  assert.deepEqual([done.json().note, done.json().listingsShown, done.json().cut, done.json().scan], [aiNote, true, false, scanShown]);
+  const off = await buildApp(watcher, allOn, false).app.inject({ method: "GET", url: "/deals/ai/scan" });
+  assert.deepEqual([off.json().listingsShown, off.json().scan.listings, off.json().scan.count, off.json().scan.leftOut], [false, [], 1, ["Old phones"]]);
+  assert.doesNotMatch(off.body, /Dell OptiPlex 7070 SFF|front is scratched/);
+  assert.equal((await on.app.inject({ method: "GET", url: "/deals/ai/scan?wait=no" })).statusCode, 400);
+  seen.scanned = { callsLeft: 700, scan: { ...scanShown, listings: Array.from({ length: 60 }, () => ({ ...scanShown.listings[0], summary: "x".repeat(1500) })) } };
+  const long = await on.app.inject({ method: "GET", url: "/deals/ai/scan" });
+  assert.ok(long.body.length <= 46_000 && long.json().scan.listings.length > 10, String(long.body.length));
+  assert.equal(long.json().cut, true);
+});
+
 const routes = [
   ["GET", "/deals/status"],
   ["GET", "/deals/searches"],
@@ -241,6 +331,9 @@ const routes = [
   ["POST", "/deals/searches/optiplex/wake"],
   ["GET", "/deals/page"],
   ["GET", "/deals/ai/page"],
+  ["GET", "/deals/scan"],
+  ["GET", "/deals/ai/scan"],
+  ["POST", "/deals/scan"],
 ] as const;
 
 test("status gives the watcher's numbers and problems, plus where seen listings are kept and which eBay", async () => {

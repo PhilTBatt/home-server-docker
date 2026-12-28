@@ -50,10 +50,10 @@ const whoMayUse = {
     POST /countdowns
     DELETE /countdowns/:id
     GET /daymap /daymap/summary
-    GET /deals/ai/explain /deals/ai/listing/:id /deals/ai/matches /deals/ai/page /deals/ai/searches/:id/hidden /deals/categories /deals/categories/:id/details
+    GET /deals/ai/explain /deals/ai/listing/:id /deals/ai/matches /deals/ai/page /deals/ai/scan /deals/ai/searches/:id/hidden /deals/categories /deals/categories/:id/details
     GET /deals/details /deals/explain /deals/listing/:id /deals/matches /deals/page /deals/searches /deals/searches/:id/cuts /deals/searches/:id/hidden
-    GET /deals/status
-    POST /deals/check /deals/searches/:id/snooze /deals/searches/:id/wake
+    GET /deals/scan /deals/status
+    POST /deals/check /deals/scan /deals/searches/:id/snooze /deals/searches/:id/wake
     GET /deck
     POST /deck/press
     GET /deckbuilder /deckbuilder/cards /deckbuilder/runs/:id

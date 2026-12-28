@@ -23,7 +23,7 @@ const table: Readonly<Record<Exclude<UsingId, "hub">, readonly string[]>> = {
   downloads: ["get_downloads", "stop_download", "start_download"],
   music: ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists", "spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer", "spotify_playlist_add", "spotify_save", "party_skip_vote"],
   games: ["get_steam", "get_xbox", "get_play_time", "get_friends_online", "get_football", "get_party", "party_playing", "get_deckbuilder", "get_deckbuilder_run"],
-  deals: ["get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden"],
+  deals: ["get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "look_for_deals"],
   printer: ["get_printer", "get_prints", "get_filament", "get_workshop_log", "pause_print", "stop_print", "set_printer_light"],
   models: ["search_models", "get_design", "get_making", "add_to_project", "get_studio_design", "change_studio_design", "show_studio_design"],
   circuit: ["get_circuit", "change_circuit", "open_build_guide", "bench_ask"],

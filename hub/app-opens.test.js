@@ -59,7 +59,7 @@ test("a walk round the app counts each tab, tile, page, view, sheet and Try agai
   assert.deepEqual(sent(page), {}, "nothing goes straight away");
   await page.pass(sendEveryMs + 1_000, 10_000);
   assert.deepEqual(sent(page), {
-    "home": 2, "tile:train": 1, "travel": 1, "travel/now": 1, "travel/boards": 1, "sheet:pick-sheet": 1, "tile:bins": 1, "bins": 1, "again:bins-card": 1, "more": 1, "tile:health": 1, "health": 1, "deals": 1, "deals/best": 1, "sheet:mode-sheet": 1,
+    "home": 2, "tile:train": 1, "travel": 1, "travel/now": 1, "travel/boards": 1, "sheet:pick-sheet": 1, "tile:bins": 1, "bins": 1, "again:bins-card": 1, "more": 1, "tile:health": 1, "health": 1, "deals": 1, "deals/hunt": 1, "sheet:mode-sheet": 1,
   });
   page.forget();
   await page.pass(5 * sendEveryMs, 30_000);

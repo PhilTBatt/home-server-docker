@@ -36,6 +36,7 @@ const routes = {
   "today-card": ["/api/events/today"],
   "playtime-card": ["/api/playtime"],
   "wrapped-card": ["/api/wrapped"],
+  "deals-hunt": ["/api/deals/matches", "/api/deals/scan", "/api/deals/searches", "/api/deals/status"],
   "deals": ["/api/deals/matches", "/api/deals/searches", "/api/deals/status"],
   "deals-types": ["/api/deals/matches", "/api/deals/searches", "/api/deals/status"],
   "deals-watching": ["/api/deals/matches", "/api/deals/searches", "/api/deals/status"],

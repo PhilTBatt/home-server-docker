@@ -33,6 +33,9 @@ const watcher: DealWatcher = {
   cuts: async () => ({ status: "limit" }),
   cutsRefusal: () => "limit",
   explain: async () => ({ status: "limit" }),
+  scan: async () => ({ status: "unknown" }),
+  scanned: () => ({ callsLeft: 0, scan: null }),
+  scanDone: async () => undefined,
 };
 
 async function hubWith(lines: Record<string, string> = {}) {

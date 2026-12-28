@@ -192,7 +192,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Games and deals",
     says: "Achievements, the deckbuilder, Steam and Xbox, play time, friends online, the city game, and deals he's watching",
     switches: [],
-    tools: ["get_deckbuilder", "get_deckbuilder_run", "get_deck", "get_steam", "get_xbox", "get_play_time", "get_friends_online", "get_city_growth", "get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden"],
+    tools: ["get_deckbuilder", "get_deckbuilder_run", "get_deck", "get_steam", "get_xbox", "get_play_time", "get_friends_online", "get_city_growth", "get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "look_for_deals"],
   },
   {
     id: "models",

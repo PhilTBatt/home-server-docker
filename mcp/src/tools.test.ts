@@ -403,7 +403,7 @@ test("listings reach Claude only through the routes behind the DEALS_AI switch, 
   const { listTools, callTool } = await connect(api);
   const tools = await listTools();
   const dealTools = tools.filter((t) => t.name.includes("deal"));
-  assert.deepEqual(dealTools.map((t) => t.name), ["get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", listingTool, ...tuningTools]);
+  assert.deepEqual(dealTools.map((t) => t.name), ["get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", listingTool, ...tuningTools, "look_for_deals"]);
   const inputs: Record<string, Record<string, unknown>> = {
     [listingTool]: { id: "110000000001" },
     get_deal_search_cuts: { search: "rtx-3060-12gb" },
@@ -424,6 +424,7 @@ test("listings reach Claude only through the routes behind the DEALS_AI switch, 
     "GET /deals/details?q=arc+b580",
     "GET /deals/ai/searches/quadro-p620/hidden",
     "GET /deals/ai/explain?item=110000000001",
+    "GET /deals/ai/scan?wait=yes",
   ]);
   assert.equal(api.calls.every((call) => call.startsWith("GET ")), true);
   for (const name of ["get_deal_matches", listingTool, "get_deal_hidden", "explain_deal_listing"]) {
@@ -447,7 +448,7 @@ test("get_deal_matches takes an optional search id, and asks for that search onl
   const fake = fakeApi();
   const { listTools, callTool } = await connect(fake);
   const tool = (await listTools()).find((t) => t.name === matchesTool);
-  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["search", "searches", "group", "words", "maxTotal", "limit", "ids"]);
+  assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["search", "searches", "group", "kind", "words", "maxTotal", "limit", "ids"]);
   assert.deepEqual(tool?.inputSchema.required ?? [], []);
   await callTool(matchesTool, {});
   await callTool(matchesTool, { search: "optiplex-7070-sff" });
@@ -488,7 +489,7 @@ test("read-only can still read one listing, because it only reads", async () => 
 test("the deal tools say they fail while the watcher is switched off, so a 404 isn't mistaken for a fault", async () => {
   const { listTools } = await connect(fakeApi());
   const deals = (await listTools()).filter((t) => t.name.includes("deal"));
-  assert.deepEqual(deals.map((tool) => tool.name).sort(), ["explain_deal_listing", "get_deal_hidden", "get_deal_listing", "get_deal_matches", "get_deal_page", "get_deal_search_cuts", "get_deal_searches", "get_deal_status", "lookup_deal_categories", "lookup_deal_details"]);
+  assert.deepEqual(deals.map((tool) => tool.name).sort(), ["explain_deal_listing", "get_deal_hidden", "get_deal_listing", "get_deal_matches", "get_deal_page", "get_deal_search_cuts", "get_deal_searches", "get_deal_status", "look_for_deals", "lookup_deal_categories", "lookup_deal_details"]);
   for (const tool of deals) {
     assert.match(tool.description ?? "", /404 while the deal watcher is switched off/, tool.name);
   }

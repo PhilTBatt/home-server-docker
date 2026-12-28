@@ -154,6 +154,7 @@
       "mcp__hub__lookup_deal_details",
       "mcp__hub__get_deal_hidden",
       "mcp__hub__explain_deal_listing",
+      "mcp__hub__look_for_deals",
       "mcp__hub__get_forecast",
       "mcp__hub__get_forecast_compare",
       "mcp__hub__get_steam",

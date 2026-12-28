@@ -3,7 +3,8 @@ import type { Config } from "../../config.js";
 import type { GuideBook } from "./guides.js";
 import { hasPhrase, totalPrice } from "./match.js";
 import { aiDealPage, dealPage } from "./page.js";
-import { electronicsKinds, groups, isElectronics } from "./searches.js";
+import { electronicsKinds, groups, isElectronics, maxSearches } from "./searches.js";
+import { scanWords, type ScanAsk, type Scanned } from "./scan.js";
 import type { Listing } from "./source.js";
 import type { DealWatcher, FullReply, MatchGroup, MatchedListing } from "./watcher.js";
 
@@ -29,6 +30,7 @@ const usedUp = { error: "Today's eBay calls, or today's listings read in full, a
 const waiting = { error: "eBay asked the watcher to wait, so nothing is being read for now" };
 const lookupWait = { error: "Too many eBay lookups are already waiting their turn, so try again in a minute" };
 const briefMatches = 15;
+export const scanWaitMs = 45_000;
 const maxShown = 50;
 const replyLength = 45_000;
 const searchIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -120,6 +122,33 @@ export function fitted(time: Date, groups: MatchGroup[]): { note: string; asOf: 
     }
   }
   return { note: aiNote, asOf: time.toISOString(), cut, searches: empty };
+}
+
+export function readScanAsk(body: unknown): ScanAsk | { error: string } {
+  const ways = "Send one of: kind, group, words, or searches with a list of search ids";
+  if (!isObject(body) || Object.keys(body).length !== 1) return { error: ways };
+  if (Object.hasOwn(body, "kind")) return typeof body.kind === "string" && (electronicsKinds as readonly string[]).includes(body.kind) ? { kind: body.kind } : { error: `kind must be one of: ${electronicsKinds.join(", ")}` };
+  if (Object.hasOwn(body, "group")) return typeof body.group === "string" && (groups as readonly string[]).includes(body.group) ? { group: body.group } : { error: `group must be one of: ${groups.join(", ")}` };
+  if (Object.hasOwn(body, "words")) {
+    const words = typeof body.words === "string" ? body.words.trim() : "";
+    return scanWords(words).length > 0 && words.length <= 60 && !controlCharacters.test(words) ? { words } : { error: "words must be a few words about what to look for, 60 characters at most" };
+  }
+  if (Object.hasOwn(body, "searches")) {
+    const ids = body.searches;
+    const fine = Array.isArray(ids) && ids.length > 0 && ids.length <= maxSearches && ids.every((id) => typeof id === "string" && id.length <= 40 && searchIdPattern.test(id));
+    return fine ? { searches: ids as string[] } : { error: `searches must be a list of 1 to ${maxSearches} search ids` };
+  }
+  return { error: ways };
+}
+
+export function scannedForAi(scanned: Scanned, ai: boolean): Record<string, unknown> {
+  if (scanned.scan === null) return { note: aiNote, listingsShown: ai, ...scanned };
+  const reply = { note: aiNote, listingsShown: ai, cut: false, ...scanned, scan: { ...scanned.scan, listings: ai ? [...scanned.scan.listings] : [] } };
+  while (reply.scan.listings.length > 0 && JSON.stringify(reply).length > replyLength) {
+    reply.scan.listings.pop();
+    reply.cut = true;
+  }
+  return reply;
 }
 
 export function itemNumberFrom(text: string): string | null {
@@ -376,6 +405,32 @@ export const deals: FastifyPluginAsync<DealOptions> = async (app, options) => {
     if (id === null) return reply.code(400).send({ error: "That isn't a search id" });
     if (!(await watcher.wake(id))) return reply.code(404).send({ error: "There's no search with that id" });
     return { id, snoozed: false, until: null };
+  });
+
+  app.get("/scan", { logLevel: "warn" }, async (_request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    return reply.header("cache-control", "no-store").send(watcher.scanned(now()));
+  });
+
+  app.get("/ai/scan", { logLevel: "warn" }, async (request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    const asked = isObject(request.query) ? request.query : {};
+    if (Object.keys(asked).some((key) => key !== "wait") || (asked.wait !== undefined && asked.wait !== "yes")) return reply.code(400).send({ error: "Ask for nothing, or wait=yes to wait until the look is done" });
+    if (asked.wait === "yes") await Promise.race([watcher.scanDone(), pause(scanWaitMs)]);
+    return scannedForAi(watcher.scanned(now()), options.ai === true);
+  });
+
+  app.post("/scan", async (request, reply) => {
+    if (watcher === undefined) return reply.code(404).send(switchedOff);
+    const ask = readScanAsk(request.body);
+    if ("error" in ask) return reply.code(400).send(ask);
+    const result = await watcher.scan(ask, now());
+    if (result.status === "started") return reply.code(202).send(result.scanned);
+    if (result.status === "running") return reply.code(409).send({ error: "The last look is still going" });
+    if (result.status === "unknown") return reply.code(404).send({ error: "None of your searches is for that" });
+    if (result.status === "waiting") return reply.code(429).send(waiting);
+    if (result.status === "list") return reply.code(409).send({ error: `The search list has a problem: ${result.message}` });
+    return reply.code(429).send({ error: "There aren't enough eBay calls left today for that look: looks get a quarter of the day's, and the searches that are on keep what they need. The count starts again at midnight", leftOut: result.leftOut });
   });
 
   app.post("/check", async (_request, reply) => {

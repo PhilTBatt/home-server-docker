@@ -40,6 +40,8 @@ export function searchesTitle(on, unread) {
  * @property {string | null} [city]
  * @property {string | null} [postcode]
  * @property {string | null} [summary]
+ * @property {string | null} [conditionNote]
+ * @property {"only" | "offered" | "none" | null} [collection]
  */
 
 /**
@@ -161,9 +163,10 @@ export function typesFound(groups) {
 function postageOf(listing) {
   if (listing.postage === 0) return { short: "free postage", long: "free postage" };
   if (listing.postage !== null) return { short: `+ ${formatMoney(listing.postage)} postage`, long: `+ ${formatMoney(listing.postage)} postage` };
+  const place = [listing.city, listing.postcode].filter((part) => typeof part === "string" && part !== "").join(", ");
+  if (listing.collection === "only") return { short: "collection only", long: `collection only${place === "" ? "" : ` from ${place}`}` };
   if (listing.postageMissing === "calculated") return { short: "postage at the checkout", long: "and postage depends on where you live, so eBay works it out at the checkout" };
   if (listing.postageMissing !== "collection") return { short: "postage not shown", long: "postage not shown" };
-  const place = [listing.city, listing.postcode].filter((part) => typeof part === "string" && part !== "").join(", ");
   return { short: "probably collection only", long: `with no postage shown, so probably collection only${place === "" ? "" : ` from ${place}`}` };
 }
 
@@ -204,7 +207,7 @@ export function listingView({ search, source, listing, why = null }) {
   const under = typeof listing.underGuide === "number" ? (listing.underGuide < 0 ? `${-listing.underGuide}% over guide` : `${listing.underGuide}% under guide`) : null;
   return {
     title: listing.title,
-    sub: [search, postage.short, auction ? "auction" : null, listing.condition].filter((part) => part !== null).join(" · "),
+    sub: [search, postage.short, auction ? "auction" : null, listing.condition, listing.conditionNote ? `\u201C${listing.conditionNote}\u201D` : null].filter((part) => part).join(" · "),
     price: formatMoney(listing.price),
     pill: listing.spare === true ? { text: "Spare part?", great: false, quiet: true } : listing.great === true ? { text: "Great deal", great: true } : typeof listing.underGuide === "number" && listing.underGuide > 0 ? { text: `${listing.underGuide}% under`, great: false } : null,
     facts: [

@@ -40,6 +40,7 @@ const noYesNeeded: Readonly<Record<string, string>> = {
   clear_map: onHisScreen,
   start_slideshow: onHisScreen,
   bench_ask: "one look at his own board through the camera he has open, 60 a day at most (0351)",
+  look_for_deals: "only looks on eBay, through his own searches and inside looks' own share of the day's calls; what he says only picks among them and never leaves the hub",
   open_build_guide: "only opens a build's steps, and the one he was on can be carried on",
   control_slideshow: onHisScreen,
   end_morning: "0216",

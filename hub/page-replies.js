@@ -223,6 +223,7 @@ function eachReply() {
     "/api/deals/matches": [matches("ram", "DDR4 RAM", "ram", 23), matches("sff", "Small PC", "whole pc", 4), matches("ssd", "NVMe SSD", "storage", 0)],
     "/api/deals/searches": [search("ram", "DDR4 RAM", "ram"), search("sff", "Small PC", "whole pc"), search("ssd", "NVMe SSD", "storage", { matches: 0 })],
     "/api/deals/page": fixture("deals-worth", "reply"),
+    "/api/deals/scan": { callsLeft: 743, scan: { asked: "robot parts", startedAt: away(-20 * minute), finishedAt: away(-19 * minute), running: false, calls: 7, searches: [{ id: "roombas", name: "Old Roombas", kind: "robot parts", why: "two wheels with motors", matches: 9, total: 31, complete: false, problem: null }], leftOut: [], stopped: null, count: 9, listings: matches("roombas", "Old Roombas", "electronics", 9).listings.map((one) => ({ ...one, searchName: "Old Roombas", searchWhy: "two wheels with motors", source: "ebay", conditionNote: "front is scratched", collection: "offered" })) } },
     "/api/morning": { phase: "done", day: "2026-12-14", at: "06:45", speakSlot: 0, upAt: away(-hour), by: "phone", snoozedUntil: null },
     "/api/opens": (/** @type {{ method: string }} */ ask) => (ask.method === "POST" ? new Response(null, { status: 204 }) : fixture("uses-card", "view")),
     "/api/spotify/playing": { playing: true, item: { name: "A song title", by: ["An artist"] }, device: { name: "the desk speaker" } },

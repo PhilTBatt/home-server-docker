@@ -34,8 +34,8 @@ test("a tool that can't be reversed is noted as one, and others as Claude's to u
   assert.equal(claudeEntry("set_reminder", {}, at).what, "called set_reminder");
 });
 
-test("every hub tool Jarvis may change things with is in the journal's list, so a new one can't be left out of undo; only the music controls aren't", () => {
-  const music = new Set([...hubMusicControls, ...hubMusicChanges]);
+test("every hub tool Jarvis may change things with is in the journal's list, so a new one can't be left out of undo; only the music controls aren't, and a look on eBay, which changes nothing", () => {
+  const music = new Set([...hubMusicControls, ...hubMusicChanges, "look_for_deals"]);
   for (const tool of [...hubActionTools, ...hubNoYesTools, ...hubWallTools]) if (!music.has(tool)) assert.ok(changingTools.includes(tool), tool);
 });
 

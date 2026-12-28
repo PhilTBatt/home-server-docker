@@ -45,6 +45,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   lookup_deal_details: "deals",
   get_deal_hidden: "deals",
   explain_deal_listing: "deals",
+  look_for_deals: "deals",
   get_spotify_playing: "spotify",
   get_spotify_devices: "spotify",
   get_spotify_queue: "spotify",

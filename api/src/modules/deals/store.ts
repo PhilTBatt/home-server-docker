@@ -25,6 +25,7 @@ export type Counters = {
   calls: number;
   alerts: number;
   capNoted: boolean;
+  looks?: number;
 };
 
 export type Memory = {
@@ -99,7 +100,7 @@ export function readMemory(text: string, keepSeen: boolean): Memory | null {
   const memory = emptyMemory();
   const counters = parsed.counters;
   if (typeof counters.day === "string" && dayPattern.test(counters.day)) {
-    memory.counters = { day: counters.day, calls: count(counters.calls, 1_000_000), alerts: count(counters.alerts, 1_000_000), capNoted: counters.capNoted === true };
+    memory.counters = { day: counters.day, calls: count(counters.calls, 1_000_000), alerts: count(counters.alerts, 1_000_000), capNoted: counters.capNoted === true, ...(count(counters.looks, 1_000_000) > 0 ? { looks: count(counters.looks, 1_000_000) } : {}) };
     for (const [id, value] of Object.entries(isObject(parsed.alertsToday) ? parsed.alertsToday : {})) {
       if (memory.alertsToday.size >= maxSearches) break;
       if (searchIdPattern.test(id) && id.length <= 40 && count(value, 1_000_000) > 0) memory.alertsToday.set(id, count(value, 1_000_000));
