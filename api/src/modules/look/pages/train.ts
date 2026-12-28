@@ -4,7 +4,7 @@ import { afterThatWords, askedWords, awayWords, yourTrainWords, type TrainWords 
 import { bodyOf, cut, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookReader, LookTone } from "../types.js";
 
-export type TrainParts = { read?: (now: Date, ask: MyTrainAsk) => Promise<MyTrain>; asked?: (now: Date) => Promise<AskedTrain>; wanted?: (ask: LookAsk) => boolean };
+export type TrainParts = { read?: (now: Date, ask: MyTrainAsk) => Promise<MyTrain>; asked?: (now: Date) => Promise<AskedTrain>; wanted?: (ask: LookAsk) => boolean; journeys?: () => boolean };
 export type StopDraw = { name: string; time: string | null; gone: boolean; off: boolean; me: "on" | "off" | null; you: boolean };
 export type LineDraw = { stops: StopDraw[]; at: number | null; mark: { head: string; under: string } | null };
 export type QueueDraw = { kind: "queue"; station: string | null; trains: { time: string; word: string; tone: LookTone; cancelled: boolean; under: string | null }[] };
@@ -115,6 +115,7 @@ export function trainLook(parts: TrainParts): LookReader | undefined {
   return async (ask) => {
     const page = (under: string, tabs: Parameters<typeof pageOf>[0]["tabs"]) => pageOf({ id: "train", title: "Your trains", under, now: ask.now, guest: ask.guest, tabs });
     if (ask.guest) return page("", []);
+    if (parts.wanted?.(ask) === true && parts.journeys?.() === true) return page("", []);
     const wanted = parts.asked !== undefined && parts.wanted?.(ask) === true;
     const [my, other] = await Promise.all([within(read(ask.now, { live: !wanted, last: ask.tab === "nexttrains" }), trainMs), wanted ? within(parts.asked?.(ask.now), trainMs) : null]);
     const asked = other === null ? null : askedBody(other);

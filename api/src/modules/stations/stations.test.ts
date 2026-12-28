@@ -200,9 +200,9 @@ test("a show asks for a station and an optional by, strictly", () => {
   for (const bad of [null, [], "GGG", {}, { station: "" }, { station: " " }, { station: 5 }, { station: "GGG", by: "wand" }, { station: "GGG", extra: 1 }, { station: "a".repeat(61) }]) assert.equal(readStationShow(bad), null, JSON.stringify(bad));
 });
 
-async function appWith(boards: StationBoards | undefined, openWall?: (by: StationShowBy) => "opened" | "private") {
+async function appWith(boards: StationBoards | undefined, openWall?: (by: StationShowBy, tab: string) => "opened" | "private", own?: { from: string; to: string; change: string | null }) {
   const app = Fastify();
-  await app.register(stationRoutes, { prefix: "/stations", boards, openWall });
+  await app.register(stationRoutes, { prefix: "/stations", boards, openWall, own });
   return app;
 }
 
@@ -279,4 +279,12 @@ test("the request log never holds the station asked for, since it's in the addre
   for (const words of ["GGG", "Beta", "Gamma", "station=", "test-rail-key"]) assert.ok(!logged.includes(words), words);
   assert.match(logged, /"outcome":"ok"/);
   assert.match(logged, /"by":"jarvis","opened":"opened"/);
+});
+
+test("a station asked for opens on its own tab when it's one of his, and on Another station when it isn't", async () => {
+  const tabs: string[] = [];
+  const boards = createStationBoards(settings, { fetcher: (async (url: string) => new Response(JSON.stringify({ ...sample, crs: /\/([A-Z]{3})\?/.exec(url)?.[1] }))) as typeof fetch });
+  const app = await appWith(boards, (_by, tab) => (tabs.push(tab), "opened"), { from: "AAA", change: "BBB", to: "GGG" });
+  for (const station of ["AAA", "BBB", "GGG", "ZZZ"]) assert.equal((await app.inject({ method: "POST", url: "/stations/show", payload: { station } })).statusCode, 200);
+  assert.deepEqual(tabs, ["departures", "stationtwo", "stationthree", "anystation"]);
 });

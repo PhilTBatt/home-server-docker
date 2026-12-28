@@ -139,7 +139,7 @@ export function createLookShow(parts) {
     const gone = at.gone === true;
     if (at.moment === "page" && at.open?.old !== undefined) return { page: at.open.old.failed ? cantOpenPage(at.open.id, at.open.title, gone) : waitingPage(at.open.id, false), picked: null, key: at.open.id, notes };
     if (at.moment === "page" && at.open !== null) {
-      const got = feed.page(at.open.id);
+      const got = feed.page(at.open.id, at.open.key);
       const key = at.open.key;
       const picked = mine !== null && mine.key === key ? mine.tab : at.open.tab;
       return { page: got.page ?? (got.failed ? cantOpenPage(at.open.id, at.open.title, gone) : waitingPage(at.open.id, false)), picked, key: at.open.id, notes };
@@ -402,8 +402,8 @@ export function createLookShow(parts) {
       pickTab(next);
       return true;
     },
-    /** @param {string} id @returns {boolean} */
-    none: (id) => feed.page(id).none,
+    /** @param {string} id @param {string} [key] @returns {boolean} */
+    none: (id, key) => feed.page(id, key).none,
     ready: () => views !== null,
     /** @param {string} id @returns {boolean} */
     drawn: (id) => drawings.has(id),

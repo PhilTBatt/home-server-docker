@@ -3,7 +3,7 @@ import { isLookHome, isLookPage } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
 /** @typedef {import("./wall-look.js").LookHome} LookHome */
-/** @typedef {{ page: LookPage | null, tab: string | null, askedAt: number, gotAt: number, failedAt: number | null, asking: boolean, none: boolean, misses: number, bodies: Map<string, number>, thin: Set<string> }} KeptPage */
+/** @typedef {{ page: LookPage | null, tab: string | null, askedAt: number, gotAt: number, failedAt: number | null, asking: boolean, none: boolean, noneFor: string | null, misses: number, bodies: Map<string, number>, thin: Set<string> }} KeptPage */
 
 export const homeEveryMs = 30_000;
 export const pageEveryMs = 30_000;
@@ -87,6 +87,7 @@ export function createLookFeed(ask, now, heard) {
       if (started !== round) return;
       heardBack = answered(got.status);
       one.none = got.status === 404 && typeof got.body === "object" && got.body !== null && /** @type {{ none?: unknown }} */ (got.body).none === true;
+      one.noneFor = one.none && /** @type {{ thisTime?: unknown }} */ (got.body).thisTime === true ? (openKey ?? null) : null;
       if (got.status !== 200 || !isLookPage(got.body) || got.body.id !== id) throw new Error("not a page");
       const at = now();
       one.thin = new Set(got.body.tabs.filter((tab) => tab.body === null).map((tab) => tab.id));
@@ -124,7 +125,7 @@ export function createLookFeed(ask, now, heard) {
         return;
       }
       if (open === null || openId !== want.id) {
-        open = kept.get(want.id) ?? { page: null, tab: null, askedAt: -Infinity, gotAt: -Infinity, failedAt: null, asking: false, none: false, misses: 0, bodies: new Map(), thin: new Set() };
+        open = kept.get(want.id) ?? { page: null, tab: null, askedAt: -Infinity, gotAt: -Infinity, failedAt: null, asking: false, none: false, noneFor: null, misses: 0, bodies: new Map(), thin: new Set() };
         openId = want.id;
         open.askedAt = -Infinity;
         open.failedAt = null;
@@ -155,12 +156,13 @@ export function createLookFeed(ask, now, heard) {
     home: () => (home.value !== null && now() - home.gotAt < keptAnswerMs ? home.value : null),
     homeNone: () => home.none,
     homeAsked: () => home.asked,
-    /** @param {string} id @returns {{ page: LookPage | null, failed: boolean, none: boolean }} */
-    page: (id) => {
+    /** @param {string} id @param {string} [key] @returns {{ page: LookPage | null, failed: boolean, none: boolean }} */
+    page: (id, key) => {
       const one = kept.get(id);
       if (one === undefined) return { page: null, failed: false, none: false };
-      const live = one.page !== null && !one.none && now() - one.gotAt < keptAnswerMs;
-      return { page: live ? one.page : null, failed: !live && one.failedAt !== null, none: one.none };
+      const none = one.none && (key === undefined || one.noneFor === null || one.noneFor === key);
+      const live = one.page !== null && !none && now() - one.gotAt < keptAnswerMs;
+      return { page: live ? one.page : null, failed: !live && one.failedAt !== null, none };
     },
   };
 }

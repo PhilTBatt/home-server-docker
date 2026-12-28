@@ -123,3 +123,13 @@ test("Jarvis's token reads no page at all, nobody reads one in a lockdown, and n
   }
   await app.close();
 });
+
+test("a page with nothing to draw this time says it's only this time, so a screen asks again the next time it's opened", async () => {
+  const app = fastify();
+  await app.register(lookRoutes, { prefix: "/look", look: createLook({ sky: async () => made("sky", []) }, async () => homeOf(["next"])), on: true, guest: () => false, hides: () => hidesNothing, open: () => "sky", now: () => now });
+  const empty = (await app.inject("/look/sky")).json();
+  assert.deepEqual([empty.none, empty.thisTime], [true, true]);
+  const never = (await app.inject("/look/house")).json();
+  assert.deepEqual([never.none, never.thisTime], [true, undefined]);
+  await app.close();
+});

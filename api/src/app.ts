@@ -692,7 +692,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const stationWall = stationBoards !== undefined && features.wall;
   const stationFavourites = stationBoards === undefined ? undefined : (options.stationFavourites ?? createStationFavourites({ file: options.stationFavouritesFile, note: (facts, line) => app.log.info({ stations: facts }, line) }));
   const ownStations = { from: options.config.trains.from, change: options.config.trains.journey?.at ?? null, to: options.config.trains.to };
-  app.register(stationRoutes, { prefix: "/stations", favourites: stationFavourites, own: ownStations, boards: stationBoards, openWall: stationWall ? (by) => (binnedPage("departures") ? "binned" : hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("departures") ? "private" : (desk.openPage("departures", by, Date.now()), "opened")) : undefined });
+  app.register(stationRoutes, { prefix: "/stations", favourites: stationFavourites, own: ownStations, boards: stationBoards, openWall: stationWall ? (by, tab) => (binnedPage("departures") ? "binned" : hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("departures") ? "private" : (desk.openPage(guestNow() ? "anystation" : tab, by, Date.now()), "opened")) : undefined });
   const monthTally = features.wall && options.config.wall.showMum !== undefined ? (options.monthTally ?? createMonthTally({ log: (facts, line) => app.log.warn({ monthTally: facts }, line) })) : undefined;
   const answered = monthTally === undefined ? undefined : createAnswered();
   const plainBins = options.config.bins === undefined ? undefined : (options.bins ?? createBins({ settings: options.config.bins }));
@@ -1607,6 +1607,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       read: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),
       asked: myTrain === undefined || trainExplorer === undefined ? undefined : (now) => myTrain.asked(now),
       wanted: (ask) => ask.picked === "trainrun" || openedFor(desk.view(ask.now.getTime()).page?.ageMs ?? null, trainExplorer?.shownAt() ?? null, ask.now),
+      journeys: journeySearch === undefined ? undefined : () => journeySearch.shown() !== null && (journeySearch.shownAt() ?? 0) >= (trainExplorer?.shownAt() ?? 0),
     },
     departures: {
       boards: stationWall ? stationBoards : undefined,

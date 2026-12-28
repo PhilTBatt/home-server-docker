@@ -115,3 +115,12 @@ test("a page opened for a train is one opened as it was asked for, not one opene
   assert.equal(openedFor(null, now.getTime(), now), false);
   assert.equal(openedFor(1_000, null, now), false);
 });
+
+test("journeys put up on the wall aren't his trains: the page gives way, only while it was opened for them", async () => {
+  let up = true;
+  const parts: TrainParts = { read: async () => my(), wanted: (given) => given.picked === "trainrun", journeys: () => up };
+  assert.deepEqual((await read(parts, { picked: "trainrun" })).tabs, []);
+  assert.equal(bodyIn(await read(parts), "train").big, "18:51");
+  up = false;
+  assert.equal(bodyIn(await read(parts, { picked: "trainrun" }), "train").big, "18:51");
+});

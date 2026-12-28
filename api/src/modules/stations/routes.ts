@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { pageBinned } from "../wall/routes.js";
+import { anyStationTab, stationTabs } from "../wall/tabs.js";
 import { mostAskedChars, type StationAsk, type StationBoards } from "./board.js";
 import { favouritesNow, FavouritesFileBad, readFavouritesAsk, type OwnStations, type StationFavourite, type StationFavourites } from "./favourites.js";
 
@@ -33,7 +34,7 @@ function unknownStation(reply: FastifyReply, asked: Extract<StationAsk, { why: "
   return reply.code(400).send({ error: "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES", names: asked.names });
 }
 
-export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWall?: (by: StationShowBy) => "opened" | "private" | "binned"; favourites?: StationFavourites; own?: OwnStations }> = async (app, options) => {
+export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWall?: (by: StationShowBy, tab: string) => "opened" | "private" | "binned"; favourites?: StationFavourites; own?: OwnStations }> = async (app, options) => {
   const boards = options.boards;
 
   app.get("/", async (_request, reply) => {
@@ -85,7 +86,8 @@ export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWal
     const read = await boards.read(asked.crs);
     if (!("board" in read)) return reply.code(read.why === "busy" ? 429 : 502).send({ error: `Couldn't get the departure board: ${read.error}` });
     boards.show(asked.crs);
-    const opened = options.openWall(show.by);
+    const list = (await favouritesNow(boards, options.favourites, options.own)).list;
+    const opened = options.openWall(show.by, stationTabs[list.findIndex((one) => one.crs === asked.crs)] ?? anyStationTab);
     app.log.info({ stations: { by: show.by, opened, trains: read.board.departures.length } }, "put a station's departure board on the wall");
     if (opened === "private") return reply.code(403).send(stationPrivateNow);
     if (opened === "binned") return reply.code(409).send(pageBinned);

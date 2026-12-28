@@ -17,6 +17,10 @@ paths:
   - "mcp/src/disruption-tools.ts"
   - "jarvis/src/disruption-news.ts"
   - "api/src/modules/commute/**"
+  - "api/src/modules/look/pages/train.ts"
+  - "api/src/modules/look/pages/departures.ts"
+  - "hub/wall-look-train.js"
+  - "hub/wall-look-departures.js"
 ---
 
 # Trains, office days, disruptions and when to leave
@@ -33,3 +37,4 @@ paths:
 - `text` in `api/src/modules/trains/board.ts`, which the trams, stations and disruptions read their outside words with too, cuts to its length with `cutWhole` from `api/src/unseen.ts`, so an emoji at the edge of a rail message is there or gone, never half of one.
 - `api/src/modules/trains/my-train.ts`, `my-train-words.ts` and `stops-ahead.ts`: his next train, the one reader Home, Good morning and Your trains draw from. `read(now, { live, last })` gives the way (out, or home from the end of the morning window with `TRAINS_HOME`), his train, one leg or two joined at the change (`legs`, each with its stops, `me` on the stops he gets on and off at, `where`, `away`, `reported`, `coaches` and `source`: `live` the explorer, `board` the detailed board's stops ahead, `ends` only the two ends), what's after, and the last train. It asks its own board (6 rows, kept a minute, one ask at a time) and `explorer.run`, never `show`, through kept pages: his train at most every 3 minutes and only within `liveWithinMinutes` (40) of leaving, the train after a change every 15 until he's off the first, nothing under `dayReadsLeft` (160) reads left in the day. Pass `live: false` where the position isn't shown and `last: true` only from the open page (it can cost 12 Realtime Trains reads, once a day). A journey board's `platform` is where the first train comes in at the change, not where he gets on, so it's never his platform. A failed board gives `state: "failed"` with `checked` after 2 minutes, never the old rows. `asked(now)` is the train someone asked for (`explorer.shown()`). The words are finished in `my-train-words.ts`. It carries his home station, his walk and when he goes out: private pages only, never for guests, and never in a log (counts and `failed` only).
 - The phone's Boards opens on a board (`loadBoardNames` in `hub/board-card.js`): the first of `favourites.list`, once a page load (`opened`), never again by a refresh, and never with guests here, which is why its load in `app.js` waits for the mode first. An ask on Travel keeps its own `turn`, and what it changes (`shownCrs`, `state.day`, `state.ask`) is set only as its answer is drawn, so a button acts on what's on the screen. `askMostMs` in `hub/kept.js` is how long any of them waits.
+- What's asked for is what comes up: `POST /stations/show` hands `openWall` the tab the station is on (`stationTabs`, else `anyStationTab`), since the name `departures` is his first favourite's tab. Journeys put up last (`journeys` in `TrainParts`) make the train page's reader give no tabs, so the old `trainrun` drawing shows them: that answer has `thisTime`, and the feed believes it for that opening only (`noneFor`), or his trains would keep the old drawing for good.

@@ -38,6 +38,9 @@ const fullTurn = Math.PI * 2;
 export const pageAskPath = "/api/wall/page";
 export const stepPath = "/api/guides/open/move";
 
+/** @param {string} id @param {Opened | null} opened @returns {string} */
+const keyOf = (id, opened) => `${id}@${opened?.seenAt ?? 0}`;
+
 /** @param {string} id @returns {HTMLElement} */
 function part(id) {
   return /** @type {HTMLElement} */ (document.getElementById(id));
@@ -172,7 +175,7 @@ export function createWallLook(parts) {
     worn,
     /** @param {Opened | null} opened @returns {boolean} */
     under(opened) {
-      return opened !== null && worn() && !facing(asked(opened), { look: "new", none: show.none(asked(opened).id) }).look;
+      return opened !== null && worn() && !facing(asked(opened), { look: "new", none: show.none(asked(opened).id, keyOf(asked(opened).id, opened)) }).look;
     },
     /**
      * @param {Opened | null} opened
@@ -188,7 +191,7 @@ export function createWallLook(parts) {
         page = { ...page, tab: typeof sent.tab === "string" ? sent.tab : null };
         base = { ...opened, page: { ...opened.page, ageMs: sent.ageMs - Math.max(0, parts.now() - opened.seenAt), ...(opened.page.asked === undefined ? { tab: page.tab } : {}) } };
       }
-      const face = facing(page, { look: lookNow(), none: show.none(page.id) });
+      const face = facing(page, { look: lookNow(), none: show.none(page.id, keyOf(page.id, opened)) });
       if (face.id === opened.page.id && base === opened) return opened;
       const { asked: _was, ...plain } = base.page;
       return { ...base, page: face.id === page.id ? { ...plain, id: page.id, tab: page.tab } : { ...plain, id: face.id, asked: page } };
@@ -200,7 +203,7 @@ export function createWallLook(parts) {
       const under = at.under ?? null;
       const ringing = at.connected ? ringingOf(at.jarvis) : null;
       const ring = ringing === null ? null : ringPage({ ...ringing, sinceMs: now - at.jarvisAt }, now);
-      const ours = page !== null && (facing(page, { look: lookNow(), none: show.none(page.id) }).look || (under !== null && (under !== "up" || ring !== null)));
+      const ours = page !== null && (facing(page, { look: lookNow(), none: show.none(page.id, keyOf(page.id, at.opened)) }).look || (under !== null && (under !== "up" || ring !== null)));
       document.body.classList.toggle("lk-behind", under !== null);
       const wanted = !at.locked && (page === null ? lookNow() === "new" : ours);
       if (!wanted) {
@@ -249,7 +252,7 @@ export function createWallLook(parts) {
       const asks = at.connected && moment !== "talk" ? askingNow(at.jarvis) : null;
       show.update({
         moment,
-        open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: `${page.id}@${at.opened?.seenAt ?? 0}`, title: at.opened?.page.title, ...(under === null ? {} : { old: { failed: under === "failed" } }) },
+        open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: keyOf(page.id, at.opened), title: at.opened?.page.title, ...(under === null ? {} : { old: { failed: under === "failed" } }) },
         gone: !at.connected || at.picture === null,
         homeTab: tab === null ? null : { tab: tab.tab, at: at.jarvisAt - tab.ageMs },
         said: asks !== null ? { text: asks.text, ageMs: (at.jarvis?.saidAgeMs ?? 0) + Math.max(0, now - at.jarvisAt), colour: at.said?.who === "him" ? at.said.colour : "", asks: true, hint: asks.hint ?? saysOf(at.hint) } : at.said === null && at.hint === null ? null : moment === "talk" ? (at.hint === null ? null : { text: "", ageMs: 0, colour: at.said?.colour ?? "", hint: saysOf(at.hint) }) : { ...saidNow(at, now), hint: saysOf(at.hint) },

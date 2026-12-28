@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Look, LookHides } from "./look.js";
 
 export const noSuchLook = { error: "That page isn't one the wall's new look draws, or what it shows is switched off", none: true };
+export const notThisTime = { ...noSuchLook, thisTime: true };
 export const lookNotOpen = { error: "That page is only read while it's open on the wall" };
 export const lookPrivate = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const lookAskWrong = { error: "tab must be a short name, a to z" };
@@ -39,7 +40,7 @@ export const lookRoutes: FastifyPluginAsync<LookRouteParts> = async (app, option
       if (hides.page(page)) return reply.code(403).send(lookPrivate);
       if (options.open() !== page) return reply.code(404).send(lookNotOpen);
       const answer = await options.look.read(page, ask, hides);
-      return answer === null ? reply.code(404).send(noSuchLook) : answer;
+      return answer === null ? reply.code(404).send(notThisTime) : answer;
     } catch {
       return reply.code(502).send(lookFailed);
     }

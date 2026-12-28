@@ -322,3 +322,20 @@ test("a page opened again while it's up is read again at once, since it can hold
   await settle();
   assert.equal(asked.length, once + 1);
 });
+
+test("a page the hub says it has nothing for this time keeps its old drawing for that opening only, and one it never has keeps it for good", async () => {
+  const { answers, feed, settle } = fed();
+  const none = { error: "x", none: true };
+  answers["/api/wall/look/train"] = { status: 404, body: { ...none, thisTime: true } };
+  feed.follow({ id: "train", tab: null, home: false, key: "train@1" });
+  await settle();
+  assert.deepEqual([feed.page("train", "train@1").none, feed.page("train", "train@2").none], [true, false]);
+  answers["/api/wall/look/train"] = { status: 200, body: page("train", { train: "18:51" }) };
+  feed.follow({ id: "train", tab: null, home: false, key: "train@2" });
+  await settle();
+  assert.equal(feed.page("train", "train@2").page?.tabs[0].body?.big, "18:51");
+  answers["/api/wall/look/house"] = { status: 404, body: none };
+  feed.follow({ id: "house", tab: null, home: false, key: "house@3" });
+  await settle();
+  assert.deepEqual([feed.page("house", "house@3").none, feed.page("house", "house@4").none, feed.page("house").none], [true, true, true]);
+});
