@@ -3,6 +3,7 @@ import { haveOps } from "../costs.js";
 import { factNames, factSpecs, kindNames, placeWords, plugNames, pounds, socketWords, type Build, type Have, type Op, type Part } from "../model.js";
 import { matchPart, matchWords, type DrawerPart } from "../owned.js";
 import type { Selection } from "../store.js";
+import type { Guests } from "../../studio/guests.js";
 import { BinIcon, CloseIcon, MoveIcon } from "./icons.js";
 
 export type InspectorActions = { ops: (ops: Op[]) => void; move: (id: string) => void; remove: (id: string) => void; unplug: (id: string) => void; close: () => void };
@@ -29,7 +30,7 @@ export function factWords(kind: Part["kind"], fact: string, value: unknown): str
   return "set";
 }
 
-function PartPanel({ part, build, drawer, actions }: { part: Part; build: Build; drawer: readonly DrawerPart[] | null; actions: InspectorActions }) {
+function PartPanel({ part, build, drawer, guests, actions }: { part: Part; build: Build; drawer: readonly DrawerPart[] | null; guests: Guests; actions: InspectorActions }) {
   const [paid, setPaid] = useState(part.paid === null ? "" : (part.paid / 100).toFixed(2));
   const [problem, setProblem] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -90,7 +91,7 @@ function PartPanel({ part, build, drawer, actions }: { part: Part; build: Build;
         ))}
       </div>
       {part.have === "need" ? null : (
-        <div class="pc-paid">
+        <div class="pc-paid" hidden={guests !== "none"}>
           <label class="pc-paid-label" for="pc-paid">
             Paid (£)
           </label>
@@ -100,6 +101,7 @@ function PartPanel({ part, build, drawer, actions }: { part: Part; build: Build;
           </button>
         </div>
       )}
+      {part.have !== "need" && guests === "here" ? <p class="pc-muted">What you paid is hidden while guests are here.</p> : null}
       {problem === null ? null : (
         <p ref={told} class="pc-note" role="alert">
           {problem}
@@ -121,12 +123,12 @@ function PartPanel({ part, build, drawer, actions }: { part: Part; build: Build;
   );
 }
 
-export function Inspector({ build, selected, drawer, actions, onSize }: { build: Build; selected: Selection; drawer: readonly DrawerPart[] | null; actions: InspectorActions; onSize: (element: HTMLElement | null) => void }) {
+export function Inspector({ build, selected, drawer, guests = "none", actions, onSize }: { build: Build; selected: Selection; drawer: readonly DrawerPart[] | null; guests?: Guests; actions: InspectorActions; onSize: (element: HTMLElement | null) => void }) {
   const part = selected.what === "part" ? build.parts.find((one) => one.id === selected.id) : undefined;
   const plug = selected.what === "plug" ? build.plugs.find((one) => one.id === selected.id) : undefined;
   return (
     <section ref={onSize} class="pc-inspector" aria-label="Selected">
-      {part !== undefined ? <PartPanel part={part} build={build} drawer={drawer} actions={actions} /> : null}
+      {part !== undefined ? <PartPanel part={part} build={build} drawer={drawer} guests={guests} actions={actions} /> : null}
       {plug !== undefined ? (
         <>
           <div class="pc-inspector-top">

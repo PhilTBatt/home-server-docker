@@ -416,6 +416,40 @@ test("Build it for real waits for every change to be saved, and never says it co
   assert.deepEqual(went.length, 1);
 });
 
+test("with guests here an Undo or a Redo in the PC studio says what it did without the money, and with it once they've gone", async (t) => {
+  kept.clear();
+  shownAs("visible");
+  often.length = 0;
+  const { fetch } = globalThis;
+  let mode = "normal";
+  globalThis.fetch = /** @type {any} */ (async () => Response.json({ mode }));
+  t.after(() => {
+    globalThis.fetch = fetch;
+    if (shown !== null) lib.render(null, shown);
+    shown = null;
+  });
+  const hub = hubFor("pc");
+  hub.open = hub.put("First tower", coding);
+  const root = await page("pc", hub);
+  hands.apply([{ op: "budget", pence: 123400 }]);
+  await wait(20);
+  hands.apply([{ op: "have", id: coding.parts[0].id, have: "owned", paid: 4550 }]);
+  await wait(20);
+  const press = async (/** @type {string} */ words) => {
+    tap(root, button(words));
+    await wait(20);
+    return see("pc", root).say ?? "";
+  };
+  assert.match(await press("Undo"), /£45\.50/);
+  assert.match(await press("Undo"), /£1,?234/);
+  mode = "guest";
+  happens("visibilitychange");
+  await wait(30);
+  assert.doesNotMatch(see("pc", root).say ?? "", /£|\d{3}/, "what's already up goes too");
+  assert.equal(await press("Redo"), "Redid: set the budget");
+  assert.match(await press("Redo"), new RegExp(`^Redid: marked ${coding.parts[0].id} as \\w+$`));
+});
+
 test("the Circuit studio asks for his list less and less often while the hub's away", async (t) => {
   const timers = window.setTimeout;
   /** @type {number[]} */

@@ -1,6 +1,6 @@
 import { readFile, statfs } from "node:fs/promises";
 import { freemem, totalmem, uptime } from "node:os";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Config } from "../../config.js";
 import { findProblems, type Problem, type Status } from "./alerts.js";
 import { backupView, readBackupState } from "./backup.js";
@@ -69,7 +69,14 @@ export function doctorReads(backupDir?: string, moreProblems?: () => Problem[]) 
   };
 }
 
-export const system: FastifyPluginAsync<Pick<Config, "features"> & { backupDir?: string; moreProblems?: () => Problem[]; doctor?: DoctorSources; now?: () => Date; backupStaleDays?: number }> = async (app, options) => {
+export const hiddenExpiry = "Something on the expiring list";
+
+export function withoutNames(doctor: DoctorSources): DoctorSources {
+  const { expiries } = doctor;
+  return expiries === undefined ? doctor : { ...doctor, expiries: async (now) => (await expiries(now)).map((item) => ({ ...item, name: hiddenExpiry })) };
+}
+
+export const system: FastifyPluginAsync<Pick<Config, "features"> & { guest?: (request: FastifyRequest) => boolean; backupDir?: string; moreProblems?: () => Problem[]; doctor?: DoctorSources; now?: () => Date; backupStaleDays?: number }> = async (app, options) => {
   app.get("/wifi-reconnects", async () => {
     return parseReconnects(await readReconnectLog());
   });
@@ -91,8 +98,8 @@ export const system: FastifyPluginAsync<Pick<Config, "features"> & { backupDir?:
     return backupView(await readBackupState(options.backupDir), options.backupStaleDays, options.now?.() ?? new Date());
   });
 
-  app.get("/doctor", async (_request, reply) => {
+  app.get("/doctor", async (request, reply) => {
     if (options.doctor === undefined) return reply.code(404).send({ error: "The server doctor isn't set up" });
-    return runDoctor(options.features, options.doctor, doctorReads(options.backupDir, options.moreProblems), options.now?.() ?? new Date());
+    return runDoctor(options.features, options.guest?.(request) === true ? withoutNames(options.doctor) : options.doctor, doctorReads(options.backupDir, options.moreProblems), options.now?.() ?? new Date());
   });
 };

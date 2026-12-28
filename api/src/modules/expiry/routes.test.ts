@@ -37,6 +37,15 @@ test("the list is at /expiry, with today's London date and each item's days left
   assert.equal(sends(), 0, "asking never sends a warning");
 });
 
+test("with guests here the phone gets no names and the list isn't read", async () => {
+  let reads = 0;
+  const { checker } = checkerOf(async () => (reads++, [{ name: "Alpha", date: "2026-11-24", note: "Renew it" }]));
+  const app = Fastify();
+  app.register(expiry, { prefix: "/expiry", features: allOn, checker, now, guest: () => true });
+  const reply = await app.inject({ method: "GET", url: "/expiry" });
+  assert.deepEqual([reply.statusCode, reply.json(), reads], [200, { today: "2026-11-26", guest: true, items: [] }, 0]);
+});
+
 test("with the switch off, or no checker, it says so and the list isn't read", async () => {
   let reads = 0;
   const { checker } = checkerOf(async () => (reads++, []));

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { couldnt, fitsLeaving, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { useGuests, type Guests } from "../../studio/guests.js";
 import { useKeysRoom } from "../../studio/keys.js";
 import { useLeaving } from "../../studio/leaving.js";
 import { newSaveKey } from "../../../save-key.js";
@@ -14,7 +15,7 @@ import { starters, emptyCase, type Starter } from "../starters.js";
 import { binnedElsewhere, namedNew, sending as sendingNow, addCase, applied, autoPlug, holdOrFit, obviousPlugs, benchId, cablesOn, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openBuild, outside, pickCable, pickUp, place, quiet, redo, remove, renamed, restored, retryDelay, savedAs, select, socketsFor, standoffs, summaryOf, tapSocket, tapSource, toKeep, undo, unplug, type Draft, type StudioState } from "../store.js";
 import { BenchView, type Tap } from "./bench-view.js";
 import { BootView } from "./boot-view.js";
-import { CostsView } from "./costs-view.js";
+import { CostsView, withoutMoney } from "./costs-view.js";
 import { WallSheet } from "../../bench/wall-sheet.js";
 import { BuildsSheet } from "./builds-sheet.js";
 import { ChecksSheet } from "./checks-sheet.js";
@@ -29,7 +30,7 @@ import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
 import { CableTray, Tray, trayKinds, type TrayMarks } from "./tray.js";
 
 export type PcContext = { state: StudioState; build: Build; apply: (ops: readonly Op[]) => string | null; readOnly: boolean; prefix: "pc"; show: (ids: readonly string[]) => void; checks: readonly Check[]; power: Power; drawer: readonly DrawerPart[] | null };
-export type PcViewProps = PcContext & { cover: Cover; fitKey: number; edit: (change: (state: StudioState) => StudioState) => void; tap: (tap: Tap) => void; showIds: { ids: readonly string[]; key: number } | null; flash: { ids: readonly string[]; key: number } | null };
+export type PcViewProps = PcContext & { guests: Guests; cover: Cover; fitKey: number; edit: (change: (state: StudioState) => StudioState) => void; tap: (tap: Tap) => void; showIds: { ids: readonly string[]; key: number } | null; flash: { ids: readonly string[]; key: number } | null };
 export type PcView = { id: string; name: string; fills?: boolean; shown?: (build: Build) => boolean; render: (props: PcViewProps) => ComponentChildren };
 export type PcSheet = { id: string; name: string; shown?: (build: Build) => boolean; render: (props: PcContext & { onClose: () => void }) => ComponentChildren };
 export type StudioProps = { open?: string | null; hub?: Hub; views?: readonly PcView[]; sheets?: readonly PcSheet[]; readOnly?: boolean };
@@ -50,7 +51,7 @@ export const views: PcView[] = [
   {
     id: "cost",
     name: "Cost",
-    render: (props) => <CostsView build={props.build} apply={(ops) => props.apply(ops)} prefix={props.prefix} />,
+    render: (props) => <CostsView build={props.build} apply={(ops) => props.apply(ops)} prefix={props.prefix} guests={props.guests} />,
   },
 ];
 
@@ -128,6 +129,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const inspector = useRef<HTMLElement | null>(null);
   const studio = useRef<HTMLDivElement>(null);
   const typing = useKeysRoom(studio);
+  const guests = useGuests();
   const [polite, setPolite] = useState({ words: "", count: 0 });
   const announce = useCallback((words: string) => setPolite((before) => ({ words, count: before.count + 1 })), []);
   const heard = useCallback((reply: { ok: true } | Failure) => {
@@ -631,13 +633,14 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const moving = state.hand !== null && state.hand.what === "move" ? state.hand.id : null;
   const benchLeave = state.hand !== null && (moving !== null ? state.build.parts.some((part) => part.id === moving && part.at !== null) : !layoutOf(state.build).places.some((one) => one.id !== benchId && one.holds === handKind));
 
+  const said = state.say !== null && guests !== "none" ? withoutMoney(state.say) : state.say;
   const told = useRef({ steps: state.past.length, opened: state.opened, hint });
   useEffect(() => {
     const before = told.current;
     told.current = { steps: state.past.length, opened: state.opened, hint };
     const label = state.past[state.past.length - 1]?.label;
     const news: string[] = [];
-    if (state.say !== null) news.push(state.say);
+    if (said !== null) news.push(said);
     else {
       if (state.opened === before.opened && state.past.length > before.steps && label !== undefined) news.push(label.charAt(0).toUpperCase() + label.slice(1));
       if (hint !== null && hint !== before.hint) news.push(hint);
@@ -709,7 +712,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
       ) : null}
       {lessons.strip}
       <div ref={stage} class="pc-stage">
-        {shown?.fills === true ? shown.render({ ...context, cover, fitKey, edit: setState, tap, showIds, flash }) : <div class="pc-view">{shown?.render({ ...context, cover, fitKey, edit: setState, tap, showIds, flash })}</div>}
+        {shown?.fills === true ? shown.render({ ...context, guests, cover, fitKey, edit: setState, tap, showIds, flash }) : <div class="pc-view">{shown?.render({ ...context, guests, cover, fitKey, edit: setState, tap, showIds, flash })}</div>}
         <div class="pc-lines" hidden={line === null && hint === null && start === null && state.say === null && loaded}>
           {line !== null ? (
             <p class="pc-line pc-line-bad" role="alert">
@@ -745,9 +748,9 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
               ) : null}
             </p>
           ) : null}
-          {state.say !== null ? <p class="pc-line pc-line-say">{state.say}</p> : null}
+          {said !== null ? <p class="pc-line pc-line-say">{said}</p> : null}
         </div>
-        {!readOnly && onBench && state.selected !== null ? <Inspector build={state.build} selected={state.selected} drawer={drawer} actions={actions} onSize={(element) => (inspector.current = element)} /> : null}
+        {!readOnly && onBench && state.selected !== null ? <Inspector build={state.build} selected={state.selected} drawer={drawer} guests={guests} actions={actions} onSize={(element) => (inspector.current = element)} /> : null}
         {welcome && onBench ? (
           <section class="pc-welcome" aria-label="Start here">
             <h2 class="pc-welcome-title">Start here</h2>

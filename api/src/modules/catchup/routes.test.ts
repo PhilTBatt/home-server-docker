@@ -34,6 +34,13 @@ test("GET /catch-up reads the last 7 days unless asked for 1 to 30", async () =>
   assert.deepEqual([defaultDays, mostDays], [7, 30]);
 });
 
+test("with guests here the phone gets no repo, commit or count, and nothing is read", async () => {
+  const { asked, reader } = recording();
+  const app = Fastify();
+  app.register(catchUp, { prefix: "/catch-up", features: allOn, catchUp: reader, now, guest: () => true });
+  assert.deepEqual([(await app.inject({ method: "GET", url: "/catch-up" })).json(), asked], [{ guest: true }, []]);
+});
+
 test("any other days is a 400 saying what's allowed, and nothing is read", async () => {
   const { asked, reader } = recording();
   const app = buildApp(allOn, reader);

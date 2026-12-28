@@ -9,6 +9,7 @@ export const notListed = { error: "That repo isn't one of the projects" };
 export const badNext = { error: "The next step must be text of up to 200 characters, or null to clear it" };
 export const nextUnreadable = { error: "The next steps file can't be read, so it isn't written over: check api/data/projects/next.json" };
 export const projectGuest = { error: "Private projects aren't shown in guest mode" };
+export const nextGuest = { error: "The hub's in guest mode, so next steps are hidden and stay as they are until that's off" };
 export const nextNotSaved = { error: "The next step couldn't be saved" };
 
 export function withNext(project: ProjectRead, steps: NextSteps): ProjectAnswer {
@@ -44,6 +45,7 @@ export const projects: FastifyPluginAsync<{ projects?: Projects; next?: NextStor
     if (options.projects === undefined || options.next === undefined) return reply.code(404).send(projectsOff);
     const project = find(request.params);
     if (project === undefined) return reply.code(404).send(notListed);
+    if (options.guestNow?.() === true) return reply.code(409).send(nextGuest);
     const body = request.body;
     if (!isObject(body) || Object.keys(body).length !== 1 || !("text" in body)) return reply.code(400).send(badNext);
     const text = readNextText(body.text);

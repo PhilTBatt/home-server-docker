@@ -110,6 +110,19 @@ test("a screen with the wall's token sees the household's events while the hub's
   assert.equal(wallReach(() => "normal"), "home");
 });
 
+test("with guests here the phone's own login gets only what anyone in the room may see, and says so; the hub's token still gets it all", async () => {
+  const phone = { hub_token: "test-token" };
+  for (const [mode, reach, seen, guest] of [
+    ["normal", "owner", ["mode.switched", "reminder.due", "session.waiting"], undefined],
+    ["guest", "room", ["mode.switched"], true],
+  ] as const) {
+    const { app } = await appWith({ mode });
+    const body = (await app.inject({ method: "GET", url: "/events/today", cookies: phone })).json();
+    assert.deepEqual([body.reach, kinds(body), body.guest], [reach, seen, guest], mode);
+    assert.deepEqual([kinds((await app.inject({ method: "GET", url: "/events/feed?after=-1", cookies: phone })).json()), kinds((await app.inject({ method: "GET", url: "/events/today", headers: hub })).json())], [seen, ["mode.switched", "reminder.due", "session.waiting"]], mode);
+  }
+});
+
 test("with JARVIS_API_TOKEN set, Jarvis's own token reads the events as the owner, as the hub's does, but never from a cookie", async () => {
   const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
   const feed = createEventFeed({ store: emptyStore(), now: () => new Date("2026-11-28T10:00:00.000Z") });

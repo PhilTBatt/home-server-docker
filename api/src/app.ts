@@ -540,6 +540,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   gadgetSet.register("jarvis", jarvisMoves);
   gadgetSet.lamp(lampOf(options.config));
   gadgetSet.face(faceOf(options.config));
+  const guestOnPhone = (request: FastifyRequest): boolean => request.caller === "login" && guestNow();
   const ownerOf = async (request: FastifyRequest): Promise<boolean> => {
     const bearer = tokenFromHeader(request.headers.authorization);
     if (bearer !== undefined) return bearerCaller(bearer, fullTokens) !== null;
@@ -658,7 +659,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const withParts = options.config.parts === undefined ? withSounds : { ...withSounds, parts: true };
   const withTvs = options.config.projectorTvs === undefined || !options.config.features.projector ? withParts : { ...withParts, tvs: true };
   const shownFeatures = withTvs === withParts || options.config.projector.host !== "" ? withTvs : { ...withTvs, tvsOnly: true };
-  app.register(system, { prefix: "/system", features: shownFeatures, moreProblems, doctor, backupStaleDays: options.config.backupExpected?.staleDays });
+  app.register(system, { prefix: "/system", guest: guestOnPhone, features: shownFeatures, moreProblems, doctor, backupStaleDays: options.config.backupExpected?.staleDays });
   const features = options.config.features;
   const catchingUp = options.catchUp ?? createCatchUp({
     repos: options.config.catchUp.repos,
@@ -672,7 +673,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       watchers: features.watchers ? doctor.watchers : undefined,
     },
   });
-  app.register(catchUp, { prefix: "/catch-up", features, catchUp: catchingUp });
+  app.register(catchUp, { prefix: "/catch-up", guest: guestOnPhone, features, catchUp: catchingUp });
   const teaching = features.catchUp && options.config.teach !== undefined ? (options.teach ?? createTeach({ repo: options.config.teach.repo, commits: (days, now) => catchingUp.commits(days, now) })) : undefined;
   app.register(teachRoutes, { prefix: "/teach", teach: teaching });
   app.register(memory, { prefix: "/memory", features: options.config.features });
@@ -697,7 +698,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const plainBins = options.config.bins === undefined ? undefined : (options.bins ?? createBins({ settings: options.config.bins }));
   const binsReader = plainBins === undefined || monthTally === undefined ? plainBins : talliedBins(plainBins, monthTally);
   app.register(binsRoutes, { prefix: "/bins", bins: binsReader, mode: () => (options.config.features.modes && options.modes !== undefined ? options.modes.view().mode : null) });
-  app.register(expiry, { prefix: "/expiry", features: options.config.features, checker: expiryChecker });
+  app.register(expiry, { prefix: "/expiry", guest: guestOnPhone, features: options.config.features, checker: expiryChecker });
   app.register(watchers, { prefix: "/watchers", features: options.config.features, watchers: watching, act: options.config.watchersAct === true });
   app.register(modes, { prefix: "/mode", features: options.config.features, modes: options.config.features.modes ? options.modes : undefined });
   app.register(reminders, { prefix: "/reminders", features: options.config.features, reminders: options.config.features.reminders ? options.reminders : undefined });
@@ -839,7 +840,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const gameReaders = readersOf({ steam: steamReader, xbox: xboxReader, console: consoleOn });
   if (options.config.wall.gameCard === true && shown.game === undefined && (steamReader !== undefined || xboxReader !== undefined || consoleOn !== undefined)) shown.game = () => gameNow(gameReaders);
   const playTimeReader = options.config.playTime?.on === true && (steamReader !== undefined || xboxReader !== undefined) ? (options.playTime ?? createPlayTime({ readers: readersOf({ steam: steamReader, xbox: xboxReader }), log: (facts) => app.log.info({ playTime: facts }, "note play time") })) : undefined;
-  app.register(playTime, { prefix: "/playtime", playTime: playTimeReader });
+  app.register(playTime, { prefix: "/playtime", guest: guestOnPhone, playTime: playTimeReader });
   const rideOf = async (day: string, leaves: string): Promise<number | null> => {
     const whole = await dayMapReader?.whole?.(day === londonNow(new Date()).day ? "today" : "yesterday");
     const ride = whole === undefined || whole.view.day !== day ? null : rideAround(whole.legs, clockMinutes(leaves) ?? 0);
@@ -1442,7 +1443,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   if (options.config.parts?.deals === true) void partsDrawer?.start();
   app.register(partRoutes, { prefix: "/parts", drawer: partsDrawer });
   app.register(boxRoutes, { prefix: "/parts/box", drawer: partsDrawer, on: options.config.talkPhoto?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dayFile: options.partsBoxDayFile ?? (options.parts === undefined ? boxDayFile : undefined) });
-  app.register(events, { prefix: "/events", features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
+  app.register(events, { prefix: "/events", guest: guestOnPhone, features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {
     prefix: "/deals",
     features: options.config.features,

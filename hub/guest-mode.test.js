@@ -39,6 +39,10 @@ function guestReplies() {
     "/api/cant-do": { ...good["/api/cant-do"], lines: [], guest: true },
     "/api/daymap": { kind: "daymap", guest: true, day: "today" },
     "/api/projects/last": { guest: true, last: null },
+    "/api/playtime": { guest: true },
+    "/api/catch-up": { guest: true },
+    "/api/expiry": { today: "2026-12-14", guest: true, items: [] },
+    "/api/events/today": { ...good["/api/events/today"], reach: "room", guest: true, events: [], more: 0 },
     "/api/projects/making": { ...good["/api/projects/making"], guest: true, projects: [] },
     "/api/routines": () => replied(403, { error: "Routines can't be seen or changed in guest mode" }),
     "/api/privacy": () => replied(409, { error: "Not in guest mode" }),
@@ -88,7 +92,7 @@ test("switching guest mode on from this phone hides every private card and tile 
   await page.open("jarvis/routines");
   await page.click("tab-button-home");
   assert.match(tile(page, "deliveries"), /today|way/);
-  const gives = Object.fromEntries(["/api/inbox", "/api/deliveries", "/api/bins", "/api/forecast/here", "/api/email"].map((path) => [path, holding(page, path)]));
+  const gives = Object.fromEntries(["/api/inbox", "/api/deliveries", "/api/bins", "/api/forecast/here", "/api/email", "/api/events/today", "/api/playtime"].map((path) => [path, holding(page, path)]));
   page.replies["/api/mode"] = mode("guest");
   page.forget();
   await page.click("mode-pill");
@@ -454,6 +458,50 @@ test("an inbox item or a project that's open shuts as guests come, and a half-ty
   await page.pass(10_000, 1_000);
   await page.click(page.byId("projects-list").children[0]);
   assert.equal(page.byId("project-next-text").value, "Order the");
+});
+
+test("how long he's played, where he was, what runs out and what happened go with guests here, each saying so, and come back by themselves", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const spots = { "day/play": ["playtime-card", "playtime-note"], "day/timeline": ["today-card", "today-status"], "projects/catch-up": ["catch-up", "catch-up-summary"], security: ["expiry", "expiry-list"] };
+  const looks = async () => {
+    /** @type {string[][]} */
+    const seen = [];
+    for (const [spot, [card, line]] of Object.entries(spots)) {
+      await page.open(spot);
+      await page.pass(6_000, 1_000);
+      seen.push([page.text(card), page.text(line)]);
+    }
+    return seen;
+  };
+  const before = await looks();
+  Object.assign(page.replies, guestReplies());
+  await page.pass(11_000, 1_000);
+  const guests = await looks();
+  assert.deepEqual(guests.map(([, line]) => line), Array.from({ length: 4 }, () => "Hidden while guests are here."));
+  const his = [/Test Fortress|Lab Game|\d+ h/, /Deal: |Backup finished/, /home-server-docker/, /Spotify sign-in/];
+  for (const [at, words] of his.entries()) assert.deepEqual([words.test(before[at][0]), words.test(guests[at][0])], [true, false], Object.keys(spots)[at]);
+  assert.deepEqual([page.byId("playtime-list").children.length, page.byId("today-list").children.length, page.byId("catch-up-repos").children.length], [0, 0, 0]);
+  assert.match(tile(page, "today"), /Hidden while guests are here\./);
+  Object.assign(page.replies, pageReplies());
+  await page.pass(11_000, 1_000);
+  assert.deepEqual(await looks(), before);
+});
+
+test("with guests here the Code tab says what's hidden, never that there's no project or no next step", async () => {
+  const good = pageReplies();
+  const [first, ...rest] = good["/api/projects"].projects;
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const says = "Private projects and next steps are hidden while guests are here.";
+  page.replies["/api/mode"] = mode("guest");
+  page.replies["/api/projects"] = { ...good["/api/projects"], projects: [{ ...first, private: false, next: null }] };
+  await page.pass(11_000, 1_000);
+  await page.open("projects/list");
+  assert.equal(rest.length > 0, true);
+  assert.ok(page.text("projects-status").endsWith(says), page.text("projects-status"));
+  assert.equal(page.byId("projects-list").querySelector(".projects-card-next")?.textContent, "Next step hidden while guests are here");
+  page.replies["/api/projects"] = { ...good["/api/projects"], source: { state: "failed", why: "GitHub said no" }, projects: [] };
+  await page.pass(340_000, 10_000);
+  assert.equal(page.text("projects-status"), says);
 });
 
 test("the sheet that sets when a routine starts itself shuts as guests come, since it names the routine", async () => {

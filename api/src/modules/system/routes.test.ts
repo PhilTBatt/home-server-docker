@@ -266,6 +266,18 @@ test("doctor answers with an overall state, a summary in plain words, the time a
   assert.equal(report.checks.find((check: { name: string }) => check.name === "Backups").state, "off");
 });
 
+test("with guests here the phone's doctor says something is due, never what it is", async () => {
+  const doctor: DoctorSources = { ...fakeDoctor, expiries: async () => [{ name: "Spotify sign-in", date: "2026-11-29", note: "Renew it", daysLeft: 3, overdue: false }] };
+  const expiryIn = async (guest: boolean) => {
+    const app = Fastify();
+    app.register(system, { prefix: "/system", features: allOn, backupDir: join(tmpdir(), "no-such-backup-status-here"), doctor, guest: () => guest });
+    const report = (await app.inject({ method: "GET", url: "/system/doctor" })).json();
+    return [report.checks.find((check: { name: string }) => check.name === "Expiry list").detail, JSON.stringify(report).includes("Spotify sign-in")];
+  };
+  assert.deepEqual(await expiryIn(false), ["Spotify sign-in expires in 3 days.", true]);
+  assert.deepEqual(await expiryIn(true), ["Something on the expiring list expires in 3 days.", false]);
+});
+
 test("doctor uses the same problems as the alerts, including the deal watcher's and the expiry list's", async () => {
   const more = () => [{ code: "deals-source", message: "The deal watcher can't check its searches: eBay refused." }, { code: "expiry-state", message: "The expiry checker couldn't save." }] as Problem[];
   const report = (await doctorApp(allOn, fakeDoctor, more).inject({ method: "GET", url: "/system/doctor" })).json();

@@ -5,6 +5,10 @@
   color: var(--text);
 }
 
+.pc-cost-shut > :not(.pc-cost-title, .pc-cost-guests) {
+  display: none;
+}
+
 .pc-cost-title {
   margin: 0;
   font-family: var(--heading);

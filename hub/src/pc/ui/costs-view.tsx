@@ -3,13 +3,16 @@ import { newSaveKey } from "../../../save-key.js";
 import { budgetOps, costLines, dealWordsOf, haveOps, totalsOf, watchRequest, type CostLine } from "../costs.js";
 import { createDealsClient, readPrices, startPriceLoop, type DealsClient, type Reading } from "../deals-client.js";
 import { kindNames, type Build, type Have, type Op, type Part } from "../model.js";
+import type { Guests } from "../../studio/guests.js";
 
-export type CostsProps = { build: Build; apply: (ops: Op[]) => unknown; prefix: string; client?: DealsClient };
+export type CostsProps = { build: Build; apply: (ops: Op[]) => unknown; prefix: string; client?: DealsClient; guests?: Guests };
 
 export type Watching = { id: string; words: string; top: string; problem: string | null; busy: boolean };
 
 const haveWords: Readonly<Record<Have, string>> = { need: "Still need", owned: "Own it", bought: "Bought" };
 const haves: readonly Have[] = ["need", "owned", "bought"];
+export const guestMoneyWords = "Your budget, the prices and what you've paid are hidden while guests are here.";
+export const withoutMoney = (words: string): string => words.replace(/ (?:\(paid £[\d,.]+\)|to £[\d,.]+)/g, "");
 const waitingWords = "Reading the deal watcher's prices…";
 
 function penceText(pence: number | null): string {
@@ -148,9 +151,9 @@ export function choiceOps(part: Part, have: Have): { ops: Op[] } | { problem: st
   return haveOps(part, have, have === "need" ? "" : penceText(part.paid));
 }
 
-export type PanelProps = { build: Build; apply: CostsProps["apply"]; prefix: string; reading: Reading | null; client: DealsClient; watching: Watching | null; onWatch: (next: Watching | null) => void; news: string | null; onWatched: (words: string) => void };
+export type PanelProps = { build: Build; apply: CostsProps["apply"]; prefix: string; reading: Reading | null; client: DealsClient; watching: Watching | null; onWatch: (next: Watching | null) => void; news: string | null; onWatched: (words: string) => void; guests?: Guests };
 
-export function CostsPanel({ build, apply, prefix, reading, client, watching, onWatch, news, onWatched }: PanelProps) {
+export function CostsPanel({ build, apply, prefix, reading, client, watching, onWatch, news, onWatched, guests = "none" }: PanelProps) {
   const [budget, setBudget] = useState(penceText(build.budget));
   const [budgetProblem, setBudgetProblem] = useState<string | null>(null);
   useEffect(() => setBudget(penceText(build.budget)), [build.budget]);
@@ -166,10 +169,15 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
   };
 
   return (
-    <section class="pc-cost" aria-labelledby={`${prefix}-cost-title`}>
+    <section class={`pc-cost${guests === "none" ? "" : " pc-cost-shut"}`} aria-labelledby={`${prefix}-cost-title`}>
       <h2 class="pc-cost-title" id={`${prefix}-cost-title`}>
         What it costs
       </h2>
+      {guests === "none" ? null : (
+        <p class="pc-cost-note pc-cost-guests" role="status">
+          {guests === "here" ? guestMoneyWords : "Asking the hub…"}
+        </p>
+      )}
       <form
         class="pc-cost-budget"
         onSubmit={(event) => {
@@ -221,7 +229,7 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
   );
 }
 
-export function CostsView({ build, apply, prefix, client: given }: CostsProps) {
+export function CostsView({ build, apply, prefix, client: given, guests = "none" }: CostsProps) {
   const client = useMemo(() => given ?? createDealsClient(), [given]);
   const [reading, setReading] = useState<Reading | null>(null);
   const [watching, setWatching] = useState<Watching | null>(null);
@@ -241,5 +249,5 @@ export function CostsView({ build, apply, prefix, client: given }: CostsProps) {
     setNews(words);
     read();
   };
-  return <CostsPanel build={build} apply={apply} prefix={prefix} reading={reading} client={client} watching={watching} onWatch={setWatching} news={news} onWatched={watched} />;
+  return <CostsPanel build={build} apply={apply} prefix={prefix} reading={reading} client={client} watching={watching} onWatch={setWatching} news={news} onWatched={watched} guests={guests} />;
 }

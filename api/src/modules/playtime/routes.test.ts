@@ -57,6 +57,14 @@ test("with PLAY_TIME and Steam on, the hub's token reads GET /playtime, the wall
   assert.deepEqual(Object.keys(page), ["kind", "at", "week", "lastWeek", "weeks", "playing", "check", "kept"]);
 });
 
+test("with guests here the phone's login is told only that, as the wall's page is; the hub's token still reads it", async () => {
+  const phone = { hub_token: fewest.API_TOKEN };
+  const read = async (guest: boolean, how: object) => (await (await appWith({ ...steamOn }, guest)).inject({ method: "GET", url: "/playtime", ...how })).json();
+  assert.equal((await read(false, { cookies: phone })).week.games[0].name, "Test Fortress");
+  assert.deepEqual(await read(true, { cookies: phone }), { guest: true });
+  assert.equal((await read(true, { headers: hub })).week.games[0].name, "Test Fortress");
+});
+
 test("on WALL_PRIVATE_PAGES, the play time page is hidden in guest mode", async () => {
   const app = await appWith({ ...steamOn, PLAY_TIME: "on", WALL_PRIVATE_PAGES: "playtime" }, true);
   assert.notEqual((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "playtime", by: "words" } })).statusCode, 200);

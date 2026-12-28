@@ -1,4 +1,5 @@
 // @ts-check
+import { hiddenWords } from "./email-view.js";
 import { londonMinutes } from "./london.js";
 
 /**
@@ -18,7 +19,7 @@ function isHubEvent(event) {
 }
 
 /**
- * @typedef {{ rows: { time: string, title: string }[], earlier: number }} TodayView
+ * @typedef {{ rows: { time: string, title: string }[], earlier: number, guest?: true }} TodayView
  */
 
 export const todayFirst = 6;
@@ -32,7 +33,7 @@ export function todayRows(reply, timeOf) {
   if (!isObject(reply) || !Array.isArray(reply.events) || !reply.events.every(isHubEvent) || typeof reply.more !== "number") return null;
   /** @type {{ at: string, title: string }[]} */
   const events = reply.events;
-  return { rows: [...events].reverse().map((event) => ({ time: timeOf(event.at), title: event.title })), earlier: reply.more };
+  return { rows: [...events].reverse().map((event) => ({ time: timeOf(event.at), title: event.title })), earlier: reply.more, ...(reply.guest === true ? { guest: true } : {}) };
 }
 
 /**
@@ -41,8 +42,8 @@ export function todayRows(reply, timeOf) {
  */
 export function todayWords(view) {
   const count = view.rows.length + view.earlier;
-  if (count === 0) return "Nothing yet today.";
-  return `${count} ${count === 1 ? "thing" : "things"} so far today${view.earlier > 0 ? `, the last ${view.rows.length} here` : ""}.`;
+  if (count === 0) return view.guest ? hiddenWords.guest : "Nothing yet today.";
+  return `${count} ${count === 1 ? "thing" : "things"} so far today${view.earlier > 0 ? `, the last ${view.rows.length} here` : ""}.${view.guest ? " The rest is hidden while guests are here." : ""}`;
 }
 
 /** @type {Record<string, import("./tile-pictures.js").Ink>} */
@@ -58,7 +59,8 @@ export function dayTile(reply, played, now) {
   const view = todayRows(reply, () => "");
   const events = view === null ? [] : /** @type {{ events: { at: string, kind?: unknown }[] }} */ (reply).events;
   const count = events.length + (view?.earlier ?? 0);
-  const told = count === 0 ? "Nothing yet today" : `${count} ${count === 1 ? "thing" : "things"} so far`;
+  const guest = view?.guest === true;
+  const told = count > 0 ? `${count} ${count === 1 ? "thing" : "things"} so far${guest ? ", the rest hidden" : ""}` : guest ? hiddenWords.guest : "Nothing yet today";
   return [
     { is: "picture", picture: { draw: "dots", dots: events.map((event) => ({ at: londonMinutes(Date.parse(event.at)) / 1440, ink: dayInks[typeof event.kind === "string" ? event.kind.split(".")[0] : ""] ?? "accent" })), now: londonMinutes(now) / 1440 } },
     { is: "line", text: played === null ? told : `${told} \u00b7 played ${played} this week` },

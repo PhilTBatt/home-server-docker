@@ -117,6 +117,10 @@ export const guestCards = [
   "mail-card",
   "gadgets-card",
   "lib-card",
+  "today-card",
+  "playtime-card",
+  "expiry",
+  "catch-up",
 ];
 
 /**

@@ -373,7 +373,7 @@ Matching is strict on model numbers: "ryzen 5 5600" doesn't match a part called 
 
 **When a switch is off:**
 - `DEALS=off` or `DEALS_PAGE=off`: no prices, and the line names the switch. Owned and bought parts, what was paid and the budget still work.
-- Guest mode: no prices read or shown.
+- Guest mode: no prices read or shown, and Cost hides the budget, the totals and what's been paid, as the wall's page does; so does **Paid** on a part's own sheet. What's half typed there is still there when the guests have gone. The studio asks `GET /api/mode` every 10 seconds while it's on the screen (`hub/src/studio/guests.ts`); with the hub away it keeps what it last heard.
 - `PARTS_DEALS=off`: the phone has no feature line for it, so the view tells from the searches: if no `part-` search exists, the form says PARTS_DEALS looks off (or `parts-wanted.json` isn't in `more`) and the entry won't become a search until it's on. Saving still adds the drawer entry. Not confirmed: a `part-` search left in `more` after switching it off would make this say it's on.
 - The parts drawer's file unreadable: prices still show, without drawer matches, and the view says the drawer couldn't be read.
 

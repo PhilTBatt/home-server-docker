@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { todayRows, todayWords } from "./today.js";
+import { dayTile, todayRows, todayWords } from "./today.js";
 
 const timeOf = (/** @type {string} */ at) => at.slice(11, 16);
 
@@ -15,6 +15,17 @@ test("today's events are shown newest first, each with its time, and how many ea
 test("a day with nothing yet says so", () => {
   assert.deepEqual(todayRows({ events: [], more: 0 }, timeOf), { rows: [], earlier: 0 });
   assert.equal(todayWords({ rows: [], earlier: 0 }), "Nothing yet today.");
+});
+
+test("with guests here the day says the rest is hidden, on the page and its tile, and never that nothing's happened", () => {
+  const event = { at: "2026-11-28T10:30:00.000Z", title: "Mode: Guest, by voice", kind: "mode.switched" };
+  const said = (/** @type {unknown[]} */ events) => {
+    const reply = { events, more: 0, guest: true };
+    const view = /** @type {import("./today.js").TodayView} */ (todayRows(reply, timeOf));
+    return [todayWords(view), /** @type {{ text: string }} */ (dayTile(reply, null, Date.parse(event.at))[1]).text];
+  };
+  assert.deepEqual(said([event]), ["1 thing so far today. The rest is hidden while guests are here.", "1 thing so far, the rest hidden"]);
+  assert.deepEqual(said([]), ["Hidden while guests are here.", "Hidden while guests are here."]);
 });
 
 test("a reply that isn't today's events is refused rather than shown in part", () => {

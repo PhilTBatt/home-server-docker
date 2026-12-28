@@ -317,6 +317,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
 
 /**
  * @typedef {object} ExpiryList
+ * @property {boolean} [guest]
  * @property {string} today
  * @property {ExpiryItem[]} items
  */
@@ -782,7 +783,7 @@ dropSecondTaps(document);
 keepAnswersInSight(["page-projects", "page-parts", "page-workshop"].map(byId), { bar: document.querySelector(".bottom"), tall: () => window.innerHeight });
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
-const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, addTo: (piece, from) => void addToProject(piece, from) });
+const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, guests: () => modeSeen === "guest", addTo: (piece, from) => void addToProject(piece, from) });
 const speed = createSpeedCard(sheets);
 const uses = createUses(byId("uses-card"));
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
@@ -1789,7 +1790,7 @@ async function loadExpiry() {
     return false;
   }
   const list = /** @type {ExpiryList} */ (got.reply);
-  expiryList.replaceChildren(...(list.items.length === 0 ? [listItem("Nothing on the list.")] : list.items.map((item) => listItem(expiryText(item)))));
+  expiryList.replaceChildren(...(list.items.length === 0 ? [listItem(list.guest === true ? hiddenWords.guest : "Nothing on the list.")] : list.items.map((item) => listItem(expiryText(item)))));
 }
 
 /**
@@ -1898,6 +1899,11 @@ async function loadCatchUp() {
     catchUpSummary.textContent = got.text;
     catchUpRepos.replaceChildren();
     return false;
+  }
+  if (isObject(got.reply) && got.reply.guest === true) {
+    catchUpSummary.textContent = hiddenWords.guest;
+    catchUpRepos.replaceChildren();
+    return true;
   }
   if (!isCatchUpReport(got.reply)) {
     catchUpSummary.textContent = "Couldn't read the API's reply.";
@@ -3411,6 +3417,14 @@ async function loadPlayTime() {
     return;
   }
   const reply = response.ok ? await response.json().catch(() => null) : null;
+  if (isObject(reply) && reply.guest === true) {
+    playTimeCard.hidden = false;
+    for (const id of ["playtime-total", "playtime-last"]) byId(id).textContent = "";
+    byId("playtime-list").replaceChildren();
+    byId("playtime-note").textContent = hiddenWords.guest;
+    tileRead("playtime-card", null);
+    return true;
+  }
   const page = isObject(reply) ? { kind: "playtime", ...reply } : null;
   if (!isPlayTimePage(page)) {
     byId("playtime-note").textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the play time: the API replied ${response.status}.`;

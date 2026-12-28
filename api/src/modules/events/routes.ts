@@ -12,7 +12,7 @@ export function wallReach(mode: (() => string | null) | undefined): Audience {
   return now !== null && now !== "guest" ? "home" : "room";
 }
 
-export const events: FastifyPluginAsync<{ features: Features; feed?: EventFeed; owner: (request: FastifyRequest) => Promise<boolean>; mode?: () => string | null; waitMs?: number }> = async (app, options) => {
+export const events: FastifyPluginAsync<{ features: Features; feed?: EventFeed; owner: (request: FastifyRequest) => Promise<boolean>; mode?: () => string | null; guest?: (request: FastifyRequest) => boolean; waitMs?: number }> = async (app, options) => {
   const { feed } = options;
   const waitMs = options.waitMs ?? feedWaitMs;
   const closing = new AbortController();
@@ -23,7 +23,7 @@ export const events: FastifyPluginAsync<{ features: Features; feed?: EventFeed; 
   });
 
   const reachOf = async (request: FastifyRequest<{ Querystring: { for?: string } }>): Promise<Audience | { refused: string }> => {
-    const reach: Audience = (await options.owner(request)) ? "owner" : wallReach(options.mode);
+    const reach: Audience = options.guest?.(request) === true ? "room" : (await options.owner(request)) ? "owner" : wallReach(options.mode);
     const asked = request.query.for;
     if (asked === undefined) return reach;
     if (!isAudience(asked)) return { refused: "for must be room, home or owner" };
@@ -36,7 +36,7 @@ export const events: FastifyPluginAsync<{ features: Features; feed?: EventFeed; 
     const most = request.query.most ?? "100";
     if (!/^\d{1,3}$/.test(most) || Number(most) < 1 || Number(most) > mostAsked) return reply.code(400).send({ error: `most must be a whole number from 1 to ${mostAsked}` });
     const { day, seq, events: shown, more } = (feed as EventFeed).answer(-1, reach, Number(most));
-    return reply.header("cache-control", "no-store").send({ day, seq, reach, events: shown, more });
+    return reply.header("cache-control", "no-store").send({ day, seq, reach, events: shown, more, ...(options.guest?.(request) === true ? { guest: true } : {}) });
   });
 
   app.get<{ Querystring: { after?: string; for?: string } }>("/feed", quiet, async (request, reply) => {

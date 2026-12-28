@@ -240,9 +240,10 @@ export function todosText(todos) {
 /**
  * @param {Project} project
  * @param {number} now
+ * @param {boolean} [guests]
  * @returns {CardView}
  */
-export function cardView(project, now) {
+export function cardView(project, now, guests = false) {
   const days = project.month === null ? "Days not read yet" : `${project.month.days} day${project.month.days === 1 ? "" : "s"} this month`;
   return {
     key: projectKey(project),
@@ -253,7 +254,7 @@ export function cardView(project, now) {
     message: project.lastCommit?.message ?? "",
     days,
     tests: testsView(project.tests, project.actions),
-    next: project.next?.text ?? "No next step yet: tap to add one",
+    next: project.next?.text ?? (guests ? "Next step hidden while guests are here" : "No next step yet: tap to add one"),
     nextEmpty: project.next === null,
     stale: project.source.state !== "failed" ? "" : (project.source.why ?? "Couldn't be read just now"),
   };

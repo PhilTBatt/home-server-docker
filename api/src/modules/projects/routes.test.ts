@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { createNextStore, keptSteps, readNextText } from "./next.js";
-import { badNext, notListed, nextUnreadable, projectGuest, projects, projectsOff } from "./routes.js";
+import { badNext, notListed, nextUnreadable, nextGuest, projectGuest, projects, projectsOff } from "./routes.js";
 import type { ProjectRead, Projects, ProjectsRead } from "./types.js";
 
 const project: ProjectRead = { owner: "example-user", name: "alpha", source: { state: "ok", why: null }, at: "2026-11-29T12:00:00.000Z", private: false, pushedAt: null, defaultBranch: "main", lastCommit: null, commits: [], month: null, todos: null, actions: null, tests: null };
@@ -41,7 +41,10 @@ test("in guest mode GET /projects leaves out private projects and every next ste
   const shut = await server.inject({ method: "GET", url: "/projects/example-user/beta" });
   assert.deepEqual([shut.statusCode, shut.json()], [403, projectGuest]);
   assert.ok(!JSON.stringify(list.json()).includes("Next for") && !shut.body.includes("beta"));
+  const over = await server.inject({ method: "PUT", url: "/projects/example-user/alpha/next", payload: { text: "Typed over what was hidden" } });
+  assert.deepEqual([over.statusCode, over.json()], [409, nextGuest]);
   guest = false;
+  assert.equal((await server.inject({ method: "GET", url: "/projects/example-user/alpha" })).json().next.text, "Next for alpha", "one that's hidden is never written over");
   assert.equal((await server.inject({ method: "GET", url: "/projects/example-user/beta" })).json().next.text, "Next for beta");
 });
 

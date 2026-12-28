@@ -39,6 +39,9 @@ paths:
   - "hub/cantdo-card.js"
   - "hub/cantdo-card.test.js"
   - "jarvis/src/cant-do-told.ts"
+  - "hub/guest-mode.test.js"
+  - "hub/sections.js"
+  - "hub/today.js"
 ---
 
 # Talking from the phone, find my phone and the inbox
@@ -60,3 +63,4 @@ paths:
 - Share to Home Hub takes files now (patch 614, record 0314): the manifest's `share_target` is POST multipart with a `files` field for 3MF and STL, so every share, words and links too, arrives as a POST that only the service worker can read. `hub/share-worker.js` turns it back into the GET address `share.html` always read (title, text, url) and holds at most one file in the `hub-shared-file` cache for `hub/share-file.js` to post to the model library. Words and links still go only to `/api/shared` on a tap, behind `SHARED`; a file needs no switch. See `models.md`.
 - A share isn't proof of who shared (`hub/share-worker.js`): the worker answers only a navigation, takes nothing when the referrer is another site's page (`fromAnotherSite`) or the form has a field outside `shareFields`, never caches a file that isn't `.3mf` or `.stl`, stamps the cached file (`shareAtHeader`) so `takeSharedFile` drops it after `shareKeepMs`, and `app.js` deletes the cache on log-out. A form can hide its referrer, so the Keep tap on `share.html`, with the name, size and the keep-it-only-if-you-shared-it line, stays the guard: never send a shared file without that tap.
 - `TALK_PHOTO` also covers the parts box on the Parts drawer page (`hub/parts-box.js`, record 0341, see the deals and parts rules): a second thing that sends a photo to Claude on the same yes, with its own route, daily limit and spend kind. It shows only when `features.parts` and `features.talkPhoto` are both true, and its ticks start empty.
+- What the phone shows with guests here: a card is in `guestCards` (`hub/sections.js`) and its route answers `guest: true` with nothing in it. Where only the phone should be told that (`/playtime`, `/expiry`, `/catch-up`, `/events`), the route takes `guest: guestOnPhone` (`app.ts`): the phone's login gets the guests' answer and the hub's token, Claude Code and Jarvis read what they always did. The events feed gives a login the `room` events only. `hub/guest-mode.test.js` holds every route with a guest's answer to a card or a reason. A thing hidden from the page is never written over from it: `PUT /projects/<owner>/<repo>/next` is a 409 in guest mode, since the page shows no next step then.

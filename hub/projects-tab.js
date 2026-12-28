@@ -39,8 +39,10 @@ async function reasonOf(response) {
   return `the API replied ${response.status}`;
 }
 
+const guestSays = "Private projects and next steps are hidden while guests are here.";
+
 /**
- * @param {{ ideas: () => boolean, over: (close: () => void) => () => void, wall?: () => boolean, addTo?: (piece: import("./making.js").Piece, from: HTMLElement) => void }} options
+ * @param {{ ideas: () => boolean, over: (close: () => void) => () => void, wall?: () => boolean, guests?: () => boolean, addTo?: (piece: import("./making.js").Piece, from: HTMLElement) => void }} options
  */
 export function createProjectsTab(options) {
   /** @type {(() => void) | null} */
@@ -76,6 +78,7 @@ export function createProjectsTab(options) {
   const pageWall = /** @type {HTMLButtonElement} */ (byId("project-wall"));
   const pageWallStatus = byId("project-wall-status");
   const wallOn = () => options.wall?.() === true;
+  const guests = () => options.guests?.() === true;
   /** @type {{ projects: import("./projects.js").Project[], open: import("./projects.js").Project | null, asked: number }} */
   const state = { projects: [], open: null, asked: 0 };
 
@@ -90,7 +93,7 @@ export function createProjectsTab(options) {
   function showList(projects) {
     const now = Date.now();
     list.replaceChildren(...projects.map((project) => {
-      const view = cardView(project, now);
+      const view = cardView(project, now, guests());
       const card = /** @type {HTMLButtonElement} */ (make("button", `card projects-card${view.stale === "" ? "" : " projects-card-stale"}`));
       card.type = "button";
       card.dataset.key = view.key;
@@ -137,7 +140,7 @@ export function createProjectsTab(options) {
       state.projects = answer.projects;
       const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub at ${clockAt(Date.parse(answer.at))}.`;
       const steps = answer.nextState === "ok" ? "" : " The next steps file can't be read just now.";
-      status.textContent = answer.projects.length > 0 ? `${read}${steps}` : answer.source.state === "reading" ? "Reading the projects from GitHub for the first time." : answer.source.state === "failed" ? `No projects yet: ${answer.source.why ?? "GitHub couldn't be read"}.` : "No projects listed.";
+      status.textContent = answer.projects.length > 0 ? `${read}${steps}${guests() ? ` ${guestSays}` : ""}` : guests() ? guestSays : answer.source.state === "reading" ? "Reading the projects from GitHub for the first time." : answer.source.state === "failed" ? `No projects yet: ${answer.source.why ?? "GitHub couldn't be read"}.` : "No projects listed.";
       r9Head.hidden = state.open !== null || answer.projects.length === 0;
       summary.textContent = projectsSummary(answer.projects, Date.now());
       listWall.hidden = !wallOn();
