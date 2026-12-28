@@ -1622,6 +1622,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       beszel: beszelRead,
       kuma: kumaRead,
       updates: updatesRead,
+      drill: drillReader === undefined ? undefined : () => drillReader.read(),
       restarts,
       since: options.downs === undefined ? undefined : (id) => (options.downs as Downs).since(id),
       answers: connectionStatus === undefined ? undefined : () => internetAnswer(connectionStatus, Date.now()),

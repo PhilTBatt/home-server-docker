@@ -96,3 +96,14 @@ test("what couldn't be read draws as a bare outline on every tab", () => {
     assert.deepEqual(said, []);
   }
 });
+
+test("the names of what's stopped keep their order while the city sways, so none swaps places with another", () => {
+  const stopped = ["homepage", "qbittorrent", "kuma", "beszel-agent"].map((id) => ({ id, district: "civic", state: "down", tall: 0.4, lit: null, name: id }));
+  const orders = new Set();
+  for (let t = 0; t < 24; t += 0.5) {
+    const { pen, said } = pretend();
+    look.paint(pen, frame(server.full, "server", { t, still: false, draw: { kind: "city", buildings: stopped } }));
+    orders.add(said.map((one) => one.words).filter((words) => stopped.some((one) => one.id === words)).join(" "));
+  }
+  assert.equal(orders.size, 1, [...orders].join(" / "));
+});

@@ -4,6 +4,7 @@ import { healthPage, type HealthPage } from "../wall/health.js";
 import { districtOfGroup, type District } from "../wall/growth.js";
 import { matchesContainer, seeing } from "../wall/container-states.js";
 import { serverNodes, type MapGroup } from "../wall/server-map.js";
+import { daysBetween } from "./media-words.js";
 import { clockOf } from "./parts.js";
 
 export const appNames: Readonly<Record<string, string>> = {
@@ -37,10 +38,9 @@ export type App = { id: string; name: string; district: District; state: AppStat
 export type Apps = { sees: "ok" | "off" | "failed"; why: string | null; all: App[]; down: App[]; unwell: App[]; running: number; meant: number };
 
 const counts = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"];
-const dayMs = 24 * 60 * 60 * 1000;
 const dayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long" });
 const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "long" });
-const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
+const shortDateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
 
 export function countWord(count: number): string {
   return counts[count] ?? count.toLocaleString("en-GB");
@@ -85,11 +85,19 @@ export function namesOf(apps: readonly { name: string }[]): string {
 export function whenWords(at: string | Date, now: Date): string {
   const then = new Date(at);
   const clock = clockOf(then);
-  const day = dayKey.format(then);
-  if (day === dayKey.format(now)) return `at ${clock}`;
-  if (day === dayKey.format(new Date(now.getTime() - dayMs))) return `yesterday at ${clock}`;
-  if (now.getTime() - then.getTime() < 6 * dayMs) return `on ${dayWords.format(then)} at ${clock}`;
+  const days = daysBetween(then, now);
+  if (days === 0) return `at ${clock}`;
+  if (days === 1) return `yesterday at ${clock}`;
+  if (days < 6) return `on ${dayWords.format(then)} at ${clock}`;
   return `on ${dateWords.format(then)}`;
+}
+
+export function whenShort(at: string | Date, now: Date): string {
+  const then = new Date(at);
+  const days = daysBetween(then, now);
+  if (days === 0) return `at ${clockOf(then)}`;
+  if (days === 1) return "yesterday";
+  return `on ${days < 6 ? dayWords.format(then) : shortDateWords.format(then).replace("Sept", "Sep")}`;
 }
 
 export function downLine(down: readonly App[], since: (id: string) => string | null, now: Date): string {

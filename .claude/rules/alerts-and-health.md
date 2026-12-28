@@ -33,6 +33,8 @@ paths:
   - "api/src/modules/imagewatch/**"
   - "hub/updates-card.js"
   - "hub/backup-card.js"
+  - "api/src/modules/look/apps.ts"
+  - "api/src/modules/look/pages/server.ts"
 ---
 
 # Alerts, checks, backups and updates
@@ -60,3 +62,4 @@ paths:
 - `hub/backup-card.js` (`backupLook`, pure) is the one place the phone decides what a backup looks like: the tick is only for a good one younger than the doctor's own limit (`oldAfterDays` is held equal to `backupStaleDays` by a test, or the reply's `expected.missing`). `index.html` starts the icon as a grey clock, never a tick. Locked down, `runDoctor` never asks the departure board (`locked` in `DoctorSources`): give any new check that asks outside the house the same.
 - The speed card remembers the newest run it had when a check began (`before` in `hub/speed-card.js`), and says "Done" only when a newer one that ended `done` is there afterwards: a run that vanished with a restart has to say so.
 - The updates card never says "Nothing newer" for images it couldn't tell about (`unseen` in `hub/updates-card.js`; one that isn't running doesn't count), and an update is followed with `GET /chores/<id>` to its end (`updateEnd`), so a new exit status in the runner's `update_job` needs its words there.
+- The wall's Health (`look/pages/server.ts`): anything that can change its colour goes in `looksOf`, so the words name it; never let "Nothing needs you" stand beside an amber or red mark. `withDrill` is there so it and Security say the same of the backups. An old update count goes through `whenShort` (`look/apps.ts`), which always fits a row; `whenWords` doesn't.

@@ -5,11 +5,12 @@ import { restartApps } from "../../chores/restart.js";
 import type { DevicesPage } from "../../devices/devices.js";
 import type { NetworkPage } from "../../network/network.js";
 import type { DoctorReport } from "../../system/doctor.js";
+import type { KumaRead } from "../../kuma/types.js";
 import { growthPage } from "../../wall/growth.js";
-import { appName, appNames, cityApps, downLine, whenWords } from "../apps.js";
+import { appName, appNames, cityApps, downLine, whenShort, whenWords } from "../apps.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { answersWords, codeDays, lookupSplit, mondayOf, namedDays, nightlyWords, serverLook, shareWords, upFor, yearDays, type ServerParts } from "./server.js";
+import { answersWords, codeBody, codeDays, hoursWords, lookupSplit, mondayOf, namedDays, nightlyWords, serverLook, shareWords, upFor, yearDays, type ServerParts } from "./server.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
@@ -125,6 +126,8 @@ test("without Beszel nothing is ever called up: the city goes grey and says why"
   assert.equal(lost?.state, "failed");
   assert.equal(lost?.sub, "Beszel can’t reach its agent just now. It last worked at 18:05. I’ll keep trying.");
   assert.equal(lost?.draw, null);
+  const unreached = await page({ beszel: async () => ({ ...failed, source: { state: "failed", why: "couldn't reach Beszel" } }) });
+  assert.equal(bodyOn(unreached, "server").sub, "Couldn’t reach Beszel. I’ll keep trying.");
 });
 
 test("he's only told to say restart when a runner that can do it has been seen", async () => {
@@ -290,4 +293,98 @@ test("Beszel answering with every app's row gone old is can't see the apps, neve
   assert.doesNotMatch(JSON.stringify(body), /\bdown\b|stopped/);
   const some: BeszelRead = { ...beszel(["jellyfin"]), stale: 1 };
   assert.equal(bodyOn(await page({ beszel: async () => some }), "server").big, "1 down", "one old row among fresh ones is still a stop");
+});
+
+const kuma = (state: "up" | "down" | "pending"): KumaRead => ({ source: { state: "ok", why: null }, title: "x", incident: null, monitors: [{ id: 1, name: "Films", group: null, state, uptime24: 0.99, checkedAt: now.toISOString() }] }) as unknown as KumaRead;
+const warm = (celsius: number, cpu = 22): BeszelRead => { const read = beszel(); return { ...read, host: read.host === null ? null : { ...read.host, cpu, hottest: { sensor: "c", celsius } } }; };
+const starting = (id: string): BeszelRead => { const read = beszel(); return { ...read, containers: read.containers.map((one) => (one.name === id ? { ...one, health: "starting" as const } : one)) }; };
+
+test("whatever turns Health amber or red is named, so it never says nothing needs him beside something that does", async () => {
+  const said = async (more: Partial<ServerParts>) => { const body = bodyOn(await page({ beszel: async () => beszel(), ...more }), "health"); return [body.big, body.sub]; };
+  assert.deepEqual(await said({}), ["All fine", "Nothing needs you."]);
+  assert.deepEqual(await said({ beszel: async () => warm(86) }), ["Needs a look", "The heat needs a look."]);
+  assert.deepEqual(await said({ beszel: async () => warm(78, 97) }), ["Mostly fine", "The heat and the processor need a look."]);
+  assert.deepEqual(await said({ kuma: async () => kuma("down") }), ["Needs a look", "Uptime Kuma needs a look."]);
+  assert.deepEqual(await said({ beszel: async () => warm(78), kuma: async () => kuma("pending") }), ["Mostly fine", "The heat and Uptime Kuma need a look."]);
+  assert.deepEqual(await said({ beszel: async () => starting("jellyfin") }), ["Mostly fine", "Jellyfin is still starting. The rest’s fine."]);
+  const silent = await page({ beszel: async () => beszel(), answers: () => ({ state: "silent", ms: null }) });
+  assert.deepEqual([bodyOn(silent, "health").big, bodyOn(silent, "health").sub, bodyOn(silent, "health").tone], ["Needs a look", "The internet needs a look.", "bad"]);
+  const two = await said({ doctor: async () => report({ name: "Heartbeat", state: "warn", detail: "", next: null }, { name: "Phone alerts", state: "problem", detail: "", next: null }) });
+  assert.equal(two[1], "Phone alerts and the heartbeat need a look.", "the worse one first, and no capital in the middle");
+});
+
+test("a test restore that failed shows on Health too, as Security says it does", async () => {
+  const drill = (result: "pass" | "fail") => async () => ({ source: { state: "ok" as const, why: null }, checkedAt: now.toISOString(), result, bytes: null, step: null, stale: false });
+  const fine = report();
+  const good = { doctor: async () => ({ ...fine, checks: fine.checks.map((check) => (check.name === "Backups" ? { ...check, state: "ok" as const } : check)) }), beszel: async () => beszel() };
+  const failed = await page({ ...good, drill: drill("fail") });
+  assert.deepEqual([bodyOn(failed, "health").big, bodyOn(failed, "health").sub, rowsOn(failed, "health").Backups], ["Mostly fine", "Backups need a look.", "need a look"]);
+  const passed = await page({ ...good, drill: drill("pass") });
+  assert.deepEqual([bodyOn(passed, "health").big, rowsOn(passed, "health").Backups], ["All fine", "fine"]);
+});
+
+test("How it was built says which year once it's nearly a year ago", async () => {
+  const later = new Date("2027-09-02T12:00:00Z");
+  assert.equal(bodyOn(await page({ growth: async () => growthPage([], later) }), "growth").kick, "August 2026 to now");
+});
+
+test("an old count of updates says when it's from, in full, and never as if it were now", async () => {
+  const counted = async (total: number, hours: number) => {
+    const all = await page({ updates: async () => ({ source: { state: "ok", why: null }, checkedAt: new Date(now.getTime() - hours * 3_600_000).toISOString(), total, security: 0, reboot: false, stale: true }) });
+    const { says, tone } = drawn(all, "health").cells.find((cell) => cell.name === "Updates") ?? {};
+    return [rowsOn(all, "health").Updates, says, tone];
+  };
+  assert.deepEqual(await counted(0, 5), ["none waiting, at 13:24", "none at 13:24", "stone"]);
+  assert.deepEqual(await counted(0, 26), ["none waiting, yesterday", "none yesterday", "stone"]);
+  assert.deepEqual(await counted(12, 120), ["12\u00a0waiting, on Thursday", "12 on Thursday", "stone"]);
+  assert.deepEqual(await counted(100_000, 240 * 24), ["100,000\u00a0waiting, on 14 Sep", "100,000 on 14 Sep", "stone"]);
+});
+
+test("the names beside the ring are who was blocked most of everyone here, and the other side calls it the same", async () => {
+  const list: Known[] = Array.from({ length: 12 }, (_, i) => ({ name: `Thing ${i}`, queries: 1_000 - i * 10, blocked: i === 10 ? 900 : 5 }));
+  const network12 = network(list.map((one, i) => (i === 10 ? { ...one, name: "tv-made-up" } : one)));
+  const body = bodyOn(await page({ network: async () => network12, devices: async () => devices(list) }), "network");
+  assert.deepEqual((body.draw as unknown as Drawn).top[0], ["Thing 10", "900 blocked"]);
+  assert.deepEqual(body.flip?.words.rows[1], ["Most from", "Thing 10"]);
+  assert.ok((body.draw as unknown as Drawn).devices.every((one) => one.name !== "Thing 10"), "it asks for too little to be one of the eight");
+  const nameless = bodyOn(await page({ devices: async () => devices(usual.map((one) => ({ ...one, name: "Unnamed device" }))) }), "network");
+  assert.ok((nameless.draw as unknown as Drawn).devices.every((one) => one.name === "Unnamed"), "short enough that it isn't cut");
+  assert.deepEqual([nameless.flip?.words.rows[1], hoursWords(1), hoursWords(24)], [["Most from", "an unnamed device"], "In the last hour", "In the last 24 hours"]);
+});
+
+test("yesterday is the day before on the calendar, also in the hour after the clocks have changed", () => {
+  const after = new Date("2027-03-28T23:30:00Z");
+  assert.deepEqual([whenWords("2027-03-27T23:45:00Z", after), whenWords("2027-03-28T20:00:00Z", after)], ["on Saturday at 23:45", "yesterday at 21:00"]);
+  const back = new Date("2026-10-25T23:30:00Z");
+  assert.deepEqual([whenWords("2026-10-24T17:30:00Z", back), whenShort("2026-10-24T17:30:00Z", back), whenShort("2026-10-25T00:30:00Z", back)], ["yesterday at 18:30", "yesterday", "at 01:30"]);
+});
+
+test("a best day too long ago to be drawn isn't called the same as the one that's lit, and a very old count has its year", async () => {
+  const days: [string, number, number][] = [["2025-09-01", 90, 0], ["2026-05-09", 120, 0]];
+  const mine = await page({ code: async () => ({ at: "2026-05-12T10:00:00Z", commits: 120, patches: 0, tests: null, days }) });
+  assert.deepEqual([drawn(mine, "code").best?.when, bodyOn(mine, "code").rows[0]], ["9 May", ["Best day ever", "1 September"]]);
+  const ages = await page({ code: async () => ({ at: "2026-05-12T10:00:00Z", commits: 100, patches: 0, tests: null, days: [["2025-05-20", 90, 0], ["2026-05-09", 100, 0]] }) });
+  assert.deepEqual(bodyOn(ages, "code").rows[0], ["Best day ever", "20 May 2025"]);
+  const equal = await page({ code: async () => ({ at: "2026-05-12T10:00:00Z", commits: 180, patches: 0, tests: null, days: [["2025-09-01", 90, 0], ["2026-05-09", 180, 0]] }) });
+  assert.deepEqual(bodyOn(equal, "code").rows[0], ["Best day", "9 May"], "two as good as each other: it's the one that's lit");
+  const old = await page({ code: async () => ({ at: "2025-06-01T10:00:00Z", commits: 9, patches: 0, tests: null, days: [["2025-06-01", 9, 0]] }) });
+  assert.match(bodyOn(old, "code").sub, /As of 1 June 2025\.$/);
+});
+
+test("tests that stopped part-way, or whose result was lost, aren't said not to have run", () => {
+  const view = { at: "04:00", day: "2026-05-12", fresh: true, state: "missed" as const, endedAt: null, failed: [], timedOut: false, missed: "stopped" as const };
+  assert.equal(nightlyWords(view), "didn’t finish last night");
+  assert.equal(nightlyWords({ ...view, missed: "lost" }), "no result last night");
+  assert.equal(nightlyWords({ ...view, fresh: false }), "not run last night");
+});
+
+test("a district's leftover memory is more of it when one of the three above is from there too", async () => {
+  const read = beszel([], [], ["whisper", "jarvis", "kokoro", "ears"]);
+  const his = await page({ beszel: async () => ({ ...read, containers: read.containers.map((one) => ({ ...one, memoryMB: ["whisper", "jarvis", "kokoro", "ears"].includes(one.name) ? 900 : 5 })) }) });
+  assert.deepEqual(drawn(his, "memory").bands.slice(3, 4).map((band) => band.name), ["More of Jarvis’s"]);
+});
+
+test("the code's towers don't have a month's name before the month has begun", () => {
+  const named = (to: string) => (codeBody({ total: 9, days: new Map([[to, 9]]), from: "2025-01-01", to, mine: true }, [], null, new Date(`${to}T10:00:00Z`)).draw as unknown as { months: [number, string][] }).months;
+  assert.deepEqual([named("2026-04-30").at(-1), named("2026-05-01").at(-1)], [[11, "Apr"], [15, "May"]]);
 });

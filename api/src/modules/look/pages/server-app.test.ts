@@ -40,3 +40,18 @@ test("on the real hub The server and Security open for him, and a guest gets onl
   const says = [...new Set(old.nodes.map((node) => node.state))];
   assert.deepEqual([says.includes("problem"), old.chips, old.city], [false, [], { use: [], disk: null }], "the old city says no more to a guest");
 });
+
+test("on the real hub a test restore that failed shows on Health as well as on Security", async (t) => {
+  const today = new Date().toISOString();
+  const drill = { read: async () => ({ source: { state: "ok" as const, why: null }, checkedAt: today, result: "fail" as const, bytes: null, step: "compare" as const, stale: false }), problems: () => [] };
+  const good = async () => ({ lastRun: { time: today, problem: null }, lastSuccess: today });
+  const doctor = async () => ({ state: "ok" as const, summary: "", checkedAt: today, checks: [{ name: "Backups", state: "ok" as const, detail: "", next: null }] });
+  const app = await buildApp({ logger: false, config: readConfig({ ...env, WALL_TOKEN: wallToken, BACKUP_DRILL: "on", NTFY_TOPIC: "made-up-topic-0123456789" }), drill, wallSources: { doctor, backup: good }, decisions: async () => [], codeCounts: async () => null, beszel: { read: async () => nothingRuns }, downs: { look: async () => undefined, since: () => null } });
+  t.after(() => app.close());
+  const look = async (page: string) => {
+    await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words" } });
+    return (await app.inject({ method: "GET", url: `/wall/look/${page}`, cookies: { wall_token: wallToken } })).json() as LookPage;
+  };
+  assert.equal((await look("server")).tabs.find((tab) => tab.id === "health")?.body?.rows[0].join(" "), "Backups need a look");
+  assert.ok(JSON.stringify((await look("security")).tabs[0].body).includes("test failed"));
+});

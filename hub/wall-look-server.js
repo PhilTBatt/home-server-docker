@@ -42,6 +42,7 @@ export const stageSeconds = 1.15;
 const firstStageAt = 0.9;
 export const mostNamed = 4;
 const labelX = 1560;
+const restingTurn = 0.76;
 
 /** @param {Building[]} buildings @returns {{ one: Building, x: number, y: number, w: number, d: number, h: number, win: number }[]} */
 export function laid(buildings) {
@@ -56,7 +57,7 @@ export function laid(buildings) {
 
 /** @param {Pen} pen @param {LookFrame} f @param {boolean} still */
 function ground(pen, f, still) {
-  pen.camera(0.76 + (still ? 0 : 0.06 * Math.sin(f.t * 0.3)) + f.spin, 0.6, 47, 1275, 585);
+  pen.camera(restingTurn + (still ? 0 : 0.06 * Math.sin(f.t * 0.3)) + f.spin, 0.6, 47, 1275, 585);
   pen.begin();
   pen.box(-6, -6, -0.55, 12, 12, 0.55, "slab", { L: -2, fl: 0.8 });
   pen.wire([[-0.25, -6, 0.03], [-0.25, 6, 0.03]], "jarvis", 2, { L: -1, a: 0.6 });
@@ -80,7 +81,8 @@ function city(pen, f, draw) {
   }
   pen.end(f.a);
   const named = all.filter(({ one }) => typeof one.name === "string" && one.name !== "").map((place) => ({ place, box: pen.around(place.x, place.y, 0, place.w, place.d, place.h) }));
-  const shown = named.slice(0, named.length > mostNamed ? mostNamed - 1 : mostNamed).sort((a, b) => a.box[0] - b.box[0]);
+  const across = (/** @type {{ x: number, y: number, w: number, d: number }} */ one) => (one.x + one.w / 2) * Math.cos(restingTurn + f.spin) - (one.y + one.d / 2) * Math.sin(restingTurn + f.spin);
+  const shown = named.slice(0, named.length > mostNamed ? mostNamed - 1 : mostNamed).sort((a, b) => across(a.place) - across(b.place));
   const lines = shown.length + (named.length > shown.length ? 1 : 0);
   shown.forEach(({ place, box }, i) => {
     const y = (lines > 2 ? 206 : 262) + i * (lines > 2 ? 54 : 92);

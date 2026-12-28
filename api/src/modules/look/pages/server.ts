@@ -1,7 +1,8 @@
 import type { BeszelRead, MemoryHistory } from "../../beszel/types.js";
 import type { NightlyView } from "../../chores/nightly.js";
 import type { InternetAnswer } from "../../connections/answer-times.js";
-import type { DevicesPage, DeviceView } from "../../devices/devices.js";
+import { unnamed, type DevicesPage, type DeviceView } from "../../devices/devices.js";
+import type { DrillRead } from "../../drill/types.js";
 import type { GithubYear } from "../../github/types.js";
 import type { KumaRead } from "../../kuma/types.js";
 import type { KindCount } from "../../network/lookup-kinds.js";
@@ -16,7 +17,8 @@ import { cityStages, type GrowthPage } from "../../wall/growth.js";
 import { milestones, type DecisionRecord } from "../../wall/timeline.js";
 import { healthPage, type HealthPage } from "../../wall/health.js";
 import { seeing } from "../../wall/container-states.js";
-import { appName, appsBig, appsNow, countWord, downLine, namesOf, toFix, whenWords, type App, type Apps, type RestartWays } from "../apps.js";
+import { appName, appNames, appsBig, appsNow, countWord, downLine, namesOf, toFix, whenShort, type App, type Apps, type RestartWays } from "../apps.js";
+import { dateWords, daysBetween } from "../media-words.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone, LookWords } from "../types.js";
 
@@ -27,6 +29,7 @@ export type ServerParts = {
   beszel?: () => Promise<BeszelRead | null>;
   kuma?: () => Promise<KumaRead | null>;
   updates?: () => Promise<UpdatesRead | null>;
+  drill?: () => Promise<DrillRead | null>;
   restarts?: RestartWays;
   since?: (id: string) => string | null;
   answers?: () => InternetAnswer;
@@ -49,7 +52,6 @@ const dayMs = 24 * 60 * 60 * 1000;
 export const mostRing = 8;
 export const codeWeeks = 16;
 export const nearFull = 0.85;
-const dayMonth = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" });
 const dayShort = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 const monthLong = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long" });
 const monthShort = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "short" });
@@ -111,6 +113,10 @@ export function memoryLine(health: HealthPage): string | null {
 
 const tallMost = 1600;
 
+function sentenceOf(why: string): string {
+  return `${why.charAt(0).toUpperCase()}${why.slice(1)}`.replace(/'/g, "’");
+}
+
 export function cityDraw(apps: Apps): Record<string, unknown> {
   return {
     kind: "city",
@@ -120,7 +126,7 @@ export function cityDraw(apps: Apps): Record<string, unknown> {
 
 export function cityBody(health: HealthPage, apps: Apps, more: Pick<ServerParts, "restarts" | "since">, now: Date, worked: string | null = null): LookBody {
   const bad = apps.down.length + apps.unwell.length > 0;
-  if (!bad && apps.sees === "failed") return { ...failedBody("the apps", worked, [["Up for", upFor(health.upSeconds)], ["Memory", memoryLine(health)]]), kick: "The server", big: appsBig(apps), sub: cut(`${apps.why?.replace(/'/g, "’") ?? "Beszel didn’t answer"}. ${failedBody("the apps", worked).sub}`, 200) };
+  if (!bad && apps.sees === "failed") return { ...failedBody("the apps", worked, [["Up for", upFor(health.upSeconds)], ["Memory", memoryLine(health)]]), kick: "The server", big: appsBig(apps), sub: cut(`${sentenceOf(apps.why ?? "Beszel didn't answer")}. ${failedBody("the apps", worked).sub}`, 200) };
   const running = apps.sees === "ok" ? `${apps.running} of ${apps.meant}` : null;
   const lines = [
     downLine(apps.down, more.since ?? (() => null), now),
@@ -155,11 +161,27 @@ const stateTone: Record<HealthPage["state"], LookTone> = { ok: "watch", warn: "n
 const checkTone: Record<string, string> = { ok: "watch", warn: "next", problem: "bad", off: "stone", unchecked: "stone" };
 const sayChecks: Readonly<Record<string, string>> = { "Wi-Fi": "The Wi\u2011Fi", Disk: "The disk", Memory: "The memory", "Expiry list": "The expiry list", Watchers: "A watcher", Heartbeat: "The heartbeat", "Brain inbox": "The brain’s inbox", "Phone alerts": "Phone alerts", "Deal watcher": "The deal watcher", "Train times": "The train times" };
 
-export function healthLine(apps: Apps, report: DoctorReport): string {
+const worthALook: ReadonlySet<string> = new Set(["warn", "problem"]);
+
+function looksOf(health: HealthPage, report: DoctorReport, answers: InternetAnswer | undefined): string[] {
+  const kuma = health.cards.find((card) => card.id === "kuma");
+  const all = [
+    { name: "The internet", state: answers?.state === "silent" ? "problem" : "ok" },
+    { name: "The heat", state: health.heatState },
+    { name: "The processor", state: health.cpuState },
+    ...report.checks.filter((check) => check.name !== "Jellyfin" && check.name !== "qBittorrent").map((check) => ({ name: sayChecks[check.name] ?? check.name, state: check.state })),
+    { name: appNames.kuma, state: kuma?.state ?? "unchecked" },
+  ].filter((one) => worthALook.has(one.state));
+  return [...all.filter((one) => one.state === "problem"), ...all.filter((one) => one.state === "warn")].map((one, i) => (i === 0 || one.name === appNames.kuma ? one.name : `${one.name.charAt(0).toLowerCase()}${one.name.slice(1)}`));
+}
+
+export function healthLine(apps: Apps, report: DoctorReport, health: HealthPage, answers?: InternetAnswer): string {
   const lines: string[] = [];
   if (apps.down.length > 0) lines.push(`${countWord(apps.down.length)} ${apps.down.length === 1 ? "app isn’t" : "apps aren’t"} running.`);
   if (apps.unwell.length > 0) lines.push(`${namesOf(apps.unwell)} ${apps.unwell.length === 1 ? "isn’t" : "aren’t"} well.`);
-  const others = report.checks.filter((check) => (check.state === "warn" || check.state === "problem") && check.name !== "Jellyfin" && check.name !== "qBittorrent").map((check) => ({ name: sayChecks[check.name] ?? check.name }));
+  const starting = health.groups.flatMap((group) => group.tiles).filter((tile) => tile.state === "warn").map((tile) => ({ name: appName(tile.id) }));
+  if (starting.length > 0) lines.push(`${namesOf(starting)} ${starting.length === 1 ? "is" : "are"} still starting.`);
+  const others = looksOf(health, report, answers).map((name) => ({ name }));
   if (others.length > 0) lines.push(`${namesOf(others)} ${others.length === 1 && !others[0].name.endsWith("s") ? "needs" : "need"} a look.`);
   if (lines.length === 0) return apps.sees === "ok" ? "Nothing needs you." : "Nothing the hub can check needs you. It can’t see the apps.";
   if (others.length === 0 && apps.sees === "ok") lines.push("The rest’s fine.");
@@ -170,8 +192,21 @@ export function updatesWords(updates: UpdatesRead | null | undefined, now: Date)
   if (updates === undefined || updates?.source.state === "off") return null;
   if (updates === null || updates.source.state !== "ok" || updates.total === null) return "couldn’t count them";
   const said = updates.total === 0 ? "none waiting" : `${thousands(updates.total)}${gap}waiting`;
-  if (updates.stale && updates.checkedAt !== null) return `${said}, ${whenWords(updates.checkedAt, now)}`;
+  if (updates.stale && updates.checkedAt !== null) return `${said}, ${whenShort(updates.checkedAt, now)}`;
   return updates.total > 0 && (updates.security ?? 0) > 0 ? `${said}, ${updates.security} security` : said;
+}
+
+export function withDrill(report: DoctorReport, drill: DrillRead | null | undefined): DoctorReport {
+  if (drill?.source.state !== "ok" || drill.result !== "fail") return report;
+  return { ...report, checks: report.checks.map((check) => (check.name === "Backups" && check.state === "ok" ? { ...check, state: "warn" as const } : check)) };
+}
+
+function updatesCell(updates: UpdatesRead | null, now: Date): { name: string; says: string; tone: string } {
+  const cell = (says: string, tone: string) => ({ name: "Updates", says, tone });
+  if (updates === null || updates.total === null) return cell("couldn’t count", "stone");
+  const count = updates.total === 0 ? "none" : thousands(updates.total);
+  if (updates.stale && updates.checkedAt !== null) return cell(`${count} ${whenShort(updates.checkedAt, now)}`, "stone");
+  return cell(`${count} waiting`, updates.total > 0 ? "next" : "watch");
 }
 
 export function wifiWords(report: DoctorReport): { says: string; tone: string } | null {
@@ -207,22 +242,23 @@ export function healthBody(health: HealthPage, apps: Apps, report: DoctorReport,
     front === undefined ? null : { name: "Front door", says: front.state === "up" ? "answering" : "needs a look", tone: front.state === "up" ? "watch" : "bad" },
     answers === undefined ? null : answers.state === "answering" ? { name: "Internet", says: answersWords(answers.ms), tone: "watch" } : answers.state === "silent" ? { name: "Internet", says: "not answering", tone: "bad" } : { name: "Internet", says: "not asked lately", tone: "stone" },
     wifi === null ? null : { name: "Wi\u2011Fi", ...wifi },
-    waiting === null || updates === undefined ? null : { name: "Updates", says: updates === null || updates.total === null ? "couldn’t count" : updates.total === 0 ? "none waiting" : `${thousands(updates.total)} waiting`, tone: updates === null || updates.total === null ? "stone" : updates.total > 0 ? "next" : "watch" },
+    waiting === null || updates === undefined ? null : updatesCell(updates, now),
     backups === undefined || backupSays === null ? null : { name: "Backups", says: backupSays, tone: backups.value === "None yet" ? "bad" : checkTone[backups.state] },
   ].filter((cell) => cell !== null);
-  const blind = health.state === "ok" && apps.sees !== "ok";
-  const tone = blind ? "stone" : stateTone[health.state];
+  const state = answers?.state === "silent" ? "problem" : health.state;
+  const blind = state === "ok" && apps.sees !== "ok";
+  const tone = blind ? "stone" : stateTone[state];
   return bodyOf({
     kick: "Health",
-    big: blind ? "Can’t see it all" : stateBig[health.state],
-    sub: healthLine(apps, report),
+    big: blind ? "Can’t see it all" : stateBig[state],
+    sub: healthLine(apps, report, health, answers),
     rows: [["Backups", backupSays], ["Updates", waiting], ["Last checked", clockOf(report.checkedAt)]],
     tone,
     draw: { kind: "health", dials, cells, pulse: health.state === "unknown" || blind ? null : tone },
   });
 }
 
-const districtBand: Record<App["district"], [string, string]> = { media: ["Media", "media"], voice: ["Jarvis’s things", "voice"], civic: ["The hub’s things", "civic"], watch: ["The watchers", "stone"] };
+const districtBand: Record<App["district"], [string, string]> = { media: ["Media", "More media"], voice: ["Jarvis’s things", "More of Jarvis’s"], civic: ["The hub’s things", "More of the hub’s"], watch: ["The watchers", "More watchers"] };
 const topTones = ["voice", "next", "civic"];
 
 export function memorySplit(health: HealthPage, apps: Apps): Split | null {
@@ -236,7 +272,7 @@ export function memorySplit(health: HealthPage, apps: Apps): Split | null {
   for (const app of inUse.slice(3)) left.set(app.district, (left.get(app.district) ?? 0) + app.mb);
   const most = [...left.entries()].sort((a, b) => b[1] - a[1])[0];
   const bands = top.map((app, i) => band(app.name, app.mb, topTones[i]));
-  if (most !== undefined) bands.push(band(top.some((app) => app.district === most[0]) && most[0] === "media" ? "More media" : districtBand[most[0]][0], most[1], "media"));
+  if (most !== undefined) bands.push(band(districtBand[most[0]][top.some((app) => app.district === most[0]) ? 1 : 0], most[1], "media"));
   const rest = Math.max(0, used - top.reduce((sum, app) => sum + app.mb, 0) - (most?.[1] ?? 0));
   bands.push(band(inUse.length === 0 ? "In use" : "The rest", rest, "stone"), band("Free", total - used, "watch"));
   return { head: `${wholeGb(total)}${gap}GB`, under: "", bands };
@@ -282,6 +318,7 @@ function shieldWords(here: readonly Here[]): string {
 
 export function hoursWords(hours: number | null): string {
   if (hours === null) return "On AdGuard’s own count";
+  if (hours === 1) return "In the last hour";
   if (hours <= 48) return `In the last ${hours} hours`;
   return `In the last ${Math.round(hours / 24)} days`;
 }
@@ -318,6 +355,8 @@ export function newToday(page: DevicesPage, now: Date): string | null {
   return nameless === count ? `${count}, not named yet` : `${count}, ${nameless} not named`;
 }
 
+const short = (name: string) => (name === unnamed ? "Unnamed" : cut(name, 40));
+
 export type NetworkRead = { network: NetworkPage | null | undefined; devices: DevicesPage | null | undefined; kinds: KindCount[] | null };
 
 export function networkBodies(read: NetworkRead, now: Date): { network: LookBody; blocked: LookBody | null } | null {
@@ -327,13 +366,13 @@ export function networkBodies(read: NetworkRead, now: Date): { network: LookBody
   const guard = network?.adguard.state === "ok" ? network.adguard : null;
   const shieldFailed = network !== undefined && guard === null;
   const scoutOk = devices?.scout.state === "ok";
-  const here = scoutOk ? joined(devices.devices.filter((device) => device.online === true), guard === null ? null : network ?? null) : devices === undefined ? (network?.devices ?? []).filter((device) => device.adguard && device.queries !== null).map((device): Here => ({ name: device.addresses.includes(device.name) ? "Unnamed device" : device.name, queries: device.queries, blocked: device.blocked, shield: true })) : [];
+  const here = scoutOk ? joined(devices.devices.filter((device) => device.online === true), guard === null ? null : network ?? null) : devices === undefined ? (network?.devices ?? []).filter((device) => device.adguard && device.queries !== null).map((device): Here => ({ name: device.addresses.includes(device.name) ? unnamed : device.name, queries: device.queries, blocked: device.blocked, shield: true })) : [];
   const count = scoutOk ? devices.counts.online : here.length;
   const ring = [...here].sort((a, b) => (b.queries ?? -1) - (a.queries ?? -1)).slice(0, mostRing);
   const busiest = Math.max(1, ...ring.map((one) => one.queries ?? 0));
   const allBlocked = ring.reduce((sum, one) => sum + (one.blocked ?? 0), 0);
   const plusSign = guard?.logCapped === true ? "+" : "";
-  const top = ring.filter((one) => (one.blocked ?? 0) > 0).sort((a, b) => (b.blocked ?? 0) - (a.blocked ?? 0)).slice(0, 3);
+  const top = here.filter((one) => (one.blocked ?? 0) > 0).sort((a, b) => (b.blocked ?? 0) - (a.blocked ?? 0)).slice(0, 3);
   const nobody = devices !== undefined && !scoutOk;
   const lines = [
     nobody ? (devices === null || devices.scout.state === "failed" ? "The list of who’s here couldn’t be read." : "Nothing’s looked at who’s here for a while.") : network === undefined ? "The shield isn’t connected." : shieldFailed ? "The shield didn’t answer." : devices === undefined ? "Each one that’s asked the shield for something." : shieldWords(here),
@@ -342,18 +381,19 @@ export function networkBodies(read: NetworkRead, now: Date): { network: LookBody
   const words = { kick: "The network", big: nobody ? "Can’t see who’s here" : `${thousands(count)} ${count === 1 ? "device" : "devices"}`, sub: lines.join(" ") };
   const draw = {
     kind: "ring",
-    devices: ring.map((one) => ({ name: cut(one.name, 40), size: one.queries === null ? 0 : Math.round(Math.sqrt(one.queries / busiest) * 100) / 100, sparks: allBlocked === 0 ? 0 : Math.round(((one.blocked ?? 0) / allBlocked) * 100) / 100, top: top[0] === one, shield: one.shield })),
+    devices: ring.map((one) => ({ name: short(one.name), size: one.queries === null ? 0 : Math.round(Math.sqrt(one.queries / busiest) * 100) / 100, sparks: allBlocked === 0 ? 0 : Math.round(((one.blocked ?? 0) / allBlocked) * 100) / 100, top: top[0] === one, shield: one.shield })),
     more: Math.max(0, count - ring.length),
-    top: top.map((one, i) => [cut(one.name, 40), `${thousands(one.blocked ?? 0)}${plusSign}${i === 0 ? " blocked" : ""}`]),
+    top: top.map((one, i) => [short(one.name), `${thousands(one.blocked ?? 0)}${plusSign}${i === 0 ? " blocked" : ""}`]),
   };
   if (guard === null || guard.queries === null || guard.blocked === null) return { network: bodyOf({ ...words, rows: [["New today", devices === undefined || devices === null ? null : newToday(devices, now)]], tone: "jarvis", draw }), blocked: null };
   const split = lookupSplit(guard.queries, guard.blocked, read.kinds);
   const from = (network?.devices ?? []).filter((device) => (device.blocked ?? 0) > 0).sort((a, b) => (b.blocked ?? 0) - (a.blocked ?? 0))[0];
+  const known = devices?.devices.find((view) => view.ip !== null && from?.addresses.includes(view.ip))?.name ?? from?.name;
   const words2 = {
     kick: hoursWords(guard.statsHours),
     big: thousands(guard.blocked),
     sub: `${shareWords(guard.blocked, guard.queries)}${split.bands.some((band) => band.name === "The rest") ? " The rest is anything I can’t put a kind to." : ""}`,
-    rows: [["Looked up", thousands(guard.queries)], [guard.statsHours === 24 ? "Most from" : "Most, last 24 h", from === undefined ? null : from.addresses.includes(from.name) ? "an unnamed device" : from.name], ["New today", devices === undefined || devices === null ? null : newToday(devices, now)]] as [string, string | null][],
+    rows: [["Looked up", thousands(guard.queries)], [guard.statsHours === 24 ? "Most from" : "Most, last 24 h", from === undefined || known === undefined ? null : known === unnamed || from.addresses.includes(known) ? "an unnamed device" : known], ["New today", devices === undefined || devices === null ? null : newToday(devices, now)]] as [string, string | null][],
   };
   const flipWords: LookWords = bodyOf({ ...words2, tone: "jarvis" });
   const flip = { on: "What’s blocked?", off: "Back to the devices", words: { kick: flipWords.kick, big: flipWords.big, sub: flipWords.sub, rows: flipWords.rows } };
@@ -367,7 +407,7 @@ export function growthBody(page: GrowthPage): LookBody {
   const first = stages[0], last = stages[stages.length - 1];
   const since = [now.added.length === 0 ? null : `${namesOf(now.added.map((id) => ({ name: appName(id) })))} since then.`, now.gone.length === 0 ? null : `${namesOf(now.gone.map((id) => ({ name: appName(id) })))} came down.`].filter((line) => line !== null);
   return bodyOf({
-    kick: `${monthLong.format(noon(first.date))} to now`,
+    kick: `${monthLong.format(noon(first.date))}${daysBetween(noon(first.date), noon(now.date)) > 300 ? ` ${first.date.slice(0, 4)}` : ""} to now`,
     big: `${now.buildings.length} buildings`,
     sub: ["Watch it go up, one stage at a time.", ...since].join(" "),
     rows: [["First", namesOf(first.added.map((id) => ({ name: appName(id) })))], ["Biggest jump", lower(biggest.title)], ["Latest", lower(last.title)]],
@@ -416,6 +456,8 @@ export function yearDays(year: GithubYear, now: Date): CodeDays | null {
 export function nightlyWords(view: NightlyView | null | undefined): string | null {
   if (view === null || view === undefined) return null;
   if (view.state === "running" || view.state === "waiting") return "running now";
+  if (view.fresh && view.state === "missed" && view.missed === "stopped") return "didn’t finish last night";
+  if (view.fresh && view.state === "missed" && view.missed === "lost") return "no result last night";
   if (!view.fresh || view.state === "missed" || view.state === "none") return "not run last night";
   return view.state === "passed" ? "passed last night" : "failed last night";
 }
@@ -430,10 +472,11 @@ export function codeBody(code: CodeDays, named: readonly NamedDay[], nightly: Ni
   });
   const seen = days.reduce<number>((top, count, i) => ((count ?? 0) > (top === -1 ? 0 : (days[top] ?? 0)) ? i : top), -1);
   const seenDay = seen === -1 ? null : plus(start, seen);
+  const bestDay = best === null ? null : seenDay !== null && code.days.get(seenDay) === best[1] ? seenDay : best[0];
   const words = seenDay === null ? undefined : named.find((one) => one.date === seenDay)?.words;
   const months: [number, string][] = [];
   for (let week = 0; week < codeWeeks; week++) {
-    const first = Array.from({ length: 7 }, (_, d) => plus(start, week * 7 + d)).find((day) => day.endsWith("-01"));
+    const first = Array.from({ length: 7 }, (_, d) => plus(start, week * 7 + d)).find((day) => day.endsWith("-01") && day <= code.to);
     if (first !== undefined) months.push([week, sep(monthShort.format(noon(first)))]);
   }
   const weeks = Math.max(1, Math.round((noon(today).getTime() - noon(code.from).getTime()) / (7 * dayMs)));
@@ -443,8 +486,8 @@ export function codeBody(code: CodeDays, named: readonly NamedDay[], nightly: Ni
   return bodyOf({
     kick: code.mine ? "Your code" : "Your GitHub",
     big: `${thousands(code.total)} ${code.total === 1 ? "change" : "changes"}`,
-    sub: [code.mine ? `${countWord(weeks)} ${weeks === 1 ? "week" : "weeks"}. Every tower is a day.` : "Your last year, over all your repos. Every tower is a day.", old ? `As of ${dayMonth.format(noon(code.to))}.` : ""].filter((line) => line !== "").join(" "),
-    rows: [["Best day", best === null ? null : dayMonth.format(noon(best[0]))], ["This week", old ? null : week === 0 ? "none yet" : thousands(week)], ["Tests", nightlyWords(nightly)]],
+    sub: [code.mine ? `${countWord(weeks)} ${weeks === 1 ? "week" : "weeks"}. Every tower is a day.` : "Your last year, over all your repos. Every tower is a day.", old ? `As of ${dateWords(noon(code.to), now)}.` : ""].filter((line) => line !== "").join(" "),
+    rows: [[bestDay === seenDay ? "Best day" : code.mine ? "Best day ever" : "Best in the year", bestDay === null ? null : dateWords(noon(bestDay), now)], ["This week", old ? null : week === 0 ? "none yet" : thousands(week)], ["Tests", nightlyWords(nightly)]],
     tone: "watch",
     draw: { kind: "code", days, months, best: seenDay === null ? null : { at: seen, when: shortDay(noon(seenDay)), says: words === undefined ? plural(days[seen] ?? 0, "change") : cut(words, 34) } },
   });
@@ -458,9 +501,10 @@ export function serverLook(parts: ServerParts): LookReader | undefined {
     const page = (tabs: Parameters<typeof pageOf>[0]["tabs"]) => pageOf({ id: "server", title: "The server", under: "Everything about it in one place", now, guest, opens: ask.tab, tabs });
     if (guest) return page([{ id: "server", name: "The city", body: guestCity() }]);
     const read = async <T>(asked: (() => Promise<T | null>) | undefined): Promise<T | null | undefined> => (asked === undefined ? undefined : within(asked()));
-    const [report, status, heard, kuma, updates, day, network, kinds, devices, growth, counts, named] = await Promise.all([
-      read(parts.doctor), read(parts.status), read(parts.beszel), read(parts.kuma), read(parts.updates), read(parts.memoryDay), read(parts.network), read(parts.kinds), read(parts.devices), read(parts.growth), read(parts.code), read(parts.named),
+    const [asked, status, heard, kuma, updates, day, network, kinds, devices, growth, counts, named, drill] = await Promise.all([
+      read(parts.doctor), read(parts.status), read(parts.beszel), read(parts.kuma), read(parts.updates), read(parts.memoryDay), read(parts.network), read(parts.kinds), read(parts.devices), read(parts.growth), read(parts.code), read(parts.named), read(parts.drill),
     ]);
+    const report = asked === null || asked === undefined ? asked : withDrill(asked, drill);
     const beszel = seeing(heard);
     const health = healthPage(report ?? null, status ?? null, beszel, kuma);
     const apps = appsNow(health, beszel);
