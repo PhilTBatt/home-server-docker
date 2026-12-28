@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptGlowFrom, keptGlowPixels, lookTall, lookTheme, lookWide, Pen } from "./wall-look-pen.js";
+import { readFileSync } from "node:fs";
+import { groundPools, keptGlowFrom, keptGlowPixels, lookColours, lookTall, lookTheme, lookWide, Pen } from "./wall-look-pen.js";
 import { standInCanvas } from "./wall-look-canvas-rig.js";
 import { lookFiles } from "./wall-look-pages.js";
 import { nothingThere } from "./wall-look-things.js";
@@ -145,4 +146,15 @@ test("a drawing that can't be read has nothing in it darker than the wall behind
   }
   assert.ok(filled > 200, String(filled));
   assert.deepEqual([...new Set(holes)], []);
+});
+
+test("lockdown and pairing stand on the same ground as every page, worked out from the pen's own", () => {
+  const css = readFileSync(new URL("./wall-look.css", import.meta.url), "utf8");
+  const plain = (/** @type {number} */ value, places = 2) => String(Number(value.toFixed(places)));
+  const rgb = (/** @type {string} */ hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
+  for (const tone of [lookColours.media, lookColours.jarvis]) {
+    const ground = groundPools(tone).reverse().map(([x, y, r, sq, hex, a]) => `    radial-gradient(${plain(r / 19.2)}% ${plain((r * sq) / 10.8)}% at ${plain(x / 19.2)}% ${plain(y / 10.8)}%, rgba(${rgb(hex)}, ${a}), rgba(${rgb(hex)}, ${plain(a * 0.4, 3)}) 50%, rgba(${rgb(hex)}, 0))`);
+    assert.ok(css.includes(`--lk-ground:\n${ground.join(",\n")};`), tone);
+  }
+  assert.ok(css.includes(`background-color: ${lookTheme.bg.toLowerCase()};`));
 });

@@ -359,12 +359,14 @@ function mainViews() {
  */
 function showRetryNote(now) {
   const open = pages.opened;
-  const names = open === null || newLook.covers() ? mainViews() : undefined;
+  const waits = oldWall.under === "coming" || oldWall.under === "failed";
+  const names = open === null || (newLook.covers() && !waits) ? mainViews() : undefined;
   const failed = open !== null && detailGaveUp(retrying.detail, open.page.id) && detailsShown(detail, open.page.id, now) === null;
   const words = preactPages.gaveUp(names) ? notBuiltNote : preactPages.waiting(names) ? gettingNote : failed ? retryNote : "";
+  const says = waits && words !== notBuiltNote ? "" : words;
   const note = byId("wr-note");
-  setText(note, words);
-  if (note.hidden !== (words === "")) note.hidden = words === "";
+  setText(note, says);
+  if (note.hidden !== (says === "")) note.hidden = says === "";
 }
 
 /**
@@ -820,8 +822,10 @@ function showArcs(picture) {
 
 /**
  * @param {number} now
+ * @param {boolean} [plain]
+ * @returns {boolean}
  */
-function showCard(now) {
+function showCard(now, plain = true) {
   const open = pages.opened;
   stage.classList.toggle("opened", open !== null);
   const mapShown = showMap(open, now);
@@ -891,17 +895,22 @@ function showCard(now) {
   if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || sensorsShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || lapseShown || modelsShown || modelShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
-    return;
+    return true;
+  }
+  if (open !== null && !plain) {
+    card.hidden = true;
+    card.classList.add("shut");
+    return false;
   }
   if (open === null) {
-    if (card.hidden || card.classList.contains("shut")) return;
+    if (card.hidden || card.classList.contains("shut")) return false;
     card.classList.add("shut");
     if (pages.closeTimer !== null) clearTimeout(pages.closeTimer);
     pages.closeTimer = setTimeout(() => {
       pages.closeTimer = null;
       if (pages.opened === null) card.hidden = true;
     }, 1200);
-    return;
+    return false;
   }
   const shownCard = cardFor(open.page, state.picture, Date.now() - state.pictureAt);
   setText(byId("card-kind"), shownCard.kind);
@@ -922,12 +931,30 @@ function showCard(now) {
   card.classList.toggle("warm", shownCard.colour === "warm");
   showDetails(open.page.id);
   byId("card-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  if (!card.hidden && !card.classList.contains("shut")) return;
+  if (!card.hidden && !card.classList.contains("shut")) return false;
   if (pages.closeTimer !== null) clearTimeout(pages.closeTimer);
   pages.closeTimer = null;
   card.hidden = false;
   void card.offsetWidth;
   card.classList.remove("shut");
+  return false;
+}
+
+/**
+ * @param {number} now
+ * @returns {"up" | "coming" | "failed"}
+ */
+function oldPageNow(now) {
+  const open = pages.opened;
+  const drawn = showCard(now, false);
+  const id = open?.page.id ?? "";
+  const got = id === "canvas" ? canvasNow.got : id === "claudepage" ? claudeNow.got : null;
+  if (got === "waiting") return "coming";
+  if (got === "failed" || preactPages.failing()) return "failed";
+  const loaded = preactPages.allIn();
+  if (drawn && loaded) return "up";
+  const answered = got === null && detail.id === id && detail.openFor === openKey(open);
+  return answered && (loaded || detailsShown(detail, id, now) === null) ? "failed" : "coming";
 }
 
 /**
@@ -5347,6 +5374,7 @@ function showBinsCard(card, on) {
 let menuFor = "";
 
 export function render() {
+  if (!login.hidden) return showPairing();
   const picture = state.picture;
   const now = Date.now();
   const locked = lockedDown(picture, state.jarvis);
@@ -5357,7 +5385,7 @@ export function render() {
   const clockNow = londonClock(new Date());
   setText(byId("clock"), clockNow);
   setText(byId("day"), picture?.day ?? "");
-  if (newLook.covers()) document.body.classList.toggle("morning-on", newLook.morning());
+  if (newLook.worn() && !locked) document.body.classList.toggle("morning-on", newLook.morning());
   else showMorning(picture, clockNow);
   const soonest = picture === null ? null : countdownOf(picture.timers, now);
   const bigView = picture?.bigTimer === true ? bigTimerView(bigTimer.known, now + clockOffset(bigTimer.offsets), { hidden: pages.privateNow.includes("reminder") }) : null;
@@ -5377,6 +5405,7 @@ export function render() {
   document.body.classList.toggle("ld-on", locked);
   setText(byId("ld-title"), locked ? lockdownTitle : "");
   setText(byId("ld-hint"), locked ? lockdownHint : "");
+  showLockedLook(locked && newLook.worn(), clockNow, picture?.phase === "bedtime");
   if (state.resting && !resting) state.wokeAt = now;
   state.resting = resting;
   document.body.classList.toggle("resting", resting);
@@ -5389,16 +5418,24 @@ export function render() {
   const said = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
   const hint = connected ? sayHint(state.jarvis) : null;
   const words = said ?? (hint === null ? null : { who: "him", text: "", colour: accent });
-  const coveredBefore = newLook.covers();
   const hubNow = now + clockOffset(bigTimer.offsets);
-  const covered = newLook.render({ picture, jarvis: state.jarvis, jarvisAt: state.jarvisAt, connected, opened: pages.opened, locked, resting, bedtime: picture?.phase === "bedtime" || bedtimeLook(look), reduced: stillMotion.matches, clock: clockNow, timer: soonTimer(bigTimer.known, hubNow, pages.privateNow.includes("reminder")), hubNow, said, hint });
-  if (!covered) showOldWall(picture, look, now, accent, connected, bigView);
-  else if (!coveredBefore) restOldWall(picture, now);
+  const old = !locked && newLook.under(pages.opened);
+  if (old) {
+    followRetry(now);
+    followDetails(now);
+  }
+  const oldNow = old ? oldPageNow(now) : null;
+  const under = pages.opened === null ? null : oldNow;
+  const covered = newLook.render({ under, picture, jarvis: state.jarvis, jarvisAt: state.jarvisAt, connected, opened: pages.opened, locked, resting, bedtime: picture?.phase === "bedtime" || bedtimeLook(look), reduced: stillMotion.matches, clock: clockNow, timer: soonTimer(bigTimer.known, hubNow, pages.privateNow.includes("reminder")), hubNow, said, hint });
+  if (!covered && under === null) showOldWall(picture, look, now, accent, connected, bigView);
+  else if (oldWall.home) restOldHome(picture);
+  if (covered && under === null && oldWall.page) restOldPage(now);
+  Object.assign(oldWall, { home: !covered && under === null, page: !covered || under !== null, under });
   if (covered) stage.classList.toggle("opened", pages.opened !== null);
   showExtraSurfaces(picture, look, now, clockNow);
   showCastShade(picture);
-  followRetry(now);
-  if (!covered) {
+  if (!old) followRetry(now);
+  if (!covered && under === null) {
     followDetails(now);
     showCard(now);
   }
@@ -5428,6 +5465,20 @@ export function render() {
   byId("caption-say").hidden = hint === null;
   seeGlow(picture, connected);
   topTick();
+}
+
+/**
+ * @param {boolean} on
+ * @param {string} clock
+ * @param {boolean} dim
+ */
+function showLockedLook(on, clock, dim) {
+  const box = byId("lk-locked");
+  box.hidden = !on;
+  box.classList.toggle("lk-dim", on && dim);
+  setText(byId("lk-locked-title"), on ? lockdownTitle : "");
+  setText(byId("lk-locked-hint"), on ? lockdownHint : "");
+  setText(byId("lk-locked-clock"), on ? clock : "");
 }
 
 /**
@@ -5500,20 +5551,29 @@ function seeGlow(picture, connected) {
   glow.see({ level: touching ? null : glowLevelOf(picture), speaking: state.jarvis?.activity === "speaking", page: pages.opened?.page.id ?? null, mode: picture?.mode ?? null, hidden: document.hidden, bedtime: picture?.phase === "bedtime", fitting: document.body.classList.contains("fitting"), still: stillNow(stillMotion.matches, picture), state: glowStateOf(glowStatesOf(picture), connected ? state.jarvis : null) });
 }
 
+/** @type {{ home: boolean, page: boolean, under: "up" | "coming" | "failed" | null }} */
+const oldWall = { home: true, page: true, under: null };
+
 /**
- * @param {WallPicture | null} picture
  * @param {number} now
  */
-function restOldWall(picture, now) {
+function restOldPage(now) {
   const open = pages.opened;
   pages.opened = null;
   showCard(now);
   pages.opened = open;
   card.hidden = true;
+}
+
+/**
+ * @param {WallPicture | null} picture
+ */
+function restOldHome(picture) {
   caption.hidden = true;
   forgetMorningR9();
   showStandbyCity(picture, false);
-  for (const name of ["morning-r9", "looking-up", "ln-on", "big-timer", "music-on", "game-on", "g9-on"]) document.body.classList.remove(name);
+  for (const name of ["morning-r9", "looking-up", "ln-on", "big-timer", "music-on", "game-on", "g9-on", "twc-on"]) document.body.classList.remove(name);
+  for (const id of ["bins-card", "dlv-card", "cdw", "twc", "dsr-card", "teach"]) byId(id).hidden = true;
   leaving.wanted = false;
   leaving.on = false;
   bigTimer.on = false;
@@ -5848,8 +5908,8 @@ async function followPicture(signal) {
       if (signal.aborted) return;
       state.pictureFailures++;
     }
+    begun();
     carriedOn(render);
-    document.body.classList.remove("starting");
     if (!pictureWait.again) await wakeablePause(pictureWait, state.pictureFailures > 0 ? retryMs * 2 : lockedDown(state.picture) !== lockedDown(state.jarvis) ? retryMs : pictureEveryMs, signal);
   }
 }
@@ -6371,6 +6431,7 @@ function start() {
   state.running = running;
   pages.seen = { opens: null, backs: null };
   login.hidden = true;
+  document.body.classList.remove("pairing");
   void followPicture(running.signal);
   void followJarvis(running.signal);
   void followWand(running.signal);
@@ -6378,6 +6439,11 @@ function start() {
   if (!touching) void followVoice({ signal: running.signal, on: () => voiceOn(state.picture) && castVoiceReady({ asked: casting.asked, on: castOn(state.picture), tapped: castTap.tapped }), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
   void followSkyBack(running.signal);
   if (!touching) void followGlow({ signal: running.signal, on: () => glowLevelOf(state.picture) !== null && !document.hidden, ask: (address, signal) => fetch(address, { cache: "no-store", signal: limited(signal, glowLimitMs) }), refused, pause, take: glow.take });
+}
+
+function begun() {
+  if (state.picture === null) newLook.suppose();
+  document.body.classList.remove("starting");
 }
 
 function showTold() {
@@ -6397,8 +6463,30 @@ function showLogin() {
   state.running?.abort();
   const pairing = new AbortController();
   state.running = pairing;
+  login.classList.toggle("lk-login", newLook.asked() !== "old");
   login.hidden = false;
+  document.body.classList.add("pairing");
   if (!document.body.classList.contains("lg-on")) void pairScreen(pairing.signal);
+}
+
+const noHubYet = "Couldn't reach the hub. Trying again in a moment.";
+const pairingNow = { until: -Infinity, trouble: "" };
+
+function showPairing() {
+  if (pairingNow.until === -Infinity) return;
+  const seconds = Math.ceil((pairingNow.until - Date.now()) / 1000);
+  if (seconds <= 0) setPairCode("");
+  setText(pairMessage, pairingNow.trouble !== "" ? pairingNow.trouble : seconds <= 0 ? askingWords : pairingLine(seconds));
+}
+
+const askingWords = "Asking the hub for a code...";
+
+/**
+ * @param {string} code
+ */
+function setPairCode(code) {
+  setText(pairCode, code);
+  byId("login-how").hidden = code === "";
 }
 
 /**
@@ -6406,8 +6494,9 @@ function showLogin() {
  */
 async function pairScreen(signal) {
   while (!signal.aborted) {
-    setText(pairCode, "");
-    setText(pairMessage, "Asking the hub for a code...");
+    Object.assign(pairingNow, { until: -Infinity, trouble: "" });
+    setPairCode("");
+    setText(pairMessage, askingWords);
     /** @type {{ code: string, seconds: number } | null} */
     let started = null;
     try {
@@ -6420,7 +6509,7 @@ async function pairScreen(signal) {
       }
     } catch {
       if (signal.aborted) return;
-      setText(pairMessage, "Couldn't reach the hub. Trying again in a moment.");
+      setText(pairMessage, noHubYet);
       await pause(retryMs, signal);
       continue;
     }
@@ -6428,25 +6517,30 @@ async function pairScreen(signal) {
       await pause(retryMs, signal);
       continue;
     }
-    setText(pairCode, spacedCode(started.code));
-    setText(pairMessage, pairingLine(started.seconds));
+    setPairCode(spacedCode(started.code));
+    pairingNow.until = Date.now() + started.seconds * 1000;
+    showPairing();
     for (;;) {
       if (signal.aborted) return;
       try {
         const response = await fetch("/api/wall/pair", { cache: "no-store", signal: limited(signal, jarvisLimitMs) });
+        pairingNow.trouble = response.ok ? "" : pairRefusedLine(response.status);
         if (!response.ok) throw new Error(`the hub answered ${response.status}`);
         /** @type {{ state: "waiting" | "paired" | "gone", seconds: number }} */
         const looked = await response.json();
         if (looked.state === "paired") {
-          setText(pairCode, "");
+          setPairCode("");
           setText(pairMessage, "");
           start();
           return;
         }
         if (looked.state === "gone") break;
-        setText(pairMessage, pairingLine(looked.seconds));
+        pairingNow.until = Date.now() + looked.seconds * 1000;
+        showPairing();
       } catch {
         if (signal.aborted) return;
+        if (pairingNow.trouble === "") pairingNow.trouble = noHubYet;
+        showPairing();
         await pause(retryMs, signal);
       }
     }
@@ -6771,7 +6865,6 @@ newLook.took(/** @type {WallPicture} */ (/** @type {unknown} */ (lookBefore)));
 fitStage();
 carriedOn(render);
 start();
-const begun = () => document.body.classList.remove("starting");
 if (lookBefore.look === undefined) setTimeout(begun, 4_000);
 else begun();
 setInterval(render, tickMs);

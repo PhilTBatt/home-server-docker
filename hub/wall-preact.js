@@ -45,7 +45,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
  * @typedef {{ drawDepartures: (box: HTMLElement, view: import("./wall-departures.js").DeparturesView) => void, forgetDepartures: (box: HTMLElement) => void }} DeparturesDrawer
- * @typedef {{ viewsFor: (name: string) => unknown, early: (name: string) => void, loaded: (name: string) => unknown, watch: (opened: unknown) => void, waiting: (names?: string[]) => boolean, gaveUp: (names?: string[]) => boolean }} PreactPages
+ * @typedef {{ viewsFor: (name: string) => unknown, early: (name: string) => void, loaded: (name: string) => unknown, watch: (opened: unknown) => void, waiting: (names?: string[]) => boolean, gaveUp: (names?: string[]) => boolean, allIn: () => boolean, failing: () => boolean }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
  * @typedef {import("./wall-gaming.js").SparkR9View} SparkR9View
@@ -182,6 +182,8 @@ export function createPreactPages(load, later = (run, ms) => void setTimeout(run
     gaveUp(names = [...asked]) {
       return names.some((name) => pages.get(name)?.gaveUp === true);
     },
+    allIn: () => [...asked].every((name) => (pages.get(name)?.views ?? null) !== null),
+    failing: () => [...asked].some((name) => (pages.get(name)?.failures ?? 0) > 0),
   };
 }
 

@@ -4,13 +4,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fixture } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
-import { replied } from "./page-rig.js";
+import { offline, replied } from "./page-rig.js";
 import { lookFitChip } from "./wall-cards.js";
 import { gettingNote, notBuiltNote } from "./wall-retry.js";
 import { oldPlaces } from "./wall-look-places.js";
 import * as drawnHome from "./wall-look-fixtures/home.js";
 import { litMs } from "./wall-controls.js";
-import { openWall, wallItem } from "./wall-rig.js";
+import { openWall, wallItem, wallPicture } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
 
@@ -923,6 +923,145 @@ test("a wall that was in the new look opens in it, before the hub has said a wor
   assert.match(readFileSync(new URL("./wall-look.css", import.meta.url), "utf8"), /body\.starting #stage > \* \{\s+visibility: hidden;/);
 });
 
+test("in the new look the old Home is never drawn behind a page that never got a new drawing: what was up stays, then One moment, then the page", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  for (const id of ["mail", "mission", "football", "built"]) {
+    /** @type {(details: unknown) => void} */
+    let answer = () => undefined;
+    wall.hub.details[id] = () => new Promise((resolve) => (answer = resolve));
+    await wall.see(() => wall.hub.open(id, `The ${id}`));
+    await wall.pass(300);
+    assert.deepEqual([frameNow(wall)?.page.id, wall.is("lk-behind"), wall.shown("card")], ["home", true, false], id);
+    await wall.pass(second);
+    assert.deepEqual([frameNow(wall)?.body.big, frameNow(wall)?.body.state, wall.text("wr-note")], ["One moment", "waiting", ""], id);
+    await wall.see(() => answer(detailsFor({ ...ownPages, ...builtPages })[id]));
+    await wall.pass(second);
+    assert.deepEqual([pageNow(wall), wall.shown("look"), wall.is("lk-behind"), orbit(wall)], [[{ ...ownPages, ...builtPages }[id].shows], false, true, []], id);
+    await wall.see(() => wall.hub.back());
+    await wall.pass(second);
+    assert.deepEqual([frameNow(wall)?.page.id, pageNow(wall), wall.is("lk-behind"), orbit(wall)], ["home", ["lk-on"], false, []], id);
+  }
+  const css = readFileSync(new URL("./wall-look.css", import.meta.url), "utf8");
+  const hidden = /body\.lk-behind #stage > :is\(([^)]+)\) \{\n  display: none !important;/.exec(css)?.[1].split(", ") ?? [];
+  for (const one of ["top", "clock", "system", "jarvis", "middle", "music", "music-side", "lu", "standby", "standby-sweep", "quiet", "morning", "ln-page", "card", "g9-burst", "g9-layer", "wx-top", "ns-back"]) assert.ok(hidden.includes(`.${one}`), one);
+  fine(wall);
+});
+
+test("in the new look a page that can't be opened says so there, whatever's wrong, keeps trying, comes up by itself, and Back works", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  const cant = () => [frameNow(wall)?.body.kick, frameNow(wall)?.body.big, frameNow(wall)?.body.state, wall.shown("card"), orbit(wall)];
+  const said = ["Can’t open it yet", "Your email", "failed", false, []];
+  const broken = { gone: () => replied(404, { error: "no" }), down: () => replied(502, null), odd: () => ({ id: "mail", at: "", details: { kind: "nonsense" } }), hung: (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, stop) => signal?.addEventListener("abort", () => stop(new Error("stopped waiting")))) };
+  for (const [name, reply] of Object.entries(broken)) {
+    wall.replies["/api/wall/pages/mail"] = /** @type {any} */ (reply);
+    await wall.see(() => wall.hub.open("mail", "Your email"));
+    await wall.pass(12 * second);
+    assert.deepEqual(cant(), said, name);
+    const asked = wall.asked("/api/wall/pages/mail");
+    await wall.pass(50 * second);
+    assert.deepEqual(cant(), said, `${name}, and it doesn't flicker back to One moment at each try`);
+    assert.ok(wall.asked("/api/wall/pages/mail") > asked, name);
+    delete wall.replies["/api/wall/pages/mail"];
+    wall.hub.details.mail = detailsFor(ownPages).mail;
+    await wall.pass(41 * second);
+    assert.deepEqual([pageNow(wall), wall.shown("look")], [["gm-shown"], false], `${name}, mended`);
+    await wall.see(() => wall.hub.back());
+    await wall.pass(second);
+    assert.deepEqual([frameNow(wall)?.page.id, wall.shown("look")], ["home", true], name);
+    await wall.pass(minute + second);
+  }
+  wall.built(false);
+  wall.hub.details.football = detailsFor(builtPages).football;
+  await wall.see(() => wall.hub.open("football", "Football", { shownMs: 10 * minute }));
+  await wall.pass(2 * second);
+  assert.deepEqual([frameNow(wall)?.body.big, frameNow(wall)?.body.state, pageNow(wall)], ["Football", "failed", ["lk-on"]]);
+  await wall.pass(2 * minute);
+  assert.equal(noteNow(wall), notBuiltNote);
+  wall.built();
+  await wall.pass(62 * second);
+  assert.deepEqual([pageNow(wall), noteNow(wall)], [["fb-shown"], ""]);
+  fine(wall);
+});
+
+test("a screen that has never been opened starts in the new look when the hub isn't there to say, never on the old Home, and goes to the old look if that's what the hub says", async () => {
+  const wall = await openWall({ picture: newLook, looks, away: true });
+  await wall.pass(5 * second);
+  assert.deepEqual([frameNow(wall)?.body.kick, frameNow(wall)?.body.big, wall.is("starting"), wall.text("label")], ["No answer", "From the hub", false, "Jarvis is off"]);
+  assert.equal(wall.is("lk-behind"), false);
+  wall.hub.away = false;
+  await wall.pass(10 * second);
+  assert.equal(frameNow(wall)?.body.big, "next");
+  const old = await openWall({ away: true });
+  await old.pass(5 * second);
+  old.hub.away = false;
+  await old.pass(10 * second);
+  assert.deepEqual([old.shown("look"), orbit(old)], [false, ["Deals", "Server"]]);
+  const asked = await openWall({ away: true, search: "?look=old" });
+  await asked.pass(5 * second);
+  assert.equal(asked.shown("look"), false, "one that was asked for the old look has it from the start");
+  for (const one of [wall, old, asked]) fine(one);
+});
+
+test("in the new look lockdown is on the new ground with the clock and the same words, whether it starts locked or a page was up, dimmed at bedtime, and empty again after", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.open("sky", "sky"));
+  await wall.pass(second);
+  assert.deepEqual([wall.shown("lk-locked"), wall.text("lk-locked-title"), wall.text("lk-locked-clock")], [false, "", ""]);
+  await wall.see(() => wall.hub.lock(true));
+  assert.deepEqual([wall.shown("lk-locked"), wall.text("lk-locked-title"), wall.text("lk-locked-hint"), wall.text("lk-locked-clock") === wall.text("clock"), wall.shown("look")], [true, "Locked down", "Only the phone can undo it", true, false]);
+  assert.equal(wall.byId("lk-locked").classList.contains("lk-dim"), false);
+  await wall.see(() => wall.hub.lock(false));
+  await wall.pass(2 * second);
+  assert.deepEqual([wall.shown("lk-locked"), wall.text("lk-locked-title"), frameNow(wall)?.page.id], [false, "", "home"]);
+  fine(wall);
+  const from = await openWall({ locked: true });
+  await from.pass(second);
+  assert.equal(from.shown("lk-locked"), false, "a wall in its old look keeps the old one");
+  assert.equal(from.text("ld-title"), "Locked down");
+  for (const phase of ["daytime", "bedtime"]) {
+    const one = await openWall({ locked: true, replies: { "/api/wall": () => wallPicture({ ...newLook, items: [], lockdown: true, phase }) } });
+    await one.pass(second);
+    assert.deepEqual([one.shown("lk-locked"), one.byId("lk-locked").classList.contains("lk-dim"), one.stored.get("home-hub-wall-look-last")], [true, phase === "bedtime", "new"], phase);
+    fine(one);
+  }
+  fine(from);
+});
+
+test("pairing is in the new look unless the screen was asked for the old one, says what to do with a code only while there's one, and shows nothing of the wall behind it", async () => {
+  const paired = { "GET /api/wall/pair": () => new Promise((resolve) => setTimeout(() => resolve({ state: "waiting", seconds: 100 }), 20 * second)) };
+  const wall = await openWall({ refused: true, picture: newLook, looks, stored: { "home-hub-wall-look-last": "new" }, replies: { "POST /api/wall/pair": { code: "123456", seconds: 300 }, ...paired } });
+  assert.deepEqual([wall.byId("login").classList.contains("lk-login"), wall.is("pairing"), wall.shown("login-how"), wall.text("pair-code"), wall.text("login-message")], [true, true, true, "123 456", "This code works for 5 more minutes."]);
+  const asked = wall.hub.lookAsks.length;
+  await wall.pass(2 * second);
+  assert.equal(wall.text("login-message"), "This code works for 4 more minutes.", "it counts down by itself, not once every answer");
+  await wall.pass(90 * second);
+  assert.equal(wall.hub.lookAsks.length, asked, "nothing else is asked for while it isn't let in");
+  assert.match(readFileSync(new URL("./wall.css", import.meta.url), "utf8"), /^body\.pairing #stage \{\n  visibility: hidden;\n\}$/m);
+  const old = await openWall({ refused: true, search: "?look=old", replies: { "POST /api/wall/pair": () => replied(409, {}) } });
+  assert.deepEqual([old.byId("login").classList.contains("lk-login"), old.shown("login-how"), old.text("pair-code")], [false, false, ""], "with no code there's none to type");
+  assert.match(old.text("login-message"), /^Pairing is closed/);
+  for (const one of [wall, old]) fine(one);
+});
+
+test("with the hub gone while a code's up the screen says so, never goes on promising the code, and lets it go when its time's up", async () => {
+  let gone = false;
+  const wall = await openWall({ refused: true, picture: newLook, looks, replies: { "POST /api/wall/pair": () => (gone ? offline : { code: "123456", seconds: 300 }), "GET /api/wall/pair": () => new Promise((resolve, reject) => setTimeout(() => (gone ? reject(new Error("gone")) : resolve({ state: "waiting", seconds: 200 })), 2 * second)) } });
+  await wall.pass(5 * second);
+  assert.match(wall.text("login-message"), /^This code works for/);
+  gone = true;
+  await wall.pass(6 * second);
+  assert.deepEqual([wall.text("pair-code"), wall.text("login-message")], ["123 456", "Couldn't reach the hub. Trying again in a moment."]);
+  await wall.pass(4 * minute);
+  assert.deepEqual([wall.text("pair-code"), wall.shown("login-how"), wall.text("login-message")], ["", false, "Couldn't reach the hub. Trying again in a moment."]);
+  gone = false;
+  await wall.pass(8 * second);
+  assert.match(wall.text("login-message"), /^This code works for/);
+  fine(wall);
+});
+
 test("a speed check he starts on his phone runs on the wall's own page: it says it's there, how a press went and its pages, then stops", async () => {
   /** @type {any[]} */
   const sent = [];
@@ -1325,9 +1464,11 @@ test("the hub going back to the old look, and on to the new one again, changes a
   wall.hub.picture = older;
   await wall.pass(40 * second);
   assert.deepEqual([wall.shown("look"), pageNow(wall), orbit(wall)], [false, [], ["Deals", "Server"]]);
+  for (const id of ["bins-card", "dsr-card", "teach"]) wall.byId(id).hidden = false;
   wall.hub.picture = { ...older, look: "new" };
   await wall.pass(40 * second);
   assert.deepEqual([frameNow(wall)?.page.id, pageNow(wall)], ["home", ["lk-on"]]);
+  assert.deepEqual(["bins-card", "dsr-card", "teach"].filter((id) => wall.shown(id)), [], "and no card of the old Home is left up behind a page in its old drawing");
   fine(wall);
 });
 

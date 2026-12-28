@@ -817,6 +817,13 @@
       <section id="cdw" class="cdw-card" aria-label="Countdowns" hidden></section>
       <section id="twc" class="twc-card" aria-label="Trains being watched" hidden></section>
       <section id="look" class="look" aria-label="The wall" hidden><canvas id="look-canvas" class="lk-canvas" width="1920" height="1080" aria-hidden="true"></canvas><div id="look-frame" class="lk-holder"></div></section>
+      <section id="lk-locked" class="lk-locked" aria-label="Locked down" hidden>
+        <div class="lk">
+          <svg class="lk-ring" width="192" height="192" viewBox="0 0 192 192" aria-hidden="true"><circle cx="96" cy="96" r="22"></circle><circle cx="96" cy="96" r="33" stroke-width="3" stroke-dasharray="138.6 207.3" transform="rotate(275 96 96)"></circle><circle cx="96" cy="96" r="40" stroke-width="2" stroke-dasharray="56 251.3" transform="rotate(188 96 96)"></circle></svg>
+          <div class="lk-side"><div class="lk-panel"><div class="lk-words"><span id="lk-locked-title" class="lk-big"></span><span id="lk-locked-hint" class="lk-sub"></span></div></div></div>
+          <span id="lk-locked-clock" class="lk-locked-clock"></span>
+        </div>
+      </section>
       <p id="wr-note" class="wr-note" role="status" hidden></p>
       <div id="controls" class="ct"></div>
       <section id="dsr-card" class="dsr-card" aria-label="Disruption" hidden><span id="dsr-title" class="dsr-title"></span><span id="dsr-kind" class="dsr-kind"></span><span id="dsr-summary" class="dsr-summary"></span><span id="dsr-way" class="dsr-way"></span><span id="dsr-more" class="dsr-more"></span></section>
@@ -876,9 +883,11 @@
 
     <section id="login" class="login" aria-labelledby="pair-heading" hidden>
       <h1 id="pair-heading">Jarvis on the wall</h1>
-      <p>To show the wall here, open the hub app on your phone, go to Wall, then Screens, and type this code under Pair a screen.</p>
+      <div class="login-words">
+        <p id="login-how" class="login-how" hidden>To show the wall here, open the hub app on your phone, go to Wall, then Screens, and type this code under Pair a screen.</p>
+        <p id="login-message" class="login-message" aria-live="polite"></p>
+      </div>
       <p id="pair-code" class="pair-code" aria-live="polite"></p>
-      <p id="login-message" class="login-message" aria-live="polite"></p>
     </section>
 
     <section id="wcast" class="wcast" aria-labelledby="wcast-heading" hidden>

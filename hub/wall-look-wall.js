@@ -22,7 +22,7 @@ import { driveUp, showDrive } from "./wall-drive.js";
  *   picture: WallPicture | null, jarvis: JarvisView | null, jarvisAt: number, connected: boolean, opened: Opened | null,
  *   locked: boolean, resting: boolean, bedtime: boolean, reduced: boolean, clock: string,
  *   timer: { text: string, due: string, from: string } | null, hubNow: number,
- *   said: { who: string, text: string, colour: string } | null, hint: string | null,
+ *   said: { who: string, text: string, colour: string } | null, hint: string | null, under?: "up" | "coming" | "failed" | null,
  * }} WallNow
  * @typedef {{
  *   touching: boolean, search: string,
@@ -150,6 +150,10 @@ export function createWallLook(parts) {
   /** @returns {"old" | "new"} */
   const lookNow = () => (show.feed.homeNone() ? "old" : look);
 
+  const supposed = () => lookFor({ picture: { look: "new" }, asked: parts.search, kept });
+
+  const worn = () => lookNow() === "new" && (show.ready() || parts.missing?.() !== true);
+
   /** @param {Opened} opened @returns {{ id: string, tab?: string | null, what?: string | null }} */
   const asked = (opened) => opened.page.asked ?? opened.page;
 
@@ -160,6 +164,15 @@ export function createWallLook(parts) {
       if (lookNow() === "new") Object.assign(picture, { weatherTop: "off", sky: false });
     },
     look: lookNow,
+    asked: supposed,
+    suppose() {
+      look = supposed();
+    },
+    worn,
+    /** @param {Opened | null} opened @returns {boolean} */
+    under(opened) {
+      return opened !== null && worn() && !facing(asked(opened), { look: "new", none: show.none(asked(opened).id) }).look;
+    },
     /**
      * @param {Opened | null} opened
      * @param {unknown} [view]
@@ -183,7 +196,9 @@ export function createWallLook(parts) {
     render(at) {
       const now = parts.now();
       const page = at.opened === null ? null : asked(at.opened);
-      const ours = page !== null && facing(page, { look: lookNow(), none: show.none(page.id) }).look;
+      const under = at.under ?? null;
+      const ours = page !== null && (facing(page, { look: lookNow(), none: show.none(page.id) }).look || (under !== null && under !== "up"));
+      document.body.classList.toggle("lk-behind", under !== null);
       const wanted = !at.locked && (page === null ? lookNow() === "new" : ours);
       if (!wanted) {
         wantedAt = -Infinity;
@@ -230,7 +245,7 @@ export function createWallLook(parts) {
       const dim = at.bedtime || moment === "standby" || moment === "night";
       show.update({
         moment,
-        open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: `${page.id}@${at.opened?.seenAt ?? 0}` },
+        open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: `${page.id}@${at.opened?.seenAt ?? 0}`, ...(under === null ? {} : { old: { title: at.opened?.page.title ?? "", failed: under === "failed" } }) },
         homeTab: tab === null ? null : { tab: tab.tab, at: at.jarvisAt - tab.ageMs },
         said: at.said === null && at.hint === null ? null : moment === "talk" ? (at.hint === null ? null : { text: "", ageMs: 0, colour: at.said?.colour ?? "", hint: saysOf(at.hint) }) : { ...saidNow(at, now), hint: saysOf(at.hint) },
         clock: asleep && !city ? "" : at.clock,

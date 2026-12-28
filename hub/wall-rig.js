@@ -185,7 +185,7 @@ export class StandInHub {
   /** @returns {Record<string, (ask: import("./page-rig.js").Ask, signal?: AbortSignal | null) => unknown>} */
   replies() {
     return {
-      "/api/wall": async (_ask, signal) => (await this.answers(signal)) ?? (this.locked ? wallPicture({ items: [], lockdown: true, at: new Date().toISOString() }) : { ...this.picture, at: new Date(Date.now() + this.daysOn * 86_400_000).toISOString() }),
+      "/api/wall": async (_ask, signal) => (await this.answers(signal)) ?? (this.locked ? wallPicture({ items: [], lockdown: true, at: new Date().toISOString(), ...(this.picture.look === undefined ? {} : { look: this.picture.look }) }) : { ...this.picture, at: new Date(Date.now() + this.daysOn * 86_400_000).toISOString() }),
       "/api/wall/jarvis": async (ask, signal) => {
         const after = Number(new URLSearchParams(ask.path.split("?")[1]).get("after"));
         const before = await this.answers(signal);
@@ -313,7 +313,7 @@ export async function openWall(options = {}) {
     troubles,
     drawn,
     reloads: () => reloads,
-    built: () => void (preact.built = true),
+    built: (on = true) => void (preact.built = on),
     viewsAsked: () => [...preact.asked],
     is: (/** @type {string} */ name) => body().classList.contains(name),
     card: () => (opened.shown("card") ? opened.text("card") : null),

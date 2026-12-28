@@ -37,6 +37,11 @@ paths:
   - "hub/wall-cast-talk.js"
   - "hub/wall-cast.js"
   - "hub/wall-look-pen.js"
+  - "hub/wall.js"
+  - "hub/wall-look-wall.js"
+  - "hub/wall-look-show.js"
+  - "hub/wall-look.css"
+  - "hub/wall-preact.js"
 ---
 
 # Steering, pairing, casting and sorting the wall
@@ -56,3 +61,9 @@ paths:
 - Since the controls module (`controls.md`), `WallDoes` has `back` too: one page back along the way he came (`trail.ts`), where the `close` move is still all the way back to the main page.
 - The phone's side of the wand is in `hub/app.js` (`loadWandState`, `sendWandMove`, `wandGesture`), and each of its asks carries `within(wandWaitMs)`: one look at a time and one move at a time are out, so a fetch with no end would leave the tab saying it's joined, or the aim dead, for good. A look that fails clears `wand.state`, so nothing old is said as what it points at now. The TVs, the projector and pairing have their own ends (`tvMostMs`, longer than an LG TV takes to wake, and `controlMostMs`).
 - A drawing the wall can't read (`bare`): `Pen` fills everything in `slab` at `bareFill` and nothing in it is ever darker than the wall's own ground (`lookTheme.bg`), or it reads as a hole. A `bare()` that fills by hand uses `pen.laid(lookTheme.bg, lookColours.slab, bareFill)`; `hub/wall-look-pen.test.js` runs every page's through and looks.
+- Pages that never got a new drawing, in the new look: `newLook.under(opened)` says one's open, `oldPageNow` in `wall.js` whether its section is really drawn (`up`), on its way (`coming`) or can't be (`failed`: no answer, a refusal, an answer it can't draw, or a file of `dist/` that failed, from `preactPages.allIn` and `failing`), and until it's `up` the look covers it with `open.old`, which never asks for `/wall/look/<id>`. `lk-behind` on the body hides everything of the old Home while one's open: a new part of the old Home goes in that list in `wall-look.css`, or with the cards `restOldHome` puts away. The page behind is laid out, not `display: none`, since cards measure themselves. `showOldWall` never runs in the new look but for a lockdown, or where the look was never built.
+- Lockdown and pairing: `#lk-locked` is only a cover with fixed words over what `showOldWall` has put away (Sensors, Shared things, the page Jarvis made and the build list are hidden, not emptied), and `render()` does nothing but `showPairing()` while `#login` is up. Neither needs the look's scripts. Their ground is `--lk-ground` in `wall-look.css`, worked out from `groundPools` in the pen (a test compares them): change both. `#login` is sized by `--u`, not the stage, since it's outside it.
+- His words in the frame: `captionParts` splits by width as well as letters, from Sora's own letter widths (`bodyWidths` in `hub/wall-look.js`, measured in Chrome), since a line past the box's height is hidden; `hintNow` drops the last answers rather than cut one. Change the box or its font and change `captionRoom` and `captionSize`.
+- With no hub: `stale` in `wall-look-wall.js` is a picture older than `keptAnswerMs`, and nothing that's only true today (the day's name, bedtime after noon) may come from one. The resting page's clock is in its drawing, so until that file's in the frame shows its own (`show.drawn`).
+- `cantOpenPage` names the page when the hub's answering and this one isn't; "No answer, from the hub" is only for `gone`.
+- What the app's Send to the wall offers is `GET /wall/pages` without the pages marked `send: false` (`sent` in `wall/routes.ts`, `toSend` in `hub/wand.js`). Jarvis reads the same list for his words, so a page is never left out of it for this, only marked. A new way for `openAsked` to refuse needs its mark here too: "every page the phone's list offers to send goes up" in `moves.test.ts` sends each one.

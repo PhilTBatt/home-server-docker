@@ -13,7 +13,7 @@ import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookS
 /** @typedef {import("./wall-look.js").LookNote} LookNote */
 /** @typedef {import("./wall-look.js").LookTarget} LookTarget */
 /** @typedef {import("./wall-look.js").Moment} Moment */
-/** @typedef {{ moment: Moment, open: { id: string, tab: string | null, key: string } | null, homeTab: { tab: string, at: number } | null, said: { text: string, ageMs: number, colour: string, quoted?: boolean, hint?: string | null } | null, clock: string, still: boolean, reduced: boolean, dim: boolean, awake: boolean, guest: boolean, local: LookPage | null, shape?: (home: import("./wall-look.js").LookHome) => import("./wall-look.js").LookHome, turn: { yaw: number, pitch: number, zoom: number } | null, spin: number }} LookNow */
+/** @typedef {{ moment: Moment, open: { id: string, tab: string | null, key: string, old?: { title: string, failed: boolean } } | null, homeTab: { tab: string, at: number } | null, said: { text: string, ageMs: number, colour: string, quoted?: boolean, hint?: string | null } | null, clock: string, still: boolean, reduced: boolean, dim: boolean, awake: boolean, guest: boolean, local: LookPage | null, shape?: (home: import("./wall-look.js").LookHome) => import("./wall-look.js").LookHome, turn: { yaw: number, pitch: number, zoom: number } | null, spin: number }} LookNow */
 /**
  * @typedef {{
  *   box: HTMLElement, canvas: HTMLCanvasElement, holder: HTMLElement,
@@ -42,6 +42,11 @@ function plainPage(id, title, under, body) {
 /** @param {string} id @param {boolean} failed @returns {LookPage} */
 export function waitingPage(id, failed) {
   return failed ? plainPage(id, "Home Hub", "", { kick: "No answer", big: "From the hub", sub: "I’ll keep trying.", state: "failed", tone: "stone" }) : plainPage(id, "Home Hub", "", { kick: "Just opening", big: "One moment" });
+}
+
+/** @param {string} id @param {{ title: string, failed: boolean }} old @returns {LookPage} */
+export function oldWaitingPage(id, { title, failed }) {
+  return failed ? plainPage(id, "Home Hub", "", { kick: "Can’t open it yet", big: title, sub: "I’ll keep trying.", state: "failed", tone: "stone" }) : waitingPage(id, false);
 }
 
 /** @param {string} text @param {boolean} on @returns {string} */
@@ -123,6 +128,7 @@ export function createLookShow(parts) {
     const home = read === null || at.shape === undefined ? read : at.shape(read);
     const notes = home?.notes ?? [];
     if (at.moment === "ringing" || at.moment === "talk") return at.local === null ? null : { page: at.local, picked: at.local.opens, key: at.local.id, notes: [] };
+    if (at.moment === "page" && at.open?.old !== undefined) return { page: oldWaitingPage(at.open.id, at.open.old), picked: null, key: at.open.id, notes };
     if (at.moment === "page" && at.open !== null) {
       const got = feed.page(at.open.id);
       const key = at.open.key;
@@ -141,6 +147,14 @@ export function createLookShow(parts) {
     }
     if (home.home.opens === "timer" && myHome === null && (at.homeTab?.at ?? -Infinity) < homeMovedAt) return { page: home.home, picked: null, key: "home", notes };
     return { page: home.home, picked: homeTabNow(myHome, at.homeTab, parts.now()), key: "home", notes };
+  };
+
+  /** @param {LookNow} at @returns {{ here: boolean, failed: boolean } | null} */
+  const readOf = (at) => {
+    if (at.moment !== "page" || at.open === null) return null;
+    if (at.open.old !== undefined) return { here: false, failed: at.open.old.failed };
+    const { page, failed } = feed.page(at.open.id);
+    return { here: page !== null, failed };
   };
 
   /** @param {string} id */
@@ -211,7 +225,7 @@ export function createLookShow(parts) {
         setShown(false);
         return;
       }
-      feed.follow({ id: at.moment === "page" ? (at.open?.id ?? null) : null, tab: at.moment === "page" && at.open !== null ? (mine !== null && mine.key === at.open.key ? mine.tab : at.open.tab) : null, home: true, key: at.open?.key });
+      feed.follow({ id: at.moment === "page" && at.open?.old === undefined ? (at.open?.id ?? null) : null, tab: at.moment === "page" && at.open !== null ? (mine !== null && mine.key === at.open.key ? mine.tab : at.open.tab) : null, home: true, key: at.open?.key });
       wakeViews();
       if (fontsAskedAt === Infinity) {
         fontsAskedAt = parts.now();
@@ -236,8 +250,9 @@ export function createLookShow(parts) {
         setShown(false);
         return;
       }
-      const opening = at.moment === "page" && at.open !== null && feed.page(at.open.id).page === null && !feed.page(at.open.id).failed;
-      if (at.moment === "page" && at.open !== null && feed.page(at.open.id).failed && unread !== at.open.key) {
+      const read = readOf(at);
+      const opening = read !== null && !read.here && !read.failed;
+      if (at.open !== null && read?.failed === true && unread !== at.open.key) {
         unread = at.open.key;
         parts.failed?.(at.open.id, "not read");
       }
@@ -326,7 +341,10 @@ export function createLookShow(parts) {
     /** @param {string} key @returns {string | null} */
     opensAt: (key) => (stage?.spots() ?? []).find((one) => one.key === key)?.open ?? null,
     /** @returns {boolean} */
-    opening: () => shown && last !== null && last.moment === "page" && last.open !== null && !feed.page(last.open.id).failed && (feed.page(last.open.id).page === null || up?.key !== last.open.id),
+    opening: () => {
+      const read = last === null ? null : readOf(last);
+      return shown && read !== null && !read.failed && (!read.here || up?.key !== last?.open?.id);
+    },
     /** @returns {boolean} */
     putBack() {
       if (!shown || up === null) return false;

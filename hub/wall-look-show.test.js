@@ -306,3 +306,24 @@ test("a thing he picked is put back when it's no longer on the page, and stays p
   assert.equal(view().picked, null);
   assert.ok(view().wordsKey.endsWith("/"));
 });
+
+test("in front of a page that never got a new drawing it keeps what was up, then says one moment, then says when it can't be opened, and never asks the hub for a new-look page of it", async () => {
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {string[][]} */
+  const told = [];
+  const { show, clock, put, view } = await shown({ parts: { failed: (/** @type {string[]} */ ...what) => void told.push(what) }, answers: { mail: () => void asked.push("mail") } });
+  const old = (/** @type {boolean} */ failed, key = "mail@1") => put({ moment: "page", open: { id: "mail", tab: null, key, old: { title: "Your email", failed } } });
+  await old(false);
+  assert.deepEqual([view().page.id, show.opening()], ["home", true], "no flash of a page that's only there for a moment");
+  clock.move(holdMs);
+  await old(false);
+  assert.deepEqual([view().page.id, view().body.big, view().body.state, show.opening()], ["mail", "One moment", "waiting", true]);
+  await old(true);
+  assert.deepEqual([view().body.kick, view().body.big, view().body.sub, view().body.state, show.opening()], ["Can’t open it yet", "Your email", "I’ll keep trying.", "failed", false]);
+  await old(true);
+  assert.deepEqual([asked, told], [[], [["mail", "not read"]]], "said to the hub once");
+  assert.deepEqual([show.beside(1), show.putBack()], [false, false]);
+  await put({ moment: "home", open: null });
+  assert.equal(view().page.id, "home");
+});

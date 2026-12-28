@@ -54,6 +54,23 @@ test("a built file is asked for once, says it's on its way only once a second ha
   assert.deepEqual(one.asked, ["./dist/wall-pages-view.js"]);
 });
 
+test("a page knows whether every file it asked for is in, and whether one has failed, before the page after it asks for its own", async () => {
+  const one = loader();
+  const pages = createPreactPages(one.load, () => {});
+  assert.deepEqual([pages.allIn(), pages.failing()], [true, false], "nothing asked for is nothing missing");
+  pages.viewsFor("wall-football-view");
+  assert.deepEqual([pages.allIn(), pages.failing()], [false, false]);
+  one.fail();
+  await settle();
+  assert.deepEqual([pages.allIn(), pages.failing()], [false, true], "said at the first one that fails, not after the last");
+  pages.watch({});
+  assert.deepEqual([pages.allIn(), pages.failing()], [true, false]);
+  pages.viewsFor("wall-pages-view");
+  one.answer(drawer);
+  await settle();
+  assert.deepEqual([pages.allIn(), pages.failing()], [true, false]);
+});
+
 test("a name that isn't a views file is never loaded", () => {
   const one = loader();
   const pages = createPreactPages(one.load);

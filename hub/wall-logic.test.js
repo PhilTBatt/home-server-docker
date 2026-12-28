@@ -162,8 +162,10 @@ test("the pairing code shows as two groups of three, and anything else shows not
 
 test("the pairing lines say how long the code lasts, and why a screen couldn't get one", () => {
   assert.equal(pairingLine(300), "This code works for 5 more minutes.");
-  assert.equal(pairingLine(61), "This code works for 2 more minutes.");
-  assert.equal(pairingLine(60), "This code works for less than a minute more. A new one comes after.");
+  assert.equal(pairingLine(299), "This code works for 4 more minutes.", "never longer than it does");
+  assert.deepEqual([119, 60].map(pairingLine), ["This code works for another minute.", "This code works for another minute."]);
+  assert.equal(pairingLine(59), "This code works for less than a minute more. Then this screen asks for another.", "it may be told pairing's closed, so it never promises one");
+  assert.match(pairRefusedLine(403), /over https.*https:\/\/hub\.home\/wall\.html/);
   assert.equal(pairRefusedLine(404), "The wall is switched off on the hub.");
   assert.match(pairRefusedLine(429), /Other screens are pairing/);
   assert.match(pairRefusedLine(502), /The hub answered 502/);

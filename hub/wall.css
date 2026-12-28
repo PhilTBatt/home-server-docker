@@ -1005,9 +1005,21 @@ body.lg-on > :not(#login) {
   display: none !important;
 }
 
+body.pairing #stage {
+  visibility: hidden;
+}
+
 .login h1 {
   margin: 0;
   font-family: var(--heading);
+}
+
+.login-words {
+  display: contents;
+}
+
+.login .login-message {
+  order: 1;
 }
 
 .login p {

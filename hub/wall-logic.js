@@ -41,8 +41,9 @@ export function spacedCode(code) {
  * @returns {string}
  */
 export function pairingLine(seconds) {
-  if (seconds <= 60) return "This code works for less than a minute more. A new one comes after.";
-  return `This code works for ${Math.ceil(seconds / 60)} more minutes.`;
+  if (seconds < 60) return "This code works for less than a minute more. Then this screen asks for another.";
+  if (seconds < 120) return "This code works for another minute.";
+  return `This code works for ${Math.floor(seconds / 60)} more minutes.`;
 }
 
 /**
@@ -50,6 +51,7 @@ export function pairingLine(seconds) {
  * @returns {string}
  */
 export function pairRefusedLine(status) {
+  if (status === 403) return "The hub only pairs a screen over https. Open the wall here at https://hub.home/wall.html.";
   if (status === 404) return "The wall is switched off on the hub.";
   if (status === 429) return "Other screens are pairing right now. Trying again in 30 seconds.";
   if (status === 409) return "Pairing is closed. On your phone, open the hub app, go to Wall, then Screens, and tap Pair a screen. A code shows here a few seconds after.";
