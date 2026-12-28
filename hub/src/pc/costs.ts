@@ -238,8 +238,8 @@ export function totalsOf(build: Build, lines: readonly CostLine[], prices: Price
   const left = budget === null ? null : budget - spent - toBuy;
   const words = [`Spent so far: ${pounds(spent)}${paid.length === 0 ? "" : ` on ${partsWord(paid.length)}`}${had.length > paid.length ? ` (${partsWord(had.length - paid.length)} with nothing paid noted)` : ""}.`];
   if ("off" in prices && needed.length > 0) words.push(`Still to buy: ${partsWord(needed.length)}, with no prices: ${prices.off}`);
-  else if (needed.length === 0) words.push("Nothing left to buy.");
-  else words.push(`Still to buy at today's best prices: ${pounds(toBuy)}${priced.length === 0 ? "" : ` for ${partsWord(priced.length)}`}.`);
+  else if (needed.length > 0) words.push(`Still to buy at today's best prices: ${pounds(toBuy)}${priced.length === 0 ? "" : ` for ${partsWord(priced.length)}`}.`);
+  else if (build.parts.length > 0) words.push("Nothing left to buy.");
   if (!("off" in prices) && unpriced > 0) words.push(`No price for ${partsWord(unpriced)}${guessed > 0 ? ` (${guessed} only with a guess, not counted)` : ""}.`);
   if (budget === null) words.push("No budget set.");
   else if ((left as number) >= 0) words.push(`Budget ${pounds(budget)}: ${pounds(left as number)} left${unpriced > 0 ? `, before the ${partsWord(unpriced)} with no price` : ""}.`);

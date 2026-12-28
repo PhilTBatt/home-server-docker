@@ -107,9 +107,11 @@ function errorOf(json: unknown): string {
   return words === null ? "the hub said no" : words;
 }
 
+export const readMs = 20_000;
+
 export const askHub: Ask = async (method, path, body, saveKey) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json", ...(saveKey === undefined ? {} : { [saveKeyHeader]: saveKey }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", ...(method === "GET" ? { signal: AbortSignal.timeout(readMs) } : {}), headers: body === undefined ? {} : { "content-type": "application/json", ...(saveKey === undefined ? {} : { [saveKeyHeader]: saveKey }) }, body: body === undefined ? undefined : JSON.stringify(body) });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {

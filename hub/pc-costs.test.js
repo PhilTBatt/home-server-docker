@@ -165,6 +165,32 @@ test("totals: spent so far, still to buy at today's best prices (sure matches on
   assert.equal(offTotals.words[1], "Still to buy: 5 parts, with no prices: the deal watcher is switched off (DEALS=off).");
 });
 
+test("an empty build isn't told there's nothing left to buy", () => {
+  const live = { live: liveData() };
+  const words = (/** @type {any} */ build, /** @type {any} */ from) => costs.totalsOf(build, costs.costLines(build, from), from).words;
+  assert.deepEqual(words(model.emptyBuild(), live), ["Spent so far: £0.", "No budget set."]);
+  assert.deepEqual(words(model.emptyBuild(), { off: "the hub didn't answer." }), ["Spent so far: £0.", "No budget set."]);
+});
+
+test("how fresh the prices are is only said while there are prices, and a read the hub never answers ends instead of leaving old ones up as now's", async () => {
+  const props = { build: model.emptyBuild(), apply() {}, prefix: "pc", client: {}, watching: null, onWatch() {}, news: null, onWatched() {} };
+  const shown = (/** @type {any} */ reading) => JSON.stringify(view.CostsPanel({ ...props, reading }));
+  assert.match(shown({ prices: { live: liveData() }, drawerWords: null, drawerFailed: null }), /every minute while this shows/);
+  for (const reading of [null, { prices: { off: client.dealsOffWords }, drawerWords: null, drawerFailed: null }]) assert.doesNotMatch(shown(reading), /every minute while this shows/);
+  /** @type {any[]} */
+  const sent = [];
+  const was = globalThis.fetch;
+  globalThis.fetch = /** @type {typeof fetch} */ (async (_path, init) => (sent.push(init), new Response("{}")));
+  try {
+    await client.askHub("GET", "/api/deals/page");
+    await client.askHub("POST", "/api/parts", { name: "LED" }, "0123456789abcdef0123456789abcdef");
+  } finally {
+    globalThis.fetch = was;
+  }
+  assert.deepEqual(sent.map((init) => init.signal instanceof AbortSignal), [true, false]);
+  assert.ok(client.readMs < client.refreshMs);
+});
+
 test("'watch for deals' builds the parts drawer entry its own route takes, and PARTS_DEALS turns it into a switched-off search this page then matches", () => {
   const buildNow = exampleBuild();
   const gpu = partOf(buildNow, "gpu1");

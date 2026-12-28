@@ -1,5 +1,6 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { loginWords } from "../api.js";
 import type { Build } from "../model.js";
 import { cantSendWords, comparedOf, failureLines, featureName, findingsWords, headline, labelChoices, photoQuality, photoSize, pollEveryMs, pollForMs, readCheckId, readPhotoView, refusalWords, shownIds, type Compared, type PhotoAnswer, type PhotoKind } from "../photo-check.js";
 import { Sheet } from "./sheet.js";
@@ -133,7 +134,7 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
       if (!alive.current) return;
       setStep(check === null ? { at: "problem", words: refusalWords(response.status, json) } : { at: "waiting", check, compared });
     } catch {
-      if (alive.current) setStep({ at: "problem", words: "The hub didn't answer, so the photo wasn't sent." });
+      if (alive.current) setStep({ at: "problem", words: "The hub didn't answer, so the photo may not have been sent. Try again in a minute." });
     }
   };
 
@@ -216,6 +217,11 @@ export function PcPhotoSheet({ build, id, rev, unsaved, onClose, onShow }: { bui
       {step.at === "start" || step.at === "problem" ? (
         <div class="pc-ph-row">
           {step.at === "problem" ? <p class="pc-ph-note" role="status">{step.words}</p> : null}
+          {step.at === "problem" && step.words === loginWords ? (
+            <a class="pc-pill" href="/#pc">
+              Log in
+            </a>
+          ) : null}
           {another}
         </div>
       ) : null}

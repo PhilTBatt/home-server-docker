@@ -128,8 +128,9 @@ function FromCell({ part }: { part: PowerPart }) {
   );
 }
 
-export function spareWords(power: Power): string {
+export function spareWords(power: Power, supplied = true): string {
   const want = Math.round(spare.fraction * 100);
+  if (!supplied) return "Can't tell: there's no power supply in the build yet.";
   if (power.psu === null) return "Can't tell: the power supply's watts aren't known.";
   if (power.known > power.psu) return `None: the parts draw at least ${Math.round(power.known)} W, more than the power supply's ${power.psu} W.`;
   if (power.headroom === null) return `Can't tell: what some parts draw isn't known (at least ${Math.round(power.known)} W so far).`;
@@ -139,6 +140,7 @@ export function spareWords(power: Power): string {
 
 function WattsTable({ build, power }: { build: Build; power: Power }) {
   if (power.parts.length === 0 && power.psu === null) return <p class="pc-boot-note">Add parts to see what each one draws.</p>;
+  const supplied = build.parts.some((part) => part.kind === "psu");
   const rest = (part: PowerPart) => (part.id === restId ? "Board, memory, fans and SSDs" : partName(build, part.id));
   return (
     <section class="pc-boot-power" aria-label="Power">
@@ -171,13 +173,13 @@ function WattsTable({ build, power }: { build: Build; power: Power }) {
           </tr>
           <tr>
             <th scope="row">Power supply</th>
-            <td class="pc-boot-num">{power.psu === null ? "not known" : `${power.psu} W`}</td>
-            <td>{power.psu === null ? "look it up on its label or maker's page" : "from its spec"}</td>
+            <td class="pc-boot-num">{!supplied ? "none yet" : power.psu === null ? "not known" : `${power.psu} W`}</td>
+            <td>{!supplied ? "add one to the build" : power.psu === null ? "look it up on its label or maker's page" : "from its spec"}</td>
           </tr>
           <tr class={`pc-boot-spare-${power.enough}`}>
             <th scope="row">Spare</th>
             <td colSpan={2}>
-              {spareWords(power)}{" "}
+              {spareWords(power, supplied)}{" "}
               <a href={spare.source} target="_blank" rel="noopener noreferrer">
                 {siteOf(spare.source)}
               </a>

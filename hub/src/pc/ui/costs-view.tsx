@@ -195,7 +195,7 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
           <li key={words}>{words}</li>
         ))}
       </ul>
-      <p class="pc-cost-note">Prices are the cheapest each watched search has now, postage included, read from the deal watcher every minute while this shows. They're never saved, with the build or anywhere else.</p>
+      {"off" in prices ? null : <p class="pc-cost-note">Prices are the cheapest each watched search has now, postage included, read from the deal watcher every minute while this shows. They're never saved, with the build or anywhere else.</p>}
       {reading !== null && reading.drawerFailed !== null ? <p class="pc-cost-note">{reading.drawerFailed}</p> : null}
       {news !== null ? (
         <p class="pc-cost-news" role="status">

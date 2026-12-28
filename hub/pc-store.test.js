@@ -218,7 +218,8 @@ test("auto-plug adds every cable with exactly one right answer as one step, says
   assert.equal(state.say, "Plugged 6 cables, each with only one place to go: 24-pin, CPU power, SATA power, CPU fan, front panel and monitor. Undo takes them all out");
   assert.equal(store.undo(state).build.plugs.length, 0, "one undo takes them all out");
   assert.deepEqual(store.obviousPlugs(state.build), []);
-  assert.equal(store.autoPlug(state).say, "Nothing has only one right place to plug in: pick a cable below and tap where it goes.");
+  assert.equal(store.autoPlug(state).say, "Nothing has only one right place to plug in: pick a cable and tap where it goes.");
+  assert.equal(store.hintOf(state), "Pick a cable to plug in", "nothing says where the cables are: they're beside the bench with the phone sideways");
   assert.equal(store.autoPlug(state).edits, state.edits);
   const card = store.place(store.hold(bare(), draft("gpu", { power: { six: 0, eight: 2, hpwr: 0 }, outputs: 3 })), "pcie-1");
   const withPsu = store.place(store.hold(card, draft("psu", { pcie: 1 })), "psu-bay");

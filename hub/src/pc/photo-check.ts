@@ -299,7 +299,7 @@ export function refusalWords(status: number, json: unknown): string {
 }
 
 export function cantSendWords(build: Build, id: string | null, unsaved: boolean, kind: PhotoKind, part: string | null): string | null {
-  if (id === null) return "Save this build first, so there's something to compare the photo with.";
+  if (id === null) return "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo.";
   if (unsaved) return "This build has changes that aren't saved yet. Wait for it to say Saved, then take the photo.";
   if (kind === "inside") return build.parts.some((one) => one.at !== null) ? null : "Nothing is fitted in this build yet, so there's nothing to compare a photo of the inside with.";
   if (build.parts.length === 0) return "This build has no parts yet, so there's no label to compare.";

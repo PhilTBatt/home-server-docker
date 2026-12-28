@@ -290,7 +290,7 @@ export function obviousPlugs(build: Build): Op[] {
 
 export function autoPlug(state: StudioState): StudioState {
   const ops = obviousPlugs(state.build);
-  if (ops.length === 0) return refuse(state, "Nothing has only one right place to plug in: pick a cable below and tap where it goes.");
+  if (ops.length === 0) return refuse(state, "Nothing has only one right place to plug in: pick a cable and tap where it goes.");
   const after = applied(state, ops, { selected: null, cable: null });
   if (after.edits === state.edits) return after;
   const kinds = plugOrder.filter((kind) => ops.some((op) => op.op === "plug" && op.kind === kind)).map((kind) => {
@@ -446,7 +446,7 @@ export function hintOf(state: StudioState): string | null {
     if (state.cable.from === null) return state.cable.kind === "sata-data" ? `Tap the drive the data cable starts at: ${why}` : `Tap where ${plugNames[state.cable.kind]} comes from: ${why}`;
     return `Tap the socket for ${plugNames[state.cable.kind]}: ${why}`;
   }
-  if (state.cables) return "Pick a cable below";
+  if (state.cables) return "Pick a cable to plug in";
   return null;
 }
 

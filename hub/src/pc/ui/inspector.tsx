@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { haveOps } from "../costs.js";
 import { factNames, factSpecs, kindNames, placeWords, plugNames, pounds, socketWords, type Build, type Have, type Op, type Part } from "../model.js";
 import { matchPart, matchWords, type DrawerPart } from "../owned.js";
@@ -33,6 +33,10 @@ function PartPanel({ part, build, drawer, actions }: { part: Part; build: Build;
   const [paid, setPaid] = useState(part.paid === null ? "" : (part.paid / 100).toFixed(2));
   const [problem, setProblem] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const told = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (problem !== null) told.current?.scrollIntoView({ block: "nearest" });
+  }, [problem]);
   useEffect(() => {
     setPaid(part.paid === null ? "" : (part.paid / 100).toFixed(2));
     setProblem(null);
@@ -96,7 +100,11 @@ function PartPanel({ part, build, drawer, actions }: { part: Part; build: Build;
           </button>
         </div>
       )}
-      {problem === null ? null : <p class="pc-note">{problem}</p>}
+      {problem === null ? null : (
+        <p ref={told} class="pc-note" role="alert">
+          {problem}
+        </p>
+      )}
       <div class="pc-actions">
         {part.kind === "case" ? null : (
           <button type="button" class="pc-action" onClick={() => actions.move(part.id)}>

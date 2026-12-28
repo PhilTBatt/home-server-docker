@@ -1,7 +1,7 @@
 import { checkBuild, type Check, type Result } from "./check.js";
 import { applyOps, boardSizes, emptyBuild, families, factSpecs, memTypes, nameFrom, nextId, nullFacts, onlyOne, psuForms, readName, type Build, type Facts, type FactsOf, type Kind, type Part } from "./model.js";
 
-export type Mark = { result: Result; say: string };
+export type Mark = { result: Result; say: string; checked: boolean };
 export type Field = { fact: string; label: string; input: "number" | "text" | "choice" | "choices" | "yes"; from?: readonly string[]; unit?: string; hint?: string };
 
 const listed = (items: readonly string[]): string => (items.length <= 3 ? items.join(", ") : `${items.slice(0, 3).join(", ")} +${items.length - 3}`);
@@ -47,6 +47,8 @@ export function factsLine(kind: Kind, facts: Facts): string[] {
   return out.filter((one): one is string => one !== null && one !== "").slice(0, 3);
 }
 
+const firstCardSlot = "pcie-1";
+
 export type Trial = { build: Build; id: string; baseline: Check[] };
 
 export function trialOf(build: Build, kind: Kind): { base: Build; id: string; at: string | null; baseline: Check[] } {
@@ -60,18 +62,19 @@ const rank: Readonly<Record<Result, number>> = { fits: 0, unknown: 1, no: 2 };
 
 export function markFor(trial: { base: Build; id: string; at: string | null; baseline: Check[] }, kind: Kind, facts: Facts): Mark {
   const part = { id: trial.id, kind, name: "Candidate", ref: null, guess: false, have: "need", paid: null, at: trial.at, facts } as Part;
+  const blank = kind === "gpu" && (facts as FactsOf["gpu"]).outputs === 0;
   let checks: Check[];
   try {
-    checks = checkBuild({ ...trial.base, parts: [...trial.base.parts, part] });
+    checks = checkBuild({ ...trial.base, parts: [...trial.base.parts, blank ? ({ ...part, at: trial.at ?? firstCardSlot } as Part) : part] }).filter((check) => blank || check.rule !== "display");
   } catch {
-    return { result: "unknown", say: "The studio couldn't check this one." };
+    return { result: "unknown", say: "The studio couldn't check this one.", checked: true };
   }
   const already = new Set(trial.baseline.filter((check) => check.result !== "fits").map((check) => check.rule));
   const mine = checks.filter((check) => check.ids.includes(trial.id) && !(check.result === "unknown" && already.has(check.rule)));
   const worst = mine.reduce<Check | null>((was, check) => (was === null || rank[check.result] > rank[was.result] ? check : was), null);
-  if (worst === null) return { result: "fits", say: trial.base.parts.length === 0 ? "Nothing to check it against yet." : "Nothing in the build says it won't fit." };
-  if (worst.result === "fits") return { result: "fits", say: worst.say };
-  return { result: worst.result, say: worst.result === "unknown" && worst.lookUp !== null ? `${worst.say} Look up ${worst.lookUp}.` : worst.say };
+  if (worst === null || (worst.result === "fits" && mine.every((check) => check.ids.length === 1))) return { result: "fits", say: trial.base.parts.length === 0 ? "Nothing to check it against yet." : "Nothing in the build checks this one.", checked: false };
+  if (worst.result === "fits") return { result: "fits", say: worst.say, checked: true };
+  return { result: worst.result, checked: true, say: worst.result === "unknown" && worst.lookUp !== null ? `${worst.say} Look up ${worst.lookUp}.` : worst.say };
 }
 
 export function marksFor<T extends { facts: Facts }>(trial: { base: Build; id: string; at: string | null; baseline: Check[] }, kind: Kind, rows: readonly T[]): Map<T, Mark> {

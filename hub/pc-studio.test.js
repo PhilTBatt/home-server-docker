@@ -1,11 +1,9 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classed, happens, hubWith, kept, lib, studio, tap, wait } from "./pc-rig.js";
+import { classed, happens, hubWith, kept, lib, studio, tap, Thing, wait } from "./pc-rig.js";
 
-/** @typedef {import("./pc-rig.js").Thing} Thing */
-
-const [coding, server] = lib.starters;
+const [coding, server, gaming] = lib.starters;
 const saved = { "0000000a": { name: "First", build: coding.build }, "0000000b": { name: "Second", build: server.build } };
 const named = (/** @type {Thing} */ root) => root.find(classed("pc-name-only"))?.textContent;
 const status = (/** @type {Thing} */ root) => root.find(classed("pc-status"))?.textContent;
@@ -162,4 +160,132 @@ test("New build with a change that hasn't saved says why it stays, though no she
   await wait(200);
   assert.equal(root.find(classed("pc-line-say"))?.textContent, "This build hasn't saved yet, so it's staying open. Try again when it says Saved.");
   assert.equal(named(root), "First");
+});
+
+const without = (/** @type {any} */ build, /** @type {string[]} */ kinds) => ({ ...build, parts: build.parts.filter((/** @type {any} */ one) => !kinds.includes(one.kind)), plugs: [] });
+const factsOf = (/** @type {any} */ build, /** @type {string} */ kind) => build.parts.find((/** @type {any} */ one) => one.kind === kind).facts;
+const mark = (/** @type {any} */ build, /** @type {string} */ kind, /** @type {any} */ facts) => lib.markFor(lib.trialOf(build, kind), kind, facts);
+
+test("a graphics card that would fit is never marked as not fitting because the build has no card yet, and nor is the CPU that needs one", () => {
+  const build = without(gaming.build, ["gpu"]);
+  const card = factsOf(gaming.build, "gpu");
+  assert.equal(factsOf(build, "cpu").graphics, false, "a CPU that has to have a card");
+  assert.deepEqual([mark(build, "gpu", card).result, mark(build, "gpu", card).checked], ["fits", true]);
+  assert.notEqual(mark(build, "cpu", factsOf(build, "cpu")).result, "no");
+  const long = mark(build, "gpu", { ...card, lengthMm: 900 });
+  assert.deepEqual([long.result, /long/.test(long.say)], ["no", true], "one that's too long still doesn't");
+  const blind = mark(build, "gpu", { ...card, outputs: 0 });
+  assert.deepEqual([blind.result, blind.say], ["no", "The graphics card has no video outputs."]);
+});
+
+test("a part nothing was checked for isn't marked as fitting: it's not checked", () => {
+  const empty = lib.emptyBuild();
+  for (const kind of ["board", "gpu", "cpu", "memory"]) assert.equal(mark(empty, kind, factsOf(gaming.build, kind)).checked, false, kind);
+  assert.equal(mark(gaming.build, "fan", factsOf(gaming.build, "fan")).checked, false, "no check covers a case fan");
+  assert.equal(mark(gaming.build, "psu", factsOf(gaming.build, "psu")).checked, true);
+  assert.deepEqual(mark(gaming.build, "cooler", null), { result: "unknown", say: "The studio couldn't check this one.", checked: true }, "one that was tried and couldn't be says so");
+});
+
+test("what the parts draw is said in watts, never as a count of parts or a spare below nothing, and no supply isn't an unknown one", () => {
+  const said = (/** @type {any} */ build) => lib.powerWords(lib.powerOf(build), build.parts.some((/** @type {any} */ one) => one.kind === "psu"));
+  const changed = (/** @type {string} */ kind, /** @type {any} */ facts) => ({ ...gaming.build, parts: gaming.build.parts.map((/** @type {any} */ one) => (one.kind === kind ? { ...one, facts: { ...one.facts, ...facts } } : one)) });
+  assert.equal(said(gaming.build), "The parts draw about 378 W, on a 650 W power supply, 42% spare.");
+  assert.equal(said(changed("psu", { watts: 300 })), "The parts draw about 378 W, more than the 300 W the power supply gives.");
+  assert.equal(said(changed("gpu", { watts: null })), "What some parts draw isn't known: it's at least 238 W, on a 650 W power supply.");
+  assert.equal(said(changed("psu", { watts: null })), "The parts draw about 378 W. What the power supply gives isn't known.");
+  assert.equal(said(without(gaming.build, ["psu"])), "The parts draw about 378 W. There's no power supply yet.");
+});
+
+test("an amount that can't be read is said where it can be seen, under what was typed", async (t) => {
+  const root = new Thing("main");
+  t.after(() => lib.render(null, root));
+  const part = { ...gaming.build.parts.find((/** @type {any} */ one) => one.kind === "psu"), have: "bought" };
+  const actions = { ops() {}, move() {}, remove() {}, unplug() {}, close() {} };
+  lib.render(lib.h(lib.Inspector, { build: { ...gaming.build, parts: [part] }, selected: { what: "part", id: part.id }, drawer: null, actions, onSize() {} }), root);
+  await wait(30);
+  root.find((one) => one.attributes.id === "pc-paid")?.fire("input", { target: { value: "abc" } });
+  await wait(10);
+  tap(root, says("Save"));
+  await wait(20);
+  const note = root.find(classed("pc-note"));
+  assert.equal(note?.textContent, "That isn't an amount in pounds, like 120 or 119.99.");
+  assert.deepEqual([note?.attributes.role, note?.scrolled], ["alert", 1]);
+});
+
+test("with guests here the money goes from Cost and from a part's own sheet, says why, and comes back with what he'd half typed", async (t) => {
+  const [part, ...rest] = gaming.build.parts;
+  const build = { ...gaming.build, budget: 123_456, parts: [{ ...part, have: "bought", paid: 7_700 }, ...rest] };
+  const root = new Thing("main");
+  t.after(() => lib.render(null, root));
+  const props = { build, apply: () => null, prefix: "pc", client: { features: async () => ({ ok: true, value: {} }) } };
+  const cost = (/** @type {string} */ guests) => lib.render(lib.h(lib.CostsView, { ...props, guests }), root);
+  const shut = () => String(root.find((one) => one.nodeName === "section")?.attributes.class) === "pc-cost pc-cost-shut";
+  const note = () => root.find((one) => /pc-cost-guests/.test(String(one.attributes.class)))?.textContent ?? null;
+  cost("none");
+  await wait(20);
+  assert.deepEqual([shut(), note(), /Budget £1234\.56/.test(root.textContent)], [false, null, true]);
+  const box = /** @type {Thing} */ (root.find((one) => one.nodeName === "input"));
+  box.fire("input", { target: { value: "900" }, currentTarget: { value: "900" } });
+  cost("here");
+  await wait(20);
+  assert.deepEqual([shut(), note()], [true, "Your budget, the prices and what you've paid are hidden while guests are here."]);
+  cost("unknown");
+  await wait(20);
+  assert.deepEqual([shut(), note()], [true, "Asking the hub…"], "nothing shows before it's known");
+  cost("none");
+  await wait(20);
+  assert.deepEqual([shut(), root.find((one) => one.nodeName === "input")?.attributes.value], [false, "900"]);
+  const actions = { ops() {}, move() {}, remove() {}, unplug() {}, close() {} };
+  const sheet = (/** @type {string} */ guests) => lib.render(lib.h(lib.Inspector, { build, selected: { what: "part", id: part.id }, drawer: null, guests, actions, onSize() {} }), root);
+  const paid = () => root.find(classed("pc-paid"))?.attributes.hidden === true;
+  sheet("none");
+  await wait(20);
+  assert.deepEqual([paid(), /What you paid is hidden/.test(root.textContent)], [false, false]);
+  sheet("here");
+  await wait(20);
+  assert.deepEqual([paid(), /What you paid is hidden while guests are here\./.test(root.textContent)], [true, true]);
+  const css = readFileSync(new URL("./pc-costs.css", import.meta.url), "utf8");
+  assert.match(css, /\.pc-cost-shut > :not\(\.pc-cost-title, \.pc-cost-guests\) \{\n  display: none;/);
+});
+
+test("a studio knows guests are here from the hub's mode, keeps what it last heard while the hub's away, and never takes silence for guests", async () => {
+  const answers = (/** @type {any} */ status, /** @type {any} */ json) => /** @type {any} */ (async () => ({ ok: status === 200, status, json: async () => json }));
+  const away = /** @type {any} */ (async () => Promise.reject(new Error("no signal")));
+  const looks = async (/** @type {string} */ before, /** @type {any} */ ask) => lib.lookForGuests(before, ask);
+  assert.deepEqual([await looks("unknown", answers(200, { mode: "guest" })), await looks("here", answers(200, { mode: "normal" })), await looks("unknown", answers(404, {}))], ["here", "none", "none"]);
+  assert.deepEqual([await looks("here", away), await looks("here", answers(401, {})), await looks("here", answers(502, null)), await looks("unknown", away)], ["here", "here", "here", "none"]);
+});
+
+test("a build with no power supply says so on Turn it on and on the Checks sheet, not that its watts aren't known", async (t) => {
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", build: without(gaming.build, ["psu"]) } }) });
+  tap(root, classed("pc-chip-checks"));
+  await wait(20);
+  assert.match(String(root.find(classed("pc-sheet"))?.textContent), /The parts draw about 378 W\. There's no power supply yet\./);
+  tap(root, (one) => one.attributes["aria-label"] === "Close");
+  tap(root, says("Turn it on"));
+  await wait(60);
+  assert.match(root.textContent, /Power supplynone yetadd one to the buildSpareCan't tell: there's no power supply in the build yet\./);
+});
+
+test("the list to pick from says Not checked where nothing in the build could check a part, and only says fits first when something was", async (t) => {
+  const was = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ path) => (path.startsWith("/pc/opendb/") ? new Response(readFileSync(new URL(`.${path}`, import.meta.url))) : { ok: false, status: 404, json: async () => ({}) }));
+  t.after(() => (globalThis.fetch = was));
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", build: gaming.build } }) });
+  const list = async (/** @type {RegExp} */ chip) => {
+    tap(root, (one) => classed("pc-chip")(one) && chip.test(one.textContent));
+    for (let turn = 0; turn < 200 && !/ · (?:fits first|nothing in this build)/.test(root.find(classed("pc-sheet"))?.textContent ?? ""); turn += 1) await wait(10);
+    const sheet = /** @type {Thing} */ (root.find(classed("pc-sheet")));
+    const seen = [/ · (fits first|nothing in this build to check them against)/.exec(sheet.textContent)?.[1], sheet.find(classed("pc-mark"))?.textContent];
+    tap(sheet, (one) => one.attributes["aria-label"] === "Close");
+    await wait(20);
+    return seen;
+  };
+  assert.deepEqual(await list(/Fan/), ["nothing in this build to check them against", "Not checked"]);
+  assert.deepEqual(await list(/Power/), ["fits first", "✓ Fits"]);
+});
+
+test("an empty build in 3D says so, not just a blank picture", () => {
+  assert.equal(lib.leftWords(lib.emptyBuild()), "Nothing in this build to draw yet.");
+  assert.equal(lib.leftWords(gaming.build), null);
 });

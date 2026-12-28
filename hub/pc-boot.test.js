@@ -297,6 +297,7 @@ test("the watts table's spare words follow the power figures", () => {
   assert.match(view.spareWords({ parts: [], total: 353, known: 353, psu: 300, headroom: -53 / 300, enough: "no" }), /^None: the parts draw at least 353 W/);
   assert.match(view.spareWords({ parts: [], total: 353, known: 353, psu: null, headroom: null, enough: "unknown" }), /^Can't tell/);
   assert.match(view.spareWords({ parts: [], total: null, known: 238, psu: 550, headroom: null, enough: "unknown" }), /^Can't tell: what some parts draw isn't known \(at least 238 W/);
+  assert.equal(view.spareWords({ parts: [], total: 353, known: 353, psu: null, headroom: null, enough: "unknown" }, false), "Can't tell: there's no power supply in the build yet.", "none at all isn't one whose watts aren't known");
   assert.equal(view.siteOf("https://www.corsair.com/ca/en/x"), "corsair.com");
   assert.ok(view.stepMs <= 350);
   assert.equal(typeof view.BootView, "function");

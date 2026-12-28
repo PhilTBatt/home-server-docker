@@ -10,6 +10,7 @@ export const wait3dWords = "Getting the 3D view…";
 export const failed3dWords = "The 3D view didn't load. Check the hub is reachable and open this tab again.";
 
 export function leftWords(build: Build): string | null {
+  if (build.parts.length === 0) return "Nothing in this build to draw yet.";
   const left = build.parts.filter((part) => part.kind !== "case" && part.at === null).length;
   if (left === 0) return null;
   return left === 1 ? "1 part isn't fitted yet, so it's only on the bench." : `${left} parts aren't fitted yet, so they're only on the bench.`;

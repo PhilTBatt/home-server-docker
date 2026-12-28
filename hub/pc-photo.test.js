@@ -145,7 +145,7 @@ test("the page checks the hub's answer itself, exactly as the API does: anything
 });
 
 test("what stops a send is said before the photo is taken", () => {
-  assert.equal(photo.cantSendWords(coding, null, false, "inside", null), "Save this build first, so there's something to compare the photo with.");
+  assert.equal(photo.cantSendWords(coding, null, false, "inside", null), "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo.", "nothing here is called Save");
   assert.equal(photo.cantSendWords(coding, "0123abcd", true, "inside", null), "This build has changes that aren't saved yet. Wait for it to say Saved, then take the photo.");
   assert.equal(photo.cantSendWords(coding, "0123abcd", false, "inside", null), null);
   assert.equal(photo.cantSendWords({ ...coding, parts: coding.parts.filter((/** @type {any} */ part) => part.at === null), plugs: [] }, "0123abcd", false, "inside", null), "Nothing is fitted in this build yet, so there's nothing to compare a photo of the inside with.");
@@ -163,6 +163,18 @@ test("every failure has fixed words, and a refusal's words are the hub's own, cl
   assert.equal(photo.refusalWords(429, { error: "At most 20 photos of a PC a day are sent to Claude, and today's are used up" }), "At most 20 photos of a PC a day are sent to Claude, and today's are used up");
   assert.equal(photo.refusalWords(500, "nope"), "The hub didn't take the photo.");
   assert.equal(photo.refusalWords(400, { error: `a\u0000b${"x".repeat(400)}` }).length, 200);
+});
+
+test("a hub that takes the photo and never answers isn't waited on for ever, it's never said that the photo wasn't sent, and logged out there's a way to log in", () => {
+  const sheet = readFileSync(new URL("./src/pc/ui/photo-check.tsx", import.meta.url), "utf8");
+  const asks = [...sheet.matchAll(/await fetch\([^\n]*photo-check[^\n]*/g)].map(([line]) => line);
+  assert.equal(asks.length, 2);
+  assert.match(asks[0], /photo-check\/\$\{step\.check\}`.*signal: AbortSignal\.timeout\(pollMostMs\)/);
+  assert.match(asks[1], /method: "POST".*signal: AbortSignal\.timeout\(sendMostMs\)/);
+  assert.match(sheet, /\} catch \{\s*if \(alive\.current\) setStep\(\{ at: "problem", words: sendLostWords \}\);/);
+  assert.equal(photo.sendLostWords, "The hub didn't answer, so the photo may not have been sent. Try again in a minute.");
+  assert.ok(photo.pollMostMs < photo.photoWorkMs && photo.sendMostMs <= photo.photoWaitMs);
+  assert.match(sheet, /step\.at === "problem" && step\.words === loginWords \? \(\s*<a class="pc-pill" href="\/#pc">\s*Log in/);
 });
 
 test("a photo is shrunk to 1600 pixels on its long side and never made bigger", () => {

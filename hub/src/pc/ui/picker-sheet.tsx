@@ -38,6 +38,7 @@ const markSigns: Readonly<Record<Mark["result"], string>> = { fits: "✓", unkno
 
 function MarkChip({ mark }: { mark: Mark | undefined }) {
   if (mark === undefined) return <span class="pc-mark pc-mark-wait">…</span>;
+  if (!mark.checked) return <span class="pc-mark pc-mark-wait">Not checked</span>;
   return (
     <span class={`pc-mark pc-mark-${mark.result}`}>
       <span aria-hidden="true">{markSigns[mark.result]}</span> {markWords[mark.result]}
@@ -165,7 +166,7 @@ export function PickerSheet({ kind, build, drawer, onPick, onClose }: { kind: Ki
   }, [rows, build, kind]);
 
   const found = useMemo(() => (rows === null ? [] : rows.filter((row) => matches(row.name, query))), [rows, query]);
-  const sorted = useMemo(() => (marks === null ? found : ordered(found, (row) => marks.get(row) ?? { result: "unknown", say: "" })), [found, marks]);
+  const sorted = useMemo(() => (marks === null ? found : ordered(found, (row) => marks.get(row) ?? { result: "unknown", say: "", checked: false })), [found, marks]);
   const fromDrawer = useMemo(() => (drawer === null || rows === null ? [] : drawerRows(kind, drawer, rows)), [drawer, rows, kind]);
   const plural = pluralNames[kind];
 
@@ -220,7 +221,7 @@ export function PickerSheet({ kind, build, drawer, onPick, onClose }: { kind: Ki
             <>
               <h3 class="pc-sheet-head">
                 {found.length === rows.length ? `All ${rows.length} ${plural}` : `${found.length} of ${rows.length} ${plural}`}
-                {marks === null ? " · checking against this build…" : " · fits first"}
+                {marks === null ? " · checking against this build…" : [...marks.values()].some((one) => one.checked) ? " · fits first" : " · nothing in this build to check them against"}
               </h3>
               {found.length === 0 ? <p class="pc-muted">Nothing called that. Try fewer words, or add it yourself.</p> : null}
               <ul class="pc-pick-list">
