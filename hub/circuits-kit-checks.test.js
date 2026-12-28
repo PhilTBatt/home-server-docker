@@ -715,10 +715,14 @@ test("every lesson and every check can be ticked at once, and a tick taken off w
   const store = readFileSync(new URL("../api/src/modules/circuits/store.ts", import.meta.url), "utf8");
   assert.equal(Number(/export const mostLessons = (\d+);/.exec(store)?.[1]), lessonRun.doneMost, "the hub keeps as many as the page does");
   assert.ok(JSON.stringify({ done: all }).length < 4096, "and they fit in one request");
-  assert.deepEqual(lessonRun.doneAfter(["loop", "kit-led"], ["loop", "kit-led"], ["loop"]), { done: ["loop"], more: true });
-  assert.deepEqual(lessonRun.doneAfter(["loop"], ["loop"], ["loop", "kit-led"]), { done: ["loop", "kit-led"], more: true });
-  assert.deepEqual(lessonRun.doneAfter(["loop", "ohm"], ["loop"], ["loop"]), { done: ["loop", "ohm"], more: false }, "one the hub already had is kept");
-  assert.deepEqual(lessonRun.doneAfter(["loop", "kit-led"], ["loop"], ["loop", "kit-led"]), { done: ["loop", "kit-led"], more: false });
+  assert.deepEqual(lessonRun.doneFrom(["loop", "kit-led"], { "kit-led": false }), ["loop"]);
+  assert.equal(lessonRun.doneFrom(Array.from({ length: lessonRun.doneMost }, (_, at) => `kit-${at}`), { ohm: true }).length, lessonRun.doneMost, "a list too long for the hub would be refused whole, every tick with it");
+  assert.deepEqual(lessonRun.doneFrom(["loop"], { "kit-led": true }), ["loop", "kit-led"]);
+  assert.deepEqual(lessonRun.doneFrom(["loop", "ohm"], { loop: true }), ["loop", "ohm"], "one the hub already had is kept");
+  assert.deepEqual(lessonRun.doneLeft({ loop: true, "kit-led": false }, { loop: true, "kit-led": true }), { "kit-led": false }, "what he changed since it was sent is still to send");
+  assert.deepEqual([lessonRun.sameDone(["a", "b"], ["b", "a"]), lessonRun.sameDone(["a"], ["a", "b"]), lessonRun.sameDone([], [])], [true, false, true]);
+  assert.deepEqual(lessonRun.readChanges({ loop: true, "kit-led": false, "Not An Id": true, ohm: "yes" }), { loop: true, "kit-led": false });
+  assert.deepEqual([lessonRun.readChanges(null), lessonRun.readChanges(["loop"]), lessonRun.readChanges("loop")], [null, null, null]);
 });
 
 test("each check's diagram fits a 412 px phone with words big enough to read", () => {

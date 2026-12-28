@@ -555,8 +555,8 @@ test("a lesson he jumped into is kept as jumped into, and one he worked through 
 test("progress is a list of finished ids and nothing else; a kept lesson is checked before it is trusted", () => {
   assert.deepEqual(lessonRun.readDone(["loop", "ohm", "loop", "Not An Id", 7, "x".repeat(40)]), ["loop", "ohm"]);
   assert.deepEqual(lessonRun.readDone("loop"), []);
-  assert.deepEqual(lessonRun.doneWith(["loop"], "ohm"), ["loop", "ohm"]);
-  assert.deepEqual(lessonRun.doneWith(["loop"], "loop"), ["loop"]);
+  assert.deepEqual(lessonRun.doneFrom(["loop"], { ohm: true }), ["loop", "ohm"]);
+  assert.deepEqual(lessonRun.doneFrom(["loop"], { loop: true }), ["loop"]);
   assert.equal(lessonRun.firstNotDone([]).id, "loop");
   assert.equal(lessonRun.firstNotDone(["loop", "ohm"]).id, "breadboard");
   assert.equal(lessonRun.firstNotDone(course.lessons.map((/** @type {any} */ lesson) => lesson.id)), null);

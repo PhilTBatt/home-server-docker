@@ -12,6 +12,9 @@ export const pollEveryMs = 2000;
 export const photoWaitMs = 90_000;
 export const photoWorkMs = 150_000;
 export const pollForMs = photoWaitMs + photoWorkMs + pollEveryMs;
+export const pollMostMs = 10_000;
+export const sendMostMs = 60_000;
+export const sendLostWords = "The hub didn't answer, so the photo may not have been sent. Try again in a minute.";
 export const featureName = "circuitsPhotoCheck";
 
 export type Sure = (typeof sureWords)[number];

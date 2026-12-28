@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Circuit } from "../model.js";
 import { askHub, loginWords, offlineWords } from "../api.js";
+import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 
 export const benchPage = "benchcam.html?from=studio";
 export const unsavedWords = "Couldn't save the circuit first, so it isn't open to build yet. Try again when it says Saved.";
 
-export type BuildDoorProps = { circuit: Circuit; name: string; id: string | null; save: () => Promise<boolean>; go?: (address: string) => void; ask?: typeof askHub };
+export type BuildDoorProps = { circuit: Circuit; name: string; id: string | null; save: () => Promise<boolean>; loggedOut?: () => boolean; go?: (address: string) => void; ask?: typeof askHub };
 
-export async function openBuild({ circuit, name, id, save, go = (address) => location.assign(address), ask = askHub }: BuildDoorProps): Promise<string | null> {
+export async function openBuild({ circuit, name, id, save, loggedOut = () => false, go = (address) => location.assign(address), ask = askHub }: BuildDoorProps): Promise<string | null> {
   if (id !== null) {
-    if (!(await save())) return unsavedWords;
+    if (!(await save())) return loggedOut() ? loginWords : unsavedWords;
     go(`${benchPage}#circuit=${id}`);
     return null;
   }
@@ -48,6 +49,7 @@ export function BuildSheet({ onClose, ...props }: BuildDoorProps & { onClose: ()
       <p class="cs-muted" role={problem === null ? "status" : "alert"}>
         {problem ?? openingWords}
       </p>
+      <LoginDoor words={problem} />
       {problem === null ? null : (
         <button type="button" class="cs-pill" onClick={() => void open()}>
           Try again

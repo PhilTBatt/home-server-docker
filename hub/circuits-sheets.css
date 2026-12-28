@@ -371,3 +371,7 @@
 .cs-kit-foot[hidden] {
   display: none;
 }
+
+.cs-login-door {
+  margin: 6px 0 10px;
+}

@@ -11,6 +11,7 @@ export type Reply<T> = { ok: true; value: T } | Failure;
 
 const idPattern = /^[0-9a-f]{8}$/;
 export const loginWords = "Log in on the hub's main page first, then come back.";
+export const loginDoor = "/#circuits";
 export const offlineWords = "the hub didn't answer";
 export const oddWords = "the hub's answer wasn't what this page expects";
 

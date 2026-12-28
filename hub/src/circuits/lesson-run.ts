@@ -154,13 +154,23 @@ export function readDone(value: unknown): string[] {
   return done.slice(0, doneMost);
 }
 
-export function doneAfter(kept: readonly string[], sent: readonly string[], now: readonly string[]): { done: string[]; more: boolean } {
-  const done = [...new Set([...kept.filter((id) => now.includes(id) || !sent.includes(id)), ...now])];
-  return { done, more: done.length !== kept.length || done.some((id) => !kept.includes(id)) };
+export type DoneChanges = Readonly<Record<string, boolean>>;
+
+export function doneFrom(kept: readonly string[], changes: DoneChanges): string[] {
+  return [...new Set([...kept, ...Object.keys(changes)])].filter((id) => changes[id] ?? true).slice(0, doneMost);
 }
 
-export function doneWith(done: readonly string[], id: string): string[] {
-  return done.includes(id) ? [...done] : [...done, id];
+export function doneLeft(changes: DoneChanges, sent: DoneChanges): DoneChanges {
+  return Object.fromEntries(Object.entries(changes).filter(([id, on]) => sent[id] !== on));
+}
+
+export function sameDone(one: readonly string[], other: readonly string[]): boolean {
+  return one.length === other.length && one.every((id) => other.includes(id));
+}
+
+export function readChanges(value: unknown): DoneChanges | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  return Object.fromEntries(Object.entries(value).filter(([id, on]) => readDone([id]).length === 1 && typeof on === "boolean"));
 }
 
 export function firstNotDone(done: readonly string[]): Lesson | null {

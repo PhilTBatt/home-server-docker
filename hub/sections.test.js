@@ -100,8 +100,10 @@ test("a page whose tile opens a file has no page of its own in the app, and that
     const back = [...read(Object.entries(backs).find(([file]) => file === one.file)?.[1] ?? "").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((link) => routeFrom(link[1] ?? ""));
     assert.deepEqual(back, [{ page: one.place, view: null }], "a link to its own page would open it again");
   }
-  assert.deepEqual([...read("./src/circuits/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#circuits"], "the studio's Log in link comes straight back once you're in");
+  assert.match(read("./src/circuits/api.ts"), /^export const loginDoor = "\/#circuits";$/m, "the studio's Log in link comes straight back once you're in");
+  assert.match(read("./src/circuits/ui/studio.tsx"), /href=\{loginDoor\}/);
   assert.deepEqual([...read("./src/pc/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#pc"], "the PC studio's Log in link comes straight back once you're in");
   assert.deepEqual([...read("./src/forge/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#forge"], "the Design studio's Log in link comes straight back once you're in");
+  assert.deepEqual([...read("./src/robots/ui/bits.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#robots"], "the Robotics studio's Log in link comes straight back once you're in");
   assert.deepEqual([...read("./drive.js").matchAll(/"\/(#[a-z/-]*)"/g)].map((one) => one[1]), ["#drive", "#workshop"], "and so does drive mode's");
 });

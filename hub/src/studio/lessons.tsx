@@ -16,6 +16,7 @@ export type LessonStripProps<P> = {
   shut: boolean;
   alone: boolean;
   note: string | null;
+  noteDoor?: ComponentChildren;
   next: { title: string } | null;
   showLabel: (points: P) => string;
   onShut: (shut: boolean) => void;
@@ -34,6 +35,7 @@ export type LessonsSheetProps<L extends ListedLesson> = {
   done: readonly string[];
   current: string | null;
   note: string | null;
+  noteDoor?: ComponentChildren;
   onClose: () => void;
   onOpen: (lesson: L) => void;
   onGuide?: (lesson: L) => void;
@@ -91,6 +93,7 @@ export function LessonStrip<P>(props: LessonStripProps<P>) {
               {props.note}
             </p>
           ) : null}
+          {props.noteDoor}
           <div class={`${p}-lesson-foot`}>
             <button type="button" class={`${p}-pill`} onClick={props.onSources}>
               Sources
@@ -124,7 +127,7 @@ export function LessonStrip<P>(props: LessonStripProps<P>) {
   );
 }
 
-export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, lessons, words, done, current, note, onClose, onOpen, onGuide, onAgain, onLeave }: LessonsSheetProps<L>) {
+export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, lessons, words, done, current, note, noteDoor, onClose, onOpen, onGuide, onAgain, onLeave }: LessonsSheetProps<L>) {
   const first = lessons.find((lesson) => !done.includes(lesson.id)) ?? null;
   const here = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -161,6 +164,7 @@ export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, les
           {note}
         </p>
       ) : null}
+      {noteDoor}
       <ol class={`${p}-saved-list ${p}-lessons`}>
         {lessons.map((lesson) => {
           const finished = done.includes(lesson.id);

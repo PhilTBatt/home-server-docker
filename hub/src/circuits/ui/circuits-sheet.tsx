@@ -8,6 +8,7 @@ import { lessons } from "../lessons.js";
 import { starters, type Starter } from "../starters.js";
 import { ago, counted } from "../words.js";
 import { DownIcon, LessonIcon, TickIcon } from "./icons.js";
+import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 
 export { nameProblem, savedOrder };
@@ -16,6 +17,7 @@ export type CircuitsSheetProps = {
   current: { id: string | null; name: string };
   circuits: readonly Summary[] | null;
   note: string | null;
+  unread?: boolean;
   busy: boolean;
   now: number;
   onClose: () => void;
@@ -119,7 +121,12 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
 
   return (
     <Sheet title="Saved circuits" onClose={props.onClose}>
-      {props.note !== null ? <p class="cs-note">{props.note}</p> : null}
+      {props.note !== null ? (
+        <p class="cs-note" role="status">
+          {props.note}
+        </p>
+      ) : null}
+      <LoginDoor words={props.note} />
       <h3 class="cs-sheet-head cs-sheets-first">New</h3>
       <div class="cs-row cs-new-row">
         <button type="button" class="cs-pill cs-tall" disabled={props.busy} onClick={() => props.onNew("half")}>
@@ -167,7 +174,7 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
           Binned '{binned.name}'.{binned.wasOpen ? " A new, empty circuit is open instead." : ""}
         </p>
       ) : null}
-      {props.circuits === null ? <p class="cs-muted">Loading the saved circuits…</p> : null}
+      {props.circuits === null ? <p class="cs-muted">{props.unread === true ? "They're still saved on the hub: they'll show here once it can be read." : "Loading the saved circuits…"}</p> : null}
       {props.circuits !== null && props.circuits.length === 0 && !unsaved ? <p class="cs-muted">Nothing saved yet.</p> : null}
       <ul class="cs-saved-list">
         {unsaved ? card("new", props.current.name, "Open now · saves on its first change", true) : null}

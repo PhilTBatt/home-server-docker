@@ -7288,6 +7288,18 @@ dialog::backdrop {
   flex: 0 0 auto;
 }
 
+.mk-login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
 #addto-form {
   margin-top: 14px;
 }

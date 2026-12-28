@@ -2,8 +2,9 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Circuit } from "../model.js";
 import { pitch, type Box } from "../geometry.js";
-import { failureLines, featureName, findingMarks, findingsWords, headline, labelPx, labelSize, markBox, markHoles, marksBox, photoQuality, photoSize, placeLabels, pollEveryMs, pollForMs, readCheckId, readPhotoView, refusalWords, ringRadius, type LabelSpot, type Mark, type PhotoAnswer } from "../photo-check.js";
+import { failureLines, featureName, findingMarks, findingsWords, headline, labelPx, labelSize, markBox, markHoles, marksBox, photoQuality, photoSize, placeLabels, pollEveryMs, pollForMs, pollMostMs, readCheckId, readPhotoView, refusalWords, ringRadius, sendLostWords, sendMostMs, type LabelSpot, type Mark, type PhotoAnswer } from "../photo-check.js";
 import type { OverlayContext } from "./board-view.js";
+import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 
 type Step = { at: "start" } | { at: "ready" } | { at: "sending" } | { at: "waiting"; check: string } | { at: "answered"; answer: PhotoAnswer } | { at: "problem"; words: string };
@@ -79,7 +80,7 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
       if (stopped) return;
       let next: Step | null = null;
       try {
-        const response = await fetch(`/api/circuits/photo-check/${step.check}`, { credentials: "same-origin", cache: "no-store" });
+        const response = await fetch(`/api/circuits/photo-check/${step.check}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(pollMostMs) });
         const json: unknown = await response.json().catch(() => null);
         if (response.status === 200) {
           const view = readPhotoView(json, circuit);
@@ -125,13 +126,13 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
     wiped(from);
     if (blob === null) return void setStep({ at: "problem", words: "That photo couldn't be made ready on this phone." });
     try {
-      const response = await fetch("/api/circuits/photo-check", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "image/jpeg", "circuit-id": id, "circuit-rev": String(rev) }, body: blob });
+      const response = await fetch("/api/circuits/photo-check", { method: "POST", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(sendMostMs), headers: { "content-type": "image/jpeg", "circuit-id": id, "circuit-rev": String(rev) }, body: blob });
       const json: unknown = await response.json().catch(() => null);
       const check = response.status === 202 ? readCheckId(json) : null;
       if (!alive.current) return;
       setStep(check === null ? { at: "problem", words: refusalWords(response.status, json) } : { at: "waiting", check });
     } catch {
-      if (alive.current) setStep({ at: "problem", words: "The hub didn't answer, so the photo wasn't sent." });
+      if (alive.current) setStep({ at: "problem", words: sendLostWords });
     }
   };
 
@@ -140,7 +141,7 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
     setStep({ at: "start" });
   };
 
-  const cantSend = id === null ? "Save this circuit first, so there's something to compare the photo with." : unsaved ? "This circuit has changes that aren't saved yet. Wait for it to save, then take the photo." : circuit.parts.length + circuit.wires.length === 0 ? "There's nothing on this circuit yet to compare a photo with." : null;
+  const cantSend = id === null ? "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo." : unsaved ? "This circuit has changes that aren't saved yet. Wait for it to save, then take the photo." : circuit.parts.length + circuit.wires.length === 0 ? "There's nothing on this circuit yet to compare a photo with." : null;
   const lines = step.at === "answered" ? findingsWords(circuit, step.answer) : [];
 
   const show = () => {
@@ -199,6 +200,7 @@ export function PhotoCheckSheet({ circuit, id, rev, unsaved, onClose, onMarks, o
       {step.at === "start" || step.at === "problem" ? (
         <div class="cs-ph-row">
           {step.at === "problem" ? <p class="cs-ph-note" role="status">{step.words}</p> : null}
+          <LoginDoor words={step.at === "problem" ? step.words : null} />
           {another}
         </div>
       ) : null}

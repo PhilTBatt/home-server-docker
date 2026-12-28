@@ -166,6 +166,17 @@ test("the phone keeps asking for as long as the hub keeps a check going, its 90 
   assert.equal(photo.pollForMs, photo.photoWaitMs + photo.photoWorkMs + photo.pollEveryMs);
 });
 
+test("a hub that takes the photo and never answers isn't waited on for ever, and it's never said that the photo wasn't sent", () => {
+  const sheet = readFileSync(new URL("./src/circuits/ui/photo-check.tsx", import.meta.url), "utf8");
+  const asks = [...sheet.matchAll(/await fetch\([^\n]*photo-check[^\n]*/g)].map(([line]) => line);
+  assert.equal(asks.length, 2);
+  assert.match(asks[0], /photo-check\/\$\{step\.check\}`.*signal: AbortSignal\.timeout\(pollMostMs\)/);
+  assert.match(asks[1], /method: "POST".*signal: AbortSignal\.timeout\(sendMostMs\)/);
+  assert.match(sheet, /\} catch \{\s*if \(alive\.current\) setStep\(\{ at: "problem", words: sendLostWords \}\);/);
+  assert.equal(photo.sendLostWords, "The hub didn't answer, so the photo may not have been sent. Try again in a minute.");
+  assert.ok(photo.pollMostMs < photo.photoWorkMs && photo.sendMostMs <= photo.photoWaitMs);
+});
+
 test("the sheet says what happens before anything is sent, sends only on its own button, and uses no pictures the page's rules forbid", () => {
   const sheet = readFileSync(new URL("./src/circuits/ui/photo-check.tsx", import.meta.url), "utf8");
   assert.match(sheet, /This photo goes to Claude, through Jarvis\. The hub and Jarvis don't keep it\. Your camera app may, and Anthropic handles it under its API terms\./);

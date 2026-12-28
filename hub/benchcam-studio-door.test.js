@@ -20,6 +20,8 @@ test("Build it for real saves his circuit first, then opens it on the bench came
   saved = false;
   assert.equal(await press({}), D.unsavedWords);
   assert.equal(went.length, 1, "an old copy is never built");
+  assert.equal(await press({ loggedOut: () => true }), D.loginWords, "logged out it never saves by itself, so it isn't told to wait for Saved");
+  assert.equal(went.length, 1);
   assert.equal(await press({ id: null }), null);
   assert.deepEqual([asked.at(-1), went.at(-1)], [["POST", "/api/guides/open", { circuit, title: "Mine" }], "benchcam.html?from=studio"], "a lesson's board, or a starter he hasn't changed, is sent as it is");
   assert.equal(await press({ id: null, ask: async () => null }), "Couldn't open it to build: the hub didn't answer.");

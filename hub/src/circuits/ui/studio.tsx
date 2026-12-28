@@ -5,7 +5,7 @@ import { canDraw3d } from "../can-3d.js";
 import { motionFromPad, motionFromPhone, type Pad } from "../tilt.js";
 import { ratings } from "../ratings.js";
 import { toLiveFrame, type RunFrame } from "../runner.js";
-import { createHub, loginWords, type Failure, type Hub, type Summary } from "../api.js";
+import { createHub, loginDoor, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { holePoint, noCover, type Box, type Cover, type Hit } from "../geometry.js";
 import { trayMark, type DrawerPart } from "../owned.js";
 import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type Doc, type StudioState } from "../store.js";
@@ -33,7 +33,7 @@ import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
 import { TopBar, type SaveStatus } from "./top-bar.js";
 import { askerLesson, lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
-import { askedPlace, askedStep, doneAfter, doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type AskedStep, type LessonKept, type LessonRun } from "../lesson-run.js";
+import { askedPlace, askedStep, doneFrom, doneLeft, fed, fromLessonKept, isFinished, lessonAfter, readChanges, sameDone, startRun, ticked, toLessonKept, type AskedStep, type DoneChanges, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { kitCheckById, kitLesson, type KitCheck } from "../kit-checks.js";
 import { KitChecksSheet, KitCheckSheet, KitCheckStrip } from "./kit-checks.js";
 import { GuideSheet, LessonsSheet, LessonStrip, SourcesSheet } from "./lesson-strip.js";
@@ -139,6 +139,7 @@ function keep(state: StudioState): void {
 }
 
 const lessonKey = "cs-lesson";
+const doneKey = "cs-done";
 
 function keptLesson(id: string | null): LessonKept | null {
   try {
@@ -165,14 +166,15 @@ function lessonState(lesson: Lesson, circuit: Circuit): StudioState {
 }
 
 type Learning = { id: string; reached: number; jumped?: true };
-type Boot = { state: StudioState; own: StudioState | null; learning: Learning | null };
+type Boot = { state: StudioState; own: StudioState | null; learning: Learning | null; doneChanges: DoneChanges };
 
 function boot(): Boot {
   const his = kept();
+  const doneChanges = readKept(doneKey, readChanges) ?? {};
   const lesson = keptLesson(null);
   const found = lesson === null ? null : lessonById(lesson.lesson);
-  if (lesson === null || found === null) return { state: his ?? initialState(), own: null, learning: null };
-  return { state: lessonState(found, lesson.circuit), own: his ?? initialState(), learning: { id: found.id, reached: lesson.reached, ...(lesson.jumped === true ? { jumped: true } : {}) } };
+  if (lesson === null || found === null) return { state: his ?? initialState(), own: null, learning: null, doneChanges };
+  return { state: lessonState(found, lesson.circuit), own: his ?? initialState(), learning: { id: found.id, reached: lesson.reached, ...(lesson.jumped === true ? { jumped: true } : {}) }, doneChanges };
 }
 
 function failWords(failure: Failure): string {
@@ -190,6 +192,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const lessonRun = useRef<LessonRun | null>(null);
   const [done, setDone] = useState<readonly string[]>([]);
   const doneNow = useRef<readonly string[]>([]);
+  const doneChanges = useRef<DoneChanges>(first.doneChanges);
   const [doneNote, setDoneNote] = useState<string | null>(null);
   const doneTry = useRef<{ attempt: number; timer: number | null; busy: boolean }>({ attempt: 0, timer: null, busy: false });
   const [stripShut, setStripShut] = useState(false);
@@ -204,6 +207,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [failing, setFailing] = useState<string | null>(null);
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [loggedOut, setLoggedOut] = useState(false);
+  const outNow = useRef(false);
+  outNow.current = loggedOut;
   const [sending, setSending] = useState(false);
   const asked = useMemo(() => (typeof location === "undefined" ? null : askedPlace(location.hash)), []);
   const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | "build" | "practice" | null>(asked?.sheet ?? null);
@@ -212,6 +217,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [showJoined, setShowJoined] = useState(false);
   const [listing, setListing] = useState<Summary[] | null>(null);
   const [sheetNote, setSheetNote] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState<DrawerPart[] | null>(null);
   const [cover, setCover] = useState<Cover>(noCover);
@@ -276,34 +282,54 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const lesson = learning === null ? null : lessonById(learning.id);
   const check = learning === null ? null : kitCheckById(learning.id);
   const saveDoneNow = useRef<() => Promise<void>>(async () => undefined);
+  const changeDone = (changes: DoneChanges) => {
+    doneChanges.current = changes;
+    keepIn(doneKey, changes);
+  };
+  const heardDone = (kept: readonly string[]) => {
+    doneNow.current = doneFrom(kept, doneChanges.current);
+    setDone(doneNow.current);
+    if (Object.keys(doneChanges.current).length > 0) void saveDoneNow.current();
+  };
+  const markDone = (id: string, on: boolean) => {
+    changeDone({ ...doneChanges.current, [id]: on });
+    heardDone(doneNow.current);
+  };
   saveDoneNow.current = async () => {
     const trying = doneTry.current;
     if (trying.busy) return;
     if (trying.timer !== null) clearTimeout(trying.timer);
     trying.timer = null;
     trying.busy = true;
-    const sent = doneNow.current;
-    const reply = await hub.lessons(sent);
+    const sent = doneChanges.current;
+    const read = await hub.list();
+    const wanted = read.ok ? doneFrom(read.value.lessons, sent) : [];
+    const reply = !read.ok ? read : sameDone(wanted, read.value.lessons) ? { ok: true as const, value: wanted } : await hub.lessons(wanted);
     trying.busy = false;
     if (reply.ok) {
       trying.attempt = 0;
       setDoneNote(null);
-      const after = doneAfter(reply.value, sent, doneNow.current);
-      doneNow.current = after.done;
-      setDone(after.done);
-      if (after.more) void saveDoneNow.current();
+      changeDone(doneLeft(doneChanges.current, sent));
+      heardDone(reply.value);
       return;
     }
     setDoneNote(reply.why === "login" ? `Couldn't save that you finished this. ${loginWords}` : `Couldn't save that you finished this: ${reply.words}. Still trying.`);
     trying.timer = window.setTimeout(() => void saveDoneNow.current(), retryDelay(trying.attempt));
     trying.attempt += 1;
   };
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    heardDone(doneNow.current);
+    const again = () => {
+      if (document.visibilityState === "visible" && Object.keys(doneChanges.current).length > 0) void saveDoneNow.current();
+    };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
       if (doneTry.current.timer !== null) clearTimeout(doneTry.current.timer);
-    },
-    [],
-  );
+    };
+  }, []);
   const lessonId = lesson?.id ?? null;
   useEffect(() => {
     const found = lessonId === null ? null : lessonById(lessonId);
@@ -334,9 +360,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const jumped = learning?.jumped === true;
   useEffect(() => {
     if (!finished || jumped || lessonId === null || doneNow.current.includes(lessonId)) return;
-    doneNow.current = doneWith(doneNow.current, lessonId);
-    setDone(doneNow.current);
-    void saveDoneNow.current();
+    markDone(lessonId, true);
   }, [finished, jumped, lessonId]);
   useEffect(() => {
     const hashed = () => {
@@ -364,8 +388,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     if (learningNow.current?.id === id && learningNow.current.reached === reached) return setSheet(null);
     if (keptLesson(id)?.reached === reached) return enterLesson(next, false);
     const board = await import("../lesson-boards.js").then(({ boardAt }) => boardAt(id, reached)).catch(() => null);
-    if (board === null) setLoadNote("Couldn't open that step, so this is where you'd got to in the lesson.");
     enterLesson(next, false, board === null ? null : toLessonKept(next, reached, board, reached > 0));
+    if (board === null) setState((state) => ({ ...state, say: "Couldn't open that step, so this is where you'd got to in the lesson." }));
   };
   const enterLesson = (next: Lesson, again: boolean, at: LessonKept | null = null) => {
     controller.reset();
@@ -406,11 +430,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     if (found === null) return;
     if (learningNow.current?.id !== next.id) enterLesson(found, false);
     setSheet("check");
-  };
-  const tickCheck = (id: string, on: boolean) => {
-    doneNow.current = on ? doneWith(doneNow.current, id) : doneNow.current.filter((one) => one !== id);
-    setDone(doneNow.current);
-    void saveDoneNow.current();
   };
   const pickMode = (name: string) => {
     const line = modeLine(name);
@@ -516,11 +535,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         return;
       }
       setListing(list.value.circuits);
-      const known = [...new Set([...list.value.lessons, ...doneNow.current])];
-      const unsent = known.length !== list.value.lessons.length;
-      doneNow.current = known;
-      setDone(known);
-      if (unsent) void saveDoneNow.current();
+      heardDone(list.value.lessons);
       const here = hisNow();
       if (!isDirty(here)) {
         const wanted = here.doc.id !== null && list.value.circuits.some((one) => one.id === here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.circuits].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
@@ -693,9 +708,13 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   }, [drawer]);
 
   const refresh = useCallback(async () => {
+    setUnread(false);
     const list = await hub.list();
-    if (list.ok) setListing(list.value.circuits);
-    else setSheetNote(list.why === "login" ? loginWords : `Couldn't load your saved circuits: ${list.words}.`);
+    setUnread(!list.ok);
+    if (list.ok) {
+      setListing(list.value.circuits);
+      heardDone(list.value.lessons);
+    } else setSheetNote(list.why === "login" ? loginWords : `Couldn't load your saved circuits: ${list.words}.`);
     setClock(Date.now());
   }, [hub]);
 
@@ -1094,7 +1113,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           ))}
         </nav>
       ) : null}
-      {check !== null ? <KitCheckStrip check={check} ticked={done.includes(check.id)} shut={stripShut || typing} note={doneNote} onShut={setStripShut} onHow={() => setSheet("check")} onTick={(on) => tickCheck(check.id, on)} onNext={openCheck} /> : null}
+      {check !== null ? <KitCheckStrip check={check} ticked={done.includes(check.id)} shut={stripShut || typing} note={doneNote} onShut={setStripShut} onHow={() => setSheet("check")} onTick={(on) => markDone(check.id, on)} onNext={openCheck} /> : null}
       {lesson !== null && learning !== null && check === null ? (
         <LessonStrip
           lesson={lesson}
@@ -1132,7 +1151,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
             <p class="cs-line cs-line-bad" role="alert">
               <span>{line}</span>
               {loggedOut ? (
-                <a class="cs-pill" href="/#circuits">
+                <a class="cs-pill" href={loginDoor}>
                   Log in
                 </a>
               ) : null}
@@ -1297,7 +1316,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       </div>
       {trayShown ? <Tray hand={state.hand} marks={trayMarks} onPick={(kind) => setState((before) => pickKind(before, kind))} /> : null}
       {sheet === "circuits" ? (
-        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} onChecks={() => setSheet("checks")} />
+        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote} unread={unread} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} onChecks={() => setSheet("checks")} />
       ) : null}
       {sheet === "checks" ? (
         <KitChecksSheet
@@ -1317,7 +1336,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           check={check}
           ticked={done.includes(check.id)}
           note={doneNote}
-          onTick={(on) => tickCheck(check.id, on)}
+          onTick={(on) => markDone(check.id, on)}
           onClose={() => setSheet(null)}
           onBoard={() => {
             setSheet(null);
@@ -1361,7 +1380,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         </Sheet>
       ) : null}
       {sheet === "wall" ? <WallSheet what="circuit" id={state.doc.id} unsaved={dirty} prefix="cs" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
-      {sheet === "build" ? <BuildSheet circuit={state.circuit} name={lesson?.title ?? state.doc.name} id={lesson === null ? state.doc.id : null} save={saveNow} onClose={() => setSheet(null)} /> : null}
+      {sheet === "build" ? <BuildSheet circuit={state.circuit} name={lesson?.title ?? state.doc.name} id={lesson === null ? state.doc.id : null} save={saveNow} loggedOut={() => outNow.current} onClose={() => setSheet(null)} /> : null}
       {sheet === "practice" ? <PracticeBoard onClose={() => setSheet(null)} /> : null}
       {sheet === "needs" ? <NeedsSheet circuit={state.circuit} name={state.doc.name} drawer={drawer} onClose={() => setSheet(null)} /> : null}
       {politeLine}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { trapTab, useFocusReturn } from "../../studio/sheet.js";
-import type { Ask } from "../api.js";
+import { loginDoor, type Ask } from "../api.js";
 import type { Board } from "../model.js";
 import { around, awayWords, boardNow, boardShapes, createLooker, createPracticeHub, fitted, followed, lettering, newsOf, pieceShapes, plasticOf, practiceCircuit, practiceFrom, practiceGuide, practiceHash, readFits, slips, takenOut, targetOf, waysWrong, type Eye, type Fit, type Hues, type Lettering, type Looked, type News, type OpenWalk, type Practice, type PracticeStep, type Refusal, type Shape, type Slip } from "../practice.js";
 import { screenTip } from "../../benchcam/prop.js";
@@ -248,7 +248,14 @@ export function PracticeBoard({ onClose, ask }: { onClose: () => void; ask?: Ask
         <h2 class="cs-pr-title">Practice board</h2>
         <div class="cs-pr-phone">
           {stage.on === "stuck" ? (
-            <p class="cs-pr-says">{stage.why.words}</p>
+            <>
+              <p class="cs-pr-says">{stage.why.words}</p>
+              {stage.why.login ? (
+                <a class="cs-pr-big" href={loginDoor}>
+                  Log in
+                </a>
+              ) : null}
+            </>
           ) : (
             <>
               <p class="cs-pr-says">This phone is the camera, and the board goes on a bigger screen. On your laptop, open:</p>
@@ -273,7 +280,7 @@ export function PracticeBoard({ onClose, ask }: { onClose: () => void; ask?: Ask
                 {stage.why.words}
               </p>
               {stage.why.login ? (
-                <a class="cs-pill" href="/#circuits">
+                <a class="cs-pill" href={loginDoor}>
                   Log in
                 </a>
               ) : null}

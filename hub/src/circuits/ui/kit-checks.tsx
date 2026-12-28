@@ -1,5 +1,6 @@
 import { clearFirst, kitCheckAfter, kitChecks, kitGroups, notHere, onBoard, runWords, whichPico, type KitCheck } from "../kit-checks.js";
 import { DownIcon, TickIcon, UpIcon } from "./icons.js";
+import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 
 export type KitChecksSheetProps = { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (check: KitCheck) => void; onAgain: () => void; onLeave: () => void };
@@ -59,6 +60,7 @@ export function KitChecksSheet({ done, current, note, onClose, onOpen, onAgain, 
           {note}
         </p>
       ) : null}
+      <LoginDoor words={note} />
       {kitGroups.map((group) => (
         <section key={group}>
           <h3 class="cs-sheet-head">{group}</h3>
@@ -119,6 +121,7 @@ export function KitCheckSheet({ check, ticked, note, onTick, onClose, onBoard: t
           {note}
         </p>
       ) : null}
+      <LoginDoor words={note} />
       <div class="cs-kit-foot">
         {coded ? (
           <button type="button" class="cs-pill cs-main" onClick={onCode}>
@@ -158,6 +161,7 @@ export function KitCheckStrip({ check, ticked, shut, note, onShut, onHow, onTick
               {note}
             </p>
           ) : null}
+          <LoginDoor words={note} />
           <div class="cs-lesson-foot">
             <Works ticked={ticked} onTick={onTick} />
             <span class="cs-lesson-gap"></span>

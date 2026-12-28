@@ -2,6 +2,7 @@ import { useRef, useState } from "preact/hooks";
 import { LessonsSheet as StudioLessonsSheet, LessonStrip as StudioLessonStrip, readTicks, selectAll, SourcesSheet as StudioSourcesSheet, tickKey as studioTickKey, Ticked, useTicks } from "../../studio/lessons.js";
 import { lessons, type BuildGuide, type Lesson, type LessonPoint } from "../lessons.js";
 import { isFinished } from "../lesson-run.js";
+import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 import { stillWanted } from "./run-layer.js";
 
@@ -26,11 +27,11 @@ const showLabel = (points: LessonPoint) => `Show me ${points.part ?? points.hole
 const lessonsWords = { again: "Start this one again", leave: "Back to my circuit", intro: "Each opens a real circuit to fix, finish or break; your own circuit is kept as it is." };
 
 export function LessonStrip(props: LessonStripProps) {
-  return <StudioLessonStrip prefix="cs" {...props} finished={isFinished(props.lesson, props.reached)} showLabel={showLabel} />;
+  return <StudioLessonStrip prefix="cs" {...props} finished={isFinished(props.lesson, props.reached)} showLabel={showLabel} noteDoor={<LoginDoor words={props.note} />} />;
 }
 
 export function LessonsSheet(props: { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (lesson: Lesson) => void; onGuide: (lesson: Lesson) => void; onAgain: () => void; onLeave: () => void }) {
-  return <StudioLessonsSheet prefix="cs" focusBack=".cs-name" lessons={lessons} words={lessonsWords} {...props} />;
+  return <StudioLessonsSheet prefix="cs" focusBack=".cs-name" lessons={lessons} words={lessonsWords} noteDoor={<LoginDoor words={props.note} />} {...props} />;
 }
 
 export function SourcesSheet({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {

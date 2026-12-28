@@ -149,6 +149,11 @@ test("a step asked for by its address opens on its own board as the page opens o
   assert.match(studio, /if \(!finished \|\| jumped \|\| lessonId === null/);
 });
 
+test("a step that couldn't be opened is said once and goes by itself, never left up like a hub that can't be read", () => {
+  const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
+  assert.match(studio, /if \(board === null\) setState\(\(state\) => \(\{ \.\.\.state, say: "Couldn't open that step, so this is where you'd got to in the lesson\." \}\)\);/);
+});
+
 test("the ⋯ menu has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
   const bar = sources.get("src/circuits/ui/top-bar.tsx") ?? "";
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";

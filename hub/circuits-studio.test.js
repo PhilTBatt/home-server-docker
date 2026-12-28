@@ -136,3 +136,312 @@ test("the words under the name and on the parts have the lines they need on a sm
   assert.doesNotMatch(about, /line-clamp|overflow: hidden|ellipsis|none/, "what a starting circuit is can be read whole in the saved list, as in the other studios");
   assert.match(sheet, /\n\.cs-inspector:has\(\.cs-keypad\) \{\n {2}max-height: 100%;/, "four rows of keys need the whole height of a phone on its side");
 });
+
+/** @param {string[]} [lessons] */
+function ticksHub(lessons = []) {
+  /** @type {any} */
+  const at = { lessons, sent: [], why: null };
+  const good = hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } });
+  const no = () => (at.why === "login" ? { ok: false, why: "login", words: lib.loginWords } : { ok: false, why: "offline", words: "the hub didn't answer" });
+  const hub = {
+    ...good,
+    list: async () => {
+      if (at.why !== null) return no();
+      const one = await good.list();
+      return { ok: true, value: { ...one.value, lessons: [...at.lessons] } };
+    },
+    lessons: async (/** @type {string[]} */ done) => {
+      if (at.why !== null) return no();
+      at.sent.push(done);
+      at.lessons = [...done];
+      return { ok: true, value: done };
+    },
+  };
+  return { at, hub };
+}
+
+/** @param {Thing} root @param {string} name */
+async function openCheck(root, name) {
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Kit checks"));
+  await wait(10);
+  tap(root, (one) => classed("cs-lesson-row")(one) && one.attributes["aria-label"].startsWith(`${name}.`));
+  await wait(20);
+}
+
+test("a check ticked while the hub couldn't be read is added to the ticks it already had, never saved in place of them", async (t) => {
+  const { at, hub } = ticksHub(["loop", "ohm", "kit-pico"]);
+  at.why = "offline";
+  const root = await studio(t, { hub });
+  await openCheck(root, "LEDs");
+  tap(root, says("It works"));
+  await wait(20);
+  assert.match(root.textContent, /Couldn't save that you finished this: the hub didn't answer\. Still trying\./);
+  assert.deepEqual([at.sent, JSON.parse(kept.get("cs-done") ?? "")], [[], { "kit-led": true }]);
+  at.why = null;
+  happens("online");
+  await wait(30);
+  assert.deepEqual([at.sent, at.lessons], [[["loop", "ohm", "kit-pico", "kit-led"]], ["loop", "ohm", "kit-pico", "kit-led"]]);
+  assert.deepEqual(JSON.parse(kept.get("cs-done") ?? ""), {}, "and nothing's left to send");
+  assert.doesNotMatch(root.textContent, /Couldn't save that you finished this/);
+});
+
+test("ticks made on another screen since this one opened are kept when one is made or taken off here", async (t) => {
+  const { at, hub } = ticksHub(["loop"]);
+  const root = await studio(t, { hub });
+  at.lessons = ["loop", "ohm", "kit-led", "kit-pico"];
+  await openCheck(root, "LEDs");
+  tap(root, says("It works"));
+  await wait(20);
+  assert.deepEqual([...at.lessons].sort(), ["kit-led", "kit-pico", "loop", "ohm"]);
+  tap(root, labelled("Close"));
+  await wait(5);
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Kit checks"));
+  await wait(5);
+  assert.notEqual(root.find(labelled("The bare Pico. Ticked.")), null, "and one ticked on another screen shows ticked here");
+  tap(root, (one) => one.attributes["aria-label"] === "LEDs. Ticked. Open now.");
+  await wait(20);
+  at.lessons.push("kit-servo");
+  tap(root, says("It works"));
+  await wait(20);
+  assert.deepEqual([...at.lessons].sort(), ["kit-pico", "kit-servo", "loop", "ohm"], "only his own change is made");
+});
+
+/** @param {import("node:test").TestContext} t */
+function longWaits(t) {
+  const page = /** @type {any} */ (globalThis);
+  const [begin, end] = [page.window.setTimeout, page.clearTimeout];
+  /** @type {{ work: () => void, ms: number }[]} */
+  const waits = [];
+  page.window.setTimeout = (/** @type {() => void} */ work, /** @type {number} */ ms = 0) => (ms < 2000 ? begin(work, ms) : waits[waits.push({ work, ms }) - 1]);
+  page.clearTimeout = (/** @type {any} */ one) => (waits.includes(one) ? void waits.splice(waits.indexOf(one), 1) : end(one));
+  t.after(() => {
+    page.window.setTimeout = begin;
+    page.clearTimeout = end;
+  });
+  return waits;
+}
+
+test("a tick the hub didn't get is tried again by itself, longer apart each time, and at once when the signal's back or the page is looked at, one save at a time and none after he's left", async (t) => {
+  const waits = longWaits(t);
+  const { at, hub } = ticksHub(["loop"]);
+  let asked = 0;
+  const root = await studio(t, { hub: { ...hub, list: async () => ((asked += 1), hub.list()) } });
+  await openCheck(root, "LEDs");
+  const works = async () => {
+    tap(root, says("It works"));
+    await wait(10);
+    return waits.map((one) => one.ms);
+  };
+  at.why = "offline";
+  assert.deepEqual(await works(), [2000]);
+  for (const next of [5000, 15000]) {
+    waits.shift()?.work();
+    await wait(10);
+    assert.deepEqual(waits.map((one) => one.ms), [next]);
+  }
+  at.why = null;
+  asked = 0;
+  happens("online");
+  happens("online");
+  await wait(10);
+  assert.deepEqual([at.lessons, asked, waits.length], [["loop", "kit-led"], 1, 0]);
+  assert.doesNotMatch(root.textContent, /Couldn't save that you finished this/);
+  happens("online");
+  happens("visibilitychange");
+  await wait(10);
+  assert.equal(asked, 1, "nothing's asked with nothing to send");
+  at.why = "offline";
+  assert.deepEqual(await works(), [2000], "the waits start short again");
+  at.why = null;
+  happens("visibilitychange");
+  await wait(10);
+  assert.deepEqual([at.lessons, waits.length], [["loop"], 0]);
+  at.why = "offline";
+  assert.deepEqual(await works(), [2000]);
+  asked = 0;
+  lib.render(null, root);
+  await wait(20);
+  happens("online");
+  happens("visibilitychange");
+  await wait(10);
+  assert.deepEqual([asked, waits.length], [0, 0]);
+});
+
+test("a finished lesson is ticked by itself, and when that can't be saved for being logged out its strip, the lessons and the kit checks each say so with a way to log in", async (t) => {
+  const { at, hub } = ticksHub([]);
+  const lesson = lib.lessons[0];
+  const session = { "cs-lesson": lesson.id, [`cs-lesson-${lesson.id}`]: { v: 1, lesson: lesson.id, reached: lesson.steps.length, circuit: lesson.start } };
+  await studio(t, { hub }, { session });
+  assert.deepEqual(at.lessons, [lesson.id]);
+  at.why = "login";
+  at.lessons = [];
+  const root = await studio(t, { hub }, { session });
+  const door = (/** @type {string} */ name) => {
+    const box = /** @type {Thing} */ (root.find(classed(name)));
+    assert.match(box.textContent, /Couldn't save that you finished this\. Log in on the hub's main page first, then come back\./);
+    assert.equal(box.find(says("Log in", "a"))?.attributes.href, "/#circuits", name);
+  };
+  door("cs-lesson");
+  for (const list of ["Lessons", "Kit checks"]) {
+    tap(root, labelled("More"));
+    await wait(5);
+    tap(root, says(list));
+    await wait(5);
+    door("cs-sheet");
+    tap(/** @type {Thing} */ (root.find(classed("cs-sheet"))), labelled("Close"));
+    await wait(5);
+  }
+  await openCheck(root, "LEDs");
+  door("cs-sheet");
+});
+
+test("a tick that hadn't saved when the page was opened again is still saved", async (t) => {
+  const { at, hub } = ticksHub(["loop"]);
+  await studio(t, { hub }, { session: { "cs-done": { "kit-led": true, loop: false } } });
+  assert.deepEqual(at.lessons, ["kit-led"]);
+  at.why = "offline";
+  const root = await studio(t, { hub }, { session: { "cs-done": { "kit-pico": true } } });
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Kit checks"));
+  await wait(5);
+  assert.notEqual(root.find(labelled("The bare Pico. Ticked.")), null, "with the hub away it still shows as ticked");
+  assert.match(root.textContent, /Couldn't save that you finished this: the hub didn't answer\. Still trying\./);
+});
+
+test("ticks made on another screen show as the page opens, and again whenever the saved list's been read", async (t) => {
+  const { at, hub } = ticksHub(["kit-pico"]);
+  const root = await studio(t, { hub });
+  const ticks = async () => {
+    tap(root, labelled("More"));
+    await wait(5);
+    tap(root, says("Kit checks"));
+    await wait(5);
+    const shown = ["The bare Pico", "LEDs"].filter((name) => root.find(labelled(`${name}. Ticked.`)) !== null);
+    tap(root, labelled("Close"));
+    await wait(5);
+    return shown;
+  };
+  assert.deepEqual(await ticks(), ["The bare Pico"]);
+  at.lessons.push("kit-led");
+  tap(root, classed("cs-name"));
+  await wait(20);
+  tap(root, labelled("Close"));
+  await wait(5);
+  assert.deepEqual([await ticks(), at.sent], [["The bare Pico", "LEDs"], []]);
+});
+
+test("ticking a check while logged out says so with a way to log in", async (t) => {
+  const { at, hub } = ticksHub([]);
+  const root = await studio(t, { hub });
+  await openCheck(root, "LEDs");
+  tap(root, says("See the board"));
+  await wait(10);
+  at.why = "login";
+  tap(root, says("It works"));
+  await wait(20);
+  const strip = /** @type {Thing} */ (root.find(classed("cs-lesson")));
+  assert.match(strip.textContent, /Couldn't save that you finished this\. Log in on the hub's main page first, then come back\./);
+  assert.equal(strip.find(says("Log in", "a"))?.attributes.href, "/#circuits");
+});
+
+test("logged out, Build it for real says so with a way to log in, not to wait for Saved", async (t) => {
+  const out = async () => ({ ok: false, why: "login", words: lib.loginWords });
+  const circuit = starter("one-led");
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", circuit } }, { save: out }) }, { unsaved: { name: "First", circuit, id: "0000000a" } });
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Build it for real"));
+  await wait(20);
+  const sheet = /** @type {Thing} */ (root.find(classed("cs-sheet")));
+  assert.match(sheet.textContent, /Log in on the hub's main page first, then come back\./);
+  assert.equal(sheet.find(says("Log in", "a"))?.attributes.href, "/#circuits");
+});
+
+test("a saved list that couldn't be read never says it's loading, and logged out it has a way to log in", async (t) => {
+  let why = "offline";
+  const good = hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } });
+  const root = await studio(t, { hub: { ...good, list: async () => (why === "" ? good.list() : { ok: false, why, words: why === "login" ? lib.loginWords : "the hub didn't answer" }) } });
+  const sheet = () => /** @type {Thing} */ (root.find(classed("cs-sheet")));
+  tap(root, classed("cs-name"));
+  await wait(20);
+  assert.match(sheet().textContent, /Couldn't load your saved circuits: the hub didn't answer\./);
+  assert.equal(sheet().find(classed("cs-note"))?.attributes.role, "status", "it's read out");
+  assert.doesNotMatch(sheet().textContent, /Loading/);
+  assert.equal(sheet().find(says("Log in", "a")) === null, true);
+  why = "login";
+  tap(sheet(), labelled("Close"));
+  await wait(10);
+  tap(root, classed("cs-name"));
+  await wait(20);
+  assert.equal(sheet().find(says("Log in", "a"))?.attributes.href, "/#circuits");
+  assert.doesNotMatch(sheet().textContent, /Loading/);
+  why = "";
+  tap(sheet(), labelled("Close"));
+  await wait(10);
+  tap(root, classed("cs-name"));
+  await wait(20);
+  assert.match(sheet().textContent, /Saved · 1.*First/);
+});
+
+test("the photo check on a circuit that isn't saved says how to get it saved, since nothing here is called Save", async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const was = page.fetch;
+  page.fetch = async () => ({ ok: true, status: 200, json: async () => ({ circuitsPhotoCheck: true }) });
+  t.after(() => Object.assign(page, { fetch: was }));
+  const root = await studio(t, { hub: hubWith({}) });
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Is my wiring right?"));
+  await wait(10);
+  assert.equal(root.find(classed("cs-ph-note"))?.textContent, "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo.");
+});
+
+test("logged out, the practice board has Log in on a phone too, not only beside a laptop's keys, and so has Add to a project", async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const was = page.fetch;
+  page.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: "Unauthorized" }) });
+  t.after(() => Object.assign(page, { fetch: was }));
+  const root = await studio(t, { hub: hubWith({}), project: () => lib.h(lib.AddToProject, { thing: { kind: "circuit", id: "0000000a", name: "First" } }) }, { hash: "#practice" });
+  await wait(20);
+  const phone = /** @type {Thing} */ (root.find(classed("cs-pr-phone")));
+  assert.equal(phone.find(says("Log in", "a"))?.attributes.href, "/#circuits");
+  tap(phone, says("Back to the studio"));
+  await wait(10);
+  tap(root, labelled("More"));
+  await wait(5);
+  tap(root, says("Add to a project"));
+  for (let turn = 0; turn < 100 && root.find(says("Log in", "a")) === null; turn += 1) await wait(10);
+  const add = /** @type {Thing} */ (root.find(classed("mk-add")));
+  assert.match(add.textContent, /Log in to see your projects, then come back\./);
+  assert.equal(add.find(says("Log in", "a"))?.attributes.href, "/#circuits");
+  assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /\n\.mk-login \{[^}]*min-height: 44px;/);
+  for (const [kind, href] of [["pc", "/#pc"], ["design", "/#forge"], ["robot", "/#robots"]]) {
+    const box = new Thing("main");
+    t.after(() => lib.render(null, box));
+    lib.render(lib.h(lib.AddToProject, { thing: { kind, id: "0000000a", name: "First" }, ask: async () => ({ ok: false, status: 401, reply: null, words: "Unauthorized" }) }), box);
+    await wait(20);
+    assert.equal(box.find(says("Log in", "a"))?.attributes.href, href, "back to the studio he was in");
+  }
+});
+
+test("a login that runs out with Add to a project open says to log in, with the way there, and nothing's said to be added", async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const was = page.fetch;
+  t.after(() => Object.assign(page, { fetch: was }));
+  page.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: "Unauthorized" }) });
+  const project = { id: "0000000b", name: "Desk lamp", notes: "", made: "2026-12-24T12:00:00.000Z", changed: "2026-12-24T12:00:00.000Z", next: null, links: [] };
+  const box = new Thing("main");
+  t.after(() => lib.render(null, box));
+  lib.render(lib.h(lib.AddToProject, { thing: { kind: "circuit", id: "0000000a", name: "First" }, ask: async () => ({ ok: true, status: 200, reply: { projects: [project], guest: false, damaged: false }, words: "" }) }), box);
+  await wait(20);
+  assert.equal(box.find(says("Log in", "a")) === null, true);
+  tap(box, classed("mk-one"));
+  await wait(20);
+  assert.match(box.textContent, /^Couldn't add it\. Log in, then come back\.Log in/);
+  assert.equal(box.find(says("Log in", "a"))?.attributes.href, "/#circuits");
+});

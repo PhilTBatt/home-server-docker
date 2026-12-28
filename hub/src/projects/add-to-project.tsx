@@ -4,6 +4,8 @@ import { askMaking, holds, inPlace, isMakingReply, oddMakingWords, piecesLine, p
 export const readingWords = "Looking for your projects…";
 export const unsavedWords = "It isn't saved yet. Change something and it saves itself, then you can add it.";
 
+const loginDoors: Readonly<Record<string, string>> = { circuit: "/#circuits", pc: "/#pc", design: "/#forge", robot: "/#robots" };
+
 export type AddToProjectProps = { thing: Piece | null; ask?: typeof askMaking };
 
 function why(answer: Answer): string {
@@ -15,6 +17,7 @@ export function AddToProject({ thing, ask = askMaking }: AddToProjectProps) {
   const [said, setSaid] = useState(readingWords);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState(false);
   const key = thing === null ? "" : `${thing.kind} ${thing.id}`;
 
   useEffect(() => {
@@ -24,6 +27,7 @@ export function AddToProject({ thing, ask = askMaking }: AddToProjectProps) {
       if (!live) return;
       const reply = answer.ok && isMakingReply(answer.reply) ? answer.reply : null;
       setProjects(reply?.projects ?? null);
+      setOut(answer.status === 401);
       setSaid(reply === null ? (answer.status === 401 ? "Log in to see your projects, then come back." : `Couldn't read your projects: ${why(answer)}`) : reply.guest ? "Your projects are hidden while the hub's in guest mode." : reply.damaged ? "Your projects can't be read just now." : "");
     });
     return () => {
@@ -36,7 +40,8 @@ export function AddToProject({ thing, ask = askMaking }: AddToProjectProps) {
   const settle = (answer: Answer, words: (project: Making) => string, trouble: string): void => {
     const project = answer.ok ? projectIn(answer.reply) : null;
     setBusy(false);
-    setSaid(project === null ? `${trouble}: ${why(answer)}` : words(project));
+    setOut(answer.status === 401);
+    setSaid(answer.status === 401 ? `${trouble}. Log in, then come back.` : project === null ? `${trouble}: ${why(answer)}` : words(project));
     if (project !== null) setProjects((now) => inPlace(now, project));
   };
   const tap = async (project: Making): Promise<void> => {
@@ -62,6 +67,11 @@ export function AddToProject({ thing, ask = askMaking }: AddToProjectProps) {
       <p class="mk-said" role="status">
         {said}
       </p>
+      {out ? (
+        <a class="mk-start mk-login" href={loginDoors[thing.kind] ?? "/"}>
+          Log in
+        </a>
+      ) : null}
       {projects === null || projects.length === 0 ? null : (
         <ul class="mk-list">
           {projects.map((project) => (
