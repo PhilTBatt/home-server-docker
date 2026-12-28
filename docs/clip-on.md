@@ -34,6 +34,18 @@ Kind `littlescreen`, part `follow`. Behind `PICO_GADGETS`, like every Pico gadge
 - **With guests here** it shows the page's name (Home, if the page that was up is one guests don't get) and Guest mode, and never what's highlighted. **In a lockdown** it says Locked down and nothing else.
 - **A wire that comes loose** costs the picture and nothing else. It's looked for once a second, and the picture's sent afresh every 5 seconds, so a screen whose power blinked comes back by itself.
 
+### Showing something else
+Two ticks on its card on the Gadgets page, each taken up within a couple of seconds:
+
+| Tick | It shows |
+|---|---|
+| Show what's playing on Spotify | The song, big, with who it's by. Paused and nothing playing say so. A film on Jellyfin isn't in it |
+| Show what Jarvis is doing | Listening, Thinking, Looking it up (and what he's looking at), Speaking, or Muted. Never what he heard or said |
+| Both | Him while he's busy, and the music the rest of the time |
+| Neither | The wall's page, as it comes |
+
+Guests get the page's name and Guest mode whatever's ticked. For Jarvis it looks twice a second rather than every two, or he'd be half way through before it said so. The song comes from the one answer the hub already keeps for the wall, so the screen makes at most one call to Spotify every 15 seconds. A Spotify that's slow never holds a press up: after 0.15 seconds the last song it gave is shown, and the new one comes with the next ask.
+
 ### What the hub sends
 `follow` in `GET /gadgets/mine?follow=1`, and in the reply to a press from a gadget that has this screen: `{ title, under, used }`. `title` is at most 40 characters and `under` 60, plain letters only, and `used` is how many whole seconds since any controller, the remote or the trackpad was used, or null. There's nothing in it about size, lines or letters. Asked without `follow=1`, `mine` is what it always was, because a gadget writes that reply to its flash.
 

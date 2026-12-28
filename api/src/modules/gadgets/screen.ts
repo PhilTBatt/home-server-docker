@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { sectionTitles } from "../controls/order.js";
 import { titleOfTarget } from "../wall/moves.js";
 import type { Controls, Lit } from "../controls/steps.js";
+import { whyOf } from "../spotify/now-playing.js";
+import type { Playing } from "../spotify/client.js";
+import type { Activity, JarvisView } from "../wall/jarvis.js";
 import type { Gadget } from "./gadgets.js";
 import type { TvShown } from "./tv-moves.js";
 
@@ -88,12 +91,17 @@ export const followPart = "follow";
 export const mostFollowTitle = 40;
 export const mostFollowUnder = 60;
 export const mostFollowUsed = 999;
-export const followSaid = { locked: "Locked down", guest: "Guest mode", menu: "Menu" } as const;
+export const musicWaitMs = 150;
+export const followSaid = { locked: "Locked down", guest: "Guest mode", menu: "Menu", music: "Spotify", asking: "Asking", musicOff: "Switched off on the hub", quiet: "Nothing playing", paused: "Paused", away: "Jarvis is off", muted: "Muted" } as const;
+export const doingSaid: Readonly<Record<Activity, string>> = { waiting: "Waiting", heard: "Heard you", listening: "Listening", thinking: "Thinking", looking: "Looking it up", speaking: "Speaking", done: "Done", needs: "Needs you" };
+export const restingDoes: readonly Activity[] = ["waiting", "done"];
 
 export type FollowShown = { title: string; under: string; used: number | null };
-export type FollowParts = Omit<ScreenParts, "muted"> & { lit: () => string | null; usedMs: () => number | null };
-export type FollowOf = (gadget: Pick<Gadget, "id" | "kind">) => Promise<FollowShown>;
-export type FollowWiring = Omit<ScreenParts, "muted"> & { controls: Pick<Controls, "lit" | "usedAt">; pressedAt: () => number | null; wallNow?: () => number; now?: () => Date };
+export type FollowPicks = Readonly<Record<string, boolean>>;
+export type Doing = Pick<JarvisView, "running" | "activity" | "muted" | "using">;
+export type FollowParts = Omit<ScreenParts, "muted"> & { lit: () => string | null; usedMs: () => number | null; music?: () => Promise<Pick<FollowShown, "title" | "under">>; jarvis?: () => Doing };
+export type FollowOf = (gadget: Pick<Gadget, "id" | "kind">, picks: FollowPicks) => Promise<FollowShown>;
+export type FollowWiring = Omit<ScreenParts, "muted"> & Pick<FollowParts, "jarvis"> & { playing?: () => Promise<Pick<Playing, "playing" | "item">>; controls: Pick<Controls, "lit" | "usedAt">; pressedAt: () => number | null; wallNow?: () => number; now?: () => Date };
 
 export function followUnder(shown: TvShown, lit: string | null, title: string): string {
   if (shown.menu.up) {
@@ -105,20 +113,59 @@ export function followUnder(shown: TvShown, lit: string | null, title: string): 
   return words === title ? "" : words;
 }
 
-export async function followView(parts: FollowParts): Promise<FollowShown> {
+export async function playingWords(read?: FollowWiring["playing"]): Promise<Pick<FollowShown, "title" | "under">> {
+  if (read === undefined) return { title: followSaid.music, under: followSaid.musicOff };
+  try {
+    const { playing, item } = await read();
+    if (item === null) return { title: followSaid.quiet, under: "" };
+    const by = plainWords(item.by.join(", "), 200);
+    return { title: wholeWords(item.name, mostFollowTitle) || followSaid.music, under: wholeWords(playing ? by : [followSaid.paused, by].filter((one) => one !== "").join(": "), mostFollowUnder) };
+  } catch (error) {
+    return { title: followSaid.music, under: wholeWords(whyOf(error), mostFollowUnder) };
+  }
+}
+
+export function doingWords(doing: Doing): Pick<FollowShown, "title" | "under"> {
+  if (!doing.running) return { title: followSaid.away, under: "" };
+  const looking = doing.using?.filter((one) => one.state === "looking").at(-1)?.name;
+  return { title: doingSaid[doing.activity], under: wholeWords(doing.muted === true ? followSaid.muted : (looking ?? ""), mostFollowUnder) };
+}
+
+export async function followView(parts: FollowParts, picks: FollowPicks = {}): Promise<FollowShown> {
   if (parts.locked()) return { title: followSaid.locked, under: "", used: null };
   const ms = parts.usedMs();
   const used = ms === null ? null : Math.min(mostFollowUsed, Math.max(0, Math.floor(ms / 1000)));
   const shown = await parts.shown();
   const title = wholeWords(shown.open === null ? homeSaid : titleOfTarget(shown.open), mostFollowTitle);
-  return { title, under: parts.guest() ? followSaid.guest : followUnder(shown, parts.lit(), title), used };
+  if (parts.guest()) return { title, under: followSaid.guest, used };
+  const doing = picks.jarvis === true ? parts.jarvis?.() : undefined;
+  if (doing !== undefined && (picks.playing !== true || (doing.running && !restingDoes.includes(doing.activity)))) return { ...doingWords(doing), used };
+  if (picks.playing === true) return { ...(await (parts.music ?? playingWords)()), used };
+  return { title, under: followUnder(shown, parts.lit(), title), used };
 }
 
 export function litWords(lit: Lit | null): string | null {
   return lit === null ? null : "page" in lit ? titleOfTarget(lit.page) : lit.words;
 }
 
+export function musicSoon(read: FollowWiring["playing"], waitMs = musicWaitMs): () => Promise<Pick<FollowShown, "title" | "under">> {
+  let last: Pick<FollowShown, "title" | "under"> = { title: followSaid.music, under: followSaid.asking };
+  let asking: Promise<Pick<FollowShown, "title" | "under">> | null = null;
+  return async () => {
+    asking ??= playingWords(read).then((words) => {
+      asking = null;
+      return (last = words);
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => void (timer = setTimeout(resolve, waitMs)));
+    const soon = await Promise.race([asking, late]);
+    clearTimeout(timer);
+    return soon ?? last;
+  };
+}
+
 export function followScreen(wiring: FollowWiring): FollowOf {
+  const music = musicSoon(wiring.playing);
   const wallNow = wiring.wallNow ?? (() => Date.now());
   const now = wiring.now ?? (() => new Date());
   const usedMs = (): number | null => {
@@ -128,5 +175,5 @@ export function followScreen(wiring: FollowWiring): FollowOf {
     const all = [...(onWall === null ? [] : [at - onWall]), ...(pressed === null ? [] : [now().getTime() - pressed])];
     return all.length === 0 ? null : Math.min(...all);
   };
-  return () => followView({ shown: wiring.shown, guest: wiring.guest, locked: wiring.locked, lit: () => litWords(wiring.controls.lit(wallNow())), usedMs });
+  return (_gadget, picks) => followView({ shown: wiring.shown, guest: wiring.guest, locked: wiring.locked, lit: () => litWords(wiring.controls.lit(wallNow())), usedMs, music, jarvis: wiring.jarvis }, picks);
 }

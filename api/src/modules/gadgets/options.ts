@@ -15,6 +15,8 @@ export const gadgetOptions: readonly GadgetOption[] = [
   { id: "tilt", name: "Tilting the Nunchuk drives (off: its thumb stick does it all)", part: "nunchuk", start: true },
   { id: "rowslow", name: "Its kit check lit the dots on the rows low pass, not rows high", part: "face", start: false },
   { id: "shifted", name: "The small screen's picture sits two dots to one side (an SH1106 screen)", part: "follow", start: false },
+  { id: "playing", name: "Show what's playing on Spotify, not the wall's page", part: "follow", start: false },
+  { id: "jarvis", name: "Show what Jarvis is doing, not the wall's page (with both on, the music shows while he's quiet)", part: "follow", start: false },
 ];
 
 export const optionsFileName = "gadget-options.json";

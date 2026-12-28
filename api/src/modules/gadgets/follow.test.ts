@@ -4,11 +4,15 @@ import { wallPages } from "../wall/pages.js";
 import { titleOfTarget } from "../wall/moves.js";
 import { noScreen } from "../controls/routes.js";
 import { sectionTitles } from "../controls/order.js";
+import { SpotifyProblem } from "../spotify/auth.js";
+import type { Item } from "../spotify/client.js";
+import { musicWhys } from "../spotify/now-playing.js";
+import { activities } from "../wall/jarvis.js";
 import { readScreen } from "../controls/steps.js";
 import { optionsFor } from "./options.js";
 import { firstFiles } from "./pico-setup.js";
 import { kindParts, manifestOf, readParts } from "./pico.js";
-import { followScreen, followUnder, followView, litWords, mostFollowTitle, mostFollowUnder } from "./screen.js";
+import { doingSaid, doingWords, followScreen, followUnder, followView, litWords, mostFollowTitle, mostFollowUnder, musicSoon, musicWaitMs, playingWords, type Doing } from "./screen.js";
 import { fromServer, gadgetsApp, hub, jarvis, overHttps, page, phone, wall } from "./test-app.js";
 import type { TvShown } from "./tv-moves.js";
 
@@ -50,7 +54,7 @@ test("guests get the page's name and never what's highlighted, and a lockdown ge
 });
 
 test("how long ago something moved is the later of the wall's own word and any gadget's press, each by its own clock", async () => {
-  const of = (onWall: number | null, pressed: number | null) => followScreen({ shown: async () => shownAt(null), guest: () => false, locked: () => false, controls: { lit: () => null, usedAt: () => onWall }, pressedAt: () => pressed, wallNow: () => 1_000_000, now: () => new Date(5_000_000) })({ id: "littlescreen-1", kind: "littlescreen" });
+  const of = (onWall: number | null, pressed: number | null) => followScreen({ shown: async () => shownAt(null), guest: () => false, locked: () => false, controls: { lit: () => null, usedAt: () => onWall }, pressedAt: () => pressed, wallNow: () => 1_000_000, now: () => new Date(5_000_000) })({ id: "littlescreen-1", kind: "littlescreen" }, {});
   assert.deepEqual((await Promise.all([of(null, null), of(990_000, null), of(null, 4_997_000), of(990_000, 4_997_000), of(999_000, 4_900_000)])).map((one) => one.used), [null, 10, 3, 3, 1]);
   assert.deepEqual([litWords(null), litWords({ words: "Tomorrow" }), litWords({ page: "weather" })], [null, "Tomorrow", titleOfTarget("weather")]);
 });
@@ -80,7 +84,7 @@ async function little(settings: Record<string, string> = {}, more: Parameters<ty
 test("a gadget with only this screen has no buttons, follows the wall whoever moves it, and is told when a controller was last used", async () => {
   const it = await little();
   const listed = (await it.app.inject({ url: "/gadgets", cookies: phone })).json().gadgets[0];
-  assert.deepEqual([listed.kind, listed.parts, listed.names, listed.buttons, listed.options], ["littlescreen", ["follow"], [], {}, { shifted: false }]);
+  assert.deepEqual([listed.kind, listed.parts, listed.names, listed.buttons, listed.options], ["littlescreen", ["follow"], [], {}, { shifted: false, playing: false, jarvis: false }]);
   const bare = await it.mine("");
   assert.equal("follow" in bare, false, "a plain read is as it was, so nothing that changes is kept on the Pico's flash");
   assert.equal("follow" in (await it.mine("?follow=2")), false);
@@ -130,7 +134,7 @@ test("nobody but a gadget with this screen is told any of it", async () => {
   assert.equal("follow" in (await it.app.inject({ url: "/gadgets/mine?follow=1", headers: overHttps(face.token) })).json(), false);
   for (const headers of [hub, jarvis, wall]) assert.ok([401, 403].includes((await it.app.inject({ url: "/gadgets/mine?follow=1", headers })).statusCode));
   assert.deepEqual([readParts(["follow"], "littlescreen"), readParts(["follow"], "test"), readParts(["follow"], "shortcuts"), readParts(["oled"], "littlescreen")], [["follow"], null, null, null]);
-  assert.deepEqual(optionsFor(["follow"], {}), { shifted: false });
+  assert.deepEqual(optionsFor(["follow"], {}), { shifted: false, playing: false, jarvis: false });
   await it.app.close();
 });
 
@@ -160,5 +164,91 @@ test("a press that finds no screen says so on the pad's side, and a gadget with 
   const said = (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "bootbootboot", n: 1, ago: 5, button: "dpad-down", action: "down" } })).json();
   assert.equal(said.said, noScreen.error);
   assert.equal((await it.mine()).follow.used, 0);
+  await it.app.close();
+});
+
+const song = (name: string, by: string[]): Item => ({ kind: "track", name, by, album: null, uri: "spotify:track:made-up", durationMs: 200_000 });
+const quiet: Doing = { running: true, activity: "waiting", muted: false };
+
+test("what's playing is the song big with who it's by under it, paused says so, and silence, a refusal and Spotify being off each have their own words", async () => {
+  const of = (playing: boolean, item: Item | null) => playingWords(async () => ({ playing, item }));
+  assert.deepEqual(await of(true, song("A Made Up Song", ["The Examples", "Somebody Else"])), { title: "A Made Up Song", under: "The Examples, Somebody Else" });
+  assert.deepEqual(await of(false, song("A Made Up Song", ["The Examples"])), { title: "A Made Up Song", under: "Paused: The Examples" });
+  assert.deepEqual(await of(false, song("A Made Up Song", [])), { title: "A Made Up Song", under: "Paused" });
+  assert.deepEqual(await of(true, song("\u6b4c", ["\u4eba"])), { title: "Spotify", under: "" }, "a name with no letter this screen has");
+  assert.deepEqual(await of(false, null), { title: "Nothing playing", under: "" });
+  assert.deepEqual(await playingWords(undefined), { title: "Spotify", under: "Switched off on the hub" });
+  assert.deepEqual(await playingWords(async () => { throw new SpotifyProblem(409, "a message of Spotify's own"); }), { title: "Spotify", under: musicWhys.signedOut });
+  assert.deepEqual(await playingWords(async () => { throw new Error("https://example.com/secret"); }), { title: "Spotify", under: musicWhys.silent }, "never the error's own words");
+});
+
+test("what Jarvis is doing is one of the wall's own words for it, with what he's looking at or that he's muted, never a word he heard or said", () => {
+  assert.deepEqual(Object.keys(doingSaid), [...activities]);
+  const heard = { ...quiet, activity: "looking", heard: { text: "a private question" }, said: "a private answer", using: [{ id: "mail", name: "Your mail", state: "done" }, { id: "trains", name: "Trains", state: "looking" }] } as Doing;
+  assert.deepEqual([doingWords(quiet), doingWords(heard), doingWords({ ...quiet, muted: true }), doingWords({ ...quiet, running: false, activity: "speaking" })], [{ title: "Waiting", under: "" }, { title: "Looking it up", under: "Trains" }, { title: "Waiting", under: "Muted" }, { title: "Jarvis is off", under: "" }]);
+});
+
+test("one tick swaps the page for the music or for Jarvis, both show him while he's busy and the music when he isn't, and guests and a lockdown never get either", async () => {
+  let doing = quiet;
+  const read: string[] = [];
+  const made = parts(shownAt("weather"), { lit: () => "Tomorrow", usedMs: () => 2_000, music: () => playingWords(async () => (read.push("music"), { playing: true, item: song("A Made Up Song", ["The Examples"]) })), jarvis: () => (read.push("jarvis"), doing) });
+  const title = async (picks: Record<string, boolean>) => (await followView(made, picks)).title;
+  assert.deepEqual([await title({}), await title({ shifted: true, playing: false, jarvis: false })], ["Weather", "Weather"]);
+  assert.deepEqual(read, [], "with neither ticked nobody asks Spotify");
+  assert.deepEqual(await followView(made, { playing: true }), { title: "A Made Up Song", under: "The Examples", used: 2 });
+  assert.equal(await title({ jarvis: true }), "Waiting");
+  assert.equal(await title({ playing: true, jarvis: true }), "A Made Up Song");
+  doing = { ...quiet, activity: "thinking" };
+  assert.equal(await title({ playing: true, jarvis: true }), "Thinking");
+  doing = { ...quiet, running: false };
+  assert.equal(await title({ playing: true, jarvis: true }), "A Made Up Song");
+  read.length = 0;
+  for (const picks of [{ playing: true }, { jarvis: true }, { playing: true, jarvis: true }] as Record<string, boolean>[]) {
+    assert.deepEqual(await followView({ ...made, guest: () => true }, picks), { title: "Weather", under: "Guest mode", used: 2 });
+    assert.deepEqual(await followView({ ...made, locked: () => true }, picks), { title: "Locked down", under: "", used: null });
+  }
+  assert.deepEqual(read, []);
+});
+
+test("a tick on the phone changes the screen at its next ask, both on the plain read and beside a press", async () => {
+  const it = await little();
+  const tick = async (body: object) => assert.equal((await it.app.inject({ method: "PUT", url: `/gadgets/${it.id}/options`, cookies: phone, headers: page, payload: body })).statusCode, 200);
+  await it.app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "listening", muted: false, heard: null, said: null } });
+  assert.equal((await it.mine()).follow.title, "Home");
+  await tick({ jarvis: true });
+  const doing = await it.mine();
+  assert.deepEqual([doing.follow.title, doing.options], ["Listening", { shifted: false, playing: false, jarvis: true }]);
+  await tick({ playing: true });
+  assert.equal((await it.mine()).follow.title, "Listening");
+  await tick({ jarvis: false });
+  assert.deepEqual([(await it.mine()).follow.title, (await it.mine()).follow.under], ["Spotify", "Switched off on the hub"]);
+  const pressed = (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: overHttps(it.token), payload: { boot: "bootbootboot", n: 1, ago: 5, button: "a", action: "down" } })).json();
+  assert.equal(pressed.follow.title, "Spotify");
+  await tick({ playing: false });
+  assert.equal((await it.mine()).follow.title, "Home");
+  await it.app.close();
+});
+
+test("a Spotify that's slow to answer never holds up a press: the last song it gave stays up until the next is here, and it's asked once at a time", async () => {
+  let asked = 0;
+  let answer: (playing: { playing: boolean; item: Item | null }) => void = () => {};
+  const words = musicSoon(() => new Promise((resolve) => void (asked++, (answer = resolve))), 20);
+  assert.deepEqual([await words(), await words(), asked], [{ title: "Spotify", under: "Asking" }, { title: "Spotify", under: "Asking" }, 1]);
+  answer({ playing: true, item: song("First", ["The Examples"]) });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([await words(), asked], [{ title: "First", under: "The Examples" }, 2]);
+  answer({ playing: true, item: song("Second", ["The Examples"]) });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await words()).title, "Second");
+  assert.ok(musicWaitMs <= 200, "the small screen asks five times a second");
+});
+
+test("with Spotify on it's the hub's one kept answer that's read, so five asks a second are one to Spotify", async () => {
+  let asked = 0;
+  const playing = async () => (asked++, { active: true, playing: true, item: song("A Made Up Song", ["The Examples"]), progressMs: 1_000, device: null, shuffle: null, repeat: null, context: null });
+  const it = await little({ SPOTIFY: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" }, { spotify: { auth: {} as never, client: { playing } as never } as never });
+  await it.app.inject({ method: "PUT", url: `/gadgets/${it.id}/options`, cookies: phone, headers: page, payload: { playing: true } });
+  for (let n = 0; n < 5; n++) assert.deepEqual((await it.mine()).follow, { title: "A Made Up Song", under: "The Examples", used: null });
+  assert.equal(asked, 1);
   await it.app.close();
 });

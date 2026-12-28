@@ -4,6 +4,7 @@ import part_oled as screen
 
 ASK = 200
 CALM = 2000
+WATCH = 500
 MOVING = 5000
 USED = 10
 LIT = 20000
@@ -152,7 +153,7 @@ def ask():
             screen.fit(mine)
         if not take(reply.get("follow")):
             take({"title": mine.get("name", "Ready"), "under": ""})
-        wait = ASK if since(moved) < MOVING else CALM
+        wait = ASK if since(moved) < MOVING else WATCH if mine.get("options", {}).get("jarvis") else CALM
     else:
         failed()
         wait = min(wait * 2, AWAY_MOST) if wait >= AWAY_FIRST else AWAY_FIRST

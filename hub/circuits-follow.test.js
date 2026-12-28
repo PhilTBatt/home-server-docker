@@ -1,8 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ramDisk } from "./circuits-pico-bench.js";
 import { clipBench, files, onDisk, program } from "./circuits-clip-bench.js";
+import { poseLabels } from "./wall-logic.js";
 
 const home = { title: "Home", under: "", used: null };
 /** @param {any[]} views */
@@ -209,4 +211,20 @@ socket.PRETEND["GET /api/gadgets/mine"] = mine
   assert.notEqual(run.picture(), right);
   run.pico.setHubReply(21);
   assert.equal(run.until(() => run.picture() === right, 8), true);
+});
+
+test("showing what Jarvis is doing it looks twice a second even when nothing's moving, so he isn't half way through before it says so, and in the wall's own words", () => {
+  const run = clipBench(program(["follow"], `${views([{ title: "Waiting", under: "", used: null }, { title: "Listening", under: "", used: null }])}${quicker({ MOVING: 500 })}SET["options"] = {"jarvis": True}
+`));
+  says(run, "Waiting |");
+  run.go(4);
+  for (const [reply, words] of [[21, "Listening |"], [20, "Waiting |"], [21, "Listening |"]]) {
+    run.go(1.3);
+    run.pico.setHubReply(reply);
+    says(run, String(words), 0.8);
+  }
+  const source = readFileSync(new URL("../api/src/modules/gadgets/screen.ts", import.meta.url), "utf8");
+  const words = Object.fromEntries([.../** @type {RegExpExecArray} */ (/export const doingSaid[^{]*\{(.+)\};/.exec(source))[1].matchAll(/([a-z]+): "([^"]+)"/g)].map((found) => [found[1], found[2]]));
+  assert.equal(Object.keys(words).length, 8);
+  for (const [activity, said] of Object.entries(words)) assert.equal(/** @type {Record<string, string>} */ (poseLabels)[activity], said, activity);
 });
