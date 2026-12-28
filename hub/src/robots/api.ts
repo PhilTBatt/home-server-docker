@@ -2,12 +2,12 @@ import { readControls, type Controls } from "./controls.js";
 import { fits, limits as runLimits, nodeId, readLanes, readNodes, readSettings, type Lane, type Settings, type TreeNode } from "./evolve.js";
 import type { Frames, Outcome } from "./goals.js";
 import { readRobot, type Robot } from "./model.js";
-import { damagedWords } from "../studio/autosave.js";
+import { damagedWords, savingInit } from "../studio/autosave.js";
 
 export type Summary = { id: string; name: string; rev: number; changed: string; parts: number; motors: number; grams: number };
 export type Listing = { robots: Summary[]; open: string | null; most: number };
 export type Saved = { id: string; name: string; rev: number; changed: string; robot: Robot };
-export type Current = { rev: number; name: string; robot: Robot };
+export type Current = { id?: string; rev: number; name: string; robot: Robot };
 export type Failure = { ok: false; why: "login" | "offline" | "refused" | "damaged" | "gone" | "stale" | "odd"; words: string; current?: Current };
 export type Reply<T> = { ok: true; value: T } | Failure;
 export type RunState = "running" | "done" | "stopped" | "failed";
@@ -67,7 +67,7 @@ export function readCurrent(value: unknown): Current | null {
   const rev = whole(value.rev);
   const read = readRobot(value.robot);
   if (name === null || name === "" || rev === null || rev < 1 || "problem" in read) return null;
-  return { rev, name, robot: read.robot };
+  return { ...(typeof value.id === "string" && idPattern.test(value.id) ? { id: value.id } : {}), rev, name, robot: read.robot };
 }
 
 export function readSaved(value: unknown): Saved | null {
@@ -209,7 +209,7 @@ function errorOf(json: unknown): string {
   return words === null || words === "" ? "the hub said no" : words;
 }
 
-export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
+export type Ask = (method: string, path: string, body?: unknown, saving?: { key?: string }) => Promise<{ status: number; json: unknown } | null>;
 
 export const waitMs = { read: 10_000, big: 30_000, attempt: 80_000 } as const;
 
@@ -218,9 +218,11 @@ export function waitFor(method: string, path: string): number {
   return method === "GET" && !/^\/api\/robots\/runs\/[0-9a-f]{8}$/.test(path) ? waitMs.read : waitMs.big;
 }
 
-export const askHub: Ask = async (method, path, body) => {
+export const askHub: Ask = async (method, path, body, saving) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(waitFor(method, path)), headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    const more = saving === undefined || text === undefined ? { headers: {} } : savingInit(saving.key);
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(waitFor(method, path)), ...more, headers: { ...more.headers, ...(text === undefined ? {} : { "content-type": "application/json" }) }, body: text });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {
@@ -228,8 +230,8 @@ export const askHub: Ask = async (method, path, body) => {
   }
 };
 
-async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null): Promise<Reply<T>> {
-  const reply = await ask(method, path, body);
+async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null, saving?: { key?: string }): Promise<Reply<T>> {
+  const reply = await ask(method, path, body, saving);
   if (reply === null) return { ok: false, why: "offline", words: offlineWords };
   if (reply.status === 401) return { ok: false, why: "login", words: loginWords };
   if (reply.status === 404) return { ok: false, why: "gone", words: errorOf(reply.json) };
@@ -281,8 +283,8 @@ export function createHub(given: Ask = askHub) {
     reach: { now: reach.now, listen: reach.listen },
     list: () => asked(ask, "GET", "/api/robots", undefined, readListing),
     get: (id: string) => asked(ask, "GET", `/api/robots/${id}`, undefined, readSaved),
-    add: (name: string, robot: Robot) => asked(ask, "POST", "/api/robots", { name, robot }, readDone),
-    save: (id: string, rev: number, fields: { name?: string; robot?: Robot }) => asked(ask, "PUT", `/api/robots/${id}`, { rev, ...fields }, readDone),
+    add: (name: string, robot: Robot, key?: string) => asked(ask, "POST", "/api/robots", { name, robot }, readDone, { key }),
+    save: (id: string, rev: number, fields: { name?: string; robot?: Robot }) => asked(ask, "PUT", `/api/robots/${id}`, { rev, ...fields }, readDone, {}),
     copy: (id: string) => asked(ask, "POST", `/api/robots/${id}/copy`, {}, readDone),
     remove: (id: string) => asked(ask, "DELETE", `/api/robots/${id}`, undefined, readListing),
     open: (id: string | null) => asked(ask, "PUT", "/api/robots/open", { id }, (json) => (isObject(json) ? true : null)),

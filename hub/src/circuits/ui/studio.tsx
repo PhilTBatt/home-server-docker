@@ -8,7 +8,7 @@ import { toLiveFrame, type RunFrame } from "../runner.js";
 import { createHub, damaged as damagedLine, loginDoor, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { holePoint, noCover, type Box, type Cover, type Hit } from "../geometry.js";
 import { trayMark, type DrawerPart } from "../owned.js";
-import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type Doc, type StudioState } from "../store.js";
+import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type Doc, type StudioState, binnedElsewhere, namedNew, sending as sendingNow } from "../store.js";
 import { starters, type Starter } from "../starters.js";
 import { createBeeper, type Beeper } from "./beep.js";
 import { Board3dLazy } from "./board3d-lazy.js";
@@ -47,12 +47,14 @@ import { BuildSheet } from "./build-door.js";
 import { capitalised, partLabel } from "../words.js";
 import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
+import { newSaveKey } from "../../../save-key.js";
 
 export type StudioContext = { state: StudioState; apply: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; controller?: RunController };
 export type StudioRun = { controller: RunController; snap: RunSnapshot; frame: RunFrame | null; live: Live; board?: BoardRun; pickPart: (id: string) => void; code: ComponentChildren; keepInView: string | null };
 export type StudioViewProps = StudioContext & { showJoined: boolean; cover: Cover; fitKey: number; overlay?: (context: OverlayContext) => ComponentChildren; decorate?: (part: Part) => Decoration | null | undefined; run?: StudioRun; flash?: BoardFlash | null; focus?: { names: readonly string[]; key: number } | null; frameBox?: { key: number; box: Box } | null };
 export type StudioView = { id: string; name: string; shown?: (circuit: Circuit) => boolean; render: (props: StudioViewProps) => ComponentChildren };
 export type StudioProps = {
+  open?: string | null;
   hub?: Hub;
   views?: readonly StudioView[];
   bottomBar?: (context: StudioContext) => ComponentChildren;
@@ -177,6 +179,8 @@ function boot(): Boot {
   return { state: lessonState(found, lesson.circuit), own: his ?? initialState(), learning: { id: found.id, reached: lesson.reached, ...(lesson.jumped === true ? { jumped: true } : {}) }, doneChanges };
 }
 
+export const missedWords = { gone: "The circuit you asked for isn't there any more.", unsaved: "The circuit you asked for has to wait until this one's saved.", failed: "The circuit you asked for couldn't be opened just now." } as const;
+
 function failWords(failure: Failure): string {
   return failure.why === "login" || failure.why === "damaged" ? failure.words : `Couldn't save: ${failure.words}. Still trying.`;
 }
@@ -185,7 +189,7 @@ function listWords(failure: Failure): string {
   return failure.why === "login" || failure.why === "damaged" ? failure.words : `Couldn't load your saved circuits: ${failure.words}. You can still build: it saves when the hub answers.`;
 }
 
-export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun, project }: StudioProps) {
+export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun, project }: StudioProps) {
   const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
   const first = useMemo(boot, []);
   const [state, setState] = useState<StudioState>(first.state);
@@ -243,6 +247,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const inFlight = useRef<Promise<boolean> | null>(null);
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
+  const held = useRef(false);
+  const failingNow = useRef(false);
   const listed = useRef<"no" | "asking" | "yes">("no");
   const askedAgain = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
   const stage = useRef<HTMLDivElement>(null);
@@ -261,8 +267,15 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   }, []);
   const hisNow = (): StudioState => (learningNow.current !== null && own.current !== null ? own.current : now.current);
   const setHis = (change: (state: StudioState) => StudioState): void => {
-    if (learningNow.current !== null && own.current !== null) own.current = change(own.current);
-    else setState(change);
+    if (learningNow.current !== null && own.current !== null) {
+      own.current = change(own.current);
+      keep(own.current);
+    } else setState(change);
+  };
+  const stateNow = (): StudioState => {
+    let seen = hisNow();
+    setHis((state) => (seen = state));
+    return seen;
   };
   const controller = useMemo(() => createRunController(state.circuit), []);
   const snap = useSnapshot(controller);
@@ -498,32 +511,38 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   };
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (inFlight.current !== null) return inFlight.current;
-    const before = hisNow();
-    if (!isDirty(before)) return true;
+    if (held.current) return false;
+    if (!isDirty(stateNow())) return true;
+    const before = sendingNow(stateNow(), newSaveKey);
+    setHis(() => before);
+    keep(before);
     const run = (async () => {
       setSending(true);
-      const edits = before.edits;
-      const reply = before.doc.id === null ? await hub.add(before.doc.name, before.circuit) : await hub.save(before.doc.id, before.doc.rev, { circuit: before.circuit });
+      const { edits, opened, doc, circuit } = before;
+      failingNow.current = false;
+      const reply = doc.id === null ? await hub.add(doc.name, circuit, doc.key) : await hub.save(doc.id, doc.rev, { circuit });
       inFlight.current = null;
       setSending(false);
+      const now = stateNow();
+      if (now.opened !== opened) return !isDirty(now);
       if (reply.ok) {
         attempt.current = 0;
         setFailing(null);
         setLoadNote(null);
         answered(null);
         setHis((state) => savedAs(state, reply.value.circuit.id, reply.value.rev, edits));
-        if (before.doc.id === null) void hub.open(reply.value.circuit.id);
-        return true;
+        if (doc.id === null) void hub.open(reply.value.circuit.id);
+        return now.edits === edits;
       }
-      if (reply.why === "stale" && reply.current !== undefined) {
+      if ((reply.why === "stale" && reply.current !== undefined) || (reply.why === "gone" && doc.id !== null)) {
         const current = reply.current;
-        setHis((state) => outside(state, current));
-        return false;
+        attempt.current = 0;
+        setFailing(null);
+        answered(null);
+        setHis((state) => (current === undefined ? forgotten(state) : outside(state, current)));
+        return !isDirty(stateNow());
       }
-      if (reply.why === "gone" && before.doc.id !== null) {
-        setHis(forgotten);
-        return false;
-      }
+      failingNow.current = true;
       answered(reply);
       setFailing(failWords(reply));
       const wait = retryDelay(attempt.current);
@@ -555,14 +574,26 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     heardDone(list.value.lessons);
     const names = list.value.circuits.map((one) => one.name);
     const there = (id: string | null): id is string => id !== null && list.value.circuits.some((one) => one.id === id);
-    const here = hisNow();
-    if (here.opened === 0 && !isDirty(here)) {
+    let missed: string | null = null;
+    if (wantedId !== null && stateNow().opened === 0 && wantedId !== hisNow().doc.id) {
+      const clear = there(wantedId) && (await settled());
+      const got = clear ? await hub.get(wantedId) : null;
+      const still = stateNow().opened === 0;
+      if (still && got !== null && got.ok && !isDirty(stateNow())) {
+        setHis((state) => openCircuit(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit));
+        void hub.open(got.value.id);
+        if (learningNow.current !== null) leaveLesson();
+        else setFitKey((key) => key + 1);
+      } else if (still) missed = !there(wantedId) || (got !== null && !got.ok && got.why === "gone") ? missedWords.gone : got !== null && !got.ok ? missedWords.failed : missedWords.unsaved;
+    }
+    const here = stateNow();
+    if (here.opened === 0 && !isDirty(here) && here.past.length + here.future.length === 0) {
       const wanted = there(here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.circuits].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
       if (wanted !== null) {
         const got = await hub.get(wanted);
         if (!got.ok) return failed(got);
-        const now = hisNow();
-        if (now.opened === 0 && !isDirty(now)) {
+        const now = stateNow();
+        if (now.opened === 0 && now.edits === here.edits) {
           setHis((state) => openCircuit(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit));
           if (learningNow.current === null) setFitKey((key) => key + 1);
           if (list.value.open !== got.value.id) void hub.open(got.value.id);
@@ -570,6 +601,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       } else if (here.doc.id !== null) setHis((state) => openCircuit(state, { id: null, name: newName(names), rev: 0 }, emptyCircuit()));
       else setHis((state) => renamed(state, freeName(state.doc.name, names)));
     } else if (here.doc.id === null && !isDirty(here)) setHis((state) => renamed(state, freeName(state.doc.name, names)));
+    if (missed !== null) setHis((state) => ({ ...state, say: `${missed} This is '${state.doc.name}'.` }));
     listed.current = "yes";
     setLoadNote(null);
     answered(null);
@@ -616,11 +648,15 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     const look = window.setInterval(async () => {
       const here = now.current;
       if (learningNow.current !== null || document.visibilityState !== "visible" || here.doc.id === null || isDirty(here) || inFlight.current !== null || controller.snapshot().running) return;
+      const { id, rev } = here.doc;
       const seen = await hub.live();
-      if (seen.ok || seen.why !== "offline") answered(seen.ok ? null : seen);
-      if (!seen.ok || seen.value.open === null || seen.value.open.id !== now.current.doc.id || seen.value.open.rev <= now.current.doc.rev) return;
-      const got = await hub.get(seen.value.open.id);
-      if (got.ok && got.value.id === now.current.doc.id && got.value.rev > now.current.doc.rev) setState((state) => outside(state, got.value));
+      if (seen.ok && seen.value.open !== null && seen.value.open.id === id && seen.value.open.rev <= rev) return answered(null);
+      const got = await hub.get(id);
+      const newest = stateNow();
+      if (learningNow.current !== null || newest.doc.id !== id || newest.doc.rev !== rev || isDirty(newest) || inFlight.current !== null) return;
+      if (got.ok || got.why !== "offline") answered(got.ok || got.why === "gone" ? null : got);
+      if (got.ok && got.value.rev !== rev) setState((state) => outside(state, got.value));
+      if (!got.ok && got.why === "gone") setState(binnedElsewhere);
     }, lookEveryMs);
     return () => {
       window.removeEventListener("online", again);
@@ -747,15 +783,19 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     setClock(Date.now());
   }, [hub]);
 
-  const settle = async (): Promise<boolean> => {
-    if (!isDirty(now.current)) return true;
-    if (timer.current !== null) clearTimeout(timer.current);
-    for (let turnOf = 0; turnOf < 3; turnOf += 1) {
+  const settled = async (): Promise<boolean> => {
+    for (let turnOf = 0; turnOf < 4 && isDirty(stateNow()); turnOf += 1) {
+      if (timer.current !== null) clearTimeout(timer.current);
       if (await saveNow()) return true;
-      if (!isDirty(now.current)) return true;
-      await new Promise((done) => setTimeout(done, 30));
+      if (failingNow.current) break;
     }
-    setSheetNote("This circuit hasn't saved yet, so it's staying open. Try again when it says Saved.");
+    return !isDirty(stateNow());
+  };
+  const settle = async (): Promise<boolean> => {
+    if (await settled()) return true;
+    const words = "This circuit hasn't saved yet, so it's staying open. Try again when it says Saved.";
+    setSheetNote(words);
+    setHis((state) => ({ ...state, say: words }));
     return false;
   };
 
@@ -781,6 +821,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       if (!(await settle())) return;
       const got = await hub.get(id);
       if (!got.ok) return setSheetNote(couldnt("open it", got));
+      if (!(await settle())) return;
       show({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit, false);
       void hub.open(id);
     });
@@ -802,6 +843,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       await refresh();
       const got = await hub.get(done.value.circuit.id);
       if (!got.ok) return setSheetNote(`Copied as '${done.value.circuit.name}'. ${couldnt("open it", got)}`);
+      if (!(await settle())) return;
       const from = (listing ?? []).find((one) => one.id === id)?.name ?? "the original";
       show({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit, false);
       setState((state) => ({ ...state, say: `This is the copy, '${got.value.name}'. '${from}' is still saved as it was.` }));
@@ -809,26 +851,43 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     });
   const onBin = (id: string) =>
     during(async () => {
+      const mine = id === hisNow().doc.id;
+      if (mine) {
+        held.current = true;
+        if (timer.current !== null) clearTimeout(timer.current);
+        if (inFlight.current !== null) await inFlight.current;
+      }
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin it", done));
+      held.current = false;
+      if (!done.ok && done.why !== "gone") {
+        if (mine) void saveNow();
+        return setSheetNote(couldnt("bin it", done));
+      }
       const left = done.ok ? done.value.circuits : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
-      if (id === now.current.doc.id) {
-        setState((state) => openCircuit(state, { id: null, name: newName(left.map((one) => one.name)), rev: 0 }, emptyCircuit()));
-        setFitKey((key) => key + 1);
-      }
+      if (mine) {
+        setHis((state) => openCircuit(state, { id: null, name: newName(left.map((one) => one.name)), rev: 0 }, emptyCircuit()));
+        if (learningNow.current === null) setFitKey((key) => key + 1);
+      } else if (isDirty(stateNow())) void saveNow();
     });
-  const onRename = (id: string | null, name: string) =>
+  const onRename = (given: string | null, name: string) =>
     during(async () => {
-      if (id === null) return setState((state) => renamed(state, name));
-      const mine = id === now.current.doc.id;
+      if (given === null && inFlight.current !== null) await inFlight.current;
+      const id = given ?? stateNow().doc.id;
+      if (id === null) return setHis((state) => namedNew(state, name));
+      const mine = id === stateNow().doc.id;
       if (mine && !(await settle())) return;
-      const rev = mine ? now.current.doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
+      const rev = mine ? stateNow().doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
-      const done = await hub.save(id, rev, { name });
+      if (mine) setHis((state) => sendingNow(state, newSaveKey));
+      const asked = hub.save(id, rev, { name });
+      if (mine) inFlight.current = asked.then(() => false);
+      const done = await asked;
+      if (mine) inFlight.current = null;
+      if (mine && !done.ok && isDirty(stateNow())) void saveNow();
       if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename it", done));
-      else if (mine) setState((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
-      await refresh();
+      else if (mine) setHis((state) => renamed({ ...state, doc: { id, name, rev: done.value.rev } }, name));
+      if (done.ok || done.why === "stale") await refresh();
     });
 
   const actions: InspectorActions = useMemo(
@@ -1409,7 +1468,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         </Sheet>
       ) : null}
       {sheet === "wall" ? <WallSheet what="circuit" id={state.doc.id} unsaved={dirty} prefix="cs" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
-      {sheet === "build" ? <BuildSheet circuit={state.circuit} name={lesson?.title ?? state.doc.name} id={lesson === null ? state.doc.id : null} save={saveNow} loggedOut={() => outNow.current} onClose={() => setSheet(null)} /> : null}
+      {sheet === "build" ? <BuildSheet circuit={state.circuit} name={lesson?.title ?? state.doc.name} id={lesson === null ? state.doc.id : null} save={settled} loggedOut={() => outNow.current} onClose={() => setSheet(null)} /> : null}
       {sheet === "practice" ? <PracticeBoard onClose={() => setSheet(null)} /> : null}
       {sheet === "needs" ? <NeedsSheet circuit={state.circuit} name={state.doc.name} drawer={drawer} onClose={() => setSheet(null)} /> : null}
       {politeLine}

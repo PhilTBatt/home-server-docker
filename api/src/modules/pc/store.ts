@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { saveAtomically } from "../auth/sessions.js";
 import { applyOps, limits, readBuild, readName, type Build, type Op } from "./model.js";
 import { cutWhole } from "../../unseen.js";
@@ -120,7 +121,7 @@ export type PcStore = {
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
   damaged(): Promise<boolean>;
-  add(name: string, build: Build, by: By, at: Date): Promise<Saved>;
+  add(name: string, build: Build, by: By, at: Date, own?: string): Promise<Saved>;
   save(id: string, fields: { name?: string; build?: Build }, rev: number, by: By, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
   remove(id: string): Promise<boolean>;
@@ -205,11 +206,19 @@ export function createPcStore(options: { file?: string; note?: PcNote; save?: (f
         return bad;
       });
     },
-    add(name, build, by, at) {
+    add(name, build, by, at, own) {
       return inTurn(async () => {
         const before = await writable();
+        const mine = own === undefined ? undefined : before.builds.find((one) => one.id === own);
+        if (mine !== undefined) {
+          if (mine.name === name && isDeepStrictEqual(mine.build, build)) return mine;
+          if (mine.rev !== 1) throw new Stale(mine);
+          const again: Saved = { ...mine, name, rev: mine.rev + 1, changed: at.toISOString(), by, build };
+          await keep(swapped(before, again));
+          return again;
+        }
         if (before.builds.length >= mostBuilds) throw new PcFull();
-        const saved: Saved = { id: fresh(before), name, rev: 1, changed: at.toISOString(), by, build };
+        const saved: Saved = { id: own ?? fresh(before), name, rev: 1, changed: at.toISOString(), by, build };
         await keep({ ...before, builds: [...before.builds, saved] });
         return saved;
       });

@@ -381,3 +381,24 @@ test("the logs hold steps, ids, revs and counts, never a build's name, a part's 
   assert.equal(urls.some((url) => url.endsWith("/pc/open") && url.startsWith("GET")), false, "the open build is polled, so its reads aren't logged");
   assert.ok(urls.includes("POST /pc/00000001/ops"));
 });
+
+test("a first save sent again with its own key is one build, not two, holds what was sent last, and never writes over what's changed since", async () => {
+  const { app, as } = await build();
+  const add = (key: string | null, name: string, build: unknown, caller: Caller = "login") => app.inject({ method: "POST", url: "/pc", headers: { "x-test-caller": caller, ...(key === null ? {} : { "save-key": key }) }, payload: { name, build } as object });
+  const [key, other] = ["a".repeat(32), "b".repeat(32)];
+  const later = { ...example(), budget: 50000 };
+  const first = await add(key, "Example", example());
+  const id = first.json().build.id;
+  assert.deepEqual([first.statusCode, first.json().rev, /^[0-9a-f]{8}$/.test(id)], [201, 1, true]);
+  const same = await add(key, "Example", example());
+  assert.deepEqual([same.statusCode, same.json()], [201, first.json()], "the same again changes nothing");
+  const more = await add(key, "Example", later);
+  assert.deepEqual([more.json().build.id, more.json().rev, (await as("login", "GET", `/pc/${id}`)).json().build], [id, 2, later]);
+  await as("login", "PUT", `/pc/${id}`, { rev: 2, name: "Example elsewhere" });
+  const stale = await add(key, "Example", example());
+  assert.deepEqual([stale.statusCode, stale.json().current.id, stale.json().current.rev, stale.json().current.name], [409, id, 3, "Example elsewhere"]);
+  assert.equal((await add(other, "Example", example())).json().rev, 1);
+  assert.equal((await add(null, "Example", example())).json().rev, 1);
+  assert.equal((await as("login", "GET", "/pc")).json().builds.length, 3, "another key, or none, is another one");
+  assert.deepEqual([(await add("nope", "Example", example())).statusCode, (await add(key, "Example", example(), "jarvis")).statusCode], [400, 403]);
+});

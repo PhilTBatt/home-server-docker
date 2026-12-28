@@ -1,9 +1,11 @@
+import { newSaveKey } from "../../save-key.js";
+import { againWords as againFor, binnedWords as binnedFor, readTrying, trying, wasSent, type Trying } from "../studio/autosave.js";
 import type { Failure, Hub, Saved } from "./api.js";
 import { readName, readRobot, type Robot } from "./model.js";
 import { emptyRobot, starters } from "./starters.js";
 import { initial, isDirty, markKept, outside, type State } from "./store.js";
 
-export type Doc = { id: string | null; name: string; rev: number };
+export type Doc = { id: string | null; name: string; rev: number } & Trying;
 export type Held = { state: State; doc: Doc; savedName: string; unsaved: boolean };
 export type Kept = Doc & { robot: Robot; dirty: boolean; savedName: string };
 export type Saving = { sending: boolean; failing: string | null; attempt: number; loggedOut: boolean; damaged: string | null };
@@ -17,8 +19,8 @@ export const lookEveryMs = 5000;
 export const settleTurns = 4;
 export const fileBad = "the hub's file of your robots is damaged";
 export const goneWords = "The robot you asked for isn't there any more";
-export const binnedWords = "This robot was binned on another screen. Change it here and it saves as a new one.";
-export const againWords = "This robot was binned on another screen, so yours is saved as a new one.";
+export const binnedWords = binnedFor("robot");
+export const againWords = againFor("robot");
 
 const asGiven: readonly string[] = [emptyRobot(), ...starters.map((one) => one.robot)].map((one) => JSON.stringify(one));
 
@@ -49,7 +51,7 @@ export function fromKept(value: unknown): Held | null {
   const read = readRobot(fields.robot);
   if (name === null || "problem" in read || typeof fields.dirty !== "boolean" || typeof fields.rev !== "number" || !Number.isSafeInteger(fields.rev) || fields.rev < 0) return null;
   if (fields.id !== null && (typeof fields.id !== "string" || !idPattern.test(fields.id))) return null;
-  return { ...heldOf(read.robot, { id: fields.id, name, rev: fields.rev }, fields.dirty), savedName: readName(fields.savedName) ?? name };
+  return { ...heldOf(read.robot, { id: fields.id, name, rev: fields.rev, ...readTrying(fields) }, fields.dirty), savedName: readName(fields.savedName) ?? name };
 }
 
 export function createKeeper({ hub, read, write, show, say, changed }: KeeperParts) {
@@ -73,25 +75,28 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     const next = { loggedOut: failure?.why === "login", damaged: failure?.why === "damaged" ? failure.words : null };
     if (next.loggedOut !== saving.loggedOut || next.damaged !== saving.damaged) tell(next);
   };
-  const take = (current: Pick<Saved, "rev" | "name" | "robot">, mine: boolean): void => {
+  const take = (current: Pick<Saved, "rev" | "name" | "robot"> & { id?: string }, mine: boolean): void => {
     const now = read();
     const renamed = now.doc.name !== now.savedName;
-    const state = outside(now.state, current.robot, mine);
-    write({ state, doc: { ...now.doc, rev: current.rev, name: renamed ? now.doc.name : current.name }, savedName: current.name, unsaved: false });
+    const ours = mine && wasSent(now.doc, current.robot);
+    const state = ours ? markKept(now.state, current.robot) : outside(now.state, current.robot, mine);
+    write({ state, doc: { id: current.id ?? now.doc.id, rev: current.rev, name: renamed ? now.doc.name : current.name }, savedName: current.name, unsaved: false });
     if (state.past !== now.state.past && state.said !== null) say(state.said);
   };
 
   const send = async (): Promise<boolean> => {
+    const before = read();
+    write({ ...before, doc: trying(before.doc, before.state.robot, newSaveKey) });
     const { state, doc } = read();
     const mine = shown;
     tell({ sending: true });
-    const got = await (doc.id === null ? hub.add(doc.name, state.robot) : hub.save(doc.id, doc.rev, { name: doc.name, robot: state.robot }));
+    const got = await (doc.id === null ? hub.add(doc.name, state.robot, doc.key) : hub.save(doc.id, doc.rev, { name: doc.name, robot: state.robot }));
     flight = null;
     tell({ sending: false });
     if (shown !== mine) return false;
     const now = read();
     if (got.ok) {
-      write({ ...now, doc: { ...now.doc, id: got.value.robot.id, rev: got.value.rev }, savedName: doc.name, unsaved: false, state: markKept(now.state, state.robot) });
+      write({ ...now, doc: { name: now.doc.name, id: got.value.robot.id, rev: got.value.rev }, savedName: doc.name, unsaved: false, state: markKept(now.state, state.robot) });
       tell({ failing: null, attempt: 0, loggedOut: false, damaged: null });
       return !dirtyOf(read());
     }
@@ -102,7 +107,7 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     }
     if (got.why === "gone" && doc.id !== null) {
       tell({ failing: null, attempt: 0, loggedOut: false, damaged: null });
-      write({ ...now, doc: { ...now.doc, id: null, rev: 0 } });
+      write({ ...now, doc: { name: now.doc.name, id: null, rev: 0 }, unsaved: true });
       say(againWords);
       return false;
     }
@@ -116,7 +121,7 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     return flight;
   };
   const settle = async (): Promise<boolean> => {
-    for (let turn = 0; turn < settleTurns && dirtyOf(read()) && !isBlank(read()); turn += 1) {
+    for (let turn = 0; turn < settleTurns && (flight !== null || dirtyOf(read())) && !isBlank(read()); turn += 1) {
       await saveNow();
       if (saving.loggedOut || saving.failing !== null) break;
     }
@@ -174,7 +179,7 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
       if (got.value.rev !== doc.rev) take(got.value, false);
     } else if (got.why === "gone") {
       answered(null);
-      write({ ...now, doc: { ...now.doc, id: null, rev: 0 } });
+      write({ ...now, doc: { name: now.doc.name, id: null, rev: 0 } });
       say(binnedWords);
     } else if (got.why === "login" || got.why === "damaged") answered(got);
   };

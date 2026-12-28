@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Caller } from "../../caller.js";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { readName } from "../parts/drawer.js";
 import { explainRoutes } from "./explain.js";
 import { readFrame, type LiveDesk } from "./live.js";
@@ -122,7 +123,7 @@ export const circuitRoutes: FastifyPluginAsync<{ store: CircuitStore; live: Live
     reply.header("cache-control", "no-store");
     if (error instanceof CircuitsFileBad) return reply.code(409).send(circuitsFileBad);
     if (error instanceof CircuitsFull) return reply.code(409).send(circuitsFull);
-    if (error instanceof Stale) return reply.code(409).send({ error: staleCircuit, current: { rev: error.current.rev, name: error.current.name, circuit: error.current.circuit, by: error.current.by } });
+    if (error instanceof Stale) return reply.code(409).send({ error: staleCircuit, current: { ...(step === "add" ? { id: error.current.id } : {}), rev: error.current.rev, name: error.current.name, circuit: error.current.circuit, by: error.current.by } });
     app.log.warn({ circuits: { step } }, "the saved circuits couldn't be saved");
     return reply.code(500).send(circuitNotSaved);
   };
@@ -212,9 +213,11 @@ export const circuitRoutes: FastifyPluginAsync<{ store: CircuitStore; live: Live
     if (name === null) return reply.code(400).send({ error: nameShape });
     const read = readCircuit(body.circuit);
     if ("problem" in read) return reply.code(400).send({ error: read.problem });
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     let saved: Saved;
     try {
-      saved = await store.add(name, read.circuit, "phone", now());
+      saved = await store.add(name, read.circuit, "phone", now(), own);
     } catch (error) {
       return refused(reply, error, "add");
     }

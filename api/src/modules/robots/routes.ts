@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Caller } from "../../caller.js";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { challengeOf, challenges } from "./challenges.js";
 import { begin, bestNode, defaults, limits as runLimits, readSettings, robotFor, splitAt, stopBranch, type Genome, type Settings } from "./evolve.js";
 import type { Evolver } from "./evolver.js";
@@ -92,7 +93,7 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if (error instanceof RobotsFileBad) return reply.code(409).send(robotsFileBad);
     if (error instanceof RobotsFull) return reply.code(409).send(robotsFull);
     if (error instanceof RunsFull) return reply.code(409).send(runsFull);
-    if (error instanceof Stale) return reply.code(409).send({ error: staleRobot, current: { rev: error.current.rev, name: error.current.name, robot: error.current.robot } });
+    if (error instanceof Stale) return reply.code(409).send({ error: staleRobot, current: { ...(step === "add" ? { id: error.current.id } : {}), rev: error.current.rev, name: error.current.name, robot: error.current.robot } });
     app.log.warn({ robots: { step } }, "the saved robots couldn't be saved");
     return reply.code(500).send(robotNotSaved);
   };
@@ -452,9 +453,11 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if (name === null) return reply.code(400).send({ error: nameShape });
     const read = readRobot(body.robot);
     if ("problem" in read) return reply.code(400).send({ error: read.problem });
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     let saved: Saved;
     try {
-      saved = await store.add(name, read.robot, now());
+      saved = await store.add(name, read.robot, now(), own);
     } catch (error) {
       return refused(reply, error, "add");
     }

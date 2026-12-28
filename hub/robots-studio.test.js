@@ -16,7 +16,7 @@ const pretendPico = 'export const startPico = async (handlers) => { const mine =
 const picos = [];
 Object.assign(globalThis, { picos });
 const built = await build({
-  stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export * as words from "./src/robots/ui/studio.tsx"; export * as api from "./src/robots/api.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
+  stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as autosave from "./src/studio/autosave.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export * as words from "./src/robots/ui/studio.tsx"; export * as api from "./src/robots/api.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
   bundle: true,
   format: "esm",
   write: false,
@@ -173,7 +173,7 @@ Object.assign(globalThis, {
 Date.now = () => clock.at;
 Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (/** @type {string} */ key) => session.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => session.set(key, value) } });
 writeFileSync(join(folder, "studio.mjs"), built.outputFiles[0].text);
-const { Studio, createHub, keeper, store, evolve, words, api, goalOf, driveOf, starters, h, render } = await import(pathToFileURL(join(folder, "studio.mjs")).href);
+const { Studio, createHub, keeper, autosave, store, evolve, words, api, goalOf, driveOf, starters, h, render } = await import(pathToFileURL(join(folder, "studio.mjs")).href);
 
 /** @param {number} ms */
 async function go(ms) {
@@ -241,6 +241,7 @@ function server() {
     if (made.broken !== null) return made.broken;
     if (made.damaged) return { status: 409, json: { error: "The file can't be read", damaged: true } };
     const known = method === "POST" && path === "/api/robots" && saving?.key !== undefined ? made.keys.get(saving.key) : undefined;
+    if (known !== undefined && made.robots.get(known).rev !== 1) return { status: 409, json: { error: "That robot has changed since it was read", current: JSON.parse(JSON.stringify(made.robots.get(known))) } };
     if (known !== undefined) Object.assign(made.robots.get(known), { rev: made.robots.get(known).rev + 1, name: body.name, robot: body.robot });
     const [status, json] = JSON.parse(JSON.stringify(known === undefined ? answer(method, path, body) : [201, { robot: summary(made.robots.get(known)), rev: made.robots.get(known).rev }]));
     if (method === "POST" && path === "/api/robots" && known === undefined && saving?.key !== undefined) made.keys.set(saving.key, json.robot.id);
@@ -1687,4 +1688,64 @@ test("opened while the file's damaged, or while the hub's in trouble, his robot 
     assert.deepEqual([title(), status(), troubled()], ["Wheels", "Saved", []]);
     assert.doesNotMatch(live(), /Couldn't/);
   }
+});
+
+test("a new robot another screen has changed since its first save went unanswered is taken up, not sent for ever, and one binned under a change he's just undone is still kept as it says", async () => {
+  const on = server();
+  await page(on);
+  on.lose = /^POST \/api\/robots$/;
+  await tap(classed("rb-pick")[1]);
+  await go(900);
+  on.lose = null;
+  const [first] = [...on.robots.values()];
+  on.elsewhere(first.id, heavier(first.robot, 95));
+  await go(9000);
+  assert.deepEqual([on.robots.size, status(), kept().id], [1, "Saved", first.id]);
+
+  session.clear();
+  const other = server();
+  other.open = other.put("Wheels", wheels);
+  await page(other);
+  await beat(2.2);
+  other.robots.clear();
+  other.slow = `PUT /api/robots/${other.open}`;
+  await go(900);
+  await tap(button("Undo"));
+  other.slow = "";
+  other.arrive();
+  await go(1800);
+  assert.deepEqual([other.robots.size, status()], [1, "Saved"]);
+});
+
+test("a copy of the hub's that he once sent is only his own while he's changing the robot: once he's done it's the hub's, and it's shown", async () => {
+  const mark = autosave.markOf(crawler);
+  let held = keeper.heldOf(wheels, { id: "0000000a", name: "Wheels", rev: 1, tried: [mark] }, false);
+  const desk = keeper.createKeeper({ hub: { get: async () => ({ ok: true, value: { id: "0000000a", name: "Wheels", rev: 2, robot: crawler } }) }, read: () => held, write: (/** @type {any} */ next) => void (held = next), show: () => undefined, say: () => undefined, changed: () => undefined });
+  await desk.look();
+  assert.deepEqual([held.doc.rev, held.state.robot], [2, crawler]);
+});
+
+test("a new robot whose first save went unanswered is saved once, and a save that went unanswered isn't blamed on another screen, even after a reload", async () => {
+  const on = server();
+  await page(on);
+  on.lose = /^POST \/api\/robots$/;
+  await tap(classed("rb-pick")[1]);
+  await go(900);
+  assert.deepEqual([on.robots.size, status()], [1, "Not saved"]);
+  await page(on);
+  await beat(2.2);
+  on.lose = null;
+  await go(3000);
+  assert.deepEqual([on.robots.size, status(), kept().key], [1, "Saved", undefined]);
+  on.lose = /^PUT \/api\/robots\/\d+$/;
+  await beat(3.3);
+  await go(900);
+  assert.equal(status(), "Not saved");
+  await beat(3.9);
+  on.lose = null;
+  await page(on);
+  await go(3000);
+  const [robot] = [...on.robots.values()];
+  assert.deepEqual([status(), robot.robot.brain.hz], ["Saved", 3.9]);
+  assert.doesNotMatch(live(), /Another screen/);
 });

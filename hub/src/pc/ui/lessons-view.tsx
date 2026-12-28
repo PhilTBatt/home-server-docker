@@ -2,15 +2,15 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { retryDelay } from "../../studio/autosave.js";
 import { LessonsSheet as StudioLessonsSheet, LessonStrip as StudioLessonStrip, SourcesSheet as StudioSourcesSheet, tickKey, Ticked, useTicks } from "../../studio/lessons.js";
-import { askHub, type Ask } from "../api.js";
+import { askHub, loginWords, type Ask } from "../api.js";
 import type { Build } from "../model.js";
 import { lessonById, lessons, type BuildGuide, type Lesson, type LessonPoint } from "../lessons.js";
-import { advanced, doneWith, fromLessonKept, isFinished, lessonAfter, loadDone, pointWords, saveDone, showIds, toLessonKept, type LessonKept } from "../lesson-run.js";
+import { advanced, doneKey, doneWith, fromLessonKept, isFinished, lessonAfter, loadDone, pointWords, addDone, readDone, showIds, toLessonKept, type LessonKept } from "../lesson-run.js";
 import { Sheet } from "./sheet.js";
 
 export const lessonKey = "pc-lesson";
 export const learningClass = "pc-learning";
-export const lessonsWords = { again: "Start this one again", leave: "Back to my build", intro: "Each opens a build on the bench to fix or finish; your own builds are kept as they are." };
+export const lessonsWords = { again: "Start this one again", leave: "Back to my build", intro: "Each opens a build on the bench to fix or finish; your own builds are kept as they are.", unread: "Couldn't read which ones you've finished. Still trying." };
 
 export type Learning = { id: string; reached: number };
 type Points = readonly LessonPoint[];
@@ -31,6 +31,23 @@ export function keepLesson(kept: LessonKept | null): void {
     if (kept === null) return sessionStorage.removeItem(lessonKey);
     sessionStorage.setItem(lessonKey, kept.lesson);
     sessionStorage.setItem(`${lessonKey}-${kept.lesson}`, JSON.stringify(kept));
+  } catch {
+    return;
+  }
+}
+
+function unsentTicks(): string[] {
+  try {
+    return readDone(JSON.parse(sessionStorage.getItem(doneKey) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+function keepUnsent(ids: readonly string[]): void {
+  try {
+    if (ids.length === 0) sessionStorage.removeItem(doneKey);
+    else sessionStorage.setItem(doneKey, JSON.stringify(ids));
   } catch {
     return;
   }
@@ -82,14 +99,24 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
   });
   const [sheet, setSheet] = useState<Sheets>(() => (typeof location !== "undefined" && location.hash === "#lessons" ? "lessons" : null));
   const [shut, setShut] = useState(false);
-  const [done, setDone] = useState<readonly string[]>([]);
+  const [done, setDone] = useState<readonly string[]>(unsentTicks);
   const [note, setNote] = useState<string | null>(null);
-  const doneNow = useRef<readonly string[]>([]);
+  const [unread, setUnread] = useState(false);
+  const doneNow = useRef<readonly string[]>(done);
   const trying = useRef<{ busy: boolean; timer: number | null; attempt: number }>({ busy: false, timer: null, attempt: 0 });
   const sendNow = useRef<() => Promise<void>>(async () => undefined);
   const lesson = learning === null ? null : lessonById(learning.id);
   const reached = learning?.reached ?? 0;
   const finished = lesson !== null && isFinished(lesson, reached);
+
+  const heard = (lessons: readonly string[]) => {
+    const known = [...new Set([...lessons, ...doneNow.current])];
+    const left = known.filter((one) => !lessons.includes(one));
+    doneNow.current = known;
+    setDone(known);
+    keepUnsent(left);
+    if (left.length > 0) void sendNow.current();
+  };
 
   sendNow.current = async () => {
     const t = trying.current;
@@ -97,15 +124,12 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
     if (t.timer !== null) clearTimeout(t.timer);
     t.timer = null;
     t.busy = true;
-    const reply = await saveDone(ask, doneNow.current);
+    const reply = await addDone(ask, doneNow.current);
     t.busy = false;
     if (reply.ok) {
       t.attempt = 0;
       setNote(null);
-      const merged = [...new Set([...reply.lessons, ...doneNow.current])];
-      doneNow.current = merged;
-      setDone(merged);
-      if (merged.length !== reply.lessons.length) void sendNow.current();
+      heard(reply.lessons);
       return;
     }
     setNote(reply.words);
@@ -115,16 +139,21 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
 
   useEffect(() => {
     let live = true;
-    void (async () => {
+    let again: number | null = null;
+    const read = async (attempt: number): Promise<void> => {
       const got = await loadDone(ask);
-      if (!live || got === null) return;
-      const known = [...new Set([...got, ...doneNow.current])];
-      doneNow.current = known;
-      setDone(known);
-      if (known.length !== got.length) void sendNow.current();
-    })();
+      if (!live) return;
+      setUnread(got === null);
+      if (got === null) {
+        again = window.setTimeout(() => void read(attempt + 1), retryDelay(attempt));
+        return;
+      }
+      heard(got);
+    };
+    void read(0);
     return () => {
       live = false;
+      if (again !== null) clearTimeout(again);
       if (trying.current.timer !== null) clearTimeout(trying.current.timer);
     };
   }, [ask]);
@@ -140,6 +169,7 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
     if (!finished || lesson === null || doneNow.current.includes(lesson.id)) return;
     doneNow.current = doneWith(doneNow.current, lesson.id);
     setDone(doneNow.current);
+    keepUnsent([...unsentTicks(), lesson.id]);
     void sendNow.current();
   }, [finished, lesson?.id]);
 
@@ -181,6 +211,12 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
   if (options.readOnly === true) return { learning: null, lesson: null, status: null, open: () => undefined, leave: () => undefined, strip: null, sheets: null };
 
   const next = lesson === null ? null : lessonAfter(lesson.id);
+  const noteDoor =
+    note?.includes(loginWords) === true ? (
+      <a class="pc-pill pc-login-door" href="/#pc">
+        Log in
+      </a>
+    ) : null;
   const strip =
     lesson === null ? null : (
       <StudioLessonStrip<Points>
@@ -191,6 +227,7 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
         shut={shut}
         alone={false}
         note={finished ? note : null}
+        noteDoor={finished ? noteDoor : null}
         next={next}
         showLabel={showLabel}
         onShut={setShut}
@@ -206,7 +243,7 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
   const close = () => setSheet(null);
   const sheets =
     sheet === "lessons" ? (
-      <StudioLessonsSheet prefix="pc" focusBack=".pc-name" lessons={lessons} words={lessonsWords} done={done} current={lesson?.id ?? null} note={note} onClose={close} onOpen={(one) => enter(one, false)} onAgain={() => (lesson === null ? undefined : enter(lesson, true))} onLeave={leave} />
+      <StudioLessonsSheet prefix="pc" focusBack=".pc-name" lessons={lessons} words={lessonsWords} done={done} current={lesson?.id ?? null} note={note ?? (unread ? lessonsWords.unread : null)} noteDoor={noteDoor} onClose={close} onOpen={(one) => enter(one, false)} onAgain={() => (lesson === null ? undefined : enter(lesson, true))} onLeave={leave} />
     ) : sheet === "sources" && lesson !== null ? (
       <StudioSourcesSheet prefix="pc" focusBack=".pc-name" number={lesson.number} sources={lesson.sources} onClose={close} />
     ) : sheet === "guide" && lesson?.guide !== undefined ? (

@@ -56,7 +56,7 @@ function hubFor(name) {
   const s = studios[name];
   const at = "2026-12-28T03:00:00.000Z";
   /** @type {any} */
-  const mine = { things: new Map(), open: null, damaged: false, down: false, out: false, lose: null, hold: null, release: () => undefined, asked: [], next: 1 };
+  const mine = { things: new Map(), open: null, damaged: false, down: false, out: false, lose: null, hold: null, release: () => undefined, late: null, arrive: () => undefined, heard: null, asked: [], next: 1 };
   const summary = (/** @type {any} */ one) => ({ id: one.id, name: one.name, rev: one.rev, changed: at, by: "phone", ...s.counts });
   const listing = () => ({ [s.list]: [...mine.things.values()].map(summary), open: mine.open, most: 30, ...s.extra });
   const full = (/** @type {any} */ one) => ({ id: one.id, name: one.name, rev: one.rev, changed: at, by: "phone", [s.what]: one.thing });
@@ -81,6 +81,11 @@ function hubFor(name) {
       const one = known ?? mine.things.get(mine.put(body.name, body[s.what], saving?.key?.slice(0, 8)));
       return [201, { [s.what]: summary(one), rev: one.rev }];
     }
+    const copied = /([0-9a-f]{8})\/copy$/.exec(path)?.[1];
+    if (copied !== undefined) {
+      const from = mine.things.get(copied);
+      return [201, { [s.what]: summary(mine.things.get(mine.put(`${from.name} copy`, from.thing))), rev: 1 }];
+    }
     const one = mine.things.get(path.slice(s.url.length + 1));
     if (one === undefined) return [404, { error: "gone" }];
     if (method === "DELETE") return mine.things.delete(one.id), [200, listing()];
@@ -93,9 +98,11 @@ function hubFor(name) {
     const line = `${method} ${path}`;
     mine.asked.push(line);
     if (mine.hold?.test(line)) await new Promise((done) => (mine.release = done));
+    mine.heard?.(line);
     if (mine.down) return null;
     if (mine.out) return { status: 401, json: { error: "Log in first" } };
     const [status, json] = JSON.parse(JSON.stringify(answer(method, path, body, saving)));
+    if (mine.late?.test(line)) await new Promise((done) => (mine.arrive = done));
     return mine.lose?.test(line) ? null : { status, json };
   });
   mine.has = () => [...mine.things.values()].map((/** @type {any} */ one) => [one.name, s.marks(one.thing)]);
@@ -135,6 +142,14 @@ async function rename(name, root, to) {
   await wait(20);
   root.find(classed(`${studios[name].p}-rename`))?.fire("submit");
 }
+/** @param {string} name @param {Thing} root */
+async function startNew(name, root) {
+  await sheet(name, root);
+  tap(/** @type {Thing} */ (root.find(classed(`${studios[name].p}-sheet`))), (one) => classed(`${studios[name].p}-tall`)(one) && !one.textContent.startsWith("Lessons"));
+}
+/** @param {string} name */
+const holdOn = (name) => (name === "forge" ? { panels: [{ id: "hands", use: (/** @type {any} */ props) => ((hands = props), null) }] } : {});
+const change = (/** @type {(state: any) => any} */ work) => (hands.edit ?? hands.apply)(work);
 /** @param {string} words @param {(name: string) => Promise<void>} work */
 const each = (words, work) => {
   for (const name of Object.keys(studios))
@@ -304,6 +319,92 @@ each("a new one he's started while the hub was away, or while his last one was o
   }
 });
 
+each("a change that saved while his last one was still on its way is never put back to how it was, on the page or on the hub", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  const id = (hub.open = hub.put("Night light", s.blank()));
+  const once = await page(name, hub);
+  await at(name, once, "Saved");
+  lib.render(null, once);
+  hub.late = new RegExp(`^GET ${s.url}/${id}$`);
+  hub.asked.length = 0;
+  const root = (shown = new Thing("main"));
+  lib.render(lib.h(lib[name], { ...s.props, hub: hub.hub }), root);
+  await until(() => hub.asked.includes(`GET ${s.url}/${id}`), "asking for the one he had open");
+  s.edit(0, root);
+  await until(() => hub.has()[0][1] === 1, "his change being on the hub");
+  await at(name, root, "Saved");
+  hub.late = null;
+  hub.arrive();
+  await wait(50);
+  assert.deepEqual([s.marks(keptBy(name)[s.what]), keptBy(name).doc.rev], [1, 2], "the answer from before his change is left alone");
+  s.edit(1, root);
+  await until(() => hub.things.get(id).rev === 3, "the next change being saved");
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.has(), see(name, root).say], [[["Night light", 2]], null], "and the next one's saved on top of it, with no other screen blamed");
+});
+
+each("what he built with the hub away keeps its Undo once it's saved, and a list that was slow to come never swaps it for his last one", async (name) => {
+  const s = studios[name];
+  const undoOff = (/** @type {Thing} */ root) => root.find((one) => one.attributes["aria-label"] === "Undo")?.attributes.disabled === true;
+  for (const when of ["the list after the save", "the list before the save, answered after it"]) {
+    kept.clear();
+    const hub = hubFor(name);
+    hub.open = hub.put("Night light", s.blank());
+    hub.down = true;
+    const root = await page(name, hub);
+    s.edit(0, root);
+    await wait(20);
+    s.edit(1, root);
+    await wait(20);
+    assert.equal(undoOff(root), false);
+    if (when !== "the list after the save") hub.late = new RegExp(`^GET ${s.url}$`);
+    hub.down = false;
+    if (hub.late !== null) happens("visibilitychange");
+    await until(() => hub.has().length === 2, "being saved");
+    await at(name, root, "Saved");
+    hub.late = null;
+    hub.arrive();
+    happens("visibilitychange");
+    await wait(300);
+    await look();
+    assert.deepEqual([undoOff(root), see(name, root).called, s.marks(keptBy(name)[s.what])], [false, hub.has()[1][0], 2], when);
+  }
+});
+
+test("Build it for real waits for every change to be saved, and never says it couldn't when it could", async (t) => {
+  kept.clear();
+  shownAs("visible");
+  often.length = 0;
+  /** @type {string[]} */
+  const went = [];
+  const { assign } = location;
+  Object.assign(location, { assign: (/** @type {string} */ address) => void went.push(address) });
+  t.after(() => {
+    Object.assign(location, { assign });
+    if (shown !== null) lib.render(null, shown);
+    shown = null;
+  });
+  const s = studios.circuits;
+  const hub = hubFor("circuits");
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page("circuits", hub);
+  hub.hold = /^PUT .*\d{8}$/;
+  s.edit(0, root);
+  await until(() => hub.asked.some((/** @type {string} */ line) => /^PUT .*\d{8}$/.test(line)), "the first save going");
+  s.edit(1, root);
+  await wait(20);
+  tap(root, (one) => /^More/.test(String(one.attributes["aria-label"] ?? "")));
+  await wait(20);
+  tap(root, (one) => one.attributes.role === "menuitem" && /^Build/.test(one.textContent));
+  await wait(20);
+  hub.hold = null;
+  hub.release();
+  await until(() => hub.has()[0][1] === 2, "both changes being saved");
+  await until(() => went.length > 0, "the build opening");
+  assert.deepEqual(went.length, 1);
+});
+
 test("the Circuit studio asks for his list less and less often while the hub's away", async (t) => {
   const timers = window.setTimeout;
   /** @type {number[]} */
@@ -336,4 +437,564 @@ each("the Saved sheet never promises that a new one saves while the file's damag
   const words = await card();
   assert.match(words, /Open now · can't save yet/);
   assert.doesNotMatch(words, /saves on its first change|Loading|still saved/);
+});
+
+each("a new one whose first save went unanswered is saved once, not twice, with what was added since", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  let root = await page(name, hub);
+  hub.lose = /^POST /;
+  s.edit(0, root);
+  await at(name, root, "Not saved");
+  assert.deepEqual([hub.things.size, see(name, root).status], [1, "Not saved"]);
+  root = await page(name, hub);
+  s.edit(1, root);
+  await wait(10);
+  hub.lose = null;
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.things.size, hub.has()[0][1], see(name, root).status], [1, 2, "Saved"]);
+  await until(() => keptBy(name).doc.key === undefined && !keptBy(name).dirty, "forgetting its key, so the next new one is another");
+});
+
+each("a save that went unanswered isn't blamed on another screen, even after a reload, and a real change from one still is", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  let root = await page(name, hub);
+  hub.lose = /^PUT .*\d$/;
+  s.edit(0, root);
+  await at(name, root, "Not saved");
+  s.edit(1, root);
+  await wait(20);
+  hub.lose = null;
+  root = await page(name, hub);
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.has()[0][1], see(name, root).say, see(name, root).status], [2, null, "Saved"]);
+  const theirs = hub.things.get(hub.open);
+  Object.assign(theirs, { rev: theirs.rev + 1, thing: s.blank() });
+  s.edit(2, root);
+  await until(() => see(name, root).say !== null, "saying something");
+  assert.match(see(name, root).say ?? "", /^Another screen changed this too: Undo shows that version/);
+  await until(() => hub.has()[0][1] === 3, "his staying, and being saved");
+});
+
+each("one that's binned on another screen says so, and a change to it says it's saved as a new one", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  hub.things.clear();
+  hub.open = null;
+  await look();
+  assert.match(see(name, root).status, /^New/);
+  assert.equal(see(name, root).say, `This ${s.what} was binned on another screen. Change it here and it saves as a new one.`);
+  s.edit(0, root);
+  await at(name, root, "Saved");
+  assert.deepEqual(hub.has(), [["Night light", 1]]);
+  hub.things.clear();
+  s.edit(1, root);
+  const words = `This ${s.what} was binned on another screen, so yours is saved as a new one.`;
+  await until(() => see(name, root).say === words, words);
+  await until(() => hub.has().length === 1, "being saved again");
+  assert.deepEqual(hub.has(), [["Night light", 2]]);
+});
+
+each("a new one is kept in the tab with its key before it's sent, and one another screen has changed since its first save went unanswered is taken up, not sent for ever", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  const root = await page(name, hub);
+  /** @type {string[]} */
+  const keys = [];
+  hub.heard = (/** @type {string} */ line) => void (line.startsWith("POST") && keys.push(keptBy(name).doc.key));
+  hub.lose = /^POST /;
+  s.edit(0, root);
+  await at(name, root, "Not saved");
+  assert.match(String(keys[0]), /^[0-9a-f]{32}$/);
+  hub.lose = null;
+  const [first] = [...hub.things.values()];
+  Object.assign(first, { rev: 2, thing: s.blank() });
+  s.edit(1, root);
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.things.size, hub.has()[0][1], keptBy(name).doc.id], [1, 2, first.id]);
+});
+
+each("a save that couldn't be made is tried again by itself, a little longer apart each time, and another screen's change in the way ends the trouble and the wait", async (name) => {
+  const s = studios[name];
+  const timers = window.setTimeout;
+  /** @type {number[]} */
+  const waits = [];
+  window.setTimeout = /** @type {any} */ ((/** @type {() => void} */ work, /** @type {number} */ ms) => ((ms === 2000 || ms === 5000 || ms === 15000) && waits.push(ms), /** @type {any} */ (timers)(work, ms)));
+  try {
+    for (const [trouble, words] of [["down", "Not saved"], ["out", "Not logged in"]]) {
+      kept.clear();
+      const hub = hubFor(name);
+      hub.open = hub.put("Night light", s.blank());
+      const root = await page(name, hub);
+      hub[String(trouble)] = true;
+      waits.length = 0;
+      s.edit(0, root);
+      await until(() => waits.length === 2, "trying again");
+      assert.deepEqual([waits, see(name, root).status], [[2000, 5000], words]);
+      Object.assign(hub.things.get(hub.open), { rev: 2 });
+      hub[String(trouble)] = false;
+      let went = 0;
+      hub.heard = (/** @type {string} */ line) => void (/^PUT .*\d{8}$/.test(line) && (went += 1) === 1 && (hub.hold = /^PUT .*\d{8}$/));
+      await until(() => went === 1, "trying again by itself");
+      await at(name, root, "Saving…");
+      hub.down = true;
+      hub.hold = null;
+      hub.heard = null;
+      hub.release();
+      await until(() => waits.length === 3, "waiting again");
+      assert.equal(waits[2], 2000, "the count starts again");
+      hub.down = false;
+      await at(name, root, "Saved");
+      assert.equal(hub.has()[0][1], 1);
+    }
+  } finally {
+    window.setTimeout = timers;
+  }
+});
+
+each("starting a new one saves everything first: a change made while the last was on its way, and one on top of another screen's; with no hub it's tried once and stays", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  let root = await page(name, hub);
+  hub.down = true;
+  s.edit(0, root);
+  await at(name, root, "Not saved");
+  const before = hub.saves();
+  await startNew(name, root);
+  await until(() => /hasn't saved yet, so it's staying open/.test(root.textContent), "saying why it stays");
+  assert.deepEqual([hub.saves(), see(name, root).called], [before + 1, "Night light"]);
+  hub.down = false;
+  hub.hold = /^PUT .*\d{8}$/;
+  tap(/** @type {Thing} */ (root.find(classed(`${s.p}-sheet`))), button("Close"));
+  await startNew(name, root);
+  await wait(10);
+  s.edit(1, root);
+  await wait(5);
+  hub.hold = null;
+  hub.release();
+  await until(() => see(name, root).called !== "Night light", "opening a new one");
+  assert.deepEqual(hub.has(), [["Night light", 2]]);
+  kept.clear();
+  root = await page(name, hub);
+  Object.assign(hub.things.get(hub.open), { rev: 9 });
+  s.edit(2, root);
+  await startNew(name, root);
+  await until(() => see(name, root).called !== "Night light", "opening a new one");
+  assert.deepEqual(hub.has(), [["Night light", 3]]);
+});
+
+each("an answer to a save never lands on one that's come up in its place", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub, holdOn(name));
+  hub.hold = /^PUT .*\d{8}$/;
+  s.edit(0, root);
+  await at(name, root, "Saving…");
+  change((state) => ({ ...state, doc: { id: null, name: "Another", rev: 0 }, [s.what]: s.blank(), opened: state.opened + 1, edits: 0, savedEdits: 0 }));
+  await wait(5);
+  hub.hold = null;
+  hub.release();
+  await wait(30);
+  assert.deepEqual([see(name, root).called, keptBy(name).doc.id], ["Another", null]);
+  assert.match(see(name, root).status, /^New/);
+});
+
+each("a change made while a new name is on its way that never gets there is saved by itself, not left waiting for the next change", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  hub.hold = /^PUT .*\d{8}$/;
+  await rename(name, root, "Bedside light");
+  await wait(20);
+  s.edit(0, root);
+  await wait(150);
+  assert.deepEqual([hub.has(), hub.saves()], [[["Night light", 0]], 1], "the change waits its turn behind the name");
+  hub.down = true;
+  hub.hold = null;
+  hub.release();
+  await wait(10);
+  hub.down = false;
+  await until(() => hub.has()[0][1] === 1, "saving what was changed");
+  await at(name, root, "Saved");
+});
+
+each("a new name that reached the hub but went unanswered isn't blamed on another screen", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  hub.lose = /^PUT .*\d{8}$/;
+  await rename(name, root, "Bedside light");
+  await until(() => hub.has()[0][0] === "Bedside light", "having the name");
+  await wait(20);
+  hub.lose = null;
+  tap(/** @type {Thing} */ (root.find(classed(`${s.p}-sheet`))), button("Close"));
+  s.edit(0, root);
+  await until(() => hub.has()[0][1] === 1, "saving the change");
+  await at(name, root, "Saved");
+  assert.equal(see(name, root).called, "Bedside light");
+  assert.doesNotMatch(see(name, root).say ?? "", /Another screen/);
+});
+
+each("a change made while the open one is being binned is never saved back over it, and is saved by itself when it couldn't be binned", async (name) => {
+  const s = studios[name];
+  for (const binned of [false, true]) {
+    kept.clear();
+    const hub = hubFor(name);
+    hub.open = hub.put("Night light", s.blank());
+    const root = await page(name, hub);
+    await sheet(name, root);
+    tap(/** @type {Thing} */ (root.find(classed(`${s.p}-saved-card-acts`))), button("Bin"));
+    await wait(20);
+    s.edit(0, root);
+    hub.hold = /^DELETE /;
+    tap(root, button("Bin it"));
+    await wait(20);
+    s.edit(1, root);
+    await wait(150);
+    assert.equal(hub.saves(), 0, "nothing's saved while it's on its way out");
+    hub.down = !binned;
+    hub.hold = null;
+    hub.release();
+    await wait(10);
+    hub.down = false;
+    if (!binned) {
+      await until(() => hub.has()[0][1] === 2, "saving what was changed");
+      await at(name, root, "Saved");
+      continue;
+    }
+    await until(() => hub.things.size === 0, "being binned");
+    await wait(150);
+    assert.deepEqual([hub.has(), keptBy(name).doc.id, keptBy(name).dirty], [[], null, false]);
+    s.edit(0, root);
+    await at(name, root, "Saved");
+    assert.deepEqual(hub.has().map((/** @type {any} */ one) => one[1]), [1], "and what he makes next saves as it always does");
+  }
+});
+
+each("a change made while a copy opens is saved before it's put away", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("First", s.blank());
+  const root = await page(name, hub);
+  await sheet(name, root);
+  hub.hold = /^GET .*0{7}2$/;
+  tap(/** @type {Thing} */ (root.find(classed(`${s.p}-saved-card-acts`))), button("Copy"));
+  await until(() => hub.asked.some((/** @type {string} */ line) => /0{7}2$/.test(line)), "opening the copy");
+  s.edit(0, root);
+  hub.hold = null;
+  hub.release();
+  await until(() => see(name, root).called === "First copy", "showing the copy");
+  assert.deepEqual(hub.has(), [["First", 1], ["First copy", 0]]);
+});
+
+each("what a look brings back late never touches the one he's opened, saved or changed since", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  const first = hub.put("First", s.blank());
+  hub.open = first;
+  const other = hub.put("Other", s.blank());
+  let root = await page(name, hub);
+  const lookLate = async () => {
+    hub.open = other;
+    hub.late = new RegExp(`^GET .*${first}$`);
+    void look();
+    await wait(20);
+    hub.late = null;
+  };
+  Object.assign(hub.things.get(first), { rev: 2, name: "First, changed" });
+  await lookLate();
+  await sheet(name, root);
+  tap(root, (one) => classed(`${s.p}-saved-card-open`)(one) && one.textContent.startsWith("Other"));
+  await until(() => see(name, root).called === "Other", "opening the other");
+  hub.arrive();
+  await wait(20);
+  assert.equal(see(name, root).called, "Other", "it was about the one before");
+  kept.clear();
+  hub.open = first;
+  root = await page(name, hub);
+  assert.deepEqual([see(name, root).called, see(name, root).status], ["First, changed", "Saved"]);
+  Object.assign(hub.things.get(first), { rev: 3 });
+  await lookLate();
+  s.edit(0, root);
+  await until(() => hub.has()[0][1] === 1, "saving over the look");
+  await at(name, root, "Saved");
+  hub.arrive();
+  await wait(20);
+  await at(name, root, "Saved");
+  assert.equal(s.marks(keptBy(name)[s.what]), 1, "the hub's older one doesn't come back over what's been saved since");
+  hub.late = null;
+  hub.open = other;
+  const was = hub.things.get(first);
+  hub.things.delete(first);
+  hub.late = new RegExp(`^GET .*${first}$`);
+  void look();
+  await wait(20);
+  hub.late = null;
+  hub.things.set(first, was);
+  s.edit(1, root);
+  await wait(5);
+  hub.arrive();
+  await until(() => hub.has().some((/** @type {any} */ one) => one[1] === 2), "saving the change, whatever the look said");
+});
+
+each("one he's opened himself while the hub was coming back is never swapped for the last one, or for the one he'd asked for from the app", async (name) => {
+  const s = studios[name];
+  for (const asked of [true, false]) {
+    kept.clear();
+    const hub = hubFor(name);
+    const first = hub.put("First", s.blank());
+    hub.put("Second", s.blank());
+    if (!asked) hub.open = first;
+    hub.down = true;
+    const root = await page(name, hub, asked ? { open: first } : {});
+    hub.down = false;
+    hub.hold = /^GET .*0{7}1$/;
+    await sheet(name, root);
+    tap(root, (one) => classed(`${s.p}-saved-card-open`)(one) && one.textContent.startsWith("Second"));
+    await until(() => see(name, root).called === "Second", "opening the second");
+    await wait(300);
+    hub.hold = null;
+    hub.release();
+    await wait(50);
+    assert.deepEqual([see(name, root).called, see(name, root).say], ["Second", null]);
+  }
+});
+
+each("a save that was made but went unanswered isn't made again, and what the hub has is only taken for his own while he's changing it and nobody else says it's theirs", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  hub.lose = /^PUT .*\d{8}$/;
+  s.edit(0, root);
+  await at(name, root, "Not saved");
+  hub.lose = null;
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.saves(), hub.things.get(hub.open).rev], [2, 2], "told it's there, it's done");
+
+  const store = lib[`${name}Store`];
+  const other = { ...s.blank(), note: "sent once" };
+  const { tried } = store.sending({ ...store.initialState(s.blank()), [s.what]: other }, () => "a".repeat(32)).doc;
+  const clean = { ...store.initialState(s.blank()), doc: { id: "0000000a", name: "Night light", rev: 1, tried } };
+  const theirs = { rev: 2, name: "Night light", [s.what]: other };
+  assert.equal(store.outside(clean, { ...theirs, by: "phone" })[s.what].note, "sent once", "with nothing of his waiting, the hub's is what's shown");
+  const busy = { ...clean, edits: 1 };
+  assert.deepEqual([store.outside(busy, { ...theirs, by: "phone" }).say, store.outside(busy, { ...theirs, by: "jarvis" }).say], [null, "Jarvis changed this too: Undo shows his version"]);
+});
+
+each("opening, copying, binning and renaming each say why they couldn't be done, a damaged file in its own words, and a copy that was made but couldn't be opened says both", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("First", s.blank());
+  hub.put("Second", s.blank());
+  const root = await page(name, hub);
+  const note = async (/** @type {string} */ what) => {
+    await until(() => (root.find(classed(`${s.p}-note`))?.textContent ?? "") !== "", `saying why it couldn't ${what}`);
+    await wait(20);
+    return root.find(classed(`${s.p}-note`))?.textContent;
+  };
+  /** @type {Record<string, () => Promise<unknown> | void>} */
+  const acts = {
+    "open it": () => tap(root, (one) => classed(`${s.p}-saved-card-open`)(one) && one.textContent.startsWith("Second")),
+    "copy it": () => tap(/** @type {Thing} */ (root.find(classed(`${s.p}-saved-card-acts`))), button("Copy")),
+    "bin it": async () => {
+      tap(/** @type {Thing} */ (root.find(classed(`${s.p}-saved-card-acts`))), button("Bin"));
+      await wait(10);
+      tap(root, button("Bin it"));
+    },
+    "rename it": async () => {
+      tap(/** @type {Thing} */ (root.find(classed(`${s.p}-saved-card-acts`))), button("Rename"));
+      await wait(10);
+      const field = /** @type {any} */ (root.find(classed(`${s.p}-rename-field`)));
+      field.value = "Bedside light";
+      field.fire("input");
+      await wait(10);
+      root.find(classed(`${s.p}-rename`))?.fire("submit");
+    },
+  };
+  for (const [what, act] of Object.entries(acts)) {
+    for (const trouble of ["down", "damaged"]) {
+      await sheet(name, root);
+      assert.equal(root.find(classed(`${s.p}-note`)), null);
+      hub[trouble] = true;
+      await act();
+      assert.equal(await note(what), trouble === "down" ? `Couldn't ${what}: the hub didn't answer.` : lib[`${name}Damaged`], `${what}, ${trouble}`);
+      hub[trouble] = false;
+      tap(/** @type {Thing} */ (root.find(classed(`${s.p}-sheet`))), button("Close"));
+      await look();
+    }
+  }
+  await sheet(name, root);
+  hub.lose = /^GET .*0{7}3$/;
+  await acts["copy it"]?.();
+  assert.equal(await note("open the copy"), "Copied as 'First copy'. Couldn't open it: the hub didn't answer.");
+  assert.deepEqual(hub.has().map((/** @type {any} */ one) => one[0]), ["First", "Second", "First copy"]);
+});
+
+each("one that isn't the hub's open one still shows a change made on another screen", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  const first = hub.open;
+  hub.open = hub.put("Other", s.blank());
+  Object.assign(hub.things.get(first), { rev: 2, name: "Bedside light" });
+  await look();
+  assert.equal(see(name, root).called, "Bedside light");
+});
+
+each("a change made while another one opens is saved before it's put away", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("First", s.blank());
+  hub.put("Second", s.blank());
+  const root = await page(name, hub);
+  await sheet(name, root);
+  hub.hold = /^GET .*\d{8}$/;
+  tap(root, (one) => classed(`${s.p}-saved-card-open`)(one) && one.textContent.startsWith("Second"));
+  await wait(20);
+  s.edit(0, root);
+  hub.hold = null;
+  hub.release();
+  await until(() => see(name, root).called === "Second", "opening the second");
+  assert.deepEqual([see(name, root).called, hub.has()], ["Second", [["First", 1], ["Second", 0]]]);
+});
+
+each("a name given to a new one is kept, and one given while its first save is on the way reaches the hub", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  let root = await page(name, hub);
+  await rename(name, root, "Bedside thing");
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.has().map((/** @type {any} */ one) => one[0]), see(name, root).status], [["Bedside thing"], "Saved"]);
+  hub.things.clear();
+  hub.open = null;
+  kept.clear();
+  root = await page(name, hub);
+  hub.hold = /^POST /;
+  s.edit(0, root);
+  await at(name, root, "Saving…");
+  await rename(name, root, "Desk thing");
+  await wait(20);
+  hub.hold = null;
+  hub.release();
+  await until(() => hub.has()[0]?.[0] === "Desk thing", "having the new name");
+  await at(name, root, "Saved");
+  assert.deepEqual([hub.has(), see(name, root).called, see(name, root).status], [[["Desk thing", 1]], "Desk thing", "Saved"]);
+});
+
+each("binning the open one with a change on its way leaves nothing of it behind, and a late answer never touches the new one", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  hub.hold = /^PUT .*\d{8}$/;
+  s.edit(0, root);
+  await at(name, root, "Saving…");
+  await sheet(name, root);
+  tap(/** @type {Thing} */ (root.find(classed(`${s.p}-saved-card-acts`))), button("Bin"));
+  await wait(20);
+  tap(root, button("Bin it"));
+  await wait(20);
+  assert.equal(hub.asked.some((/** @type {string} */ line) => line.startsWith("DELETE")), false, "the change lands first");
+  hub.hold = null;
+  hub.release();
+  await until(() => hub.things.size === 0, "being binned");
+  await wait(150);
+  assert.match(see(name, root).status, /^New/);
+  assert.deepEqual([hub.has(), keptBy(name).doc.id], [[], null]);
+});
+
+each("with the hub away at first, a change made while the one he asked for is on its way is kept, and he's told the other has to wait", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  const second = hub.put("Second", s.blank());
+  hub.down = true;
+  const root = await page(name, hub, { open: second });
+  hub.down = false;
+  hub.hold = /^GET .*\d{8}$/;
+  happens("visibilitychange");
+  await until(() => hub.asked.includes(`GET ${s.url}/${second}`), "asking for the one he wants");
+  s.edit(0, root);
+  hub.hold = null;
+  hub.release();
+  await until(() => see(name, root).say !== null, "saying something");
+  assert.match(see(name, root).say ?? "", new RegExp(`^The ${s.what} you asked for has to wait until this one's saved\\.`));
+  assert.notEqual(see(name, root).called, "Second");
+  await until(() => hub.has().length === 2, "saving what he made");
+  assert.equal(hub.has().find(([called]) => called !== "Second")?.[1], 1);
+});
+
+each("asked for one from the app with a change unsaved in another: that's saved, then the asked one opens, or it says why not", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("First", s.blank());
+  const second = hub.put("Second", s.blank());
+  let root = await page(name, hub);
+  s.edit(0, root);
+  await wait(20);
+  root = await page(name, hub, { open: second });
+  await until(() => see(name, root).called === "Second", "opening the one he asked for");
+  assert.deepEqual([see(name, root).called, hub.has(), hub.open], ["Second", [["First", 1], ["Second", 0]], second]);
+  s.edit(0, root);
+  await wait(20);
+  hub.lose = /^(PUT|POST) .*\d$/;
+  hub.things.get(second).rev += 5;
+  root = await page(name, hub, { open: "00000001" });
+  await until(() => see(name, root).say !== null, "saying something");
+  assert.match(see(name, root).say ?? "", new RegExp(`^The ${s.what} you asked for has to wait until this one's saved\\. This is 'Second'\\.`));
+  hub.lose = null;
+  root = await page(name, hub, { open: "0000000f" });
+  await until(() => see(name, root).say !== null, "saying something");
+  assert.match(see(name, root).say ?? "", new RegExp(`^The ${s.what} you asked for isn't there any more\\.`));
+});
+
+test("all four send a new one with its key, and none waits for ever for an answer", async () => {
+  const four = await build({ stdin: { contents: ["circuits", "pc", "forge", "robots"].map((one) => `export { createHub as ${one} } from "./src/${one}/api.ts";`).join("\n"), resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
+  const hubs = await import(`data:text/javascript;base64,${Buffer.from(four.outputFiles[0].text).toString("base64")}`);
+  const real = globalThis.fetch;
+  /** @type {any[]} */
+  const sent = [];
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ path, /** @type {any} */ init) => (sent.push({ path, ...init }), { status: 500, json: async () => null }));
+  const key = "a".repeat(32);
+  for (const name of ["circuits", "pc", "forge", "robots"]) {
+    sent.length = 0;
+    const hub = hubs[name]();
+    await hub.add("Example", {}, key);
+    await hub.save("0000000a", 1, { name: "Example" });
+    await hub.list();
+    assert.deepEqual(sent.map((one) => [one.method, one.headers["save-key"] ?? null]), [["POST", key], ["PUT", null], ["GET", null]], name);
+    for (const one of sent) assert.ok(one.signal instanceof AbortSignal, `${name} ${one.method} gives up in the end`);
+  }
+  globalThis.fetch = real;
+});
+
+test("the PC studio asks again for which lessons he's finished when the hub can't be read, and says so instead of only showing none done", async (t) => {
+  const real = globalThis.fetch;
+  let away = true;
+  globalThis.fetch = /** @type {any} */ (async () => (away ? { ok: false, status: 503, json: async () => null } : { ok: true, status: 200, json: async () => ({ builds: [], open: null, most: 30, lessons: ["parts", "memory"] }) }));
+  t.after(() => {
+    globalThis.fetch = real;
+    if (shown !== null) lib.render(null, shown);
+    shown = null;
+  });
+  kept.clear();
+  const root = await page("pc", hubFor("pc"));
+  tap(root, button("More"));
+  await wait(10);
+  tap(root, button("Lessons"));
+  await wait(20);
+  const sheetWords = () => root.find(classed("pc-sheet"))?.textContent ?? "";
+  assert.match(sheetWords(), /Couldn't read which ones you've finished\. Still trying\./);
+  away = false;
+  await until(() => /2 of 11 done\./.test(sheetWords()), "showing the two he's finished");
+  assert.doesNotMatch(sheetWords(), /Couldn't read/);
 });

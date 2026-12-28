@@ -2,13 +2,14 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
+import { newSaveKey } from "../../../save-key.js";
 import { createHub, damaged as damagedLine, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { madeChecks, summaryOf, type Check, type Group } from "../checks.js";
 import { holeOps, hollowOps, lidOps, newPartOps, nextColour, type MakerId } from "../makers.js";
 import { emptyDesign, freeId, freeName as freePartName, type Design, type Num, type Op } from "../model.js";
 import type { Mat, V3 } from "../pose.js";
 import type { BuildReply } from "../protocol.js";
-import { applied, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openDesign, outside, pickTool, quiet, redo, refuse, renamed, restored, retryDelay, savedAs, select, tapPart, toKeep, undo, type StudioState } from "../store.js";
+import { binnedElsewhere, namedNew, sending as sendingNow, applied, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openDesign, outside, pickTool, quiet, redo, refuse, renamed, restored, retryDelay, savedAs, select, tapPart, toKeep, undo, type StudioState } from "../store.js";
 import type { Lit, Strain } from "../view3d.js";
 import { createForge, type Forge } from "../worker-client.js";
 import { breakPanel } from "./break-panel.js";
@@ -101,12 +102,19 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const inFlight = useRef<Promise<boolean> | null>(null);
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
+  const held = useRef(false);
+  const failingNow = useRef(false);
   const studio = useRef<HTMLDivElement>(null);
   const typing = useKeysRoom(studio);
   const inspector = useRef<HTMLElement | null>(null);
   const [polite, setPolite] = useState({ words: "", count: 0 });
   const announce = useCallback((words: string) => setPolite((before) => ({ words, count: before.count + 1 })), []);
 
+  const stateNow = (): StudioState => {
+    let seen = now.current;
+    setState((state) => (seen = state));
+    return seen;
+  };
   const heard = useCallback((reply: { ok: true } | Failure) => {
     if (reply.ok || reply.why !== "offline") setDamaged(!reply.ok && reply.why === "damaged");
     if (reply.ok) {
@@ -123,32 +131,38 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (inFlight.current !== null) return inFlight.current;
-    const before = now.current;
-    if (!isDirty(before)) return true;
+    if (held.current) return false;
+    if (!isDirty(stateNow())) return true;
+    const before = sendingNow(stateNow(), newSaveKey);
+    setState(() => before);
+    keepIn(keepKey, toKeep(before));
     const run = (async () => {
       setSending(true);
-      const edits = before.edits;
-      const reply = before.doc.id === null ? await hub.add(before.doc.name, before.design) : await hub.save(before.doc.id, before.doc.rev, { design: before.design });
+      const { edits, opened, doc, design } = before;
+      failingNow.current = false;
+      const reply = doc.id === null ? await hub.add(doc.name, design, doc.key) : await hub.save(doc.id, doc.rev, { design });
       inFlight.current = null;
       setSending(false);
+      const newest = stateNow();
+      if (newest.opened !== opened) return !isDirty(newest);
       if (reply.ok) {
         attempt.current = 0;
         setFailing(null);
         setLoadNote(null);
         heard(reply);
         setState((state) => savedAs(state, reply.value.design.id, reply.value.rev, edits));
-        if (before.doc.id === null) void hub.open(reply.value.design.id);
-        return true;
+        if (doc.id === null) void hub.open(reply.value.design.id);
+        return newest.edits === edits;
       }
-      if (reply.why === "stale" && reply.current !== undefined) {
+      if ((reply.why === "stale" && reply.current !== undefined) || (reply.why === "gone" && doc.id !== null)) {
         const current = reply.current;
-        setState((state) => outside(state, current));
-        return false;
+        attempt.current = 0;
+        setFailing(null);
+        heard({ ok: true });
+        setState((state) => (current === undefined ? forgotten(state) : outside(state, current)));
+        return !isDirty(stateNow());
       }
-      if (reply.why === "gone" && before.doc.id !== null) {
-        setState(forgotten);
-        return false;
-      }
+      failingNow.current = true;
       heard(reply);
       setFailing(failWords(reply));
       const wait = retryDelay(attempt.current);
@@ -184,19 +198,19 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       const touched = now.current.opened > 0 || now.current.past.length > 0 || now.current.future.length > 0;
       let missed: string | null = wantedId === null || touched || list.value.designs.some((one) => one.id === wantedId) || (now.current.doc.id === wantedId && isDirty(now.current)) ? null : missedWords.gone;
       if (wantedId !== null && !touched && wantedId !== now.current.doc.id && missed === null) {
-        if (isDirty(now.current)) await saveNow();
-        const got = isDirty(now.current) ? null : await hub.get(wantedId);
+        const got = (await settled()) ? await hub.get(wantedId) : null;
         if (!live) return;
-        if (got !== null && got.ok) {
+        const still = stateNow().opened === 0;
+        if (still && got !== null && got.ok && !isDirty(stateNow())) {
           setState((state) => openDesign(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design));
           setFitKey((key) => key + 1);
           void hub.open(got.value.id);
           setLoaded(true);
           return;
         }
-        missed = got === null ? missedWords.unsaved : got.why === "gone" ? missedWords.gone : missedWords.failed;
+        if (still) missed = got === null || got.ok ? missedWords.unsaved : got.why === "gone" ? missedWords.gone : missedWords.failed;
       }
-      const here = now.current;
+      const here = stateNow();
       if (!isDirty(here) && touched) {
         if (here.doc.id === null) setState((state) => renamed(state, freeName(state.doc.name, list.value.designs.map((one) => one.name))));
       } else if (!isDirty(here)) {
@@ -205,7 +219,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
           const got = await hub.get(wanted);
           if (!live) return;
           if (!got.ok && got.why !== "gone") return failed(got, "open your last design");
-          if (got.ok && !isDirty(now.current)) {
+          if (got.ok && stateNow().opened === 0 && stateNow().edits === here.edits) {
             setState((state) => openDesign(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design));
             setFitKey((key) => key + 1);
             if (list.value.open !== got.value.id) void hub.open(got.value.id);
@@ -239,18 +253,22 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
 
   useEffect(() => {
     const again = () => {
-      if (document.visibilityState === "visible" && isDirty(now.current)) void saveNow();
+      if (document.visibilityState === "visible" && isDirty(stateNow())) void saveNow();
     };
     window.addEventListener("online", again);
     document.addEventListener("visibilitychange", again);
     const look = window.setInterval(async () => {
       const here = now.current;
       if (document.visibilityState !== "visible" || here.doc.id === null || isDirty(here) || inFlight.current !== null) return;
+      const { id, rev } = here.doc;
       const seen = await hub.opened();
       heard(seen);
-      if (!seen.ok || seen.value.open === null || seen.value.open.id !== now.current.doc.id || seen.value.open.rev <= now.current.doc.rev) return;
-      const got = await hub.get(seen.value.open.id);
-      if (got.ok && got.value.id === now.current.doc.id && got.value.rev > now.current.doc.rev && !isDirty(now.current)) setState((state) => outside(state, got.value));
+      if (seen.ok && seen.value.open !== null && seen.value.open.id === id && seen.value.open.rev <= rev) return;
+      const got = await hub.get(id);
+      const newest = stateNow();
+      if (newest.doc.id !== id || newest.doc.rev !== rev || isDirty(newest) || inFlight.current !== null) return;
+      if (got.ok && got.value.rev !== rev) setState((state) => outside(state, got.value));
+      if (!got.ok && got.why === "gone") setState(binnedElsewhere);
     }, lookEveryMs);
     return () => {
       window.removeEventListener("online", again);
@@ -328,14 +346,16 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     setState((before) => ({ ...before, say: sheetNote }));
   }, [sheetNote, sheet]);
 
-  const settle = async (): Promise<boolean> => {
-    if (!isDirty(now.current)) return true;
-    if (timer.current !== null) clearTimeout(timer.current);
-    for (let turnOf = 0; turnOf < 3; turnOf += 1) {
+  const settled = async (): Promise<boolean> => {
+    for (let turnOf = 0; turnOf < 4 && isDirty(stateNow()); turnOf += 1) {
+      if (timer.current !== null) clearTimeout(timer.current);
       if (await saveNow()) return true;
-      if (!isDirty(now.current)) return true;
-      await new Promise((done) => setTimeout(done, 30));
+      if (failingNow.current) break;
     }
+    return !isDirty(stateNow());
+  };
+  const settle = async (): Promise<boolean> => {
+    if (await settled()) return true;
     setSheetNote("This design hasn't saved yet, so it's staying open. Try again when it says Saved.");
     return false;
   };
@@ -362,6 +382,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       if (!(await settle())) return;
       const got = await hub.get(id);
       if (!got.ok) return setSheetNote(couldnt("open it", got));
+      if (!(await settle())) return;
       showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false);
       void hub.open(id);
     });
@@ -378,6 +399,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
       await refresh();
       const got = await hub.get(done.value.design.id);
       if (!got.ok) return setSheetNote(`Copied as '${done.value.design.name}'. ${couldnt("open it", got)}`);
+      if (!(await settle())) return;
       const from = (listing ?? []).find((one) => one.id === id)?.name ?? "the original";
       showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false);
       setState((state) => ({ ...state, say: `This is the copy, '${got.value.name}'. '${from}' is still saved as it was.` }));
@@ -385,25 +407,42 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     });
   const onBin = (id: string) =>
     during(async () => {
+      const mine = id === stateNow().doc.id;
+      if (mine) {
+        held.current = true;
+        if (timer.current !== null) clearTimeout(timer.current);
+        if (inFlight.current !== null) await inFlight.current;
+      }
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin it", done));
+      held.current = false;
+      if (!done.ok && done.why !== "gone") {
+        if (mine) void saveNow();
+        return setSheetNote(couldnt("bin it", done));
+      }
       const left = done.ok ? done.value.designs : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
-      if (id === now.current.doc.id) {
+      if (mine) {
         setState((state) => openDesign(state, { id: null, name: newName(left.map((one) => one.name)), rev: 0 }, emptyDesign()));
         setFitKey((key) => key + 1);
-      }
+      } else if (isDirty(stateNow())) void saveNow();
     });
-  const onRename = (id: string | null, name: string) =>
+  const onRename = (given: string | null, name: string) =>
     during(async () => {
-      if (id === null) return setState((state) => renamed(state, name));
-      const mine = id === now.current.doc.id;
+      if (given === null && inFlight.current !== null) await inFlight.current;
+      const id = given ?? stateNow().doc.id;
+      if (id === null) return setState((state) => namedNew(state, name));
+      const mine = id === stateNow().doc.id;
       if (mine && !(await settle())) return;
-      const rev = mine ? now.current.doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
+      const rev = mine ? stateNow().doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
-      const done = await hub.save(id, rev, { name });
+      if (mine) setState((state) => sendingNow(state, newSaveKey));
+      const asked = hub.save(id, rev, { name });
+      if (mine) inFlight.current = asked.then(() => false);
+      const done = await asked;
+      if (mine) inFlight.current = null;
+      if (mine && !done.ok && isDirty(stateNow())) void saveNow();
       if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename it", done));
-      else if (mine) setState((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
+      else if (mine) setState((state) => ({ ...state, doc: { id, name, rev: done.value.rev } }));
       await refresh();
     });
 

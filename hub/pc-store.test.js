@@ -255,6 +255,7 @@ test("a change from Jarvis comes in as a step of its own, or waits behind unsave
   const kept = store.outside(busy, { rev: 2, name: "PC 1", build: changed, by: "jarvis" });
   assert.equal(kept.build.standoffs, false);
   assert.equal(kept.say, "Jarvis changed this too: Undo shows his version");
+  assert.deepEqual([store.forgotten(start).doc, store.isDirty(store.forgotten(start))], [{ id: null, name: "PC 1", rev: 0 }, true], "a build the hub no longer has is saved again as new");
 });
 
 test("the reload copy is read back strictly, and a build's name agrees with the saved sheet's check", () => {

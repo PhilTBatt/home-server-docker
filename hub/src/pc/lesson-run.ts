@@ -2,6 +2,7 @@ import { loginWords, offlineWords, type Ask } from "./api.js";
 import { placesOf, placeWords, readBuild, type Build, type Kind } from "./model.js";
 import { lessonById, lessons, seenOf, stepNow, type Lesson, type LessonPoint } from "./lessons.js";
 
+export const doneKey = "pc-done";
 export const doneMost = 40;
 export const lessonIdPattern = /^[a-z0-9-]{1,32}$/;
 export const lessonsPath = "/api/pc/lessons";
@@ -98,12 +99,22 @@ export async function loadDone(ask: Ask): Promise<string[] | null> {
   return reply !== null && reply.status === 200 ? lessonsFrom(reply.json) : null;
 }
 
-export async function saveDone(ask: Ask, done: readonly string[]): Promise<DoneReply> {
-  const reply = await ask("PUT", lessonsPath, { done: readDone(done) });
-  const got = reply !== null && reply.status === 200 ? lessonsFrom(reply.json) : null;
-  if (got !== null) return { ok: true, lessons: got };
+function notDone(reply: Awaited<ReturnType<Ask>>): DoneReply {
   if (reply !== null && reply.status === 401) return { ok: false, words: `Couldn't save that you finished this. ${loginWords}` };
   const said = reply !== null && typeof reply.json === "object" && reply.json !== null && typeof (reply.json as Record<string, unknown>).error === "string" ? ((reply.json as Record<string, unknown>).error as string).slice(0, 160) : null;
   const why = reply === null || reply.status >= 500 ? offlineWords : reply.status === 200 ? "the hub's answer wasn't what this page expects" : (said ?? "the hub said no");
   return { ok: false, words: `Couldn't save that you finished this: ${why}. Still trying.` };
+}
+
+export async function saveDone(ask: Ask, done: readonly string[]): Promise<DoneReply> {
+  const reply = await ask("PUT", lessonsPath, { done: readDone(done) });
+  const got = reply !== null && reply.status === 200 ? lessonsFrom(reply.json) : null;
+  return got === null ? notDone(reply) : { ok: true, lessons: got };
+}
+
+export async function addDone(ask: Ask, done: readonly string[]): Promise<DoneReply> {
+  const reply = await ask("GET", listPath);
+  const had = reply !== null && reply.status === 200 ? lessonsFrom(reply.json) : null;
+  if (had === null) return notDone(reply);
+  return done.every((one) => had.includes(one)) ? { ok: true, lessons: had } : saveDone(ask, [...new Set([...had, ...done])]);
 }

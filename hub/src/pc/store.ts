@@ -1,6 +1,6 @@
 import { applyOps, changeWords, emptyBuild, kindNames, limits, nextId, onlyOne, placesOf, placeWords, plugNames, readBuild, readName as readModelName, socketsOf, socketWords, an, type Build, type Facts, type Have, type Kind, type Op, type Part, type PartOf, type PlugKind, type StorageFacts } from "./model.js";
 import { checkBuild, driveFit, type Check, type RuleId } from "./check.js";
-import { retryAfter, retryDelay } from "../studio/autosave.js";
+import { againWords, binnedWords, readTrying, retryAfter, retryDelay, trying, wasSent, type Trying } from "../studio/autosave.js";
 import { merges, mostSteps, redone, remembered, undone, undoWords, you } from "../studio/history.js";
 
 export { mostSteps, retryAfter, retryDelay, you };
@@ -10,7 +10,7 @@ export type Hand = { what: "new"; draft: Draft } | { what: "move"; id: string };
 export type Cable = { kind: PlugKind; from: string | null };
 export type Selection = { what: "part" | "plug"; id: string };
 export type Step = { build: Build; by: string; label?: string; target?: Selection };
-export type Doc = { id: string | null; name: string; rev: number };
+export type Doc = { id: string | null; name: string; rev: number } & Trying;
 export type StudioState = {
   build: Build;
   past: Step[];
@@ -26,7 +26,7 @@ export type StudioState = {
   merge: string | null;
   opened: number;
 };
-export type HubCopy = { rev: number; name: string; build: Build; by: string };
+export type HubCopy = { id?: string; rev: number; name: string; build: Build; by: string };
 export type Kept = { v: 1; doc: Doc; build: Build; dirty: boolean };
 export type Tried = { ops: Op[]; build: Build; id: string; problem: null } | { problem: string };
 export type Lit = { id: string; ok: true; best: boolean } | { id: string; ok: false; why: string };
@@ -492,11 +492,23 @@ export function renamed(state: StudioState, name: string): StudioState {
 }
 
 export function savedAs(state: StudioState, id: string, rev: number, edits: number): StudioState {
-  return { ...state, doc: { ...state.doc, id, rev }, savedEdits: Math.max(state.savedEdits, edits) };
+  return { ...state, doc: { id, name: state.doc.name, rev }, savedEdits: Math.max(state.savedEdits, edits) };
+}
+
+export function sending(state: StudioState, newKey: () => string): StudioState {
+  return { ...state, doc: trying(state.doc, state.build, newKey) };
 }
 
 export function forgotten(state: StudioState): StudioState {
-  return { ...state, doc: { ...state.doc, id: null, rev: 0 }, savedEdits: state.edits - 1 };
+  return { ...state, doc: { id: null, name: state.doc.name, rev: 0 }, savedEdits: state.edits - 1, say: againWords("build") };
+}
+
+export function binnedElsewhere(state: StudioState): StudioState {
+  return { ...state, doc: { id: null, name: state.doc.name, rev: 0 }, savedEdits: state.edits, say: binnedWords("build") };
+}
+
+export function namedNew(state: StudioState, name: string): StudioState {
+  return { ...renamed(state, name), edits: state.edits + 1 };
 }
 
 export function whoWords(by: string): string {
@@ -511,8 +523,9 @@ function same(a: Build, b: Build): boolean {
 
 export function outside(state: StudioState, hub: HubCopy): StudioState {
   const who = whoWords(hub.by);
-  const doc = { ...state.doc, rev: hub.rev, name: hub.name };
-  if (same(state.build, hub.build)) return { ...state, doc };
+  const doc: Doc = { id: hub.id ?? state.doc.id, name: hub.name, rev: hub.rev };
+  if (same(state.build, hub.build)) return { ...state, doc, savedEdits: state.edits };
+  if (isDirty(state) && hub.by === "phone" && wasSent(state.doc, hub.build)) return { ...state, doc };
   if (!isDirty(state)) {
     return { ...state, doc, build: hub.build, past: remembered(state.past, { build: state.build, by: who }), future: [], selected: stillThere(hub.build, state.selected), hand: null, cable: null, edits: state.edits + 1, savedEdits: state.edits + 1, say: `${who} changed this: Undo goes back`, merge: null };
   }
@@ -551,7 +564,7 @@ export function fromKept(value: unknown): Kept | null {
   if (typeof doc.rev !== "number" || !Number.isSafeInteger(doc.rev) || doc.rev < 0) return null;
   const read = readBuild(kept.build);
   if ("problem" in read) return null;
-  return { v: 1, doc: { id: doc.id as string | null, name: doc.name, rev: doc.rev }, build: read.build, dirty: kept.dirty };
+  return { v: 1, doc: { id: doc.id as string | null, name: doc.name, rev: doc.rev, ...readTrying(doc) }, build: read.build, dirty: kept.dirty };
 }
 
 export function restored(kept: Kept): StudioState {

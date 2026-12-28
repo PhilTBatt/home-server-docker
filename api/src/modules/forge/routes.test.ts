@@ -147,3 +147,19 @@ test("what the phone's checks found goes to Jarvis and Claude for the version it
   await as("jarvis", "POST", "/forge/designs/00000001/ops", { ops: [{ op: "gap", value: 0.4 }] });
   assert.equal((await as("jarvis", "GET", "/forge/open")).json().checks, null, "a changed design hasn't been checked");
 });
+
+test("a first save sent again with its own key is one design, not two, holds what was sent last, and never writes over what's changed since", async () => {
+  const { app, as } = await build();
+  const add = (key: string, name: string, design: Design) => app.inject({ method: "POST", url: "/forge/designs", headers: { "x-test-caller": "login", "save-key": key }, payload: { name, design } });
+  const key = "a".repeat(32);
+  const first = await add(key, "Example", example());
+  const id = first.json().design.id;
+  assert.deepEqual([first.statusCode, (await add(key, "Example", example())).json()], [201, first.json()]);
+  const more = await add(key, "Example", { ...example(), note: "Example later" });
+  assert.deepEqual([more.json().design.id, more.json().rev, (await as("login", "GET", `/forge/designs/${id}`)).json().design.note], [id, 2, "Example later"]);
+  const stale = await add(key, "Example", example());
+  assert.deepEqual([stale.statusCode, stale.json().current.id, stale.json().current.rev], [409, id, 2]);
+  await add("b".repeat(32), "Example", example());
+  assert.equal((await as("login", "GET", "/forge/designs")).json().designs.length, 2);
+  assert.equal((await add("nope", "Example", example())).statusCode, 400);
+});

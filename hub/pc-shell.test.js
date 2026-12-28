@@ -17,7 +17,8 @@ function between(from, to) {
 
 test("a lesson's build is never saved: saving only ever sends his own build, and the copy, the timer and the 5 s look all stand still while a lesson is open", () => {
   const save = between("const saveNow = useCallback(", "saving.current = saveNow;");
-  assert.match(save, /const before = hisNow\(\);/, "the save reads his own build, not the bench's lesson");
+  assert.match(save, /const before = sendingNow\(stateNow\(\), newSaveKey\);/, "the save reads his own build, not the bench's lesson");
+  assert.match(studio, /const stateNow = \(\): StudioState => \{\n\s+let seen = hisNow\(\);\n\s+setHis\(\(state\) => \(seen = state\)\);/, "which is his own even while a lesson's up");
   assert.doesNotMatch(save, /setState\(/, "and writes back to his own build, wherever it is");
   assert.match(studio, /if \(!learning\) keepIn\(keepKey, toKeep\(state\)\);/);
   assert.match(studio, /if \(readOnly \|\| !dirty \|\| learning\) return;/);

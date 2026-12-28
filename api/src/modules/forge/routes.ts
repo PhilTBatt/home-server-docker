@@ -1,6 +1,7 @@
 import { outRoutes, type OutOptions } from "./out.js";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Caller } from "../../caller.js";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { checksShape, createCheckDesk, explainRoutes, readChecks, type CheckDesk } from "./explain.js";
 import { limits, readDesign, readName, readOps, type Design } from "./model.js";
 import { designIdPattern, ForgeFileBad, forgeFileBad, ForgeFull, mostDesigns, Stale, summaryOf, type By, type ForgeStore, type OpsDone, type Saved } from "./store.js";
@@ -43,7 +44,7 @@ export const forgeRoutes: FastifyPluginAsync<{ store: ForgeStore; checks?: Check
     reply.header("cache-control", "no-store");
     if (error instanceof ForgeFileBad) return reply.code(409).send(forgeFileBad);
     if (error instanceof ForgeFull) return reply.code(409).send(forgeFull);
-    if (error instanceof Stale) return reply.code(409).send({ error: staleDesign, current: { rev: error.current.rev, name: error.current.name, design: error.current.design, by: error.current.by } });
+    if (error instanceof Stale) return reply.code(409).send({ error: staleDesign, current: { ...(step === "add" ? { id: error.current.id } : {}), rev: error.current.rev, name: error.current.name, design: error.current.design, by: error.current.by } });
     app.log.warn({ forge: { step } }, "the saved designs couldn't be saved");
     return reply.code(500).send(designNotSaved);
   };
@@ -97,9 +98,11 @@ export const forgeRoutes: FastifyPluginAsync<{ store: ForgeStore; checks?: Check
     if (name === null) return reply.code(400).send({ error: nameShape });
     const read = readDesign(body.design);
     if ("problem" in read) return reply.code(400).send({ error: read.problem });
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     let saved: Saved;
     try {
-      saved = await store.add(name, read.design, "phone", now());
+      saved = await store.add(name, read.design, "phone", now(), own);
     } catch (error) {
       return refused(reply, error, "add");
     }

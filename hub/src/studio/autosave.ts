@@ -3,6 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 export type SaveKind = "saved" | "saving" | "waiting" | "new" | "failing" | "login";
 export type SaveStatus = { kind: SaveKind; words: string; short?: string };
 export type SaveState = { loggedOut: boolean; loginWords: string; damaged?: string | null; failing: string | null; dirty: boolean; sending: boolean; fresh: boolean };
+export type Trying = { key?: string; tried?: readonly string[] };
 
 export const saveAfterMs = 800;
 export const retryAfter: readonly number[] = [2000, 5000, 15000];
@@ -12,13 +13,52 @@ export const waiting: SaveStatus = { kind: "waiting", words: "Not saved yet" };
 export const fresh: SaveStatus = { kind: "new", words: "New: saves on its first change" };
 
 export const cantSave = "Can't save";
+export const mostTried = 5;
 
 export function damagedWords(things: string, file: string): string {
   return `Your saved ${things} can't be read: the hub's file of them is damaged, and it's been left as it is. What you make now is kept in this tab only, and saves once api/data/${file} is put right or back from a backup.`;
 }
 
+export function binnedWords(what: string): string {
+  return `This ${what} was binned on another screen. Change it here and it saves as a new one.`;
+}
+
+export function againWords(what: string): string {
+  return `This ${what} was binned on another screen, so yours is saved as a new one.`;
+}
+
 export function couldnt(what: string, failure: { why: string; words: string }): string {
   return failure.why === "login" || failure.why === "damaged" ? failure.words : `Couldn't ${what}: ${failure.words}.`;
+}
+
+export function markOf(value: unknown): string {
+  const text = JSON.stringify(value) ?? "";
+  let [one, two] = [0xdeadbeef, 0x41c6ce57];
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at);
+    one = Math.imul(one ^ code, 2654435761);
+    two = Math.imul(two ^ code, 1597334677);
+  }
+  return `${text.length.toString(36)}-${(one >>> 0).toString(36)}-${(two >>> 0).toString(36)}`;
+}
+
+export function trying<T extends Trying & { id: string | null }>(doc: T, sent: unknown, newKey: () => string): T {
+  const tried = [...(doc.tried ?? []), markOf(sent)].slice(-mostTried);
+  return doc.id === null ? { ...doc, tried, key: doc.key ?? newKey() } : { ...doc, tried };
+}
+
+export function wasSent(doc: Trying, value: unknown): boolean {
+  return doc.tried !== undefined && doc.tried.includes(markOf(value));
+}
+
+export function readTrying(value: Readonly<Record<string, unknown>>): Trying {
+  const key = typeof value.key === "string" && /^[0-9a-f]{32}$/.test(value.key) ? { key: value.key } : {};
+  const tried = Array.isArray(value.tried) && value.tried.length <= mostTried && value.tried.every((one) => typeof one === "string" && one.length <= 40) ? { tried: value.tried as string[] } : {};
+  return { ...key, ...tried };
+}
+
+export function savingInit(key?: string): { headers: Record<string, string> } {
+  return { headers: key === undefined ? {} : { "save-key": key } };
 }
 
 export function retryDelay(attempt: number): number {

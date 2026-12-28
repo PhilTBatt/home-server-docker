@@ -537,7 +537,7 @@ test("the lesson builds are kept as circuits' are, and the guide's ticks fit the
     assert.ok(guide.parts.length <= 100 && guide.order.length <= 100 && guide.parts.length + guide.order.length <= 80, lesson.id);
   }
   const source = readFileSync(new URL("./src/pc/ui/lessons-view.tsx", import.meta.url), "utf8");
-  assert.match(source, /saveDone\(ask, doneNow\.current\)/);
+  assert.match(source, /addDone\(ask, doneNow\.current\)/);
   assert.match(source, /sessionStorage\.setItem\(`\$\{lessonKey\}-\$\{kept\.lesson\}`/);
   assert.doesNotMatch(source, /\bhub\.|"POST"|"DELETE"|keepIn\(|pc-unsaved/);
 });
@@ -566,6 +566,32 @@ test("progress goes to PUT /api/pc/lessons and nowhere else, and a failure says 
   const odd = await run.saveDone(hub(200, { nope: 1 }), ["parts"]);
   assert.equal(odd.ok, false);
   assert.equal(new Set(asked.map((one) => `${one.method} ${one.path}`)).size, 2);
+});
+
+test("a finished lesson is added to the hub's own list, read just before, so none ticked elsewhere is lost, and nothing's sent when it can't be read", async () => {
+  /** @type {string[]} */
+  let kept = ["parts", "memory"];
+  /** @type {any} */
+  let list = null;
+  /** @type {string[]} */
+  const asked = [];
+  const hub = async (/** @type {string} */ method, /** @type {string} */ _path, /** @type {any} */ body) => {
+    asked.push(method);
+    if (method === "GET") return list ?? { status: 200, json: { builds: [], open: null, lessons: kept, most: 30 } };
+    kept = body.done;
+    return { status: 200, json: { lessons: kept } };
+  };
+  assert.deepEqual(await run.addDone(hub, ["power"]), { ok: true, lessons: ["parts", "memory", "power"] });
+  assert.deepEqual([kept, asked], [["parts", "memory", "power"], ["GET", "PUT"]]);
+  await run.addDone(hub, ["power"]);
+  assert.deepEqual(asked, ["GET", "PUT", "GET"], "it's there already");
+  asked.length = 0;
+  for (const [reply, words] of /** @type {const} */ ([[{ status: 502, json: null }, /the hub didn't answer/], [{ status: 401, json: {} }, /Log in on the hub's main page/], [{ status: 409, json: { error: "The file can't be read", damaged: true } }, /The file can't be read/]])) {
+    list = reply;
+    const done = await run.addDone(hub, ["case"]);
+    assert.match(done.ok ? "" : done.words, words);
+  }
+  assert.deepEqual([kept, asked], [["parts", "memory", "power"], ["GET", "GET", "GET"]]);
 });
 
 test("every pc- class the lessons draw has a style in pc-lessons.css, and every style there is drawn", () => {

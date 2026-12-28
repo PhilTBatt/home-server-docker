@@ -308,3 +308,61 @@ test("the top bar gives a long name the room to be read whole, a new build just 
   await wait(40);
   assert.deepEqual([named(fresh), status(fresh)], ["Lesson 1", "What each part does"]);
 });
+
+test("a finished lesson that couldn't be saved with the login run out has Log in beside it, on the strip and in the list, and only then", async (t) => {
+  const [lesson] = lib.lessons;
+  for (const [status, doors] of /** @type {const} */ ([[401, 1], [502, 0]])) {
+    kept.clear();
+    kept.set(lib.lessonKey, lesson.id);
+    kept.set(`${lib.lessonKey}-${lesson.id}`, JSON.stringify(lib.toLessonKept(lesson, lesson.steps.length, structuredClone(lesson.start))));
+    const ask = async () => ({ status, json: {} });
+    const Page = () => {
+      const held = lib.usePcLessons({ build: lesson.start, enter() {}, leave() {}, show() {}, ask });
+      return lib.h("div", null, lib.h("div", { class: "strip" }, held.strip), lib.h("button", { onClick: held.open }, "The lessons"), lib.h("div", { class: "list" }, held.sheets));
+    };
+    const root = new Thing("main");
+    lib.render(lib.h(Page, {}), root);
+    t.after(() => lib.render(null, root));
+    await wait(30);
+    tap(root, says("The lessons"));
+    await wait(20);
+    for (const place of ["strip", "list"]) {
+      const part = /** @type {Thing} */ (root.find(classed(place)));
+      assert.match(part.textContent, /Couldn't save that you finished this/, place);
+      assert.deepEqual([part.find(link("Log in")) === null ? 0 : 1, part.find(link("Log in"))?.attributes.href], [doors, doors === 1 ? "/#pc" : undefined], `${place} ${status}`);
+    }
+  }
+});
+
+test("a lesson finished while the hub's away keeps its tick through the next lesson and a reload, and goes on the hub's own list once it answers", { timeout: 20000 }, async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const was = page.fetch;
+  let away = true;
+  /** @type {string[]} */
+  let lessons = ["memory"];
+  page.fetch = async (/** @type {string} */ path, /** @type {any} */ more) => {
+    if (away || !path.startsWith("/api/pc")) throw new Error("no signal");
+    if (more.method === "PUT") lessons = JSON.parse(more.body).done;
+    return { ok: true, status: 200, json: async () => ({ builds: [], open: null, lessons, most: 30 }) };
+  };
+  t.after(() => Object.assign(page, { fetch: was }));
+  const lesson = lib.lessons.find((/** @type {any} */ one) => one.id !== "memory");
+  const next = lib.lessons.find((/** @type {any} */ one) => one !== lesson && one.id !== "memory");
+  const learn = async (/** @type {any} */ one, /** @type {number} */ reached) => {
+    kept.set("pc-lesson", one.id);
+    kept.set(`pc-lesson-${one.id}`, JSON.stringify({ v: 1, lesson: one.id, reached, build: one.start }));
+    const root = new Thing("main");
+    lib.render(lib.h(lib.Studio, { hub: hubWith(saved) }), root);
+    await wait(30);
+    return () => lib.render(null, root);
+  };
+  kept.clear();
+  (await learn(lesson, lesson.steps.length))();
+  (await learn(next, 0))();
+  away = false;
+  const leave = await learn(next, 0);
+  t.after(leave);
+  await wait(30);
+  assert.deepEqual(lessons, ["memory", lesson.id]);
+  assert.equal(kept.get("pc-done"), undefined, "and nothing's left waiting");
+});

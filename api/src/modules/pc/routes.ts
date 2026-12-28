@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Caller } from "../../caller.js";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { explainRoutes } from "./explain.js";
 import { changeWords, limits, readBuild, readName, readOps, type Build } from "./model.js";
 import { buildIdPattern, mostBuilds, mostLessons, PcFileBad, pcFileBad, PcFull, readLessons, Stale, summaryOf, type By, type OpsDone, type PcStore, type Saved } from "./store.js";
@@ -48,7 +49,7 @@ export const pcRoutes: FastifyPluginAsync<{ store: PcStore; now?: () => Date }> 
     reply.header("cache-control", "no-store");
     if (error instanceof PcFileBad) return reply.code(409).send(pcFileBad);
     if (error instanceof PcFull) return reply.code(409).send(pcFull);
-    if (error instanceof Stale) return reply.code(409).send({ error: staleBuild, current: { rev: error.current.rev, name: error.current.name, build: error.current.build, by: error.current.by } });
+    if (error instanceof Stale) return reply.code(409).send({ error: staleBuild, current: { ...(step === "add" ? { id: error.current.id } : {}), rev: error.current.rev, name: error.current.name, build: error.current.build, by: error.current.by } });
     app.log.warn({ pc: { step } }, "the saved PC builds couldn't be saved");
     return reply.code(500).send(buildNotSaved);
   };
@@ -117,9 +118,11 @@ export const pcRoutes: FastifyPluginAsync<{ store: PcStore; now?: () => Date }> 
     if (name === null) return reply.code(400).send({ error: nameShape });
     const read = readBuild(body.build);
     if ("problem" in read) return reply.code(400).send({ error: read.problem });
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
     let saved: Saved;
     try {
-      saved = await store.add(name, read.build, "phone", now());
+      saved = await store.add(name, read.build, "phone", now(), own);
     } catch (error) {
       return refused(reply, error, "add");
     }

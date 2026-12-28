@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { saveAtomically } from "../auth/sessions.js";
 import { readName } from "../parts/drawer.js";
 import { applyOps, readCircuit, type Circuit, type Op } from "./model.js";
@@ -121,7 +122,7 @@ export type CircuitStore = {
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
   damaged(): Promise<boolean>;
-  add(name: string, circuit: Circuit, by: By, at: Date): Promise<Saved>;
+  add(name: string, circuit: Circuit, by: By, at: Date, own?: string): Promise<Saved>;
   save(id: string, fields: { name?: string; circuit?: Circuit }, rev: number, by: By, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
   remove(id: string): Promise<boolean>;
@@ -206,11 +207,19 @@ export function createCircuitStore(options: { file?: string; note?: CircuitsNote
         return bad;
       });
     },
-    add(name, circuit, by, at) {
+    add(name, circuit, by, at, own) {
       return inTurn(async () => {
         const before = await writable();
+        const mine = own === undefined ? undefined : before.circuits.find((one) => one.id === own);
+        if (mine !== undefined) {
+          if (mine.name === name && isDeepStrictEqual(mine.circuit, circuit)) return mine;
+          if (mine.rev !== 1) throw new Stale(mine);
+          const again: Saved = { ...mine, name, rev: mine.rev + 1, changed: at.toISOString(), by, circuit };
+          await keep(swapped(before, again));
+          return again;
+        }
         if (before.circuits.length >= mostCircuits) throw new CircuitsFull();
-        const saved: Saved = { id: fresh(before), name, rev: 1, changed: at.toISOString(), by, circuit };
+        const saved: Saved = { id: own ?? fresh(before), name, rev: 1, changed: at.toISOString(), by, circuit };
         await keep({ ...before, circuits: [...before.circuits, saved] });
         return saved;
       });

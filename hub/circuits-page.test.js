@@ -170,7 +170,7 @@ test("the ⋯ menu has Add to a project for his own circuit, saved or not, and n
   assert.match(bar, /\{props\.onProject !== undefined \? \(\s*<button type="button" class="cs-menu-item" role="menuitem" onClick=\{props\.onProject\}>\s*<ProjectIcon \/>\s*<span>Add to a project<\/span>/);
   assert.match(studio, /onProject=\{\s*project !== undefined && lesson === null\s*\? \(\) => \{\s*setMenu\(false\);\s*setSheet\("project"\);/);
   assert.match(studio, /\{sheet === "project" && project !== undefined \? \(\s*<Sheet title="Add to a project" onClose=\{\(\) => setSheet\(null\)\}>\s*\{project\(state\.doc\)\}\s*<\/Sheet>/);
-  assert.match(entry, /<Studio project=\{\(doc\) => <AddToProject thing=\{doc\.id === null \? null : \{ kind: "circuit", id: doc\.id, name: doc\.name \}\} \/>\} \/>/);
+  assert.match(entry, /<Studio open=\{wanted\} project=\{\(doc\) => <AddToProject thing=\{doc\.id === null \? null : \{ kind: "circuit", id: doc\.id, name: doc\.name \}\} \/>\} \/>/);
 });
 
 test("no words on the studio's page are under 12px, drawings aside, and its menu opens over everything on the board", () => {

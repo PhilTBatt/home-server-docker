@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
+import { newSaveKey } from "../../../save-key.js";
 import { createHub, damaged as damagedLine, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { checkBuild, type Check } from "../check.js";
 import { layoutOf, noCover, type Cover } from "../layout.js";
@@ -9,7 +10,7 @@ import { emptyBuild, plugKinds, type Build, type Kind, type Op, type PlugKind } 
 import { looksLike, matchPart, type DrawerPart } from "../owned.js";
 import { powerOf, type Power } from "../power.js";
 import { starters, emptyCase, type Starter } from "../starters.js";
-import { addCase, applied, autoPlug, holdOrFit, obviousPlugs, benchId, cablesOn, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openBuild, outside, pickCable, pickUp, place, quiet, redo, remove, renamed, restored, retryDelay, savedAs, select, socketsFor, standoffs, summaryOf, tapSocket, tapSource, toKeep, undo, unplug, type Draft, type StudioState } from "../store.js";
+import { binnedElsewhere, namedNew, sending as sendingNow, addCase, applied, autoPlug, holdOrFit, obviousPlugs, benchId, cablesOn, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openBuild, outside, pickCable, pickUp, place, quiet, redo, remove, renamed, restored, retryDelay, savedAs, select, socketsFor, standoffs, summaryOf, tapSocket, tapSource, toKeep, undo, unplug, type Draft, type StudioState } from "../store.js";
 import { BenchView, type Tap } from "./bench-view.js";
 import { BootView } from "./boot-view.js";
 import { CostsView } from "./costs-view.js";
@@ -30,7 +31,7 @@ export type PcContext = { state: StudioState; build: Build; apply: (ops: readonl
 export type PcViewProps = PcContext & { cover: Cover; fitKey: number; edit: (change: (state: StudioState) => StudioState) => void; tap: (tap: Tap) => void; showIds: { ids: readonly string[]; key: number } | null; flash: { ids: readonly string[]; key: number } | null };
 export type PcView = { id: string; name: string; fills?: boolean; shown?: (build: Build) => boolean; render: (props: PcViewProps) => ComponentChildren };
 export type PcSheet = { id: string; name: string; shown?: (build: Build) => boolean; render: (props: PcContext & { onClose: () => void }) => ComponentChildren };
-export type StudioProps = { hub?: Hub; views?: readonly PcView[]; sheets?: readonly PcSheet[]; readOnly?: boolean };
+export type StudioProps = { open?: string | null; hub?: Hub; views?: readonly PcView[]; sheets?: readonly PcSheet[]; readOnly?: boolean };
 
 export const views: PcView[] = [
   {
@@ -56,6 +57,8 @@ export const sheets: PcSheet[] = [];
 
 const keepKey = "pc-unsaved";
 const lookEveryMs = 5000;
+
+export const missedWords = { gone: "The build you asked for isn't there any more.", unsaved: "The build you asked for has to wait until this one's saved.", failed: "The build you asked for couldn't be opened just now." } as const;
 
 function kept(): StudioState | null {
   const read = readKept(keepKey, fromKept);
@@ -84,7 +87,7 @@ function chipOf(checks: readonly Check[]): Chip {
   return { words: summary.words, short, tone: summary.problems > 0 ? "no" : summary.unknown > 0 ? "unknown" : checks.length === 0 ? "none" : "fits" };
 }
 
-export function Studio({ hub: givenHub, views: givenViews = views, sheets: givenSheets = sheets, readOnly = false }: StudioProps) {
+export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews = views, sheets: givenSheets = sheets, readOnly = false }: StudioProps) {
   const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
   const boot = useMemo(() => lessonAtBoot(), []);
   const [state, setState] = useState<StudioState>(() => (boot === null ? (kept() ?? initialState()) : openBuild(initialState(), { id: null, name: boot.name, rev: 0 }, boot.build)));
@@ -102,6 +105,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const [listNote, setListNote] = useState<string | null>(null);
   const [asked, setAsked] = useState(0);
   const unread = useRef(false);
+  const wanted = useRef(wantedId);
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState<DrawerPart[] | null>(null);
   const [cover, setCover] = useState<Cover>(noCover);
@@ -116,6 +120,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const inFlight = useRef<Promise<boolean> | null>(null);
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
+  const held = useRef(false);
+  const failingNow = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLElement | null>(null);
   const studio = useRef<HTMLDivElement>(null);
@@ -135,8 +141,15 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   }, []);
   const hisNow = (): StudioState => own.current ?? now.current;
   const setHis = (change: (state: StudioState) => StudioState): void => {
-    if (own.current !== null) own.current = change(own.current);
-    else setState(change);
+    if (own.current !== null) {
+      own.current = change(own.current);
+      keepIn(keepKey, toKeep(own.current));
+    } else setState(change);
+  };
+  const stateNow = (): StudioState => {
+    let seen = hisNow();
+    setHis((state) => (seen = state));
+    return seen;
   };
   const show = useCallback((ids: readonly string[]) => {
     setSheet(null);
@@ -189,32 +202,38 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     if (inFlight.current !== null) return inFlight.current;
-    const before = hisNow();
-    if (!isDirty(before)) return true;
+    if (held.current) return false;
+    if (!isDirty(stateNow())) return true;
+    const before = sendingNow(stateNow(), newSaveKey);
+    setHis(() => before);
+    keepIn(keepKey, toKeep(before));
     const run = (async () => {
       setSending(true);
-      const edits = before.edits;
-      const reply = before.doc.id === null ? await hub.add(before.doc.name, before.build) : await hub.save(before.doc.id, before.doc.rev, { build: before.build });
+      const { edits, opened, doc, build } = before;
+      failingNow.current = false;
+      const reply = doc.id === null ? await hub.add(doc.name, build, doc.key) : await hub.save(doc.id, doc.rev, { build });
       inFlight.current = null;
       setSending(false);
+      const newest = stateNow();
+      if (newest.opened !== opened) return !isDirty(newest);
       if (reply.ok) {
         attempt.current = 0;
         setFailing(null);
         setLoadNote(null);
         heard(reply);
         setHis((state) => savedAs(state, reply.value.build.id, reply.value.rev, edits));
-        if (before.doc.id === null) void hub.open(reply.value.build.id);
-        return true;
+        if (doc.id === null) void hub.open(reply.value.build.id);
+        return newest.edits === edits;
       }
-      if (reply.why === "stale" && reply.current !== undefined) {
+      if ((reply.why === "stale" && reply.current !== undefined) || (reply.why === "gone" && doc.id !== null)) {
         const current = reply.current;
-        setHis((state) => outside(state, current));
-        return false;
+        attempt.current = 0;
+        setFailing(null);
+        heard({ ok: true });
+        setHis((state) => (current === undefined ? forgotten(state) : outside(state, current)));
+        return !isDirty(stateNow());
       }
-      if (reply.why === "gone" && before.doc.id !== null) {
-        setHis(forgotten);
-        return false;
-      }
+      failingNow.current = true;
       heard(reply);
       setFailing(failWords(reply));
       const wait = retryDelay(attempt.current);
@@ -248,17 +267,33 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       setLoadNote(null);
       heard(list);
       setListing(list.value.builds);
-      const here = hisNow();
+      const want = wanted.current;
+      wanted.current = null;
+      let missed: string | null = want === null || want === hisNow().doc.id || list.value.builds.some((one) => one.id === want) ? null : missedWords.gone;
+      if (want !== null && want !== hisNow().doc.id && missed === null && stateNow().opened === 0) {
+        const got = (await settled()) ? await hub.get(want) : null;
+        if (!live) return;
+        const still = stateNow().opened === 0;
+        if (still && got !== null && got.ok && !isDirty(stateNow())) {
+          setHis((state) => openBuild(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.build));
+          if (lessons.learning !== null) lessons.leave();
+          setFitKey((key) => key + 1);
+          void hub.open(got.value.id);
+          return setLoaded(true);
+        }
+        if (still) missed = got === null || got.ok ? missedWords.unsaved : got.why === "gone" ? missedWords.gone : missedWords.failed;
+      }
+      const here = stateNow();
       const touched = here.opened > 0 || here.past.length > 0 || here.future.length > 0;
       if (!isDirty(here) && touched) {
         if (here.doc.id === null) setHis((state) => renamed(state, freeName(state.doc.name, list.value.builds.map((one) => one.name))));
       } else if (!isDirty(here)) {
-        const wanted = here.doc.id !== null && list.value.builds.some((one) => one.id === here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.builds].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
-        if (wanted !== null) {
-          const got = await hub.get(wanted);
+        const next = here.doc.id !== null && list.value.builds.some((one) => one.id === here.doc.id) ? here.doc.id : (list.value.open ?? [...list.value.builds].sort((left, right) => (left.changed < right.changed ? 1 : -1))[0]?.id ?? null);
+        if (next !== null) {
+          const got = await hub.get(next);
           if (!live) return;
           if (!got.ok && got.why !== "gone") return failed(got, "open your last build");
-          if (got.ok && !isDirty(hisNow())) {
+          if (got.ok && stateNow().opened === 0 && stateNow().edits === here.edits) {
             setHis((state) => openBuild(state, { id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.build));
             if (own.current === null) setFitKey((key) => key + 1);
             if (list.value.open !== got.value.id) void hub.open(got.value.id);
@@ -267,6 +302,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
           setHis((state) => openBuild(state, { id: null, name: newName(list.value.builds.map((one) => one.name)), rev: 0 }, emptyBuild()));
         } else setHis((state) => renamed(state, freeName(state.doc.name, list.value.builds.map((one) => one.name))));
       }
+      if (missed !== null) setHis((state) => ({ ...state, say: `${missed} This is '${state.doc.name}'.` }));
       setLoaded(true);
     })();
     void hub.drawer().then((parts) => {
@@ -294,7 +330,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
 
   useEffect(() => {
     const again = () => {
-      if (document.visibilityState === "visible" && isDirty(hisNow())) void saveNow();
+      if (document.visibilityState === "visible" && isDirty(stateNow())) void saveNow();
     };
     window.addEventListener("online", again);
     document.addEventListener("visibilitychange", again);
@@ -302,11 +338,15 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       if (own.current !== null) return;
       const here = now.current;
       if (document.visibilityState !== "visible" || here.doc.id === null || isDirty(here) || inFlight.current !== null) return;
+      const { id, rev } = here.doc;
       const seen = await hub.opened();
       heard(seen);
-      if (!seen.ok || seen.value.open === null || seen.value.open.id !== now.current.doc.id || seen.value.open.rev <= now.current.doc.rev) return;
-      const got = await hub.get(seen.value.open.id);
-      if (got.ok && own.current === null && got.value.id === now.current.doc.id && got.value.rev > now.current.doc.rev && !isDirty(now.current)) setState((state) => outside(state, got.value));
+      if (seen.ok && seen.value.open !== null && seen.value.open.id === id && seen.value.open.rev <= rev) return;
+      const got = await hub.get(id);
+      const newest = stateNow();
+      if (own.current !== null || newest.doc.id !== id || newest.doc.rev !== rev || isDirty(newest) || inFlight.current !== null) return;
+      if (got.ok && got.value.rev !== rev) setState((state) => outside(state, got.value));
+      if (!got.ok && got.why === "gone") setState(binnedElsewhere);
     }, lookEveryMs);
     return () => {
       window.removeEventListener("online", again);
@@ -415,14 +455,16 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     setState((before) => ({ ...before, say: sheetNote }));
   }, [sheetNote, sheet]);
 
-  const settle = async (): Promise<boolean> => {
-    if (!isDirty(hisNow())) return true;
-    if (timer.current !== null) clearTimeout(timer.current);
-    for (let turnOf = 0; turnOf < 3; turnOf += 1) {
+  const settled = async (): Promise<boolean> => {
+    for (let turnOf = 0; turnOf < 4 && isDirty(stateNow()); turnOf += 1) {
+      if (timer.current !== null) clearTimeout(timer.current);
       if (await saveNow()) return true;
-      if (!isDirty(hisNow())) return true;
-      await new Promise((done) => setTimeout(done, 30));
+      if (failingNow.current) break;
     }
+    return !isDirty(stateNow());
+  };
+  const settle = async (): Promise<boolean> => {
+    if (await settled()) return true;
     setSheetNote("This build hasn't saved yet, so it's staying open. Try again when it says Saved.");
     return false;
   };
@@ -450,6 +492,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       if (!(await settle())) return;
       const got = await hub.get(id);
       if (!got.ok) return setSheetNote(couldnt("open it", got));
+      if (!(await settle())) return;
       showBuild({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.build, false);
       void hub.open(id);
     });
@@ -468,6 +511,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       await refresh();
       const got = await hub.get(done.value.build.id);
       if (!got.ok) return setSheetNote(`Copied as '${done.value.build.name}'. ${couldnt("open it", got)}`);
+      if (!(await settle())) return;
       const from = (listing ?? []).find((one) => one.id === id)?.name ?? "the original";
       showBuild({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.build, false);
       setState((state) => ({ ...state, say: `This is the copy, '${got.value.name}'. '${from}' is still saved as it was.` }));
@@ -475,26 +519,43 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     });
   const onBin = (id: string) =>
     during(async () => {
+      const mine = id === stateNow().doc.id;
+      if (mine) {
+        held.current = true;
+        if (timer.current !== null) clearTimeout(timer.current);
+        if (inFlight.current !== null) await inFlight.current;
+      }
       const done = await hub.remove(id);
-      if (!done.ok && done.why !== "gone") return setSheetNote(couldnt("bin it", done));
+      held.current = false;
+      if (!done.ok && done.why !== "gone") {
+        if (mine) void saveNow();
+        return setSheetNote(couldnt("bin it", done));
+      }
       const left = done.ok ? done.value.builds : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
-      if (id === hisNow().doc.id) {
+      if (mine) {
         if (lessons.learning !== null) lessons.leave();
         setState((state) => openBuild(state, { id: null, name: newName(left.map((one) => one.name)), rev: 0 }, emptyBuild()));
         setFitKey((key) => key + 1);
-      }
+      } else if (isDirty(stateNow())) void saveNow();
     });
-  const onRename = (id: string | null, name: string) =>
+  const onRename = (given: string | null, name: string) =>
     during(async () => {
-      if (id === null) return setHis((state) => renamed(state, name));
-      const mine = id === hisNow().doc.id;
+      if (given === null && inFlight.current !== null) await inFlight.current;
+      const id = given ?? stateNow().doc.id;
+      if (id === null) return setHis((state) => namedNew(state, name));
+      const mine = id === stateNow().doc.id;
       if (mine && !(await settle())) return;
-      const rev = mine ? hisNow().doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
+      const rev = mine ? stateNow().doc.rev : (listing ?? []).find((one) => one.id === id)?.rev;
       if (rev === undefined) return;
-      const done = await hub.save(id, rev, { name });
+      if (mine) setHis((state) => sendingNow(state, newSaveKey));
+      const asked = hub.save(id, rev, { name });
+      if (mine) inFlight.current = asked.then(() => false);
+      const done = await asked;
+      if (mine) inFlight.current = null;
+      if (mine && !done.ok && isDirty(stateNow())) void saveNow();
       if (!done.ok) setSheetNote(done.why === "stale" ? "It changed somewhere else just now: try again." : couldnt("rename it", done));
-      else if (mine) setHis((state) => renamed({ ...state, doc: { ...state.doc, rev: done.value.rev } }, name));
+      else if (mine) setHis((state) => ({ ...state, doc: { id, name, rev: done.value.rev } }));
       await refresh();
     });
 

@@ -77,6 +77,22 @@ test("a damaged file comes before everything but a login, in its own words, and 
   assert.equal(autosave.couldnt("open it", { why: "offline", words: "the hub didn't answer" }), "Couldn't open it: the hub didn't answer.");
 });
 
+test("what was sent and not answered is known again, a new one keeps one key until it's saved, and both are read back strictly", () => {
+  let made = 0;
+  const newKey = () => String((made += 1)).padStart(32, "0");
+  const first = autosave.trying({ id: null, name: "One" }, { a: 1 }, newKey);
+  const second = autosave.trying(first, { a: 2 }, newKey);
+  assert.deepEqual([first.key, second.key, made], ["1".padStart(32, "0"), "1".padStart(32, "0"), 1]);
+  assert.deepEqual([{ a: 1 }, { a: 2 }, { a: 3 }].map((one) => autosave.wasSent(second, one)), [true, true, false]);
+  assert.equal(autosave.trying({ id: "0000000a" }, {}, newKey).key, undefined, "a saved one has its id already");
+  let many = first;
+  for (let n = 0; n < 9; n += 1) many = autosave.trying(many, { n }, newKey);
+  assert.deepEqual([many.tried.length, autosave.wasSent(many, { n: 8 }), autosave.wasSent(many, { a: 1 })], [autosave.mostTried, true, false]);
+  assert.deepEqual(autosave.readTrying(JSON.parse(JSON.stringify(second))), { key: second.key, tried: second.tried });
+  assert.deepEqual([autosave.readTrying({ key: "x", tried: [1] }), autosave.readTrying({})], [{}, {}]);
+  assert.deepEqual([autosave.readTrying({ tried: ["a".repeat(41)] }), autosave.readTrying({ tried: Array(autosave.mostTried + 1).fill("a") }), autosave.readTrying({ key: 7, tried: "a" })], [{}, {}, {}]);
+});
+
 test("the save status is said once when it changes, and only the changes worth saying", () => {
   const say = (/** @type {string} */ was, /** @type {string} */ kind) => autosave.savedNews(was, { kind, words: "the hub didn't answer" });
   assert.equal(say("saving", "saved"), "Saved");

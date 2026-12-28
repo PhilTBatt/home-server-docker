@@ -3,7 +3,7 @@ import { arrive } from "./studio/back.js";
 import { Sheet } from "./pc/ui/sheet.js";
 import { sheets, Studio, type PcSheet } from "./pc/ui/studio.js";
 import { AddToProject } from "./projects/add-to-project.js";
-import { openAsked } from "./opened-from-app.js";
+import { askedToOpen, openAsked } from "./opened-from-app.js";
 
 const project: PcSheet = {
   id: "project",
@@ -17,9 +17,10 @@ const project: PcSheet = {
 
 const app = document.getElementById("pc-app");
 const waiting = document.getElementById("pc-waiting");
+const wanted = askedToOpen(location.search);
 openAsked(window, { kept: "pc-unsaved", lesson: "pc-lesson", open: "/api/pc/open" });
 arrive(window);
 if (app !== null) {
   if (waiting !== null) waiting.hidden = true;
-  render(<Studio sheets={[...sheets, project]} />, app);
+  render(<Studio open={wanted} sheets={[...sheets, project]} />, app);
 }

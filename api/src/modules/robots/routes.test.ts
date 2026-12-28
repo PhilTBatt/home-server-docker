@@ -240,3 +240,18 @@ test("a damaged file is never shown as nothing saved: every read, run, try and c
   await assert.rejects(store.kept(), "how many there are isn't known, so the privacy page doesn't say none");
   assert.equal(await readFile(file, "utf8"), "{ not json");
 });
+
+test("a first save sent again with its own key is one robot, not two, holds what was sent last, and never writes over what's changed since", async () => {
+  const { app, ask } = await build();
+  const add = async (key: string, name: string) => (await app.inject({ method: "POST", url: "/robots", headers: { "x-test-caller": "login", "save-key": key }, payload: { name, robot: walker() } })).json() as Record<string, any>;
+  const key = "a".repeat(32);
+  const first = await add(key, "Walker");
+  assert.deepEqual(await add(key, "Walker"), first);
+  const more = await add(key, "Walker two");
+  assert.deepEqual([more.robot.id, more.rev], [first.robot.id, 2]);
+  const stale = await add(key, "Walker");
+  assert.deepEqual([stale.error, stale.current.id, stale.current.name], [staleRobot, first.robot.id, "Walker two"]);
+  await add("b".repeat(32), "Walker");
+  assert.equal((await ask("GET", "/robots")).body.robots.length, 2);
+  assert.match((await add("nope", "Walker")).error, /save key/);
+});

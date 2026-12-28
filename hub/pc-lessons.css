@@ -226,6 +226,10 @@
   margin-bottom: 12px;
 }
 
+.pc-login-door {
+  margin: 6px 0 10px;
+}
+
 .pc-lessons-go {
   display: flex;
   flex-direction: column;

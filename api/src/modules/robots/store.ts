@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { saveAtomically } from "../auth/sessions.js";
 import { cutWhole } from "../../unseen.js";
 import { beats, challengeIds, challengeOf, type Challenge, type ChallengeId } from "./challenges.js";
@@ -121,7 +122,7 @@ export type RobotStore = {
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
   damaged(): Promise<boolean>;
-  add(name: string, robot: Robot, at: Date): Promise<Saved>;
+  add(name: string, robot: Robot, at: Date, own?: string): Promise<Saved>;
   save(id: string, fields: { name?: string; robot?: Robot }, rev: number, at: Date): Promise<Saved | null>;
   copy(id: string, at: Date): Promise<Saved | null>;
   remove(id: string): Promise<boolean>;
@@ -207,11 +208,19 @@ export function createRobotStore(options: { file?: string; note?: RobotNote; sav
       await loaded();
       return bad;
     },
-    add: (name, robot, at) =>
+    add: (name, robot, at, own) =>
       inTurn(async () => {
         const now = await writable();
+        const mine = own === undefined ? undefined : now.robots.find((one) => one.id === own);
+        if (mine !== undefined) {
+          if (mine.name === name && isDeepStrictEqual(mine.robot, robot)) return mine;
+          if (mine.rev !== 1) throw new Stale(mine);
+          const again: Saved = { ...mine, name, rev: mine.rev + 1, changed: at.toISOString(), robot };
+          await keep({ ...now, robots: now.robots.map((one) => (one.id === mine.id ? again : one)) });
+          return again;
+        }
         if (now.robots.length >= mostRobots) throw new RobotsFull();
-        const saved: Saved = { id: unused(now.robots.map((one) => one.id)), name, rev: 1, changed: at.toISOString(), robot };
+        const saved: Saved = { id: own ?? unused(now.robots.map((one) => one.id)), name, rev: 1, changed: at.toISOString(), robot };
         await keep({ ...now, robots: [...now.robots, saved], open: saved.id });
         return saved;
       }),

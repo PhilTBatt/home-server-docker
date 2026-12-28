@@ -2,14 +2,14 @@ import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, oneOnl
 import { holeNamed, rowNames, splitHole, stripName, underPico, type Hit } from "./geometry.js";
 import { capitalised, labelNames, ohmsWords, faradsWords, partLabel, valueWords } from "./words.js";
 import { isGadget } from "./gadget-parts.js";
-import { retryAfter, retryDelay } from "../studio/autosave.js";
+import { againWords, binnedWords, readTrying, retryAfter, retryDelay, trying, wasSent, type Trying } from "../studio/autosave.js";
 import { merges, mostSteps, redone, remembered, undone, undoWords, you } from "../studio/history.js";
 
 export { mostSteps, retryAfter, retryDelay, you };
 
 export type Selection = { what: "part" | "wire"; id: string };
 export type Step = { circuit: Circuit; by: string; label?: string; target?: Selection };
-export type Doc = { id: string | null; name: string; rev: number };
+export type Doc = { id: string | null; name: string; rev: number } & Trying;
 export type StudioState = {
   circuit: Circuit;
   past: Step[];
@@ -28,7 +28,7 @@ export type StudioState = {
 };
 export type Spot = { at: Hole[]; problem: null } | { at: Hole[] | null; problem: string };
 export type WireSpot = { from: Hole; to: Hole; colour: WireColour; problem: null } | { from: Hole; to: Hole | null; colour: WireColour; problem: string };
-export type HubCopy = { rev: number; name: string; circuit: Circuit; by: string };
+export type HubCopy = { id?: string; rev: number; name: string; circuit: Circuit; by: string };
 export type Kept = { v: 1; doc: Doc; circuit: Circuit; dirty: boolean };
 
 export const holeTaken = "That hole's taken";
@@ -471,11 +471,23 @@ export function renamed(state: StudioState, name: string): StudioState {
 }
 
 export function savedAs(state: StudioState, id: string, rev: number, edits: number): StudioState {
-  return { ...state, doc: { ...state.doc, id, rev }, savedEdits: Math.max(state.savedEdits, edits) };
+  return { ...state, doc: { id, name: state.doc.name, rev }, savedEdits: Math.max(state.savedEdits, edits) };
+}
+
+export function sending(state: StudioState, newKey: () => string): StudioState {
+  return { ...state, doc: trying(state.doc, state.circuit, newKey) };
 }
 
 export function forgotten(state: StudioState): StudioState {
-  return { ...state, doc: { ...state.doc, id: null, rev: 0 }, savedEdits: state.edits - 1 };
+  return { ...state, doc: { id: null, name: state.doc.name, rev: 0 }, savedEdits: state.edits - 1, say: againWords("circuit") };
+}
+
+export function binnedElsewhere(state: StudioState): StudioState {
+  return { ...state, doc: { id: null, name: state.doc.name, rev: 0 }, savedEdits: state.edits, say: binnedWords("circuit") };
+}
+
+export function namedNew(state: StudioState, name: string): StudioState {
+  return { ...renamed(state, name), edits: state.edits + 1 };
 }
 
 export function whoWords(by: string): string {
@@ -490,8 +502,9 @@ function same(a: Circuit, b: Circuit): boolean {
 
 export function outside(state: StudioState, hub: HubCopy): StudioState {
   const who = whoWords(hub.by);
-  const doc = { ...state.doc, rev: hub.rev, name: hub.name };
-  if (same(state.circuit, hub.circuit)) return { ...state, doc };
+  const doc: Doc = { id: hub.id ?? state.doc.id, name: hub.name, rev: hub.rev };
+  if (same(state.circuit, hub.circuit)) return { ...state, doc, savedEdits: state.edits };
+  if (isDirty(state) && hub.by === "phone" && wasSent(state.doc, hub.circuit)) return { ...state, doc };
   if (!isDirty(state)) {
     return {
       ...state,
@@ -581,7 +594,7 @@ export function fromKept(value: unknown): Kept | null {
   if (typeof doc.rev !== "number" || !Number.isSafeInteger(doc.rev) || doc.rev < 0) return null;
   const read = readCircuit(kept.circuit);
   if ("problem" in read) return null;
-  return { v: 1, doc: { id: doc.id as string | null, name: doc.name, rev: doc.rev }, circuit: read.circuit, dirty: kept.dirty };
+  return { v: 1, doc: { id: doc.id as string | null, name: doc.name, rev: doc.rev, ...readTrying(doc) }, circuit: read.circuit, dirty: kept.dirty };
 }
 
 export function restored(kept: Kept): StudioState {

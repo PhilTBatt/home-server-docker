@@ -37,5 +37,5 @@ test("it's one line in the studio's menu, after What you'd need, there only with
   assert.match(bar, /\{props\.onBuild !== undefined \? \(\s*<button type="button" class="cs-menu-item" role="menuitem"/);
   const studio = read("studio");
   assert.match(studio, /onBuild=\{\s*state\.circuit\.parts\.length > 0\s*\? \(\) => \{\s*setMenu\(false\);\s*setSheet\("build"\);/);
-  assert.match(studio, /\{sheet === "build" \? <BuildSheet circuit=\{state\.circuit\} name=\{lesson\?\.title \?\? state\.doc\.name\} id=\{lesson === null \? state\.doc\.id : null\} save=\{saveNow\}/, "a lesson's board is never saved over one of his");
+  assert.match(studio, /\{sheet === "build" \? <BuildSheet circuit=\{state\.circuit\} name=\{lesson\?\.title \?\? state\.doc\.name\} id=\{lesson === null \? state\.doc\.id : null\} save=\{settled\}/, "a lesson's board is never saved over one of his");
 });

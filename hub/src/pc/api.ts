@@ -1,12 +1,12 @@
 import { readBuild, type Build, type Kind } from "./model.js";
 import { catalogueUrl, readCatalogue, type Catalogue } from "./catalogue.js";
 import { cleaned, readDrawer, type DrawerPart } from "./owned.js";
-import { damagedWords } from "../studio/autosave.js";
+import { damagedWords, savingInit } from "../studio/autosave.js";
 
 export type Summary = { id: string; name: string; rev: number; changed: string; by: string; parts: number; plugs: number };
 export type Listing = { builds: Summary[]; open: string | null; most: number };
 export type Saved = { id: string; name: string; rev: number; changed: string; by: string; build: Build };
-export type Current = { rev: number; name: string; build: Build; by: string };
+export type Current = { id?: string; rev: number; name: string; build: Build; by: string };
 export type Failure = { ok: false; why: "login" | "offline" | "refused" | "damaged" | "gone" | "stale" | "odd"; words: string; current?: Current };
 export type Reply<T> = { ok: true; value: T } | Failure;
 
@@ -59,7 +59,7 @@ export function readCurrent(value: unknown): Current | null {
   const rev = whole(value.rev);
   const read = readBuild(value.build);
   if (name === null || name === "" || by === null || rev === null || rev < 1 || "problem" in read) return null;
-  return { rev, name, by, build: read.build };
+  return { ...(typeof value.id === "string" && idPattern.test(value.id) ? { id: value.id } : {}), rev, name, by, build: read.build };
 }
 
 export function readSaved(value: unknown): Saved | null {
@@ -88,11 +88,15 @@ function errorOf(json: unknown): string {
   return words === null || words === "" ? "the hub said no" : words;
 }
 
-export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
+export type Ask = (method: string, path: string, body?: unknown, saving?: { key?: string }) => Promise<{ status: number; json: unknown } | null>;
 
-export const askHub: Ask = async (method, path, body) => {
+export const askMs = 30_000;
+
+export const askHub: Ask = async (method, path, body, saving) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    const more = saving === undefined || text === undefined ? { headers: {} } : savingInit(saving.key);
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(askMs), ...more, headers: { ...more.headers, ...(text === undefined ? {} : { "content-type": "application/json" }) }, body: text });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {
@@ -100,8 +104,8 @@ export const askHub: Ask = async (method, path, body) => {
   }
 };
 
-async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null): Promise<Reply<T>> {
-  const reply = await ask(method, path, body);
+async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null, saving?: { key?: string }): Promise<Reply<T>> {
+  const reply = await ask(method, path, body, saving);
   if (reply === null) return { ok: false, why: "offline", words: offlineWords };
   if (reply.status === 401) return { ok: false, why: "login", words: loginWords };
   if (reply.status === 404) return { ok: false, why: "gone", words: errorOf(reply.json) };
@@ -121,8 +125,8 @@ export function createHub(ask: Ask = askHub) {
   return {
     list: () => asked(ask, "GET", "/api/pc", undefined, readListing),
     get: (id: string) => asked(ask, "GET", `/api/pc/${id}`, undefined, readSaved),
-    add: (name: string, build: Build) => asked(ask, "POST", "/api/pc", { name, build }, readDone),
-    save: (id: string, rev: number, fields: { name?: string; build?: Build }) => asked(ask, "PUT", `/api/pc/${id}`, { rev, ...fields }, readDone),
+    add: (name: string, build: Build, key?: string) => asked(ask, "POST", "/api/pc", { name, build }, readDone, { key }),
+    save: (id: string, rev: number, fields: { name?: string; build?: Build }) => asked(ask, "PUT", `/api/pc/${id}`, { rev, ...fields }, readDone, {}),
     copy: (id: string) => asked(ask, "POST", `/api/pc/${id}/copy`, {}, readDone),
     remove: (id: string) => asked(ask, "DELETE", `/api/pc/${id}`, undefined, readListing),
     open: (id: string | null) => asked(ask, "PUT", "/api/pc/open", { id }, (json) => (isObject(json) ? true : null)),

@@ -1,13 +1,14 @@
 import { merges, redone, remembered, undone, undoWords, you, type Said } from "../studio/history.js";
 import { applyOps, emptyDesign, limits, readDesign, readName as readModelName, type Design, type Op } from "./model.js";
+import { againWords, binnedWords, readTrying, trying, wasSent, type Trying } from "../studio/autosave.js";
 
 export { retryDelay } from "../studio/autosave.js";
 
 export type Tool = { kind: "cut" | "join"; id: string } | { kind: "hole"; id: string; r: number; name: string } | { kind: "panel"; panel: string; id: string; hint: string; data: string };
 export type Step = Said & { design: Design };
-export type Doc = { id: string | null; name: string; rev: number };
+export type Doc = { id: string | null; name: string; rev: number } & Trying;
 export type StudioState = { design: Design; past: Step[]; future: Step[]; selected: string | null; tool: Tool | null; say: string | null; edits: number; savedEdits: number; doc: Doc; merge: string | null; opened: number };
-export type HubCopy = { rev: number; name: string; design: Design; by: string };
+export type HubCopy = { id?: string; rev: number; name: string; design: Design; by: string };
 export type Kept = { v: 1; doc: Doc; design: Design; dirty: boolean };
 
 export function initialState(design: Design = emptyDesign(), doc: Doc = { id: null, name: "Design 1", rev: 0 }): StudioState {
@@ -95,11 +96,23 @@ export function renamed(state: StudioState, name: string): StudioState {
 }
 
 export function savedAs(state: StudioState, id: string, rev: number, edits: number): StudioState {
-  return { ...state, doc: { ...state.doc, id, rev }, savedEdits: Math.max(state.savedEdits, edits) };
+  return { ...state, doc: { id, name: state.doc.name, rev }, savedEdits: Math.max(state.savedEdits, edits) };
+}
+
+export function sending(state: StudioState, newKey: () => string): StudioState {
+  return { ...state, doc: trying(state.doc, state.design, newKey) };
 }
 
 export function forgotten(state: StudioState): StudioState {
-  return { ...state, doc: { ...state.doc, id: null, rev: 0 }, savedEdits: state.edits - 1 };
+  return { ...state, doc: { id: null, name: state.doc.name, rev: 0 }, savedEdits: state.edits - 1, say: againWords("design") };
+}
+
+export function binnedElsewhere(state: StudioState): StudioState {
+  return { ...state, doc: { id: null, name: state.doc.name, rev: 0 }, savedEdits: state.edits, say: binnedWords("design") };
+}
+
+export function namedNew(state: StudioState, name: string): StudioState {
+  return { ...renamed(state, name), edits: state.edits + 1 };
 }
 
 export function whoWords(by: string): string {
@@ -108,8 +121,9 @@ export function whoWords(by: string): string {
 
 export function outside(state: StudioState, hub: HubCopy): StudioState {
   const who = whoWords(hub.by);
-  const doc = { ...state.doc, rev: hub.rev, name: hub.name };
-  if (JSON.stringify(state.design) === JSON.stringify(hub.design)) return { ...state, doc };
+  const doc: Doc = { id: hub.id ?? state.doc.id, name: hub.name, rev: hub.rev };
+  if (JSON.stringify(state.design) === JSON.stringify(hub.design)) return { ...state, doc, savedEdits: state.edits };
+  if (isDirty(state) && hub.by === "phone" && wasSent(state.doc, hub.design)) return { ...state, doc };
   if (!isDirty(state)) return { ...state, doc, design: hub.design, past: remembered(state.past, { design: state.design, by: who }), future: [], selected: stillThere(hub.design, state.selected), tool: null, edits: state.edits + 1, savedEdits: state.edits + 1, say: `${who} changed this: Undo goes back`, merge: null };
   return { ...state, doc, past: remembered(state.past, { design: hub.design, by: you }), say: `${who} changed this too: Undo shows ${who === "Jarvis" ? "his" : "that"} version`, merge: null };
 }
@@ -146,7 +160,7 @@ export function fromKept(value: unknown): Kept | null {
   if (typeof doc.rev !== "number" || !Number.isSafeInteger(doc.rev) || doc.rev < 0) return null;
   const read = readDesign(kept.design);
   if ("problem" in read) return null;
-  return { v: 1, doc: { id: doc.id as string | null, name: doc.name, rev: doc.rev }, design: read.design, dirty: kept.dirty };
+  return { v: 1, doc: { id: doc.id as string | null, name: doc.name, rev: doc.rev, ...readTrying(doc) }, design: read.design, dirty: kept.dirty };
 }
 
 export function restored(kept: Kept): StudioState {
