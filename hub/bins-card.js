@@ -163,7 +163,8 @@ export async function loadBins(kept = null) {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      sayLoad(status, `Couldn't load the bin days: ${errorText(reply, response.status)}.`);
+      const why = errorText(reply, response.status);
+      sayLoad(status, `${why.startsWith("Couldn't get the bin days") ? why : `Couldn't load the bin days: ${why}`}.`);
       return false;
     }
     if (!isBinsView(reply)) {

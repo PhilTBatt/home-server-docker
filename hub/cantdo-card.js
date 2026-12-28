@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 
 /**
  * @typedef {object} CantDoLine
@@ -113,6 +113,8 @@ export function cantDoWords(list) {
 export function cantDoSub(list) {
   if (list.guest === true) return "Hidden in guest mode";
   if (list.locked === true) return "Hidden while locked down";
+  if (list.forgetting === true) return "Forgotten here";
+  if (list.sentAt === null) return "Jarvis hasn't sent his list yet";
   const count = list.lines.length;
   return count === 0 ? `Nothing in the last ${list.keptDays} days` : `${count} ${count === 1 ? "thing" : "things"} in the last ${list.keptDays} days`;
 }
@@ -155,9 +157,9 @@ async function build(line, button) {
     const words = isObject(reply) && typeof reply.words === "string" ? reply.words : line.asked;
     if (response.status === 201) status.textContent = `On the build list: ${words}.`;
     else if (response.status === 200) status.textContent = "That's on the build list already.";
-    else status.textContent = `Couldn't put it on the build list: ${errorText(reply, response.status)}.`;
+    else sayWrong(status, `Couldn't put it on the build list: ${errorText(reply, response.status)}.`);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayWrong(status, "Couldn't reach the API.");
   } finally {
     going.delete(line.asked);
     button.disabled = false;

@@ -80,7 +80,7 @@ export function reminderTime(when, now) {
  * @typedef {{ title: string, rows: ReminderRow[] }} ReminderGroup
  */
 
-const waitingMost = 20;
+const waitingMost = 50;
 const soonMs = 60 * 60_000;
 
 /**
@@ -110,7 +110,7 @@ export function reminderGroups(reminders, now) {
     else groups[ahead < 0 ? "Earlier" : "Later"].push({ ...row, time: date(when), sub: `${weekday(when)} ${clock(when)}` });
   }
   for (const one of waitingReminders(reminders, waitingMost)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.tag, tone: one.kind, cancel: null });
-  for (const one of laterReminders(reminders)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.at === null ? one.tag : `${one.tag} at ${reminderTime(new Date(one.at), now)}`, tone: "later", cancel: one.id });
+  for (const one of laterReminders(reminders)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.at === null ? one.tag : `${one.tag} ${day(new Date(one.at)) === day(now) ? "at " : ""}${reminderTime(new Date(one.at), now)}`, tone: "later", cancel: one.id });
   return Object.entries(groups).filter(([, rows]) => rows.length > 0).map(([title, rows]) => ({ title, rows }));
 }
 

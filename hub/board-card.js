@@ -1,6 +1,6 @@
 // @ts-check
 import { askMostMs, within } from "./kept.js";
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
 
 /**
@@ -294,11 +294,11 @@ async function keep(stations, where) {
     const reply = await response.json().catch(() => null);
     const next = response.status === 200 ? favouritesFrom(reply) : null;
     if (next !== null) favourites = next;
-    part(where).textContent = next === null ? boardError(reply, response.status) : "";
+    sayWrong(part(where), next === null ? boardError(reply, response.status) : "");
   } catch {
     const now = await fetch("/api/stations", { cache: "no-store", signal: within(askMostMs) }).then(async (response) => (response.ok ? favouritesFrom(await response.json().catch(() => null)) : null)).catch(() => null);
     if (now !== null) favourites = now;
-    part(where).textContent = now === null ? "The hub didn't answer, so it may not have been changed." : "The hub didn't answer. This is what it has now.";
+    sayWrong(part(where), now === null ? "The hub didn't answer, so it may not have been changed." : "The hub didn't answer. This is what it has now.");
   } finally {
     keeping = false;
     drawKept();
@@ -313,9 +313,9 @@ async function putOnWall() {
     const response = await fetch("/api/stations/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ station, by: "words" }), signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    part("board-keep-status").textContent = response.status === 200 ? "It's on the wall." : boardError(reply, response.status);
+    sayWrong(part("board-keep-status"), response.status === 200 ? "It's on the wall." : boardError(reply, response.status));
   } catch {
-    part("board-keep-status").textContent = "The hub didn't answer.";
+    sayWrong(part("board-keep-status"), "The hub didn't answer, so it may not be on the wall.");
   }
 }
 

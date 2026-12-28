@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isRoutinesView, moveChoices, moveValue, moveWords, sheetNote, startAsk, startLine } from "./routines-card.js";
 import { pageEvent } from "./page-dom.js";
@@ -23,17 +24,19 @@ test("each says when it starts on a move, why it never will when it can't, and t
   assert.equal(startLine({ ...routine, move: { on: "home" } }, true), "Starts itself when you get home.");
   assert.equal(startLine({ ...routine, move: { on: "arrive", place: "work", name: "Example Works" }, missed: "09:00" }, true), "Starts itself when you get to Example Works. It didn't start at 09:00 today: Jarvis was off or busy, or the house was resting.");
   assert.equal(startLine({ ...routine, move: { on: "leave", place: "gym", off: "place gone" } }, true), "Starts itself when you leave a place. That place isn't in your places any more, so it never does: pick another.");
-  assert.equal(startLine({ ...routine, move: { on: "leave", place: "work", name: "Example Works", off: "location off" } }, true), "Starts itself when you leave Example Works. Where you are (LOCATION) is off in the hub, so it never does.");
-  assert.equal(startLine({ ...routine, move: { on: "home", off: "no home" } }, true), "Starts itself when you get home. The hub can't tell when you get home, so it never does: that needs WHO_HOME or LOCATION_HOME on.");
+  assert.equal(startLine({ ...routine, move: { on: "leave", place: "work", name: "Example Works", off: "location off" } }, true), "Starts itself when you leave Example Works. The hub isn't told where your phone is, so it never does. The switch for that is Where your phone is, on the Switches page.");
+  assert.equal(startLine({ ...routine, move: { on: "home", off: "no home" } }, true), "Starts itself when you get home. The hub can't tell when you get home, so it never does. The switch for that is Noticing when your phone is home, on the Switches page.");
   assert.deepEqual(moveChoices(moves).map((one) => one.words), ["When I get home", "When I leave Example Home", "When I leave Example Works", "When I get to Example Works"]);
   assert.deepEqual(moveChoices({ home: false, places }).map((one) => one.value), ["leave:home", "arrive:home", "leave:work", "arrive:work"]);
   assert.deepEqual([moveChoices(undefined), moveChoices({ home: false, places: null })], [[], []]);
   assert.deepEqual([moveValue({ on: "home" }), moveValue({ on: "arrive", place: "work" })], ["home", "arrive:work"]);
   assert.deepEqual([startAsk("home", ""), startAsk("leave:work", ""), startAsk("arrive:gym-2", "08:20")], [{ on: "home" }, { on: "leave", place: "work" }, { on: "arrive", place: "gym-2" }]);
+  const names = readFileSync(new URL("../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
+  for (const [key, name] of [["LOCATION", "where your phone is"], ["LOCATION_HOME", "noticing when your phone is home"]]) assert.ok(names.includes(`{ key: "${key}", name: "${name}"`), "the names the Switches page gives them");
   assert.equal(sheetNote(moves, true), "");
-  assert.equal(sheetNote(undefined, false), "For office days, set OFFICE_DAYS on the server first.");
-  assert.equal(sheetNote({ home: true, places: null }, true), "To start one when you leave or get to a place, switch on where you are (LOCATION) on the server.");
-  assert.equal(sheetNote({ home: false, places: [] }, false), "For office days, set OFFICE_DAYS on the server first. To start one when you leave or get to a place, name your places on the server first.");
+  assert.equal(sheetNote(undefined, false), "For office days, tell the hub which they are first: Settings says how.");
+  assert.equal(sheetNote({ home: true, places: null }, true), "To start one when you leave or get to a place, the switch Where your phone is has to be on: the Switches page says how.");
+  assert.equal(sheetNote({ home: false, places: [] }, false), "For office days, tell the hub which they are first: Settings says how. To start one when you leave or get to a place, name your places on the server first.");
 });
 
 test("on the page: the sheet lists home and the places, sends a move with no time, and shows one that can't start now as it is", async () => {

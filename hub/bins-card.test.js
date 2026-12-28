@@ -4,6 +4,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { binsCardLines, isBinsView, whenText } from "./bins-card.js";
 import { wiringProblems } from "./card-wiring.js";
+import { pageReplies } from "./page-replies.js";
+import { openPage, replied } from "./page-rig.js";
 
 /** @type {import("./bins-card.js").BinsView} */
 const fromTheApi = { at: "2026-12-07T12:00:00.000Z", updated: "2026-12-07T12:00:00.000Z", stale: false, next: [{ date: "2026-12-08", weekday: "Tue", inDays: 1, bins: ["black bin", "green bin"] }, { date: "2026-12-15", weekday: "Tue", inDays: 8, bins: ["brown bin", "food bin"] }, { date: "2026-12-22", weekday: "Tue", inDays: 15, bins: ["black bin"] }], tomorrow: ["black bin", "green bin"], note: null, credit: "Bin days: Leeds City Council's household waste collections, Open Government Licence v3.0", tried: null, failed: null };
@@ -37,4 +39,12 @@ test("the phone page has the card, hidden until the hub says bins are on, and th
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.ok(app.includes("showBins(features.bins === true);"));
   assert.deepEqual(wiringProblems("bins-card", "bins", "loadBins"), []);
+});
+
+test("bin days that couldn't be got say so once", async () => {
+  for (const [error, says] of [["Couldn't get the bin days: The bin days haven't been downloaded yet", "Couldn't get the bin days: The bin days haven't been downloaded yet."], ["starting", "Couldn't load the bin days: starting."]]) {
+    const page = await openPage({ features: { bins: true }, replies: { ...pageReplies(), "/api/bins": () => replied(502, { error }) } });
+    await page.open("bins");
+    assert.equal(page.text("bins-status"), says);
+  }
 });

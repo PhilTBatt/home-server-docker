@@ -15,6 +15,15 @@ export function sayLoad(line, text) {
 
 /**
  * @param {HTMLElement} line
+ * @param {string} text
+ */
+export function sayWrong(line, text) {
+  line.textContent = text;
+  line.scrollIntoView?.({ block: "nearest" });
+}
+
+/**
+ * @param {HTMLElement} line
  */
 export function clearLoad(line) {
   if (said.get(line) === line.textContent) line.textContent = "";

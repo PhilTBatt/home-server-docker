@@ -91,7 +91,7 @@ import { createLibraryCard } from "./library-card.js";
 import { wireLogSomething } from "./notebook-tab.js";
 import { featuresRetry, openGaveUp, openRetry, openRetrying } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, typesFound } from "./deals-list.js";
 import { createLevels } from "./levels.js";
 import { letSheetsMove, rollTo } from "./motion.js";
@@ -1834,6 +1834,17 @@ async function loadWatchers() {
 }
 
 /**
+ * @param {string} text
+ */
+function watcherWrong(text) {
+  watchersList.querySelector(".watchers-wrong")?.remove();
+  const line = listItem("");
+  line.className = "watchers-wrong";
+  watchersList.prepend(line);
+  sayWrong(line, text);
+}
+
+/**
  * @param {Watcher} watcher
  * @param {HTMLButtonElement} button
  */
@@ -1847,9 +1858,9 @@ async function cancelWatcher(watcher, button) {
     }
     /** @type {ApiError | null} */
     const body = await response.json().catch(() => null);
-    watchersList.prepend(listItem(`Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`));
+    watcherWrong(`Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`);
   } catch {
-    watchersList.prepend(listItem("Couldn't reach the API."));
+    watcherWrong("Couldn't reach the API.");
   }
   button.disabled = false;
 }
@@ -3433,6 +3444,7 @@ async function loadPlayTime() {
       item.append(name, minutes, track);
       return item;
     }),
+    ...(view.more === "" ? [] : [listItem(view.more)]),
   );
   byId("playtime-note").textContent = view.check;
 }
@@ -3513,6 +3525,10 @@ async function loadDayMap() {
 
 async function loadWrapped() {
   if (knownFeatures?.wrapped !== true) return;
+  if (byId("wrapped-tiles").children.length === 0) {
+    wrappedCard.hidden = false;
+    byId("wrapped-note").textContent = "Loading...";
+  }
   /** @type {Response} */
   let response;
   try {
@@ -4125,9 +4141,9 @@ async function cancelLater(id, button) {
     }
     /** @type {ApiError | null} */
     const body = await response.json().catch(() => null);
-    remindersStatus.textContent = `Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`;
+    sayWrong(remindersStatus, `Couldn't cancel it: ${body?.error ?? `the API replied ${response.status}`}.`);
   } catch {
-    remindersStatus.textContent = "Couldn't reach the API.";
+    sayWrong(remindersStatus, "Couldn't reach the API.");
   }
   button.disabled = false;
 }

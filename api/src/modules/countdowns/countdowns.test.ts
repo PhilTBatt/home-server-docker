@@ -160,7 +160,7 @@ test("a bad or unreadable file shows none and refuses changes rather than being 
   await writeFile(file, "{ broken", { mode: 0o600 });
   const notes: Record<string, string | number>[] = [];
   const countdowns = createCountdowns({ file, note: (facts) => notes.push(facts) });
-  assert.deepEqual((await countdowns.view(at)).countdowns, []);
+  assert.deepEqual([(await countdowns.view(at)).countdowns, (await countdowns.view(at)).damaged], [[], true], "and the phone is told why there are none");
   await assert.rejects(countdowns.add({ name: "Christmas", day: 25, month: 12 }, at), CountdownFileBad);
   await assert.rejects(countdowns.cancel("00000001", at), CountdownFileBad);
   assert.equal(await readFile(file, "utf8"), "{ broken");

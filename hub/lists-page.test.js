@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { mailTabNote, mailTabWords, mailUnread } from "./mail-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
@@ -67,6 +68,70 @@ test("the reminders card says when there's nothing, when it couldn't ask, and on
   page.replies["/api/reminders"] = offline;
   await page.pass(31_000);
   assert.equal(page.text("reminders-status"), "Couldn't reach the API.");
+});
+
+test("a press that didn't work brings its reason into view, one that did leaves the page where it is, and the reasons don't pile up", async () => {
+  const no = () => replied(500, { error: "the disk's full" });
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const inView = () => page.page.scrolledInto?.id ?? "";
+  const failing = async (/** @type {string} */ where, /** @type {string} */ list, /** @type {string} */ words, /** @type {string} */ route, /** @type {string} */ line) => {
+    await page.open(where);
+    page.page.scrolledInto = null;
+    page.replies[`DELETE ${route}`] = no;
+    await page.click(page.byId(list).querySelectorAll("button").find((/** @type {any} */ each) => each.textContent === words));
+    assert.deepEqual([inView(), /the disk's full/.test(page.text(line))], [line, true], where);
+  };
+  const id = (/** @type {string} */ path, /** @type {string} */ key) => pageReplies()[path][key][0].id;
+  const list = pageReplies()["/api/lists"].lists[0];
+  await failing("lists/lists", "lists-all", "✓", `/api/lists/${list.name}/items/${list.items[0].id}`, "lists-status");
+  await failing("lists/countdowns", "countdowns-list", "Cancel", `/api/countdowns/${id("/api/countdowns", "countdowns")}`, "countdowns-status");
+  await failing("lists/reminders", "reminders-list", "Cancel", "/api/reminders/0000000e", "reminders-status");
+  await failing("jarvis/inbox", "shared-list", "Remove", `/api/shared/${id("/api/shared", "items")}`, "shared-status");
+  page.replies[`DELETE /api/lists/${list.name}/items/${list.items[0].id}`] = { ok: true };
+  await page.open("lists/lists");
+  page.page.scrolledInto = null;
+  await page.click(page.byId("lists-all").querySelectorAll("button")[0]);
+  assert.deepEqual([page.text("lists-status"), page.page.scrolledInto], ["Ticked off.", null]);
+  await page.open("lists/watching");
+  const watch = pageReplies()["/api/watchers"].watchers[0].id;
+  page.replies[`DELETE /api/watchers/${watch}`] = no;
+  const rows = page.byId("watchers-list").children.length;
+  for (let times = 0; times < 3; times += 1) await page.click(page.byId("watchers-list").querySelectorAll("button")[0]);
+  assert.deepEqual([page.byId("watchers-list").children.length, page.byId("watchers-list").children[0].textContent], [rows + 1, "Couldn't cancel it: the disk's full."]);
+  assert.equal(page.page.scrolledInto, page.byId("watchers-list").children[0]);
+});
+
+test("a press the hub never heard brings that into view too, on every list, and so does a list that couldn't be cleared, built or put back", async () => {
+  const no = () => replied(500, { error: "the disk's full" });
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const all = pageReplies();
+  const list = all["/api/lists"].lists[0];
+  /** @type {[string, string, string, string, string][]} */
+  const presses = [
+    ["lists/lists", "lists-all", "✓", `DELETE /api/lists/${list.name}/items/${list.items[0].id}`, "lists-status"],
+    ["lists/lists", "lists-all", "Clear", `DELETE /api/lists/${list.name}`, "lists-status"],
+    ["lists/countdowns", "countdowns-list", "Cancel", `DELETE /api/countdowns/${all["/api/countdowns"].countdowns[0].id}`, "countdowns-status"],
+    ["lists/reminders", "reminders-list", "Cancel", "DELETE /api/reminders/0000000e", "reminders-status"],
+    ["jarvis/inbox", "shared-list", "Remove", `DELETE /api/shared/${all["/api/shared"].items[0].id}`, "shared-status"],
+  ];
+  for (const [where, box, words, route, line] of presses) {
+    for (const [reply, says] of /** @type {[any, RegExp][]} */ ([[no, /the disk's full/], [offline, /Couldn't reach the API/]])) {
+      await page.open(where);
+      page.replies[route] = reply;
+      page.page.scrolledInto = null;
+      const button = page.byId(box).querySelectorAll("button").find((/** @type {any} */ each) => each.textContent.startsWith(words));
+      assert.ok(button !== undefined, `${where} ${words}`);
+      await page.click(button);
+      assert.equal(page.page.scrolledInto?.id, line, `${where} ${words}`);
+      assert.match(page.text(line), says, `${where} ${words}`);
+    }
+  }
+});
+
+test("on every page, what's said by a press that didn't work isn't scrolled to under the bottom bar, and a list with nothing in it draws no line", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(css, /\n\.tab p\[aria-live\] \{\n {2}scroll-margin: 14px 0 190px;\n\}/);
+  assert.match(css, /\n\.rows:empty,\n\.rows:has\(> \.rows-in:empty\) \{\n {2}border: 0;\n\}/);
 });
 
 test("a countdown is added in a sheet behind +, which is there only on its view; it posts the name and date as before, and closes only when the hub took it", async () => {
@@ -147,4 +212,21 @@ test("Bins, Deliveries and Weather are pages of their own, and dogs is gone from
   }
   await page.tour(() => {});
   assert.equal(page.asked("/api/dogs"), 0);
+});
+
+test("what came of a press on a station's board or the undo PIN is brought into view, since both can be off the screen from their button", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "PUT /api/stations/favourites": () => replied(500, { error: "the disk's full" }), "POST /api/stations/show": () => replied(500, { error: "the disk's full" }), "/api/lockdown/pin": () => replied(500, { error: "the disk's full" }) } });
+  const inView = () => page.page.scrolledInto?.id ?? "";
+  await page.open("travel/boards");
+  await page.pass(1_000);
+  for (const button of ["board-star", "board-wall"]) {
+    page.page.scrolledInto = null;
+    await page.click(button);
+    assert.deepEqual([inView(), /the disk's full/.test(page.text("board-keep-status"))], ["board-keep-status", true], button);
+  }
+  await page.open("security");
+  page.page.scrolledInto = null;
+  page.byId("lockdown-new-pin").value = "123456";
+  await page.click("lockdown-save-pin");
+  assert.deepEqual([inView(), page.text("lockdown-text")], ["lockdown-text", "Couldn't save the PIN: the disk's full."]);
 });

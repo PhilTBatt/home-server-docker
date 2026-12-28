@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { tileRead } from "./tile-reads.js";
 
 export const countdownNameMost = 40;
@@ -19,7 +19,10 @@ export const countdownNameMost = 40;
  * @property {string} today
  * @property {number} most
  * @property {CountdownItem[]} countdowns
+ * @property {true} [damaged]
  */
+
+export const damagedWords = "The file your countdowns are in is damaged, so none show and none can be set. It's been left as it is until api/data/countdowns.json is put right or back from a backup.";
 
 /**
  * @param {unknown} value
@@ -61,7 +64,7 @@ export function isCountdownItem(value) {
  * @returns {reply is CountdownList}
  */
 export function isCountdownList(reply) {
-  return isObject(reply) && isDate(reply.today) && typeof reply.most === "number" && Array.isArray(reply.countdowns) && reply.countdowns.every(isCountdownItem);
+  return isObject(reply) && isDate(reply.today) && typeof reply.most === "number" && Array.isArray(reply.countdowns) && reply.countdowns.every(isCountdownItem) && (reply.damaged === undefined || reply.damaged === true);
 }
 
 /**
@@ -109,7 +112,7 @@ export function countdownAsk(name, date) {
  */
 export function countdownsTile(list) {
   const next = [...list.countdowns].sort((a, b) => a.days - b.days)[0];
-  if (next === undefined) return [{ is: "line", text: "Nothing counting down." }];
+  if (next === undefined) return [{ is: "line", text: list.damaged === true ? "Your countdowns can't be read." : "Nothing counting down." }];
   const from = Date.parse((next.createdAt ?? "").slice(0, 10));
   const whole = Date.parse(next.date) - from;
   return [
@@ -167,7 +170,7 @@ function showList(list) {
     return row;
   });
   part("countdowns-list").replaceChildren(...items);
-  part("countdowns-empty").hidden = items.length > 0;
+  part("countdowns-empty").hidden = items.length > 0 || list.damaged === true;
   /** @type {HTMLInputElement} */ (part("countdowns-date")).min = list.today;
 }
 
@@ -185,7 +188,8 @@ export async function loadCountdowns() {
       sayLoad(status, "Couldn't read the API's reply.");
       return false;
     }
-    clearLoad(status);
+    if (reply.damaged === true) sayLoad(status, damagedWords);
+    else clearLoad(status);
     showList(reply);
     tileRead("countdowns-card", reply);
     return true;
@@ -205,9 +209,10 @@ async function cancelCountdown(item) {
     const response = await fetch(`/api/countdowns/${item.id}`, { method: "DELETE" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    status.textContent = response.ok ? "Cancelled." : `Couldn't cancel it: ${errorText(reply, response.status)}.`;
+    if (response.ok) status.textContent = "Cancelled.";
+    else sayWrong(status, `Couldn't cancel it: ${errorText(reply, response.status)}.`);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayWrong(status, "Couldn't reach the API.");
   }
   await loadCountdowns();
 }

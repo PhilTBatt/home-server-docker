@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 
 export const sharedTitleMost = 120;
 export const sharedTextMost = 500;
@@ -234,9 +234,10 @@ async function change(url, init, done) {
     const response = await fetch(url, init);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    status.textContent = response.ok ? done : `Couldn't do that: ${sharedError(reply, response.status)}.`;
+    if (response.ok) status.textContent = done;
+    else sayWrong(status, `Couldn't do that: ${sharedError(reply, response.status)}.`);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayWrong(status, "Couldn't reach the API.");
   }
   await loadShared();
 }

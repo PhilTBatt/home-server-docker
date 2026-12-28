@@ -48,12 +48,15 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @property {(Turn & { id: string, name: string }) | null} [next]
  * @property {RoutineView[]} routines
  * @property {Moves} [moves]
+ * @property {true} [damaged]
  */
+
+export const damagedWords = "The file your routines are in is damaged, so none show, none run and none can be saved. It's been left as it is until api/data/routines.json is put right or back from a backup.";
 
 /** @type {Readonly<Record<string, string>>} */
 const dayWords = { daily: "every day", weekdays: "on weekdays", office: "on office days" };
 /** @type {Readonly<Record<string, string>>} */
-const offWords = { "no home": " The hub can't tell when you get home, so it never does: that needs WHO_HOME or LOCATION_HOME on.", "location off": " Where you are (LOCATION) is off in the hub, so it never does.", "place gone": " That place isn't in your places any more, so it never does: pick another." };
+const offWords = { "no home": " The hub can't tell when you get home, so it never does. The switch for that is Noticing when your phone is home, on the Switches page.", "location off": " The hub isn't told where your phone is, so it never does. The switch for that is Where your phone is, on the Switches page.", "place gone": " That place isn't in your places any more, so it never does: pick another." };
 
 /**
  * @param {unknown} value
@@ -110,7 +113,7 @@ function isRoutine(value) {
  * @returns {reply is RoutinesView}
  */
 export function isRoutinesView(reply) {
-  return isObject(reply) && typeof reply.most === "number" && typeof reply.mostSteps === "number" && (reply.next === undefined || reply.next === null || (isTurn(reply.next) && "id" in reply.next && "name" in reply.next)) && Array.isArray(reply.routines) && reply.routines.every(isRoutine) && (reply.moves === undefined || areMoves(reply.moves));
+  return isObject(reply) && typeof reply.most === "number" && typeof reply.mostSteps === "number" && (reply.next === undefined || reply.next === null || (isTurn(reply.next) && "id" in reply.next && "name" in reply.next)) && Array.isArray(reply.routines) && reply.routines.every(isRoutine) && (reply.moves === undefined || areMoves(reply.moves)) && (reply.damaged === undefined || reply.damaged === true);
 }
 
 /**
@@ -156,9 +159,9 @@ export function moveChoices(moves) {
  * @returns {string}
  */
 export function sheetNote(moves, offices) {
-  const office = offices ? "" : "For office days, set OFFICE_DAYS on the server first.";
+  const office = offices ? "" : "For office days, tell the hub which they are first: Settings says how.";
   if (moves === undefined) return office;
-  const places = moves.places === null ? "To start one when you leave or get to a place, switch on where you are (LOCATION) on the server." : moves.places.length === 0 ? "To start one when you leave or get to a place, name your places on the server first." : "";
+  const places = moves.places === null ? "To start one when you leave or get to a place, the switch Where your phone is has to be on: the Switches page says how." : moves.places.length === 0 ? "To start one when you leave or get to a place, name your places on the server first." : "";
   return [office, places].filter((line) => line !== "").join(" ");
 }
 
@@ -219,6 +222,7 @@ export function routineLines(routine) {
  * @returns {string}
  */
 export function routinesNote(view) {
+  if (view.damaged === true) return damagedWords;
   if (view.routines.length === 0) return `No routines yet. Ask Jarvis to make one, like "when I say I'm heading out, end the morning and keep the trains up". Up to ${view.most}.`;
   return `${view.routines.length} of ${view.most}. Say a routine's name in the room and Jarvis does its steps in turn, or set a time and he starts it himself. Ask him to change or remove one.`;
 }
@@ -409,7 +413,7 @@ export async function loadRoutines() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      sayLoad(status, `Couldn't load the routines: ${errorText(reply, response.status)}.`);
+      sayLoad(status, response.status === 403 ? `${errorText(reply, response.status)}.` : `Couldn't load the routines: ${errorText(reply, response.status)}.`);
       if (response.status === 403) {
         part("routines-said").textContent = "";
         for (const list of ["routines-next", "routines-list"]) part(list).replaceChildren();

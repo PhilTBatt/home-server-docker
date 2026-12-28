@@ -7,7 +7,7 @@ import { londonNow } from "../trains/alerts.js";
 
 export type Countdown = { id: string; name: string; date: string; createdAt: string };
 export type CountdownView = Countdown & { days: number };
-export type CountdownsView = { today: string; most: number; countdowns: CountdownView[] };
+export type CountdownsView = { today: string; most: number; countdowns: CountdownView[]; damaged?: true };
 export type CountdownAsk = { name: string; date: string } | { name: string; day: number; month: number | null };
 export type CountdownSet = { set: true; countdown: CountdownView } | { set: false; countdown: CountdownView } | { refused: string };
 export type CountdownNote = (facts: Record<string, string | number>, line: string) => void;
@@ -180,7 +180,10 @@ export function createCountdowns(options: { file?: string; note?: CountdownNote;
   const viewOf = (one: Countdown, at: Date): CountdownView => ({ ...one, days: daysBetween(londonNow(at).day, one.date) });
   return {
     view(at) {
-      return inTurn(async () => countdownView(await loaded(at), at));
+      return inTurn(async () => {
+        const view = countdownView(await loaded(at), at);
+        return bad ? { ...view, damaged: true } : view;
+      });
     },
     add(asked, at) {
       return inTurn(async () => {

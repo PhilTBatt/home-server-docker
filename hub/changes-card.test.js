@@ -30,6 +30,7 @@ test("an empty list says why it's empty", () => {
   assert.match(changesWords({ ...list, running: false }), /isn't running, so nothing can be put back until he is/);
   assert.equal(changesWords({ ...empty, guest: true, running: false }), "Hidden while the hub's in guest mode.");
   assert.deepEqual([list, empty, { ...list, guest: true }].map(changesSub), ["Last: added milk to the shopping list", "Nothing in the last day", "Hidden in guest mode"]);
+  assert.equal(changesSub({ ...empty, told: false }), "Jarvis hasn't said yet", "not that he's changed nothing");
 });
 
 test("the card is on Jarvis's page in the Inbox, and shows and loads only with TALK on", () => {
@@ -78,4 +79,12 @@ test("a refusal says why and leaves the button to try again, and while Jarvis is
   const guest = await undoPage({ "/api/changes": { told: true, running: true, changes: [], guest: true } });
   assert.equal(guest.byId("changes-list").querySelectorAll("li").length, 0);
   assert.equal(guest.text("changes-empty"), "Hidden while the hub's in guest mode.");
+});
+
+test("a change that couldn't be put back says why where it can be seen", async () => {
+  const page = await undoPage({ "POST /api/changes/0a1b2c3d/back": () => replied(409, { error: "He's changed it again since" }) });
+  page.page.scrolledInto = null;
+  await page.click(page.byId("changes-list").querySelectorAll("button")[0]);
+  assert.match(page.text("changes-status"), /He's changed it again since/);
+  assert.equal(page.page.scrolledInto?.id, "changes-status");
 });

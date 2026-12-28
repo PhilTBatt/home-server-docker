@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isRoutinesView, nextLines, routineLines, routinesNote, startAsk, startLine, turnWords } from "./routines-card.js";
+import { damagedWords, isRoutinesView, nextLines, routineLines, routinesNote, startAsk, startLine, turnWords } from "./routines-card.js";
 import { wiringProblems } from "./card-wiring.js";
 import { pageEvent } from "./page-dom.js";
 import { openPage } from "./page-rig.js";
@@ -136,5 +136,12 @@ test("with guests here, what's next, what's skipped and what was said about them
   await page.pass(60_000, 10_000);
   await page.open("jarvis/routines");
   assert.deepEqual([page.byId("routines-next").children.length, page.byId("routines-list").children.length, page.text("routines-said")], [0, 0, ""]);
-  assert.match(page.text("routines-status"), /Routines can't be seen or changed in guest mode/);
+  assert.equal(page.text("routines-status"), "Routines can't be seen or changed in guest mode.", "they're hidden, not failing to load");
+});
+
+test("a damaged file is said to be damaged, never as no routines yet", async () => {
+  const page = await openPage({ features: { routines: true }, replies: { "/api/routines": { ...fixture, next: null, routines: [], damaged: true } }, hash: "#jarvis/routines" });
+  await page.settle();
+  await page.settle();
+  assert.deepEqual([page.text("routines-status"), page.text("routines-said")], [damagedWords, ""]);
 });

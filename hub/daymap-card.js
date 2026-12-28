@@ -114,6 +114,18 @@ export function createDayMapCard(sheets) {
   };
 
   /**
+   * @param {string} text
+   */
+  const blank = (text) => {
+    state.page = null;
+    stop();
+    box.classList.add("daymap-guest");
+    byId("daymap-stats").textContent = text;
+    for (const id of ["daymap-ghost", "daymap-walk", "daymap-sleepers", "daymap-ride", "daymap-stops", "daymap-where", "daymap-did", "daymap-hours"]) byId(id).replaceChildren();
+    byId("daymap-doing").textContent = "";
+  };
+
+  /**
    * @param {DayMapPage} page
    */
   const build = (page) => {
@@ -188,6 +200,7 @@ export function createDayMapCard(sheets) {
       state.day = id === "yesterday" ? "yesterday" : "today";
       dayPick.textContent = dayNames[state.day];
       state.at = 0;
+      blank("Loading...");
       void load(true);
     },
   }));
@@ -202,6 +215,11 @@ export function createDayMapCard(sheets) {
   const load = async (force = false) => {
     if (!force && Date.now() - state.at < cardEveryMs) return;
     state.at = Date.now();
+    const asked = state.day;
+    if (state.on === null) {
+      box.hidden = false;
+      blank("Loading...");
+    }
     /** @type {Response} */
     let response;
     /** @type {unknown} */
@@ -210,10 +228,13 @@ export function createDayMapCard(sheets) {
       response = await fetch(dayMapAddress(state.day), { cache: "no-store" });
       reply = await response.json().catch(() => null);
     } catch {
-      byId("daymap-doing").textContent = "Couldn't reach the API.";
+      if (asked !== state.day) return;
+      if (state.page === null) blank("Couldn't reach the API.");
+      else byId("daymap-stats").textContent = `Couldn't reach the API. ${[dayLine(state.page), ...statsOf(state.page)].join(" · ")}`;
       state.at = 0;
       return false;
     }
+    if (asked !== state.day) return;
     if (response.status === 404) {
       state.on = false;
       box.hidden = true;
@@ -223,13 +244,9 @@ export function createDayMapCard(sheets) {
     state.on = true;
     box.hidden = false;
     const page = readDayMap(reply);
-    box.classList.toggle("daymap-guest", page !== null && page.guest);
+    box.classList.toggle("daymap-guest", page === null || page.guest);
     if (page === null || page.guest) {
-      state.page = null;
-      stop();
-      byId("daymap-stats").textContent = page === null ? "Couldn't read the day map." : "Private while guests are here.";
-      for (const id of ["daymap-ghost", "daymap-walk", "daymap-sleepers", "daymap-ride", "daymap-stops", "daymap-where", "daymap-did", "daymap-hours"]) byId(id).replaceChildren();
-      byId("daymap-doing").textContent = "";
+      blank(page === null ? "Couldn't read the day map." : "Private while guests are here.");
       if (page !== null) return;
       state.at = 0;
       return false;

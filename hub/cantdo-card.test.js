@@ -42,6 +42,7 @@ test("an empty, unsent, hidden or forgotten list says why", () => {
   assert.equal(cantDoWords({ ...list, lines: [], locked: true }), "Hidden while the hub's locked down.");
   assert.match(cantDoWords({ ...list, lines: [], forgetting: true }), /forgets his own list at his next report/);
   assert.deepEqual([list, { ...list, lines: [] }, { ...list, lines: [first] }, { ...list, guest: true }].map(cantDoSub), ["2 things in the last 30 days", "Nothing in the last 30 days", "1 thing in the last 30 days", "Hidden in guest mode"]);
+  assert.deepEqual([{ ...list, lines: [], sentAt: null }, { ...list, lines: [], forgetting: true }].map(cantDoSub), ["Jarvis hasn't sent his list yet", "Forgotten here"], "not that there was nothing");
 });
 
 test("the card is in Jarvis's Inbox, last, hidden in guest mode, and loads with the inbox", () => {
@@ -85,4 +86,19 @@ test("a full build list, one already on it, a failed read and a hub that's away 
   assert.equal(away.text("cantdo-status"), "Couldn't reach the API.");
   const empty = await cantDoPage({ "/api/cant-do": { ...list, lines: [] } });
   assert.equal(empty.text("cantdo-empty"), "Nothing Jarvis couldn't do in the last 30 days.");
+});
+
+test("a thing that couldn't be put on the build list says why where it can be seen", async () => {
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  const { offline, openPage, replied } = await import("./page-rig.js");
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("jarvis/inbox");
+  const build = () => page.byId("cantdo-list").querySelector("button");
+  for (const [reply, says] of /** @type {[any, RegExp][]} */ ([[() => replied(500, { error: "the disk's full" }), /the disk's full/], [offline, /Couldn't reach the API/]])) {
+    page.replies["POST /api/cant-do/build"] = reply;
+    page.page.scrolledInto = null;
+    await page.click(build());
+    assert.match(page.text("cantdo-status"), says);
+    assert.equal(page.page.scrolledInto?.id, "cantdo-status");
+  }
 });

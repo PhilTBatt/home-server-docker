@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { offline, openPage } from "./page-rig.js";
+import { offline, openPage, replied, silent } from "./page-rig.js";
 import { todayFirst } from "./today.js";
 
 test("Your day has a view for each of its cards that's on, and with only the events on it's the timeline with no control", async () => {
@@ -35,6 +35,44 @@ test("the day map's Today and Yesterday are a dropdown that asks for that day, a
   assert.ok(days.every((path) => path === "/api/daymap?day=yesterday"), days.join(" "));
 });
 
+test("a day map that can't be read is only its reason, with nothing dead to press, and yesterday's name never sits over today's map", async () => {
+  const good = pageReplies()["/api/daymap"];
+  const bare = (/** @type {any} */ page) => [page.byId("daymap-card").classList.contains("daymap-guest"), page.text("daymap-stats"), page.byId("daymap-stops").children.length];
+  for (const [reply, says] of /** @type {[unknown, string][]} */ ([[() => replied(500, { error: "no" }), "Couldn't read the day map."], [offline, "Couldn't reach the API."]])) {
+    const page = await openPage({ features: { dayMap: true }, replies: { ...pageReplies(), "/api/daymap": reply } });
+    await page.open("day");
+    assert.deepEqual(bare(page), [true, says, 0]);
+    page.replies["/api/daymap"] = good;
+    await page.pass(61_000, 10_000);
+    assert.equal(page.byId("daymap-card").classList.contains("daymap-guest"), false);
+    page.replies["/api/daymap"] = offline;
+    await page.pass(61_000, 10_000);
+    assert.match(page.text("daymap-stats"), /^Couldn't reach the API\. Monday 14 Dec/, "what it last had is still there, and it says so");
+    await page.click("daymap-day");
+    await page.click(page.byId("pick-options").children[1]);
+    assert.deepEqual([page.text("daymap-day"), ...bare(page)], ["Yesterday", true, "Couldn't reach the API.", 0]);
+  }
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const slow = await openPage({ features: { dayMap: true, wrapped: true }, replies: { ...pageReplies(), "/api/daymap": () => new Promise((done) => waiting.push(done)), "/api/wrapped": silent } });
+  await slow.open("day/map");
+  assert.deepEqual([slow.shown("daymap-card"), ...bare(slow)], [true, true, "Loading...", 0], "a slow hub isn't an empty page");
+  await slow.click("daymap-day");
+  await slow.click(slow.byId("pick-options").children[1]);
+  waiting[0](good);
+  await slow.settle();
+  assert.deepEqual(bare(slow), [true, "Loading...", 0], "today's, landing late, isn't shown as yesterday's");
+  await slow.open("day/year");
+  assert.deepEqual([slow.shown("wrapped-card"), slow.text("wrapped-note")], [true, "Loading..."]);
+});
+
+test("play time says how many more games there were than it has room for", async () => {
+  const played = pageReplies()["/api/playtime"];
+  const page = await openPage({ features: { playTime: true }, replies: { ...pageReplies(), "/api/playtime": { ...played, week: { ...played.week, games: Array.from({ length: 11 }, (_, at) => ({ ...played.week.games[0], id: String(at), name: `Game ${at}` })) } } } });
+  await page.open("day");
+  assert.match(page.text("playtime-list"), /Game 7.*and 3 more$/);
+});
+
 test("the timeline shows the last few and See all, says how many there have been, and leaves nothing old when it can't ask", async () => {
   const events = Array.from({ length: 9 }, (_, at) => ({ at: `2026-12-14T0${Math.min(at, 7)}:0${at}:00.000Z`, title: `Thing ${at}`, kind: "mode.switched", seq: at }));
   const page = await openPage({ features: { events: true }, replies: { ...pageReplies(), "/api/events/today": { events, more: 4 } } });
@@ -53,4 +91,25 @@ test("Football and Party mode are gone from the app: with both on at the hub, no
   const page = await openPage({ features: { ...featuresOf("most"), football: true, party: true }, replies: pageReplies() });
   await page.tour(() => {});
   assert.deepEqual(page.asks.filter((one) => /football|party/.test(one.path)), []);
+});
+
+test("the year in numbers stays on the page while it's read again, and a day's map that's lost after you've picked the other day says nothing about it", async () => {
+  const page = await openPage({ features: { dayMap: true, wrapped: true }, replies: pageReplies() });
+  await page.open("day/year");
+  const note = page.text("wrapped-note");
+  page.replies["/api/wrapped"] = silent;
+  await page.click("tab-button-home");
+  await page.pass(70 * 60_000, 60_000);
+  await page.open("day/year");
+  assert.deepEqual([page.text("wrapped-note"), page.byId("wrapped-tiles").children.length > 0], [note, true]);
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const map = await openPage({ features: { dayMap: true }, replies: { ...pageReplies(), "/api/daymap": () => new Promise((done) => waiting.push(done)) } });
+  await map.open("day");
+  await map.click("daymap-day");
+  await map.click(map.byId("pick-options").children[1]);
+  assert.equal(waiting.length, 2);
+  waiting[0](offline);
+  await map.settle();
+  assert.equal(map.text("daymap-stats"), "Loading...");
 });

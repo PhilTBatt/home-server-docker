@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { whenWords } from "./phone-inbox-card.js";
 
 /**
@@ -70,6 +70,7 @@ export function changesWords(list) {
  */
 export function changesSub(list) {
   if (list.guest === true) return "Hidden in guest mode";
+  if (!list.told && list.changes.length === 0) return "Jarvis hasn't said yet";
   return list.changes.length === 0 ? "Nothing in the last day" : `Last: ${list.changes[0].what}`;
 }
 
@@ -135,7 +136,7 @@ async function putBack(change, button) {
   asked.delete(change.id);
   button.disabled = false;
   if ("id" in got) follow?.(got.id, `Putting back: ${change.what}`);
-  else status.textContent = got.error;
+  else sayWrong(status, got.error);
 }
 
 /**

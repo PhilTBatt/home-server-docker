@@ -627,6 +627,15 @@ details details {
   display: none;
 }
 
+.rows:empty,
+.rows:has(> .rows-in:empty) {
+  border: 0;
+}
+
+.tab p[aria-live] {
+  scroll-margin: 14px 0 190px;
+}
+
 .card.carry-on {
   width: 100%;
   flex-direction: row;

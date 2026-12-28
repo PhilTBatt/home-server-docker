@@ -14,7 +14,7 @@ export type RoutineKept = Routine & { start?: KeptStart; move?: Move };
 export type RoutineView = Routine & { start?: Start; next?: Turn | null; skipped?: Turn[]; missed?: string; move?: MoveView };
 export type RoutineNext = Turn & { id: string; name: string };
 export type Spot = { id: string; name: string };
-export type RoutinesView = { most: number; mostSteps: number; offices: boolean; next: RoutineNext | null; routines: RoutineView[]; moves?: { home: boolean; places: Spot[] | null } };
+export type RoutinesView = { most: number; mostSteps: number; offices: boolean; next: RoutineNext | null; routines: RoutineView[]; moves?: { home: boolean; places: Spot[] | null }; damaged?: true };
 export type RoutineAsk = { name: string; steps: string[] };
 export type RoutineSaved = { saved: "new" | "replaced"; routine: RoutineView; startOff?: string } | { refused: string };
 export type RoutineStarted = { routine: RoutineView } | { refused: string } | null;
@@ -216,7 +216,7 @@ export function createRoutines(options: { file?: string; note?: RoutineNote; sav
         const places = await spots();
         const routines = (await loaded()).map((one) => shown(one, now, places));
         const next = routines.flatMap((one) => (one.next ? [{ id: one.id, name: one.name, ...one.next }] : [])).sort((one, other) => `${one.day} ${one.at}`.localeCompare(`${other.day} ${other.at}`))[0] ?? null;
-        return { most: mostRoutines, mostSteps, offices: options.office !== undefined, next, routines, moves: { home: counts.home !== undefined, places: counts.place === undefined ? null : places } };
+        return { most: mostRoutines, mostSteps, offices: options.office !== undefined, next, routines, moves: { home: counts.home !== undefined, places: counts.place === undefined ? null : places }, ...(bad ? { damaged: true as const } : {}) };
       });
     },
     start(id, asked, now) {

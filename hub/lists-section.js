@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
 
 export const listTextMost = 80;
 export const listsMost = 5;
@@ -248,9 +248,10 @@ async function tickOff(name, item, button) {
     const response = await fetch(`${pathOf(name)}/items/${item.id}`, { method: "DELETE" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    status.textContent = response.ok ? "Ticked off." : `Couldn't tick it off: ${errorText(reply, response.status)}.`;
+    if (response.ok) status.textContent = "Ticked off.";
+    else sayWrong(status, `Couldn't tick it off: ${errorText(reply, response.status)}.`);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayWrong(status, "Couldn't reach the API.");
   }
   await loadLists();
 }
@@ -265,9 +266,10 @@ async function clearList(list) {
     const response = await fetch(pathOf(list.name), { method: "DELETE" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    status.textContent = response.ok ? "Cleared." : `Couldn't clear it: ${errorText(reply, response.status)}.`;
+    if (response.ok) status.textContent = "Cleared.";
+    else sayWrong(status, `Couldn't clear it: ${errorText(reply, response.status)}.`);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayWrong(status, "Couldn't reach the API.");
   }
   await loadLists();
 }

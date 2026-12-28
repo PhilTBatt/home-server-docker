@@ -104,6 +104,7 @@ export function lockdownCard(parts, deps = {}) {
   /** @param {string} line */
   const answer = (line) => {
     parts.text.textContent = line;
+    parts.text.scrollIntoView?.({ block: "nearest" });
     answered = { line, locked, at: Date.now() };
   };
   /** @param {string} line */

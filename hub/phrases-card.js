@@ -104,6 +104,19 @@ export function phrasesFound(phrases, find, where) {
   return phrases.filter((phrase) => worksAt(phrase, where) && [...phrase.says, phrase.does].some((words) => words.toLowerCase().includes(wanted)));
 }
 
+/** @type {Readonly<Record<string, string>>} */
+export const switchNames = { JARVIS_CANVAS: "cards on the wall", JARVIS_CONVERSATION: "chatting without the wake word", JARVIS_DAY_SUMMARY: "how is my day", JARVIS_EARS: "how Jarvis listens", JARVIS_EXPLAIN: "what is wrong with the server", JARVIS_HUB_ACTIONS: "doing things on the hub", JARVIS_HUB_TOOLS: "reading the hub", JARVIS_INTERRUPT: "cutting him off by voice", JARVIS_OFFICE_DAYS: "office days by voice", JARVIS_PAGE_MODE: "page-making mode", JARVIS_PROJECTOR: "the projector by voice", JARVIS_RESEARCH: "research in the background", JARVIS_TEACH: "teach me the last patch", JARVIS_TVS: "the TVs by voice", JARVIS_VOICE: "his voice", JARVIS_VOICES: "knows whose voice it is", JARVIS_WEB: "looking things up" };
+
+/**
+ * @param {string[]} switches
+ * @returns {string}
+ */
+function needsWords(switches) {
+  if (switches.length === 0) return "";
+  const names = switches.map((key) => switchNames[key] ?? key.replace(/^JARVIS_/, "").toLowerCase().replace(/_/g, " "));
+  return `It works while ${names.length === 1 ? "this switch of his is" : "these switches of his are"} on: ${names.join(", ")}.`;
+}
+
 /**
  * @param {PhraseView} phrase
  * @returns {{ title: string, does: string, also: string, ways: { text: string, tone: string }[], needs: string }}
@@ -121,7 +134,7 @@ export function phraseSheet(phrase) {
       phrase.typed === "his code" ? { text: "Typed: works", tone: "" } : { text: "Typed: goes to Claude", tone: "quiet" },
       ...(phrase.when === null ? [] : [{ text: phrase.when, tone: "quiet" }]),
     ],
-    needs: phrase.switches === undefined || phrase.switches.length === 0 ? "" : `Needs ${phrase.switches.join(", ")}`,
+    needs: needsWords(phrase.switches ?? []),
   };
 }
 
@@ -130,8 +143,8 @@ export function phraseSheet(phrase) {
  * @returns {string}
  */
 export function phrasesNote(view) {
-  if (view.toldAt === null) return "Jarvis hasn't told the hub his list yet: it comes when he starts with JARVIS_HUB_TOOLS on.";
-  return `${view.phrases.length} things his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Say one your own way and it goes to Claude, who works out which you mean while JARVIS_HUB_ACTIONS is on. A few, like lockdown, need the words here.`;
+  if (view.toldAt === null) return "Jarvis hasn't told the hub his list yet. He does when he starts, while his switch for reading the hub is on.";
+  return `${view.phrases.length === 1 ? "1 thing" : `${view.phrases.length} things`} his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Say one your own way and it goes to Claude, who works out which you mean if Jarvis is allowed to change things. A few, like lockdown, need the words here.`;
 }
 
 /**
