@@ -160,7 +160,7 @@ function month(pen, f, draw, bare) {
     pen.text(letter, x, y, 32, lookTheme.soft, a, "center", 700);
   });
   if (!lifted) {
-    key(pen, draw.kinds, 1262 - keyWide(pen, draw.kinds) / 2, 868, a, true);
+    key(pen, draw.kinds, 1150 - keyWide(pen, draw.kinds) / 2, 868, a, true);
     return;
   }
   const cell = draw.cells[picked];

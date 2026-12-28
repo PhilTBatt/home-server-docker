@@ -32,6 +32,16 @@ test("a day of the month lifted out lists what's on it, and says how many more",
   assert.ok(!drawn(look, fixtures.packed, "month").words.includes("and 7 more"));
 });
 
+test("in a month that ends on a Sunday the last day's count keeps off the names of the colours", () => {
+  const page = structuredClone(fixtures.packed);
+  const draw = page.tabs.find((/** @type {any} */ tab) => tab.id === "month").body.draw;
+  const busy = draw.cells.find((/** @type {any} */ cell) => cell.inside && cell.more > 0);
+  draw.weeks = 5;
+  draw.cells = Array.from({ length: 35 }, (_, i) => ({ ...busy, key: `2027-01-${String(i - 3).padStart(2, "0")}`, date: String(i - 3), inside: i > 3, today: false }));
+  assert.equal(draw.kinds.length, 4);
+  for (const t of [0, 5, 10.5, 15.7]) assert.deepEqual(onTop(drawn(look, page, "month", { t }).written), [], `${t}`);
+});
+
 test("pointing at a day in the week lifts it, pointing at the lifted one puts it back, and a day of the month is a pick", () => {
   const spots = drawn(look, fixtures.full, "calendar").spots;
   assert.deepEqual([...new Set(spots.map((one) => one.tab))], ["tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "monday"]);

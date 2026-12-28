@@ -46,7 +46,7 @@ test("the week is seven days with their blocks, the month is only read while it'
   assert.deepEqual([read.bar, months, read.tabs.find((tab) => tab.id === "month")?.body], ["toggle", 0, null]);
   assert.deepEqual(read.tabs.map((tab) => [tab.id, tab.of]), [["calendar", undefined], ["month", undefined], ["reminder", undefined], ["tuesday", "calendar"], ["wednesday", "calendar"], ["thursday", "calendar"], ["friday", "calendar"], ["saturday", "calendar"], ["sunday", "calendar"], ["monday", "calendar"]]);
   const week = bodyIn(read, "calendar");
-  assert.deepEqual([week.kick, week.big, week.sub], ["This week", "Quiet one", "Three working days, then Christmas."]);
+  assert.deepEqual([week.kick, week.big, week.sub], ["The next seven days", "Quiet one", "Three working days, then Christmas."]);
   assert.deepEqual(week.rows, [["Busiest", "Wednesday"], ["Next", "Five-a-side, 19:00"], ["Free", "Thursday"]]);
   const [first] = daysIn(read);
   assert.deepEqual([first.name, first.date, first.today, first.blocks], ["Tue", "22", true, [{ from: 9.5, to: 10, lane: 0, lanes: 1, tone: "jarvis" }, { from: 19, to: 20, lane: 0, lanes: 1, tone: "next" }]]);
@@ -99,6 +99,34 @@ test("something that began on an earlier day says all day, or until when it ends
   assert.equal(bodyIn(await page({ calendar: calendar(readOf([gig])) }, { now: new Date("2026-12-22T20:00:00Z") }), "tuesday").sub, "Gig, until 01:00.", "a late night still says its time");
 });
 
+test("something that's on already is said to be on now, never next, and a guest hears only until when", async () => {
+  const film = timed("Late film", "2026-12-22T22:00", "2026-12-23T01:00");
+  const rowsAt = async (when: string, guest = false) => bodyIn(await page({ calendar: calendar(readOf([...events, film])) }, { now: new Date(when), guest }), "calendar").rows[1];
+  assert.deepEqual(await rowsAt("2026-12-22T18:59:00Z"), ["Next", "Five-a-side, 19:00"]);
+  assert.deepEqual(await rowsAt("2026-12-22T19:01:00Z"), ["On now", "Five-a-side, until 20:00"]);
+  assert.deepEqual(await rowsAt("2026-12-22T19:01:00Z", true), ["On now", "until 20:00"]);
+  assert.deepEqual(await rowsAt("2026-12-22T23:58:00Z"), ["On now", "Late film, until 01:00"]);
+  const long = bodyIn(await page({ calendar: calendar(readOf([timed("Quarterly planning with everybody in the building", "2026-12-22T17:00", "2026-12-22T18:00")])) }), "calendar").rows[0];
+  assert.ok(long[0] === "On now" && long[1].endsWith("\u2026, until 18:00") && long[1].length <= 30, long.join(" "));
+});
+
+test("a week away counts once, and on a working day's evening the days left don't count today", async () => {
+  const leave = allDay("Trip", "2026-12-26", 9);
+  const read = await page({ calendar: calendar(readOf([leave, ...events.slice(0, 6)])) }, { now: new Date("2026-12-22T21:00:00Z") });
+  assert.deepEqual([bodyIn(read, "calendar").big, bodyIn(read, "calendar").sub], ["Quiet one", "Two working days, then Christmas."]);
+  const six = readOf(events, { at: "2026-12-22T14:20:00.000Z" });
+  const kept = await page({ calendar: { read: async () => readOf([], down), month: async () => monthRead(), last: async () => six } }, { now: new Date("2026-12-23T00:01:00Z") });
+  assert.equal(bodyIn(kept, "calendar").kick, "The next six days", "last night's read has one day fewer to give");
+});
+
+test("a reminder that waits for him to get home or the next office day is there, never nothing to do", async () => {
+  const waits = [reminder("Water the plant", null, { kind: "home" }), reminder("Ask about the desk", null, { kind: "office" }), reminder("Gone off already", null, { kind: "home", firedAt: "2026-12-22T09:00:00.000Z" })];
+  const alone = bodyIn(await page({ reminders: () => waits }), "reminder");
+  assert.deepEqual([alone.state, alone.kick, alone.big, alone.rows], ["ok", "When you get home", "Water the plant", [["Today", "none left"], ["Next 7 days", "0"], ["To add one", "just tell me"]]]);
+  const both = bodyIn(await page({ reminders: () => [...waits, ...list] }), "reminder");
+  assert.deepEqual((both.draw as { cards: string[][] }).cards.map((card) => card[2]), ["Tonight, 21:00", "Thursday, 18:00", "4 January, 09:00", "When you get home", "Next office day"]);
+});
+
 test("a guest gets the times and nothing that says what they are", async () => {
   let told = 0;
   const parts: CalendarParts = { calendar: calendar(), reminders: () => list, office: () => true, outings: async () => (told++, []), parcels: async () => (told++, []), bins: async () => (told++, null as never) };
@@ -123,6 +151,9 @@ test("a guest gets the times and nothing that says what they are", async () => {
 test("one account that can't be read is said, and none at all says why, with the last good week if there's one", async () => {
   const half = await page({ calendar: calendar(readOf(events, { accounts: [...okay.accounts, { id: "b", label: "other", state: "failed", why: "no", more: false }] })) });
   assert.match(bodyIn(half, "calendar").sub, /One calendar couldn\u2019t be read, so there may be more\.$/);
+  assert.deepEqual(bodyIn(half, "calendar").rows.map((row) => row[0]), ["Busiest", "Next"], "no day's called free with half of it unread");
+  const cut = await page({ calendar: calendar(readOf(events, { accounts: [{ ...okay.accounts[0], more: true }] })) });
+  assert.match(bodyIn(cut, "calendar").sub, /There\u2019s more than I can read at once, so later days may be missing some\.$/);
   const none = await page({ calendar: { ...calendar(readOf([], down)), last: async () => null } as CalendarParts["calendar"], reminders: () => list }, { tab: "month" });
   assert.deepEqual(none.tabs.map((tab) => [tab.id, tab.body?.state]), [["calendar", "failed"], ["month", "failed"], ["reminder", "ok"]]);
   assert.equal(bodyIn(none, "calendar").sub, "Sign in again on the hub.");
@@ -159,7 +190,7 @@ test("the month has a cell a day, three blocks and how many more, and words for 
 test("reminders come soonest first, with their day in words, and one that went off is late until it's ticked", async () => {
   const late = reminder("Ring the bank", null, { firedAt: "2026-12-22T09:00:00.000Z" });
   const body = bodyIn(await page({ reminders: () => [...list, late], parcels: async () => [{ day: "2026-12-23", lastDay: null, status: "ordered" }] }), "reminder");
-  assert.deepEqual([body.kick, body.big, body.sub, body.rows], ["Tonight, 21:00", "Bins out", "Every week.", [["Today", "1 left"], ["This week", "2"], ["Late", "Ring the bank"]]]);
+  assert.deepEqual([body.kick, body.big, body.sub, body.rows], ["Tonight, 21:00", "Bins out", "Every week.", [["Today", "1 left"], ["Next 7 days", "2"], ["Late", "Ring the bank"]]]);
   assert.deepEqual((body.draw as { cards: string[][] }).cards.map((card) => [card[0], card[2]]), [["Bins out", "Tonight, 21:00"], ["A parcel\u2019s due", "Tomorrow"], ["Wrap presents", "Thursday, 18:00"], ["Renew the railcard", "4 January, 09:00"]]);
   assert.equal(reminderCards([reminder("x\u202ey", "2026-12-22T21:00:00.000Z")], now).cards[0].title, "x y");
   assert.equal(whenWords(Date.parse("2026-12-23T00:30:00Z"), now), "Tomorrow, 00:30");

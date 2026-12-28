@@ -56,8 +56,8 @@ const monthOf = (weeks, start, last, today, things, words) => {
 /** @param {string} id @param {string} name @param {any} body @param {any} [more] */
 const tab = (id, name, body, more = {}) => ({ id, name, ...more, body: body === null ? null : { state: "ok", tone: "jarvis", rows: [], ...body } });
 const cards = [["Bins out", "Every week", "Tonight, 21:00"], ["A parcel’s due", "By the shop’s email", "Tomorrow"], ["Take the parcel in", "Just the once", "Tomorrow, 12:00"], ["Wrap the last presents", "Just the once", "Thursday, 18:00"], ["Renew the railcard", "Just the once", "4 January, 09:00"]];
-const reminders = tab("reminder", "Reminders", { kick: "Tonight, 21:00", big: "Bins out", sub: "Every week.", tone: "next", rows: [["Today", "2 left"], ["This week", "5"], ["To add one", "just tell me"]], draw: { cards } });
-const weekBody = { kick: "This week", big: "Quiet one", sub: "Three working days, then Christmas.", rows: [["Busiest", "Wednesday"], ["Next", "Five-a-side, 19:00"], ["Free", "Sunday"]] };
+const reminders = tab("reminder", "Reminders", { kick: "Tonight, 21:00", big: "Bins out", sub: "Every week.", tone: "next", rows: [["Today", "2 left"], ["Next 7 days", "5"], ["To add one", "just tell me"]], draw: { cards } });
+const weekBody = { kick: "The next seven days", big: "Quiet one", sub: "Three working days, then Christmas.", rows: [["Busiest", "Wednesday"], ["Next", "Five-a-side, 19:00"], ["Free", "Sunday"]] };
 const monthBody = { kick: "December", big: "44 things", sub: "Your busiest week was the first one.", tone: "civic", rows: [["Football", "4 times"], ["Days off", "9"], ["Next month", "Dentist, the 14th"]], draw: monthOf(5, 1, 31, 22, busy) };
 
 /** @param {Thing[][]} days @param {any} [more] @param {any} [body] @param {any[]} [rest] @param {any[]} [kinds] */
@@ -68,13 +68,13 @@ const page = (days, more = {}, body = weekBody, rest = [tab("month", "Month", mo
 
 export const full = page(week);
 const blank = week.map(() => /** @type {Thing[]} */ ([]));
-export const empty = page(blank, {}, { kick: "This week", big: "Nothing booked", sub: "Three working days, then Christmas.", rows: [] }, [tab("month", "Month", { ...monthBody, big: "Nothing booked", sub: "", rows: [], draw: { ...monthOf(4, 0, 28, 10, {}), kinds: [] } }), tab("reminder", "Reminders", { kick: "Reminders", big: "Nothing to do", sub: "Say “remind me to…” with a time, and it’ll be here.", state: "empty", tone: "next", draw: null })], []);
+export const empty = page(blank, {}, { kick: "The next seven days", big: "Nothing booked", sub: "Three working days, then Christmas.", rows: [] }, [tab("month", "Month", { ...monthBody, big: "Nothing booked", sub: "", rows: [], draw: { ...monthOf(4, 0, 28, 10, {}), kinds: [] } }), tab("reminder", "Reminders", { kick: "Reminders", big: "Nothing to do", sub: "Say “remind me to…” with a time, and it’ll be here.", state: "empty", tone: "next", draw: null })], []);
 
 const longTitle = "Quarterly planning with everybody in the…";
 /** @type {Thing[]} */
 const twelve = [[null, 0, "Somebody’s birthday", "next"], [null, 0, "Annual leave", "soft"], [6.5, 1, longTitle, "jarvis"], [8, 2, longTitle, "jarvis", 0, 3], [8.5, 1.5, "Overlapping one", "watch", 1, 3], [9, 3, "Another on top", "#8e24aa", 2, 3], [12, 1, "Lunch", "next"], [13, 0, "A moment", "soft"], [14, 2, "Workshop", "jarvis", 0, 2], [15, 2, "Catch up", "jarvis", 1, 2], [18, 1, "Football", "next"], [22, 2, "A late one", "next"]];
 const allBusy = Object.fromEntries(Array.from({ length: 31 }, (_, i) => [i + 1, ["jarvis", "watch", "next", "media", "soft", "jarvis", "jarvis", "watch", "next", "media", "soft", "jarvis"]]));
-export const packed = page(week.map(() => twelve), {}, { kick: "This week", big: "Busy one", sub: "One calendar couldn’t be read, so there may be more.", rows: [["Busiest", "Today"], ["Next", "Quarterly planning…, 06:30"]] }, [tab("month", "Month", { ...monthBody, big: "372 things", draw: monthOf(6, 5, 31, 31, allBusy) }), tab("reminder", "Reminders", { kick: "Wednesday, 21:00", big: "Ring the people about the…", sub: "Every weekday.", tone: "next", rows: [["Today", "none left"], ["Late", "3"]], draw: { cards: Array.from({ length: 5 }, () => ["Ring the people about the thing that they said they’d ring about", "Every weekday", "Wednesday, 21:00"]) } })]);
+export const packed = page(week.map(() => twelve), {}, { kick: "The next seven days", big: "Busy one", sub: "One calendar couldn’t be read, so there may be more.", rows: [["Busiest", "Today"], ["Next", "Quarterly planning…, 06:30"]] }, [tab("month", "Month", { ...monthBody, big: "372 things", draw: monthOf(6, 5, 31, 31, allBusy) }), tab("reminder", "Reminders", { kick: "Wednesday, 21:00", big: "Ring the people about the…", sub: "Every weekday.", tone: "next", rows: [["Today", "none left"], ["Late", "3"]], draw: { cards: Array.from({ length: 5 }, () => ["Ring the people about the thing that they said they’d ring about", "Every weekday", "Wednesday, 21:00"]) } })]);
 
 /** @param {Thing[]} things */
 const hidden = (things) => things.filter(([, , title]) => title !== "One due").map(([from, long]) => /** @type {Thing} */ ([from, long, "Busy", "soft"]));

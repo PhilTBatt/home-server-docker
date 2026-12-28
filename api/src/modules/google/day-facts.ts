@@ -12,6 +12,8 @@ export type MonthFacts = { count: number; busiestWeek: number | null; daysOff: n
 export const gapFrom = 9 * 60;
 export const gapUntil = 18 * 60;
 export const gapLeast = 30;
+export const nightUntil = 5 * 60;
+export const workDone = 18 * 60;
 export const quietMost = 7;
 export const steadyMost = 15;
 export const dayKindNames: Readonly<Record<Exclude<DayKind, "none">, string>> = { work: "Work", out: "Out", fun: "Fun", home: "Home" };
@@ -68,12 +70,11 @@ function spanOn(event: CalendarEvent, date: string): { from: number; to: number 
 
 export function longestGap(spans: { from: number; to: number }[]): Gap | null {
   const sorted = [...spans].sort((one, two) => one.from - two.from);
-  let best: { from: number; to: number } | null = null;
+  let best: { from: number; to: number; inDay: number } | null = null;
   let end = sorted[0]?.to ?? 0;
   for (const span of sorted.slice(1)) {
-    const from = Math.max(end, gapFrom);
-    const to = Math.min(span.from, gapUntil);
-    if (to - from >= gapLeast && (best === null || to - from > best.to - best.from)) best = { from, to };
+    const inDay = Math.min(span.from, gapUntil) - Math.max(end, gapFrom);
+    if (end >= nightUntil && inDay >= gapLeast && (best === null || inDay > best.inDay)) best = { from: end, to: span.from, inDay };
     end = Math.max(end, span.to);
   }
   return best === null ? null : { from: clockAt(best.from), to: clockAt(best.to), minutes: best.to - best.from };
@@ -138,17 +139,23 @@ export function freeDay(days: CalendarDay[]): CalendarDay | null {
   return days.find((day) => day.events.length + day.more === 0) ?? null;
 }
 
-export function workingLine(days: CalendarDay[]): string | null {
-  const first = days[0];
-  if (first === undefined) return null;
+export function eventsIn(days: CalendarDay[]): number {
+  return days.reduce((sum, day, index) => sum + (index === 0 ? day.events.length : startedOn(day).length) + day.more, 0);
+}
+
+export function workingLine(days: CalendarDay[], minutes = 0): string | null {
+  const today = days[0];
+  const left = today !== undefined && minutes >= workDone && isWorkingDay(today) ? days.slice(1) : days;
+  const first = left[0];
+  if (today === undefined || first === undefined) return null;
   if (!isWorkingDay(first)) {
-    const back = days.find(isWorkingDay);
-    return back === undefined ? "No working days in it." : `Back to work ${back.date === addDays(first.date, 1) ? "tomorrow" : `on ${weekdayName(back.date)}`}.`;
+    const back = left.find(isWorkingDay);
+    return back === undefined ? "No working days in it." : `Back to work ${back.date === addDays(today.date, 1) ? "tomorrow" : `on ${weekdayName(back.date)}`}.`;
   }
-  const stop = days.findIndex((day) => !isWorkingDay(day));
+  const stop = left.findIndex((day) => !isWorkingDay(day));
   if (stop === -1) return null;
   const count = `${capital(numberWords(stop))} working day${stop === 1 ? "" : "s"}`;
-  const off = days[stop];
+  const off = left[stop];
   if (isWeekend(off.date)) return `${count}, then the weekend.`;
   const name = bankHolidayOn(off.date)?.name;
   return `${count}, then ${name === undefined ? "a day off" : name === "Christmas Day" ? "Christmas" : name.endsWith("(bank holiday)") ? "a bank holiday" : name.replace(/^(Early|Spring|Summer)/, (word) => `the ${word}`)}.`;
@@ -171,22 +178,22 @@ export function nextLine(next: NextEvent, today: string): string {
   return `${[...title].length > room ? `${cutWhole(title, room - 1).trimEnd()}\u2026` : title}, ${when}`;
 }
 
+const startedOn = (day: CalendarDay) => day.events.filter((event) => (event.allDay ? event.start === day.date : londonDay(new Date(event.start)) === day.date));
 const sameTitle = (title: string) => title.toLowerCase().replace(/\s+/g, " ").trim();
 
 export function monthFacts(read: CalendarMonth): MonthFacts {
   const inMonth = read.days.filter((day) => day.date.startsWith(read.month));
-  const started = (day: CalendarDay) => day.events.filter((event) => (event.allDay ? event.start === day.date : londonDay(new Date(event.start)) === day.date));
-  const count = inMonth.reduce((sum, day) => sum + started(day).length + day.more, 0);
-  const weeks = Array.from({ length: Math.ceil(read.days.length / 7) }, (_, week) => read.days.slice(week * 7, week * 7 + 7).filter((day) => day.date.startsWith(read.month)).reduce((sum, day) => sum + day.events.length + day.more, 0));
+  const count = eventsIn(inMonth);
+  const weeks = Array.from({ length: Math.ceil(read.days.length / 7) }, (_, week) => eventsIn(read.days.slice(week * 7, week * 7 + 7).filter((day) => day.date.startsWith(read.month))));
   const top = Math.max(0, ...weeks);
   const titles = new Map<string, { title: string; count: number }>();
-  for (const event of inMonth.flatMap(started)) {
+  for (const event of inMonth.flatMap(startedOn)) {
     if (event.title === null) continue;
     const found = titles.get(sameTitle(event.title));
     if (found === undefined) titles.set(sameTitle(event.title), { title: event.title, count: 1 });
     else found.count += 1;
   }
   const repeats = [...titles.values()].reduce<{ title: string; count: number } | null>((best, one) => (one.count >= 2 && (best === null || one.count > best.count) ? one : best), null);
-  const after = read.days.filter((day) => day.date > `${read.month}-31`).flatMap((day) => started(day).flatMap((event) => (event.title === null || event.kind === "birthday" ? [] : [{ title: event.title, date: day.date }])))[0];
+  const after = read.days.filter((day) => day.date > `${read.month}-31`).flatMap((day) => startedOn(day).flatMap((event) => (event.title === null || event.kind === "birthday" ? [] : [{ title: event.title, date: day.date }])))[0];
   return { count, busiestWeek: top < 2 || weeks.filter((one) => one === top).length > 1 ? null : weeks.indexOf(top), daysOff: inMonth.filter((day) => !isWeekend(day.date) && isDayOff(day)).length, repeats, nextMonth: after ?? null };
 }

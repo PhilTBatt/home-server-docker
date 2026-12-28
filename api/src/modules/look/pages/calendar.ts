@@ -2,7 +2,7 @@ import { sinceWords, type Ahead } from "../../forecast/ahead.js";
 import { capital, numberWords } from "../../forecast/words.js";
 import { dayLine } from "../../forecast/said.js";
 import { addDays, londonDay, type Calendar, type CalendarDay, type CalendarEvent, type CalendarMonth, type CalendarRead } from "../../google/calendar.js";
-import { busiestDay, clockIn, comingWords, dayFacts, dayKind, dayKindNames, factRows, freeDay, isDayOff, monthFacts, nextEvent, nextLine, ordinal, ownColour, thingsWords, weekdayName, weekLook, workingLine, type DayKind } from "../../google/day-facts.js";
+import { busiestDay, clockIn, comingWords, dayFacts, dayKind, dayKindNames, eventsIn, factRows, freeDay, isDayOff, monthFacts, nextEvent, nextLine, ordinal, ownColour, thingsWords, weekdayName, weekLook, workingLine, type DayKind } from "../../google/day-facts.js";
 import { bankHolidayOn, namedDay } from "../../google/holidays.js";
 import type { BinsView } from "../../bins/collections.js";
 import type { Outing } from "../../outings/outings.js";
@@ -169,22 +169,27 @@ export function dayWords(day: CalendarDay, more: DayExtras): LookWords & { tone:
 
 function missingWords(read: CalendarRead): string | null {
   const lost = read.accounts.filter((one) => one.state !== "ok").length;
-  return lost === 0 ? null : lost === 1 ? "One calendar couldn\u2019t be read, so there may be more." : `${capital(numberWords(lost))} calendars couldn\u2019t be read, so there may be more.`;
+  return lost === 0 ? (read.accounts.some((one) => one.more) ? "There\u2019s more than I can read at once, so later days may be missing some." : null) : lost === 1 ? "One calendar couldn\u2019t be read, so there may be more." : `${capital(numberWords(lost))} calendars couldn\u2019t be read, so there may be more.`;
+}
+
+function onLine(event: CalendarEvent, now: Date, guest: boolean): string {
+  const until = `until ${endWords(event, now)}`;
+  return guest ? until : `${cut(event.title ?? "Busy", 28 - until.length)}, ${until}`;
 }
 
 export function weekWords(read: CalendarRead, days: CalendarDay[], guest: boolean, now: Date): LookWords {
-  const count = days.reduce((sum, day) => sum + day.events.length + day.more, 0);
+  const count = eventsIn(days);
   const missing = missingWords(read);
   const next = nextEvent(days, now);
   const busy = busiestDay(days);
   const free = freeDay(days);
   const dayIs = (date: string) => (date === days[0]?.date ? "Today" : weekdayName(date));
-  const nextRow = next === null ? null : guest ? `${next.date === days[0]?.date ? "" : `${dayIs(next.date)}, `}${next.time}` : nextLine(next, days[0]?.date ?? next.date);
+  const nextRow = next === null ? null : next.on ? onLine(next.event, now, guest) : guest ? `${next.date === days[0]?.date ? "" : `${dayIs(next.date)}, `}${next.time}` : nextLine(next, days[0]?.date ?? next.date);
   return wordsOf({
-    kick: "This week",
+    kick: `The next ${numberWords(days.length)} days`,
     big: count === 0 ? "Nothing booked" : weekLook(count),
-    sub: sentences([guest ? "Only the times show while guests are here." : (workingLine(days) ?? null), missing]),
-    rows: [busy === null ? null : ["Busiest", dayIs(busy.date)], nextRow === null ? null : ["Next", nextRow], free === null || count === 0 ? null : ["Free", dayIs(free.date)]],
+    sub: sentences([guest ? "Only the times show while guests are here." : workingLine(days, londonNow(now).minutes), missing]),
+    rows: [busy === null ? null : ["Busiest", dayIs(busy.date)], nextRow === null ? null : [next?.on === true ? "On now" : "Next", nextRow], free === null || count === 0 || missing !== null ? null : ["Free", dayIs(free.date)]],
   });
 }
 
@@ -232,13 +237,19 @@ export function whenWords(at: number, now: Date, clock = true): string {
   return clock ? `${near}, ${time}` : near;
 }
 
+const waitWords: Readonly<Record<string, string>> = { office: "Next office day", home: "When you get home" };
 const repeatWords: Readonly<Record<string, string>> = { daily: "Every day", weekdays: "Every weekday", weekly: "Every week" };
 
 export function reminderCards(reminders: readonly Reminder[], now: Date): { cards: Card[]; late: string[]; today: number; week: number } {
   const today = londonNow(now).day;
   const cards: Card[] = [];
   const late: string[] = [];
+  const waiting: Card[] = [];
   for (const one of reminders) {
+    if (waitWords[one.kind] !== undefined && one.firedAt === null && one.snoozedTo === null) {
+      waiting.push({ title: cutWords(one.text, 60), sub: "Just the once", when: waitWords[one.kind], at: Number.MAX_SAFE_INTEGER });
+      continue;
+    }
     if (one.kind !== "reminder") continue;
     const upcoming = one.snoozedTo ?? one.at;
     if (upcoming === null) {
@@ -251,7 +262,7 @@ export function reminderCards(reminders: readonly Reminder[], now: Date): { card
   }
   cards.sort((one, two) => one.at - two.at);
   const until = (last: string) => cards.filter((card) => londonNow(new Date(card.at)).day <= last).length;
-  return { cards, late, today: until(today), week: until(addDays(today, 6)) };
+  return { cards: [...cards, ...waiting], late, today: until(today), week: until(addDays(today, 6)) };
 }
 
 function dayCards(bins: BinsView | null, parcels: readonly ParcelDue[], now: Date): Card[] {
@@ -285,7 +296,7 @@ export function remindersBody(reminders: readonly Reminder[], bins: BinsView | n
   const lateRow: [string, string] | null = late.length === 0 ? null : ["Late", late.length === 1 ? late[0] : String(late.length)];
   if (front === undefined) return emptyBody({ kick: "Reminders", big: late.length === 0 ? "Nothing to do" : "Nothing coming up", sub: "Say \u201cremind me to\u2026\u201d with a time, and it\u2019ll be here.", rows: [lateRow], tone: "next" });
   const shown = [front, ...all.filter((card) => card !== front)].slice(0, cardsMost);
-  return bodyOf({ kick: front.when, big: front.title, sub: front.sub === "" ? "" : `${front.sub}.`, tone: "next", rows: [["Today", today === 0 ? "none left" : `${today} left`], ["This week", String(week)], lateRow ?? ["To add one", "just tell me"]], draw: { cards: shown.map((card) => [card.title, card.sub, card.when]) } });
+  return bodyOf({ kick: front.when, big: front.title, sub: front.sub === "" ? "" : `${front.sub}.`, tone: "next", rows: [["Today", today === 0 ? "none left" : `${today} left`], ["Next 7 days", String(week)], lateRow ?? ["To add one", "just tell me"]], draw: { cards: shown.map((card) => [card.title, card.sub, card.when]) } });
 }
 
 export function calendarLook(parts: CalendarParts): LookReader | undefined {
