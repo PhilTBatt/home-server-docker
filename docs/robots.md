@@ -65,6 +65,9 @@ The robot gets 45 seconds in each of four rooms, 2.4 by 1.8 metres, with a bed, 
 ### Same seed, same answer
 A run is its robot, its settings and a seed, and nothing else decides what it finds: the page shows the seed, and running it again gives the same tree. That holds for one version of the physics engine and of the numbers in `tuning`; changing either may change what a seed gives.
 
+### A long run's tree
+A family tree holds 600 robots. Once it's full, each new best takes the place of the smallest step in it, and whatever was bred from that one hangs off the one before it instead. Where each branch began, each branch's best, and any robot a branch was started from always stay, so the best robot a run has found is always there to replay or keep. What a run tries next doesn't depend on its tree. A run that filled up before 28 Dec 2026 missed its later bests: carry it on and it takes them again.
+
 ## Runs on the server
 A long run goes to the `robots` container (the decision record "Evolution runs in a container of its own" says why). It only runs when you, Jarvis or Claude Code start one. It stops at the generation or the time you gave, one run at a time. It waits while Jarvis is listening or speaking. If the hub or the container restarts, it carries on from the last generation saved. Your phone gets an ordinary notification when it ends, and when it finds something much better (a quarter better, ten minutes apart at most); both wait until morning at bedtime like any other.
 
@@ -120,7 +123,6 @@ Saved robots and tries are in `api/data/robots.json` (30 robots, the top 10 trie
 
 ## Known gaps
 Found by the review on 24 Dec and left for a later round:
-- A run's tree holds 600 robots at most. Past that, the run goes on but later bests aren't recorded.
 - A run in the page ("Evolve here") is lost if you leave the Evolve tab while it's going.
 - The simulated Pico has one tilt sensor and works four distance sensors, so a second tilt reads as level there and a fifth distance sees nothing, in both studios.
 - The phone reads a run's summary less strictly than it reads a robot.

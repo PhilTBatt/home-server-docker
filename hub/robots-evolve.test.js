@@ -130,6 +130,48 @@ test("a net evolves too, and a saved run is read strictly", () => {
   assert.equal(evolve.readSettings({ ...evolve.defaults, extra: 1 }), null);
 });
 
+test("a full family tree still takes every later best: the smallest step in it makes room, and what's left still joins up and reads back", () => {
+  const { nodes: most } = evolve.limits;
+  const rising = () => {
+    let tried = 0;
+    return (/** @type {any} */ _robot) => {
+      tried += 1;
+      return { ...score(base), score: tried * 0.001 + (tried > 1000 ? 50 : 0) };
+    };
+  };
+  const long = (/** @type {number} */ count, /** @type {number} */ stopAt) => {
+    const each = rising();
+    let run = evolve.begin(base, { ...evolve.defaults, size: 4 });
+    for (let at = 0; at < count; at += 1) {
+      if (at === stopAt) run = evolve.readRun(copy(run));
+      run = evolve.generation(run, base, each);
+      if (at === 239) assert.equal(run.nodes.length, most, "it's full here");
+    }
+    return run;
+  };
+  const run = long(300, -1);
+  assert.equal(run.nodes.length, most);
+  for (const branch of run.branches) assert.ok(run.nodes.find((/** @type {any} */ node) => node.id === branch.best).gen >= 295, "each branch's newest best is there");
+  assert.ok(evolve.bestNode(run).gen >= 295);
+  const ids = new Set();
+  for (const node of run.nodes) {
+    assert.ok(node.parent === null || ids.has(node.parent), `${node.id} still hangs off one that's there`);
+    ids.add(node.id);
+  }
+  assert.deepEqual(run.nodes.filter((/** @type {any} */ node) => node.parent === null).map((/** @type {any} */ node) => node.id), ["0-0", "0-1", "0-2"], "where each branch began stays");
+  const jump = run.nodes.filter((/** @type {any} */ node) => node.score > 50 && node.parent !== null && run.nodes.find((/** @type {any} */ one) => one.id === node.parent).score < 50);
+  assert.deepEqual(jump.map((/** @type {any} */ node) => node.gen).every((/** @type {number} */ gen) => gen >= 83 && gen <= 84), true, "a big step is never the one to go");
+  assert.equal(jump.length, 3);
+  assert.deepEqual(evolve.lineOf(run, evolve.bestNode(run).id)[0].parent, null);
+  assert.notEqual(evolve.readRun(copy(run)), null);
+  assert.deepEqual(long(300, 270), run, "the same seed gives the same tree, stopped and carried on or not");
+  let split = evolve.splitAt(evolve.stopBranch(run, 0), base, run.nodes[10].id);
+  const each = rising();
+  for (let at = 0; at < 5; at += 1) split = evolve.generation(split, base, each);
+  assert.ok(split.nodes.some((/** @type {any} */ node) => node.id === run.nodes[10].id), "an ancestor a branch was started from stays");
+  assert.notEqual(evolve.readRun(copy(split)), null);
+});
+
 test("the biggest run there can be, of the robot with the most to its net, is inside what the hub and the evolver will read", () => {
   const { motors, parts, hidden } = model.limits;
   let genes = 0;

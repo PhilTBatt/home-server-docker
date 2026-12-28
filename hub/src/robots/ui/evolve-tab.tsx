@@ -298,7 +298,7 @@ export function EvolveTab(props: EvolveProps) {
           {line.why !== null ? <Note tone="warn">{line.why}</Note> : null}
           {line.parent !== null ? <Note>{`Forked from another line's ancestor (${line.parent.node}).`}</Note> : null}
           {line.tree.length === 0 ? <Note>Its first generation is still being tried.</Note> : <Tree line={line} picked={picked} onPick={setPicked} />}
-          <Note>Each dot is a generation's best that beat the one before it, a row for each branch. Tap one.</Note>
+          <Note>{`Each dot is a generation's best that beat the one before it, a row for each branch. Tap one.${line.tree.length < runLimits.nodes ? "" : " The tree is full, so the smallest steps in it make way for new bests."}`}</Note>
           {node !== null ? (
             <div class="rb-node-card">
               <h4 class="rb-sub">{`Generation ${node.gen}, branch ${node.branch + 1}: ${scoreWords(line.settings.goal, node.score)}`}</h4>

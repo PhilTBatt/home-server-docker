@@ -150,12 +150,29 @@ function sameGenome(a: Genome, b: Genome): boolean {
   return a.brain.length === b.brain.length && a.brain.every((value, at) => value === b.brain[at]) && a.body.every((value, at) => value === b.body[at]);
 }
 
+export function thinned(nodes: readonly TreeNode[], branches: readonly Branch[]): TreeNode[] {
+  if (nodes.length < limits.nodes) return [...nodes];
+  const held = new Set(branches.flatMap((branch) => [branch.best, branch.from]));
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  let least: TreeNode | null = null;
+  let gain = Infinity;
+  for (const node of nodes) {
+    const before = node.parent === null ? undefined : byId.get(node.parent);
+    if (before === undefined || before.branch !== node.branch || held.has(node.id) || node.score - before.score >= gain) continue;
+    least = node;
+    gain = node.score - before.score;
+  }
+  if (least === null) return [...nodes];
+  const gone = least;
+  return nodes.filter((node) => node !== gone).map((node) => (node.parent === gone.id ? { ...node, parent: gone.parent } : node));
+}
+
 export function generation(run: Run, base: Robot, score: Score, stop: () => boolean = () => false): Run | null {
   const rand = rng(run.rand);
   const plan = genePlan(base, run.settings);
-  const nodes = [...run.nodes];
+  let nodes = [...run.nodes];
   const branches: Branch[] = [];
-  for (const branch of run.branches) {
+  for (const [place, branch] of run.branches.entries()) {
     if (!branch.alive) {
       branches.push(branch);
       continue;
@@ -170,6 +187,7 @@ export function generation(run: Run, base: Robot, score: Score, stop: () => bool
     const before = branch.best === null ? null : (nodes.find((node) => node.id === branch.best) as TreeNode);
     let best = branch.best;
     if (before === null || (top.outcome.score > before.score && !sameGenome(top.genome, before.genome))) {
+      nodes = thinned(nodes, [...branches, ...run.branches.slice(place)]);
       best = `${run.gen}-${branch.id}`;
       if (nodes.length < limits.nodes) nodes.push({ id: best, gen: run.gen, branch: branch.id, parent: before === null ? branch.from : before.id, from: top.rank, score: Math.round(top.outcome.score * 10000) / 10000, outcome: rounded(top.outcome), genome: top.genome });
       else best = branch.best;
