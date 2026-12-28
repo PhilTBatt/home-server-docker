@@ -274,8 +274,11 @@ test("locking down sends the wall back to its main page at once and says so in t
   await lockdown.lock("voice", new Date());
   const locked = await waiting;
   assert.deepEqual([locked.lockdown, locked.page, locked.backs], [true, null, before.backs + 1], "well inside the 20 seconds a look waits for");
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "today", by: "words" } })).statusCode, 200);
-  assert.equal((await read(-1)).page, null, "a page opened meanwhile isn't named either");
+  const meanwhile = await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "today", by: "words" } });
+  assert.deepEqual([meanwhile.statusCode, meanwhile.json()], [423, wandLocked], "nobody's told a page is up while the wall stays blank");
+  assert.equal((await read(-1)).page, null, "a page asked for meanwhile isn't named either");
+  const listed = async () => ((await app.inject({ url: "/wall/pages", headers: bearer })).json().pages as { send?: false }[]).filter((page) => page.send !== false).length;
+  assert.equal(await listed(), 0, "and none is offered");
   await app.close();
 });
 

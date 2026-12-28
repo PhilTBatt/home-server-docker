@@ -22,7 +22,7 @@ import { noOtherTab } from "./moves.js";
 import { hiddenLook, openOnlyPages, pageHeldLongestMs, pageShownMs, resolvePage, tabsOf, wallPages, withForcedPrivate } from "./pages.js";
 import { ringingNow, ringKeptMs } from "./phone-page.js";
 import { createPins } from "./pin.js";
-import { anotherPage, noSuchPage, noSuchTab, notOpenNow, notRinging, pageGone, pageSwitchedOff, privateInGuest, wall, type WallDoes } from "./routes.js";
+import { anotherPage, noSuchPage, noSuchTab, notOpenNow, notRinging, pageGone, pageSwitchedOff, privateInGuest, wall, type WallDoes, wallLocked } from "./routes.js";
 import { createSlideShow } from "./sets.js";
 import { homeTabs, retiredPages, wallTabs } from "./tabs.js";
 import { createTrail, trailDesk } from "./trail.js";
@@ -262,13 +262,17 @@ test("a page with nothing left to show guests is refused in guest mode, never op
 });
 
 test("in lockdown there's no page, no tab of Home's and no ringing phone", async () => {
-  const { look, watch, desk, clock, lock } = await tabsApp();
+  const { open, look, watch, desk, clock, lock } = await tabsApp();
   desk.pickHomeTab("outside", clock.at);
   watch.started();
   assert.deepEqual([(await look()).homeTab, (await look()).ringing.state], [{ tab: "outside", ageMs: 0 }, "ringing"]);
   lock.on = true;
   const { page, homeTab, ringing, lockdown } = await look();
   assert.deepEqual([page, homeTab, ringing, lockdown], [null, null, null, true]);
+  assert.deepEqual(await open("weather"), [423, wallLocked]);
+  lock.on = false;
+  assert.equal((await open("weather"))[0], 200);
+  assert.equal((await look()).page?.id, "weather", "the first page after it's undone stays up, though no screen had looked since");
 });
 
 test("Home's tabs are picked only with nothing open, last two minutes, and the ones guests don't get are kept from them", async () => {
@@ -409,7 +413,7 @@ test("the list has the main pages first, each page's tabs with their own words a
   assert.equal(server?.private, false);
   assert.deepEqual(pages.find((page) => page.id === "bench")?.tabs.map((tab) => [tab.id, tab.private, tab.of ?? null]), [["bench", false, null], ["circuit", false, "bench"], ["pc", false, "bench"], ["model", false, "bench"]]);
   assert.deepEqual(pages.find((page) => page.id === "football")?.tabs, []);
-  assert.deepEqual(pages.find((page) => page.id === "phone"), { id: "phone", title: "Where's my phone?", say: ["show me the phone"], private: false, listed: false, tabs: [] });
+  assert.deepEqual(pages.find((page) => page.id === "phone"), { id: "phone", title: "Where's my phone?", say: ["show me the phone"], private: false, listed: false, send: false, tabs: [] });
 });
 
 test("the whole list passes Jarvis's own rules for one, with everything on and everything he's made", async () => {

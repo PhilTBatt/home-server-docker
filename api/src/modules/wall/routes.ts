@@ -74,6 +74,7 @@ export const pageDetailsFailed = { error: "The hub couldn't read that page's det
 export const setsOff = { error: "Page sets are switched off: they need WALL_TOKEN in api/.env" };
 export const noShowRunning = { error: "No slideshow is running" };
 export const showControlWrong = { error: `do must be ${showControls.join(", ")}, and by ${showBys.join(", ")}` };
+export const wallLocked = { error: "The hub is locked down, so the wall stays blank until that's undone" };
 export const notAProject = { error: "That isn't one of the projects in PROJECTS, so it has no page" };
 export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST_LATITUDE and FORECAST_LONGITUDE set, in api/.env" };
 
@@ -365,8 +366,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.get("/pages", quiet, async (_request, reply) => {
-    const kept = options.built === undefined || binned("built") ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "built"), listed: false }));
-    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") || binned("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "projects"), listed: false }));
+    const menu = options.menuPages?.();
+    const sent = (id: string, can = true) => (can && !lockedNow() && !gone(id) && !cardOnlyPages.includes(id) ? {} : { send: false as const });
+    const kept = options.built === undefined || binned("built") ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "built"), listed: false, ...sent("built") }));
+    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") || binned("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "projects"), listed: false, ...sent("projects") }));
     const listed = wallPages
       .filter((page) => !switchedOffPage(page.id) && !binned(page.id))
       .map((page) => ({
@@ -375,10 +378,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
         say: page.say,
         private: isPrivate(options.settings.privatePages, page.id),
         listed: page.listed !== false,
+        ...sent(page.id, menu === undefined || page.listed === false || menu.includes(page.id)),
         tabs: listedTabs(page.id, options.pageDetails, (of, tab, name) => isPrivateTab(options.settings.privatePages, of, tab) || (name !== of && isPrivate(options.settings.privatePages, name))),
       }));
-    const phoneListed = options.pageDetails?.[phoneMoment] === undefined ? [] : [{ id: phoneMoment, title: "Where's my phone?", say: ["show me the phone"], private: isPrivate(options.settings.privatePages, phoneMoment), listed: false, tabs: [] }];
-    return reply.header("cache-control", "no-store").send({ pages: [...listed, ...phoneListed, ...kept, ...projectsListed, ...(options.folders === undefined ? [] : folderPages().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "pages"), listed: false })))], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
+    const phoneListed = options.pageDetails?.[phoneMoment] === undefined ? [] : [{ id: phoneMoment, title: "Where's my phone?", say: ["show me the phone"], private: isPrivate(options.settings.privatePages, phoneMoment), listed: false, send: false as const, tabs: [] }];
+    return reply.header("cache-control", "no-store").send({ pages: [...listed, ...phoneListed, ...kept, ...projectsListed, ...(options.folders === undefined ? [] : folderPages().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "pages"), listed: false, ...sent("pages", menu === undefined) })))], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {
@@ -408,6 +412,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (!isPageBy(body.by)) return { code: 400, body: pageByWrong };
     if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return { code: 400, body: pageSecondsWrong };
     if (body.pick !== undefined && (asked !== "onedeal" || typeof body.pick !== "string" || !dealPattern.test(body.pick))) return { code: 400, body: pickWrong };
+    deskNow();
+    if (lockedNow()) return { code: 423, body: wallLocked };
     if (asked === homePage) return openHome(body.tab, body.by);
     if (asked === phoneMoment) return ringing() === null ? { code: 409, body: notRinging } : { code: 200, body: { open: phoneMoment, seconds: Math.ceil(ringKeptMs.once / 1000) } };
     if (place === null) return { code: 404, body: pageGone };

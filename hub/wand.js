@@ -6,7 +6,7 @@
  * @typedef {{ x: number, y: number }} Point
  * @typedef {{ kind: "item" | "card" | "firefly" | "tab" | "spot" | "more" | "none", key: string | null, title: string }} Pointing
  * @typedef {{ pointing: Pointing | null, open: string | null }} WandState
- * @typedef {{ id: string, title: string, private: boolean }} WallPageChoice
+ * @typedef {{ id: string, title: string, private: boolean, send?: false }} WallPageChoice
  */
 
 export const movesPerSecond = 30;
@@ -378,9 +378,17 @@ export function pagesFrom(reply) {
       dropped += 1;
       continue;
     }
-    pages.push({ id: page.id, title: tidy(page.title, mostTitleChars), private: page.private === true });
+    pages.push({ id: page.id, title: tidy(page.title, mostTitleChars), private: page.private === true, ...(page.send === false ? { send: false } : {}) });
   }
   return { pages, dropped };
+}
+
+/**
+ * @param {readonly WallPageChoice[]} pages
+ * @returns {WallPageChoice[]}
+ */
+export function toSend(pages) {
+  return pages.filter((page) => page.send !== false);
 }
 
 export const starsPath = "/api/wall/favourites";

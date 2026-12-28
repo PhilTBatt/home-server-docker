@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { shownMsOf, usualShownMs } from "../wall/pages.js";
 import { nameOf, nameThere, nothingLeft, pageOf, placeHidden, titleOfPlace } from "../wall/places.js";
-import { pageBinned, privateInGuest, readPageDetails, type WallDoes } from "../wall/routes.js";
+import { pageBinned, privateInGuest, readPageDetails, wallLocked, type WallDoes } from "../wall/routes.js";
 import { createWand, nextPage, notSwiped, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
 export const wandOff = { error: "The wand is switched off" };
@@ -12,7 +12,7 @@ export const afterWrong = { error: "after must be -1 or a whole number, the seq 
 export const screenWrong = { error: "screen must be 1 to 16 lower-case letters and digits" };
 export const nothingToTake = { error: "Nothing is pointed at or open on the wall to take" };
 export const noPageToSwipe = { error: "There's no page the wall can show just now" };
-export const wandLocked = { error: "The hub is locked down, so the wall stays blank until that's undone" };
+export const wandLocked = wallLocked;
 export { notSwiped };
 export const nextWaitMs = 20_000;
 export const tallyMs = 60_000;
@@ -87,7 +87,8 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     if ("refused" in gesture) return reply.code(400).send({ error: gesture.refused });
     if ((gesture.kind === "flick-up" || gesture.kind === "swipe") && options.locked?.() === true) return reply.code(423).send(wandLocked);
     const at = now();
-    const walked = gesture.kind === "swipe" && options.menu === true ? options.wall?.() : undefined;
+    const does = options.wall?.();
+    const walked = gesture.kind === "swipe" && options.menu === true ? does : undefined;
     const swiped = walked === undefined && gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
     if (swiped === null) return reply.code(409).send(noPageToSwipe);
     if (gesture.kind === "flick-up" && gesture.page !== undefined && binned(gesture.page)) return reply.code(409).send(pageBinned);
@@ -97,7 +98,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
       privateShut++;
       return reply.code(403).send(privateInGuest);
     }
-    const opening = taken.kept ? walked?.move(gesture.way === "back" ? "previous" : "next", "wand") : undefined;
+    const opening = !taken.kept ? undefined : walked !== undefined ? walked.move(gesture.way === "back" ? "previous" : "next", "wand") : gesture.kind === "flick-up" ? does?.open({ page: gesture.page, by: "wand" }) : undefined;
     if (opening !== undefined) {
       const answer = await opening;
       if (answer.code !== 200) return reply.code(answer.code).send(answer.body);

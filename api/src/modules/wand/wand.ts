@@ -1,6 +1,8 @@
-import { cardOnlyPages, resolvePage, tabNamed, wallPages } from "../wall/pages.js";
+import { keptIds } from "../wall/built.js";
+import { cardOnlyPages, resolvePage, tabNamed, wallFolders, wallPages } from "../wall/pages.js";
 import { titleOfPlace } from "../wall/places.js";
 import type { WallItem } from "../wall/picture.js";
+import { projectPageIds } from "../wall/projects-r9.js";
 import { homeTabs } from "../wall/tabs.js";
 
 export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end"] as const;
@@ -105,6 +107,12 @@ function readHands(given: Record<string, unknown>, seq: number): Gesture | { ref
   return { seq, kind: "stretch", zoom: given.zoom, turn: plain(given.turn), x: plain(given.x), y: plain(given.y) };
 }
 
+const sentToo: ReadonlySet<string> = new Set([...keptIds, ...projectPageIds, ...wallFolders.map((folder) => folder.id)]);
+
+function canBeSent(page: unknown): page is string {
+  return typeof page === "string" && (sentToo.has(page) || (resolvePage(page) !== null && !cardOnlyPages.includes(page)));
+}
+
 export function readGesture(body: unknown, touch = false, hands = false): Gesture | { refused: string } {
   const given = objectOf(body);
   if (hands && given !== null && isSeq(given.seq) && (handsKinds as readonly unknown[]).includes(given.kind)) return readHands(given, given.seq);
@@ -113,7 +121,7 @@ export function readGesture(body: unknown, touch = false, hands = false): Gestur
   const kind = given.kind as GestureKind;
   const allowed = new Set(["seq", "kind", ...(kind === "flick-up" ? ["page"] : []), ...(kind === "twist" ? ["turns"] : [])]);
   if (Object.keys(given).some((key) => !allowed.has(key))) return { refused: gestureWrong };
-  if (kind === "flick-up") return typeof given.page === "string" && resolvePage(given.page) !== null && !cardOnlyPages.includes(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
+  if (kind === "flick-up") return canBeSent(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
   if (kind === "twist") return isUnit(given.turns) ? { seq: given.seq, kind, turns: given.turns === 0 ? 0 : given.turns } : { refused: twistNeedsTurns };
   return { seq: given.seq, kind };
 }

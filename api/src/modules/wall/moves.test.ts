@@ -8,7 +8,8 @@ import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import { createPageReview } from "../pagereview/review.js";
-import { nextPage, notSwiped } from "../wand/wand.js";
+import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
+import { createWand, nextPage, notSwiped } from "../wand/wand.js";
 import { createBuiltPages } from "./built.js";
 import { createFolderPick, folderIds, guessedHome, homeOf } from "./folders.js";
 import { atTheTop, besideInFolder, besideTheMap, folderOrder, menuTarget, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
@@ -485,6 +486,49 @@ test("a swipe on the wall you touch from the phone goes where the next page goes
   assert.deepEqual(swiped, walked);
   assert.equal(await onWall(), null);
   assert.deepEqual([await swipe("back"), await onWall()], [walked.at(-2), walked.at(-2)]);
+  await app.close();
+});
+
+test("every page the phone's list offers to send goes up when it's sent, a kept page and a project's among them, for him, for guests, with one binned and in a lockdown", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "send-"));
+  const config = readConfig({ ...env, WAND: "on", LOCKDOWN: "on", PROJECTS: "example/one,example/two", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" });
+  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await modes.load(new Date());
+  const lockdown = createLockdown({ file: lockdownPath(folder) });
+  await lockdown.load();
+  const review = createPageReview({ file: join(folder, "review.json") });
+  const built = createBuiltPages({ file: "/nowhere/built.json", save: async () => {} });
+  built.show({ title: "Earlier", cards: ["train", "weather"] });
+  assert.ok("kept" in (await built.keep(new Date())));
+  const real = createWand();
+  let later = 0;
+  const wand = { ...real, gesture: (...[given, at, shut]: Parameters<typeof real.gesture>) => real.gesture(given, at + (later += 1_000), shut) };
+  const app = await buildApp({ logger: false, config, modes, lockdown, pageReview: review, builtPages: built, wand });
+  let seq = 0;
+  const offered = async () => ((await app.inject({ url: "/wall/pages", headers: hub })).json().pages as { id: string; send?: false }[]).filter((page) => page.send !== false).map((page) => page.id);
+  const allGoUp = async (why: string): Promise<string[]> => {
+    const ids = await offered();
+    for (const page of ids) {
+      await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "wand" } });
+      const sent = await app.inject({ method: "POST", url: "/wand/gesture", headers: hub, payload: { seq: ++seq, kind: "flick-up", page } });
+      assert.deepEqual([sent.statusCode, sent.json().open], [200, /^project[a-l]$/.test(page) ? "projects" : page], `${why}: ${page} sent`);
+      assert.notEqual((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page, null, `${why}: ${page} is up`);
+      assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "wand" } })).statusCode, 200, `${why}: ${page} asked for by name`);
+    }
+    return ids;
+  };
+  const his = await allGoUp("his");
+  for (const page of ["server", "security", "projects", "projecta", "projectb", "kepta", "settings"]) assert.ok(his.includes(page), page);
+  for (const page of ["phone", ...folderIds, ...cardOnlyPages, "sky", "dealwatch"]) assert.ok(!his.includes(page), `${page} only comes up by itself, isn't a page of its own, or has nothing on it`);
+  await review.sort("projects", "binned", null, new Date());
+  await review.sort("how", "binned", null, new Date());
+  const fewer = await allGoUp("with two binned");
+  assert.deepEqual(his.filter((page) => !fewer.includes(page)), ["how", "projects", "projecta", "projectb"]);
+  await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  const theirs = await allGoUp("guests");
+  assert.ok(theirs.length > 5 && !theirs.includes("security"));
+  await lockdown.lock("phone", new Date());
+  assert.deepEqual(await offered(), []);
   await app.close();
 });
 

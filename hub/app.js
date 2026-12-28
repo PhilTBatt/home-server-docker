@@ -110,7 +110,7 @@ import { askMostMs, backOnline, cardWaitMs, createKept, keptFeatures, keptNote, 
 import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
-import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
+import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, toSend, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
  * @property {string} name
@@ -5132,6 +5132,7 @@ function wandTab(shown) {
     return;
   }
   wandAsk.hidden = knownFeatures?.talk !== true;
+  if (wand.on === true) loadWandPages();
   loadWandState();
 }
 
@@ -5208,7 +5209,7 @@ async function loadWandPages() {
   }
   wand.pages = read.pages;
   wand.stars = "reply" in stars ? starsFrom(stars.reply) : null;
-  if (wand.chosen !== null && !read.pages.some((page) => page.id === wand.chosen)) wand.chosen = null;
+  if (wand.chosen !== null && !toSend(read.pages).some((page) => page.id === wand.chosen)) wand.chosen = null;
   wand.dropped = read.dropped;
   drawWandPages();
   wandSend.disabled = wand.chosen === null;
@@ -5216,7 +5217,7 @@ async function loadWandPages() {
 
 function drawWandPages() {
   const stars = wand.stars;
-  const rows = starredRows(wand.pages, stars === null ? [] : stars.starred).map((page) => {
+  const rows = starredRows(toSend(wand.pages), stars === null ? [] : stars.starred).map((page) => {
     const row = Object.assign(document.createElement("span"), { className: "wand-row" });
     const button = document.createElement("button");
     button.type = "button";
@@ -5241,7 +5242,7 @@ function drawWandPages() {
     }
     return row;
   });
-  wandPages.replaceChildren(...rows);
+  wandPages.replaceChildren(...(rows.length > 0 ? rows : [Object.assign(document.createElement("p"), { className: "small", textContent: "Nothing can go on the wall just now." })]));
   if (wand.dropped > 0) wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: `${wand.dropped} couldn't be read.` }));
   if (stars !== null && !stars.read) wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: "Your favourites couldn't be read, so none can be picked just now." }));
 }
@@ -5349,6 +5350,7 @@ async function wandFling() {
   buzz();
   wandSendStatus.textContent = `Sending ${page.title}...`;
   if (await wandGesture("flick-up", { page: page.id }, wandSayNearList)) wandSayNearList(`Sent ${page.title} to the wall.`);
+  else if (wand.on === true) loadWandPages();
 }
 
 async function wandTakeIt() {
