@@ -3,7 +3,7 @@ import { dropEarly, takeEarly } from "./first-reads.js";
 import { createThinkAloud, thinkPanel } from "./think-aloud.js";
 import { createPhotoIn } from "./photo-in.js";
 import { lookAgainMs, onArrival, playWords, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
-import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
+import { answerButtons, askedWords, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { askMicrophone, canHold, createHoldTalk, holdWords, listenTo, microphoneWords, readyWorklet } from "./talk-hold.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
 import { castCardNote, castFound, castFoundLine, castWays } from "./cast-card.js";
@@ -717,9 +717,10 @@ const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
 const talkNotMe = /** @type {HTMLButtonElement} */ (byId("talk-not-me"));
 const talkClose = byId("talk-close");
 const talkTaps = byId("talk-taps");
+const talkAsked = byId("talk-asked");
 const talkThink = /** @type {HTMLButtonElement} */ (byId("talk-think"));
-/** @type {{ on: boolean, key: string | null, timer: number | undefined, run: number }} */
-const tapping = { on: false, key: null, timer: undefined, run: 0 };
+/** @type {{ on: boolean, key: string | null, question: string | null, timer: number | undefined, run: number }} */
+const tapping = { on: false, key: null, question: null, timer: undefined, run: 0 };
 const talkPollMs = 700;
 const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
@@ -4268,7 +4269,7 @@ async function pollTaps() {
     const got = await fetchReply("/api/talk/answers", "Couldn't check what Jarvis is asking");
     if (!tapping.on || run !== tapping.run) return;
     const read = "text" in got ? null : readTapAnswers(got.reply);
-    if (read !== null) showTaps(read.key, read.answers);
+    if (read !== null) showTaps(read.key, read.answers, read.question ?? null);
     if (read !== null && !read.taps) {
       tapping.on = false;
       return;
@@ -4277,13 +4278,21 @@ async function pollTaps() {
   tapping.timer = setTimeout(pollTaps, tapPollMs);
 }
 
+function drawAsked() {
+  const words = talkTaps.hidden ? "" : askedWords(tapping.question, talkAnswer.hidden ? null : talkAnswer.textContent);
+  if (talkAsked.textContent !== words) talkAsked.textContent = words;
+  talkAsked.hidden = words === "";
+}
+
 /**
  * @param {string | null} key
  * @param {string[]} answers
+ * @param {string | null} question
  */
-function showTaps(key, answers) {
+function showTaps(key, answers, question) {
   if (key === tapping.key) return;
   tapping.key = key;
+  tapping.question = question;
   if (key !== null && answers.length > 0 && talkSheet.hidden) {
     clearTalk();
     openTalk(askingWords);
@@ -4291,6 +4300,7 @@ function showTaps(key, answers) {
   if (key === null && talkStatus.textContent === askingWords) talkSheet.hidden = true;
   talkTaps.replaceChildren(...(key === null ? [] : answerButtons(document, answers, (answer) => sendTap(key, answer))));
   talkTaps.hidden = key === null || answers.length === 0;
+  drawAsked();
 }
 
 /**
@@ -4301,6 +4311,7 @@ function followTalk(id, words = "Waiting for Jarvis to pick it up...") {
   clearTalk();
   talkTaps.replaceChildren();
   talkTaps.hidden = true;
+  drawAsked();
   talking.id = id;
   talking.since = Date.now();
   talkSheet.hidden = false;
@@ -4380,6 +4391,7 @@ function clearTalk() {
   talkQuestion.textContent = "";
   talkHeard.hidden = true;
   talkAnswer.hidden = true;
+  drawAsked();
   talkAsking.hidden = true;
   talkPlay.hidden = true;
   talkOpen.hidden = true;
@@ -4603,6 +4615,7 @@ async function pollTalk() {
   talking.misses = 0;
   const view = got.reply;
   showTalkView(view);
+  drawAsked();
   think.told(view);
   if ((view.state === "answered" || view.state === "failed") && talking.settled !== id) {
     talking.settled = id;

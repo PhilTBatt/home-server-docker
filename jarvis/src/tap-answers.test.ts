@@ -5,7 +5,7 @@ import { systemFor } from "./chat.js";
 import { hubDesk } from "./phone.js";
 import { morningAnswerIn } from "./morning.js";
 import { reminderAnswerIn } from "./reminders.js";
-import { answersIn, answersMarker, createMarkStrip, createTapAnswers, hubAnswers, morningAnswers, mostAnswerChars, mostAnswers, plainAnswer, reminderAnswers, stripAnswers, tapAnswersNote, tapAnswersRule, withTapAnswers, type AnswersHub } from "./tap-answers.js";
+import { answersIn, answersMarker, askedIn, createMarkStrip, createTapAnswers, hubAnswers, morningAnswers, mostAnswerChars, mostAnswers, mostAskedChars, plainAnswer, reminderAnswers, stripAnswers, tapAnswersNote, tapAnswersRule, withTapAnswers, type AnswersHub } from "./tap-answers.js";
 
 const asked = "Shall I set it for 7?";
 
@@ -151,6 +151,22 @@ test("offering tells the hub and the wall, clearing takes them away, and only hi
   taps.close();
 });
 
+test("what he said goes to the hub with the answers, whole when it's short and only its last sentences when it isn't", async () => {
+  const sent: string[] = [];
+  const taps = createTapAnswers({ hub: { offer: async (_answers, _signal, question) => void sent.push(question ?? "none"), clear: async () => {} } });
+  taps.offer(["yes", "no"], "claude", true, "It's 4 degrees.\nShall I put the heating on?\n");
+  taps.offer(["yes", "no"], "claude");
+  await flush();
+  assert.deepEqual(sent, ["It's 4 degrees. Shall I put the heating on?", ""]);
+  taps.close();
+  const long = `${"The first thing on your list is long. ".repeat(20)}Shall I read the rest?`;
+  const asked = askedIn(long);
+  assert.ok(asked.length <= mostAskedChars && asked.endsWith("long. Shall I read the rest?") && asked.startsWith("The first"), asked);
+  const one = askedIn(`${"word ".repeat(100)}yes?`);
+  assert.ok(one.length <= mostAskedChars && one.startsWith("\u2026word ") && one.endsWith("word yes?"), one);
+  assert.equal(askedIn("Shall we start with the kitchen", 16), "\u2026the kitchen", "never cut in the middle of a word");
+});
+
 test("answers expire after a while, from the hub, the wall and his own check", async () => {
   let at = 0;
   const { hub, calls } = fakeHub();
@@ -195,6 +211,8 @@ test("the hub client puts the answers and deletes them, with his token", async (
     const hub = hubAnswers("token-made-up", `http://127.0.0.1:${port}`);
     await hub.offer(["yes", "no"], new AbortController().signal);
     await hub.clear(new AbortController().signal);
+    await hub.offer(["yes"], new AbortController().signal, "Heating on?");
+    assert.equal(seen.pop(), 'PUT /talk/answers Bearer token-made-up {"answers":["yes"],"question":"Heating on?"}');
     await assert.rejects(hub.offer(["refuse"], new AbortController().signal), /answers must be a list/);
     assert.deepEqual(seen.slice(0, 2), ['PUT /talk/answers Bearer token-made-up {"answers":["yes","no"]}', "DELETE /talk/answers Bearer token-made-up "]);
   } finally {

@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerButtons, answerList, readTapAnswers, sayHint, tapBody } from "./tap-answers.js";
+import { answerButtons, answerList, askedWords, readTapAnswers, sayHint, tapBody } from "./tap-answers.js";
 
 /**
  * @returns {{ doc: Document, made: Record<string, unknown>[] }}
@@ -52,6 +52,16 @@ test("the hub's answers are read only when they're the right shape, and none are
   assert.deepEqual(readTapAnswers({ taps: false, key: "k1", answers: ["yes"] }), { taps: false, key: null, answers: [] });
   for (const bad of [null, [], "yes", { taps: "yes", key: "k1", answers: [] }, { taps: true, key: 3, answers: [] }, { taps: true, key: "k1", answers: ["a", "b", "c", "d"] }, { taps: true, key: "k1", answers: [""] }, { taps: true, key: "k1", answers: ["x".repeat(41)] }]) assert.equal(readTapAnswers(bad), null, JSON.stringify(bad));
   assert.deepEqual(answerList(["  I'm   up "]), ["I'm up"]);
+});
+
+test("what he asked comes with the answers when the hub has it, and isn't said twice under an answer that ends in it", () => {
+  assert.deepEqual(readTapAnswers({ taps: true, key: "k1", answers: ["yes"], question: "Heating on?" }), { taps: true, key: "k1", answers: ["yes"], question: "Heating on?" });
+  for (const question of [undefined, null, 3, "  ", ["Heating on?"]]) assert.deepEqual(readTapAnswers({ taps: true, key: "k1", answers: ["yes"], question }), { taps: true, key: "k1", answers: ["yes"] }, JSON.stringify(question));
+  assert.equal(askedWords("Heating on?", null), "Heating on?");
+  assert.equal(askedWords("Heating on?", "Marked."), "Heating on?", "an old answer above it isn't the question");
+  assert.equal(askedWords("Heating on?", "It's 4 degrees.\n\nHeating  on?\n"), "");
+  assert.equal(askedWords("\u2026so cold. Heating on?", "It's been so cold. Heating on?"), "", "one cut at its start is still the end of what's there");
+  assert.equal(askedWords(null, "Heating on?"), "");
 });
 
 test("the wall says the answers as a hint while Jarvis is running and offering some, and nothing otherwise", () => {

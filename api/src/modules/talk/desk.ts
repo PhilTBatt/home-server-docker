@@ -21,6 +21,7 @@ export const keptMs = 10 * 60_000;
 export const idPattern = /^[0-9a-f]{16}$/;
 export const mostAnswers = 3;
 export const mostAnswerChars = 40;
+export const mostAskedChars = 300;
 export const mostTypedChars = 200;
 export const answersKeptMs = 3 * 60_000;
 export const answerPattern = /^[\p{L}\p{N} ',.!?&-]+$/u;
@@ -33,7 +34,7 @@ export type Added = { id: string } | { refused: string; status: 400 | 409 | 503 
 
 export type Changed = "done" | "unknown" | "wrong state" | "too big" | "too long" | "moved on";
 
-export type Answers = { taps: boolean; key: string | null; answers: string[] };
+export type Answers = { taps: boolean; key: string | null; answers: string[]; question?: string };
 
 export type Taken = { id: string; audio: Buffer; pointing: Pointing | null; photo?: string } | { id: string; typed: string; pointing: null; photo?: string } | { id: string; mark: true; pointing: null } | { id: string; back: string; pointing: null } | { id: string; think: string; pointing: null };
 
@@ -90,7 +91,7 @@ export type TalkDesk = {
   voiceDone(id: string, at: number): Changed;
   noVoice(id: string, at: number): Changed;
   voiceOf(id: string, at: number, part?: number): Buffer | null;
-  offerAnswers(answers: string[], at: number): string;
+  offerAnswers(answers: string[], at: number, question?: string | null): string;
   clearAnswers(): void;
   answersNow(at: number): Answers;
   tap(key: string, answer: string, at: number): Added;
@@ -107,6 +108,13 @@ export function readAnswers(value: unknown): string[] | null {
     answers.push(plain);
   }
   return answers;
+}
+
+export function readAsked(value: unknown): string | null | undefined {
+  if (value === undefined) return null;
+  if (typeof value !== "string") return undefined;
+  const plain = tidyText(value, value.length).replace(/\s+/g, " ");
+  return plain === "" ? null : plain.length > mostAskedChars ? undefined : plain;
 }
 
 export function tidyText(text: string, most: number): string {
@@ -142,7 +150,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
   let backsSeen = -Infinity;
   let thinksSeen = -Infinity;
   let photosSeen = -Infinity;
-  let offered: { key: string; answers: string[]; at: number } | null = null;
+  let offered: { key: string; answers: string[]; at: number; question: string | null } | null = null;
 
   function sweep(at: number): void {
     for (const entry of entries.values()) {
@@ -169,7 +177,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
   function answersNow(at: number): Answers {
     if (offered !== null && at - offered.at > answersKeptMs) offered = null;
     const taps = at - tapsSeen <= seenMs;
-    return taps && offered !== null ? { taps, key: offered.key, answers: [...offered.answers] } : { taps, key: null, answers: [] };
+    return taps && offered !== null ? { taps, key: offered.key, answers: [...offered.answers], ...(offered.question === null ? {} : { question: offered.question }) } : { taps, key: null, answers: [] };
   }
 
   function room(at: number): Added | null {
@@ -386,8 +394,8 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
     voiceOf(id, at, part = 0) {
       return found(id, at)?.voices[part] ?? null;
     },
-    offerAnswers(answers, at) {
-      offered = { key: makeId(), answers: [...answers], at };
+    offerAnswers(answers, at, question = null) {
+      offered = { key: makeId(), answers: [...answers], at, question };
       return offered.key;
     },
     clearAnswers() {

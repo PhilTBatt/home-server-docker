@@ -5,7 +5,7 @@ export const mostAnswers = 3;
 export const mostAnswerChars = 40;
 
 /**
- * @typedef {{ taps: boolean, key: string | null, answers: string[] }} TapAnswers
+ * @typedef {{ taps: boolean, key: string | null, answers: string[], question?: string }} TapAnswers
  */
 
 /**
@@ -31,10 +31,21 @@ export function answerList(value) {
  */
 export function readTapAnswers(reply) {
   if (typeof reply !== "object" || reply === null || Array.isArray(reply)) return null;
-  const { taps, key, answers } = /** @type {Record<string, unknown>} */ (reply);
+  const { taps, key, answers, question } = /** @type {Record<string, unknown>} */ (reply);
   const list = answerList(answers);
   if (typeof taps !== "boolean" || (key !== null && typeof key !== "string") || list === null) return null;
-  return key === null || !taps ? { taps, key: null, answers: [] } : { taps, key, answers: list };
+  return key === null || !taps ? { taps, key: null, answers: [] } : { taps, key, answers: list, ...(typeof question === "string" && question.trim() !== "" ? { question } : {}) };
+}
+
+/**
+ * @param {string | null} question
+ * @param {string | null} answer
+ * @returns {string}
+ */
+export function askedWords(question, answer) {
+  if (question === null) return "";
+  const plain = (/** @type {string} */ words) => words.replace(/\s+/g, " ").trim();
+  return answer !== null && plain(answer).endsWith(plain(question).replace(/^\u2026/, "")) ? "" : question;
 }
 
 /**

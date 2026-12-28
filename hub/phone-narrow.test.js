@@ -96,6 +96,7 @@ test("the line under a fold's name takes a second line when it needs one, so Und
 test("a question Jarvis needs a yes to is there to read, with its Yes and No, on a small phone: the sheet has the room, and the buttons that start something else wait", () => {
   assert.match(ruleOf("\n.talk-sheet"), /max-height: 64vh;/);
   assert.equal(style.split("max-height: 64vh;").length, 2);
+  assert.match(ruleOf("\n.talk-asked"), /overflow-wrap: anywhere;/, "a long address in what he asked stays in the box");
   assert.match(ruleOf(".talk-sheet:has(#talk-asking:not([hidden]), #talk-taps:not([hidden])) :is(#talk-think, #talk-photo, #talk-not-me)"), /display: none;/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["talk-asking", "talk-taps", "talk-think", "talk-photo", "talk-not-me"]) assert.ok(html.includes(`id="${id}"`), id);

@@ -1214,7 +1214,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   }
   speech?.end();
   shown?.end(true);
-  if (marked !== null && marked.answers.length > 0 && !(inRoom && state.guestsComing)) deps.tapAnswers?.offer(marked.answers, "claude", heard !== undefined);
+  if (marked !== null && marked.answers.length > 0 && !(inRoom && state.guestsComing)) deps.tapAnswers?.offer(marked.answers, "claude", heard !== undefined, answer.text);
   if (!silent) {
     emailSide(state).from = false;
     noteLine(deps, state, streamed ? said : answer.text);
@@ -2258,9 +2258,10 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     }
     const now = deps.clock?.() ?? new Date();
     const { when, name } = saidDay(notGoing === null ? "tomorrow" : (notGoing.when ?? whenUnsaid(now)), now);
-    await sayLine(deps, state, { say: notGoing === null ? alarmAskSay(name) : workAskSay(name) });
+    const askSay = notGoing === null ? alarmAskSay(name) : workAskSay(name);
+    await sayLine(deps, state, { say: askSay });
     state.dayAsk = { kind: notGoing === null ? "alarm" : "work", when, at: now.getTime(), heard: state.heardCount };
-    deps.tapAnswers?.offer(notGoing === null ? alarmAnswers : workAnswers, "code");
+    deps.tapAnswers?.offer(notGoing === null ? alarmAnswers : workAnswers, "code", true, askSay);
     if (voiced(sent.heard)) openFollow(deps, state);
     return "go";
   }
@@ -3434,9 +3435,10 @@ async function onMorning(deps: ChatDeps, state: ChatState, event: MorningEvent):
   state.turn++;
   const setMorning = deps.volumes === undefined ? null : state.volumes.morning;
   await morning.loud(setMorning === null ? morningLevel(morning.volume, view.speakSlot) : Math.min(100, setMorning + Math.max(0, view.speakSlot) * louderBy)).catch(() => {});
-  await sayLine(deps, state, { say: morningSay(deps.clock?.() ?? new Date(), first, train, email) }, "own", whyMorning);
+  const wakeSay = morningSay(deps.clock?.() ?? new Date(), first, train, email);
+  await sayLine(deps, state, { say: wakeSay }, "own", whyMorning);
   if (email !== null) void morning.email?.said(closing).catch(() => {});
-  deps.tapAnswers?.offer(morningAnswers, "code");
+  deps.tapAnswers?.offer(morningAnswers, "code", true, wakeSay);
   const spoken = state.speech;
   void (spoken === null ? Promise.resolve() : spoken.done())
     .catch(() => {})
@@ -3470,7 +3472,7 @@ async function onReminders(deps: ChatDeps, state: ChatState, event: ReminderEven
   state.turn++;
   await sayAlert(deps, state, reminderSay(due), "outside", whyReminder);
   state.lastReminder = { id: due[due.length - 1].id, others: due.slice(0, -1).map((one) => one.id), at: (deps.clock?.() ?? new Date()).getTime(), repeats: due[due.length - 1].repeats === true, since: false };
-  deps.tapAnswers?.offer(reminderAnswers, "code");
+  deps.tapAnswers?.offer(reminderAnswers, "code", true, reminderSay(due));
   openAlone(deps, state);
   deps.prompt();
   return "go";

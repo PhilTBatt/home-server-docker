@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
+import { workAnswers, workAskSay } from "./day-off.js";
 import { pagePutUp } from "./code-words.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { ToolOutcome } from "./brain-tools.js";
 import { modesOffSay } from "./modes.js";
-import { alarmAskSay, type MorningAnswer, type MorningEvent } from "./morning.js";
+import { alarmAnswers, alarmAskSay, type MorningAnswer, type MorningEvent } from "./morning.js";
 import { notInGuestSay, runChat, type ChatDeps } from "./chat.js";
 import type { EarsVoice } from "./ears-client.js";
 import { listWordIn } from "./lists.js";
@@ -22,6 +23,7 @@ import type { SpeechReport } from "./speech-queue.js";
 import type { Mode, ModeHub } from "./modes.js";
 import { startWordIn, type StartWord } from "./routine-starts.js";
 import type { Sent } from "./talk.js";
+import { createMarkStrip, reminderAnswers, type TapAnswers } from "./tap-answers.js";
 import { thatWordIn } from "./that.js";
 import { noVolumes } from "./volumes.js";
 import type { WakeEvent } from "./wake.js";
@@ -63,7 +65,7 @@ const noPatchSay = "There's no patch to teach yet.";
 const phil: EarsVoice = { owner: true, who: null, score: 0.8 };
 const stranger: EarsVoice = { owner: false, who: "sam", score: 0.2 };
 
-type Options = { tour?: true; phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
+type Options = { tour?: true; phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string; taps?: [string, string | undefined][] };
 
 function phraseChat(options: Options) {
   const did: string[] = [];
@@ -152,6 +154,7 @@ function phraseChat(options: Options) {
     ...(options.due === undefined ? {} : { aloud: true as const, reminders: { news: { events: reminderEvents.items, take: () => options.due?.splice(0) ?? [] }, hub: { answer: async () => {} } } }),
     ...(options.research === undefined ? {} : { research: { wordIn: researchWordIn, act: async () => (did.push("findings"), { say: options.research ?? "" }) } }),
     pageMode,
+    ...(options.taps === undefined ? {} : { tapAnswers: { strip: createMarkStrip, offer: (list, _from, _onWall, said) => void options.taps?.push([list.join(" | "), said]), clear: () => {}, own: () => true, close: () => {} } satisfies TapAnswers }),
     ...(options.waking === undefined ? {} : { morning: { news: { events: morningEvents.items }, hub: { answer: async (kind: MorningAnswer) => (did.push(`morning ${kind}`), { phase: kind === "up" ? ("up" as const) : ("snoozed" as const), day: "2026-12-16", at: "06:45", speakSlot: null }) }, loud: async () => {}, sound: async () => {}, train: async () => null, volume: 80 } }),
     teach: { latest: async () => (did.push("latest patch"), { say: noPatchSay }), file: async () => ({ ok: true }) } as unknown as ChatDeps["teach"],
     ...(options.voices === true ? { voices: { other: "name" as const } } : {}),
@@ -406,6 +409,19 @@ test("a reminder he's just read out isn't a reason to ask: the next thing Phil w
   assert.ok(chat.asked[0].includes("you read out words from outside"), chat.asked[0]);
   assert.deepEqual([chat.questions, chat.did], [[], ["tv power"]]);
   await chat.end();
+});
+
+test("his own code's questions go to the phone with their answers to tap: which day's alarm, a day off or working from home, and a reminder", limit, async () => {
+  const taps: [string, string | undefined][] = [];
+  const chat = phraseChat({ phrases: [], taps });
+  await chat.say("Turn off the morning alarm.");
+  await chat.say("No.");
+  await chat.say("I'm not going into work tomorrow.");
+  await chat.end();
+  const reminding = phraseChat({ phrases: [], taps, due: [{ id: "a1", text: "Bins out", at: now.toISOString(), late: false, urgent: false }] });
+  await reminding.remind();
+  await reminding.end();
+  assert.deepEqual(taps, [[alarmAnswers.join(" | "), alarmAskSay("Wednesday")], [workAnswers.join(" | "), workAskSay("Wednesday")], [reminderAnswers.join(" | "), "Reminder: Bins out."]]);
 });
 
 test("a page going on the wall never asks, whatever it's called, but keeping any page up does", limit, async () => {

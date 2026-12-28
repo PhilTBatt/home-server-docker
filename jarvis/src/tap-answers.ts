@@ -4,6 +4,7 @@ import { hubApiUrl } from "./hub-tools.js";
 export const answersMarker = "[[answers:";
 export const mostAnswers = 3;
 export const mostAnswerChars = 40;
+export const mostAskedChars = 300;
 export const tapAnswersMs = 3 * 60_000;
 export const morningAnswers = ["I'm up", "5 more minutes"] as const;
 export const reminderAnswers = ["done", "snooze 10 minutes", "cancel it"] as const;
@@ -47,6 +48,20 @@ export function answersIn(line: string): string[] {
   const body = line.replace(markerStart, "").replace(/^\s*[:=-]?/, "");
   const end = body.indexOf("]]");
   return plainAnswers((end === -1 ? body : body.slice(0, end)).split("|"));
+}
+
+export function askedIn(said: string, most = mostAskedChars): string {
+  const plain = said.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (plain.length <= most) return plain;
+  let kept = "";
+  for (const one of plain.split(/(?<=[.!?]) /).reverse()) {
+    const longer = kept === "" ? one : `${one} ${kept}`;
+    if (longer.length > most) break;
+    kept = longer;
+  }
+  if (kept !== "") return kept;
+  const cut = plain.slice(1 - most);
+  return `\u2026${cut.slice(cut.indexOf(" ") + 1)}`;
 }
 
 export type Marked = { text: string; answers: string[] };
@@ -120,7 +135,7 @@ export function stripAnswers(text: string): Marked {
   return { text: kept + end.text, answers: end.answers };
 }
 
-export type AnswersHub = { offer(answers: readonly string[], signal: AbortSignal): Promise<void>; clear(signal: AbortSignal): Promise<void> };
+export type AnswersHub = { offer(answers: readonly string[], signal: AbortSignal, question?: string): Promise<void>; clear(signal: AbortSignal): Promise<void> };
 
 export function hubAnswers(token: string, url = hubApiUrl): AnswersHub {
   const auth = { Authorization: `Bearer ${token}` };
@@ -129,7 +144,7 @@ export function hubAnswers(token: string, url = hubApiUrl): AnswersHub {
     if (status !== 200) throw new Error(`the hub said: ${errorOf(fields, status)}`);
   };
   return {
-    offer: (answers, signal) => checked({ method: "PUT", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ answers }) }, signal),
+    offer: (answers, signal, question = "") => checked({ method: "PUT", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ answers, ...(question === "" ? {} : { question }) }) }, signal),
     clear: (signal) => checked({ method: "DELETE", headers: auth }, signal),
   };
 }
@@ -144,7 +159,7 @@ export function tappedAnswerNote(does: string): string {
 
 export const tapAnswersBackNote = "tap answers: the hub is answering again";
 
-export type TapAnswers = { strip(): MarkStrip; offer(answers: readonly string[], from: AnswersFrom, onWall?: boolean): void; clear(): void; own(text: string): boolean; close(): void };
+export type TapAnswers = { strip(): MarkStrip; offer(answers: readonly string[], from: AnswersFrom, onWall?: boolean, said?: string): void; clear(): void; own(text: string): boolean; close(): void };
 export type TapAnswersDeps = { hub: AnswersHub; wall?: (answers: readonly string[] | null) => void; note?: (line: string) => void; now?: () => number; ms?: number; sendMs?: number };
 
 export function createTapAnswers(deps: TapAnswersDeps): TapAnswers {
@@ -183,7 +198,7 @@ export function createTapAnswers(deps: TapAnswersDeps): TapAnswers {
   };
   return {
     strip: createMarkStrip,
-    offer(answers, from, onWall = true) {
+    offer(answers, from, onWall = true, said = "") {
       const kept = plainAnswers(answers);
       if (kept.length === 0) return clear();
       const wasOnWall = offered?.wall === true;
@@ -193,7 +208,7 @@ export function createTapAnswers(deps: TapAnswersDeps): TapAnswers {
       timer.unref?.();
       if (onWall) deps.wall?.(kept);
       else if (wasOnWall) deps.wall?.(null);
-      send((signal) => deps.hub.offer(kept, signal));
+      send((signal) => deps.hub.offer(kept, signal, askedIn(said)));
     },
     clear,
     own(text) {

@@ -3,8 +3,8 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import type { Caller } from "../../caller.js";
-import { answersKeptMs, createTalkDesk, mostAnswerChars, mostAnswers, pickUpMs, readAnswers, seenMs } from "./desk.js";
-import { answersFromPhil, badAnswers, jarvisOnly, talk } from "./routes.js";
+import { answersKeptMs, createTalkDesk, mostAnswerChars, mostAnswers, mostAskedChars, pickUpMs, readAnswers, seenMs } from "./desk.js";
+import { answersFromPhil, badAnswers, badAsked, jarvisOnly, talk } from "./routes.js";
 
 const features = { talk: true } as Features;
 
@@ -90,6 +90,45 @@ test("answers expire after a while, and when Jarvis takes them back", async () =
   clock.at += answersKeptMs;
   await app.inject({ method: "GET", url: "/talk/next?taps=1" });
   assert.deepEqual((await answers(app)).answers, []);
+});
+
+test("what he asked goes to the phone with its answers, and goes when they do; one with none, and one from an older Jarvis, has none", async () => {
+  const lines: string[] = [];
+  const { app } = buildApp("jarvis", lines);
+  await app.inject({ method: "GET", url: "/talk/next?taps=1" });
+  const asks = (question: unknown) => app.inject({ method: "PUT", url: "/talk/answers", payload: { answers: ["yes", "no"], question } });
+  assert.equal((await asks("Shall I put  the\nheating on?")).statusCode, 200);
+  const shown = (await app.inject({ method: "GET", url: "/talk/answers" })).json() as { key: string; question?: string };
+  assert.equal(shown.question, "Shall I put the heating on?");
+  assert.equal((await app.inject({ method: "POST", url: "/talk/tap", payload: { key: shown.key, answer: "yes" } })).statusCode, 202);
+  assert.deepEqual(await answers(app), { taps: true, key: null, answers: [] });
+  for (const bad of [3, ["Heating on?"], "x".repeat(mostAskedChars + 1)]) {
+    const refused = await asks(bad);
+    assert.deepEqual([refused.statusCode, refused.json()], [400, badAsked], JSON.stringify(bad).slice(0, 40));
+  }
+  for (const none of [undefined, "", "  "]) {
+    assert.equal((await asks(none)).statusCode, 200);
+    assert.equal("question" in (await answers(app)), false);
+  }
+  assert.ok(!lines.some((line) => line.includes("heating")), "his words are never in the log");
+});
+
+test("with guests here the phone gets the answers and never what was asked", async () => {
+  let shut: "guest" | "locked" | null = null;
+  let guests = false;
+  const app = Fastify();
+  app.decorateRequest("caller", "jarvis" as never);
+  app.register(talk, { prefix: "/talk", features, desk: createTalkDesk(), shut: () => shut, guest: () => guests || shut === "guest", waitMs: 20 });
+  await app.inject({ method: "GET", url: "/talk/next?taps=1" });
+  await app.inject({ method: "PUT", url: "/talk/answers", payload: { answers: ["done"], question: "Reminder: ring the clinic." } });
+  const seen = async () => ((await app.inject({ method: "GET", url: "/talk/answers" })).json() as { question?: string }).question;
+  assert.equal(await seen(), "Reminder: ring the clinic.");
+  shut = "guest";
+  assert.equal(await seen(), undefined);
+  shut = "locked";
+  assert.equal(await seen(), "Reminder: ring the clinic.", "a lockdown isn't guests, and he still answers from this phone");
+  guests = true;
+  assert.equal(await seen(), undefined, "and guests here in a lockdown are still guests");
 });
 
 test("only Jarvis or the hub's token offer or take back answers; a phone login can only read and tap", async () => {

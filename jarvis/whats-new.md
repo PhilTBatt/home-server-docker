@@ -256,6 +256,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-27: You can teach a robot to explore rooms. Open the Three-wheeled rover in the Robotics studio and evolve it for Explore a room. Then say show me the robots, and watch it get better on the wall.
 - 2026-12-27: I can have a face: the light grid from your electronics kit, with eyes that blink, squint while I think and shut at bedtime. Add Jarvis's face on your phone's Gadgets page.
 - 2026-12-28: Pause the music from the bar on your phone and the bar stays, with Play on it to start it again.
+- 2026-12-28 TALK: When I ask you something, your phone shows what I asked over the answers you can tap.
 
 ## Already told
 

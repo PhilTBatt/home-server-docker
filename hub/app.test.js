@@ -214,6 +214,36 @@ test("Jarvis is asking: the sheet he opened closes once he's been answered aloud
   assert.equal(tapped.shown("talk-sheet"), true);
 });
 
+test("Jarvis is asking: what he asked shows over the answers to tap, also under an old answer that's still up, and goes with them", async () => {
+  const asking = (/** @type {string} */ key, /** @type {object} */ more = {}) => ({ taps: true, key, answers: ["I'm up", "5 more minutes"], ...more });
+  const page = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: true }, "/api/talk/answers": asking("ab".repeat(8), { question: "It's 06:45. Are you up?" }), "/api/talk/tap": () => replied(202, { id: talkId }), "/api/talk/not-me": () => replied(202, { id: talkId }), [talkPath]: talkView({ state: "answered", text: "Marked." }) } });
+  await page.pass(3_000);
+  assert.deepEqual([page.text("talk-status"), page.shown("talk-asked"), page.text("talk-asked")], ["Jarvis is asking:", true, "It's 06:45. Are you up?"]);
+  await page.click(page.byId("talk-taps").querySelector("button"));
+  assert.equal(page.shown("talk-asked"), false, "answered, so it isn't still being asked");
+  await page.pass(3_000);
+  assert.equal(page.text("talk-answer"), "Marked.");
+  page.replies["/api/talk/answers"] = asking("cd".repeat(8), { question: "Reminder: take the parcel back." });
+  await page.pass(3_000);
+  assert.deepEqual([page.text("talk-answer"), page.shown("talk-asked"), page.text("talk-asked")], ["Marked.", true, "Reminder: take the parcel back."]);
+  page.replies["/api/talk/answers"] = { taps: true, key: null, answers: [] };
+  await page.pass(3_000);
+  assert.deepEqual([page.shown("talk-asked"), page.shown("talk-taps")], [false, false]);
+  page.replies["/api/talk/answers"] = asking("ef".repeat(8), { question: "Marked." });
+  await page.pass(3_000);
+  assert.deepEqual([page.shown("talk-taps"), page.shown("talk-asked")], [true, false], "his answer above already ends with it");
+  await page.click("talk-not-me");
+  assert.deepEqual([page.shown("talk-answer"), page.text("talk-asked")], [false, "Marked."], "that answer's gone, so the question's back over what he can tap");
+  await page.pass(3_000);
+  assert.deepEqual([page.text("talk-answer"), page.shown("talk-asked"), page.shown("talk-taps")], ["Marked.", false, true], "and isn't said twice once an answer ending in it comes");
+  const order = ["talk-answer", "talk-asked", "talk-taps"].map((id) => page.byId("talk-sheet").children.indexOf(page.byId(id)));
+  assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], "over the answers, not under them");
+  assert.equal(page.byId("talk-asked").getAttribute("aria-live"), "polite");
+  const older = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true }, "/api/talk/answers": asking("ab".repeat(8)) } });
+  await older.pass(3_000);
+  assert.deepEqual([older.shown("talk-taps"), older.shown("talk-asked")], [true, false], "a Jarvis from before this sends no question");
+});
+
 test("a login that runs out brings the login box back, with why, and stops every timer until he's in again", async () => {
   const page = await openPage({ features: { ...featuresOf("most") }, replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, taps: true, notMe: false } } });
   await page.click("open-note");

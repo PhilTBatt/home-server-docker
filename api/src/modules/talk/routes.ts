@@ -7,7 +7,7 @@ import { thinkHeader, thinkRoutes, type Shut } from "./think-routes.js";
 import { createThinking, type Thinking } from "./thinking.js";
 import { createPhotoHold } from "./photo.js";
 import { photoHeader, photoRoutes, type PhotoOptions } from "./photo-routes.js";
-import { createTalkDesk, idPattern, isWav, mostAnswerChars, mostAnswers, mostQuestionChars, mostTalkBytes, mostVoiceBytes, mostVoicePieces, readAnswers, type Changed, type TalkDesk } from "./desk.js";
+import { createTalkDesk, idPattern, isWav, mostAnswerChars, mostAnswers, mostAskedChars, mostQuestionChars, mostTalkBytes, mostVoiceBytes, mostVoicePieces, readAnswers, readAsked, type Changed, type TalkDesk } from "./desk.js";
 
 export const nextWaitMs = 20_000;
 export const sweepMs = 60_000;
@@ -52,6 +52,7 @@ export const recordingsFromPhil = { error: "A recording comes from the phone or 
 export const jarvisTakes = { error: "Only Jarvis, or the hub's token he uses without his own, takes a recording and says what he heard and answered: the phone's login and the wall's token never do" };
 export const answersFromPhil = { error: "A yes, a no or a tapped answer comes from the phone or with the hub's token, never with Jarvis's own: he can't answer his own question" };
 export const badAnswers = { error: `answers must be a list of 1 to ${mostAnswers} different answers, each at most ${mostAnswerChars} plain letters, numbers, spaces and simple punctuation` };
+export const badAsked = { error: `question must be what Jarvis said, at most ${mostAskedChars} characters` };
 
 export const marksFromPhil = { error: "A that-wasn't-me comes from the phone or with the hub's token, never with Jarvis's own: it stands for what Phil said" };
 export const markHeader = "talk-mark";
@@ -67,10 +68,11 @@ export function tapsAsked(query: unknown): boolean {
 
 const badPart = { error: `part must be a whole number from 0 to ${mostVoicePieces - 1}, the piece's place in the answer` };
 
-export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk?: TalkDesk; thinking?: Thinking; shut?: () => Shut | null; photo?: PhotoOptions; saveNote?: (note: { title: string; text: string }) => Promise<string>; now?: () => number; waitMs?: number }> = async (app, options) => {
+export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk?: TalkDesk; thinking?: Thinking; shut?: () => Shut | null; guest?: () => boolean; photo?: PhotoOptions; saveNote?: (note: { title: string; text: string }) => Promise<string>; now?: () => number; waitMs?: number }> = async (app, options) => {
   const desk = options.desk ?? createTalkDesk();
   const thinking = options.thinking ?? createThinking();
   const shut = options.shut ?? (() => null);
+  const guest = options.guest ?? (() => shut() === "guest");
   const photos = options.photo?.hold ?? createPhotoHold();
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
@@ -116,13 +118,19 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     return reply.code(202).send(added);
   });
 
-  app.get("/answers", quiet, async (_request, reply) => reply.header("cache-control", "no-store").send(desk.answersNow(now())));
+  app.get("/answers", quiet, async (_request, reply) => {
+    const { question, ...offered } = desk.answersNow(now());
+    return reply.header("cache-control", "no-store").send(question === undefined || guest() ? offered : { ...offered, question });
+  });
 
   app.put("/answers", { bodyLimit: smallBody }, async (request, reply) => {
     if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisOnly);
-    const answers = typeof request.body === "object" && request.body !== null ? readAnswers((request.body as Record<string, unknown>).answers) : null;
+    const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
+    const answers = readAnswers(body.answers);
     if (answers === null) return reply.code(400).send(badAnswers);
-    desk.offerAnswers(answers, now());
+    const question = readAsked(body.question);
+    if (question === undefined) return reply.code(400).send(badAsked);
+    desk.offerAnswers(answers, now(), question);
     app.log.info({ talk: { answers: answers.length } }, "Jarvis offered answers to tap");
     return { done: true };
   });

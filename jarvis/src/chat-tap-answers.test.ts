@@ -75,13 +75,14 @@ function tapChat(options: { answering?: Answering; whole?: boolean; words?: bool
   const asked: string[] = [];
   const spoken: string[] = [];
   const hubCalls: string[] = [];
+  const questions: string[] = [];
   const wallSeen: (readonly string[] | null)[] = [];
   const calls: unknown[][] = [];
   const hears: number[] = [];
   const phoneAnswers = [...(options.answers ?? [])];
   let waiting: PhoneRequest | null = null;
   let output = "";
-  const hub: AnswersHub = { offer: async (list) => void hubCalls.push(`offer ${list.join(" | ")}`), clear: async () => void hubCalls.push("clear") };
+  const hub: AnswersHub = { offer: async (list, _signal, question) => void (questions.push(question ?? ""), hubCalls.push(`offer ${list.join(" | ")}`)), clear: async () => void hubCalls.push("clear") };
   const taps = createTapAnswers({ hub, wall: (list) => void wallSeen.push(list) });
   const desk: PhoneDesk = {
     next: async () => Promise.reject(new Error("unused")),
@@ -129,6 +130,7 @@ function tapChat(options: { answering?: Answering; whole?: boolean; words?: bool
     asked,
     spoken,
     hubCalls,
+    questions,
     wallSeen,
     calls,
     hears,
@@ -164,6 +166,7 @@ test("Claude's marked line is never spoken and never shown, however it streams, 
     assert.doesNotMatch(chat.output(), /answers:|\[\[|not yet/i, "the marked line is never shown");
     assert.match(chat.spoken.join(""), /Shall I put the heating on\?/);
     assert.deepEqual(chat.hubCalls, ["offer yes | not yet | b no b"]);
+    assert.deepEqual(chat.questions, ["Shall I put the heating on?"], "the phone is told what he asked");
     assert.deepEqual(chat.wallSeen, [], "a typed question's answers don't go on the wall, as its words don't");
     await chat.end();
   }
@@ -175,6 +178,7 @@ test("an answer that comes all at once, not streamed, is stripped the same way",
   assert.doesNotMatch(chat.spoken.join(""), /answers|\[\[|not yet/i);
   assert.doesNotMatch(chat.output(), /answers:|\[\[|not yet/i);
   assert.deepEqual(chat.hubCalls, ["offer yes | not yet | b no b"]);
+  assert.deepEqual(chat.questions, ["Shall I put the heating on?"], "with what he asked, as when it's streamed");
   await chat.end();
 });
 
@@ -204,6 +208,7 @@ test("the morning offers his own code's answers, on the phone and the wall, and 
   await chat.wake();
   assert.deepEqual(chat.hubCalls, [`offer ${morningAnswers.join(" | ")}`]);
   assert.deepEqual(chat.wallSeen, [[...morningAnswers]]);
+  assert.match(chat.questions[0], /^Good morning\. /, "with what he said, as he said it");
   await chat.tap("I'm up");
   assert.deepEqual(morning, ["up"]);
   assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [], "his own code wrote the words, so there's nothing misheard to check");

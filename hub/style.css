@@ -1846,6 +1846,10 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+.talk-asked {
+  overflow-wrap: anywhere;
+}
+
 .talk-asking {
   display: flex;
   flex-direction: column;
