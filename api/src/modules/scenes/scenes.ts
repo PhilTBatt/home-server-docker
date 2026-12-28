@@ -13,7 +13,7 @@ export type SceneStore = {
   find(id: string): Promise<Scene | null>;
   save(id: string | null, body: SceneBody): Promise<Scene | "full" | "taken" | "missing">;
   remove(id: string): Promise<"removed" | "reset" | "missing">;
-  kept(): Promise<{ items: number }>;
+  kept(): Promise<{ items: number; damaged?: true }>;
   forget(): Promise<void>;
 };
 
@@ -67,9 +67,15 @@ export function readSceneLight(value: unknown): SceneLight | null {
   return { target: value.target, on: true, ...(value.brightness === undefined ? {} : { brightness: value.brightness }), ...(value.warmth === undefined ? {} : { warmth: value.warmth }), ...(value.colour === undefined ? {} : { colour: value.colour }) };
 }
 
+const nameOf = (value: Record<string, unknown>) => (typeof value.name === "string" ? value.name.trim().toLowerCase().replace(/ {2,}/g, " ") : "");
+
+export function isTakenName(value: unknown): boolean {
+  return isObject(value) && takenSceneNames.includes(nameOf(value));
+}
+
 export function readSceneBody(value: unknown, links = false): SceneBody | null {
   if (!isObject(value) || !only(value, ["name", "lights", "tv", "music"])) return null;
-  const name = typeof value.name === "string" ? value.name.trim().toLowerCase().replace(/ {2,}/g, " ") : "";
+  const name = nameOf(value);
   if (name.length > mostNameChars || !namePattern.test(name) || takenSceneNames.includes(name)) return null;
   if (!Array.isArray(value.lights) || value.lights.length > mostSceneLights) return null;
   const lights = value.lights.map(readSceneLight);
@@ -179,7 +185,10 @@ export function createSceneStore(options: { file?: string; save?: (file: string,
         await keep(saved.filter((one) => one.name !== was.name));
         return was.builtIn ? "reset" : "removed";
       }),
-    kept: () => inTurn(async () => ({ items: (await load()).length })),
+    kept: () => inTurn(async () => {
+        const items = (await load()).length;
+        return broken ? { items, damaged: true } : { items };
+      }),
     forget: () =>
       inTurn(async () => {
         broken = false;

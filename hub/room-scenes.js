@@ -1,17 +1,26 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { within } from "./kept.js";
+import { clearActed, clearLoad, sayActed, sayLoad } from "./load-line.js";
 import { isLightsReply, lightColours, lightTitle, loadLights } from "./room-lights.js";
 
+export const damagedWords = "The file your scenes are in is damaged, so only the built-in ones show and none can be saved. It's been left as it is: to start again, forget Your room scenes under What the hub knows about me.";
 export const scenesGuestSays = "Scenes are hidden while the hub's in guest mode.";
 export const scenesLockedSays = "Scenes wait while the hub's locked down. The lights still work.";
 export const scenesMost = 20;
+export const sceneAskMs = 15_000;
+export const sceneSetMs = 30_000;
+export const unsavedSays = "What you'd put in is still here. It isn't saved yet.";
+export const sinceSays = "That's saved. What you've changed since isn't yet.";
+export const openAgainSays = "What you'd put in is still here: open it again to save it.";
+export const noLightsSays = "Couldn't read the lights just now. Close this and open it again to try: what you've put in is kept.";
 
 /**
  * @typedef {{ target: string, on: boolean, brightness?: number, warmth?: number, colour?: string }} SceneLight
  * @typedef {{ id: string, on: boolean }} SceneTv
  * @typedef {{ play: string | null, device: string | null, volume: number | null }} SceneMusic
  * @typedef {{ id: string, name: string, builtIn: boolean, changed: boolean, lights: SceneLight[], tv: SceneTv | null, music: SceneMusic | null }} Scene
- * @typedef {{ scenes: Scene[], most: number, tvs: { id: string, name: string }[], parts: { lights: boolean, tv: boolean, music: boolean }, guest?: boolean }} ScenesReply
+ * @typedef {{ name: string, lights: SceneLight[], tv: string, music: string, link: string, device: string, volume: string }} SceneForm
+ * @typedef {{ scenes: Scene[], most: number, tvs: { id: string, name: string }[], parts: { lights: boolean, tv: boolean, music: boolean }, guest?: boolean, damaged?: true }} ScenesReply
  * @typedef {import("./room-lights.js").Light} Light
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
  */
@@ -71,7 +80,7 @@ export function isScene(value) {
  */
 export function isScenesReply(reply) {
   if (!isObject(reply) || !Array.isArray(reply.scenes) || reply.scenes.length > scenesMost || !reply.scenes.every(isScene)) return false;
-  if (reply.guest !== undefined && reply.guest !== true) return false;
+  if ([reply.guest, reply.damaged].some((one) => one !== undefined && one !== true)) return false;
   if (!wholeIn(reply.most, 1, 50)) return false;
   if (!Array.isArray(reply.tvs) || reply.tvs.length > 6 || !reply.tvs.every((tv) => isObject(tv) && typeof tv.id === "string" && idPattern.test(tv.id) && typeof tv.name === "string" && namePattern.test(tv.name))) return false;
   const parts = reply.parts;
@@ -109,7 +118,7 @@ export function capture(light) {
 }
 
 /**
- * @param {{ name: string, lights: SceneLight[], tv: string, music: string, link: string, device: string, volume: string }} form
+ * @param {SceneForm} form
  * @returns {{ name: string, lights: SceneLight[], tv: SceneTv | null, music: SceneMusic | null } | string}
  */
 export function sceneAsk(form) {
@@ -121,6 +130,7 @@ export function sceneAsk(form) {
   if (form.music !== "") {
     const link = form.link.trim();
     if (form.music === "play" && !/^(?:https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:playlist|album)\/[A-Za-z0-9]{22}(?:\?\S*)?|spotify:(?:playlist|album):[A-Za-z0-9]{22})$/.test(link)) return "Paste a Spotify playlist or album link: in Spotify, Share, then Copy link.";
+    if (form.device.trim() !== "" && !/^[\p{L}\p{N}][\p{L}\p{N} '’_.-]{0,39}$/u.test(form.device.trim())) return "The device's name can only have letters, numbers, spaces and ' _ . - in it. Leave it empty to use the one Spotify is playing on.";
     const volume = form.volume.trim();
     if (volume !== "" && !(/^\d{1,3}$/.test(volume) && Number(volume) <= 100)) return "The volume is a number from 0 to 100, or leave it empty.";
     music = { play: form.music === "play" ? link.replace(/\?\S*$/, "") : null, device: form.device.trim() === "" ? null : form.device.trim(), volume: volume === "" ? null : Number(volume) };
@@ -156,8 +166,30 @@ function errorText(reply, status) {
   return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
 }
 
+/**
+ * @param {string | null} play
+ * @returns {string | null}
+ */
+const musicId = (play) => (play === null ? null : (/(playlist|album)[:/]([A-Za-z0-9]{22})/.exec(play)?.slice(1).join(":") ?? play));
+
+/**
+ * @param {Scene} scene
+ * @param {{ name: string, lights: SceneLight[], tv: SceneTv | null, music: SceneMusic | null }} asked
+ * @returns {boolean}
+ */
+export function isSameScene(scene, asked) {
+  const plain = (/** @type {{ name: string, lights: SceneLight[], tv: SceneTv | null, music: SceneMusic | null }} */ one) => JSON.stringify([one.name, one.lights.map((light) => [light.target, light.on, light.brightness ?? null, light.warmth ?? null, light.colour ?? null].join(" ")).sort(), one.tv === null ? null : [one.tv.id, one.tv.on], one.music === null ? null : [musicId(one.music.play), one.music.device, one.music.volume]]);
+  return plain(scene) === plain(asked);
+}
+
 /** @type {ScenesReply | null} */
 let latest = null;
+/** @type {Map<string, SceneForm>} */
+const drafts = new Map();
+let opened = "";
+/** @type {string | null} */
+let setting = null;
+let sets = 0;
 /** @type {Scene | null} */
 let editing = null;
 /** @type {Map<string, SceneLight>} */
@@ -183,15 +215,25 @@ function option(value, words, picked = false) {
  * @param {Scene} scene
  */
 async function setScene(scene) {
+  if (setting === scene.id) return;
   const status = part("scenes-status");
+  sets += 1;
+  const mine = sets;
+  setting = scene.id;
   status.textContent = `Setting ${scene.name}...`;
+  const say = (/** @type {string} */ words) => {
+    if (mine !== sets) return;
+    setting = null;
+    sayActed(status, latest?.guest === true ? "" : words);
+  };
+  const signal = within(sceneSetMs);
   try {
-    const response = await fetch(`/api/scenes/${encodeURIComponent(scene.id)}/set`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const response = await fetch(`/api/scenes/${encodeURIComponent(scene.id)}/set`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    status.textContent = response.ok && isObject(reply) && typeof reply.said === "string" ? reply.said.slice(0, 240) : `Couldn't set it: ${errorText(reply, response.status)}.`;
+    say(response.ok && isObject(reply) && typeof reply.said === "string" ? reply.said.slice(0, 240) : `Couldn't set it: ${errorText(reply, response.status)}.`);
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    say(signal.aborted ? "The hub took too long to answer. Look at the room before you try again." : "Couldn't reach the API.");
   }
   if (latest?.parts.lights === true) await loadLights();
 }
@@ -212,17 +254,38 @@ function lightChoice(target, saved, now, picked) {
   pick.setAttribute("aria-label", `${lightTitle(target.replace(/-/g, " "))} in this scene`);
   pick.append(option("leave", "Leave alone", picked === undefined));
   if (saved !== undefined) pick.append(option("kept", `As saved: ${lookWords(saved)}`, picked === saved));
-  pick.append(option("off", "Off", picked !== undefined && picked !== saved));
+  if (picked !== undefined && picked !== saved && picked.on) pick.append(option("picked", `As you picked: ${lookWords(picked)}`, true));
+  pick.append(option("off", "Off", picked !== undefined && picked !== saved && !picked.on));
   if (now !== undefined && now.answering) pick.append(option("now", `As it is now: ${lookWords({ on: now.on === true, brightness: now.brightness, warmth: now.warmth, colour: now.colour })}`));
   if (picked !== undefined) choices.set(target, picked);
   pick.addEventListener("change", () => {
     if (pick.value === "leave") choices.delete(target);
     else if (pick.value === "off") choices.set(target, { target, on: false });
     else if (pick.value === "now" && now !== undefined) choices.set(target, capture(now));
+    else if (pick.value === "picked" && picked !== undefined) choices.set(target, picked);
     else if (saved !== undefined) choices.set(target, saved);
   });
   row.append(words, pick);
   return row;
+}
+
+/** @returns {SceneForm} */
+function formNow() {
+  return { name: box("scene-name").value, lights: [...choices.values()], tv: /** @type {HTMLSelectElement} */ (part("scene-tv")).value, music: /** @type {HTMLSelectElement} */ (part("scene-music")).value, link: box("scene-link").value, device: box("scene-device").value, volume: box("scene-volume").value };
+}
+
+const draftKey = () => editing?.id ?? "";
+
+/**
+ * @param {SceneForm} form
+ * @returns {string}
+ */
+const markOf = (form) => JSON.stringify({ ...form, lights: [...form.lights].sort((one, other) => (one.target < other.target ? -1 : 1)) });
+
+function keepDraft() {
+  const form = formNow();
+  if (markOf(form) === opened) drafts.delete(draftKey());
+  else drafts.set(draftKey(), form);
 }
 
 /**
@@ -255,15 +318,30 @@ async function openSheet(scene, from) {
   const list = part("scene-lights");
   const saved = scene?.lights ?? [];
   list.replaceChildren(...saved.map((one) => lightChoice(one.target, one, undefined, one)));
+  opened = markOf(formNow());
+  const draft = drafts.get(draftKey());
+  if (draft !== undefined) {
+    if (scene?.builtIn !== true) name.value = draft.name;
+    if (draft.tv !== "" && ![...tv.options].some((one) => one.value === draft.tv)) tv.append(option(draft.tv, `${draft.tv.replace(/-/g, " ").replace(":", ": switch ")} (not set up now)`));
+    tv.value = draft.tv;
+    music.value = draft.music;
+    box("scene-link").value = draft.link;
+    box("scene-device").value = draft.device;
+    box("scene-volume").value = draft.volume;
+    choices = new Map(draft.lights.map((one) => [one.target, saved.find((was) => JSON.stringify(was) === JSON.stringify(one)) ?? one]));
+    const kept = choices;
+    list.replaceChildren(...[...new Set([...saved, ...draft.lights].map((one) => one.target))].map((target) => lightChoice(target, saved.find((one) => one.target === target), undefined, kept.get(target))));
+    part("scene-form-status").textContent = unsavedSays;
+  }
   part("scene-lights-note").textContent = latest.parts.lights ? "" : "The lights aren't switched on in settings, so a scene skips its lights.";
   sheets.open(/** @type {HTMLDialogElement} */ (part("scene-sheet")), from);
   if (!latest.parts.lights) return;
   try {
-    const response = await fetch("/api/lights");
+    const response = await fetch("/api/lights", { signal: within(sceneAskMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok || !isLightsReply(reply) || editing !== scene) {
-      if (editing === scene) part("scene-lights-note").textContent = "Couldn't read the lights just now, so they stay as saved.";
+      if (editing === scene) part("scene-lights-note").textContent = noLightsSays;
       return;
     }
     const picked = choices;
@@ -271,7 +349,7 @@ async function openSheet(scene, from) {
     const known = reply.lights.map((light) => light.id);
     list.replaceChildren(...saved.filter((one) => !known.includes(one.target)).map((one) => lightChoice(one.target, one, undefined, picked.get(one.target))), ...reply.lights.map((light) => lightChoice(light.id, saved.find((one) => one.target === light.id), light, picked.get(light.id))));
   } catch {
-    if (editing === scene) part("scene-lights-note").textContent = "Couldn't read the lights just now, so they stay as saved.";
+    if (editing === scene) part("scene-lights-note").textContent = noLightsSays;
   }
 }
 
@@ -280,8 +358,9 @@ async function openSheet(scene, from) {
  */
 function showScenes(reply) {
   latest = reply;
-  if (part("scenes-status").textContent === scenesLockedSays) part("scenes-status").textContent = "";
   const guest = reply.guest === true;
+  if (guest || part("scenes-status").textContent === scenesLockedSays) part("scenes-status").textContent = "";
+  else if (setting === null) clearActed(part("scenes-status"));
   part("scenes-guest").hidden = !guest;
   part("scenes-new").hidden = guest;
   part("scenes-list").replaceChildren(...reply.scenes.map((scene) => {
@@ -333,7 +412,8 @@ export async function loadScenes() {
       sayLoad(status, "Couldn't read the API's reply.");
       return false;
     }
-    clearLoad(status);
+    if (reply.damaged === true) sayLoad(status, damagedWords);
+    else clearLoad(status);
     showScenes(reply);
     return true;
   } catch {
@@ -348,30 +428,50 @@ export async function loadScenes() {
 async function saveScene(event) {
   event.preventDefault();
   const status = part("scene-form-status");
-  const asked = sceneAsk({ name: box("scene-name").value, lights: [...choices.values()], tv: /** @type {HTMLSelectElement} */ (part("scene-tv")).value, music: /** @type {HTMLSelectElement} */ (part("scene-music")).value, link: box("scene-link").value, device: box("scene-device").value, volume: box("scene-volume").value });
+  const form = formNow();
+  const asked = sceneAsk(form);
   if (typeof asked === "string") {
     status.textContent = asked;
     return;
   }
   const button = /** @type {HTMLButtonElement} */ (part("scene-save"));
+  const scene = editing;
+  const sheet = /** @type {HTMLDialogElement} */ (part("scene-sheet"));
+  const key = scene?.id ?? "";
+  const here = () => sheet.open && editing === scene;
+  const saved = () => {
+    const kept = drafts.get(key);
+    if (kept !== undefined && markOf(kept) === markOf(form)) drafts.delete(key);
+    sayActed(part("scenes-status"), "Saved.");
+    if (!here()) return;
+    opened = markOf(form);
+    if (markOf(formNow()) === opened) sheet.close();
+    else status.textContent = sinceSays;
+  };
+  const sayNot = (/** @type {string} */ words) => {
+    if (here()) status.textContent = words;
+    else if (latest?.guest !== true) sayActed(part("scenes-status"), `${words} ${openAgainSays}`);
+  };
   button.disabled = true;
+  status.textContent = "Saving...";
+  const signal = within(sceneAskMs);
+  let doubted = false;
   try {
-    const response = await fetch(editing === null ? "/api/scenes" : `/api/scenes/${encodeURIComponent(editing.id)}`, { method: editing === null ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
+    const response = await fetch(scene === null ? "/api/scenes" : `/api/scenes/${encodeURIComponent(scene.id)}`, { method: scene === null ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) {
-      status.textContent = `Couldn't save it: ${errorText(reply, response.status)}.`;
-      return;
+    if (response.ok) saved();
+    else {
+      doubted = response.status === 409 || response.status >= 500;
+      sayNot(`Couldn't save it: ${errorText(reply, response.status)}.`);
     }
-    part("scenes-status").textContent = "Saved.";
-    /** @type {HTMLDialogElement} */ (part("scene-sheet")).close();
   } catch {
-    status.textContent = "Couldn't reach the API.";
-    return;
+    doubted = true;
+    sayNot(signal.aborted ? "The hub took too long to answer, so it may not be saved." : "Couldn't reach the API, so it may not be saved.");
   } finally {
     button.disabled = false;
   }
-  await loadScenes();
+  if ((await loadScenes()) && doubted && latest?.scenes.some((one) => isSameScene(one, asked)) === true) saved();
 }
 
 async function removeScene() {
@@ -380,14 +480,16 @@ async function removeScene() {
   if (!window.confirm(scene.builtIn ? `Put ${scene.name} back as it came?` : `Remove the ${scene.name} scene?`)) return;
   const status = part("scene-form-status");
   try {
-    const response = await fetch(`/api/scenes/${encodeURIComponent(scene.id)}`, { method: "DELETE" });
+    const response = await fetch(`/api/scenes/${encodeURIComponent(scene.id)}`, { method: "DELETE", signal: within(sceneAskMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       status.textContent = `Couldn't do that: ${errorText(reply, response.status)}.`;
       return;
     }
-    part("scenes-status").textContent = scene.builtIn ? "Put back." : "Removed.";
+    drafts.delete(scene.id);
+    sayActed(part("scenes-status"), scene.builtIn ? "Put back." : "Removed.");
+    opened = markOf(formNow());
     /** @type {HTMLDialogElement} */ (part("scene-sheet")).close();
   } catch {
     status.textContent = "Couldn't reach the API.";
@@ -408,6 +510,7 @@ export function showScenesCard(on, opener) {
   wired = true;
   sheets = opener;
   part("scenes-new").addEventListener("click", () => void openSheet(null, part("scenes-new")));
+  part("scene-sheet").addEventListener("close", keepDraft);
   part("scene-form").addEventListener("submit", (event) => void saveScene(/** @type {SubmitEvent} */ (event)));
   part("scene-remove").addEventListener("click", () => void removeScene());
 }

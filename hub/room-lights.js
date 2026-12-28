@@ -1,8 +1,10 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { within } from "./kept.js";
+import { clearActed, clearLoad, clockAt, sayActed, sayLoad } from "./load-line.js";
 
 export const lightColours = ["red", "orange", "yellow", "green", "mint", "blue", "purple", "pink"];
 export const lightsMost = 20;
+export const setMostMs = 15_000;
 export const noLightsSays = "No lights are set up yet.";
 export const notAnsweringSays = "Not answering. Is the wall switch on?";
 export const stripSilentSays = "Not answering.";
@@ -108,13 +110,15 @@ export function waitingLine(waiting) {
 
 /**
  * @param {{ changed?: unknown, silent?: unknown }} reply
+ * @param {Light[]} [lights]
  * @returns {string}
  */
-export function setLine(reply) {
+export function setLine(reply, lights = []) {
+  const bulbs = !Array.isArray(reply.silent) || reply.silent.every((id) => (lights.find((light) => light.id === id)?.kind ?? "bulb") === "bulb");
   const silent = Array.isArray(reply.silent) ? reply.silent.length : 0;
   const changed = Array.isArray(reply.changed) ? reply.changed.length : 0;
   if (silent === 0) return changed === 0 ? "Nothing changed." : "Done.";
-  return `${changed === 0 ? "" : "Done. "}${silent === 1 ? "One light isn't" : `${silent} lights aren't`} answering. Is the wall switch on?`;
+  return `${changed === 0 ? "" : "Done. "}${silent === 1 ? "One light isn't" : `${silent} lights aren't`} answering.${bulbs ? " Is the wall switch on?" : ""}`;
 }
 
 /**
@@ -144,23 +148,31 @@ function button(text, label, tapped, more = "") {
   return made;
 }
 
+/** @type {{ reply: LightsReply, at: number } | null} */
+let last = null;
+let sliding = false;
+let reads = 0;
+
 /**
  * @param {string} target
  * @param {Record<string, unknown>} change
  */
 async function setLights(target, change) {
   const status = part("lights-status");
+  const signal = within(setMostMs);
   try {
-    const response = await fetch("/api/lights/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, ...change }) });
+    const response = await fetch("/api/lights/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, ...change }), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) status.textContent = `Couldn't set it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
-    else status.textContent = setLine(isObject(reply) ? reply : {});
+    if (!response.ok) sayActed(status, `Couldn't set it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    else sayActed(status, setLine(isObject(reply) ? reply : {}, last?.reply.lights));
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayActed(status, signal.aborted ? "The hub took too long to answer. Look at the light before you try again." : "Couldn't reach the API.");
   }
-  await loadLights();
+  if ((await loadLights()) === false && last !== null && !sliding) showLights(last.reply);
 }
+
+export const lightsBusy = () => sliding;
 
 /**
  * @param {Light} light
@@ -193,7 +205,16 @@ function lightRow(light, colours) {
   slider.step = "1";
   slider.value = String(light.brightness ?? 100);
   slider.setAttribute("aria-label", `${title} brightness`);
-  slider.addEventListener("change", () => void setLights(light.id, { brightness: Number(slider.value) }));
+  slider.addEventListener("pointerdown", () => {
+    sliding = true;
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) slider.addEventListener(name, () => {
+    sliding = false;
+  });
+  slider.addEventListener("change", () => {
+    sliding = false;
+    void setLights(light.id, { brightness: Number(slider.value) });
+  });
   if (light.kind === "lamp") {
     row.append(slider);
     return row;
@@ -220,26 +241,32 @@ function showLights(reply) {
   part("lights-list").replaceChildren(...reply.lights.map((light) => lightRow(light, reply.colours)));
 }
 
+/**
+ * @param {string} words
+ */
+function failed(words) {
+  sayLoad(part("lights-load"), last === null || last.reply.lights.length === 0 ? words : `${words} This is how they were at ${clockAt(last.at)}.`);
+  return false;
+}
+
 export async function loadLights() {
-  const status = part("lights-load");
+  reads += 1;
+  const mine = reads;
   try {
     const response = await fetch("/api/lights");
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) {
-      sayLoad(status, `Couldn't load the lights: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
-      return false;
-    }
-    if (!isLightsReply(reply)) {
-      sayLoad(status, "Couldn't read the API's reply.");
-      return false;
-    }
-    clearLoad(status);
+    if (mine !== reads) return true;
+    if (sliding) return null;
+    if (!response.ok) return failed(`Couldn't load the lights: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    if (!isLightsReply(reply)) return failed("Couldn't read the API's reply.");
+    clearLoad(part("lights-load"));
+    clearActed(part("lights-status"));
+    last = { reply, at: Date.now() };
     showLights(reply);
     return true;
   } catch {
-    sayLoad(status, "Couldn't reach the API.");
-    return false;
+    return mine === reads ? failed("Couldn't reach the API.") : true;
   }
 }
 

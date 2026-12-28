@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
 import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
@@ -1473,19 +1473,27 @@ export async function loadGadgets() {
   return read;
 }
 
+let readAt = 0;
+
+/**
+ * @param {string} words
+ */
+function notRead(words) {
+  for (const gadget of gadgets) sayHeard(gadget, Date.now());
+  sayLoad(part("gadgets-load"), gadgets.length === 0 ? words : `${words} This is how they were at ${clockAt(readAt)}.`);
+  return false;
+}
+
 async function readGadgets() {
   const status = part("gadgets-load");
   const [list, table, kinds, boards, bluetooth] = await Promise.all([read("/api/gadgets"), read("/api/gadgets/moves"), readKinds(), readBoards(), readBluetooth()]);
   const failed = "said" in list ? list.said : "said" in table ? table.said : null;
   if (failed !== null) {
     if ("said" in list && list.status === 423) emptied();
-    sayLoad(status, failed);
-    return false;
+    return notRead(failed);
   }
-  if (!("reply" in list) || !("reply" in table) || !isGadgetsReply(list.reply) || !isMovesReply(table.reply)) {
-    sayLoad(status, "Couldn't read the API's reply.");
-    return false;
-  }
+  if (!("reply" in list) || !("reply" in table) || !isGadgetsReply(list.reply) || !isMovesReply(table.reply)) return notRead("Couldn't read the API's reply.");
+  readAt = Date.now();
   const lesser = kinds ?? boards ?? bluetooth;
   if (lesser === null) clearLoad(status);
   else sayLoad(status, lesser);

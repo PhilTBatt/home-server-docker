@@ -626,3 +626,13 @@ test("a controller's name is drawn as text, and a list of controllers of the wro
   for (const bad of [{ pads: "none" }, { pads: [byCable, byCable] }, { pads: [{ ...byCable, id: "pad-1" }] }, { pads: [{ ...byCable, name: "a\u202eb" }] }, { pads: [{ ...byCable, name: "n".repeat(61) }] }, { pads: [{ ...byCable, connected: -1 }] }, { pads: [{ ...byCable, heardAt: "today" }] }, { told: "yes" }, { plugged: 1.5 }, { plain: 1 }, { padsFull: undefined }]) assert.equal(isGadget({ ...several, ...bad }), false, JSON.stringify(bad).slice(0, 80));
   assert.equal(isLiveReply({ seq: 1, heardAt: null, presses: [{ button: "a", action: "down", pad: "not an id" }] }), false);
 });
+
+test("with no signal a gadget heard just now stops being heard just now, and the card says when it's from", async () => {
+  const page = await opened({});
+  const heard = () => page.byId("gadgets-list").querySelector(".rl-line").textContent;
+  assert.match(heard(), /^Heard just now/);
+  for (const path of Object.keys(page.replies)) if (path.startsWith("/api/gadgets")) page.replies[path] = offline;
+  await page.pass(5 * 60_000, 5_000);
+  assert.match(heard(), /^Last heard/);
+  assert.match(page.text("gadgets-load"), /^Couldn't reach the API\. This is how they were at 08:0\d\.$/);
+});

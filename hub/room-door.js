@@ -1,10 +1,13 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { within } from "./kept.js";
+import { clearActed, clearLoad, clockAt, sayActed, sayLoad } from "./load-line.js";
 
 export const doorStates = ["unknown", "open", "opening", "checking", "closing", "closed", "stopped"];
 export const doorWhys = ["doorway", "asked", "lockdown", "sensor", "opener", "slow", "lease", "restart", "shutdown", "file"];
 export const closeWhys = ["locked", "fault", "moving", "closed", "sensor", "doorway", "opener", "unknown"];
 export const movingEveryMs = 1000;
+export const doorAnswerMs = 10_000;
+export const doorReadMs = 5_000;
 export const awayAsks = "You're away. Open the door?";
 export const clearAsks = "Check the doorway and the dogs first. Clear the fault?";
 export const lockedSays = "The hub is locked down, so the door doesn't open or close.";
@@ -82,7 +85,9 @@ export function isDoorReply(reply) {
 export function doorStateLine(door) {
   if (door.state === "unknown" && door.answering === false) return "Not answering";
   if (door.state === "closed" && door.moving) return "Not shut: something else opened it";
+  if (door.state === "open" && door.doorway.shut === true) return "Shut, though the hub last opened it";
   const words = stateWords[/** @type {keyof typeof stateWords} */ (door.state)];
+  if ((door.state === "open" || door.state === "closed") && door.answering === false && door.doorway.shut === null) return `${words} when it last answered`;
   if (door.state !== "stopped" || door.stopped === null) return words;
   return `${words}: ${whyWords[/** @type {keyof typeof whyWords} */ (door.stopped)]}`;
 }
@@ -125,6 +130,8 @@ function part(id) {
 
 /** @type {DoorReply | null} */
 let last = null;
+let readAt = 0;
+let reads = 0;
 /** @type {"open" | "clear" | null} */
 let asking = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
@@ -134,24 +141,25 @@ let again = null;
  * @param {DoorReply | null} door
  * @param {boolean} locked
  * @param {boolean} [stopOnly]
+ * @param {boolean} [old]
  */
-function showDoor(door, locked, stopOnly = false) {
+function showDoor(door, locked, stopOnly = false, old = false) {
   last = door;
+  if (door === null || (asking === "open" && (!door.away || door.state === "opening")) || (asking === "clear" && door.fault === null)) asking = null;
   const none = door === null;
   part("door-state").textContent = locked ? lockedSays : none ? "" : doorStateLine(door);
-  part("door-doorway").textContent = none ? "" : doorwayLine(door);
+  part("door-doorway").textContent = none ? "" : old ? `Last heard at ${clockAt(readAt)}, so it may have moved since.` : doorwayLine(door);
   part("door-fault").textContent = none ? "" : faultLine(door);
   part("door-fault").hidden = none || door.fault === null;
   part("door-close-why").textContent = none ? "" : closeLine(door);
   const moving = none ? locked && stopOnly : door.moving;
-  /** @type {HTMLButtonElement} */ (part("door-open")).disabled = none || door.state === "open" || door.state === "opening";
+  /** @type {HTMLButtonElement} */ (part("door-open")).disabled = none || (door.state === "open" && door.doorway.shut !== true) || door.state === "opening";
   /** @type {HTMLButtonElement} */ (part("door-close")).disabled = none || door.away || door.closeWhy !== null;
   part("door-open").hidden = none;
   part("door-close").hidden = none || door.state === "unknown";
   part("door-buttons").hidden = none && !stopOnly;
   part("door-stop").hidden = !moving && !stopOnly;
   part("door-clear").hidden = none || door.fault === null || asking === "clear";
-  if (none) asking = null;
   part("door-ask").hidden = asking === null;
   part("door-ask-words").textContent = asking === "open" ? awayAsks : asking === "clear" ? clearAsks : "";
   part("door-ask-yes").textContent = asking === "clear" ? "Yes, clear it" : "Yes, open it";
@@ -174,14 +182,15 @@ function whyNot(response, reply) {
  * @returns {Promise<{ ok: boolean, status: number, reply: unknown } | null>}
  */
 async function send(path, body = {}) {
+  const signal = within(doorAnswerMs);
   try {
-    const response = await fetch(`/api/door/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(`/api/door/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) part("door-status").textContent = `${whyNot(response, reply)}.`.replace(/\.\.$/, ".");
+    if (!response.ok) sayActed(part("door-status"), `${whyNot(response, reply)}.`.replace(/\.\.$/, "."));
     return { ok: response.ok, status: response.status, reply };
   } catch {
-    part("door-status").textContent = "Couldn't reach the API.";
+    sayActed(part("door-status"), signal.aborted ? "The hub took too long to answer. Look at the door before you try again." : "Couldn't reach the API.");
     return null;
   }
 }
@@ -192,14 +201,14 @@ async function send(path, body = {}) {
  * @param {Record<string, unknown>} [body]
  */
 async function act(path, done, body = {}) {
-  part("door-status").textContent = "";
+  part("door-status").textContent = "Asking the hub...";
   const sent = await send(path, body);
-  if (sent?.ok === true) part("door-status").textContent = done;
+  if (sent?.ok === true) sayActed(part("door-status"), done);
   await loadDoor();
 }
 
 async function openAway() {
-  part("door-status").textContent = "";
+  part("door-status").textContent = "Asking the hub...";
   const asked = await send("open/ask");
   if (asked === null || !asked.ok) return void (await loadDoor());
   const challenge = isObject(asked.reply) && typeof asked.reply.challenge === "string" ? asked.reply.challenge : "";
@@ -236,19 +245,23 @@ function tapClear() {
  * @param {string} words
  */
 function readFailed(status, words) {
-  if (last !== null && last.moving) showDoor(last, false);
+  if (last !== null && last.moving) showDoor(last, false, false, true);
   else showDoor(null, false, true);
   sayLoad(status, words);
 }
 
 export async function loadDoor() {
   const status = part("door-load");
+  reads += 1;
+  const mine = reads;
   try {
-    const response = await fetch("/api/door");
+    const response = await fetch("/api/door", { signal: within(doorReadMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
+    if (mine !== reads) return true;
     if (response.status === 423) {
       clearLoad(status);
+      if (!isObject(reply) || reply.moving !== true) clearActed(part("door-status"));
       showDoor(null, true, isObject(reply) && reply.moving === true);
       return true;
     }
@@ -261,9 +274,12 @@ export async function loadDoor() {
       return false;
     }
     clearLoad(status);
+    if (!reply.moving) clearActed(part("door-status"));
+    readAt = Date.now();
     showDoor(reply, false);
     return true;
   } catch {
+    if (mine !== reads) return true;
     readFailed(status, "Couldn't reach the API.");
     return false;
   }

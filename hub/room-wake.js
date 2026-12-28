@@ -1,5 +1,5 @@
 // @ts-check
-import { clearLoad, sayLoad } from "./load-line.js";
+import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 
 export const wakeOffSays = "The wake-up light is switched off. Waiting for WAKE_LIGHT in api/.env on the server.";
 export const wakeGuestSays = "Your wake-up times are hidden while the hub's in guest mode.";
@@ -84,6 +84,16 @@ function showWords(words) {
   }));
 }
 
+let readAt = 0;
+
+/**
+ * @param {string} words
+ */
+function failed(words) {
+  sayLoad(part("wake-load"), readAt === 0 ? words : `${words} This is from ${clockAt(readAt)}.`);
+  return false;
+}
+
 export async function loadWake() {
   const status = part("wake-load");
   try {
@@ -91,24 +101,19 @@ export async function loadWake() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.status === 423) {
+      readAt = Date.now();
       clearLoad(status);
       showWords({ state: "On", lines: [wakeLockedSays] });
       return true;
     }
-    if (!response.ok) {
-      sayLoad(status, `Couldn't load the wake-up light: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
-      return false;
-    }
-    if (!isWakeReply(reply)) {
-      sayLoad(status, "Couldn't read the API's reply.");
-      return false;
-    }
+    if (!response.ok) return failed(`Couldn't load the wake-up light: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    if (!isWakeReply(reply)) return failed("Couldn't read the API's reply.");
+    readAt = Date.now();
     clearLoad(status);
     showWords(wakeWords(reply));
     return true;
   } catch {
-    sayLoad(status, "Couldn't reach the API.");
-    return false;
+    return failed("Couldn't reach the API.");
   }
 }
 

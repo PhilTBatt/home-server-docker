@@ -1,10 +1,11 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { capture, isScene, isScenesReply, loadScenes, lookWords, sceneAsk, sceneLine, scenesGuestSays, scenesLockedSays } from "./room-scenes.js";
+import { capture, damagedWords, isSameScene, isScene, isScenesReply, loadScenes, lookWords, noLightsSays, openAgainSays, sceneAsk, sceneLine, scenesGuestSays, scenesLockedSays, sinceSays, unsavedSays } from "./room-scenes.js";
 import { cardRules, guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
@@ -179,4 +180,261 @@ test("the reply is read strictly, and the words and the captured light are as th
   assert.deepEqual(sceneAsk(form), { name: "quiet", lights: [], tv: null, music: { play: null, device: "Desk speaker", volume: null } });
   assert.equal(sceneAsk({ ...form, volume: "101" }), "The volume is a number from 0 to 100, or leave it empty.");
   assert.deepEqual(sceneAsk({ ...form, music: "", tv: "spare-room:off" }), { name: "quiet", lights: [], tv: { id: "spare-room", on: false }, music: null });
+});
+
+const neverAnswers = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+
+const lit = { lights: [{ id: "desk", name: "desk", kind: "bulb", role: "lamp", answering: true, on: true, brightness: 60, warmth: 80, colour: null }], groups: ["all", "lamps"], colours: ["red"] };
+
+/** @param {Awaited<ReturnType<typeof openPage>>} page */
+const choose = (page, /** @type {string} */ value) => {
+  const pick = page.byId("scene-lights").querySelector("select");
+  pick.value = value;
+  pick.dispatchEvent(pageEvent("change"));
+};
+
+test("a scene half made is still there after back, closing the sheet, or the login running out, light picks and all, and says it isn't saved", async () => {
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes": () => replied(401, { error: "log in" }) });
+  const half = () => [page.byId("scene-name").value, page.byId("scene-lights").querySelector("select").value, page.byId("scene-music").value, page.byId("scene-volume").value, page.text("scene-form-status")];
+  await page.click("scenes-new");
+  page.byId("scene-name").value = "late night";
+  choose(page, "now");
+  page.byId("scene-music").value = "pause";
+  page.byId("scene-volume").value = "20";
+  await page.back();
+  assert.equal(page.byId("scene-sheet").open, false);
+  await page.click("scenes-new");
+  assert.deepEqual(half(), ["late night", "picked", "pause", "20", unsavedSays]);
+  assert.match(page.byId("scene-lights").textContent, /As you picked: On, 60%, warm/);
+  page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+  await page.pass(10);
+  assert.deepEqual([page.shown("login-view"), page.byId("scene-sheet").open], [true, false]);
+  page.replies["POST /api/auth/login"] = { ok: true };
+  page.replies["POST /api/scenes"] = () => replied(201, { scene: {} });
+  page.byId("token").value = "made-up";
+  page.byId("login-form").dispatchEvent(pageEvent("submit"));
+  await page.pass(1_000);
+  if (!page.shown("scenes-card")) await page.open("room");
+  await page.click("scenes-new");
+  assert.deepEqual(half(), ["late night", "picked", "pause", "20", unsavedSays]);
+  page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.deepEqual(sent(page, "POST").at(-1)?.body, { name: "late night", lights: [{ target: "desk", on: true, brightness: 60, warmth: 80 }], tv: null, music: { play: null, device: null, volume: 20 } });
+  await page.click("scenes-new");
+  assert.deepEqual([page.byId("scene-name").value, page.text("scene-form-status")], ["", ""], "once it's saved a new one starts empty");
+  await page.back();
+  await page.click(page.byId("scenes-list").children[2].children[1]);
+  assert.deepEqual([page.byId("scene-name").value, page.text("scene-form-status")], ["reading", ""], "each scene has its own");
+});
+
+test("a save whose answer was lost is looked for in the list, so it's said to be saved when it was, and never saved twice", async () => {
+  const made = { id: "late-night", name: "late night", builtIn: false, changed: false, lights: [], tv: { id: "bedroom", on: false }, music: null };
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes": offline });
+  const save = async () => {
+    page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+  };
+  await page.click("scenes-new");
+  page.byId("scene-name").value = "late night";
+  page.byId("scene-tv").value = "bedroom:off";
+  await save();
+  assert.deepEqual([page.byId("scene-sheet").open, page.text("scene-form-status")], [true, "Couldn't reach the API, so it may not be saved."]);
+  page.replies["/api/scenes"] = { ...fromTheApi, scenes: [...fromTheApi.scenes, made] };
+  page.replies["POST /api/scenes"] = () => replied(409, { error: "There's already a scene with that name" });
+  await save();
+  assert.deepEqual([page.byId("scene-sheet").open, page.text("scenes-status")], [false, "Saved."]);
+  const music = { name: "x", lights: [{ target: "a", on: true, warmth: 5 }, { target: "b", on: false }], tv: null, music: { play: "https://open.spotify.com/playlist/0123456789abcdefghijkl", device: null, volume: null } };
+  const kept = { ...music, id: "x", builtIn: false, changed: false, lights: [...music.lights].reverse(), music: { ...music.music, play: "spotify:playlist:0123456789abcdefghijkl" } };
+  assert.equal(isSameScene(kept, music), true);
+  assert.equal(isSameScene({ ...kept, lights: [] }, music), false);
+});
+
+test("a second tap on a scene while it's being set sends nothing more, and one the hub never answers can be tried again", async () => {
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes/gaming/set": neverAnswers, "POST /api/scenes/film/set": { scene: "film", parts: {}, said: "Film: lights set." } });
+  const scene = (/** @type {number} */ at) => page.byId("scenes-list").children[at].children[0];
+  scene(0).click();
+  scene(0).click();
+  await page.settle();
+  assert.deepEqual([sent(page, "POST").length, page.text("scenes-status")], [1, "Setting gaming..."]);
+  await page.pass(31_000, 1_000);
+  assert.equal(page.text("scenes-status"), "The hub took too long to answer. Look at the room before you try again.");
+  scene(0).click();
+  scene(1).click();
+  await page.settle();
+  assert.deepEqual([sent(page, "POST").length, page.text("scenes-status")], [3, "Film: lights set."]);
+  await page.pass(31_000, 1_000);
+  assert.doesNotMatch(page.text("scenes-status"), /too long/, "the older one has nothing left to say");
+});
+
+test("guests never see which scene was set last", async () => {
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes/reading/set": { scene: "reading", parts: {}, said: "Reading: lights set." } });
+  await page.click(page.byId("scenes-list").children[2].children[0]);
+  assert.equal(page.text("scenes-status"), "Reading: lights set.");
+  page.replies["/api/scenes"] = { guest: true, scenes: [], most: 12, tvs: [], parts: { lights: true, tv: false, music: false } };
+  await page.pass(31_000, 1_000);
+  assert.deepEqual([page.text("scenes-guest"), page.text("scenes-status")], [scenesGuestSays, ""]);
+  /** @type {(reply: unknown) => void} */
+  let answer = () => {};
+  const slow = await openPage({ features: { lights: true, scenes: true, modes: true }, replies: { ...pageReplies(), "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes/reading/set": () => new Promise((done) => (answer = done)) } });
+  await slow.open("room");
+  await slow.click(slow.byId("scenes-list").children[2].children[0]);
+  slow.replies["/api/scenes"] = page.replies["/api/scenes"];
+  slow.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: "guest" };
+  await slow.pass(12_000, 1_000);
+  assert.equal(slow.shown("scenes-guest"), true);
+  answer({ scene: "reading", parts: {}, said: "Reading: lights set." });
+  await slow.settle();
+  assert.deepEqual([slow.text("scenes-guest"), slow.text("scenes-status")], [scenesGuestSays, ""], "nor one that was still being set as they came");
+});
+
+test("a scene that couldn't be saved isn't named or spoken of once guests are here", async () => {
+  /** @type {(reply: Response) => void} */
+  let answer = () => {};
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "PUT /api/scenes/reading": () => new Promise((done) => (answer = done)) });
+  await page.click(page.byId("scenes-list").children[2].children[1]);
+  page.byId("scene-volume").value = "20";
+  page.byId("scene-music").value = "pause";
+  page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  page.replies["/api/scenes"] = { guest: true, scenes: [], most: 12, tvs: [], parts: { lights: true, tv: false, music: false } };
+  await page.back();
+  await page.pass(31_000, 1_000);
+  assert.equal(page.text("scenes-guest"), scenesGuestSays);
+  page.replies["/api/scenes"] = offline;
+  answer(replied(409, { error: "guests are here" }));
+  await page.settle();
+  assert.equal(page.text("scenes-status"), "");
+});
+
+test("a device's name the hub can't keep is said before it's sent, and a scene's name has room round it", () => {
+  const form = { name: "x", lights: [], tv: "", music: "pause", link: "", device: "Kitchen (speaker)", volume: "" };
+  assert.match(String(sceneAsk(form)), /^The device's name can only have letters, numbers/);
+  assert.equal(typeof sceneAsk({ ...form, device: "The desk’s_2.0-b" }), "object");
+  assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /\.rs-set \{[^}]*padding: 8px 1rem;/);
+});
+
+test("a damaged file is said to be damaged beside the built-in scenes, so his own never look forgotten", async () => {
+  const good = pageReplies()["/api/scenes"];
+  const page = await opened({ "/api/scenes": { ...good, damaged: true } });
+  assert.deepEqual([page.text("scenes-load"), page.byId("scenes-list").children.length > 0], [damagedWords, true]);
+  page.replies["/api/scenes"] = good;
+  await page.pass(61_000, 1_000);
+  assert.equal(page.text("scenes-load"), "");
+});
+
+test("a scene that's slow to save never shuts over what's been put in since, and one that fails after the sheet's shut says so on the card", async () => {
+  /** @type {((reply: Response) => void)[]} */
+  const answers = [];
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes": () => new Promise((done) => answers.push(done)) });
+  const save = async () => {
+    page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+  };
+  await page.click("scenes-new");
+  page.byId("scene-name").value = "late night";
+  page.byId("scene-tv").value = "bedroom:off";
+  await save();
+  page.byId("scene-name").value = "early start";
+  answers[0](replied(201, { scene: {} }));
+  await page.settle();
+  assert.deepEqual([page.byId("scene-sheet").open, page.byId("scene-name").value, page.text("scene-form-status")], [true, "early start", sinceSays]);
+  await save();
+  await page.back();
+  await page.click("scenes-new");
+  page.byId("scene-name").value = "sunday";
+  await page.back();
+  answers[1](replied(201, { scene: {} }));
+  await page.settle();
+  await page.click("scenes-new");
+  assert.deepEqual([page.byId("scene-name").value, page.text("scene-form-status")], ["sunday", unsavedSays], "the older save takes nothing newer with it");
+  await save();
+  await page.back();
+  answers[2](replied(400, { error: "no room" }));
+  await page.settle();
+  assert.equal(page.text("scenes-status"), `Couldn't save it: no room. ${openAgainSays}`);
+  await page.click("scenes-new");
+  await save();
+  await page.back();
+  answers[3](replied(201, { scene: {} }));
+  await page.settle();
+  await page.click("scenes-new");
+  assert.deepEqual([page.byId("scene-name").value, page.text("scene-form-status")], ["", ""], "one saved after the sheet's shut isn't half made");
+});
+
+test("a scene opened and shut with nothing changed isn't said to be unsaved, whatever order its lights are in", async () => {
+  const two = { ...lit, lights: [lit.lights[0], { ...lit.lights[0], id: "strip", name: "strip", kind: "strip" }] };
+  const scene = { ...fromTheApi.scenes[2], lights: [{ target: "strip", on: false }, { target: "desk", on: true, brightness: 60, warmth: 80 }] };
+  const page = await opened({ "/api/scenes": { ...fromTheApi, scenes: [scene] }, "/api/lights": two });
+  const change = () => page.byId("scenes-list").children[0].children[1];
+  await page.click(change());
+  await page.back();
+  await page.click(change());
+  assert.equal(page.text("scene-form-status"), "");
+});
+
+test("a scene half made for a TV that isn't set up any more still has it, and says that it isn't", async () => {
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit });
+  await page.click("scenes-new");
+  page.byId("scene-name").value = "late night";
+  page.byId("scene-tv").value = "bedroom:off";
+  await page.back();
+  page.replies["/api/scenes"] = { ...fromTheApi, tvs: [] };
+  await page.pass(61_000, 1_000);
+  await page.click("scenes-new");
+  assert.equal(page.byId("scene-tv").value, "bedroom:off");
+  assert.match(page.byId("scene-tv").querySelectorAll("option").at(-1).textContent, /not set up now/);
+});
+
+test("a light picked for a scene half made can be left alone and picked again, shows though the lights can't be read, and one that's as it was saved says so", async () => {
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes": () => replied(201, { scene: {} }) });
+  const pick = () => page.byId("scene-lights").querySelector("select");
+  await page.click("scenes-new");
+  page.byId("scene-name").value = "late night";
+  choose(page, "now");
+  await page.back();
+  page.replies["/api/lights"] = offline;
+  await page.click("scenes-new");
+  assert.deepEqual([pick()?.value, page.text("scene-lights-note")], ["picked", noLightsSays]);
+  choose(page, "leave");
+  choose(page, "picked");
+  page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.deepEqual(/** @type {any} */ (sent(page, "POST").at(-1)?.body).lights, [{ target: "desk", on: true, brightness: 60, warmth: 80 }]);
+  const change = () => page.byId("scenes-list").children[2].children[1];
+  await page.click(change());
+  page.byId("scene-name").value = "reading time";
+  await page.back();
+  await page.click(change());
+  assert.deepEqual([page.byId("scene-name").value, pick().value], ["reading time", "kept"]);
+});
+
+test("a scene whose answer was lost is said to be saved at once when the list has it, one the hub refused never is, and a removal that's never answered ends", async () => {
+  const page = await opened({ "/api/scenes": fromTheApi, "/api/lights": lit, "PUT /api/scenes/reading": offline, "DELETE /api/scenes/reading": neverAnswers });
+  const change = () => page.byId("scenes-list").children[2].children[1];
+  const save = async () => {
+    page.byId("scene-form").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+  };
+  await page.click(change());
+  await save();
+  assert.deepEqual([page.byId("scene-sheet").open, page.text("scenes-status")], [false, "Saved."]);
+  page.replies["PUT /api/scenes/reading"] = () => replied(423, { error: "locked" });
+  await page.click(change());
+  await save();
+  assert.deepEqual([page.byId("scene-sheet").open, page.text("scene-form-status")], [true, "Couldn't save it: locked."]);
+  await page.click("scene-remove");
+  await page.pass(16_000, 1_000);
+  assert.equal(page.text("scene-form-status"), "Couldn't reach the API.");
+});
+
+test("guests coming just after a scene's set take what was said with them", async () => {
+  const page = await openPage({ features: { lights: true, scenes: true, modes: true }, replies: { ...pageReplies(), "/api/scenes": fromTheApi, "/api/lights": lit, "POST /api/scenes/reading/set": { scene: "reading", parts: {}, said: "Reading: lights set." } } });
+  await page.open("room");
+  await page.pass(8_000, 1_000);
+  await page.click(page.byId("scenes-list").children[2].children[0]);
+  assert.equal(page.text("scenes-status"), "Reading: lights set.");
+  page.replies["/api/scenes"] = { guest: true, scenes: [], most: 12, tvs: [], parts: { lights: true, tv: false, music: false } };
+  page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: "guest" };
+  await page.pass(4_000, 500);
+  assert.deepEqual([page.shown("scenes-guest"), page.text("scenes-status")], [true, ""]);
 });

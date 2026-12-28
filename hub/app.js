@@ -31,7 +31,7 @@ import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
 import { loadPrintList, redrawPrintList, showPrintListCard } from "./printlist-card.js";
-import { loadLights, showLightsCard } from "./room-lights.js";
+import { lightsBusy, loadLights, showLightsCard } from "./room-lights.js";
 import { loadWake, showWakeCard } from "./room-wake.js";
 import { loadScenes, showScenesCard } from "./room-scenes.js";
 import { loadDoor, showDoorCard } from "./room-door.js";
@@ -3019,7 +3019,7 @@ const cardLoads = {
   "lpl-card": { every: slowEveryMs, load: () => loadLeavePlan() },
   "reminders-card": { every: 0, load: () => loadReminders() },
   "lists-section": { every: 0, load: () => loadLists() },
-  "lights-card": { every: 0, load: () => loadLights() },
+  "lights-card": { every: 0, load: () => loadLights(), busy: lightsBusy },
   "wake-card": { every: 0, load: () => loadWake() },
   "scenes-card": { every: 0, load: () => loadScenes() },
   "door-card": { every: leastEveryMs, load: () => loadDoor() },

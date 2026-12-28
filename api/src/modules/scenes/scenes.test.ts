@@ -113,6 +113,7 @@ test("there's a most, a damaged file is never written over, and Forget empties i
   const notes: string[] = [];
   const damaged = createSceneStore({ file: broken, note: (facts) => notes.push(String(facts.event)) });
   assert.equal((await damaged.list()).length, 3);
+  assert.deepEqual([await damaged.kept(), await store.kept()], [{ items: 0, damaged: true }, { items: 0 }], "the phone is told why only the built-in ones are there");
   await assert.rejects(damaged.save(null, film));
   assert.equal(await readFile(broken, "utf8"), "{ not what the hub wrote");
   assert.deepEqual(notes, ["bad file"]);

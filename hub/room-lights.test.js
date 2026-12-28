@@ -1,7 +1,11 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { clockAt } from "./load-line.js";
+import { actedForMs, clearActed, sayActed } from "./load-line.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { isLight, isLightsReply, lampSilentSays, lightLine, notAnsweringSays, setLine, stripSilentSays, waitingLine } from "./room-lights.js";
 import { pageOf } from "./sections.js";
@@ -120,4 +124,139 @@ test("the words for a light, a set and what it's waiting for", () => {
   assert.deepEqual([lightLine({ ...light, on: false }), lightLine({ ...light, warmth: 0 }), lightLine({ ...light, warmth: 50 }), lightLine({ ...light, warmth: null, colour: "other" }), lightLine({ ...light, warmth: null, colour: "pink" }), lightLine({ ...fromTheApi.lights[1], kind: "strip" })], ["Off", "On, 80%, cool", "On, 80%, white", "On, 80%, its own colour", "On, 80%, pink", stripSilentSays]);
   assert.deepEqual([setLine({ changed: [], silent: [] }), setLine({ changed: ["a"], silent: [] }), setLine({ changed: [], silent: ["a", "b"] })], ["Nothing changed.", "Done.", "2 lights aren't answering. Is the wall switch on?"]);
   assert.deepEqual([waitingLine([]), waitingLine(["LIGHTS_BULBS"])], ["", "Waiting for LIGHTS_BULBS. Off until it has its line in api/.env on the server."]);
+});
+
+const neverAnswers = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+
+test("a slider or a button that never reached the lights goes back to how they are, says so, and says from when once they can't be read", async () => {
+  const page = await openPage({ features: { lights: true }, replies: { ...pageReplies(), "/api/lights": fromTheApi, "POST /api/lights/set": offline } });
+  await page.open("room");
+  const slider = () => page.byId("lights-list").children[0].querySelector("input");
+  assert.equal(slider().value, "80");
+  page.replies["/api/lights"] = offline;
+  slider().value = "5";
+  slider().dispatchEvent(pageEvent("change"));
+  await page.settle();
+  assert.deepEqual([slider().value, page.text("lights-status"), page.text("lights-load")], ["80", "Couldn't reach the API.", "Couldn't reach the API. This is how they were at 08:05."]);
+  assert.deepEqual([clockAt(Date.parse("2026-12-13T22:10:00Z"), Date.parse("2026-12-14T08:05:00Z")), clockAt(Date.parse("2026-12-14T00:10:00Z"), Date.parse("2026-12-14T08:05:00Z"))], ["22:10 on Sunday 13 December", "00:10"], "a reading from another day says which");
+  page.replies["/api/lights"] = fromTheApi;
+  await page.pass(61_000, 1_000);
+  assert.deepEqual([page.text("lights-status"), page.text("lights-load")], ["", ""], "neither line outlives the trouble");
+  page.replies["POST /api/lights/set"] = neverAnswers;
+  slider().value = "5";
+  slider().dispatchEvent(pageEvent("change"));
+  await page.pass(16_000, 1_000);
+  assert.deepEqual([slider().value, page.text("lights-status")], ["80", "The hub took too long to answer. Look at the light before you try again."]);
+});
+
+test("a slider being dragged isn't taken away by a refresh, and what a set said goes at a later one", async () => {
+  const page = await openPage({ features: { lights: true }, replies: { ...pageReplies(), "/api/lights": fromTheApi, "POST /api/lights/set": { changed: ["big-light"], silent: [] } } });
+  await page.open("room");
+  const slider = page.byId("lights-list").children[0].querySelector("input");
+  slider.dispatchEvent(pageEvent("pointerdown", { pointerId: 1 }));
+  slider.value = "30";
+  await page.pass(65_000, 1_000);
+  assert.equal(page.byId("lights-list").children[0].querySelector("input"), slider, "the same slider, still under the finger");
+  slider.dispatchEvent(pageEvent("pointerup", { pointerId: 1 }));
+  slider.dispatchEvent(pageEvent("change"));
+  await page.settle();
+  assert.deepEqual([sent(page), page.text("lights-status")], [['{"target":"big-light","brightness":30}'], "Done."]);
+  await page.pass(5_000, 1_000);
+  assert.equal(page.text("lights-status"), "Done.");
+  await page.pass(61_000, 1_000);
+  assert.equal(page.text("lights-status"), "");
+});
+
+test("the wall switch is only blamed for a bulb", () => {
+  const lights = /** @type {any} */ (fromTheApi.lights);
+  assert.equal(setLine({ changed: [], silent: ["desk"] }, lights), "One light isn't answering. Is the wall switch on?");
+  assert.equal(setLine({ changed: ["desk"], silent: ["strip"] }, lights), "Done. One light isn't answering.");
+});
+
+test("a slider at full is drawn to the end of its track", () => {
+  assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /\.rl-slider \{[^}]*padding: 0;/);
+});
+
+test("a reading of the lights that comes late, or while a slider's under your finger, never puts back how they were", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const page = await openPage({ features: { lights: true }, replies: { ...pageReplies(), "/api/lights": fromTheApi, "POST /api/lights/set": { changed: ["big-light"], silent: [] } } });
+  await page.open("room");
+  const slider = () => page.byId("lights-list").children[0].querySelector("input");
+  const now = { ...fromTheApi, lights: [{ ...fromTheApi.lights[0], brightness: 30 }, ...fromTheApi.lights.slice(1)] };
+  page.replies["/api/lights"] = () => new Promise((done) => waiting.push(done));
+  await page.pass(61_000, 1_000);
+  assert.ok(waiting.length > 0);
+  page.replies["/api/lights"] = now;
+  slider().value = "30";
+  slider().dispatchEvent(pageEvent("change"));
+  await page.settle();
+  for (const give of waiting.splice(0)) give(fromTheApi);
+  await page.settle();
+  assert.equal(slider().value, "30");
+  page.replies["/api/lights"] = () => new Promise((done) => waiting.push(done));
+  await page.pass(61_000, 1_000);
+  const held = slider();
+  held.dispatchEvent(pageEvent("pointerdown", { pointerId: 1 }));
+  for (const give of waiting.splice(0)) give(fromTheApi);
+  await page.settle();
+  assert.equal(slider(), held, "the one under your finger");
+  page.replies["/api/lights"] = now;
+  const asked = page.asked("/api/lights");
+  await page.pass(61_000, 1_000);
+  assert.equal(page.asked("/api/lights"), asked, "and nothing's asked for till you let go");
+  held.dispatchEvent(pageEvent("pointercancel", { pointerId: 1 }));
+  await page.pass(61_000, 1_000);
+  assert.ok(page.asked("/api/lights") > asked);
+  page.replies["/api/lights"] = () => new Promise((done) => waiting.push(done));
+  await page.pass(61_000, 1_000);
+  page.replies["/api/lights"] = now;
+  slider().dispatchEvent(pageEvent("change"));
+  await page.settle();
+  for (const give of waiting.splice(0)) give(offline);
+  await page.settle();
+  assert.equal(page.text("lights-load"), "", "a miss that comes after a good reading isn't said");
+});
+
+test("what a button said is taken away only while it's still what the line says", () => {
+  const line = /** @type {any} */ ({ textContent: "" });
+  const real = Date.now;
+  try {
+    let now = 1_000;
+    Date.now = () => now;
+    sayActed(line, "Done.");
+    line.textContent = "Something newer.";
+    now += actedForMs;
+    clearActed(line);
+    assert.equal(line.textContent, "Something newer.");
+    sayActed(line, "Done.");
+    clearActed(line);
+    assert.equal(line.textContent, "Done.", "long enough to read");
+    now += actedForMs;
+    clearActed(line);
+    assert.equal(line.textContent, "");
+  } finally {
+    Date.now = real;
+  }
+});
+
+test("a light that couldn't be set isn't put back under a finger that's on another, and a slider let go of without a word doesn't stop the reading", async () => {
+  const page = await openPage({ features: { lights: true }, replies: { ...pageReplies(), "/api/lights": fromTheApi, "POST /api/lights/set": offline } });
+  await page.open("room");
+  const sliders = () => page.byId("lights-list").querySelectorAll('input[type="range"]');
+  page.replies["/api/lights"] = offline;
+  const held = sliders().at(-1);
+  sliders()[0].value = "5";
+  sliders()[0].dispatchEvent(pageEvent("change"));
+  held.dispatchEvent(pageEvent("pointerdown", { pointerId: 1 }));
+  await page.settle();
+  assert.equal(sliders().at(-1), held);
+  page.replies["/api/lights"] = fromTheApi;
+  page.replies["POST /api/lights/set"] = { changed: ["strip"], silent: [] };
+  held.value = "20";
+  const asked = page.asked("/api/lights");
+  held.dispatchEvent(pageEvent("change"));
+  await page.settle();
+  assert.ok(page.asked("/api/lights") > asked);
+  assert.notEqual(sliders().at(-1), held, "drawn again as the hub has it, though the browser never said the finger was up");
 });

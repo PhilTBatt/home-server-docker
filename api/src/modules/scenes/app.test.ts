@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,7 +9,7 @@ import { roomParts } from "../lights/setup.js";
 import { pretendWiz } from "../lights/stand-in.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
-import { scenesCallers, scenesFull, scenesGuest, scenesLocked, scenesNoSuch, scenesOff, scenesPhoneOnly, scenesSetShape, scenesShape, scenesTaken } from "./routes.js";
+import { scenesCallers, scenesFull, scenesGuest, scenesLocked, scenesNoSuch, scenesOff, scenesOtherWord, scenesPhoneOnly, scenesSetShape, scenesShape, scenesTaken } from "./routes.js";
 import { mostScenes } from "./scenes.js";
 
 const fewest = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", NTFY_TOPIC: "test-topic" };
@@ -20,13 +20,13 @@ const phone = { hub_token: fewest.API_TOKEN };
 const lit = { LIGHTS: "on", LIGHTS_BULBS: "ceiling:big light@192.168.1.50,desk@192.168.1.51" };
 const mine = { name: "reading", lights: [{ target: "desk", on: true, brightness: 60, warmth: 80 }], tv: null, music: null };
 
-async function appWith(settings: Record<string, string>, more: { guest?: boolean; locked?: boolean; stores?: boolean } = {}) {
+async function appWith(settings: Record<string, string>, more: { guest?: boolean; locked?: boolean; stores?: boolean; file?: string } = {}) {
   const config = readConfig({ ...fewest, ...settings, ...(more.locked === true ? { LOCKDOWN: "on" } : {}), ...(more.stores === true ? { PRIVACY: "on", PRIVACY_FORGET: "on" } : {}) });
   const wiz = pretendWiz();
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const lockdown = more.locked === true ? createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "scenes-lock-"))) }) : undefined;
   await lockdown?.load();
-  const app = await buildApp({ logger: false, config, modes, lockdown, room: roomParts(config, { wiz: wiz.ask }).room, scenesFile: join(await mkdtemp(join(tmpdir(), "scenes-app-")), "scenes.json") });
+  const app = await buildApp({ logger: false, config, modes, lockdown, room: roomParts(config, { wiz: wiz.ask }).room, scenesFile: more.file ?? join(await mkdtemp(join(tmpdir(), "scenes-app-")), "scenes.json") });
   return { app, wiz, modes, lockdown };
 }
 
@@ -39,10 +39,18 @@ test("with the room's lights off, every scenes route is a 404 that says what it 
   assert.equal("scenes" in (await app.inject({ method: "GET", url: "/system/features", headers: hub })).json(), false);
 });
 
+test("when the file his scenes are in is damaged, the list says so beside the built-in ones", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "scenes-bad-")), "scenes.json");
+  await writeFile(file, "{ not what the hub wrote");
+  const { app } = await appWith(lit, { file });
+  const read = (await app.inject({ url: "/scenes", cookies: phone })).json();
+  assert.deepEqual([read.damaged, read.scenes.length], [true, 3]);
+});
+
 test("the built-in scenes are listed, and one is set by the phone, the hub's token or Jarvis, never the wall", async () => {
   const { app, wiz } = await appWith(lit);
   const read = await app.inject({ method: "GET", url: "/scenes", headers: hub });
-  assert.equal(read.statusCode, 200);
+  assert.deepEqual([read.statusCode, "damaged" in read.json()], [200, false]);
   assert.deepEqual([read.json().scenes.map((scene: { id: string }) => scene.id), read.json().most, read.json().tvs, read.json().parts], [["gaming", "film", "bed"], mostScenes, [], { lights: true, tv: false, music: false }]);
   for (const who of [{ cookies: phone }, { headers: hub }, { headers: jarvis }]) {
     const set = await app.inject({ method: "POST", url: "/scenes/film/set", ...who });
@@ -88,6 +96,18 @@ test("only the phone makes, changes and removes a scene: the hub's token, Jarvis
   assert.deepEqual((await app.inject({ method: "DELETE", url: "/scenes/reading", cookies: phone })).json(), scenesNoSuch);
   for (let i = 0; i < mostScenes; i++) assert.equal((await app.inject({ method: "POST", url: "/scenes", cookies: phone, payload: { ...mine, name: `scene${i}` } })).statusCode, 201);
   assert.deepEqual((await app.inject({ method: "POST", url: "/scenes", cookies: phone, payload: { ...mine, name: "one more" } })).json(), scenesFull);
+});
+
+test("a name that already means something else to the hub is refused in a few plain words, for a new scene and a changed one", async () => {
+  const { app } = await appWith(lit);
+  assert.equal((await app.inject({ method: "POST", url: "/scenes", cookies: phone, payload: mine })).statusCode, 201);
+  for (const name of ["lights", " Bedtime ", "ALL"]) {
+    for (const [method, url] of [["POST", "/scenes"], ["PUT", "/scenes/reading"]] as const) {
+      const reply = await app.inject({ method, url, cookies: phone, payload: { ...mine, name } });
+      assert.deepEqual([reply.statusCode, reply.json()], [409, scenesOtherWord], `${method} ${name}`);
+    }
+  }
+  assert.ok(scenesOtherWord.error.length < 80);
 });
 
 test("in guest mode the list is blank, a built-in scene sets its lights only, and nothing of Phil's own can be set or changed", async () => {

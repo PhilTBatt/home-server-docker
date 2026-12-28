@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { applyScene, type SceneDeps, type ScenePart } from "./apply.js";
-import { builtIn, mostScenes, readSceneBody, sceneIdPattern, type SceneStore } from "./scenes.js";
+import { builtIn, isTakenName, mostScenes, readSceneBody, sceneIdPattern, type SceneStore } from "./scenes.js";
 
 export const scenesOff = { error: "Room scenes are off with the room's lights: set LIGHTS to on in api/.env" };
 export const scenesCallers = { error: "Scenes are read and set from the phone, with the hub's token or with Jarvis's, never by the wall or any other token" };
@@ -10,6 +10,7 @@ export const scenesLocked = { error: "The hub is locked down, so scenes wait unt
 export const scenesShape = { error: "Send { name, lights, tv, music }: name 1 to 3 words of a to z and 0 to 9, up to 24 characters; lights up to 20 of { target, on, and brightness, warmth or colour }; tv null or { id, on }; music null or { play: a Spotify playlist or album link or null to pause, device: a name or null, volume: 0 to 100 or null }; at least one of the three" };
 export const scenesNoSuch = { error: "There's no scene called that" };
 export const scenesTaken = { error: "There's already a scene with that name, and a built-in scene keeps its name" };
+export const scenesOtherWord = { error: "That name already means something else to the hub, so pick another" };
 export const scenesFull = { error: `There are already ${mostScenes} scenes of your own, so remove one first` };
 export const scenesNotSaved = { error: "The scene couldn't be saved" };
 export const scenesSetShape = { error: "Send nothing, or { without: [\"tv\", \"music\"] } to leave those parts alone" };
@@ -38,7 +39,8 @@ export const scenesRoutes: FastifyPluginAsync<ScenesOptions> = async (app, optio
     const deps = options.deps();
     const parts = { lights: deps.room !== undefined, tv: deps.tvsOn, music: deps.spotifyOn };
     if (options.guest()) return reply.send({ guest: true, scenes: [], most: mostScenes, tvs: [], parts });
-    return reply.send({ scenes: await options.store.list(), most: mostScenes, tvs: options.tvNames(), parts });
+    const { damaged } = await options.store.kept();
+    return reply.send({ scenes: await options.store.list(), most: mostScenes, tvs: options.tvNames(), parts, ...(damaged === true ? { damaged } : {}) });
   });
 
   app.post("/", { bodyLimit: 16 * 1024 }, async (request, reply) => {
@@ -46,6 +48,7 @@ export const scenesRoutes: FastifyPluginAsync<ScenesOptions> = async (app, optio
     if (request.caller !== "login") return reply.code(403).send(scenesPhoneOnly);
     if (options.locked()) return reply.code(423).send(scenesLocked);
     if (options.guest()) return reply.code(409).send(scenesGuest);
+    if (isTakenName(request.body)) return reply.code(409).send(scenesOtherWord);
     const body = readSceneBody(request.body, true);
     if (body === null) return reply.code(400).send(scenesShape);
     if (builtIn.some((scene) => scene.name === body.name)) return reply.code(409).send(scenesTaken);
@@ -67,6 +70,7 @@ export const scenesRoutes: FastifyPluginAsync<ScenesOptions> = async (app, optio
     if (options.guest()) return reply.code(409).send(scenesGuest);
     const id = idOf(request.params.id);
     if (id === null) return reply.code(404).send(scenesNoSuch);
+    if (isTakenName(request.body)) return reply.code(409).send(scenesOtherWord);
     const body = readSceneBody(request.body, true);
     if (body === null) return reply.code(400).send(scenesShape);
     try {

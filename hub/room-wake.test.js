@@ -50,3 +50,13 @@ test("the words for each state, and the reply is read strictly", () => {
   assert.equal(isWakeReply({ ...fromTheApi, wake: { from: "06:40", when: "on Monday" } }), true);
   for (const bad of [{ on: "yes" }, { on: false }, { on: false, switch: "API_TOKEN" }, { ...fromTheApi, wake: { from: "6:40", when: "today" } }, { ...fromTheApi, wake: { from: "06:40", when: "<i>soon</i>" } }, { ...fromTheApi, fading: { kind: "disco", percent: 5 } }, { ...fromTheApi, fading: { kind: "wake", percent: 500 } }, { ...fromTheApi, waits: ["API_TOKEN"] }, { ...fromTheApi, paused: "asleep" }, { ...fromTheApi, guest: false }]) assert.equal(isWakeReply(bad), false, JSON.stringify(bad));
 });
+
+test("when the plan can't be read again it says when it's from, since tomorrow is another day by then", async () => {
+  const page = await openPage({ features: { lights: true }, replies: pageReplies() });
+  await page.open("room");
+  const lines = page.text("wake-lines");
+  page.replies["/api/wake-light"] = offline;
+  await page.pass(61_000, 1_000);
+  assert.match(page.text("wake-load"), /^Couldn't reach the API\. This is from 08:0\d\.$/);
+  assert.equal(page.text("wake-lines"), lines);
+});
