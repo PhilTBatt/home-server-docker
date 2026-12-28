@@ -196,6 +196,11 @@ services:
     container_name: api
     restart: unless-stopped
     init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - ./api/.env
     environment:
@@ -283,6 +288,11 @@ services:
     build: ./mcp
     profiles:
       - tools
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: none
 
@@ -291,6 +301,14 @@ services:
     profiles:
       - jarvis
     user: node
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=128m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
+      - /home/node:size=128m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
     working_dir: /app
     command: npm run chat
     env_file:
@@ -298,7 +316,22 @@ services:
     logging:
       driver: none
     volumes:
-      - ./jarvis:/app
+      - ./jarvis:/app:ro
+      - type: bind
+        source: ./jarvis/dist
+        target: /app/dist
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./jarvis/dist-check
+        target: /app/dist-check
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./jarvis/data
+        target: /app/data
+        bind:
+          create_host_path: false
       - type: bind
         source: ./jarvis/.env
         target: /app/.env

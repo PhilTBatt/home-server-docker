@@ -21,6 +21,13 @@ registerHooks({
   },
 });
 
+const readyMade = ["adguard", "homepage", "kuma", "caddy", "jellyfin", "qbittorrent", "prowlarr", "sonarr", "radarr", "byparr", "seerr", "beszel", "beszel-agent", "kokoro", "piper", "whisper", "openwakeword"];
+const locks = [
+  ["can write its own files (read_only: true)", /^    read_only: true$/m],
+  ["keeps Linux's special powers (cap_drop: ALL)", /^    cap_drop:\n      - ALL$/m],
+  ["could gain more (no-new-privileges)", /^    security_opt:\n      - no-new-privileges:true$/m],
+];
+const loosened = /^    (?:read_only: false|privileged:|cap_add:|user: ["']?(?:root|0)\b)/m;
 const keptTwins = ["CANVAS", "EXPLAIN", "HOUSE_SOUNDS", "MUSIC_BARS", "PROJECTOR", "TEACH"];
 const wrong = [];
 const look = [];
@@ -123,7 +130,41 @@ function docs() {
   }
 }
 
-for (const [name, check] of Object.entries({ phone, wall, settings, docs })) {
+function servicesIn(path) {
+  const services = new Map();
+  let on = false;
+  let name = "";
+  for (const line of read(path).split("\n")) {
+    if (/^\S/.test(line)) on = line === "services:";
+    const found = on ? /^  ([A-Za-z0-9][A-Za-z0-9_.-]*):\s*$/.exec(line) : null;
+    if (found !== null) services.set((name = found[1]), "");
+    else if (on && services.has(name)) services.set(name, `${services.get(name)}${line}\n`);
+  }
+  return services;
+}
+
+function runsAsRoot(text) {
+  if (/^    user: /m.test(text)) return false;
+  const folder = /^    build: \.\/([a-z-]+)$/m.exec(text)?.[1];
+  return folder === undefined || !/^USER (?!root|0)\S+$/m.test(read(`${folder}/Dockerfile`).split(/^FROM /m).at(-1) ?? "");
+}
+
+function containers() {
+  const services = servicesIn("docker-compose.yaml");
+  if (services.size === 0) wrong.push("containers: no service could be read in docker-compose.yaml");
+  for (const [name, text] of services) {
+    if (readyMade.includes(name) && !/^    build:/m.test(text)) continue;
+    const faults = locks.filter(([, held]) => !held.test(text)).map(([words]) => words);
+    if (runsAsRoot(text)) faults.push("runs as root");
+    if (loosened.test(text)) faults.push("has a line that loosens it");
+    if (faults.length > 0) wrong.push(`containers: ${name} is one of ours and ${faults.join(", ")}`);
+  }
+  for (const path of filesIn("compose", /\.ya?ml$/)) {
+    for (const [name, text] of servicesIn(`compose/${path}`)) if (loosened.test(text)) wrong.push(`containers: compose/${path} loosens ${name}`);
+  }
+}
+
+for (const [name, check] of Object.entries({ phone, wall, settings, docs, containers })) {
   try {
     await check();
   } catch (error) {

@@ -145,6 +145,48 @@ change docs/patches.md '`host/settings-check.sh`' '`host/settings-checker.sh`'
 check_has "a doc that names a file that's gone" "wrong docs: docs/patches.md names a file that isn't there: host/settings-checker.sh" "$(fit)"
 restore docs/patches.md
 
+for one in api mcp jarvis ears openscad robots look; do
+  python3 -I - "$copy/docker-compose.yaml" "$one" << 'PY'
+import sys
+path, name = sys.argv[1:3]
+text = open(path, encoding="utf-8").read()
+at = text.index(f"\n  {name}:\n")
+old = "    cap_drop:\n      - ALL\n"
+found = text.index(old, at)
+open(path, "w", encoding="utf-8").write(text[:found] + text[found + len(old):])
+PY
+  check "a container of ours that keeps Linux's special powers: $one" "wrong containers: $one is one of ours and keeps Linux's special powers (cap_drop: ALL)" "$(fit | grep '^wrong ')"
+  restore docker-compose.yaml
+done
+
+change docker-compose.yaml $'    init: true\n    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n    env_file:\n      - ./api/.env' $'    init: true\n    env_file:\n      - ./api/.env'
+check "the hub's container without any of the three says all three" "wrong containers: api is one of ours and can write its own files (read_only: true), keeps Linux's special powers (cap_drop: ALL), could gain more (no-new-privileges)" "$(fit | grep '^wrong ')"
+restore docker-compose.yaml
+
+sed -i '1s/^services:$/services:\n  greeter:\n    build: .\/api\n/' "$copy/docker-compose.yaml"
+check_has "a new container of ours added without them" "wrong containers: greeter is one of ours and can write its own files" "$(fit)"
+restore docker-compose.yaml
+
+sed -i '1s/^services:$/services:\n  helper:\n    image: python:3.14-slim\n    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n/' "$copy/docker-compose.yaml"
+check "a new container that isn't on the list of ready-made apps counts as ours, whatever its image is, and one that says no user runs as root" "wrong containers: helper is one of ours and runs as root" "$(fit | grep '^wrong ')"
+restore docker-compose.yaml
+
+change mcp/Dockerfile $'\nUSER node\n' $'\n'
+check "one built here whose Dockerfile never leaves root" "wrong containers: mcp is one of ours and runs as root" "$(fit | grep '^wrong ')"
+restore mcp/Dockerfile
+
+change docker-compose.yaml '    container_name: robots' $'    container_name: robots\n    cap_add:\n      - NET_ADMIN'
+check "one that's handed a power back" "wrong containers: robots is one of ours and has a line that loosens it" "$(fit | grep '^wrong ')"
+restore docker-compose.yaml
+
+change compose/docker-compose.sound.yaml $'  jarvis:\n' $'  jarvis:\n    read_only: false\n'
+check "and an add-on file that undoes it, which docker compose would let win" "wrong containers: compose/docker-compose.sound.yaml loosens jarvis" "$(fit | grep '^wrong ')"
+restore compose/docker-compose.sound.yaml
+
+printf 'nothing: here\n' > "$copy/docker-compose.yaml"
+check_has "a compose file it can't read is said, not passed" "wrong containers: no service could be read in docker-compose.yaml" "$(fit)"
+restore docker-compose.yaml
+
 change api/src/modules/wall/pages.ts 'export const wallPages' 'export const wallPages = ; export const other'
 output=$(fit)
 check_has "a file that can't be read is said, not skipped" "wrong wall: couldn't be checked" "$output"

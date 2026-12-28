@@ -9,6 +9,14 @@ for settings_file in jarvis/.env api/.env ears/.env; do
   fi
 done
 
+for folder in jarvis/dist jarvis/dist-check jarvis/data; do
+  if [ -L "$folder" ] || { [ -e "$folder" ] && [ ! -d "$folder" ]; }; then
+    echo "$folder is a link or something other than a folder, so Jarvis isn't starting. Nothing in this repo makes it that: something that can write in jarvis/ did. See what it is with: ls -ld $folder, then remove it. If it was jarvis/data, what he remembers is in the folder it stood in for." >&2
+    exit 1
+  fi
+done
+mkdir -p jarvis/dist jarvis/dist-check && mkdir -p -m 700 jarvis/data || exit 1
+
 setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "${2:-jarvis/.env}" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }

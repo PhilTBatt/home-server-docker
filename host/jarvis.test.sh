@@ -1193,7 +1193,46 @@ check_has "his settings file is mounted over itself, read-only, so he can't writ
         read_only: true
         bind:
           create_host_path: false" "$jarvis_service"
-check "and that mount comes after his own folder's, or it would be hidden under it" "yes" "$(awk '/- \.\/jarvis:\/app$/ { first = NR } /target: \/app\/\.env$/ { second = NR } END { print (first > 0 && second > first) ? "yes" : "no" }' <<< "$jarvis_service")"
+check "and that mount comes after his own folder's, or it would be hidden under it" "yes" "$(awk '/- \.\/jarvis:\/app:ro$/ { first = NR } /target: \/app\/\.env$/ { second = NR } END { print (first > 0 && second > first) ? "yes" : "no" }' <<< "$jarvis_service")"
+check "his own folder is read-only to him, so he can't change his code, his packages or what builds his sound image" "      - ./jarvis:/app:ro" "$(grep -E '^      - \./jarvis:' <<< "$jarvis_service")"
+check "and only what he builds and what he remembers can be written, each by name" "./jarvis/dist /app/dist|./jarvis/dist-check /app/dist-check|./jarvis/data /app/data" "$(awk '
+  /^      - / { if (from != "" && !fixed) print from, to; from = ""; to = ""; fixed = 0 }
+  /^        source: / { from = $2 } /^        target: / { to = $2 } /^        read_only: true$/ { fixed = 1 }
+  END { if (from != "" && !fixed) print from, to }
+' <<< "$jarvis_service" | paste -sd '|')"
+check "a missing folder of his is an error, never one Docker makes as root for him to fail on" "5" "$(grep -c '^          create_host_path: false$' <<< "$jarvis_service")"
+check "he gets the two folders outside his own that he writes in, in memory, with room and nothing runnable from them: /tmp, without which he doesn't start, and his home, where a full or missing one makes every large answer from a tool go to Claude whole, which costs credit" "      - /tmp:size=128m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev|      - /home/node:size=128m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev" "$(awk '/^    tmpfs:$/ { on = 1; next } on && /^      - / { print; next } { on = 0 }' <<< "$jarvis_service" | paste -sd '|')"
+
+if docker compose version > /dev/null 2>&1; then
+  try="$work/compose"
+  mkdir -p "$try"
+  cp -r "$compose" "$here/../compose" "$try/"
+  for dir in homepage beszel api jarvis ears; do mkdir -p "$try/$dir" && : > "$try/$dir/.env"; done
+  for files in "" "-f compose/docker-compose.talk.yaml" "-f compose/docker-compose.sound.yaml" "-f compose/docker-compose.sound.yaml -f compose/docker-compose.talk.yaml"; do
+    held=$(cd "$try" && HUB_HOME=/srv/someone SOUND_CARD_NUMBER=1 AUDIO_GROUP_ID=29 docker compose -f docker-compose.yaml $files --profile jarvis config --format json 2> /dev/null | python3 -I -c '
+import json, sys
+one = json.load(sys.stdin)["services"]["jarvis"]
+print(one.get("read_only"), one.get("cap_drop"), one.get("security_opt"), one.get("cap_add"), one.get("privileged"), one.get("user"))')
+    check "compose's own reading keeps every lock on him however he's started: ${files:-on his own}" "True ['ALL'] ['no-new-privileges:true'] None None node" "$held"
+  done
+fi
+
+for folder in dist dist-check data; do
+  fresh
+  output=$(run)
+  check "a folder he writes in is made, as you, if it isn't there yet: $folder" "yes" "$([ -d "$work/repo/jarvis/$folder" ] && echo yes || echo no)"
+
+  fresh
+  mkdir -p "$work/elsewhere-folder"
+  rm -rf "${work:?}/repo/jarvis/$folder"
+  ln -s "$work/elsewhere-folder" "$work/repo/jarvis/$folder"
+  output=$(run 2>&1)
+  check "one that's a link stops him, since he'd be lent what it points at: $folder" "1||1" "$?|$(cat "$work/docker.log")|$(grep -c "^jarvis/$folder is a link or something other than a folder" <<< "$output")"
+  rm "$work/repo/jarvis/$folder"
+done
+fresh
+run > /dev/null
+check "what he remembers is kept from every other account on the server" "700" "$(stat -c %a "$work/repo/jarvis/data")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
