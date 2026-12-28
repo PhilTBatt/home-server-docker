@@ -1,4 +1,4 @@
-import { shortStatus, type SaveStatus } from "../../studio/autosave.js";
+import { fresh, shortStatus, type SaveStatus } from "../../studio/autosave.js";
 import { stepsToApp, useBack } from "../../studio/back.js";
 import { menuMove, useMenu } from "../../studio/menu.js";
 import { BackIcon, ChecksIcon, CubeIcon, DownIcon, ListIcon, MoreIcon, RedoIcon, RulerIcon, UndoIcon } from "./icons.js";
@@ -7,6 +7,9 @@ export { menuMove };
 export type { SaveStatus };
 
 export type Chip = { words: string; short: string; tone: "fits" | "no" | "unknown" | "none" };
+
+export const longName = 10;
+export const wideName = 24;
 
 export type TopBarProps = {
   name: string;
@@ -37,13 +40,13 @@ function goBack(event: MouseEvent): void {
 export function TopBar(props: TopBarProps) {
   useBack(props.menuOpen, () => props.onMenu(false));
   const { more, menu, menuKey } = useMenu(props.menuOpen, props.onMenu);
-  const short = shortStatus(props.status);
+  const short = props.status.words === fresh.words ? "New" : shortStatus(props.status);
   return (
     <header class="fg-top">
       <a class="fg-round fg-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon />
       </a>
-      <button type="button" class="fg-name" aria-label={`${props.name}: ${short}. Saved designs`} onClick={props.onName}>
+      <button type="button" class={`fg-name${props.name.length > longName ? " fg-name-long" : ""}${props.name.length > wideName ? " fg-name-wide" : ""}`} aria-label={`${props.name}: ${short}. Saved designs`} onClick={props.onName}>
         <span class="fg-name-icon">
           <CubeIcon />
           <span class={`fg-dot fg-dot-${props.status.kind}`}></span>

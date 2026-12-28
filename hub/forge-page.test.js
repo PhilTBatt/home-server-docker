@@ -135,3 +135,22 @@ test("every button is a real button with a type, icon-only ones are named, and t
   assert.match(top, /<a class="fg-round fg-back" href="\/#workshop" aria-label="Back to the hub" onClick=\{goBack\}>/);
   assert.match(sources.get("./src/forge/ui/sheet.tsx") ?? "", /<Shared prefix="fg" focusBack="\.fg-name"/);
 });
+
+test("words that were cut wrap instead: a mechanism's line, what a number is for, a size's name beside its Remove, and a shape's name sideways", () => {
+  const css = sheets.get("forge.css") ?? "";
+  for (const name of [".fg-starter-about", ".fg-numrow-label", ".fg-numrow-sum"]) {
+    assert.notEqual(body(name), "", name);
+    assert.doesNotMatch(body(name), /line-clamp|overflow: hidden|ellipsis|nowrap/, name);
+  }
+  assert.match(css, /\.fg-size-row:has\(\.fg-pill\),\n\.fg-numrows > \.fg-muted \{\n {2}grid-column: 1 \/ -1;/, "a size with a Remove has the whole row, so its name isn't squeezed to nothing");
+  assert.match(body(".fg-part-name"), /min-width: 44px;/);
+  assert.match(css.slice(css.indexOf("@media (orientation: landscape) and (max-height: 540px)")), /\.fg-chip-name \{[^}]*white-space: normal;/);
+  assert.match(css, /\.fg-top \.fg-name-wide \{\n {4}order: 1;\n {4}flex: 1 0 100%;/);
+  assert.match(css, /@media \(min-width: 600px\) \{\n {2}\.fg-chip-checks \{\n {4}max-width: 15rem;/);
+  assert.match(body(".fg-size-row .fg-numrow"), /min-width: 0;/);
+  const phone = /@media \(max-width: 599px\) \{\n([^]*?)\n\}\n/.exec(css)?.[1] ?? "";
+  for (const [name, needs] of Object.entries({ "fg-top .fg-name-text": "white-space: normal;", "fg-name-long .fg-name-text": "font-size: 0.8rem;", "fg-top .fg-name-only": "overflow-wrap: anywhere;[^}]*-webkit-line-clamp: 3;", "fg-top .fg-status": "white-space: normal;" })) assert.match(phone, new RegExp(`\\.${name.replace(".", "\\.")} \\{[^}]*${needs}`), name);
+  assert.match(css, /@media \(max-width: 599px\) and \(orientation: portrait\) \{\n {2}\.fg-top:has\(\.fg-name-wide\) \{\n {4}flex-wrap: wrap;/, "which the bar has to make room for");
+  assert.match(css, /\.fg-top:has\(\.fg-name-wide\) \.fg-back \{\n {4}margin-right: auto;/, "with Back still on the left of the row it leaves");
+  assert.match(css, /@media \(max-width: 480px\) and \(orientation: portrait\) \{\n {2}\.fg-top \.fg-name-icon \{\n {4}display: none;/, "the picture makes way for the name on a phone as wide as his, not only a narrow one");
+});

@@ -858,11 +858,51 @@
   display: none;
 }
 
-@media (max-width: 400px) and (orientation: portrait) {
+@media (max-width: 480px) and (orientation: portrait) {
   .pc-top .pc-name-icon {
     display: none;
   }
+}
 
+@media (max-width: 599px) {
+  .pc-top .pc-name-text {
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  .pc-name-long .pc-name-text {
+    font-size: 0.8rem;
+  }
+
+  .pc-top .pc-name-only {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .pc-top .pc-status {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 599px) and (orientation: portrait) {
+  .pc-top:has(.pc-name-wide) {
+    flex-wrap: wrap;
+  }
+
+  .pc-top:has(.pc-name-wide) .pc-back {
+    margin-right: auto;
+  }
+
+  .pc-top .pc-name-wide {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+
+@media (max-width: 400px) and (orientation: portrait) {
   .pc-top {
     gap: 0;
     padding: 6px 4px;
@@ -870,6 +910,10 @@
 }
 
 @media (min-width: 600px) {
+  .pc-chip-checks {
+    max-width: 15rem;
+  }
+
   .pc-chip-short {
     display: none;
   }
@@ -1580,6 +1624,12 @@
 
   .pc-chip {
     min-height: 56px;
+  }
+
+  .pc-chip-name {
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
   }
 
   .pc-inspector {

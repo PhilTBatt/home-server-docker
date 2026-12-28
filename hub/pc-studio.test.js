@@ -289,3 +289,22 @@ test("an empty build in 3D says so, not just a blank picture", () => {
   assert.equal(lib.leftWords(lib.emptyBuild()), "Nothing in this build to draw yet.");
   assert.equal(lib.leftWords(gaming.build), null);
 });
+
+test("the top bar gives a long name the room to be read whole, a new build just says New, and a lesson its title", async (t) => {
+  const bar = async (/** @type {string} */ name) => {
+    const root = await studio(t, { hub: hubWith({ "0000000a": { name, build: coding.build } }) });
+    return String(root.find(classed("pc-name"))?.attributes.class);
+  };
+  assert.equal(await bar("Coding PC"), "pc-name");
+  assert.equal(await bar("PC with a graphics card"), "pc-name pc-name-long");
+  assert.equal(await bar("Living room machine for games and work"), "pc-name pc-name-long pc-name-wide");
+  const fresh = await studio(t, { hub: hubWith({}) });
+  assert.equal(status(fresh), "New");
+  tap(fresh, (one) => one.attributes["aria-label"] === "More");
+  await wait(10);
+  tap(fresh, says("Lessons"));
+  await wait(20);
+  tap(/** @type {Thing} */ (fresh.find(classed("pc-sheet"))), (one) => one.nodeName === "button" && /What each part does/.test(one.textContent));
+  await wait(40);
+  assert.deepEqual([named(fresh), status(fresh)], ["Lesson 1", "What each part does"]);
+});

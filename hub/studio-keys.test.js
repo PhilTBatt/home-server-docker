@@ -38,6 +38,19 @@ test("with the phone's keys up the studio keeps to the room above them, and the 
   assert.equal(field.scrolled, 0, "a box that isn't the studio's isn't the studio's to move");
 });
 
+test("a box taller than the room above the keys, like a whole program, is left where it is", async (t) => {
+  /** @type {any} */ (globalThis).window.visualViewport = port;
+  t.after(() => Object.assign(/** @type {any} */ (globalThis).window, { visualViewport: null }));
+  await studio(t, { hub: hubWith({}) });
+  const field = new Thing("textarea");
+  field.getBoundingClientRect = () => ({ left: 0, top: 0, width: 360, height: 4000 });
+  /** @type {any} */ (globalThis).document.activeElement = field;
+  t.after(() => Object.assign(/** @type {any} */ (globalThis).document, { activeElement: null }));
+  await change({ height: 360 });
+  assert.equal(field.scrolled, 0);
+  await change({});
+});
+
 test("pinching to zoom isn't taken for the keys coming up, so nothing's put away or moved", async (t) => {
   /** @type {any} */ (globalThis).window.visualViewport = port;
   t.after(() => Object.assign(/** @type {any} */ (globalThis).window, { visualViewport: null }));

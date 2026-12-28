@@ -29,7 +29,8 @@ export function useKeysRoom(studio: { readonly current: HTMLElement | null }): b
   }, []);
   useLayoutEffect(() => {
     const field = document.activeElement;
-    if (typing && field !== null && field !== studio.current && studio.current?.contains(field) === true) field.scrollIntoView({ block: "center" });
+    if (!typing || studio.current === null || field === null || field === studio.current || !studio.current.contains(field)) return;
+    if (field.getBoundingClientRect().height <= studio.current.getBoundingClientRect().height) field.scrollIntoView({ block: "center" });
   }, [typing]);
   return typing;
 }

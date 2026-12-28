@@ -47,14 +47,9 @@
 }
 
 .pc-starter-about {
-  display: -webkit-box;
-  overflow: hidden;
   color: var(--muted);
   font-size: 0.8rem;
   line-height: 1.3;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 
 .pc-starter-go {
@@ -304,12 +299,8 @@
 }
 
 .pc-pick-why {
-  display: -webkit-box;
-  overflow: hidden;
   color: var(--muted);
   font-size: 0.75rem;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .pc-mark {

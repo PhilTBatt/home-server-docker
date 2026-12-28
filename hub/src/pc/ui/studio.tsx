@@ -545,7 +545,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const welcome = !readOnly && !learning && loaded && listing !== null && listing.length === 0 && blank && !welcomeGone && state.doc.id === null && state.hand === null;
   const start = !readOnly && !welcome && hint === null && state.selected === null && state.say === null ? (blank ? "Start with the case, or open a ready-made build from the name at the top." : !state.build.parts.some((part) => part.kind === "case") ? "Everything fits in the case: pick one first." : null) : null;
   const saveNews: SaveStatus = saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
-  const status: SaveStatus = lessons.status !== null ? { kind: "new", words: lessons.status } : saveNews;
+  const status: SaveStatus = lessons.lesson !== null ? { kind: "new", words: lessons.lesson.title } : saveNews;
   useSaveNews(status, announce);
   const handKind = state.hand === null ? null : state.hand.what === "new" ? state.hand.draft.kind : (state.build.parts.find((part) => part.id === (state.hand as { id: string }).id)?.kind ?? null);
   const obvious = useMemo(() => (state.cables ? obviousPlugs(state.build).length : 0), [state.build, state.cables]);

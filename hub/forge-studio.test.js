@@ -557,3 +557,9 @@ test("what Claude's doing isn't said for good when the hub stops answering or he
   await wait(1700);
   assert.equal(strip(), undefined);
 });
+
+test("the top bar gives a long name the room to be read whole, and a new design just says New", async (t) => {
+  const bar = async (/** @type {string} */ name) => String((await studio(t, { hub: hubWith({ "0000000a": { name, design: box("one") } }) })).find(classed("fg-name"))?.attributes.class);
+  assert.deepEqual([await bar("Hook"), await bar("Gear and rack"), await bar("A hook for the coats in the hall")], ["fg-name", "fg-name fg-name-long", "fg-name fg-name-long fg-name-wide"]);
+  assert.equal((await studio(t, { hub: hubWith({}) })).find(classed("fg-status"))?.textContent, "New");
+});

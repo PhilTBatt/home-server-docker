@@ -128,3 +128,18 @@ test("every button is a real button with a type, icon-only ones are named, and t
   assert.match(bench, /overlay\?: \(context: OverlayContext\) => ComponentChildren/);
   assert.match(bench, /role="application"/);
 });
+
+test("words that were cut wrap instead: a starter's line, why a part doesn't fit, a cable's name sideways, and a long name in the top bar", () => {
+  for (const name of [".pc-starter-about", ".pc-pick-why"]) assert.doesNotMatch(body(name), /line-clamp|overflow: hidden|ellipsis/, name);
+  const css = sheets.get("pc.css") ?? "";
+  const sideways = css.slice(css.indexOf("@media (orientation: landscape) and (max-height: 540px)"));
+  assert.match(sideways, /\.pc-chip-name \{[^}]*white-space: normal;/);
+  assert.match(css, /@media \(max-width: 599px\) \{\n {2}\.pc-top \.pc-name-text \{[^}]*white-space: normal;/);
+  assert.match(css, /\.pc-top \.pc-name-wide \{\n {4}order: 1;\n {4}flex: 1 0 100%;/, "a very long one has a row of its own");
+  assert.match(css, /@media \(min-width: 600px\) \{\n {2}\.pc-chip-checks \{\n {4}max-width: 15rem;/);
+  const phone = /@media \(max-width: 599px\) \{\n([^]*?)\n\}\n/.exec(css)?.[1] ?? "";
+  for (const [name, needs] of Object.entries({ "pc-top .pc-name-text": "white-space: normal;", "pc-name-long .pc-name-text": "font-size: 0.8rem;", "pc-top .pc-name-only": "overflow-wrap: anywhere;[^}]*-webkit-line-clamp: 3;", "pc-top .pc-status": "white-space: normal;" })) assert.match(phone, new RegExp(`\\.${name.replace(".", "\\.")} \\{[^}]*${needs}`), name);
+  assert.match(css, /@media \(max-width: 599px\) and \(orientation: portrait\) \{\n {2}\.pc-top:has\(\.pc-name-wide\) \{\n {4}flex-wrap: wrap;/, "which the bar has to make room for");
+  assert.match(css, /\.pc-top:has\(\.pc-name-wide\) \.pc-back \{\n {4}margin-right: auto;/, "with Back still on the left of the row it leaves");
+  assert.match(css, /@media \(max-width: 480px\) and \(orientation: portrait\) \{\n {2}\.pc-top \.pc-name-icon \{\n {4}display: none;/, "the picture makes way for the name on a phone as wide as his, not only a narrow one");
+});
