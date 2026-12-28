@@ -1,0 +1,497 @@
+#!/bin/bash
+
+set -u
+umask 077
+
+cd "$(dirname "$0")/.." || exit 1
+root=$PWD
+look="$root/look"
+shown="$look/shown"
+docker_seconds=30
+login_seconds=${LOOK_LOGIN_SECONDS:-60}
+timer="home-hub-look@$(id -un).timer"
+errors_of=" api beszel beszel-agent byparr caddy homepage jellyfin kuma openscad prowlarr qbittorrent radarr robots seerr sonarr "
+
+usage() {
+  echo "Usage: bash host/look.sh [status | on | off | key | gather [run] | refresh]" >&2
+  exit 2
+}
+
+say() {
+  printf '%s\n' "$*"
+}
+
+stop() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+is_on() {
+  [ -f "$look/on" ]
+}
+
+publish() {
+  python3 -I - "$root" "$1" "$shown" /dev/fd/3 3<&0 << 'PY'
+import glob, json, os, re, stat, sys, tempfile, urllib.parse
+
+root, name, shown, source = sys.argv[1:5]
+most = 60000
+with open(source, "rb") as given:
+    raw = given.read(4 * 1024 * 1024 + 1)
+
+secret_name = re.compile(r"TOKEN|KEY|SECRET|PASS|TOPIC|CREDENTIAL|WEBHOOK|ACCESS_CODE")
+personal_name = re.compile(r"EMAIL|PHONE|ADDRESS|POSTCODE|LATITUDE|LONGITUDE|PREMISES")
+url_name = re.compile(r"URL|URI")
+not_the_value = re.compile(r"_(?:KIND|HEADER|TTL|DAYS|HOURS|MINUTES|SECONDS)$")
+line_of = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*[=:]\s*(.*)$")
+known = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-ant-[A-Za-z0-9_-]{8}|\btskey-[A-Za-z0-9-]{8}|\bgh[pousr]_[A-Za-z0-9]{20}|\bgithub_pat_[A-Za-z0-9_]{20}")
+
+def write(text):
+    handle, path = tempfile.mkstemp(dir=shown, prefix=".new-")
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        out.write(text)
+    os.replace(path, os.path.join(shown, name + ".txt"))
+
+def held(why):
+    write(f"Held back: {why}. Nothing from it is shown here. It can be read on the server itself.\n")
+    sys.exit(0)
+
+def forms(value):
+    value = value.rstrip("\r\n")
+    if value[:1] in ("'", '"'):
+        closed = re.match(r"(['\"])((?:\\.|(?!\1).)*)\1", value)
+        if not closed:
+            return None
+        value = closed.group(2)
+    else:
+        value = re.sub(r"(^|\s)#.*$", "", value).strip()
+    bare = re.sub(r"\\(.)", r"\1", value)
+    return {value, bare, value.replace("$$", "$"), bare.replace("$$", "$")}
+
+def small(path):
+    handle = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(handle, encoding="utf-8", errors="replace") as file:
+        facts = os.fstat(handle)
+        if not stat.S_ISREG(facts.st_mode) or facts.st_size > 1024 * 1024:
+            raise ValueError
+        return file.read()
+
+def strings(value):
+    if isinstance(value, dict):
+        for inside in value.values():
+            yield from strings(inside)
+    elif isinstance(value, list):
+        for inside in value:
+            yield from strings(inside)
+    elif isinstance(value, str):
+        yield value
+
+secrets, personal, switched = {}, {}, {}
+
+def note(value, label, least):
+    if len(value) >= least:
+        secrets.setdefault(value, label)
+
+def worded(part):
+    return all(re.fullmatch(r"[A-Za-z]{1,14}|[0-9]{1,6}", bit) for bit in re.split(r"[-_.]", part) if bit)
+
+def from_url(value, label):
+    after = value.split("://", 1)[-1].lstrip("/")
+    if "@" in after:
+        for login in (after.split("@", 1)[0], after.rsplit("@", 1)[0]):
+            note(login.split(":", 1)[-1], label, 6)
+    for part in re.split(r"[/?&=#]", after)[1:]:
+        if not worded(part):
+            note(part, label, 16)
+
+def setting(label, value):
+    if value.lower() in ("", "on", "off", "true", "false"):
+        return
+    upper = label.upper()
+    if value.startswith(("http://", "https://")) or url_name.search(upper):
+        from_url(value, label)
+    elif secret_name.search(upper) and not not_the_value.search(upper):
+        note(value, label, 6)
+    elif personal_name.search(upper) and len(value) >= 5:
+        personal.setdefault(value, label)
+
+settings = set()
+for pattern in (".env", ".env.*", "*/.env", "*/.env.*", "host/*.env", "lab/token.env", "lab/anthropic.env"):
+    settings.update(glob.glob(os.path.join(root, pattern)))
+for path in sorted(settings):
+    if "example" in os.path.basename(path) or os.path.isdir(path):
+        continue
+    where = os.path.relpath(path, root)
+    try:
+        lines = small(path).split("\n")
+    except Exception:
+        held(f"{where} couldn't be read, so this couldn't be checked for secrets")
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        found = line_of.match(line)
+        read = found and forms(found.group(2))
+        if not read:
+            held(f"line {number} of {where} isn't a setting on one line, so this couldn't be checked for secrets")
+        for value in read:
+            setting(found.group(1), value)
+        if os.path.basename(path) == ".env":
+            switched.setdefault(where, {})[found.group(1)] = read
+
+for folder in ("google", "spotify", "projector"):
+    for path in sorted(glob.glob(os.path.join(root, folder, "**", "*.json"), recursive=True)):
+        try:
+            kept = json.loads(small(path))
+        except Exception:
+            held(f"a sign-in kept in {folder}/ couldn't be read, so this couldn't be checked for secrets")
+        for value in strings(kept):
+            for line in value.split("\n"):
+                if " " not in line and not line.startswith(("http://", "https://")):
+                    note(line, f"a sign-in kept in {folder}/", 16)
+
+def switches():
+    words, unset = {}, {}
+    for path, shape in (("api/src/modules/settings/registry.ts", r'\{ key: "([A-Z][A-Z0-9_]+)"(.*)'), ("jarvis/src/switches.ts", r"^\s+(JARVIS_[A-Z0-9_]+):()")):
+        try:
+            code = small(os.path.join(root, path))
+        except Exception:
+            continue
+        for key, rest in re.findall(shape, code, re.M):
+            listed = re.search(r"\bwords: \[([^\]]*)\]", rest)
+            words[key] = set(re.findall(r'"([A-Za-z0-9-]+)"', listed.group(1))) if listed else set()
+            start = re.search(r'\bunset: "([a-z0-9-]+)"', rest)
+            unset[key] = f"{key} ({start.group(1)})" if start else key
+    lines = ["What the settings files say. A container only picks up a change when it's made again, so one just changed may not be running yet."]
+    for where, given in sorted(switched.items()):
+        said, other = {}, []
+        for key, read in given.items():
+            unset.pop(key, None)
+            found = [value for value in read if value in {"on", "off"} | words.get(key, set())]
+            if found and re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
+                said.setdefault(found[0], []).append(key)
+            elif key in words:
+                other.append(key)
+        lines += [f"{where}, {word}: {', '.join(sorted(keys))}" for word, keys in sorted(said.items(), key=lambda one: (one[0] != "on", one[0] != "off", one[0]))]
+        if other:
+            lines.append(f"{where}, set to something that isn't shown here: {', '.join(sorted(other))}")
+    if unset:
+        lines.append(f"In no settings file, so however they start (most start off): {', '.join(sorted(unset.values()))}")
+    return "\n".join(lines) + "\n"
+
+def plainer(line):
+    line = line[:2000]
+    line = re.sub(r"(?<=[\w/%&.=-])\?[^\s\"'<>\\]+", "?[left out]", line)
+    line = re.sub(r"(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}", r"\1 [left out]", line)
+    line = re.sub(r"(?i)((?:authorization|cookie)(?:\\?[\"'])?\s*[:=]\s*\[?\s*(?:\\?[\"'])?)[^\"'\\\]}]+", r"\1[left out]", line)
+    line = re.sub(r"(?i)((?:api_?-?key|token|passw(?:or)?d|secret|passkey)(?:\\?[\"'])?\s*[:=]\s*\[?\s*)(\\\"[^\"\\]*\\\"|\"[^\"]*\"|'[^']*'|[^\s\"',;&\]}]+)", r"\1[left out]", line)
+    line = re.sub(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+", "[email]", line)
+    start = r"(?:(?<=\\[nrt])|(?<![\w.:]))"
+    line = re.sub(start + r"\d{1,3}(?:\.\d{1,3}){3}(?![\w.]*\d)", "[address]", line)
+    line = re.sub(r"(?i)" + start + r"(?:(?:[0-9a-f]{1,4}[:-]){5,7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}(?::[0-9a-f]{1,4}){1,7}|(?:[0-9a-f]{1,4}:){1,7}:|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)(?![\w:])", "[address]", line)
+    line = re.sub(r"[A-Za-z0-9_+=-]{24,}", lambda found: "[code]" if re.search("[0-9]", found.group()) else found.group(), line)
+    return line if len(line) <= 600 else line[:600] + " (cut)"
+
+if name == "switches":
+    raw = switches().encode()
+
+fresh = os.path.join(root, "look", "new-key.txt")
+if os.path.exists(fresh):
+    note(small(fresh).strip(), "Claude's own new key", 6)
+
+text = raw.decode("utf-8", errors="replace")
+text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
+text = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", "", text)
+text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", text.replace("\r\n", "\n").replace("\r", "\n"))
+if len(raw) > 4 * 1024 * 1024:
+    held("it's over 4 MB, too much to check for secrets")
+together = re.sub(r"\n\s*", "", text)
+for value, label in secrets.items():
+    if value in text or value in together:
+        held(f"it holds the value of {label}, which is a secret")
+if known.search(text):
+    held("it holds something that looks like a key")
+for value, label in sorted(personal.items(), key=lambda one: -len(one[0])):
+    for written in (value, urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)):
+        text = text.replace(written, f"[{label}]")
+text = re.sub(r"://[^/\s@]+@", "://[login]@", text)
+text = text.replace(os.path.expanduser("~"), "~")
+if name.startswith("errors-"):
+    text = "\n".join(plainer(line) for line in text.split("\n"))
+sized = text.encode("utf-8")
+if len(sized) > most:
+    text = "(The start was cut off.)\n" + sized[-most:].decode("utf-8", errors="ignore").split("\n", 1)[-1]
+write(text)
+PY
+}
+
+whole_lines() {
+  if [ "$(stat -c %s -- "$1")" -ge 60000 ]; then tail -n +2 -- "$1"; else cat -- "$1"; fi
+}
+
+gather_run() {
+  local file name kept=" "
+  for name in last-run last-run-2 last-run-3 last-run-4 last-run-5; do
+    if [ -f "patches/.$name.txt" ] && [ ! -L "patches/.$name.txt" ]; then
+      publish "$name" < "patches/.$name.txt" || return 1
+      touch -r "patches/.$name.txt" "$shown/$name.txt"
+    else
+      rm -f "$shown/$name.txt"
+    fi
+  done
+  while IFS= read -r file; do
+    name=${file#patches/.failures/}
+    name=$(tr '[:upper:]/.' '[:lower:]--' <<< "${name%.txt}" | tr -cd 'a-z0-9-' | cut -c1-60)
+    [[ "$name" =~ ^[a-z0-9] ]] || continue
+    whole_lines "$file" | publish "failed-$name" || return 1
+    kept+="failed-$name.txt "
+  done < <(find patches/.failures -maxdepth 2 -type f -name '*.txt' 2> /dev/null | LC_ALL=C sort | head -n 20)
+  for file in "$shown"/failed-*.txt; do
+    [ ! -f "$file" ] || [[ "$kept" == *" ${file##*/} "* ]] || rm -f "$file"
+  done
+}
+
+repo_state() {
+  local ahead behind changed new zip subject fetched
+  say "On: $(git log --format='%h %s' -1 | cut -c1-300)"
+  read -r behind ahead < <(git rev-list --left-right --count origin/main...HEAD 2> /dev/null) || true
+  if [ -z "${ahead:-}" ]; then
+    say "How that compares with GitHub: couldn't tell."
+  else
+    fetched=$(stat -c %Y "$(git rev-parse --git-path FETCH_HEAD)" 2> /dev/null)
+    say "Commits here that GitHub's main hasn't got: $ahead. Commits there that aren't here: $behind. (By what this copy last knew of GitHub${fetched:+; it last fetched $(date -u -d "@$fetched" +%Y-%m-%dT%H:%M:%SZ)}.)"
+    [ "$ahead" -eq 0 ] || git log --format='  %h %s' -n 20 origin/main..HEAD | cut -c1-300
+  fi
+  changed=$(git --no-optional-locks status --porcelain --untracked-files=no 2> /dev/null)
+  if [ -n "$changed" ]; then
+    say "Tracked files with changes that aren't committed:"
+    head -n 40 <<< "$changed" | sed 's/^/  /'
+  else
+    say "No tracked file has changes that aren't committed."
+  fi
+  new=$(git --no-optional-locks ls-files --others --exclude-standard 2> /dev/null | wc -l)
+  say "Files git doesn't know, besides the ignored ones: $new."
+  if [ -f patches/.state ]; then say "The last patch run stopped before it had finished."; fi
+  say "Zips in patches/ (the last run says which are in):"
+  while IFS= read -r zip; do
+    [ -n "$zip" ] || continue
+    say "  $zip"
+  done < <(find patches -maxdepth 1 -type f -name '*.zip' -printf '%TY-%Tm-%Td %f\n' 2> /dev/null | LC_ALL=C sort -r | head -n 40)
+}
+
+log_lines() {
+  timeout --kill-after=5 "$docker_seconds" docker compose --ansi never logs --no-color --no-log-prefix --since 1h "$1" 2> /dev/null | LC_ALL=C awk '
+    { n++; l = tolower($0) }
+    l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/ { e++; more = 8; kept[++k] = $0; delete kept[k - 40]; next }
+    /^[ \t]/ && more > 0 { more--; kept[++k] = $0; delete kept[k - 40]; next }
+    { more = 0 }
+    END { printf "%d %d\n", e, n; for (i = (k > 40 ? k - 39 : 1); i <= k; i++) print kept[i] }'
+}
+
+health_state() {
+  local service state health code errors lines count=0 ps got kept=" " file
+  say "Up: $(uptime -p 2> /dev/null | sed 's/^up //'). Load: $(cut -d' ' -f1-3 /proc/loadavg), on $(nproc) processors."
+  awk '/^MemTotal:/ { all = $2 } /^MemAvailable:/ { free = $2 } /^SwapTotal:/ { swap = $2 } /^SwapFree:/ { left = $2 } END { printf "Memory: %d MB free of %d. Swap used: %d MB of %d.\n", free / 1024, all / 1024, (swap - left) / 1024, swap / 1024 }' /proc/meminfo
+  df -Pm "$root" | awk 'NR == 2 { printf "Disk: %d MB free of %d (%s used).\n", $4, $2, $5 }'
+  if ! ps=$(timeout --kill-after=5 "$docker_seconds" docker compose --ansi never ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2> /dev/null); then
+    say "Containers: docker compose couldn't list them."
+    rm -f "$shown"/errors-*.txt
+    return 0
+  fi
+  say "Containers (state, health, last exit code, lines that look like errors in the last hour, all lines in the last hour):"
+  while IFS='|' read -r service state health code; do
+    [[ "$service" =~ ^[a-z0-9][a-z0-9_.-]{0,40}$ ]] || continue
+    [[ "$state" =~ ^(created|running|paused|restarting|removing|exited|dead)$ ]] || state=unknown
+    [[ "$health" =~ ^(healthy|unhealthy|starting)$ ]] || health="no check"
+    [[ "$code" =~ ^[0-9]{1,3}$ ]] || code=unknown
+    count=$((count + 1))
+    [ "$count" -le 60 ] || break
+    got=$(log_lines "$service" | tr -d '\000')
+    read -r errors lines <<< "${got%%$'\n'*}"
+    if [[ "$errors_of" == *" $service "* ]] && [ "${errors:-0}" -gt 0 ]; then
+      publish "errors-$service" <<< "${got#*$'\n'}" && kept+="errors-$service.txt "
+    fi
+    say "  $service: $state, $health, exit $code, ${errors:-0} errors, ${lines:-0} lines"
+  done <<< "$ps"
+  for file in "$shown"/errors-*.txt; do
+    [ ! -f "$file" ] || [[ "$kept" == *" ${file##*/} "* ]] || rm -f "$file"
+  done
+}
+
+keep_visits() {
+  local new="$look/.visits.$BASHPID"
+  [ "$(id -u)" -ne 0 ] || return 0
+  [ ! -e "$look/visits.txt" ] || [ -r "$look/visits.txt" ] || return 0
+  { cat "$look/visits.txt"; timeout 10 docker logs look 2>&1 | grep -aE '^Since [0-9TZ:-]{20}: asked [0-9]+, last (never|[a-z_]+ at [0-9TZ:-]{20}), refused [0-9]+ by address, [0-9]+ by key, [0-9]+ for another path\.$'; } 2> /dev/null |
+    awk '
+      { all = $4; for (i = 7; i <= NF; i++) if ($i == "refused") all += $(i + 1) + $(i + 4) + $(i + 7) }
+      !($2 in line) { order[++n] = $2; most[$2] = -1 }
+      all >= most[$2] { most[$2] = all; line[$2] = $0 }
+      END { for (i = 1; i <= n; i++) if (i == 1 || i == n || most[order[i]] > 0) print line[order[i]] }' > "$new" && mv -f "$new" "$look/visits.txt"
+}
+
+visits() {
+  [ ! -e "$look/visits.txt" ] || [ -r "$look/visits.txt" ] || { say "What Claude has asked couldn't be read from look/visits.txt."; return 0; }
+  [ -s "$look/visits.txt" ] || { say "Claude hasn't asked anything yet."; return 0; }
+  awk '
+    { sub(/:$/, "", $2); if (since == "" || $2 < since) since = $2; asked += $4 + 0
+      if ($6 != "never,") { sub(/,$/, "", $8); if ($8 >= at) { at = $8; tool = $6 } at_refused = 10 } else at_refused = 8
+      address += $at_refused; key += $(at_refused + 3); path += $(at_refused + 6) }
+    END {
+      if (asked) printf "Claude last asked at %s (%s), and has asked %d in all since %s.\n", at, tool, asked, since
+      else printf "Claude has asked nothing since %s.\n", since
+      printf "Turned away since then: %d from an address that isn%st Claude%ss, %d with no key or a wrong one, %d for a page that isn%st there.\n", address, q, q, key, path, q
+    }' q="'" "$look/visits.txt"
+}
+
+gather() {
+  is_on || return 0
+  mkdir -p "$shown" || return 1
+  exec 8> "$look/.lock"
+  flock -w 60 8 || return 1
+  is_on || return 0
+  find "$shown" -maxdepth 1 -name '.new-*' -delete 2> /dev/null
+  gather_run 8>&- || return 1
+  repo_state 8>&- 2>&1 | publish repo || return 1
+  [ "${1:-all}" != run ] || return 0
+  publish switches < /dev/null || return 1
+  keep_visits 8>&-
+  health_state 8>&- | publish health
+}
+
+new_key() {
+  mkdir -p "$look/key" || return 1
+  python3 -I - "$look" << 'PY'
+import hashlib, os, secrets, sys
+look = sys.argv[1]
+key = secrets.token_urlsafe(32)
+def put(path, text):
+    new = path + ".new"
+    handle = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w") as out:
+        out.write(text)
+    os.replace(new, path)
+put(os.path.join(look, "new-key.txt"), key + "\n")
+put(os.path.join(look, "key", "sha256"), hashlib.sha256(key.encode()).hexdigest() + "\n")
+PY
+}
+
+key_words() {
+  say "The key Claude needs is in look/new-key.txt. Open it in VS Code and paste it straight into Claude's connector box, never into a chat. Then delete the file: rm look/new-key.txt"
+}
+
+tunnel_state() {
+  timeout 10 docker exec look-tunnel tailscale --socket=/tmp/tailscaled.sock status --json --peers=false 2> /dev/null | python3 -I -c '
+import json, sys
+try:
+    got = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+caps = (got.get("Self") or {}).get("CapMap") or {}
+print(got.get("BackendState") or "unknown", (got.get("CertDomains") or ["-"])[0], got.get("AuthURL") or "-", "open" if "funnel" in caps else "shut")'
+}
+
+page_answers() {
+  local tries=5
+  while [ "$tries" -gt 0 ]; do
+    timeout 10 docker exec look node -e 'fetch("http://127.0.0.1:8080/").then((r) => process.exit(r.status === 404 ? 0 : 1), () => process.exit(1))' > /dev/null 2>&1 && return 0
+    tries=$((tries - 1))
+    [ "$tries" -eq 0 ] || sleep 1
+  done
+  return 1
+}
+
+start_both() {
+  mkdir -p "$shown" "$look/tunnel" || return 1
+  docker compose build look || return 1
+  is_on || return 1
+  keep_visits
+  docker compose up -d "$@" look look-tunnel || return 1
+  if ! is_on; then
+    docker rm -f look-tunnel look > /dev/null 2>&1
+    return 1
+  fi
+}
+
+on() {
+  [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+  [ "$(id -u)" -eq 1000 ] || stop "Its containers run as user 1000 and you're $(id -u), so they couldn't read its files. Nothing was started."
+  local state address link door end
+  [ -s "$look/key/sha256" ] || new_key || stop "Couldn't make the key."
+  touch "$look/on" || stop "Couldn't write in look/."
+  if ! gather || ! start_both; then
+    off > /dev/null
+    stop "It didn't start, so it's off again. What went wrong is above."
+  fi
+  page_answers || say "The page itself isn't answering, so Claude would get nothing. See why with: docker logs --tail 20 look"
+  end=$(($(date +%s) + login_seconds))
+  while :; do
+    read -r state address link door < <(tunnel_state) || true
+    [ "${state:-}" = Running ] && [ "${address:--}" != - ] && break
+    [ "${state:-}" = NeedsLogin ] && [ "${link:--}" != - ] && break
+    [ "$(date +%s)" -lt "$end" ] || break
+    sleep 2
+  done
+  if [ "${state:-}" = Running ] && [ "${address:--}" != - ] && [ "$door" != open ]; then
+    say "Started and on your Tailscale, but Tailscale's rules don't let it be public yet. In Tailscale's access controls, give tag:look the funnel attribute (README, \"Claude's page\"). Then run this again: bash host/look.sh on"
+  elif [ "${state:-}" = Running ] && [ "${address:--}" != - ]; then
+    say "On. Claude's address is https://$address/mcp"
+    [ ! -f "$look/new-key.txt" ] || key_words
+  elif [ "${state:-}" = NeedsLogin ] && [ "${link:--}" != - ]; then
+    say "Started, but it isn't on your Tailscale yet. Open this link and approve it: $link"
+    say "Then run this again: bash host/look.sh on"
+  elif [ "${state:-}" = Running ]; then
+    say "Started and on your Tailscale, but it has no https name yet. In Tailscale's admin page, under DNS, turn on MagicDNS and HTTPS Certificates. Then run this again: bash host/look.sh on"
+  else
+    say "Started, but Tailscale hasn't answered yet. See what it says with: docker logs --tail 20 look-tunnel"
+  fi
+  systemctl is-active --quiet "$timer" 2> /dev/null || say "The timer that refreshes health every 5 minutes isn't running, so that part will go stale. Start it with: sudo systemctl enable --now $timer"
+}
+
+off() {
+  local left
+  rm -f "$look/on"
+  docker rm -f look-tunnel > /dev/null 2>&1
+  [ ! -d "$look" ] || keep_visits
+  docker rm -f look-tunnel look > /dev/null 2>&1
+  rm -rf "${shown:?}"
+  left=$(docker ps -a --filter name='^look(-tunnel)?$' --format '{{.Names}}' 2> /dev/null) || stop "Couldn't ask Docker whether it stopped, so it may still be open to the internet. Check with: docker ps"
+  [ -z "$left" ] || stop "Still there: $left. It may still be open to the internet. Try again: bash host/look.sh off"
+  say "Off. Nothing of it is running, and what it was showing is deleted."
+}
+
+status() {
+  local state address left
+  if ! is_on; then
+    if ! left=$(docker ps -a --filter name='^look(-tunnel)?$' --format '{{.Names}}' 2> /dev/null); then
+      say "It should be off, but Docker couldn't be asked, so check with: docker ps"
+      return 1
+    fi
+    if [ -n "$left" ]; then
+      say "It should be off, but one of its containers is still there. Run: bash host/look.sh off"
+      return 1
+    fi
+    say "Off. Nothing is open to the internet."
+    return 0
+  fi
+  read -r state address _ < <(tunnel_state) || true
+  if ! page_answers; then say "On, but the page itself isn't answering, so Claude gets nothing. See why with: docker logs --tail 20 look"
+  elif [ "${state:-}" = Running ] && [ "${address:--}" != - ]; then say "On, at https://$address/mcp"
+  else say "On, but Tailscale isn't connected (${state:-no answer}), so Claude can't reach it."
+  fi
+  keep_visits
+  visits
+  say "What Claude can read, and when each was written:"
+  find "$shown" -maxdepth 1 -name '*.txt' -printf '  %f, %TY-%Tm-%Td %TH:%TM\n' 2> /dev/null | LC_ALL=C sort
+  [ ! -f "$look/new-key.txt" ] || say "The key is still written in look/new-key.txt. Once it's in Claude, delete it: rm look/new-key.txt"
+}
+
+[ $# -le 2 ] || usage
+case "${1:-status}" in
+  status) [ $# -le 1 ] || usage; status ;;
+  on) [ $# -eq 1 ] || usage; on ;;
+  off) [ $# -eq 1 ] || usage; off ;;
+  key) [ $# -eq 1 ] || usage; new_key || stop "Couldn't make a new key."; say "A new key is made, and the old one has stopped working."; key_words ;;
+  gather) [ $# -eq 1 ] || [ "$2" = run ] || usage; gather "${2:-all}" ;;
+  refresh) [ $# -eq 1 ] || usage; is_on || exit 0; start_both --force-recreate && gather || say "Claude's page couldn't be brought up to date, so it may be the one from before, or down. Everything else carries on. Try: bash host/look.sh on" ;;
+  *) usage ;;
+esac

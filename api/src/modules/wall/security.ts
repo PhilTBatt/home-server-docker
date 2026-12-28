@@ -10,7 +10,7 @@ export const serverOnlyPorts = [8090];
 export const dockerSocket = ["beszel-agent"];
 export const hostNetwork = ["beszel-agent"];
 export const privileged: string[] = [];
-export const isolatedNetworks = ["speech", "ears", "designer", "evolver"];
+export const isolatedNetworks = ["speech", "ears", "designer", "evolver", "look"];
 export const mostKnocks = 5;
 export const mostWhy = 80;
 
@@ -105,7 +105,7 @@ export function securityPage(input: SecurityInput): SecurityPage {
       id: "ways",
       title: "Ways in",
       rows: [
-        { k: "From the internet", v: "No ports forwarded", tone: "plain" },
+        { k: "From the internet", v: "Only Claude's page, if it's on", tone: "plain" },
         { k: "From anywhere else", v: "Tailscale only", tone: "plain" },
         { k: "Docker's ports at home", v: lanPorts.join(", "), tone: "plain" },
       ],
@@ -166,7 +166,7 @@ export function securityPage(input: SecurityInput): SecurityPage {
   ];
   const cards = drafts.map((card) => ({ ...card, look: card.rows.some((row) => row.tone === "warn") }));
   const rings: SecurityRing[] = [
-    { id: "internet", label: "Internet: no way in", tone: "plain" },
+    { id: "internet", label: "Internet: no ports open", tone: "plain" },
     { id: "tailscale", label: "Tailscale", tone: "plain" },
     { id: "home", label: "Home network", tone: "plain" },
     { id: "caddy", label: guard ? "Caddy · https" : "Caddy · login guard off", tone: guard ? "good" : "warn" },

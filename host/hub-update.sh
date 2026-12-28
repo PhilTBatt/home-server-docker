@@ -98,6 +98,7 @@ if grep -q '^robots/' <<< "$changed"; then steps+=("docker compose up -d robots"
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose up --wait api"); fi
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
+if [ -f look/on ] && git cat-file -e "$after:host/look.sh" 2> /dev/null && grep -qE '^(mcp/|docker-compose\.yaml$)' <<< "$changed"; then steps+=("bash host/look.sh refresh"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ -z "$(ls -A hub/dist 2> /dev/null)" ]; }; then steps+=("bash host/hub-build.sh"); fi
 part_of() {
@@ -112,6 +113,7 @@ part_of() {
     *"/jarvis:/app "*) echo jarvis-packages ;;
     *"/mcp:/app "*) echo tools-packages ;;
     *" -w /repo/mcp "*) echo tools-build ;;
+    "bash host/look.sh refresh") echo claudes-page ;;
     "bash host/hub-build.sh") echo pages ;;
     *) echo rebuild ;;
   esac
@@ -199,6 +201,8 @@ by_hand() {
     echo "  $1: nothing to install or do. You run it from this folder when the new server is here"
   elif [ "$1" = host/patches.sh ]; then
     echo "  $1: nothing to install or do. The next batch goes in with the new one"
+  elif [ "$1" = host/look.sh ]; then
+    echo "  $1: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh"
   elif [ "$1" = host/tv-check.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder to check an LG TV: bash host/tv-check.sh"
   elif [ "$1" = host/bluetooth-setup.sh ]; then

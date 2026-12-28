@@ -95,7 +95,7 @@ FAKE
   printf '# Notes\n\n- a note\n' > "$server/.claude/rules/a.md"
   printf '# 0007\n' > "$server/docs/decisions/0007-an-old-one.md"
   printf 'jarvis/whats-new.md merge=union\n.claude/rules/*.md merge=union\n' > "$server/.gitattributes"
-  printf 'patches/\napi/data/\n.env\n' > "$server/.gitignore"
+  printf 'patches/\napi/data/\n.env\nlook/\n' > "$server/.gitignore"
   printf '{}\n' > "$server/.mcp.json"
   {
     echo "# Made up"
@@ -1834,6 +1834,92 @@ end_batch
 deliver many
 output=$(run apply --yes | sed -n '/^These files run outside/,/^[^ T]/p')
 check "every file that runs outside the containers or decides what runs is named before the question, however many and wherever they are" "51|host/zz-tool.sh jarvis/.claude/settings.json api/CLAUDE.md docs/AGENTS.md chores/a.job api/.gitattributes|no" "$(grep -c '^  \.claude/rules/r' <<< "$output")|$(for one in host/zz-tool.sh jarvis/.claude/settings.json api/CLAUDE.md docs/AGENTS.md chores/a.job api/.gitattributes; do grep -qx "  $one" <<< "$output" && echo "$one"; done | paste -sd' ')|$(grep -q -e api/code.txt -e zz-tool.test.sh <<< "$output" && echo yes || echo no)"
+
+kept_server() {
+  fresh
+  rm -f "$work/looked"
+  cat > "$server/host/look.sh" << 'FAKE'
+#!/bin/bash
+echo "look.sh $*, $([ -e "/proc/$$/fd/9" ] && echo "with the lock" || echo "without the lock"), $(tail -n 1 patches/.last-run.txt | sed 's/ .* with/ with/')" >> "$WORK/looked"
+[ -z "${LOOK_FAILS:-}" ]
+FAKE
+  begin_batch lights
+  add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+  end_batch
+  deliver lights
+}
+kept_words() {
+  sed -e 1,2d "$server/patches/.last-run.txt" | head -n -2
+}
+kept_server
+run apply --yes > /dev/null
+check "with Claude's page off, what a run prints isn't kept anywhere, and the page isn't told" "no|no" "$([ -e "$server/patches/.last-run.txt" ] && echo yes || echo no)|$([ -e "$work/looked" ] && echo yes || echo no)"
+kept_server
+mkdir "$server/look"
+touch "$server/look/on"
+output=$(run apply --yes)
+check "with it on, a run goes in the same" "0|41: the start|42: the lights dim" "$?|$(subjects)"
+check "what it printed is kept, word for word" "$output" "$(kept_words)"
+check "with what it was, how it ended, and nobody else able to read it" "patches.sh apply, started|with exit 0.|600" "$(head -n 1 "$server/patches/.last-run.txt" | cut -d' ' -f1-3)|$(tail -n 1 "$server/patches/.last-run.txt" | grep -o 'with exit .*')|$(stat -c %a "$server/patches/.last-run.txt")"
+check "then the page is told once, after the end is written and without the lock" "look.sh gather run, without the lock, Ended with exit 0." "$(cat "$work/looked")"
+output=$(run undo --yes)
+check "undo is kept in the same way, in place of the one before" "$output|patches.sh undo, started" "$(kept_words)|$(head -n 1 "$server/patches/.last-run.txt" | cut -d' ' -f1-3)"
+check "with the one before it kept beside it" "patches.sh apply, started|600" "$(head -n 1 "$server/patches/.last-run-2.txt" | cut -d' ' -f1-3)|$(stat -c %a "$server/patches/.last-run-2.txt")"
+for n in 3 4 5; do echo "made up $n" > "$server/patches/.last-run-$n.txt"; done
+printf 'ℹ tests 3\nℹ pass 2\nℹ fail 1\n' > "$server/api/result.txt"
+git -C "$server" commit -q -am "45: a test that fails"
+git -C "$server" push -q 2> /dev/null
+deliver lights
+output=$(run apply --yes)
+check "a run that fails still ends as it did, and that's kept too" "1|with exit 1.|$output" "$?|$(tail -n 1 "$server/patches/.last-run.txt" | grep -o 'with exit .*')|$(kept_words)"
+check "five are kept, each moved back one, and the oldest goes" "undo apply 3 4|no" "$(for n in 2 3 4 5; do head -n 1 "$server/patches/.last-run-$n.txt" | sed 's/^patches.sh \([a-z]*\),.*/\1/; s/^made up //'; done | paste -sd' ')|$([ -e "$server/patches/.last-run-6.txt" ] && echo yes || echo no)"
+before_words=$(cat "$server/patches/.last-run.txt")
+(cd "$server" && exec 9> patches/.lock && flock -n 9 && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh apply --yes 9>&- > /dev/null 2>&1)
+check "one that's refused because another is going leaves what's kept alone" "$before_words" "$(cat "$server/patches/.last-run.txt")"
+check "and nothing half-written is left" "" "$(ls -A "$server/patches" | grep '\.new$')"
+kept_server
+mkdir "$server/look"
+touch "$server/look/on"
+output=$(LOOK_FAILS=yes run apply --yes)
+check "if the page can't be told, the run says so and counts as it did" "0|Claude's page couldn't be given this run, so it still shows the one before." "$?|$(tail -n 1 <<< "$output")"
+kept_server
+mkdir "$server/look"
+touch "$server/look/on"
+output=$(PATCHES_TESTS=no on_a_terminal "Put these in" apply)
+check "on a terminal the question is still asked, and Ctrl+C at it stops the run with nothing changed" "yes|41: the start" "$(grep -q 'Put these in, rebuild and restart what changed? \[y/N\]' <<< "$output" && echo yes)|$(subjects)"
+check "and it's kept as cut off, never as a run that went well" "Cut off" "$(tail -n 1 "$server/patches/.last-run.txt" | cut -d' ' -f1-2)"
+kept_server
+mkdir "$server/look"
+touch "$server/look/on"
+rm "$server/host/look.sh"
+printf '#!/bin/bash\necho "docker $*" >> "$CALLS"\nexit "${DOCKER_EXIT:-0}"\n' > "$work/bin/docker"
+chmod +x "$work/bin/docker"
+output=$(PATCHES_TESTS=no run apply --yes)
+check "if the page's own script went with what was taken out, the page is stopped and it says so" "The script for Claude's page went with those patches, so the page is off now.|docker rm -f look-tunnel look|no" "$(tail -n 1 <<< "$output")|$(grep '^docker rm' "$work/calls")|$([ -e "$server/look/on" ] && echo yes || echo no)"
+touch "$server/look/on"
+check_has "and if it can't be, how to stop it" "it may still be on the internet. Stop it with: docker rm -f look-tunnel look" "$(DOCKER_EXIT=1 run apply --yes)"
+rm "$work/bin/docker"
+kept_server
+mkdir "$server/look"
+touch "$server/look/on" "$work/jarvis-running"
+cp "$work/bin/home-hub-jarvis" "$work/whole-jarvis"
+sed -i '2a for one in 7 8; do [ ! -e "/proc/$$/fd/$one" ] || echo "$1 $one" >> "$WORK/handed"; done' "$work/bin/home-hub-jarvis"
+sed -i '2a for one in 7 8; do [ ! -e "/proc/$$/fd/$one" ] || echo "update $one" >> "$WORK/handed"; done' "$server/host/hub-update.sh"
+git -C "$server" commit -qam "42: made up"
+git -C "$server" push -q 2> /dev/null
+begin_batch hall
+add_patch hall "the hall" 'echo four >> jarvis/code.txt' no jarvis
+end_batch
+deliver hall
+run apply --yes > /dev/null
+check "Jarvis, who runs on after it, isn't handed the way to its window, nor is the rebuild" "yes|" "$([ -e "$work/jarvis-running" ] && echo yes)|$(cat "$work/handed" 2> /dev/null)"
+mv "$work/whole-jarvis" "$work/bin/home-hub-jarvis"
+output=""
+kept_server
+mkdir "$server/look"
+touch "$server/look/on"
+PATCHES_TESTS=no on_a_terminal "Put these in" apply > /dev/null
+check "and what it had said by then is kept, the question too" "1" "$(grep -c 'Put these in, rebuild' "$server/patches/.last-run.txt")"
 
 output=$(run apply --sideways)
 check "an option it doesn't know is a usage line" "2" "$?"

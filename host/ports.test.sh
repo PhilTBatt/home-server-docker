@@ -75,6 +75,19 @@ check "and nothing else in any compose file joins it" "byparr prowlarr" "$(awk '
 check "every networks list is written as a list, where the checks above can read it" "0" "$(cat "${everyfile[@]}" | grep -cE '^ +networks:[[:space:]]*[^[:space:]#]')"
 check "Byparr's network has the internet, which it's for, and nothing else set" "1" "$(awk '/^networks:$/ { on = 1; next } on && last == "  byparr:" && /^  [a-z]/ { print "bare" } { last = $0 }' "$compose" | grep -c bare)"
 
+check "Claude's page is on its own network and no other" "look" "$(awk '$1 == "look" { print $2 }' <<< "$networks" | paste -sd ' ')"
+check "its tunnel is on that one and one of its own that has the internet" "look look-out" "$(awk '$1 == "look-tunnel" { print $2 }' <<< "$networks" | paste -sd ' ')"
+check "and nothing else in any compose file joins either" "look look-tunnel" "$(awk '$2 ~ /^look/ { print $1 }' <<< "$networks" | sort -u | paste -sd ' ')"
+block() {
+  awk -v want="  $1:" '/^  [a-z][a-z0-9-]*:$/ || /^[a-z]/ { on = ($0 == want) } on' "$compose"
+}
+hard='    read_only: true|    cap_drop:|      - ALL|    security_opt:|      - no-new-privileges:true|    mem_limit: 160m|    memswap_limit: 160m'
+for name in look look-tunnel; do
+  check "$name starts only when it's asked for by its profile, can't write to itself, and has no powers to add to" "      - look|$hard" "$(block "$name" | grep -A1 '^    profiles:$' | tail -n 1)|$(block "$name" | grep -A6 '^    read_only: true$' | paste -sd '|')"
+  check "$name is given no settings file" "0" "$(block "$name" | grep -cE '^    env_file:|\.env')"
+done
+check "neither runs as root" "    user: node|    user: \"1000:1000\"" "$(block look | grep '^    user:')|$(block look-tunnel | grep '^    user:')"
+
 mounts() {
   awk -v want="$1" '
     /^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1); invol = 0; next }
@@ -83,6 +96,11 @@ mounts() {
     invol { invol = 0 }
   ' "$compose" | paste -sd ' '
 }
+
+closed='bind: create_host_path: false'
+check "Claude's page is given what it shows and its key's hash, both read-only, and nothing else of the server's" "- type: bind source: ./look/shown target: /look/shown read_only: true $closed - type: bind source: ./look/key target: /look/key read_only: true $closed" "$(mounts look)"
+check "and its tunnel only its own Tailscale login and what to pass on" "- type: bind source: ./look/tunnel target: /state $closed - ./mcp/look-serve.json:/serve/look-serve.json:ro" "$(mounts look-tunnel)"
+check "which is one address, over https, to that page alone" '{"AllowFunnel":{"${TS_CERT_DOMAIN}:443":true},"TCP":{"443":{"HTTPS":true}},"Web":{"${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://look:8080"}}}}}' "$(python3 -I -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True, separators=(",", ":")))' "$repo/mcp/look-serve.json")"
 
 media='${HUB_HOME:?set HUB_HOME in .env}/media'
 fixed='bind: create_host_path: false'
@@ -171,6 +189,7 @@ if [ -z "${PORTS_TEST_COPY:-}" ]; then
   cp -r "$compose" "$repo/compose" "$repo/.gitignore" "$copy/"
   cp "$services" "$copy/homepage/config/"
   cp "$security" "$copy/api/src/modules/wall/"
+  mkdir "$copy/mcp" && cp "$repo/mcp/look-serve.json" "$copy/mcp/"
   cp "$repo/.github/workflows/safety.yaml" "$copy/.github/workflows/"
   printf 'services:\n  extra:\n    ports:\n      - "9000:9000"\n    privileged: true\n    healthcheck:\n      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/health?token=`cat /run/token`"]\n' > "$copy/compose/docker-compose.extra.yml"
   printf 'services:\n  other:\n    network_mode: host\n    cap_add:\n      - NET_ADMIN\n' > "$copy/compose.yml"

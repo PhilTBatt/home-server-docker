@@ -520,6 +520,79 @@ services:
       start_period: 30s
       start_interval: 2s
 
+  look:
+    build: ./mcp
+    container_name: look
+    profiles:
+      - look
+    restart: unless-stopped
+    command: ["node", "dist/look.js"]
+    user: node
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 160m
+    memswap_limit: 160m
+    cpus: 0.5
+    pids_limit: 32
+    volumes:
+      - type: bind
+        source: ./look/shown
+        target: /look/shown
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./look/key
+        target: /look/key
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - look
+
+  look-tunnel:
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
+    container_name: look-tunnel
+    profiles:
+      - look
+    restart: unless-stopped
+    user: "1000:1000"
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 160m
+    memswap_limit: 160m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      HOME: /tmp
+      TS_USERSPACE: "true"
+      TS_HOSTNAME: look
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /state
+      TS_SOCKET: /tmp/tailscaled.sock
+      TS_SERVE_CONFIG: /serve/look-serve.json
+      TS_EXTRA_ARGS: --advertise-tags=tag:look
+    tmpfs:
+      - /tmp:size=16m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
+    volumes:
+      - type: bind
+        source: ./look/tunnel
+        target: /state
+        bind:
+          create_host_path: false
+      - ./mcp/look-serve.json:/serve/look-serve.json:ro
+    networks:
+      - look
+      - look-out
+
 networks:
   jarvis:
   byparr:
@@ -539,3 +612,8 @@ networks:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
+  look:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  look-out:

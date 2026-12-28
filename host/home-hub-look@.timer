@@ -1,0 +1,10 @@
+[Unit]
+Description=Write what Claude's read-only page shows every 5 minutes, as %i
+
+[Timer]
+OnBootSec=3min
+OnCalendar=*:2/5
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

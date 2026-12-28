@@ -12,6 +12,11 @@ state="$store/.state"
 log="$data/log.jsonl"
 numbers="$data/numbers.tsv"
 failures="$store/.failures"
+last_run="$store/.last-run.txt"
+writer=""
+finished=no
+on_terminal=no
+[ -t 1 ] && on_terminal=yes
 data_most=16777216
 node_image=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 doubled_long_ago=0020
@@ -316,7 +321,7 @@ unsaved() {
 }
 
 jarvis_runs() {
-  command -v home-hub-jarvis > /dev/null 2>&1 && home-hub-jarvis status 2> /dev/null 9>&- | grep -q '^Jarvis is running'
+  command -v home-hub-jarvis > /dev/null 2>&1 && home-hub-jarvis status 2> /dev/null 7>&- 8>&- 9>&- | grep -q '^Jarvis is running'
 }
 
 span() {
@@ -498,11 +503,49 @@ asked() {
   plain_file read "$data/asked.txt" 16384 2> /dev/null | sed 's/^/  /' | cat -v | head -n 30
 }
 
+keep_run() {
+  [ -f "$root/look/on" ] || return 0
+  rm -f "$last_run.new"
+  (umask 077 && printf 'patches.sh %s, started %s\n\n' "$doing" "$(now)" > "$last_run.new") 2> /dev/null || return 0
+  exec 7>&1 8>&2
+  exec > >(trap '' INT HUP TERM; exec tee -a "$last_run.new" 7>&- 8>&- 9>&-) 2>&1
+  writer=$!
+  trap run_kept EXIT
+}
+
+run_kept() {
+  local went=$? left=50 ending older
+  ending="Ended $(now) with exit $went."
+  [ "$finished" = yes ] || [ "$went" -ne 0 ] || ending="Cut off $(now), before it had finished."
+  trap - EXIT
+  exec 1>&7 2>&8 7>&- 8>&-
+  while [ "$left" -gt 0 ] && kill -0 "$writer" 2> /dev/null; do
+    sleep 0.1
+    left=$((left - 1))
+  done
+  printf '\n%s\n' "$ending" >> "$last_run.new"
+  for ((left = 4; left >= 1; left--)); do
+    if [ "$left" -eq 1 ]; then older=$last_run; else older="${last_run%.txt}-$left.txt"; fi
+    [ ! -f "$older" ] || mv -f "$older" "${last_run%.txt}-$((left + 1)).txt"
+  done
+  mv -f "$last_run.new" "$last_run"
+  if [ -f "$root/host/look.sh" ]; then
+    bash "$root/host/look.sh" gather run > /dev/null 2>&1 9>&- || printf '%s\n' "Claude's page couldn't be given this run, so it still shows the one before."
+  elif [ -f "$root/look/on" ]; then
+    rm -f "$root/look/on"
+    if docker rm -f look-tunnel look > /dev/null 2>&1; then say "The script for Claude's page went with those patches, so the page is off now."
+    else say "The script for Claude's page went with those patches, but the page couldn't be stopped, so it may still be on the internet. Stop it with: docker rm -f look-tunnel look"
+    fi
+  fi
+  exit "$went"
+}
+
 guards() {
   git rev-parse --git-dir > /dev/null 2>&1 || stop "This isn't a git repo."
   mkdir -p "$store" || stop "Couldn't make patches/."
   exec 9> "$store/.lock"
   flock -n 9 || stop "Another run of this script is going, so nothing was done."
+  keep_run
   [ -z "$(unsaved)" ] || refuse "You have uncommitted changes, so nothing was done. Commit them or put them back first: git status"
   local free mem
   free=$(df -Pm "$root" | awk 'NR == 2 { print $4 }')
@@ -646,6 +689,7 @@ step_words() {
     start) echo "starting what changed" ;;
     tools-packages) echo "the hub tools' packages" ;;
     tools-build) echo "building the hub tools Jarvis uses, and testing them" ;;
+    claudes-page) echo "bringing Claude's page up to date" ;;
     tools-image) echo "building the hub tools for Claude Code" ;;
     jarvis-packages) echo "Jarvis's packages" ;;
     jarvis-check) echo "checking Jarvis's engine" ;;
@@ -709,7 +753,7 @@ times_taken() {
 
 still_going() {
   local parent=$$ nap="" at left usually="${usual[$step]:-}" words=""
-  [ -t 1 ] || return 0
+  [ "$on_terminal" = yes ] || return 0
   at=$first_still
   if [ -n "$usually" ]; then
     words=", usually $(about "$usually")"
@@ -1320,12 +1364,12 @@ finish_live() {
     say "Stopping Jarvis while his packages and tools are rebuilt..."
     job_jarvis=stopped
     save_job
-    home-hub-jarvis stop 9>&-
+    home-hub-jarvis stop 7>&- 8>&- 9>&-
   fi
   cut_here stop
   [ "$interrupted" = no ] || return 1
   if [ "${plan[$plan_at]:-}" = rebuild ]; then start_step rebuild; else lines=$(hand_over_steps); fi
-  if ! PATCHES_STEPS="$lines" bash "$update_script" --since "$job_from" 9>&-; then
+  if ! PATCHES_STEPS="$lines" bash "$update_script" --since "$job_from" 7>&- 8>&- 9>&-; then
     [ -z "$(unsaved)" ] || return 3
     return 1
   fi
@@ -1337,10 +1381,10 @@ finish_live() {
     start_step jarvis-start
     if jarvis_runs; then
       say "Restarting Jarvis so he has the changes..."
-      home-hub-jarvis restart 9>&- || return 2
+      home-hub-jarvis restart 7>&- 8>&- 9>&- || return 2
     else
       say "Starting Jarvis again..."
-      home-hub-jarvis start 9>&- || return 2
+      home-hub-jarvis start 7>&- 8>&- 9>&- || return 2
     fi
     end_step
     job_jarvis=again
@@ -1400,7 +1444,7 @@ finish_job() {
   fi
   if [ "$job_jarvis" = stopped ] && [ "$went" -ne 0 ] && [ "$went" -ne 2 ] && ! jarvis_runs; then
     say "Starting Jarvis again, as he was stopped for the rebuild..."
-    home-hub-jarvis start 9>&- || say "He didn't start: home-hub-jarvis start"
+    home-hub-jarvis start 7>&- 8>&- 9>&- || say "He didn't start: home-hub-jarvis start"
   fi
   if [ "$went" -eq 3 ]; then
     say "Stopped there: these have changes that aren't committed, and the rebuild won't run over them. They're as you left them:"
@@ -1470,6 +1514,7 @@ resume() {
   load_batches > /dev/null
   tell_hub
   clean_up
+  finished=yes
   exit "$went"
 }
 
@@ -2027,10 +2072,11 @@ if [ -L "$data" ]; then
   exit 1
 fi
 
-case "${1:-list}" in
+doing="${1:-list}"
+case "$doing" in
   list) [ $# -le 1 ] || usage; list ;;
-  apply) [ $# -le 3 ] || usage; shift; apply "$@"; went=$?; tell_hub; exit "$went" ;;
-  undo) [ $# -le 2 ] || usage; undo "${2:-}" ;;
+  apply) [ $# -le 3 ] || usage; shift; apply "$@"; went=$?; tell_hub; finished=yes; exit "$went" ;;
+  undo) [ $# -le 2 ] || usage; undo "${2:-}"; went=$?; finished=yes; exit "$went" ;;
   note) [ $# -eq 2 ] || usage; note "$2" ;;
   stats) [ $# -eq 1 ] || usage; stats ;;
   fit) [ $# -eq 1 ] || usage; fit ;;

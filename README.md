@@ -12,7 +12,7 @@ I built it using my own ideas, with AI helping me plan and learn what I needed t
 - Everything runs on one Ubuntu server, from one compose file: `docker-compose.yaml`.
 - Caddy is the front door. Each service has a `.home` name, and AdGuard Home answers DNS on the home network, which is how those names reach Caddy.
 - `hub.home` and `api.home` also answer over HTTPS, using Caddy's own certificate authority. Only devices that have installed Caddy's root certificate trust it, so plain HTTP still works everywhere.
-- Nothing is open to the internet. Away from home, everything goes through Tailscale.
+- Nothing is open to the internet, apart from one read-only page for Claude if you turn it on ("Claude's page", below; it starts off). Away from home, everything goes through Tailscale.
 - The API (`api/`) is the centre: one module per capability, and every route except logging in needs a token. It reads from qBittorrent and Jellyfin, watches the server's Wi-Fi reconnect log, can count and add notes in the brain's inbox, and with catch-up on, reads recent commits from GitHub.
 - Every 5 minutes the API checks for problems (low disk or memory, Wi-Fi reconnects, a failed backup) and sends any change to my phone through ntfy. What it last told me is kept in `api/data/alert-codes.json`, so a restart never says the same problem twice and the "all clear" still comes. It also pings Healthchecks.io (the check's address is `HEALTHCHECK_URL` in `api/.env`, a secret), which tells me if the server goes quiet, and sends a daily summary at 08:00. If a ping fails, the API's log says the status and one of Healthchecks' own short answers, never the page that came back or the address. The ping doesn't follow a redirect: an address that answers by sending it elsewhere counts as a failed ping, so the fix is to put the address Healthchecks shows for the check into `HEALTHCHECK_URL` as it is.
 - The phone page (`hub/`, at `hub.home`) is plain JavaScript served by Caddy, which passes `/api/*` on to the API. Wall pages that are redone move to Preact (`hub/src/*.tsx`), built by esbuild into `hub/dist/` (git-ignored) by `bash host/hub-build.sh`, which runs inside the API's own image so the server needs no Node; `bash host/hub-update.sh` runs it after a pull.
@@ -92,6 +92,41 @@ Switching it on, from `~/docker` on the server:
 7. On the device whose camera can see you, open the hub app at `https://hub.home`, then Wall, then Wand, then Use your hands. Press Start and allow the camera when the browser asks. "Your hands", below, says what each move does.
 
 To switch it off again, change the line to `HANDS=off` (or remove it) and run step 4 again: both `printenv` commands then print `off`, the first `curl` in step 6 prints `0`, and the row goes from the phone. The built files stay in `hub/dist` and do nothing. Switch `HANDS` off before you take `WALL_TOKEN` out or switch `WAND` off: with `HANDS=on` and either gone, the API stops at the first step of starting and its log says `HANDS (in the top-level .env: on needs WALL_TOKEN set and WAND=on in api/.env too)`.
+
+### Claude's page
+In plain words: with it on, Claude can ask the server how the last patch run went, instead of you pasting it into a chat. It's one page on the internet that answers only Claude, only with your key, and only by reading. It starts off, and nothing about it runs until you turn it on (record 0368).
+
+What Claude can ask for, and nothing else:
+- the last five runs of `bash host/patches.sh apply` or `undo`: everything each printed and how it ended (kept only while the page is on);
+- what each failed test of the last one printed;
+- which commit the server is on, how far ahead of GitHub it is, the names of tracked files with changes, and the zips in `patches/`;
+- each container's state and how many error lines it logged in the last hour (the count), with disk, memory and load;
+- which switches the settings files turn on or off, by name, and never any other setting;
+- the last 40 lines that look like errors from one container at a time, from the last hour.
+
+Error lines are the most private thing here. They can hold film, show and torrent names, and words other people wrote. Settings with your phone, address or place in, IP addresses, emails, long codes, and what follows a `?` in an address or a word like `token` are taken out where they look the usual way. It's done by shape, so an unusual one can slip through, and a name in the middle of a sentence isn't noticed. The containers that can be asked about are listed in `errors_of` in `host/look.sh`. The ones that hear or speak, Jarvis, and AdGuard (every name looked up on your network) are never on it, and a new container isn't until it's added.
+
+How it works: `host/look.sh` writes those answers as text files into `look/shown/` (git-ignored), after each patch run and every 5 minutes. The `look` container can read that folder and the hash of its key, both read-only, and nothing else: no settings files, no Docker, no hub token, no way to the hub or the internet. The `look-tunnel` container is a Tailscale machine of its own, which passes one public https address on to it (Tailscale Funnel). It's separate because Funnel on the server itself would take over port 443 on the server's Tailscale address, which is where `hub.home` answers. No port is opened on the router.
+
+What keeps others out: a request is refused before anything is read unless it comes from one of [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) and carries the key. Everyone who uses Claude shares those addresses, so the key is the real lock. Before anything is written it's checked for every secret in the settings files and the saved sign-ins. If one is there, that whole answer is replaced by a line naming the setting. If a file, or a line of one, can't be read to check, everything is held back, and it says which. That catches a secret as it's written in the file, not one that's been encoded or cut up some other way, nor one under 6 characters.
+
+| Command | What it does |
+|---|---|
+| `bash host/look.sh` | says whether it's on, and if it is, its address, when Claude last asked, how many callers were turned away, and when each answer was written |
+| `bash host/look.sh on` | turns it on, and says what's missing if Tailscale isn't ready |
+| `bash host/look.sh off` | removes both containers and deletes what was shown; it only says "Off" once Docker says they're gone |
+| `bash host/look.sh key` | makes a new key and stops the old one at once |
+
+The page tells its own log what it's been asked and refused, in one line for each question and at most one a minute for refusals, and `host/look.sh` adds that up in `look/visits.txt`, which the page can't read. "A wrong key" from one of Claude's addresses is someone else's Claude, or yours with an old key. A question you didn't ask for means someone has your key: `bash host/look.sh key`.
+
+Before the first `on`, Tailscale's access controls need the tag it logs in with, and that tag allowed to use Funnel:
+```
+"tagOwners": { "tag:look": ["autogroup:admin"] },
+"nodeAttrs": [{ "target": ["tag:look"], "attr": ["funnel"] }],
+```
+MagicDNS and HTTPS Certificates need to be on too, under DNS. If your rules let every machine reach every other (`"src": ["*"]`), that includes this one, so change that `src` to the machines you mean. Its files are refreshed by `home-hub-look@.timer` (`sudo systemctl enable --now home-hub-look@$USER.timer`), which does nothing while the page is off.
+
+Claude Code on the server is refused turning it on, its key and its Tailscale login (`.claude/settings.json`). Turn it off before moving the hub to a new server, and on again there: both would be the same Tailscale machine. `bash host/look.test.sh` tests the script and `mcp/src/look.test.ts` the page.
 
 ## The hub page on the phone
 `hub.home` can be installed on the phone as an app (record 0077): it has a web app manifest (`hub/manifest.webmanifest`) and icons, and opens full screen on its own. Browsers only install, and only give a page the microphone, over https, so use `https://hub.home`, which Caddy serves with a certificate from its own certificate authority (`tls internal`). A phone only trusts that once Caddy's root certificate is installed on it:
@@ -3888,7 +3923,7 @@ Changing what runs means changing a line, which recreates that container even wh
 4. `docker compose --dry-run up -d jellyfin`: a `DRY-RUN MODE` line says the jellyfin container would be recreated. Note the `IMAGE ID` that `docker compose images jellyfin` shows.
 5. `docker compose up -d jellyfin`. Done when `docker compose images jellyfin` shows a different `IMAGE ID` from step 4 (Docker's own ID for the image, not the digest, so compare the two).
 
-For `node:26-alpine`, rebuild what's built on it after step 3: `docker compose up --build --wait api`, `docker compose build mcp`, `docker compose up -d --build openscad robots`, and Jarvis's sound image with `bash host/jarvis.sh sound-test`.
+For `node:26-alpine`, rebuild what's built on it after step 3: `docker compose up --build --wait api`, `docker compose build mcp`, `bash host/look.sh refresh` (Claude's page, if it's on), `docker compose up -d --build openscad robots`, and Jarvis's sound image with `bash host/jarvis.sh sound-test`.
 
 With `UPDATE_WATCH=on` the update watch (above) still tells you when one of the nine `:latest` images has a newer build, and that's when to follow these steps: the hub won't update a pinned container itself (its card says so in place of the Update button, and the runner refuses the update before pulling anything).
 

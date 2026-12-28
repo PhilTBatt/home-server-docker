@@ -23,7 +23,7 @@ test("with the guard on, nothing wrong today and a good backup, it's all quiet, 
   assert.deepEqual([page.quiet, page.wrong, page.look, page.knocks], [true, 0, 2, 0]);
   assert.deepEqual(page.cards.map((card) => [card.id, card.look]), [["ways", false], ["keys", false], ["risky", true], ["secrets", false], ["today", false], ["running", false]]);
   assert.deepEqual(page.rings.map((ring) => [ring.id, ring.label, ring.tone]), [
-    ["internet", "Internet: no way in", "plain"],
+    ["internet", "Internet: no ports open", "plain"],
     ["tailscale", "Tailscale", "plain"],
     ["home", "Home network", "plain"],
     ["caddy", "Caddy · https", "good"],

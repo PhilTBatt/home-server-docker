@@ -1261,6 +1261,46 @@ change robots/src/main.ts
 output=$(DOCKER_FAIL="compose build robots" ANSWERS='y\n' update)
 check "if the evolver's image can't be built, it stops there and the running one is left" "1|docker compose build robots" "$?|$(docker_log)"
 
+look_repos() {
+  fresh_repos
+  printf '#!/bin/bash\necho "look.sh $*" >> "$DOCKER_LOG"\n' > "$work/laptop/host/look.sh"
+  printf 'look/\n' > "$work/laptop/.gitignore"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m look > /dev/null
+  git -C "$work/laptop" push -q 2>/dev/null
+  git -C "$work/server" pull -q 2>/dev/null
+}
+look_repos
+change mcp/src/server.ts
+ANSWERS='y\n' update > /dev/null
+check "with Claude's page off, a change to the tools it's built with leaves it alone" "0" "$(grep -c '^look.sh' "$work/docker.log")"
+for one in mcp/src/server.ts docker-compose.yaml; do
+  look_repos
+  mkdir "$work/server/look"
+  touch "$work/server/look/on"
+  change "$one"
+  ANSWERS='y\n' update > /dev/null
+  check "with it on, a change to $one brings it up to date, last" "look.sh refresh" "$(tail -n 1 "$work/docker.log")"
+done
+look_repos
+mkdir "$work/server/look"
+touch "$work/server/look/on"
+change api/src/server.ts
+ANSWERS='y\n' update > /dev/null
+check "and one that has nothing to do with it doesn't" "0" "$(grep -c '^look.sh' "$work/docker.log")"
+look_repos
+mkdir "$work/server/look"
+touch "$work/server/look/on"
+rm "$work/laptop/host/look.sh"
+git -C "$work/laptop" commit -qam "taken out"
+git -C "$work/laptop" push -q 2>/dev/null
+change mcp/src/server.ts
+ANSWERS='y\n' update > /dev/null
+check "an update that takes its script out doesn't fail for want of it" "0" "$?"
+look_repos
+change host/look.sh
+check_has "its script is run from the folder, so there's nothing to install" "host/look.sh: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh" "$(ANSWERS='y\n' update)"
+
 check "nothing here asked for the real sudo, systemctl, ssh or scp, which would have changed the server" "" "$(cat "$work/reached.log")"
 
 echo "$passed passed, $failed failed"

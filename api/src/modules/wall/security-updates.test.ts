@@ -35,7 +35,7 @@ function securityPageToday(input: SecurityInput): SecurityPage {
       id: "ways",
       title: "Ways in",
       rows: [
-        { k: "From the internet", v: "No ports forwarded", tone: "plain" },
+        { k: "From the internet", v: "Only Claude's page, if it's on", tone: "plain" },
         { k: "From anywhere else", v: "Tailscale only", tone: "plain" },
         { k: "Docker's ports at home", v: lanPorts.join(", "), tone: "plain" },
       ],
@@ -94,7 +94,7 @@ function securityPageToday(input: SecurityInput): SecurityPage {
   ];
   const cards = drafts.map((card) => ({ ...card, look: card.rows.some((row) => row.tone === "warn") }));
   const rings: SecurityRing[] = [
-    { id: "internet", label: "Internet: no way in", tone: "plain" },
+    { id: "internet", label: "Internet: no ports open", tone: "plain" },
     { id: "tailscale", label: "Tailscale", tone: "plain" },
     { id: "home", label: "Home network", tone: "plain" },
     { id: "caddy", label: guard ? "Caddy \u00b7 https" : "Caddy \u00b7 login guard off", tone: guard ? "good" : "warn" },

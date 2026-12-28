@@ -283,6 +283,15 @@
       "Read(./projector/**)",
       "Read(./spotify/**)",
       "Read(./google/**)",
+      "Read(./look/**)",
+      "Bash(*look.sh on*)",
+      "Bash(*look.sh key*)",
+      "Bash(*docker*look-tunnel*)",
+      "Bash(*docker*--profile look*)",
+      "Bash(*look/on*)",
+      "Bash(*look/key*)",
+      "Bash(*look/new-key*)",
+      "Bash(*look/tunnel*)",
       "Read(./api/data/location/**)",
       "Read(./api/data/**)"
     ]
