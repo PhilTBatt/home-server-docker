@@ -8,7 +8,7 @@ import { boardRefused, sensorsOff } from "../sensors/routes.js";
 import { driveModeKeys } from "../drive/who.js";
 import { bootFile, gadgetParts, manifestOf, pinShared, readParts, readSaved, rootOf } from "./pico.js";
 import { fileUnknown, noRoot, noSensors, notPico, partsShape, picoOff, picoShape, setupShape } from "./pico-routes.js";
-import { readSetupAsk, secretsText, setupText } from "./pico-setup.js";
+import { earlyParts, readSetupAsk, secretsText, setupText } from "./pico-setup.js";
 import { gadgetRoutes } from "./reach.js";
 import { gadgetOnly, gadgetsFromPhone, gadgetsGuest, gadgetsLocked } from "./routes.js";
 import { fromServer, gadgetsApp, hub, jarvis, overHttps, page, phone } from "./test-app.js";
@@ -192,6 +192,25 @@ test("a shortcut pad with only Keypad and Small screen ticked is added, set up a
   await app.close();
 });
 
+test("a controller's set-up file has its screen's files and what it is, so it can say what's wrong before it has ever met the hub, and its first ask has nothing to fetch", async () => {
+  const { app } = await gadgetsApp(on, { root });
+  await app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { kind: "controller", name: "Sofa controller", parts: ["screen"] } });
+  const reply = (await app.inject({ method: "POST", url: "/gadgets/controller-1/setup", ...tap, payload: wifi })).json();
+  const text: string = reply.text;
+  const manifest = manifestOf(["screen"]);
+  for (const file of manifest.files) assert.ok(text.includes(`    "a/${file.as}": "`), file.as);
+  assert.ok(text.includes(`    "mine.json": ${JSON.stringify(JSON.stringify({ id: "controller-1", name: "Sofa controller", kind: "controller", parts: ["screen"], new: true }))},\n`));
+  assert.ok(text.includes(`    "slot": ${JSON.stringify(JSON.stringify({ use: "a", state: "good", version: manifest.version }))},\n`));
+  assert.ok(text.length < 100_000, `${text.length} characters: the page takes 200,000 at most and a Pico has to read it in one go`);
+  const mine = overHttps(/TOKEN = \\"([A-Za-z0-9_-]{43})\\"/.exec(text)?.[1] ?? "");
+  const listing = (await app.inject({ url: `/gadgets/update?have=${manifest.version}&on=Raspberry%20Pi%20Pico%202%20W%20with%20RP2350%3B%20MicroPython%201.29.0`, headers: mine })).json();
+  assert.deepEqual([listing.go, listing.version], [false, manifest.version]);
+  const seen = (await app.inject({ url: "/gadgets", cookies: phone })).json().gadgets[0];
+  assert.deepEqual([seen.update.runs, seen.update.ready, seen.update.allowed], [manifest.version, false, 0]);
+  assert.equal("new" in (await app.inject({ url: "/gadgets/mine", headers: mine })).json(), false, "the hub never says it, which is how the gadget knows it has been heard");
+  await app.close();
+});
+
 test("the same parts ticked in another order are the same gadget, so saving them again is never a new version", () => {
   assert.deepEqual([readParts(["tags", "keypad", "dial"], "test"), readParts(["dial", "tags", "keypad"], "test")], [["keypad", "dial", "tags"], ["keypad", "dial", "tags"]]);
   assert.equal(manifestOf(readParts(["tags", "sensors", "light"], "roombox") ?? []).version, manifestOf(readParts(["light", "sensors", "tags"], "roombox") ?? []).version);
@@ -216,10 +235,11 @@ test("the registry, the manifest and the set-up file hold together", () => {
   const secrets = secretsText({ wifiName: 'say "hi"\\', wifiPassword: "", address: "192.168.50.2" }, { server: "your-server", token: "t".repeat(43), root: made, since: 1798000000 });
   assert.equal(secrets, `WIFI_NAME = "say \\"hi\\"\\\\"\nWIFI_PASSWORD = ""\nHUB = "hub.home"\nSERVER = "your-server"\nADDRESS = "192.168.50.2"\nTOKEN = "${"t".repeat(43)}"\nROOT = "${made}"\nSINCE = 1798000000\nGADGET = True\n`);
   const text = setupText(secrets, both, texts);
-  assert.equal(text, `import machine\nimport os\n\nFILES = {\n    "secrets.py": ${JSON.stringify(secrets)},\n    "main.py": "d = 4\\n",\n    "a/gadget_link.py": "a = 1\\n",\n    "a/gadget_main.py": "b = 2\\n",\n    "a/gadget_update.py": "c = 3\\n",\n    "slot": ${JSON.stringify(JSON.stringify({ use: "a", state: "good", version: both.version }))},\n}\n\ndog = machine.WDT(timeout=8000)\nfor name in ("a", "b"):\n    try:\n        os.mkdir(name)\n    except OSError:\n        pass\n    for old in os.listdir(name):\n        dog.feed()\n        os.remove(name + "/" + old)\nfor name in FILES:\n    dog.feed()\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`);
+  assert.equal(text, `import machine\nimport os\n\nFILES = {\n    "secrets.py": ${JSON.stringify(secrets)},\n    "main.py": "d = 4\\n",\n    "a/gadget_link.py": "a = 1\\n",\n    "a/gadget_main.py": "b = 2\\n",\n    "a/gadget_update.py": "c = 3\\n",\n    "slot": ${JSON.stringify(JSON.stringify({ use: "a", state: "good", version: both.version }))},\n}\n\ndog = machine.WDT(timeout=8000)\nfor name in ("a", "b"):\n    try:\n        os.mkdir(name)\n    except OSError:\n        pass\n    for old in os.listdir(name):\n        dog.feed()\n        os.remove(name + "/" + old)\ntry:\n    os.remove("mine.json")\nexcept OSError:\n    pass\nfor name in FILES:\n    dog.feed()\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`);
   const more = { version: "0123456789ab", files: [...both.files, { name: "part_x.py", as: "part_x.py", size: 1, sha256: "0" }] };
   assert.ok(setupText(secrets, more, texts).includes(String.raw`"slot": "{\"use\":\"a\",\"state\":\"good\",\"version\":\"\"}"`), "with parts still to fetch the gadget starts on no version, so its first ask fetches them");
   assert.equal(setupText(secrets, more, texts).includes("part_x"), false);
+  assert.deepEqual(earlyParts, ["screen"], "only what has to work before the Wi-Fi does goes on over the lead: the rest is fetched");
   assert.equal(rootOf("not a certificate"), null);
   assert.equal(rootOf(""), null);
   assert.equal(typeof X509Certificate, "function");

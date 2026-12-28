@@ -1,10 +1,13 @@
 import { privateIPv4 } from "../../config.js";
 import { unseenCharacters } from "../../unseen.js";
-import { bootFile, hubName, type Manifest } from "./pico.js";
+import { bootFile, gadgetParts, hubName, type Manifest } from "./pico.js";
 
 export const setupName = "gadget-setup.py";
 export const firstFiles = ["gadget_link.py", "gadget_main.py", "gadget_update.py"] as const;
+export const earlyParts: readonly string[] = ["screen"];
 export const firstSlot = "a";
+export const keptFile = "mine.json";
+export type FirstMine = { id: string; name: string; kind: string; parts: readonly string[] };
 export type SetupAsk = { wifiName: string; wifiPassword: string; address: string; otherWifiName?: string; otherWifiPassword?: string };
 
 function plain(value: unknown, least: number, most: number): string | null {
@@ -35,11 +38,14 @@ export function secretsText(ask: SetupAsk, more: { server: string; token: string
   return `${lines.map(([name, value]) => `${name} = ${JSON.stringify(value)}`).join("\n")}\nGADGET = True\n`;
 }
 
-export function setupText(secrets: string, manifest: Manifest, texts: Readonly<Record<string, string>>): string {
+export function setupText(secrets: string, manifest: Manifest, texts: Readonly<Record<string, string>>, mine?: FirstMine): string {
   const files: Record<string, string> = { "secrets.py": secrets, [bootFile.as]: texts[bootFile.name] ?? "" };
-  const first = manifest.files.filter((file) => (firstFiles as readonly string[]).includes(file.as));
+  const early = gadgetParts.filter((part) => earlyParts.includes(part.id) && mine?.parts.includes(part.id));
+  const wanted: readonly string[] = [...firstFiles, ...early.flatMap((part) => part.files)];
+  const first = manifest.files.filter((file) => wanted.includes(file.as));
   for (const file of first) files[`${firstSlot}/${file.as}`] = texts[file.name] ?? "";
+  if (mine !== undefined && early.length > 0) files[keptFile] = JSON.stringify({ id: mine.id, name: mine.name, kind: mine.kind, parts: mine.parts, new: true });
   files.slot = JSON.stringify({ use: firstSlot, state: "good", version: first.length === manifest.files.length ? manifest.version : "" });
   const body = Object.entries(files).map(([name, text]) => `    ${JSON.stringify(name)}: ${JSON.stringify(text)},`).join("\n");
-  return `import machine\nimport os\n\nFILES = {\n${body}\n}\n\ndog = machine.WDT(timeout=8000)\nfor name in ("a", "b"):\n    try:\n        os.mkdir(name)\n    except OSError:\n        pass\n    for old in os.listdir(name):\n        dog.feed()\n        os.remove(name + "/" + old)\nfor name in FILES:\n    dog.feed()\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`;
+  return `import machine\nimport os\n\nFILES = {\n${body}\n}\n\ndog = machine.WDT(timeout=8000)\nfor name in ("a", "b"):\n    try:\n        os.mkdir(name)\n    except OSError:\n        pass\n    for old in os.listdir(name):\n        dog.feed()\n        os.remove(name + "/" + old)\ntry:\n    os.remove("${keptFile}")\nexcept OSError:\n    pass\nfor name in FILES:\n    dog.feed()\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`;
 }

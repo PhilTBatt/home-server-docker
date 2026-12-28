@@ -50,15 +50,15 @@ test("the controller's own buttons: the joystick moves the highlight, its press 
   assert.deepEqual([kindDefaults.pad.buttons.b, kindDefaults.pad.buttons.x, kindDefaults.pad.buttons.y], [buttons.b, buttons.x, { press: { move: "all-of-it" } }], "the same letters do the same things on the pad, bar the hold to talk, which is on its trigger");
 });
 
-test("the screen part is one line: its two files and the cable's are in what a controller is sent, and nothing else is", () => {
+test("the screen part is one line: its three files and the cable's are in what a controller is sent, and nothing else is", () => {
   const screen = gadgetParts.find((part) => part.id === "screen");
-  assert.deepEqual(screen?.files, ["st7789.py", "part_screen.py", "gadget_cable.py"]);
+  assert.deepEqual(screen?.files, ["st7789.py", "part_screen.py", "screen_says.py", "gadget_cable.py"]);
   assert.deepEqual(screen?.kinds, [screenKind], "the 1.3 inch screen is the controller's; the shortcut pad's small screen is the part oled");
   assert.deepEqual(kindParts.controller, ["screen"]);
   assert.equal(kindParts.shortcuts.includes("screen"), false);
   assert.deepEqual(gadgetParts.filter((part) => part.kinds.includes("controller")).map((part) => part.id), ["screen"]);
   assert.deepEqual(gadgetParts.filter((part) => !part.kinds.includes("test")).map((part) => part.id), ["screen", "trolley", "face"], "a test board may be fitted with every part but the controller's screen, which only a controller is ever sent anything for, the trolley, whose pins the others use, and the light grid, which takes sixteen pins the other parts use");
-  assert.deepEqual(manifestOf(["screen"]).files.map((file) => file.as), ["gadget_link.py", "gadget_main.py", "gadget_update.py", "st7789.py", "part_screen.py", "gadget_cable.py"]);
+  assert.deepEqual(manifestOf(["screen"]).files.map((file) => file.as), ["gadget_link.py", "gadget_main.py", "gadget_update.py", "st7789.py", "part_screen.py", "screen_says.py", "gadget_cable.py"]);
   assert.ok((programTexts["st7789.py"] ?? "").includes("class Screen") && (programTexts["part_screen.py"] ?? "").includes("def step(now):"));
   assert.equal(Object.keys(programTexts).some((name) => name.startsWith("hub_")), false, "the studio's pretend hub is never sent to a real gadget");
 });

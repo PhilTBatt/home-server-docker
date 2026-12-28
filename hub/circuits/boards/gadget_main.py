@@ -11,6 +11,7 @@ except ImportError:
 KEPT = "mine.json"
 AGAIN_FIRST = 1000
 AGAIN_MOST = 60000
+ASK_AGAIN = 30000
 parts = []
 paused = {}
 sound = True
@@ -78,7 +79,7 @@ def early(mine):
         return
     link.guard()
     try:
-        __import__("part_screen").early(link)
+        __import__("part_screen").early(link, mine)
     except Exception as problem:
         print("the screen isn't up yet:", problem)
 
@@ -107,6 +108,7 @@ def main():
         wait = min(wait * 2, 60)
         mine = asked()
     link.wire(mine)
+    again = time.ticks_ms()
     print("I am", mine.get("id"), "with", len(mine.get("parts", [])), "parts")
     load(mine)
     while True:
@@ -117,6 +119,9 @@ def main():
             turn(part, now)
         if update:
             update.step(now, rest, sound)
+        if "new" in mine and link.standing() == "ok" and time.ticks_diff(now, again) >= 0:
+            mine = asked() or mine
+            again = time.ticks_add(now, ASK_AGAIN)
         time.sleep_ms(10)
 
 

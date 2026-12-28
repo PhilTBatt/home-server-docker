@@ -7,6 +7,7 @@ import time
 import machine
 
 import st7789
+from st7789 import AMBER, BLACK, GREY, WHITE, lines
 
 KEYS = (("up", 2), ("down", 18), ("left", 16), ("right", 20), ("press", 3), ("a", 15), ("b", 17), ("x", 19), ("y", 21))
 BOUNCE = 20
@@ -47,11 +48,7 @@ STOPS = {
     "low": "Its battery is low",
     "menu": "Stopped while the menu's open",
 }
-BLACK = b"\x00\x00"
-WHITE = b"\xff\xff"
-GREY = b"\x84\x10"
 BLUE = b"\x2b\xdf"
-AMBER = b"\xfd\xa0"
 STATES = {"muted": "Muted", "guest": "Guest mode", "locked": "Locked down"}
 
 link = None
@@ -81,6 +78,7 @@ going = False
 stuck = None
 again = False
 me = None
+new = False
 boot = ""
 count = 0
 sent = 0
@@ -109,21 +107,6 @@ class Key:
         self.took = 0
 
 
-def lines(words, most):
-    out = []
-    line = ""
-    for word in words.split():
-        word = word[:most]
-        if line and len(line) + 1 + len(word) > most:
-            out.append(line)
-            line = word
-        else:
-            line = line + " " + word if line else word
-    if line:
-        out.append(line)
-    return out
-
-
 def take(new):
     global view, menu, flat, have, dirty, guess
     if not isinstance(new, dict):
@@ -143,12 +126,13 @@ def take(new):
 
 
 def ask(now):
-    global asked, dirty, said, soon
+    global asked, dirty, said, soon, new
     was = view.get("title")
     before = seen()
     status, mine = link.ask("GET", "/gadgets/mine?have=" + have)
     asked = time.ticks_add(now, 0 if status else AWAY)
     if status == 200 and isinstance(mine, dict):
+        new = False
         take(mine.get("screen"))
         if view.get("title") != was:
             said = ""
@@ -413,8 +397,7 @@ def frame():
     tint = AMBER if badge else GREY
     trouble = link.standing() != "ok"
     if trouble or view.get("state") == "locked":
-        words = link.said() if trouble else badge
-        return [(28, "Controller", 2, GREY, BLACK)] + [(30, line, 3, AMBER, BLACK) for line in lines(words, 13)[:6]]
+        return [(28, "Controller", 2, GREY, BLACK)] + (__import__("screen_says").trouble(link, new) if trouble else [(30, badge, 3, AMBER, BLACK)])
     if view.get("up") and flat:
         at = view.get("at", -1)
         group = menu[flat[at][0]][0] if 0 <= at < len(flat) else "Menu"
@@ -545,14 +528,16 @@ def doze():
     ask(now)
 
 
-def early(found):
-    global link, lcd, keys, touched
+def early(found, mine):
+    global link, lcd, keys, touched, new
     link = found
+    new = "new" in mine
     keys = [Key(name, gpio) for name, gpio in KEYS]
     lcd = st7789.Screen()
     say(link.said())
     lcd.bright(100)
     touched = clock()
+    __import__("screen_says")
     link.tell(waiting)
 
 
@@ -562,9 +547,9 @@ def waiting():
     if not all(key.pin.value() for key in keys):
         touched = now
     idle = time.ticks_diff(now, touched)
-    light(2 if idle < DIM else 1 if idle < OFF else 0)
-    if level and told != link.said():
-        say(link.said())
+    light(2 if idle < DIM else 1 if new or idle < OFF else 0)
+    if level and (link.standing() != "starting" or any(link.why) or link.wlan.isconnected()):
+        show()
 
 
 def moved(key, now):
@@ -624,13 +609,15 @@ def watch(key, now):
 
 
 def start(found, mine):
-    global link, lcd, keys, touched, boot, me
+    global link, lcd, keys, touched, boot, me, new
     link = found
     me = mine.get("id")
+    new = "new" in mine
     link.tell(None)
     boot = binascii.hexlify(os.urandom(4)).decode()
     if lcd is None:
         lcd = st7789.Screen()
+        say("Starting")
     keys = [Key(name, gpio) for name, gpio in KEYS]
     for key in keys:
         key.seen = key.down = key.quiet = key.pin.value() == 0
@@ -667,12 +654,14 @@ def step(now):
         up = not up
         dirty = True
         asked = time.ticks_add(now, -ASK)
+        if level and drive is None:
+            show()
     idle = time.ticks_diff(now, touched)
     if asking and idle >= DIM:
         asking = False
         dirty = True
-    light(2 if idle < DIM else 1 if idle < OFF else 0)
-    if idle >= SLEEP and hasattr(link.wlan, "deinit") and not link.wired():
+    light(2 if idle < DIM else 1 if new or idle < OFF else 0)
+    if idle >= SLEEP and not new and hasattr(link.wlan, "deinit") and not link.wired():
         doze()
     elif level and drive is None and time.ticks_diff(now, asked) >= ASK:
         ask(now)

@@ -100,7 +100,7 @@ const openStep = (first: string): GuideStep => ({ id: "open", short: "Open the f
 const setupStep: GuideStep = { id: "setup", short: "Stop then Run", say: "Press Stop, the red stop sign, on a new Pico too: it stops any old program. When three arrows show at the bottom, press Run straight away, the green button with the white arrow, once. An old program soon starts itself again.", done: "It says wrote a few times, then Set up. Restarting. No wrote? Pull the lead out and in, press Stop in the first few seconds, then Run." };
 const redWords = "Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them. That's normal: the Pico restarted and Thonny lost it.";
 const againStep: GuideStep = { id: "again", short: "Lead out and in", say: `${redWords} Close Thonny. Then pull the Pico's lead out, wait a moment and plug it back in, which starts the new program.`, done: "The lead is back in, and Thonny is shut." };
-const heardStep = (first: string): GuideStep => ({ id: "heard", short: "The hub hears it", say: `${first}Delete gadget-setup.py from the laptop: it holds the Wi-Fi password. Then give the Pico two or three minutes. It joins the Wi-Fi, fetches the rest of its program and restarts, all by itself.`, done: "The file is gone, and the Gadgets page says On under its name. If it says Update ready, tap Update now." });
+const heardStep: GuideStep = { id: "heard", short: "The hub hears it", say: "Delete gadget-setup.py from the laptop: it holds the Wi-Fi password. Then give the Pico two or three minutes. It joins the Wi-Fi, fetches the rest of its program and restarts, all by itself.", done: "The file is gone, and the Gadgets page says On under its name. If it says Update ready, tap Update now." };
 
 const boardSteps = {
   kit: (parts: string, done: string): GuideStep => ({ id: "kit", short: "The kit", say: `Lay out a Pico W or 2 W with its pins fitted, a full-size breadboard, ${parts}, jumper wires with a pin at each end, a meter and a USB lead that carries data. No power yet.`, done: `The breadboard's numbers run past 60, ${done}, and the USB lead is in nothing.` }),
@@ -129,7 +129,7 @@ const boardSteps = {
     openStep("The Pico's lead is still in."),
     setupStep,
     againStep,
-    heardStep(""),
+    heardStep,
   ],
   works: (then: string, done: string): GuideStep => ({ id: "try", short: "Try it", say: `On your phone open More, My room, Sensors. ${then}`, done }),
 };
@@ -385,8 +385,8 @@ export const guides: readonly Guide[] = [
       openStep("Plug the Pico into the laptop and open Thonny."),
       setupStep,
       againStep,
-      heardStep(""),
-      { id: "try", short: "Try a key", say: "Watch the small screen. It shows the pad's name once it has found the hub. Then press key 1.", done: "The screen says what the hub did." },
+      heardStep,
+      { id: "try", short: "Try a key", say: "The small screen shows the pad's name once it has found the hub, then goes dark after 20 seconds. Any key lights it again. Press key 1.", done: "The screen says what the hub did." },
       { id: "turn", short: "Turn the dial", say: "If you fitted a dial, turn it. The screen shows the lights' level as a large number with a bar under it. Press the dial in to switch the lights on or off.", done: "The number follows the dial. Or there's no dial on yours." },
       { id: "transistor", short: "The transistor", say: "Now the buzz motor, with the USB lead out. Read the letters on the transistor's flat face. PN2222A, 2N2222, 2N3904 and S8050 are the right kind. S8550 and 2N3906 are the wrong kind: put those back.", done: "Its letters are one of the four right ones, and the USB lead is in nothing." },
       { id: "legs", short: "Its three legs", say: "Push it into three empty columns side by side, its flat face towards you. Its legs are then emitter, base, collector from left to right. One marked P2N2222A is the other way round: collector, base, emitter. A black wire goes from the emitter to the minus rail.", done: "On the meter's diode setting, the red probe on the middle leg reads about 0.6 to each outer leg." },
@@ -414,7 +414,7 @@ export const guides: readonly Guide[] = [
       { id: "unplug", short: "Lead out", say: `${redWords} Close Thonny and pull the USB lead out. The screen board never goes on or comes off with power in.`, done: "Thonny is shut, the lead is out, and any old program has been replaced." },
       { id: "way", short: "Which way", say: "Find the USB mark printed on the screen board. That end goes over the Pico's own USB socket. The wrong way round puts power on the wrong pins.", done: "The mark and the socket are at the same end." },
       { id: "seat", short: "Press it on", say: "Line up all forty pins with the two rows of sockets and press down evenly with both thumbs until the board sits level.", done: "No pin shows beside the sockets and none is bent." },
-      heardStep("Plug the USB lead back into the Pico. "),
+      { id: "heard", short: "First light", say: "Plug the USB lead back into the Pico. The screen says Starting, then what's on the wall. If it can't get on the Wi-Fi it says what's wrong and what to do. Delete gadget-setup.py from the laptop: it holds the Wi-Fi password.", done: "The file is gone, and the Gadgets page says On under the controller within a minute or two." },
       { id: "try", short: "Try it", say: "Watch the screen. It says On the wall, and the page that's up. Push the joystick right.", done: "The highlight on the wall moves." },
       { id: "menu", short: "The menu", say: "Press the top button for the menu, move with the joystick, and press the joystick in to pick. From the top, the four buttons are menu, back, tell me more and everything you can do with what's highlighted. Hold back for home, and the bottom one to talk to me.", done: "The page you picked is on the wall, and the screen names it." },
       { id: "power", short: "Batteries", say: "Put three AA cells in the box while it is switched off, each one's flat minus end against the spring. Unplug the laptop, plug the box's lead into the Pico and switch it on.", done: "The screen comes up with no laptop near." },
@@ -434,7 +434,7 @@ export const guides: readonly Guide[] = [
       openStep("Plug the Pico into the laptop if it isn't in, and open Thonny."),
       setupStep,
       againStep,
-      heardStep(""),
+      heardStep,
       { id: "board", short: "Breadboard", say: "Pull the lead out. Seat the Pico across the middle gap, its USB socket at the top. Pin 1 is top left. Count down the left to 20, then up the right from 21 to 40. Each short row of five holes is joined, so a wire in a pin's row reaches that pin.", done: "Pin 40 is opposite pin 1 at the USB end, and pins 32 and 31 are the ninth and tenth pins down on the right." },
       { id: "rails", short: "Power rails", say: "Use the long rails on one side only: red is plus, blue is minus. Give each of the motor box's bare leads its own lever connector and a jumper wire: red to the plus rail, black to the minus rail. Then a wire from pin 3, a ground, to the minus rail.", done: "One wire on the plus rail, the box's red, and it never meets the Pico. Two on the minus rail: its black, and pin 3's." },
       { id: "left", short: "Left wheel", say: "The first servo is the left wheel. Push a jumper wire into each hole of its plug: red to the plus rail, brown to the minus rail, orange to pin 1. Screw its wheel on, and tape it to the desk's edge with the wheel hanging clear.", done: "Orange is at the first pin down on the left, beside the USB, and the wheel touches nothing." },
@@ -468,7 +468,7 @@ export const guides: readonly Guide[] = [
       openStep("Plug the Pico into the laptop if it isn't in, and open Thonny."),
       setupStep,
       againStep,
-      heardStep(""),
+      heardStep,
       { id: "board", short: "Breadboard", say: "Pull the lead out. Seat the Pico across the middle gap, its USB socket at the top. Pin 1 is top left. Count down the left to 20, then up the right from 21 to 40. Each short row of five holes is joined, so a wire in a pin's row reaches that pin.", done: "All forty pins are in, and pin 40 is opposite pin 1, beside the USB." },
       { id: "power-wires", short: "Motor power", say: "Push the motor's white plug into the driver board: it goes in one way. Leave the little jumper beside the power pins on. Then two wires: the driver board's plus to pin 40, and its minus to pin 3. Pin 40 is the 5 volts from the lead.", done: "Plus is at the first pin down on the right, not the fifth, which is 3.3 volts. Minus is at the third pin down on the left." },
       { id: "coils", short: "Four signals", say: "Four wires from the driver board, in order. IN1 to pin 4, IN2 to pin 5, IN3 to pin 6 and IN4 to pin 7. They sit side by side, next to the minus wire on pin 3.", done: "Five wires side by side from the third pin down on the left, none crossing another: minus, IN1, IN2, IN3, IN4." },

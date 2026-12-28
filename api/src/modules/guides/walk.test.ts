@@ -382,7 +382,7 @@ test("a build whose lead goes in and comes out again knows which it is: the pad'
   };
   assert.match(to("rails")?.say ?? "", /^Step 8 of/, "its lead came out before the Pico was seated");
   assert.match(to("open")?.say ?? "", /^If the power's in, take it out first\. /);
-  assert.match(to("turn")?.say ?? "", /^Step \d+ of \d+\. Watch the small screen/, "trying a key needs the power in");
+  assert.match(to("turn")?.say ?? "", /^Step \d+ of \d+\. The small screen shows the pad's name/, "trying a key needs the power in");
   assert.match(to("base")?.say ?? "", /^Step /, "the lead's out for the motor");
   assert.match(to("power")?.say ?? "", /^If the power's in, take it out first\. /);
   walk.start("shortcut-pad");

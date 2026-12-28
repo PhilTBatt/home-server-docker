@@ -177,7 +177,7 @@ test("with no Wi-Fi at all the controller starts by cable, says so, sends each p
   assert.match(run.screen(), /Listening/);
   run.answers(() => []);
   const quiet = run.state.time;
-  assert.equal(run.until(() => run.screen() === "Controller | No Wi-Fi", 3), true, run.screen());
+  assert.equal(run.until(() => run.screen() === 'Controller | No Wi-Fi | "example-wifi" | Trying to join it.', 3), true, run.screen());
   assert.ok(run.state.time - quiet < 2, `${run.state.time - quiet} s`);
   const count = run.presses().length;
   run.go(3);

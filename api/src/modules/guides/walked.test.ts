@@ -336,6 +336,12 @@ test("no walk-through promises how long an old program stays stopped, because a 
   assert.match(stepOf("doorway", "settings").done, /list has gadget_link\.py, main\.py and secrets\.py/, "a Pico that's been a gadget has more on it than these");
 });
 
+test("the pad's name is only on its small screen for as long as the program leaves it there, so he isn't sent to look for it on a dark one", () => {
+  const lit = Number(/^SHOW_MS = (\d+)$/m.exec(boardShared["part_oled.py"] ?? "")?.[1]) / 1000;
+  assert.equal(stepOf("shortcut-pad", "try").say, `The small screen shows the pad's name once it has found the hub, then goes dark after ${lit} seconds. Any key lights it again. Press key 1.`);
+  assert.match(stepOf("shortcut-pad", "heard").say, /two or three minutes/);
+});
+
 test("the filament box is tried with something that lasts longer than the minute between its readings", () => {
   assert.match(boardShared["part_sensors.py"] ?? "", /^EVERY = 60000$/m);
   assert.match(boardShared["part_filament.py"] ?? "", /part_sensors\.begin\(link, mine, filament_box\.sensors\.read\)/, "nothing makes it send early");

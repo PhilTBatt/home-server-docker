@@ -91,11 +91,12 @@ function bench(code = lessons.controllerCode, extra = {}) {
 test("the controller's files in the studio are the files in the repo, and the screen part is one entry in the list of what a part needs", () => {
   assert.equal(files.boardShared["st7789.py"], onDisk("st7789.py"));
   assert.equal(files.boardShared["part_screen.py"], onDisk("part_screen.py"));
+  assert.equal(files.boardShared["screen_says.py"], onDisk("screen_says.py"));
   assert.equal(files.boardSim["hub_controller.py"], onDisk("sim/hub_controller.py"));
-  assert.deepEqual(files.partFiles.screen, ["st7789.py", "part_screen.py", "hub_controller.py"]);
+  assert.deepEqual(files.partFiles.screen, ["st7789.py", "part_screen.py", "screen_says.py", "hub_controller.py"]);
   assert.equal(lessons.controllerCode, `import part_screen\n${files.gadgetProgram}`, "the studio's program is a gadget's own main.py with one line saying what's fitted");
   const given = files.boardFilesFor(lessons.controllerCode);
-  assert.deepEqual(Object.keys(given).slice(8), ["st7789.py", "part_screen.py", "hub_controller.py"]);
+  assert.deepEqual(Object.keys(given).slice(8), ["st7789.py", "part_screen.py", "screen_says.py", "hub_controller.py"]);
   assert.ok(Object.keys(given).length <= engine.fileRules.most);
   assert.ok(engine.installer(given) !== null, "the simulated Pico takes them all");
   assert.equal(Object.keys(files.boardFilesFor(files.gadgetProgram)).length, 8, "a gadget with nothing fitted gets no part's files");
@@ -187,7 +188,7 @@ test("it says plainly what's wrong: muted, guest mode, locked down, can't find t
   run.pico.setHubReply(0);
   assert.equal(run.until(() => run.screen().startsWith("On the wall | Home"), 4), true, run.screen());
   run.pico.setHubReply(1);
-  assert.equal(run.until(() => run.screen() === "Controller | Can't find | the hub", 12), true, run.screen());
+  assert.equal(run.until(() => run.screen() === "Controller | Can't find | the hub | The Wi-Fi's fine. | Is the server on? | I keep looking.", 12), true, run.screen());
   run.pico.setHubReply(2);
   assert.equal(run.until(() => run.screen() === "Controller | That isn't my | hub: set me | up again", 16), true, run.screen());
   assert.equal(run.state.text.includes("never checked"), false, "no token went to a hub that wasn't checked");
@@ -269,6 +270,8 @@ def told():
     return said
 `;
 
+const cantFind = 'Controller | Can\'t find | your Wi-Fi | "example-wifi" | Is it on, and near | enough? I\'ll join | by myself when it\'s | back.';
+
 const remembered = `import builtins
 import io
 def kept(name, mode="r"):
@@ -278,13 +281,13 @@ def kept(name, mode="r"):
 builtins.open = kept
 `;
 
-test("switched on with no Wi-Fi it says Starting, then No Wi-Fi, saves its light while it waits, and starts properly when the Wi-Fi comes", () => {
+test("switched on with no Wi-Fi it says Starting, then which Wi-Fi it can't find and what to do, saves its light while it waits, and starts properly when the Wi-Fi comes", () => {
   const run = bench(remembered + lessons.controllerCode, { reply: 3 });
   assert.equal(run.until(() => run.screen() === "Starting", 3), true, run.state.text);
   assert.ok(run.pins[13].duty > 0.99, "the light is on");
-  assert.equal(run.until(() => run.screen() === "No Wi-Fi", 14), true, run.screen());
+  assert.equal(run.until(() => run.screen() === cantFind, 14), true, run.screen());
   assert.equal(run.lines().includes("I am controller-1 with 1 parts"), false, "no part runs until the link is up");
-  run.go(10);
+  run.go(20);
   assert.ok(run.pins[13].duty > 0.05 && run.pins[13].duty < 0.25, `dim while it waits: ${run.pins[13].duty}`);
   run.go(42);
   assert.equal(run.pins[13].duty, 0, "then off");
@@ -303,14 +306,14 @@ test("a Wi-Fi that goes while it's in his hand: it says so at once, the buttons 
   assert.equal(run.until(() => run.screen() === "On the wall | Home", 8), true, run.state.text);
   run.hold("right", 0.1);
   run.pico.setHubReply(3);
-  assert.equal(run.until(() => run.screen() === "Controller | No Wi-Fi", 1), true, run.screen());
+  assert.equal(run.until(() => run.screen() === 'Controller | No Wi-Fi | "example-wifi" | Trying to join it.', 1), true, run.screen());
   const from = run.state.sent.length;
   run.hold("right", 0.1);
   assert.deepEqual(run.actions(from), [], "a press with no Wi-Fi goes nowhere");
   run.go(24);
   assert.ok(run.pins[13].duty > 0.05 && run.pins[13].duty < 0.25, `it dims as it always does: ${run.pins[13].duty}`);
   run.hold("x", 0.1);
-  assert.equal(run.screen(), "Controller | No Wi-Fi");
+  assert.equal(run.screen(), cantFind, "it had joined it before, so the name isn't what's doubted");
   run.pico.setHubReply(0);
   assert.equal(run.until(() => run.screen().startsWith("On the wall | Calendar"), 24), true, run.screen());
   assert.deepEqual(run.actions(from), [], "nothing pressed meanwhile is sent late");
@@ -399,8 +402,10 @@ test("the controller's build steps say what he will really see, and that BOOTSEL
   const all = [...guide.wiring, ...guide.checks, ...guide.trouble, ...guide.unconfirmed].join("\n");
   assert.equal(/sits over the BOOTSEL|covers BOOTSEL/.test(all + readFileSync(new URL("../README.md", import.meta.url), "utf8")), false);
   assert.match(guide.wiring.join("\n"), /BOOTSEL button stays in reach/);
-  assert.match(guide.checks.join("\n"), /says Starting, then what's on the wall, or No Wi-Fi/);
-  assert.match(guide.trouble.join("\n"), /dark at its very first start: the screen's two files come over Wi-Fi/);
+  assert.match(guide.checks.join("\n"), /says Starting, then what's on the wall\. If it can't get on the Wi-Fi it says which Wi-Fi, what's wrong and what to do/);
+  const trouble = guide.trouble.join("\n");
+  for (const said of ["No Wi-Fi called", "Wrong password for", "Can't join", "Can't find your Wi-Fi", "Can't find the hub", "That isn't my hub"]) assert.ok(trouble.includes(said), `${said}, as the screen puts it`);
+  assert.doesNotMatch([...guide.setup, ...guide.trouble].join("\n"), /fetches the screen's/);
   assert.match(guide.trouble.join("\n"), /Thonny loses the board about 8 seconds after you press Stop/);
   const server = guide.setup.find((/** @type {string} */ line) => line.startsWith("On the server"));
   assert.match(server, /^On the server, in ~\/docker: PICO_GADGETS needs to be on in api\/\.env\. Look for its line first: it may be there already, so change it if it is and add it only if it isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);

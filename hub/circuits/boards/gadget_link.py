@@ -69,6 +69,8 @@ busy = None
 stranger = None
 through = None
 waiting = None
+why = [0, 0]
+felt = 0
 beats = 0
 boot = None
 count = 0
@@ -117,10 +119,18 @@ def lately(then, ms):
     return then is not None and 0 <= time.ticks_diff(time.ticks_ms(), then) < ms
 
 
+def heed(over=False):
+    global felt
+    felt = min(felt, wlan.status())
+    if felt < 0 or over:
+        why[net] = felt or -1
+
+
 def nap(ms):
     end = time.ticks_add(time.ticks_ms(), ms)
     while time.ticks_diff(end, time.ticks_ms()) > 0:
         feed()
+        heed()
         time.sleep_ms(50)
 
 
@@ -181,7 +191,8 @@ def away():
 
 
 def choose(which):
-    global net, at, wide_at, looked
+    global net, at, wide_at, looked, felt
+    felt = 0
     if which != net:
         at = DOOR if which == through else kept_place()
         wide_at = None
@@ -213,6 +224,7 @@ def join(tries=None):
             if wlan.isconnected() or wired():
                 break
             state = "no-wifi"
+            heed(True)
             wlan.disconnect()
         else:
             if tries is not None:
@@ -223,6 +235,8 @@ def join(tries=None):
             idle(wait * 1000)
             wait = min(wait * 2, 60)
     print("joined Wi-Fi" if wlan.isconnected() else "on the cable")
+    if waiting:
+        waiting()
     return True
 
 
@@ -252,14 +266,17 @@ def joined():
     global state, joining
     if wlan.isconnected():
         joining = None
+        why[net] = 0
         if net:
             homeward()
         return wlan.isconnected()
     state = "no-wifi"
     close()
+    heed()
     two = len(nets()) > 1
     if not lately(joining, TURNS if two and net == 0 else REJOIN) or (net == 0 and gone() and not lately(joining, SETTLE)):
         which = 0 if joining is None else (net + 1) % len(nets())
+        heed(joining is not None)
         joining = time.ticks_ms()
         print("the Wi-Fi went, joining the other one" if which else "the Wi-Fi went, joining again")
         try:
@@ -385,9 +402,9 @@ def clock():
 
 
 def slept():
-    global timed, doubted
+    global timed, doubted, clocked
     timed = False
-    doubted = None
+    doubted = clocked = None
 
 
 def close():

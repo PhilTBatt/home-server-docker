@@ -348,6 +348,7 @@ test("the Wi-Fi's name and password and the server's address are checked, sent o
       assert.match(step, /Done when: /, "each says what to see");
     });
     assert.equal(/Connection lost|leave the Pico plugged in|leave the lead in/i.test(page.text("gadgets-file")), false, "what Thonny says after a Run that lost the Pico isn't that, and the lead does come out");
+    assert.match(page.text("gadgets-file-trouble"), /^Still nothing after five minutes\? Shut Thonny, pull the Pico's lead out, plug it back in and watch .*it can't get on your Wi-Fi.*\(a controller says which on its screen\).*tap Set it up again/);
     assert.deepEqual([page.shown("gadgets-file-bare"), page.shown("gadgets-file-fit"), page.shown("gadgets-file-trouble")], [true, true, true], "a controller's screen board waits until the file has replaced whatever program was on the Pico");
     assert.equal(page.page.documentElement.textContent.includes(token), false, "the file is never drawn on the page");
     /** @type {any[]} */

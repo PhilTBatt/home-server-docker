@@ -164,7 +164,7 @@ function isPost(post, board, readings, status = 204) {
 }
 
 test("the board files in the studio are the files in the repo, byte for byte, with no comments and no real secrets", () => {
-  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py", "part_keypad.py", "part_dial.py", "part_dialtwo.py", "part_oled.py", "part_buzz.py", "st7789.py", "gadget_cable.py", "part_screen.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py", "part_light.py", "filament_box.py", "part_filament.py", "door.py", "part_door.py", "window.py", "part_window.py", "drive_mix.py", "part_wheels.py", "part_sweep.py", "part_trolley.py", "nunchuk.py", "part_nunchuk.py", "nunchuk_usb.py", "dots.py", "part_face.py"]);
+  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py", "part_keypad.py", "part_dial.py", "part_dialtwo.py", "part_oled.py", "part_buzz.py", "st7789.py", "gadget_cable.py", "part_screen.py", "screen_says.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py", "part_light.py", "filament_box.py", "part_filament.py", "door.py", "part_door.py", "window.py", "part_window.py", "drive_mix.py", "part_wheels.py", "part_sweep.py", "part_trolley.py", "nunchuk.py", "part_nunchuk.py", "nunchuk_usb.py", "dots.py", "part_face.py"]);
   for (const [name, text] of Object.entries(files.boardShared)) assert.equal(text, onDisk(name), name);
   assert.equal(files.boardSim["network.py"], onDisk("sim/network.py"));
   assert.equal(files.boardSim["ssl.py"], onDisk("sim/ssl.py"));
@@ -181,7 +181,7 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
     assert.ok(files.boardPrograms[board].length <= model.limits.codeChars);
   }
   const python = [...readdirSync(folder), ...readdirSync(new URL("sim/", folder)).map((name) => `sim/${name}`)].filter((name) => name.endsWith(".py"));
-  assert.deepEqual(python.sort(), ["bh1750.py", "bme280.py", "door.py", "doorway.py", "dots.py", "drive_mix.py", "filament_box.py", "gadget_boot.py", "gadget_cable.py", "gadget_link.py", "gadget_main.py", "gadget_update.py", "mfrc522.py", "nunchuk.py", "nunchuk_usb.py", "part_buzz.py", "part_dial.py", "part_dialtwo.py", "part_door.py", "part_face.py", "part_filament.py", "part_keypad.py", "part_light.py", "part_nunchuk.py", "part_oled.py", "part_run.py", "part_screen.py", "part_sensors.py", "part_sweep.py", "part_tags.py", "part_trolley.py", "part_wheels.py", "part_window.py", "room.py", "room_sensors.py", "secrets.example.py", "sht40.py", "sim/hub_controller.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "st7789.py", "veml7700.py", "window.py"]);
+  assert.deepEqual(python.sort(), ["bh1750.py", "bme280.py", "door.py", "doorway.py", "dots.py", "drive_mix.py", "filament_box.py", "gadget_boot.py", "gadget_cable.py", "gadget_link.py", "gadget_main.py", "gadget_update.py", "mfrc522.py", "nunchuk.py", "nunchuk_usb.py", "part_buzz.py", "part_dial.py", "part_dialtwo.py", "part_door.py", "part_face.py", "part_filament.py", "part_keypad.py", "part_light.py", "part_nunchuk.py", "part_oled.py", "part_run.py", "part_screen.py", "part_sensors.py", "part_sweep.py", "part_tags.py", "part_trolley.py", "part_wheels.py", "part_window.py", "room.py", "room_sensors.py", "screen_says.py", "secrets.example.py", "sht40.py", "sim/hub_controller.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "st7789.py", "veml7700.py", "window.py"]);
   for (const name of python) assert.equal(/(^|\s)#/.test(onDisk(name)), false, `${name} has no comments`);
   assert.equal(existsSync(new URL("secrets.py", folder)), false, "secrets.py lives on the board, never in the repo");
   assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "hub.home"\nSERVER = "your-server"\nADDRESS = "192.0.2.10"\nTOKEN = "example-board-token"\nROOT = "ZXhhbXBsZS1yb290"\nSINCE = 0\n');
@@ -292,9 +292,13 @@ test("the room board posts temperature, humidity, motion and light, then motion 
   isPost(run.posts()[0], "room", { temp: 21, humidity: 45, motion: false, light: model.luxOf(0.5) });
   run.go(6);
   assert.equal(run.posts().length, 1);
-  run.pulse(15, 0.11);
-  run.go(3);
-  assert.equal(run.posts().length, 1, "a flick seen by one look and gone by the next is not a change");
+  assert.match(onDisk("gadget_link.py"), /^STEP_MS = 100$/m);
+  for (const late of [0, 0.02, 0.04, 0.06, 0.08]) {
+    run.pico.advance(late);
+    run.pulse(15, 0.1);
+    run.go(0.5);
+  }
+  assert.equal(run.posts().length, 1, "a flick no longer than the gap between two looks is seen by one of them at most, and one look is never a change");
   run.set("pir1", { set: 1 });
   run.go(1);
   assert.equal(run.posts().length, 2, "movement is posted at once");
@@ -982,6 +986,28 @@ link.press("c", "down")
 print("slow answer", link.clocked == known)
 `, 14);
   assert.deepEqual(run.lines().filter((line) => /^(first|then|a while|only|slow)/.test(line)), ["first []", "then True", "a while later True", "only on a press []", "slow answer True"], run.state.text);
+});
+
+test("a press after a sleep never carries a time from before it: the board's count stood still, so it says none until the hub has been heard again", () => {
+  const run = tried(`import socket
+import gadget_link as link
+sent = []
+real = socket.socket.write
+def write(self, data):
+    sent.append([one for one in data.decode().split("\\r\\n") if one.startswith("Sent-Ms: ")])
+    return real(self, data)
+socket.socket.write = write
+link.start()
+link.press("a", "down")
+link.press("a", "up")
+print("awake", len(sent[-1]))
+link.slept()
+link.press("b", "down")
+print("first after", sent[-1])
+link.press("b", "up")
+print("and then", len(sent[-1]))
+`, 14);
+  assert.deepEqual(run.lines().filter((line) => /^(awake|first|and)/.test(line)), ["awake 1", "first after []", "and then 1"], run.state.text);
 });
 
 test("a handshake slowed by lost packets doesn't trip the watchdog", () => {

@@ -158,12 +158,13 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const token = await gadgets.reissue(gadget.id, at);
     if (token === "unknown") return reply.code(404).send(gadgetUnknown);
     if (token === "not saved") return reply.code(500).send(gadgetNotSaved);
-    const manifest = manifestOf(saved.of(gadget));
+    const parts = saved.of(gadget);
+    const manifest = manifestOf(parts);
     updates.forget(gadget.id);
     updates.allow(gadget.id, at.getTime(), setupMs);
     if (own !== undefined) return { id: gadget.id, name: own.name, text: own.text(ask, { id: gadget.id, hub: hubName, server: options.server, token, root: pinned }), version: manifest.version };
     const secrets = secretsText(ask, { server: options.server, token, root: pinned, since: Math.floor(at.getTime() / 1000) });
-    return { id: gadget.id, name: setupName, text: setupText(secrets, manifest, programTexts), version: manifest.version };
+    return { id: gadget.id, name: setupName, text: setupText(secrets, manifest, programTexts, { id: gadget.id, name: gadget.name, kind: gadget.kind, parts }), version: manifest.version };
   });
 
   app.post("/readings", { bodyLimit: mostPostBytes, logLevel: "warn" }, async (request, reply) => {
