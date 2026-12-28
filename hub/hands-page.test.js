@@ -311,6 +311,8 @@ test("with the switch off the page stays shut: nothing to press, no camera, noth
   assert.ok(begin.indexOf("if (!opening.open) return") < begin.indexOf("all.hidden = false;"), "the controls stay hidden");
   assert.equal(script.split("handsOn = true;").length, 2, "only the hub's answer turns it on");
   assert.match(script, /let handsOn = false;/);
+  assert.match(begin, /signal: AbortSignal\.timeout\(openMostMs\)/, "a hub that never answers is said to be out of reach, not left at Loading...");
+  assert.match(script, /const openMostMs = 15_000;/);
   assert.match(script, /if \(running \|\| startButton\.disabled \|\| !handsOn\) return;\n  startButton\.disabled = true;\n  run \+= 1;/, "and the camera's start refuses too, whatever calls it");
   assert.ok(script.indexOf("!handsOn) return;") < script.indexOf("await import(trackerFile)"), "before the tracker is fetched or the camera asked for");
 });
@@ -625,4 +627,9 @@ test("the mini wall shows a pause: the light dimmed with a pause mark, the words
   assert.match(script, /if \(pen !== null && paused\) drawPaused\(pen, wallCanvas\.width, wallCanvas\.height, state\);/);
   assert.match(script, /const listening = engine\.listening\(\);\n  paused = listening\.paused;/, "the pause comes from the engine on this device");
   assert.match(script, /sender\?\.take\(signals\.take\(events, frame\.t, listening\.paused\), state\.awake\);/, "and the wall hears of it only as the sender's pause and resume");
+});
+
+test("the picture of the wall leaves its words room beside it, however big the text", () => {
+  assert.match(readFileSync(new URL("./hands.css", import.meta.url), "utf8"), /\.hn-wall-words \{[^}]*overflow-wrap: anywhere;/);
+  assert.match(readFileSync(new URL("./hands.css", import.meta.url), "utf8"), /\.hn-wall-box \{\n  display: grid;\n  grid-template-columns: minmax\(0, min\(11rem, 55%\)\) minmax\(0, 1fr\);/);
 });

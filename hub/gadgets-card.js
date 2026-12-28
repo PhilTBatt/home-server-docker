@@ -1,4 +1,5 @@
 // @ts-check
+import { within } from "./kept.js";
 import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
@@ -17,6 +18,8 @@ export const liveGapMs = 150;
 export const againEveryMs = 5_000;
 export const kindsEveryMs = 60_000;
 export const saidForMs = 12_000;
+export const changeMostMs = 20_000;
+export const tooSlowSays = "The hub took too long to answer. Look at what it says here before you try again.";
 export const liveStartMs = 400;
 export const litForMs = 1500;
 export const litLeastMs = 300;
@@ -969,8 +972,9 @@ async function askPlaylists() {
  * @returns {Promise<unknown>}
  */
 async function change(method, path, status, failed, body) {
+  const signal = within(changeMostMs);
   try {
-    const response = await fetch(path, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    const response = await fetch(path, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -980,7 +984,7 @@ async function change(method, path, status, failed, body) {
     status.textContent = "";
     return reply ?? {};
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    status.textContent = signal.aborted ? tooSlowSays : "Couldn't reach the API.";
     return null;
   }
 }

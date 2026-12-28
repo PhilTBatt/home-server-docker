@@ -216,7 +216,7 @@
 
 .hn-wall-box {
   display: grid;
-  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(11rem, 55%)) minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -231,6 +231,7 @@
 
 .hn-wall-words {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 0.85rem;
 }

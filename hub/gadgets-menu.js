@@ -1,6 +1,9 @@
 // @ts-check
+import { within } from "./kept.js";
+
 export const orderPath = "/api/controls/order";
 export const againAfterMs = 60_000;
+export const putMostMs = 20_000;
 export const usualSays = "Back to the usual order, with everything on.";
 export const savedSays = "Saved.";
 export const outOfReachSays = "Couldn't reach the API.";
@@ -169,7 +172,7 @@ function change(next, again = true) {
  */
 async function put(order) {
   try {
-    const response = await fetch(orderPath, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
+    const response = await fetch(orderPath, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order), signal: within(putMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.ok) return orderFrom(reply) ?? order;

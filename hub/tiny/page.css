@@ -437,12 +437,14 @@ button { cursor: pointer; }
   .top { flex-wrap: wrap; gap: .6rem .8rem; padding: .7rem .9rem .5rem; }
   .brand .mark { font-size: 1.6rem; }
   .modes { order: 2; margin-left: 0; width: 100%; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
-  .modes button { font-size: .92rem; padding: .45rem .6rem; }
+  .modes button { font-size: .92rem; padding: .45rem .6rem; min-height: 44px; }
   .specimen { order: 1; flex: 1 1 auto; flex-wrap: wrap; font-size: 1.05rem; padding: .3rem .6rem; gap: .35rem .45rem; }
   #num, #who { font-size: 1.05rem; }
   #who { max-width: 10.5rem; }
   .dino-slot { width: 2.7rem; height: 1.5rem; }
   .wbtn { width: 1.75rem; height: 1.75rem; }
+  .wbtn, .new { position: relative; }
+  .wbtn::after, .new::after { content: ""; position: absolute; left: -.1rem; right: -.1rem; top: 50%; height: 44px; transform: translateY(-50%); }
   .new { margin-left: auto; }
   .stage { display: flex; flex-direction: column; gap: 1rem; padding: .5rem .9rem 1rem; }
   .story-col { min-height: 0; }
@@ -522,3 +524,55 @@ button { cursor: pointer; }
 .from-wall .specimen { pointer-events: none; }
 .from-app .keys { display: none; }
 .bk-text:focus-visible { outline: 1px solid rgba(243, 177, 76, .4); outline-offset: .4rem; border-radius: .3rem; }
+
+@media (max-aspect-ratio: 1/1), (max-width: 760px), (max-height: 480px) {
+  .from-app :is(.btn, .how, .lname, .head, .ibtn, .wbtn, .seg button, .stop-dots button, button.chip) { position: relative; }
+  .from-app :is(.btn, .how, .lname, .head, .ibtn, .wbtn, .seg button, .stop-dots button, button.chip)::after {
+    content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); height: auto; transform: none;
+  }
+  .from-app :is(.how, .hn, .legend, .legend i, .core-hint, .cap-note, .choices-note, .count, .speed, .seg-label, .imp-key, .credits, .credits b, .dice-scale, .hist-axis, .dice span.off, .kinds .btn small, .stop-dots button, .wbtn, .samples .btn, .poke .hint, .guess small, .lmeta small, .choice .tag, .tok-chip small, .dettop small, .lens .g small, .shares small, .nbrs .v, .looking, .looking .btn, .cutkey, .poke-title .sub) { font-size: max(12px, .85rem); }
+  .from-app .head .hn { font-size: 12px; }
+  .from-app .seg button .imp-v { font-size: 12px; }
+  .from-app .wbtn { margin: 0 calc((44px - 1.75rem) / 2); }
+  .from-app .spec-wild { gap: 0; }
+  .from-app :is(#num, #who) {
+    height: 44px; margin-block: -10px; border-bottom-color: transparent;
+    --under: repeating-linear-gradient(90deg, var(--bone-3) 0 3px, transparent 3px 6px);
+  }
+  .from-app #num { background: var(--under) 0 calc(50% + .75em) / 100% 1px no-repeat; }
+  .from-app #who {
+    background-image: linear-gradient(45deg, transparent 50%, var(--bone-2) 50%), linear-gradient(135deg, var(--bone-2) 50%, transparent 50%), var(--under);
+    background-position: calc(100% - .55rem) 50%, calc(100% - .25rem) 50%, 0 calc(50% + .75em); background-size: .3rem .3rem, .3rem .3rem, 100% 1px;
+  }
+  .from-app .out > .cap, .from-app .inrow { min-height: 44px; }
+  .from-app .choice { min-height: 44px; }
+  .from-app .heads { row-gap: 23px; }
+  .from-app .band .heads { margin-block: 4px 12px; }
+  .from-app :is(.samples, .pickrow, .row-btns, .dettop) { row-gap: 18px; }
+  .from-app .seg { gap: 16px; }
+  .from-app .nbrs { row-gap: 18px; }
+  .from-app .tok-in { min-height: 44px; }
+  .from-app .detrow canvas { height: 44px; padding-block: calc((44px - 2.4rem) / 2); }
+  .from-app .stop-nav { flex-wrap: wrap; justify-content: space-between; row-gap: 20px; padding-top: 1rem; }
+  .from-app .stop-dots { order: 3; flex: 0 0 auto; gap: calc(44px - 1.75rem); max-width: 220px; margin: 0 auto; }
+  .from-app .transport { row-gap: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .from-app #scrub { height: 44px; }
+}
+
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  html:has(.from-app) { font-size: 16px; }
+  .from-app#app { padding-bottom: 3.8rem; }
+  .from-app .top { gap: .2rem .8rem; padding: .3rem .9rem 0; }
+  .from-app .transport { flex-wrap: nowrap; padding-top: .2rem; padding-bottom: calc(.2rem + env(safe-area-inset-bottom)); }
+  .from-app #scrub { order: 0; flex: 1 1 4rem; }
+  .from-app .speed { margin-left: 0; }
+  .from-app:is([data-mode="think"], [data-mode="stops"]) .stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; padding-top: .3rem; }
+  .from-app:is([data-mode="think"], [data-mode="stops"]) .story-col { position: sticky; top: .3rem; height: calc(100vh - 4.4rem); height: calc(100dvh - 4.4rem); }
+  .from-app .story-head { min-height: 0; }
+  .from-app:is([data-mode="think"], [data-mode="stops"]) .story-frame { flex: 1; height: auto; min-height: 0; }
+  .from-app .story-inner { padding-top: 1.3rem; }
+}
+
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) and (max-width: 860px) {
+  .from-app .brand { display: none; }
+}

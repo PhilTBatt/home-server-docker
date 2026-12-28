@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { backlogMs, buttonName, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, nearestTo, nearTapPx, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
+import { backlogMs, buttonName, changeMostMs, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, nearestTo, nearTapPx, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, tooSlowSays, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
 import { iconNames } from "./icons.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -635,4 +635,24 @@ test("with no signal a gadget heard just now stops being heard just now, and the
   await page.pass(5 * 60_000, 5_000);
   assert.match(heard(), /^Last heard/);
   assert.match(page.text("gadgets-load"), /^Couldn't reach the API\. This is how they were at 08:0\d\.$/);
+});
+
+test("a hub that never answers can't leave a gadget's Save, the wall's menu, Bluetooth or a new board stuck: each comes to an end and works again", async () => {
+  const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+  const page = await opened({ "/api/controls/order": { order: ["favourites", "pages", "music", "lights", "scenes", "timer", "jarvis"], off: [] }, "PUT /api/controls/order": hangs });
+  await page.click(page.byId("gadgets-list").querySelector(".option"));
+  page.byId("gadgets-press").value = "home";
+  page.byId("gadgets-press").dispatchEvent(pageEvent("change"));
+  for (const path of Object.keys(page.replies)) if (/^(PUT|DELETE) .api.gadgets/.test(path)) page.replies[path] = hangs;
+  Object.assign(page.replies, { "PUT /api/gadgets/pad-1/buttons/a": hangs, "DELETE /api/gadgets/pad-1/buttons/a": hangs });
+  page.byId("gadgets-form").dispatchEvent(pageEvent("submit"));
+  const box = page.byId("gadgets-menu-list").children[2].querySelector("input");
+  box.checked = false;
+  box.dispatchEvent(pageEvent("change"));
+  await page.settle();
+  assert.equal(page.byId("gadgets-save").disabled, true);
+  await page.pass(changeMostMs + 1_000, 1_000);
+  assert.deepEqual([page.byId("gadgets-save").disabled, page.text("gadgets-form-status"), page.text("gadgets-menu-status")], [false, tooSlowSays, "Couldn't reach the API."]);
+  assert.equal(page.byId("gadgets-menu-list").children[2].querySelector("input").checked, true, "the menu goes back to what the hub has");
+  for (const [file, name] of [["./gadgets-bluetooth.js", "sendMostMs"], ["./room-sensors.js", "addMostMs"]]) assert.ok(readFileSync(new URL(file, import.meta.url), "utf8").includes(`signal: within(${name})`), file);
 });

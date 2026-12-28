@@ -2403,7 +2403,7 @@ function CUTWORD(m) { const r = Math.round(65536 / m); return ({ 5: "a fifth", 1
     return fetch("models.bin", { cache: "no-cache" }).then(r => {
       if (!r.ok) throw new Error(`models.bin couldn't be loaded (the server answered ${r.status}). It needs to sit in the same folder as this page.`);
       return r.arrayBuffer();
-    }, () => { throw new Error("models.bin couldn't be reached. It needs to sit in the same folder as this page."); });
+    }, () => { throw new Error("The hub couldn't be reached. Check the signal, then reload this page."); });
   }
 
   function start() {

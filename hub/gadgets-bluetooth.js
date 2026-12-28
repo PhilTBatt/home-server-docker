@@ -1,4 +1,5 @@
 // @ts-check
+import { within } from "./kept.js";
 
 export const setUpCommand = "sudo bash host/bluetooth-setup.sh";
 export const lookOpenMs = 60_000;
@@ -8,6 +9,7 @@ export const quietAfterMs = 20_000;
 export const waitsForMs = 5 * 60_000;
 export const slowStartSeconds = 8;
 export const refusalMs = 12_000;
+export const sendMostMs = 20_000;
 export const pairSays = "Pair a controller";
 export const onSays = "Turn Bluetooth on";
 export const failedSays = "Couldn't ask the hub about Bluetooth.";
@@ -314,7 +316,7 @@ async function send(method, what, quiet = false) {
   if (!quiet) refusal = "";
   draw(Date.now());
   try {
-    const response = await fetch(`/api/gadgets/bluetooth/${what}`, { method });
+    const response = await fetch(`/api/gadgets/bluetooth/${what}`, { method, signal: within(sendMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (response.ok && isBluetoothReply(reply)) {

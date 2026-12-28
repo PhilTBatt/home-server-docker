@@ -27,6 +27,7 @@ const introEveryMs = 66;
 const slowAfterMs = 3_000;
 const replayTickMs = 8;
 const doorWide = 1280;
+const openMostMs = 15_000;
 
 /**
  * @param {string} id
@@ -754,7 +755,7 @@ async function start() {
 }
 
 async function begin() {
-  const reply = await fetch("/api/system/features", { cache: "no-store" }).catch(() => null);
+  const reply = await fetch("/api/system/features", { cache: "no-store", ...(typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(openMostMs) } : {}) }).catch(() => null);
   /** @type {unknown} */
   const body = reply !== null && reply.ok ? await reply.json().catch(() => null) : null;
   const opening = featureGate(reply === null ? null : { status: reply.status, body });

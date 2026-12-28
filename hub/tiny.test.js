@@ -160,3 +160,39 @@ test("Caddy lets only the hub's own pages frame the folder, and only the phone's
   assert.match(caddy, /\n\t\t@tiny path \/tiny\/\*\n\t\theader @tiny Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"\n\t\theader @tiny X-Frame-Options SAMEORIGIN\n\t\theader @tiny Access-Control-Allow-Origin \*\n/);
   assert.match(caddy, /\n\t\t@tiny_holder path \/tiny\.html \/wall\.html\n\t\theader @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "\n/);
 });
+
+test("with no signal it says the hub couldn't be reached and what to do, not that a file is in the wrong folder", () => {
+  assert.match(read("page.js"), /\}, \(\) => \{ throw new Error\("The hub couldn't be reached\. Check the signal, then reload this page\."\); \}\);/);
+});
+
+test("on a phone its story numbers, New story and its four views take a 44 px tap, and no words send you to a side the phone hasn't got", () => {
+  const phone = read("page.css").slice(read("page.css").indexOf("@media (max-aspect-ratio: 1/1)"));
+  assert.match(phone, /\.wbtn, \.new \{ position: relative; \}/, "each one's tap area is round itself, not the page");
+  assert.match(phone, /\.wbtn::after, \.new::after \{ content: ""; position: absolute; [^}]*height: 44px;/);
+  assert.match(phone, /\.modes button \{[^}]*min-height: 44px; \}/);
+  assert.doesNotMatch(read("index.html"), /on the (?:right|left)/);
+});
+
+test("in the app every other button takes a 44 px tap without being drawn bigger, its small print is 12 px or more, and none of it touches the wall", () => {
+  const css = read("page.css");
+  const mine = css.slice(css.indexOf("@media", css.indexOf(".bk-text:focus-visible")));
+  const areas = /\.from-app :is\(([^)]*)\)::after \{\s*content: ""; position: absolute; inset: min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/.exec(mine);
+  assert.ok(areas !== null);
+  const made = new Set([...`${read("index.html")}${read("page.js")}`.matchAll(/<button[^>]*class="([a-z ]+)"/g)].map((one) => one[1].split(" ")[0]));
+  assert.ok(made.has("btn") && made.has("how") && made.has("ibtn"));
+  for (const name of [...made, "lname", "head", "seg", "stop-dots"].filter((one) => one !== "choice")) assert.ok(areas[1].includes(`.${name}`) || areas[1].includes(`.${name} button`) || areas[1].includes(`button.${name}`), name);
+  assert.match(mine, /\.from-app \.choice \{ min-height: 44px; \}/);
+  assert.match(mine, /\.from-app #scrub \{ height: 44px; \}/);
+  assert.match(mine, /\.from-app :is\(#num, #who\) \{\s*height: 44px;/);
+  for (const [, size] of mine.matchAll(/font-size: ([^;]+);/g)) assert.match(size, /^(max\(12px, |12px$|16px$)/);
+  for (const line of mine.split("\n").filter((one) => /^ {2}\S/.test(one) && one.includes("{"))) assert.match(line, /^ {2}(\.from-app|html:has\(\.from-app\))/, `only the phone's: ${line}`);
+});
+
+test("held sideways in the app the story has the height of the screen beside what's inside it, and its bar is one row", () => {
+  const css = read("page.css");
+  const side = css.slice(css.indexOf("@media (max-height: 480px) and (min-aspect-ratio: 1/1)"));
+  assert.match(side, /\.from-app:is\(\[data-mode="think"\], \[data-mode="stops"\]\) \.stage \{ display: grid;/);
+  assert.match(side, /\.story-col \{ position: sticky; top: \.3rem; height: calc\(100vh - 4\.4rem\); height: calc\(100dvh - 4\.4rem\); \}/);
+  assert.match(side, /\.story-frame \{ flex: 1; height: auto; min-height: 0; \}/);
+  assert.match(side, /\.from-app \.transport \{ flex-wrap: nowrap;/);
+});

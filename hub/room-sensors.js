@@ -1,7 +1,9 @@
 // @ts-check
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 
 export const sensorsMost = 16;
+export const addMostMs = 20_000;
 export const sensorRoles = ["room", "door", "window", "filament", "other"];
 export const roleNames = { room: "A room's air, movement and light", door: "A door", window: "A window", filament: "The filament box", other: "Something else" };
 export const noBoardsSays = "No boards yet.";
@@ -489,7 +491,7 @@ async function addBoard(event) {
   const go = /** @type {HTMLButtonElement} */ (part("sensors-go"));
   go.disabled = true;
   try {
-    const response = await fetch("/api/sensors/boards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
+    const response = await fetch("/api/sensors/boards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked), signal: within(addMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
