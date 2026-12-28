@@ -61,7 +61,7 @@ test("once it's done the report says what needs him, the offer to run the suites
   assert.equal(view.needsTitle, "2 things need you");
   assert.deepEqual(view.needs, ["Jellyfin: Not answering", "Tailscale needs a look: a limit nearly used or a key near expiry"]);
   assert.equal(view.offer, "Want the suites run now? Say run the suites, and I'll ask for your yes before starting them.");
-  assert.equal(view.note, "Every check ran just now, in 1.9 s. Nothing was changed.");
+  assert.equal(view.note, "Finished at 09:00, in 1.9 s. Nothing was changed.");
   assert.equal(view.more, "");
   assert.equal(diagnosticsView({ ...doneFixture, needCount: 0, needs: [], state: "ok" }).needsTitle, "Nothing needs you");
   assert.equal(diagnosticsView({ ...doneFixture, needCount: 1, needs: ["one"] }).needsTitle, "One thing needs you");

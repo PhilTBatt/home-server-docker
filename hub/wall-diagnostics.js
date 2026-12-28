@@ -9,6 +9,7 @@ export const stepStates = ["waiting", "running", "ok", "warn", "problem", "off",
 export const overallStates = ["running", "ok", "warn", "problem"];
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const stateWords = { waiting: "Waiting", running: "Running", ok: "Passed", warn: "Needs a look", problem: "Problem", off: "Switched off", failed: "Couldn't run" };
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const marks = { waiting: "wait", running: "spin", ok: "tick", warn: "bang", problem: "cross", off: "dash", failed: "cross" };
 
 /**
@@ -132,6 +133,6 @@ export function diagnosticsView(page) {
   const needs = page.needs.slice(0, needsShown);
   const more = page.needCount > needs.length ? `And ${page.needCount - needs.length} more: ask me what needs you for the rest.` : "";
   const took = page.startedAt !== null && page.endedAt !== null ? Math.max(0, Date.parse(page.endedAt) - Date.parse(page.startedAt)) : null;
-  const note = page.running ? "Every tick is a real answer, as it arrives." : `Every check ran just now${took === null ? "" : `, in ${timeText(took)}`}. Nothing was changed.`;
+  const note = page.running ? "Every tick is a real answer, as it arrives." : `Finished${page.endedAt === null ? "" : ` at ${clock.format(new Date(page.endedAt))}`}${took === null ? "" : `, in ${timeText(took)}`}. Nothing was changed.`;
   return { rows, running: page.running, tone, count: `${done}/${total}`, countLabel: page.running ? "checked" : "done", summary: page.summary, needsTitle, needs, more, offer: page.offer ?? "", dash: ringDash(done, total), guest: "", note };
 }

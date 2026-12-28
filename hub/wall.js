@@ -5711,6 +5711,7 @@ function showMission(open, now) {
   setText(byId("msn-empty-title"), view.empty);
   setText(byId("msn-empty-sub"), view.emptySub);
   byId("msn-needs-box").hidden = view.empty !== "" && view.needs.length === 0;
+  byId("msn-needs-box").classList.toggle("msn-needs-low", view.empty !== "");
   byId("msn-tiles").replaceChildren(
     ...view.tiles.map((tile) => {
       const one = made("div", `msn-tile msn-${tile.tone}`);

@@ -21,6 +21,7 @@ export const mostTriesShown = 5;
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayAndClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const shortDay = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
 const plainText = /^[\x20-\x7e]{1,160}$/;
 
 const needTones = /** @type {Record<string, string>} */ ({
@@ -154,11 +155,29 @@ function plural(count, one, many = `${one}s`) {
 }
 
 /**
+ * @param {string} words
+ * @returns {string}
+ */
+export function shortPatch(words) {
+  return words.replace(/\b(\d{1,4}[a-z0-9-]{20})[a-z0-9-]{4,}\.patch\b/g, "$1\u2026.patch");
+}
+
+/**
+ * @param {string} at
+ * @param {string} now
+ * @returns {string}
+ */
+function copiedAt(at, now) {
+  const then = new Date(at);
+  return dayKey.format(then) === dayKey.format(new Date(now)) ? `at ${clock.format(then)}` : `on ${dayAndClock.format(then)}`;
+}
+
+/**
  * @param {MissionTry} one
  * @returns {MissionCard}
  */
 function tryCard(one) {
-  const patches = one.stoppedAt === null ? `${one.applied}/${one.patches} applied` : `stopped at ${one.stoppedAt}`;
+  const patches = one.stoppedAt === null ? `${one.applied}/${one.patches} applied` : `stopped at ${shortPatch(one.stoppedAt)}`;
   const pages = one.pages.ran ? ` \u00b7 ${plural(one.pages.pages, "page")}${one.pages.errors === 0 ? "" : `, ${plural(one.pages.errors, "error")}`}` : "";
   return {
     title: `Lab try \u00b7 ${dayAndClock.format(new Date(one.startedAt))}`,
@@ -179,7 +198,7 @@ function nightCard(night) {
   const waiting = night.waiting === 0 ? "" : ` \u00b7 ${night.waiting} waiting`;
   return {
     title: `Overnight \u00b7 ${day}`,
-    line: night.tasks.length === 0 ? `Nothing was queued${waiting}` : `${plural(night.tasks.length, "task")}, ${plural(made, "patch", "patches")} made${waiting}`,
+    line: night.tasks.length === 0 ? `${night.waiting === 0 ? "Nothing was queued" : "Nothing was started"}${waiting}` : `${plural(night.tasks.length, "task")}, ${plural(made, "patch", "patches")} made${waiting}`,
     chips: night.tasks.map((task) => {
       const [word, tone] = taskWords[task.result] ?? ["", "warn"];
       return { name: task.task, value: word, tone };
@@ -197,8 +216,8 @@ export function missionView(page) {
   const blank = { window, tiles: [], needs: [], more: "", calm: "", latest: null, night: null };
   if (page.guest) return { ...blank, empty: "Hidden while guests are here", emptySub: "Mission control shows what the lab built, so it waits until guest mode ends.", note: "" };
   if (page.source.state === "failed") return { ...blank, empty: "The lab's reports couldn't be read", emptySub: page.source.why ?? "", note: "" };
-  const pulled = page.pulled === null ? "" : page.pulled.ok ? `Copied from the lab at ${clock.format(new Date(page.pulled.at))}` : `The last copy from the lab failed at ${clock.format(new Date(page.pulled.at))}`;
-  if (page.latest === null && page.night === null) return { ...blank, empty: "Nothing from the lab yet", emptySub: "Once the lab tries a batch of patches or runs an overnight build, and the server copies its reports, they show here.", needs: page.needsYou.map((need) => ({ tone: needTones[need.kind] ?? "warn", words: need.words })), note: pulled };
+  const pulled = page.pulled === null ? "" : `${page.pulled.ok ? "Copied from the lab" : "The last copy from the lab failed"} ${copiedAt(page.pulled.at, page.at)}`;
+  if (page.latest === null && page.night === null) return { ...blank, empty: "Nothing from the lab yet", emptySub: "Once the lab tries a batch of patches or runs an overnight build, and the server copies its reports, they show here.", needs: page.needsYou.map((need) => ({ tone: needTones[need.kind] ?? "warn", words: shortPatch(need.words) })), note: pulled };
   const slept = page.slept;
   const tiles = [
     { label: "Patches tested", value: String(slept.patchesTested), sub: slept.tries === 0 ? "no lab try" : `${slept.patchesApplied} applied \u00b7 ${plural(slept.tries, "try", "tries")}`, tone: slept.patchesApplied < slept.patchesTested ? "bad" : "ok" },
@@ -211,7 +230,7 @@ export function missionView(page) {
     emptySub: "",
     window,
     tiles,
-    needs: page.needsYou.map((need) => ({ tone: needTones[need.kind] ?? "warn", words: need.words })),
+    needs: page.needsYou.map((need) => ({ tone: needTones[need.kind] ?? "warn", words: shortPatch(need.words) })),
     more: page.moreNeeds === 0 ? "" : `and ${page.moreNeeds} more: ask Jarvis`,
     calm: page.needsYou.length === 0 ? "Nothing needs you from the lab." : "",
     latest: page.latest === null ? null : tryCard(page.latest),

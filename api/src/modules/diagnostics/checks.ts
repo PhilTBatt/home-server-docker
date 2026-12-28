@@ -75,7 +75,7 @@ export function backupResult(backup: BackupState, now: Date, expectedDays?: numb
 export function securityResult(page: SecurityPage): DiagnosticResult {
   const looking = page.cards.filter((card) => card.look);
   const fine = page.cards.length - looking.length;
-  const tries = page.wrong > 0 ? `, ${plural(page.wrong, "wrong token")} since the API started` : "";
+  const tries = page.wrong > 0 ? `, ${plural(page.wrong, "wrong try", "wrong tries")} today` : "";
   return { state: looking.length > 0 ? "warn" : "ok", detail: `${fine} of ${page.cards.length} areas fine${tries}`, needs: looking.map((card) => cutNeed(`Security: ${card.title} needs a look`)) };
 }
 

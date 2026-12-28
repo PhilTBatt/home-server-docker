@@ -39,6 +39,8 @@ paths:
   - "api/src/modules/look/pages/security.ts"
   - "api/src/modules/look/pages/how.ts"
   - "api/src/modules/look/pages/ask.ts"
+  - "hub/wall-mission.js"
+  - "hub/wall-mission.css"
 ---
 
 # Alerts, checks, backups and updates
@@ -69,3 +71,4 @@ paths:
 - The wall's Health (`look/pages/server.ts`): anything that can change its colour goes in `looksOf`, so the words name it; never let "Nothing needs you" stand beside an amber or red mark. `withDrill` is there so it and Security say the same of the backups. An old update count goes through `whenShort` (`look/apps.ts`), which always fits a row; `whenWords` doesn't.
 - The walls (`wallsBig` in `look/pages/security.ts`) are counted out of the ones that were checked, and a row beside a wall counts what the wall counts (`wrongTries` takes a wrong pairing code). Yesterday is always `daysBetween`, never 24 hours ago: that's wrong for an hour after the clocks change.
 - How Jarvis works says he isn't running as soon as `running` is false, though his switches are kept 15 minutes. A phrase on Ask Jarvis that puts something on the wall needs the hub's own `canvas` or `pages` in the list app.ts gives (`HubNeed`), since his switch being on doesn't mean this hub takes it.
+- A page that can be left up never says "just now", and a clock time from another day has its day: `hub/wall-diagnostics.js` says when the run finished, and `copiedAt` in `hub/wall-mission.js` when the lab was copied. `hub/updates-card.js` counts "nothing newer" only of images whose `newer` isn't null.

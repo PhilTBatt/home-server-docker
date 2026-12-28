@@ -75,9 +75,9 @@ test("backups with BACKUP_EXPECTED follow its days plus the six hours' grace, li
   assert.equal(backupResult({ lastRun: { time: "2026-11-30T03:00:00Z", problem: "restic exited 1" }, lastSuccess: null }, now, 2).state, "problem");
 });
 
-test("security: each card needing a look is a need, and wrong tokens are counted in the detail", () => {
+test("security: each card needing a look is a need, and wrong tries are counted in the detail, as today's since the count starts again at midnight", () => {
   const page = { kind: "security", quiet: false, wrong: 3, look: 1, rings: [], knocks: 0, cards: [{ id: "ways", title: "Ways in", rows: [], look: false }, { id: "updates", title: "Waiting updates", rows: [], look: true }] } as SecurityPage;
-  assert.deepEqual(securityResult(page), { state: "warn", detail: "1 of 2 areas fine, 3 wrong tokens since the API started", needs: ["Security: Waiting updates needs a look"] });
+  assert.deepEqual(securityResult(page), { state: "warn", detail: "1 of 2 areas fine, 3 wrong tries today", needs: ["Security: Waiting updates needs a look"] });
   assert.deepEqual(securityResult({ ...page, wrong: 0, cards: [page.cards[0]] }), { state: "ok", detail: "1 of 1 areas fine", needs: [] });
 });
 
