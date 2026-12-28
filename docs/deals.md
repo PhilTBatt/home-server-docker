@@ -95,7 +95,8 @@ Every search needs `id`, `name`, `switch` and `query`. Everything else is option
 | `id` | Lower-case letters, digits and hyphens. The watcher's memory of a search hangs on this, so changing it starts the search fresh. |
 | `name` | Shown in the alert's title. Plain letters, digits, spaces and `. , : + & ( ) ' / _ -`, 40 at most. |
 | `switch` | `on` or `off`, written out. Off searches are never sent to eBay. |
-| `group` | Which kind of part it's for: `whole pc`, `server`, `cpu`, `motherboard`, `ram`, `storage`, `graphics`, `power supply`, `case`, `cooling`, `network`, `expansion`, `ups` or `other`. Claude's tools can ask for one group's matches. |
+| `group` | Which kind of part it's for: `whole pc`, `server`, `cpu`, `motherboard`, `ram`, `storage`, `graphics`, `power supply`, `case`, `cooling`, `network`, `expansion`, `ups`, `electronics` or `other`. Claude's tools can ask for one group's matches. `electronics` works differently from the rest: see "Electronics" below. |
+| `kind` | For the `electronics` group only: `robot parts`, `phones`, `laptops`, `boards`, `screens and tills` or `tools`. |
 | `source` | `ebay` (the default) or `hotukdeals`. See "HotUKDeals" below. |
 | `query` | The keywords, as typed into eBay. All words must match. `(a, b)` means either. 100 characters at most, no `*`. |
 | `minPrice`, `maxPrice` | Pounds, for the item itself. A `minPrice` keeps out accessories and too-good-to-be-true listings. |
@@ -163,6 +164,14 @@ A search with more than 200 results takes up to three calls a check, and hidden 
 With `DEALS_SEEN=memory`, a restart doesn't lose much: the watcher knows when each search was last checked with nothing held back, so its first check after a restart alerts only listings created since then. If the gap is more than a day, the search starts fresh with a "now watching" message. If alerts were being held back when it restarted (quiet hours, a failed send, or the daily limit), the ones already sent from that check can come again: repeating one is better than losing one. Some held alerts can't come back by themselves, because the listing was there before that check: a price drop, an auction ending soon, or one eBay was slow to show. Only how many there were is kept, so one message says so once quiet hours are over ("3 deal alerts were held, and the hub restarted before they could be sent"), and what's still for sale is on the Deals page. A price that drops while the API is down is never alerted (record 0017).
 
 Deleting `state.json` while the API is stopped is safe: every search starts fresh and the day's counts start again. While it's running, the watcher writes the file back at its next check.
+
+## Electronics
+A search with `"group": "electronics"` is for things to take apart or build with: robot parts, old phones, dead laptops, boards, screens and tools. Three things are different about it:
+- **It never sends anything to the phone.** No new-match, price-drop or ending-soon alert, no "now watching" message, and nothing in the digest. What it finds is on the Deals page when you look. `alertsPerDay`, `dropPercent` and `endingSoonMinutes` do nothing in one, and its `notes` say so.
+- **It's kept away from the PC build.** The PC studio never uses one to price or guess at a part, Best now on the phone and Worth it now on the wall leave them out, they come last on the prices page, and `get_deal_matches` with no filter, or only `words`, leaves them out too: Claude has to ask for `group` `electronics`, a `kind`, a search or a listing by its id. Their guide prices are guesses, so they aren't kept in the history of yours either.
+- **It can say which `kind` of thing it's for.** Robot parts come first wherever the kinds are listed.
+
+A search with no group, or one like cooling that has no title checks of its own, can be moved in or out without starting fresh. One of a kind that has them (RAM, storage, CPUs and so on) starts fresh, because its rules change. One moved out alerts for listings that appear from then on. Fault messages still come: a search eBay refuses is a problem whatever its group.
 
 ## Item details
 Sellers fill in structured details on a listing (eBay calls them aspects): form factor, RAM size, processor. Matching on those catches listings with poor titles, but a seller who left them blank won't match, and those are often the bargains. So there are two modes:

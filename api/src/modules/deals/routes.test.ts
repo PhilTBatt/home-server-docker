@@ -24,7 +24,7 @@ const status: WatcherStatus = {
 };
 
 const searches: SearchStatus[] = [
-  { id: "optiplex", name: "OptiPlex", group: "whole pc", on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: "2026-11-18T11:55:00.000Z", watchingSince: "2026-11-17T09:00:00.000Z", matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 1, alertsPerDay: null, guidePrice: 12000, hidden: { words: 4 }, options: null, notes: [], callsToday: 0, health: [] },
+  { id: "optiplex", name: "OptiPlex", group: "whole pc", kind: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: "2026-11-18T11:55:00.000Z", watchingSince: "2026-11-17T09:00:00.000Z", matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 1, alertsPerDay: null, guidePrice: 12000, hidden: { words: 4 }, options: null, notes: [], callsToday: 0, health: [] },
 ];
 
 const matched: MatchedListing = {
@@ -63,13 +63,14 @@ const groups: MatchGroup[] = [
     id: "optiplex",
     name: "OptiPlex",
     group: "whole pc",
+    kind: null,
     source: "ebay",
     checkedAt: "2026-11-18T11:55:00.000Z",
     count: 1,
     guidePrice: 12000,
     listings: [matched],
   },
-  { id: "ram", name: "DDR4 RAM", group: "ram", source: "ebay", checkedAt: "2026-11-18T11:50:00.000Z", count: 0, guidePrice: null, listings: [] },
+  { id: "ram", name: "DDR4 RAM", group: "ram", kind: null, source: "ebay", checkedAt: "2026-11-18T11:50:00.000Z", count: 0, guidePrice: null, listings: [] },
 ];
 
 const cutsValue: SearchCuts = {
@@ -768,18 +769,36 @@ test("the AI matches can be filtered by group, searches, words in the title, a t
   assert.deepEqual([worded.json().searches[0].count, worded.json().searches[0].listings.length], [2, 1]);
 });
 
+test("Claude gets electronics only by asking for them, so a question about a PC never brings back scrap", async () => {
+  const { watcher } = fakeWatcher();
+  const scrap = (id: string, kind: string | null): MatchGroup => ({ ...groups[0], id, name: id, group: "electronics", kind });
+  watcher.matches = (_now, _most, keep) => [groups[0], scrap("servos", "robot parts"), scrap("phones", "phones")].map((group) => ({ ...group, listings: keep === undefined ? group.listings : group.listings.filter((one) => keep(one as unknown as Listing)) }));
+  const { app } = buildApp(watcher, allOn, true);
+  const ask = async (query: string) => ((await app.inject({ method: "GET", url: `/deals/ai/matches${query}` })).json().searches as MatchGroup[]).map((group) => group.id);
+  assert.deepEqual(await ask(""), ["optiplex"]);
+  assert.deepEqual(await ask("?group=electronics"), ["servos", "phones"]);
+  assert.deepEqual(await ask("?kind=robot%20parts"), ["servos"]);
+  assert.deepEqual(await ask("?kind=robot%20parts&maxTotal=1"), ["servos"]);
+  assert.deepEqual(await ask("?group=ram&kind=phones"), []);
+  assert.deepEqual(await ask("?searches=phones"), ["phones"]);
+  assert.deepEqual(await ask("?words=optiplex"), ["optiplex"], "words alone aren't asking for scrap");
+  assert.deepEqual(await ask("?words=optiplex&group=electronics"), ["servos", "phones"]);
+  assert.deepEqual(await ask(`?ids=${groups[0].listings[0].id}`), ["optiplex", "servos", "phones"], "one named by its id is found wherever it is");
+});
+
 test("odd AI filters are refused with what's allowed", async () => {
   const { watcher, seen } = filterWatcher();
   const { app } = buildApp(watcher, allOn, true);
   const cases: [string, string][] = [
-    ["colour=red", "The filters are: search, searches, group, words, maxTotal, limit, ids"],
-    ["limit=5", "maxTotal and limit need searches, group, words or ids with them"],
-    ["maxTotal=100", "maxTotal and limit need searches, group, words or ids with them"],
+    ["colour=red", "The filters are: search, searches, group, kind, words, maxTotal, limit, ids"],
+    ["limit=5", "maxTotal and limit need searches, group, kind, words or ids with them"],
+    ["maxTotal=100", "maxTotal and limit need searches, group, kind, words or ids with them"],
     ["ids=abc", "ids must be up to 20 listing ids from the matches, separated by commas"],
     ["ids=1,,2", "ids must be up to 20 listing ids from the matches, separated by commas"],
     [`ids=${Array.from({ length: 21 }, (_, i) => String(i + 1)).join(",")}`, "ids must be up to 20 listing ids from the matches, separated by commas"],
     ["group=ram&group=cpu", "Give each filter once"],
-    ["group=memory", "group must be one of: whole pc, server, cpu, motherboard, ram, storage, graphics, power supply, case, cooling, network, expansion, ups, other"],
+    ["group=memory", "group must be one of: whole pc, server, cpu, motherboard, ram, storage, graphics, power supply, case, cooling, network, expansion, ups, electronics, other"],
+    ["kind=robots", "kind must be one of: robot parts, phones, laptops, boards, screens and tills, tools"],
     ["searches=a,,b", "searches must be up to 20 search ids, separated by commas"],
     [`searches=${Array.from({ length: 21 }, (_, i) => `s${i}`).join(",")}`, "searches must be up to 20 search ids, separated by commas"],
     ["searches=Bad", "searches must be up to 20 search ids, separated by commas"],

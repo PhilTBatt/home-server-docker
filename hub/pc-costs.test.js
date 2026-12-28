@@ -109,6 +109,14 @@ test("a search matches a part by its group and every word of its query in the pa
   assert.deepEqual(costs.matchesFor(partOf(buildNow, "case1"), live), []);
 });
 
+test("an electronics search never prices or guesses at a PC part, whatever its words or its id say", () => {
+  const live = { ...liveData(), searches: [search("scrap-cpu", "electronics", "ryzen 5 5600"), search("part-0a1b2c3d", "electronics", "anything")], rows: [row("scrap-cpu", 1, 100), row("part-0a1b2c3d", 1, 100)], drawer: [{ id: "0a1b2c3d", name: "AMD Ryzen 5 5600", count: 0, want: 1, deal: { words: "ryzen", most: null }, missing: true }] };
+  const cpu = partOf(exampleBuild(), "cpu1");
+  assert.deepEqual(costs.matchesFor(cpu, live), []);
+  const line = costs.costLine(cpu, { live });
+  assert.deepEqual([line.state, line.best], ["unwatched", null]);
+});
+
 test("one of a query's (a, b) choices must be in the name, a -word must not, and a search with no group matches on words alone", () => {
   const one = (/** @type {string} */ query, /** @type {string} */ name, /** @type {string | null} */ group = "graphics") => costs.wordsMatch({ id: "x", name: "x", group, on: true, source: "ebay", query }, name);
   assert.deepEqual(one("rtx 3060 (12gb, 8gb)", "Gigabyte RTX 3060 12 GB")?.words, ["rtx", "3060", "12gb"]);

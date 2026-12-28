@@ -52,6 +52,19 @@ test("the best six under his price come first, each with his own price beside it
   assert.equal(body(await read(pageWith(all), {}, null), "dealwatch")?.rows.length, 2, "no count of alerts when it isn't known");
 });
 
+test("electronics stay off Worth it now, have a group of their own under Everything, and he never says he'll buzz for one", async () => {
+  const scrap = { group: "electronics" };
+  const page = await read(pageWith([row("servo", { ...scrap, under: 90 }), pla, over("wheel", 5, scrap), { ...empty("lidar", 0), ...scrap }]));
+  const best = body(page, "dealwatch");
+  assert.deepEqual([(best?.draw?.rows as { key: string }[]).map((one) => one.key), best?.rows[0]], [["pla"], ["Under your price", "1 of 1"]]);
+  const every = body(page, "everydeal");
+  assert.deepEqual((every?.draw?.groups as { name: string }[]).map((one) => one.name), ["Electronics", "Other bits"]);
+  const picks = every?.draw?.picks as Record<string, LookWords>;
+  assert.deepEqual([picks.lidar.sub, picks.wheel.sub], ["I looked and there’s none just now. I don’t buzz you for these.", "5% over your price. The cheapest of 14."]);
+  const only = body(await read(pageWith([row("servo", scrap)])), "dealwatch");
+  assert.deepEqual([only?.big, /buzz you when/.test(only?.sub ?? "")], ["Only electronics on", false]);
+});
+
 test("one opened by pointing has his own price over time and today's cheapest, and nothing about what it used to cost", async () => {
   const page = await read(pageWith(all));
   const words = (body(page, "dealwatch")?.draw?.picks as Record<string, LookWords>).pla;

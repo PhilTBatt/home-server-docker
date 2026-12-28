@@ -29,9 +29,17 @@ export const avoidLists: Record<string, string[]> = {
 
 export const units = ["GB", "TB"] as const;
 
-export const groups = ["whole pc", "server", "cpu", "motherboard", "ram", "storage", "graphics", "power supply", "case", "cooling", "network", "expansion", "ups", "other"] as const;
+export const groups = ["whole pc", "server", "cpu", "motherboard", "ram", "storage", "graphics", "power supply", "case", "cooling", "network", "expansion", "ups", "electronics", "other"] as const;
 
 export type Group = (typeof groups)[number];
+
+export const electronicsKinds = ["robot parts", "phones", "laptops", "boards", "screens and tills", "tools"] as const;
+
+export type Kind = (typeof electronicsKinds)[number];
+
+export function isElectronics(search: { group: string | null }): boolean {
+  return search.group === "electronics";
+}
 
 export const checkedGroups: readonly Group[] = ["whole pc", "server", "cpu", "motherboard", "ram", "storage", "power supply"];
 
@@ -41,6 +49,7 @@ export type Search = {
   id: string;
   name: string;
   group: Group | null;
+  kind: Kind | null;
   on: boolean;
   source: string;
   query: string;
@@ -123,6 +132,7 @@ const searchSettings = [
   "id",
   "name",
   "group",
+  "kind",
   "switch",
   "source",
   "query",
@@ -240,6 +250,10 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
 
   const group = has("group") ? raw.group : null;
   if (has("group") && !(groups as readonly unknown[]).includes(group)) problems.push(`group must be one of: ${groups.join(", ")}`);
+
+  const kind = has("kind") ? raw.kind : null;
+  if (has("kind") && !(electronicsKinds as readonly unknown[]).includes(kind)) problems.push(`kind must be one of: ${electronicsKinds.join(", ")}`);
+  else if (has("kind") && group !== "electronics") problems.push("kind only works in the electronics group");
 
   const source = has("source") ? raw.source : "ebay";
   if (typeof source !== "string" || !sources.includes(source)) problems.push(`source must be one of: ${sources.join(", ")}`);
@@ -431,6 +445,7 @@ function readSearch(raw: unknown, sources: string[], problems: string[], postcod
     id,
     name,
     group: group as Group | null,
+    kind: kind as Kind | null,
     on: raw.switch === "on",
     source: source as string,
     query,

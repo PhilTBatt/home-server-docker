@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { alwaysExcluded } from "./match.js";
-import { avoidLists, conditionIds, defaultLimits, fingerprint, loadSearches, maxSearches, readSearches, type Search } from "./searches.js";
+import { avoidLists, conditionIds, defaultLimits, electronicsKinds, fingerprint, groups, loadSearches, maxSearches, readSearches, type Search } from "./searches.js";
 
 const sources = ["ebay"];
 const made: string[] = [];
@@ -49,6 +49,7 @@ test("the smallest search gets every default written out", () => {
     id: "optiplex",
     name: "OptiPlex 7070 SFF",
     group: null,
+    kind: null,
     on: true,
     source: "ebay",
     query: "optiplex 7070 sff",
@@ -130,6 +131,7 @@ test("a search with every setting is read as given, with prices in pence", () =>
     id: "optiplex",
     name: "OptiPlex 7070 SFF",
     group: "whole pc",
+    kind: null,
     on: false,
     source: "ebay",
     query: "optiplex 7070 sff",
@@ -874,7 +876,23 @@ test("a search can say which part it's for, from a fixed list of groups", () => 
   assert.equal(one().group, null);
   assert.equal(fingerprint(one({ group: "ram", titleChecks: false })), fingerprint(one({ titleChecks: false })), "a group alone doesn't change what a search matches");
   assert.notEqual(fingerprint(one({ group: "ram" })), fingerprint(one()), "with title checks on, a group changes what they hide");
-  for (const odd of ["RAM", "memory", "", 1, null, ["ram"]]) assert.match(problemWith({ group: odd }), /group must be one of: whole pc, server, cpu, motherboard, ram, storage, graphics, power supply, case, cooling, network, expansion, ups, other/, String(odd));
+  for (const odd of ["RAM", "memory", "", 1, null, ["ram"]]) assert.match(problemWith({ group: odd }), /group must be one of: whole pc, server, cpu, motherboard, ram, storage, graphics, power supply, case, cooling, network, expansion, ups, electronics, other/, String(odd));
+});
+
+test("an electronics search can say which kind it's for, and only an electronics one", () => {
+  assert.equal(one({ group: "electronics" }).kind, null);
+  for (const kind of electronicsKinds) assert.equal(one({ group: "electronics", kind }).kind, kind);
+  assert.equal(electronicsKinds[0], "robot parts", "robot parts come first wherever kinds are listed");
+  for (const odd of ["robots", "", null, 1]) assert.match(problemWith({ group: "electronics", kind: odd }), /kind must be one of: robot parts, phones, laptops, boards, screens and tills, tools/);
+  for (const other of [{}, { group: "other" }, { group: "ram" }]) assert.match(problemWith({ ...other, kind: "tools" }), /kind only works in the electronics group/);
+  assert.equal(fingerprint(one({ group: "electronics", kind: "tools", name: "New name" })), fingerprint(one()), "neither the group nor the kind starts a search fresh");
+});
+
+test("Claude's tools and the phone know every group, and the tools every kind", async () => {
+  const tools = await readFile(new URL("../../../../mcp/src/tools.ts", import.meta.url), "utf8");
+  const listed = (name: string) => JSON.parse(`[${new RegExp(`export const ${name} = \\[(.*?)\\] as const;`).exec(tools)?.[1]}]`) as string[];
+  assert.deepEqual(listed("dealGroups"), [...groups]);
+  assert.deepEqual(listed("electronicsKinds"), [...electronicsKinds]);
 });
 
 test("more names other files in the deals folder whose searches are read after the main list", () => {

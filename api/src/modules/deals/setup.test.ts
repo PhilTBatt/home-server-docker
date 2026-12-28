@@ -261,6 +261,14 @@ test("going over the most searches there can be never forgets a guide price: the
   assert.ok((await guides.read())[`s${maxSearches - 1}`] !== undefined, "the one left out keeps its history");
 });
 
+test("electronics' prices are guesses, so they aren't kept in the history of my own guide prices", async () => {
+  const dir = await folder([{ ...optiplex, guidePrice: 120, guideDate: "2026-11-10" }, { ...optiplex, id: "servos", group: "electronics", guidePrice: 9 }]);
+  fakeInternet(() => []);
+  const guides = dealGuidesFor({ features: { deals: true }, ...settings(), deals: { ...settings().deals, page: true } } as Pick<Config, "features" | "deals" | "ntfyTopic">, dir);
+  await dealWatcherFor(settings(), dir, undefined, guides).run(noon);
+  assert.deepEqual(Object.keys((await guides?.read()) ?? {}), ["optiplex"]);
+});
+
 test("with DEALS_PAGE off, the folder holds no guides.json", async () => {
   const dir = await folder([{ ...optiplex, guidePrice: 120 }]);
   fakeInternet(() => [item(1)]);

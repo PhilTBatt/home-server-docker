@@ -5,7 +5,7 @@ import { sendToNtfy } from "../notify/notifier.js";
 import { createEbaySource } from "./ebay.js";
 import { createFeedSource } from "./feed.js";
 import { createGuideBook, type GuideBook, type GuideLog } from "./guides.js";
-import { loadSearches } from "./searches.js";
+import { isElectronics, loadSearches } from "./searches.js";
 import type { Source } from "./source.js";
 import { createStore } from "./store.js";
 import { createDealWatcher, type DealWatcher } from "./watcher.js";
@@ -28,7 +28,7 @@ export function dealWatcherFor(config: Pick<Config, "deals" | "ntfyTopic">, dir 
   return createDealWatcher({
     loadSearches: async () => {
       const list = await loadSearches(join(dir, "searches.json"), Object.keys(sources));
-      if (guides !== undefined && list.leftOut.length === 0) await guides.note(list.searches, new Date()).catch(() => undefined);
+      if (guides !== undefined && list.leftOut.length === 0) await guides.note(list.searches.filter((search) => !isElectronics(search)), new Date()).catch(() => undefined);
       return list;
     },
     sources,

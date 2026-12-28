@@ -1,5 +1,6 @@
 import type { GuideStep, Guides } from "./guides.js";
 import { isAuctionOnly, priceKnown } from "./match.js";
+import { isElectronics } from "./searches.js";
 import type { Listing } from "./source.js";
 import type { DealWatcher, MatchedListing } from "./watcher.js";
 
@@ -77,7 +78,7 @@ export function dealPage(watcher: DealWatcher, guides: Guides, now: Date): DealP
         history: guides[search.id] ?? [],
       };
     })
-    .sort((a, b) => order[a.verdict] - order[b.verdict] || (b.under ?? -Infinity) - (a.under ?? -Infinity) || a.name.localeCompare(b.name, "en-GB"));
+    .sort((a, b) => Number(isElectronics(a)) - Number(isElectronics(b)) || order[a.verdict] - order[b.verdict] || (b.under ?? -Infinity) - (a.under ?? -Infinity) || a.name.localeCompare(b.name, "en-GB"));
   const great = rows.filter((row) => row.verdict === "great").length;
   return { kind: "dealwatch", at: status.lastRun, checked, unread: status.problems.some((problem) => problem.code === unreadList), watching: rows.length, worth: great + rows.filter((row) => row.verdict === "under").length, great, prices: true, rows, wide: wideSlot };
 }

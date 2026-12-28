@@ -56,7 +56,7 @@ export const bestDealsShown = 10;
 export const listingsFirst = 4;
 
 /** @type {[string, string][]} */
-export const partTypes = [["whole pc", "Whole PCs"], ["server", "Servers"], ["cpu", "CPUs"], ["motherboard", "Motherboards"], ["ram", "RAM"], ["storage", "Storage"], ["graphics", "Graphics cards"], ["power supply", "Power supplies"], ["case", "Cases"], ["cooling", "Cooling"], ["network", "Network"], ["expansion", "Expansion cards"], ["ups", "UPS"], ["other", "Other"]];
+export const partTypes = [["electronics", "Electronics"], ["whole pc", "Whole PCs"], ["server", "Servers"], ["cpu", "CPUs"], ["motherboard", "Motherboards"], ["ram", "RAM"], ["storage", "Storage"], ["graphics", "Graphics cards"], ["power supply", "Power supplies"], ["case", "Cases"], ["cooling", "Cooling"], ["network", "Network"], ["expansion", "Expansion cards"], ["ups", "UPS"], ["other", "Other"]];
 
 /**
  * @param {number} pence
@@ -116,7 +116,7 @@ function listingsIn(groups) {
  * @returns {FoundListing[]}
  */
 export function bestDeals(groups) {
-  return listingsIn(groups).filter(({ listing }) => typeof listing.underGuide === "number" && listing.underGuide > 0).sort(betterFirst).slice(0, bestDealsShown);
+  return listingsIn(groups.filter((group) => group.group !== "electronics")).filter(({ listing }) => typeof listing.underGuide === "number" && listing.underGuide > 0).sort(betterFirst).slice(0, bestDealsShown);
 }
 
 /**

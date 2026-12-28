@@ -1022,6 +1022,7 @@ test("matches lists each search's current listings, cheapest first, with only wh
       id: "optiplex",
       name: "OptiPlex",
       group: null,
+      kind: null,
       source: "ebay",
       checkedAt: at(0).toISOString(),
       count: 2,
@@ -1052,7 +1053,7 @@ test("matches lists each search's current listings, cheapest first, with only wh
         },
       ],
     },
-    { id: "ram", name: "DDR4 RAM", group: null, source: "ebay", checkedAt: at(0).toISOString(), count: 0, listings: [] },
+    { id: "ram", name: "DDR4 RAM", group: null, kind: null, source: "ebay", checkedAt: at(0).toISOString(), count: 0, listings: [] },
   ]);
 });
 
@@ -1104,8 +1105,8 @@ test("searches reports each search's settings and how its last check went", asyn
   world.found.set("optiplex", listings(1, 2));
   await watcher.run(at(0));
   assert.deepEqual(watcher.searches(at(1)), [
-    { id: "optiplex", name: "OptiPlex", group: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: at(0).toISOString(), watchingSince: at(0).toISOString(), matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: {}, options: null, notes: [] , callsToday: 1, health: [] },
-    { id: "ram", name: "DDR4 RAM", group: null, on: false, source: "ebay", query: "ddr4 2x16gb", everyMinutes: 60, lastChecked: null, watchingSince: null, matches: null, total: null, complete: null, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: null, options: null, notes: [] , callsToday: 0, health: [] },
+    { id: "optiplex", name: "OptiPlex", group: null, kind: null, on: true, source: "ebay", query: "optiplex 7070 sff", everyMinutes: 30, lastChecked: at(0).toISOString(), watchingSince: at(0).toISOString(), matches: 2, total: 2, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: {}, options: null, notes: [] , callsToday: 1, health: [] },
+    { id: "ram", name: "DDR4 RAM", group: null, kind: null, on: false, source: "ebay", query: "ddr4 2x16gb", everyMinutes: 60, lastChecked: null, watchingSince: null, matches: null, total: null, complete: null, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: null, hidden: null, options: null, notes: [] , callsToday: 0, health: [] },
   ]);
 });
 
@@ -2511,6 +2512,71 @@ test("the digest goes once a day, at the first check from its time, and doesn't 
   assert.equal(digests(world.sent).length, 1);
   await watcher.run(at(24 * 60 + 30));
   assert.equal(digests(world.sent).length, 2);
+});
+
+const servos = { id: "servos", name: "Servo lots", group: "electronics", kind: "robot parts", switch: "on", query: "servo job lot", guidePrice: 100, dropPercent: 10, buying: ["buy it now", "auction"], endingSoonMinutes: 60 };
+
+test("electronics searches never send a thing to the phone: not when they start, nor for a new one, a price drop, an auction ending or the digest", async () => {
+  const { world, watcher } = richSetup([servos, { ...optiplex, group: "whole pc", guidePrice: 100 }], { digest: "12:30", digestHealth: "on" });
+  world.found.set("servos", [listing(1, { price: 5000, postage: 0 }), listing(5, { price: 100, postage: 0, buying: ["AUCTION"], endsAt: at(100).toISOString() })]);
+  await watcher.run(at(0));
+  assert.deepEqual(world.sent.map((sent) => sent.message.split("\n")[0]), ["OptiPlex: nothing matches yet."]);
+  world.sent.length = 0;
+  world.found.set("servos", [listing(1, { price: 2000, postage: 0 }), listing(2, { price: 1000, postage: 0 }), listing(5, { price: 100, postage: 0, buying: ["AUCTION"], endsAt: at(100).toISOString() })]);
+  const summary = await watcher.run(at(60));
+  assert.equal(summary.alerts, 0);
+  assert.deepEqual(world.sent.map((sent) => [sent.title, sent.message]), [["Deal digest", "Nothing matches right now."]]);
+  const group = watcher.matches(at(60)).find((one) => one.id === "servos");
+  assert.deepEqual([group?.group, group?.kind, group?.count], ["electronics", "robot parts", 3]);
+  assert.deepEqual(group?.listings.map((one) => [one.id, one.firstSeen]).sort(), [[listing(1).id, at(0).toISOString()], [listing(2).id, at(60).toISOString()], [listing(5).id, at(0).toISOString()]]);
+  const only = richSetup([servos]);
+  await only.watcher.run(at(0));
+  assert.deepEqual(only.world.sent, [], "with nothing but electronics started there's no now watching message at all");
+});
+
+test("a digest with nothing but electronics on has nothing to report, and never names one that needs a look", async () => {
+  const { world, watcher } = richSetup([servos, { ...optiplex, group: "whole pc" }], { digest: "12:30", digestHealth: "on" });
+  for (const id of ["servos", "optiplex"]) world.found.set(id, Array.from({ length: 200 }, (_, i) => listing(i + 1, { country: "CN" })));
+  await watcher.run(at(0));
+  world.sent.length = 0;
+  world.list = readSearches(JSON.stringify({ searches: [servos], digest: "12:30", digestHealth: "on" }), ["ebay"]);
+  for (let minutes = 60; minutes < 9 * 24 * 60; minutes += 24 * 60) await watcher.run(at(minutes));
+  assert.ok(world.sent.length > 7);
+  for (const sent of world.sent) assert.equal(sent.message, "Nothing to report: every search is snoozed, switched off or not checked in the last six hours.");
+});
+
+test("a search moved out of electronics alerts from then on, not for everything it found while it was quiet", async () => {
+  const { world, watcher } = richSetup([servos]);
+  world.found.set("servos", [listing(1, { price: 9000 })]);
+  await watcher.run(at(0));
+  world.found.set("servos", [listing(1, { price: 9000 }), listing(2, { price: 9000 })]);
+  await watcher.run(at(30));
+  world.list = readSearches(JSON.stringify({ searches: [{ ...servos, group: "other", kind: undefined }] }), ["ebay"]);
+  world.found.set("servos", [listing(1, { price: 9000 }), listing(2, { price: 9000 }), listing(3, { price: 9000 })]);
+  await watcher.run(at(60));
+  assert.deepEqual(world.sent.map((sent) => sent.click), [listing(3).url]);
+});
+
+test("alerts held for a search before it became electronics are dropped, not owed to the phone after a restart", async () => {
+  const { world, watcher, restart } = richSetup([{ ...servos, group: "other", kind: undefined }], { quiet: { from: "12:20", to: "12:50" }, keepSeen: false });
+  world.found.set("servos", [listing(1, { price: 9000 })]);
+  await watcher.run(at(0));
+  world.found.set("servos", [listing(1, { price: 2000 })]);
+  await watcher.run(at(30));
+  world.list = readSearches(JSON.stringify({ searches: [servos] }), ["ebay"]);
+  world.sent.length = 0;
+  await restart().run(at(65));
+  assert.deepEqual(world.sent, []);
+});
+
+test("an electronics search says which of its alert settings do nothing, and why it never alerted for a listing", async () => {
+  const { world, watcher } = richSetup([servos, { ...optiplex, alertsPerDay: 2 }]);
+  world.itemReply = { full: fullOf(listing(1, { title: "servo job lot" })), categoryIds: [], options: null };
+  await watcher.run(at(0));
+  assert.deepEqual(watcher.searches(at(1)).map((search) => search.notes), [["dropPercent, endingSoonMinutes do nothing here: electronics searches never send an alert"], []]);
+  const explained = await watcher.explain("110000000001", "servos", at(1));
+  assert.ok(explained.status === "ok");
+  assert.equal(explained.value.searches[0].alert, "Electronics searches never send an alert: what they find waits on the Deals page.");
 });
 
 test("no digest is sent unless one is set", async () => {

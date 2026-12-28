@@ -36,6 +36,7 @@ export const typeWords: Readonly<Record<string, readonly string[]>> = {
   cooling: ["cooler", "cpu", "fan", "fans"],
 };
 
+export const neverPcGroups: readonly string[] = ["electronics"];
 export const drawerNameMost = 40;
 export const dealWordsMost = 100;
 export const mostPounds = 100_000;
@@ -150,17 +151,18 @@ function matchOf(search: WatchedSearch, how: How, why: string, rows: ReadonlyMap
 
 export function matchesFor(part: Part, live: Live): Match[] {
   const rows = new Map(live.rows.map((row) => [row.id, row]));
+  const searches = live.searches.filter((one) => one.group === null || !neverPcGroups.includes(one.group));
   const entry = drawerEntryFor(part, live.drawer);
   const found: Match[] = [];
   const taken = new Set<string>();
   if (entry !== null) {
-    const search = live.searches.find((one) => one.id === `${drawerSearchPrefix}${entry.id}`);
+    const search = searches.find((one) => one.id === `${drawerSearchPrefix}${entry.id}`);
     if (search !== undefined) {
       found.push(matchOf(search, "drawer", `Matched by the parts drawer's '${entry.name}', whose deal words make the search '${search.id}'.`, rows));
       taken.add(search.id);
     }
   }
-  for (const search of live.searches) {
+  for (const search of searches) {
     if (taken.has(search.id) || search.id.startsWith(drawerSearchPrefix)) continue;
     if (search.group !== null && !fitsGroup(part, search)) continue;
     const words = wordsMatch(search, part.name);
@@ -171,7 +173,7 @@ export function matchesFor(part: Part, live: Live): Match[] {
     found.push(matchOf(search, "words", `${by} ${quoted(words.words)} in its name${skipped}${none}: '${search.name}'.`, rows));
     taken.add(search.id);
   }
-  for (const search of live.searches) {
+  for (const search of searches) {
     if (taken.has(search.id) || !fitsGroup(part, search)) continue;
     const asked = queryWords(search.query);
     found.push(matchOf(search, "group", `A guess: '${search.name}' is the same part type ('${search.group}'), but its words ${quoted([...asked.all, ...asked.anyOf.map((options) => `(${options.join(", ")})`)])} aren't all in this part's name.`, rows));

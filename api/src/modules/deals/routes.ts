@@ -3,7 +3,7 @@ import type { Config } from "../../config.js";
 import type { GuideBook } from "./guides.js";
 import { hasPhrase, totalPrice } from "./match.js";
 import { aiDealPage, dealPage } from "./page.js";
-import { groups } from "./searches.js";
+import { electronicsKinds, groups, isElectronics } from "./searches.js";
 import type { Listing } from "./source.js";
 import type { DealWatcher, FullReply, MatchGroup, MatchedListing } from "./watcher.js";
 
@@ -52,6 +52,7 @@ type Filters = {
   search: string | null;
   searches: string[] | null;
   group: string | null;
+  kind: string | null;
   words: string[];
   maxTotal: number | null;
   limit: number;
@@ -60,7 +61,7 @@ type Filters = {
 };
 
 function readFilters(query: Record<string, unknown>): Filters | { error: string } {
-  const known = ["search", "searches", "group", "words", "maxTotal", "limit", "ids"];
+  const known = ["search", "searches", "group", "kind", "words", "maxTotal", "limit", "ids"];
   const isId = (id: unknown) => typeof id === "string" && id.length <= 40 && searchIdPattern.test(id);
   if (query.search !== undefined && !isId(query.search)) return { error: "That isn't a search id" };
   if (Object.keys(query).some((key) => !known.includes(key))) return { error: `The filters are: ${known.join(", ")}` };
@@ -74,6 +75,8 @@ function readFilters(query: Record<string, unknown>): Filters | { error: string 
   }
   const group = given.group ?? null;
   if (group !== null && !(groups as readonly string[]).includes(group)) return { error: `group must be one of: ${groups.join(", ")}` };
+  const kind = given.kind ?? null;
+  if (kind !== null && !(electronicsKinds as readonly string[]).includes(kind)) return { error: `kind must be one of: ${electronicsKinds.join(", ")}` };
   const text = given.words ?? "";
   if (text.length > 100 || controlCharacters.test(text) || text.includes("*")) return { error: "words must be up to 100 characters, without *" };
   const words = text.split(/\s+/).filter((word) => /[A-Za-z0-9]/.test(word));
@@ -93,9 +96,9 @@ function readFilters(query: Record<string, unknown>): Filters | { error: string 
     limit = /^[0-9]{1,2}$/.test(given.limit) ? Number(given.limit) : 0;
     if (limit < 1 || limit > maxShown) return { error: `limit must be a whole number from 1 to ${maxShown}` };
   }
-  const narrowed = searches !== null || group !== null || words.length > 0 || ids !== null;
-  if (!narrowed && (maxTotal !== null || given.limit !== undefined)) return { error: "maxTotal and limit need searches, group, words or ids with them" };
-  return { search: given.search ?? null, searches, group, words, maxTotal, limit, ids, filtered: narrowed };
+  const narrowed = searches !== null || group !== null || kind !== null || words.length > 0 || ids !== null;
+  if (!narrowed && (maxTotal !== null || given.limit !== undefined)) return { error: "maxTotal and limit need searches, group, kind, words or ids with them" };
+  return { search: given.search ?? null, searches, group, kind, words, maxTotal, limit, ids, filtered: narrowed };
 }
 
 export function fitted(time: Date, groups: MatchGroup[]): { note: string; asOf: string; cut: boolean; searches: MatchGroup[] } {
@@ -242,12 +245,14 @@ export const deals: FastifyPluginAsync<DealOptions> = async (app, options) => {
       if (groups.length === 0) return reply.code(404).send({ error: "That search has no matches checked in the last six hours" });
       return fitted(time, groups);
     }
-    if (!asked.filtered) return fitted(time, watcher.matches(time, briefMatches));
+    if (!asked.filtered) return fitted(time, watcher.matches(time, briefMatches).filter((group) => !isElectronics(group)));
     const keep = (listing: Listing) =>
       (asked.maxTotal === null || totalPrice(listing) <= asked.maxTotal) && asked.words.every((word) => hasPhrase(listing.title, word)) && (asked.ids === null || asked.ids.includes(listing.id));
+    const named = asked.searches !== null || asked.group !== null || asked.kind !== null || asked.ids !== null;
     const groups = watcher
       .matches(time, asked.limit, keep)
-      .filter((group) => (asked.searches === null || asked.searches.includes(group.id)) && (asked.group === null || group.group === asked.group))
+      .filter((group) => named || !isElectronics(group))
+      .filter((group) => (asked.searches === null || asked.searches.includes(group.id)) && (asked.group === null || group.group === asked.group) && (asked.kind === null || group.kind === asked.kind))
       .filter((group) => group.count > 0 || (asked.words.length === 0 && asked.ids === null));
     return fitted(time, groups);
   });

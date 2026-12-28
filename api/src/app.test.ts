@@ -3540,7 +3540,7 @@ test("with DEALS_PAGE on, the deal watcher's page is listed, gives one row per s
   let mode = "normal";
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
   const { watcher } = fakeDealWatcher();
-  const searched: DealWatcher = { ...watcher, searches: () => [{ id: "ram", name: "DDR4 RAM", group: "ram", on: true, source: "ebay", query: "ddr4", everyMinutes: 30, lastChecked: null, watchingSince: null, matches: 0, total: 0, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: 4000, hidden: null, options: null, notes: [], callsToday: 0, health: [] }] };
+  const searched: DealWatcher = { ...watcher, searches: () => [{ id: "ram", name: "DDR4 RAM", group: "ram", kind: null, on: true, source: "ebay", query: "ddr4", everyMinutes: 30, lastChecked: null, watchingSince: null, matches: 0, total: 0, complete: true, problem: null, snoozed: false, snoozedUntil: null, alertsToday: 0, alertsPerDay: null, guidePrice: 4000, hidden: null, options: null, notes: [], callsToday: 0, health: [] }] };
   const on = { ...config, deals: { ...config.deals, page: true as const } };
   const app = await buildRealApp({ logger: false, config: on, modes, dealWatcher: searched });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
