@@ -14,7 +14,7 @@ import { createRunners, moveOf, withFits, type RunAsk, type RunDone } from "./mo
 import { gadgetOptions, optionsFor, optionsOff, optionsShape, readOptions } from "./options.js";
 import { gadgetParts, kindParts } from "./pico.js";
 import { buttonShape, readButtonSet } from "./press-routes.js";
-import { createPresses, lockedSaid, nothingSet, readPress, stuckForMs, turnSaid, type Press } from "./presses.js";
+import { createPresses, hubMs, lockedSaid, nothingSet, readPress, stuckForMs, turnSaid, type Press } from "./presses.js";
 import { gadgetsFromPhone, gadgetsGuest, gadgetsLocked } from "./routes.js";
 import { dialButtons, keyOf, keypadButtons, keypadLegend, shortcutLegends } from "./shortcut-defaults.js";
 import { fewest, gadgetsApp, hub, jarvis, overHttps, page, phone } from "./test-app.js";
@@ -325,6 +325,22 @@ test("a key set to a page that isn't there any more quietly does nothing and say
   assert.deepEqual(listed.defaults["dial-1"], { turn: { move: "lights-dim" }, press: { move: "lights-switch" } });
   assert.equal((await app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/dial-1`, ...tap, payload: { turn: { move: "music-volume" } } })).statusCode, 200);
   assert.equal((await app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/dial-1`, ...tap, payload: { turn: { move: "music-volume", with: 5 } } })).statusCode, 400);
+  await app.close();
+});
+
+test("a press held up on the Wi-Fi is as old as the hub's own clock says it is: two seconds on the way is too late, and a clock that makes no sense adds nothing", async () => {
+  const { app, id } = await padApp();
+  const token = (await app.inject({ method: "POST", url: `/gadgets/${id}/token`, ...tap })).json().token as string;
+  let n = 0;
+  const send = (sentMs?: string) => app.inject({ method: "POST", url: "/gadgets/presses", headers: { ...overHttps(token), ...(sentMs === undefined ? {} : { "sent-ms": sentMs }) }, payload: { boot: "clockclock01", n: ++n, ago: 30, button: "key-0", action: "down" } });
+  const first = await send();
+  const clock = Number(first.headers["hub-ms"]);
+  assert.ok(Number.isInteger(clock) && hubMs() - clock < 2000 && hubMs() >= clock, String(first.headers["hub-ms"]));
+  assert.equal(first.json().did, "home");
+  assert.equal((await send(String(hubMs()))).json().did, "home");
+  assert.deepEqual([(await send(String(hubMs() - 2000))).json().why, (await send(String(hubMs() - 600_000))).json().why], ["late", "late"]);
+  for (const odd of [String(hubMs() + 90_000), "soon", "-5", "1e3", "9".repeat(20)]) assert.equal((await send(odd)).json().did, "home", odd);
+  for (const url of ["/gadgets/mine", "/gadgets/update"]) assert.ok(Number((await app.inject({ url, headers: overHttps(token) })).headers["hub-ms"]) >= clock, url);
   await app.close();
 });
 

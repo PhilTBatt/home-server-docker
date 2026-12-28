@@ -6,6 +6,7 @@ import { tidyName } from "../sensors/boards.js";
 import type { Cable } from "./cable.js";
 import { gadgetIdPattern, gadgetKinds, isGadgetKind, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
 import { askPattern, secretPattern, type Pairing } from "./pairing.js";
+import { hubMs } from "./presses.js";
 import { havePattern } from "./screen.js";
 
 export const gadgetsCallers = { error: "Gadgets are read from the phone or with the hub's or Jarvis's token, never by the wall or any other token" };
@@ -72,7 +73,8 @@ export const gadgetsRoutes: FastifyPluginAsync<GadgetsOptions> = async (app, opt
     if ("code" in shown) return reply.code(shown.code).send(shown.body);
     if (bare) return reply.send({ id: shown.id, kind: shown.kind });
     const cabled = named ? [] : options.cable.names(gadget);
-    return reply.send({ id: shown.id, name: shown.name, kind: shown.kind, ...(cabled.length === 0 ? {} : { cable: cabled }), ...(await options.mine?.(shown, request.query)) });
+    const mine = { id: shown.id, name: shown.name, kind: shown.kind, ...(cabled.length === 0 ? {} : { cable: cabled }), ...(await options.mine?.(shown, request.query)) };
+    return reply.header("hub-ms", hubMs()).send(mine);
   });
 
   app.post("/pair/ask", { bodyLimit: 1024 }, async (request, reply) => {

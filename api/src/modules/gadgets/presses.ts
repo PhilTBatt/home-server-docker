@@ -8,6 +8,7 @@ import type { Pads, PadShown, PadsShown } from "./pads.js";
 import { createTurns, type Levels } from "./turns.js";
 
 export const mostAgoMs = 1500;
+export const hubMs = (): number => Number(process.hrtime.bigint() / 1_000_000n);
 export const aliveEveryMs = 1000;
 export const lostAfterMs = 3000;
 export const mostFromChars = 60;
@@ -36,6 +37,10 @@ export function cleanFrom(value: unknown): string | null {
   if (typeof value !== "string" || value.length > mostFromChars * 8) return null;
   const tidy = cutWhole(value.replace(unseenCharacters, " ").replace(/\s+/g, " ").trim(), mostFromChars);
   return tidy === "" ? null : tidy;
+}
+
+export function heldUpMs(sent: unknown, now: number): number {
+  return typeof sent === "string" && /^\d{1,13}$/.test(sent) ? Math.max(0, now - Number(sent)) : 0;
 }
 
 export function heldKey(from: string | null, button: string): string {

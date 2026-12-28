@@ -34,6 +34,9 @@ DOOR = 3
 AGAIN = 60000
 LOOKING = 20
 DATED = 1024
+PROMPT = 500
+KNOWN = 3600000
+PRESSES = "/gadgets/presses"
 PLACE = "place"
 MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec"
 WORDS = {
@@ -71,6 +74,8 @@ boot = None
 count = 0
 cable = None
 seal = b""
+heard = None
+clocked = None
 
 
 def feed():
@@ -471,12 +476,16 @@ def connect():
 def send(method, path, body):
     data = b"" if body is None else json.dumps(body() if callable(body) else body).encode()
     head = "%s /api%s HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\n" % (method, path, secrets.HUB, secrets.TOKEN)
+    if path == PRESSES and clocked is not None and lately(clocked[1], KNOWN):
+        head += "Sent-Ms: %d\r\n" % (clocked[0] + time.ticks_diff(time.ticks_ms(), clocked[1]))
     if body is not None:
         head += "Content-Type: application/json\r\n"
     line.write((head + "Content-Length: %d\r\n\r\n" % len(data)).encode() + data)
 
 
 def head():
+    global heard
+    heard = None
     feed()
     first = line.readline()
     if not first:
@@ -494,6 +503,8 @@ def head():
         one = one.lower()
         if one.startswith(b"content-length:"):
             length = int(one[15:])
+        elif one.startswith(b"hub-ms:"):
+            heard = int(one[7:])
         elif one.startswith(b"transfer-encoding:") or (one.startswith(b"connection:") and b"close" in one):
             stay = False
 
@@ -520,7 +531,7 @@ def take(length, into):
 
 
 def exchange(method, path, body, into):
-    global fresh, state
+    global fresh, state, clocked
     for _ in range(2):
         if line is not None and not wlan.isconnected():
             close()
@@ -530,8 +541,11 @@ def exchange(method, path, body, into):
         fresh = False
         try:
             feed()
+            began = time.ticks_ms()
             send(method, path, body)
             status, length, stay = head()
+            if heard is not None and lately(began, PROMPT):
+                clocked = (heard, time.ticks_ms())
             if into is not None and status != 200:
                 take(length, None)
                 data = None
@@ -584,7 +598,7 @@ def press(button, action, ago=0, steps=None):
     body = {"boot": boot, "n": count, "button": button, "action": action}
     if steps is not None:
         body["steps"] = steps
-    status, reply = ask("POST", "/gadgets/presses", lambda: dict(body, ago=ago + max(0, time.ticks_diff(time.ticks_ms(), began))))
+    status, reply = ask("POST", PRESSES, lambda: dict(body, ago=ago + max(0, time.ticks_diff(time.ticks_ms(), began))))
     return reply if status == 200 else None
 
 

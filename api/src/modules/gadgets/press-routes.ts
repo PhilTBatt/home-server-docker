@@ -5,7 +5,7 @@ import { kindButtons, kindDefaults, type ButtonSet } from "./defaults.js";
 import { gadgetIdPattern, type Gadget, type Gadgets } from "./gadgets.js";
 import { barredFor, barredSaid, benchSaid, moves, neverWords, readRef, type Runners } from "./moves.js";
 import { ownPad, padUnknown, type PadOptions } from "./pad-routes.js";
-import { pressShape, readPress, type Presses } from "./presses.js";
+import { heldUpMs, hubMs, pressShape, readPress, type Presses } from "./presses.js";
 import type { RefusedWords } from "./refused-words.js";
 import { buttonLabels } from "./tags.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
@@ -39,6 +39,7 @@ export const pressRoutes: FastifyPluginAsync<PressOptions & PadOptions> = async 
   const found = (id: string) => (gadgetIdPattern.test(id) ? gadgets.find(id) : null);
 
   app.post("/presses", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
+    const came = hubMs();
     const sender = gadgetOf(gadgets, request.caller, request.headers.authorization);
     if (sender === null) return reply.code(403).send(gadgetOnly);
     const press = readPress(request.body);
@@ -46,10 +47,11 @@ export const pressRoutes: FastifyPluginAsync<PressOptions & PadOptions> = async 
     const { lead, ...own } = press;
     const gadget = lead === undefined ? sender : options.cable.pressed(sender, lead, own);
     if ("code" in gadget) return reply.code(gadget.code).send(gadget.body);
-    const aged = { ...own, ago: own.ago + (lead?.waited ?? 0) };
+    const aged = { ...own, ago: own.ago + (lead === undefined ? heldUpMs(request.headers["sent-ms"], came) : lead.waited) };
     const run = () => presses.press(gadget, aged);
     const pressed = await (options.refusedWords?.during(gadget, aged, run) ?? run());
-    return reply.header("cache-control", "no-store").send({ ...pressed, ...(await options.screen?.(gadget)) });
+    const shown = { ...pressed, ...(await options.screen?.(gadget)) };
+    return reply.header("cache-control", "no-store").header("hub-ms", hubMs()).send(shown);
   });
 
   app.get("/moves", async (request, reply) => {

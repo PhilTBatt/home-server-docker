@@ -10,6 +10,7 @@ import type { Lamp } from "./lamp.js";
 import { againAlready, againNoKind, againShape, kindFor, oldBoards, setUpTheOldWay } from "./old-boards.js";
 import { gadgetOptions } from "./options.js";
 import { gadgetParts, hubName, isPicoKind, kindNames, kindParts, kindRoles, kindSays, manifestOf, picoKinds, pinShared, programTexts, readingParts, readParts, readRoot, type PicoKind, type SavedParts } from "./pico.js";
+import { hubMs } from "./presses.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
 import type { ScreenOf } from "./screen.js";
 import { readHeard, setupMs, tapMs, type Updates } from "./update.js";
@@ -194,6 +195,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const manifest = manifestOf(saved.of(gadget));
     const told = readHeard(request.query);
     const go = told !== null && updates.heard(gadget.id, told, manifest.version, now().getTime()) && !options.locked();
+    reply.header("hub-ms", hubMs());
     return { ...manifest, go };
   });
 

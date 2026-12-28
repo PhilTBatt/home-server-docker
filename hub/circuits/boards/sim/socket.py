@@ -21,6 +21,7 @@ UNANSWERED_LOCAL_MS = 7000
 NOON = (2026, 12, 24, 12, 0, 0, 3, 358)
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+HUB_MS = 5000000
 LEVELS = {}
 PRETEND = {}
 say = print
@@ -164,7 +165,7 @@ class socket:
         if method == "POST":
             say("hub said:", status)
         answer = b"" if answer is None else answer if isinstance(answer, bytes) else json.dumps(answer).encode()
-        self.reply += ("HTTP/1.1 %d Said\r\nDate: %s\r\nContent-Length: %d\r\n\r\n" % (status, dated(), len(answer))).encode() + answer
+        self.reply += ("HTTP/1.1 %d Said\r\nDate: %s\r\nHub-Ms: %d\r\nContent-Length: %d\r\n\r\n" % (status, dated(), HUB_MS + time.ticks_ms(), len(answer))).encode() + answer
         return len(data)
 
     def readline(self):

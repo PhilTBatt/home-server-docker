@@ -950,6 +950,40 @@ print("answered", link.press("a", "held") is not None)
   assert.ok(quick.ago >= 20 && slow.ago >= 3000 && slow.ago < 6000, `${quick.ago} then ${slow.ago}`);
 });
 
+test("a press carries when it was sent by the hub's own clock, learnt from a reply that came back promptly and from no other", () => {
+  const run = tried(`import socket
+import time
+import gadget_link as link
+sent = []
+real = socket.socket.write
+def write(self, data):
+    sent.append([one for one in data.decode().split("\\r\\n") if one.startswith("Sent-Ms: ")])
+    return real(self, data)
+socket.socket.write = write
+def gap():
+    return int(sent[-1][0][9:]) - socket.HUB_MS - time.ticks_ms()
+link.start()
+link.press("a", "down")
+print("first", sent[-1])
+link.press("a", "up")
+print("then", -200 < gap() <= 0)
+time.sleep_ms(1200)
+link.press("b", "down")
+print("a while later", -200 < gap() <= 0)
+link.ask("GET", "/gadgets/mine")
+print("only on a press", sent[-1])
+slow = [True]
+def held_up(query, body):
+    time.sleep_ms(1500 if slow.pop() else 0)
+    return 200, {"ok": True}
+socket.PRETEND["POST /api/gadgets/presses"] = held_up
+known = link.clocked
+link.press("c", "down")
+print("slow answer", link.clocked == known)
+`, 14);
+  assert.deepEqual(run.lines().filter((line) => /^(first|then|a while|only|slow)/.test(line)), ["first []", "then True", "a while later True", "only on a press []", "slow answer True"], run.state.text);
+});
+
 test("a handshake slowed by lost packets doesn't trip the watchdog", () => {
   const run = tried(`import time
 import gadget_link as link
