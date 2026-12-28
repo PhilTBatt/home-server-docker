@@ -30,6 +30,12 @@ const listens = {
 Object.assign(document, listens);
 Object.assign(window, listens, { setTimeout: (/** @type {() => void} */ work, /** @type {number} */ ms = 0) => setTimeout(work, ms / 10), setInterval: (/** @type {() => unknown} */ work, /** @type {number} */ ms) => often.push({ work, ms }), clearInterval: (/** @type {number} */ id) => void (often[id - 1] = { work: () => undefined, ms: 0 }) });
 Object.assign(globalThis, { Worker: class { postMessage() {} terminate() {} addEventListener() {} } });
+/** @param {string} type @param {any} [target] */
+function happens(type, target = null) {
+  let stopped = false;
+  for (const work of [...(heard.get(type) ?? [])]) work({ type, target, preventDefault: () => (stopped = true), stopPropagation() {} });
+  return stopped;
+}
 const look = async () => {
   for (const one of often.filter((each) => each.ms === 5000)) await one.work();
   await wait(20);
@@ -39,6 +45,8 @@ async function until(ready, what) {
   for (let turn = 0; turn < 400 && !ready(); turn += 1) await wait(10);
   assert.ok(ready(), `it never came to ${what}`);
 }
+const shownAs = (/** @type {"visible" | "hidden"} */ state) => Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+const link = (/** @type {string} */ words) => ({ closest: (/** @type {string} */ which) => (which.startsWith("a[href") ? { textContent: ` ${words} ` } : null) });
 
 /** @type {any} */
 let hands = null;
@@ -105,6 +113,7 @@ function hubFor(name) {
     if (mine.late?.test(line)) await new Promise((done) => (mine.arrive = done));
     return mine.lose?.test(line) ? null : { status, json };
   });
+  mine.saves = () => mine.asked.filter((/** @type {string} */ line) => /^(POST|PUT) /.test(line) && !/open$|checks$|live$/.test(line)).length;
   mine.has = () => [...mine.things.values()].map((/** @type {any} */ one) => [one.name, s.marks(one.thing)]);
   return mine;
 }
@@ -117,7 +126,7 @@ async function page(name, hub, props = {}) {
   const root = (shown = new Thing("main"));
   const before = hub.asked.length;
   lib.render(lib.h(lib[name], { ...studios[name].props, hub: hub.hub, ...props }), root);
-  await until(() => (heard.get("online")?.size ?? 0) > 0 && hub.asked.length > before && !root.textContent.includes("Loading your"), "being open");
+  await until(() => (heard.get("pagehide")?.size ?? 0) > 0 && hub.asked.length > before && !root.textContent.includes("Loading your"), "being open");
   await wait(20);
   return root;
 }
@@ -155,6 +164,7 @@ const each = (words, work) => {
   for (const name of Object.keys(studios))
     test(`${words} (${name})`, async (t) => {
       kept.clear();
+      shownAs("visible");
       often.length = 0;
       t.after(() => {
         if (shown !== null) lib.render(null, shown);
@@ -179,6 +189,7 @@ each("a damaged file is said to be damaged, never to be empty: what's open stays
   s.edit(0, root);
   await until(() => keptBy(name).dirty, "being kept in the tab");
   assert.deepEqual([hub.has(), keptBy(name).dirty, s.marks(keptBy(name)[s.what])], [[["Night light", 0]], true, 1]);
+  assert.equal(happens("beforeunload"), true, "shutting the tab now would lose it, so it asks first");
   await page(name, hub);
   hub.damaged = false;
   await at(name, /** @type {Thing} */ (shown), "Saved");
@@ -476,6 +487,147 @@ each("a save that went unanswered isn't blamed on another screen, even after a r
   await until(() => see(name, root).say !== null, "saying something");
   assert.match(see(name, root).say ?? "", /^Another screen changed this too: Undo shows that version/);
   await until(() => hub.has()[0][1] === 3, "his staying, and being saved");
+});
+
+each("what's just been changed is sent the moment the page is left or put away, not after the usual wait", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  const root = await page(name, hub);
+  s.edit(0, root);
+  assert.equal(happens("beforeunload"), false, "it can be sent on the way out, so there's nothing to ask");
+  happens("pagehide");
+  await wait(5);
+  assert.deepEqual(hub.has().map((/** @type {any} */ one) => one[1]), [1]);
+  await wait(30);
+  s.edit(1, root);
+  shownAs("hidden");
+  happens("visibilitychange");
+  await wait(5);
+  assert.equal(hub.has()[0][1], 2);
+  shownAs("visible");
+  await at(name, root, "Saved");
+  hub.hold = /^PUT .*\w{8}$/;
+  s.edit(2, root);
+  await at(name, root, "Saving…");
+  const before = hub.saves();
+  shownAs("hidden");
+  happens("visibilitychange");
+  await wait(20);
+  assert.equal(hub.saves(), before, "one save at a time");
+  hub.hold = null;
+  hub.release();
+  await until(() => hub.has()[0][1] === 3, "holding the last change");
+});
+
+each("leaving asks first with no signal, with a change made after the one that's on its way, and with more than the browser will carry on its own", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub, holdOn(name));
+  hub.out = true;
+  await look();
+  assert.deepEqual([see(name, root).status, happens("beforeunload")], ["Not logged in", false], "nothing's been changed, so there's nothing to lose");
+  s.edit(0, root);
+  assert.equal(happens("beforeunload"), true, "it can't be saved while he's logged out");
+  hub.out = false;
+  happens("online");
+  await at(name, root, "Saved");
+  s.edit(1, root);
+  assert.equal(happens("beforeunload"), false);
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  assert.equal(happens("beforeunload"), true, "it hasn't failed yet, but it can't get there");
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+  hub.hold = /^PUT .*\d{8}$/;
+  await at(name, root, "Saving…");
+  assert.equal(happens("beforeunload"), false);
+  s.edit(2, root);
+  await wait(5);
+  assert.equal(happens("beforeunload"), true, "only one save goes at a time, so this one would be left behind");
+  hub.hold = null;
+  hub.release();
+  await at(name, root, "Saved");
+  change((state) => ({ ...state, [s.what]: { ...state[s.what], note: "£".repeat(30_001) }, edits: state.edits + 1 }));
+  await wait(5);
+  assert.equal(happens("beforeunload"), true, "too big to be sent without the page");
+  await at(name, root, "Saved");
+  assert.equal(happens("beforeunload"), false);
+});
+
+each("with a save on its way as the page is put away, the change made since is kept in the tab at once and sent as soon as that one's answered, though a phone stops the page's timers; a hub that said no isn't asked twice", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  hub.open = hub.put("Night light", s.blank());
+  const root = await page(name, hub);
+  hub.hold = /^PUT .*\d{8}$/;
+  s.edit(0, root);
+  await at(name, root, "Saving…");
+  const timers = window.setTimeout;
+  window.setTimeout = /** @type {any} */ (() => 0);
+  shownAs("hidden");
+  s.edit(1, root);
+  happens("visibilitychange");
+  assert.deepEqual([keptBy(name).dirty, s.marks(keptBy(name)[s.what])], [true, 2]);
+  hub.hold = null;
+  hub.release();
+  await until(() => hub.has()[0][1] === 2, "sending the change made since");
+  await wait(20);
+  hub.down = true;
+  const before = hub.saves();
+  s.edit(2, root);
+  happens("visibilitychange");
+  await wait(30);
+  assert.equal(hub.saves(), before + 1);
+  window.setTimeout = timers;
+  hub.down = false;
+  shownAs("visible");
+  happens("visibilitychange");
+  await at(name, root, "Saved");
+});
+
+each("a studio that only shows something never saves it, or asks before it's left", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  kept.set(s.key, JSON.stringify({ v: 1, doc: { id: hub.put("Night light", s.blank()), name: "Night light", rev: 1 }, [s.what]: s.blank(), dirty: true }));
+  await page(name, hub, { readOnly: true });
+  hub.damaged = true;
+  await look();
+  assert.equal(happens("beforeunload"), false);
+  hub.damaged = false;
+  const before = hub.saves();
+  happens("pagehide");
+  await wait(120);
+  assert.equal(hub.saves(), before);
+});
+
+each("leaving asks first only when what's changed can't be counted on to save, and never on the way to log in", async (name) => {
+  const s = studios[name];
+  const hub = hubFor(name);
+  const root = await page(name, hub);
+  assert.equal(happens("beforeunload"), false);
+  hub.down = true;
+  s.edit(0, root);
+  await at(name, root, "Not saved");
+  assert.equal(happens("beforeunload"), true, "the hub's away");
+  hub.down = false;
+  hub.out = true;
+  s.edit(1, root);
+  await at(name, root, "Not logged in");
+  assert.equal(happens("beforeunload"), true, "logged out");
+  happens("click", link(""));
+  assert.equal(happens("beforeunload"), true, "the back arrow leaves it unsaved, so that asks");
+  happens("click", link("Log in"));
+  assert.equal(happens("beforeunload"), false, "that's what he was told to do, and the tab keeps his work");
+  assert.equal(happens("beforeunload"), true, "once");
+  hub.out = false;
+  happens("online");
+  await at(name, root, "Saved");
+  assert.equal(happens("beforeunload"), false);
+  hub.hold = /^PUT .*\w{8}$/;
+  s.edit(2, root);
+  await at(name, root, "Saving…");
+  assert.equal(happens("beforeunload"), false, "it's on its way, and carries on without the page");
+  hub.hold = null;
+  hub.release();
 });
 
 each("one that's binned on another screen says so, and a change to it says it's saved as a new one", async (name) => {
@@ -957,7 +1109,7 @@ each("asked for one from the app with a change unsaved in another: that's saved,
   assert.match(see(name, root).say ?? "", new RegExp(`^The ${s.what} you asked for isn't there any more\\.`));
 });
 
-test("all four send a new one with its key, and none waits for ever for an answer", async () => {
+test("all four send a save so it outlives the page, with its key on a new one, and none waits for ever for an answer", async () => {
   const four = await build({ stdin: { contents: ["circuits", "pc", "forge", "robots"].map((one) => `export { createHub as ${one} } from "./src/${one}/api.ts";`).join("\n"), resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
   const hubs = await import(`data:text/javascript;base64,${Buffer.from(four.outputFiles[0].text).toString("base64")}`);
   const real = globalThis.fetch;
@@ -971,7 +1123,10 @@ test("all four send a new one with its key, and none waits for ever for an answe
     await hub.add("Example", {}, key);
     await hub.save("0000000a", 1, { name: "Example" });
     await hub.list();
-    assert.deepEqual(sent.map((one) => [one.method, one.headers["save-key"] ?? null]), [["POST", key], ["PUT", null], ["GET", null]], name);
+    await hub.add("Example", { code: "£".repeat(40_000) }, key);
+    await hub.add("Example", { code: "a".repeat(65_000) }, key);
+    await hub.add("Example", { code: "a".repeat(59_000) }, key);
+    assert.deepEqual(sent.map((one) => [one.method, one.headers["save-key"] ?? null, one.keepalive ?? false]), [["POST", key, true], ["PUT", null, true], ["GET", null, false], ["POST", key, false], ["POST", key, false], ["POST", key, true]], `${name}: the browser refuses to carry more than 64 KB past the page`);
     for (const one of sent) assert.ok(one.signal instanceof AbortSignal, `${name} ${one.method} gives up in the end`);
   }
   globalThis.fetch = real;

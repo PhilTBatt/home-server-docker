@@ -13,6 +13,7 @@ export const waiting: SaveStatus = { kind: "waiting", words: "Not saved yet" };
 export const fresh: SaveStatus = { kind: "new", words: "New: saves on its first change" };
 
 export const cantSave = "Can't save";
+export const mostKeptAlive = 60_000;
 export const mostTried = 5;
 
 export function damagedWords(things: string, file: string): string {
@@ -57,8 +58,12 @@ export function readTrying(value: Readonly<Record<string, unknown>>): Trying {
   return { ...key, ...tried };
 }
 
-export function savingInit(key?: string): { headers: Record<string, string> } {
-  return { headers: key === undefined ? {} : { "save-key": key } };
+export function fitsLeaving(body: string): boolean {
+  return new TextEncoder().encode(body).length <= mostKeptAlive;
+}
+
+export function savingInit(body: string, key?: string): { keepalive: boolean; headers: Record<string, string> } {
+  return { keepalive: fitsLeaving(body), headers: key === undefined ? {} : { "save-key": key } };
 }
 
 export function retryDelay(attempt: number): number {

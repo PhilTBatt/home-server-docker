@@ -3,14 +3,19 @@ import { build } from "esbuild";
 
 /** @type {Map<string, Set<(event: any) => void>>} */
 const listening = new Map();
+/** @type {WeakSet<(event: any) => void>} */
+const early = new WeakSet();
 /** @type {Map<string, string>} */
 export const kept = new Map();
-const on = (/** @type {string} */ type, /** @type {(event: any) => void} */ work) => void (listening.get(type) ?? listening.set(type, new Set()).get(type))?.add(work);
+const on = (/** @type {string} */ type, /** @type {(event: any) => void} */ work, /** @type {unknown} */ first = false) => {
+  if (first === true) early.add(work);
+  (listening.get(type) ?? listening.set(type, new Set()).get(type))?.add(work);
+};
 const off = (/** @type {string} */ type, /** @type {(event: any) => void} */ work) => void listening.get(type)?.delete(work);
 
 /** @param {string} type @param {any} [more] */
 export function happens(type, more = {}) {
-  for (const work of [...(listening.get(type) ?? [])]) work({ type, target: null, preventDefault() {}, stopPropagation() {}, ...more });
+  for (const work of [...(listening.get(type) ?? [])].sort((one, other) => Number(early.has(other)) - Number(early.has(one)))) work({ type, target: null, preventDefault() {}, stopPropagation() {}, ...more });
 }
 
 export class Thing {

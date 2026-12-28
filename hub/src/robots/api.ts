@@ -221,7 +221,7 @@ export function waitFor(method: string, path: string): number {
 export const askHub: Ask = async (method, path, body, saving) => {
   try {
     const text = body === undefined ? undefined : JSON.stringify(body);
-    const more = saving === undefined || text === undefined ? { headers: {} } : savingInit(saving.key);
+    const more = saving === undefined || text === undefined ? { headers: {} } : savingInit(text, saving.key);
     const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(waitFor(method, path)), ...more, headers: { ...more.headers, ...(text === undefined ? {} : { "content-type": "application/json" }) }, body: text });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };

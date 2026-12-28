@@ -14,6 +14,7 @@ async function bundled(file) {
 
 const history = await bundled("./src/studio/history.ts");
 const autosave = await bundled("./src/studio/autosave.ts");
+const leaving = await bundled("./src/studio/leaving.ts");
 const saved = await bundled("./src/studio/saved.tsx");
 const menu = await bundled("./src/studio/menu.ts");
 const lessons = await bundled("./src/studio/lessons.tsx");
@@ -131,6 +132,62 @@ test("the open copy is kept in the tab's own storage and read back only through 
   assert.equal(shelf.get("pc-unsaved"), '{"v":1,"build":[]}');
   Reflect.deleteProperty(globalThis, "sessionStorage");
   assert.equal(autosave.readKept("pc-unsaved", read), null, "no storage at all reads as nothing");
+});
+
+/** @param {string} [seen] */
+function listener(seen = "visible") {
+  /** @type {{ type: string, work: (event: any) => void, first: boolean }[]} */
+  const heard = [];
+  const same = (/** @type {any} */ one, /** @type {string} */ type, /** @type {any} */ work, first = false) => one.type === type && one.work === work && one.first === first;
+  return {
+    heard,
+    visibilityState: seen,
+    addEventListener: (/** @type {string} */ type, /** @type {any} */ work, first = false) => void heard.push({ type, work, first }),
+    removeEventListener: (/** @type {string} */ type, /** @type {any} */ work, first = false) => void heard.splice(heard.findIndex((one) => same(one, type, work, first)), heard.some((one) => same(one, type, work, first)) ? 1 : 0),
+    happens(/** @type {string} */ type, /** @type {any} */ target = null, kept = false) {
+      let stopped = false;
+      for (const one of heard.filter((each) => each.type === type && (each.first || !kept)).sort((left, right) => Number(right.first) - Number(left.first))) one.work({ target, preventDefault: () => (stopped = true) });
+      return stopped;
+    },
+  };
+}
+
+test("a page put away or shut has its last change sent once each, a tap on Log in is known even when the page keeps it to itself, and nothing's left listening after", () => {
+  const [view, shown] = [listener(), listener()];
+  let sent = 0;
+  const stop = leaving.whenLeaving(view, shown, () => ({ save: () => (sent += 1), unsure: () => true }));
+  shown.happens("visibilitychange");
+  assert.equal(sent, 0, "coming back isn't leaving");
+  shown.visibilityState = "hidden";
+  shown.happens("visibilitychange");
+  view.happens("pagehide");
+  assert.equal(sent, 2);
+  const link = (/** @type {string} */ words, /** @type {string} */ href) => ({ closest: (/** @type {string} */ which) => (which === 'a[href^="/#"]' && href.startsWith("/#") ? { textContent: words } : null) });
+  const asks = (/** @type {any} */ target) => (shown.happens("click", target, true), view.happens("beforeunload"));
+  assert.deepEqual([asks(link(" Log in ", "/#pc")), asks(link("Log in", "https://example.com/")), asks(link("Back", "/#workshop")), asks(null)], [false, true, true, true]);
+  stop();
+  assert.deepEqual([view.heard, shown.heard], [[], []]);
+});
+
+test("a box that hands its text on after a wait hands it on before the page is saved on its way out, and stops when it's gone", () => {
+  const was = [globalThis.window, globalThis.document];
+  const [view, shown] = [listener(), listener()];
+  Object.assign(globalThis, { window: view, document: shown });
+  /** @type {string[]} */
+  const did = [];
+  const saves = leaving.whenLeaving(view, shown, () => ({ save: () => did.push("save"), unsure: () => false }));
+  const box = leaving.whenPutAway(() => did.push("box"));
+  view.happens("pagehide");
+  shown.happens("visibilitychange");
+  shown.visibilityState = "hidden";
+  shown.happens("visibilitychange");
+  assert.deepEqual(did, ["box", "save", "box", "save"]);
+  box();
+  view.happens("pagehide");
+  assert.deepEqual(did.slice(4), ["save"]);
+  saves();
+  assert.deepEqual([view.heard, shown.heard], [[], []]);
+  Object.assign(globalThis, { window: was[0], document: was[1] });
 });
 
 test("a bad name says what's wrong with it, up to the studio's own longest name", () => {

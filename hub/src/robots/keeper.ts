@@ -1,5 +1,5 @@
 import { newSaveKey } from "../../save-key.js";
-import { againWords as againFor, binnedWords as binnedFor, readTrying, trying, wasSent, type Trying } from "../studio/autosave.js";
+import { againWords as againFor, binnedWords as binnedFor, fitsLeaving, readTrying, trying, wasSent, type Trying } from "../studio/autosave.js";
 import type { Failure, Hub, Saved } from "./api.js";
 import { readName, readRobot, type Robot } from "./model.js";
 import { emptyRobot, starters } from "./starters.js";
@@ -56,6 +56,7 @@ export function fromKept(value: unknown): Held | null {
 
 export function createKeeper({ hub, read, write, show, say, changed }: KeeperParts) {
   let saving: Saving = { sending: false, failing: null, attempt: 0, loggedOut: false, damaged: null };
+  let inFlight: { robot: Robot; name: string } | null = null;
   let flight: Promise<boolean> | null = null;
   let shown = 0;
   let asked = 0;
@@ -89,9 +90,11 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
     write({ ...before, doc: trying(before.doc, before.state.robot, newSaveKey) });
     const { state, doc } = read();
     const mine = shown;
+    inFlight = { robot: state.robot, name: doc.name };
     tell({ sending: true });
     const got = await (doc.id === null ? hub.add(doc.name, state.robot, doc.key) : hub.save(doc.id, doc.rev, { name: doc.name, robot: state.robot }));
     flight = null;
+    inFlight = null;
     tell({ sending: false });
     if (shown !== mine) return false;
     const now = read();
@@ -203,6 +206,14 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
       }
       put(heldOf(robot, newDoc(), true));
       return true;
+    },
+    leave(): void {
+      if ((flight !== null || dirtyOf(read())) && !isBlank(read())) void saveNow().then((done) => (done || saving.failing !== null || saving.loggedOut ? undefined : saveNow()));
+    },
+    unsure(): boolean {
+      const held = read();
+      if ((flight === null && !dirtyOf(held)) || isBlank(held)) return false;
+      return saving.failing !== null || saving.loggedOut || saving.damaged !== null || navigator.onLine === false || (flight !== null && (held.state.robot !== inFlight?.robot || held.doc.name !== inFlight.name)) || !fitsLeaving(JSON.stringify(held.state.robot));
     },
     binned: (instead: Robot): void => put(heldOf(instead, newDoc(), true)),
     async begin(wanted: string | null, restored: boolean): Promise<Began> {

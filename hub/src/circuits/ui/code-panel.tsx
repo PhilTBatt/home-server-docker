@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clockTime, codeBits, errorLine, friendlyError, keyEdit, keyRow, lineCount, placeOf, type Edit, type Serial } from "../code-edit.js";
 import { cleanCode, codeRefused } from "../store.js";
+import { whenPutAway } from "../../studio/leaving.js";
 import { CloseIcon, DownIcon, PauseIcon, PlayIcon, RedoIcon, UndoIcon, UpIcon } from "./icons.js";
 import { realNote } from "../real-pico.js";
 import { RealPicoButton, useRealPico } from "./real-pico.js";
@@ -96,6 +97,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
     pushed.current = clean;
     props.onCode(clean);
   };
+  useEffect(() => whenPutAway(push), []);
   const change = (next: string, place: { start: number; end: number } | null = null) => {
     const element = area.current;
     const no = codeRefused(latest.current, next, element?.selectionEnd);

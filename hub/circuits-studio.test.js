@@ -437,6 +437,23 @@ test("with the hub's file damaged the sheet never says his circuits are still sa
   assert.deepEqual(at.lessons, ["loop", "kit-led"]);
 });
 
+test("code typed a moment before the page is left is saved with it, not lost in the box", async (t) => {
+  const circuit = lib.starters.find((/** @type {any} */ one) => one.circuit.parts.some((/** @type {any} */ part) => part.kind === "pico")).circuit;
+  /** @type {any[]} */
+  const sent = [];
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "Blink", circuit } }, { save: async (/** @type {string} */ _id, /** @type {number} */ rev, /** @type {any} */ fields) => (sent.push(fields.circuit?.code), { ok: true, value: { circuit: { id: "0000000a", name: "Blink" }, rev: rev + 1 } }) }) });
+  tap(root, says("Code"));
+  await wait(20);
+  const box = /** @type {any} */ (root.find(classed("cs-code-text")));
+  box.value = "print('typed just now')\n";
+  box.fire("input");
+  await wait(5);
+  assert.deepEqual(sent, []);
+  happens("pagehide");
+  assert.deepEqual(sent, ["print('typed just now')\n"]);
+  assert.equal(JSON.parse(kept.get("cs-unsaved") ?? "").circuit.code, "print('typed just now')\n");
+});
+
 test("the photo check on a circuit that isn't saved says how to get it saved, since nothing here is called Save", async (t) => {
   const page = /** @type {any} */ (globalThis);
   const was = page.fetch;

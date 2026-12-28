@@ -979,6 +979,32 @@ test("a branch's late answer never leaves the line he's picked since stuck on be
   }
 });
 
+test("an Undo made while the change is still on its way to the hub is saved as well, before another robot opens or the page is left", async () => {
+  const on = server();
+  const [first, second] = [on.put("Wheels", wheels), on.put("Crawler", crawler)];
+  on.open = first;
+  await page(on);
+  const was = on.robots.get(first).robot.brain.hz;
+  for (const way of ["opening another", "leaving"]) {
+    on.slow = `PUT /api/robots/${first}`;
+    await beat(2.2);
+    await go(900);
+    assert.equal(status(), "Saving…", way);
+    await tap(button("Undo"));
+    assert.equal(happens("beforeunload"), true, `${way}: the hub has the change and not the Undo, so leaving asks`);
+    on.slow = "";
+    if (way === "leaving") happens("pagehide");
+    else await opening("Crawler");
+    on.arrive();
+    await go(way === "leaving" ? 40 : 400);
+    assert.equal(on.robots.get(first).robot.brain.hz, was, way);
+    if (way === "leaving") continue;
+    assert.equal(title(), "Crawler", "and then the other one opens");
+    await opening("Wheels");
+  }
+  assert.equal(on.robots.get(second).rev, 1);
+});
+
 test("everything Evolve refuses or can't do is said as a sentence in the warning colour, and what it does isn't", async () => {
   const on = server();
   on.open = on.put("Wheels", wheels);
@@ -1573,6 +1599,13 @@ test("while the TV has the robot from before a change, the sheet says so beside 
   assert.doesNotMatch(sheet(), /as it was/, "another robot that's on isn't this one's business");
 });
 
+/** @param {string} type @param {any} [target] */
+function happens(type, target = null) {
+  let stopped = false;
+  for (const work of [...(windowHeard.heard.get(type) ?? []), ...(doc.heard.get(type) ?? [])]) work({ type, target, preventDefault: () => (stopped = true), stopPropagation: () => undefined });
+  return stopped;
+}
+
 test("a damaged file is said to be damaged, never to be empty or binned: the robot stays, a change is kept in the tab, and it saves by itself once the file's mended", async () => {
   const on = server();
   on.open = on.put("Wheels", wheels);
@@ -1586,6 +1619,7 @@ test("a damaged file is said to be damaged, never to be empty or binned: the rob
   await beat(3.3);
   await go(900);
   assert.deepEqual([kept().dirty, kept().robot.brain.hz, on.robots.get(on.open).robot.brain.hz], [true, 3.3, 1]);
+  assert.equal(happens("beforeunload"), true, "shutting the tab now would lose it, so it asks first");
   on.damaged = false;
   await go(31_000);
   assert.deepEqual([status(), troubled(), on.robots.get(on.open).robot.brain.hz], ["Saved", [], 3.3]);
@@ -1748,4 +1782,131 @@ test("a new robot whose first save went unanswered is saved once, and a save tha
   const [robot] = [...on.robots.values()];
   assert.deepEqual([status(), robot.robot.brain.hz], ["Saved", 3.9]);
   assert.doesNotMatch(live(), /Another screen/);
+});
+
+test("a robot's last change is sent the moment the page is left or put away, and leaving asks first only when it can't be counted on to save", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  const hz = () => on.robots.get(on.open).robot.brain.hz;
+  await beat(2.2);
+  assert.deepEqual([hz(), happens("beforeunload")], [1, false]);
+  happens("pagehide");
+  await go(16);
+  assert.equal(hz(), 2.2);
+  await beat(3.3);
+  doc.visibilityState = "hidden";
+  happens("visibilitychange");
+  doc.visibilityState = "visible";
+  await go(16);
+  assert.equal(hz(), 3.3);
+  on.down = true;
+  await beat(3.9);
+  await go(900);
+  assert.equal(happens("beforeunload"), true);
+  happens("click", { closest: () => ({ textContent: "Log in" }) });
+  assert.equal(happens("beforeunload"), false, "on the way to log in the tab keeps it");
+  on.down = false;
+  await go(6000);
+  assert.deepEqual([hz(), happens("beforeunload")], [3.9, false]);
+});
+
+test("putting the page away with a save on its way keeps the change made since at once and sends it as soon as that's answered; a hub that said no isn't asked twice", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  const puts = () => on.asked.filter((/** @type {string} */ line) => line.startsWith("PUT /api/robots/0")).length;
+  on.slow = `PUT /api/robots/${on.open}`;
+  await beat(2.2);
+  await go(900);
+  assert.equal(status(), "Saving…");
+  const slide = all((one) => one.localName === "input" && one.parentNode.textContent.startsWith("Beat"))[0];
+  slide.value = "3.3";
+  slide.fire("input");
+  happens("pagehide");
+  assert.equal(kept().robot.brain.hz, 3.3, "before the page has even drawn it");
+  on.slow = "";
+  on.arrive();
+  await go(80);
+  assert.equal(on.robots.get(on.open).robot.brain.hz, 3.3, "without waiting for the page's own timer");
+  on.down = true;
+  await beat(3.9);
+  const before = puts();
+  happens("pagehide");
+  await go(80);
+  assert.equal(puts(), before + 1);
+  on.down = false;
+  await go(6000);
+});
+
+test("leaving never asks or saves when there's nothing of his to lose, and asks when the hub's said it can't keep a change before it's tried, or it's too big to be sent without the page", async () => {
+  const on = server();
+  on.slow = "GET /api/robots";
+  await page(on);
+  happens("pagehide");
+  assert.equal(kept(), null, "nothing's been opened yet, so there's nothing to keep");
+  on.slow = "";
+  on.arrive();
+  await go(200);
+  await tap(classed("rb-pick")[0]);
+  const posts = () => on.asked.filter((/** @type {string} */ line) => line === "POST /api/robots").length;
+  happens("pagehide");
+  await go(16);
+  assert.equal(posts(), 0, "a robot just as it was given isn't worth a place on his list");
+  on.down = true;
+  await go(900);
+  assert.equal(happens("beforeunload"), false);
+  on.down = false;
+
+  for (const trouble of ["damaged", "out"]) {
+    session.clear();
+    const other = server();
+    other.open = other.put("Wheels", wheels);
+    await page(other);
+    other[trouble] = true;
+    await go(5200);
+    assert.equal(happens("beforeunload"), false, trouble);
+    await beat(2.2);
+    assert.equal(happens("beforeunload"), true, trouble);
+  }
+
+  const held = (/** @type {number} */ size) => ({ ...keeper.heldOf(wheels, { id: "0000000a", name: "Wheels", rev: 1 }, true), state: { ...store.initial(wheels), robot: { ...wheels, more: "x".repeat(size) } } });
+  const asks = (/** @type {number} */ size) => keeper.createKeeper({ hub: {}, read: () => held(size), write: () => undefined, show: () => undefined, say: () => undefined, changed: () => undefined }).unsure();
+  assert.deepEqual([asks(1000), asks(autosave.mostKeptAlive)], [false, true]);
+});
+
+test("leaving asks first with no signal, and when the robot's been changed or named since the save that's on its way", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  await beat(2.2);
+  assert.equal(happens("beforeunload"), false);
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  assert.equal(happens("beforeunload"), true, "it hasn't failed yet, but it can't get there");
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+  on.slow = `PUT /api/robots/${on.open}`;
+  await go(900);
+  assert.deepEqual([status(), happens("beforeunload")], ["Saving…", false]);
+  await beat(3.3);
+  assert.equal(happens("beforeunload"), true, "only one save goes at a time, so this one would be left behind");
+  on.slow = "";
+  on.arrive();
+  await go(1800);
+  assert.deepEqual([status(), on.robots.get(on.open).robot.brain.hz], ["Saved", 3.3]);
+  on.slow = `PUT /api/robots/${on.open}`;
+  await beat(3.9);
+  await go(900);
+  await tap(classed("rb-name")[0]);
+  await tap(button("Rename"));
+  const field = classed("rb-rename-field")[0];
+  field.value = "Racer";
+  field.fire("input");
+  await go(40);
+  classed("rb-rename")[0].fire("submit");
+  await go(16);
+  assert.deepEqual([status(), happens("beforeunload")], ["Saving…", true], "a name alone is a change too");
+  on.slow = "";
+  on.arrive();
+  await go(1800);
+  assert.deepEqual([status(), on.robots.get(on.open).name, happens("beforeunload")], ["Saved", "Racer", false]);
 });

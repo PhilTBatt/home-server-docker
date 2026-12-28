@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { startPico, type PicoClient } from "../../circuits/pico-client.js";
 import { keepIn, readKept, retryDelay, saveAfterMs, saved, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { useLeaving } from "../../studio/leaving.js";
 import { createHub, loginWords, sentence, uploadModel, type Hub, type Reach } from "../api.js";
 import type { Challenge } from "../challenges.js";
 import { flat, type Scene } from "../goals.js";
@@ -198,6 +199,14 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
     const timer = window.setTimeout(() => void keeper.saveNow(), failing === null ? saveAfterMs : retryDelay(attempt - 1));
     return () => window.clearTimeout(timer);
   }, [state.robot, doc.name, doc.id, doc.rev, dirty, sending, out, attempt]);
+
+  useLeaving({
+    save: () => {
+      if (loaded || dirtyOf(now.current) || now.current.doc.id !== null) keepIn(keptKey, toKeep(now.current));
+      keeper.leave();
+    },
+    unsure: () => keeper.unsure(),
+  });
 
   const picoAsk = useRef(0);
   const turnTo = (next: TabId): void => {

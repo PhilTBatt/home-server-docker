@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { couldnt, fitsLeaving, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
+import { useLeaving } from "../../studio/leaving.js";
 import { newSaveKey } from "../../../save-key.js";
 import { createHub, damaged as damagedLine, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { madeChecks, summaryOf, type Check, type Group } from "../checks.js";
@@ -103,6 +104,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
   const held = useRef(false);
+  const sentEdits = useRef(-1);
   const failingNow = useRef(false);
   const studio = useRef<HTMLDivElement>(null);
   const typing = useKeysRoom(studio);
@@ -139,6 +141,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     const run = (async () => {
       setSending(true);
       const { edits, opened, doc, design } = before;
+      sentEdits.current = edits;
       failingNow.current = false;
       const reply = doc.id === null ? await hub.add(doc.name, design, doc.key) : await hub.save(doc.id, doc.rev, { design });
       inFlight.current = null;
@@ -298,6 +301,19 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     const gone = window.setTimeout(() => setLit((before) => ({ lit: [], key: before.key })), 6000);
     return () => clearTimeout(gone);
   }, [lit.key]);
+
+  useLeaving({
+    save: () => {
+      if (readOnly) return;
+      keepIn(keepKey, toKeep(stateNow()));
+      if (isDirty(stateNow())) void saveNow().then((done) => (done || failingNow.current ? undefined : saveNow()));
+    },
+    unsure: () => {
+      const his = stateNow();
+      if (readOnly || !isDirty(his)) return false;
+      return failing !== null || damaged || loggedOut || navigator.onLine === false || (inFlight.current !== null && his.edits !== sentEdits.current) || !fitsLeaving(JSON.stringify(his.design));
+    },
+  });
 
   useEffect(() => {
     if (state.say === null) return;

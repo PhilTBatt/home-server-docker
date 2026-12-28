@@ -45,8 +45,9 @@ import { PracticeBoard } from "./practice.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
 import { BuildSheet } from "./build-door.js";
 import { capitalised, partLabel } from "../words.js";
-import { couldnt, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { couldnt, fitsLeaving, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
+import { useLeaving } from "../../studio/leaving.js";
 import { newSaveKey } from "../../../save-key.js";
 
 export type StudioContext = { state: StudioState; apply: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; controller?: RunController };
@@ -248,6 +249,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const attempt = useRef(0);
   const timer = useRef<number | null>(null);
   const held = useRef(false);
+  const sentEdits = useRef(-1);
   const failingNow = useRef(false);
   const listed = useRef<"no" | "asking" | "yes">("no");
   const askedAgain = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
@@ -519,6 +521,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     const run = (async () => {
       setSending(true);
       const { edits, opened, doc, circuit } = before;
+      sentEdits.current = edits;
       failingNow.current = false;
       const reply = doc.id === null ? await hub.add(doc.name, circuit, doc.key) : await hub.save(doc.id, doc.rev, { circuit });
       inFlight.current = null;
@@ -664,6 +667,19 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
       clearInterval(look);
     };
   }, [hub, saveNow]);
+
+  useLeaving({
+    save: () => {
+      if (readOnly) return;
+      keep(stateNow());
+      if (isDirty(stateNow())) void saveNow().then((done) => (done || failingNow.current ? undefined : saveNow()));
+    },
+    unsure: () => {
+      const his = stateNow();
+      if (readOnly || !isDirty(his)) return false;
+      return failing !== null || damaged || loggedOut || navigator.onLine === false || (inFlight.current !== null && his.edits !== sentEdits.current) || !fitsLeaving(JSON.stringify(his.circuit));
+    },
+  });
 
   useEffect(() => {
     if (readOnly || state.doc.id === null || snap.mode !== "run") return;
