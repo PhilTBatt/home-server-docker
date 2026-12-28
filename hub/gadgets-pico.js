@@ -11,6 +11,8 @@ export const onSays = "On.";
 export const asleepSays = "Off or asleep.";
 export const readingsOffSays = "Its readings are switched off: set SENSORS to on in api/.env on the server, then in ~/docker run docker compose up -d --wait api.";
 export const lampOffSays = "Its lamp is switched off: set LIGHTS to on in api/.env on the server, then in ~/docker run docker compose up -d --wait api.";
+export const stuckOneSays = "The others still work. Press it a few times to free it. If it stays stuck, unplug the pad and check that key's two wires.";
+export const stuckWireSays = "That many at once is more likely a wire than the keys: unplug the pad and look for one that's touching another, or a ground pin.";
 export const unsavedSays = "The file was closed without being saved, so its token is lost.";
 export const lookAgainSays = "Still missing. Run the command, then tap Look again.";
 export const takenSoon = ["buzz", "rowslow"];
@@ -203,6 +205,28 @@ export function lastHeard(gadget) {
  */
 export function onLine(heardAt, now) {
   return now - Date.parse(heardAt) < onForMs ? `${onSays} Heard just now` : `${asleepSays} Last heard ${sensorWhen(heardAt, now)}`;
+}
+
+/**
+ * @param {string[]} names
+ * @returns {{ title: string, words: string } | null}
+ */
+export function stuckView(names) {
+  if (names.length === 0) return null;
+  if (names.length === 1) return { title: `${names[0]} is stuck down`, words: stuckOneSays };
+  return { title: `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are stuck down`, words: names.length > 3 ? stuckWireSays : stuckOneSays };
+}
+
+/**
+ * @param {string[]} names
+ * @returns {HTMLElement[]}
+ */
+export function stuckBox(names) {
+  const view = stuckView(names);
+  if (view === null) return [];
+  const box = made("div", "gp-update");
+  box.append(made("h4", "gp-update-title", view.title), made("p", "small", view.words));
+  return [box];
 }
 
 /**

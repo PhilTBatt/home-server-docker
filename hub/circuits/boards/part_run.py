@@ -31,6 +31,7 @@ dirty = False
 missed = 0
 telling = False
 last = {}
+resting = []
 
 
 class Stop(BaseException):
@@ -194,6 +195,8 @@ def run(offer):
     due = time.ticks_add(time.ticks_ms(), BUSY)
     state = "ended"
     error = None
+    for rest in resting:
+        rest()
     before = sys.modules.get("utime")
     sys.modules["time"] = sys.modules["utime"] = Time()
     try:
@@ -232,7 +235,8 @@ def run(offer):
 
 
 def start(_, mine):
-    global last
+    global last, resting
+    resting = mine.setdefault("resting", [])
     last = read()
     if last.get("state") == "running":
         last["state"] = "cut"

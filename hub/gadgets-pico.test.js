@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
 import { buttonName, eachKeySays, goneFromSpotify, heardLine, isGadget, kindsEveryMs, listedButtons, litForMs, litLeastMs, liveStartMs, noNameSays, noPlaylistsSays, noTagsSays, nothingFittedSays, nothingSays, offered, picoTokenNote, playlistsEach, playlistsFrom, refFrom, refWords, saidForMs, sameSet, setWords, spareButtons, spotifyOffSays, tagsOf, tapOneSays, turnWords } from "./gadgets-card.js";
-import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, takenSoon, unsavedSays, updateView } from "./gadgets-pico.js";
+import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, stuckOneSays, stuckView, stuckWireSays, takenSoon, unsavedSays, updateView } from "./gadgets-pico.js";
 import { drawnWide, leastTap, picoDrawing, plainTag } from "./gadgets-shapes.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -392,6 +392,17 @@ test("when it was last heard is the later of a press and its own asking, and its
   assert.equal(programLine({ ...controller, update: { ...quiet, runs: newest, heardAt: at, last: { what: "done", version: newest, at } } }, now), `Runs version ${newest}, the newest. Updated 08:05.`);
   assert.equal(programLine(/** @type {any} */ (updating({})), now), `Runs version ${older}.`);
   assert.deepEqual([boardLine(/** @type {any} */ (updating({ board: "Raspberry Pi Pico 2 W with RP2350; MicroPython 1.29.0" }))), boardLine(controller)], ["It says it's a Raspberry Pi Pico 2 W with RP2350; MicroPython 1.29.0.", ""]);
+});
+
+test("a key that's stuck down is named on the pad's row, with what to try, and one off a keypad that isn't fitted any more isn't", async () => {
+  const boxes = (/** @type {any} */ one) => one.querySelectorAll(".gp-update").map((/** @type {any} */ box) => box.textContent);
+  const set = { ...deskPad, heardAt: at };
+  assert.deepEqual(boxes(row(await withThese([{ ...set, stuck: ["key-star"] }]))), [`Key * is stuck down${stuckOneSays}`]);
+  assert.deepEqual(boxes(row(await withThese([set]))), []);
+  assert.deepEqual(boxes(row(await withThese([{ ...set, parts: ["dial"], stuck: ["key-star"] }]))), []);
+  assert.deepEqual(stuckView(["Key 1", "Key 5"]), { title: "Key 1 and Key 5 are stuck down", words: stuckOneSays });
+  assert.deepEqual(stuckView(["Key 1", "Key 4", "Key 7", "Key *"]), { title: "Key 1, Key 4, Key 7 and Key * are stuck down", words: stuckWireSays });
+  assert.equal(stuckView([]), null);
 });
 
 test("an update shows as ready with a button, starts only on his tap, then says it's waiting, done, or went back by itself", async () => {

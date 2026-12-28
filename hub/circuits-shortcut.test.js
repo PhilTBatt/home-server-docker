@@ -190,22 +190,23 @@ test("the pad's real program starts every part on the simulated Pico, shows its 
   assert.equal(b.state.error, null, b.state.text);
 });
 
-test("two keys held at once are never a third: the pad keeps the first and takes the next only once it is alone", () => {
+test("two keys held at once are both sent, and a third that would look like a fourth is refused, with the one it looks like", () => {
   const b = bench(whole(), files.gadgetProgramWith(every));
   started(b);
   b.key(1, true);
   b.go(0.2);
   b.key(6, true);
+  b.go(0.3);
+  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-1 down", "key-5 down"]);
   b.key(2, true);
   b.go(0.3);
-  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-1 down"], "keys 1, 2 and 5 held would look like key 4 too: nothing new is taken");
+  assert.equal(b.presses().length, 2, "keys 1, 2 and 5 held look like key 4 too: neither is taken");
   b.key(1, false);
   b.key(2, false);
   b.go(0.3);
-  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-1 down", "key-1 up", "key-5 down"]);
   b.key(6, false);
   b.go(0.2);
-  assert.equal(b.presses().length, 4);
+  assert.deepEqual(b.presses().slice(2).map((/** @type {any} */ one) => `${one.button} ${one.action}`), ["key-1 up", "key-5 up"]);
 });
 
 test("a dial's turn is sent as steps from the program's own running difference, a spin is a few sends, and the level is drawn while it turns", () => {
@@ -428,6 +429,8 @@ class Clock:
     slept = 0
     def ticks_ms(self):
         return now[0]
+    def ticks_us(self):
+        return time.ticks_add(0, now[0] * 1000)
     def ticks_add(self, a, b):
         return time.ticks_add(a, b)
     def ticks_diff(self, a, b):
@@ -455,17 +458,22 @@ def told():
     return said
 `;
 
-test("a key's tap stays a tap when something else on the pad was slow, a slow answer doesn't lose it, and a hold is still a hold", () => {
+test("a key's tap stays a tap when something else on the pad was slow, a slow answer doesn't lose it, a hold is still a hold, and a tap says how long ago it was", () => {
   const b = bench(whole(), `${pretendFinger}import part_keypad
-part_keypad.names.update({"time": Clock(), "link": link, "mine": {}, "scan": lambda: 0 if touching() else -1, "armed": True})
+part_keypad.names.update({"time": Clock(), "link": link, "mine": {}, "scan": lambda: 1 if touching() else 0, "sampler": True, "refused": 0})
+passes = later
+def later(ms):
+    for _ in range(ms // 3):
+        passes(3)
+        part_keypad.sample(None)
 def press(ms, busy=0):
-    part_keypad.names.update({"last": -1, "held": -1, "same": 0, "due": 0})
     now[0] = 1000
+    part_keypad.names["sampled"] = 0
     finger[0] = 1010
     finger[1] = 1010 + ms
-    while now[0] < 4000:
+    while now[0] < 5000:
         part_keypad.step(now[0])
-        later(10)
+        later(12)
         if busy and sent:
             later(busy)
             busy = 0
@@ -473,13 +481,16 @@ def press(ms, busy=0):
     return told(), ago
 print("busy", press(120, 400)[0])
 print("held", press(900)[0])
-link.answer = 1700
+link.answer = 1200
 said, ago = press(150)
-print("slow", said, ago < 100)
+print("slow", said, 900 < ago < 1200)
+link.answer = 2400
+said, ago = press(150)
+print("too slow", said, ago > 1500)
 `);
-  assert.equal(b.until(() => b.state.ended, 8), true, b.state.text);
+  assert.equal(b.until(() => b.state.ended, 30), true, b.state.text);
   assert.equal(b.state.error, null, b.state.text);
-  assert.deepEqual(b.lines().slice(-3), ["busy down up", "held down held up", "slow down up True"]);
+  assert.deepEqual(b.lines().slice(-4), ["busy down up", "held down held up", "slow down up True", "too slow down up True"]);
 });
 
 const pretendDial = `${pretendFinger}import part_dial

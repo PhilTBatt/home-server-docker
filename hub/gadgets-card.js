@@ -3,7 +3,7 @@ import { within } from "./kept.js";
 import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
-import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
+import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, stuckBox, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { damagedWords as boardsDamaged, emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
 
@@ -75,7 +75,7 @@ const suits = ["press", "hold", "dial"];
  * @typedef {"press" | "hold" | "turn"} How
  * @typedef {{ id: string, name: string, connected: number, heardAt: string | null, seen: string[], changed: string[], buttons: Record<string, ButtonSet> }} Pad
  * @typedef {{ pads?: Pad[], told?: boolean | null, plugged?: number, plain?: boolean, padsFull?: boolean, pad?: string, connected?: number }} PadSide
- * @typedef {{ id: string, name: string, kind: string, heardAt: string | null, from: string | null, seen: string[], buttons: Record<string, ButtonSet>, changed: string[], defaults: Record<string, ButtonSet>, inMenu: Record<string, ButtonSet>, names: string[] } & PadSide & import("./gadgets-pico.js").PicoSide} Gadget
+ * @typedef {{ id: string, name: string, kind: string, heardAt: string | null, from: string | null, seen: string[], stuck?: string[], buttons: Record<string, ButtonSet>, changed: string[], defaults: Record<string, ButtonSet>, inMenu: Record<string, ButtonSet>, names: string[] } & PadSide & import("./gadgets-pico.js").PicoSide} Gadget
  * @typedef {{ ask: string, code: string, kind: string, name: string, seconds: number, allowed: boolean }} Asking
  * @typedef {{ gadgets: Gadget[], most: number, asking: Asking | null, guest?: boolean, damaged?: boolean }} GadgetsReply
  * @typedef {{ id: string, name: string, suits: string[], takes?: string, group: string, there: boolean, notFor?: string[] }} Move
@@ -180,7 +180,7 @@ export function isGadget(value) {
   if (!isObject(value) || typeof value.id !== "string" || !idShape.test(value.id) || !isWords(value.name, 40)) return false;
   if (typeof value.kind !== "string" || !kindShape.test(value.kind) || !(value.heardAt === null || isStamp(value.heardAt))) return false;
   if (!(value.from === null || isWords(value.from, 60)) || !isPicoSide(value) || !isPadSide(value)) return false;
-  return isButtonList(value.seen) && isButtonList(value.changed) && isButtonList(value.names) && isButtons(value.buttons) && isButtons(value.defaults) && isButtons(value.inMenu);
+  return isButtonList(value.seen) && (value.stuck === undefined || isButtonList(value.stuck)) && isButtonList(value.changed) && isButtonList(value.names) && isButtons(value.buttons) && isButtons(value.defaults) && isButtons(value.inMenu);
 }
 
 /**
@@ -1215,7 +1215,7 @@ function picoWords(gadget, now, off) {
   if (off) return { row: [], under: [] };
   const small = (/** @type {string} */ text) => (text === "" ? [] : [made("p", "small rl-line", text)]);
   const box = updateBox(gadget, now);
-  const row = [...small([programLine(gadget, now), boardLine(gadget)].filter((line) => line !== "").join(" ")), ...(box === null ? [] : [box])];
+  const row = [...stuckBox((gadget.stuck ?? []).filter((name) => isFitted(gadget, name)).map((name) => nameOn(gadget, name))), ...small([programLine(gadget, now), boardLine(gadget)].filter((line) => line !== "").join(" ")), ...(box === null ? [] : [box])];
   const under = optionRows(gadget);
   if (sendsReadings(picoRead?.reply ?? null, gadget)) under.push(readingsLine(picoRead?.reply?.sensors ?? boardsOn));
   under.push(...lampLines(picoRead?.reply ?? null, gadget));

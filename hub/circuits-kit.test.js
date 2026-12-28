@@ -22,6 +22,7 @@ const loop = await bundled("./src/circuits/run-loop.ts");
 const kit = await bundled("./src/circuits/kit.ts");
 const picoKit = await bundled("./src/circuits/pico-kit.ts");
 const { starters } = await bundled("./src/circuits/starters.ts");
+const { kitChecks } = await bundled("./src/circuits/kit-checks.ts");
 const shapes = await bundled("./src/circuits/ui/kit-shapes.tsx");
 const geometry = await bundled("./src/circuits/geometry.ts");
 const symbols = await bundled("./src/circuits/symbols.ts");
@@ -241,6 +242,30 @@ test("every key on the keypad is found by the scanning code, and a key is only s
   b.press("kp1.6", true);
   assert.match(b.plain("kp1"), /Key 5 is held, joining row 2 to column 2\./);
   assert.equal(b.reading("kp1").state, "pressed");
+});
+
+test("noise on a column's wire doesn't name a key nobody pressed, in the keypad's starter or in its kit check, and a dip between two wires is no star", () => {
+  for (const [start, line] of [[starter("keypad"), 7], [kitChecks.find((/** @type {any} */ one) => one.id === "kit-keypad").circuit, 7]]) {
+    const b = bench(start);
+    b.go(0.3);
+    let at = 11;
+    /** @param {number} seconds */
+    const crackled = (seconds) => {
+      for (let gone = 0; gone < seconds; gone += 0.0002) {
+        at = (at * 1103515245 + 12345) & 0x7fffffff;
+        b.pico.roughWires("kp1", { low: at / 0x7fffffff < 0.4 ? [line] : [], crossNanos: 12000, riseNanos: 0 });
+        b.pico.advance(0.0002);
+      }
+      b.pico.roughWires("kp1", null);
+    };
+    crackled(1.5);
+    b.press("kp1.16", true);
+    crackled(1);
+    b.press("kp1.16", false);
+    crackled(0.5);
+    assert.deepEqual([...new Set([...b.state.text.matchAll(/^key (.)/gm)].map((found) => found[1]))], ["D"], b.state.text);
+    assert.equal(b.state.error, null, b.state.text);
+  }
 });
 
 test("the keypad reads the other way round too, and a lead left off loses its row", () => {

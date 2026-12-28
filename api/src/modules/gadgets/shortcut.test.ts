@@ -14,7 +14,7 @@ import { createRunners, moveOf, withFits, type RunAsk, type RunDone } from "./mo
 import { gadgetOptions, optionsFor, optionsOff, optionsShape, readOptions } from "./options.js";
 import { gadgetParts, kindParts } from "./pico.js";
 import { buttonShape, readButtonSet } from "./press-routes.js";
-import { createPresses, lockedSaid, nothingSet, readPress, turnSaid, type Press } from "./presses.js";
+import { createPresses, lockedSaid, nothingSet, readPress, stuckForMs, turnSaid, type Press } from "./presses.js";
 import { gadgetsFromPhone, gadgetsGuest, gadgetsLocked } from "./routes.js";
 import { dialButtons, keyOf, keypadButtons, keypadLegend, shortcutLegends } from "./shortcut-defaults.js";
 import { fewest, gadgetsApp, hub, jarvis, overHttps, page, phone } from "./test-app.js";
@@ -326,6 +326,33 @@ test("a key set to a page that isn't there any more quietly does nothing and say
   assert.equal((await app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/dial-1`, ...tap, payload: { turn: { move: "music-volume" } } })).statusCode, 200);
   assert.equal((await app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/dial-1`, ...tap, payload: { turn: { move: "music-volume", with: 5 } } })).statusCode, 400);
   await app.close();
+});
+
+test("a key the pad says is stuck is shown with the pad and runs nothing, even locked down, until it's free, the pad starts again, or it hasn't said so for a while", async () => {
+  const { app, send, id } = await padApp();
+  const stuck = async () => (await app.inject({ url: "/gadgets", ...tap })).json().gadgets.find((one: { id: string }) => one.id === id).stuck;
+  assert.equal(await stuck(), undefined);
+  assert.deepEqual(await send("key-star", "stuck"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
+  await send("key-1", "stuck");
+  assert.deepEqual(await stuck(), ["key-star", "key-1"]);
+  assert.equal((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page ?? null, null, "nothing on the wall moved");
+  assert.equal((await send("key-3")).did, "open-page", "another key still works");
+  await send("key-star", "free");
+  assert.deepEqual(await stuck(), ["key-1"]);
+  await app.close();
+
+  const { presses, ran, clock } = rig({ locked: () => true });
+  const say = (n: number, action: Press["action"], boot = "bootbootboot") => presses.press(pad, { boot, n, ago: 0, button: "key-star", action });
+  assert.equal((await say(1, "stuck")).ok, true);
+  assert.deepEqual([presses.heard(pad.id).stuck, presses.heard(pad.id).seen, presses.live(pad.id, 0).presses, ran], [["key-star"], [], [], []]);
+  clock.now += stuckForMs - 1;
+  assert.deepEqual(presses.heard(pad.id).stuck, ["key-star"]);
+  clock.now += 1;
+  assert.equal(presses.heard(pad.id).stuck, undefined, "a pad that was unplugged with a key stuck isn't said to be stuck for ever");
+  await say(2, "stuck");
+  assert.deepEqual(presses.heard(pad.id).stuck, ["key-star"]);
+  await say(1, "alive", "anotherboot1");
+  assert.equal(presses.heard(pad.id).stuck, undefined, "a fresh start says for itself");
 });
 
 test("a gadget's options are handed down in what it reads, changed only by the phone's tap, kept in their own file and gone with the gadget", async () => {

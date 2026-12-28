@@ -58,9 +58,10 @@ def turns(times):
 /**
  * @param {string} body
  * @param {number} most
+ * @param {Record<string, string>} [more]
  */
-function ran(body, most) {
-  const run = bench(`${ramDisk}${pretendHub}${body}`, { "gadget_update.py": files.gadgetUpdate, "part_run.py": files.gadgetRun });
+function ran(body, most, more = {}) {
+  const run = bench(`${ramDisk}${pretendHub}${body}`, { "gadget_update.py": files.gadgetUpdate, "part_run.py": files.gadgetRun, ...more });
   run.until(() => run.state.ended, most);
   const told = run.posts().map((/** @type {any} */ post) => post.body).filter((/** @type {any} */ said) => said !== null && typeof said === "object" && "state" in said);
   return { run, told, lines: run.lines(), text: told.filter((/** @type {any} */ said, /** @type {number} */ index) => told.findIndex((/** @type {any} */ one) => one.run === said.run && one.seq === said.seq) === index).map((/** @type {any} */ said) => said.text).join("") };
@@ -89,6 +90,24 @@ print("again", hub["state"], hub["fetched"])
   assert.ok(lines.some((line) => line.startsWith("after ended 1 {") && line.includes("'told': True") && line.includes("'state': 'ended'")), run.state.text);
   assert.ok(lines.includes("time is back True"));
   assert.ok(lines.includes("again waiting 1"), "offered the same run again, it fetches and runs nothing");
+});
+
+test("on a board with the keypad fitted too, his program has the pins to itself while it runs, and the keypad takes them back after", () => {
+  const { run, lines, text } = ran(`import part_keypad as pad
+mine = {}
+link.start()
+part.start(link, mine)
+pad.start(link, mine)
+print("before", pad.sampler is not None)
+offer("abababab", "from machine import Pin\\nimport time\\nrow = Pin(6, Pin.OUT, value=0)\\ntaken = 0\\nfor n in range(40):\\n    time.sleep(0.005)\\n    taken += row.value()\\nprint('taken', taken)\\n")
+turns(2)
+print("after", hub["state"], pad.sampler is not None)
+pad.step(time.ticks_ms())
+print("then", pad.sampler is not None)
+`, 40, { "part_keypad.py": files.boardShared["part_keypad.py"] });
+  assert.equal(run.state.error, null, run.state.text);
+  assert.equal(text, "taken 0\n", run.state.text);
+  assert.deepEqual(lines.filter((line) => /^(before|after|then) /.test(line)), ["before True", "after ended False", "then True"]);
 });
 
 test("a crash comes back with its line, and the link is still asked afterwards", () => {

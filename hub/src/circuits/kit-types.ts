@@ -1,4 +1,5 @@
 export type KeypadSetting = { id: string; lines: (number | null)[]; down: number[] };
+export type RoughWires = { low: readonly number[]; crossNanos: number; riseNanos: number };
 export type LcdSetting = { id: string; rs: number | null; rw: number | null; e: number | null; data: (number | null)[]; writes: boolean };
 export type SonarSetting = { id: string; trig: number; echo: number; micros: number | null };
 export type ServoSetting = { id: string; gpio: number };

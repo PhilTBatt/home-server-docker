@@ -1,5 +1,5 @@
 import { emptyKit, kitMost, lcdFacts, servoFacts, sonarFacts } from "./kit-types.js";
-import type { KeypadSetting, KitReport, KitSetting, LcdReport, LcdSetting, ServoSetting, SonarSetting } from "./kit-types.js";
+import type { KeypadSetting, KitReport, KitSetting, LcdReport, LcdSetting, RoughWires, ServoSetting, SonarSetting } from "./kit-types.js";
 
 export type KitPin = "high" | "low" | "up" | "down" | "float";
 export type KitHost = {
@@ -10,6 +10,7 @@ export type KitHost = {
 };
 export type Kit = {
   set(setting: KitSetting): void;
+  rough(id: string, wires: RoughWires | null): void;
   reset(): void;
   input(gpio: number): 0 | 1 | null;
   edge(gpio: number): void;
@@ -177,6 +178,9 @@ export function createKit(host: KitHost): Kit {
   let screens: Screen[] = [];
   let sonars: Sonar[] = [];
   let servos: Servo[] = [];
+  const roughs = new Map<string, RoughWires>();
+  const dips = new Map<string, number>();
+  const driven = new Map<string, boolean>();
 
   const padGroup = (pad: KeypadSetting, from: number): number[] => {
     const seen = [from];
@@ -196,7 +200,8 @@ export function createKit(host: KitHost): Kit {
     const line = pad.lines.indexOf(gpio);
     if (line < 0) return null;
     const group = padGroup(pad, line);
-    if (group.length < 2) return null;
+    const wires = roughs.get(pad.id);
+    if (group.length < 2 && wires === undefined) return null;
     let low = false;
     let high = false;
     let up = false;
@@ -212,6 +217,7 @@ export function createKit(host: KitHost): Kit {
     }
     if (low) return 0;
     if (high) return 1;
+    if (wires !== undefined && group.some((one) => wires.low.includes(one) || (dips.get(`${pad.id} ${one}`) ?? 0) > host.nanos())) return 0;
     if (up) return 1;
     if (down) return 0;
     return null;
@@ -235,7 +241,28 @@ export function createKit(host: KitHost): Kit {
     for (const pad of pads) for (const pin of pad.lines) if (pin !== null) host.refresh(pin);
   };
 
+  const dip = (pad: KeypadSetting, lines: readonly number[], nanos: number): void => {
+    if (nanos <= 0) return;
+    for (const line of lines) dips.set(`${pad.id} ${line}`, host.nanos() + nanos);
+    host.after(nanos, () => refreshPads([pad]));
+  };
+
+  const shake = (pad: KeypadSetting, line: number, state: KitPin): void => {
+    const wires = roughs.get(pad.id);
+    if (wires === undefined) return;
+    const key = `${pad.id} ${line}`;
+    const was = driven.get(key) === true;
+    driven.set(key, state === "low");
+    if (state === "low" && !was) dip(pad, [line - 1, line + 1].filter((one) => one >= 0 && one < pad.lines.length), wires.crossNanos);
+    else if (state !== "low" && state !== "high" && was) dip(pad, padGroup(pad, line), wires.riseNanos);
+  };
+
   return {
+    rough(id, wires) {
+      if (wires === null) roughs.delete(id);
+      else roughs.set(id, wires);
+      refreshPads(keypads);
+    },
     set(raw) {
       const next = cleanKit(raw);
       const oldPads = keypads;
@@ -293,6 +320,7 @@ export function createKit(host: KitHost): Kit {
       const at = host.nanos();
       for (const pad of keypads) {
         if (!pad.lines.includes(gpio)) continue;
+        shake(pad, pad.lines.indexOf(gpio), state);
         for (const pin of pad.lines) if (pin !== null && pin !== gpio) host.refresh(pin);
       }
       for (const screen of screens) {

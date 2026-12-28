@@ -379,30 +379,7 @@ while True:
     time.sleep(2)
 `;
 
-const keypadCode = `from machine import Pin
-import time
-
-KEYS = ("123A", "456B", "789C", "*0#D")
-rows = [Pin(n, Pin.OPEN_DRAIN, value=1) for n in (2, 3, 4, 5)]
-columns = [Pin(n, Pin.IN, Pin.PULL_UP) for n in (6, 7, 8, 9)]
-seen = set()
-last = None
-print("Press every key once: 16 in all")
-
-while True:
-    now = None
-    for r, row in enumerate(rows):
-        row.off()
-        for c, column in enumerate(columns):
-            if column.value() == 0:
-                now = KEYS[r][c]
-        row.on()
-    if now is not None and now != last:
-        seen.add(now)
-        print("key", now, "and that's", len(seen), "of 16")
-    last = now
-    time.sleep_ms(20)
-`;
+const keypadCode = swapped(swapped(starterCode("keypad"), "last = set()\n", 'last = set()\nseen = set()\nprint("Press every key once: 16 in all")\n'), '                print("key", key)\n', '                seen.add(key)\n                print("key", key, "and that\'s", len(seen), "of 16")\n');
 
 const tagCode = `from machine import SPI, Pin
 import time

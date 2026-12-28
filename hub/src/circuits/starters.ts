@@ -236,24 +236,40 @@ KEYS = ("123A", "456B", "789C", "*0#D")
 rows = [Pin(n, Pin.IN, Pin.PULL_UP) for n in (2, 3, 4, 5)]
 columns = [Pin(n, Pin.IN, Pin.PULL_UP) for n in (6, 7, 8, 9)]
 
-def held():
-    found = None
+
+def once():
+    found = set()
     for r, row in enumerate(rows):
         row.init(Pin.OUT, value=0)
+        time.sleep_us(50)
         for c, column in enumerate(columns):
             if column.value() == 0:
-                found = KEYS[r][c]
+                found.add(KEYS[r][c])
         row.init(Pin.IN, Pin.PULL_UP)
     return found
 
-last = None
+
+def held():
+    found = once()
+    for _ in range(7):
+        if not found:
+            break
+        time.sleep_ms(3)
+        found &= once()
+    return found
+
+
+last = set()
 while True:
-    key = held()
-    if key != last:
-        if key is not None:
-            print("key", key)
-        last = key
-    time.sleep_ms(20)
+    keys = held()
+    if keys != last:
+        if len(keys) > 2:
+            print("too many keys at once")
+        else:
+            for key in sorted(keys - last):
+                print("key", key)
+        last = keys
+    time.sleep_ms(10)
 `;
 
 const lcdCode = `from machine import Pin

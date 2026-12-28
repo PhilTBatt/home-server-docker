@@ -2,7 +2,7 @@ import { GPIOPinState, Simulator, USBCDC } from "rp2040js";
 import type { RP2040, RPI2C } from "rp2040js";
 import { createKit } from "./pico-kit.js";
 import type { KitPin } from "./pico-kit.js";
-import type { KitSetting } from "./kit-types.js";
+import type { KitSetting, RoughWires } from "./kit-types.js";
 import { adcChannels, adcFullVolts, gpioCount, stillAir, stillMotion } from "./pico-protocol.js";
 import { createGadgets } from "./gadget-devices.js";
 import type { DialMove, Gadget } from "./gadget-devices.js";
@@ -14,6 +14,7 @@ export type PicoOptions = {
   emit: (event: PicoEvent) => void;
   now?: () => number;
   reportEvery?: number;
+  byteNanos?: number;
 };
 
 export type Pico = {
@@ -34,6 +35,7 @@ export type Pico = {
   setGadgets(gadgets: readonly Gadget[]): void;
   moveDial(move: DialMove): void;
   missTransfers(id: string, transfers: number): void;
+  roughWires(id: string, wires: RoughWires | null): void;
   setFiles(files: Readonly<Record<string, string>> | null): void;
   setHubReply(reply: number): void;
   askBoard(ask: number): void;
@@ -877,6 +879,10 @@ export function createPico(options: PicoOptions): Pico {
   function attach(bus: number, port: RPI2C): void {
     let talking = false;
     let device: Device | null = null;
+    const carried = (done: () => void): void => {
+      if (options.byteNanos === undefined || sim === null) done();
+      else sim.clock.createAlarm(done).schedule(options.byteNanos);
+    };
     port.onStart = () => port.completeStart();
     port.onConnect = (address, mode) => {
       if (talking) device?.end?.();
@@ -892,10 +898,14 @@ export function createPico(options: PicoOptions): Pico {
       }
     };
     port.onWriteByte = (value) => {
-      if (talking) device?.write(value);
-      port.completeWrite(talking);
+      const heard = talking;
+      if (heard) device?.write(value);
+      carried(() => port.completeWrite(heard));
     };
-    port.onReadByte = () => port.completeRead(talking ? (device?.read() ?? 0xff) : 0xff);
+    port.onReadByte = () => {
+      const value = talking ? (device?.read() ?? 0xff) : 0xff;
+      carried(() => port.completeRead(value));
+    };
     port.onStop = () => {
       if (talking) device?.end?.();
       talking = false;
@@ -1252,6 +1262,9 @@ export function createPico(options: PicoOptions): Pico {
     },
     missTransfers(id, transfers) {
       gadgets.miss(id, transfers);
+    },
+    roughWires(id, wires) {
+      kit.rough(id, wires);
     },
     setFiles(next) {
       const text = installer(next);

@@ -10,6 +10,7 @@ SHOW_MS = 20000
 TRIES = 3
 PAUSE_MS = 5
 OWED_MS = 1000
+PIECE = 16
 BOTH = (0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0xA1, 0xC8, 0xDA, 0x12, 0x81, 0x7F, 0xD9, 0xF1, 0xDB, 0x30, 0xA4, 0xA6)
 SSD1306 = (0x20, 0x02, 0x8D, 0x14)
 SH1106 = (0xAD, 0x8B)
@@ -24,7 +25,8 @@ owed = None
 given = 0
 buffer = bytearray(WIDE * HIGH // 8)
 canvas = framebuf.FrameBuffer(buffer, WIDE, HIGH, framebuf.MONO_VLSB)
-row = bytearray(WIDE + 1)
+shown = bytearray(len(buffer))
+row = bytearray(PIECE + 1)
 letter = bytearray(8)
 glyph = framebuf.FrameBuffer(letter, 8, 8, framebuf.MONO_VLSB)
 
@@ -39,12 +41,16 @@ def draw():
         command(BOTH + (SH1106 if shift else SSD1306))
     row[0] = 0x40
     for page in range(HIGH // 8):
+        if lit and shown[page * WIDE:(page + 1) * WIDE] == buffer[page * WIDE:(page + 1) * WIDE]:
+            continue
         command((0xB0 | page, shift & 0x0F, 0x10 | (shift >> 4)))
-        row[1:] = buffer[page * WIDE:(page + 1) * WIDE]
-        bus.writeto(ADDRESS, row)
+        for at in range(page * WIDE, (page + 1) * WIDE, PIECE):
+            row[1:] = buffer[at:at + PIECE]
+            bus.writeto(ADDRESS, row)
     if not lit:
         command((0xAF,))
         lit = True
+    shown[:] = buffer
 
 
 def show(owing=False):

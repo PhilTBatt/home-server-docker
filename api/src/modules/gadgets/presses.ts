@@ -16,12 +16,13 @@ export const liveKept = 32;
 export const mostOldBoots = 8;
 export const mostWaiting = 32;
 export const mostFroms = 8;
-export const pressActions = ["down", "up", "held", "again", "alive", "turn"] as const;
+export const pressActions = ["down", "up", "held", "again", "alive", "turn", "stuck", "free"] as const;
+export const stuckForMs = 150_000;
 export type PressAction = (typeof pressActions)[number];
 export type Press = { boot: string; n: number; ago: number; button: string; action: PressAction; from?: string; steps?: number; lead?: Lead };
 export type PressReply = { ok: boolean; why?: Why; did: string | null; said: string; again: number | null; hold: number | null; holding: boolean; level?: number };
 export type LiveEntry = { seq: number; button: string; action: PressAction; at: string; pad?: string };
-export type Heard = { heardAt: string | null; from: string | null; seen: string[] };
+export type Heard = { heardAt: string | null; from: string | null; seen: string[]; stuck?: string[] };
 export const pressShape = { error: `Send exactly { boot, n, ago, button, action } and from or steps if there are any: boot 8 to 32 of a to z and 0 to 9, n a whole number that only goes up, ago whole milliseconds, button up to 24 of a to z, 0 to 9 and dashes, action one of ${pressActions.join(", ")}, steps -20 to 20 with turn only. The pad service passes on a press from its cable with for, the controller's id, the mark it gave that controller, the controller's own proof and waited, 0 to ${mostWaitedMs} ms, and never with from` };
 export const lockedSaid = "The hub is locked down, so buttons wait until that's undone";
 export const nothingSet = "Nothing is set for that button";
@@ -75,7 +76,7 @@ export function readPress(body: unknown): Press | null {
 
 type End = (how: "let-go" | "lost") => Promise<RunDone>;
 type Holding = { move: MoveEntry; ref: MoveRef; stop: () => void; live?: () => boolean; end?: End };
-type State = { boot: string | null; n: number; old: string[]; heardAt: number | null; from: string | null; seen: string[]; live: LiveEntry[]; seq: number; waiting: Map<string, boolean>; starting: Set<string>; holding: Map<string, Holding>; waiters: (() => void)[] };
+type State = { boot: string | null; n: number; old: string[]; heardAt: number | null; from: string | null; seen: string[]; live: LiveEntry[]; seq: number; waiting: Map<string, boolean>; starting: Set<string>; holding: Map<string, Holding>; stuck: Map<string, number>; waiters: (() => void)[] };
 
 export type OnScreen = { first(ask: RunAsk): Promise<RunDone> | RunDone | null; after(ask: RunAsk, done: RunDone): void };
 
@@ -115,7 +116,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
   const stateOf = (id: string): State => {
     let state = states.get(id);
     if (state === undefined) {
-      state = { boot: null, n: -1, old: [], heardAt: null, from: null, seen: [], live: [], seq: 0, waiting: new Map(), starting: new Set(), holding: new Map(), waiters: [] };
+      state = { boot: null, n: -1, old: [], heardAt: null, from: null, seen: [], live: [], seq: 0, waiting: new Map(), starting: new Set(), holding: new Map(), stuck: new Map(), waiters: [] };
       states.set(id, state);
     }
     return state;
@@ -187,6 +188,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
         state.boot = press.boot;
         state.n = -1;
         state.waiting.clear();
+        state.stuck.clear();
       }
       if (press.n <= state.n) return refused("repeat", "");
       state.n = press.n;
@@ -194,6 +196,11 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       const from = cleanFrom(press.from);
       state.from = from ?? state.from;
       const { button } = press;
+      if (press.action === "stuck" || press.action === "free") {
+        state.stuck.delete(button);
+        if (press.action === "stuck" && state.stuck.size < mostSeen) state.stuck.set(button, state.heardAt);
+        return quiet();
+      }
       const key = heldKey(from, button);
       if (from !== null) heardFrom(gadget, state, from);
       const pad = gadget.kind === "pad" ? (pads?.pressed(gadget.id, from, button, !options.locked()) ?? null) : null;
@@ -269,7 +276,9 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
     buttonsOf,
     heard(id) {
       const state = states.get(id);
-      return state === undefined ? { heardAt: null, from: null, seen: [] } : { heardAt: state.heardAt === null ? null : new Date(state.heardAt).toISOString(), from: state.from, seen: [...state.seen] };
+      if (state === undefined) return { heardAt: null, from: null, seen: [] };
+      const stuck = [...state.stuck].filter(([, at]) => now() - at < stuckForMs).map(([button]) => button);
+      return { heardAt: state.heardAt === null ? null : new Date(state.heardAt).toISOString(), from: state.from, seen: [...state.seen], ...(stuck.length === 0 ? {} : { stuck }) };
     },
     live(id, after) {
       const state = states.get(id);
