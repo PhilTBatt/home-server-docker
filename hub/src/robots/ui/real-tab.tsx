@@ -1,4 +1,4 @@
-import { motorSources, plaSource, pulseSources } from "../sources.js";
+import { echoSource, motorSources, omniSource, plaSource, pulseSources } from "../sources.js";
 import { useState } from "preact/hooks";
 import { createHub as createCircuits } from "../../circuits/api.js";
 import { readKept } from "../../studio/autosave.js";
@@ -185,6 +185,18 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
             {`: ${pla.says}.`}
           </li>
           <li>{`${fixed.pico.name}: ${fixed.pico.says}.`}</li>
+          {robot.parts.some((part) => part.kind === "omni") ? (
+            <li>
+              <a href={omniSource} rel="noreferrer noopener" target="_blank">{fixed.omni.name}</a>
+              {`: ${fixed.omni.says}.`}
+            </li>
+          ) : null}
+          {robot.parts.some((part) => part.kind === "distance") ? (
+            <li>
+              <a href={echoSource} rel="noreferrer noopener" target="_blank">{fixed.distance.name}</a>
+              {`: ${fixed.distance.says}. In a room it hears whatever is nearest in a 15 degree cone each side, about 15 times a second.`}
+            </li>
+          ) : null}
           <li>{`Grip: ${grip.says}.`}</li>
         </ul>
       </Panel>

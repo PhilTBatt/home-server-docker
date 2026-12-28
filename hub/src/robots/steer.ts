@@ -1,6 +1,6 @@
 import { noSticks, type Control, type Controls, type Sticks } from "./controls.js";
 import { plain, restOf, stepOff, walkOf, type Gait, type Stride } from "./gait.js";
-import { motorJoints, type Robot } from "./model.js";
+import { motorJoints, outOf, type Robot } from "./model.js";
 
 export type Steer = { drive: (sticks: Sticks, dt: number, senses: readonly number[], out: number[]) => void; use: (gait: Gait) => void };
 
@@ -26,6 +26,12 @@ export function wheelsFrom(ahead: number, turn: number): { left: number; right: 
   const steer = turn * wheelTurn;
   const most = Math.max(1, Math.abs(ahead) + Math.abs(steer));
   return { left: (ahead + steer) / most, right: (ahead - steer) / most };
+}
+
+export function omnisFrom(ways: readonly (readonly [number, number])[], ahead: number, side: number, turn: number): number[] {
+  const wants = ways.map(([x, z]) => ahead * x + side * z + turn * wheelTurn);
+  const most = Math.max(1, ...wants.map(Math.abs));
+  return wants.map((one) => one / most);
 }
 
 export function strideFor(gait: Gait, ahead: number, turn: number): { stride: Stride; strong: number } {
@@ -63,6 +69,11 @@ export function createSteer(robot: Robot, controls: Controls): Steer {
   const joints = motorJoints(robot);
   const walk = walkOf(robot);
   const places = joints.map(restOf);
+  const ways = joints.map((joint): [number, number] => {
+    const out = outOf(robot, joint);
+    return [0 - out[2], out[0]];
+  });
+  const slides = joints.map((joint) => (controls[joint.id] as Control).to === "any");
   const legs = new Array<number>(joints.length).fill(0);
   let gait = plain;
   let now: Stride = { ...plain.ahead };
@@ -77,6 +88,7 @@ export function createSteer(robot: Robot, controls: Controls): Steer {
       const [lx, ly, rx, ry] = [eased(sticks[0]), eased(sticks[1]), eased(sticks[2]), eased(sticks[3])];
       const triggers = eased(sticks[5] - sticks[4]);
       const wheels = wheelsFrom(ly, lx);
+      const rolls = omnisFrom(ways.filter((_, at) => slides[at]), ly, lx, rx);
       const want = strideFor(gait, ly, lx);
       const most = strideRamp * dt;
       const moving = want.strong > 0;
@@ -100,7 +112,7 @@ export function createSteer(robot: Robot, controls: Controls): Steer {
           out[at] = joint.kind === "spin" ? 0 : (places[at] as number);
           return;
         }
-        const push = (flip ? -1 : 1) * (to === "left" ? wheels.left : to === "right" ? wheels.right : to === "ahead" ? ly : to === "lx" ? lx : to === "ly" ? ly : to === "rx" ? rx : to === "ry" ? ry : triggers);
+        const push = (flip ? -1 : 1) * (to === "left" ? wheels.left : to === "right" ? wheels.right : to === "ahead" ? ly : to === "any" ? (rolls[slides.slice(0, at).filter(Boolean).length] as number) : to === "lx" ? lx : to === "ly" ? ly : to === "rx" ? rx : to === "ry" ? ry : triggers);
         if (joint.kind === "spin") {
           out[at] = held(push);
           return;

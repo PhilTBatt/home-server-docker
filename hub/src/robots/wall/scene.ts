@@ -1,7 +1,8 @@
 import { CylinderGeometry, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer, type BufferGeometry, type Material, type Object3D } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Block } from "../goals.js";
-import { index, type Joint, type Part, type Robot } from "../model.js";
+import type { House } from "./house.js";
+import { axleOf, index, yawOf, type Joint, type Part, type Robot } from "../model.js";
 
 export type Look = { x: number; y: number; z: number; far: number; yaw: number; pitch: number };
 export type Label = { x: number; y: number };
@@ -9,14 +10,15 @@ export type Model = { group: Group; pose: (frame: readonly number[], shift: numb
 export type Detail = 0 | 1 | 2 | 3;
 
 export const perUnit = 100;
-export const colours: Readonly<Record<string, string>> = { plate: "#7fd6e8", beam: "#f2e6cf", foot: "#ff7f6b", wheel: "#2b3040", ball: "#ffc857", weight: "#8a97a5", model: "#c28fff", pico: "#2fa66f", battery: "#39415a", tilt: "#a48bff", distance: "#a48bff", touch: "#a48bff" };
+export const colours: Readonly<Record<string, string>> = { plate: "#7fd6e8", beam: "#f2e6cf", foot: "#ff7f6b", wheel: "#2b3040", omni: "#2b3040", ball: "#ffc857", weight: "#8a97a5", model: "#c28fff", pico: "#2fa66f", battery: "#39415a", tilt: "#a48bff", distance: "#a48bff", touch: "#a48bff" };
 export const servoBlue = "#4b7be8";
 export const horn = "#f6f4f0";
 export const tone = "#5ce8a4";
 export const shares: readonly number[] = [0.5, 0.75, 1, 1];
+export const rollers = 12;
 export const middleX = 0.655;
 export const middleY = 0.56;
-const seen = 28;
+export const seen = 28;
 
 const floorVertex = `varying vec2 at; void main() { vec4 world = modelMatrix * vec4(position, 1.0); at = world.xz; gl_Position = projectionMatrix * viewMatrix * world; }`;
 const floorFragment = `precision highp float; varying vec2 at; uniform vec2 middle; uniform float reach;
@@ -70,6 +72,23 @@ function partOf(part: Part, ghost: boolean): Made {
     if (part.axis === "x") wheel.rotation.z = Math.PI / 2;
     if (part.axis === "z") wheel.rotation.x = Math.PI / 2;
     group.add(wheel);
+  } else if (part.kind === "omni") {
+    const across = (part.size[index(part.axis)] as number) / perUnit;
+    const wide = y;
+    const wheel = new Group();
+    wheel.add(shaped(new CylinderGeometry(wide * 0.36, wide * 0.36, across, 32), paint("#ffc857", 0.5)));
+    const roller = new CylinderGeometry(wide * 0.1, wide * 0.1, wide * 0.23, 14);
+    const rubber = paint(colours.omni as string, 0.85);
+    for (let at = 0; at < rollers; at += 1) {
+      const angle = (at / rollers) * 2 * Math.PI;
+      const one = shaped(roller, rubber);
+      one.position.set(Math.cos(angle) * wide * 0.4, at % 2 === 0 ? across * 0.22 : -across * 0.22, Math.sin(angle) * wide * 0.4);
+      one.rotation.set(0, -angle - Math.PI / 2, Math.PI / 2);
+      wheel.add(one);
+    }
+    if (part.axis === "z") wheel.rotation.x = Math.PI / 2;
+    else wheel.rotation.set(0, yawOf(part.axis), Math.PI / 2);
+    group.add(wheel);
   } else if (part.kind === "ball") group.add(shaped(new SphereGeometry(x / 2, 28, 20), paint(colours.ball as string, 0.35)));
   else if (part.kind === "battery" && !ghost) {
     group.add(shaped(new RoundedBoxGeometry(x, y * 0.72, z, 2, least * 0.12), paint(colours.battery as string, 0.8)));
@@ -109,13 +128,13 @@ function motorOf(joint: Joint, carrier: Part): Made {
   free.push(() => blue.dispose(), () => cream.dispose());
   const group = new Group();
   const k = index(joint.axis);
-  const toward = Math.sign((carrier.at[k] as number) - (joint.at[k] as number)) || -1;
+  const toward = Math.sign(axleOf(joint.axis).reduce((sum, one, at) => sum + one * ((carrier.at[at] as number) - (joint.at[at] as number)), 0)) || -1;
   const small = Math.min(...carrier.size) < 10 || carrier.kind === "beam";
   const box = joint.motor === "tt" ? [0.7, 0.22, 0.19] : small && carrier.kind === "beam" ? [0.13, 0.13, 0.13] : [0.23, 0.12, 0.225];
   const body = new Mesh(geometry(new RoundedBoxGeometry(box[0], box[1], box[2], 1, 0.012)), blue);
   const disc = new Mesh(geometry(new CylinderGeometry(0.05, 0.05, 0.035, 24)), cream);
   if (joint.axis === "z") disc.rotation.x = Math.PI / 2;
-  if (joint.axis === "x") disc.rotation.z = Math.PI / 2;
+  if (k === 0) disc.rotation.z = Math.PI / 2;
   const shift = (much: number): [number, number, number] => [k === 0 ? much : 0, k === 1 ? much : 0, k === 2 ? much : 0];
   if (carrier.kind !== "beam") {
     if (joint.axis === "y") body.rotation.x = Math.PI / 2;
@@ -135,6 +154,7 @@ function motorOf(joint: Joint, carrier: Part): Made {
   const at = joint.at.map((one, axis) => (one - (carrier.at[axis] as number)) / perUnit) as [number, number, number];
   const holder = new Group();
   holder.position.set(...at);
+  holder.rotation.y = yawOf(joint.axis);
   holder.add(group);
   return { mesh: holder, free };
 }
@@ -238,6 +258,7 @@ export function createStageScene(canvas: HTMLCanvasElement) {
   let scale = 1;
   let detail: Detail = 3;
   const point = new Vector3();
+  let house: House | null = null;
 
   const resize = (): void => {
     renderer.setPixelRatio(Math.min(2, scale) * (shares[detail] as number));
@@ -246,7 +267,7 @@ export function createStageScene(canvas: HTMLCanvasElement) {
     camera.setViewOffset(wide, tall, wide * (0.5 - middleX), tall * (0.5 - middleY), wide, tall);
     camera.updateProjectionMatrix();
     renderer.shadowMap.enabled = detail >= 2;
-    shade.visible = detail >= 2;
+    shade.visible = detail >= 2 && house === null;
   };
   resize();
 
@@ -275,7 +296,20 @@ export function createStageScene(canvas: HTMLCanvasElement) {
       if (next === detail) return;
       detail = next;
       for (const model of models) model.blobs(detail < 2);
+      house?.blobs(detail < 2);
       resize();
+    },
+    house(next: House | null) {
+      if (house !== null) {
+        scene.remove(house.group);
+        house.free();
+      }
+      house = next;
+      grid.visible = shade.visible = next === null;
+      shade.visible &&= detail >= 2;
+      sun.intensity = next === null ? 520 : 1150;
+      if (next !== null) scene.add(next.group);
+      next?.blobs(detail < 2);
     },
     blocks(list: readonly Block[], target: readonly [number, number] | null) {
       for (const one of spare.splice(0)) one();
@@ -318,7 +352,8 @@ export function createStageScene(canvas: HTMLCanvasElement) {
       const flat = Math.cos(at.pitch) * at.far;
       camera.position.set(at.x + flat * Math.sin(at.yaw), at.y + Math.sin(at.pitch) * at.far, at.z + flat * Math.cos(at.yaw));
       camera.lookAt(point.set(at.x, at.y, at.z));
-      sun.position.set(at.x + 3.2, 11, at.z + 4.2);
+      if (house === null) sun.position.set(at.x + 3.2, 11, at.z + 4.2);
+      else sun.position.set(at.x + 4.5, 17, at.z + 5);
       sun.target.position.set(at.x, 0, at.z);
       rim.position.set(at.x - 6, 5, at.z - 7);
       rim.target.position.set(at.x, 0.3, at.z);
@@ -333,6 +368,7 @@ export function createStageScene(canvas: HTMLCanvasElement) {
     },
     draw: () => renderer.render(scene, camera),
     end() {
+      house?.free();
       for (const one of spare.splice(0)) one();
       renderer.dispose();
       renderer.forceContextLoss();

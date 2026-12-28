@@ -14,7 +14,7 @@ export type BuildProps = {
   onModel: () => void;
 };
 
-export const kindNames: Readonly<Record<Part["kind"], string>> = { plate: "Plate", beam: "Beam", foot: "Foot", wheel: "Wheel", ball: "Ball", weight: "Weight", model: "Model from the library", pico: fixed.pico.name, battery: fixed.battery.name, tilt: fixed.tilt.name, distance: fixed.distance.name, touch: fixed.touch.name };
+export const kindNames: Readonly<Record<Part["kind"], string>> = { plate: "Plate", beam: "Beam", foot: "Foot", wheel: "Wheel", ball: "Ball", weight: "Weight", model: "Model from the library", omni: fixed.omni.name, pico: fixed.pico.name, battery: fixed.battery.name, tilt: fixed.tilt.name, distance: fixed.distance.name, touch: fixed.touch.name };
 const axisNames = ["Long", "Tall", "Wide"] as const;
 
 export function summaryWords(robot: Robot): string {

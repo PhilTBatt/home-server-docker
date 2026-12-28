@@ -2,7 +2,7 @@ import { driveOf } from "./robots/brain.js";
 import { attempt, challengeOf } from "./robots/challenges.js";
 import { fits, generation, readRun, type Run } from "./robots/evolve.js";
 import { findGait } from "./robots/gait.js";
-import { evaluate, flat, goalOf, type Frames } from "./robots/goals.js";
+import { evaluate, flat, goalOf, tryOut, type Frames } from "./robots/goals.js";
 import { motorJoints, readRobot, type Robot } from "./robots/model.js";
 import { createSim, ready } from "./physics/world.js";
 
@@ -28,11 +28,12 @@ export function doTask(task: Task): unknown {
   }
   const goal = typeof task.goal === "string" ? (goalOf(task.goal) ?? challengeOf(task.goal)) : null;
   if (goal === null) return { error: "there's no such goal" };
+  if ("rooms" in goal && goal.rooms !== undefined) return { error: "a run in rooms is replayed on the page or the wall" };
   const every = typeof task.every === "number" && Number.isInteger(task.every) && task.every >= 2 && task.every <= 30 ? task.every : 6;
   const frames: Frames = { every, parts: robot.parts.length, data: [] };
   const sim = createSim(robot, goal.scene);
   try {
-    const outcome = evaluate(sim, driveOf(robot), { seconds: Math.min(goal.seconds, (mostFrames * every) / 120), scene: goal.scene, score: "score" in goal ? goal.score : () => 0 }, { frames });
+    const outcome = evaluate(sim, driveOf(robot), { seconds: Math.min(goal.seconds, mostFrames * every * sim.dt), scene: goal.scene, score: "score" in goal ? goal.score : () => 0 }, { frames });
     return { frames, outcome };
   } finally {
     sim.free();
@@ -91,14 +92,7 @@ export async function work(send: (message: FromWorker) => void, receive: (handle
       continue;
     }
     const began = Date.now();
-    const next = generation(current.run, current.base, (robot) => {
-      const sim = createSim(robot, goal.scene);
-      try {
-        return evaluate(sim, driveOf(robot), goal);
-      } finally {
-        sim.free();
-      }
-    });
+    const next = generation(current.run, current.base, (robot) => tryOut((scene) => createSim(robot, scene), driveOf(robot), goal));
     if (next === null) break;
     current.run = next;
     send({ type: "gen", run: next, rss: process.memoryUsage().rss, ms: Date.now() - began });

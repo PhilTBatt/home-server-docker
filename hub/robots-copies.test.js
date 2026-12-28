@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
-const core = ["model", "parts", "brain", "goals", "evolve", "rng", "shape", "challenges", "strength", "gait"];
+const core = ["model", "parts", "brain", "goals", "evolve", "rng", "shape", "challenges", "strength", "gait", "rooms"];
 const evolver = existsSync(new URL("../robots/src/main.ts", import.meta.url));
 
 test("the API's copies of the robot's rules are the hub's, byte for byte", () => {
@@ -19,6 +19,7 @@ test("what a stick may do is one file in two places, so the hub, the phone and t
 test("the evolver's copies of the rules and the physics are the hub's, byte for byte", { skip: !evolver }, () => {
   for (const name of core) assert.equal(read(`../robots/src/robots/${name}.ts`), read(`./src/robots/${name}.ts`), `${name}.ts: change the hub's and cp it over`);
   assert.equal(read("../robots/src/physics/world.ts"), read("./src/physics/world.ts"), "world.ts");
+  assert.equal(read("../robots/src/physics/rolling.ts"), read("./src/physics/rolling.ts"), "rolling.ts");
   assert.deepEqual(readdirSync(new URL("../robots/src/robots/", import.meta.url)).sort(), core.map((name) => `${name}.ts`).sort(), "nothing else is copied");
 });
 

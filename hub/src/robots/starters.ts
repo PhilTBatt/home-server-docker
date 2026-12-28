@@ -1,7 +1,9 @@
 import { fixed, type MotorId } from "./parts.js";
-import { stillBrain, type Axis, type Joint, type JointKind, type Part, type PartKind, type Robot, type Vec } from "./model.js";
+import { axleOf, emptyNet, stillBrain, type Axis, type Joint, type JointKind, type Part, type PartKind, type Robot, type Vec } from "./model.js";
 
 export type Starter = { id: string; name: string; say: string; robot: Robot };
+
+export const omniMiddle = 80;
 
 type Made = { parts: Part[]; joints: Joint[] };
 
@@ -55,6 +57,30 @@ export function twoWheeler(): Robot {
   return finish(made);
 }
 
+export function omniRover(): Robot {
+  const made: Made = { parts: [], joints: [] };
+  const battery = fixed.battery.size;
+  const pico = fixed.pico.size;
+  const eye = fixed.distance.size;
+  const wheel = fixed.omni.size;
+  part(made, "body", "plate", [0, 0, 0], [150, 5, 150]);
+  part(made, "battery", "battery", [0, -2.5 - battery[1] / 2, 0], [battery[0], battery[1], battery[2]]);
+  join(made, "jbattery", "body", "battery", [0, -2.5, 0]);
+  part(made, "pico", "pico", [0, -2.5 - battery[1] - pico[1] / 2, 0], [pico[0], pico[1], pico[2]]);
+  join(made, "jpico", "battery", "pico", [0, -2.5 - battery[1], 0]);
+  part(made, "eye", "distance", [65, 2.5 + eye[1] / 2, 0], [eye[0], eye[1], eye[2]]);
+  join(made, "jeye", "body", "eye", [65, 2.5, 0]);
+  const wheels: [string, Axis, 1 | -1][] = [["left", "l", 1], ["right", "r", 1], ["back", "x", -1]];
+  for (const [name, axis, way] of wheels) {
+    const axle = axleOf(axis);
+    const out = (far: number): Vec => [Math.round(axle[0] * way * far * 10) / 10, -34, Math.round(axle[2] * way * far * 10) / 10 + 0];
+    part(made, `omni${name}`, "omni", out(omniMiddle), [wheel[0], wheel[1], wheel[2]], axis);
+    join(made, `motor${name}`, "body", `omni${name}`, out(omniMiddle - wheel[0] / 2), "spin", axis, "fs90r");
+  }
+  const robot = finish(made);
+  return { ...robot, brain: emptyNet(robot) };
+}
+
 export function crawler(): Robot {
   const made: Made = { parts: [], joints: [] };
   part(made, "body", "plate", [0, 0, 0], [90, 6, 50]);
@@ -100,6 +126,7 @@ export const starters: readonly Starter[] = [
   { id: "two-wheeler", name: "Two-wheeler", say: "Two turning servos with wheels and a skid at the back. The easy one to build for real.", robot: twoWheeler() },
   { id: "crawler", name: "Crawler", say: "Two arms that drag a body along on its skid: two servos and nothing else.", robot: crawler() },
   { id: "arm", name: "Arm", say: "A turning base, a shoulder and an elbow, with a ball in a tray to throw.", robot: arm() },
+  { id: "omni-rover", name: "Three-wheeled rover", say: "Three omni wheels, so it slides any way without turning, and a distance sensor. The one to teach to explore rooms.", robot: omniRover() },
 ];
 
 export function emptyRobot(): Robot {

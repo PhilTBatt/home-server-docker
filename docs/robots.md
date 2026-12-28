@@ -11,12 +11,17 @@ Everything in it is a simulation, and says so. The motors are held to real hobby
 
 ## A robot
 A robot is one small JSON object, version 1, in millimetres, grams and degrees, with x forwards, y up and z to its right (`hub/src/robots/model.ts`). It's read strictly: anything of the wrong shape is refused with a sentence saying which part and why, never half-read.
-- **Parts**: plate, beam, foot, wheel, ball, weight, a model from the model library, a Pico, a battery pack, and three sensors (tilt, distance, touch). Up to 40.
+- **Parts**: plate, beam, foot, wheel, omni wheel, ball, weight, a model from the model library, a Pico, a battery pack, and three sensors (tilt, distance, touch). Up to 40.
 - **Joints**: fixed, a free hinge, a servo, a turning motor, or resting on (a ball in a tray). Up to 12 motors. Parts joined fixed are one rigid body.
 - **A brain**: a pattern, a small neural net, or your own MicroPython.
 - Printed parts get their mass from their volume and PLA's density at 45% of solid (walls and infill together; a guess, and it says so). Bought parts have their own mass: a datasheet's where one was opened, a marked guess where not.
 
-Four starters: a four-legger (the one evolution learnt to walk first), a two-wheeler, a crawler and an arm. Or start from empty.
+Five starters: a four-legger (the one evolution learnt to walk first), a two-wheeler, a crawler, an arm and a three-wheeled rover. Or start from empty.
+
+### Omni wheels
+A wheel with rollers round its rim, so it drives along and slides sideways. Three of them, a third of a turn apart, move a robot any way without turning first. One goes on a side and turns itself to face straight out from the robot's middle: ahead, behind, to a side, or 60 degrees left or right of any of those (axis `l` and `r` in `model.ts`). The **Three-wheeled rover** has the measurements of the real one in `docs/drive-robot.md`: front left on GP0, front right on GP1, back on GP2, each 80 mm from the middle. Its battery and Pico hang underneath, so the top is free for a phone.
+- 58 mm and 60 g are from [a shop's page](https://ozrobotics.com/shop/plastic-omni-wheel-for-lego-nxt-and-servo-motor-14135/) for one that fits a servo. Its 25 mm width and its grip (0.5) are guesses, and the page says so.
+- The physics engine can't do rollers cheaply, so `rolling.ts` works out each wheel's push itself (the record "Omni wheels are worked out by a sum of our own").
 
 ### The motors
 From each part's own sheet, opened on 24 Dec 2026. The page links every one under For real.
@@ -44,7 +49,18 @@ A simulated servo gets 70% of its stall torque and a turning motor 90%, and neve
 - **Two screens on one robot**: the page looks at the hub every five seconds, and as soon as you come back to it, and shows the newer one if there's nothing unsaved here. If both have changed it, yours stays, is saved, and Undo shows the other. A robot binned on another screen stays on this one until you leave it, and is saved as a new one only if you change it.
 
 ### Goals
-Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy. Each is a score worked out from one simulated run (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.
+Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy, explore a room. Each is a score worked out from one simulated run, or from four, one in each room, for exploring (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.
+
+### Exploring a room
+The robot gets 45 seconds in each of four rooms, 2.4 by 1.8 metres, with a bed, tables on legs, a sofa or half walls in the way (`rooms.ts`). Every brain is tried in all four, so it can't learn one by heart.
+- **The score** is a point for each percent of the floor covered, averaged over the rooms. A square of floor (10 cm) counts once the robot's middle has been within 15 cm. Each bump takes a tenth off that room, and leaning on something takes the share of the time it leant. Two touches within a quarter of a second are one bump.
+- **What it can sense** is one distance sensor, as [the HC-SR04's sheet](https://cdn.sparkfun.com/assets/a/8/9/c/a/HC-SR04-33_Datasheet.pdf) has it: the nearest thing within 15 degrees each way, about 15 times a second. It passes under a table top. It hears the legs up close; from further off than about 70 cm one can slip between the echoes the simulator tries. The rover can turn as it drives, so one sensor sweeps the room.
+- **It needs a net and a distance sensor.** With a pattern it can't see, and Evolve says so.
+- A net learning this starts with bigger numbers, and changes them in bigger steps, than for the other goals (`boldness` in `evolve.ts`): with the ordinary ones it hardly learnt.
+- **What to expect**, from three runs of 100 generations with the rover, 16 to a generation (27 Dec 2026, on a build machine, not the server): the best of the first generation covered 17 to 27% of the floor. After 100 it was 53%, 56% and 60%, with 8, 11 and 1 bumps over the four rooms together. In three rooms they had never been in, they covered 39%, 53% and 59%, with 23, 6 and no bumps, so some learn better than others: if one is stuck, start another from a different seed.
+- A robot that stands on three or more omni wheels and nothing else gets a quick flat sum in these rooms instead of the whole physics engine: about ten times faster, and within 5 cm of it over a second and a half on an open floor. It can't tip over there. Any other robot gets the full physics, so its generations take much longer.
+- It never fits through a gap narrower than itself: if it would end a step wedged into something, it stays where it was.
+- Replay it on the phone in whichever room you pick. The floor it has covered is tinted.
 
 ### Same seed, same answer
 A run is its robot, its settings and a seed, and nothing else decides what it finds: the page shows the seed, and running it again gives the same tree. That holds for one version of the physics engine and of the numbers in `tuning`; changing either may change what a seed gives.
@@ -72,11 +88,13 @@ Open the wiring in the Circuit studio, on For real, puts the robot on a full bre
 ### Watching them learn to walk
 Robot evolution's first tab walks the best robot each time a better one was found, first to last, with its generation and how far it got. The one before it walks beside it, faint, and a flag stands where each earlier best stopped. While a run's going it stays near the newest, and a better one walks as soon as it's found. **Watch it on the TV**, on a line in Evolve, plays back an old run. "Show me the family tree" is the other tab.
 - **It does what it did in the run.** The wall is sent each robot's own brain and body and works its walk out again in the same physics engine. Then it checks the distance, how long it stayed up, how far it turned and any fall against what the run kept, and says "not quite what it did in the run" if they differ. Checked here in Chrome 159 and Chrome 119 on 55 robots from two runs: all the same.
+- **One that explores** is shown in all four rooms at once, from above, three times as fast as it drove. Furniture is cut off at 16 cm so it never hides the robot, table tops are left out, and the floor lights up where it has been, brightest where it has only just been. Each room says how much is covered. The same check says if it isn't what the run saw.
 - At most 12 are shown (fewer for big nets): the first, the last and the ones that got better by most.
 
 ### Driving one
 **Drive it on the TV** is in the studio's ⋯ menu and on Brain. The robot stands on the wall, and your game controller drives it.
 - **Wheels**: the left stick mixes forward and turning.
+- **Omni wheels**: the left stick moves it any way without turning, and the right one turns it.
 - **Legs**: the stick sets how strongly its own brain's beat runs. Turning isn't simply one side weakened, because that turned only some robots: the evolver tries the robot at different strides first (56 to 160 of them, three seconds each, 3 to 8 seconds of waiting here) and keeps the ones that go ahead, back, left and right best. The wall says "Working out how it steers" while it does, and the robot can already be driven by its plain beat. If the evolver can't answer (it's down, or a run's waiting while Jarvis talks) it's asked again every ten seconds.
 - **Everything else** is on the right stick and the triggers, and stays where you push it.
 - **What moves what** on that page changes any of it, a motor at a time, or turns one the other way round. It's kept with the robot (`robots-controls.json`), works while you're driving, and Put them back undoes it.
@@ -109,6 +127,7 @@ Found by the review on 24 Dec and left for a later round:
 - A drive uses the robot as it was when you pressed the button. Start it again after changing it.
 
 ## Not built yet
+- Rooms of your own, or the real room.
 - A stop of its own in the show-off tour.
 - A robot on the wall's workbench.
 - Racing on the TV, a second controller, and a robot learning from how you drive it.

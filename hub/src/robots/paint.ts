@@ -1,8 +1,9 @@
 import { basisOf, facesOf, project, type Camera, type Face, type Solid } from "./view3d.js";
 import type { Vec } from "./model.js";
+import { cell } from "./rooms.js";
 
 export type Palette = { ground: string; line: string; text: string; muted: string; accent: string; kinds: Record<string, [number, number, number]> };
-export type Picture = { solids: readonly Solid[]; selected: string | null; pads: readonly { x: number; y: number }[]; trail: readonly number[]; target: [number, number] | null; grid: boolean; dim: readonly string[] };
+export type Picture = { solids: readonly Solid[]; selected: string | null; pads: readonly { x: number; y: number }[]; trail: readonly number[]; target: [number, number] | null; grid: boolean; dim: readonly string[]; tiles?: readonly (readonly [number, number])[] };
 export type Pen = Pick<CanvasRenderingContext2D, "beginPath" | "moveTo" | "lineTo" | "closePath" | "fill" | "stroke" | "arc" | "clearRect" | "fillRect" | "setLineDash"> & { fillStyle: string | CanvasGradient | CanvasPattern; strokeStyle: string | CanvasGradient | CanvasPattern; lineWidth: number; globalAlpha: number; lineJoin: CanvasLineJoin };
 
 export const palette: Palette = {
@@ -20,6 +21,7 @@ export const palette: Palette = {
     weight: [169, 184, 202],
     model: [194, 143, 255],
     pico: [94, 227, 176],
+    omni: [201, 212, 224],
     battery: [78, 96, 122],
     tilt: [194, 143, 255],
     distance: [194, 143, 255],
@@ -62,6 +64,20 @@ export function paint(pen: Pen, camera: Camera, picture: Picture, colours: Palet
     pen.strokeStyle = colours.line;
     pen.lineWidth = 1;
     pen.stroke();
+  }
+  if (picture.tiles !== undefined && picture.tiles.length > 0) {
+    const half = cell / 2;
+    pen.globalAlpha = 0.28;
+    pen.fillStyle = colours.accent;
+    pen.beginPath();
+    for (const [x, z] of picture.tiles) {
+      const corners = [[-half, -half], [half, -half], [half, half], [-half, half]].flatMap(([a, b]) => project(camera, [x + (a as number), 0, z + (b as number)]) ?? []);
+      if (corners.length < 4) continue;
+      corners.forEach((at, first) => (first === 0 ? pen.moveTo(at.x, at.y) : pen.lineTo(at.x, at.y)));
+      pen.closePath();
+    }
+    pen.fill();
+    pen.globalAlpha = 1;
   }
   const faces = facesOf(camera, picture.solids);
   pen.lineJoin = "round";

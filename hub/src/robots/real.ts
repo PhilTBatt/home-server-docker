@@ -17,7 +17,7 @@ export function partsList(robot: Robot): Line[] {
   for (const [id, count] of counts) lines.push({ count, what: motors[id].name, note: id === "tt" ? `${motors[id].grams} g each` : `${motors[id].grams} g each. Each comes with its horns and screws` });
   const geared = counts.get("tt") ?? 0;
   if (geared > 0) lines.push({ count: Math.ceil(geared / 2), what: "Motor driver board, two motors each (a DRV8833, say)", note: "A TT motor can't be driven from a Pico pin. Pick one with two inputs a motor" });
-  for (const kind of ["pico", "battery", "tilt", "distance", "touch"] as const) {
+  for (const kind of ["omni", "pico", "battery", "tilt", "distance", "touch"] as const) {
     const count = robot.parts.filter((part) => part.kind === kind).length;
     if (count > 0) lines.push({ count, what: fixed[kind].name, note: fixed[kind].says });
   }
@@ -280,6 +280,7 @@ export const leftOut: readonly GuideStep[] = [
   { title: "Slipping feet", say: "The floor on screen grips the same everywhere. A real foot slides on dust, carpet pile or a glossy desk, and bare PLA slides much more than a rubber pad." },
   { title: "Battery sag", say: "On screen every servo always has its datasheet torque. Real AAs droop when several servos push at once, and all of them get weaker and slower together." },
   { title: "Parts bumping each other", say: "On screen a robot's own parts pass through each other; only the joint limits stop a leg. A real leg hits the body." },
+  { title: "Omni wheels and echoes", say: "On screen an omni wheel's rollers turn freely, and every wall sends an echo back. Real rollers drag a little, and the distance sensor can miss something soft, or a wall it meets at a slant." },
   { title: "Servo travel and timing", say: "Real servos don't all reach the same angle for the same pulse, and a Pico's loop isn't perfectly even." },
 ];
 

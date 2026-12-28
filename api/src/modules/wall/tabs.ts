@@ -67,7 +67,7 @@ export const wallTabs: readonly WallTab[] = [
   { page: "printer", id: "frame", title: "Last frame", say: ["show me the last frame", "show me the timelapse", "show me the print timelapse", "show me the last timelapse", "put the timelapse on the wall"], was: ["timelapse"] },
   { page: "printer", id: "plate", title: "The plate", say: ["show me the plate", "show me the print plate"] },
   { page: "printer", id: "models", title: "Models", say: ["show me the models", "show me the models you found", "show me the model search"], was: ["models"] },
-  { page: "robots", id: "robots", title: "Learning to walk", say: ["show me the robots walking", "show me them learning to walk", "show me the robots learning to walk"] },
+  { page: "robots", id: "robots", title: "Learning to walk", say: ["show me the robots walking", "show me them learning to walk", "show me the robots learning to walk", "show me the robots exploring", "show me the robot exploring"] },
   { page: "robots", id: "familytree", title: "Family tree", say: ["show me the robot family tree", "show me the family tree", "show me the robots family tree"] },
   { page: "sky", id: "sky", title: "Tonight", say: [], was: ["sky"] },
   { page: "sky", id: "moon", title: "The moon", say: ["show me the moon"] },

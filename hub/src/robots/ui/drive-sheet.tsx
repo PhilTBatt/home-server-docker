@@ -111,7 +111,7 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
                   </button>
                   {on ? (
                     <div class="rb-stick-set">
-                      <Choice label={`What moves ${joint.id}`} value={control.to} options={choicesFor(joint).map((id) => ({ id, name: controlNames[id] }))} onPick={(to) => change(joint.id, { to })} />
+                      <Choice label={`What moves ${joint.id}`} value={control.to} options={choicesFor(robot, joint).map((id) => ({ id, name: controlNames[id] }))} onPick={(to) => change(joint.id, { to })} />
                       {turnable(control) ? (
                         <label class="rb-tick">
                           <input type="checkbox" checked={control.flip} onChange={(event) => change(joint.id, { flip: (event.target as HTMLInputElement).checked })} />

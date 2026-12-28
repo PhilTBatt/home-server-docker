@@ -4,7 +4,7 @@ import { controlRows, type Controls } from "./controls.js";
 import type { Driving } from "./drive.js";
 import { bestNode, lineOf, type Settings, type TreeNode } from "./evolve.js";
 import type { Gait } from "./gait.js";
-import { goalOf, type GoalId, type Outcome } from "./goals.js";
+import { exploredWords, goalOf, type GoalId, type Outcome } from "./goals.js";
 import type { Robot } from "./model.js";
 import type { RunRecord, RunStore } from "./runs.js";
 
@@ -96,6 +96,7 @@ export function shownWalks(champions: readonly TreeNode[]): TreeNode[] {
 }
 
 export function walkedWords(goal: GoalId, out: Outcome): string {
+  if (goal === "explore") return exploredWords(out);
   if (goal === "step") return `climbed ${Math.round(out.climbed)} mm`;
   if (goal === "push") return `up for ${(out.fell === null ? out.seconds : out.fell.t).toFixed(1)} s`;
   if (goal === "turn") return `${Math.round(out.reached * 100)}% of the way`;
@@ -140,12 +141,18 @@ export function runBody(record: RunRecord, generation: number | null, paused: bo
   });
 }
 
+export function exploringWords(generation: number | null, going: boolean): string {
+  const how = "The same brain is in all four rooms at once, and the floor lights up where it has been.";
+  return `${generation !== null ? `The best robot there was by generation ${generation}.` : going ? "The best robot so far. A better one sets off as soon as it's found." : "The best robot each time a better one was found, from the first generation to the last."} ${how}`;
+}
+
 export function walkBody(record: RunRecord, generation: number | null, going: boolean, paused: boolean): LookBody {
   const goal = goalOf(record.run.settings.goal);
   const best = bestNode(record.run);
   const draw = walkOf(record, generation, going);
   if (best === null || draw === null) return emptyBody({ kick: stateWords(record, paused), big: record.name, sub: "Nothing has been scored yet. The first generation is on its way.", tone: "watch" });
-  const sub = generation !== null ? `The best robot there was by generation ${generation}, doing just what it did in the run.` : going ? "The best robot so far, doing just what it did in the run. A better one walks as soon as it's found." : `The best robot each time a better one was found, from the first generation to the last, doing just what it did in the run.`;
+  const explores = record.run.settings.goal === "explore";
+  const sub = explores ? exploringWords(generation, going) : generation !== null ? `The best robot there was by generation ${generation}, doing just what it did in the run.` : going ? "The best robot so far, doing just what it did in the run. A better one walks as soon as it's found." : `The best robot each time a better one was found, from the first generation to the last, doing just what it did in the run.`;
   return bodyOf({
     kick: stateWords(record, paused),
     big: record.name,
@@ -170,7 +177,7 @@ export function driveBody(driving: Driving): LookBody {
 
 export function robotsLook(parts: RobotLookParts): LookReader {
   return async ({ guest, now }) => {
-    const page = (body: LookBody, under: string, tree?: LookBody) => pageOf({ id: wallPageId, title: wallPageTitle, under, now, guest, tabs: [{ id: wallPageId, name: "Learning to walk", body }, ...(tree === undefined ? [] : [{ id: familyTab, name: "Family tree", body: tree }])] });
+    const page = (body: LookBody, under: string, tree?: LookBody, name = "Learning to walk") => pageOf({ id: wallPageId, title: wallPageTitle, under, now, guest, tabs: [{ id: wallPageId, name, body }, ...(tree === undefined ? [] : [{ id: familyTab, name: "Family tree", body: tree }])] });
     if (guest) return page(emptyBody({ kick: wallPageTitle, big: "Put away", sub: "Robot runs aren't shown while guests are here.", tone: "watch" }), "Put away with guests here");
     const driving = parts.driving?.() ?? null;
     if (driving !== null) return pageOf({ id: wallPageId, title: driving.robot.name, under: "Driven with your controller", now, guest, tabs: [{ id: wallPageId, name: "Driving", body: driveBody(driving) }] });
@@ -182,6 +189,6 @@ export function robotsLook(parts: RobotLookParts): LookReader {
     if (record === null) return page(emptyBody({ kick: wallPageTitle, big: "No runs yet", sub: "Start one in the Robotics studio on your phone, or say “evolve my robot”.", tone: "watch" }), "Robots bred on the server");
     const generation = asked === null ? null : shown.generation;
     const paused = record.id === going && parts.paused();
-    return page(walkBody(record, generation, record.id === going, paused), `${goalOf(record.run.settings.goal)?.name ?? "A run"}, from the Robotics studio`, runBody(record, generation, paused));
+    return page(walkBody(record, generation, record.id === going, paused), `${goalOf(record.run.settings.goal)?.name ?? "A run"}, from the Robotics studio`, runBody(record, generation, paused), record.run.settings.goal === "explore" ? "Learning to explore" : undefined);
   };
 }

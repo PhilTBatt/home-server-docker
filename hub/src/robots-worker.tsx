@@ -1,6 +1,6 @@
 import { driveOf } from "./robots/brain.js";
 import { generation, type Run } from "./robots/evolve.js";
-import { evaluate, goalOf } from "./robots/goals.js";
+import { goalOf, tryOut } from "./robots/goals.js";
 import type { Robot } from "./robots/model.js";
 import { createSim, ready } from "./physics/world.js";
 
@@ -19,14 +19,7 @@ async function evolve(base: Robot, first: Run, generations: number): Promise<voi
   let run = first;
   for (let at = 0; at < generations && !stopped; at += 1) {
     const began = Date.now();
-    const next = generation(run, base, (robot) => {
-      const sim = createSim(robot, goal.scene);
-      try {
-        return evaluate(sim, driveOf(robot), goal);
-      } finally {
-        sim.free();
-      }
-    });
+    const next = generation(run, base, (robot) => tryOut((scene) => createSim(robot, scene), driveOf(robot), goal));
     if (next === null) break;
     run = next;
     scope.postMessage({ type: "gen", run, ms: Date.now() - began });

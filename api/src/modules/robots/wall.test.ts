@@ -6,6 +6,7 @@ import { join } from "node:path";
 import Fastify from "fastify";
 import type { Caller } from "../../caller.js";
 import { begin, defaults, generation, type Run } from "./evolve.js";
+import { nodeTold, whySay } from "./explain.js";
 import { noSuchRun, robotRoutes, robotsGuest, robotsLocked, robotsRead, showMs, wallShape } from "./routes.js";
 import { createRunner } from "./runner.js";
 import { createRunStore, type RunRecord } from "./runs.js";
@@ -177,6 +178,19 @@ test("how far each got is said the way its goal is measured, and a fall says whe
   const run = evolved(3);
   const fallen = { ...run, nodes: run.nodes.map((node) => ({ ...node, outcome: { ...node.outcome, fell: { t: 3.21, way: "forwards", tilt: 90 } as never } })) };
   assert.equal(walkOf(recordOf(fallen), null, false)?.walks[0].fell, "fell after 3.2 s");
+});
+
+test("a run that's learning to explore says how much floor it covered, on the page and to Jarvis, and its tab says so", async () => {
+  const run = evolved(3);
+  const rooms = [{ covered: 0.5, bumps: 0, touching: 0, went: 6 }, { covered: 0.3, bumps: 1, touching: 0, went: 6 }];
+  const exploring = { ...run, settings: { ...run.settings, goal: "explore" as const }, nodes: run.nodes.map((node) => ({ ...node, outcome: { ...node.outcome, fell: null, distance: 12, stalled: 0.1, rooms } })) };
+  const record = recordOf(exploring, { state: "done" });
+  assert.equal(walkOf(record, null, false)?.walks[0].said, "40% of the floor, 1 bump");
+  assert.equal(whySay(nodeTold(record, exploring.nodes[0])), "It covered 40% of the floor, 1 bump in 2 rooms, driving 12 m. Its motors were at their limit 10% of the time.");
+  assert.match(whySay({ ...nodeTold(record, exploring.nodes[0]), fell: { t: 3, way: "left", tilt: 80 } }), /in one of its rooms\. In all it covered 40% of the floor/);
+  const page = await robotsLook({ runs: { list: async () => [record] }, wall: createRobotWall(), going: () => null, paused: () => false })({ guest: false, now: new Date() } as never);
+  assert.deepEqual(page.tabs.map((tab) => tab.name), ["Learning to explore", "Family tree"]);
+  assert.match(page.tabs[0].body?.sub ?? "", /same brain is in all four rooms/);
 });
 
 test("the page has the walk first and the family tree a step away, both of the same run, and while a robot's driven it has only that", async () => {

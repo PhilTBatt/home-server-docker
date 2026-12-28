@@ -1,6 +1,6 @@
 import { merges, redone, remembered, undone, undoWords, you } from "../studio/history.js";
 import { fixed, motors, type FixedKind, type MotorId } from "./parts.js";
-import { below, emptyNet, index, limits, motorJoints, netShape, readRobot, type Axis, type Brain, type Joint, type Part, type PartKind, type Robot, type Vec, type Wave } from "./model.js";
+import { axleOf, below, emptyNet, index, isRound, limits, motorJoints, netShape, readRobot, type Axis, type Brain, type Joint, type Part, type PartKind, type Robot, type Vec, type Wave } from "./model.js";
 import { mirrorJoint, mirrorOf, resized, type Body } from "./shape.js";
 
 export type Selected = { what: "part" | "joint"; id: string } | null;
@@ -20,6 +20,7 @@ export const addChoices: readonly AddChoice[] = [
   { kind: "leg", name: "Leg", say: "A beam that hangs down on a servo" },
   { kind: "arm", name: "Arm", say: "A beam that sticks straight out on a servo" },
   { kind: "wheel", name: "Wheel", say: "A wheel on a turning servo" },
+  { kind: "omni", name: "Omni wheel", say: "Rolls forwards and slides sideways, on a turning servo. Three of them drive any way" },
   { kind: "strut", name: "Strut", say: "A beam that sticks straight out, fixed on: a skid or a brace" },
   { kind: "foot", name: "Foot", say: "A grippy pad, fixed on" },
   { kind: "plate", name: "Plate", say: "A flat printed piece, fixed on" },
@@ -69,7 +70,7 @@ function spots(long: number): number[] {
 
 export function padsOf(robot: Robot, id: string): Pad[] {
   const part = robot.parts.find((one) => one.id === id);
-  if (part === undefined || part.kind === "ball" || part.kind === "weight" || part.kind === "wheel") return [];
+  if (part === undefined || part.kind === "ball" || part.kind === "weight" || isRound(part.kind)) return [];
   const pads: Pad[] = [];
   for (const face of faces) {
     const { k, sign } = faceAxis(face);
@@ -111,13 +112,37 @@ export function refit(before: Robot, body: Body): Brain {
 
 export function whyNot(robot: Robot, pad: Pad, kind: AddKind): string | null {
   if (robot.parts.length >= limits.parts) return `A robot has at most ${limits.parts} parts.`;
-  const motored = kind === "leg" || kind === "arm" || kind === "wheel";
+  const motored = kind === "leg" || kind === "arm" || kind === "wheel" || kind === "omni";
   if (motored && motorJoints(robot).length >= limits.motors) return `A robot has at most ${limits.motors} motors.`;
   const { axis } = faceAxis(pad.face);
-  if (kind === "wheel" && axis === "y") return "A wheel goes on a side, so its axle is level.";
+  if ((kind === "wheel" || kind === "omni") && axis === "y") return "A wheel goes on a side, so its axle is level.";
   if ((kind === "ball" || kind === "weight") && pad.face !== "+y") return "It only rests on something's top.";
   if (kind === "leg" && pad.face === "+y") return "A leg hangs down, so it can't start from a top. Use an arm.";
   return null;
+}
+
+const slants: readonly { angle: number; axis: Axis }[] = [
+  { angle: 0, axis: "x" },
+  { angle: 60, axis: "r" },
+  { angle: 90, axis: "z" },
+  { angle: 120, axis: "l" },
+  { angle: 180, axis: "x" },
+  { angle: -120, axis: "r" },
+  { angle: -90, axis: "z" },
+  { angle: -60, axis: "l" },
+];
+export const mostSlant = 30;
+
+export function outward(robot: Robot, pad: Pad): { axis: Axis; out: Vec; far: number } {
+  const root = robot.parts[0] as Part;
+  const { k, sign } = faceAxis(pad.face);
+  const face = k === 0 ? (sign > 0 ? 0 : 180) : sign * 90;
+  const way = (Math.atan2(pad.at[2] - root.at[2], pad.at[0] - root.at[0]) * 180) / Math.PI;
+  const apart = (a: number, b: number): number => Math.abs(((a - b + 540) % 360) - 180);
+  const best = slants.filter((one) => apart(one.angle, face) <= mostSlant).sort((a, b) => apart(a.angle, way) - apart(b.angle, way))[0] as (typeof slants)[number];
+  const axle = axleOf(best.axis);
+  const turned = Math.sign(axle[0] * Math.cos((best.angle * Math.PI) / 180) + axle[2] * Math.sin((best.angle * Math.PI) / 180));
+  return { axis: best.axis, out: axle.map((one) => one * turned) as Vec, far: fixed.omni.size[0] / 2 + (fixed.omni.size[1] / 2) * Math.tan((apart(best.angle, face) * Math.PI) / 180) };
 }
 
 function placed(robot: Robot, pad: Pad, kind: AddKind): Body | null {
@@ -147,6 +172,10 @@ function placed(robot: Robot, pad: Pad, kind: AddKind): Body | null {
     size[k] = 10;
     part = { id: freshId(ids, "wheel"), kind: "wheel", at: out(5), size, axis, grams: null, ref: null };
     joint = { axis, kind: "spin", motor: "fs90r", min: 0, max: 0 };
+  } else if (kind === "omni") {
+    const { axis: axle, out: way, far } = outward(robot, pad);
+    part = { id: freshId(ids, "omni"), kind: "omni", at: pad.at.map((one, at) => Math.round((one + (way[at] as number) * far) * 10) / 10) as Vec, size: [...(axle === "z" ? [fixed.omni.size[1], fixed.omni.size[2], fixed.omni.size[0]] : fixed.omni.size)] as Vec, axis: axle, grams: null, ref: null };
+    joint = { axis: axle, kind: "spin", motor: "fs90r", min: 0, max: 0 };
   } else if (kind === "ball") {
     part = { id: freshId(ids, "ball"), kind: "ball", at: out(20), size: [40, 40, 40], axis: "y", grams: 2.7, ref: null };
     joint = { ...fixedJoint, kind: "rest" };

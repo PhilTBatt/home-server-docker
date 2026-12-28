@@ -151,8 +151,8 @@ test("the real-world list, wiring and safety say what the brief asks: own supply
   assert.doesNotMatch(words, /LiPo|18650/);
   const mg = copy(starters[1].robot);
   assert.deepEqual([real.wiringOf(mg).amps.stalled, real.wiringOf(mg).amps.known], [1.1, true]);
-  assert.equal(real.leftOut.length, 6);
-  for (const topic of ["Slop in cheap servos", "Flex", "Slipping feet", "Battery sag"]) assert.ok(real.leftOut.some((/** @type {any} */ one) => one.title === topic), topic);
+  assert.equal(real.leftOut.length, 7);
+  for (const topic of ["Slop in cheap servos", "Flex", "Slipping feet", "Battery sag", "Omni wheels and echoes"]) assert.ok(real.leftOut.some((/** @type {any} */ one) => one.title === topic), topic);
   assert.ok(real.tuning.length >= 4 && real.walkThrough(robot).length === 7);
 });
 

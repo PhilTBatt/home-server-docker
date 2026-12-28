@@ -5,8 +5,9 @@ import { tiltedOver, type Scene, type Sim } from "../goals.js";
 import type { Robot } from "../model.js";
 import { paint, type Picture } from "../paint.js";
 import { commandsFrom } from "../pico-bridge.js";
+import { coverOf, covered, cutDown, middleOf, type Cover } from "../rooms.js";
 import type { Pad } from "../store.js";
-import { blockSolids, followed, framed, lift, orbit, pickPad, pickPart, project, shownPads, solidsOf, startCamera, zoom, type Camera, type Solid } from "../view3d.js";
+import { blockSolids, followed, framed, lift, orbit, overRoom, pickPad, pickPart, project, shownPads, solidsOf, startCamera, zoom, type Camera, type Solid } from "../view3d.js";
 
 export type Tap = { pad: Pad } | { part: string } | null;
 export type StageProps = {
@@ -28,7 +29,7 @@ export type StageProps = {
   onTap?: (tap: Tap) => void;
 };
 
-type Runner = { robot: Robot; sim: Sim; drive: Drive; commands: number[]; senses: number[]; pose: number[]; trail: number[]; fell: boolean; startX: number };
+type Runner = { robot: Robot; sim: Sim; drive: Drive; commands: number[]; senses: number[]; pose: number[]; trail: number[]; fell: boolean; startX: number; cover: Cover | null; steps: number };
 type World = typeof import("../../physics/world.js");
 
 export const laneGap = 240;
@@ -36,6 +37,9 @@ export const tapReach = 22;
 export const mostSteps = 10;
 export const trailEvery = 12;
 export const mostTrail = 1200;
+
+const tickOf = (runners: readonly Runner[]): number => Math.min(1 / 60, ...runners.map((one) => one.sim.dt));
+const gapIn = (scene: Scene): number => (scene.room === null ? laneGap : 0);
 
 let world: Promise<World> | null = null;
 function loadWorld(): Promise<World> {
@@ -58,7 +62,7 @@ export function Stage(props: StageProps) {
   const built = useRef("");
   const fitted = useRef("");
   const pending = useRef(false);
-  const clock = useRef({ last: 0, owed: 0, t: 0, fps: 60, steps: 0 });
+  const clock = useRef({ last: 0, owed: 0, t: 0, fps: 60 });
 
   useEffect(() => {
     dirty.current = true;
@@ -109,10 +113,14 @@ export function Stage(props: StageProps) {
           free();
           runners.current = all.map((robot) => {
             const sim = loaded.createSim(robot, now.scene);
-            return { robot, sim, drive: driveOf(robot), commands: new Array<number>(sim.motors).fill(0), senses: [], pose: [], trail: [], fell: false, startX: sim.state().x };
+            return { robot, sim, drive: driveOf(robot), commands: new Array<number>(sim.motors).fill(0), senses: [], pose: [], trail: [], fell: false, startX: sim.state().x, cover: now.scene.room === null ? null : coverOf(now.scene.room), steps: 0 };
           });
           built.current = key;
-          clock.current = { ...clock.current, owed: 0, t: 0, steps: 0 };
+          if (now.scene.room !== null) {
+            camera.current = overRoom(camera.current, now.scene.room);
+            fitted.current = "room";
+          }
+          clock.current = { ...clock.current, owed: 0, t: 0 };
           dirty.current = true;
         })
         .catch(() => (alive ? latest.current.onStuck?.() : undefined))
@@ -125,22 +133,25 @@ export function Stage(props: StageProps) {
 
     const step = (now: StageProps): void => {
       const state = clock.current;
+      const tick = tickOf(runners.current);
+      state.t += tick;
       runners.current.forEach((runner, lane) => {
+        if (runner.steps * runner.sim.dt > state.t - tick / 2) return;
         runner.sim.senses(runner.senses);
         if (lane === 0 && now.drive === "hand") for (let at = 0; at < runner.commands.length; at += 1) runner.commands[at] = now.hand[at] ?? 0;
         else if (lane === 0 && now.drive === "pico") {
           if (now.pins !== undefined) commandsFrom(runner.robot, now.pins(), runner.commands);
           now.onSenses?.(runner.senses);
-        } else runner.drive(state.steps * runner.sim.dt, runner.senses, runner.commands);
+        } else runner.drive(runner.steps * runner.sim.dt, runner.senses, runner.commands);
         runner.sim.step(runner.commands);
-        if (state.steps % trailEvery === 0) {
-          const at = runner.sim.state();
+        const at = runner.sim.state();
+        runner.cover?.mark(at.x * 1000, at.z * 1000, runner.steps);
+        if (runner.steps % trailEvery === 0) {
           if (at.up < tiltedOver) runner.fell = true;
-          if (runner.trail.length < mostTrail) runner.trail.push(at.x * 1000, at.z * 1000 + lane * laneGap);
+          if (runner.trail.length < mostTrail) runner.trail.push(at.x * 1000, at.z * 1000 + lane * gapIn(now.scene));
         }
+        runner.steps += 1;
       });
-      state.t += runners.current[0]?.sim.dt ?? 0;
-      state.steps += 1;
     };
 
     const draw = (now: StageProps): void => {
@@ -155,23 +166,26 @@ export function Stage(props: StageProps) {
           runner.sim.pose(runner.pose);
           made = solidsOf(robot, runner.pose);
         } else made = solidsOf(robot);
-        for (const solid of made) solids.push(lane === 0 ? solid : { ...solid, id: `${lane}:${solid.id}`, at: [solid.at[0], solid.at[1], solid.at[2] + lane * laneGap] });
+        for (const solid of made) solids.push(lane === 0 ? solid : { ...solid, id: `${lane}:${solid.id}`, at: [solid.at[0], solid.at[1], solid.at[2] + lane * gapIn(now.scene)] });
       });
       const fitKey = `${robots.length}|${JSON.stringify(now.robot.parts.map((part) => [part.at, part.size]))}`;
       if (!live && fitted.current !== fitKey) {
+        const from = fitted.current === "room" ? { ...camera.current, yaw: startCamera.yaw, pitch: startCamera.pitch } : camera.current;
         fitted.current = fitKey;
-        camera.current = framed(camera.current, solids);
+        camera.current = framed(from, solids);
       }
-      if (live) {
+      if (live && now.scene.room === null) {
         const lead = runners.current[0] as Runner;
         const at = lead.sim.state();
         camera.current = followed(camera.current, [at.x * 1000, 0, at.z * 1000 + ((robots.length - 1) * laneGap) / 2], 0.12);
       }
       const up = lift(now.robot);
       const shown = live ? [] : shownPads(camera.current, now.pads, up);
-      const blocks = blockSolids([...(now.scene.floor ?? []), ...now.scene.blocks]);
+      const blocks = blockSolids([...(now.scene.floor ?? []), ...cutDown(now.scene)]);
+      const room = now.scene.room;
+      const seen = live && room !== null ? (runners.current[0]?.cover?.first ?? []).flatMap((first, at) => (first === -1 ? [] : [middleOf(room, at)])) : [];
       const trail = live && now.trail ? runners.current.flatMap((runner) => runner.trail) : [];
-      const picture: Picture = { solids: [...blocks, ...solids], selected: now.selected, pads: shown, trail: robots.length > 1 ? [] : trail, target: now.scene.target, grid: now.scene.floor === null, dim: [] };
+      const picture: Picture = { solids: [...blocks, ...solids], selected: now.selected, pads: shown, trail: robots.length > 1 ? [] : trail, target: now.scene.target, grid: now.scene.floor === null && (room === null || !live), dim: [], tiles: seen };
       const faces = paint(pen, camera.current, picture);
       view.dataset.faces = String(faces);
       const padWords = JSON.stringify(shown.map((one) => [one.pad.face, Math.round(one.x), Math.round(one.y), one.pad.at]));
@@ -185,7 +199,7 @@ export function Stage(props: StageProps) {
       }
       view.dataset.playing = live ? "yes" : "no";
       if (readout.current !== null) {
-        const words = live ? runners.current.map((runner, lane) => `${robots.length > 1 ? `${lane + 1}: ` : ""}${(runner.sim.state().x - runner.startX).toFixed(2)} m${runner.fell ? ", fell" : ""}`).join("  ·  ") : "";
+        const words = live ? runners.current.map((runner, lane) => `${robots.length > 1 ? `${lane + 1}: ` : ""}${runner.cover === null || room === null ? `${(runner.sim.state().x - runner.startX).toFixed(2)} m` : `${Math.round(covered(runner.cover, room, runner.steps) * 100)}% of the floor`}${runner.fell ? ", fell" : ""}`).join("  ·  ") : "";
         const text = live ? `${clock.current.t.toFixed(1)} s  ·  ${words}` : now.label;
         if (readout.current.textContent !== text) readout.current.textContent = text;
       }
@@ -205,7 +219,7 @@ export function Stage(props: StageProps) {
           state.fps = state.fps * 0.9 + (1000 / Math.max(1, gap)) * 0.1;
           view.dataset.fps = state.fps.toFixed(1);
           state.owed += (gap / 1000) * now.speed;
-          const dt = runners.current[0]?.sim.dt ?? 1 / 120;
+          const dt = tickOf(runners.current);
           let done = 0;
           while (state.owed >= dt && done < mostSteps) {
             step(now);

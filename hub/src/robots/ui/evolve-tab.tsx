@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Hub, RunSummary, RunView } from "../api.js";
 import { begin, defaults, limits as runLimits, robotFor, splitAt, stopBranch, type Branch, type Run, type Settings, type TreeNode } from "../evolve.js";
-import { flat, goalOf, goals, type GoalId, type Scene } from "../goals.js";
+import { exploredWords, flat, goalOf, goals, type GoalId, type Scene } from "../goals.js";
 import { limits, readName, type Robot } from "../model.js";
 import type { FromEvolve, ToEvolve } from "../../robots-worker.js";
+import { plans, rooms } from "../rooms.js";
+import { rollsOnly } from "../../physics/rolling.js";
 import { challenges } from "../challenges.js";
 import { Choice, Note, Panel, Slide } from "./bits.js";
 
@@ -37,12 +39,21 @@ export function scoreWords(goal: string, score: number): string {
   return `${Math.round(score * 100) / 100} ${goalOf(goal)?.unit ?? ""}`.trim();
 }
 
-export function sceneFor(goal: string, against: string = goal): Scene {
-  return goal === against ? (goalOf(goal)?.scene ?? flat) : flat;
+export function sceneFor(goal: string, against: string = goal, room = 0): Scene {
+  return goal === against ? (goal === "explore" ? (rooms[room] ?? flat) : (goalOf(goal)?.scene ?? flat)) : flat;
+}
+
+export const blindWords = "It can't see the walls like this. Give it a distance sensor in Build and a net here, or start from the Three-wheeled rover.";
+
+export const slowWords = "Only a robot that stands on three omni wheels learns this quickly. This one gets the full physics, so a generation takes minutes, and Stop waits for the one it's on.";
+
+export function blind(robot: Robot, settings: Pick<Settings, "kind">): boolean {
+  return settings.kind !== "net" || !robot.parts.some((part) => part.kind === "distance");
 }
 
 export function nodeFacts(node: TreeNode): string[] {
   const o = node.outcome;
+  if (o.rooms !== undefined) return [exploredWords(o), ...o.rooms.map((room, at) => `${plans[at]?.name ?? "Room"}: ${exploredWords({ rooms: [room] })}`), `${o.distance.toFixed(1)} m driven`, ...(o.fell === null ? [] : [`fell ${o.fell.way} at ${o.fell.t} s`]), ...(node.from > 1 ? [`bred from the generation before's number ${node.from + 1}`] : [])];
   const facts = [`${o.distance.toFixed(2)} m forward`, `upright ${Math.round(o.upright * 100)}% of the run`];
   if (o.fell !== null) facts.push(`fell ${o.fell.way} at ${o.fell.t} s`);
   if (o.climbed > 0) facts.push(`climbed ${o.climbed} mm`);
@@ -99,6 +110,7 @@ export function EvolveTab(props: EvolveProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forkGoal, setForkGoal] = useState<GoalId>("push");
+  const [room, setRoom] = useState("0");
   const [second, setSecond] = useState<string | null>(null);
   const worker = useRef<Worker | null>(null);
   const localNow = useRef(local);
@@ -212,7 +224,7 @@ export function EvolveTab(props: EvolveProps) {
     const other = lineOfView(got.value);
     const top = other.tree.reduce<TreeNode | null>((most, one) => (most === null || one.score > most.score ? one : most), null);
     if (top === null) return props.say("That line has nothing to race yet.");
-    props.onReplay([robotOf(line, best), robotOf(other, top)], `Race: 1 is ${line.name}, 2 is ${other.name}`, sceneFor(line.settings.goal, other.settings.goal));
+    props.onReplay([robotOf(line, best), robotOf(other, top)], `Race: 1 is ${line.name}, 2 is ${other.name}`, sceneFor(line.settings.goal, other.settings.goal, Number(room)));
   };
 
   return (
@@ -221,6 +233,8 @@ export function EvolveTab(props: EvolveProps) {
       <Panel title="What to get good at">
         <Choice label="Goal" value={settings.goal} options={goals.map((goal) => ({ id: goal.id, name: goal.name }))} onPick={(goal) => setSettings({ ...settings, goal })} />
         <Note>{goalOf(settings.goal)?.say ?? ""}</Note>
+        {settings.goal === "explore" && blind(robot, settings) ? <Note tone="warn">{blindWords}</Note> : null}
+        {settings.goal === "explore" && !rollsOnly(robot) ? <Note tone="warn">{slowWords}</Note> : null}
         <Choice label="Brain" value={settings.kind} options={[{ id: "pattern", name: "Pattern" }, { id: "net", name: "Net" }]} onPick={(kind) => setSettings({ ...settings, kind })} />
         <label class="rb-tick">
           <input type="checkbox" checked={settings.bodies} onChange={(event) => setSettings({ ...settings, bodies: (event.target as HTMLInputElement).checked })} />
@@ -293,8 +307,9 @@ export function EvolveTab(props: EvolveProps) {
                   <li>{fact}</li>
                 ))}
               </ul>
+              {line.settings.goal === "explore" ? <Choice label="Replay it in" value={room} options={plans.map((plan, at) => ({ id: String(at), name: plan.name }))} onPick={setRoom} /> : null}
               <div class="rb-row rb-wrap">
-                <button type="button" class="rb-pill rb-main" onClick={() => props.onReplay([robotOf(line, node)], `Generation ${node.gen}, branch ${node.branch + 1} of ${line.name}`, sceneFor(line.settings.goal))}>
+                <button type="button" class="rb-pill rb-main" onClick={() => props.onReplay([robotOf(line, node)], `Generation ${node.gen}, branch ${node.branch + 1} of ${line.name}`, sceneFor(line.settings.goal, line.settings.goal, Number(room)))}>
                   Replay it
                 </button>
                 <button type="button" class="rb-pill" onClick={() => props.onTake(robotOf(line, node), `took generation ${node.gen}'s ${line.settings.bodies ? "body and brain" : "brain"}`)}>
@@ -334,7 +349,7 @@ export function EvolveTab(props: EvolveProps) {
               <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.onWall(line.id), props.say)}>
                 Watch it on the TV
               </button>
-              <span class="rb-facts">{line.state === "running" ? "Each new best walks as it's found" : "Its bests, first to last"}</span>
+              <span class="rb-facts">{line.state === "running" ? `Each new best ${line.settings.goal === "explore" ? "explores" : "walks"} as it's found` : "Its bests, first to last"}</span>
             </div>
           ) : null}
           {!line.local ? (

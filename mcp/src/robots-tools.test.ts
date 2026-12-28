@@ -50,7 +50,7 @@ async function connect(api: ReturnType<typeof fakeApi>, parts: { actions?: boole
 const refused = (reply: Reply) => reply.error !== undefined || (reply.result as CallResult).isError === true;
 const textOf = (reply: Reply): string => (reply.result as CallResult).content[0].text;
 
-test("the robot tools: two that read, two that change something and one that only shows, none behind a switch of the hub's, and the goals are the hub's own seven", async () => {
+test("the robot tools: two that read, two that change something and one that only shows, none behind a switch of the hub's, and the goals are the hub's own eight", async () => {
   assert.deepEqual([robotsReadTools, robotsActionTools, robotsWallTools], [["get_robot", "get_robot_run"], ["start_robot_run", "stop_robot_run"], ["show_robot_run"]]);
   for (const name of [...robotsReadTools, ...robotsActionTools, ...robotsWallTools]) assert.equal(toolFeatures[name], undefined, `${name} has no switch on the hub`);
   const goals = /export type GoalId = (.*);/.exec(readFileSync(new URL("../../api/src/modules/robots/goals.ts", import.meta.url), "utf8"))?.[1].split(" | ").map((one) => one.replaceAll('"', ""));

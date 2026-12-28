@@ -27,7 +27,7 @@ export const pla: Plastic = {
   says: "Bambu's PLA Basic sheet: density 1.24 g/cm³, bending strength 76 MPa along the layers, tensile strength 35 MPa across them. Prusament's PLA sheet puts the bond between layers at 17 MPa. A printed part isn't solid: 0.45 of solid is this studio's guess for walls plus sparse infill, so weigh a part and type its grams in",
 };
 
-export type FixedKind = "pico" | "battery" | "tilt" | "distance" | "touch";
+export type FixedKind = "pico" | "battery" | "tilt" | "distance" | "touch" | "omni";
 export type Fixed = { name: string; grams: number; size: readonly [number, number, number]; says: string };
 
 export const fixed: Readonly<Record<FixedKind, Fixed>> = {
@@ -35,9 +35,10 @@ export const fixed: Readonly<Record<FixedKind, Fixed>> = {
   battery: { name: "4 AA cells in a holder", grams: 105, size: [62, 16, 58] , says: "A guess: four cells at about 23 g and a holder. Weigh yours" },
   tilt: { name: "Tilt sensor (MPU-6050 board)", grams: 2, size: [21, 3, 16] , says: "A guess. Weigh yours" },
   distance: { name: "Distance sensor (HC-SR04)", grams: 9, size: [20, 15, 45] , says: "A guess. Weigh yours" },
+  omni: { name: "Omni wheel (58 mm)", grams: 60, size: [25, 58, 58], says: "58 mm across and 60 g from a shop's page for one that fits a servo. 25 mm wide is a guess: that page gives no width" },
   touch: { name: "Touch switch", grams: 2, size: [13, 6, 6] , says: "A guess. Weigh yours" },
 };
 
-export const grip = { foot: 0.8, wheel: 0.8, plastic: 0.35, says: "Guesses: about 0.8 for a rubber foot or tyre on a hard floor, 0.35 for bare printed plastic. Real floors differ" };
+export const grip = { foot: 0.8, wheel: 0.8, omni: 0.5, plastic: 0.35, says: "Guesses: about 0.8 for a rubber foot or tyre on a hard floor, 0.5 for an omni wheel's plastic rollers, 0.35 for bare printed plastic. Real floors differ" };
 export const gravity = 9.81;
 export const sensorReach = 4000;

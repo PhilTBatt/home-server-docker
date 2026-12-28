@@ -1,13 +1,13 @@
 import RAPIER from "@dimforge/rapier3d-compat";
-import type { Scene, Sim, SimState } from "../robots/goals.js";
-import { gramsOf, groupsOf, index, type Axis, type Joint, type Part, type Robot } from "../robots/model.js";
-import { gravity, grip, motors, sensorReach } from "../robots/parts.js";
+import { uprightAbove, type Scene, type Sim, type SimState } from "../robots/goals.js";
+import { axleOf, gramsOf, groupsOf, index, isRound, omniJoints, outOf, yawOf, type Axis, type Joint, type Part, type Robot } from "../robots/model.js";
+import { gravity, grip, motors, sensorReach, type MotorId } from "../robots/parts.js";
+import { commandAt, createRolling, hearAngles, hearSeconds, heftOf, levelMm, pushesOf, rollsOnly, softOf, spinShare, type Heft, type Motor, type Turner } from "./rolling.js";
 
 export const stepsASecond = 120;
 export const tuning = { substeps: 1, passes: 50, stiffness: 1e6, damping: 1e3 };
 export const lengthUnit = 0.1;
 export const servoShare = 0.7;
-export const spinShare = 0.9;
 export const stallBand = (3 * Math.PI) / 180;
 export const idleShare = 0.15;
 export const robotGroup = 0x00010006;
@@ -15,10 +15,13 @@ export const groundGroup = 0x00020005;
 export const looseGroup = 0x00040007;
 export const sensorSees = 0x00010006;
 export const version = "0.21.0";
+export const omniLift = 0.004;
+export const nearMm = 10;
 
 type Quat = { x: number; y: number; z: number; w: number };
 type V = { x: number; y: number; z: number };
 type Driven = { joint: RAPIER.RevoluteImpulseJoint; a: RAPIER.RigidBody; b: RAPIER.RigidBody; axis: V; servo: boolean; torque: number; speed: number; min: number; max: number; target: number; way: number };
+type Omni = { at: number; body: RAPIER.RigidBody; local: V; out: V; motor: Motor; heft: Heft; turn: number };
 type Sensor = { kind: "tilt" | "distance" | "touch"; body: RAPIER.RigidBody; collider: RAPIER.Collider; local: V };
 
 let loaded: Promise<void> | null = null;
@@ -32,7 +35,8 @@ export function ready(): Promise<void> {
 }
 
 const mm = (value: number): number => value / 1000;
-const unit = (axis: Axis): V => ({ x: axis === "x" ? 1 : 0, y: axis === "y" ? 1 : 0, z: axis === "z" ? 1 : 0 });
+const unit = (axis: Axis): V => vec(axleOf(axis));
+const vec = ([x, y, z]: readonly [number, number, number]): V => ({ x, y, z });
 
 function turned(q: Quat, v: V): V {
   const tx = 2 * (q.y * v.z - q.z * v.y);
@@ -50,13 +54,19 @@ function twist(a: Quat, b: Quat, axis: V): number {
   return 2 * Math.atan2(along, w);
 }
 
+function times(a: Quat, b: Quat): Quat {
+  return { x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
+}
+
 function wheelTurn(axis: Axis): Quat {
   const half = Math.SQRT1_2;
+  const yaw = yawOf(axis);
+  if (yaw !== 0) return times({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, wheelTurn("x"));
   return axis === "y" ? { x: 0, y: 0, z: 0, w: 1 } : axis === "x" ? { x: 0, y: 0, z: half, w: half } : { x: half, y: 0, z: 0, w: half };
 }
 
 function shapeOf(part: Part): RAPIER.ColliderDesc {
-  if (part.kind === "wheel") {
+  if (isRound(part.kind)) {
     const across = part.size[index(part.axis)];
     const wide = part.size[(index(part.axis) + 1) % 3] as number;
     return RAPIER.ColliderDesc.cylinder(mm(across) / 2, mm(wide) / 2).setRotation(wheelTurn(part.axis));
@@ -66,7 +76,7 @@ function shapeOf(part: Part): RAPIER.ColliderDesc {
 }
 
 function gripOf(part: Part): number {
-  return part.kind === "foot" ? grip.foot : part.kind === "wheel" ? grip.wheel : grip.plastic;
+  return part.kind === "foot" ? grip.foot : part.kind === "wheel" ? grip.wheel : part.kind === "omni" ? 0 : grip.plastic;
 }
 
 export function lowest(robot: Robot): number {
@@ -76,6 +86,9 @@ export function lowest(robot: Robot): number {
 }
 
 export function createSim(robot: Robot, scene: Scene): Sim {
+  if (scene.room !== null && rollsOnly(robot)) return createRolling(robot, scene);
+  const omnis = omniJoints(robot);
+  const welded: Robot = omnis.length === 0 ? robot : { ...robot, joints: robot.joints.map((joint) => (omnis.includes(joint) ? { ...joint, kind: "fixed" } : joint)) };
   const world = new RAPIER.World({ x: 0, y: -gravity, z: 0 });
   const dt = 1 / stepsASecond;
   world.timestep = dt;
@@ -93,7 +106,7 @@ export function createSim(robot: Robot, scene: Scene): Sim {
   const bodyOf = new Map<string, RAPIER.RigidBody>();
   const originOf = new Map<string, Part>();
   const colliderOf = new Map<string, RAPIER.Collider>();
-  for (const group of groupsOf(robot)) {
+  for (const group of groupsOf(welded)) {
     const first = byId.get(group[0] as string) as Part;
     const loose = first.kind === "ball" || first.kind === "weight";
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(mm(first.at[0]), mm(first.at[1] + lift), mm(first.at[2])).setCanSleep(false));
@@ -110,6 +123,8 @@ export function createSim(robot: Robot, scene: Scene): Sim {
   const rootMass = (): number => rootBody.mass();
   if (scene.load > 0) world.createCollider(RAPIER.ColliderDesc.ball(0.004).setTranslation(0, mm(root.size[1]) / 2 + 0.01, 0).setMass(scene.load / 1000).setCollisionGroups(0), rootBody);
   const driven: Driven[] = [];
+  const rollers: Omni[] = [];
+  const order: (Driven | Omni)[] = [];
   for (const joint of robot.joints as Joint[]) {
     const a = bodyOf.get(joint.a) as RAPIER.RigidBody;
     const b = bodyOf.get(joint.b) as RAPIER.RigidBody;
@@ -118,6 +133,14 @@ export function createSim(robot: Robot, scene: Scene): Sim {
     const at1 = { x: mm(joint.at[0] - fromA.at[0]), y: mm(joint.at[1] - fromA.at[1]), z: mm(joint.at[2] - fromA.at[2]) };
     if (joint.motor !== null) world.createCollider(RAPIER.ColliderDesc.ball(0.004).setTranslation(at1.x, at1.y, at1.z).setMass(motors[joint.motor].grams / 1000).setCollisionGroups(0), a);
     if (joint.kind === "fixed" || joint.kind === "rest") continue;
+    if (omnis.includes(joint)) {
+      const wheel = byId.get(joint.b) as Part;
+      const motor = motors[joint.motor as MotorId];
+      const roller: Omni = { at: robot.parts.indexOf(wheel), body: b, local: { x: mm(wheel.at[0] - fromB.at[0]), y: mm(wheel.at[1] - fromB.at[1]), z: mm(wheel.at[2] - fromB.at[2]) }, out: vec(outOf(robot, joint)), motor: { torque: motor.torque * spinShare, speed: motor.speed, radius: mm(wheel.size[1]) / 2 }, heft: { mass: 1, x: 0, z: 0, inertia: 1 }, turn: 0 };
+      rollers.push(roller);
+      order.push(roller);
+      continue;
+    }
     const at2 = { x: mm(joint.at[0] - fromB.at[0]), y: mm(joint.at[1] - fromB.at[1]), z: mm(joint.at[2] - fromB.at[2]) };
     const axis = unit(joint.axis);
     const made = world.createImpulseJoint(RAPIER.JointData.revolute(at1, at2, axis), a, b, true) as RAPIER.RevoluteImpulseJoint;
@@ -130,17 +153,88 @@ export function createSim(robot: Robot, scene: Scene): Sim {
     made.configureMotorModel(RAPIER.MotorModel.ForceBased);
     const most = motor.torque * (joint.kind === "servo" ? servoShare : spinShare);
     made.setMotorMaxForce(most);
-    driven.push({ joint: made, a, b, axis, servo: joint.kind === "servo", torque: most, speed: motor.speed, min, max, target: Math.max(min, Math.min(max, 0)), way: joint.kind === "spin" && joint.axis === "z" ? -1 : 1 });
+    const one: Driven = { joint: made, a, b, axis, servo: joint.kind === "servo", torque: most, speed: motor.speed, min, max, target: Math.max(min, Math.min(max, 0)), way: joint.kind === "spin" && joint.axis === "z" ? -1 : 1 };
+    driven.push(one);
+    order.push(one);
   }
+  for (const roller of rollers) roller.heft = heftOf(robot, (id) => bodyOf.get(id) === roller.body, roller.body === rootBody ? scene.load : 0);
   const sensors: Sensor[] = [];
   for (const part of robot.parts) {
     if (part.kind !== "tilt" && part.kind !== "distance" && part.kind !== "touch") continue;
     const first = originOf.get(part.id) as Part;
     sensors.push({ kind: part.kind, body: bodyOf.get(part.id) as RAPIER.RigidBody, collider: colliderOf.get(part.id) as RAPIER.Collider, local: { x: mm(part.at[0] - first.at[0]), y: mm(part.at[1] - first.at[1]), z: mm(part.at[2] - first.at[2]) } });
   }
-  const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 });
+  const reach = Math.max(...robot.parts.map((part) => Math.hypot(part.at[0] - root.at[0], part.at[1] - root.at[1], part.at[2] - root.at[2]) + Math.hypot(...part.size) / 2)) + nearMm;
+  const things = scene.room === null ? [] : scene.blocks.map((block, at) => ({ block, collider: grounds[grounds.length - scene.blocks.length + at] as RAPIER.Collider }));
+  const solid = robot.parts.map((part) => colliderOf.get(part.id) as RAPIER.Collider);
+  const hearEvery = Math.round(hearSeconds / dt);
+  const heard: number[] = [];
+  let heardAt = -Infinity;
+  const spin: Quat = { x: 0, y: 0, z: 0, w: 1 };
+  const standable = [...(scene.floor ?? []), ...scene.blocks];
+  const under = (x: number, y: number, z: number): number => {
+    let top = scene.floor === null ? 0 : -Infinity;
+    for (const block of standable) {
+      const high = mm(block.at[1] + block.size[1] / 2);
+      if (high <= y && Math.abs(x - mm(block.at[0])) <= mm(block.size[0]) / 2 && Math.abs(z - mm(block.at[2])) <= mm(block.size[2]) / 2) top = Math.max(top, high);
+    }
+    return top;
+  };
+  const low = lowest(robot);
+  const others = robot.parts.filter((part) => part.kind !== "omni" && part.at[1] - part.size[1] / 2 <= low + levelMm).length;
+  const held = grip.omni * heftOf(robot, () => true, scene.load).mass * gravity * dt;
   let energy = 0;
   let stalled = 0;
+  const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 });
+  const push: number[] = [];
+  const roll = (commands: readonly number[]): number => {
+    if (rollers.length === 0) return 0;
+    const on = rollers.map((one) => {
+      const q = one.body.rotation();
+      const p = one.body.translation();
+      const off = turned(q, one.local);
+      const centre = { x: p.x + off.x, y: p.y + off.y, z: p.z + off.z };
+      const out = turned(q, one.out);
+      const long = Math.hypot(out.x, out.z);
+      const down = long > uprightAbove && turned(q, up).y > uprightAbove && centre.y - one.motor.radius * long <= under(centre.x, centre.y, centre.z) + omniLift;
+      const [x, z] = [-out.z / (long || 1), out.x / (long || 1)];
+      const middle = one.body.worldCom();
+      const arm = (centre.z - middle.z) * x - (centre.x - middle.x) * z;
+      const v = one.body.linvel();
+      const turner: Turner = { x, z, arm, speed: v.x * x + v.z * z + one.body.angvel().y * arm, want: commandAt(commands, order.indexOf(one)) * one.motor.speed * one.motor.radius, soft: softOf(one.motor, dt), mass: one.heft.mass, inertia: one.heft.inertia, body: one.body.handle };
+      return { one, down, turner, centre };
+    });
+    const down = on.filter((one) => one.down);
+    pushesOf(down.map((one) => one.turner), held / Math.max(1, down.length + others), push);
+    let busy = 0;
+    for (const here of on) {
+      const { one, turner, centre } = here;
+      const given = here.down ? (push[down.indexOf(here)] as number) : 0;
+      if (given !== 0) one.body.applyImpulseAtPoint({ x: turner.x * given, y: 0, z: turner.z * given }, { x: centre.x, y: centre.y - one.motor.radius, z: centre.z }, true);
+      const rim = turner.want - turner.soft * given;
+      one.turn += (rim / one.motor.radius) * dt;
+      energy += Math.abs(given * rim);
+      if (Math.abs((given / dt) * one.motor.radius) > one.motor.torque * 0.95) busy += 1;
+    }
+    return busy;
+  };
+  const listen = (): void => {
+    heardAt = steps;
+    sensors.forEach((sensor, at) => {
+      if (sensor.kind !== "distance") return;
+      const q = sensor.body.rotation();
+      const p = sensor.body.translation();
+      const off = turned(q, sensor.local);
+      ray.origin = { x: p.x + off.x, y: p.y + off.y, z: p.z + off.z };
+      let near = 1;
+      for (const angle of hearAngles) {
+        ray.dir = turned(q, { x: Math.cos(angle), y: 0, z: Math.sin(angle) });
+        const hit = world.castRay(ray, mm(sensorReach), true, undefined, sensorSees);
+        if (hit !== null) near = Math.min(near, hit.timeOfImpact / mm(sensorReach));
+      }
+      heard[at] = near;
+    });
+  };
   let steps = 0;
   let nextPush = 0;
   const forward: V = { x: 1, y: 0, z: 0 };
@@ -152,7 +246,7 @@ export function createSim(robot: Robot, scene: Scene): Sim {
   };
   return {
     dt,
-    motors: driven.length,
+    motors: order.length,
     step(commands) {
       const t = steps * dt;
       while (nextPush < scene.pushes.length && (scene.pushes[nextPush] as Scene["pushes"][number]).t <= t) {
@@ -161,11 +255,10 @@ export function createSim(robot: Robot, scene: Scene): Sim {
         rootBody.applyImpulse({ x: push.x * mass, y: 0, z: push.z * mass }, true);
         nextPush += 1;
       }
-      let busy = 0;
+      let busy = roll(commands);
       for (let at = 0; at < driven.length; at += 1) {
         const motor = driven[at] as Driven;
-        const raw = commands[at] ?? 0;
-        const command = raw > 1 ? 1 : raw < -1 ? -1 : Number.isFinite(raw) ? raw : 0;
+        const command = commandAt(commands, order.indexOf(motor));
         const axis = turned(motor.a.rotation(), motor.axis);
         const va = motor.a.angvel();
         const vb = motor.b.angvel();
@@ -188,17 +281,22 @@ export function createSim(robot: Robot, scene: Scene): Sim {
         if (!motor.servo && Math.abs(torque) > motor.torque * 0.95) busy += 1;
         energy += Math.abs(torque * rate) * dt;
       }
-      if (driven.length > 0) stalled += busy / driven.length;
+      if (order.length > 0) stalled += busy / order.length;
       world.step();
       steps += 1;
     },
     senses(out) {
       out.length = 0;
+      if (scene.room !== null && steps - heardAt >= hearEvery) listen();
       for (const sensor of sensors) {
         if (sensor.kind === "tilt") {
           const lean = leaning(sensor.body);
           out.push(lean.pitch / (Math.PI / 2), lean.roll / (Math.PI / 2));
         } else if (sensor.kind === "distance") {
+          if (scene.room !== null) {
+            out.push(heard[sensors.indexOf(sensor)] ?? 1);
+            continue;
+          }
           const q = sensor.body.rotation();
           const p = sensor.body.translation();
           const off = turned(q, sensor.local);
@@ -226,11 +324,35 @@ export function createSim(robot: Robot, scene: Scene): Sim {
       for (const part of robot.parts) {
         const body = bodyOf.get(part.id) as RAPIER.RigidBody;
         const first = originOf.get(part.id) as Part;
-        const q = body.rotation();
+        const base = body.rotation();
+        const roller = rollers.find((one) => robot.parts[one.at] === part);
+        if (roller !== undefined) {
+          const half = Math.sin(roller.turn / 2);
+          [spin.x, spin.y, spin.z, spin.w] = [roller.out.x * half, roller.out.y * half, roller.out.z * half, Math.cos(roller.turn / 2)];
+        }
+        const q = roller === undefined ? base : times(base, spin);
         const p = body.translation();
-        const off = turned(q, { x: mm(part.at[0] - first.at[0]), y: mm(part.at[1] - first.at[1]), z: mm(part.at[2] - first.at[2]) });
+        const off = turned(base, { x: mm(part.at[0] - first.at[0]), y: mm(part.at[1] - first.at[1]), z: mm(part.at[2] - first.at[2]) });
         out.push(Math.round((p.x + off.x) * 10000), Math.round((p.y + off.y) * 10000), Math.round((p.z + off.z) * 10000), Math.round(q.x * 10000), Math.round(q.y * 10000), Math.round(q.z * 10000), Math.round(q.w * 10000));
       }
+    },
+    bumping() {
+      if (things.length === 0) return false;
+      const p = rootBody.translation();
+      let against = false;
+      for (const { block, collider } of things) {
+        const dx = Math.max(0, Math.abs(p.x * 1000 - block.at[0]) - block.size[0] / 2);
+        const dy = Math.max(0, Math.abs(p.y * 1000 - block.at[1]) - block.size[1] / 2);
+        const dz = Math.max(0, Math.abs(p.z * 1000 - block.at[2]) - block.size[2] / 2);
+        if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+        for (const part of solid) {
+          world.contactPair(part, collider, (manifold) => {
+            if (manifold.numContacts() > 0) against = true;
+          });
+          if (against) return true;
+        }
+      }
+      return false;
     },
     free() {
       world.free();

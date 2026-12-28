@@ -27,7 +27,7 @@ const problem = (value) => model.readRobot(value).problem ?? null;
 const walker = () => copy(starters[0].robot);
 
 test("every starter is a robot the reader takes whole, with real weights and at most a Pico's worth of motors", () => {
-  assert.deepEqual(starters.map((/** @type {any} */ one) => one.id), ["four-legger", "two-wheeler", "crawler", "arm"]);
+  assert.deepEqual(starters.map((/** @type {any} */ one) => one.id), ["four-legger", "two-wheeler", "crawler", "arm", "omni-rover"]);
   for (const starter of starters) {
     const read = model.readRobot(copy(starter.robot));
     assert.equal(read.problem, undefined, starter.id);

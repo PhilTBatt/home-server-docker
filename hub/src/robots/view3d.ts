@@ -1,5 +1,6 @@
 import type { Block } from "./goals.js";
-import { index, type Axis, type PartKind, type Robot, type Vec } from "./model.js";
+import { index, isRound, yawOf, type Axis, type PartKind, type Robot, type Vec } from "./model.js";
+import type { Room } from "./rooms.js";
 import type { Pad } from "./store.js";
 
 export type Quat = [number, number, number, number];
@@ -23,6 +24,14 @@ export function turned(q: Quat, v: Vec): Vec {
   const ty = 2 * (q[2] * v[0] - q[0] * v[2]);
   const tz = 2 * (q[0] * v[1] - q[1] * v[0]);
   return [v[0] + q[3] * tx + (q[1] * tz - q[2] * ty), v[1] + q[3] * ty + (q[2] * tx - q[0] * tz), v[2] + q[3] * tz + (q[0] * ty - q[1] * tx)];
+}
+
+function facing(solid: Pick<Solid, "quat" | "axis">): Quat {
+  const yaw = yawOf(solid.axis);
+  if (yaw === 0) return solid.quat;
+  const [s, c] = [Math.sin(yaw / 2), Math.cos(yaw / 2)];
+  const [x, y, z, w] = solid.quat;
+  return [x * c - z * s, y * c + w * s, z * c + x * s, w * c - y * s];
 }
 
 export function eyeOf(camera: Camera): Vec {
@@ -108,8 +117,8 @@ const boxFaces: readonly { n: Vec; c: readonly Vec[] }[] = [
   { n: [0, 0, -1], c: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]] },
 ];
 
-function place(solid: Solid, local: Vec): Vec {
-  const t = turned(solid.quat, local);
+function place(solid: Solid, quat: Quat, local: Vec): Vec {
+  const t = turned(quat, local);
   return [solid.at[0] + t[0], solid.at[1] + t[1], solid.at[2] + t[2]];
 }
 
@@ -163,12 +172,13 @@ export function facesOf(camera: Camera, solids: readonly Solid[]): Face[] {
       if (centre !== null) faces.push({ id: solid.id, kind: solid.kind, points: [centre.x, centre.y], shade: 0.9, depth: centre.depth, round: (basis.focal * solid.size[0]) / 2 / centre.depth });
       continue;
     }
-    const list = solid.kind === "wheel" ? wheelFaces(solid) : boxFaces.map((face) => ({ n: face.n, c: face.c.map((corner) => [(corner[0] * solid.size[0]) / 2, (corner[1] * solid.size[1]) / 2, (corner[2] * solid.size[2]) / 2] as Vec) }));
+    const quat = facing(solid);
+    const list = isRound(solid.kind as PartKind) ? wheelFaces(solid) : boxFaces.map((face) => ({ n: face.n, c: face.c.map((corner) => [(corner[0] * solid.size[0]) / 2, (corner[1] * solid.size[1]) / 2, (corner[2] * solid.size[2]) / 2] as Vec) }));
     for (const face of list) {
-      const normal = turned(solid.quat, face.n);
-      const first = place(solid, face.c[0] as Vec);
+      const normal = turned(quat, face.n);
+      const first = place(solid, quat, face.c[0] as Vec);
       if (dot(normal, [basis.eye[0] - first[0], basis.eye[1] - first[1], basis.eye[2] - first[2]]) <= 0) continue;
-      const seen = inFront(basis, face.c.map((corner) => place(solid, corner))).flatMap((corner) => spot(basis, camera, corner) ?? []);
+      const seen = inFront(basis, face.c.map((corner) => place(solid, quat, corner))).flatMap((corner) => spot(basis, camera, corner) ?? []);
       if (seen.length > 2) faces.push({ id: solid.id, kind: solid.kind, points: seen.flatMap((at) => [at.x, at.y]), shade: shadeOf(normal), depth: seen.reduce((sum, at) => sum + at.depth, 0) / seen.length, round: 0 });
     }
   }
@@ -181,7 +191,8 @@ export function pickParts(camera: Camera, solids: readonly Solid[], x: number, y
   const hits: { id: string; at: number }[] = [];
   for (const solid of solids) {
     if (solid.kind === "block") continue;
-    const back: Quat = [-solid.quat[0], -solid.quat[1], -solid.quat[2], solid.quat[3]];
+    const quat = facing(solid);
+    const back: Quat = [-quat[0], -quat[1], -quat[2], quat[3]];
     const o = turned(back, [basis.eye[0] - solid.at[0], basis.eye[1] - solid.at[1], basis.eye[2] - solid.at[2]]);
     const d = turned(back, dir);
     let enter = -Infinity;
@@ -260,6 +271,11 @@ export function framed(camera: Camera, solids: readonly Solid[]): Camera {
   const span = Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
   const narrow = Math.min(1, camera.width / camera.height);
   return { ...camera, target: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2], dist: Math.max(nearest, Math.min(farthest, (span * 0.8) / Math.tan(fov / 2) / narrow)) };
+}
+
+export function overRoom(camera: Camera, room: Room): Camera {
+  const wide = Math.max(room.wide / Math.max(0.2, camera.width / camera.height), room.deep * 1.15);
+  return { ...camera, yaw: 0, pitch: 1.05, target: [room.left + room.wide / 2, 0, room.back + room.deep / 2], dist: Math.min(farthest, (wide * 0.62) / Math.tan(fov / 2)) };
 }
 
 export function followed(camera: Camera, at: Vec, ease: number): Camera {

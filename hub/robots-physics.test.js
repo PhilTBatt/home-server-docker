@@ -143,7 +143,7 @@ test("goals score what they say: a shove knocks a tall thing over, a load is car
   assert.equal(goals.groundAt(goals.goalOf("step").scene, 200, 0), 4);
   assert.equal(goals.groundAt(goals.goalOf("step").scene, 290, 0), 10);
   assert.equal(goals.groundAt(goals.goalOf("step").scene, 100, 0), 0);
-  assert.deepEqual(goals.goals.map((/** @type {any} */ goal) => goal.id), ["far", "fast", "step", "push", "turn", "carry", "energy"]);
+  assert.deepEqual(goals.goals.map((/** @type {any} */ goal) => goal.id), ["far", "fast", "step", "push", "turn", "carry", "energy", "explore"]);
   const seen = { distance: 1.2, side: 0.1, climbed: 0, upright: 0.5, fell: null, energy: 2, stalled: 0, crossed: 4, reached: 0.5, seconds: 6, broke: false };
   assert.deepEqual([far.score(seen), goals.goalOf("fast").score(seen), goals.goalOf("turn").score(seen), goals.goalOf("energy").score(seen)].map((/** @type {number} */ value) => Math.round(value * 1000) / 1000), [0.57, 0.125, 0.25, 0.3]);
   assert.equal(Math.round(far.score({ ...seen, fell: { t: 1, way: "left", tilt: 80 } }) * 1000) / 1000, 0.07, "falling costs half a metre");

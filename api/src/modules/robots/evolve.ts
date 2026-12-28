@@ -13,7 +13,7 @@ export type Branch = { id: number; alive: boolean; born: number; from: string | 
 export type Run = { v: 1; settings: Settings; gen: number; rand: number; branches: Branch[]; nodes: TreeNode[] };
 export type Score = (robot: Robot) => Outcome;
 
-export const limits = { sizeLow: 4, sizeHigh: 48, alive: 4, branches: 12, nodes: 600, generations: 5000, genes: 1400, seed: 4294967295, bytes: 18 * 1024 * 1024 };
+export const limits = { sizeLow: 4, sizeHigh: 48, alive: 4, branches: 12, nodes: 600, generations: 5000, genes: 1400, seed: 4294967295, bytes: 18 * 1024 * 1024, rooms: 8 };
 export const defaults: Settings = { goal: "far", seed: 1, size: 16, kind: "pattern", hidden: 6, bodies: false };
 export const startBranches = 3;
 export const rate = 0.25;
@@ -22,6 +22,7 @@ export const keep = 2;
 export const scaleLow = 0.6;
 export const scaleHigh = 1.6;
 export const smallest = 5;
+export const boldness = 5;
 
 const turn = 2 * Math.PI;
 const hzGene: Gene = { low: 0.3, high: 4, sigma: 0.3, wrap: false };
@@ -30,6 +31,10 @@ const phaseGene: Gene = { low: 0, high: turn, sigma: 0.6, wrap: true };
 const midGene: Gene = { low: -1, high: 1, sigma: 0.15, wrap: false };
 const weightGene: Gene = { low: -bodyLimits.weight, high: bodyLimits.weight, sigma: 0.4, wrap: false };
 const scaleGene: Gene = { low: scaleLow, high: scaleHigh, sigma: 0.08, wrap: false };
+
+export function boldOf(settings: Pick<Settings, "goal" | "kind">): number {
+  return settings.goal === "explore" && settings.kind === "net" ? boldness : 1;
+}
 
 export function bodyGroups(base: Robot): string[][] {
   const groups: string[][] = [];
@@ -57,7 +62,7 @@ export function genePlan(base: Robot, settings: Settings): { brain: Gene[]; body
   const brain: Gene[] = [hzGene];
   const seeded = seedBrain(base, settings);
   if (seeded.kind === "pattern") for (let at = 0; at < seeded.waves.length; at += 1) brain.push(ampGene, phaseGene, midGene);
-  else if (seeded.kind === "net") for (let at = 0; at < seeded.weights.length; at += 1) brain.push(weightGene);
+  else if (seeded.kind === "net") for (let at = 0; at < seeded.weights.length; at += 1) brain.push({ ...weightGene, sigma: weightGene.sigma * boldOf(settings) });
   return { brain, body: settings.bodies ? bodyGroups(base).map(() => scaleGene) : [] };
 }
 
@@ -86,10 +91,10 @@ export function robotFor(base: Robot, settings: Settings, genome: Genome): Robot
   return { v: 1, parts: body.parts, joints: body.joints, brain: withGenes(seedBrain(base, settings), genome.brain) };
 }
 
-function fresh(plan: { brain: Gene[]; body: Gene[] }, kind: BrainKind, rand: Rng): Genome {
+function fresh(plan: { brain: Gene[]; body: Gene[] }, settings: Settings, rand: Rng): Genome {
   const brain = plan.brain.map((gene, at) => {
     if (at === 0) return 0.8 + rand.next() * 2.2;
-    if (kind === "net") return held(gene, rand.gauss());
+    if (settings.kind === "net") return held(gene, rand.gauss() * boldOf(settings));
     const which = (at - 1) % 3;
     return which === 0 ? rand.next() * 0.8 : which === 1 ? rand.next() * turn : (rand.next() - 0.5) * 0.8;
   });
@@ -128,7 +133,7 @@ function pool(base: Robot, settings: Settings, rand: Rng, from: Genome | null, s
   const plan = genePlan(base, settings);
   const out: Genome[] = [];
   if (from !== null) out.push(from);
-  while (out.length < settings.size) out.push(from === null ? fresh(plan, settings.kind, rand) : mutated(from, plan, rand, spread));
+  while (out.length < settings.size) out.push(from === null ? fresh(plan, settings, rand) : mutated(from, plan, rand, spread));
   return out;
 }
 
@@ -260,8 +265,15 @@ function readGenome(value: unknown): Genome | null {
 const outcomeKeys = "broke,climbed,crossed,distance,energy,fell,reached,score,seconds,side,stalled,upright";
 const ways = ["forward", "back", "left", "right"];
 
+function readRooms(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length < 1 || value.length > limits.rooms) return false;
+  return (value as unknown[]).every((one) => isObject(one) && Object.keys(one).sort().join(",") === "bumps,covered,touching,went" && Object.values(one).every((each) => typeof each === "number" && Number.isFinite(each) && each >= 0) && (one.covered as number) <= 1 && (one.touching as number) <= 1 && Number.isInteger(one.bumps));
+}
+
 export function readOutcome(value: unknown): Outcome | null {
-  if (!isObject(value) || Object.keys(value).sort().join(",") !== outcomeKeys) return null;
+  if (!isObject(value)) return null;
+  const { rooms, ...rest } = value;
+  if (Object.keys(rest).sort().join(",") !== outcomeKeys || ("rooms" in value && !readRooms(rooms))) return null;
   for (const key of ["climbed", "distance", "energy", "reached", "score", "seconds", "side", "stalled", "upright"]) if (typeof value[key] !== "number" || !Number.isFinite(value[key] as number)) return null;
   if (typeof value.broke !== "boolean" || (value.crossed !== null && (typeof value.crossed !== "number" || !Number.isFinite(value.crossed)))) return null;
   if (value.fell !== null) {

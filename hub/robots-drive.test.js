@@ -74,7 +74,7 @@ test("what each motor does to begin with: wheels drive and steer, legs walk, and
   assert.deepEqual(controls.walkersOf(legs, controls.firstControls(legs)), new Array(8).fill(true));
   for (const robot of [wheels, legs, arm]) {
     for (const joint of model.motorJoints(robot)) {
-      const choices = controls.choicesFor(joint);
+      const choices = controls.choicesFor(robot, joint);
       assert.ok(choices.includes(controls.firstControls(robot)[joint.id].to) && choices.includes("none"), joint.id);
       assert.equal(choices.includes("walk"), joint.kind === "servo", "only a servo can walk");
       assert.equal(choices.includes("left"), joint.kind === "spin", "only a wheel is a wheel");

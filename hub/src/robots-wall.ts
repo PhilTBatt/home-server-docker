@@ -5,7 +5,9 @@ import { flat, goalOf, type Goal, type Sim } from "./robots/goals.js";
 import { readRobot, type Robot } from "./robots/model.js";
 import { createHands, createSteer, type Steer } from "./robots/steer.js";
 import { createStageScene, modelOf, perUnit, type Detail, type Model, type StageScene } from "./robots/wall/scene.js";
-import { createRecorder, distanceAt, headingWords, holdSeconds, lengthOf, nextTurn, placeIn, poseAt, readWalk, turnAfter, underWords, wholeSeconds, type Recorder, type Recording, type WalkDraw, type Walked } from "./robots/wall/story.js";
+import { createHouse, houseLook, type House } from "./robots/wall/house.js";
+import { covered, plans } from "./robots/rooms.js";
+import { createGuide, createRecorder, distanceAt, freshSeconds, tourSpeed, type Guide, type Tour, headingWords, holdSeconds, lengthOf, nextTurn, placeIn, poseAt, readWalk, turnAfter, underWords, wholeSeconds, type Recorder, type Recording, type WalkDraw, type Walked } from "./robots/wall/story.js";
 
 export const mostSteps = 12;
 export const sliceSteps = 30;
@@ -219,6 +221,102 @@ function walker(first: WalkDraw): Player & { take: (draw: WalkDraw) => void } {
   };
 }
 
+function explorer(first: WalkDraw): Player & { take: (draw: WalkDraw) => void } {
+  let draw = first;
+  const kept = new Map<string, Tour>();
+  let guide: Guide | null = null;
+  let now: { walked: Walked; at: number; tour: Tour; house: House; seconds: number; drawn: number } | null = null;
+  let next: { at: number; again: boolean } | null = nextTurn(draw, null);
+  let hold = 0;
+  const pose: number[] = [];
+
+  const want = (): string | null => {
+    const id = next === null ? null : (draw.walks[next.at] as Walked).id;
+    return id === null || kept.has(id) ? null : id;
+  };
+  const record = (most: number): void => {
+    const id = want();
+    if (id === null) return;
+    if (guide !== null && guide.id !== id) {
+      guide.free();
+      guide = null;
+    }
+    guide ??= createGuide(draw, draw.walks.find((one) => one.id === id) as Walked, createSim);
+    const until = performance.now() + most;
+    do {
+      const done = guide.run(sliceSteps);
+      if (done === null) continue;
+      kept.set(id, done);
+      guide = null;
+      return;
+    } while (performance.now() < until);
+  };
+  const begin = (at: number): void => {
+    const walked = draw.walks[at] as Walked;
+    const tour = kept.get(walked.id) as Tour;
+    const house = createHouse(tour.robot);
+    stage?.house(house);
+    now = { walked, at, tour, house, seconds: 0, drawn: -1 };
+    hold = 0;
+    for (const id of [...kept.keys()]) if (!draw.walks.some((one) => one.id === id)) kept.delete(id);
+    next = nextTurn(draw, walked.id);
+  };
+
+  return {
+    take(to) {
+      next = turnAfter(draw, to, now?.walked.id ?? null, next);
+      draw = to;
+      if (now !== null) now.at = placeIn(draw, now.walked.id);
+    },
+    frame(_time, gap) {
+      if (stage === null) return;
+      record(now === null ? 12 : sliceMs);
+      if (now === null) {
+        if (want() !== null) {
+          words("", "", "", "");
+          sayLine("Getting them ready");
+          return;
+        }
+        sayLine("");
+        begin(next?.at ?? 0);
+      }
+      const turn = now as unknown as NonNullable<typeof now>;
+      const { tour, house } = turn;
+      turn.seconds = Math.min(tour.seconds, turn.seconds + (gap / 1000) * tourSpeed);
+      let share = 0;
+      let bumps = 0;
+      const signs: { x: number; z: number; text: string; best: boolean }[] = [];
+      tour.rooms.forEach(({ recording, first: seen, hits, room }, at) => {
+        poseAt(recording, turn.seconds, pose);
+        house.pose(at, pose);
+        const step = Math.round(turn.seconds / recording.dt);
+        if (step !== turn.drawn) house.light(at, seen, step, freshSeconds / recording.dt);
+        const part = covered({ first: seen }, room, step);
+        share += part / tour.rooms.length;
+        bumps += hits.filter((one) => one <= step).length;
+        const spot = house.spots[at] as { x: number; z: number };
+        signs.push({ x: spot.x, z: spot.z, text: `${plans[at]?.name ?? ""} ${Math.round(part * 100)}%`, best: false });
+        if (at === tour.rooms.length - 1) turn.drawn = step;
+      });
+      stage.look(houseLook(innerWidth, innerHeight));
+      const over = turn.seconds >= tour.seconds;
+      words(headingWords(turn.walked), underWords(turn.walked, turn.at === draw.walks.length - 1, draw.going, draw.gens), `${Math.round(share * 100)}%`, `of the floor, ${bumps === 0 ? "no bumps" : bumps === 1 ? "1 bump" : `${bumps} bumps`}${over && !tour.same ? ". Not quite what it did in the run" : ""}`);
+      labelled(signs);
+      stage.draw();
+      if (!over) return;
+      hold += gap / 1000;
+      if (hold < (next?.again === true ? wholeSeconds : holdSeconds) || next === null || want() !== null) return;
+      begin(next.at);
+    },
+    end() {
+      guide?.free();
+      guide = null;
+      stage?.house(null);
+      labelled([]);
+    },
+  };
+}
+
 function driver(robot: Robot, firstControls: Controls, gait: unknown): Player & { take: (gait: unknown) => void } {
   let controls = firstControls;
   let steer: Steer = createSteer(robot, controls);
@@ -231,7 +329,7 @@ function driver(robot: Robot, firstControls: Controls, gait: unknown): Player & 
   const pose: number[] = [];
   const size = spanOf(robot);
   const walks = (): boolean => Object.values(controls).some((one) => one.to === "walk");
-  const travels = (): boolean => Object.values(controls).some((one) => ["walk", "left", "right", "ahead"].includes(one.to));
+  const travels = (): boolean => Object.values(controls).some((one) => ["walk", "left", "right", "ahead", "any"].includes(one.to));
   const hands = createHands();
   let sticks: Sticks = noSticks;
   let learning = true;
@@ -389,7 +487,7 @@ function show(draw: unknown): void {
     if (player !== null && playing === key) (player as ReturnType<typeof walker>).take(read);
     else {
       player?.end();
-      player = walker(read);
+      player = read.settings.goal === "explore" ? explorer(read) : walker(read);
       playing = key;
     }
     return wake();

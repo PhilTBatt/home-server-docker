@@ -136,7 +136,7 @@ test("the biggest run there can be, of the robot with the most to its net, is in
   for (let motor = 1; motor <= motors; motor += 1) for (let tilts = 0; motor + tilts < parts; tilts += 1) genes = Math.max(genes, 1 + model.weightCount(model.clockInputs + 2 * tilts, hidden, motor));
   const gene = JSON.stringify(-0.12345678901234567).length + 1;
   const { nodes, alive, sizeHigh, branches, generations, bytes } = evolve.limits;
-  const outcome = { score: 1.2345, distance: 1.234, side: 0.123, climbed: 123.456, upright: 0.123, fell: { t: 1.23, way: "forward", tilt: 179 }, energy: 12.345, stalled: 0.123, crossed: 1.234, reached: 0.123, seconds: 12.345, broke: false };
+  const outcome = { score: 1.2345, distance: 1.234, side: 0.123, climbed: 123.456, upright: 0.123, fell: { t: 1.23, way: "forward", tilt: 179 }, energy: 12.345, stalled: 0.123, crossed: 1.234, reached: 0.123, seconds: 12.345, broke: false, rooms: Array(evolve.limits.rooms).fill({ covered: 0.123, bumps: 123, touching: 0.123, went: 12.345 }) };
   const node = JSON.stringify({ id: "4999-11", gen: 4999, branch: 11, parent: "4998-11", from: 47, score: 1.2345, outcome, genome: { brain: [], body: Array(parts).fill(1.234) } }).length;
   const most = nodes * (node + genes * gene) + alive * sizeHigh * (genes * gene + parts * 6 + 30) + branches * generations * 9 + 200_000;
   assert.ok(most < bytes, `${Math.round(most / 1e6)} MB`);

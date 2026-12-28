@@ -10,7 +10,7 @@ import { build } from "esbuild";
 const here = new URL(".", import.meta.url).pathname;
 const folder = mkdtempSync(join(tmpdir(), "robots-studio-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
-const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); return { dt: 1 / 120, motors: 2, step(commands) { seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: 0, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
+const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: 0, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
 const built = await build({
   stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
   bundle: true,
@@ -127,7 +127,7 @@ const windowHeard = new Thing(9, "#window");
 const session = new Map();
 /** @type {any[]} */
 const workers = [];
-const physics = { broken: false, asked: 0, scenes: /** @type {any[]} */ ([]), commands: /** @type {number[][]} */ ([]) };
+const physics = { broken: false, asked: 0, ticks: /** @type {number[]} */ ([]), sims: /** @type {any[]} */ ([]), scenes: /** @type {any[]} */ ([]), commands: /** @type {number[][]} */ ([]) };
 class Worked {
   constructor() {
     this.sent = /** @type {any[]} */ ([]);
@@ -709,6 +709,31 @@ test("a replay is run on the ground its run was for: the stairs, the shoves, the
   };
   assert.deepEqual(await race("step run", 0), [goalOf("step").scene, goalOf("step").scene]);
   assert.deepEqual((await race("push run", 0)).map((one) => [one.blocks, one.pushes]), [[[], []], [[], []]], "two lines bred for different things race on the flat");
+});
+
+test("a run that explores is replayed in the room he picks, and two that race there keep the same time whatever each one's step is", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.runs = [ran(wheels, "explore", "00000001"), { ...ran(wheels, "explore", "00000002"), name: "other run" }];
+  await page(on);
+  await tap(button("Evolve"));
+  await go(200);
+  await tap(classed("rb-line")[0]);
+  await go(200);
+  await tap(all((one) => one.localName === "g")[0]);
+  await tap(button("Lounge"));
+  Object.assign(physics, { scenes: [], sims: [] });
+  await tap(button("Replay it"));
+  await go(400);
+  assert.deepEqual(physics.scenes.map((one) => one.room.name), ["Lounge"]);
+  assert.match(classed("rb-readout")[0].textContent, /% of the floor$/);
+  await tap(button("Back to my robot"));
+  Object.assign(physics, { scenes: [], sims: [], ticks: [1 / 60, 1 / 120] });
+  await tap(classed("rb-pill").filter((one) => one.textContent === "other run")[0]);
+  await tap(button("Race them"));
+  await go(1500);
+  const [first, second] = physics.sims;
+  assert.ok(first.steps > 40 && Math.abs(first.steps * 2 - second.steps) <= 2, `${first.steps} and ${second.steps}`);
 });
 
 test("a second tap in the same place after Evolve here or Carry on here doesn't stop what the first one started", async () => {

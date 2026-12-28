@@ -1,7 +1,7 @@
 import { fixed, motors, pla, type FixedKind, type MotorId } from "./parts.js";
 
 export const version = 1;
-export type Axis = "x" | "y" | "z";
+export type Axis = "x" | "y" | "z" | "l" | "r";
 export type Vec = [number, number, number];
 export type PrintedKind = "plate" | "beam" | "foot" | "wheel";
 export type LooseKind = "ball" | "weight" | "model";
@@ -18,8 +18,9 @@ export type Robot = { v: 1; parts: Part[]; joints: Joint[]; brain: Brain };
 export type Read<T> = T | { problem: string };
 
 export const limits = { parts: 40, motors: 12, size: 400, reach: 600, grams: 6000, name: 40, source: 6000, hidden: 12, weight: 8, hzLow: 0.1, hzHigh: 4, swing: 90 };
-export const axes: readonly Axis[] = ["x", "y", "z"];
-export const partKinds: readonly PartKind[] = ["plate", "beam", "foot", "wheel", "ball", "weight", "model", "pico", "battery", "tilt", "distance", "touch"];
+export const axes: readonly Axis[] = ["x", "y", "z", "l", "r"];
+export const slanted: Readonly<Partial<Record<Axis, number>>> = { l: Math.PI / 3, r: -Math.PI / 3 };
+export const partKinds: readonly PartKind[] = ["plate", "beam", "foot", "wheel", "ball", "weight", "model", "omni", "pico", "battery", "tilt", "distance", "touch"];
 export const jointKinds: readonly JointKind[] = ["fixed", "hinge", "servo", "spin", "rest"];
 export const sensorKinds: readonly PartKind[] = ["tilt", "distance", "touch"];
 export const idPattern = /^[a-z][a-z0-9]{0,11}$/;
@@ -69,12 +70,41 @@ export function isPrinted(kind: PartKind): kind is PrintedKind {
 }
 
 export function index(axis: Axis): 0 | 1 | 2 {
-  return axis === "x" ? 0 : axis === "y" ? 1 : 2;
+  return axis === "y" ? 1 : axis === "z" ? 2 : 0;
+}
+
+export function yawOf(axis: Axis): number {
+  return slanted[axis] ?? 0;
+}
+
+export function axleOf(axis: Axis): Vec {
+  if (axis === "y") return [0, 1, 0];
+  if (axis === "z") return [0, 0, 1];
+  const yaw = yawOf(axis);
+  return [Math.cos(yaw), 0, 0 - Math.sin(yaw)];
+}
+
+export function isRound(kind: PartKind): boolean {
+  return kind === "wheel" || kind === "omni";
+}
+
+export function outOf(robot: Pick<Robot, "parts">, joint: Joint): Vec {
+  const axle = axleOf(joint.axis);
+  const along = (id: string): number => {
+    const at = robot.parts.find((part) => part.id === id)?.at ?? joint.at;
+    return (at[0] - joint.at[0]) * axle[0] + (at[1] - joint.at[1]) * axle[1] + (at[2] - joint.at[2]) * axle[2];
+  };
+  const sign = Math.sign(Math.round(along(joint.b) * 10)) || Math.sign(Math.round(-along(joint.a) * 10)) || 1;
+  return axle.map((one) => one * sign) as Vec;
+}
+
+export function omniJoints(robot: Pick<Robot, "parts" | "joints">): Joint[] {
+  return robot.joints.filter((joint) => joint.kind === "spin" && robot.parts.some((part) => part.id === joint.b && part.kind === "omni"));
 }
 
 export function volumeOf(part: Part): number {
   const [x, y, z] = part.size;
-  if (part.kind === "wheel") {
+  if (isRound(part.kind)) {
     const across = part.size[index(part.axis)];
     const wide = part.size[(index(part.axis) + 1) % 3] as number;
     return (Math.PI * wide * wide * across) / 4 / 1000;
@@ -175,8 +205,14 @@ function readPart(value: unknown, at: number): Read<Part> {
   const size = readVec(value.size, 1, limits.size);
   if (place === null) return { problem: `${where} has to sit within ${limits.reach} mm of the middle` };
   if (size === null) return { problem: `${where} has to be 1 to ${limits.size} mm each way` };
-  if (typeof value.axis !== "string" || !axes.includes(value.axis as Axis)) return { problem: `${where} needs an axis of x, y or z` };
+  if (typeof value.axis !== "string" || !axes.includes(value.axis as Axis)) return { problem: `${where} needs an axis of x, y, z, l or r` };
   const axis = value.axis as Axis;
+  if (axis in slanted && kind !== "omni") return { problem: `${where} can't sit at a slant: only an omni wheel can` };
+  if (kind === "omni" && axis === "y") return { problem: `${where} is an omni wheel, so its axle has to be level` };
+  if (kind === "omni") {
+    const round = ([0, 1, 2] as const).filter((one) => one !== index(axis)).map((one) => size[one]);
+    if (round[0] !== round[1]) return { problem: `${where} is an omni wheel, so it has to be as tall as it is long across its axle` };
+  }
   if (kind === "wheel") {
     const round = axes.filter((one) => one !== axis).map((one) => size[index(one)]);
     if (round[0] !== round[1]) return { problem: `${where} is a wheel, so it has to be as tall as it is long across its axle` };
@@ -206,7 +242,7 @@ function readJoint(value: unknown, at: number): Read<Joint> {
   const kind = value.kind as JointKind;
   const place = readVec(value.at, -limits.reach, limits.reach);
   if (place === null) return { problem: `${where} has to sit within ${limits.reach} mm of the middle` };
-  if (typeof value.axis !== "string" || !axes.includes(value.axis as Axis)) return { problem: `${where} needs an axis of x, y or z` };
+  if (typeof value.axis !== "string" || !axes.includes(value.axis as Axis)) return { problem: `${where} needs an axis of x, y, z, l or r` };
   const lowest = finite(value.min, -180, 180);
   const highest = finite(value.max, -180, 180);
   if (lowest === null || highest === null) return { problem: `${where} needs min and max between -180 and 180 degrees` };
@@ -303,6 +339,9 @@ export function readRobot(value: unknown): Read<{ robot: Robot }> {
   for (const joint of joints) {
     const child = parts.find((part) => part.id === joint.b) as Part;
     const loose = child.kind === "ball" || child.kind === "weight";
+    if (joint.axis in slanted && child.kind !== "omni") return { problem: `joint ${joint.id}: only an omni wheel turns on a slant` };
+    if (child.kind === "omni" && (joint.kind !== "spin" || joint.axis !== child.axis)) return { problem: `joint ${joint.id}: an omni wheel goes on a turning motor whose shaft is its axle` };
+    if (child.kind === "omni" && below(whole, child.id).length > 0) return { problem: `joint ${joint.id}: nothing can hang off an omni wheel` };
     if (joint.kind === "rest" && !loose) return { problem: `joint ${joint.id}: only a ball or a weight can rest on a part` };
     if (joint.kind === "rest" && below(whole, child.id).length > 0) return { problem: `joint ${joint.id}: nothing can hang off something that's only resting` };
   }

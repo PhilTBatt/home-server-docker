@@ -1,5 +1,18 @@
 declare module "three" {
   export const PCFShadowMap: number;
+  export const NearestFilter: number;
+
+  export interface Vector3 {
+    setScalar(value: number): this;
+  }
+
+  export interface Euler {
+    set(x: number, y: number, z: number): this;
+  }
+
+  export interface MeshStandardMaterial {
+    map: Texture | null;
+  }
 
   export interface Quaternion {
     set(x: number, y: number, z: number, w: number): this;

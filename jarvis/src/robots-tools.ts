@@ -1,7 +1,7 @@
 export const robotsReadTools = ["get_robot", "get_robot_run"];
 export const robotsActionTools = ["start_robot_run", "stop_robot_run"];
 export const robotsWallTools = ["show_robot_run"];
-export const robotGoalWords: Readonly<Record<string, string>> = { far: "go far", fast: "go fast", step: "climb a step", push: "stay up when pushed", turn: "turn to a target", carry: "carry a weight", energy: "use the least energy" };
+export const robotGoalWords: Readonly<Record<string, string>> = { far: "go far", fast: "go fast", step: "climb a step", push: "stay up when pushed", turn: "turn to a target", carry: "carry a weight", energy: "use the least energy", explore: "explore rooms with furniture" };
 export const saidGenerations = 60;
 export const mostSaidGenerations = 2000;
 export const robotOddRun = "start a robot evolution run in a way the hub won't accept";

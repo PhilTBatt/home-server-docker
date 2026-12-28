@@ -61,6 +61,10 @@ test("the evolver starts a worker only when a run or a question arrives, takes o
   evolver.close();
 });
 
+test("a run in rooms isn't replayed one room at a time as if that were its score", () => {
+  assert.match(work.doTask({ kind: "replay", robot: base, goal: "explore", every: 6 }).error, /in rooms/);
+});
+
 test("if the worker dies the run says so, and a question waiting on it is answered rather than left hanging", async () => {
   const children = [];
   const evolver = main.createEvolver(() => {

@@ -1,4 +1,4 @@
-import { index, motorJoints, sensorParts, type Joint, type Part, type Robot } from "./model.js";
+import { index, motorJoints, omniJoints, sensorParts, type Joint, type Part, type Robot } from "./model.js";
 import { motors, type MotorId } from "./parts.js";
 
 export type MotorPin = { joint: Joint; way: "servo" | "turning" | "driver"; pins: number[]; flip: boolean };
@@ -30,7 +30,7 @@ export function facesOut(robot: Robot, joint: Joint): number {
 }
 
 function flipped(robot: Robot, joint: Joint): boolean {
-  return joint.kind === "spin" && facesOut(robot, joint) === (joint.axis === "z" ? 1 : -1);
+  return joint.kind === "spin" && !omniJoints(robot).includes(joint) && facesOut(robot, joint) === (joint.axis === "z" ? 1 : -1);
 }
 
 export function pinsOf(robot: Robot): PinPlan {
