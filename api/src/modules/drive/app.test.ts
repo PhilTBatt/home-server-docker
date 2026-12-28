@@ -15,7 +15,7 @@ import { quietLogger } from "../../request-logs.js";
 import { fakeEvolver, walker } from "../robots/test-kit.js";
 import { createRobotStore } from "../robots/store.js";
 import { createRunStore } from "../robots/runs.js";
-import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, logStuck, mostRates, nameTaken, noCamera, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
+import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, logStuck, mostRates, nameTaken, noCamera, notDriving, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
 import { buttons, limits, times, usualSetup, type Look, type Order, type SticksReply } from "./shared.js";
 import { mayDrive, notYourKey } from "./who.js";
 
@@ -35,7 +35,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
   const store = createRobotStore({ file: join(dir, "robots.json") });
   const driveFile = options.driveFile ?? join(dir, "drive.json");
   const logger = options.log === undefined ? false : { ...quietLogger, level: "info", stream: { write: (line: string) => void options.log?.push(line) } };
-  const app = await buildApp({ logger, loginSessions: testSessions(), config, modes, lockdown, driveFile, driveLogsFolder: join(dir, "drive-logs"), robots: { store, runs: createRunStore({ folder: join(dir, "runs") }), evolver: fakeEvolver(), file: join(dir, "robots.json"), folder: join(dir, "runs"), controlsFile: join(dir, "robots-controls.json") }, gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
+  const app = await buildApp({ logger, loginSessions: testSessions(), config, modes, lockdown, driveFile, driveLogsFolder: join(dir, "drive-logs"), driveFilmsFolder: join(dir, "drive-films"), robots: { store, runs: createRunStore({ folder: join(dir, "runs") }), evolver: fakeEvolver(), file: join(dir, "robots.json"), folder: join(dir, "runs"), controlsFile: join(dir, "robots-controls.json") }, gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
   t.after(() => app.close());
   const tokens: Partial<Record<GadgetKind, string>> = {};
   const key = async (kind: GadgetKind) => {
@@ -75,7 +75,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
   return { app, dir, driveFile, lockdown, ask, hand, robot, camera, look, start, padSticks, press, onWall, studio, guests };
 }
 
-const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
+const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/film": { on: true }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
 const everyRoute = async (ask: (who: string, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<Ask>, who: (route: string) => string) =>
   Object.fromEntries(
     await Promise.all(
@@ -254,7 +254,7 @@ test("guests arriving turn it off: whoever's waiting is told, a screen's look na
   assert.deepEqual([seen.on, seen.robot, seen.driver, seen.cameras, seen.view, seen.wheels, seen.at, seen.battery, seen.echoes], [false, null, null, [], null, [], null, null, []]);
   assert.deepEqual([(await push(false)).near, (await look("jarvis")).robot, (await look("controller")).cameras], [null, null, []]);
   const answers = await everyRoute(ask, (route) => ({ "POST /drive/sticks": "nunchuk", "POST /drive/robot": "robot" })[route] ?? "login");
-  for (const route of ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id"]) assert.deepEqual(answers[route], [409, driveModeGuest], route);
+  for (const route of ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film"]) assert.deepEqual(answers[route], [409, driveModeGuest], route);
   assert.deepEqual(answers["POST /drive/stop"], [200, { on: false }]);
   await guests(false);
   assert.equal((await look()).on, false, "it doesn't come back by itself");
@@ -461,7 +461,7 @@ test("a drive is there to read once it's over, whole for his own page and only i
     await report(0, { wheels: [0.5, 0.5], at: { x: 0, y: step * 20, turn: 0 }, sweep: [{ a: 0, mm: 900 - step * 20 }] });
     await nap(90);
   }
-  assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [] }, "not while it's going");
+  assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [], films: {} }, "not while it's going");
   await ask("login", "POST", "/drive/stop", {});
   await nap(50);
   const { logs } = (await ask("login", "GET", "/drive/logs")).body as { logs: { id: string; robot: string; guessed: { distanceMm: number } }[] };
@@ -483,7 +483,60 @@ test("a drive is there to read once it's over, whole for his own page and only i
   await rmdir(file);
   await rename(`${file}.away`, file);
   assert.deepEqual([(await ask("login", "DELETE", `/drive/logs/${logs[0]?.id}`)).body, (await ask("login", "DELETE", `/drive/logs/${logs[0]?.id}`)).code], [{ deleted: logs[0]?.id }, 404]);
-  assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [] });
+  assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [], films: {} });
+});
+
+test("video is kept only while Record is on, belongs to that drive, plays back a picture at a time for his own page alone, and goes when it's deleted", async (t) => {
+  const { ask, start, hand, robot, camera, dir, guests } = await hubWith(t);
+  assert.deepEqual((await ask("login", "POST", "/drive/film", { on: true })).body, notDriving);
+  await start();
+  const push = hand();
+  const report = robot();
+  await camera("robot", "Robot");
+  await push(false);
+  const pictureOf = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`picture ${n}`)]);
+  const drive = async (from: number, steps: number) => {
+    for (let step = 0; step < steps; step += 1) {
+      await push(true, 0.5);
+      await report(0, { wheels: [0.5, 0.5] });
+      await ask("login", "GET", "/drive/cameras/robot/frame?after=-1");
+      await ask("login", "POST", "/drive/cameras/robot/frame?boot=77aa01fe", pictureOf(from + step));
+      await nap(90);
+    }
+  };
+  await ask("login", "GET", "/drive/cameras/robot/frame");
+  await drive(0, 6);
+  assert.equal((await ask("login", "GET", "/drive")).headers["x-filming"], undefined, "off until it's pressed");
+  assert.deepEqual([(await ask("nunchuk", "POST", "/drive/film", { on: true })).code, (await ask("jarvis", "POST", "/drive/film", { on: true })).code, (await ask("login", "POST", "/drive/film", { on: "yes" })).code], [403, 403, 400]);
+  assert.deepEqual((await ask("login", "POST", "/drive/film", { on: true })).body, { on: true });
+  const seen = await ask("handheld", "GET", "/drive");
+  assert.deepEqual([seen.headers["x-filming"], "filming" in (seen.body as object)], ["1", false], "never a new word in the look: the 3DS refuses one");
+  await drive(100, 6);
+  assert.deepEqual((await ask("login", "POST", "/drive/film", { on: false })).body, { on: false });
+  await drive(200, 5);
+  await ask("login", "POST", "/drive/film", { on: true });
+  await ask("login", "POST", "/drive/stop", {});
+  await nap(80);
+  const { logs, films } = (await ask("login", "GET", "/drive/logs")).body as { logs: { id: string }[]; films: Record<string, { frames: number; bytes: number }> };
+  const id = logs[0]?.id ?? "";
+  assert.ok((films[id]?.frames ?? 0) >= 5 && (films[id]?.frames ?? 0) <= 8, JSON.stringify(films));
+  assert.equal("films" in ((await ask("jarvis", "GET", "/drive/logs")).body as object), false);
+  const { times: when } = (await ask("login", "GET", `/drive/logs/${id}/film`)).body as { times: number[] };
+  const shown = [];
+  for (let n = 0; n < when.length; n += 1) shown.push(await ask("login", "GET", `/drive/logs/${id}/film/${n}`));
+  assert.ok(shown.every((one) => one.code === 200 && one.headers["content-type"] === "image/jpeg" && one.headers["cache-control"] === "no-store" && one.headers["content-security-policy"] === "default-src 'none'; sandbox"));
+  const numbers = shown.map((one) => Number(/picture (\d+)$/.exec(one.raw.toString("latin1"))?.[1]));
+  assert.ok(numbers.filter((n) => n >= 100 && n < 106).length >= 5 && numbers.every((n) => n >= 100 && n < 106), String(numbers));
+  assert.ok(when.every((time, n) => n === 0 || time >= (when[n - 1] ?? 0)) && (when[0] ?? 0) > 300, String(when));
+  for (const path of [`${id}/film/${when.length}`, `${id}/film/-1`, `${id}/film/x`, "00000000/film", "00000000/film/0", "..%2Fdrive/film/0"]) assert.equal((await ask("login", "GET", `/drive/logs/${path}`)).code, 404, path);
+  for (const who of ["hub", "jarvis", "wall", "handheld"]) assert.deepEqual([(await ask(who, "GET", `/drive/logs/${id}/film/0`)).code], [403], who);
+  await guests(true);
+  assert.equal((await ask("login", "GET", `/drive/logs/${id}/film/0`)).code, 409);
+  await guests(false);
+  await start();
+  assert.equal((await ask("login", "GET", "/drive")).headers["x-filming"], undefined, "it's off again every time drive mode starts");
+  assert.deepEqual([(await ask("login", "DELETE", `/drive/logs/${id}/film`)).code, (await ask("login", "DELETE", `/drive/logs/${id}/film`)).code, (await ask("login", "GET", `/drive/logs/${id}`)).code], [200, 404, 200]);
+  assert.deepEqual(await readdir(join(dir, "drive-films")), []);
 });
 
 test("a drive that's going as the hub shuts down is saved first", async (t) => {

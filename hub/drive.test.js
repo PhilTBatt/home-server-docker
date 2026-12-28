@@ -856,6 +856,50 @@ test("a page that isn't there yet is said, never opened, and going off to be a c
   assert.deepEqual([drive.view.left.map((one) => one.to), drive.sent("/menu")], [["drive-camera.html"], [{ open: false }]]);
 });
 
+test("recording is off until it's pressed, says so in red words on the button, and is only told to the hub", async () => {
+  let on = false;
+  const drive = await openDrive({ look: {}, replies: { "POST /api/drive/film": (/** @type {any} */ one) => ({ on: (on = one.body.on) }) } });
+  const button = () => [drive.text("drv-film"), drive.page.getElementById("drv-film")?.getAttribute("aria-pressed"), drive.shown("drv-film")];
+  assert.deepEqual([button(), drive.sent("/film")], [["Record", "false", true], []]);
+  await drive.click("drv-film");
+  await drive.pass(40, 20);
+  assert.deepEqual([button(), drive.sent("/film"), on], [["Recording", "true", true], [{ on: true }], true]);
+  assert.match(drive.text("drv-said"), /kept on the server/);
+  await drive.click("drv-film");
+  await drive.pass(40, 20);
+  assert.deepEqual([button(), drive.sent("/film").at(-1)], [["Record", "false", true], { on: false }]);
+});
+
+test("a hub that says no to recording leaves it off, in the hub's own words", async () => {
+  const drive = await openDrive({ look: {}, replies: { "POST /api/drive/film": () => replied(409, { error: "The disk is full" }) } });
+  await drive.click("drv-film");
+  await drive.pass(40, 20);
+  assert.deepEqual([drive.text("drv-film"), drive.text("drv-said")], ["Record", "The disk is full"]);
+});
+
+test("recording that ends straight after it's pressed is still said, once the button has settled", async () => {
+  const now = lookOf({ n: 50 });
+  const live = () => new Promise((done) => setTimeout(() => done(new Response(JSON.stringify({ ...now, n: (now.n += 1) }), { status: 200, headers: { "content-type": "application/json" } })), 100));
+  const drive = await openDrive({ look: {}, replies: { "/api/drive/live": live, "POST /api/drive/film": () => ({ on: true }) } });
+  await drive.click("drv-film");
+  await drive.pass(300, 50);
+  assert.equal(drive.text("drv-film"), "Recording");
+  await drive.pass(1200, 50);
+  assert.deepEqual([drive.text("drv-film"), drive.text("drv-said")], ["Record", "Recording has stopped"]);
+});
+
+test("another screen's recording shows here too, on the controller's page as well, and one that stops by itself is said", async () => {
+  let filming = true;
+  const now = lookOf({ n: 50 });
+  const live = () => new Promise((done) => setTimeout(() => done(new Response(JSON.stringify({ ...now, n: (now.n += 1) }), { status: 200, headers: { "content-type": "application/json", ...(filming ? { "x-filming": "1" } : {}) } })), 100));
+  const drive = await openDrive({ look: {}, replies: { "/api/drive/live": live } });
+  await drive.pass(1500, 50);
+  assert.deepEqual([drive.text("drv-film"), drive.text("drv-hand-film")], ["Recording", "Recording"]);
+  filming = false;
+  await drive.pass(400, 50);
+  assert.deepEqual([drive.text("drv-film"), drive.text("drv-hand-film"), drive.text("drv-said")], ["Record", "Record", "Recording has stopped"]);
+});
+
 test("the drives already done are one tap from the page you start on", async () => {
   const drive = await openDrive({ replies: { "HEAD drive-log.html": () => new Response(null, { status: 200 }) } });
   assert.equal(drive.shown("drv-links"), true);

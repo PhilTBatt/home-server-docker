@@ -5,6 +5,7 @@ import type { Drive } from "../robots/drive.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs } from "../wall/pages.js";
 import { createKeptSetup, type KeptSetup } from "./kept.js";
+import type { FilmStore, FilmWriter } from "./film.js";
 import type { LogStore } from "./log-store.js";
 import { createRecorder } from "./log.js";
 import { createPadReader, padKeeps, padLeaves, padName, padWho } from "./pad.js";
@@ -23,6 +24,7 @@ export type DriveModeSetUp = {
   file?: string;
   kept?: KeptSetup;
   logs: LogStore;
+  films: FilmStore;
   now?: () => number;
   origins: readonly string[];
   guest: () => boolean;
@@ -36,7 +38,7 @@ export type DriveModeSetUp = {
 export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Session {
   const waits = createWaits();
   const kept = wiring.kept ?? createKeptSetup({ file: wiring.file, note: (line) => app.log.warn({ drive: { event: "set-up" } }, line) });
-  const { logs } = wiring;
+  const { logs, films } = wiring;
   let ticking: NodeJS.Timeout | undefined;
   let asked = "";
   let wallAt = 0;
@@ -45,9 +47,17 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     asked = JSON.stringify(setup);
     await kept.save(setup);
   };
+  let savedId = "";
+  let film: { id: string; writer: FilmWriter; view: string; n: number; full: boolean } | null = null;
   const recorder = createRecorder({
     now,
-    done: (log) => void logs.add(log).catch(() => app.log.warn({ drive: { event: "log not saved" } }, "a drive's log couldn't be saved")),
+    done(log) {
+      savedId = log.head.id;
+      void logs.add(log).catch(() => {
+        app.log.warn({ drive: { event: "log not saved" } }, "a drive's log couldn't be saved");
+        return films.remove(log.head.id).catch(() => undefined);
+      });
+    },
   });
   let recording = true;
   const record = (work: () => void): void => {
@@ -60,11 +70,42 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       app.log.warn({ drive: { event: "log given up" } }, "this drive's log broke, so it isn't being kept");
     }
   };
+  const filmed = (): void => {
+    try {
+      const drive = recorder.current();
+      if (film !== null && film.id !== drive?.id) {
+        const { id, writer } = film;
+        film = null;
+        writer.end(id === savedId);
+      }
+      if (!recording) session.film(false);
+      if (drive === null || drive.resting || !session.filming()) return;
+      const shown = session.shown();
+      if (shown === null || (shown.view === film?.view && shown.n === film.n)) return;
+      film ??= { id: drive.id, writer: films.write(drive.id), view: "", n: 0, full: false };
+      Object.assign(film, { view: shown.view, n: shown.n });
+      const did = film.writer.add(drive.t, shown.bytes);
+      if (did === "kept") return;
+      if (did === "full") film.full = true;
+      else {
+        film.writer.end(false);
+        film = null;
+      }
+      stopFilm("video stopped");
+    } catch {
+      stopFilm("video given up");
+    }
+  };
+  const stopFilm = (event: string): void => {
+    session.film(false);
+    app.log.warn({ drive: { event } }, "the video of this drive stopped by itself");
+  };
   const tick = (): void => {
     if (wiring.locked()) session.stop("locked");
     else if (wiring.guest()) session.stop("guests");
     session.tick();
     if (session.isOn()) record(() => recorder.tick(session.look(), session.tallies(), session.sight()));
+    filmed();
     if (!session.isOn() || now() - wallAt < wallAgainMs) return;
     wallAt = now();
     wiring.wall?.keepPage?.(drivePage, Date.now(), Date.now() + pageShownMs);
@@ -78,6 +119,7 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     turned(on, why, counts) {
       clearInterval(ticking);
       if (why !== null) record(() => recorder.end(why));
+      if (why !== null) filmed();
       recording = true;
       if (on) {
         wallAt = now();
@@ -88,6 +130,9 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       } else app.log.info({ drive: { event: "off", why, seconds: Math.round(counts.ms / 1000), sticks: counts.sticks, reports: counts.reports, pictures: counts.pictures } }, "drive mode went off");
       wiring.studio.look();
     },
+  });
+  app.addHook("onReady", async () => {
+    void films.list().catch(() => undefined);
   });
   if (wiring.on) {
     app.addHook("onReady", async () => {
@@ -104,11 +149,12 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       return { press: { move: "close" } };
     });
   }
-  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, films, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {
     session.stop("closing");
     waits.close();
     await logs.settled();
+    await films.settled();
   });
   return session;
 }

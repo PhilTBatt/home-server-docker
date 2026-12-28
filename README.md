@@ -2981,11 +2981,11 @@ A place on the phone to build a robot, watch it learn to walk and then build it 
 ### Drive mode
 Drive a small robot from the sofa and see through a camera on it, with an Xbox pad, a Nunchuk, a 3DS, a keyboard or a phone. Hold to drive, let go to stop. Everything about it is in [`docs/drive.md`](docs/drive.md).
 - `DRIVE_MODE` in `api/.env`: `off` (default) or `on`. With it off every `/drive` address is a 404. The things you hold and the robot are gadgets, so they need `PICO_GADGETS=on` too, and that needs `LOGIN_SESSIONS=on`.
-- A camera only sends while drive mode is on and somebody's looking. Pictures are kept in memory for five seconds and never written down.
-- Each drive's numbers and route are saved in `api/data/drive-logs` (the newest 100 of each robot, real and pretend): Past drives on the drive page shows, replays, compares and deletes them. Which numbers are measured and which are only counted is in `docs/drive.md`.
+- A camera only sends while drive mode is on and somebody's looking. Pictures are kept in memory for five seconds, and only written down while you have Record on.
+- Each drive's numbers and route are saved in `api/data/drive-logs` (the newest 100 of each robot, real and pretend): Past drives on the drive page shows, replays, compares and deletes them. Record on the drive screen (off every time drive mode starts) also saves what the camera sees, in `api/data/drive-films`, until you delete it. The backup leaves the videos out. Which numbers are measured and which are only counted is in `docs/drive.md`.
 
 ### The drive screen
-What the robot sees while you drive it (More, then Workshop, then Drive mode; "show me the drive page" for the wall): the picture, a rough map of what its sensor's heard, how far behind the picture is, and a menu for the view, the top speed and its wheels. It needs `DRIVE_MODE`. Pictures are drawn and never kept, and it's shut while guests are here. Everything else is in [`docs/drive-screen.md`](docs/drive-screen.md).
+What the robot sees while you drive it (More, then Workshop, then Drive mode; "show me the drive page" for the wall): the picture, a rough map of what its sensor's heard, how far behind the picture is, and a menu for the view, the top speed and its wheels. It needs `DRIVE_MODE`. Pictures are drawn and not kept unless you press Record, and it's shut while guests are here. Everything else is in [`docs/drive-screen.md`](docs/drive-screen.md).
 
 ### The pretend robot
 A made-up robot in a made-up room, to try drive mode with nothing built (`https://hub.home/drive-pretend.html`, or the pretend robot in Drive mode). It runs in the browser that opened it and talks to the hub as the real one does. It needs `DRIVE_MODE`. Everything else is in [`docs/drive-pretend.md`](docs/drive-pretend.md).

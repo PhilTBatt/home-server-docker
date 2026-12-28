@@ -595,6 +595,37 @@ test("a screen that's waiting hears when the robot goes quiet, a camera stops an
   assert.equal(seen(5000), 0);
 });
 
+test("recording makes that camera send with nobody watching, and keeps no picture from before it was pressed", () => {
+  const { session, wait, eye } = rig();
+  assert.equal(session.film(true), false, "not with drive mode off");
+  session.start("real");
+  const wanted = () => (eye("robot", "Robot") as { want: boolean }).want;
+  const before = session.starts();
+  eye("robot", "Robot");
+  session.see("robot", -1);
+  session.picture("robot", "77aa01fe", jpeg("before"));
+  assert.equal(session.shown()?.bytes.toString(), "before");
+  for (let gone = 0; gone < times.watchedMs + 100; gone += 500) {
+    wait(500);
+    eye("robot", "Robot");
+  }
+  assert.equal(wanted(), false);
+  session.film(true);
+  wait(50);
+  assert.deepEqual([wanted(), session.shown()], [true, null]);
+  session.picture("robot", "77aa01fe", jpeg("after"));
+  assert.equal(session.shown()?.bytes.toString(), "after");
+  session.film(false);
+  for (let gone = 0; gone < times.watchedMs + 100; gone += 500) {
+    wait(500);
+    eye("robot", "Robot");
+  }
+  assert.equal(wanted(), false);
+  session.stop();
+  session.start("real");
+  assert.deepEqual([session.filming(), session.starts() > before], [false, true]);
+});
+
 test("what's told as it goes off is how long and how many, and never what was in them", () => {
   const { session, hand, robot, eye, wait, turns } = rig();
   session.start("real");

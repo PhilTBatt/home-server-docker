@@ -75,6 +75,10 @@ export function readMenu(value: unknown): boolean | null {
   return only(value, "open") && typeof value.open === "boolean" ? value.open : null;
 }
 
+export function readFilm(value: unknown): boolean | null {
+  return only(value, "on") && typeof value.on === "boolean" ? value.on : null;
+}
+
 export function readAfter(value: unknown): number | null {
   if (value === undefined) return -1;
   return typeof value === "string" && /^(?:-1|\d{1,10})$/.test(value) ? Number(value) : null;

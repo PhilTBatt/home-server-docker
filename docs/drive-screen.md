@@ -57,7 +57,7 @@ The Menu button, M on a keyboard, or the menu button on any controller. Nothing 
 On the TV through the wall you can see the drive but not pick from the menu, because the wall's own login may only look. Pick on a phone or laptop with the page open. Slower, faster, next view and leave still work from the controller's own buttons.
 
 ## Guests, and the lockdown
-The camera's in your own room, so with guests here drive mode goes off, the page says so and names nothing, and the wall won't open it. A lockdown shuts it too. A picture is only ever drawn: it isn't kept, it's gone from the screen within five seconds of the last one, and it goes at once when the page is put in the background.
+The camera's in your own room, so with guests here drive mode goes off, the page says so and names nothing, and the wall won't open it. A lockdown shuts it too. Unless you've pressed Record (`drive.md`), a picture is only ever drawn: it isn't kept, it's gone from the screen within five seconds of the last one, and it goes at once when the page is put in the background.
 
 ## How it was measured
 On 26 December 2026, in Chrome 159 in a cloud workspace with two processors and no graphics chip, with the kit's pretend hub, robot and two cameras on the same machine.

@@ -25,8 +25,8 @@ const body = {
 };
 const drives = [headOf(ids.new), headOf(ids.old, { started: "2026-12-13T08:00:00.000Z", guessed: { distanceMm: 5000, topMmS: 100, meanMmS: 50, turned: 0 } }), headOf(ids.real, { pretend: false, robot: "Robot", started: "2026-12-12T08:00:00.000Z" })];
 
-/** @param {{ logs?: any, one?: any, replies?: Record<string, any> }} [options] */
-async function openLogs({ logs = drives, one = body, replies = {} } = {}) {
+/** @param {{ logs?: any, one?: any, films?: any, replies?: Record<string, any> }} [options] */
+async function openLogs({ logs = drives, one = body, films = {}, replies = {} } = {}) {
   const canvas = fakeCanvas();
   Object.assign(PageElement.prototype, { getContext: () => canvas.context });
   /** @type {any[]} */
@@ -37,12 +37,13 @@ async function openLogs({ logs = drives, one = body, replies = {} } = {}) {
   ]));
   const page = await openPage({
     html: read("./drive-log.html"), script: "drive-log.js",
-    replies: { "/api/drive/logs": () => ({ logs: kept }), ...each, ...replies },
+    replies: { "/api/drive/logs": () => ({ logs: kept, films: structuredClone(films) }), ...each, ...replies },
     around: {
       requestAnimationFrame: (/** @type {(now: number) => void} */ run) => setTimeout(() => run(Date.now()), 16),
       performance: { now: () => Date.now() },
       getComputedStyle: () => ({ getPropertyValue: () => "" }),
       devicePixelRatio: 1,
+      createImageBitmap: async (/** @type {Blob} */ body) => ({ name: await body.text(), width: 320, height: 240, close() {} }),
     },
   });
   await page.pass(100, 20);
@@ -123,6 +124,71 @@ test("each chart shows one thing, leaves a gap where nothing's known, and isn't 
   assert.equal(page.page.querySelectorAll(".log-line").length, 1, "only the picture has a line it slows at");
   const blind = await openLogs({ one: { ...body, rows: body.rows.map((row) => [...row.slice(0, 10), null]) } });
   assert.equal(blind.page.querySelectorAll(".log-path").length, 2);
+});
+
+test("a recorded drive plays its video with the map, says when it wasn't recording, and the video can go on its own", async () => {
+  const picture = (/** @type {any} */ ask) => new Response(new Blob([ask.path]), { status: 200, headers: { "content-type": "image/jpeg" } });
+  const film = `/api/drive/logs/${ids.new}/film`;
+  const page = await openLogs({
+    films: { [ids.new]: { frames: 3, bytes: 23_400_000 } },
+    replies: { [film]: () => ({ times: [1000, 1100, 2000] }), ...Object.fromEntries([0, 1, 2].map((n) => [`${film}/${n}`, picture])), [`DELETE ${film}`]: () => ({ deleted: ids.new }) },
+  });
+  const asked = () => page.asks.filter((ask) => ask.path.startsWith(`${film}/`)).map((ask) => ask.path.split("/").at(-1));
+  assert.deepEqual([page.shown("log-film"), page.shown("log-film-delete"), /video$/.test(page.picks()[0].textContent), /video$/.test(page.picks()[1].textContent)], [true, true, true, false]);
+  await page.set("log-when", "1100", "input");
+  await page.pass(100, 20);
+  assert.deepEqual([asked().at(-1), page.text("log-film-says")], ["1", "The camera's video, 23 MB"]);
+  await page.set("log-when", "2000", "input");
+  await page.pass(100, 20);
+  assert.equal(asked().at(-1), "2");
+  const before = asked().length;
+  await page.set("log-when", "3500", "input");
+  await page.pass(100, 20);
+  assert.deepEqual([asked().length, page.text("log-film-says")], [before, "It wasn't recording then"]);
+  await page.click("log-film-delete");
+  assert.deepEqual([page.text("log-film-delete"), page.text("log-delete")], ["Tap again to delete it for good", "Delete this drive"]);
+  await page.click("log-delete");
+  assert.deepEqual([page.text("log-film-delete"), page.methods().some((one) => one.startsWith("DELETE"))], ["Delete the video", false], "one tap on each deletes nothing");
+  await page.click("log-film-delete");
+  await page.click("log-film-delete");
+  await page.pass(100, 20);
+  assert.deepEqual([page.methods().filter((one) => one.startsWith("DELETE")), page.shown("log-film"), page.shown("log-film-delete"), page.shown("log-one"), page.picks().length], [[`DELETE ${film}`], false, false, true, 3]);
+});
+
+test("a video that can't be loaded says so and doesn't keep asking, and one with no video shows none", async () => {
+  const film = `/api/drive/logs/${ids.new}/film`;
+  const page = await openLogs({ films: { [ids.new]: { frames: 1, bytes: 10 } }, replies: { [film]: () => ({ times: [0] }), [`${film}/0`]: () => replied(404, { error: "gone" }) } });
+  await page.pass(500, 20);
+  assert.equal(page.text("log-film-says"), "That picture couldn't be loaded");
+  assert.equal(page.asks.filter((ask) => ask.path === `${film}/0`).length, 1);
+  await page.click(page.picks()[1]);
+  assert.deepEqual([page.shown("log-film"), page.shown("log-film-delete")], [false, false]);
+});
+
+test("a picture that can't be loaded takes the last one off the screen, so it never stands in for another moment", async () => {
+  const film = `/api/drive/logs/${ids.new}/film`;
+  const page = await openLogs({ films: { [ids.new]: { frames: 2, bytes: 10 } }, replies: { [film]: () => ({ times: [0, 1100] }), [`${film}/0`]: () => new Response(new Blob(["one"]), { status: 200 }), [`${film}/1`]: () => replied(404, { error: "gone" }) } });
+  await page.pass(200, 20);
+  const last = () => page.canvas.calls.filter(([name, , , wide, high]) => name === "drawImage" || (name === "clearRect" && wide === 320 && high === 240)).at(-1)?.[0];
+  assert.equal(last(), "drawImage");
+  await page.set("log-when", "1100", "input");
+  await page.pass(100, 20);
+  assert.deepEqual([last(), page.text("log-film-says")], ["clearRect", "That picture couldn't be loaded"]);
+});
+
+test("videos with no drive to go with are still told, and can be deleted, even with no drives at all", async () => {
+  const lost = "0000000f";
+  for (const logs of [drives, []]) {
+    /** @type {any} */
+    const films = { [lost]: { frames: 3, bytes: 5_000_000 } };
+    const page = await openLogs({ logs, films, replies: { [`DELETE /api/drive/logs/${lost}/film`]: () => (delete films[lost], { deleted: lost }) } });
+    assert.deepEqual([page.shown("log-loose"), page.text("log-loose-says")], [true, "1 video has no drive to play beside (5 MB)"]);
+    await page.click("log-loose-delete");
+    assert.equal(page.methods().some((one) => one.startsWith("DELETE")), false);
+    await page.click("log-loose-delete");
+    await page.pass(100, 20);
+    assert.deepEqual([page.methods().filter((one) => one.startsWith("DELETE")), page.shown("log-loose")], [[`DELETE /api/drive/logs/${lost}/film`], false]);
+  }
 });
 
 test("deleting asks twice, goes to the next one, and says when there's nothing left", async () => {
@@ -225,6 +291,7 @@ test("the page only talks to the drives' own addresses, runs nothing written in 
   assert.doesNotMatch(html, /style=|<style|onclick|<script>/);
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML/);
   for (const [, id] of script.matchAll(/part\("([a-z-]+)"\)/g)) assert.ok(html.includes(`id="${id}"`), id);
-  assert.equal([...script.matchAll(/fetch\(/g)].length, 1);
+  assert.equal([...script.matchAll(/fetch\(/g)].length, 2);
+  assert.match(script, /fetch\(`\/api\/drive\/logs\/\$\{id\}\/film\/\$\{n\}`/);
   assert.match(script, /fetch\(`\/api\/drive\$\{path\}`/);
 });

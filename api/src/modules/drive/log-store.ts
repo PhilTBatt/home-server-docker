@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { dataDir } from "../modes/setup.js";
 import { bytesOn, leftOn, type PersonalStore } from "../privacy/stores.js";
+import { filmsFolder, type FilmStore } from "./film.js";
 import type { DriveLog, LogBody, LogHead } from "./log.js";
 
 export const logsFolder = join(dataDir, "drive-logs");
@@ -61,7 +62,7 @@ async function firstLine(file: string): Promise<string> {
 
 const newestFirst = (a: LogHead, b: LogHead): number => b.started.localeCompare(a.started) || a.id.localeCompare(b.id);
 
-export function createLogStore(options: { folder?: string; note?: (bad: number) => void } = {}): LogStore {
+export function createLogStore(options: { folder?: string; note?: (bad: number) => void; held?: () => Promise<{ has(id: string): boolean }> } = {}): LogStore {
   const folder = options.folder ?? logsFolder;
   const fileOf = (id: string): string => join(folder, `${id}.json`);
   let loading: Promise<Map<string, LogHead>> | undefined;
@@ -118,7 +119,8 @@ export function createLogStore(options: { folder?: string; note?: (bad: number) 
         await mkdir(folder, { recursive: true, mode: 0o700 });
         await saveAtomically(fileOf(log.head.id), text);
         all.set(log.head.id, log.head);
-        for (const old of [...all.values()].filter((one) => one.pretend === log.head.pretend && one.id !== log.head.id).sort(newestFirst).slice(mostLogs - 1)) await drop(old.id);
+        const held = options.held === undefined ? { has: () => false } : await options.held().catch(() => ({ has: () => true }));
+        for (const old of [...all.values()].filter((one) => one.pretend === log.head.pretend && one.id !== log.head.id && !held.has(one.id)).sort(newestFirst).slice(mostLogs - 1)) await drop(old.id);
       }),
     remove: (id) =>
       inTurn(async () => {
@@ -138,19 +140,20 @@ export function createLogStore(options: { folder?: string; note?: (bad: number) 
   };
 }
 
-export function drivesPersonal(store: LogStore, folder = logsFolder, on = false): PersonalStore {
+export function drivesPersonal(store: LogStore, films: Pick<FilmStore, "forget">, folders: readonly string[] = [logsFolder, filmsFolder], on = false): PersonalStore {
   return {
     id: "drives",
     title: "Your drives with the robot",
-    holds: "Each drive in drive mode: when it was, where the robot thought it was, what the controller and the distance sensor said, its delays and why it stopped. Never a picture",
-    kept: `The newest ${mostLogs} with the real robot and ${mostLogs} with the pretend one, until you delete them on Past drives or forget them here (drive-logs)`,
+    holds: "Each drive in drive mode: when it was, where the robot thought it was, what the controller and the distance sensor said, its delays and why it stopped. The camera's video too, for the ones you pressed Record on",
+    kept: `The newest ${mostLogs} with the real robot and ${mostLogs} with the pretend one, and every one with video, until you delete them on Past drives or forget them here (drive-logs, drive-films)`,
     place: "disk",
-    shown: () => on || leftOn([folder]).length > 0,
+    shown: () => on || leftOn(folders).length > 0,
     async count() {
       const heads = await store.list().catch(() => null);
-      return { items: heads?.length ?? null, unit: "drives", bytes: await bytesOn([folder]), oldest: heads?.at(-1)?.started ?? null };
+      return { items: heads?.length ?? null, unit: "drives", bytes: await bytesOn(folders), oldest: heads?.at(-1)?.started ?? null };
     },
     async forget() {
+      await films.forget();
       await store.forget();
       return "forgot";
     },

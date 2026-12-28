@@ -46,6 +46,10 @@ export type Session = {
   sight(mine?: string): number | null;
   look(): Look;
   tallies(): Tallies;
+  film(on: boolean): boolean;
+  filming(): boolean;
+  starts(): number;
+  shown(): { view: string; n: number; bytes: Buffer } | null;
   tick(): void;
 };
 
@@ -59,6 +63,9 @@ export function createSession(options: SessionOptions = {}): Session {
   let toldText = "";
   let drawn = "";
   let menu = false;
+  let filming = false;
+  let filmAt = 0;
+  let starts = 0;
   let menuBy: string | null = null;
   let view: string | null = null;
   let driving: string | null = null;
@@ -119,6 +126,7 @@ export function createSession(options: SessionOptions = {}): Session {
   };
   const forgetAll = (): void => {
     menu = false;
+    filming = false;
     menuBy = null;
     driving = null;
     goAt = -Infinity;
@@ -207,6 +215,7 @@ export function createSession(options: SessionOptions = {}): Session {
       if (!on || want !== next) {
         const was = on;
         forgetAll();
+        starts += 1;
         on = true;
         want = next;
         robot = null;
@@ -338,6 +347,20 @@ export function createSession(options: SessionOptions = {}): Session {
       const shown = viewed();
       return { boot: robot?.report.boot ?? null, reports: counts.reports, pictures: shown === null ? 0 : (eyes.get(shown)?.lastN ?? 0), view: shown };
     },
+    film(next) {
+      if (filming !== (on && next)) {
+        filming = next;
+        filmAt = now();
+        bump();
+      }
+      return filming;
+    },
+    filming: () => filming,
+    starts: () => starts,
+    shown() {
+      const picture = eyes.get(viewed() ?? "")?.picture ?? null;
+      return picture === null || !on || picture.at < filmAt ? null : { view: viewed() ?? "", n: picture.n, bytes: picture.bytes };
+    },
     tick() {
       if (on && now() - usedAt > times.idleOffMs) off("idle");
       if (driving !== null && now() - goAt > times.handOverMs) {
@@ -346,6 +369,11 @@ export function createSession(options: SessionOptions = {}): Session {
       }
       forgetOld();
       const { stopped: why, view: shown, cameras } = look();
+      const eye = eyes.get(shown ?? "");
+      if (filming && eye !== undefined) {
+        eye.wantedAt = now();
+        told(eye.id);
+      }
       const next = JSON.stringify([why, shown, cameras.map((eye) => [eye.id, eye.name, eye.live])]);
       if (next !== drawn) {
         drawn = next;

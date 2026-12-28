@@ -37,7 +37,7 @@ Everything goes through the hub over plain https, held open where something has 
 - **Holding is how you take the controls.** The first one to hold drives. Once they've let go for half a second anyone can pick up. A controller that's already held doesn't count until it's been let go once: one held when the hub first hears it, and one held while another device was driving. So a controller squashed under a cushion can't set the robot off when you let go of yours, or keep you from driving again.
 - **Anything odd, late or lost means stop.** The hub forgets sticks older than 300 ms. The robot stops by itself 400 ms after the last answer it got, whatever it was told.
 - **With the menu open nothing moves.** Opened with a controller's own button, it's that one's to work. Opened by a tap, it's worked by the first controller to push or pick after that, so one that was already leaning, put down on a desk say, doesn't get it. When it shuts, the controller has to be let go before anything can.
-- **A camera only sends while drive mode is on and somebody has asked for its picture in the last 3 seconds.** A camera board shows the name you gave it on the Gadgets page.
+- **A camera only sends while drive mode is on and somebody has asked for its picture in the last 3 seconds, or Record is on.** A camera board shows the name you gave it on the Gadgets page.
 - **One robot at a time.** Changing between the real and the pretend one drops the controls, the menu and what the sensor heard. If one robot drops off and another answers, whoever's holding has to let go before it moves. Stopping drive mode always goes back to the real one.
 
 ## The Xbox pad on the server
@@ -58,6 +58,8 @@ Every drive is saved by itself, the pretend robot's too. Open **Past drives** on
 
 A drive starts when you first set off, and its clock stops while the robot stands still for more than 2 seconds. It ends when drive mode does, when another robot takes over, or when the robot restarts. One with less than a second of moving isn't kept.
 
+**Video** is only saved while **Record** is on. The button is on the drive screen, and on the phone when it's only the controller. It turns red and says Recording on every phone and laptop with drive mode open. It's off again every time drive mode starts, or when you change robot. What's saved is the pictures the camera already sends, a few a second and small, from the view you're on, and only while the robot's being driven. While Record is on that camera sends even if no screen is showing it. They play beside the map. If a video reaches 1 GB it stops there, and Record won't start with less than 3 GB free on the server.
+
 **Measured** is timed by the hub or heard by the distance sensor:
 
 | Number | How |
@@ -77,9 +79,10 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 
 ## What's kept, and what isn't
 - **Kept:** the robot's set-up in `/data/drive.json`: two wheels or three, the most speed, and each wheel's trim and which way round it is. A damaged file is moved to `drive.json.bad` and the set-up starts afresh.
-- **Kept:** the newest 100 drives with the real robot, and 100 with the pretend one, in `/data/drive-logs/`, a file each: the route it thinks it took, how far the sticks were pushed, the delays and what the sensor heard. That's a rough plan of the room, so only a login can open one, and never while guests are here. Delete one on its page, or all of them on the privacy page ("Your drives with the robot"). Backups have them too. No pictures.
+- **Kept:** the newest 100 drives with the real robot, and 100 with the pretend one, in `/data/drive-logs/`, a file each: the route it thinks it took, how far the sticks were pushed, the delays and what the sensor heard. That's a rough plan of the room, so only a login can open one, and never while guests are here. Delete one on its page, or all of them on the privacy page ("Your drives with the robot"). Backups have them too.
+- **Kept only if you press Record:** the camera's pictures from that drive, in `/data/drive-films/`. They're pictures of the inside of the house, so only a login can see them, never with guests here, and Jarvis and Claude have no way to. They stay until you delete the video or the drive, and a drive with a video doesn't count towards the 100. The backup leaves them out, so they're on the server only.
 - **In memory only:** the newest picture from each camera for five seconds, the last 3 seconds of what the sensor heard, and who's holding a controller. All of it goes when drive mode does.
-- **Never:** pictures aren't written down or logged. The hub's own log gets one line when drive mode goes on, and one when it goes off with how long and how many of each, and that's all.
+- **Never:** a picture is never put in a log, or saved when Record is off. The hub's own log gets one line when drive mode goes on, and one when it goes off with how long and how many of each, and that's all.
 
 ## Who may do what
 | Address | Who |
@@ -96,6 +99,7 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | `GET /drive/cameras/:id/frame` | you, the wall, the 3DS |
 | `GET /drive/logs` (the numbers) | you, Claude Code, Jarvis |
 | `GET /drive/logs/:id`, `DELETE /drive/logs/:id` | you |
+| `POST /drive/film`, and `/drive/logs/:id/film` to see or delete a video | you |
 
 "You" is a phone or laptop logged in, and only from the hub's own page. The rest have a key each, joined on the Gadgets page and taken away there. What each one could do if somebody else got it is in the decision record "Drive mode".
 

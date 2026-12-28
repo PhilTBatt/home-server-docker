@@ -42,6 +42,9 @@ export function whenWords(started) {
   return `${at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
+/** @param {number} bytes */
+export const sizeWords = (bytes) => (bytes < 1e9 ? `${Math.max(1, Math.round(bytes / 1e6))} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+
 /** @param {Head} head */
 export const leadWords = (head) => `${head.robot}, ${head.wheels} wheels, starting at top speed ${head.top}%. It ended because ${whyWords[head.why] ?? "it was stopped"}.`;
 

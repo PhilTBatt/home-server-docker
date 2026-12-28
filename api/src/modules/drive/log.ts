@@ -163,7 +163,7 @@ type Open = {
   wall: ReturnType<typeof createWallCheck>;
 };
 
-export type DriveRecorder = { tick(look: Look, tallies: Tallies, sightMs: number | null): void; end(why: LogWhy): void; drop(): void };
+export type DriveRecorder = { tick(look: Look, tallies: Tallies, sightMs: number | null): void; end(why: LogWhy): void; drop(): void; current(): { id: string; t: number; resting: boolean } | null };
 
 export function createRecorder(options: { now: () => number; date?: () => Date; newId?: () => string; done: (log: DriveLog) => void }): DriveRecorder {
   const { now } = options;
@@ -398,6 +398,7 @@ export function createRecorder(options: { now: () => number; date?: () => Date; 
     },
     end,
     drop: () => void (open = null),
+    current: () => (open === null ? null : { id: open.id, t: Math.round(open.t), resting: open.paused > 0 }),
   };
 }
 

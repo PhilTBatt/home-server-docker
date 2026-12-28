@@ -163,6 +163,12 @@
   background: var(--drv-solid);
 }
 
+.drv-film[aria-pressed="true"] {
+  border-color: #b3261e;
+  background: #b3261e;
+  color: #fff;
+}
+
 .drv-map {
   position: absolute;
   left: var(--drv-x);
@@ -254,6 +260,7 @@
 .drv-quiet .drv-next:focus-visible,
 .drv-quiet .drv-next:hover,
 .drv-quiet .drv-facts:focus-within,
+.drv-quiet .drv-facts:has(.drv-film[aria-pressed="true"]),
 .drv-quiet .drv-facts:hover {
   opacity: 1;
 }

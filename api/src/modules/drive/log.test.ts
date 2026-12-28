@@ -331,7 +331,7 @@ test("the store keeps the newest, reads them back after a restart, leaves out a 
   assert.deepEqual([heads.length, heads[0]?.id, heads.at(-1)?.id, bad], [mostLogs, like(mostLogs + 2).head.id, like(3).head.id, [1]]);
   assert.deepEqual(await again.get(like(5).head.id), like(5));
   assert.deepEqual([await again.remove(like(5).head.id), await again.remove(like(5).head.id), await again.get(like(5).head.id)], [true, false, null]);
-  const personal = drivesPersonal(again, folder);
+  const personal = drivesPersonal(again, { forget: async () => {} }, [folder]);
   assert.deepEqual([(await personal.count(new Date())).items, personal.shown?.()], [mostLogs - 1, true]);
   await personal.forget?.(new Date());
   assert.deepEqual([await again.list(), (await readdir(folder)).length, personal.shown?.()], [[], 0, false]);

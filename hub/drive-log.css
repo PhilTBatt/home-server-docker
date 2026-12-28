@@ -253,8 +253,21 @@
   color: var(--warm);
 }
 
-#log-delete {
+#log-one > .log-play {
   margin-top: 1.5rem;
+}
+
+.log-film {
+  margin-top: 12px;
+}
+
+.log-seen {
+  display: block;
+  width: min(100%, 640px);
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
 }
 
 @media (min-width: 1000px) {
@@ -267,6 +280,18 @@
 
   .log-charts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .log-side:has(.log-film:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .log-side .log-seen {
+    width: auto;
+    max-width: 100%;
+    height: min(52vh, 460px);
   }
 
   .log-numbers.log-two {

@@ -1,5 +1,5 @@
 // @ts-check
-import { clockWords, eventWords, farWords, fitted, guessedFacts, heardAt, indexAt, leadWords, lengthWords, measuredFacts, nowWords, whenWords } from "./drive-log-words.js";
+import { clockWords, eventWords, farWords, fitted, guessedFacts, heardAt, indexAt, leadWords, lengthWords, measuredFacts, nowWords, sizeWords, whenWords } from "./drive-log-words.js";
 
 /** @typedef {import("./drive-log-words.js").Head} Head */
 /** @typedef {import("./drive-log-words.js").Body} Body */
@@ -8,6 +8,7 @@ import { clockWords, eventWords, farWords, fitted, guessedFacts, heardAt, indexA
 const askMostMs = 15_000;
 const sureMs = 5000;
 const slowMs = 500;
+const filmGapMs = 1000;
 const nearColour = "--warm";
 const full = Math.PI * 2;
 const charts = /** @type {const} */ ([
@@ -43,11 +44,17 @@ let playing = false;
 let fast = false;
 let drawnAt = 0;
 let asked = 0;
-let sure = false;
+let sure = "";
 /** @type {any} */
 let sureTimer = null;
 /** @type {Element[]} */
 let marks = [];
+/** @type {Record<string, { frames: number, bytes: number }>} */
+let films = {};
+/** @type {[number][]} */
+let frames = [];
+let frameShown = -1;
+let frameComing = false;
 
 const says = (/** @type {string} */ words, again = false) => {
   part("log-says").textContent = words;
@@ -79,10 +86,12 @@ async function load() {
   if (reply.status !== 200 || !Array.isArray(reply.body?.logs)) {
     shut();
     heads = [];
+    films = {};
     drawList();
     return says(wrong(reply), true);
   }
   heads = reply.body.logs;
+  films = reply.body.films ?? {};
   drawList();
   if (heads.length === 0) {
     shut();
@@ -100,13 +109,18 @@ function drawList() {
       const one = made("button", undefined, "log-pick");
       one.type = "button";
       one.dataset.id = head.id;
-      one.append(made("span", whenWords(head.started), "log-pick-when"), made("span", `${head.pretend ? "Pretend" : head.robot} · ${lengthWords(head.lengthMs)} · about ${farWords(head.guessed.distanceMm)}`, "log-soft"));
+      one.append(made("span", whenWords(head.started), "log-pick-when"), made("span", `${head.pretend ? "Pretend" : head.robot} · ${lengthWords(head.lengthMs)} · about ${farWords(head.guessed.distanceMm)}${films[head.id] === undefined ? "" : " · video"}`, "log-soft"));
       one.addEventListener("click", () => void show(head.id));
       return one;
     }),
   );
   chosen();
+  const loose = looseFilms();
+  part("log-loose").hidden = loose.length === 0;
+  part("log-loose-says").textContent = `${loose.length === 1 ? "1 video has" : `${loose.length} videos have`} no drive to play beside (${sizeWords(loose.reduce((sum, id) => sum + films[id].bytes, 0))})`;
 }
+
+const looseFilms = () => Object.keys(films).filter((id) => !heads.some((head) => head.id === id));
 
 function chosen() {
   for (const one of part("log-list").children) one.setAttribute("aria-current", String(one.dataset.id === open?.head.id));
@@ -133,6 +147,7 @@ async function show(id) {
   says("");
   open = reply.body;
   if (open === null) return;
+  void loadFilm(id);
   const { head, body } = open;
   at = 0;
   playing = false;
@@ -222,11 +237,74 @@ function drawCharts() {
       picture.append(drawn("path", { d: path, class: "log-path" }), mark);
       picture.addEventListener("pointerdown", (event) => seek(((/** @type {PointerEvent} */ (event).clientX - picture.getBoundingClientRect().left) / picture.getBoundingClientRect().width) * head.lengthMs));
       const words = made("figcaption", name);
-      words.append(made("span", `up to ${Math.round(values.reduce((a, b) => Math.max(a, b), 0))} ${unit}${line === null ? "" : `, slowed over ${line}`}`, "log-soft"));
+      words.append(made("span", `up to ${Math.round(values.reduce((a, b) => Math.max(a, b), 0))} ${unit}${line === null ? "" : `, late over ${line}`}`, "log-soft"));
       box.append(words, picture);
       return [box];
     }),
   );
+}
+
+/** @param {string} id */
+async function loadFilm(id) {
+  frames = [];
+  frameShown = -1;
+  const film = films[id];
+  part("log-film").hidden = film === undefined;
+  part("log-film-delete").hidden = film === undefined;
+  if (film === undefined) return;
+  wipe("");
+  const reply = await ask(`/logs/${id}/film`);
+  if (open?.head.id !== id) return;
+  if (reply.status !== 200 || !Array.isArray(reply.body?.times)) return wipe(wrong(reply));
+  frames = reply.body.times.map((/** @type {number} */ t) => [t]);
+  drawFilm();
+}
+
+/** @param {string} words */
+function wipe(words) {
+  const seen = part("log-seen");
+  frameShown = -1;
+  seen.getContext("2d")?.clearRect(0, 0, seen.width, seen.height);
+  part("log-film-says").textContent = words;
+}
+
+function drawFilm() {
+  if (open === null || frames.length === 0) return;
+  const n = indexAt(frames, at);
+  const off = at - frames[n][0];
+  if (off < -filmGapMs || off > filmGapMs) return wipe("It wasn't recording then");
+  if (n === frameShown || frameComing) return;
+  void showFrame(open.head.id, n);
+}
+
+/** @param {string} id @param {number} n */
+async function showFrame(id, n) {
+  frameComing = true;
+  const stop = new AbortController();
+  const late = setTimeout(() => stop.abort(), askMostMs);
+  let words = "";
+  try {
+    const reply = await fetch(`/api/drive/logs/${id}/film/${n}`, { cache: "no-store", signal: stop.signal });
+    if (!reply.ok) throw new Error("no picture");
+    const picture = await createImageBitmap(await reply.blob());
+    if (open?.head.id === id && films[id] !== undefined) {
+      const seen = part("log-seen");
+      if (seen.width !== picture.width || seen.height !== picture.height) Object.assign(seen, { width: picture.width, height: picture.height });
+      seen.style.aspectRatio = `${picture.width} / ${picture.height}`;
+      seen.getContext("2d")?.drawImage(picture, 0, 0);
+    }
+    picture.close();
+  } catch {
+    if (open?.head.id === id) wipe("");
+    words = "That picture couldn't be loaded";
+  } finally {
+    clearTimeout(late);
+    frameComing = false;
+  }
+  if (open?.head.id !== id) return drawFilm();
+  frameShown = n;
+  part("log-film-says").textContent = words || `The camera's video, ${sizeWords(films[id]?.bytes ?? 0)}`;
+  drawFilm();
 }
 
 /** @param {number} t */
@@ -247,6 +325,7 @@ function draw() {
   part("log-now").textContent = nowWords(body.rows[index]);
   for (const mark of marks) mark.setAttribute("d", `M${((at / Math.max(1, head.lengthMs)) * chartWide).toFixed(1)} 0V${chartHigh}`);
   drawMap(index);
+  drawFilm();
 }
 
 /** @param {number} index */
@@ -352,30 +431,44 @@ function step(now) {
   if (playing) requestAnimationFrame(step);
 }
 
+const deletes = /** @type {const} */ ([["log-delete", "Delete this drive", ""], ["log-film-delete", "Delete the video", "/film"], ["log-loose-delete", "Delete", ""]]);
+
 function unsure() {
-  sure = false;
+  sure = "";
   clearTimeout(sureTimer);
-  part("log-delete").textContent = "Delete this drive";
+  for (const [id, words] of deletes) part(id).textContent = words;
   part("log-wrong").hidden = true;
 }
 
-async function remove() {
-  if (open === null) return;
-  if (!sure) {
-    sure = true;
-    part("log-delete").textContent = "Tap again to delete it for good";
+/** @param {string} button @param {string} what */
+async function remove(button, what) {
+  if (open === null && button !== "log-loose-delete") return;
+  if (sure !== button) {
+    unsure();
+    sure = button;
+    part(button).textContent = "Tap again to delete it for good";
     sureTimer = setTimeout(unsure, sureMs);
     return;
   }
   unsure();
+  if (open === null || button === "log-loose-delete") {
+    for (const id of looseFilms()) {
+      const reply = await ask(`/logs/${id}/film`, "DELETE");
+      if (reply.status !== 200 && reply.status !== 404) return says(wrong(reply), true);
+    }
+    return load();
+  }
   const { id } = open.head;
-  const reply = await ask(`/logs/${id}`, "DELETE");
+  const reply = await ask(`/logs/${id}${what}`, "DELETE");
   if (reply.status !== 200 && reply.status !== 404) {
     part("log-wrong").textContent = wrong(reply);
     part("log-wrong").hidden = false;
     return;
   }
-  await load();
+  if (what === "") return load();
+  delete films[id];
+  drawList();
+  if (open?.head.id === id) void loadFilm(id);
 }
 
 part("log-go").addEventListener("click", () => {
@@ -392,7 +485,7 @@ part("log-fast").addEventListener("click", () => {
 });
 part("log-when").addEventListener("input", () => seek(Number(part("log-when").value)));
 part("log-with").addEventListener("change", drawNumbers);
-part("log-delete").addEventListener("click", () => void remove());
+for (const [id, , what] of deletes) part(id).addEventListener("click", () => void remove(id, what));
 part("log-again").addEventListener("click", () => void load());
 window.addEventListener("resize", draw);
 void load();

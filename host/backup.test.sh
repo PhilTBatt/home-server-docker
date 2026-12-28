@@ -124,7 +124,7 @@ settings="$work/etc/backup.env"
 list="$state/backup-stopped"
 ping_url="https://hc.example/ping/0000-test-check"
 eight="jellyfin sonarr radarr prowlarr seerr kuma beszel qbittorrent"
-excludes="--exclude $from/docker/jellyfin/cache --exclude $from/docker/hub/map/tiles"
+excludes="--exclude $from/docker/jellyfin/cache --exclude $from/docker/hub/map/tiles --exclude $from/docker/api/data/drive-films"
 paths="$from/docker $from/hub-memory $from/.claude $from/.claude.json"
 a_time='20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'
 

@@ -2,7 +2,8 @@ import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } f
 import type { Gadgets } from "../gadgets/gadgets.js";
 import { gadgetOf } from "../gadgets/routes.js";
 import { fromOwnPage } from "../settings/flip.js";
-import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readMenu, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
+import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readFilm, readMenu, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
+import type { FilmStore } from "./film.js";
 import type { LogStore } from "./log-store.js";
 import type { OffWhy, Session } from "./session.js";
 import { limits, steady, times, type Look, type Order, type Setup, type SticksKind } from "./shared.js";
@@ -25,17 +26,21 @@ export const nameTaken = { error: "Another camera has that name now, so this one
 export const camerasFull = { error: "That's as many cameras as the hub keeps at once" };
 export const notReady = { error: "Say the camera's ready before it sends a picture" };
 export const noCamera = { error: "No camera of that name is on" };
+const asPicture = (reply: FastifyReply): FastifyReply => reply.header("content-type", "image/jpeg").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox");
 export const notDriving = { error: "Drive mode is off" };
 export const ownCamera = { error: "A camera board may only send as itself" };
 export const noLog = { error: "That drive isn't kept any more" };
+export const noFilm = { error: "That drive has no video" };
+export const filmFull = { error: "The server's disk is too full to record. Delete some videos on Past drives first" };
+export const filmLong = { error: "This drive's video can't take any more. Leave drive mode and start again for a new one" };
 export const logStuck = { error: "That drive couldn't be deleted, so it's still there" };
 export const notKept = { error: "The set-up couldn't be saved, so it's as it was" };
 export const plainNames: Readonly<Record<SticksKind, string>> = { nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "Tilt", controller: "My controller", handheld: "Handheld" };
 export const pretendName = "Pretend robot";
 
-const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id"];
+const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; logs: LogStore; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; logs: LogStore; films: FilmStore; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -93,6 +98,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
 
   app.addHook("onSend", async (_request, reply) => {
     reply.header("cache-control", "no-store");
+    if (session.filming()) reply.header("x-filming", "1");
   });
   app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: limits.pictureBytes }, (_request, body, done) => done(null, body));
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -121,7 +127,10 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     return no === null ? seen(session.look()) : reply.code(no.code).send(no.words);
   });
 
-  app.get("/logs", gate("GET /drive/logs"), async () => ({ logs: await options.logs.list() }));
+  app.get("/logs", gate("GET /drive/logs"), async (request) => {
+    const logs = await options.logs.list();
+    return asker(request).who === "login" ? { logs, films: Object.fromEntries(await options.films.list().catch(() => new Map())) } : { logs };
+  });
 
   app.get<Named>("/logs/:id", gate("GET /drive/logs/:id"), async (request, reply) => {
     const { id } = request.params;
@@ -131,11 +140,44 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
   app.delete<Named>("/logs/:id", gate("DELETE /drive/logs/:id"), async (request, reply) => {
     const { id } = request.params;
     try {
+      await options.films.remove(id);
       if (!(await options.logs.remove(id))) return await reply.code(404).send(noLog);
     } catch {
       return reply.code(500).send(logStuck);
     }
     return { deleted: id };
+  });
+
+  app.get<Named>("/logs/:id/film", gate("GET /drive/logs/:id/film"), async (request, reply) => {
+    const times = await options.films.times(request.params.id);
+    return times === null ? reply.code(404).send(noFilm) : { times };
+  });
+
+  app.get<{ Params: { id: string; n: string } }>("/logs/:id/film/:n", gate("GET /drive/logs/:id/film/:n"), async (request, reply) => {
+    const { id, n } = request.params;
+    const bytes = /^\d{1,7}$/.test(n) ? await options.films.frame(id, Number(n)) : null;
+    return bytes === null ? reply.code(404).send(noFilm) : asPicture(reply).send(bytes);
+  });
+
+  app.delete<Named>("/logs/:id/film", gate("DELETE /drive/logs/:id/film"), async (request, reply) => {
+    try {
+      return (await options.films.remove(request.params.id)) ? { deleted: request.params.id } : await reply.code(404).send(noFilm);
+    } catch {
+      return reply.code(500).send(logStuck);
+    }
+  });
+
+  app.post("/film", { ...gate("POST /drive/film"), bodyLimit: smallBody }, async (request, reply) => {
+    const on = readFilm(request.body);
+    if (on === null) return reply.code(400).send(wrongShape);
+    if (!on) return { on: session.film(false) };
+    if (!session.isOn()) return reply.code(409).send(notDriving);
+    if (options.filmFull()) return reply.code(409).send(filmLong);
+    const mine = session.starts();
+    if (!(await options.films.room().catch(() => false))) return reply.code(409).send(filmFull);
+    const no = shut("POST /drive/film");
+    if (no === null && (!session.isOn() || session.starts() !== mine)) return reply.code(409).send(notDriving);
+    return no === null ? { on: session.film(true) } : reply.code(no.code).send(no.words);
   });
 
   app.post("/start", { ...gate("POST /drive/start"), bodyLimit: smallBody }, async (request, reply) => {
@@ -239,6 +281,6 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     }
     if (found === "no such camera") return reply.code(404).send(noCamera);
     if (found === "nothing new") return reply.code(204).send();
-    return reply.header("content-type", "image/jpeg").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").header("x-frame", String(found.n)).header("x-age-ms", String(Math.round(found.ageMs))).send(found.bytes);
+    return asPicture(reply).header("x-frame", String(found.n)).header("x-age-ms", String(Math.round(found.ageMs))).send(found.bytes);
   });
 };

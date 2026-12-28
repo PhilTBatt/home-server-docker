@@ -17,6 +17,7 @@ const pretendFile = "./drive-pretend.js";
 const pagesOf = { "drv-past": "drive-log.html", "drv-camera": "drive-camera.html", "drv-try": "drive-try.html", "drv-room": "drive-pretend.html" };
 const sendMostMs = 1000;
 const tellMostMs = 5000;
+const filmSettledMs = 1000;
 const takeOverMs = times.handOverMs + 300;
 const saidMs = 5000;
 const readyEveryMs = 1000;
@@ -31,7 +32,11 @@ const closeSays = "Something's close in front, so it can't be tried here. Give i
 /** @param {string} id @returns {any} */
 const part = (id) => document.getElementById(id);
 /** @param {string} path @param {RequestInit} [init] @returns {Promise<Response>} */
-const ask = (path, init) => fetch(path, init);
+const ask = async (path, init) => {
+  const reply = await fetch(path, init);
+  if (path.startsWith("/api/drive/live") && reply.ok) filmed(reply.headers.get("x-filming") === "1");
+  return reply;
+};
 /** @param {string} file @returns {Promise<any>} */
 const load = (file) => import(file).then((got) => got, () => null);
 /** @param {number} ms */
@@ -60,6 +65,12 @@ let goComing = false;
 let refusedAt = Infinity;
 let pictureHere = false;
 let stopping = false;
+let filming = false;
+let filmAsking = false;
+let filmHeard = false;
+let filmSince = -Infinity;
+/** @type {any} */
+let filmTimer = null;
 /** @type {number | null} */
 let screenMs = null;
 /** @type {Trouble | null} */
@@ -88,6 +99,45 @@ function say(words) {
   line.hidden = words === "";
   clearTimeout(saidTimer);
   if (words !== "") saidTimer = setTimeout(() => say(""), saidMs);
+}
+
+/** @param {boolean} on */
+function filmed(on) {
+  filmHeard = on;
+  if (filmAsking || filming === on) return;
+  const early = filmSettledMs - (performance.now() - filmSince);
+  if (early > 0) {
+    clearTimeout(filmTimer);
+    filmTimer = setTimeout(() => filmed(filmHeard), early);
+    return;
+  }
+  const alone = filming && isOn();
+  filming = on;
+  filmSince = performance.now();
+  showFilm();
+  if (alone) say("Recording has stopped");
+}
+
+function showFilm() {
+  for (const id of ["drv-film", "drv-hand-film"]) {
+    part(id).textContent = filming ? "Recording" : "Record";
+    part(id).setAttribute("aria-pressed", String(filming));
+  }
+}
+
+async function film() {
+  if (filmAsking) return;
+  filmAsking = true;
+  const want = !filming;
+  try {
+    if (!(await tell("/film", { on: want }))) return;
+    filming = want;
+    filmSince = performance.now();
+    showFilm();
+    say(want ? "Recording while you drive, until you press it again or leave drive mode. It's kept on the server" : "Not recording any more");
+  } finally {
+    filmAsking = false;
+  }
 }
 
 const view = createView({
@@ -253,6 +303,7 @@ function show() {
   if (up) showHand(look);
   surface.hidden = away || up || trouble !== null || !touch || menuUp || sticks === null;
   opener.hidden = away;
+  part("drv-film").hidden = away || up || (menuUp && !filming);
   again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
@@ -557,6 +608,10 @@ again.addEventListener("click", () => {
   again.blur();
   void start("pretend");
 });
+for (const id of ["drv-film", "drv-hand-film"]) part(id).addEventListener("click", () => {
+  part(id).blur();
+  void film();
+});
 hand.addEventListener("contextmenu", (/** @type {Event} */ event) => event.preventDefault());
 part("drv-hand-stop").addEventListener("pointerdown", () => {
   stopping = true;
@@ -597,7 +652,7 @@ setInterval(() => {
   if (!document.hidden && isOn() && (plugged() || !hand.hidden || !handBack.hidden)) show();
 }, handEveryMs);
 
-view.facts.append(handBack, opener);
+view.facts.append(part("drv-film"), handBack, opener);
 view.start();
 show();
 void stayAwake();

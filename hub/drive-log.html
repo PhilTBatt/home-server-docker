@@ -20,11 +20,21 @@
       <p id="log-says" class="log-says" role="status">Finding your drives</p>
       <button id="log-again" type="button" hidden>Try again</button>
       <nav id="log-list" class="log-list" aria-label="Your drives" hidden></nav>
+      <div id="log-loose" class="log-play" hidden>
+        <p id="log-loose-says"></p>
+        <button id="log-loose-delete" type="button">Delete</button>
+      </div>
       <article id="log-one" class="log-one" aria-labelledby="log-title" hidden>
         <h2 id="log-title"></h2>
         <p id="log-lead" class="log-soft"></p>
         <div id="log-replay">
-          <canvas id="log-map" class="log-map" role="img" aria-label="The route it took, from above"></canvas>
+          <div class="log-side">
+            <canvas id="log-map" class="log-map" role="img" aria-label="The route it took, from above"></canvas>
+            <div id="log-film" class="log-film" hidden>
+              <canvas id="log-seen" class="log-seen" role="img" aria-label="What the camera saw then"></canvas>
+              <p id="log-film-says" class="log-soft"></p>
+            </div>
+          </div>
           <p class="log-key"><span class="log-key-route">Its route</span><span class="log-key-heard">What the sensor heard</span><span class="log-key-near">Something in the way</span></p>
           <div class="log-play">
             <button id="log-go" type="button">Play</button>
@@ -40,7 +50,10 @@
         <ol id="log-events" class="log-events"></ol>
         <p id="log-more" class="log-soft" hidden></p>
         <p id="log-wrong" class="log-wrong" role="status" hidden></p>
-        <button id="log-delete" type="button">Delete this drive</button>
+        <div class="log-play">
+          <button id="log-film-delete" type="button" hidden>Delete the video</button>
+          <button id="log-delete" type="button">Delete this drive</button>
+        </div>
       </article>
     </main>
   </body>
