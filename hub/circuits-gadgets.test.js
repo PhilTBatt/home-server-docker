@@ -1353,6 +1353,39 @@ test("a transfer the small screen misses never stops its starter's program: it d
   assert.match(starter("small-screen").circuit.code ?? "", /freq=100000/);
 });
 
+test("a part's answer can come back wrong instead of not at all: as many reads as asked, from the byte asked, and it has said what it had to say", () => {
+  const run = bench(starter("dial-board").circuit, `${i2cHead}
+def ask():
+    i2c.writeto(0x30, b"\\x00")
+    return list(i2c.readfrom(0x30, 5))
+print("fine", ask())
+input()
+print("wrong", ask(), ask(), ask())
+input()
+print("half", ask(), ask())
+input()
+print("still", ask())
+`);
+  run.go(0.3);
+  run.dial({ id: "dial1", turn: 7 });
+  run.pico.spoilReads("dial1", 2, 255);
+  run.pico.send("go\n");
+  run.go(0.3);
+  assert.match(run.state.text, /wrong \[255, 255, 255, 255, 255\] \[255, 255, 255, 255, 255\] \[7, 0, 0, 0, 0\]/, "the turn's own word went with the first");
+  run.dial({ id: "dial1", press: "click" });
+  run.pico.spoilReads("dial1", 1, 3, 4);
+  run.pico.send("go\n");
+  run.go(0.3);
+  assert.match(run.state.text, /half \[7, 0, 0, 0, 3\] \[7, 0, 0, 0, 0\]/);
+  run.pico.spoilReads("nothing", 5, 255);
+  run.pico.spoilReads("dial1", 1, 256);
+  run.pico.spoilReads("dial1", -1, 255);
+  run.pico.send("go\n");
+  run.go(0.3);
+  assert.match(run.state.text, /still \[7, 0, 0, 0, 0\]/, "a name it hasn't got, a byte too big and a silly count change nothing");
+  assert.equal(run.state.error, null);
+});
+
 test("the weather starter reads a BME280 whose two signed humidity numbers are below zero, the same as the room box's own driver", () => {
   const starting = starter("weather-sensor").circuit.code ?? "";
   const theirs = starting.slice(starting.indexOf("class BME280:"), starting.indexOf("sensor = BME280(")).replace("class BME280:", "class Starter:");

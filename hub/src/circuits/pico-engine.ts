@@ -34,6 +34,7 @@ export type Pico = {
   setAir(air: Air): void;
   setGadgets(gadgets: readonly Gadget[]): void;
   moveDial(move: DialMove): void;
+  spoilReads(id: string, reads: number, byte: number, after?: number): void;
   missTransfers(id: string, transfers: number): void;
   roughWires(id: string, wires: RoughWires | null): void;
   setFiles(files: Readonly<Record<string, string>> | null): void;
@@ -1259,6 +1260,9 @@ export function createPico(options: PicoOptions): Pico {
     },
     moveDial(move) {
       gadgets.dial(move);
+    },
+    spoilReads(id, reads, byte, after) {
+      gadgets.spoil(id, reads, byte, after);
     },
     missTransfers(id, transfers) {
       gadgets.miss(id, transfers);

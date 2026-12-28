@@ -497,12 +497,17 @@ const pretendDial = `${pretendFinger}import part_dial
 class Bus:
     there = True
     count = 0
+    was = 0
+    asked = 0
     def writeto(self, address, data):
+        self.asked += 1
         if not self.there:
             raise OSError(5)
     def readfrom(self, address, most):
         self.writeto(address, b"")
-        return (self.count & 0xFFFFFFFF).to_bytes(4, "little") + bytes((3 if touching() else 0,))
+        said = 3 if touching() else 6 if self.count > self.was else 5 if self.count < self.was else 0
+        self.was = self.count
+        return (self.count & 0xFFFFFFFF).to_bytes(4, "little") + bytes((said,))
 part_dial.names["time"] = Clock()
 bus = Bus()
 dial = part_dial.Dial(link, {"bus0": bus}, 1)
@@ -532,7 +537,7 @@ test("a dial's click made while the pad was waiting for the hub is sent with its
     event = 0
     def readfrom(self, address, most):
         data = super().readfrom(address, most)
-        if data[4] or not self.event:
+        if data[4] == 3 or not self.event:
             return data
         event, self.event = self.event, 0
         return data[:4] + bytes((event,))
@@ -604,6 +609,148 @@ print("a week later", sent)
   assert.equal(b.until(() => b.state.ended, 8), true, b.state.text);
   assert.equal(b.state.error, null, b.state.text);
   assert.deepEqual(b.lines().slice(-4), ["turned [('turn', 20)]", "back []", "then [('turn', 1)]", "a week later [('turn', 2)]"]);
+});
+
+test("a dial's answer that comes back wrong turns nothing and presses nothing, and a real turn beside it is counted whole", () => {
+  const b = bench(whole(), files.gadgetProgramWith(["dial"]));
+  assert.equal(b.until(() => b.lines().includes("I am test-1 with 1 parts"), 8), true, b.state.text);
+  b.go(0.3);
+  const said = () => b.presses().map((/** @type {any} */ one) => `${one.action} ${one.steps ?? ""}`.trim());
+  b.dial({ id: "dial1", turn: 12 });
+  b.go(0.2);
+  assert.deepEqual(said(), ["turn 12"]);
+  for (const [reads, byte, after] of [[1, 255, 0], [3, 255, 0], [1, 0, 0], [3, 0, 0], [1, 255, 1], [1, 255, 3], [1, 1, 0], [3, 1, 0], [1, 3, 0], [3, 3, 0], [1, 6, 0], [1, 3, 4]]) {
+    b.pico.spoilReads("dial1", reads, byte, after);
+    b.go(0.2);
+    assert.deepEqual(said(), ["turn 12"], `${reads} of ${byte} from byte ${after}`);
+  }
+  for (let click = 0; click < 10; click += 1) {
+    b.pico.spoilReads("dial1", 1, click % 2 === 0 ? 255 : 0, click % 4);
+    b.dial({ id: "dial1", turn: 1 });
+    b.go(0.1);
+  }
+  assert.equal(b.presses().slice(1).reduce((sum, /** @type {any} */ one) => sum + one.steps, 0), 10, "ten clicks, each with a wrong answer beside it");
+  assert.ok(b.presses().every((/** @type {any} */ one) => one.action === "turn" && one.steps > 0));
+  assert.equal(b.state.error, null, b.state.text);
+});
+
+test("a dial that isn't plugged in, or whose first message fails, is looked for once a second and works as soon as it answers", () => {
+  const b = bench(whole(), files.gadgetProgramWith(["dial", "dialtwo"]));
+  b.pico.missTransfers("dial1", 1_000_000);
+  b.pico.missTransfers("dial2", 1);
+  assert.equal(b.until(() => b.lines().includes("I am test-1 with 2 parts"), 8), true, b.state.text);
+  b.go(2.5);
+  assert.equal(b.lines().some((line) => line.startsWith("part ")), false, b.state.text);
+  assert.deepEqual(b.lines().filter((line) => line.startsWith("dial-")), ["dial-1 isn't answering, so it's looked for once a second", "dial-2 isn't answering, so it's looked for once a second", "dial-2 at 0x31"]);
+  b.dial({ id: "dial2", turn: 2 });
+  b.dial({ id: "dial1", turn: 5 });
+  b.dial({ id: "dial1", press: "click" });
+  b.go(0.3);
+  b.pico.missTransfers("dial1", 0);
+  b.go(1.2);
+  assert.deepEqual(b.presses().map((/** @type {any} */ one) => `${one.button} ${one.action} ${one.steps}`), ["dial-2 turn 2"], "nothing for what was done to it while it couldn't be heard");
+  assert.equal(b.lines().at(-1)?.startsWith("dial-1 at 0x30") || b.lines().includes("dial-1 at 0x30"), true, b.state.text);
+  b.dial({ id: "dial1", turn: 3 });
+  b.go(0.2);
+  assert.deepEqual(b.presses().slice(1).map((/** @type {any} */ one) => `${one.button} ${one.action} ${one.steps}`), ["dial-1 turn 3"]);
+  assert.equal(b.state.error, null, b.state.text);
+});
+
+test("a dial that starts again in a blink turns nothing, one that's gone is asked once a second at most, and one that comes back held in waits to be let go", () => {
+  const b = bench(whole(), `${pretendDial}bus.count = 20
+go(100)
+print("turned", sent)
+del sent[:]
+bus.count = bus.was = 0
+go(100)
+print("again between two looks", sent)
+bus.count = 8
+go(100)
+del sent[:]
+bus.there = False
+go(30)
+bus.there = True
+bus.count = bus.was = 0
+go(100)
+print("again after a miss", sent)
+bus.there = False
+go(20000)
+bus.asked = 0
+go(10000)
+print("asked", bus.asked)
+bus.there = True
+finger[0] = now[0]
+finger[1] = time.ticks_add(now[0], 3000)
+go(4000)
+print("back held in", sent)
+finger[0] = now[0]
+finger[1] = time.ticks_add(now[0], 200)
+go(500)
+print("pressed", told())
+`);
+  assert.equal(b.until(() => b.state.ended, 12), true, b.state.text);
+  assert.equal(b.state.error, null, b.state.text);
+  assert.deepEqual(b.lines().slice(-9), ["dial-1 at 0x30", "turned [('turn', 20)]", "again between two looks []", "again after a miss []", "dial-1 isn't answering", "asked 10", "dial-1 at 0x30", "back held in []", "pressed down held up"]);
+});
+
+test("a dial turned while the pad waited for the hub says how long ago, so the hub can leave it, and the next turn is a turn now", () => {
+  const b = bench(whole(), `${pretendDial}wait = [3000]
+def press(button, action, ago=0, steps=None):
+    sent.append((action, steps, "old" if ago >= 3000 else "new" if ago < 200 else ago))
+    if wait[0]:
+        later(wait[0])
+        wait[0] = 0
+        bus.count += 9
+    later(20)
+    return None
+link.press = press
+bus.count = 1
+go(300)
+print("waited", sent)
+del sent[:]
+bus.count += 2
+go(300)
+print("then", sent)
+`);
+  assert.equal(b.until(() => b.state.ended, 8), true, b.state.text);
+  assert.equal(b.state.error, null, b.state.text);
+  assert.deepEqual(b.lines().slice(-2), ["waited [('turn', 1, 'new'), ('turn', 9, 'old')]", "then [('turn', 2, 'new')]"]);
+});
+
+test("a double click while the hub is slow says how old its second click is by the time it's sent, and so does a letting-go", () => {
+  const b = bench(whole(), `${pretendDial}class Remembers(Bus):
+    event = 0
+    def readfrom(self, address, most):
+        data = super().readfrom(address, most)
+        if data[4] == 3 or not self.event:
+            return data
+        event, self.event = self.event, 0
+        return data[:4] + bytes((event,))
+bus = dial.bus = Remembers()
+wait = [0]
+def press(button, action, ago=0, steps=None):
+    sent.append("%s %s" % (action, "old" if ago >= 3000 else "new" if ago < 200 else ago))
+    ms, wait[0] = wait[0], 0
+    later(ms or 20)
+    return {"ok": True}
+link.press = press
+go(100)
+wait[0] = 3000
+bus.event = 2
+go(200)
+print("double", " ".join(sent))
+del sent[:]
+finger[0] = now[0]
+finger[1] = time.ticks_add(now[0], 1500)
+go(200)
+wait[0] = 3000
+bus.count += 1
+go(400)
+print("held", " ".join(sent))
+`);
+  assert.equal(b.until(() => b.state.ended, 8), true, b.state.text);
+  assert.equal(b.state.error, null, b.state.text);
+  assert.deepEqual(b.lines().slice(-2), ["double down new up old down old up old", "held down new turn new up old"]);
 });
 
 test("the motor stops by itself while the hub is slow to answer, and a refused turn still buzzes after a week without one", () => {

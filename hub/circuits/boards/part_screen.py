@@ -7,10 +7,9 @@ import time
 import machine
 
 import st7789
-from st7789 import AMBER, BLACK, GREY, WHITE, lines
+from st7789 import AMBER, BLACK, BLUE, GREY, HEIGHT, WHITE, WIDTH, fit, lines
 
 KEYS = (("up", 2), ("down", 18), ("left", 16), ("right", 20), ("press", 3), ("a", 15), ("b", 17), ("x", 19), ("y", 21))
-BOUNCE = 20
 AGAIN_AFTER = 400
 ALIVE = 1000
 ASK = 3000
@@ -23,8 +22,10 @@ ROWS = 7
 SOON = 200
 LATE = 1500
 PICKED = 4000
-SAMPLE = 10
+SAMPLE = 3
+SURE = 8
 SAME = 40
+STUCK = 30000
 STALE = 1500
 MOST_HITS = 8
 FAST = 45
@@ -48,7 +49,6 @@ STOPS = {
     "low": "Its battery is low",
     "menu": "Stopped while the menu's open",
 }
-BLUE = b"\x2b\xdf"
 STATES = {"muted": "Muted", "guest": "Guest mode", "locked": "Locked down"}
 
 link = None
@@ -86,6 +86,7 @@ looked = 0
 due = 0
 shown = 0
 sampler = None
+sampled = 0
 clock = time.ticks_ms
 
 
@@ -93,18 +94,13 @@ class Key:
     def __init__(self, name, gpio):
         self.name = name
         self.pin = machine.Pin(gpio, machine.Pin.IN, machine.Pin.PULL_UP)
-        self.down = False
-        self.seen = False
-        self.since = 0
-        self.hold = None
-        self.again = None
-        self.live = False
-        self.next = 0
-        self.quiet = False
-        self.run = 0
-        self.gap = 0
+        self.down = self.quiet = self.live = self.stuck = False
+        self.hold = self.again = None
+        self.since = self.next = self.took = self.left = self.run = self.gap = 0
         self.hits = []
-        self.took = 0
+
+    def on(self):
+        return self.down and not self.quiet
 
 
 def take(new):
@@ -176,17 +172,13 @@ def send(key, action, ago=0):
     return reply
 
 
-def lately(then, ms):
-    return then is not None and 0 <= time.ticks_diff(clock(), then) < ms
-
-
 def held(name):
-    return any(key.down and not key.quiet for key in keys if key.name == name)
+    return any(key.on() for key in keys if key.name == name)
 
 
 def still(name):
     in_menu = drive is not None and drive.get("menu")
-    return any(key.down and not key.quiet and (in_menu or key.pin.value() == 0) for key in keys if key.name == name)
+    return any(key.on() and (in_menu or key.pin.value() == 0) for key in keys if key.name == name)
 
 
 def sticks():
@@ -240,7 +232,9 @@ def tell(now):
 
 def rested():
     for key in keys:
-        key.seen = key.down = key.quiet = key.pin.value() == 0
+        key.down = key.quiet = key.pin.value() == 0 or key.run >= SURE
+        key.run = SURE if key.down else 0
+        key.gap = 0
         key.since = clock()
         key.hits.clear()
         key.hold = key.again = None
@@ -274,7 +268,7 @@ def steer(now):
     changed = False
     for key in keys:
         changed = moved(key, now) or changed
-    busy = any(key.down and not key.quiet for key in keys)
+    busy = any(key.on() for key in keys)
     if busy:
         touched = now
     if (changed and not lost) or time.ticks_diff(now, sent) >= (FAST if busy else SLOW):
@@ -319,10 +313,6 @@ def decide(now):
             return
 
 
-def fit(words, big, most):
-    return big if len(words) <= most else big - 1
-
-
 def dash():
     if lost:
         words = link.said() if link.standing() != "ok" else link.WORDS["no-hub"]
@@ -360,13 +350,13 @@ def dash():
 
 
 def arc(y, height, ring, ink):
-    middle = st7789.WIDTH // 2
+    middle = WIDTH // 2
     outer = 22 + ring * (height - 24) // RINGS if ring else 0
     inner = outer - 7
-    ink_row = memoryview(ink * st7789.WIDTH)
+    ink_row = memoryview(ink * WIDTH)
     row = lcd.row
     blank = lcd.blank(BLACK)
-    lcd.tell(0x2A, bytes((0, 0, 0, st7789.WIDTH - 1)))
+    lcd.tell(0x2A, bytes((0, 0, 0, WIDTH - 1)))
     lcd.tell(0x2B, bytes((0, y, 0, y + height - 1)))
     lcd.tell(0x2C)
     lcd.cs.value(0)
@@ -393,7 +383,8 @@ def frame():
         return dash()
     if asking:
         return [(28, "Drive mode is off", 2, GREY, BLACK), (36, "Turn it", 4, WHITE, BLACK), (56, "on?", 4, WHITE, BLACK), (36, "A yes", 3, WHITE, BLACK), (36, "B no", 3, WHITE, BLACK)]
-    badge = STATES.get(view.get("state"))
+    jam = [key.name for key in keys if key.stuck]
+    badge = STATES.get(view.get("state")) or jam and "Stuck key: " + jam[0]
     tint = AMBER if badge else GREY
     trouble = link.standing() != "ok"
     if trouble or view.get("state") == "locked":
@@ -409,9 +400,9 @@ def frame():
     title = view.get("title") or ""
     big = max([len(word) for word in title.split()] + [0]) <= 9 and len(lines(title, 9)) <= 3
     rows = [(28, (badge or "On the wall") + (" (cable)" if link.wired() else " (away)" if link.away() else ""), 2, tint, BLACK)] + [(36, line, 4 if big else 3, WHITE, BLACK) for line in lines(title, 9 if big else 13)[:3]]
-    room = (st7789.HEIGHT - sum(row[0] for row in rows)) // 22
+    room = (HEIGHT - sum(row[0] for row in rows)) // 22
     last = [(22, line, 2, GREY, BLACK) for line in lines(said, 19)[:room]]
-    gap = st7789.HEIGHT - sum(row[0] for row in rows) - sum(row[0] for row in last)
+    gap = HEIGHT - sum(row[0] for row in rows) - sum(row[0] for row in last)
     return rows + [(gap, "", 2, WHITE, BLACK)] + last
 
 
@@ -421,8 +412,8 @@ def show():
     shown = clock()
     rows = frame()
     used = sum(row[0] for row in rows)
-    if used < st7789.HEIGHT:
-        rows.append((st7789.HEIGHT - used, "", 2, WHITE, BLACK))
+    if used < HEIGHT:
+        rows.append((HEIGHT - used, "", 2, WHITE, BLACK))
     fresh = []
     y = 0
     for n in range(len(rows)):
@@ -444,7 +435,7 @@ def show():
 def say(words):
     global drawn, told
     lcd.band(0, 28, "Controller", 2, GREY, BLACK)
-    lcd.band(28, st7789.HEIGHT - 28, words, 3, AMBER, BLACK)
+    lcd.band(28, HEIGHT - 28, words, 3, AMBER, BLACK)
     drawn = []
     told = words
     print("screen:", words)
@@ -468,26 +459,40 @@ def light(want):
     level = want
 
 
-def fresh_press(stuck):
-    for key in keys:
-        if key.pin.value():
-            stuck.discard(key.name)
-        elif key.name not in stuck:
-            return True
-    return False
+def glow(now):
+    idle = time.ticks_diff(now, touched)
+    light(2 if idle < DIM else 1 if new or idle < OFF else 0)
+    return idle
+
+
+def pressed(stuck):
+    for _ in range(SURE):
+        low = {key.name for key in keys if not key.pin.value()}
+        stuck &= low
+        if not low - stuck:
+            return False
+        time.sleep_ms(SAMPLE)
+    return True
 
 
 def sample(_):
+    global sampled
+    now = clock()
+    if 0 <= time.ticks_diff(now, sampled) < SAMPLE - 1:
+        return
+    sampled = now
     for key in keys:
         if key.pin.value():
-            key.gap += 1
-            if key.gap > 2:
-                key.run = 0
+            if key.run:
+                key.gap += 1
+                if key.run < SURE or key.gap >= SURE:
+                    key.run = 0
+                    key.left = now
             continue
         key.gap = 0
         key.run += 1
-        if key.run == 3 and len(key.hits) < MOST_HITS:
-            key.hits.append(time.ticks_add(clock(), -2 * SAMPLE))
+        if key.run == SURE and len(key.hits) < MOST_HITS:
+            key.hits.append(time.ticks_add(now, (1 - SURE) * SAMPLE))
 
 
 def sampling(on):
@@ -511,7 +516,7 @@ def doze():
     link.wlan.active(False)
     link.wlan.deinit()
     print("asleep")
-    while not fresh_press(stuck) and not link.wired():
+    while not pressed(stuck) and not link.wired():
         link.feed()
         machine.lightsleep(DOZE)
     print("awake")
@@ -532,7 +537,7 @@ def early(found, mine):
     global link, lcd, keys, touched, new
     link = found
     new = "new" in mine
-    keys = [Key(name, gpio) for name, gpio in KEYS]
+    keys = [Key(*one) for one in KEYS]
     lcd = st7789.Screen()
     say(link.said())
     lcd.bright(100)
@@ -546,33 +551,27 @@ def waiting():
     now = clock()
     if not all(key.pin.value() for key in keys):
         touched = now
-    idle = time.ticks_diff(now, touched)
-    light(2 if idle < DIM else 1 if new or idle < OFF else 0)
+    glow(now)
     if level and (link.standing() != "starting" or any(link.why) or link.wlan.isconnected()):
         show()
 
 
 def moved(key, now):
     global touched
-    low = key.pin.value() == 0
+    low = key.run >= SURE
     hits = key.hits
     while hits and (key.quiet or abs(time.ticks_diff(hits[0], key.took)) < SAME or time.ticks_diff(now, hits[0]) > STALE):
         hits.pop(0)
     if hits:
-        low = key.seen = not key.down
-        if low:
-            key.since = hits.pop(0)
-    elif low != key.seen:
-        key.seen = low
-        key.since = now
+        low = not key.down
+    elif low == key.down:
         return False
-    elif low == key.down or time.ticks_diff(now, key.since) < BOUNCE:
-        return False
+    key.since = key.left
     if low:
-        key.took = key.since
+        key.since = key.took = hits.pop(0) if hits else now
     key.down = low
     touched = now
-    key.live = False
+    key.live = key.stuck = False
     key.hold = key.again = None
     if key.quiet:
         key.quiet = low
@@ -581,7 +580,7 @@ def moved(key, now):
 
 
 def watch(key, now):
-    global touched
+    global touched, dirty
     waits = key.hold is None and not key.live
     if moved(key, now):
         low = key.down
@@ -593,7 +592,11 @@ def watch(key, now):
             key.again = reply.get("again")
             key.live = reply.get("holding") is True
             key.next = time.ticks_add(key.since, ALIVE if key.live else AGAIN_AFTER if key.hold is None else key.hold)
-    elif key.down and not key.quiet and key.pin.value() == 0 and time.ticks_diff(now, key.next) >= 0:
+    elif key.down and not key.stuck and time.ticks_diff(now, key.since) >= STUCK:
+        if not key.quiet:
+            send(key, "up")
+        key.quiet = key.stuck = dirty = True
+    elif key.on() and key.pin.value() == 0 and time.ticks_diff(now, key.next) >= 0:
         if key.hold is not None:
             key.hold = None
             key.live = send(key, "held").get("holding") is True
@@ -618,9 +621,8 @@ def start(found, mine):
     if lcd is None:
         lcd = st7789.Screen()
         say("Starting")
-    keys = [Key(name, gpio) for name, gpio in KEYS]
-    for key in keys:
-        key.seen = key.down = key.quiet = key.pin.value() == 0
+    keys = [Key(*one) for one in KEYS]
+    rested()
     light(2)
     lcd.bright(100)
     touched = clock()
@@ -648,7 +650,7 @@ def step(now):
             waiting.sort(key=lambda key: time.ticks_diff(key.hits[0], now))
         for key in waiting + [key for key in keys if key not in waiting]:
             watch(key, now)
-        if lately(picked, PICKED) and view.get("drive") == chosen:
+        if picked is not None and 0 <= time.ticks_diff(clock(), picked) < PICKED and view.get("drive") == chosen:
             offer(clock())
     if (link.joined() or link.wired()) != up:
         up = not up
@@ -656,16 +658,15 @@ def step(now):
         asked = time.ticks_add(now, -ASK)
         if level and drive is None:
             show()
-    idle = time.ticks_diff(now, touched)
+    idle = glow(now)
     if asking and idle >= DIM:
         asking = False
         dirty = True
-    light(2 if idle < DIM else 1 if new or idle < OFF else 0)
     if idle >= SLEEP and not new and hasattr(link.wlan, "deinit") and not link.wired():
         doze()
     elif level and drive is None and time.ticks_diff(now, asked) >= ASK:
         ask(now)
-    elif level and drive is None and time.ticks_diff(now, due) >= 0 and not any(key.down and not key.quiet for key in keys):
+    elif level and drive is None and time.ticks_diff(now, due) >= 0 and not any(key.on() for key in keys):
         look(now)
     if dirty and level and (drive is None or time.ticks_diff(clock(), shown) >= DRAW):
         show()

@@ -1198,7 +1198,7 @@ Object.assign(solutions, {
       (/** @type {any} */ r) => {
         r.play();
         r.go(6);
-        assert.match(r.state.text, /part dial not started/);
+        assert.match(r.state.text, /dial-1 isn't answering, so it's looked for once a second/);
         assert.equal(r.state.reached, 0);
         r.edit([{ op: "connect", from: "c33", to: "c38", colour: "blue" }]);
         r.play();

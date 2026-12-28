@@ -11,6 +11,8 @@ PROVEN_FOR = 2500
 LIMIT_MS = 250
 CALLER_MS = 300
 STEP_MS = 10
+LOOKS = 8
+LOOK_MS = 3
 
 lamp = machine.Pin(16, machine.Pin.OUT, value=1)
 eye = machine.Pin(17, machine.Pin.IN, machine.Pin.PULL_UP)
@@ -30,9 +32,17 @@ def settle(level):
     return True
 
 
+def stays(level):
+    for _ in range(LOOKS):
+        if eye.value() != level:
+            return False
+        time.sleep_ms(LOOK_MS)
+    return True
+
+
 def prove():
     lamp.off()
-    dark = settle(0)
+    dark = settle(0) and stays(0)
     lamp.on()
     if dark:
         settle(1)
@@ -66,6 +76,15 @@ def shut():
     return reed.value() == 0
 
 
+def steady():
+    empty = closed = True
+    for _ in range(LOOKS):
+        empty = empty and clear()
+        closed = closed and shut()
+        time.sleep_ms(LOOK_MS)
+    return empty, closed
+
+
 def word(yes):
     return "true" if yes else "false"
 
@@ -78,7 +97,8 @@ def answer(caller):
         asked = []
     if len(asked) >= 2 and asked[0] == b"GET" and asked[1] == b"/doorway":
         status = "200 OK"
-        body = '{"clear": %s, "shut": %s}' % (word(clear()), word(shut()))
+        empty, closed = steady()
+        body = '{"clear": %s, "shut": %s}' % (word(empty), word(closed))
     else:
         status = "404 Not Found"
         body = "{}"

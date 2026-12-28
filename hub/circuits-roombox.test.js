@@ -615,6 +615,226 @@ print("another", link.count)
   assert.deepEqual(run.lines().filter((line) => /^(left|one|lifted|tapped|another) /.test(line)), ["left there 0", "one missed look 0", "lifted 0", "tapped 2", "another 4"], run.state.text);
 });
 
+/** @param {ReturnType<typeof bench>} run @param {number} gpio @param {number} seconds @param {(ms: number) => 0 | 1} level */
+function rough(run, gpio, seconds, level) {
+  for (let ms = 0; ms < seconds * 1000; ms += 1) {
+    run.pico.setInput(gpio, level(ms));
+    run.pico.advance(0.001);
+  }
+}
+
+test("noise on a door contact's wire is no door opening: a hum, short dips and a break of 50 ms post nothing, and a real opening is posted in about a tenth of a second", () => {
+  const run = bench(starter("door-board"), { code: files.gadgetProgram, files: partsOn(["door"]) });
+  assert.equal(run.until(() => run.posts().some((/** @type {any} */ post) => post.status !== null), 8), true, run.state.text);
+  assert.deepEqual(run.posts()[0].body.readings, { open: false });
+  run.go(5.5);
+  for (const level of [(/** @type {number} */ ms) => (ms % 20 < 9 ? 1 : 0), (/** @type {number} */ ms) => ((ms * 7919) % 97 < 29 ? 1 : 0), (/** @type {number} */ ms) => (ms % 200 < 50 ? 1 : 0)]) {
+    rough(run, 14, 2, /** @type {(ms: number) => 0 | 1} */ (level));
+    run.pico.setInput(14, 0);
+    run.go(0.2);
+    assert.equal(run.posts().length, 1, run.state.text);
+  }
+  rough(run, 14, 0.18, () => 1);
+  run.go(0.05);
+  assert.deepEqual(run.posts().slice(1).map((/** @type {any} */ post) => post.body.readings), [{ open: true }]);
+  assert.equal(run.state.error, null, run.state.text);
+});
+
+test("what's posted is what the contact settled on, never one glance at a noisy wire, and one that won't settle is left out until it does", () => {
+  const run = bench(box, { code: `${pretendClock}import gadget_link
+import part_sensors
+part_sensors.names["time"] = Clock()
+sent = []
+answer = [204]
+class Link:
+    def readings(self, board, values):
+        if answer[0] == 204:
+            sent.append(values)
+        return answer[0]
+    def flash(self, ms):
+        pass
+level = [False, 0]
+def look():
+    level[1] += 1
+    return level[0](level[1]) if callable(level[0]) else level[0]
+def go(ms):
+    for _ in range(ms // 10):
+        part_sensors.step(now[0])
+        later(10)
+def told():
+    said = str(sent)
+    del sent[:]
+    return said
+def fresh(values):
+    part_sensors.names.update({"seen": None, "maybe": None, "same": 0, "rough": 0, "changed": False})
+    part_sensors.begin(Link(), {"id": "test-1"}, values, look)
+level[0] = lambda n: n < 6 and n % 2 == 0
+fresh(lambda: {"open": look()})
+go(200)
+print("first", told())
+answer[0] = 0
+level[0] = True
+go(150)
+level[0] = lambda n: n % 3 != 0
+go(60000)
+answer[0] = 204
+print("a minute of noise", told())
+level[0] = True
+go(200)
+print("then open", told())
+level[0] = lambda n: n % 3 != 0
+fresh(lambda: {"temp": 21, "motion": look()})
+go(4000)
+print("held back", told())
+go(3000)
+print("the rest", told())
+level[0] = False
+go(5000)
+print("and then", sent[0]["motion"], len(sent))
+` });
+  assert.equal(run.until(() => run.state.ended, 60), true, run.state.text);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.deepEqual(run.lines(), ["first [{'open': False}]", "it won't settle, so nothing is sent", "a minute of noise []", "then open [{'open': True}]", "held back []", "the rest [{'temp': 21}]", "and then False 1"]);
+});
+
+const pretendReader = `${pretendClock}import builtins
+import io
+import random
+builtins.open = lambda name, mode="r": io.BytesIO(b"k" * 32)
+import gadget_link
+import mfrc522
+import part_tags
+class Chip:
+    def __init__(self):
+        self.tag = None
+        self.dead = None
+        self.miss = self.wild = 0
+        self.lose()
+    def lose(self):
+        self.kept = {mfrc522.VERSION: 0x92, mfrc522.TX_CONTROL: 0x80}
+        self.fifo = []
+        self.at = 0
+    def answer(self, asked):
+        tag = self.tag
+        if tag is None or self.kept[mfrc522.TX_CONTROL] & 3 != 3 or random.random() < self.miss:
+            return []
+        whole = list(tag) + [tag[0] ^ tag[1] ^ tag[2] ^ tag[3]]
+        if asked == [mfrc522.WAKE]:
+            return [4, 0]
+        if asked == [0x93, 0x20]:
+            return whole
+        return [8] + list(mfrc522.crc_a(bytes((8,)))) if asked[:7] == [0x93, 0x70] + whole else []
+    def write(self, data):
+        if self.dead is not None:
+            return
+        self.at = data[0] >> 1 & 0x3F
+        if data[0] & 0x80:
+            return
+        if self.at == mfrc522.FIFO:
+            self.fifo.append(data[1])
+        elif self.at == mfrc522.LEVEL:
+            self.fifo = []
+        else:
+            self.kept[self.at] = data[1]
+        if self.at == mfrc522.FRAMING and data[1] & 0x80:
+            self.fifo = self.answer(self.fifo)
+            self.kept[mfrc522.IRQ] = 0x30 if self.fifo else 0x01
+    def read(self, most):
+        asks[0] += 1
+        if self.dead is not None:
+            return bytes((self.dead,))
+        if random.random() < self.wild:
+            return bytes((random.getrandbits(8),))
+        if self.at == mfrc522.FIFO:
+            return bytes((self.fifo.pop(0) if self.fifo else 0,))
+        return bytes((len(self.fifo) if self.at == mfrc522.LEVEL else self.kept.get(self.at, 0),))
+class Link:
+    def press(self, button, action, ago=0):
+        if action == "down":
+            taps[0] += 1
+        return {"ok": True}
+    def flash(self, ms):
+        pass
+random.seed(4)
+asks = [0]
+taps = [0]
+chip = Chip()
+link = Link()
+link.keyed = gadget_link.keyed
+clock = Clock()
+part_tags.names.update({"time": clock, "SPI": lambda *more, **named: chip})
+mfrc522.names["time"] = clock
+def looks(ms):
+    end = time.ticks_add(now[0], ms)
+    while time.ticks_diff(end, now[0]) > 0:
+        part_tags.step(now[0])
+        later(10)
+def tapped():
+    count, taps[0] = taps[0], 0
+    return count
+`;
+
+test("a tag lying on the reader is tapped once whatever the wires do: the reader's wire or power out and back, and answers lost or garbled", () => {
+  const run = bench(box, { code: `${pretendReader}part_tags.start(link, {"id": "roombox-1"})
+looks(1000)
+chip.tag = bytes((1, 2, 3, 4))
+looks(1000)
+print("put down", tapped())
+for dead in (0, 255):
+    chip.dead = dead
+    looks(1200)
+    chip.dead = None
+    looks(1200)
+    print("wire out", tapped())
+chip.dead = 0
+chip.lose()
+looks(1200)
+chip.dead = None
+looks(1200)
+print("power out", tapped())
+chip.miss = 0.2
+looks(12000)
+print("answers lost", tapped())
+chip.miss = 0
+chip.wild = 0.1
+looks(12000)
+print("answers garbled", tapped())
+chip.wild = 0
+looks(300)
+chip.tag = None
+looks(600)
+chip.wild = 0.2
+looks(12000)
+chip.wild = 0
+print("nothing there", tapped())
+looks(300)
+chip.tag = bytes((1, 2, 3, 4))
+looks(400)
+print("put down again", tapped())
+` });
+  assert.equal(run.until(() => run.state.ended, 90), true, run.state.text);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.deepEqual(run.lines(), ["a tag was tapped: done", "put down 1", "wire out 0", "wire out 0", "power out 0", "answers lost 0", "answers garbled 0", "nothing there 0", "a tag was tapped: done", "put down again 1"]);
+});
+
+test("a reader that doesn't answer at the start is looked for once a second, cheaply, and works as soon as it's there", () => {
+  const run = bench(box, { code: `${pretendReader}chip.dead = 255
+part_tags.start(link, {"id": "roombox-1"})
+asks[0] = 0
+began = now[0]
+looks(10000)
+print("asked", asks[0], clock.slept)
+chip.dead = None
+looks(1700)
+chip.tag = bytes((1, 2, 3, 4))
+looks(300)
+print("tapped", tapped())
+` });
+  assert.equal(run.until(() => run.state.ended, 30), true, run.state.text);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.deepEqual(run.lines(), ["the tag reader isn't up, so it's looked for once a second: no tag reader answers", "asked 9 5", "a tag was tapped: done", "tapped 1"]);
+});
+
 test("the room box's steps say what a person needs: a line that works in the shell, the watchdog after Stop, the pocket for the BME280, the switch board's printed order and the early Pico 2 W's pull-down", () => {
   const guide = course.lessons.find((/** @type {any} */ one) => one.id === "room-box").guide;
   const trouble = guide.trouble.join("\n");

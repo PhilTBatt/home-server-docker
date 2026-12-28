@@ -42,6 +42,9 @@ class MFRC522:
         self.spi = spi
         self.cs = cs
         self.cs.value(1)
+        time.sleep_ms(5)
+        self.version = self.read(VERSION)
+        self.there()
         if rst is not None:
             rst.value(0)
             time.sleep_ms(2)
@@ -49,10 +52,13 @@ class MFRC522:
             time.sleep_ms(50)
         self.write(COMMAND, RESET)
         time.sleep_ms(50)
-        version = self.read(VERSION)
-        if version == 0x00 or version == 0xFF:
-            raise OSError("no tag reader answers")
+        self.there()
         self.ready()
+
+    def there(self):
+        for _ in range(4):
+            if self.version in (0x00, 0xFF) or self.read(VERSION) != self.version:
+                raise OSError("no tag reader answers")
 
     def ready(self):
         self.write(TX_MODE, 0x00)
@@ -106,6 +112,7 @@ class MFRC522:
         return bytes(self.read(FIFO) for _ in range(count))
 
     def uid(self):
+        self.there()
         if self.read(TX_CONTROL) & 0x03 != 0x03:
             self.ready()
         self.wait(QUICK)

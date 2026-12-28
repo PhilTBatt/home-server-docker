@@ -127,7 +127,7 @@ Hold C while you plug it in, and keep holding for five seconds. It leaves the US
 
 ## What it does when something's odd
 - The Nunchuk stops answering (a wire pulled, a bad joint): it lets go within a fifth of a second, looks for it twice a second, and takes level again when it's back. Z has to be let go before it counts again.
-- The wires say all noughts or all ones: that's no Nunchuk, so it's never read as Z held.
+- The wires say all noughts or all ones: that's no Nunchuk, so it's never read as Z held. One wrong report among good ones presses nothing: Z and C count once two reports running say so, about a hundredth of a second later. Letting go of Z still counts from the first.
 - The Pico hangs while it's plugged in with Z held: every message over USB carries a beat, and a page that hasn't seen it change for 0.3 seconds lets go.
 - It's picked up a whole other way from how it started (more than 60 degrees): the moment you press Z, how you're holding it is level. So it doesn't shoot off.
 - Its Wi-Fi goes, or the hub: nothing arrives, the hub forgets it after 0.3 seconds, and the robot stops.

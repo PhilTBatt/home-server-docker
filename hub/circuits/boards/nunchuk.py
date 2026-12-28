@@ -114,7 +114,8 @@ class Nunchuk:
     def forget(self):
         self.level = None
         self.x = self.y = 0
-        self.c = self.z = False
+        self.c = self.z = self.free = False
+        self.felt = False, False
         self.up = None
         self.turned = None
         self.own_up = None
@@ -176,7 +177,7 @@ class Nunchuk:
         else:
             tilt = six[2] << 2 | (six[5] >> 2) & 3, six[3] << 2 | (six[5] >> 4) & 3, six[4] << 2 | six[5] >> 6
             held = six[5]
-        if not any(tilt):
+        if not all(0 < one < 1020 for one in tilt):
             return None
         self.raw = six[0], six[1], tilt[0], tilt[1], tilt[2], not held & 2, not held & 1
         return "held"
@@ -240,13 +241,23 @@ class Nunchuk:
         self.take(held, turn, share, ms, now)
         return True
 
+    def feel(self):
+        c, z = self.raw[5:]
+        was_c, was_z = self.felt
+        self.felt = c, z
+        self.z = z and was_z
+        self.free = not z and not was_z
+        if c == was_c:
+            self.c = c
+
     def take(self, held, turn, share, ms, now):
+        if held:
+            self.feel()
         if self.level is None:
             if held:
                 self.count += 1
                 for n in range(5):
                     self.sums[n] += self.raw[n]
-                self.c, self.z = self.raw[5:]
             if turn:
                 self.turns += 1
                 for n in range(3):
@@ -256,7 +267,7 @@ class Nunchuk:
             return
         was = self.up
         if held:
-            x, y, side, back, high, self.c, self.z = self.raw
+            x, y, side, back, high = self.raw[:5]
             self.x = bend(x - self.middle[0], STICK_DEAD, STICK_FULL)
             self.y = bend(y - self.middle[1], STICK_DEAD, STICK_FULL)
             self.up = self.toward(was, (512 - side, 512 - back, high - 512), share)
@@ -321,7 +332,7 @@ class Held:
             self.idle()
             return
         self.press(pad, now)
-        if not pad.z:
+        if pad.free:
             self.ready = True
         go = pad.z and self.ready
         if go and not self.was_go and self.tilts and max(abs(one) for one in pad.tilt()) > OTHER_WAY:

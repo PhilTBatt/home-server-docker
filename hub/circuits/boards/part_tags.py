@@ -12,7 +12,9 @@ MISO = 16
 CS = 17
 RST = 20
 LOOK = 150
+SLOW = 1000
 GONE = 3
+TRIES = 4
 KEPT = "tags.key"
 
 link = None
@@ -43,21 +45,39 @@ def name_of(number):
     return "tag-" + binascii.hexlify(link.keyed(key, number)[:5]).decode()
 
 
-def start(the_link, mine):
-    global link, reader, key, looked
-    link = the_link
+def meet():
+    global reader, key
     key = own_key()
     spi = SPI(0, baudrate=1000000, polarity=0, phase=0, sck=Pin(SCK), mosi=Pin(MOSI), miso=Pin(MISO))
     reader = mfrc522.MFRC522(spi, Pin(CS, Pin.OUT, value=1), Pin(RST, Pin.OUT, value=1))
+
+
+def start(the_link, mine):
+    global link, looked
+    link = the_link
     looked = time.ticks_ms()
+    try:
+        meet()
+    except OSError as problem:
+        print("the tag reader isn't up, so it's looked for once a second:", problem)
 
 
 def step(now):
     global looked, missed, held, armed
-    if time.ticks_diff(now, looked) < LOOK:
+    if time.ticks_diff(now, looked) < (LOOK if reader else SLOW):
         return
     looked = now
-    number = reader.uid()
+    try:
+        if reader is None:
+            meet()
+        for _ in range(1 if missed >= GONE else TRIES):
+            number = reader.uid()
+            if number is None:
+                continue
+            break
+    except OSError:
+        missed = 0
+        return
     if number is None:
         missed = min(missed + 1, GONE)
         if missed >= GONE:

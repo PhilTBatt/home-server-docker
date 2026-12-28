@@ -63,6 +63,51 @@ for (const [name, more] of Object.entries({ "a MotionPlus in its lead": "plus=Tr
   });
 }
 
+test("a report that comes back half heard or a little wrong is never Z or C pressed, nor pushed over, and what's really held is still held", () => {
+  const run = hold(`
+class Rough(wires.Wires):
+    reads = 0
+    plan = lambda self, into: None
+    def readfrom_into(self, address, into):
+        super().readfrom_into(address, into)
+        self.reads += 1
+        self.plan(into)
+wires.names["Wires"] = Rough
+def still(now):
+    return 0, 0, 0, 0, 0, False, False
+def last(bus):
+    def plan(into):
+        if bus.reads % 9 == 0:
+            into[5] = 0
+    return plan
+def half(bus):
+    def plan(into):
+        if bus.reads % 9 == 0:
+            for n in range(bus.reads // 9 % 5, 6):
+                into[n] = 255 if bus.reads % 2 else 0
+    return plan
+for made in (last, half):
+    def change(now, bus):
+        bus.plan = made(bus)
+    play(still, 3.5, change=change, every=4)
+print("held")
+def held(now):
+    return 0, 0, 0, 0, 0, between(now, 1.6, 1.8), now > 1.4
+def change(now, bus):
+    bus.plan = half(bus)
+play(held, 2.6, change=change, every=4)
+`);
+  assert.equal(run.error, null, run.error ?? "");
+  const cuts = run.seen.flatMap((one, i) => (i > 0 && one.at < /** @type {any} */ (run.seen[i - 1]).at ? [i] : []));
+  assert.equal(cuts.length, 2);
+  const nobody = run.seen.slice(0, cuts[1]), held = run.seen.slice(cuts[1]);
+  assert.deepEqual([nobody.filter((one) => one.go).length, taps(nobody)], [0, []], "nobody touched it");
+  assert.deepEqual([most(nobody, "drive", 0, 4), most(nobody, "slide", 0, 4), most(nobody, "spin", 0, 4)], [0, 0, 0]);
+  const goes = held.filter((one) => one.at > 1.45);
+  assert.equal(goes.length > 40 && goes.every((one) => one.go), true, `held: ${goes.filter((one) => !one.go).length} of ${goes.length} said let go`);
+  assert.deepEqual(taps(held), [1], "one tap of C is one tap");
+});
+
 test("one that drops out half way lets go within a fifth of a second, comes back by itself, and Z has to be let go before it counts again", () => {
   const run = hold(`
 def move(now):
@@ -224,8 +269,10 @@ def move(now):
     const rest = sent.filter((one) => one.at > began + 4.5 && one.at < first - 0.1);
     const slow = (rest.length - 1) / (/** @type {any} */ (rest.at(-1)).at - /** @type {any} */ (rest[0]).at);
     assert.ok(slow > 1.5 && slow <= 2.3, `${slow} a second at rest`);
-    const after = /** @type {any} */ (sent[sent.findIndex((one) => one.body.go && one.at === last) + 1]);
-    assert.ok(after.at - last <= 0.2 && after.body.go === false, "let go is said at once");
+    const letGo = began + 9.6;
+    assert.ok(goes.length === sent.filter((one) => one.at >= first && one.at <= last).length && last > letGo - 0.2, `held to the end: the last go was ${letGo - last} s before it was let go`);
+    const after = /** @type {any} */ (sent.find((one) => one.at > last));
+    assert.ok(after.at - letGo <= 0.2, `let go is said at once, not ${after.at - letGo} s later`);
     assert.ok(Math.max(...all.map((one) => one.drive)) > 0.35);
     assert.deepEqual(all.filter((one) => one.buttons !== 0).map((one) => one.buttons), [1]);
     assert.ok(!run.state.text.includes("USB:") || run.state.text.includes("no game controller over USB"), "it goes on without the USB part's file");

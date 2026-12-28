@@ -1691,7 +1691,7 @@ const roomBoxGuide: BuildGuide = {
     "It prints no sensor answers yet: a wire is off or SDA and SCL are swapped. Press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in the shell: it should list 16 for the VEML7700 and 119 for the BME280, or 118 with ADDR on GND.",
     "The temperature reads a degree or two high: the sensor is too near the Pico or above it. Move it along its lead. Nothing in the program takes anything off.",
     "It says movement all the time with no motion sensor fitted: GP15 is pulled low inside the Pico, so on a Pico WH something else is on GP15. A Pico 2 W may do it by itself: its early chips (before the version marked A4) have a fault that lets a pulled-low pin drift high. Fit the sensor, or join GP15 to GND through 8.2 kilohms or less.",
-    "It prints part tags not started: no tag reader answers: the reader has no power, a wire is on the wrong pin, or its header isn't soldered through. The rest of the box carries on without it.",
+    "It prints that the tag reader isn't up: the reader has no power, a wire is on the wrong pin, or its header isn't soldered through. The rest of the box carries on without it, and the reader works within a second or two of being put right, with no restart.",
     "A tag does nothing: the hub has never been told what it's for. Tap it once, then give it something to do on the Gadgets page.",
     "The lamp never lights: the load wires are the wrong way round (an LED only lights one way: swap them), or the signal wire isn't on GP22. After a restart it goes back to the level it had, unless the hub has restarted too: then it stays off until you switch it on from the phone.",
     neverHeard,

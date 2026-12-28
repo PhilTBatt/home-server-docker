@@ -13,6 +13,7 @@ export type Gadgets = {
   seats(): GadgetSeat[];
   dial(move: DialMove): void;
   miss(id: string, transfers: number): void;
+  spoil(id: string, reads: number, byte: number, after?: number): void;
   screens(): Screen[];
   reset(): void;
 };
@@ -501,7 +502,7 @@ function createDial(): Dial {
   };
 }
 
-type Kept = { gadget: Gadget; device: Bme | Veml | Oled | Dial; sent: number; missing: number };
+type Kept = { gadget: Gadget; device: Bme | Veml | Oled | Dial; sent: number; missing: number; spoilt: { reads: number; byte: number; good: number } };
 
 function whole(value: unknown, least: number, most: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= least && value <= most;
@@ -538,19 +539,28 @@ export function createGadgets(nanos: () => number): Gadgets {
     else if (gadget.kind === "veml7700") (one.device as Veml).light(gadget.lux);
     else if (gadget.kind === "oled") (one.device as Oled).chip(gadget.sh1106);
   };
-  const answering = (one: Kept): GadgetDevice => ({
-    begin(reading) {
-      if (one.missing > 0) {
-        one.missing -= 1;
-        if (reading) one.device.begin(true);
-        return false;
-      }
-      return one.device.begin(reading);
-    },
-    write: (byte) => one.device.write(byte),
-    read: () => one.device.read(),
-    end: () => one.device.end?.(),
-  });
+  const answering = (one: Kept): GadgetDevice => {
+    let good = Infinity;
+    return {
+      begin(reading) {
+        if (one.missing > 0) {
+          one.missing -= 1;
+          if (reading) one.device.begin(true);
+          return false;
+        }
+        good = reading && one.spoilt.reads > 0 ? one.spoilt.good : Infinity;
+        if (reading && one.spoilt.reads > 0) one.spoilt.reads -= 1;
+        return one.device.begin(reading);
+      },
+      write: (byte) => one.device.write(byte),
+      read() {
+        const byte = one.device.read();
+        good -= 1;
+        return good < 0 ? one.spoilt.byte : byte;
+      },
+      end: () => one.device.end?.(),
+    };
+  };
   return {
     set(list) {
       const next: Kept[] = [];
@@ -559,7 +569,7 @@ export function createGadgets(nanos: () => number): Gadgets {
         if (gadget === null || next.some((one) => one.gadget.id === gadget.id)) continue;
         const before = kept.find((one) => one.gadget.id === gadget.id && one.gadget.kind === gadget.kind && one.gadget.sda === gadget.sda && one.gadget.scl === gadget.scl);
         const device = before?.device ?? (gadget.kind === "bme280" ? createBme(nanos) : gadget.kind === "veml7700" ? createVeml(nanos) : gadget.kind === "oled" ? createOled() : createDial());
-        const one: Kept = { gadget, device, sent: before?.sent ?? -1, missing: before?.missing ?? 0 };
+        const one: Kept = { gadget, device, sent: before?.sent ?? -1, missing: before?.missing ?? 0, spoilt: before?.spoilt ?? { reads: 0, byte: 0, good: 0 } };
         tell(one);
         next.push(one);
       }
@@ -569,6 +579,10 @@ export function createGadgets(nanos: () => number): Gadgets {
     miss(id, transfers) {
       if (!whole(transfers, 0, 1_000_000)) return;
       for (const one of kept) if (one.gadget.id === id) one.missing = transfers;
+    },
+    spoil(id, reads, byte, after = 0) {
+      if (!whole(reads, 0, 1_000_000) || !whole(byte, 0, 255) || !whole(after, 0, 255)) return;
+      for (const one of kept) if (one.gadget.id === id) one.spoilt = { reads, byte, good: after };
     },
     dial(move) {
       if (typeof move !== "object" || move === null || typeof move.id !== "string") return;
@@ -589,6 +603,7 @@ export function createGadgets(nanos: () => number): Gadgets {
       for (const one of kept) {
         one.device.reset();
         one.missing = 0;
+        one.spoilt.reads = 0;
       }
     },
   };

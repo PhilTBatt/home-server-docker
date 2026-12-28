@@ -689,6 +689,54 @@ test("a cut wire, a dark sender or a receiver with no power never reads as clear
   }
 });
 
+test("noise on the contact's or the receiver's wire never makes the doorway board say shut or clear: it says so only when every look over a whole hum agrees", () => {
+  const run = doorway();
+  run.set("reed1", { set: 0 });
+  run.go(0.2);
+  /** @param {(at: number) => 0 | 1} contact @param {(at: number) => 0 | 1} eye */
+  const answers = (contact, eye) => {
+    const before = files.boardSaid(run.state.text.replace(/\r/g, "")).length;
+    for (let ask = 0; ask < 6; ask += 1) {
+      run.pico.askBoard(1);
+      for (let ms = 0; ms < 70; ms += 1) {
+        const at = ask * 0.073 + ms / 1000;
+        run.pico.setInput(14, contact(at));
+        run.pico.setInput(17, eye(at));
+        run.pico.advance(0.001);
+      }
+    }
+    run.go(0.02);
+    return files.boardSaid(run.state.text.replace(/\r/g, "")).slice(before).map((/** @type {any} */ one) => `${one.body.clear} ${one.body.shut}`);
+  };
+  /** @param {number} at @returns {0 | 1} */
+  const hum = (at) => ((at * 50) % 1 < 0.45 ? 0 : 1);
+  assert.deepEqual(answers(hum, () => 1), Array(6).fill("true false"), "a door that's ajar, with a hum on its wire");
+  assert.deepEqual(answers(() => 1, hum), Array(6).fill("false false"), "something in the doorway, with a hum on the receiver's wire");
+});
+
+test("a receiver whose wire is loose never proves the beam: a dip as the sender goes dark isn't the dark", () => {
+  for (const [every, long] of [[100, 1], [40, 1], [20, 2]]) {
+    const run = doorway();
+    cut(run, "w6");
+    let ms = 0;
+    const go = (/** @type {number} */ much) => {
+      for (const end = ms + much; ms < end; ms += 1) {
+        run.pico.setInput(17, (ms * 1.013) % every < long ? 0 : 1);
+        run.pico.advance(0.001);
+      }
+      run.go(0.02);
+    };
+    go(3600);
+    const before = files.boardSaid(run.state.text.replace(/\r/g, "")).length;
+    for (let ask = 0; ask < 8; ask += 1) {
+      run.pico.askBoard(1);
+      go(433);
+    }
+    const said = files.boardSaid(run.state.text.replace(/\r/g, "")).slice(before).map((/** @type {any} */ one) => one.body.clear);
+    assert.deepEqual(said, Array(8).fill(false), `low for ${long} ms in every ${every}, whatever the sender does`);
+  }
+});
+
 test("without its check the same faults would read clear: the receiver alone can't tell a cut wire from an empty doorway", () => {
   const circuit = /** @type {any} */ (model.applyOps(starter("doorway-board"), [{ op: "disconnect", id: "w7" }, { op: "set", id: "beam1", set: 0 }])).circuit;
   const runner = running.createRunner(circuit);
