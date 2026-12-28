@@ -140,6 +140,7 @@ test("an answer the strict reader refuses is thrown away whole, with the reason,
     assert.deepEqual([answered.done, answered.kept], [true, false]);
     const view = (await as("login", "GET", "/forge/ideas")).json();
     assert.deepEqual([view.work, view.done, view.tree, view.failed.why], [null, null, null, "bad-answer"]);
+    assert.doesNotMatch(view.failed.says, /[{}]|Send |A take /, "said in words for a person, never the shape Jarvis was asked for");
   }
   const asked = await as("login", "POST", "/forge/ideas/takes", { request: "Example hook", from: null });
   assert.deepEqual((await as("jarvis", "POST", `/forge/ideas/${asked.json().work}/answer`, { failed: "claude-failed" })).json(), workNotOpen);

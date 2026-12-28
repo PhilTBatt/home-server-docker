@@ -144,13 +144,13 @@ function label(text: string, box: Box, k: number, cls = "pc-word"): ComponentChi
 
 const cardWords: Readonly<Record<Part["kind"], string>> = { cpu: "CPU", cooler: "Cooler", board: "Board", memory: "Memory", gpu: "Graphics", storage: "Drive", psu: "Power", case: "Case", fan: "Fan" };
 
-function PartShape({ part, boxes, k, onBench }: { part: Part; boxes: Box[]; k: number; onBench: boolean }) {
+export function PartShape({ part, boxes, k, onBench }: { part: Part; boxes: Box[]; k: number; onBench: boolean }) {
   const first = boxes[0] as Box;
   if (onBench && part.kind !== "board") {
     return (
       <g class={`pc-card${part.guess ? " pc-guess" : ""}`}>
         <Rect box={first} cls="pc-card-body" rx={6} />
-        {label(part.name, { ...first, y: first.y + 6, height: first.height - 12 }, k, "pc-word pc-word-card") ?? label(cardWords[part.kind], { ...first, y: first.y + 6, height: first.height - 12 }, k, "pc-word pc-word-card")}
+        {label(part.name, { ...first, y: first.y + 6, height: first.height - 12 }, k, "pc-word pc-word-card") ?? label(cardWords[part.kind], first, k, "pc-word pc-word-card")}
       </g>
     );
   }

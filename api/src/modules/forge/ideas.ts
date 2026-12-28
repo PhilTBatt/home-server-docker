@@ -264,7 +264,7 @@ export function createIdeasDesk(options: { most?: number; file?: string; save?: 
         const mine = work;
         const asking = work.asking;
         const bad = (why: string): Answered => {
-          end("bad-answer", at, `Claude's answer wasn't one the studio could use: ${why}`);
+          end("bad-answer", at, /^(Send|A take) /.test(why) ? failureSays["bad-answer"] : `Claude's answer wasn't one the studio could use: ${why}`);
           return { changed: "bad answer", why };
         };
         let result: Result;

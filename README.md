@@ -3021,6 +3021,7 @@ A place on the phone to design parts and machines for the printer (More, then De
 - **A model of a real thing**: with `FORGE_IDEAS` on, name a thing and Claude builds a working model of how it thinks it works, saying whether that's well known or a guess. `FORGE_PHOTO` (`off` unless `on`, needs `FORGE_IDEAS=on`; record 0329; **security-sensitive: a photo taken in your room goes off the server to Anthropic**) adds photographing one: the photo goes only on your tap on Send, a yes for each photo; it's cleaned of the camera's notes, held in memory, handed to Jarvis once and never kept; and the model always says "My best guess at the insides".
 - `FORGE_IDEAS_A_DAY` (a whole number from 1 to 200, 20 unless set): how many asks a day the studio may send to Claude, all kinds together.
 - On a phone, a long name in the top bar of either studio takes two or three smaller lines, and a very long one a row of its own, so it can always be read whole.
+- A size the Design studio can't take says why in the box it was typed in, and leaves what was typed there to put right.
 - Jarvis and Claude Code have `get_studio_design` and `change_studio_design` for the design that's open, switch or no switch: they go through the same checked changes the phone uses.
 
 

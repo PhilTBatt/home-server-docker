@@ -109,3 +109,10 @@ test("a tap in the hand goes to a lit place, says why at an unlit one, and zooms
   assert.equal(said.tap.what, "say");
   assert.match(said.tap.words, /M\.2 slot/);
 });
+
+test("a loose part's card still says what it is when the whole case is fitted on a phone", () => {
+  const part = { id: "cooler", kind: "cooler", name: "Example tower cooler with a long name", at: null, guess: false };
+  const drawn = bench.PartShape({ part, boxes: [{ x: 0, y: 0, ...layout.cardSize }], k: 0.41, onBench: true });
+  const words = drawn.props.children.find((/** @type {any} */ one) => one?.type === "text");
+  assert.equal(words?.props.children, "Cooler");
+});

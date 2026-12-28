@@ -224,7 +224,12 @@
 }
 
 .pc-boot a {
+  padding: 13px 0;
   color: var(--accent);
+}
+
+.pc-boot-sources a {
+  display: inline-block;
 }
 
 .pc-boot-show {

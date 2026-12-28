@@ -143,3 +143,10 @@ test("words that were cut wrap instead: a starter's line, why a part doesn't fit
   assert.match(css, /\.pc-top:has\(\.pc-name-wide\) \.pc-back \{\n {4}margin-right: auto;/, "with Back still on the left of the row it leaves");
   assert.match(css, /@media \(max-width: 480px\) and \(orientation: portrait\) \{\n {2}\.pc-top \.pc-name-icon \{\n {4}display: none;/, "the picture makes way for the name on a phone as wide as his, not only a narrow one");
 });
+
+test("a source's link on Turn it on is at least 44 px to press", () => {
+  const boot = readFileSync(new URL("./pc-boot.css", import.meta.url), "utf8");
+  const room = Number(/\n\.pc-boot a \{\s+padding: (\d+)px 0;/.exec(boot)?.[1] ?? 0);
+  assert.ok(room * 2 + 18 >= 44, `${room} px above and below an 18 px line`);
+  assert.match(boot, /\n\.pc-boot-sources a \{\s+display: inline-block;/, "so two links on two lines don't lie over each other");
+});
