@@ -207,8 +207,14 @@ A shelf of real mechanisms (⋯, Take things apart; also a button on an empty de
 | Planetary gearbox | 12 teeth on the sun, 36 on a ring held still: the carrier turns once for four turns in |
 | Ratchet spanner | clicks round one way, locks the other |
 | Camshaft and valve | the lobe's nose pushes the valve open and its spring shuts it |
+| Omni wheel | the floor slides sideways and one small roller turns, then forwards and the whole wheel does |
+| Printed rover | its sensor looks from side to side as far as the robot's program sends it, and its back wheel goes round clear of everything |
 
 The list is a pick. Not made, and said so on the shelf: a differential (no bevel gears yet), a ballpoint click and a retractable pencil (no cam cut round a cylinder), a zip (parts that move here don't bend).
+
+**The Printed rover is a robot of Phil's own to print** (`rover.ts`, and `docs/printed-robot.md` for how to build it), so it doesn't say "a well-known mechanism". Under it are nine more designs, one for each file to print, named by what they are and how many to print (`rover-shelf.ts` lists them and links their sources). `rover-wheel.ts`, `rover-motors.ts` and `rover-body.ts` hold the shapes, and both the whole rover and the print files are made from them.
+- **One number picks the motor.** A size is a number and nothing else, so each motor's shape is drawn 200 mm along from the last and `motor` slides the right one under a window (`film`, `chosen`). A number that isn't a motor leaves nothing under it, and the studio says the part has no shape.
+- **It's drawn simply when it's whole.** All 43 parts with every hole would be too many solids for one design, so the whole one leaves out the bolts, the wires and the insides of the wheels. `hub/forge-rover.test.js` puts the real ones together and checks nothing overlaps, with each of the four motors. `hub/forge-rover-build.test.js` builds it in the guide's order: each part has to get to its place past what's already there, and each screw has to have plastic to bite.
 
 Any design that has a note, says how sure it is, or has parts that say what they do gets the **about bar** over the bed (`ui/shelf-panel.tsx`):
 - **Tap a part** and the bar says its name and what it does.

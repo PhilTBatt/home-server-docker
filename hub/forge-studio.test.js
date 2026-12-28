@@ -260,6 +260,19 @@ test("Back goes to the workshop, and Log in to the Design studio's own card", as
   assert.deepEqual(links, ["/#workshop", "/#forge"]);
 });
 
+test("opening something off the shelf says to press Run only when it has something to run: a file to print doesn't", async (t) => {
+  const opened = async (/** @type {string} */ id) => {
+    const root = await studio(t, { hub: hubWith({}) });
+    tap(root, (one) => one.localName === "button" && one.textContent === "Take things apart");
+    await wait(20);
+    tap(root, (one) => one.attributes["data-thing"] === id);
+    await wait(20);
+    return says(root);
+  };
+  assert.match((await opened("lock")) ?? "", /Press Run\.$/);
+  assert.equal(await opened("rover-body"), "This is for the printer. Once is enough for one rover.");
+});
+
 test("a number's box brings up the number keys, and abc brings up the letters for a sum without closing it", async (t) => {
   /** @type {any[]} */
   const set = [];

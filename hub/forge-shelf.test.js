@@ -24,12 +24,12 @@ function run(design) {
 }
 
 test("everything on the shelf is a real design: read strictly, every part says what it does, and it says what's simplified, what's left out and where its facts are from", () => {
-  assert.deepEqual(shelf.things.map((/** @type {any} */ thing) => thing.id), ["lock", "escapement", "planetary", "spanner", "valve"]);
+  assert.deepEqual(shelf.things.map((/** @type {any} */ thing) => thing.id), ["lock", "escapement", "planetary", "spanner", "valve", "omni-wheel", "rover", "rover-wheel-rollers", "rover-wheel-hub", "rover-wheel-cap", "rover-motor-plates", "rover-body", "rover-deck", "rover-top", "rover-trim", "rover-phone-holder"]);
   for (const thing of shelf.things) {
     const done = model.readDesign(JSON.parse(JSON.stringify(thing.make())));
     assert.equal(done.problem, undefined, thing.id);
     const design = done.design;
-    assert.equal(design.sure, "known", thing.id);
+    assert.equal(design.sure, thing.own === true ? "mine" : "known", thing.id);
     assert.match(design.note, /Simplified: /, thing.id);
     assert.ok(design.parts.every((/** @type {any} */ part) => part.does.length > 20), `${thing.id}: every part says what it does`);
     assert.deepEqual([...thing.order].sort(), design.parts.map((/** @type {any} */ part) => part.id).sort(), `${thing.id}: the order to build it up names every part once`);

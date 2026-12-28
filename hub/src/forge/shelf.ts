@@ -1,9 +1,10 @@
 import { camFollower, ratchetPawl, type Assembly } from "./machines.js";
 import { emptyDesign, type Axis, type Colour, type Design, type Joint, type Num, type Part, type Shape } from "./model.js";
 import type { V3 } from "./pose.js";
+import { roverThings } from "./rover-shelf.js";
 
 export type Source = { title: string; url: string };
-export type Thing = { id: string; name: string; about: string; watch: string; simplified: string; left: string; order: readonly string[]; sources: readonly Source[]; make: () => Design };
+export type Thing = { id: string; name: string; about: string; watch: string; simplified: string; left: string; order: readonly string[]; sources: readonly Source[]; own?: true; make: () => Design };
 
 function p(id: string, name: string, colour: Colour, at: [Num, Num, Num], shape: Shape, does: string, turn: [Num, Num, Num] = [0, 0, 0]): Part {
   return { id, name, colour, at, turn, shape, does };
@@ -240,6 +241,7 @@ export const things: readonly Thing[] = [
     ],
     make: camAndValve,
   },
+  ...roverThings,
 ];
 
 export const notMade: readonly { name: string; why: string }[] = [
@@ -249,8 +251,8 @@ export const notMade: readonly { name: string; why: string }[] = [
 ];
 
 export function thingFor(design: Pick<Design, "note" | "sure">): Thing | null {
-  if (design.sure !== "known" || design.note === "") return null;
-  return things.find((thing) => notes.get(thing.id) === design.note) ?? null;
+  if (design.sure === "guess" || design.note === "") return null;
+  return things.find((thing) => notes.get(thing.id) === design.note && design.sure === (thing.own === true ? "mine" : "known")) ?? null;
 }
 
 const notes = new Map(things.map((thing) => [thing.id, thing.make().note]));
