@@ -1,20 +1,27 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { beamLines, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
+import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
 import { placeLabels } from "./room-labels.js";
 import { createRoomScene, type RoomScene } from "./room-scene.js";
 
 export const phoneLabels = 24;
-const saveAfterMs = 600;
+const askMostMs = 15_000;
+const readAgainMs = 5_000;
 const words = kindWords as Record<string, string>;
 const parts = partWords as Record<string, string>;
 
 type Status = { text: string; bad: boolean };
 
 async function ask(method: string, path: string, body?: unknown): Promise<{ ok: boolean; status: number; json: unknown }> {
-  const response = await fetch(`/api/room-twin${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
-  const json = await response.json().catch(() => null);
-  return { ok: response.ok, status: response.status, json };
+  const end = new AbortController();
+  const timer = window.setTimeout(() => end.abort(), askMostMs);
+  try {
+    const response = await fetch(`/api/room-twin${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: method === "PUT", signal: end.signal });
+    const json = await response.json().catch(() => null);
+    return { ok: response.ok, status: response.status, json };
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 function errorOf(json: unknown, fallback: string): string {
@@ -24,6 +31,7 @@ function errorOf(json: unknown, fallback: string): string {
 
 function Field({ label, value, least, most, onSave }: { label: string; value: number; least: number; most: number; onSave: (value: number) => void }) {
   const [text, setText] = useState(String(value));
+  const [wrong, setWrong] = useState("");
   useEffect(() => setText(String(value)), [value]);
   return (
     <label class="rp-field">
@@ -31,13 +39,22 @@ function Field({ label, value, least, most, onSave }: { label: string; value: nu
       <input
         inputMode="numeric"
         value={text}
-        onInput={(event) => setText((event.target as HTMLInputElement).value)}
+        onInput={(event) => {
+          setText((event.target as HTMLInputElement).value);
+          setWrong("");
+        }}
         onChange={() => {
           const read = wholeFrom(text, least, most);
-          if (read === null) setText(String(value));
-          else onSave(read);
+          if (read !== null) return onSave(read);
+          setWrong(`Not ${text.trim() === "" ? "empty" : text.trim().slice(0, 8)}: a whole number, ${least} to ${most}.`);
+          setText(String(value));
         }}
       />
+      {wrong === "" ? null : (
+        <span class="rp-wrong" role="status">
+          {wrong}
+        </span>
+      )}
     </label>
   );
 }
@@ -47,7 +64,13 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<RoomScene | null>(null);
   const [failed, setFailed] = useState(false);
-  const hold = useRef<{ key: string | null; x: number; y: number; moved: boolean; pointers: Map<number, { x: number; y: number }>; spread: number }>({ key: null, x: 0, y: 0, moved: false, pointers: new Map(), spread: 0 });
+  const hold = useRef<{ key: string | null; x: number; y: number; moved: boolean; carried: boolean; pointers: Map<number, { x: number; y: number }>; spread: number }>({ key: null, x: 0, y: 0, moved: false, carried: false, pointers: new Map(), spread: 0 });
+
+  const putDown = () => {
+    if (hold.current.carried) onMoved();
+    hold.current.carried = false;
+    hold.current.key = null;
+  };
 
   useEffect(() => {
     if (canvas.current === null || labels.current === null) return;
@@ -94,7 +117,7 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
           }
           if (now.pointers.size === 2) {
             now.spread = spreadOf(now.pointers);
-            now.key = null;
+            putDown();
             return;
           }
           const key = scene.current?.pick(event.clientX, event.clientY) ?? null;
@@ -120,7 +143,10 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
           now.moved = true;
           if (now.key !== null) {
             const spot = scene.current?.floorAt(event.clientX, event.clientY, heightOf(layout, now.key));
-            if (spot !== null && spot !== undefined) onMove(now.key, spot.x, spot.y);
+            if (spot !== null && spot !== undefined) {
+              now.carried = true;
+              onMove(now.key, spot.x, spot.y);
+            }
           } else scene.current?.orbitBy(dx, dy);
           now.x = event.clientX;
           now.y = event.clientY;
@@ -130,12 +156,11 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
           now.pointers.delete(event.pointerId);
           if (now.pointers.size > 0) return;
           if (!now.moved) onPick(scene.current?.pick(event.clientX, event.clientY) ?? null);
-          else if (now.key !== null) onMoved();
-          now.key = null;
+          putDown();
         }}
         onPointerCancel={(event) => {
           hold.current.pointers.delete(event.pointerId);
-          hold.current.key = null;
+          putDown();
         }}
         onWheel={(event) => {
           event.preventDefault();
@@ -143,6 +168,7 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
         }}
       ></canvas>
       <div ref={labels} class="rp-labels" aria-hidden="true"></div>
+      {layout.items.length === 0 && layout.devices.length === 0 && layout.projector === null ? <p class="rp-bare">This is your room with nothing in it. Add a bed or a desk under Add, below.</p> : null}
     </div>
   );
 }
@@ -263,17 +289,27 @@ function App() {
   const [adding, setAdding] = useState("desk");
   const [device, setDevice] = useState("");
   const [name, setName] = useState("");
-  const timer = useRef<number | null>(null);
   const latest = useRef<Layout | null>(null);
+  const known = useRef(false);
+  const again = useRef<number | undefined>(undefined);
+  const saver = useRef<ReturnType<typeof createLayoutSaver> | null>(null);
+  saver.current ??= createLayoutSaver({ put: (layout) => ask("PUT", `/layouts/${layout.id}`, layoutBody(layout)).catch(() => null), say: (text, bad) => setStatus({ text, bad }), saved: (id) => loadNow.current(id) });
+  const saves = saver.current;
 
   const load = async (keep: string | null = chosen) => {
+    window.clearTimeout(again.current);
     const reply = await ask("GET", "").catch(() => null);
-    if (reply === null) return setStatus({ text: "The hub couldn't be reached.", bad: true });
+    if (reply === null || reply.status >= 500) {
+      if (!known.current) again.current = window.setTimeout(() => void loadNow.current(null), readAgainMs);
+      return setStatus({ text: known.current ? "The hub couldn't be reached." : "The hub couldn't be reached. Trying again...", bad: true });
+    }
     if (reply.status === 401) return setStatus({ text: "Log in on the hub's main page first, then come back.", bad: true });
     if (reply.status === 404) return setStatus({ text: errorOf(reply.json, "The 3D room is switched off."), bad: true });
     const read = readRoomTwinPage(reply.json);
     if (!reply.ok || read === null) return setStatus({ text: "The room couldn't be read.", bad: true });
     setPage(read);
+    known.current = true;
+    if (saves.waiting()) return;
     const id = openingLayout(read, keep);
     const layout = read.layouts.find((one) => one.id === id) ?? null;
     setChosen(layout?.id ?? null);
@@ -283,30 +319,42 @@ function App() {
     setStatus({ text: read.room === null ? "Start with the room's size, below." : "", bad: false });
   };
 
+  const loadNow = useRef(load);
+  loadNow.current = load;
+
   useEffect(() => {
     void load(null);
+    const sendNow = () => void (saves.waiting() ? saves.flush() : undefined);
+    const hidden = () => {
+      if (document.hidden) sendNow();
+    };
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (!saves.lost()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", sendNow);
+    window.addEventListener("online", sendNow);
+    window.addEventListener("beforeunload", leaving);
+    return () => {
+      window.clearTimeout(again.current);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", sendNow);
+      window.removeEventListener("online", sendNow);
+      window.removeEventListener("beforeunload", leaving);
+    };
   }, []);
-
-  const saveNow = async () => {
-    timer.current = null;
-    const layout = latest.current;
-    if (layout === null) return;
-    setStatus({ text: "Saving...", bad: false });
-    const reply = await ask("PUT", `/layouts/${layout.id}`, layoutBody(layout)).catch(() => null);
-    if (reply === null || !reply.ok) return setStatus({ text: reply === null ? "The hub couldn't be reached, so that wasn't saved." : errorOf(reply.json, "That wasn't saved."), bad: true });
-    await load(layout.id);
-    setStatus({ text: "Saved.", bad: false });
-  };
 
   const change = (next: Layout, now = false) => {
     const shown = unsaved(next);
     latest.current = shown;
     setDraft(shown);
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void saveNow(), now ? 0 : saveAfterMs);
+    saves.change(shown, now ? 0 : undefined);
   };
 
   const act = async (method: string, path: string, body: unknown, done: string, keep?: string | null) => {
+    if (!(await saves.flush())) return;
     const reply = await ask(method, path, body).catch(() => null);
     if (reply === null || !reply.ok) return setStatus({ text: reply === null ? "The hub couldn't be reached." : errorOf(reply.json, "That didn't work."), bad: true });
     const made = typeof reply.json === "object" && reply.json !== null ? (reply.json as { id?: unknown }).id : undefined;
@@ -329,8 +377,12 @@ function App() {
           <select
             value={chosen ?? ""}
             onChange={(event) => {
-              setPicked(null);
-              void load((event.target as HTMLSelectElement).value);
+              const wanted = (event.target as HTMLSelectElement).value;
+              void saves.flush().then((went) => {
+                if (!went) return setPage((now) => (now === null ? null : { ...now }));
+                setPicked(null);
+                return load(wanted);
+              });
             }}
           >
             {page.layouts.map((one) => (
@@ -340,7 +392,7 @@ function App() {
             ))}
           </select>
         </label>
-        <button type="button" disabled={page.layouts.length >= mostLayouts} onClick={() => void act("POST", "/layouts", { name: newLayoutName(page), items: [], devices: [], projector: null }, "Added a layout.")}>
+        <button type="button" disabled={room === null || page.layouts.length >= mostLayouts} onClick={() => void act("POST", "/layouts", { name: newLayoutName(page), items: [], devices: [], projector: null }, "Added a layout.")}>
           New layout
         </button>
         <button type="button" disabled={layout === null || page.layouts.length >= mostLayouts} onClick={() => layout !== null && void act("POST", "/layouts", { name: `${layout.name.slice(0, 24)} copy`, from: layout.id }, "Copied it as a new draft.")}>
@@ -359,9 +411,10 @@ function App() {
             guest={page.guest}
             onPick={setPicked}
             onMove={(key, x, y) => {
-              const next = moveTo(layout, key, x, y, room);
+              const next = moveTo(latest.current ?? layout, key, x, y, room);
               latest.current = next;
               setDraft(next);
+              saves.change(next, null);
             }}
             onMoved={() => latest.current !== null && change(latest.current)}
           />
@@ -460,7 +513,12 @@ function App() {
               <button type="button" disabled={layout.current} onClick={() => void act("POST", "/current", { id: layout.id }, "That's how the room is now.")}>
                 The room is like this now
               </button>
-              <button type="button" class="plain" disabled={layout.current} onClick={() => void act("DELETE", `/layouts/${layout.id}`, undefined, "Deleted that layout.", null)}>
+              <button type="button" class="plain" disabled={layout.current} onClick={() => {
+                  if (!window.confirm(`Delete ${layout.name}? It can't be brought back.`)) return;
+                  saves.forget();
+                  void act("DELETE", `/layouts/${layout.id}`, undefined, "Deleted that layout.", null);
+                }}
+              >
                 Delete it
               </button>
             </div>

@@ -1,8 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
-import { beamLines, openingLayout, newLayoutName, footprint, surfaceWords, freeId, itemKinds, itemSizes, keepInside, layoutBody, moveTo, newItem, newPart, newProjector, placeDevice, readRoomTwinPage, readRoomWallPage, roomWallView, sceneOf, snap, turned, unplaced, unsaved, wholeFrom, without } from "./room-twin.js";
+import test, { mock } from "node:test";
+import { againSays, awaySays, beamLines, createLayoutSaver, loggedOutSays, openingLayout, newLayoutName, footprint, surfaceWords, freeId, itemKinds, itemSizes, keepInside, layoutBody, moveTo, newItem, newPart, newProjector, placeDevice, readRoomTwinPage, readRoomWallPage, roomWallView, savedSays, saveAfterMs, saveAgainMs, savingSays, sceneOf, snap, turned, unplaced, unsaved, wholeFrom, without } from "./room-twin.js";
 
 /** @typedef {import("./room-twin.js").Layout} Layout */
 
@@ -70,7 +70,7 @@ test("dragging moves an item, a device or the projector, snapped and kept in the
 
 test("a saved body is only what the hub takes: no outside, beam, names from devices or flags", () => {
   assert.deepEqual(layoutBody(layout), { name: "Now", items: [{ id: "i1", kind: "desk", name: "", x: 200, y: 100, z: 0, width: 140, depth: 70, height: 75, turn: 0 }], devices: [{ id: "0123456789ab", x: 200, y: 100, z: 75 }], projector: { x: 200, y: 400, z: 120, aim: 0, tilt: 0, throw: 1.2, parts: [] } });
-  assert.deepEqual([unsaved(layout).beam, unsaved(layout).beamWhy], [null, "Saving, then the beam is worked out again."]);
+  assert.deepEqual([unsaved(layout).beam, unsaved(layout).beamWhy], [null, "The beam is worked out again once this is saved."]);
 });
 
 test("devices already in this layout aren't offered again, a placed one starts on desk height in the middle, and a projector and parts start sensibly", () => {
@@ -169,4 +169,251 @@ test("the phone's page uses these, so what's tested is what it does", () => {
   const source = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
   assert.match(source, /const id = openingLayout\(read, keep\);/);
   assert.match(source, /\{ name: newLayoutName\(page\), items: \[\]/);
+});
+
+/**
+ * @param {(layout: Layout) => unknown} answer
+ */
+function saverWith(answer) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ["setTimeout"] });
+  /** @type {string[]} */
+  const put = [];
+  /** @type {string[]} */
+  const said = [];
+  /** @type {string[]} */
+  const read = [];
+  const saver = createLayoutSaver({
+    put: async (one) => {
+      put.push(one.name);
+      return /** @type {any} */ (await answer(one));
+    },
+    say: (text) => void said.push(text),
+    saved: async (id) => void read.push(id),
+  });
+  const settle = async () => {
+    for (let turn = 0; turn < 20; turn++) await new Promise((done) => setImmediate(done));
+  };
+  const pass = async (/** @type {number} */ ms) => {
+    mock.timers.tick(ms);
+    await settle();
+  };
+  return { saver, put, said, read, settle, pass };
+}
+const named = (/** @type {string} */ name) => ({ ...layout, name });
+const fine = { ok: true, status: 200, json: { ok: true } };
+
+test("a change made while the last one is on its way is saved after it, never lost under the hub's older answer, and one at a time", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const { saver, put, said, read, settle, pass } = saverWith(() => new Promise((done) => waiting.push(done)));
+  saver.change(named("one"));
+  await pass(saveAfterMs - 1);
+  assert.deepEqual(put, []);
+  await pass(1);
+  assert.deepEqual([put, said.at(-1)], [["one"], savingSays]);
+  saver.change(named("two"));
+  await pass(saveAfterMs);
+  assert.deepEqual([put, saver.waiting()], [["one"], true], "the second waits for the first");
+  waiting[0](fine);
+  await settle();
+  assert.deepEqual([put, read], [["one", "two"], []], "nothing's read back while there's more to send");
+  waiting[1](fine);
+  await settle();
+  assert.deepEqual([read, said.at(-1), saver.waiting()], [["0a1b2c3d"], savedSays, false]);
+});
+
+test("with no signal or no login a change is kept and sent again by itself, the newest one, and it says so until it's saved", async () => {
+  /** @type {unknown} */
+  let reply = null;
+  const { saver, put, said, pass } = saverWith(() => reply);
+  saver.change(named("one"), 0);
+  await pass(0);
+  assert.deepEqual([put, said.at(-1), saver.lost()], [["one"], awaySays, true]);
+  await pass(saveAgainMs);
+  assert.equal(put.length, 2, "it tries again");
+  saver.change(named("two"));
+  reply = { ok: false, status: 401, json: {} };
+  await pass(saveAgainMs);
+  assert.deepEqual([put.at(-1), said.at(-1)], ["two", loggedOutSays]);
+  reply = { ok: false, status: 500, json: { error: "The 3D room couldn't be saved" } };
+  await pass(saveAgainMs);
+  assert.equal(said.at(-1), `The 3D room couldn't be saved. ${againSays}`);
+  assert.equal(await saver.flush(), false, "nothing else is done on top of it");
+  reply = fine;
+  await pass(saveAgainMs);
+  assert.deepEqual([said.at(-1), saver.lost()], [savedSays, false]);
+  const sent = put.length;
+  await pass(10 * saveAgainMs);
+  assert.equal(put.length, sent, "and then it stops");
+});
+
+test("a change that's being sent again still counts as one that could be lost, however long the hub takes to answer", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const answers = [];
+  const { saver, settle, pass } = saverWith(() => new Promise((done) => answers.push(done)));
+  saver.change(named("one"), 0);
+  await pass(0);
+  assert.equal(saver.lost(), false, "a first try isn't one that could be lost yet");
+  answers[0](null);
+  await settle();
+  assert.equal(saver.lost(), true);
+  await pass(saveAgainMs);
+  assert.deepEqual([answers.length, saver.waiting(), saver.lost()], [2, false, true], "it's on its way again, and leaving still asks");
+  answers[1](fine);
+  await settle();
+  assert.equal(saver.lost(), false);
+});
+
+test("a change the hub can't keep because the room's file is damaged stays on the page and is sent again until it's kept", async () => {
+  let broken = true;
+  const { saver, put, said, pass } = saverWith(() => (broken ? { ok: false, status: 500, json: { error: "The file your 3D room is in is damaged", damaged: true } } : fine));
+  saver.change(named("Moved desk"));
+  await pass(saveAfterMs);
+  assert.deepEqual([said.at(-1), saver.lost()], [`The file your 3D room is in is damaged. ${againSays}`, true]);
+  broken = false;
+  await pass(saveAgainMs);
+  assert.deepEqual([put, said.at(-1), saver.lost()], [["Moved desk", "Moved desk"], savedSays, false]);
+});
+
+test("a change waiting its turn goes before anything else is done, one held under a finger goes when asked, and one the hub refuses is said once", async () => {
+  const { saver, put, said, pass } = saverWith((one) => (one.name === "bad" ? { ok: false, status: 400, json: { error: "Send a layout" } } : fine));
+  saver.change(named("one"));
+  assert.deepEqual([await saver.flush(), put], [true, ["one"]]);
+  await pass(saveAfterMs);
+  assert.deepEqual(put, ["one"], "not sent twice");
+  saver.change(named("dragged"), null);
+  await pass(60_000);
+  assert.deepEqual([put, saver.waiting()], [["one"], true]);
+  await Promise.all([saver.flush(), saver.flush()]);
+  assert.deepEqual(put, ["one", "dragged"]);
+  saver.change(named("bad"), 0);
+  await pass(0);
+  assert.deepEqual([said.at(-1), saver.waiting(), saver.lost()], ["Send a layout. That wasn't saved.", false, false]);
+  saver.change(named("gone"));
+  saver.forget();
+  await pass(60_000);
+  assert.equal(put.at(-1), "bad", "a deleted layout's last change isn't sent");
+  mock.timers.reset();
+});
+
+test("a layout deleted while its last change is on the way isn't kept from going by it, however that ends", async () => {
+  for (const ends of [null, { ok: false, status: 500, json: {} }, { ok: false, status: 400, json: {} }, fine]) {
+    /** @type {((reply: unknown) => void)[]} */
+    const waiting = [];
+    const { saver, put, settle, pass } = saverWith(() => new Promise((done) => waiting.push(done)));
+    saver.change(named("one"), 0);
+    await pass(0);
+    saver.forget();
+    const went = saver.flush();
+    waiting[0](ends);
+    await settle();
+    assert.deepEqual([await went, saver.waiting(), saver.lost()], [true, false, false], JSON.stringify(ends));
+    await pass(10 * saveAgainMs);
+    assert.equal(put.length, 1, "and it's never sent again");
+  }
+  mock.timers.reset();
+});
+
+test("too many changes at once, or one that took too long, is sent again, and a drag that's started is the newest change there is", async () => {
+  for (const status of [408, 429]) {
+    const replies = [{ ok: false, status, json: {} }, fine];
+    const { saver, put, pass } = saverWith(() => replies.shift());
+    saver.change(named("one"), 0);
+    await pass(0);
+    assert.equal(saver.lost(), true, String(status));
+    await pass(saveAgainMs);
+    assert.deepEqual([put, saver.lost()], [["one", "one"], false]);
+  }
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const { saver, put, said, settle, pass } = saverWith(() => new Promise((done) => waiting.push(done)));
+  saver.change(named("one"), 0);
+  await pass(0);
+  saver.change(named("two"), null);
+  waiting[0](null);
+  await settle();
+  assert.equal(saver.lost(), true);
+  await pass(saveAgainMs);
+  assert.deepEqual(put, ["one", "two"], "never the older one over the newer");
+  saver.change(named("three"), null);
+  waiting[1](fine);
+  await settle();
+  assert.deepEqual([put.at(-1), said.at(-1)], ["three", savingSays], "it isn't called saved with more to send");
+  mock.timers.reset();
+});
+
+test("the 3D room's page sends what's waiting before it switches, adds, copies or goes, asks before it deletes, and never reads over a change", () => {
+  const source = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
+  assert.match(source, /if \(saves\.waiting\(\)\) return;\n    const id = openingLayout/);
+  assert.match(source, /const act = async [^\n]*\n    if \(!\(await saves\.flush\(\)\)\) return;/);
+  assert.match(source, /void saves\.flush\(\)\.then\(\(went\) => \{/);
+  for (const [event, does] of [["visibilitychange", "hidden"], ["pagehide", "sendNow"], ["online", "sendNow"], ["beforeunload", "leaving"]]) {
+    assert.ok(source.includes(`.addEventListener("${event}", ${does});`), event);
+    assert.ok(source.includes(`.removeEventListener("${event}", ${does});`), event);
+  }
+  assert.match(source, /const hidden = \(\) => \{\n {6}if \(document\.hidden\) sendNow\(\);/, "put away, not brought back");
+  assert.match(source, /if \(!went\) return setPage\(\(now\) => \(now === null \? null : \{ \.\.\.now \}\)\);/, "a layout with a change the hub didn't get stays the one picked");
+  assert.match(source, /saves\.forget\(\);\n +void act\("DELETE"/, "a deleted one's last change goes with it");
+  assert.match(source, /moveTo\(latest\.current \?\? layout, key, x, y, room\);\n +latest\.current = next;\n +setDraft\(next\);\n +saves\.change\(next, null\);/, "every step of a drag is a change to keep, from the newest one");
+  assert.match(source, /const putDown = \(\) => \{\n {4}if \(hold\.current\.carried\) onMoved\(\);\n {4}hold\.current\.carried = false;\n {4}hold\.current\.key = null;/);
+  assert.match(source, /now\.carried = true;\n +onMove\(now\.key, spot\.x, spot\.y\);/);
+  for (const event of ["pagehide", "online"]) assert.ok(source.includes(`window.addEventListener("${event}", sendNow);`), event);
+  assert.match(source, /keepalive: method === "PUT"/, "a change sent as the page goes still arrives");
+  assert.match(source, /const leaving = [^\n]*\n      if \(!saves\.lost\(\)\) return;/, "the browser asks before a change that couldn't be saved goes");
+  assert.match(source, /if \(!window\.confirm\(`Delete \$\{layout\.name\}\?/);
+  assert.equal(source.match(/putDown\(\);/g)?.length, 3, "a drag ended by a lift, a second finger or the browser is saved");
+  assert.match(source, /<button type="button" disabled=\{room === null \|\|/, "no layout before there's a room to draw it in");
+});
+
+test("an empty room says it's yours and what to do, a number that can't be is said beside its box, and trouble stays in view", () => {
+  const source = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
+  assert.match(source, /<p class="rp-bare">This is your room with nothing in it\. Add a bed or a desk under Add, below\.<\/p>/);
+  assert.match(source, /<span class="rp-wrong" role="status">/);
+  assert.match(source, /setWrong\(`Not \$\{text\.trim\(\) === "" \? "empty" : /);
+  assert.match(source, /setText\(\(event\.target as HTMLInputElement\)\.value\);\n +setWrong\(""\);/, "and it goes as soon as he types");
+  assert.match(source, /if \(reply === null \|\| reply\.status >= 500\) \{\n +if \(!known\.current\) again\.current = window\.setTimeout\(\(\) => void loadNow\.current\(null\), readAgainMs\);/, "a page that never opened tries again by itself");
+  assert.match(source, /setPage\(read\);\n +known\.current = true;/);
+  assert.match(source, /const timer = window\.setTimeout\(\(\) => end\.abort\(\), askMostMs\);[\s\S]*signal: end\.signal \}\);/, "nothing it asks can hang for good");
+  assert.match(source, /\{layout\.items\.length === 0 && layout\.devices\.length === 0 && layout\.projector === null \? <p class="rp-bare">/);
+  const css = readFileSync(new URL("./room.css", import.meta.url), "utf8");
+  assert.match(css, /\.rp-bad \{[^}]*position: sticky;/);
+  assert.match(css, /\.rp-bare \{[^}]*pointer-events: none;/, "words on the empty room never take the tap that turns it");
+  assert.match(css, /\.rp-row > input \{[^}]*min-width: 0;/, "a long name's box stays on a small phone at 150% text");
+});
+
+test("each change starts the wait again, a miss isn't tried twice at once, and once it's saved or deleted the next change isn't called lost", async () => {
+  /** @type {unknown} */
+  let reply = fine;
+  const { saver, put, pass } = saverWith(() => reply);
+  saver.change(named("one"));
+  await pass(saveAfterMs - 100);
+  saver.change(named("two"));
+  await pass(saveAfterMs - 100);
+  assert.deepEqual(put, []);
+  await pass(100);
+  assert.deepEqual(put, ["two"]);
+  reply = null;
+  saver.change(named("three"), null);
+  assert.deepEqual([await Promise.all([saver.flush(), saver.flush()]), put.length], [[false, false], 2]);
+  reply = fine;
+  await saver.flush();
+  saver.change(named("four"), null);
+  assert.equal(saver.lost(), false, "the last one was saved, so leaving asks nothing");
+  reply = null;
+  await saver.flush();
+  assert.equal(saver.lost(), true);
+  saver.forget();
+  saver.change(named("five"), null);
+  assert.equal(saver.lost(), false, "nor is another layout's, once that one's deleted");
+  const before = put.length;
+  saver.forget();
+  assert.deepEqual([await saver.flush(), put.length], [true, before], "a deleted one's change isn't sent on the way to deleting it");
+  /** @type {string[]} */
+  const said = [];
+  const busy = createLayoutSaver({ put: async () => fine, say: (text) => void said.push(text), saved: async () => busy.change(named("six"), null) });
+  busy.change(named("five"), null);
+  await busy.flush();
+  assert.equal(said.at(-1), savingSays, "one changed while the last was being read back isn't called saved");
+  mock.timers.reset();
 });

@@ -32,7 +32,30 @@
 }
 
 .rp-bad {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 0;
+  background: var(--ground);
   color: var(--warm);
+}
+
+.rp-wrong {
+  margin: -0.25rem 0 0.5rem;
+  color: var(--warm);
+  font-size: 0.8rem;
+}
+
+.rp-bare {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  color: var(--muted);
+  pointer-events: none;
 }
 
 .rp-bar,
@@ -45,6 +68,7 @@
 
 .rp-row > input {
   flex: 1 1 12rem;
+  min-width: 0;
   width: auto;
   margin: 0;
 }

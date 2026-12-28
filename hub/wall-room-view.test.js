@@ -101,6 +101,8 @@ test("the scene is built from the view alone: the room's shell and floor, a box 
   assert.equal(keyed[1].material?.transparent, true, "doors and windows are see-through");
   const shell = group.children.find((one) => one.userData.shell === true);
   assert.deepEqual([shell?.position.x, shell?.position.y, shell?.position.z], [200, 125, 250]);
+  const floor = group.children[1];
+  assert.ok(floor.position.y + /** @type {any} */ (floor.geometry?.parameters).height / 2 > 0, "the floor's top isn't level with the shell's own, or the two flicker through each other");
   const projector = group.children.find((one) => one.children.some((child) => child.userData.key === "projector"));
   assert.ok(projector !== undefined);
   assert.deepEqual([projector.position.x, projector.position.y, projector.position.z], [200, 120, 400]);

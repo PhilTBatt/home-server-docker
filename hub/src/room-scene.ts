@@ -48,7 +48,7 @@ export function buildScene(scene: SceneView): Group {
   shell.userData.shell = true;
   group.add(shell);
   const floor = new Mesh(new BoxGeometry(width, 1, depth), new MeshLambertMaterial({ color: colours.floor }));
-  floor.position.set(width / 2, -0.5, depth / 2);
+  floor.position.set(width / 2, 0, depth / 2);
   group.add(floor);
   const outline = new LineSegments(new EdgesGeometry(new BoxGeometry(width, height, depth)), new LineBasicMaterial({ color: colours.edge }));
   outline.position.copy(shell.position);

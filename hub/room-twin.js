@@ -498,5 +498,111 @@ export function wholeFrom(text, least, most) {
  * @returns {Layout}
  */
 export function unsaved(layout) {
-  return { ...layout, beam: null, beamWhy: "Saving, then the beam is worked out again." };
+  return { ...layout, beam: null, beamWhy: "The beam is worked out again once this is saved." };
+}
+
+export const saveAfterMs = 600;
+export const saveAgainMs = 5_000;
+export const savingSays = "Saving...";
+export const savedSays = "Saved.";
+export const awaySays = "The hub can't be reached, so that isn't saved yet. Keep this page open: it tries again by itself.";
+export const loggedOutSays = "Your login has run out, so that isn't saved yet. Keep this page open and log in on the hub in another tab: it tries again by itself.";
+export const againSays = "It isn't saved yet: this page tries again by itself.";
+
+/**
+ * @typedef {{ ok: boolean, status: number, json: unknown }} Answered
+ */
+
+/**
+ * @param {{ put: (layout: Layout) => Promise<Answered | null>, say: (text: string, bad: boolean) => void, saved: (id: string) => Promise<unknown> }} how
+ */
+export function createLayoutSaver({ put, say, saved }) {
+  /** @type {Layout | null} */
+  let waiting = null;
+  /** @type {Promise<boolean> | null} */
+  let sending = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let timer = null;
+  let failed = false;
+  let forgotten = 0;
+
+  /** @param {number} ms */
+  const later = (ms) => {
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      void flush();
+    }, ms);
+  };
+
+  /** @returns {Promise<boolean>} */
+  async function sendAll() {
+    /** @type {string | null} */
+    let done = null;
+    while (waiting !== null) {
+      const layout = waiting;
+      const then = forgotten;
+      waiting = null;
+      say(savingSays, false);
+      const reply = await put(layout);
+      if (reply !== null && reply.ok) {
+        failed = false;
+        done = layout.id;
+        continue;
+      }
+      if (then !== forgotten) return true;
+      const error = reply !== null && isObject(reply.json) && typeof reply.json.error === "string" ? reply.json.error : "";
+      if (reply !== null && reply.status >= 400 && reply.status < 500 && ![401, 408, 429].includes(reply.status)) {
+        say(error === "" ? "That wasn't saved." : `${error.replace(/[.]$/, "")}. That wasn't saved.`, true);
+        return false;
+      }
+      waiting ??= layout;
+      failed = true;
+      say(reply === null ? awaySays : reply.status === 401 ? loggedOutSays : `${error === "" ? `The hub replied ${reply.status}` : error.replace(/[.]$/, "")}. ${againSays}`, true);
+      later(saveAgainMs);
+      return false;
+    }
+    if (done !== null) {
+      await saved(done);
+      if (waiting === null) say(savedSays, false);
+    }
+    return true;
+  }
+
+  /** @returns {Promise<boolean>} */
+  async function flush() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    while (sending !== null) {
+      const went = await sending;
+      if (waiting === null || !went) return went;
+    }
+    sending = sendAll();
+    try {
+      return await sending;
+    } finally {
+      sending = null;
+    }
+  }
+
+  return {
+    /**
+     * @param {Layout} layout
+     * @param {number | null} [afterMs]
+     */
+    change(layout, afterMs = saveAfterMs) {
+      waiting = layout;
+      if (afterMs !== null) later(afterMs);
+    },
+    flush,
+    waiting: () => waiting !== null,
+    lost: () => failed && (waiting !== null || sending !== null),
+    forget() {
+      forgotten += 1;
+      waiting = null;
+      failed = false;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    },
+  };
 }

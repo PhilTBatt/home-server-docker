@@ -24,6 +24,8 @@ paths:
   - "hub/room-scenes.js"
   - "hub/room-wake.js"
   - "hub/load-line.js"
+  - "hub/room-twin.js"
+  - "hub/src/room-twin.tsx"
 ---
 
 # The room box, its lamp and reading its sensors back
@@ -44,3 +46,4 @@ paths:
 - A loose wire on the room box takes a part's power and brings it back as new, still answering: `veml7700.py` sets itself up again on a reading of 0 (`wake`) and `mfrc522.py` when its aerial is off (`ready`). Keep both, and give a new driver that's set up only once the same. Its tests are the pretend chips in `hub/circuits-roombox.test.js`.
 - What the phone's My room cards say (`hub/load-line.js`): what a button came to is said with `sayActed` and cleared by the first good read 8 seconds or more later (`clearActed`), never by a timer and never while the door moves; why a read failed is `sayLoad`, with `clockAt` for when what's still on the card is from. A new action line there uses `sayActed`, or it stays up for good. Every ask has an end (`within`), since a lost Wi-Fi gives no error.
 - `hub/room-scenes.js` keeps a half-made scene in `drafts` (memory only, one per scene and one for a new one) whenever the sheet closes with something in it that isn't saved, whatever closed it, and `isSameScene` decides whether a save whose answer was lost went through. A new field on the form goes in `formNow` and in the restore in `openSheet`. `hub/room-lights.js` redraws from the last good reply after a set that failed, and never while a slider is held (`lightsBusy`).
+- The 3D room's page saves only through `createLayoutSaver` (`hub/room-twin.js`, pure): one PUT at a time, the newest change last, kept and sent again after no answer, a 401 or a 5xx, dropped only when the hub refuses it. `load` in `hub/src/room-twin.tsx` never draws the hub's answer over a change that's waiting, and anything that reads or changes another layout awaits `saves.flush()` first and stops if it says false. A drag marks its change with `saves.change(next, null)` as it moves, so one the browser cuts short is still saved.
