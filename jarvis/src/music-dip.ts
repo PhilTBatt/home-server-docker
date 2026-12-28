@@ -81,6 +81,7 @@ export function withDip(chat: WallChat | undefined, dip: WallChat | undefined): 
         looking: (tool) => own.looking?.(tool),
         looked: (tool, ok) => own.looked?.(tool, ok),
         yesListening: (ms) => own.yesListening?.(ms),
+        asks: (question) => own.asks?.(question),
         end(answered) {
           own.end(answered);
           dipping.end(answered);
@@ -98,6 +99,7 @@ export function withDip(chat: WallChat | undefined, dip: WallChat | undefined): 
     },
     heard: (heard) => shown.heard(heard),
     forgetWords: () => shown.forgetWords?.(),
+    asked: (said) => shown.asked?.(said),
     lookUp: () => (chat === undefined ? unwatched : chat.lookUp()),
     hold(state, ms) {
       const own = shown.hold?.(state, ms) ?? (() => {});

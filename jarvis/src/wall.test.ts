@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
 import { mutedFrom, mutedLine, onLine, wakeStatus } from "./wake.js";
-import { captionChars, captionParts, captionTimes, activityOf, createWall, doneFlashMs, heardFlashMs, hubWall, lookingOnWall, mostSaidChars, playOnWall, slotGiver, slots, speakingLingerMs, voiceOnWall, wallBackNote, wallOffLine, wallOnLine, wallOffWhy, wallProblemLine, wallStoppedNote, wordsShownMs, wallCards, wallLookUp, lookUpLingerMs, mostCards, mostSiteChars, type Counts, type WallReport } from "./wall.js";
+import { captionChars, captionParts, captionTimes, activityOf, createWall, doneFlashMs, heardFlashMs, hubWall, lookingOnWall, mostSaidChars, playOnWall, slotGiver, slots, speakingLingerMs, voiceOnWall, wallBackNote, wallOffLine, wallOnLine, wallOffWhy, wallProblemLine, wallStoppedNote, wordsShownMs, wallCards, wallLookUp, lastAsked, lookUpLingerMs, mostCards, mostSiteChars, type Counts, type WallReport } from "./wall.js";
 import type { LookUpProgress } from "./look-up.js";
 
 const still: Counts = { needs: 0, playing: 0, speakingUntil: 0, looking: 0, thinking: 0, listening: false, heardUntil: 0, doneUntil: 0 };
@@ -841,5 +841,92 @@ test("the answers he's offering go to the hub with his report for the wall's say
   wall.answers(null);
   await settled();
   assert.equal("answers" in sent[sent.length - 1], false);
+  wall.close();
+});
+
+test("the question he asks out loud is on the wall whole for as long as he waits for its answer, and gone the moment he has one", async () => {
+  const { wall, last } = recorder();
+  wall.voiced(true);
+  const answer = wall.chat.answer();
+  answer.caption({ text: "Sure, one moment.", ms: 10 });
+  const long = "I want to set a reminder “ring the dentist about the appointment on Thursday” for half past nine tomorrow morning.";
+  answer.asks?.(long);
+  await settled();
+  assert.equal(last().said, "Sure, one moment.", "nothing's asked yet");
+  let yes: (value: string) => void = () => {};
+  const asking = answer.asking(new Promise<string>((resolve) => (yes = resolve)));
+  answer.asks?.(long);
+  await settled();
+  assert.deepEqual([last().activity, last().said], ["needs", long]);
+  yes("yes");
+  await asking;
+  await settled();
+  assert.deepEqual([last().activity, last().said], ["thinking", null]);
+  const huge = answer.asking(new Promise<string>((resolve) => (yes = resolve)));
+  answer.asks?.(`${"word ".repeat(200)}?`);
+  await settled();
+  assert.ok((last().said ?? "").length <= mostSaidChars && last().said?.startsWith("word") && last().said?.endsWith("…"));
+  yes("no");
+  await huge;
+  answer.end(true);
+  wall.close();
+});
+
+test("a yes asked by typing or on the phone never shows its words, nor something he said out loud before it as if it were the question", async () => {
+  const { wall, last } = recorder();
+  const spoken = wall.chat.answer();
+  spoken.text("It's dry until six.");
+  spoken.end(true);
+  await settled();
+  assert.equal(last().said, "It's dry until six.");
+  const typed = wall.chat.quiet.answer();
+  let yes: (value: string) => void = () => {};
+  const asking = typed.asking(new Promise<string>((resolve) => (yes = resolve)));
+  typed.asks?.("I want to stop the print for good.");
+  wall.chat.quiet.asked?.("Shall I stop it?");
+  await settled();
+  assert.deepEqual([last().activity, last().said], ["needs", null]);
+  yes("no");
+  await asking;
+  wall.close();
+});
+
+test("a question at the end of what he said is on the wall while he listens for the answer and no longer, or while its answers are still offered", async () => {
+  const { wall, last } = recorder();
+  const { chat } = wall;
+  const said = async (words: string) => {
+    chat.asked?.(words);
+    chat.listening(true);
+    await settled();
+    return last().said;
+  };
+  assert.equal(await said("The 08:33's cancelled. Do you want the 08:48 instead?"), "The 08:33's cancelled. Do you want the 08:48 instead?");
+  chat.listening(false);
+  await settled();
+  assert.equal(last().said, null, "nobody answered, and he's stopped listening");
+  assert.equal(await said("The bins go out tonight."), null, "that asks nothing");
+  chat.listening(false);
+  wall.answers(["done", "snooze 10 minutes"]);
+  assert.equal(await said("Reminder: ring the dentist."), "Reminder: ring the dentist.");
+  chat.listening(false);
+  await settled();
+  assert.equal(last().said, "Reminder: ring the dentist.");
+  wall.answers(null);
+  await settled();
+  assert.equal(last().said, null);
+  assert.equal(lastAsked(`${"This is a long story. ".repeat(30)}Shall I go on?`), `${"This is a long story. ".repeat(8)}Shall I go on?`);
+  assert.equal(lastAsked("Yes?"), "Yes?");
+  wall.close();
+});
+
+test("Hey Jarvis takes what was heard last time off the wall, so it's never shown as what he's hearing now", async () => {
+  const { wall, last } = recorder();
+  wall.chat.heard({ text: "lights off", recordedMs: 1, textMs: 1 });
+  await settled();
+  assert.equal(last().heard?.text, "lights off");
+  wall.chat.woke();
+  wall.chat.listening(true);
+  await settled();
+  assert.equal(last().heard, null);
   wall.close();
 });

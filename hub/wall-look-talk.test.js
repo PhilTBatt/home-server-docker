@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isLookPage } from "./wall-look.js";
-import { cutAt, look, saidParts, talkPage, thingAt } from "./wall-look-talk.js";
+import { askingNow, askRoom, cutAt, look, saidParts, talkPage, thingAt } from "./wall-look-talk.js";
 import { lookPages } from "./wall-look-pages.js";
 import * as fixtures from "./wall-look-fixtures/talk.js";
 import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
@@ -42,7 +42,7 @@ test("thinking names what he's really looking at, one ring each, and never guess
   assert.deepEqual([one.sub, one.rows], ["Checking your calendar and the weather.", [["Looking at", "2 things"], ["Calendar", "done"], ["Weather", "looking"]]]);
   assert.equal(one.draw.things.length, 2);
   assert.equal(bodyOf({ activity: "thinking", heard }).sub, "Working it out.");
-  assert.equal(bodyOf({ activity: "thinking" }).sub, "A question from your phone or the keyboard.");
+  assert.equal(bodyOf({ activity: "thinking" }).sub, "Working it out.", "nothing heard can be a long think, or his own doing, as well as a typed question");
   assert.equal(bodyOf({ activity: "thinking", heard, using: [{ id: "server", name: "The server", state: "done" }] }).sub, "I’ve checked the server.");
   assert.deepEqual(bodyOf({ activity: "thinking", heard, using: "x" }).draw.things, []);
   assert.deepEqual(bodyOf({ activity: "thinking", heard, using: [{ id: 3 }, null, { id: "a", name: "A", state: "nearly" }] }).draw.things, []);
@@ -118,4 +118,41 @@ test("one to four things are spread out inside the drawing", () => {
 
 test("the wall finds this drawing by its page", async () => {
   assert.equal((await lookPages.talk()).look, look);
+});
+
+const room = { say: "“yes, go ahead”", counts: "only in your voice", ms: 10_000, ageMs: 2_000, from: "room" };
+const tapped = { ...room, say: "tap yes", counts: "only on your phone", from: "phone" };
+const typed = { ...room, say: "type yes where he runs", counts: "typed, not spoken", ms: null };
+
+test("what he asked is there whole, and a question on the phone or typed says where it is, never what he last said out loud", () => {
+  const long = "I want to change the open circuit: add an LED (colour red) at b9 and b12. Undo on the phone takes it back. I’m asking because words that aren’t yours, from outside the house, have come into this chat.";
+  assert.equal(bodyOf({ activity: "needs", said: long, yes: room }).sub, `“${long}”`);
+  const longer = `${"word ".repeat(110)}word?`;
+  const first = bodyOf({ activity: "needs", said: longer, saidAgeMs: 0, yes: room });
+  const next = bodyOf({ activity: "needs", said: longer, saidAgeMs: 0, sinceMs: 12_500, yes: room });
+  assert.ok(first.sub.length <= askRoom + 2 && first.rows.length === 0, "the rows make room, since how to answer is under the drawing too");
+  assert.equal([first.sub, next.sub].map((one) => one.slice(1, -1)).join(" "), longer);
+  assert.equal(bodyOf({ activity: "needs", said: "It’s dry until six.", yes: tapped }).sub, "He’s asked you on your phone.");
+  assert.equal(bodyOf({ activity: "needs", yes: typed }).sub, "He’s asked you where he runs.");
+});
+
+test("while he listens, his question is there rather than what was heard before it", () => {
+  const before = { ...heard, ageMs: 9_000 };
+  const asked = bodyOf({ activity: "listening", heard: before, said: "Do you want the 08:48 instead?", saidAgeMs: 500 });
+  assert.deepEqual([asked.sub, asked.rows], ["Do you want the 08:48 instead?", [["Heard by", "the hub’s mic"], ["To stop", "say “never mind”"]]]);
+  assert.equal(bodyOf({ activity: "listening", heard: before, said: "It’s dry until six.", saidAgeMs: 500 }).sub, "", "an answer asks nothing, and the old words aren’t what he’s hearing now");
+  assert.equal(bodyOf({ activity: "listening", heard: before, said: "Reminder: ring the dentist.", saidAgeMs: 500, answers: ["done"] }).sub, "Reminder: ring the dentist.");
+  assert.equal(bodyOf({ activity: "listening", heard: { ...heard, ageMs: 100 }, said: "Do you want the 08:48?", saidAgeMs: 5_000 }).sub, "“What’s on tomorrow?”");
+});
+
+test("over a page, what he's waiting on an answer to and how to give it", () => {
+  const now = (/** @type {Record<string, any>} */ more) => askingNow({ ...base, ...more });
+  assert.deepEqual(now({ activity: "needs", said: "I want to turn the projector on.", yes: room }), { text: "I want to turn the projector on.", hint: "Say “yes, go ahead”" });
+  assert.deepEqual(now({ activity: "needs", said: "It’s dry until six.", yes: tapped }), { text: "Jarvis needs a yes or no.", hint: "Tap yes or no on your phone" });
+  assert.deepEqual(now({ activity: "needs", yes: typed }), { text: "Jarvis needs a yes or no.", hint: "Type yes where he runs" });
+  assert.deepEqual(now({ activity: "needs", said: "Restart Jellyfin, sir?" }), { text: "Restart Jellyfin, sir?", hint: null }, "an older Jarvis");
+  assert.deepEqual(now({ activity: "listening", said: "Shall I?", saidAgeMs: 0 }), { text: "Shall I?", hint: null });
+  assert.deepEqual(now({ activity: "waiting", said: "Reminder: ring the dentist.", saidAgeMs: 30_000, answers: ["done"] }), { text: "Reminder: ring the dentist.", hint: null });
+  for (const over of [{ activity: "waiting", said: "Shall I?", saidAgeMs: 0 }, { activity: "speaking", said: "Shall I?", saidAgeMs: 0 }, { activity: "listening", said: "It’s dry.", saidAgeMs: 0 }, { activity: "needs", running: false }]) assert.equal(now(over), null, JSON.stringify(over));
+  assert.equal(askingNow(null), null);
 });

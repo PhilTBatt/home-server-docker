@@ -259,6 +259,7 @@ test("his words are split, what was heard is quoted, and how to answer is said w
   assert.equal((await put({ said: { text: "Restart the media server and the print watcher, sir?", ageMs: 0, colour, hint: "Say “yes”" } })).caption.text, "Restart the media server and the", "one line of it, so how to answer always fits under");
   assert.deepEqual((await put({ said: { text: "", ageMs: 0, colour, hint: "Say “yes”" } })).caption, { text: "", colour, hint: "Say “yes”" });
   assert.equal((await put({ said: { text: "", ageMs: 0, colour } })).caption, null);
+  assert.deepEqual((await put({ said: { text: "Restart the media server and the print watcher, sir?", ageMs: 90_000, colour, asks: true, hint: "Say “yes”" } })).caption, { text: "Restart the media server and the print watcher, sir?", colour, hint: "Say “yes”", asks: true }, "a question he’s waiting on is there whole");
 });
 
 test("nothing is painted till the fonts are in, or a moment has passed without them", async () => {

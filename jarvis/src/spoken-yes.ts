@@ -44,9 +44,13 @@ export function spokenYesIn(text: string): boolean {
   return words.length > 0 && yesWords.includes(words[0]) && !words.some((word) => yesBlockWords.includes(word));
 }
 
-export function spokenYesAsk(question: string): string {
+export function askedCore(question: string): string {
   const core = question.replace(` ${typeYes}`, "").replace(typeYes, "").trim().replace(/^Jarvis wants\b/, "I want");
-  return `${core}${/[.!?]$/.test(core) ? "" : "."} ${yesTail}`;
+  return `${core}${/[.!?]$/.test(core) ? "" : "."}`;
+}
+
+export function spokenYesAsk(question: string): string {
+  return `${askedCore(question)} ${yesTail}`;
 }
 
 export function judgeYes(listened: YesListened): YesVerdict {

@@ -4,7 +4,7 @@ import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
 import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
-import { barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
+import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -13,7 +13,7 @@ import { barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptSt
 /** @typedef {import("./wall-look.js").LookNote} LookNote */
 /** @typedef {import("./wall-look.js").LookTarget} LookTarget */
 /** @typedef {import("./wall-look.js").Moment} Moment */
-/** @typedef {{ moment: Moment, open: { id: string, tab: string | null, key: string, title?: string, old?: { failed: boolean } } | null, gone?: boolean, homeTab: { tab: string, at: number } | null, said: { text: string, ageMs: number, colour: string, quoted?: boolean, hint?: string | null } | null, clock: string, still: boolean, reduced: boolean, dim: boolean, awake: boolean, guest: boolean, local: LookPage | null, shape?: (home: import("./wall-look.js").LookHome) => import("./wall-look.js").LookHome, turn: { yaw: number, pitch: number, zoom: number } | null, spin: number }} LookNow */
+/** @typedef {{ moment: Moment, open: { id: string, tab: string | null, key: string, title?: string, old?: { failed: boolean } } | null, gone?: boolean, homeTab: { tab: string, at: number } | null, said: { text: string, ageMs: number, colour: string, quoted?: boolean, asks?: boolean, hint?: string | null } | null, clock: string, still: boolean, reduced: boolean, dim: boolean, awake: boolean, guest: boolean, local: LookPage | null, shape?: (home: import("./wall-look.js").LookHome) => import("./wall-look.js").LookHome, turn: { yaw: number, pitch: number, zoom: number } | null, spin: number }} LookNow */
 /**
  * @typedef {{
  *   box: HTMLElement, canvas: HTMLCanvasElement, holder: HTMLElement,
@@ -295,7 +295,7 @@ export function createLookShow(parts) {
         more: open.more,
         flip: open.flip,
         notes: now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2),
-        caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined, at.said.quoted), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ? hintNow(at.said.hint, at.said.text === "") : null },
+        caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : at.said.asks === true ? { text: askNow(at.said.text, at.said.ageMs, at.said.hint), colour: at.said.colour, hint: at.said.hint ?? null, asks: true } : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined, at.said.quoted), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ? hintNow(at.said.hint, at.said.text === "") : null },
         moves: !quiet,
         dim: at.dim,
         bare: at.moment === "ringing" || at.moment === "talk",

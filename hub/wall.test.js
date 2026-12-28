@@ -1269,6 +1269,50 @@ test("a page the hub sends with nothing on it waits in the new look, and a wall 
   fine(first);
 });
 
+test("in the new look a question he's waiting on is up for as long as he waits: whole on Home, and over whatever page is open, with how to answer", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  const yes = { say: "“yes, go ahead”", counts: "only in your voice", ms: null, ageMs: 0, from: "room" };
+  await wall.see(() => wall.hub.say({ activity: "needs", said: "I want to turn the projector on.", saidAgeMs: 0, yes }));
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.body.sub], ["talk", "“I want to turn the projector on.”"]);
+  await wall.see(() => wall.hub.open("weather", "weather"));
+  await wall.pass(40 * second);
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.caption?.text, frameNow(wall)?.caption?.hint], ["weather", "I want to turn the projector on.", "Say “yes, go ahead”"]);
+  await wall.see(() => wall.hub.say({ activity: "needs", said: "It’s dry until six.", saidAgeMs: 0, yes: { ...yes, say: "tap yes", counts: "only on your phone", from: "phone" } }));
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.caption?.text, frameNow(wall)?.caption?.hint], ["Jarvis needs a yes or no.", "Tap yes or no on your phone"]);
+  await wall.see(() => wall.hub.say({ activity: "waiting", said: null, saidAgeMs: null, yes: undefined }));
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.caption, null);
+  fine(wall);
+});
+
+test("a question he's waiting on stays up over a page that never got a new drawing too, with how to answer, and a lockdown leaves none of his words behind it", async () => {
+  const wall = await openWall({ picture: newLook, looks, details: detailsFor(ownPages) });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.open("mail", "Your mail"));
+  await wall.pass(second);
+  const caption = () => [wall.shown("caption"), wall.text("caption-text"), wall.text("caption-say"), wall.shown("caption-say")];
+  assert.deepEqual([pageNow(wall), caption()], [["gm-shown"], [false, "", "", false]]);
+  const yes = { say: "“yes, go ahead”", counts: "only in your voice", ms: null, ageMs: 0, from: "room" };
+  await wall.see(() => wall.hub.say({ activity: "needs", said: "I want to turn the projector on.", saidAgeMs: 0, yes }));
+  await wall.pass(40 * second);
+  assert.deepEqual([pageNow(wall), caption()], [["gm-shown"], [true, "I want to turn the projector on.", "Say “yes, go ahead”", true]]);
+  await wall.see(() => wall.hub.say({ activity: "needs", said: "Something typed.", saidAgeMs: 0, yes: { ...yes, say: "tap yes", counts: "only on your phone", from: "phone" } }));
+  await wall.pass(second);
+  assert.deepEqual(caption(), [true, "Jarvis needs a yes or no.", "Tap yes or no on your phone", true]);
+  await wall.see(() => wall.hub.say({ activity: "waiting", said: null, saidAgeMs: null, yes: undefined }));
+  await wall.pass(second);
+  assert.deepEqual([wall.shown("caption"), wall.shown("caption-say")], [false, false]);
+  await wall.see(() => wall.hub.say({ activity: "speaking", said: "Two of them are from the garage.", saidAgeMs: 0 }));
+  await wall.pass(second);
+  assert.equal(wall.text("caption-text"), "Two of them are from the garage.");
+  await wall.see(() => wall.hub.lock(true));
+  assert.equal(wall.text("caption-text"), "");
+  fine(wall);
+});
+
 test("in the new look what he says is the whole page with nothing else up and a caption over a page that is, Jarvis and the old orbit do nothing behind it, and nothing asks for the old weather or details", async () => {
   const wall = await openWall({ picture: { ...newLook, weatherTop: "on", sky: true, music: { progressMs: 1, durationMs: 2, device: null, next: [] }, playing: { title: "A song", by: "A band" } }, looks });
   await wall.pass(second);

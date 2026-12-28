@@ -48,6 +48,7 @@ export function quietWall(chat: WallChat): QuietWall {
         looking: (tool) => void (cut || answer.looking?.(tool)),
         looked: (tool, ok) => void (cut || answer.looked?.(tool, ok)),
         yesListening: (ms) => answer.yesListening?.(ms),
+        asks: (question) => answer.asks?.(question),
         end(answered) {
           going.delete(mine);
           if (!cut) answer.end(answered);

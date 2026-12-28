@@ -11,7 +11,7 @@ export type FrameView = {
   more: boolean;
   flip: boolean;
   notes: LookNote[];
-  caption: { text: string; colour: string; hint?: string | null } | null;
+  caption: { text: string; colour: string; hint?: string | null; asks?: boolean } | null;
   moves: boolean;
   dim: boolean;
   bare: boolean;
@@ -121,9 +121,9 @@ function Steps({ view, acts, tabs }: { view: FrameView; acts: FrameActs; tabs: L
   );
 }
 
-function Caption({ text, colour, hint }: { text: string; colour: string; hint?: string | null }) {
+function Caption({ text, colour, hint, asks }: { text: string; colour: string; hint?: string | null; asks?: boolean }) {
   return (
-    <div class="lk-caption" style={{ "--lk-voice": colour }}>
+    <div class={asks === true ? "lk-caption lk-asks" : "lk-caption"} style={{ "--lk-voice": colour }}>
       <span class="lk-caption-bars" aria-hidden="true">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
           <span key={i}></span>
@@ -154,7 +154,7 @@ export function Frame({ view, acts }: { view: FrameView; acts: FrameActs }) {
           </div>
         ))}
       </div>
-      {view.caption === null ? null : <Caption text={view.caption.text} colour={view.caption.colour} hint={view.caption.hint} />}
+      {view.caption === null ? null : <Caption text={view.caption.text} colour={view.caption.colour} hint={view.caption.hint} asks={view.caption.asks} />}
       {view.bare || (steps && tabs.length < 2) ? null : steps ? <Steps view={view} acts={acts} tabs={tabs} /> : <Tabs view={view} acts={acts} tabs={tabs} />}
       {view.body.credit === undefined ? null : <span class="lk-credit">{view.body.credit}</span>}
     </div>

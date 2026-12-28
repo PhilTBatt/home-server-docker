@@ -6,6 +6,7 @@ import { confirmNotes, questionPrompt, runChat, type ChatDeps } from "./chat.js"
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { actionQuestion } from "./hub-tools.js";
 import { silentChat } from "./music-dip.js";
+import type { ModeEvent } from "./modes.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { spokenYesAsk, yesAgainNote, yesListeningNote, yesLongerSay, yesNoVoiceIdNote, yesShortNote, yesStoppedWhy, yesTalkingNote, yesUncheckedNote, yesUnquietNote, type YesListened } from "./spoken-yes.js";
 import type { Talk } from "./talk.js";
@@ -59,7 +60,7 @@ function earsDone(id: number, text: string, voice?: EarsVoice): EarsAnswer {
 
 const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: null, longestSilenceMs: null, spoken: 0, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 0, requestedSentences: 0, problem: null, gaveUp: false, tooLong: false, stopped: false };
 
-function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?: "yes" | "hold"; quietAfter?: number; busy?: boolean; tool?: string } = {}) {
+function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?: "yes" | "hold"; quietAfter?: number; busy?: boolean; tool?: string; says?: string; silent?: boolean; gapMs?: number; modes?: ReturnType<typeof channel<ModeEvent>> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const spoken: string[] = [];
@@ -68,6 +69,7 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
   const typedSignals: AbortSignal[] = [];
   const answers: boolean[] = [];
   const rings: string[] = [];
+  const onWall: string[] = [];
   const yeses = [...(options.yeses ?? [])];
   let typeIt: ((answer: string | null) => void) | null = null;
   let output = "";
@@ -77,13 +79,13 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
     checks++;
     return checks > (options.quietAfter ?? 0);
   };
-  const speech = (): AnswerSpeech => ({ text: (text) => void spoken.push(text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => {}, finish: () => false, done: () => over, report: () => report, quiet });
+  const speech = (caption?: (piece: { text: string; ms: number }) => unknown): AnswerSpeech => ({ text: (text) => (spoken.push(text), options.silent === true ? undefined : void caption?.({ text, ms: 1 })), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => {}, finish: () => false, done: () => over, report: () => report, quiet });
   const talk: Talk = { check: async () => "Ears: ready", start: async () => ({ ok: true, id: 20 }), send: async () => ({ ok: false, why: "unused" }), drop: async () => null };
   const session: AgentSession = {
     async ask(_question: string, listener: AnswerListener = {}) {
       const yes = (await listener.confirm?.(options.tool ?? "scan_library", {})) === true;
       answers.push(yes);
-      const text = yes ? "Scanning." : "I haven't scanned it.";
+      const text = options.says ?? (yes ? "Scanning." : "I haven't scanned it.");
       listener.text?.(text);
       return { text, firstWordsMs: 400, totalMs: 900 };
     },
@@ -103,16 +105,25 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
     closing: new AbortController().signal,
     wake: wake.items,
     interrupt: () => {},
-    speak: () => speech(),
+    speak: (_after, caption) => speech(caption),
     wall: {
       ...silentChat,
+      asked: (said) => void onWall.push(`after: ${said}`),
       answer: () => ({
         ...silentChat.answer(),
         asking: (waiting, how) => (rings.push(`${how?.counts} ${how?.from} ${how?.ms}`), waiting),
         yesListening: (ms) => void rings.push(`${ms}`),
+        asks: (asked) => void onWall.push(asked),
       }),
     },
-    followUp: { seconds: 5, ask: () => {}, gapMs: 0 },
+    followUp: { seconds: 5, ask: () => {}, gapMs: options.gapMs ?? 0 },
+    ...(options.modes === undefined
+      ? {}
+      : {
+          modes: { hub: { get: async () => ({ mode: "normal", until: null, by: null }), set: async (mode: string) => ({ mode, until: null, by: null }), schedule: async () => {} } as unknown as NonNullable<ChatDeps["modes"]>["hub"], events: options.modes.items },
+          guest: { open: async () => ({ session, notes: [] }) } as unknown as ChatDeps["guest"],
+          newChat: (async () => ({ session, notes: [] })) as unknown as ChatDeps["newChat"],
+        }),
     confirm: (prompt, signal) => {
       prompts.push(prompt);
       typedSignals.push(signal);
@@ -151,7 +162,7 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
     wake.close();
     await running;
   };
-  return { rings, say, type: (text: string) => lines.push(text), answers, spoken, listens, prompts, typedSignals, output: () => output, typeIt: (answer: string | null) => typeIt?.(answer), checks: () => checks, finish };
+  return { rings, onWall, say, type: (text: string) => lines.push(text), answers, spoken, listens, prompts, typedSignals, output: () => output, typeIt: (answer: string | null) => typeIt?.(answer), checks: () => checks, finish };
 }
 
 test("asked by voice, the yes question is also said out loud and a yes in your voice lets the action run, with what was heard on screen", { timeout: 5_000 }, async () => {
@@ -281,4 +292,44 @@ test("the wall is told a yes counts only in your voice, and the ring runs only w
   await until(() => off.answers.length === 1, "the answer");
   assert.deepEqual([off.answers, off.rings], [[false], ["typed room null"]]);
   await off.finish();
+});
+
+test("the wall gets the question as he starts saying it out loud, and never one that's only typed or that made no sound", { timeout: 5_000 }, async () => {
+  const chat = yesChat({ yeses: [short("Yes."), heard("Yes, go ahead.", phil)] });
+  await chat.say("Scan the library.", phil);
+  await until(() => chat.answers.length === 1, "the answer");
+  assert.deepEqual(chat.onWall.filter((one) => !one.startsWith("after")), ["I want to scan the library."], "once, with neither how to answer nor the longer ask");
+  await chat.finish();
+  const quiet = yesChat({ yeses: [heard("Yes, go ahead.", phil)], silent: true });
+  await quiet.say("Scan the library.", phil);
+  await until(() => quiet.answers.length === 1, "the answer");
+  assert.deepEqual(quiet.onWall.filter((one) => !one.startsWith("after")), []);
+  await quiet.finish();
+  const typed = yesChat({ yeses: [heard("Yes, go ahead.", phil)], says: "Shall I scan it again tomorrow?" });
+  typed.type("Scan the library.");
+  await until(() => typed.prompts.length === 1, "the question");
+  typed.typeIt("yes");
+  await until(() => typed.answers.length === 1, "the answer");
+  await typed.finish();
+  assert.deepEqual(typed.onWall, [], "a typed question's words never reach the wall");
+});
+
+test("when he listens for an answer to what he's just said, the wall is told what that was", { timeout: 5_000 }, async () => {
+  const chat = yesChat({ yeses: [heard("No.", phil)], says: "I haven't. Shall I do it tonight?" });
+  await chat.say("Scan the library.", phil);
+  await until(() => chat.onWall.some((one) => one.startsWith("after")), "the question on the wall");
+  assert.deepEqual(chat.onWall, ["I want to scan the library.", "after: I haven't. Shall I do it tonight?"]);
+  await chat.finish();
+});
+
+test("a question he'd just asked never comes back onto the wall once guests are here", { timeout: 5_000 }, async () => {
+  const modes = channel<ModeEvent>();
+  const chat = yesChat({ yeses: [heard("No.", phil)], says: "I haven't. Shall I ring the clinic back?", gapMs: 150, modes });
+  await chat.say("Scan the library.", phil);
+  await until(() => chat.answers.length === 1, "the answer");
+  modes.push({ kind: "mode", state: { mode: "guest", until: null, by: "phone" } });
+  await pause(400);
+  assert.deepEqual(chat.onWall.filter((one) => one.startsWith("after")), []);
+  modes.close();
+  await chat.finish();
 });

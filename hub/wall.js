@@ -122,9 +122,10 @@ import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceB
 import { showPin } from "./wall-pin-show.js";
 import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
+import { askingNow } from "./wall-look-talk.js";
 import { createWallLook } from "./wall-look-wall.js";
 import { arrivedAt, createWallSpeed, padsSeen, straightAfter, wallSpeedPath, watchStalls } from "./wall-speed.js";
-import { keepLook, lastLook, lookScale, soonTimer } from "./wall-look.js";
+import { askNow, keepLook, lastLook, lookScale, soonTimer } from "./wall-look.js";
 import { lookPages, readAhead } from "./wall-look-pages.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
@@ -5417,7 +5418,6 @@ export function render() {
   if (state.jarvis?.activity === "speaking") state.speakingAt = now;
   const said = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
   const hint = connected ? sayHint(state.jarvis) : null;
-  const words = said ?? (hint === null ? null : { who: "him", text: "", colour: accent });
   const hubNow = now + clockOffset(bigTimer.offsets);
   const old = !locked && newLook.under(pages.opened);
   if (old) {
@@ -5426,6 +5426,9 @@ export function render() {
   }
   const oldNow = old ? oldPageNow(now) : null;
   const under = pages.opened === null ? null : oldNow;
+  const asks = under === null || !connected ? null : askingNow(state.jarvis);
+  const says = asks?.hint ?? hint;
+  const words = asks !== null ? { who: "him", text: askNow(asks.text, (state.jarvis?.saidAgeMs ?? 0) + Math.max(0, now - state.jarvisAt), says), colour: accent } : (said ?? (hint === null ? null : { who: "him", text: "", colour: accent }));
   const covered = newLook.render({ under, picture, pictureAt: state.pictureAt, jarvis: state.jarvis, jarvisAt: state.jarvisAt, connected, opened: pages.opened, locked, resting, bedtime: picture?.phase === "bedtime" || bedtimeLook(look), reduced: stillMotion.matches, clock: clockNow, timer: soonTimer(bigTimer.known, hubNow, pages.privateNow.includes("reminder")), hubNow, said, hint });
   if (!covered && under === null) showOldWall(picture, look, now, accent, connected, bigView);
   else if (oldWall.home) restOldHome(picture);
@@ -5461,8 +5464,9 @@ export function render() {
     setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
     caption.style.setProperty("--voice", words.colour);
   }
-  setText(byId("caption-say"), hint ?? "");
-  byId("caption-say").hidden = hint === null;
+  if (locked) setText(byId("caption-text"), "");
+  setText(byId("caption-say"), says ?? "");
+  byId("caption-say").hidden = says === null;
   seeGlow(picture, connected);
   topTick();
 }

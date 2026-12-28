@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import * as leaves from "./wall-look-fixtures/leave.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { barTabs, barWide, bigRoom, bigSize, bodyWide, captionLine, captionMost, captionNow, captionPartMs, captionParts, captionSize, fit, heldTurn, hintNow, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
+import { askNow, barTabs, barWide, bigRoom, bigSize, bodyWide, captionLine, captionMost, captionNow, captionPartMs, captionParts, captionSize, fit, heldTurn, hintNow, homeTabMs, homeTabNow, isLookHome, isLookPage, keepLook, keepStep, keptLook, keptStep, lastLook, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, sameFrame, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, oldPageFor } from "./wall-look-places.js";
 
@@ -49,6 +49,12 @@ test("his words are split where there's a space, in parts that fit, and none are
   assert.equal(captionNow(said, captionPartMs + 1), parts[1]);
   assert.equal(captionNow(said, captionPartMs * 50), parts[1]);
   assert.equal(captionNow("", 0), "");
+  const asked = "I want to change the open circuit: add an LED (colour red) at b9 and b12. Undo on the phone takes it back.";
+  const turns = [0, 1, 2].map((turn) => askNow(asked, captionPartMs * turn, "Say “yes, go ahead”"));
+  assert.equal(turns.slice(0, 2).join(" "), asked, "all of it, in turns");
+  assert.equal(turns[2], turns[0], "and round again for as long as he waits");
+  assert.equal(askNow("Shall I?", 90_000), "Shall I?");
+  assert.ok(askNow(asked, 0, "Say “just the alarm” or “I’m off work” or “leave it on please and thank you”").length <= 66, "less of it at once when how to answer is long");
 });
 
 test("a big line gets smaller for a long word, and a number and its unit count as one", () => {
@@ -141,7 +147,7 @@ test("two frames are the same only when every part of them is", () => {
     assert.equal(sameFrame(one, { ...one, [key]: value }), false, key);
     assert.equal(sameFrame({ ...one, [key]: value }, one), false, key);
   }
-  for (const caption of [null, { ...one.caption, text: "Ho" }, { ...one.caption, colour: "#000" }]) assert.equal(sameFrame(one, { ...one, caption }), false);
+  for (const caption of [null, { ...one.caption, text: "Ho" }, { ...one.caption, colour: "#000" }, { ...one.caption, asks: true }]) assert.equal(sameFrame(one, { ...one, caption }), false);
   for (const [was, now] of [[[], [note]], [[note], []], [[note, note], [note]]]) assert.equal(sameFrame({ ...one, notes: was }, { ...one, notes: now }), false);
 });
 

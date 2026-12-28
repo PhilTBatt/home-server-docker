@@ -657,6 +657,11 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
   overflow-wrap: anywhere;
 }
 
+.lk-asks .lk-caption-text {
+  font-size: 28px;
+  max-height: 180px;
+}
+
 .lk-caption-say {
   color: #ffc857;
   font-weight: 600;

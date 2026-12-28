@@ -6,7 +6,7 @@ import { facing, stepPicked, stepsByPhone } from "./wall-look-places.js";
 import { keptAnswerMs } from "./wall-look-feed.js";
 import { createLookShow } from "./wall-look-show.js";
 import { ringPage } from "./wall-look-phone.js";
-import { talkPage } from "./wall-look-talk.js";
+import { askingNow, talkPage } from "./wall-look-talk.js";
 import { timerHome } from "./wall-look-timer.js";
 import { createBenchTurn } from "./wall-bench-turn.js";
 import { tellTab } from "./wall-opened.js";
@@ -246,12 +246,13 @@ export function createWallLook(parts) {
       }
       benchTurn.open(moment === "page" && page?.id === "bench");
       const dim = bedtime || moment === "standby" || moment === "night";
+      const asks = at.connected && moment !== "talk" ? askingNow(at.jarvis) : null;
       show.update({
         moment,
         open: page === null || moment !== "page" ? null : { id: page.id, tab: page.tab ?? null, key: `${page.id}@${at.opened?.seenAt ?? 0}`, title: at.opened?.page.title, ...(under === null ? {} : { old: { failed: under === "failed" } }) },
         gone: !at.connected || at.picture === null,
         homeTab: tab === null ? null : { tab: tab.tab, at: at.jarvisAt - tab.ageMs },
-        said: at.said === null && at.hint === null ? null : moment === "talk" ? (at.hint === null ? null : { text: "", ageMs: 0, colour: at.said?.colour ?? "", hint: saysOf(at.hint) }) : { ...saidNow(at, now), hint: saysOf(at.hint) },
+        said: asks !== null ? { text: asks.text, ageMs: (at.jarvis?.saidAgeMs ?? 0) + Math.max(0, now - at.jarvisAt), colour: at.said?.who === "him" ? at.said.colour : "", asks: true, hint: asks.hint ?? saysOf(at.hint) } : at.said === null && at.hint === null ? null : moment === "talk" ? (at.hint === null ? null : { text: "", ageMs: 0, colour: at.said?.colour ?? "", hint: saysOf(at.hint) }) : { ...saidNow(at, now), hint: saysOf(at.hint) },
         clock: asleep && !city && show.drawn("standby") ? "" : at.clock,
         still: at.reduced || isLowPower(at.picture) || bedtime || at.resting,
         reduced: at.reduced,

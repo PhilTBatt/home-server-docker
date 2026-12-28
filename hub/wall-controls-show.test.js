@@ -272,7 +272,7 @@ test("when he asks shall I, the strip says yes and no on the screen that's leadi
   assert.deepEqual([one.strip(), one.controls.tells().ask, one.controls.urgent()], ["AYesBNo", "q1", "/q1"], "with nothing left over from the press before it");
   one.take({ ask: { id: "q2", can: false } });
   one.controls.paint();
-  assert.equal(one.strip(), "This one needs your voice or your phoneBNo");
+  assert.equal(one.strip(), "A button can’t say yes to this oneBNo", "true of one that only counts typed as well");
   one.controls.take({ boot: "k1", n: 1, lead: false, by, ask: { id: "q2", can: true } });
   one.controls.paint();
   assert.deepEqual([one.strip(), one.controls.tells().ask], ["", null], "never on a screen that isn't leading");

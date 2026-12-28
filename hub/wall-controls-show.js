@@ -598,7 +598,7 @@ export function createWallControls(parts) {
       : open !== null
         ? hintsFor({ device, by: byNow(), choose: open.kind === "buttons" ? "Done" : row === undefined || !canPick(row) ? null : row.kind === "section" ? "Open" : row.kind === "item" && "run" in row.item.do ? "Do it" : row.kind === "act" && !row.act.startsWith("open:") ? "Do it" : "Open", back: open.kind === "menu" && open.section !== null ? "Back" : "Close", more: null, all: open.kind === "menu" && row?.kind === "item" && "open" in row.item.do, menu: false })
         : hintsFor({ device, by: byNow(), choose: robots || words === null || words.now !== undefined ? null : words.choose, back: place.open || parts.more() === "That’ll do" ? "Back" : null, more: at?.kind === "more" && !robots ? null : parts.more(), all: !robots, menu: true });
-    const text = askNow && question?.can !== true ? "This one needs your voice or your phone" : (said?.text ?? "");
+    const text = askNow && question?.can !== true ? "A button can’t say yes to this one" : (said?.text ?? "");
     if (text === "" && hints.length === 0) return hideStrip();
     const key = JSON.stringify([text, said?.tone, hints]);
     if (key !== stripShown) {

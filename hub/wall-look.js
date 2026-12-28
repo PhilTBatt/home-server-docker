@@ -292,14 +292,14 @@ function pieces(word, most, said) {
   return out;
 }
 
-/** @param {string} text @param {number} [most] @param {boolean} [said] @returns {string[]} */
-export function captionParts(text, most = captionMost, said = false) {
+/** @param {string} text @param {(word: string) => string[]} pieces @param {(words: string) => boolean} fits @returns {string[]} */
+function inTurns(text, pieces, fits) {
   /** @type {string[]} */
   const out = [];
   let line = "";
-  for (const word of text.trim().split(/[ \t\n]+/).flatMap((one) => pieces(one, most, said))) {
+  for (const word of text.trim().split(/[ \t\n]+/).flatMap(pieces)) {
     const next = line === "" ? word : `${line} ${word}`;
-    if (captionFits(next, most, said) || line === "") {
+    if (fits(next) || line === "") {
       line = next;
       continue;
     }
@@ -308,6 +308,20 @@ export function captionParts(text, most = captionMost, said = false) {
   }
   if (line !== "") out.push(line);
   return out;
+}
+
+/** @param {string} text @param {number} [most] @param {boolean} [said] @returns {string[]} */
+export function captionParts(text, most = captionMost, said = false) {
+  return inTurns(text, (word) => pieces(word, most, said), (words) => captionFits(words, most, said));
+}
+
+/** @param {string} text @param {number} most @returns {string[]} */
+export function lettersOf(text, most) {
+  const cut = (/** @type {string} */ word) => {
+    const letters = Array.from(word);
+    return letters.length <= most ? [word] : Array.from({ length: Math.ceil(letters.length / most) }, (_, i) => letters.slice(i * most, (i + 1) * most).join(""));
+  };
+  return inTurns(text, cut, (words) => words.length <= most);
 }
 
 /** @param {string} text @param {number} ageMs @param {number} [most] @param {boolean} [said] @returns {string} */
@@ -334,11 +348,11 @@ export function bodyWide(word) {
   return Array.from(word).reduce((sum, letter) => sum + (bodyWidths.get(letter) ?? bodyWidths.get(letter.normalize("NFD")[0]) ?? (letter.charCodeAt(0) > 0x2e80 ? 1.4 : 1)), 0);
 }
 
-/** @template {{ notes: unknown[], caption: { text: string, colour: string, hint?: string | null } | null }} T @param {T | undefined} was @param {T} now @returns {boolean} */
+/** @template {{ notes: unknown[], caption: { text: string, colour: string, hint?: string | null, asks?: boolean } | null }} T @param {T | undefined} was @param {T} now @returns {boolean} */
 export function sameFrame(was, now) {
   if (was === undefined || was.notes.length !== now.notes.length || (was.caption === null) !== (now.caption === null)) return false;
   if (!was.notes.every((note, i) => note === now.notes[i])) return false;
-  if (was.caption !== null && now.caption !== null && (was.caption.text !== now.caption.text || was.caption.colour !== now.caption.colour || was.caption.hint !== now.caption.hint)) return false;
+  if (was.caption !== null && now.caption !== null && (was.caption.text !== now.caption.text || was.caption.colour !== now.caption.colour || was.caption.hint !== now.caption.hint || was.caption.asks !== now.caption.asks)) return false;
   return [...new Set([...Object.keys(was), ...Object.keys(now)])].every((key) => key === "notes" || key === "caption" || /** @type {any} */ (was)[key] === /** @type {any} */ (now)[key]);
 }
 
@@ -370,6 +384,21 @@ function linesIn(words, size, room, widthOf = wordWide, space = 0.3) {
 
 const bodyWider = 1.08;
 export const panelRoom = { tabs: 724, steps: 696 };
+export const askWide = 540;
+export const askLines = 5;
+const askSize = 28;
+const askLetters = 33;
+
+/** @param {string} text @param {number} ageMs @param {string | null} [hint] @returns {string} */
+export function askNow(text, ageMs, hint = null) {
+  const lines = Math.max(1, Math.min(3, askLines - linesIn(hint ?? "", askSize * bodyWider, askWide)));
+  return turnOf(lettersOf(text, askLetters * lines), ageMs, captionPartMs);
+}
+
+/** @param {string[]} parts @param {number} ageMs @param {number} partMs @returns {string} */
+export function turnOf(parts, ageMs, partMs) {
+  return parts[Math.max(0, Math.floor(ageMs / partMs)) % Math.max(1, parts.length)] ?? "";
+}
 
 /**
  * @param {import("./wall-look-pen.js").LookWords} words

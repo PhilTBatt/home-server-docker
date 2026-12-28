@@ -13,6 +13,7 @@ export const speakingLingerMs = 1_500;
 export const wordsShownMs = 45_000;
 export const mostSaidChars = 600;
 export const captionChars = 70;
+export const askedChars = 200;
 export const slots = 5;
 export const mostCards = 4;
 export const mostSiteChars = 64;
@@ -35,8 +36,8 @@ export type WallReport = { activity: WallActivity; muted: boolean | null; heard:
 export type WallExtra = (typeof wallExtras)[number];
 export type WallYes = { counts: "voice" | "typed" | "phone"; from: "room" | "phone"; ms: number | null; id?: string; button?: boolean };
 export type SpokenPiece = { text: string; ms: number };
-export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>, how?: WallYes): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void; looking?(tool: string): void; looked?(tool: string, ok: boolean | null): void; yesListening?(ms: number | null): void };
-export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; forgetWords?(): void; quiet: WallChat };
+export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>, how?: WallYes): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void; looking?(tool: string): void; looked?(tool: string, ok: boolean | null): void; yesListening?(ms: number | null): void; asks?(question: string): void };
+export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; forgetWords?(): void; asked?(said: string): void; quiet: WallChat };
 export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; answers(list: readonly string[] | null): void; quiet(): boolean; ready(): Promise<string>; close(): void };
 export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<readonly WallExtra[] | void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
@@ -162,6 +163,17 @@ export function captionTimes(parts: readonly string[], ms: number): number[] {
   });
 }
 
+export function wantsAnswer(said: string): boolean {
+  return /\?["'\u201d\u2019)\]]*\s*$/.test(said);
+}
+
+export function lastAsked(said: string, most = askedChars): string {
+  const all = said.replace(/\s+/g, " ").trim().split(/(?<=[.!?\u2026]["'\u201d\u2019)\]]*)\s+/);
+  let asked = all.pop() ?? "";
+  while (all.length > 0 && asked.length + 1 + all[all.length - 1].length <= most) asked = `${all.pop()} ${asked}`;
+  return asked;
+}
+
 function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -190,6 +202,7 @@ export function createWall(deps: WallDeps): Wall {
   let book: UsingBook | null = null;
   let bookTimer: ReturnType<typeof setTimeout> | null = null;
   let yes: WallYes | null = null;
+  let question: string | null = null;
   const dropBook = () => {
     if (bookTimer !== null) clearTimeout(bookTimer);
     bookTimer = null;
@@ -314,6 +327,20 @@ export function createWall(deps: WallDeps): Wall {
     else saidTimer = timer;
   };
 
+  const askOnWall = (text: string) => {
+    const flat = text.replace(/\s+/g, " ").trim();
+    if (flat === "") return;
+    stopCaptions();
+    question = flat.length <= mostSaidChars ? flat : `${flat.slice(0, mostSaidChars - 1).trimEnd()}\u2026`;
+    said = question;
+    forgetLater("said");
+    pump();
+  };
+  const dropQuestion = () => {
+    if (question !== null && said === question) said = null;
+    question = null;
+  };
+
   const makeChat = (words: boolean): WallChat => {
     const chat: WallChat = {
       answer() {
@@ -389,15 +416,20 @@ export function createWall(deps: WallDeps): Wall {
             yes = { ...yes, ms };
             pump();
           },
+          asks(text) {
+            if (words && !ended && counts.needs > 0) askOnWall(text);
+          },
           async asking(waiting, how) {
             counts.needs++;
             yes = how ?? null;
+            if (!words && !saying()) said = null;
             pump();
             try {
               return await waiting;
             } finally {
               counts.needs--;
               yes = null;
+              dropQuestion();
               pump();
             }
           },
@@ -417,7 +449,11 @@ export function createWall(deps: WallDeps): Wall {
       listening(on) {
         if (counts.listening === on) return;
         counts.listening = on;
+        if (!on && answers === null) dropQuestion();
         pump();
+      },
+      asked(text) {
+        if (words && (answers !== null || wantsAnswer(text))) askOnWall(lastAsked(text));
       },
       forgetWords() {
         stopCaptions();
@@ -428,6 +464,7 @@ export function createWall(deps: WallDeps): Wall {
         pump();
       },
       woke() {
+        heard = null;
         counts.heardUntil = now() + heardFlashMs;
         wakeAt(counts.heardUntil);
         pump();
@@ -533,6 +570,7 @@ export function createWall(deps: WallDeps): Wall {
     },
     answers(list) {
       answers = list === null || list.length === 0 ? null : [...list];
+      if (answers === null && !counts.listening && counts.needs === 0) dropQuestion();
       pump();
     },
     quiet() {

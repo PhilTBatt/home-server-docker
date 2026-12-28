@@ -1,6 +1,7 @@
 // @ts-check
 import { ease, lookTheme } from "./wall-look-pen.js";
 import { sinceSeen } from "./wall-look-things.js";
+import { lettersOf, turnOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -11,6 +12,9 @@ import { sinceSeen } from "./wall-look-things.js";
 export const bigRoom = 28;
 export const subRoom = 200;
 export const mostThings = 4;
+export const askRoom = 390;
+export const askPartMs = 12_000;
+export const askBesideRows = 230;
 const middle = [1250, 500];
 /** @type {Record<string, string>} */
 const spoken = {
@@ -99,12 +103,24 @@ function real(rows) {
   return /** @type {[string, string][]} */ (rows.filter((row) => row !== null)).slice(0, 3);
 }
 
+/** @param {Record<string, any>} jarvis @returns {boolean} */
+function saidLast(jarvis) {
+  return tidy(jarvis.said) !== "" && typeof jarvis.saidAgeMs === "number" && (tidy(jarvis.heard?.text) === "" || jarvis.saidAgeMs <= Number(jarvis.heard?.ageMs ?? 0));
+}
+
+/** @param {Record<string, any>} jarvis @returns {string} */
+function askedLast(jarvis) {
+  const said = tidy(jarvis.said);
+  return saidLast(jarvis) && (/\?["”’)]*$/.test(said) || (Array.isArray(jarvis.answers) && jarvis.answers.length > 0)) ? said : "";
+}
+
 /** @param {Record<string, any>} jarvis @returns {LookPage} */
 function listening(jarvis) {
   if (jarvis.muted === true) return pageOf("listening", "Listening", { kick: "Jarvis", big: "The mic’s off", sub: "He can’t hear you until you unmute it.", tone: "soft", draw: { thing: "listening", quiet: true } });
-  const text = tidy(jarvis.heard?.text);
+  const asked = askedLast(jarvis);
+  const text = saidLast(jarvis) ? "" : tidy(jarvis.heard?.text);
   const who = text === "" ? null : { owner: "you", unknown: "I’m not sure", other: "someone I know" }[/** @type {"owner" | "unknown" | "other"} */ (jarvis.heard?.voice)];
-  return pageOf("listening", "Listening", { kick: "Listening", big: "Go on", sub: text === "" ? "" : `“${cutAt(text, subRoom - 2)}”`, rows: real([["Heard by", "the hub’s mic"], who === undefined || who === null ? null : ["Who", who], ["To stop", "say “never mind”"]]), draw: { thing: "listening", quiet: false } });
+  return pageOf("listening", "Listening", { kick: "Listening", big: "Go on", sub: text === "" ? cutAt(asked, askBesideRows) : `“${cutAt(text, subRoom - 2)}”`, rows: real([["Heard by", "the hub’s mic"], who === undefined || who === null ? null : ["Who", who], ["To stop", "say “never mind”"]]), draw: { thing: "listening", quiet: false } });
 }
 
 /** @param {Record<string, any>} jarvis @returns {LookPage} */
@@ -116,7 +132,7 @@ function thinking(jarvis) {
   const things = [...using.filter((one) => sites.length === 0 || one.id !== "web").map(({ name, state }) => ({ name, state })), ...sites].slice(0, mostThings);
   const names = using.filter((one) => one.state !== "failed").map(spokenName);
   const over = using.length > 0 && using.every((one) => one.state !== "looking");
-  const sub = names.length > 0 ? `${over ? "I’ve checked" : "Checking"} ${joined(names)}.` : looked ? "Looking it up on the web." : tidy(jarvis.heard?.text) === "" && using.length === 0 ? "A question from your phone or the keyboard." : "Working it out.";
+  const sub = names.length > 0 ? `${over ? "I’ve checked" : "Checking"} ${joined(names)}.` : looked ? "Looking it up on the web." : "Working it out.";
   /** @type {Record<Thing["state"], string>} */
   const words = { looking: "looking", done: "done", failed: "no answer" };
   const searches = looked && Number.isInteger(jarvis.lookUp.searches) && jarvis.lookUp.searches > 0 ? jarvis.lookUp.searches : 0;
@@ -148,22 +164,43 @@ function yesOf(yes) {
   return isObject(yes) && typeof yes.say === "string" && typeof yes.counts === "string" && (yes.from === "room" || yes.from === "phone") ? /** @type {YesAsked} */ (yes) : null;
 }
 
+/** @param {YesAsked | null} yes @returns {"phone" | "voice" | "typed" | null} */
+function howOf(yes) {
+  return yes === null ? null : yes.from === "phone" ? "phone" : /^“/.test(yes.say) ? "voice" : "typed";
+}
+
+const askedWhere = { phone: "He’s asked you on your phone.", typed: "He’s asked you where he runs.", voice: "" };
+const answerWords = { phone: "Tap yes or no on your phone", typed: "Type yes where he runs", voice: "Say “yes, go ahead”" };
+
+/**
+ * @param {unknown} jarvis
+ * @returns {{ text: string, hint: string | null } | null}
+ */
+export function askingNow(jarvis) {
+  if (!isObject(jarvis) || jarvis.running !== true) return null;
+  if (jarvis.activity === "needs") {
+    const how = howOf(yesOf(jarvis.yes));
+    const said = how === "phone" ? "" : tidy(jarvis.said);
+    return { text: said === "" ? "Jarvis needs a yes or no." : said, hint: how === null ? null : answerWords[how] };
+  }
+  const asked = ["listening", "waiting", "done"].includes(jarvis.activity) && (jarvis.activity === "listening" || (Array.isArray(jarvis.answers) && jarvis.answers.length > 0)) ? askedLast(jarvis) : "";
+  return asked === "" ? null : { text: asked, hint: null };
+}
+
 /** @param {Record<string, any>} jarvis @returns {LookPage} */
 function waiting(jarvis) {
   const yes = yesOf(jarvis.yes);
-  const said = tidy(jarvis.said);
-  const all = sentences(said);
-  const asked = all.length > 1 && said.length > 120 ? all[all.length - 1] : said;
+  const how = howOf(yes);
+  const asked = how === "phone" ? "" : turnOf(lettersOf(tidy(jarvis.said), askRoom), Number(jarvis.saidAgeMs ?? 0) + Math.max(0, Number(jarvis.sinceMs) || 0), askPartMs);
   const total = yes !== null && typeof yes.ms === "number" && yes.ms > 0 ? yes.ms : null;
   const gone = total === null ? 0 : Number(yes?.ageMs ?? 0) + Math.max(0, Number(jarvis.sinceMs) || 0);
-  const how = yes === null ? null : yes.from === "phone" ? "phone" : /^“/.test(yes.say) ? "voice" : "typed";
   const words = how === "phone" ? ["Tap yes", "No"] : how === "voice" ? ["“Yes, go ahead”", "“No”"] : how === "typed" ? ["Type yes", "No"] : null;
   return pageOf("yes", "Waiting for a yes", {
     kick: "Waiting for you",
     big: "Yes or no?",
-    sub: asked === "" ? "" : `“${cutAt(asked, subRoom - 2)}”`,
+    sub: asked === "" ? (how === null ? "" : askedWhere[how]) : `“${asked}”`,
     tone: "next",
-    rows: real(yes === null ? [] : [[how === "phone" ? "On your phone" : how === "voice" ? "Say" : "To say yes", yes.say], ["Counts", yes.counts], total === null ? null : [how === "voice" ? "Listening for" : "Waiting for", `${Math.round(total / 1000)}\u00a0seconds`]]),
+    rows: real(yes === null || asked.length > askBesideRows ? [] : [[how === "phone" ? "On your phone" : how === "voice" ? "Say" : "To say yes", yes.say], ["Counts", yes.counts], total === null ? null : [how === "voice" ? "Listening for" : "Waiting for", `${Math.round(total / 1000)}\u00a0seconds`]]),
     draw: { thing: "yes", words, left: total === null ? null : Math.max(0, 1 - gone / total), over: total === null ? null : total / 1000 },
   });
 }
