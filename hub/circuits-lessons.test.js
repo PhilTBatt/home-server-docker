@@ -1,6 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
 
@@ -30,6 +30,11 @@ const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
 const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
 const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
 const built = JSON.parse(readFileSync(new URL("../api/src/modules/guides/lesson-circuits.json", import.meta.url), "utf8"));
+
+const boardsFile = new URL("./src/circuits/lesson-boards.json", import.meta.url);
+const stepsFile = new URL("../api/src/modules/guides/lesson-steps.json", import.meta.url);
+/** @type {Record<string, any[]>} */
+const boardsAt = {};
 
 /** @param {any} circuit */
 function wiring(circuit) {
@@ -1333,7 +1338,9 @@ for (const lesson of course.lessons) {
     idle.go(1.5);
     assert.ok(idle.state.reached <= 1, `the untouched start reached step ${idle.state.reached}`);
     const r = bench(lesson, solutions[lesson.id].extra);
+    boardsAt[lesson.id] = [];
     solutions[lesson.id].steps.forEach((act, index) => {
+      boardsAt[lesson.id].push(r.seen().circuit);
       assert.equal(r.state.reached, index, `before step ${lesson.steps[index].id}`);
       act(r);
       assert.equal(r.state.reached, index + 1, `after step ${lesson.steps[index].id}: ${JSON.stringify(r.state.error)} ${JSON.stringify(r.state.text.slice(-300))}`);
@@ -1342,6 +1349,71 @@ for (const lesson of course.lessons) {
     assert.deepEqual([lesson.start, r.seen().circuit].map((one) => ({ ...one, code: "" })), built[lesson.id], "the circuits the build guides are tested on are the lesson's own: copy them into api/src/modules/guides/lesson-circuits.json");
   });
 }
+
+/**
+ * @template T
+ * @param {T[]} list
+ * @param {T} one
+ */
+function placeIn(list, one) {
+  const text = JSON.stringify(one);
+  const found = list.findIndex((other) => JSON.stringify(other) === text);
+  return found >= 0 ? found : list.push(one) - 1;
+}
+
+test("the kept board for every step is the one doing the lesson leaves there, for the studio and for the wall", () => {
+  /** @type {string[]} */
+  const codes = [];
+  /** @type {Record<string, { at: number[], boards: any[] }>} */
+  const kept = {};
+  const steps = course.lessons.map((/** @type {any} */ lesson) => {
+    /** @type {any[]} */
+    const boards = [];
+    const at = boardsAt[lesson.id].map((board) => placeIn(boards, { ...board, code: placeIn(codes, board.code) }));
+    kept[lesson.id] = { at, boards };
+    /** @type {any[]} */
+    const bare = [];
+    return {
+      number: lesson.number,
+      title: lesson.title,
+      steps: lesson.steps.map((/** @type {any} */ step, /** @type {number} */ index) => {
+        const board = boardsAt[lesson.id][index];
+        const part = step.points?.part;
+        return { id: step.id, say: step.say, part: board.parts.some((/** @type {any} */ one) => one.id === part) ? part : null, board: placeIn(bare, { ...board, code: "" }) };
+      }),
+      boards: bare,
+    };
+  });
+  const files = [[boardsFile, { codes, lessons: kept }], [stepsFile, steps]];
+  for (const [file, made] of /** @type {[URL, unknown][]} */ (files)) {
+    if (process.env.LESSON_BOARDS === "write") writeFileSync(file, `${JSON.stringify(made)}\n`);
+    assert.deepEqual(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null, JSON.parse(JSON.stringify(made)), `${file.pathname} is out of date: run LESSON_BOARDS=write node --test circuits-lessons.test.js in hub/`);
+  }
+});
+
+test("a step opened by its number waits on that step and can be done from there: checked for the boards with no program, and for them all when the boards are written", async () => {
+  const { boardAt } = await bundled("./src/circuits/lesson-boards.ts");
+  for (const lesson of course.lessons) {
+    lesson.steps.forEach((/** @type {any} */ _, /** @type {number} */ index) => assert.deepEqual(boardAt(lesson.id, index), boardsAt[lesson.id][index], `${lesson.id} ${index}`));
+    assert.equal(boardAt(lesson.id, lesson.steps.length), null);
+  }
+  assert.deepEqual([boardAt("nope", 0), boardAt("loop", -1), boardAt("constructor", 0)], [null, null, null]);
+  for (const lesson of course.lessons) {
+    const coded = lesson.start.code !== "";
+    if (coded && process.env.LESSON_BOARDS !== "write") continue;
+    solutions[lesson.id].steps.forEach((act, index) => {
+      if (index === 0) return;
+      const r = bench({ ...lesson, start: boardAt(lesson.id, index) }, solutions[lesson.id].extra);
+      r.state.reached = index;
+      r.play();
+      r.go(coded ? 8 : 1);
+      if (lesson.steps[index].id === "back" && lesson.id === "window-sensor") return assert.equal(r.state.reached, index + 1, "pressing Play is all that step asks");
+      assert.equal(r.state.reached, index, `${lesson.id} step ${index + 1} is done before he's touched it`);
+      act(r);
+      assert.equal(r.state.reached, index + 1, `${lesson.id} step ${index + 1} can't be done from there`);
+    });
+  }
+});
 
 test("the guides' code runs on the simulated Pico without an error", () => {
   for (const id of ["pad", "lights", "glove"]) {

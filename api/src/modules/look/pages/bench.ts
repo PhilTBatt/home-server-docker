@@ -6,6 +6,7 @@ import type { FaultKind, Frame } from "../../circuits/live.js";
 import { catalogue, stripOf, type Circuit } from "../../circuits/model.js";
 import { pinAt } from "../../bench/from-walk.js";
 import { drawnNames } from "../../guides/guides.js";
+import { isLesson } from "../../guides/lessons.js";
 import { onTheBed } from "../../modellibrary/bed.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, subMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookRow, LookTab, LookTone } from "../types.js";
@@ -49,7 +50,7 @@ function bareName(title: string): string {
 }
 
 export function underLine(bench: Bench, turned: boolean): string {
-  const what = bench.what === "none" ? "What you’re building" : bench.what === "circuit" ? `Your circuit, ${bench.title}.` : ofModel(bench) ? `Putting ${theName(bench.title)} together.` : bench.what === "model" ? `${bench.title}.` : bench.what === "pc" && !bench.guest ? `Building ${bench.title}.` : `Building ${lowerThe(bench.title)}.`;
+  const what = bench.what === "none" ? "What you’re building" : bench.what === "circuit" ? `Your circuit, ${bench.title}.` : bench.what === "walk" && isLesson(bench.id) ? `${bench.title}.` : ofModel(bench) ? `Putting ${theName(bench.title)} together.` : bench.what === "model" ? `${bench.title}.` : bench.what === "pc" && !bench.guest ? `Building ${bench.title}.` : `Building ${lowerThe(bench.title)}.`;
   return turned && bench.what !== "none" ? `${cut(curly(what), 62)} Your phone turns it.` : curly(what);
 }
 
@@ -163,8 +164,8 @@ function partsBody(bench: Bench): LookBody {
 function stepBody(bench: Bench, step: BenchStep): LookBody {
   const words = bench.draw.by === "words";
   const { sub, over } = fitted(step.say);
-  const done = `Done when: ${step.done}`;
-  const foot = [...(over === "" || words ? [] : [over]), ...(words ? [] : [done])];
+  const done = step.done === "" ? "" : `Done when: ${step.done}`;
+  const foot = [...(over === "" || words ? [] : [over]), ...(words || done === "" ? [] : [done])];
   return bodyOf({ kick: `Step ${bench.at} of ${bench.steps.length}`, big: curly(step.short), sub: curly(words ? done : sub), rows: [...heardRows(bench), ...step.facts.map(([name, value]): Fact => [name, curly(value)])], tone: toneOf(bench), draw: benchDraw(bench, foot) });
 }
 

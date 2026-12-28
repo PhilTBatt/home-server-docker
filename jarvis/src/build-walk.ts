@@ -1,12 +1,13 @@
 import { circuitNamed, starterNames } from "./guide-names.js";
 import { errorOf, hubAsk, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { lessonDoes, lessonWordIn, type LessonWord } from "./lesson-words.js";
 import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 
 export const walkColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"] as const;
 export type WalkColour = (typeof walkColours)[number];
 export type WalkMove = "next" | "back" | "again" | "where" | "apart" | "together" | "later";
-export type WalkWord = { kind: "start"; name: string; his?: true } | { kind: "mine" } | { kind: "resume" } | { kind: "move"; to: WalkMove } | { kind: "move"; to: "step"; step: number } | { kind: "show"; colour: WalkColour } | { kind: "pick"; colour: WalkColour; said: string } | { kind: "without"; said: string } | { kind: "stop" };
+export type WalkWord = LessonWord | { kind: "start"; name: string; his?: true } | { kind: "mine" } | { kind: "resume" } | { kind: "move"; to: WalkMove } | { kind: "move"; to: "step"; step: number } | { kind: "show"; colour: WalkColour } | { kind: "pick"; colour: WalkColour; said: string } | { kind: "without"; said: string } | { kind: "stop" };
 
 export const walkStartWords = ["walk me through the room board", "let's build the door sensor", "walk me through the doorway board", "take me through the filament box board", "help me build the window sensor", "walk me through the led strips", "walk me through the door opener", "walk me through the room board's case", "walk me through my pc", "let's build the one LED", "let's build the rainbow strip", "let's build the porch light circuit"];
 export const walkMineWords = ["walk me through my circuit", "walk me through building my circuit", "walk me through this circuit", "walk me through the circuit on my phone", "help me build my circuit", "help me build this circuit", "help me build the circuit on my phone", "let's build my circuit", "let's build this circuit", "let's build the circuit on my phone", "let's build it for real", "build it for real"];
@@ -20,9 +21,11 @@ export const walkApartWords = ["take it apart", "take it to bits", "show me the 
 export const walkTogetherWords = ["put it back together", "put it together", "put it together again"];
 export const walkLaterWords = ["that one's fiddly do another first", "this one's fiddly do another first", "it's fiddly do another first", "that's fiddly do another first", "that one's fiddly", "this one's fiddly", "do another first", "do another one first", "do a different one first", "can we do another first", "can we do another one first", "can we do a different one first", "let's do another first", "let's do another one first", "skip this one for now", "skip that one for now", "skip this one", "skip that one", "leave this one for now", "leave that one for now", "leave that one till later", "leave this one till later", "come back to this one", "come back to that one", "come back to this one later", "come back to that one later", "i'll do that one later", "i'll do this one later"];
 export const walkWithoutWords = ["i haven't got a 220", "i haven't got a red led", "i don't have a 220 ohm resistor", "i haven't got any black wire", "i've run out of 470s", "i haven't got one of those"];
-export const walkStopWords = ["stop the walk through", "stop the walkthrough", "end the walk through", "end the walkthrough", "close the walk through", "close the walkthrough", "finish the walk through", "that's the build done"];
+export const walkStopWords = ["stop the walk through", "stop the walkthrough", "end the walk through", "end the walkthrough", "close the walk through", "close the walkthrough", "finish the walk through", "that's the build done", "stop the lesson", "end the lesson", "close the lesson", "finish the lesson"];
 export const walkShowWords = ["show me where the yellow wire goes", "where does the red wire go", "show me the green wire", "which is the white wire", "where's the black wire"];
 export const walkAskMs = 120_000;
+export const lessonFailedSay = "I couldn't find that lesson.";
+export const lessonOnPhoneSay = "Tap Open it under my answer in the app, or say it again with on the wall to put it up there.";
 export const walkFailedSay = "I couldn't reach the walk-through.";
 export const walkGuestSay = "A walk-through starts from your phone while guests are here.";
 export const walkMineNoneSay = "No circuit's open on your phone, so there's nothing to build. Open one in the circuit studio first.";
@@ -47,7 +50,7 @@ const withoutMost = 120;
 const laterRequests = walkLaterWords.map(requestIn);
 
 export function walkStarts(word: WalkWord): boolean {
-  return word.kind === "start" || word.kind === "mine" || word.kind === "resume";
+  return word.kind === "lesson" || word.kind === "start" || word.kind === "mine" || word.kind === "resume";
 }
 
 function putOff(request: string): WalkWord | null {
@@ -68,6 +71,8 @@ function stepOf(word: string | undefined): number | null {
 }
 
 export function walkWordIn(said: string): WalkWord | null {
+  const lesson = lessonWordIn(said);
+  if (lesson !== null) return lesson;
   const request = requestIn(said);
   const circuit = circuitNamed(request);
   if (circuit !== null) return { kind: "start", name: circuit, ...(starterNames.includes(circuit) ? {} : { his: true as const }) };
@@ -124,6 +129,7 @@ function fromOutside(open: unknown): { outside?: true } {
 }
 
 export type WalkReply = CodeWordReply & { key?: number };
+export type LessonReply = CodeWordReply & { opens?: { lesson: number; step: number } };
 export type BuildWalk = {
   wordIn(said: string): WalkWord | null;
   known(): boolean;
@@ -131,6 +137,7 @@ export type BuildWalk = {
   began?(): void;
   asking(): boolean;
   act(word: WalkWord, signal: AbortSignal, told?: number): Promise<WalkReply | null>;
+  lesson?(word: LessonWord, signal: AbortSignal): Promise<LessonReply>;
   close(): void;
 };
 
@@ -162,14 +169,15 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
     async act(word, signal, told) {
       asking = null;
       try {
-        if (word.kind === "start" || word.kind === "mine" || word.kind === "resume") {
-          const { status, fields } = await send("/guides/open", "POST", word.kind === "start" ? { guide: word.name } : word.kind === "mine" ? { circuit: "open" } : { resume: true }, signal);
+        if (word.kind === "lesson" || word.kind === "start" || word.kind === "mine" || word.kind === "resume") {
+          const { status, fields } = await send("/guides/open", "POST", word.kind === "lesson" ? { lesson: word.lesson, step: word.step } : word.kind === "start" ? { guide: word.name } : word.kind === "mine" ? { circuit: "open" } : { resume: true }, signal);
           const say = words(fields);
           if (status === 201 && say !== null) {
             open = true;
             const watch = deps.opened !== undefined && onBoard(fields.open) && (await deps.opened(signal).catch(() => false));
             return { say: watch ? `${say} ${walkWatchSay}` : say, ...keyOf(fields.open), ...atHome(fields.open, say), ...fromOutside(fields.open) };
           }
+          if (status === 404 && word.kind === "lesson") return { say: `${errorOf(fields, status).replace(/[.\s]+$/, "")}.` };
           if (status === 404 && word.kind !== "start") return { say: word.kind === "mine" ? walkMineNoneSay : walkResumeNoneSay };
           if (status === 404 && word.kind === "start" && word.his === true) return null;
           if (status === 404 && word.kind === "start" && word.name === "pc") return { say: walkNoPcSay };
@@ -199,13 +207,27 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
         return open || walkStarts(word) ? { say: failed(walkFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` } : null;
       }
     },
+    async lesson({ lesson, step }, signal) {
+      try {
+        const { status, fields } = await hubAsk(`/guides/lesson-${lesson}`, { headers: { Authorization: headers.Authorization } }, signal, url);
+        if (status === 423) return { say: walkLockedSay };
+        if (status === 404) return { say: `There's no lesson ${lesson}.` };
+        const { title, steps } = fields;
+        if (status !== 200 || typeof title !== "string" || !Array.isArray(steps)) return { say: failed(lessonFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
+        if (step > steps.length) return { say: `Lesson ${lesson} has ${steps.length} steps, so there's no step ${step}.` };
+        return { say: `${title}, step ${step} of ${steps.length}. ${lessonOnPhoneSay}`, opens: { lesson, step } };
+      } catch (error) {
+        return { say: failed(lessonFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
+      }
+    },
     close() {
       asking = null;
     },
   };
 }
 
-export function walkDoes(word: WalkWord): string {
+export function walkDoes(word: WalkWord, phone = false): string {
+  if (word.kind === "lesson") return lessonDoes(word, phone);
   if (word.kind === "start") return `start walking you through the ${word.name}`;
   if (word.kind === "mine") return "start walking you through the circuit on your phone";
   if (word.kind === "resume") return "pick your last build up where you left it";

@@ -100,6 +100,39 @@ test("an open walk-through takes the wall's circuit page: the starter's board, t
   assert.equal("guide" in (await app.inject({ url: "/wall/pages/circuit", headers: wall })).json().details, false);
 });
 
+test("a lesson opens at the step asked for, moves from there, and is never kept as a half-done build", async () => {
+  const { app } = await appWith();
+  const opened = await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { lesson: 3, step: 4 } });
+  assert.equal(opened.statusCode, 201, opened.body);
+  assert.deepEqual([opened.json().open.guide, opened.json().open.step, opened.json().open.of], ["lesson-3", 4, 5]);
+  assert.match(opened.json().say, /^Lesson 3: Reading a breadboard\. Step 4 of 5\. /);
+  const drawn = async () => (await app.inject({ url: "/wall/look/bench", headers: wall })).json();
+  const page = await drawn();
+  assert.deepEqual([page.title, page.under], ["The workbench", "Lesson 3: Reading a breadboard."]);
+  assert.equal(page.tabs[4].body.kick, "Step 4 of 5");
+  assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", headers: jarvis, payload: { to: "next" } })).json().open.step, 5);
+  assert.deepEqual((await app.inject({ url: "/guides", cookies: phone })).json().builds, []);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/guides/open/move", headers: jarvis, payload: { to: "back" } })).json().open.step, 4);
+  assert.equal((await app.inject({ method: "DELETE", url: "/guides/open", headers: jarvis })).json().say, "Walk-through closed at step 4 of 5.", "there's nothing kept to carry on with");
+  assert.deepEqual((await app.inject({ url: "/guides", cookies: phone })).json().builds, []);
+  assert.equal((await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { resume: true } })).statusCode, 404);
+  const wrong = await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { lesson: 3, step: 6 } });
+  assert.deepEqual([wrong.statusCode, wrong.json()], [404, { error: "Lesson 3 has 5 steps, so there's no step 6" }]);
+  assert.equal((await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { lesson: "3", step: 4 } })).statusCode, 400);
+  const read = await app.inject({ url: "/guides/lesson-3", headers: jarvis });
+  assert.deepEqual([read.json().title, read.json().steps.length], ["Lesson 3: Reading a breadboard", 5]);
+  assert.deepEqual((await app.inject({ url: "/guides", headers: hub })).json().guides.filter((one: { id: string }) => one.id.startsWith("lesson-")), []);
+});
+
+test("in guest mode a lesson is for showing people: the phone may open one, and it's drawn, but Jarvis and the hub's token may not start it", async () => {
+  const { app } = await appWith({ guest: true });
+  for (const headers of [hub, jarvis]) assert.equal((await app.inject({ method: "POST", url: "/guides/open", headers, payload: { lesson: 3, step: 4 } })).statusCode, 409);
+  assert.equal((await app.inject({ method: "POST", url: "/guides/open", cookies: phone, payload: { lesson: 3, step: 4 } })).statusCode, 201);
+  assert.deepEqual([(await app.inject({ url: "/guides/open", headers: jarvis })).json().open.step, (await app.inject({ url: "/guides/lesson-3", headers: jarvis })).statusCode], [4, 200]);
+  assert.equal((await app.inject({ url: "/wall/look/bench", headers: wall })).json().tabs[4].body.kick, "Step 4 of 5");
+  assert.equal((await app.inject({ url: "/wall/pages/circuit", headers: wall })).json().details.guide.step, 4);
+});
+
 test("in guest mode only the phone starts one; Jarvis's token and the hub's are refused, though one already open can still be read", async () => {
   const { app } = await appWith({ guest: true });
   for (const headers of [hub, jarvis]) {

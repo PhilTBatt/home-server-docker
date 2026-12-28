@@ -174,10 +174,12 @@ export type PhoneEvent = { kind: "phone" } | { kind: "phone note"; line: string 
 export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null; peek?(): PhoneRequest | null };
 export type NextReply = { status: number; request: PhoneRequest | null; fields: Record<string, unknown> };
 
+export type PhoneOpens = { lesson: number; step: number };
+
 export type PhoneDesk = {
   next(signal: AbortSignal): Promise<NextReply>;
   heard(id: string, text: string, signal: AbortSignal): Promise<void>;
-  reply(id: string, text: string, voice: boolean, signal: AbortSignal): Promise<void>;
+  reply(id: string, text: string, voice: boolean, signal: AbortSignal, opens?: PhoneOpens): Promise<void>;
   failed(id: string, text: string, signal: AbortSignal): Promise<void>;
   ask(id: string, question: string, signal: AbortSignal, button?: boolean): Promise<void>;
   answer(id: string, signal: AbortSignal): Promise<"yes" | "no" | null>;
@@ -272,8 +274,8 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
     async heard(id, text, signal) {
       await sent(`/talk/${id}/heard`, { text }, signal);
     },
-    async reply(id, text, voice, signal) {
-      await sent(`/talk/${id}/reply`, { text, voice }, signal);
+    async reply(id, text, voice, signal, opens) {
+      await sent(`/talk/${id}/reply`, { text, voice, ...(opens === undefined ? {} : { opens }) }, signal);
     },
     async failed(id, text, signal) {
       await sent(`/talk/${id}/failed`, { text }, signal);

@@ -4,7 +4,7 @@ import type { Drawer } from "../parts/drawer.js";
 import type { PersonalStore } from "../privacy/stores.js";
 import { buildsStore, createBuildStore } from "./builds.js";
 import { insteadFor } from "./instead.js";
-import { createGuideDesk, neverKept, type GuideDesk, type ModelGuide } from "./open.js";
+import { createGuideDesk, isKept, type GuideDesk, type ModelGuide } from "./open.js";
 import { guideRoutes, type GuideRoutes } from "./routes.js";
 import { createWalk, type Walk } from "./walk.js";
 
@@ -16,7 +16,7 @@ export function setUpGuides(app: FastifyInstance, deps: { prefix: string; circui
     locked: deps.locked,
     changed: deps.changed,
     finished: (guide) => {
-      if (!neverKept.includes(guide.id)) deps.finished(guide);
+      if (isKept(guide.id)) deps.finished(guide);
       void desk.finished(guide.id);
     },
   });

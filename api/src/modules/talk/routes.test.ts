@@ -213,6 +213,17 @@ test("what he heard, his answer and his voice reach the phone in turn, and the v
   assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/reply`, payload: { text: "again" } })).statusCode, 409);
 });
 
+test("an answer can name a lesson and its step for the phone to open, and nothing else can stand in for one", async () => {
+  const { app } = buildApp();
+  const id = await taken(app);
+  for (const opens of ["lesson 3", null, { lesson: 3 }, { lesson: "3", step: 4 }, { lesson: 3, step: 4, page: "x" }, { lesson: 0, step: 1 }]) assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/reply`, payload: { text: "Here.", opens } })).statusCode, 400, JSON.stringify(opens));
+  assert.equal((await app.inject({ method: "POST", url: `/talk/${id}/reply`, payload: { text: "Here.", opens: { lesson: 3, step: 4 } } })).statusCode, 200);
+  assert.deepEqual((await app.inject(`/talk/${id}`)).json().opens, { lesson: 3, step: 4 });
+  const plain = await taken(app);
+  await app.inject({ method: "POST", url: `/talk/${plain}/reply`, payload: { text: "Ten past eight." } });
+  assert.equal("opens" in (await app.inject(`/talk/${plain}`)).json(), false);
+});
+
 test("when Jarvis can't answer, the phone is told why", async () => {
   const { app } = buildApp();
   const id = await taken(app);

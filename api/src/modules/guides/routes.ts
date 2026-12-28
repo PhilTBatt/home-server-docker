@@ -6,13 +6,14 @@ import { circuitBodyLimit } from "../circuits/routes.js";
 import { readName } from "../parts/drawer.js";
 import { mostSteps } from "./builds.js";
 import { guideById, guideNamed, shapeOf } from "./guides.js";
+import { isLesson, lessonGuide, readLessonAsk } from "./lessons.js";
 import { noSuchGuide, type GuideDesk, type OpenAnswer, type OpenAsk } from "./open.js";
 import { isColour, moves, nothingOpen, type By, type Move, type Moved, type Walk, type WalkView } from "./walk.js";
 
 export const lockedSay = "The house is locked down, so no walk-through is open";
 export const guestSay = "Guest mode is on, so only the phone starts a walk-through";
 export const guestBuildSay = "Guest mode is on, so your own builds stay hidden until it's off";
-export const openShape = { error: "Send one of guide (its name), circuit (a saved one's id, or open for the one open in the studio), starter, model, or resume: true" };
+export const openShape = { error: "Send one of guide (its name), circuit (a saved one's id, or open for the one open in the studio), starter, model, lesson and step (their numbers), or resume: true" };
 export const drawnFromPhone = { error: "Only the phone's login may send a circuit that isn't saved" };
 export const withoutShape = { error: "Send said: what's missing, in up to 120 characters" };
 const guestAnswer: OpenAnswer = { code: 404, error: noSuchGuide };
@@ -27,7 +28,7 @@ export function isStepNumber(value: unknown): value is number {
 }
 
 export function hiddenFromGuests(open: { guide: string; what: "walk" | "pc" | "case" }): boolean {
-  return open.what === "walk" && guideById(open.guide) === null;
+  return open.what === "walk" && guideById(open.guide) === null && !isLesson(open.guide);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -47,6 +48,7 @@ export function readOpen(body: unknown): OpenAsk | { problem: string } {
   if (keys === "model" && short(body.model)) return { model: body.model };
   if (keys === "circuit" && short(body.circuit)) return { circuit: body.circuit };
   if (keys === "resume" && (body.resume === true || short(body.resume))) return { resume: body.resume };
+  if (keys === "lesson,step") return readLessonAsk(body) ?? { problem: openShape.error };
   if (keys === "circuit,title" && isObject(body.circuit)) {
     const title = readName(body.title);
     const read = readCircuit(body.circuit);
@@ -85,7 +87,7 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
   app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (shut()) return reply.code(423).send({ error: lockedSay });
     if (request.params.id === "open") return { open: openNow(), ...(walk.closed() ? { closed: true } : {}) };
-    const guide = options.guest() ? guideById(request.params.id) : desk.read(request.params.id);
+    const guide = options.guest() ? (guideById(request.params.id) ?? lessonGuide(request.params.id)) : desk.read(request.params.id);
     if (guide === null) return reply.code(404).send({ error: "There's no walk-through by that name" });
     const open = openNow();
     return {
@@ -105,7 +107,7 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
     const ask = readOpen(request.body);
     if ("problem" in ask) return reply.code(400).send({ error: ask.problem });
     if ("drawn" in ask && request.caller !== "login") return reply.code(403).send(drawnFromPhone);
-    if (options.guest() && !("guide" in ask)) return reply.code(409).send({ error: guestBuildSay });
+    if (options.guest() && !("guide" in ask || "lesson" in ask)) return reply.code(409).send({ error: guestBuildSay });
     const answer = options.guest() && "guide" in ask && guideById(ask.guide) === null && guideNamed(ask.guide) === null ? guestAnswer : await desk.open(ask, byOf(request.caller));
     if ("moved" in answer) return reply.code(201).send(opened(answer.moved, request.caller));
     const other = answer.code === 404 && "guide" in ask ? ((await options.others?.(ask.guide)) ?? null) : null;
@@ -154,6 +156,6 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
     const kept = walk.place()?.source.what === "walk";
     const closed = open === null ? null : walk.close(byOf(request.caller));
     if (open === null || closed === null) return reply.code(404).send({ error: nothingOpen });
-    return { open: null, say: !kept || open.step === open.of ? closed.say : `${closed.say} ${carryOnHint}` };
+    return { open: null, say: !kept || isLesson(open.guide) || open.step === open.of ? closed.say : `${closed.say} ${carryOnHint}` };
   });
 };

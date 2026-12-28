@@ -6,7 +6,7 @@ import { calledIn, needMeter, needOf, needOfWire } from "./looks.js";
 
 export type PieceGoes = { pieces: string[]; on: string | null; where: Where; way: Way };
 export type GuidePieces = { places: "real" | "rough"; pieces: { id: string; name: string }[] };
-export type GuideStep = { id: string; short: string; say: string; done: string; wire?: string; part?: string; show?: string; kind?: StepKind; need?: Need | null; mark?: StepMark | null; goes?: PieceGoes; facts?: [string, string][] };
+export type GuideStep = { id: string; short: string; say: string; done: string; wire?: string; part?: string; show?: string; kind?: StepKind; need?: Need | null; mark?: StepMark | null; goes?: PieceGoes; facts?: [string, string][]; board?: Circuit };
 export type Guide = { id: string; title: string; names: readonly string[]; starter: string | null; steps: readonly GuideStep[]; circuit?: Circuit; model?: GuidePieces };
 export type StepShape = { kind: StepKind; need: Need | null; mark: StepMark | null };
 export type Shown = { kind: "board" | "diagram"; name: string; circuit: Circuit };
@@ -363,6 +363,7 @@ export function guideNamed(name: string): Guide | null {
 }
 
 export function shownFor(guide: Guide, step: GuideStep): Shown | null {
+  if (step.board !== undefined) return { kind: "board", name: guide.title, circuit: { ...step.board, code: "" } };
   if (step.show === undefined && guide.circuit !== undefined) return { kind: "board", name: guide.title, circuit: { ...guide.circuit, code: "" } };
   const name = step.show ?? guide.starter;
   if (name === null) return null;

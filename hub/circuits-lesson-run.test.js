@@ -537,6 +537,21 @@ test("the studio opens at its lessons or at any lesson's build guide by address,
   for (const odd of ["", "#", "#guide", "#guide/", "#guide/Room Box", "#guide/../x", "#practice/x", `#guide/${"a".repeat(33)}`, "#lessons/room-box"]) assert.equal(lessonRun.askedPlace(odd), null, odd);
 });
 
+test("a lesson's step has an address by its numbers, and one that isn't there opens the list of lessons", () => {
+  for (const lesson of course.lessons) lesson.steps.forEach((/** @type {any} */ _, /** @type {number} */ index) => {
+    const hash = `#lesson/${lesson.number}/${index + 1}`;
+    assert.deepEqual([lessonRun.askedStep(hash), lessonRun.askedPlace(hash)], [{ lesson: lesson.id, reached: index }, null], hash);
+  });
+  for (const gone of ["#lesson/3/6", "#lesson/3/0", "#lesson/0/1", "#lesson/22/1"]) assert.deepEqual([lessonRun.askedStep(gone), lessonRun.askedPlace(gone)], [null, { sheet: "lessons", guide: null }], gone);
+  for (const odd of ["", "#lessons", "#lesson/3", "#lesson/3/", "#lesson/three/4", "#lesson/3/4/5", "#lesson/300/1", "#guide/pad"]) assert.equal(lessonRun.askedStep(odd), null, odd);
+});
+
+test("a lesson he jumped into is kept as jumped into, and one he worked through isn't", () => {
+  const lesson = course.lessons[2];
+  assert.deepEqual(lessonRun.fromLessonKept(lessonRun.toLessonKept(lesson, 3, lesson.start, true)), { v: 1, lesson: lesson.id, reached: 3, circuit: lesson.start, jumped: true });
+  assert.deepEqual(lessonRun.fromLessonKept(lessonRun.toLessonKept(lesson, 3, lesson.start)), { v: 1, lesson: lesson.id, reached: 3, circuit: lesson.start });
+});
+
 test("progress is a list of finished ids and nothing else; a kept lesson is checked before it is trusted", () => {
   assert.deepEqual(lessonRun.readDone(["loop", "ohm", "loop", "Not An Id", 7, "x".repeat(40)]), ["loop", "ohm"]);
   assert.deepEqual(lessonRun.readDone("loop"), []);

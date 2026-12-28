@@ -33,7 +33,7 @@ import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
 import { TopBar, type SaveStatus } from "./top-bar.js";
 import { askerLesson, lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
-import { askedPlace, doneAfter, doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type LessonKept, type LessonRun } from "../lesson-run.js";
+import { askedPlace, askedStep, doneAfter, doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type AskedStep, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { kitCheckById, kitLesson, type KitCheck } from "../kit-checks.js";
 import { KitChecksSheet, KitCheckSheet, KitCheckStrip } from "./kit-checks.js";
 import { GuideSheet, LessonsSheet, LessonStrip, SourcesSheet } from "./lesson-strip.js";
@@ -163,7 +163,7 @@ function lessonState(lesson: Lesson, circuit: Circuit): StudioState {
   return initialState(circuit, { id: null, name: `${kitCheckById(lesson.id) === null ? "Lesson" : "Kit check"} ${lesson.number}`, rev: 0 });
 }
 
-type Learning = { id: string; reached: number };
+type Learning = { id: string; reached: number; jumped?: true };
 type Boot = { state: StudioState; own: StudioState | null; learning: Learning | null };
 
 function boot(): Boot {
@@ -171,7 +171,7 @@ function boot(): Boot {
   const lesson = keptLesson(null);
   const found = lesson === null ? null : lessonById(lesson.lesson);
   if (lesson === null || found === null) return { state: his ?? initialState(), own: null, learning: null };
-  return { state: lessonState(found, lesson.circuit), own: his ?? initialState(), learning: { id: found.id, reached: lesson.reached } };
+  return { state: lessonState(found, lesson.circuit), own: his ?? initialState(), learning: { id: found.id, reached: lesson.reached, ...(lesson.jumped === true ? { jumped: true } : {}) } };
 }
 
 function failWords(failure: Failure): string {
@@ -319,7 +319,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       const after = ticked(found, before, now.current.circuit, frame, controller.snapshot().running);
       lessonRun.current = after;
       if (after.reached === before.reached || learningNow.current === null || learningNow.current.id !== found.id) return;
-      learningNow.current = { id: found.id, reached: after.reached };
+      learningNow.current = { ...learningNow.current, reached: after.reached };
       setLearning(learningNow.current);
       if (found.id === "glove" && before.reached === 0) setPretendShut(false);
     });
@@ -329,19 +329,24 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     };
   }, [controller, lessonId]);
   const finished = lesson !== null && learning !== null && isFinished(lesson, learning.reached);
+  const jumped = learning?.jumped === true;
   useEffect(() => {
-    if (!finished || lessonId === null || doneNow.current.includes(lessonId)) return;
+    if (!finished || jumped || lessonId === null || doneNow.current.includes(lessonId)) return;
     doneNow.current = doneWith(doneNow.current, lessonId);
     setDone(doneNow.current);
     void saveDoneNow.current();
-  }, [finished, lessonId]);
+  }, [finished, jumped, lessonId]);
   useEffect(() => {
     const hashed = () => {
+      const step = askedStep(location.hash);
+      if (step !== null) void openStep(step);
       const place = askedPlace(location.hash);
       if (place === null) return;
       if (place.guide !== null) setGuide({ lesson: place.guide, back: null });
       setSheet(place.sheet);
     };
+    const first = askedStep(location.hash);
+    if (first !== null) void openStep(first);
     window.addEventListener("hashchange", hashed);
     return () => window.removeEventListener("hashchange", hashed);
   }, []);
@@ -350,13 +355,23 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     setGuide({ lesson: one.id, back });
     setSheet("guide");
   };
-  const enterLesson = (next: Lesson, again: boolean) => {
+  const openStep = async ({ lesson: id, reached }: AskedStep) => {
+    history.replaceState(history.state, "", `${location.pathname}${location.search}`);
+    const next = lessonById(id);
+    if (next === null) return;
+    if (learningNow.current?.id === id && learningNow.current.reached === reached) return setSheet(null);
+    if (keptLesson(id)?.reached === reached) return enterLesson(next, false);
+    const board = await import("../lesson-boards.js").then(({ boardAt }) => boardAt(id, reached)).catch(() => null);
+    if (board === null) setLoadNote("Couldn't open that step, so this is where you'd got to in the lesson.");
+    enterLesson(next, false, board === null ? null : toLessonKept(next, reached, board, reached > 0));
+  };
+  const enterLesson = (next: Lesson, again: boolean, at: LessonKept | null = null) => {
     controller.reset();
-    const before = again ? null : keptLesson(next.id);
+    const before = again ? null : (at ?? keptLesson(next.id));
     const wasMine = learningNow.current === null;
     if (wasMine) own.current = now.current;
     const reached = before?.reached ?? 0;
-    learningNow.current = { id: next.id, reached };
+    learningNow.current = { id: next.id, reached, ...(before?.jumped === true ? { jumped: true } : {}) };
     lessonRun.current = startRun(next, reached);
     if (wasMine && own.current !== null && isDirty(own.current)) void saveNow();
     setLearning(learningNow.current);
@@ -553,7 +568,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     if (learning === null || lesson === null) {
       keepLesson(null);
       keep(state);
-    } else keepLesson(toLessonKept(lesson, learning.reached, state.circuit));
+    } else keepLesson(toLessonKept(lesson, learning.reached, state.circuit, learning.jumped === true));
   }, [state.circuit, state.doc, dirty, learning]);
 
   useEffect(() => {

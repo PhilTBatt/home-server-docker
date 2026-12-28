@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Circuit } from "../../circuits/model.js";
 import { starters } from "../../circuits/starters.js";
 import { guides } from "../../guides/guides.js";
+import { lessonGuide, lessonSteps } from "../../guides/lessons.js";
 import { guideFrom } from "../../guides/make.js";
 import { createWalk } from "../../guides/walk.js";
 import { fromCircuit } from "../../bench/from-circuit.js";
@@ -64,6 +65,26 @@ test("every position of every walk-through has whole words that fit the panel, n
       const all = plain([body.sub, draw.say ?? "", ...draw.foot].join(" "));
       assert.ok(all.includes(said.done), `${where} says when it's done`);
       for (const sentence of said.say.split(/(?<=[.?]) /)) assert.ok(all.includes(sentence), `${where}: ${sentence}`);
+    }
+  }
+});
+
+test("a lesson's step fits the panel whole, says no Done when, and draws every part it has", async () => {
+  for (const lesson of lessonSteps) {
+    for (const [index, step] of lesson.steps.entries()) {
+      const walk = createWalk();
+      walk.beginGuide(lessonGuide(`lesson-${lesson.number}`) as NonNullable<ReturnType<typeof lessonGuide>>, { index });
+      const shown = await page(made(fromWalk(walk.place() as NonNullable<ReturnType<typeof walk.place>>) as Adapted));
+      const body = shown.tabs[index + 1]?.body as LookBody;
+      const where = `lesson ${lesson.number} step ${index + 1}`;
+      fits(body, where);
+      const draw = body.draw as { foot: string[]; placed: unknown; circuit?: Circuit };
+      const all = [body.sub, ...draw.foot].join(" ").replace(/’/g, "'").replace(/\u2011/g, "-").replace(/[“”]/g, '"');
+      for (const sentence of step.say.split(/(?<=[.?]) /)) assert.ok(all.includes(sentence.replace(/’/g, "'").replace(/\u2011/g, "-").replace(/[“”]/g, '"')), `${where}: ${sentence}`);
+      assert.doesNotMatch(all, /Done when/, where);
+      const board = lesson.boards[step.board];
+      assert.deepEqual(draw.placed, { parts: board?.parts.map((part) => part.id), joins: board?.wires.map((wire) => wire.id) }, `${where}: nothing is left off the board`);
+      assert.equal(shown.under.startsWith(`Lesson ${lesson.number}: `), true, shown.under);
     }
   }
 });

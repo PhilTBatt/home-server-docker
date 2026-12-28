@@ -4,12 +4,13 @@ import { starters } from "../circuits/starters.js";
 import { circuitIdPattern, type CircuitStore } from "../circuits/store.js";
 import type { Build, BuildStore } from "./builds.js";
 import { firstPower, guideById, guideNamed, guides, sayMost, shapeOf, type Guide, type GuideStep } from "./guides.js";
+import { isLesson, lessonAsked, lessonGuide, lessonOpening, type LessonAsk } from "./lessons.js";
 import { guideFrom } from "./make.js";
 import { reached } from "./reach.js";
 import type { By, Moved, Walk, WalkView } from "./walk.js";
 
 export type ModelGuide = (id: string) => Promise<{ guide: Guide } | { code: number; error: string; why?: string }>;
-export type OpenAsk = { guide: string } | { circuit: string } | { drawn: Circuit; title: string } | { starter: string } | { model: string } | { resume: true | string };
+export type OpenAsk = LessonAsk | { guide: string } | { circuit: string } | { drawn: Circuit; title: string } | { starter: string } | { model: string } | { resume: true | string };
 export type OpenAnswer = { moved: Moved } | { code: number; error: string; why?: string };
 export type BuildShown = { id: string; title: string; step: number; of: number; at: string };
 export type GuideDesk = {
@@ -81,6 +82,10 @@ export function buildFrom(guide: Guide, view: WalkView, wrong: string[], at: Dat
   return { id: guide.id, title: title === "" ? "A build" : title, step: view.id, index: view.step - 1, of: view.of, at: at.toISOString(), circuit: guide.circuit === undefined ? null : { ...guide.circuit, code: "" }, coded, order: ids.join(" ") === original.join(" ") ? null : ids, wrong };
 }
 
+export function isKept(id: string): boolean {
+  return !neverKept.includes(id) && !isLesson(id);
+}
+
 export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore, "opened" | "get" | "list">; builds: BuildStore; model?: ModelGuide; now?: () => Date; note?: (line: string) => void }): GuideDesk {
   const { walk, circuits, builds } = deps;
   const now = deps.now ?? (() => new Date());
@@ -92,7 +97,7 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
   walk.onChange((view, why) => {
     if (view === null || why === "shown") return;
     const guide = walk.guide();
-    if (guide === null || neverKept.includes(guide.id)) return;
+    if (guide === null || !isKept(guide.id)) return;
     if (why === "opened") return;
     if (holding === view.id) return;
     holding = null;
@@ -111,7 +116,7 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
     const moved = walk.beginGuide(guide, { index: from.index, wrong: from.wrong, say }, by);
     if (moved === null) return { code: 409, error: "That walk-through couldn't be opened" };
     if (kept !== undefined) holding = moved.view.id;
-    if (kept === undefined && !neverKept.includes(guide.id)) {
+    if (kept === undefined && isKept(guide.id)) {
       const build = buildFrom(guide, moved.view, walk.wrongSoFar(), now(), original, coded);
       saving = saving.then(() => builds.keep(build)).catch(() => deps.note?.("the build's progress couldn't be saved"));
     }
@@ -180,6 +185,10 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
 
   return {
     async open(ask, by) {
+      if ("lesson" in ask) {
+        const asked = lessonAsked(ask);
+        return "error" in asked ? { code: 404, error: asked.error } : begin(asked.guide, by, { index: ask.step - 1, say: lessonOpening(asked.guide, ask.step) });
+      }
       if ("guide" in ask) return named(ask.guide, by);
       if ("drawn" in ask) return made(ask.drawn, drawnId(ask.drawn), ask.title, by);
       if ("starter" in ask) return fromStarter(ask.starter, by);
@@ -196,7 +205,7 @@ export function createGuideDesk(deps: { walk: Walk; circuits: Pick<CircuitStore,
     read(id) {
       const open = walk.guide();
       if (open !== null && open.id === id) return open;
-      return guideById(id) ?? (id.startsWith("starter-") ? starterGuide(id.slice("starter-".length)) : null);
+      return guideById(id) ?? lessonGuide(id) ?? (id.startsWith("starter-") ? starterGuide(id.slice("starter-".length)) : null);
     },
     async builds() {
       await saving;

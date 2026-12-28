@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createBuildWalk, walkAgainWords, walkApartWords, walkBackWords, walkColours, walkDoes, walkFailedSay, walkGuestSay, walkLaterWords, walkLockedSay, walkMineNoneSay, walkMineWords, walkNextWords, walkResumeNoneSay, walkResumeWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkTogetherWords, walkWatchSay, walkWhereWords, walkWithoutWords, walkWordIn } from "./build-walk.js";
+import { lessonFailedSay, lessonOnPhoneSay, createBuildWalk, walkAgainWords, walkApartWords, walkBackWords, walkColours, walkDoes, walkFailedSay, walkGuestSay, walkLaterWords, walkLockedSay, walkMineNoneSay, walkMineWords, walkNextWords, walkResumeNoneSay, walkResumeWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkTogetherWords, walkWatchSay, walkWhereWords, walkWithoutWords, walkWordIn } from "./build-walk.js";
 import { codeWordIn } from "./code-words.js";
 import { buildWordIn } from "./build-list.js";
 import { nextWords, pauseWords, previousWords, showControlIn } from "./show-words.js";
@@ -239,7 +239,40 @@ test("a guest's hub, a lockdown, an unknown name and a silent hub each get one p
   assert.equal(await gone.act({ kind: "move", to: "next" }, signal), null, "with nothing known open, a hub that can't be reached leaves next step to whoever had it");
 });
 
+test("a lesson goes up on the wall at its step, and one that isn't there gets the hub's own line", async () => {
+  let reply = { status: 201, body: { say: "Lesson 3: Reading a breadboard. Step 4 of 5. Add the LED.", open: { guide: "lesson-3", key: 9, board: null } } as Record<string, unknown> };
+  const fake = await hub(() => reply);
+  const watched: string[] = [];
+  const walk = createBuildWalk("test-token-0123456789", { url: fake.url, opened: async () => (watched.push("asked"), true) });
+  assert.deepEqual(await walk.act({ kind: "lesson", lesson: 3, step: 4 }, signal), { say: "Lesson 3: Reading a breadboard. Step 4 of 5. Add the LED.", key: 9 });
+  assert.deepEqual([fake.asked[0]?.method, fake.asked[0]?.url, fake.asked[0]?.body, walk.known(), walk.seeable?.(), watched], ["POST", "/guides/open", { lesson: 3, step: 4 }, true, false, []], "next step is his from here, and nobody's asked for a camera");
+  reply = { status: 404, body: { error: "Lesson 3 has 5 steps, so there's no step 9" } };
+  assert.deepEqual(await walk.act({ kind: "lesson", lesson: 3, step: 9 }, signal), { say: "Lesson 3 has 5 steps, so there's no step 9." });
+  reply = { status: 409, body: { error: "Guest mode is on" } };
+  assert.deepEqual(await walk.act({ kind: "lesson", lesson: 3, step: 4 }, signal), { say: walkGuestSay });
+  await fake.close();
+});
+
+test("for the phone a lesson is only looked up, and he's told where it is; nothing goes on the wall", async () => {
+  let reply = { status: 200, body: { title: "Lesson 3: Reading a breadboard", steps: [{}, {}, {}, {}, {}] } as Record<string, unknown> };
+  const fake = await hub(() => reply);
+  const walk = createBuildWalk("test-token-0123456789", { url: fake.url });
+  assert.deepEqual(await walk.lesson?.({ kind: "lesson", lesson: 3, step: 4 }, signal), { say: `Lesson 3: Reading a breadboard, step 4 of 5. ${lessonOnPhoneSay}`, opens: { lesson: 3, step: 4 } });
+  assert.deepEqual(await walk.lesson?.({ kind: "lesson", lesson: 3, step: 6 }, signal), { say: "Lesson 3 has 5 steps, so there's no step 6." });
+  reply = { status: 404, body: { error: "no" } };
+  assert.deepEqual(await walk.lesson?.({ kind: "lesson", lesson: 40, step: 1 }, signal), { say: "There's no lesson 40." });
+  reply = { status: 423, body: { error: "no" } };
+  assert.deepEqual(await walk.lesson?.({ kind: "lesson", lesson: 3, step: 1 }, signal), { say: walkLockedSay });
+  reply = { status: 500, body: {} };
+  assert.ok((await walk.lesson?.({ kind: "lesson", lesson: 3, step: 1 }, signal))?.say.startsWith(lessonFailedSay));
+  assert.deepEqual([fake.asked.every((one) => one.method === "GET" && one.url.startsWith("/guides/lesson-")), walk.known()], [true, false]);
+  await fake.close();
+  assert.ok((await walk.lesson?.({ kind: "lesson", lesson: 3, step: 1 }, signal))?.say.startsWith(lessonFailedSay));
+});
+
 test("what each does, for the phone's question", () => {
+  assert.equal(walkDoes({ kind: "lesson", lesson: 3, step: 4 }), "open lesson 3 at step 4 on the wall");
+  assert.equal(walkDoes({ kind: "lesson", lesson: 3, step: 4 }, true), "open lesson 3 at step 4 on your phone");
   assert.equal(walkDoes({ kind: "start", name: "room board" }), "start walking you through the room board");
   assert.equal(walkDoes({ kind: "move", to: "next" }), "move the walk-through on a step");
   assert.equal(walkDoes({ kind: "move", to: "step", step: 5 }), "go to step 5 of the walk-through");

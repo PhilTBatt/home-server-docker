@@ -138,6 +138,17 @@ test("the Code tab never cuts a program short: one that's too long puts back wha
   assert.equal([...code.matchAll(/setHushed\(null\);\s*setRefused\(null\);/g)].length, [...code.matchAll(/setHushed\(null\);/g)].length, "Play, Restart, Run on my Pico and going to a line bring back the error's card");
 });
 
+test("a step asked for by its address opens on its own board as the page opens or while it's open, leaves the address, keeps where he'd got to if he's there already, and never counts the lesson as done", () => {
+  const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
+  assert.match(studio, /const first = askedStep\(location\.hash\);\s*if \(first !== null\) void openStep\(first\);/);
+  assert.match(studio, /const step = askedStep\(location\.hash\);\s*if \(step !== null\) void openStep\(step\);/);
+  assert.match(studio, /history\.replaceState\(history\.state, "", `\$\{location\.pathname\}\$\{location\.search\}`\);/);
+  assert.match(studio, /if \(keptLesson\(id\)\?\.reached === reached\) return enterLesson\(next, false\);/);
+  assert.match(studio, /import\("\.\.\/lesson-boards\.js"\)/);
+  assert.doesNotMatch(studio, /from "\.\.\/lesson-boards\.js"/, "the boards load only when they're asked for");
+  assert.match(studio, /if \(!finished \|\| jumped \|\| lessonId === null/);
+});
+
 test("the ⋯ menu has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
   const bar = sources.get("src/circuits/ui/top-bar.tsx") ?? "";
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";

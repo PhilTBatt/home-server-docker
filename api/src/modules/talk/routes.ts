@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
 import { fromJarvis } from "../../caller.js";
+import { readLessonAsk } from "../guides/lessons.js";
 import { pointingFromHeader, pointingHeader, pointingToHeader } from "./pointing.js";
 import { thinkHeader, thinkRoutes, type Shut } from "./think-routes.js";
 import { createThinking, type Thinking } from "./thinking.js";
@@ -211,7 +212,10 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     if (text === null) return reply.code(400).send({ error: "text must be Jarvis's answer" });
     const voice = (request.body as Record<string, unknown>).voice;
     if (voice !== undefined && typeof voice !== "boolean") return reply.code(400).send({ error: "voice must be true or false: whether his voice will follow" });
-    const changed = desk.reply(request.params.id, text, voice === true, now());
+    const asked = (request.body as Record<string, unknown>).opens;
+    const opens = asked === undefined ? undefined : readLessonAsk(asked);
+    if (opens === null) return reply.code(400).send({ error: "opens must be a lesson and a step, as their numbers" });
+    const changed = desk.reply(request.params.id, text, voice === true, now(), opens);
     if (changed === "done") app.log.info({ talk: { id: request.params.id } }, "Jarvis answered the phone");
     return answered(reply, changed, "That recording has already been answered");
   });

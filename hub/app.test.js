@@ -179,6 +179,21 @@ test("a whole answer out loud can be stopped and the words stay up, with the res
   }
 });
 
+test("an answer that found a lesson has Open it, which goes to that step in the circuit studio; one with no lesson, or an odd one, has none", async () => {
+  const talked = async (/** @type {Record<string, unknown>} */ more) => {
+    const page = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: false }, "/api/talk/answers": { taps: true, key: "ab".repeat(8), answers: ["Yes", "No"] }, "/api/talk/tap": () => replied(202, { id: talkId }), [talkPath]: talkView({ state: "answered", text: "Lesson 3.", ...more }) } });
+    await page.pass(3_000);
+    await page.click(page.byId("talk-taps").querySelector("button"));
+    await page.pass(1_500);
+    return page;
+  };
+  const page = await talked({ opens: { lesson: 3, step: 4 } });
+  assert.deepEqual([page.text("talk-answer"), page.shown("talk-open")], ["Lesson 3.", true]);
+  await page.click("talk-open");
+  assert.deepEqual([page.view.left.map((/** @type {{ to: string }} */ one) => one.to), page.shown("talk-sheet")], [["circuits.html?from=app#lesson/3/4"], false]);
+  for (const more of [{}, { opens: null }, { opens: "3/4" }, { opens: { lesson: "3", step: 4 } }, { opens: { lesson: 3 } }]) assert.equal((await talked(more)).shown("talk-open"), false, JSON.stringify(more));
+});
+
 test("Jarvis is asking: the sheet he opened closes once he's been answered aloud, but not while an answer tapped on it is on its way, nor if he's said something since", async () => {
   const key = "ab".repeat(8);
   const start = () => openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: false }, "/api/talk/answers": { taps: true, key, answers: ["Yes", "No"] }, "/api/talk/tap": () => replied(202, { id: talkId }), [talkPath]: talkView({}) } });

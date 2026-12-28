@@ -1,6 +1,7 @@
 import { wireColours, type Board, type Circuit, type WireColour } from "../circuits/model.js";
 import type { Need, StepKind, StepMark } from "../benchcam/types.js";
 import { thatsIt } from "../benchcam/words.js";
+import { isLesson, lessonGuide } from "./lessons.js";
 import { checkSkipped, guideById, guideNamed, guides, heldBetween, poweredBy, powerOut, putOff, shapeOf, shownFor, wireLabels, wiresOf, type Guide, type GuideStep, type Shown } from "./guides.js";
 
 export type Flash = { what: "wire" | "part"; id: string };
@@ -160,7 +161,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       key: open.key,
       colours: shown === null ? [] : wireColours.filter((colour) => wiresOf(shown.circuit, colour).length > 0),
       ...(open.guide === null || open.index < 0 ? { kind: "words" as const, need: null, mark: null } : shapeOf(open.guide, open.guide.steps[open.index] as GuideStep)),
-      board: shown?.kind === "board" ? shown.circuit.board : null,
+      board: shown?.kind === "board" && !isLesson(open.source.id) ? shown.circuit.board : null,
       ...(open.index < 0 ? { apart: true as const } : {}),
     };
   }
@@ -265,7 +266,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       return guide === null ? null : begin(sourceOf(guide), guide, 0, {}, by);
     },
     begin(source, index = 0, by = "other") {
-      return begin(source, source.what === "walk" ? guideById(source.id) : null, index, {}, by);
+      return begin(source, source.what === "walk" ? (guideById(source.id) ?? lessonGuide(source.id)) : null, index, {}, by);
     },
     beginGuide(guide, from = {}, by = "other") {
       return begin(sourceOf(guide), guide, Math.max(0, Math.trunc(from.index ?? 0)), from, by);
@@ -300,7 +301,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
         return { view: seen, say: `This is the first step. ${seen.say}` };
       }
       const seen = go(open.source, open.guide, open.index, open.wrong, "moved", by);
-      if (to === "where") return { view: seen, say: seen.apart === true ? `${seen.title}, before the first of ${seen.of} steps.` : `${seen.title}, step ${seen.step} of ${seen.of}. Done when: ${seen.done}` };
+      if (to === "where") return { view: seen, say: seen.apart === true ? `${seen.title}, before the first of ${seen.of} steps.` : `${seen.title}, step ${seen.step} of ${seen.of}.${seen.done === "" ? "" : ` Done when: ${seen.done}`}` };
       return { view: seen, say: to === "again" ? seen.say : `${counted(seen)}${seen.say}` };
     },
     show(colour, pick, by = "other") {

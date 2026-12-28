@@ -267,6 +267,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} voiceComing
  * @property {boolean} voice
  * @property {number} [voices]
+ * @property {{ lesson: number, step: number }} [opens]
  */
 
 /**
@@ -710,6 +711,7 @@ const talkQuestion = byId("talk-question");
 const talkYes = /** @type {HTMLButtonElement} */ (byId("talk-yes"));
 const talkNo = /** @type {HTMLButtonElement} */ (byId("talk-no"));
 /** @type {{ key: string | null }} */ const talkEmail = { key: null };
+/** @type {{ page: string | null }} */ const talkLesson = { page: null };
 const talkOpen = /** @type {HTMLButtonElement} */ (byId("talk-open"));
 const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
 const talkNotMe = /** @type {HTMLButtonElement} */ (byId("talk-not-me"));
@@ -4348,6 +4350,7 @@ function clearTalk() {
   talkPlay.hidden = true;
   talkOpen.hidden = true;
   talkEmail.key = null;
+  talkLesson.page = null;
 }
 
 function wakeSound() {
@@ -4516,6 +4519,11 @@ function showTalkView(view) {
     failed: "Jarvis couldn't answer.",
   };
   talkStatus.textContent = statusWith(talking.late, view.state, words[view.state]);
+  const lesson = view.opens?.lesson;
+  const step = view.opens?.step;
+  if (!Number.isInteger(lesson) || !Number.isInteger(step)) return;
+  talkLesson.page = `circuits.html?from=app#lesson/${lesson}/${step}`;
+  talkOpen.hidden = false;
 }
 
 /**
@@ -4807,6 +4815,13 @@ function closeTalk() {
 talkClose.addEventListener("click", closeTalk);
 talkOpen.addEventListener("click", () => {
   const { key } = talkEmail;
+  const { page } = talkLesson;
+  if (page !== null) {
+    closeTalk();
+    opens.count("circuits");
+    location.assign(page);
+    return;
+  }
   if (key === null) return;
   closeTalk();
   toEmail({ key });

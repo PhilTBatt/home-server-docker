@@ -11,6 +11,8 @@ export const padKeys = 4;
 
 export type AskedPlace = { sheet: "lessons" | "practice"; guide: null } | { sheet: "guide"; guide: string };
 
+export type AskedStep = { lesson: string; reached: number };
+
 export type LessonRun = {
   lesson: string;
   reached: number;
@@ -43,9 +45,17 @@ export type RunInput =
 
 const restingPins: readonly PinReport[] = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "in" as const, pull: "none" as const, level: 0 as const, duty: 0, edges: 0, use: "none" as const }));
 
+export function askedStep(hash: string): AskedStep | null {
+  const [, number, step] = /^#lesson\/(\d{1,2})\/(\d{1,2})$/.exec(hash) ?? [];
+  const lesson = lessons.find((one) => one.number === Number(number));
+  const reached = Number(step) - 1;
+  return lesson?.steps[reached] === undefined ? null : { lesson: lesson.id, reached };
+}
+
 export function askedPlace(hash: string): AskedPlace | null {
   if (hash === "#lessons") return { sheet: "lessons", guide: null };
   if (hash === "#practice") return { sheet: "practice", guide: null };
+  if (/^#lesson\/\d{1,2}\/\d{1,2}$/.test(hash) && askedStep(hash) === null) return { sheet: "lessons", guide: null };
   const id = /^#guide\/([a-z0-9-]{1,32})$/.exec(hash)?.[1];
   if (id === undefined) return null;
   return lessonById(id)?.guide === undefined ? { sheet: "lessons", guide: null } : { sheet: "guide", guide: id };
@@ -162,10 +172,10 @@ export function lessonAfter(id: string): Lesson | null {
   return index < 0 ? null : (lessons[index + 1] ?? null);
 }
 
-export type LessonKept = { v: 1; lesson: string; reached: number; circuit: Circuit };
+export type LessonKept = { v: 1; lesson: string; reached: number; circuit: Circuit; jumped?: true };
 
-export function toLessonKept(lesson: Lesson, reached: number, circuit: Circuit): LessonKept {
-  return { v: 1, lesson: lesson.id, reached, circuit };
+export function toLessonKept(lesson: Lesson, reached: number, circuit: Circuit, jumped = false): LessonKept {
+  return { v: 1, lesson: lesson.id, reached, circuit, ...(jumped ? { jumped } : {}) };
 }
 
 export function fromLessonKept(value: unknown): LessonKept | null {
@@ -175,7 +185,7 @@ export function fromLessonKept(value: unknown): LessonKept | null {
   if (kept.v !== 1 || lesson === null || typeof kept.reached !== "number" || !Number.isInteger(kept.reached) || kept.reached < 0 || kept.reached > lesson.steps.length) return null;
   const read = readCircuit(kept.circuit);
   if ("problem" in read || read.circuit.board !== lesson.board) return null;
-  return { v: 1, lesson: lesson.id, reached: kept.reached, circuit: read.circuit };
+  return { v: 1, lesson: lesson.id, reached: kept.reached, circuit: read.circuit, ...(kept.jumped === true ? { jumped: true } : {}) };
 }
 
 export type PadView = { down: readonly boolean[]; muted: boolean; heard: number };

@@ -38,7 +38,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "library", title: "Library", say: ["show me the library", "put the library on the wall", "show me my library"] },
   { id: "games", title: "Games", say: ["show me my games", "show me the games", "show me my play time", "show me play time", "show me how long i've played"] },
   { id: "music", title: "Now playing", say: ["show me what's playing", "show me the music"] },
-  { id: "bench", title: "The workbench", say: ["show me the workbench", "show me my workbench", "put the workbench on the wall"] },
+  { id: "bench", title: "The workbench", say: ["show me the workbench", "show me my workbench", "put the workbench on the wall", "take me to the workshop", "show me the workshop"] },
   { id: "printer", title: "The printer", say: ["show me the printer", "show me the print", "show me my printer", "put the printer on the wall"] },
   { id: "sky", title: "Night sky", say: ["show me the sky", "show me the night sky", "show me the stars"] },
   { id: "dealwatch", title: "Deals", say: ["show me the deals", "show me my deals", "show me the deal watcher", "show me the deals page", "put the deal watcher on the wall"] },

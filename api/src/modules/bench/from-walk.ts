@@ -85,7 +85,7 @@ export const wordsFrom = 200;
 function drawFor(guide: Guide, step: GuideStep | undefined, shown: ReturnType<typeof shownFor>): BenchDraw {
   if (shown === null) return { by: "words" };
   if (shown.kind === "diagram") return { by: "diagram", circuit: shown.circuit };
-  if (step !== undefined && step.wire === undefined && step.part === undefined && step.say.length > wordsFrom && !["check", "look"].includes(shapeOf(guide, step).kind)) return { by: "words" };
+  if (step !== undefined && step.board === undefined && step.wire === undefined && step.part === undefined && step.say.length > wordsFrom && !["check", "look"].includes(shapeOf(guide, step).kind)) return { by: "words" };
   return { by: "circuit", circuit: shown.circuit, frame: null };
 }
 
@@ -101,7 +101,7 @@ export function fromWalk(place: WalkPlace): Adapted | null {
     const part = on?.parts.find((other) => other.id === one.part);
     const facts = one.facts !== undefined ? one.facts : wire !== undefined && on !== undefined ? wireFacts(on, wire, one.id) : part !== undefined && on !== undefined ? partFacts(part) : [];
     const after = guide.steps[index + 1];
-    return { id: one.id, short: one.short, say: one.say, done: one.done, parts: one.goes !== undefined ? [...one.goes.pieces] : one.part === undefined ? [] : [one.part], joins: one.wire === undefined ? [] : [one.wire], facts: after === undefined ? facts : [...facts, ["Next", after.short]] };
+    return { id: one.id, short: one.short, say: one.say, done: one.done, parts: one.goes !== undefined ? [...one.goes.pieces] : one.part === undefined || (one.board !== undefined && index !== place.index) ? [] : [one.part], joins: one.wire === undefined ? [] : [one.wire], facts: after === undefined ? facts : [...facts, ["Next", after.short]] };
   });
   return {
     what: "walk",

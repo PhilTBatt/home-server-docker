@@ -374,6 +374,17 @@ The Pico on the board is a real RP2040 simulation (`rp2040js` 1.4.3, MIT) runnin
 - **Progress:** on finishing, `PUT /api/circuits/lessons { done }` with the ids from `GET /api/circuits` plus this one. A failure shows "Couldn't save that you finished this: … Still trying." and retries after 2, 5 and 15 s, then every 30 s.
 - **Checked** in headless Chrome with touch under the real CSP: every lesson at 412×915, and lessons 1, 7, 11 and 13 at 360×740 and 915×412. Each was finished through the page with the test's reference actions, with lessons 4 and 7 typed on the key row.
 
+## Opening a lesson at a step
+
+Say "show me lesson 3 step 4" and Jarvis opens it there. Most steps start from what the step before left on the board, so a jump needs that board ready. The lessons' own test already does every lesson from start to finish, so it keeps the circuit as each step begins and checks that the two files made from those still match:
+
+- `hub/src/circuits/lesson-boards.json`: each board with its program, which the studio loads only when a step is asked for by its address, `circuits.html#lesson/3/4`.
+- `api/src/modules/guides/lesson-steps.json`: each step's words and its board without the program, for the wall.
+
+In the room the step goes on the wall's workbench as a walk-through, so "next step", "go back", "go to step two" and "stop the lesson" all work. It is a drawing with the words beside it: it doesn't run, and it can't tell when a step is done. On the phone it is the real studio, so it runs and each step ticks itself off. Opening a step on the phone never touches his own circuit. It replaces how far he'd got in that one lesson, unless he was on that step already, and a lesson he jumped into isn't ticked as finished.
+
+In guest mode Jarvis doesn't open one, as with any walk-through. One already on the wall stays, and the studio on the phone still opens lessons by hand.
+
 ## The kit checks
 
 A short check for each part Phil has: 41 of them, in `hub/src/circuits/kit-checks.ts` (every word he reads, and the wiring on the studio's board) and `kit-code.ts` (the programs). The screens are in `ui/kit-checks.tsx`. Patch 793.

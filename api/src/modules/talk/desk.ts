@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { LessonAsk } from "../guides/lessons.js";
 import type { Pointing } from "./pointing.js";
 import { cutWhole } from "../../unseen.js";
 
@@ -26,7 +27,7 @@ export const answerPattern = /^[\p{L}\p{N} ',.!?&-]+$/u;
 
 export type TalkState = "waiting" | "taken" | "heard" | "asking" | "answered" | "failed";
 
-export type TalkView = { id: string; state: TalkState; heard: string | null; text: string | null; question: string | null; asks: number; button?: true; voiceComing: boolean; voice: boolean; voices: number };
+export type TalkView = { id: string; state: TalkState; heard: string | null; text: string | null; question: string | null; asks: number; button?: true; voiceComing: boolean; voice: boolean; voices: number; opens?: LessonAsk };
 
 export type Added = { id: string } | { refused: string; status: 400 | 409 | 503 };
 
@@ -58,6 +59,7 @@ type Entry = {
   think?: string;
   photo?: string;
   button?: boolean;
+  opens?: LessonAsk;
 };
 
 export type TalkDesk = {
@@ -78,7 +80,7 @@ export type TalkDesk = {
   sweep(at: number): void;
   view(id: string, at: number): TalkView | null;
   heard(id: string, text: string, at: number): Changed;
-  reply(id: string, text: string, voiceComing: boolean, at: number): Changed;
+  reply(id: string, text: string, voiceComing: boolean, at: number, opens?: LessonAsk): Changed;
   fail(id: string, text: string, at: number): Changed;
   ask(id: string, question: string, at: number, button?: boolean): Changed;
   answer(id: string, yes: boolean, asks: number, at: number): Changed;
@@ -290,7 +292,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
     view(id, at) {
       const entry = found(id, at);
       if (entry === null) return null;
-      return { id: entry.id, state: entry.state, heard: entry.heard, text: entry.text, question: entry.state === "asking" ? entry.question : null, asks: entry.asks, ...(entry.state === "asking" && entry.button === true ? { button: true as const } : {}), voiceComing: entry.voiceComing && !entry.voiceDone, voice: entry.voices.length > 0, voices: entry.voices.length };
+      return { id: entry.id, state: entry.state, heard: entry.heard, text: entry.text, question: entry.state === "asking" ? entry.question : null, asks: entry.asks, ...(entry.state === "asking" && entry.button === true ? { button: true as const } : {}), voiceComing: entry.voiceComing && !entry.voiceDone, voice: entry.voices.length > 0, voices: entry.voices.length, ...(entry.opens === undefined ? {} : { opens: entry.opens }) };
     },
     heard(id, text, at) {
       return change(id, at, ["taken"], (entry) => {
@@ -298,10 +300,11 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
         entry.heard = tidyText(text, mostTextChars);
       });
     },
-    reply(id, text, voiceComing, at) {
+    reply(id, text, voiceComing, at, opens) {
       return change(id, at, ["taken", "heard", "asking"], (entry) => {
         entry.state = "answered";
         entry.voiceComing = voiceComing;
+        if (opens !== undefined) entry.opens = opens;
         entry.text = tidyText(text, mostTextChars);
         entry.question = null;
         entry.askedAt = null;

@@ -245,6 +245,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26: Your controller's little screen shows the same menu as the wall now, moves as you press, and doesn't cut long names in half. Quick taps aren't lost when you're far away.
 - 2026-12-26 DRIVE_MODE: Your 3DS can drive the robot. What the robot sees is on the top screen, and the map and a big Stop are on the bottom. Add a gadget on your phone and pick Handheld for its key.
 - 2026-12-26 DRIVE_MODE: On the 3DS, Start opens a menu where you can switch on turning by tilting. Then you lean the whole console left or right to turn the robot.
+- 2026-12-27 JARVIS_HUB_TOOLS: Say show me lesson 3 step 4 and I put that step of the electronics lesson on the wall, with the board built up that far. Then say next step or go back. Ask on your phone and I give you a button that opens it there.
 
 ## Already told
 
