@@ -101,3 +101,36 @@ test("a question Jarvis needs a yes to is there to read, with its Yes and No, on
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["talk-asking", "talk-taps", "talk-think", "talk-photo", "talk-not-me"]) assert.ok(html.includes(`id="${id}"`), id);
 });
+
+test("with the phone's text at 150%, Home's note button is never off the side, the train's time and a tile's name stay inside their tile, and no service's name is broken on More", () => {
+  assert.match(ruleOf("\n.home-top"), /flex-wrap: wrap;/, "the mode and the two buttons go under the name when they don't fit beside it");
+  assert.match(ruleOf("\n.home-top"), /\n  gap: 8px;/, "and never touch it");
+  assert.match(ruleOf("\n.quick"), /margin-left: auto;/);
+  const big = /font-size: min\(([\d.]+)rem, ([\d.]+)vw\);/;
+  for (const [rule, wide] of /** @type {[string, number][]} */ ([["\n.tile-tall .tile-big", 2.81], ["\n.tile-name", 9.3]])) {
+    const found = big.exec(ruleOf(rule));
+    assert.ok(found, rule);
+    const [rem, vw] = found.slice(1).map(Number);
+    for (const screen of [320, 360, 412]) {
+      const inside = (screen - 2 * 16 - 10) / 2 - 2 * 12;
+      assert.ok(Math.min(rem * 24, (vw * screen) / 100) * wide <= inside, `${rule} at ${screen}`);
+      assert.equal(Math.min(rem * 16, (vw * screen) / 100), rem * 16, `${rule} is the size it was with ordinary text at ${screen}`);
+    }
+  }
+  assert.match(ruleOf("\n.health-services"), /grid-template-columns: repeat\(auto-fill, minmax\(max\(4\.9rem, calc\(\(100% - 21px\) \/ 3\)\), 1fr\)\);/, "three across, and fewer when the words need it");
+});
+
+test("the talk box is never taller than the screen has room for: sideways or with the keyboard up it's all on the screen, with the music's bar out of its way", () => {
+  const bottom = ruleOf("\n.bottom");
+  assert.match(bottom, /max-height: 100vh;\n  max-height: 100dvh;/);
+  assert.match(ruleOf("\n.bottom > :not(.talk-sheet)"), /flex: none;/, "only the talk box gives way");
+  assert.match(ruleOf("\n.talk-sheet"), /overflow-y: auto;/);
+  const short = /@media \(max-height: 500px\) \{\n([^]*?)\n\}/.exec(style)?.[1] ?? "";
+  assert.match(ruleOf("  .talk-sheet", short), /max-height: none;/);
+  assert.match(ruleOf("  .bottom:has(.talk-sheet:not([hidden])) > .now-playing", short), /display: none;/);
+  assert.ok(style.indexOf("@media (max-height: 500px)") > style.indexOf("\n.talk-sheet {"), "it comes after what it changes");
+  const shorter = /@media \(max-height: 300px\) \{\n([^]*?)\n\}/.exec(style)?.[1] ?? "";
+  assert.match(ruleOf("  .talk-buttons", shorter), /position: static;/, "with that little room the buttons would cover the words");
+  assert.match(ruleOf("\n.talk-sheet"), /scroll-padding-bottom: 90px;/, "the box he types in comes up clear of the row of buttons that stays at the bottom");
+  assert.match(ruleOf("\n#talk-taps"), /flex-wrap: wrap;/, "a third answer goes under the others, never off the side");
+});
