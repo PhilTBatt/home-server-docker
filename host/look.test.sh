@@ -116,7 +116,7 @@ check "and it isn't turned on as root, which would make root's files" "1|no" "$(
 fresh
 tailscale_says NeedsLogin null https://login.example/a/1 '{}'
 output=$(run on)
-check_has "the first time on, it gives the link that puts it on your Tailscale" "Open this link and approve it: https://login.example/a/1" "$output"
+check_has "the first time on, it gives the link that puts it on your Tailscale" "Open this link and approve it (it lasts half an hour at most): https://login.example/a/1" "$output"
 key=$(cat "$server/look/new-key.txt")
 check "the key is 43 random characters, only its hash is where the page can read it, and neither file is anyone else's to read" "43|$(printf %s "$key" | sha256sum | cut -d' ' -f1)|600 600" "${#key}|$(cat "$server/look/key/sha256")|$(stat -c %a "$server/look/new-key.txt" "$server/look/key/sha256" | paste -sd' ')"
 check "nobody else on the server can look in the folder it shows" "700" "$(stat -c %a "$shown")"
@@ -132,7 +132,7 @@ check_has "and with everything in place it gives the address" "On. Claude's addr
 check_has "and where the key is, though it was made the time before" "The key Claude needs is in look/new-key.txt" "$output"
 check "a page that isn't answering is never called on, only its tunnel" "1|0" "$(PAGE_DOWN=yes run > "$case_dir/down"; grep -c "On, but the page itself isn't answering" "$case_dir/down")|$(grep -c '^On, at' "$case_dir/down")"
 check_has "and turning it on says so too" "The page itself isn't answering" "$(PAGE_DOWN=yes run on)"
-check_has "saying the timer isn't running, with the command" "sudo systemctl enable --now home-hub-look@you.timer" "$output"
+check_has "saying the timer isn't running, with all it takes to put it in place and start it" "sudo install -m 644 host/home-hub-look@.service host/home-hub-look@.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now home-hub-look@you.timer" "$output"
 check "turning it on again keeps the same key" "$key" "$(cat "$server/look/new-key.txt")"
 check "with the timer running it doesn't mention it" "0" "$(TIMER_ON=yes run on | grep -c timer)"
 check_has "status gives the address" "On, at https://look.example.ts.net/mcp" "$(run)"

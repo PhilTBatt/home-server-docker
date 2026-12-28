@@ -99,6 +99,7 @@ mounts() {
 
 closed='bind: create_host_path: false'
 check "Claude's page is given what it shows and its key's hash, both read-only, and nothing else of the server's" "- type: bind source: ./look/shown target: /look/shown read_only: true $closed - type: bind source: ./look/key target: /look/key read_only: true $closed" "$(mounts look)"
+check "its tunnel waits half an hour for you to approve its login, as look.sh says, not Tailscale's own minute" "TS_BOOT_TIMEOUT: 30m|1" "$(block look-tunnel | grep -o 'TS_BOOT_TIMEOUT: .*')|$(grep -c 'it lasts half an hour at most' "$repo/host/look.sh" 2> /dev/null)"
 check "and its tunnel only its own Tailscale login and what to pass on" "- type: bind source: ./look/tunnel target: /state $closed - ./mcp/look-serve.json:/serve/look-serve.json:ro" "$(mounts look-tunnel)"
 check "which is one address, over https, to that page alone" '{"AllowFunnel":{"${TS_CERT_DOMAIN}:443":true},"TCP":{"443":{"HTTPS":true}},"Web":{"${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://look:8080"}}}}}' "$(python3 -I -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True, separators=(",", ":")))' "$repo/mcp/look-serve.json")"
 

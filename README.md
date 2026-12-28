@@ -119,12 +119,18 @@ What keeps others out: a request is refused before anything is read unless it co
 
 The page tells its own log what it's been asked and refused, in one line for each question and at most one a minute for refusals, and `host/look.sh` adds that up in `look/visits.txt`, which the page can't read. "A wrong key" from one of Claude's addresses is someone else's Claude, or yours with an old key. A question you didn't ask for means someone has your key: `bash host/look.sh key`.
 
-Before the first `on`, Tailscale's access controls need the tag it logs in with, and that tag allowed to use Funnel:
+Before the first `on`, Tailscale's access controls need the tag it logs in with, and that tag allowed to use Funnel. In its admin page both are under Access controls, Definitions (Tags, then Node attributes). In the policy file they're:
 ```
 "tagOwners": { "tag:look": ["autogroup:admin"] },
 "nodeAttrs": [{ "target": ["tag:look"], "attr": ["funnel"] }],
 ```
-MagicDNS and HTTPS Certificates need to be on too, under DNS. If your rules let every machine reach every other (`"src": ["*"]`), that includes this one, so change that `src` to the machines you mean. Its files are refreshed by `home-hub-look@.timer` (`sudo systemctl enable --now home-hub-look@$USER.timer`), which does nothing while the page is off.
+MagicDNS and HTTPS Certificates need to be on too, under DNS. If your rules let every machine reach every other (`"src": ["*"]`), that includes this one, so change that `src` to the machines you mean. Its files are refreshed by `home-hub-look@.timer`, which does nothing while the page is off. Put it in place once, from `~/docker`:
+```bash
+sudo install -m 644 host/home-hub-look@.service host/home-hub-look@.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now home-hub-look@$USER.timer
+```
+The first `on` gives a link that puts it on your Tailscale. The link works for half an hour (`TS_BOOT_TIMEOUT` in `docker-compose.yaml`; Tailscale's own container gives up after a minute, and each try has a new link). Approve it, then run `on` again for the address and where the key is.
 
 Claude Code on the server is refused turning it on, its key and its Tailscale login (`.claude/settings.json`). Turn it off before moving the hub to a new server, and on again there: both would be the same Tailscale machine. `bash host/look.test.sh` tests the script and `mcp/src/look.test.ts` the page.
 

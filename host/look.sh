@@ -432,19 +432,19 @@ on() {
     sleep 2
   done
   if [ "${state:-}" = Running ] && [ "${address:--}" != - ] && [ "$door" != open ]; then
-    say "Started and on your Tailscale, but Tailscale's rules don't let it be public yet. In Tailscale's access controls, give tag:look the funnel attribute (README, \"Claude's page\"). Then run this again: bash host/look.sh on"
+    say "Started and on your Tailscale, but Tailscale's rules don't let it be public yet. In Tailscale, under Access controls, Definitions, Node attributes, give tag:look the funnel attribute (README, \"Claude's page\"). Then run this again: bash host/look.sh on"
   elif [ "${state:-}" = Running ] && [ "${address:--}" != - ]; then
     say "On. Claude's address is https://$address/mcp"
     [ ! -f "$look/new-key.txt" ] || key_words
   elif [ "${state:-}" = NeedsLogin ] && [ "${link:--}" != - ]; then
-    say "Started, but it isn't on your Tailscale yet. Open this link and approve it: $link"
+    say "Started, but it isn't on your Tailscale yet. Open this link and approve it (it lasts half an hour at most): $link"
     say "Then run this again: bash host/look.sh on"
   elif [ "${state:-}" = Running ]; then
     say "Started and on your Tailscale, but it has no https name yet. In Tailscale's admin page, under DNS, turn on MagicDNS and HTTPS Certificates. Then run this again: bash host/look.sh on"
   else
     say "Started, but Tailscale hasn't answered yet. See what it says with: docker logs --tail 20 look-tunnel"
   fi
-  systemctl is-active --quiet "$timer" 2> /dev/null || say "The timer that refreshes health every 5 minutes isn't running, so that part will go stale. Start it with: sudo systemctl enable --now $timer"
+  systemctl is-active --quiet "$timer" 2> /dev/null || say "The timer that refreshes health every 5 minutes isn't running, so that part will go stale. Put it in place and start it with: sudo install -m 644 host/home-hub-look@.service host/home-hub-look@.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now $timer"
 }
 
 off() {
