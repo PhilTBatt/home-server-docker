@@ -1,10 +1,11 @@
 // @ts-check
+import { hiddenWords } from "./email-view.js";
 import { tileRead } from "./tile-reads.js";
 
 /**
  * @typedef {"dispatched" | "dated" | "out" | "delivered"} DeliveryStatus
  * @typedef {{ id: string, shop: string | null, ref: string | null, item: string | null, status: DeliveryStatus, day: string | null, lastDay: string | null, at: string, today: boolean, said: string }} DeliveryShown
- * @typedef {{ source: { state: "ok" | "failed", why: string | null }, at: string | null, guest: boolean, today: string, count: number, todayCount: number, deliveries: DeliveryShown[] }} DeliveriesReply
+ * @typedef {{ source: { state: "ok" | "failed", why: string | null }, at: string | null, guest: boolean, locked?: boolean, today: string, count: number, todayCount: number, deliveries: DeliveryShown[] }} DeliveriesReply
  * @typedef {{ title: string, detail: string, today: boolean, delivered: boolean }} DeliveryLine
  */
 
@@ -88,7 +89,7 @@ export function deliveryLine(one) {
  * @returns {{ summary: string, lines: DeliveryLine[], note: string }}
  */
 export function deliveriesView(reply) {
-  if (reply.guest) return { summary: "Hidden while guests are here.", lines: [], note: "" };
+  if (reply.guest) return { summary: hiddenWords[reply.locked === true ? "locked" : "guest"], lines: [], note: "" };
   const lines = reply.deliveries.map(deliveryLine);
   const coming = reply.deliveries.filter((one) => one.status !== "delivered").length;
   const summary = reply.deliveries.length === 0 ? "Nothing on its way that your email mentions." : reply.todayCount > 0 ? `${reply.todayCount} coming today, ${coming} on the way in all.` : `${coming} on the way.`;
@@ -103,7 +104,7 @@ const deliverySteps = { dispatched: 1, dated: 1, out: 2, delivered: 3 };
  * @returns {import("./home-tiles.js").Part[]}
  */
 export function deliveriesTile(reply) {
-  if (reply.guest) return [{ is: "line", text: "Hidden while guests are here." }];
+  if (reply.guest) return [{ is: "line", text: hiddenWords[reply.locked === true ? "locked" : "guest"] }];
   const coming = reply.deliveries.filter((one) => one.status !== "delivered");
   const out = coming.filter((one) => one.status === "out");
   const due = coming.filter((one) => one.today);

@@ -135,6 +135,42 @@ test("the next train's tile: the time, where to, its platform and how it's runni
   assert.deepEqual(words(trainTile({ ...read, legs: [] }, now)), ["No trains to Bravo Junction listed right now."]);
 });
 
+test("a cancelled train is never the next one while another runs: the tile has the one he can catch, says which is off, and counts down to no train that isn't coming", () => {
+  const leg = (/** @type {string} */ leaves, cancelled = false) => ({ leaves, expected: cancelled ? "Cancelled" : "On time", cancelled, platform: "2" });
+  const leave = { ...fixture("leave-card", "real"), leaveAt: "08:17", train: "08:47" };
+  const face = (/** @type {ReturnType<typeof leg>[]} */ legs, /** @type {object} */ more = {}) => trainTile({ to: "Bravo Junction", via: null, legs, leave: { ...leave, ...more } }, now);
+  assert.deepEqual(words(face([leg("08:31", true), leg("08:47")])), ["08:47", "to Bravo Junction", "Platform 2 \u00b7 on time", "08:31 cancelled", "leave in"]);
+  assert.deepEqual(face([leg("08:31", true), leg("08:47")])[3], { is: "pill", text: "08:31 cancelled", late: true });
+  assert.deepEqual(words(face([leg("08:31", true), leg("08:39", true), leg("08:47"), leg("09:01", true)])).slice(0, 4), ["08:47", "to Bravo Junction", "Platform 2 \u00b7 on time", "08:31 and 08:39 cancelled"], "one that's off after his isn't on the tile");
+  assert.deepEqual(words(face([leg("08:47", true)])), ["08:47", "to Bravo Junction", "Cancelled"], "no platform and no countdown for a train that isn't coming");
+  assert.deepEqual(words(face([leg("08:47", true), leg("09:01", true)])), ["08:47", "to Bravo Junction", "Cancelled", "So is the 09:01"]);
+  assert.deepEqual(words(face([leg("08:47", true), leg("09:01", true), leg("09:16", true)])).at(-1), "So are the 09:01 and 09:16");
+  assert.deepEqual(words(face([leg("08:47", true), leg("09:01", true), leg("09:16", true), leg("09:31", true)])).at(-1), "So are the 3 after it");
+  assert.deepEqual(words(face([leg("08:47", true)], { state: "stopped" })).at(-1), "On your way", "what he said himself stays");
+});
+
+test("a lockdown the phone sees takes the parcels off Home at once, and says it's a lockdown and not guests", async () => {
+  const page = await openPage({ features: { deliveries: true, emailReader: true, mail: true, lockdown: true }, replies: pageReplies() });
+  assert.match(saysOn(tile(page, "deliveries")).join(" "), /today|way/);
+  Object.assign(page.replies, { "/api/lockdown": { locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone", unreadable: false, pinSet: true }, "/api/deliveries": silent });
+  await page.pass(11_000);
+  assert.doesNotMatch(saysOn(tile(page, "deliveries")).join(" "), /today|way/, "before the hub's answered");
+  Object.assign(page.replies, { "/api/lockdown": pageReplies()["/api/lockdown"], "/api/deliveries": pageReplies()["/api/deliveries"] });
+  await page.pass(11_000);
+  assert.match(saysOn(tile(page, "deliveries")).join(" "), /today|way/);
+  const empty = { source: { state: "ok", why: null }, at: null, guest: true, locked: true, today: "2026-12-14", count: 0, todayCount: 0, deliveries: [] };
+  Object.assign(page.replies, { "/api/lockdown": { locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone", unreadable: false, pinSet: true }, "/api/deliveries": empty });
+  await page.pass(11_000);
+  assert.deepEqual(saysOn(tile(page, "deliveries")), ["Hidden while the hub's locked down."]);
+  Object.assign(page.replies, { "/api/lockdown": pageReplies()["/api/lockdown"], "/api/deliveries": pageReplies()["/api/deliveries"] });
+  await page.pass(11_000);
+  assert.match(saysOn(tile(page, "deliveries")).join(" "), /today|way/);
+  const plain = await openPage({ features: { deliveries: true, mail: true, lockdown: true }, replies: pageReplies() });
+  Object.assign(plain.replies, { "/api/lockdown": { locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone", unreadable: false, pinSet: true }, "/api/deliveries": silent });
+  await plain.pass(11_000);
+  assert.match(saysOn(tile(plain, "deliveries")).join(" "), /today|way/, "without the email reader the hub shows them in a lockdown too, so they stay up");
+});
+
 test("the reminders' tile counts today's and says the next one, then the next on another day, then what waits for a place", () => {
   const one = fixture("reminder-tags", "one");
   const at = new Date(2026, 11, 14, 8, 5);
@@ -422,6 +458,22 @@ test("a note to the brain is a sheet that back closes, with what was typed kept"
   page.byId("note-title").value = "A shelf";
   await page.back();
   assert.deepEqual([page.byId("note-dialog").open, page.shown("page-home"), page.byId("note-title").value], [false, true, "A shelf"]);
+});
+
+test("a note the hub couldn't save says so once, with why when there's more to say, and stays to send again", async () => {
+  const page = await openPage({ features: { memoryUpload: true }, replies: pageReplies() });
+  await page.click("open-note");
+  const send = async (/** @type {unknown} */ reply) => {
+    page.byId("note-title").value = "A shelf";
+    page.byId("note-text").value = "Over the desk";
+    page.replies["POST /api/memory/inbox"] = reply;
+    page.byId("note-form").requestSubmit();
+    await page.settle();
+    return [page.text("note-status"), page.byId("note-text").value];
+  };
+  assert.deepEqual(await send(() => replied(500, { error: "Internal Server Error", message: "Couldn't save the note" })), ["Couldn't save the note. Your note is still here.", "Over the desk"]);
+  assert.deepEqual(await send(() => replied(400, { error: "Notes must be plain text" })), ["Couldn't save the note: Notes must be plain text. Your note is still here.", "Over the desk"]);
+  assert.deepEqual(await send(offline), ["Couldn't reach the API. Your note is still here.", "Over the desk"]);
 });
 
 test("the Good morning banner is on Home only while the morning's running", async () => {

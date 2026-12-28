@@ -228,7 +228,7 @@ test("the ring's four answers are asked for once for Home and More together, aga
   await page.pass(10 * 60_000, 60_000);
   page.replies["/api/system/alerts"] = () => replied(500, { error: "starting" });
   await page.hide(false);
-  assert.equal(page.text("ring-title"), "Checking", "an answer it can't get isn't all good");
+  assert.equal(page.text("ring-title"), "Couldn't check everything", "an answer it can't get isn't all good");
   page.replies["/api/system/alerts"] = { ok: true, problems: [] };
   await page.pass(30_000);
   assert.equal(page.text("ring-title"), "All good", "one that failed is asked for again at the next refresh");

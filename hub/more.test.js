@@ -30,9 +30,27 @@ test("the ring's words come from what's been read: how many are fine, the worst 
   assert.equal(healthFace({ ...good, backup: "problem" }).line, "Backup failed 03:05 · 65% disk free · no alerts");
   assert.equal(healthFace({ ...good, alerts: "problem", alertsUp: 2 }).title, "An alert is up");
   assert.equal(healthFace({ ...good, backup: "unknown", backupAt: null }).title, "Checking", "one it can't read isn't all good");
+  assert.equal(healthFace({ ...good, backup: "unread", backupAt: null }).title, "Couldn't check everything");
+  assert.equal(healthFace({ ...good, backup: "unread", services: "unknown" }).title, "Checking", "the rest is still on its way");
+  assert.equal(healthFace({ ...good, backup: "unread", alerts: "problem", alertsUp: 1 }).title, "An alert is up");
+  assert.equal(healthFace({ ...good, services: "unread", backup: "unread", alerts: "unread" }).title, "Couldn't read the hub");
+  assert.equal(ringColour({ ...good, backup: "unread" }, "backup"), ringColour(newRing(), "backup"));
   assert.deepEqual(healthFace({ ...good, backup: "off", backupAt: null }), { title: "All good", count: "18/18", line: "65% disk free \u00b7 no alerts", look: false }, "no backup has run yet, which isn't still being checked");
   assert.equal(ringColour({ ...good, backup: "off" }, "backup"), ringColour(newRing(), "backup"));
   assert.deepEqual(["services", "backup"].map((part) => ringColour({ ...good, services: "problem" }, /** @type {"services" | "backup"} */ (part))), ["#FF9F5A", "#8FA8FF"]);
+});
+
+test("a health check that can't be read says so on Home and on More instead of Checking for good, and comes right by itself", async () => {
+  const good = pageReplies();
+  const checks = ["/api/system/doctor", "/api/system/alerts", "/api/system/backup"];
+  const page = await openPage({ features: featuresOf("none"), replies: { ...good, "/api/system/alerts": { ok: true, problems: [] }, "/api/system/doctor": offline } });
+  assert.deepEqual([page.text("ring-title"), page.text("health-title")], ["Couldn't check everything", "Couldn't check everything"]);
+  for (const path of checks) page.replies[path] = offline;
+  await page.pass(65_000);
+  assert.deepEqual([page.text("ring-title"), page.text("health-title")], ["Couldn't read the hub", "Couldn't read the hub"]);
+  for (const path of checks) page.replies[path] = good[path];
+  await page.pass(31_000);
+  assert.equal(page.text("ring-title"), "Needs a look: Jellyfin");
 });
 
 test("the services are listed problems first, then what needs a look, then the rest as the doctor gave them, without what's switched off", () => {

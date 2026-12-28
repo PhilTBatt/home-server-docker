@@ -87,7 +87,7 @@ import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-exp
 import { createProjectsTab } from "./projects-tab.js";
 import { createLibraryCard } from "./library-card.js";
 import { wireLogSomething } from "./notebook-tab.js";
-import { featuresRetry, openRetry } from "./open-retry.js";
+import { featuresRetry, openGaveUp, openRetry, openRetrying } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, typesFound } from "./deals-list.js";
@@ -748,6 +748,9 @@ let modeRun = 0;
 /** @type {number | undefined} */ let opensTimer;
 /** @type {{ timer: number | undefined, tries: number, run: number, read: boolean }} */ const readingFeatures = { timer: undefined, tries: 0, run: 0, read: false };
 /** @type {number | undefined} */ let phoneRingingTimer;
+/** @type {number | undefined} */ let homeSaidTimer;
+const homeSaidMs = 2 * 60_000;
+const ringingWords = "Ringing the phone. Tap the phone button again to stop it.";
 /** @type {Map<string, number>} */
 const loadedAt = new Map();
 const leastEveryMs = 5_000;
@@ -771,7 +774,7 @@ const kept = createKept({
   caches: globalThis.caches,
   guest: () => (knownFeatures === null || keptOnly ? null : knownFeatures.modes !== true ? false : modeSeen === null ? null : modeSeen === "guest"),
   loggedIn: () => !dashboard.hidden,
-  locked: emailLocked,
+  locked: hubLocked,
 });
 const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
 letSheetsMove();
@@ -986,7 +989,7 @@ async function loadBackup() {
   const got = await fetchReply("/api/system/backup", "Couldn't load the backup status");
   if ("text" in got) {
     backupText.textContent = got.text;
-    ringState.backup = "unknown";
+    ringState.backup = "unread";
     ringState.backupAt = null;
     showRing();
     return false;
@@ -1002,7 +1005,7 @@ async function loadAlerts() {
   const got = await fetchReply("/api/system/alerts", "Couldn't load alerts");
   if ("text" in got) {
     alertsList.replaceChildren(listItem(got.text));
-    ringState.alerts = "unknown";
+    ringState.alerts = "unread";
     ringState.alertsUp = null;
     showRing();
     return false;
@@ -1069,7 +1072,7 @@ function doctorNotRead(text) {
   doctorsChecks = [];
   foldNames("fine", []);
   foldNames("off", []);
-  ringState.services = "unknown";
+  ringState.services = "unread";
   ringState.worst = null;
   ringState.fine = null;
   ringState.counted = null;
@@ -2051,7 +2054,11 @@ async function setMode(mode) {
     const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
     modeRefused.textContent = `Couldn't switch the mode: ${error}.`;
   } catch {
-    modeRefused.textContent = "Couldn't reach the API, so the mode didn't change.";
+    const read = await loadMode();
+    if (modeSeen === mode) return modeSheet.close();
+    modeRefused.textContent = read === false ? "Couldn't reach the API, so the mode may not have changed." : "Couldn't reach the API, so the mode didn't change.";
+    modeRefused.hidden = false;
+    return;
   }
   modeRefused.hidden = false;
   await loadMode();
@@ -3550,6 +3557,18 @@ function clearMail(hidden) {
 /**
  * @param {boolean} locked
  */
+function hubLocked(locked) {
+  if (knownFeatures?.deliveries === true && knownFeatures.emailReader === true) {
+    if (locked) forgetTile("deliveries-card");
+    loadedAt.delete("deliveries-card");
+  }
+  emailLocked(locked);
+  if (locked) refreshHome();
+}
+
+/**
+ * @param {boolean} locked
+ */
 function emailLocked(locked) {
   if (knownFeatures?.mail !== true || knownFeatures.emailReader !== true) return;
   if (locked) return emailPage.hide("locked");
@@ -4146,6 +4165,17 @@ async function controlPlaying(action, button) {
   setTimeout(loadPlaying, 600);
 }
 
+/**
+ * @param {string} text
+ */
+function sayHome(text) {
+  homeStatus.textContent = text;
+  clearTimeout(homeSaidTimer);
+  homeSaidTimer = setTimeout(() => {
+    if (homeStatus.textContent === text) homeStatus.textContent = "";
+  }, homeSaidMs);
+}
+
 async function findPhone() {
   findPhoneButton.disabled = true;
   const ringing = phoneRingingTimer !== undefined;
@@ -4155,24 +4185,25 @@ async function findPhone() {
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
       const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
-      homeStatus.textContent = `Couldn't ${ringing ? "stop it" : "find the phone"}: ${error}.`;
+      sayHome(`Couldn't ${ringing ? "stop it" : "find the phone"}: ${error}.`);
     } else if (ringing) {
       clearTimeout(phoneRingingTimer);
       phoneRingingTimer = undefined;
       findPhoneButton.setAttribute("aria-label", "Find my phone");
-      homeStatus.textContent = "Stopped ringing.";
+      sayHome("Stopped ringing.");
     } else if (isObject(reply) && typeof reply.seconds === "number") {
-      homeStatus.textContent = "Ringing the phone. Tap the phone button again to stop it.";
+      homeStatus.textContent = ringingWords;
       findPhoneButton.setAttribute("aria-label", "Stop ringing");
       phoneRingingTimer = setTimeout(() => {
         phoneRingingTimer = undefined;
         findPhoneButton.setAttribute("aria-label", "Find my phone");
+        if (homeStatus.textContent === ringingWords) sayHome("It's stopped ringing.");
       }, reply.seconds * 1000);
     } else {
-      homeStatus.textContent = "Sent to the phone.";
+      sayHome("Sent to the phone.");
     }
   } catch {
-    homeStatus.textContent = "Couldn't reach the API.";
+    sayHome("Couldn't reach the API.");
   }
   findPhoneButton.disabled = false;
 }
@@ -4730,7 +4761,6 @@ talkButton.addEventListener("keyup", (event) => {
   event.preventDefault();
   letTalkGo();
 });
-const tagSaidMs = 2 * 60_000;
 const nfcTags = nfcCard({
   modeOf: (reply) => (isModeNow(reply) ? reply.mode : null),
   trainLine: (reply) => {
@@ -4748,12 +4778,7 @@ const nfcTags = nfcCard({
   },
   morningOn: () => knownFeatures?.morning === true,
   trainsOn: () => knownFeatures?.trains === true,
-  said: (text) => {
-    homeStatus.textContent = text;
-    setTimeout(() => {
-      if (homeStatus.textContent === text) homeStatus.textContent = "";
-    }, tagSaidMs);
-  },
+  said: sayHome,
 });
 morningUp.addEventListener("click", () => morningSay("up"));
 leaveGo.addEventListener("click", () => sayOnMyWay());
@@ -4933,10 +4958,10 @@ function wandTab(shown) {
 function showWandOn(on) {
   const was = wand.on;
   wand.on = on;
-  wandOff.hidden = on;
+  wandOff.hidden = on || keptOnly;
   wandOn.hidden = !on;
   wandDot.classList.toggle("on", on);
-  wandJoined.textContent = on ? "Wand \u00b7 joined to the wall" : "Wand \u00b7 switched off";
+  wandJoined.textContent = on ? "Wand \u00b7 joined to the wall" : keptOnly ? "Wand \u00b7 can't reach the hub" : "Wand \u00b7 switched off";
   if (!on) {
     stopAiming();
     stopSensors();
@@ -5476,6 +5501,12 @@ function earlyWithin(pending, ms) {
   });
 }
 
+function openAgain() {
+  if (document.hidden || message.textContent !== openGaveUp) return;
+  message.textContent = openRetrying;
+  void checkLogin();
+}
+
 async function checkLogin(tries = 0) {
   /** @type {Response} */
   let response;
@@ -5514,6 +5545,7 @@ async function openKept() {
   return true;
 }
 
+document.addEventListener("visibilitychange", openAgain);
 window.addEventListener("online", () => {
   if (dashboard.hidden) return void checkLogin();
   loadedAt.clear();
@@ -5601,7 +5633,7 @@ noteForm.addEventListener("submit", async (event) => {
       /** @type {ApiError | null} */
       const body = await response.json().catch(() => null);
       const reason = body?.message ?? body?.error ?? `the API replied ${response.status}`;
-      noteStatus.textContent = `Couldn't save the note: ${reason}. Your note is still here.`;
+      noteStatus.textContent = `Couldn't save the note${reason === "Couldn't save the note" ? "" : `: ${reason}`}. Your note is still here.`;
     }
   } catch {
     noteStatus.textContent = "Couldn't reach the API. Your note is still here.";

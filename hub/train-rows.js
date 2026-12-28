@@ -86,20 +86,33 @@ function leaveParts(leave, now) {
 }
 
 /**
+ * @param {string[]} times
+ * @returns {string}
+ */
+function listed(times) {
+  return times.length === 1 ? times[0] : `${times.slice(0, -1).join(", ")} and ${times[times.length - 1]}`;
+}
+
+/**
  * @param {{ to: string, via: unknown, legs: Leg[], leave: import("./leave-card.js").LeaveView | null }} read
  * @param {number} now
  * @returns {import("./home-tiles.js").Part[]}
  */
 export function trainTile(read, now) {
-  const leg = read.legs[0];
+  const leg = read.legs.find((one) => !one.cancelled) ?? read.legs[0];
   if (leg === undefined) return [{ is: "line", text: `No trains to ${read.to} listed right now.` }];
   const state = trainStateText(leg);
   const change = changeLine(read.via, leg);
+  const off = read.legs.filter((one) => one.cancelled).map((one) => one.leaves);
+  const before = leg.cancelled ? [] : off.slice(0, read.legs.indexOf(leg));
+  const going = read.leave !== null && read.leave.state !== "stopped" && read.leave.train !== null && off.includes(read.leave.train) ? null : read.leave;
   return [
     { is: "big", text: leg.leaves, unit: "" },
     { is: "bright", text: `to ${read.to}` },
-    { is: "pill", text: leg.platform === null ? state.text : `Platform ${leg.platform} \u00b7 ${state.text.toLowerCase()}`, late: state.late },
-    ...leaveParts(read.leave, now),
+    { is: "pill", text: leg.platform === null || leg.cancelled ? state.text : `Platform ${leg.platform} \u00b7 ${state.text.toLowerCase()}`, late: state.late },
+    ...(before.length === 0 ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "pill", text: `${listed(before)} cancelled`, late: true })]),
+    ...(leg.cancelled && off.length > 1 ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: `So ${off.length === 2 ? "is" : "are"} the ${off.length > 3 ? `${off.length - 1} after it` : listed(off.slice(1))}` })] : []),
+    ...leaveParts(going, now),
     ...(change === null ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: change })]),
   ];
 }

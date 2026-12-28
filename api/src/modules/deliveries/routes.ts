@@ -26,8 +26,9 @@ export const deliveriesRoute: FastifyPluginAsync<{ deliveries?: Deliveries; gues
     if (options.deliveries === undefined) return reply.code(404).send(deliveriesOff);
     try {
       const view = await options.deliveries.view(options.guest());
-      const shut = options.reader === true && (options.locked?.() === true || (options.guest() && !view.guest));
-      const shown = shut ? await options.deliveries.view(true) : view;
+      const locked = options.reader === true && options.locked?.() === true;
+      const shut = locked || (options.reader === true && options.guest() && !view.guest);
+      const shown = shut ? { ...(await options.deliveries.view(true)), ...(locked ? { locked: true } : {}) } : view;
       return reply.header("cache-control", "no-store").send(options.reader === true && request.caller !== "login" ? { ...shown, deliveries: shown.deliveries.map(knownShopsOnly) } : shown);
     } catch {
       return reply.code(500).send({ error: "Something went wrong reading the deliveries" });

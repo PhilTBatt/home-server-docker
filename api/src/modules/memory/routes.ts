@@ -1,4 +1,4 @@
-import { readdir, writeFile } from "node:fs/promises";
+import { readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
@@ -58,16 +58,18 @@ export function slugFor(title: string): string {
   return slug === "" ? "note" : slug;
 }
 
-export async function saveNote(dir: string, note: Note, now: Date): Promise<string> {
+export async function saveNote(dir: string, note: Note, now: Date, write: typeof writeFile = writeFile): Promise<string> {
   const base = `${londonTime(now).day}-${slugFor(note.title)}`;
   for (let n = 1; n <= 50; n++) {
     const name = n === 1 ? `${base}.md` : `${base}-${n}.md`;
     try {
-      await writeFile(join(dir, name), note.text, { flag: "wx", mode: 0o600 });
+      await write(join(dir, name), note.text, { flag: "wx", mode: 0o600 });
       return name;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "EEXIST") throw Object.assign(new Error("Couldn't save the note"), typeof code === "string" ? { code } : {});
+      if (code === "EEXIST") continue;
+      await rm(join(dir, name), { force: true }).catch(() => {});
+      throw Object.assign(new Error("Couldn't save the note"), typeof code === "string" ? { code } : {});
     }
   }
   throw new Error("Couldn't find a free name for the note");

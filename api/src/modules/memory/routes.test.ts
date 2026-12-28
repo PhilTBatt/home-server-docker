@@ -164,6 +164,22 @@ test("saveNote gives a clear error when the inbox can't be written to", async ()
   });
 });
 
+test("a note the disk had no room for leaves no empty one behind in the inbox, and one that's there already is never touched", async () => {
+  const dir = await inboxWith(["2026-07-02-test-note.md"]);
+  const full: typeof writeFile = async (path, _text, options) => {
+    await writeFile(path, "", options);
+    throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+  };
+  await assert.rejects(saveNote(dir, { title: "Test note", text: "second" }, lateJulyNight, full), { message: "Couldn't save the note", code: "ENOSPC" });
+  assert.deepEqual(await readdir(dir), ["2026-07-02-test-note.md"]);
+  assert.equal(await readFile(join(dir, "2026-07-02-test-note.md"), "utf8"), "# a note\n");
+  const stuck: typeof writeFile = async (path) => {
+    await mkdir(String(path));
+    throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+  };
+  await assert.rejects(saveNote(dir, { title: "Another", text: "x" }, lateJulyNight, stuck), { message: "Couldn't save the note", code: "ENOSPC" }, "the words are the same when what's left can't be tidied away");
+});
+
 test("POST /memory/inbox saves the note and says what it was called and how many are waiting", async () => {
   const dir = await inboxWith(["README.md", "older.md"]);
   const response = await upload(buildApp(dir), { title: "From my phone", text: "Remember the bins." });

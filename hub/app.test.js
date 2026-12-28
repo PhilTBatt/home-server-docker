@@ -339,6 +339,80 @@ test("a features list that fails as the page opens is asked for again, and the c
   assert.deepEqual([0, 1, 2, 3, 50].map(featuresRetry), [3_000, 10_000, 30_000, 30_000, 30_000]);
 });
 
+test("Find my phone stops saying it's ringing when the ring's over, and why it couldn't doesn't stay on Home for good", async () => {
+  const page = await openPage({ features: { findPhone: true }, replies: { "POST /api/phone/find": { sent: true, seconds: 30 } } });
+  await page.click("find-phone");
+  assert.equal(page.text("home-status"), "Ringing the phone. Tap the phone button again to stop it.");
+  await page.pass(31_000);
+  assert.deepEqual([page.text("home-status"), page.byId("find-phone").getAttribute("aria-label")], ["It's stopped ringing.", "Find my phone"]);
+  await page.pass(2 * 60_000, 10_000);
+  assert.equal(page.text("home-status"), "");
+  page.replies["POST /api/phone/find"] = offline;
+  await page.click("find-phone");
+  assert.equal(page.text("home-status"), "Couldn't reach the API.");
+  await page.pass(2 * 60_000 + 1_000, 10_000);
+  assert.equal(page.text("home-status"), "", "the hub's been back for a while by then");
+});
+
+test("what Home says about the phone is there two minutes from the last time it's said, never wipes something newer, and goes whatever it was", async () => {
+  const page = await openPage({ features: { findPhone: true }, replies: { "POST /api/phone/find": offline } });
+  const says = () => page.text("home-status");
+  await page.click("find-phone");
+  await page.pass(110_000, 10_000);
+  await page.click("find-phone");
+  await page.pass(20_000, 10_000);
+  assert.equal(says(), "Couldn't reach the API.", "said again, it doesn't go with the first one's two minutes");
+  page.replies["POST /api/phone/find"] = { sent: true, seconds: 60 };
+  await page.pass(80_000, 10_000);
+  await page.click("find-phone");
+  await page.pass(30_000, 10_000);
+  assert.equal(says(), "Ringing the phone. Tap the phone button again to stop it.", "an older line's time doesn't take a newer one away");
+  page.replies["POST /api/phone/found"] = () => replied(500, { error: "Pretend trouble" });
+  await page.click("find-phone");
+  await page.pass(31_000);
+  assert.equal(says(), "Couldn't stop it: Pretend trouble.", "the ring's end isn't said over why it couldn't be stopped");
+  const goes = async (/** @type {string} */ words) => {
+    assert.equal(says(), words);
+    await page.pass(2 * 60_000 + 1_000, 10_000);
+    assert.equal(says(), "", words);
+  };
+  await goes("Couldn't stop it: Pretend trouble.");
+  page.replies["POST /api/phone/find"] = { sent: true };
+  await page.click("find-phone");
+  await goes("Sent to the phone.");
+  Object.assign(page.replies, { "POST /api/phone/find": { sent: true, seconds: 60 }, "POST /api/phone/found": {} });
+  await page.click("find-phone");
+  await page.click("find-phone");
+  await goes("Stopped ringing.");
+});
+
+test("a mode whose answer was lost on the way back is looked up before the page says whether it changed", async () => {
+  const mode = (/** @type {string} */ now) => ({ .../** @type {Record<string, unknown>} */ (pageReplies()["/api/mode"]), mode: now });
+  const page = await openPage({ features: { modes: true }, replies: { "/api/mode": mode("normal") } });
+  const pick = async (/** @type {() => void} */ hub) => {
+    page.replies["POST /api/mode"] = () => (hub(), offline);
+    if (!page.byId("mode-sheet").open) await page.click("mode-pill");
+    await page.click(page.byId("mode-buttons").children[3]);
+    return [page.byId("mode-sheet").open, page.text("mode-pill"), page.byId("mode-refused").hidden ? "" : page.text("mode-refused")];
+  };
+  assert.deepEqual(await pick(() => {}), [true, "Normal", "Couldn't reach the API, so the mode didn't change."]);
+  assert.deepEqual(await pick(() => void (page.replies["/api/mode"] = offline)), [true, "Mode", "Couldn't reach the API, so the mode may not have changed."]);
+  page.replies["/api/mode"] = mode("normal");
+  await page.pass(11_000);
+  assert.deepEqual(await pick(() => void (page.replies["/api/mode"] = mode("gaming"))), [false, "Gaming", ""], "the hub had changed it");
+  /** @type {(reply: unknown) => void} */
+  let answer = () => {};
+  Object.assign(page.replies, { "POST /api/mode": () => new Promise((done) => (answer = done)), "/api/mode": mode("coding") });
+  await page.click("mode-pill");
+  await page.click(page.byId("mode-buttons").children[4]);
+  await page.pass(11_000);
+  assert.equal(page.text("mode-pill"), "Coding");
+  page.replies["/api/mode"] = offline;
+  answer(offline);
+  await page.settle();
+  assert.equal(page.byId("mode-sheet").open, false, "the page had already seen it change, so there's nothing to say it may not have");
+});
+
 test("a mode that switched but couldn't be saved keeps the sheet open and says so", async () => {
   const page = await openPage({ features: { modes: true }, replies: { "GET /api/mode": pageReplies()["/api/mode"], "POST /api/mode": { ...pageReplies()["/api/mode"], mode: "gaming", saved: false } } });
   await page.click("mode-pill");

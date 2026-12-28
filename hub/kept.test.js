@@ -217,6 +217,34 @@ test("opened while the hub starts again, the app waits for it instead of stoppin
   assert.equal(page.shown("dashboard"), true);
 });
 
+test("an app that gave up on the hub tries again when he comes back to it, instead of waiting for a reload", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/health": () => replied(502, null) }, around: { caches: fakeCaches() } });
+  await page.pass(60_000);
+  assert.equal(page.text("message"), "Couldn't reach the hub. Reload the page to try again.");
+  page.forget();
+  await page.hide(true);
+  assert.equal(page.asked("/api/health"), 0);
+  page.replies["/api/health"] = (/** @type {unknown} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, refuse) => signal.addEventListener("abort", () => refuse(signal.reason)));
+  await page.hide(false);
+  assert.equal(page.text("message"), "Couldn't reach the hub. Trying again...");
+  page.replies["/api/health"] = { status: "ok" };
+  await page.pass(7_000);
+  assert.equal(page.shown("dashboard"), true);
+  const out = await openPage({ features: {}, replies: { "/api/health": () => replied(401, {}) } });
+  await out.hide(true);
+  out.forget();
+  await out.hide(false);
+  assert.deepEqual([out.asked("/api/health"), out.text("message")], [0, "Enter your token to log in."], "a hub that's answered isn't asked again for coming back to the page");
+});
+
+test("opened with no signal, the Wall tab says it can't reach the hub, never that the wand is switched off", async () => {
+  const caches = fakeCaches();
+  await online(caches);
+  const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches } });
+  await page.click("tab-button-wall");
+  assert.deepEqual([page.text("wand-joined"), page.shown("wand-off")], ["Wand \u00b7 can't reach the hub", false]);
+});
+
 test("guest mode clears what's kept and keeps nothing while it lasts", async () => {
   const caches = fakeCaches();
   const guest = { .../** @type {Record<string, unknown>} */ (pageReplies()["/api/mode"]), mode: "guest" };

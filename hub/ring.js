@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {"ok" | "problem" | "unknown" | "off"} PartState
+ * @typedef {"ok" | "problem" | "unknown" | "unread" | "off"} PartState
  * @typedef {{ services: PartState, backup: PartState, alerts: PartState, worst: string | null, doctor: "ok" | "warn" | "problem" | null, fine: number | null, counted: number | null, backupAt: string | null, diskFree: number | null, alertsUp: number | null }} RingState
  * @typedef {{ name: string, state: "ok" | "warn" | "problem" | "off" }} Check
  * @typedef {{ title: string, count: string, line: string, look: boolean }} HealthFace
@@ -38,6 +38,7 @@ export function ringColour(ring, part) {
 export function healthFace(ring) {
   const states = [ring.services, ring.backup, ring.alerts];
   const look = states.includes("problem");
+  const unread = states.filter((state) => state === "unread").length;
   const problem = ring.worst !== null ? `Needs a look: ${ring.worst}` : ring.backup === "problem" ? "The backup failed" : "An alert is up";
   const parts = [
     ring.backupAt === null ? null : ring.backup === "problem" ? `Backup failed ${ring.backupAt}` : `Backup ${ring.backupAt}`,
@@ -45,7 +46,7 @@ export function healthFace(ring) {
     ring.alertsUp === null ? null : ring.alertsUp === 0 ? "no alerts" : `${ring.alertsUp} ${ring.alertsUp === 1 ? "alert" : "alerts"}`,
   ];
   return {
-    title: look ? problem : states.includes("unknown") ? "Checking" : "All good",
+    title: look ? problem : states.includes("unknown") ? "Checking" : unread === states.length ? "Couldn't read the hub" : unread > 0 ? "Couldn't check everything" : "All good",
     count: ring.fine === null || ring.counted === null ? "-" : `${ring.fine}/${ring.counted}`,
     line: parts.filter((part) => part !== null).join(" · "),
     look,

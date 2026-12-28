@@ -266,6 +266,26 @@ test("with the email reader on, only the phone sees a delivery's own words: a to
   assert.deepEqual(await seen("jarvis", false), await seen("login", false));
 });
 
+test("in a lockdown the reply says it's that and not guests, and only with the email reader on, which is what empties it", async () => {
+  const { deliveries } = await setUp([{ subject: "Your Hollin Tea order is out for delivery", at: at("2026-12-03T08:00:00Z") }]);
+  const read = async (state: { guest: boolean; locked: boolean; reader: boolean }) => {
+    const app = Fastify();
+    app.decorateRequest("caller", "login" as never);
+    app.register(deliveriesRoute, { prefix: "/deliveries", deliveries, guest: () => state.guest, locked: () => state.locked, reader: state.reader });
+    const reply = (await app.inject({ method: "GET", url: "/deliveries" })).json() as { guest: boolean; locked?: boolean; deliveries: unknown[] };
+    return [reply.guest, reply.locked, reply.deliveries.length];
+  };
+  assert.deepEqual(await read({ guest: false, locked: true, reader: true }), [true, true, 0]);
+  assert.deepEqual(await read({ guest: true, locked: true, reader: true }), [true, true, 0]);
+  assert.deepEqual(await read({ guest: true, locked: false, reader: true }), [true, undefined, 0]);
+  assert.deepEqual(await read({ guest: false, locked: true, reader: false }), [false, undefined, 1]);
+  let asked = 0;
+  const app = Fastify();
+  app.decorateRequest("caller", "login" as never);
+  app.register(deliveriesRoute, { prefix: "/deliveries", deliveries, guest: () => asked++ > 0, locked: () => false, reader: true });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/deliveries" })).json().deliveries, [], "guests who came while it was being read see none of it either");
+});
+
 test("the privacy page lists the deliveries store, counts it and forgets it", async () => {
   const { deliveries, file } = await setUp([{ subject: "Your Hollin Tea order is out for delivery", at: at("2026-12-03T08:00:00Z") }]);
   await deliveries.view(false);

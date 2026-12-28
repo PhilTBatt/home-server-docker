@@ -28,6 +28,7 @@ test("the card says how many today and in all, nothing in guest mode, and what's
   assert.equal(deliveriesView({ ...reply, todayCount: 0 }).summary, "1 on the way.");
   assert.equal(deliveriesView({ ...reply, deliveries: [] }).summary, "Nothing on its way that your email mentions.");
   assert.deepEqual(deliveriesView({ ...reply, guest: true, deliveries: [] }), { summary: "Hidden while guests are here.", lines: [], note: "" });
+  assert.deepEqual(deliveriesView({ ...reply, guest: true, locked: true, deliveries: [] }), { summary: "Hidden while the hub's locked down.", lines: [], note: "" });
   assert.match(deliveriesView({ ...reply, source: { state: "failed", why: "Gmail answered 500" } }).note, /^The email couldn't be read just now: Gmail answered 500\. Showing what the hub already knew\.$/);
 });
 
