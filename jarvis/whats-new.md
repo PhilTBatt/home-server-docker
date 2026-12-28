@@ -285,6 +285,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Watch how a lock knows its key, from the inside: why the right one turns it and another one jams. It's in Explainers, under Workshop on your phone. Pick Have Jarvis read it and I'll say the words.
 - 2026-12-28: See how I work. How my hub works is a film in Explainers, under Workshop, that follows one question from somebody's voice to the wall, and shows what stays in the house and what goes to Claude.
 - 2026-12-28: Your own designs can be films now. In Explainers, under Workshop, pick Make one and choose a design. I pull it apart, name the pieces and run it, and you change the words. It saves as a video too.
+- 2026-12-28: Tell Claude Code to make an explainer of how something works, a door handle say, or the design you've got open, and it draws the thing, looks up the facts and writes the film. You paste it into Explainers.
 
 ## Already told
 

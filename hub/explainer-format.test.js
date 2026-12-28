@@ -161,6 +161,7 @@ test("every smaller key, inside a moment, a coil, a label and the rest, is in th
 test("the limits in the docs are the reader's own, and one past each is refused", () => {
   const said = docs.slice(docs.indexOf("## Limits"), docs.indexOf("## Watching"));
   assert.match(said, new RegExp(`${most.moments} moments, ${most.film / 60} minutes, ${most.jsonBytes / 1024} KB, ${most.labels} labels and ${most.arrows} arrows a moment, ${most.coils} coils, ${most.marks} marks, ${most.trails} trails, ${most.faces} faces, ${most.runs} runs with ${most.ops} ops between them\\.`));
+  assert.ok(said.includes(`${most.notes} notes of ${most.note} characters, ${most.sources} sources, ${most.title} characters for a title and ${most.label} for a label.`));
   assert.ok(docs.includes(`up to ${most.say} characters`) && docs.includes(`${most.least} to ${most.seconds}`));
   const copies = (/** @type {any} */ one, /** @type {number} */ count, key = "id") => Array.from({ length: count }, (_, at) => ({ ...one, [key]: `x-${at}` }));
   /** @type {[string, number, (file: any, count: number) => void][]} */

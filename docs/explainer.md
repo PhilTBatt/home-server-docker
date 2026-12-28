@@ -11,8 +11,10 @@ An explanation is a plain file, never code. The same file always makes the same 
 1. **Say the one idea in a sentence.** If someone could only remember one thing, what is it? Every moment serves that.
 2. **Get the design.** A ready-made one by name (`"from": { "ready": "planetary" }`: `lock`, `escapement`, `planetary`, `spanner`, `valve`, `gears`, `rack`, `hinge`, `slider`, `crank`, `cam`, `ratchet`), or a whole design in the Design studio's format (`"from": { "design": { ... } }`, `docs/forge.md`). Then look at it: `node hub/explainer-check.mjs --parts escapement` (or a film's file) says what its parts and joints are called, the box each part fills, what drives it, where that takes everything and where anything jumps. `--design escapement` gives the whole design, to change and put in the film. Everything below names them.
 3. **Write the moments,** each with one idea, one thing moving and one or two short sentences. Then what each one shows.
-4. **Check it:** `node hub/explainer-check.mjs film.json --keep film.kept.json`. It says what's wrong in a sentence, works every run out from the shapes, and points at what would look wrong: labels that cross or cover each other, a camera that swings too fast, a spring squashed past solid, parts that go through each other. Aim for "nothing looks wrong". It also says how far each joint went and the most it moved in one step: a wheel that went round ten times when you wanted once is only seen there. `--again` works them out afresh, after the design or the engine has changed.
-5. **Look at it:** open Explainers on the phone or the laptop, Make one, then Paste one that's already written, at the bottom, and watch it with the sound off. Can you still follow it? Copy its file, in the ⋯ menu, gives any film's file back: a first go is a good thing to start from.
+4. **Check it:** `node hub/explainer-check.mjs film.json --keep film.kept.json`. It says what's wrong in a sentence, works every run out from the shapes, and points at what would look wrong: labels that cross or cover each other, a camera that swings too fast, a spring squashed past solid, parts that go through each other, a label on something that's hidden, something lit that can't be seen. Aim for "nothing looks wrong", which isn't the same as good: look at it as well. It also says how far each joint went and the most it moved in one step: a wheel that went round ten times when you wanted once is only seen there. `--again` works them out afresh, after the design or the engine has changed. The kept file only saves the checker working them out next time. A pasted film doesn't bring it along: the phone works the moves out itself when the film's opened, which can take half a minute for a machine with a lot of steps.
+5. **Look at it.** `--stills <folder>` on the same command draws a plain picture of how every moment ends up, six to a sheet, and says which is which and what the numbered labels are. It needs no browser. Is everything that's named in plain sight, and does the picture show what the words say? `--still bite@0.5` draws one moment large, half-way through and without the numbers. Then open Explainers on the phone or the laptop, Make one, then Paste one that's already written, at the bottom, and watch it with the sound off. Can you still follow it? Copy its file, in the ⋯ menu, gives any film's file back: a first go is a good thing to start from.
+
+Claude Code does all five from one line, with the `explainer` skill (`.claude/skills/explainer/`): "make an explainer of how a door handle works", or "explain the design I've got open".
 
 ## What makes one clear
 
@@ -39,6 +41,22 @@ Rules of thumb with no study behind them, which the studio keeps to: the camera 
 
 Words: short and plain, "you" and "your", about a dozen words a sentence. Say what's on screen as it's on screen. Clear comes first; Jarvis's manner is dry, so one light touch at the start or the end, never in the middle of the hard part. Write numbers as words. Between 8 and 20 moments, and 60 to 150 seconds, is about right.
 
+## Drawing the thing yourself
+
+When there's no design to start from, it goes whole in the film's `from`. `hub/explainer/lock.json` is a film with a design of its own, and the best one to read: its `moments`, `marks` and `runs`. Skip its parts, which are 30 KB of outlines.
+
+- **The format** is in `docs/forge.md`: read "A design" and "Machines", and leave the rest, which is about printing. `--design ratchet` prints a whole one, with its parts, joints and drive, to copy the shape of. For links between joints (gears, belts, rods), copy `planetary`. `ends` is `"runs"`, or `"stops"` for a machine that's meant to jam.
+- **Draw the fewest parts that show the idea,** 4 to 14 for most things. Leave out screws and covers that do nothing in the story.
+- **Draw small things big,** and say how many times in `scale`: the lock is five times life size. The machine moves in steps of 3 degrees or 1 mm whatever its size, so a part that moves a millimetre in real life would jump the whole way at once.
+- **A long lever moves a long way in one step.** The end of one 20 mm long goes 1 mm in 3 degrees, far enough to land inside what it was meant to touch and stick there. `"fine"` on the run, from 1 to 4, makes the steps that many times smaller.
+- **Laying a shape down.** Shapes stand up along z. `"turn": [90, 0, 0]` lays one along y, running from its `at` towards minus y, and an outline's second number becomes its height. `"turn": [0, 90, 0]` lays one along x, running towards plus x.
+- **Which way is a positive turn?** Point your right thumb along the axis and your fingers curl that way. About y, the top goes towards plus x. About z, seen from above, it's anticlockwise.
+- **Give everything that moves its real joint,** and let the shapes do the pushing: a finger that touches a hook moves it because it's in the way. A `link` is for what's meshed or tied together, never for the thing the film is about: if it still runs with the finger taken out, the film isn't true.
+- **A push has a limit.** A part that's pushed moves 0.8 mm or 6 degrees at most in one step. When its pusher goes further, the run stops with "X hits Y" though nothing's really in the way. Raise `fine`.
+- **Two set-ups of one thing** (working and jammed, say) are two runs of one design: draw both sets of parts, and take out the ones each run doesn't want with `remove`. `--parts` runs the design's own `drive` with everything in, so it can call a clash that no run has.
+- **Something that gets longer,** like a thread or a rope, is a coil with one turn between two parts that move apart. It keeps a slight curl.
+- **Tall or thin things** leave most of a wide picture empty. Come close to what matters, or frame the shot with a mark you never show.
+
 ## The file
 
 | Key | What it is |
@@ -61,7 +79,7 @@ Everything is in millimetres, z up, in the design's own coordinates, as `--parts
 
 **Surfaces.** `finish` is `brass`, `bronze`, `steel`, `dark-steel`, `nickel`, `aluminium`, `plastic`, `print` (with its layers), `clear`, `rubber`, `wood`, `paint` or `fabric`. `colour` (`#c9a44a`) tints plastic, print, paint, rubber, fabric, wood and clear. `inside` is what a cut face shows, for plated things. `turned` is the axis it was spun about on a lathe, `brushed` the axis its scratches run along. A part left out is brass or steel if the design's colour says so, and printed otherwise.
 
-**Coils:** `{ "id", "name", "from": { "part", "at": [x, y, z] }, "to": { ... }, "r", "wire", "turns" }`. The ends ride on their parts, so it squashes by itself.
+**Coils:** `{ "id", "name", "from": { "part", "at": [x, y, z] }, "to": { ... }, "r", "wire", "turns" }`. The ends ride on their parts, so it squashes by itself. `turns` is at least 1, and `wire` is less than `r`.
 
 **Marks:** `{ "id", "name", "kind": "line", "from", "to" }` or `{ ..., "kind": "ring", "at", "across": "x", "r" }`.
 
@@ -79,7 +97,7 @@ Everything is in millimetres, z up, in the design's own coordinates, as `--parts
 ]
 ```
 
-A `drive` has six steps at most, one joint each, in degrees or millimetres from where it was drawn; `by` is `hand` or `motor`. `"fine": 4` on a run works it out in steps a quarter the size, for a part that rides over a slope and sticks in the usual ones. It takes four times as long, on the phone too, and it isn't always better: a sprung part can slip through a gap that bigger steps carry it over, so read how far it went.
+A `drive` has six steps at most, one joint each, in degrees or millimetres from where it was drawn; `by` is `hand` or `motor`. `"fine": 4` on a run works it out in steps a quarter the size (any whole number from 1 to 4), for a part that rides over a slope and sticks in the usual ones. At 4 it takes four times as long, on the phone too, and it isn't always better: a sprung part can slip through a gap that bigger steps carry it over, so read how far it went.
 
 The ops most worth having are `{ "op": "shape", "id", "shape" }`, `{ "op": "colour", "id", "colour" }` (`grey`, `white`, `black`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `brass` or `steel`), `{ "op": "move", "id", "at": [x, y, z] }`, `{ "op": "turn", "id", "turn": [x, y, z] }`, `{ "op": "remove", "id" }` and `{ "op": "joint", "joint": { ... } }`, which takes a whole joint as `--design` writes one. All of them are named in `docs/forge.md`, and one that's wrong is answered with what it needs. A joint with a spring goes where its spring sends it and can't be driven by hand: for a run that lifts it out of the way, give it back with `"spring": "none"`. An op can change a part or take one away (`hide` it as well), never add one: put everything in the design from the start. Give a part that's been swapped another `colour`, so nobody mixes the two up. A moment that names a different run changes over to it, from its start unless it says `from`, so a machine can carry on past six steps in another run that begins where the last one ended. A run starts with its driven joint where its first step says, every other joint at nought, and then the springs settle: that may not be quite where the last run left them, so start it somewhere they'd agree. Where things end up is worked out from the solids. If something gets in the way, it stops there, and so does the film.
 
@@ -92,14 +110,14 @@ The ops most worth having are `{ "op": "shape", "id", "shape" }`, `{ "op": "colo
 | `look` | `real` or `technical` |
 | `view` | `{ "on": [ids], "from": [round, up], "fill": 0.8, "shift": [x, y] }`. `on` can name parts, coils, marks or `everything`; a mark needn't be shown to be looked at, so a line you never show can frame a shot. `shift` moves what's seen by a share of the picture: `[0.1, 0]` is a tenth of its width to the right, `[0, 0.1]` a tenth of its height up. `from` is in degrees: -90 is the front, 0 the right, 90 the back, 180 the left; up 0 is level, 89 straight down. `fill` is how much of the picture it takes |
 | `seconds` | the least time it takes, 2 to 40 |
-| `cut` | `{ "across": "y", "at": 0, "keep": "more", "whole": [ids] }` cuts everything but `whole` with a flat plane and shows solid faces. It sweeps in and out by itself; `from` starts the sweep somewhere else |
+| `cut` | `{ "across": "y", "at": 0, "keep": "more", "whole": [ids] }` cuts everything but `whole` with a flat plane and shows solid faces. `more` keeps the side with the bigger numbers, `less` the other. To see inside a hollow thing, put the plane in the hollow: in the wall, it leaves a skin of wall over everything. It sweeps in and out by itself; `from` starts the sweep somewhere else |
 | `glass` | parts you can see through |
 | `hide` | parts that aren't there |
 | `run` | `{ "name": "open", "to": 1.5 }`. 1 is the end of the first step of its drive, 2 the end of the second. `from` if it doesn't carry on from where it was |
 | `apart` | `[{ "parts": [ids], "by": [x, y, z] }, ...]`, one after another in that order. The next moment without it puts them back in the opposite order |
 | `light` | what matters now. The rest goes quiet |
 | `labels` | `[{ "on": id, "text": "Plug", "at": [x, y, z], "say": "plug" }]`, six at most, three is better. It comes in as its words are said: `say` picks which words, or its own text if that's said. `at` is where the line points, `side` (`left`, `right`, `above`, `below`) where the words go if it matters |
-| `arrows` | `[{ "on": id, "push": [x, y, z] }]` or `"turn": { "about": "x", "by": 70, "r": 12 }`, with `mid` for where round it the arrow sits (90 if left out), and `"tone": "bad"` or `"good"` for a red or a green one |
+| `arrows` | `[{ "on": id, "push": [x, y, z] }]` or `"turn": { "about": "x", "by": 70, "r": 12 }`, with `mid` for where round it the arrow sits (90 if left out), `at` for the point it starts from, `say` for the words it comes in on, as a label has, and `"tone": "bad"` or `"good"` for a red or a green one |
 | `marks` | which to show: `["line"]`, or `[{ "id": "line", "tone": "good" }]` to say that it's right (`good`, green) or wrong (`bad`, red) |
 | `trails` | which to show: `["wire"]`, or `[{ "id": "wire", "when": [0.3, 0.7] }]` for only that share of the moment |
 | `faces` | what each screen shows, from here on |
@@ -131,7 +149,7 @@ From the ready-made pair of gears and the sentence "a small gear turning a big o
 
 ## Limits
 
-40 moments, 6 minutes, 160 KB, 6 labels and 6 arrows a moment, 24 coils, 12 marks, 16 trails, 8 faces, 6 runs with 24 ops between them. A file with a key it doesn't know, a part that isn't there or a number out of range is refused whole, with a sentence that says which.
+40 moments, 6 minutes, 160 KB, 6 labels and 6 arrows a moment, 24 coils, 12 marks, 16 trails, 8 faces, 6 runs with 24 ops between them. 8 notes of 300 characters, 12 sources, 40 characters for a title and 28 for a label. A file with a key it doesn't know, a part that isn't there or a number out of range is refused whole, with a sentence that says which.
 
 ## Watching
 

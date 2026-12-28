@@ -5,11 +5,13 @@ paths:
   - "hub/explainer.css"
   - "hub/explainer-*.js"
   - "hub/explainer-check.mjs"
+  - "hub/explainer-stills.mjs"
   - "hub/explainer/**"
   - "hub/src/explainer.tsx"
   - "hub/src/explainer/**"
   - "api/src/modules/explainer/**"
   - "jarvis/src/explainer-voice.ts"
+  - ".claude/skills/explainer/**"
 ---
 
 # The Explainers
@@ -39,3 +41,5 @@ paths:
 - The voice is always `houseVoice` (Kokoro on the server), never the online one, and it's never played in the room. `watchFilmLines` starts a line only after 3 quiet seconds and stops it within a tenth of a second when he's needed. `quiet` in `jarvis.ts` is the list of everything that counts: a new thing he does out loud goes in it unless it already shows in `chatReady`, `speeches` or `dipWatch`.
 - A clip's name is a hash of `clipVersion` and the exact words. Change how clips are made and you change `clipVersion`, or the old ones stay. Clips in use are never thrown away to make room, and while the saved films can't be read nothing is swept, or every clip of his would go.
 - The hub's own film (`hub/explainer/hub.json`) has to be true however he's set up. His voice can be made on the server or by a company online (record 0334), so it says both, and only promises that Phil's voice stays at home. `hub/explainer-hub-film.test.js` holds it to that.
+- `hub/explainer-stills.mjs` draws a film with no browser and no package, in plain JavaScript: `--stills` for looking at, and `hiddenIn`, which finds a label or a lit part that something else is in front of. It's for the checker only, never the page. It knows parts, coils, cuts, glass, marks, arrows and labels: anything new that `draw.ts` learns to hide or show has to be taught to it too, or the checker passes what nobody can see.
+- `.claude/skills/explainer/SKILL.md` is how Claude Code makes a film from one line. Everything about writing one stays in `docs/explainer.md`, which it's sent to, so a change to the format goes there and never in both. `hub/explainer-skill.test.js` holds the buttons it names, the ignored folder it writes in and the checker's flags to what's really there.
