@@ -379,3 +379,12 @@ test("the picker names each sort plainly, and says nothing of when for one that 
   await page.pass(swapMs + 20);
   assert.deepEqual([page.text("pick-title"), page.text("pick-options")], ["Which project of yours on GitHub?", "new"]);
 });
+
+test("Code says which day GitHub was last read when that wasn't today, and what the wall said ends once", async () => {
+  const good = pageReplies();
+  const page = await openPage({ features: { projects: true, making: true }, replies: { ...good, "/api/projects": { ...good["/api/projects"], at: "2026-12-12T14:03:00.000Z" }, "POST /api/wall/page": () => replied(409, { error: "That page is binned in page review, so it isn't opened on the wall. Un-bin it from the phone's page review." }) } });
+  await page.open("projects/list");
+  assert.match(page.text("projects-status"), /^Read from GitHub at 14:03 on Saturday 12 December\./);
+  await page.click(page.byId("projects-wall"));
+  assert.equal(page.text("projects-wall-status"), "The wall said no: That page is binned in page review, so it isn't opened on the wall. Un-bin it from the phone's page review.");
+});

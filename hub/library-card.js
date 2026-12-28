@@ -236,7 +236,7 @@ function notReached(signal, slow = slowSays) {
  * @returns {string}
  */
 function reasonOf(body, status) {
-  return isObject(body) && typeof body.error === "string" && body.error.length <= 200 ? body.error : `the API replied ${status}`;
+  return isObject(body) && typeof body.error === "string" && body.error.length <= 200 ? body.error.replace(/\.$/, "") : `the API replied ${status}`;
 }
 
 /**

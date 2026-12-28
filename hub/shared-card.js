@@ -220,7 +220,7 @@ export function sharingStops(status, features) {
  */
 export function sharedError(reply, status) {
   if (status === 401) return "you're not logged in to the hub";
-  return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
+  return isObject(reply) && typeof reply.error === "string" ? reply.error.replace(/\.$/, "") : `the API replied ${status}`;
 }
 
 /**

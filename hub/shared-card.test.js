@@ -27,6 +27,7 @@ test("a row is its title, or its words or site when it has none, with the site a
   assert.match(sharedEmptyWords({ most: 100, items: [] }), /tap Share and pick Home Hub/);
   assert.equal(sharedEmptyWords({ most: 100, items: [], guest: true }), "Hidden while the hub's in guest mode.");
   assert.equal(sharedError({ error: "The hub's in guest mode" }, 403), "The hub's in guest mode");
+  assert.equal(sharedError({ error: "It isn't opened on the wall. Un-bin it." }, 409), "It isn't opened on the wall. Un-bin it", "the page's own line ends it");
   assert.equal(sharedError(null, 500), "the API replied 500");
   assert.equal(sharedError({ error: "Unauthorized" }, 401), "you're not logged in to the hub");
 });

@@ -2,6 +2,7 @@
 
 import { createHalfTyped, halfTypedWords, saveWaitMs } from "./half-typed.js";
 import { within } from "./kept.js";
+import { clockAt } from "./load-line.js";
 import { activityStrip, answerFrom, brainFrom, cardCounts, cardView, ideaNote, nextToSend, projectFrom, projectKey, projectsSummary, savedNextFrom, stripLabel, timeline, todoLine, todosText, wallBody } from "./projects.js";
 
 /**
@@ -34,7 +35,7 @@ function make(tag, className, text) {
 async function reasonOf(response) {
   /** @type {unknown} */
   const body = await response.json().catch(() => null);
-  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") return body.error;
+  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") return body.error.replace(/\.$/, "");
   return `the API replied ${response.status}`;
 }
 
@@ -134,7 +135,7 @@ export function createProjectsTab(options) {
         return false;
       }
       state.projects = answer.projects;
-      const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub ${new Date(answer.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.`;
+      const read = answer.at === null ? "GitHub hasn't been read yet." : `Read from GitHub at ${clockAt(Date.parse(answer.at))}.`;
       const steps = answer.nextState === "ok" ? "" : " The next steps file can't be read just now.";
       status.textContent = answer.projects.length > 0 ? `${read}${steps}` : answer.source.state === "reading" ? "Reading the projects from GitHub for the first time." : answer.source.state === "failed" ? `No projects yet: ${answer.source.why ?? "GitHub couldn't be read"}.` : "No projects listed.";
       r9Head.hidden = state.open !== null || answer.projects.length === 0;
