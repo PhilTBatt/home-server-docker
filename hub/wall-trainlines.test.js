@@ -7,7 +7,7 @@ import { detailEvery, detailPages } from "./wall-cards.js";
 import { shapeFeature } from "./wall-geo.js";
 import { pageGroups } from "./wall-pages.js";
 import { isTrainLinesDrawer, isViewsName } from "./wall-preact.js";
-import { askHint, diagramView, optionText, plot, readDiagramPage, readTrainMapPage, trainMapShapes, trainMapView, xOf, yOf } from "./wall-trainlines.js";
+import { askHint, diagramView, optionText, plot, readDiagramPage, readTrainMapPage, trainMapRoom, trainMapShapes, trainMapView, xOf, yOf } from "./wall-trainlines.js";
 
 const minute = 60_000;
 const t0 = Date.UTC(2026, 2, 10, 8, 0);
@@ -192,7 +192,46 @@ test("the Preact file draws the header, the plot and legend for the diagram, the
   const mapped = flat(views.TrainMap({ view: trainMapView(map), status: "drawn" }));
   for (const name of ["tln-frame", "tln-canvas", "tln-legend", "tln-key-sub"]) assert.ok(mapped.includes(name), name);
   const source = readFileSync(new URL("./src/wall-trainlines-view.tsx", import.meta.url), "utf8");
-  assert.match(source, /export function drawTrainDiagram\(box: HTMLElement, page: DiagramPage\): void \{\n  forgetMap\(box\);/);
+  assert.match(source, /export function drawTrainDiagram\(box: HTMLElement, page: DiagramPage, now\?: number\): void \{\n  forgetMap\(box\);/);
   assert.match(source, /one\.map\.remove\(\);/);
   assert.doesNotMatch(source, /maplibre|pmtiles|setInterval|requestAnimationFrame/, "no map packages and nothing ticking");
+});
+
+test("the map leaves its ends' names room to be read on either side, and no more than they need", () => {
+  const named = (/** @type {string} */ name, end = true) => trainMapRoom({ ...map, trains: [{ ...map.trains[0], stops: [{ at: [2.65, 55.38], name, end }] }] });
+  assert.deepEqual(named("Lakeside"), { top: 48, bottom: 48, left: 108, right: 108 });
+  assert.deepEqual(named("Stonebridge Victoria and Exchange"), { top: 48, bottom: 48, left: 244, right: 244 });
+  assert.deepEqual(named("Stonebridge Victoria and Exchange", false), { top: 48, bottom: 48, left: 48, right: 48 }, "only the names that are written count");
+  assert.ok(1216 - 244 * 2 > 434, "there's still more map than names");
+});
+
+test("the map's words say what the dot is only when there's one, and never its colour, since it's only yellow when moving", () => {
+  assert.equal(trainMapView(map).note, "Each line joins a train's stops; the dot with its time is the train");
+  assert.equal(trainMapView({ ...map, trains: [map.trains[1]] }).note, "Each line joins a train's stops");
+});
+
+test("the diagram's now line is where the time is, not where it was when the trains were read, and old times say when they're from", () => {
+  const spot = (/** @type {number} */ at) => diagramView(diagram, at).now;
+  assert.equal(spot(diagram.at + 3 * minute), xOf(diagram, diagram.at + 3 * minute));
+  assert.equal(spot(diagram.endMs + minute), null);
+  assert.equal(diagramView(diagram, diagram.at + 4 * minute).notes.at(-1), "Times as expected now");
+  assert.equal(diagramView(diagram, diagram.at + 12 * minute).notes.at(-1), "Times as expected at 08:10");
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /drawer\.drawTrainDiagram\(byId\("tln-body"\), diagram, time\);/);
+  assert.match(wall, /\$\{Math\.floor\(time \/ 60_000\)\}/, "it's drawn again each minute");
+});
+
+test("one train on the diagram says it's a bus, or cancelled, when it is", () => {
+  const one = { ...diagram, what: /** @type {"train"} */ ("train"), mode: /** @type {"train"} */ ("train"), time: "08:21", from: "Charlie Parkway", to: "Echo Bridge", options: [], meets: [], lines: [diagram.lines[0]] };
+  assert.deepEqual([diagramView({ ...one, bus: true }).sub, diagramView({ ...one, bus: true }).legend[0].text], ["The 08:21 replacement bus from Charlie Parkway to Echo Bridge, today", "This bus (2A34)"]);
+  assert.equal(diagramView({ ...one, lines: [{ ...diagram.lines[0], cancelled: true }] }).sub, "The 08:21 from Charlie Parkway to Echo Bridge, today, cancelled");
+});
+
+test("three or four trains on the map have their names in two columns, so none runs off the bottom", async () => {
+  const built = await build({ entryPoints: [new URL("./src/wall-trainlines-view.tsx", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", external: ["./geo-map-gl.js"] });
+  const views = await import(`data:text/javascript;base64,${Buffer.from(`${built.outputFiles[0].text}\n//two`).toString("base64")}`);
+  const flat = (/** @type {number} */ count) => JSON.stringify(views.TrainMap({ view: trainMapView({ ...map, trains: Array.from({ length: count }, (_one, i) => ({ ...map.trains[1], label: `08:2${i} from Echo Bridge` })) }), status: "drawn" }), (key, value) => (key === "__o" || key === "__" ? undefined : value));
+  assert.ok(!flat(2).includes("tln-many") && flat(3).includes("tln-many") && flat(4).includes("tln-low"));
+  const css = readFileSync(new URL("./wall-trainlines.css", import.meta.url), "utf8");
+  assert.match(css, /\.tln-legend\.tln-many \{[^}]*grid-template-columns: 350px 344px;[^}]*\}/);
 });

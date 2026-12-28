@@ -37,7 +37,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawGeo: (box: HTMLElement, view: import("./wall-geo.js").GeoPageView) => void, forgetGeo: (box: HTMLElement) => void }} GeoDrawer
  * @typedef {{ drawTramRadar: (box: HTMLElement, view: import("./wall-tram-radar.js").TramRadarView) => void, forgetTramRadar: (box: HTMLElement) => void }} TramRadarDrawer
  * @typedef {{ drawRailRadar: (box: HTMLElement, page: import("./wall-railradar.js").RadarPage) => void, forgetRailRadar: (box: HTMLElement) => void }} RailRadarDrawer
- * @typedef {{ drawTrainDiagram: (box: HTMLElement, page: import("./wall-trainlines.js").DiagramPage) => void, drawTrainMap: (box: HTMLElement, page: import("./wall-trainlines.js").TrainMapPage) => void, forgetTrainLines: (box: HTMLElement) => void }} TrainLinesDrawer
+ * @typedef {{ drawTrainDiagram: (box: HTMLElement, page: import("./wall-trainlines.js").DiagramPage, now?: number) => void, drawTrainMap: (box: HTMLElement, page: import("./wall-trainlines.js").TrainMapPage) => void, forgetTrainLines: (box: HTMLElement) => void }} TrainLinesDrawer
  * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ drawCircuit: (box: HTMLElement, view: import("./wall-circuit.js").CircuitView) => void, forgetCircuit: (box: HTMLElement) => void }} CircuitDrawer
  * @typedef {{ drawPc: (box: HTMLElement, view: import("./wall-pc.js").PcView) => void, forgetPc: (box: HTMLElement) => void }} PcDrawer

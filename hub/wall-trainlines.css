@@ -299,6 +299,31 @@
   text-align: right;
 }
 
+.tln-legend.tln-many {
+  right: 32px;
+  width: auto;
+  display: grid;
+  grid-template-columns: 350px 344px;
+  justify-content: space-between;
+}
+
+.tln-many > .tln-key {
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.tln-many .tln-key-sub {
+  font-size: 12px;
+}
+
+.tln-foot.tln-low {
+  top: 668px;
+}
+
+.tln-low > .tln-credit {
+  font-size: 12px;
+}
+
 .tln-note,
 .tln-credit {
   margin: 0;

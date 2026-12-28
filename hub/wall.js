@@ -7061,11 +7061,12 @@ function showTrainLines(open, now) {
   const drawer = isTrainLinesDrawer(views) ? views : null;
   const at = map?.at ?? diagram?.at ?? 0;
   if (drawer === null) return true;
-  const key = `${id} ${at}`;
+  const time = Date.now();
+  const key = `${id} ${at}${diagram === null ? "" : ` ${Math.floor(time / 60_000)}`}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   box.setAttribute("aria-description", diagram !== null ? diagramNote : "");
-  if (diagram !== null) drawer.drawTrainDiagram(byId("tln-body"), diagram);
+  if (diagram !== null) drawer.drawTrainDiagram(byId("tln-body"), diagram, time);
   if (map !== null) drawer.drawTrainMap(byId("tln-body"), map);
   return true;
 }

@@ -1,4 +1,4 @@
-import { isOverlayName, overlaysMost, shapesToFeatures, type MapShape, type MapStatus, type ShapeCollection } from "../wall-geo.js";
+import { isOverlayName, overlaysMost, shapesToFeatures, type MapRoom, type MapShape, type MapStatus, type ShapeCollection } from "../wall-geo.js";
 import type { GeoMapGl } from "./geo-map-gl.js";
 
 export type { MapShape, MapStatus, MapTone, LngLat } from "../wall-geo.js";
@@ -14,7 +14,7 @@ export type GeoMap = {
   ready: Promise<MapStatus>;
   show: (overlay: string, shapes: readonly MapShape[]) => number;
   clear: (overlay: string) => void;
-  fit: (to: "file" | "shapes") => void;
+  fit: (to: "file" | "shapes", room?: MapRoom) => void;
   remove: () => void;
 };
 
@@ -24,7 +24,7 @@ export function createGeoMap(box: HTMLElement, options: GeoMapOptions = {}): Geo
   let status: MapStatus = "loading";
   let gl: GeoMapGl | null = null;
   let removed = false;
-  let fitWanted: "file" | "shapes" | null = null;
+  let fitWanted: { to: "file" | "shapes"; room: MapRoom } | null = null;
   const tell = (next: MapStatus) => {
     status = next;
     options.onStatus?.(next);
@@ -32,7 +32,7 @@ export function createGeoMap(box: HTMLElement, options: GeoMapOptions = {}): Geo
   const allShapes = (): ShapeCollection => ({ type: "FeatureCollection", features: [...overlays.values()].flatMap((one) => one.features) });
   const fitNow = () => {
     if (gl === null || fitWanted === null) return;
-    gl.fitTo(fitWanted === "file" ? "file" : allShapes(), padding);
+    gl.fitTo(fitWanted.to === "file" ? "file" : allShapes(), fitWanted.room);
     fitWanted = null;
   };
   const ready = import("./geo-map-gl.js")
@@ -69,8 +69,8 @@ export function createGeoMap(box: HTMLElement, options: GeoMapOptions = {}): Geo
       if (!overlays.delete(overlay)) return;
       gl?.dropShapes(overlay);
     },
-    fit(to) {
-      fitWanted = to;
+    fit(to, room = padding) {
+      fitWanted = { to, room };
       fitNow();
     },
     remove() {

@@ -1,12 +1,12 @@
-import { Map as GlMap, addProtocol, setWorkerUrl, type GeoJSONSource, type LngLatBoundsLike, type StyleSpecification, type AddLayerObject } from "maplibre-gl";
+import { Map as GlMap, addProtocol, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike, type StyleSpecification, type AddLayerObject } from "maplibre-gl";
 import { PMTiles, Protocol } from "pmtiles";
-import { featuresBounds, fileBounds, mapCssFile, mapMaxZoom, mapStyle, mapTilesPath, mapWorkerFile, overlayLayers, overlaySource, type MapBounds, type MapStatus, type ShapeCollection } from "../wall-geo.js";
+import { featuresBounds, fileBounds, mapCssFile, mapMaxZoom, mapStyle, mapTilesPath, mapWorkerFile, overlayLayers, overlaySource, placesFilter, type MapBounds, type MapRoom, type MapStatus, type ShapeCollection } from "../wall-geo.js";
 
 export type GeoMapGl = {
   status: MapStatus;
   setShapes: (overlay: string, collection: ShapeCollection) => void;
   dropShapes: (overlay: string) => void;
-  fitTo: (to: "file" | ShapeCollection, padding: number) => void;
+  fitTo: (to: "file" | ShapeCollection, padding: MapRoom) => void;
   remove: () => void;
 };
 
@@ -92,11 +92,20 @@ export async function openGeoMapGl(box: HTMLElement, options: GeoMapGlOptions): 
     map.remove();
     return failed("failed");
   }
-  const shown = new Set<string>();
+  const shown = new Map<string, ShapeCollection>();
+  let places = JSON.stringify(placesFilter([]));
+  const namedOnce = () => {
+    const filter = placesFilter([...shown.values()]);
+    if (JSON.stringify(filter) === places) return;
+    places = JSON.stringify(filter);
+    map.setFilter("places", filter as unknown as FilterSpecification);
+  };
   return {
     status: "drawn",
     setShapes(overlay, collection) {
       const source = overlaySource(overlay);
+      shown.set(overlay, collection);
+      namedOnce();
       const known = map.getSource(source) as GeoJSONSource | undefined;
       if (known !== undefined) {
         known.setData(collection as unknown as Parameters<GeoJSONSource["setData"]>[0]);
@@ -104,13 +113,13 @@ export async function openGeoMapGl(box: HTMLElement, options: GeoMapGlOptions): 
       }
       map.addSource(source, { type: "geojson", data: collection as unknown as Parameters<GeoJSONSource["setData"]>[0] });
       for (const layer of overlayLayers(overlay)) map.addLayer(layer as unknown as AddLayerObject);
-      shown.add(overlay);
     },
     dropShapes(overlay) {
       if (!shown.has(overlay)) return;
       for (const layer of overlayLayers(overlay)) if (map.getLayer(String(layer.id)) !== undefined) map.removeLayer(String(layer.id));
       map.removeSource(overlaySource(overlay));
       shown.delete(overlay);
+      namedOnce();
     },
     fitTo(to, padding) {
       const bounds = to === "file" ? whole : featuresBounds(to);

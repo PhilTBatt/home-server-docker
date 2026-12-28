@@ -18,6 +18,7 @@ export const labelMost = 40;
 export const overlayNameRule = /^[a-z][a-z0-9-]{0,23}$/;
 export const overlaysMost = 8;
 export const fadeLeast = 0.1;
+export const sameNameMetres = 8000;
 export const mapMaxZoom = 16;
 export const mapMarksNote = "Nothing outside sees what the map shows.";
 export const mapNote = "OpenStreetMap through Protomaps, served from the hub's own file. Nothing outside sees what the map shows.";
@@ -40,6 +41,7 @@ const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u20
  * @typedef {{ kind: "label", at: LngLat, label: string, tone?: MapTone }} MapLabel
  * @typedef {MapPin | MapLabel | MapLine | MapArea} MapShape
  * @typedef {[LngLat, LngLat]} MapBounds
+ * @typedef {number | { top: number, bottom: number, left: number, right: number }} MapRoom
  * @typedef {{ type: "Feature", geometry: { type: "Point", coordinates: LngLat } | { type: "LineString", coordinates: LngLat[] } | { type: "Polygon", coordinates: LngLat[][] }, properties: { kind: "pin" | "label" | "line" | "area", label: string, tone: MapTone, fade?: number } }} ShapeFeature
  * @typedef {{ type: "FeatureCollection", features: ShapeFeature[] }} ShapeCollection
  * @typedef {"loading" | "drawn" | "no-file" | "no-webgl" | "failed"} MapStatus
@@ -204,6 +206,18 @@ function byZoom(...stops) {
 const name = ["coalesce", ["get", "name:en"], ["get", "name"]];
 const font = [mapFont];
 
+const locality = ["==", ["get", "kind"], "locality"];
+
+/**
+ * @param {readonly ShapeCollection[]} drawn
+ * @returns {unknown[]}
+ */
+export function placesFilter(drawn) {
+  const named = drawn.flatMap((one) => one.features).filter((one) => one.geometry.type === "Point" && /\p{L}/u.test(one.properties.label));
+  if (named.length === 0) return locality;
+  return ["all", locality, ["!", ["any", ...named.map((one) => ["all", ["<", ["distance", one.geometry], sameNameMetres], ["==", ["index-of", ["concat", name, " "], `${one.properties.label} `], 0]])]]];
+}
+
 /**
  * @returns {StyleLayer[]}
  */
@@ -237,7 +251,7 @@ function baseLayers() {
       type: "symbol",
       source: s,
       "source-layer": "places",
-      filter: ["==", ["get", "kind"], "locality"],
+      filter: locality,
       layout: {
         "text-field": name,
         "text-font": font,

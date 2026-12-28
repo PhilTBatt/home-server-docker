@@ -387,3 +387,21 @@ test("a train over midnight keeps its minutes on the night the clocks change", (
   };
   assert.deepEqual([minutes("2026-10-24"), minutes("2027-03-27"), minutes("2026-11-24")], [320, 200, 260]);
 });
+
+test("the diagram and the map say when the train put up is a bus or cancelled, and a watched one that's cancelled", async () => {
+  const time = clock(at(8 * 60 + 20));
+  const client = standInClient(time.now);
+  const explorer = createTrainExplorer(client, { now: time.now });
+  explorer.show({ from: "XCP", at: "08:21", day, to: "XEB" });
+  const changed = (more: object) => ({ ...explorer, run: async (...asked: Parameters<typeof explorer.run>) => {
+    const view = await explorer.run(...asked);
+    return { ...view, train: { ...view.train, ...more } };
+  } });
+  const watch = { kind: "train-due", from: "Echo Bridge", fromCode: "XEB", at: "08:20", day, stop: "Echo Bridge", stopCode: "XEB", identity: "SD0820", date: day, now: { state: "cancelled", dot: null } } as unknown as WatcherView;
+  const labels = async (more: object, watched: WatcherView[] = []) => (await createTrainMap(changed(more), placesReader([async () => standInPlaces()]), { now: time.now, watched: () => watched }).page(false)).trains.map((one) => one.label);
+  assert.deepEqual(await labels({}), ["08:21 from Charlie Parkway"]);
+  assert.deepEqual(await labels({ bus: true }), ["08:21 bus from Charlie Parkway"]);
+  assert.deepEqual(await labels({ cancelled: true }, [watch]), ["08:21 from Charlie Parkway, cancelled", "08:20 from Echo Bridge, cancelled"]);
+  assert.equal((await createTrainDiagram(changed({ bus: true }), undefined, { now: time.now }).page(false)).bus, true);
+  assert.equal((await createTrainDiagram(changed({}), undefined, { now: time.now }).page(false)).bus, undefined);
+});

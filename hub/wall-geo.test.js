@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { cleanLabel, featuresBounds, fileBounds, geoPageView, geoStatusLine, isLngLat, isOverlayName, labelMost, mapAttribution, mapFont, mapFontRanges, mapFontsPath, mapStatusWords, mapStyle, mapTilesPath, mapToneNames, mapTones, overlayLayers, overlaySource, ownOrigin, pointsMost, readGeoPage, shapeFeature, shapesMost, shapesToFeatures } from "./wall-geo.js";
+import { cleanLabel, featuresBounds, fileBounds, geoPageView, geoStatusLine, isLngLat, isOverlayName, labelMost, mapAttribution, mapFont, mapFontRanges, mapFontsPath, mapStatusWords, mapStyle, mapTilesPath, mapToneNames, mapTones, overlayLayers, overlaySource, ownOrigin, placesFilter, pointsMost, readGeoPage, shapeFeature, shapesMost, shapesToFeatures } from "./wall-geo.js";
 import { detailPages } from "./wall-cards.js";
 import { isGeoDrawer, isViewsName } from "./wall-preact.js";
 
@@ -177,4 +177,24 @@ test("the map's file and only it is git-ignored, and the backup leaves it out, s
   const backup = readFileSync(new URL("../host/backup.sh", import.meta.url), "utf8");
   assert.equal(backup.split('--exclude "$docker_dir/hub/map/tiles"').length, 3, "the dry run and the real run both leave it out");
   assert.ok(existsSync(new URL("./map/fonts/OFL.txt", import.meta.url)));
+});
+
+test("a town the map would name beside a pin that already has its name isn't named again, and the same name elsewhere still is", async () => {
+  const drawn = shapesToFeatures([{ kind: "pin", at: [-1.5, 53.8], label: "Stonebridge" }, { kind: "pin", at: [-2.2, 53.5], label: "Millbank Parkway" }, { kind: "pin", at: [-1.5, 53.8], label: "08:21" }, { kind: "pin", at: [-1.9, 53.7] }]).collection;
+  const filter = placesFilter([drawn]);
+  const style = mapStyle(origin);
+  const places = /** @type {any} */ (style.layers.find((layer) => layer.id === "places"));
+  assert.deepEqual(places.filter, placesFilter([]), "with nothing drawn every town is named");
+  assert.deepEqual(validateStyleMin({ ...style, layers: style.layers.map((layer) => (layer.id === "places" ? { ...layer, filter } : layer)) }), []);
+  const { featureFilter } = await import(styleSpec);
+  const zoom = 10;
+  const shown = (/** @type {string} */ name, /** @type {number} */ lon, /** @type {number} */ lat) => {
+    const wide = 2 ** zoom;
+    const x = ((lon + 180) / 360) * wide;
+    const y = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * wide;
+    const feature = { type: 1, properties: { kind: "locality", name }, geometry: [[{ x: Math.round((x % 1) * 8192), y: Math.round((y % 1) * 8192) }]] };
+    return featureFilter(filter, "layers[0].filter").filter({ zoom }, feature, { z: zoom, x: Math.floor(x), y: Math.floor(y) });
+  };
+  assert.deepEqual([shown("Stonebridge", -1.52, 53.8), shown("Millbank", -2.22, 53.49), shown("Lakeside", -1.52, 53.8), shown("Stone", -1.52, 53.8)], [false, false, true, true]);
+  assert.deepEqual([shown("Stonebridge", -3, 52), shown("Millbank", -1.52, 53.8)], [true, true]);
 });

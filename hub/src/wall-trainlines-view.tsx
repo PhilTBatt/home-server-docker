@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { geoStatusLine, type MapStatus } from "../wall-geo.js";
-import { diagramView, plot, trainMapShapes, trainMapView, type DiagramPage, type DiagramView, type TrainMapPage, type TrainMapView } from "../wall-trainlines.js";
+import { diagramView, mapEdge, plot, trainMapRoom, trainMapShapes, trainMapView, type DiagramPage, type DiagramView, type TrainMapPage, type TrainMapView } from "../wall-trainlines.js";
 import { createGeoMap, type GeoMap } from "./geo-map.js";
 
 type HeldMap = { map: GeoMap; page: TrainMapPage; status: MapStatus; fitted: string };
@@ -92,6 +92,7 @@ export function Diagram({ view }: { view: DiagramView }) {
 
 export function TrainMap({ view, status }: { view: TrainMapView; status: MapStatus }) {
   const line = geoStatusLine(status);
+  const many = view.legend.length > 2;
   return (
     <>
       <div class="tln-head">
@@ -103,7 +104,7 @@ export function TrainMap({ view, status }: { view: TrainMapView; status: MapStat
       </div>
       {line === "" ? null : <p class="tln-map-status">{line}</p>}
       {view.empty === null ? null : <p class="tln-empty tln-map-empty">{view.empty}</p>}
-      <ul class="tln-legend">
+      <ul class={`tln-legend${many ? " tln-many" : ""}`}>
         {view.legend.map((one) => (
           <li key={one.text} class={`tln-key tln-tone-${one.tone}`}>
             <span class="tln-swatch" aria-hidden="true"></span>
@@ -112,16 +113,16 @@ export function TrainMap({ view, status }: { view: TrainMapView; status: MapStat
           </li>
         ))}
       </ul>
-      <div class="tln-foot">
+      <div class={`tln-foot${many ? " tln-low" : ""}`}>
         <p class="tln-credit">{view.credit}</p>
       </div>
     </>
   );
 }
 
-export function drawTrainDiagram(box: HTMLElement, page: DiagramPage): void {
+export function drawTrainDiagram(box: HTMLElement, page: DiagramPage, now?: number): void {
   forgetMap(box);
-  render(<Diagram view={diagramView(page)} />, box);
+  render(<Diagram view={diagramView(page, now)} />, box);
 }
 
 function placeShapes(one: HeldMap): void {
@@ -131,7 +132,7 @@ function placeShapes(one: HeldMap): void {
   one.map.show("tln-dots", shapes.dots);
   const trains = one.page.trains.map((train) => train.label).join("|");
   if (one.fitted !== trains && shapes.lines.length + shapes.stops.length > 0) {
-    one.map.fit("shapes");
+    one.map.fit("shapes", trainMapRoom(one.page));
     one.fitted = trains;
   }
 }
@@ -156,7 +157,7 @@ export function drawTrainMap(box: HTMLElement, page: TrainMapPage): void {
     fitted: "",
     map: createGeoMap(canvas, {
       interactive: false,
-      padding: 48,
+      padding: mapEdge,
       onStatus: (status) => {
         if (maps.get(box) !== fresh) return;
         fresh.status = status;

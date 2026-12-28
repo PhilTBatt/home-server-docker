@@ -160,7 +160,7 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
         const route = view.stops.map((stop) => ({ code: stop.code, name: stop.name }));
         const ends = view.stops.flatMap((stop, i) => (stop.asked !== null || (i === view.stops.length - 1 && !view.stops.some((one) => one.asked === "to")) ? [i] : []));
         const dot = dotOf(known, route, view.where, at);
-        trains.push(trainOnMap(known, "shown", `${view.train.departs} from ${view.train.from}`, shownTone, route, ends, dot));
+        trains.push(trainOnMap(known, "shown", `${view.train.departs}${view.train.bus === true ? " bus" : ""} from ${view.train.from}${view.train.cancelled ? ", cancelled" : ""}`, shownTone, route, ends, dot));
       } catch (error) {
         const words = failure(error).body.error;
         why = typeof words === "string" ? words : "Couldn't get the train";
@@ -176,7 +176,7 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
         const stop = route.findIndex((point, k) => k >= Math.max(0, from) && point.code === watch.stopCode);
         const dot = reading === null ? null : dotOf(known, route, watchDot(route, reading), Date.parse(reading.at));
         const ends = [...new Set([from, stop].filter((one) => one >= 0))];
-        trains.push(trainOnMap(known, "watch", `${watch.at} from ${watch.from}`, watchTones[i % watchTones.length], route, ends, dot));
+        trains.push(trainOnMap(known, "watch", `${watch.at} from ${watch.from}${watch.now?.state === "cancelled" ? ", cancelled" : ""}`, watchTones[i % watchTones.length], route, ends, dot));
       }
     }
     const page: TrainMapPage = trains.length === 0 ? emptyMap(client.standIn, at, credit, why, known.kept) : { kind: "trainmap", state: "ok", why: null, standIn: client.standIn, at, trains, places: known.kept, credit };

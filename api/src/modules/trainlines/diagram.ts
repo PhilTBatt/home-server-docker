@@ -51,6 +51,7 @@ export type DiagramPage = {
   hidden: number;
   endsOnly: number;
   credit: string | null;
+  bus?: true;
 };
 export type DiagramFacts = Record<string, number | string | boolean>;
 export type TrainDiagram = { page(guest: boolean): Promise<DiagramPage> };
@@ -308,7 +309,7 @@ export function createTrainDiagram(explorer: TrainExplorer, search: JourneySearc
   const trainPage = (view: RunView, at: number): DiagramPage => {
     const laid = layDiagram(trainParts(view), at);
     options.log?.({ what: "train", rows: laid.stations.length, hidden: laid.hidden, ms: now() - at, standIn: view.standIn });
-    return { kind: "traindiagram", state: "ok", why: null, standIn: view.standIn, what: "train", from: view.train.from, to: view.train.to, mode: "train", time: view.train.departs, day: dayWords(view.day, at), at, ...laid, options: [], credit: view.credit };
+    return { kind: "traindiagram", state: "ok", why: null, standIn: view.standIn, what: "train", from: view.train.from, to: view.train.to, mode: "train", time: view.train.departs, day: dayWords(view.day, at), at, ...laid, options: [], credit: view.credit, ...(view.train.bus === true ? { bus: true as const } : {}) };
   };
 
   const failed = (error: unknown, at: number): DiagramPage => {
