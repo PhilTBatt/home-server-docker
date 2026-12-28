@@ -45,6 +45,8 @@ export const evolverDown = { error: "The evolver isn't answering, so nothing was
 export const evolverSlow = { error: "The evolver didn't answer in time" };
 export const robotsGuest = { error: "The hub's in guest mode, so robots and their runs stay as they are until that's off" };
 export const robotsLocked = { error: "The hub's locked down, so robots and their runs aren't read or changed until that's undone" };
+export const wallGuest = { error: "The hub's in guest mode, so no robot goes on the TV until that's off" };
+export const wallLocked = { error: "The hub's locked down, so no robot goes on the TV until that's undone" };
 export const noMotors = { error: "That robot has no motors, so there's nothing to evolve" };
 export const codeBrain = { error: "That robot's brain is its own code, which evolution can't change: pick a pattern or a net" };
 
@@ -341,7 +343,8 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
 
   app.post("/wall", { bodyLimit: smallBody }, async (request, reply) => {
     if (!canRead(request.caller)) return reply.code(403).send(robotsRead);
-    if (shut(reply) !== null) return reply;
+    if (options.locked()) return reply.code(423).send(wallLocked);
+    if (options.guest()) return reply.code(409).send(wallGuest);
     const body = request.body ?? {};
     if (!isObject(body) || Object.keys(body).some((key) => !["run", "generation", "by"].includes(key))) return reply.code(400).send(wallShape);
     const run = body.run ?? null;

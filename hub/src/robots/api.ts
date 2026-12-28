@@ -177,6 +177,11 @@ export function readSaid(value: unknown): string | null {
   return isObject(value) ? clean(value.say, 200) : null;
 }
 
+export function sentence(words: string): string {
+  const said = words.trim();
+  return said === "" ? "" : `${said.charAt(0).toUpperCase()}${said.slice(1)}${/[.!?]$/.test(said) ? "" : "."}`;
+}
+
 function errorOf(json: unknown): string {
   const words = isObject(json) ? clean(json.error, 200) : null;
   return words === null || words === "" ? "the hub said no" : words;
@@ -184,9 +189,16 @@ function errorOf(json: unknown): string {
 
 export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
 
+export const waitMs = { read: 10_000, big: 30_000, attempt: 80_000 } as const;
+
+export function waitFor(method: string, path: string): number {
+  if (path.endsWith("/tries")) return waitMs.attempt;
+  return method === "GET" && !/^\/api\/robots\/runs\/[0-9a-f]{8}$/.test(path) ? waitMs.read : waitMs.big;
+}
+
 export const askHub: Ask = async (method, path, body) => {
   try {
-    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(waitFor(method, path)), headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     const json: unknown = await response.json().catch(() => null);
     return { status: response.status, json };
   } catch {
@@ -210,9 +222,40 @@ async function asked<T>(ask: Ask, method: string, path: string, body: unknown, r
 
 export type Hub = ReturnType<typeof createHub>;
 
-export function createHub(ask: Ask = askHub) {
+export type Reach = "there" | "away" | "out";
+
+export function reachOf(reply: { status: number; json: unknown } | null): Reach {
+  if (reply === null || (reply.status >= 500 && !isObject(reply.json))) return "away";
+  return reply.status === 401 ? "out" : "there";
+}
+
+function createReach() {
+  const listeners = new Set<(reach: Reach) => void>();
+  let now: Reach = "there";
+  return {
+    now: (): Reach => now,
+    heard(next: Reach): void {
+      if (next === now) return;
+      now = next;
+      for (const listener of listeners) listener(next);
+    },
+    listen(listener: (reach: Reach) => void): () => void {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+export function createHub(given: Ask = askHub) {
+  const reach = createReach();
+  const ask: Ask = async (...sent) => {
+    const reply = await given(...sent);
+    reach.heard(reachOf(reply));
+    return reply;
+  };
   const run = (json: unknown): RunSummary | null => (isObject(json) ? readRunSummary(json.run) : null);
   return {
+    reach: { now: reach.now, listen: reach.listen },
     list: () => asked(ask, "GET", "/api/robots", undefined, readListing),
     get: (id: string) => asked(ask, "GET", `/api/robots/${id}`, undefined, readSaved),
     add: (name: string, robot: Robot) => asked(ask, "POST", "/api/robots", { name, robot }, readDone),
@@ -231,7 +274,12 @@ export function createHub(ask: Ask = askHub) {
     keep: (id: string, node: string, name: string) => asked(ask, "POST", `/api/robots/runs/${id}/keep`, { node, name }, readDone),
     rename: (id: string, name: string) => asked(ask, "PUT", `/api/robots/runs/${id}`, { name }, run),
     removeRun: (id: string) => asked(ask, "DELETE", `/api/robots/runs/${id}`, undefined, (json) => (isObject(json) ? true : null)),
-    onWall: (run: string | null) => asked(ask, "POST", "/api/robots/wall", run === null ? {} : { run }, readSaid),
+    onWall: async (run: string | null): Promise<Reply<string>> => {
+      const got = await asked(ask, "POST", "/api/robots/wall", run === null ? {} : { run }, (json) => (isObject(json) ? { said: readSaid(json), shown: json.shown !== false } : null));
+      if (!got.ok) return got;
+      if (got.value.said === null) return { ok: false, why: "odd", words: oddWords };
+      return got.value.shown ? { ok: true, value: got.value.said } : { ok: false, why: "refused", words: got.value.said };
+    },
     driveNow: () => asked(ask, "GET", "/api/robots/drive", undefined, readDriveNow),
     driveOn: (robot: string) => asked(ask, "POST", "/api/robots/drive", { robot }, readDriveOn),
     driveStop: () => asked(ask, "POST", "/api/robots/drive/stop", {}, readDriveNow),

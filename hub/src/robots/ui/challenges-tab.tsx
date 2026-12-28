@@ -1,36 +1,39 @@
 import { plaSource, plaAlso } from "../sources.js";
 import { useEffect, useState } from "preact/hooks";
-import type { Board, Hub, TryRow } from "../api.js";
+import { sentence, type Board, type Hub, type TryRow } from "../api.js";
 import { challenges, type Challenge } from "../challenges.js";
 import type { Robot } from "../model.js";
 import { pla } from "../parts.js";
 import { rangeWords, strengthOf, strengthSays } from "../strength.js";
-import { Note, Panel } from "./bits.js";
+import { Note, Panel, saveFirst, type Say, type Told } from "./bits.js";
 
-export type ChallengesProps = { robot: Robot; robotId: string | null; dirty: boolean; hub: Hub; onWatch: (challenge: Challenge) => void; onPrint: (robot: Robot, name: string) => Promise<string>; say: (words: string) => void };
+export type ChallengesProps = { away: boolean; robot: Robot; robotId: string | null; dirty: boolean; hub: Hub; onWatch: (challenge: Challenge) => void; onPrint: (robot: Robot, name: string) => Promise<Told>; say: Say };
 
 export function boardOf(boards: readonly Board[] | null, challenge: Challenge): TryRow[] {
   return boards?.find((one) => one.id === challenge.id)?.board ?? [];
 }
 
-export function ChallengesTab({ robot, robotId, dirty, hub, onWatch, onPrint, say }: ChallengesProps) {
+export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPrint, say }: ChallengesProps) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<{ id: string; words: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const load = async (): Promise<void> => {
     const got = await hub.boards();
     if (got.ok) setBoards(got.value);
+    setProblem(got.ok ? null : `Couldn't read the scores. ${sentence(got.words)}`);
   };
-  useEffect(() => void load(), []);
+  useEffect(() => void load(), [away]);
   const attempt = async (challenge: Challenge): Promise<void> => {
     const need = challenge.needs(robot);
     if (need !== null) return setLast({ id: challenge.id, words: need });
-    if (robotId === null || dirty) return say("It saves a moment after your last change. Try again once it says Saved.");
+    const unsaved = saveFirst(robotId, dirty);
+    if (unsaved !== null) return setLast({ id: challenge.id, words: unsaved });
     setBusy(challenge.id);
     onWatch(challenge);
-    const got = await hub.attempt(challenge.id, { saved: robotId });
+    const got = await hub.attempt(challenge.id, { saved: robotId as string });
     setBusy(null);
-    if (!got.ok) return setLast({ id: challenge.id, words: `No score: ${got.words}.` });
+    if (!got.ok) return setLast({ id: challenge.id, words: `No score. ${sentence(got.words)}` });
     const tried = got.value;
     setLast({ id: challenge.id, words: tried.scored ? `${tried.score} ${challenge.unit}${tried.place >= 0 ? `, number ${tried.place + 1} on the board` : ", not in the top ten"}. ${tried.facts}` : `${tried.why} ${tried.facts}`.trim() });
     if (tried.scored) setBoards((before) => (before === null ? before : before.map((one) => (one.id === challenge.id ? { ...one, board: tried.board } : one))));
@@ -38,7 +41,8 @@ export function ChallengesTab({ robot, robotId, dirty, hub, onWatch, onPrint, sa
   const print = async (row: TryRow): Promise<void> => {
     setBusy(row.id);
     const got = await hub.tried(row.id);
-    say(got.ok ? await onPrint(got.value.robot, row.name) : got.words);
+    const done = got.ok ? await onPrint(got.value.robot, row.name) : { words: sentence(got.words), bad: true };
+    say(done.words, done.bad);
     setBusy(null);
   };
   const strength = strengthOf(robot, 5000);
@@ -75,7 +79,9 @@ export function ChallengesTab({ robot, robotId, dirty, hub, onWatch, onPrint, sa
                 {last.words}
               </p>
             ) : null}
-            {rows.length === 0 ? (
+            {boards === null ? (
+              <Note tone={problem === null ? "plain" : "warn"}>{problem ?? "Reading the scores…"}</Note>
+            ) : rows.length === 0 ? (
               <Note>Nobody has scored yet.</Note>
             ) : (
               <ol class="rb-board">

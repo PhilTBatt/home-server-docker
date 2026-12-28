@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Hub, RunSummary, RunView } from "../api.js";
+import { sentence, type Hub, type RunSummary, type RunView } from "../api.js";
 import { begin, defaults, limits as runLimits, robotFor, splitAt, stopBranch, type Branch, type Run, type Settings, type TreeNode } from "../evolve.js";
 import { exploredWords, flat, goalOf, goals, type GoalId, type Scene } from "../goals.js";
 import { limits, readName, type Robot } from "../model.js";
@@ -7,10 +7,11 @@ import type { FromEvolve, ToEvolve } from "../../robots-worker.js";
 import { plans, rooms } from "../rooms.js";
 import { rollsOnly } from "../../physics/rolling.js";
 import { challenges } from "../challenges.js";
-import { Choice, Note, Panel, Slide } from "./bits.js";
+import { Choice, Note, Panel, saveFirst, Slide, type Say } from "./bits.js";
 
 export type Line = { id: string; name: string; local: boolean; state: "running" | "done" | "stopped" | "failed"; why: string | null; gen: number; untilGen: number; base: Robot; settings: Settings; tree: TreeNode[]; branches: Omit<Branch, "pool" | "ranks">[]; perMinute: number | null; memory: number | null; parent: { run: string; node: string } | null };
 export type EvolveProps = {
+  away: boolean;
   robot: Robot;
   robotId: string | null;
   robotName: string;
@@ -19,7 +20,7 @@ export type EvolveProps = {
   onReplay: (robots: Robot[], label: string, scene: Scene) => void;
   onTake: (robot: Robot, label: string) => void;
   onOpenRobot: (id: string) => void;
-  say: (words: string) => void;
+  say: Say;
 };
 
 export const pollMs = 3000;
@@ -118,9 +119,11 @@ export function EvolveTab(props: EvolveProps) {
 
   useEffect(() => () => worker.current?.terminate(), []);
 
+  const [unread, setUnread] = useState<string | null>(null);
   const loadRuns = async (): Promise<void> => {
     const got = await hub.runs();
     if (got.ok) setRuns(got.value);
+    setUnread(got.ok ? null : `Couldn't read the server's lines. ${sentence(got.words)}`);
   };
   const loadView = async (id: string): Promise<void> => {
     const got = await hub.run(id);
@@ -133,7 +136,7 @@ export function EvolveTab(props: EvolveProps) {
       void loadRuns();
     }, pollMs * 2);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [props.away]);
   useEffect(() => {
     if (shown === "local") return undefined;
     void loadView(shown);
@@ -158,13 +161,13 @@ export function EvolveTab(props: EvolveProps) {
       if (message.type === "gen") setLocal({ ...before, run: message.run, perMinute: message.ms > 0 ? Math.round((60000 / message.ms) * 10) / 10 : before.perMinute });
       else {
         setLocal({ ...before, going: false });
-        if (message.why === "failed") props.say("The evolution stopped: the physics didn't load.");
+        if (message.why === "failed") props.say("The evolution stopped: the physics didn't load.", true);
       }
     };
     made.onerror = () => {
       const before = localNow.current;
       if (before !== null) setLocal({ ...before, going: false });
-      props.say("The evolution stopped: its worker couldn't start.");
+      props.say("The evolution stopped: its worker couldn't start.", true);
     };
     const message: ToEvolve = { type: "start", base, run, generations: count };
     made.postMessage(message);
@@ -187,11 +190,12 @@ export function EvolveTab(props: EvolveProps) {
     const got = await work();
     setBusy(false);
     if (got.ok) then(got.value);
-    else props.say(got.words);
+    else props.say(sentence(got.words), true);
     void loadRuns();
   };
   const startServer = (): void => {
-    if (props.robotId === null || props.dirty) return props.say("It saves a moment after your last change. Try again once it says Saved.");
+    const unsaved = saveFirst(props.robotId, props.dirty);
+    if (unsaved !== null) return props.say(unsaved, true);
     const goal = goalOf(settings.goal);
     const name = readName(`${goal?.name ?? "Run"}, ${props.robotName}`.slice(0, limits.name)) ?? "Run";
     void act(
@@ -211,19 +215,19 @@ export function EvolveTab(props: EvolveProps) {
   const others = (runs?.runs ?? []).filter((one) => one.id !== shown && one.bestNode !== null);
 
   const steerLocal = (change: (run: Run, base: Robot) => Run | null, words: string): void => {
-    if (local === null || local.going) return props.say("Stop it first, then change its branches.");
+    if (local === null || local.going) return props.say("Stop it first, then change its branches.", true);
     const next = change(local.run, local.base);
-    if (next === null) return props.say("That can't be done here.");
+    if (next === null) return props.say("That can't be done here.", true);
     setLocal({ ...local, run: next });
     props.say(words);
   };
   const race = async (): Promise<void> => {
     if (line === null || best === null || second === null) return;
     const got = await hub.run(second);
-    if (!got.ok) return props.say(got.words);
+    if (!got.ok) return props.say(sentence(got.words), true);
     const other = lineOfView(got.value);
     const top = other.tree.reduce<TreeNode | null>((most, one) => (most === null || one.score > most.score ? one : most), null);
-    if (top === null) return props.say("That line has nothing to race yet.");
+    if (top === null) return props.say("That line has nothing to race yet.", true);
     props.onReplay([robotOf(line, best), robotOf(other, top)], `Race: 1 is ${line.name}, 2 is ${other.name}`, sceneFor(line.settings.goal, other.settings.goal, Number(room)));
   };
 
@@ -289,13 +293,14 @@ export function EvolveTab(props: EvolveProps) {
               <span class="rb-facts">{`${goalOf(one.goal)?.name ?? one.goal}, generation ${one.gen} of ${one.until.gen}, ${one.state === "running" ? "going" : one.state === "failed" ? "stopped with a fault" : one.state}${one.best === null ? "" : `, best ${scoreWords(one.goal, one.best)}`}`}</span>
             </button>
           ))}
-          {local === null && (runs?.runs.length ?? 0) === 0 ? <Note>No lines yet. Evolve here for a few generations, or start one on the server.</Note> : null}
+          {unread !== null ? <Note tone="warn">{unread}</Note> : runs === null ? <Note>Reading the server's lines…</Note> : null}
+          {local === null && runs !== null && runs.runs.length === 0 ? <Note>No lines yet. Evolve here for a few generations, or start one on the server.</Note> : null}
         </div>
       </Panel>
       {line !== null ? (
         <Panel title={`${line.name}: generation ${line.gen}`}>
           <p class="rb-facts">{`${goalOf(line.settings.goal)?.name ?? ""}, ${line.settings.kind} brain${line.settings.bodies ? ", bodies too" : ""}, seed ${line.settings.seed}${line.perMinute === null ? "" : `, ${line.perMinute} generations a minute`}${line.memory === null ? "" : `, ${line.memory} MB at most`}${best === null ? "" : `. Best: ${scoreWords(line.settings.goal, best.score)}`}`}</p>
-          {line.why !== null ? <Note tone="warn">{line.why}</Note> : null}
+          {line.why !== null ? <Note tone={line.state === "failed" ? "warn" : "plain"}>{sentence(line.why)}</Note> : null}
           {line.parent !== null ? <Note>{`Forked from another line's ancestor (${line.parent.node}).`}</Note> : null}
           {line.tree.length === 0 ? <Note>Its first generation is still being tried.</Note> : <Tree line={line} picked={picked} onPick={setPicked} />}
           <Note>{`Each dot is a generation's best that beat the one before it, a row for each branch. Tap one.${line.tree.length < runLimits.nodes ? "" : " The tree is full, so the smallest steps in it make way for new bests."}`}</Note>
@@ -335,7 +340,7 @@ export function EvolveTab(props: EvolveProps) {
                   </div>
                   <div class="rb-row rb-wrap">
                     {challenges.map((challenge) => (
-                      <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.attempt(challenge.id, { run: line.id, node: node.id }), (tried) => props.say(tried.scored ? `${challenge.name}: ${tried.score} ${challenge.unit}${tried.place >= 0 ? `, number ${tried.place + 1} on the board` : ", not in the top ten"}.` : `${challenge.name}: ${tried.why}`))}>
+                      <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.attempt(challenge.id, { run: line.id, node: node.id }), (tried) => props.say(tried.scored ? `${challenge.name}: ${tried.score} ${challenge.unit}${tried.place >= 0 ? `, number ${tried.place + 1} on the board` : ", not in the top ten"}.` : `${challenge.name}: ${tried.why}`, !tried.scored))}>
                         {`Enter: ${challenge.name}`}
                       </button>
                     ))}

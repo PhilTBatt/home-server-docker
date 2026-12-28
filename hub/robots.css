@@ -286,6 +286,52 @@
   padding: 6px 12px;
 }
 
+.rb-live-bad {
+  color: var(--warm);
+}
+
+.rb-says {
+  min-width: 0;
+}
+
+.rb-wait {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.rb-trouble {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--warm);
+  border-radius: 10px;
+  color: var(--warm);
+  font-size: 0.86rem;
+}
+
+.rb-trouble[hidden] {
+  display: none;
+}
+
+.rb-trouble span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rb-trouble .rb-pill {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.rb-sheet-body .rb-trouble {
+  margin: 0;
+}
+
 .rb-body {
   min-height: 0;
   overflow-y: auto;
@@ -827,7 +873,7 @@
     grid-row: 4;
   }
 
-  .rb-live {
+  .rb-says {
     grid-column: 2;
     grid-row: 4;
   }

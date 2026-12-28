@@ -7,7 +7,7 @@ import Fastify from "fastify";
 import type { Caller } from "../../caller.js";
 import { begin, defaults, generation, type Run } from "./evolve.js";
 import { nodeTold, whySay } from "./explain.js";
-import { noSuchRun, robotRoutes, robotsGuest, robotsLocked, robotsRead, showMs, wallShape } from "./routes.js";
+import { noSuchRun, robotRoutes, robotsRead, showMs, wallGuest, wallLocked, wallShape } from "./routes.js";
 import { createRunner } from "./runner.js";
 import { createRunStore, type RunRecord } from "./runs.js";
 import { createRobotStore } from "./store.js";
@@ -118,10 +118,10 @@ test("POST /robots/wall picks what the page shows and opens it, for the phone, t
   for (const caller of ["wall", "deckbuilder", "location", "board", "none"] as const) assert.deepEqual(await ask({}, caller), [403, robotsRead], caller);
   const before = opened.length;
   mode.guest = true;
-  for (const caller of ["login", "hub", "jarvis"] as const) assert.deepEqual(await ask({}, caller), [409, robotsGuest], caller);
+  for (const caller of ["login", "hub", "jarvis"] as const) assert.deepEqual(await ask({}, caller), [409, wallGuest], caller);
   mode.guest = false;
   mode.locked = true;
-  for (const caller of ["login", "hub", "jarvis"] as const) assert.deepEqual(await ask({}, caller), [423, robotsLocked], caller);
+  for (const caller of ["login", "hub", "jarvis"] as const) assert.deepEqual(await ask({}, caller), [423, wallLocked], caller);
   assert.equal(opened.length, before, "a refusal opens nothing");
   mode.locked = false;
 

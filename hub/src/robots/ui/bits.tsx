@@ -1,4 +1,28 @@
-import type { ComponentChildren } from "preact";
+import { createContext, type ComponentChildren } from "preact";
+
+export type Told = { words: string; bad: boolean };
+export type Say = (words: string, bad?: boolean) => void;
+export type Trouble = { words: string; login: boolean };
+
+export function saveFirst(robotId: string | null, dirty: boolean): string | null {
+  if (robotId !== null && !dirty) return null;
+  return dirty ? "It saves a moment after your last change. Try again once it says Saved." : "This robot is new, so it saves on its first change. Change something, then try again.";
+}
+
+export const TroubleContext = createContext<Trouble | null>(null);
+
+export function TroubleLine({ words, login }: Trouble) {
+  return (
+    <p class="rb-trouble" role="alert">
+      <span>{words}</span>
+      {login ? (
+        <a class="rb-pill" href="/#robots">
+          Log in
+        </a>
+      ) : null}
+    </p>
+  );
+}
 
 export type SlideProps = { label: string; value: number; min: number; max: number; step: number; shown?: string; onInput: (value: number) => void };
 

@@ -7,9 +7,9 @@ import { fixed, grip, motors, pla } from "../parts.js";
 import { wiredUp } from "../circuit.js";
 import { hasUnsaved, keptCircuitKey, openWiring, unsavedWords, type Outcome, type Which } from "../open-wiring.js";
 import { centringOf, hasServos, leftOut, microPython, partsList, safety, tuning, walkThrough, wiringOf } from "../real.js";
-import { Note, Panel } from "./bits.js";
+import { Note, Panel, saveFirst, type Say, type Told } from "./bits.js";
 
-export type RealProps = { robot: Robot; robotId: string | null; dirty: boolean; name: string; onPrint: (robot: Robot, name: string) => Promise<string>; say: (words: string) => void };
+export type RealProps = { robot: Robot; robotId: string | null; dirty: boolean; name: string; onPrint: (robot: Robot, name: string) => Promise<Told>; say: Say };
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -30,10 +30,11 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
     setTrouble(null);
     setAsked(null);
     if ("problem" in wired) return setTrouble(`The Circuit studio can't take this one: ${wired.problem}`);
-    if (robotId === null || dirty) return say("It saves a moment after your last change. Try again once it says Saved.");
+    const unsaved = saveFirst(robotId, dirty);
+    if (unsaved !== null) return setTrouble(unsaved);
     if (readKept(keptCircuitKey, hasUnsaved) === true) return setTrouble(unsavedWords);
     setOpening(true);
-    const got = await openWiring(createCircuits(), { id: robotId, name }, wired.circuit, which);
+    const got = await openWiring(createCircuits(), { id: robotId as string, name }, wired.circuit, which);
     setOpening(false);
     if (got.did === "ask") return setAsked(got);
     if (got.did === "failed") return setTrouble(got.words.endsWith(".") ? got.words : `${got.words}.`);
@@ -55,7 +56,7 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
           ))}
         </ul>
         <div class="rb-row">
-          <button type="button" class="rb-pill rb-main" disabled={busy} onClick={() => (setBusy(true), void onPrint(robot, name).then((words) => (say(words), setBusy(false))))}>
+          <button type="button" class="rb-pill rb-main" disabled={busy} onClick={() => (setBusy(true), void onPrint(robot, name).then((done) => (say(done.words, done.bad), setBusy(false))))}>
             Printed parts to the library and print list
           </button>
         </div>
@@ -128,11 +129,11 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
       <Panel title="Its brain, as MicroPython">
         <textarea class="rb-code" readOnly aria-label="MicroPython for a real Pico" value={code}></textarea>
         <div class="rb-row">
-          <button type="button" class="rb-pill" onClick={() => void copy(code).then((done) => say(done ? "Copied the program." : "Couldn't copy: select it and copy by hand."))}>
+          <button type="button" class="rb-pill" onClick={() => void copy(code).then((done) => say(done ? "Copied the program." : "Couldn't copy it. Select the program and copy it by hand.", !done))}>
             Copy it
           </button>
           {hasServos(robot) ? (
-            <button type="button" class="rb-pill" onClick={() => void copy(centringOf(robot)).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it."))}>
+            <button type="button" class="rb-pill" onClick={() => void copy(centringOf(robot)).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it.", !done))}>
               Copy the centring program
             </button>
           ) : null}

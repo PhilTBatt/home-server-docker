@@ -12,7 +12,7 @@ const folder = mkdtempSync(join(tmpdir(), "robots-studio-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: 0, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
 const built = await build({
-  stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
+  stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export * as words from "./src/robots/ui/studio.tsx"; export * as api from "./src/robots/api.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
   bundle: true,
   format: "esm",
   write: false,
@@ -166,7 +166,7 @@ Object.assign(globalThis, {
 Date.now = () => clock.at;
 Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (/** @type {string} */ key) => session.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => session.set(key, value) } });
 writeFileSync(join(folder, "studio.mjs"), built.outputFiles[0].text);
-const { Studio, createHub, keeper, store, evolve, goalOf, driveOf, starters, h, render } = await import(pathToFileURL(join(folder, "studio.mjs")).href);
+const { Studio, createHub, keeper, store, evolve, words, api, goalOf, driveOf, starters, h, render } = await import(pathToFileURL(join(folder, "studio.mjs")).href);
 
 /** @param {number} ms */
 async function go(ms) {
@@ -185,7 +185,7 @@ async function go(ms) {
 function server() {
   const at = "2026-12-25T10:00:00.000Z";
   /** @type {any} */
-  const made = { robots: new Map(), open: null, down: false, out: false, slow: "", arrive: null, asked: [], runs: [], next: 1 };
+  const made = { robots: new Map(), open: null, down: false, out: false, slow: "", arrive: null, asked: [], runs: [], boards: [], wall: { shown: true, say: "It's on the wall." }, broken: null, next: 1 };
   const summary = (/** @type {any} */ one) => ({ id: one.id, name: one.name, rev: one.rev, changed: at, parts: one.robot.parts.length, motors: 2, grams: 100 });
   made.put = (/** @type {string} */ name, /** @type {any} */ robot) => {
     const id = String(made.next++).padStart(8, "0");
@@ -202,6 +202,9 @@ function server() {
       return [201, { robot: summary(made.robots.get(made.open)), rev: 1 }];
     }
     if (path === "/api/robots/open") return (made.open = body.id), [200, { open: body.id }];
+    if (path === "/api/robots/challenges") return [200, { challenges: made.boards }];
+    if (path === "/api/robots/wall") return [200, made.wall];
+    if (path === "/api/robots/drive") return [200, { driving: null, pad: "none", padSay: "No controller is connected yet." }];
     if (path === "/api/robots/runs") return [200, { runs: made.runs, going: null, paused: false, down: false, most: 24 }];
     if (path.startsWith("/api/robots/runs/")) return [200, made.runs.find((/** @type {any} */ run) => path.endsWith(run.id))];
     if (id !== undefined && one === undefined) return [404, { error: "There's no saved robot with that id" }];
@@ -217,6 +220,7 @@ function server() {
     made.asked.push(`${method} ${path}`);
     if (made.down) return null;
     if (made.out) return { status: 401, json: { error: "Log in first" } };
+    if (made.broken !== null) return made.broken;
     const [status, json] = JSON.parse(JSON.stringify(answer(method, path, body)));
     if (made.slow === `${method} ${path}`) await new Promise((resolve) => (made.arrive = resolve));
     return { status, json };
@@ -251,6 +255,8 @@ async function opening(name, between = () => undefined) {
   await tap(classed("rb-line").find((one) => one.textContent.startsWith(name)));
   await go(200);
 }
+const troubled = () => classed("rb-trouble").map((one) => [one.childNodes[0].textContent, one.childNodes[1]?.getAttribute("href") ?? null]);
+const isBad = () => classed("rb-live")[0].getAttribute("class").split(" ").includes("rb-live-bad");
 const status = () => classed("rb-status")[0].textContent;
 const title = () => classed("rb-name-only")[0].textContent;
 const kept = () => JSON.parse(session.get("rb-robot") ?? "null");
@@ -663,6 +669,7 @@ test("if the physics doesn't load Play says so, and the next Play tries again", 
   await tap(button("Play"));
   await go(200);
   assert.equal(live(), "The physics didn't load, so nothing can play yet. Check your signal, then press Play to try again.");
+  assert.equal(isBad(), true);
   assert.deepEqual([physics.asked, physics.scenes.length], [1, 0], "it stops, and isn't asked for again and again");
   physics.broken = false;
   await tap(button("Play"));
@@ -759,4 +766,171 @@ test("a second tap in the same place after Evolve here or Carry on here doesn't 
   assert.equal(button("Stop"), undefined);
   await twice("Carry on here");
   assert.deepEqual(workers.map((one) => one.sent), [["start", "stop"], ["start"]]);
+});
+
+test("with the hub away the studio says so within seconds, whichever tab he's on, and stops saying it once it's back", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  assert.deepEqual(troubled(), []);
+  on.down = true;
+  await go(keeper.lookEveryMs + 100);
+  assert.deepEqual([troubled(), status()], [[[words.awayWords, null]], "Saved"]);
+  await tap(button("Evolve"));
+  await go(200);
+  const tray = () => classed("rb-body")[0].textContent;
+  assert.match(tray(), /Couldn't read the server's lines\. The hub didn't answer\./);
+  assert.doesNotMatch(tray(), /No lines yet/, "it can't say there are none when it couldn't look");
+  await tap(button("Challenges"));
+  await go(200);
+  assert.match(tray(), /Couldn't read the scores\. The hub didn't answer\./);
+  assert.doesNotMatch(tray(), /Nobody has scored yet/);
+  await beat(2.4);
+  await go(1200);
+  assert.deepEqual([troubled(), status()], [[[words.awayUnsavedWords, null]], "Not saved"]);
+  await tap(button("More"));
+  await tap(button("Watch runs on the TV"));
+  assert.deepEqual([live(), isBad()], ["The hub didn't answer.", true]);
+  await tap(classed("rb-name")[0]);
+  await go(100);
+  assert.deepEqual(troubled().length, 1, "it's on the sheet that covers it, and only there");
+  assert.match(classed("rb-sheet-body")[0].textContent, /Can't reach the hub.*Couldn't read the saved robots\. The hub didn't answer\./);
+  on.down = false;
+  await go(keeper.lookEveryMs + 200);
+  assert.deepEqual([troubled(), status(), on.robots.get(on.open).robot.brain.hz], [[], "Saved", 2.4], "what waited is saved the moment it's back");
+  assert.doesNotMatch(classed("rb-sheet-body")[0].textContent, /Couldn't read/, "and the list is read again by itself");
+  await tap(button("Close"));
+  assert.doesNotMatch(live(), /didn't answer/);
+  await tap(button("Challenges"));
+  await go(200);
+  assert.match(tray(), /Nobody has scored yet/);
+});
+
+test("a hub that starts again behind its page counts as away, and one that opens on it finds his robot by itself when it's back", async () => {
+  const on = server();
+  on.open = on.put("Crawler", crawler);
+  on.broken = { status: 502, json: null };
+  await page(on);
+  assert.deepEqual([title(), troubled(), live(), isBad()], [keeper.newName, [[words.awayWords, null]], "Couldn't read your saved robots: the hub didn't answer.", true]);
+  on.broken = null;
+  await go(keeper.lookEveryMs + 200);
+  assert.deepEqual([title(), troubled(), live()], ["Crawler", [], ""]);
+  on.broken = { status: 500, json: { error: "The saved robots couldn't be saved" } };
+  await beat(2.2);
+  await go(1200);
+  assert.deepEqual([troubled(), status()], [[["This isn't saved yet. The saved robots couldn't be saved.", null]], "Not saved"], "a hub that answers isn't called away: its own reason is given");
+});
+
+test("a slow hub is said to be loading rather than showing a robot that isn't his as if it were, and a question it never answers is given up on", async () => {
+  const on = server();
+  on.open = on.put("Crawler", crawler);
+  on.slow = "GET /api/robots";
+  await page(on);
+  assert.equal(classed("rb-wait").length, 0, "a quick answer flashes nothing up");
+  await go(words.slowMs);
+  assert.equal(classed("rb-wait")[0].textContent, "Loading your robots…");
+  on.slow = "";
+  on.arrive();
+  await go(200);
+  assert.deepEqual([title(), classed("rb-wait").length], ["Crawler", 0]);
+  assert.deepEqual([api.waitFor("GET", "/api/robots/00000001"), api.waitFor("GET", "/api/robots/runs/00000001"), api.waitFor("PUT", "/api/robots/00000001"), api.waitFor("POST", "/api/robots/challenges/step/tries")], [10_000, 30_000, 30_000, 80_000], "a try is given longer than the server gives its evolver");
+  const real = globalThis.fetch;
+  /** @type {any[]} */
+  const sent = [];
+  globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ path, /** @type {any} */ init) => (sent.push([path, init.signal instanceof AbortSignal]), Promise.reject(new Error("timed out"))));
+  const bare = createHub();
+  assert.deepEqual([(await bare.list()).why, bare.reach.now()], ["offline", "away"]);
+  globalThis.fetch = real;
+  assert.deepEqual(sent, [["/api/robots", true]]);
+});
+
+test("when the login has run out there's a way to log in on the page and on every sheet, and it goes once he has", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  on.out = true;
+  await go(keeper.lookEveryMs + 100);
+  assert.deepEqual([troubled(), status()], [[[api.loginWords, "/#robots"]], "Not logged in"]);
+  await tap(classed("rb-name")[0]);
+  await go(100);
+  assert.deepEqual(troubled(), [[api.loginWords, "/#robots"]]);
+  await tap(button("Close"));
+  on.out = false;
+  doc.fire("visibilitychange");
+  await go(100);
+  assert.deepEqual([troubled(), status()], [[], "Saved"]);
+  session.clear();
+  on.out = true;
+  await page(on);
+  assert.deepEqual([title(), troubled()], [keeper.newName, [[api.loginWords, "/#robots"]]]);
+  on.out = false;
+  doc.fire("visibilitychange");
+  await go(200);
+  assert.deepEqual([title(), troubled(), status()], ["Wheels", [], "Saved"], "one that opened logged out shows his robot after it");
+});
+
+test("only what was done is said in green: a refusal, a fault and a wall that's off are not", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  await beat(2.2);
+  await go(1200);
+  assert.deepEqual([live(), isBad()], ["Saved", false]);
+  await tap(button("Undo"));
+  assert.deepEqual([live(), isBad()], ["Undid: changed the beat", false]);
+  await go(1200);
+  on.wall = { shown: false, say: "The wall is switched off, so there's nowhere to show it." };
+  await tap(button("More"));
+  await tap(button("Watch runs on the TV"));
+  assert.deepEqual([live(), isBad()], [on.wall.say, true]);
+  on.wall = { shown: true, say: "It's on the wall." };
+  await tap(button("More"));
+  await tap(button("Watch runs on the TV"));
+  assert.deepEqual([live(), isBad()], ["It's on the wall.", false]);
+  on.wall = { shown: false, say: "The hub's in guest mode, so no robot goes on the TV until that's off." };
+  await tap(button("More"));
+  await tap(button("Watch runs on the TV"));
+  assert.equal(live(), on.wall.say);
+  await go(31_000);
+  assert.equal(live(), "", "it goes by itself, so it never outlives the guests or turns up in a lockdown");
+  const printed = (/** @type {any} */ sent, /** @type {any} */ listed) => words.sendToPrint({ toPrintList: async () => listed, linkPrint: async () => ({ ok: true, value: true }) }, async () => sent, wheels, "Wheels");
+  const lost = { ok: false, why: "offline", words: api.offlineWords };
+  const taken = { ok: true, value: { id: "gear" } };
+  assert.deepEqual([(await printed(lost, lost)).bad, (await printed(taken, lost)).bad, (await printed(taken, taken)).bad], [true, true, false], "nor parts that didn't get to the print list");
+  assert.deepEqual([api.sentence("the hub said no"), api.sentence("Stop it first."), api.sentence("")], ["The hub said no.", "Stop it first.", ""]);
+});
+
+test("a robot that's new and hasn't been changed is told what makes it save, not to wait for a save that never comes", async () => {
+  const on = server();
+  await page(on);
+  await tap(button("Close"));
+  assert.equal(status(), "New: saves on its first change");
+  await tap(button("Evolve"));
+  await go(100);
+  await tap(button("Run on the server"));
+  assert.deepEqual([live(), isBad()], ["This robot is new, so it saves on its first change. Change something, then try again.", true]);
+});
+
+test("a failed copy or bin is said on the sheet it was pressed on, and one tap copies once", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  await tap(classed("rb-name")[0]);
+  await go(100);
+  on.broken = { status: 409, json: { error: "At most 30 robots can be saved: remove one first" } };
+  await tap(button("Copy"));
+  await go(100);
+  assert.match(classed("rb-sheet-body")[0].textContent, /It wasn't copied\. At most 30 robots can be saved: remove one first\./);
+  await tap(button("Bin"));
+  await tap(button("Bin it"));
+  await go(100);
+  assert.match(classed("rb-sheet-body")[0].textContent, /It wasn't binned\. At most 30/);
+  on.broken = null;
+  on.slow = `POST /api/robots/${on.open}/copy`;
+  await tap(button("Copy"));
+  assert.equal(button("Copy").disabled, true, "a second tap waits for the first");
+  on.slow = "";
+  on.arrive();
+  await go(200);
+  assert.equal(button("Copy").disabled, false);
 });

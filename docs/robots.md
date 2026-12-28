@@ -48,6 +48,13 @@ A simulated servo gets 70% of its stall torque and a turning motor 90%, and neve
 - **It's kept in the tab too**, with whether it had saved, so after a reload it comes back "Not saved yet" and saves itself.
 - **Two screens on one robot**: the page looks at the hub every five seconds, and as soon as you come back to it, and shows the newer one if there's nothing unsaved here. If both have changed it, yours stays, is saved, and Undo shows the other. A robot binned on another screen stays on this one until you leave it, and is saved as a new one only if you change it.
 
+### When the hub can't be reached
+Every answer the studio gets from the hub says whether it's there (`reach` in `hub/src/robots/api.ts`). When it isn't, a line under the play buttons says so, and says that you can keep building and it saves by itself once the hub's back. When your login has run out the line has a Log in button. The same line is at the top of any sheet that covers the page. It goes by itself: the studio asks again every five seconds, and saves what was waiting at once.
+- What couldn't be read is said where it would have been: the saved robots, the server's lines, the scores and what's on the TV. None of them says there's nothing there unless the hub said so.
+- A studio opened while the hub was starting again shows your robot when it's back.
+- Green words are for what was done. A refusal or a fault is in the warning colour.
+- A question the hub never answers is given up on after ten seconds (half a minute for a save or a whole run, 80 seconds for a try at a challenge).
+
 ### Goals
 Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy, explore a room. Each is a score worked out from one simulated run, or from four, one in each room, for exploring (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.
 
