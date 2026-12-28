@@ -66,7 +66,7 @@ test("an open walk-through wins over everything, and showing something else says
   walk.start("door");
   while (walk.open()?.id !== "contact") assert.notEqual(walk.move("next")?.last, true);
   const up = await bench.view(false);
-  assert.deepEqual([up.what, up.id, up.at, up.steps.length, up.steps[3]?.short, up.flash, up.can.move], ["walk", "door", 4, 16, "Contact", { what: "part", id: "reed1" }, true]);
+  assert.deepEqual([up.what, up.id, up.at, up.steps.length, up.steps[3]?.short, up.flash, up.can.move], ["walk", "door", 4, 19, "Contact", { what: "part", id: "reed1" }, true]);
   assert.deepEqual([await bench.showOnBench("circuit", null), await bench.showOnBench("pc", null), await bench.showOnBench("model", null)], ["walking", "walking", "walking"]);
   assert.equal((await bench.view(false)).what, "walk");
   walk.close();

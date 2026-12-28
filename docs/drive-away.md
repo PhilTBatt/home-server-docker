@@ -8,7 +8,7 @@ Three pieces, in the order you'd set them up:
 3. **Drive mode** on the controller.
 
 ## 1. Give the gadget your hotspot
-On the hub's Gadgets page, tap Set it up again on the controller. Fill in the form as before, then open **A second Wi-Fi, for away from home** and type your hotspot's name and password. Make the file and run it in Thonny as you did the first time.
+On the hub's Gadgets page, tap Set it up again on the controller. Fill in the form as before, then open **A second Wi-Fi, for away from home** and type your hotspot's name and password. Make the file and run it in Thonny as you did the first time: Stop, then Run straight after, and when the red words come, close Thonny, pull the lead out and plug it back in.
 
 - Use your phone's hotspot or your laptop's. One of them, not both: a gadget holds two Wi-Fis, home's and one more.
 - It has to be a **2.4 GHz** hotspot, with WPA2. A Pico can't see 5 GHz. On a Pixel: Settings, Network & internet, Hotspot & tethering, Wi-Fi hotspot, Speed & compatibility. On Windows: Settings, Network & internet, Mobile hotspot, Properties, Edit, Network band.

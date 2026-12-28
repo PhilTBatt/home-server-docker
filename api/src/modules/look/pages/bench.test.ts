@@ -93,9 +93,9 @@ test("the parts come first, then a wire's step takes the wire's colour, its pins
   const parts = await page(walkAt("room", 0), { turned: true });
   assert.deepEqual([parts.title, parts.under, parts.tabs[0]?.name, parts.tabs[4]?.name], ["The workbench", "Building the room board. Your phone turns it.", "The parts", "Red: power"]);
   const first = parts.tabs[0]?.body as LookBody;
-  assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "29"]]]);
+  assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "32"]]]);
   const red = (await page(walkAt("room", 4))).tabs[4]?.body as LookBody;
-  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 4 of 29", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
+  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 4 of 32", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
   const draw = red.draw as { ends: string[]; lit: { joins: string[] }; placed: { parts: string[]; joins: string[] }; foot: string[] };
   assert.deepEqual([draw.ends, draw.lit.joins, draw.placed, draw.foot], [["Pin 36", "+ rail"], ["w1"], { parts: ["pico1"], joins: ["w1"] }, ["If the rails’ printed lines have a gap half way, join each rail’s two halves with a short wire.", "Done when: Red is at the fifth pin from the USB on the far side, and on the red line. The first two pins are 5 volts, and nothing is on those."]]);
   assert.deepEqual((((await page(walkAt("room", 2))).tabs[2]?.body as LookBody).draw as { thing: string; placed: unknown }).placed, { parts: [], joins: [] }, "the breadboard's own step draws it bare");

@@ -31,10 +31,11 @@ test("a camera board and a handheld are given a file of their own, with their ow
     await page.click(button);
     const makes = page.byId("gadgets-setup-form").querySelector("p").textContent;
     const wifi = page.shown("gadgets-setup-wifi");
+    const first = page.shown("gadgets-new-pico");
     for (const [id, value] of [["gadgets-wifi-name", "made-up wifi"], ["gadgets-wifi-password", "made up words"], ["gadgets-address", "192.168.50.2"]]) page.byId(id).value = value;
     page.byId("gadgets-setup-form").requestSubmit();
     await page.settle();
-    const seen = { makes, wifi, shown: page.shown("gadgets-file"), status: page.text("gadgets-setup-status"), holds: page.byId("gadgets-file").querySelector("p").textContent, where: page.byId("gadgets-file").querySelector("h3").textContent, steps: steps(page), more: page.text("gadgets-file-guide"), save: page.text("gadgets-file-save"), again: page.shown("gadgets-file-again") };
+    const seen = { makes, wifi, shown: page.shown("gadgets-file"), status: page.text("gadgets-setup-status"), holds: page.byId("gadgets-file").querySelector("p").textContent, where: page.byId("gadgets-file").querySelector("h3").textContent, steps: steps(page), more: page.text("gadgets-file-guide"), save: page.text("gadgets-file-save"), first, trouble: page.shown("gadgets-file-trouble") };
     page.byId("gadgets-sheet").close();
     await page.settle();
     return seen;
@@ -43,12 +44,13 @@ test("a camera board and a handheld are given a file of their own, with their ow
   for (const [place, kind] of [[0, "camera"], [1, "handheld"]]) {
     const own = ownFiles[kind];
     const seen = await setUp(Number(place));
-    assert.deepEqual(seen, { makes: own.makes, wifi: kind === "camera", shown: true, status: "", holds: own.holds, where: own.where, steps: own.steps, more: own.more, save: `Save ${/** @type {Record<string, string>} */ (names)[kind]}`, again: false }, String(kind));
+    assert.deepEqual(seen, { makes: own.makes, wifi: kind === "camera", shown: true, status: "", holds: own.holds, where: own.where, steps: own.steps, more: own.more, save: `Save ${/** @type {Record<string, string>} */ (names)[kind]}`, first: false, trouble: false }, String(kind));
     assert.doesNotMatch(JSON.stringify(seen), /Thonny|MicroPython|Pico|gadget-setup/);
   }
   assert.deepEqual(await setUp(2), pico, "and a Pico's own words come back after them");
   assert.equal(pico.save, `Save ${setupName}`);
-  assert.match(pico.steps[0], /Thonny/);
+  assert.match(pico.steps[1], /Thonny/);
+  assert.deepEqual([pico.first, pico.trouble], [true, true]);
   const asked = page.asks.filter((/** @type {any} */ one) => one.method === "POST").map((/** @type {any} */ one) => Object.keys(one.body).sort().join(","));
   assert.deepEqual(asked, ["address,wifiName,wifiPassword", "address,wifiName,wifiPassword", "address", "address,wifiName,wifiPassword"]);
 });

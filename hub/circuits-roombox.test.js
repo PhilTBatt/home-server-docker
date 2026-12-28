@@ -369,7 +369,7 @@ test("the room box's build guide: the pin plan is the parts' own pins with none 
   for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico|On the server, in ~\/docker|On the phone|In Thonny|Where it will live|After the soldering iron arrives|For the lamp|A case): /.test(line) && line.includes("Done when: "), line);
   assert.equal(guide.code, files.gadgetProgram);
   const server = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("On the server"));
-  assert.match(guide.setup[server], /PICO_GADGETS, SENSORS and LIGHTS each need to be on in api\/\.env, then docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
+  assert.match(guide.setup[server], /PICO_GADGETS, SENSORS and LIGHTS each need to be on in api\/\.env\. Look for each line first: it may be there already, so change one that's there and add only one that isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
   assert.match(guide.setup[server + 1], /^On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Room box \(Room sensors is ticked already\) and tap Add it\./);
   assert.match(guide.setup.at(-1), /pick Room box case under Start from a board case \(needs MODEL_DESIGN on\)/);
   const hint = course.lessonById("room-box").steps.find((/** @type {any} */ step) => step.id === "box").hint;

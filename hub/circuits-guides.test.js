@@ -96,9 +96,9 @@ test("the pins a build guide has him wire are the pins its program uses, all of 
 
 test("every wiring step and every set-up step says what to see when it's right", () => {
   const putOn = /\.uf2|BOOTSEL|RP2350|Thonny|main\.py/;
-  for (const { id, number, guide } of guided) {
+  for (const { id, guide } of guided) {
     for (const line of guide.wiring) assert.match(line, /\. Done when: [^]{20,}\.$/, `${id}: ${line}`);
-    for (const line of guide.setup) if (number > 13 || !putOn.test(line)) assert.match(line, / Done when: [^]{10,}\.?$/, `${id}: ${line}`);
+    for (const line of guide.setup) assert.match(line, / Done when: [^]{10,}\.?$/, `${id}: ${line}`);
     const last = guide.setup.filter((/** @type {string} */ line) => !putOn.test(line));
     assert.ok(last.length >= 2, `${id}: once its program is on, the steps say how to try it`);
   }
@@ -293,4 +293,66 @@ test("every button and page a build guide names is on the hub's own pages under 
   for (const wanted of ["Add a gadget", "Add it", "Update now", "What's fitted", "Save what's fitted", "Start", "Close", "Save gadget-setup.py", "Sensors"]) assert.ok(names.has(wanted), `the guides say ${wanted}: ${[...names].join(", ")}`);
   for (const name of names) if (!/^(?:Thonny|Set up|Run |OUT)/.test(name)) assert.ok(pages.includes(name), `"${name}" isn't on a page`);
   for (const { id, guide } of guided) for (const line of guide.setup) if (line.includes("Start from a board case")) assert.match(line, /\(needs MODEL_DESIGN on\) and tap Start\./, `${id}: picking one does nothing until Start`);
+});
+
+test("nothing he follows to run a set-up file promises how long an old program stays stopped: a robot's is back a second after Stop, so a missed one says lead out and in, then Stop, then Run", () => {
+  assert.match(boardFile("gadget_link.py"), /machine\.WDT\(timeout=8000\)/);
+  assert.match(boardFile("part_wheels.py"), /^DOG_MS = 1000$[^]*machine\.WDT\(timeout=DOG_MS\)/m);
+  const again = /pull the lead out and in, press Stop in the first few seconds, then Run/i;
+  const page = onDisk("./index.html");
+  assert.match(page.slice(page.indexOf('id="gadgets-file"'), page.indexOf('id="gadgets-fitted-form"')), again);
+  assert.doesNotMatch(page, /8 seconds after Stop/);
+  const readme = onDisk("../README.md");
+  const steps = readme.slice(readme.indexOf("- **Once per Pico, on your Windows laptop"), readme.indexOf("- **The Nunchuk** (kind `nunchuk`)"));
+  assert.match(steps, again);
+  assert.match(steps, /about 8 seconds after a Stop, and a robot's or a trolley's after one/);
+  for (const { id, guide } of guided) {
+    const lines = guide.setup.filter((/** @type {string} */ line) => /\bthen Run\b|press Run\b/.test(line));
+    for (const line of lines) assert.doesNotMatch(line, /8 seconds/, id);
+    if (guide.setup.some((/** @type {string} */ line) => line.includes("gadget-setup.py"))) assert.match(lines.join("\n"), again, id);
+  }
+  assert.match(guideOf("shortcut-pad").trouble.join("\n"), again);
+  const byHand = guideOf("doorway-sensor").setup;
+  assert.match(byHand.join("\n"), /If this Pico has been a gadget, press Stop right before each save, because its old program soon restarts\. Open each file/);
+  assert.match(byHand.join("\n"), /with main\.py open, press Stop, then Run\./);
+});
+
+test("the pad's small screen goes dark by itself, and the guide says so before it blames a wire", () => {
+  const lit = Number(/^SHOW_MS = (\d+)$/m.exec(boardFile("part_oled.py"))?.[1]) / 1000;
+  const { setup, trouble } = guideOf("shortcut-pad");
+  const name = setup.find((/** @type {string} */ line) => line.includes("shows the gadget's name"));
+  assert.ok(name.includes(`shows the gadget's name for ${lit} seconds and goes dark, and any key lights it again.`), name);
+  assert.match(name, /Done when: the small screen shows the gadget's name, or it's dark and pressing key 1 lights it\.$/);
+  const dark = trouble.findIndex((/** @type {string} */ line) => /^The screen goes dark/.test(line));
+  assert.equal(dark, 0);
+  assert.ok(trouble[dark].startsWith(`The screen goes dark: it does that by itself ${lit} seconds after it last said something, so press a key first. If no key lights it, pull the lead out and read the letters`), trouble[dark]);
+});
+
+test("a build with no gadget's program is kept as main.py only once it has been tried from the laptop, and what he sees then needs no laptop, or says it's in Thonny", () => {
+  for (const id of ["pad", "lights", "glove"]) {
+    const { setup, parts } = guideOf(id);
+    const keep = setup.findIndex((/** @type {string} */ line) => line.startsWith("To keep it: press Stop, then save it onto the Pico, not the laptop, as main.py."));
+    const run = setup.findIndex((/** @type {string} */ line) => line.startsWith("Copy the code below"));
+    const tried = setup.findLastIndex((/** @type {string} */ line) => /^(?:With the program|Still) running/.test(line));
+    assert.ok(run >= 0 && tried > run && keep === tried + 1, `${id}: run at ${run}, last tried at ${tried}, kept at ${keep}`);
+    if (id === "glove") {
+      assert.doesNotMatch(guideOf(id).code, /Pin\(\d+, Pin\.OUT|neopixel/, "it lights nothing, so there's nothing to see with no laptop");
+      assert.match(setup[keep], /Done when: Files in the View menu lists main\.py under the Raspberry Pi Pico, and Ctrl-D in the shell.*brings the lines starting move back with Run not pressed\.$/);
+      assert.match(guideOf(id).code, /print\("move /);
+    } else {
+      assert.match(setup[keep], /Done when: with the .*in a USB charger.* no laptop near, /, id);
+      assert.ok(parts.some((/** @type {any} */ part) => part.what === "USB charger"), id);
+    }
+  }
+});
+
+test("every button a spoken walk-through says to tap is on the hub's own pages under that name", () => {
+  const spoken = onDisk("../api/src/modules/guides/guides.ts");
+  const names = new Set();
+  for (const [, name] of spoken.matchAll(/\b[Tt]ap ([A-Z][\w'-]*(?:\.py)?(?: (?!and\b|on\b|under\b|for\b|with\b|when\b|then\b|once\b)[\w'-]+(?:\.py)?)*)/g)) names.add(name);
+  for (const [, name] of spoken.matchAll(/tap Make the file, then (Save gadget-setup\.py)/g)) names.add(name);
+  for (const wanted of ["Add a gadget", "Add it", "Look again", "Make the file", "Save gadget-setup.py", "What's fitted", "Save what's fitted", "Update now", "Clear the fault", "Start"]) assert.ok(names.has(wanted), `the walk-throughs say ${wanted}: ${[...names].join(", ")}`);
+  const pages = ["./index.html", "./gadgets-pico.js", "./room-door.js", "./drive.html", "./drive-menu.js", "./drive-camera.js"].map(onDisk).join("\n");
+  for (const name of names) assert.ok(pages.includes(name), `"${name}" isn't on a page`);
+  assert.ok(pages.includes(">One step on the server is missing</h3>") && spoken.includes("If that box says One step on the server is missing, run the command it shows"));
 });

@@ -2,6 +2,7 @@ import { boardPrograms, boardSaid, gadgetProgram, hubPosts, type BoardSaid, type
 import { footprint, humidityOf, luxOf, picoPins, pressureOf, stripOf } from "./model.js";
 import { breadboardPart, feedRails, jumperPart, meterPart, railsApart, railsVolts, seatPico } from "./guide-lines.js";
 import { kitLesson } from "./kit-checks.js";
+import { eitherPicoSteps, neverHeard, newPicoSteps, pico2W, setupFileSteps, stopTrouble } from "./setup-steps.js";
 import { shortcutLesson, shortcutPretend } from "./shortcut-lesson.js";
 import { boardParts, boardWires, roomBoxCode } from "./starters.js";
 import type { Board, Circuit, Hole, LedColour, Part, Wire, WireColour } from "./model.js";
@@ -311,14 +312,15 @@ const thonnyPico = { title: "Thonny wiki: MicroPython", url: "https://github.com
 const setupSources = [picoMicroPython, firmware, firmwareW, firmware2, picoSeries, bootDocs, thonny, thonnyPico];
 
 const picoSetup = [
-  "Get the firmware the studio runs: on micropython.org/download/RPI_PICO, the v1.29.0 .uf2 file (RPI_PICO-20260824-v1.29.0.uf2). It is for the original Pico, with the RP2040 chip. A Pico W takes the v1.29.0 file from the RPI_PICO_W page instead.",
-  "Hold the BOOTSEL button on the Pico while you plug its USB lead into the laptop. Let go when a drive called RPI-RP2 appears.",
-  "If the drive is called RP2350 instead, it is a Pico 2, a different chip. It needs the v1.29.0 file from the RPI_PICO2 page, RPI_PICO2-20260824-v1.29.0.uf2, not the Pico's. The studio simulates the original Pico (RP2040) only.",
-  "Drag the .uf2 file onto RPI-RP2. The drive goes away and the Pico restarts running MicroPython. This is needed once per Pico.",
-  "Install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. The shell at the bottom should show the >>> prompt.",
-  "Copy the code below into a new Thonny file and press Run: printed lines appear in the shell. Ctrl-C in the shell stops it.",
-  "To keep it, save it onto the Pico, not the laptop, as main.py. MicroPython runs main.py at every power-up, so it then starts without Thonny. Stop it before saving a new version.",
+  "Get the firmware the studio runs: on micropython.org/download/RPI_PICO, the v1.29.0 .uf2 file (RPI_PICO-20260824-v1.29.0.uf2). It is for the original Pico, with the RP2040 chip. A Pico W takes the v1.29.0 file from the RPI_PICO_W page instead. Done when: the file is in Downloads.",
+  "Hold the BOOTSEL button on the Pico while you plug its USB lead into the laptop. Then let go. Done when: a drive called RPI-RP2 appears on the laptop.",
+  "If the drive is called RP2350 instead, it is a Pico 2, a different chip. It needs the v1.29.0 file from the RPI_PICO2 page, RPI_PICO2-20260824-v1.29.0.uf2, not the Pico's. The studio simulates the original Pico (RP2040) only. Done when: the drive's name and the file's name are for the same Pico.",
+  "Drag the .uf2 file onto RPI-RP2. The Pico restarts running MicroPython. This is needed once per Pico. Done when: the drive goes away and stays away. If it comes back, that was another board's file: a Pico ignores one that isn't its own without a word.",
+  "Install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Then press Stop, the red stop sign. Done when: the shell at the bottom says MicroPython and shows >>>.",
+  "Copy the code below into a new Thonny file and press Run. Ctrl-C in the shell stops it. Done when: no red words come up in the shell, and the build does what its checks say.",
 ];
+
+const keepIt = (done: string): string => `To keep it: press Stop, then save it onto the Pico, not the laptop, as main.py. MicroPython runs main.py at every power-up, so it then starts without Thonny. Stop it the same way before saving a new version. Done when: ${done}`;
 
 const meterPrimer = [
   "Black lead in COM, red in the socket marked V (often mAVΩ), never 10 A. Set the dial before the probes touch anything: on mA or A the meter is a near short, and across a supply it blows its fuse or, on a cheap meter whose 10 A socket has none, harms the meter. These builds never need current.",
@@ -846,12 +848,7 @@ const doorContact = { title: "The Pi Hut: magnetic contact switch (door sensor)"
 const dryFilament = { title: "Bambu Lab wiki: drying filament", url: "https://wiki.bambulab.com/en/filament-acc/filament/dry-filament" };
 const sensorSources = [pico2w, firmware2w, quickRef, pinDocs, meter, picoMicroPython, picoSeries, bootDocs, thonny, thonnyPico];
 
-const boardFirst: readonly string[] = [
-  "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
-  "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
-  "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
-  "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-];
+const boardFirst = newPicoSteps(pico2W);
 
 type BoardGadget = { kind: string; ticked?: string; shows: string };
 
@@ -860,10 +857,9 @@ const bareCase = "It is drawn for a bare Pico lying flat. Yours has pins under i
 function sensorSetup(gadget: BoardGadget, box: string, place: string): string[] {
   return [
     ...boardFirst,
-    "On the server, in ~/docker, once for all your boards: PICO_GADGETS and SENSORS need to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
+    "On the server, in ~/docker, once for all your boards: PICO_GADGETS and SENSORS need to be on in api/.env. Look for each line first: it may be there already, so change one that's there and add only one that isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
     `On the laptop: open the hub's Gadgets page, tap Add a gadget, pick ${gadget.kind}${gadget.ticked === undefined ? "" : ` (${gadget.ticked} is ticked already)`} and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, and save it. Done when: gadget-setup.py is in the laptop's Downloads.`,
-    "In Thonny: open gadget-setup.py and press Run, once. That is the only file this board needs. Done when: the shell prints Set up. Restarting. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault. Don't press Stop, which halts the Pico: close Thonny and leave the lead in.",
-    "On the laptop: delete gadget-setup.py. It holds your Wi-Fi password and the board's token. Done when: it is nowhere on the laptop or in the repo.",
+    ...setupFileSteps(pico2W.name),
     `On the phone: give it two or three minutes. The board fetches its own program from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the ${gadget.kind.toLowerCase()} says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.`,
     `On the phone: open My room, then Sensors. Done when: the ${gadget.kind.toLowerCase()} is there and shows ${gadget.shows}.`,
     "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself, and from now on a new version of its program comes over the Wi-Fi: the Gadgets page says Update ready and you tap it. Done when: readings keep arriving with the laptop shut.",
@@ -873,10 +869,10 @@ function sensorSetup(gadget: BoardGadget, box: string, place: string): string[] 
 }
 
 const sensorTrouble = [
-  "The Gadgets page never says Heard just now: the Wi-Fi's name or password, or the server's address at home, was wrong in the set-up file, or the board is out of range. A Pico 2 W joins 2.4 GHz networks only. Make a new set-up file on the Gadgets page and run that one.",
+  neverHeard,
   "It was heard and has gone quiet: it has lost its power or its Wi-Fi, and tries again by itself, or a newer set-up file was made for it, which stops the older one's token. Run the newest file.",
   "It prints not my hub: the certificate the set-up file carried isn't the one your hub shows, or the board's clock is wrong. Make a new set-up file on the Gadgets page and run it. The board never sends its token until that check passes.",
-  "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+  stopTrouble,
   "The hub has this board already, set up by hand with its own lines in secrets.py: the Gadgets page lists it as having no updates over Wi-Fi. Add it again there, not as a new one: it keeps its name and its past readings, and works as it is until its set-up file has run.",
 ];
 
@@ -1048,7 +1044,7 @@ const controllerGuide: BuildGuide = {
     { what: "Micro-USB lead that carries data", count: 1, note: "For the laptop, once." },
   ],
   wiring: [
-    "There are no wires: the screen board's two rows of sockets take all forty of the Pico's pins. Put MicroPython on the Pico first, while nothing is plugged onto it: that is the first four set-up steps below, so do those now and come back. Its BOOTSEL button stays in reach afterwards: the Pico plugs in pins first, so its button side faces away from the screen. Done when: those four steps are done and the USB lead is out again.",
+    "There are no wires: the screen board's two rows of sockets take all forty of the Pico's pins. Do the set-up steps below first, as far as the one that fits this board, with nothing plugged onto the Pico. Its BOOTSEL button stays in reach afterwards: the Pico plugs in pins first, so its button side faces away from the screen. Done when: the set-up has got to the step that fits the screen board, and the USB lead is out.",
     "With the USB lead out, find the USB mark printed on the screen board and turn that end to the Pico's own USB socket. Done when: the mark and the socket are at the same end.",
     "Line all forty pins up with the two rows of sockets and press the board down evenly until it sits level. The wrong way round puts power on the wrong pins, so look twice before any lead goes in. Done when: no pin shows beside the sockets, none is bent, and the two USB ends are still together.",
   ],
@@ -1060,10 +1056,9 @@ const controllerGuide: BuildGuide = {
   ],
   setup: [
     ...boardFirst,
-    "On the Pico 2 W: unplug it and fit the screen board, as the wiring steps say. Done when: it sits level with the USB ends together.",
-    "On the server, in ~/docker: PICO_GADGETS needs to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
+    "On the server, in ~/docker: PICO_GADGETS needs to be on in api/.env. Look for its line first: it may be there already, so change it if it is and add it only if it isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
     "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py. Done when: the file is in the laptop's Downloads. It holds the Wi-Fi password and this gadget's token.",
-    "Plug the Pico back into the laptop. In Thonny: open gadget-setup.py and press Run, once. Done when: the shell prints wrote six times (secrets.py, main.py, three files in a folder called a, and slot), then Set up. Restarting. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault. Don't press Stop, which halts the Pico: close Thonny and leave the lead in. Then delete gadget-setup.py from the laptop.",
+    ...setupFileSteps(pico2W.name, true),
     "On the Pico: nothing to do. It joins the Wi-Fi, fetches the screen's two files (st7789.py and part_screen.py) from the hub by itself, checks them and restarts once more. Done when: after two or three minutes the Gadgets page says Heard just now under the controller, and the screen draws. If it's heard but the screen stays dark, the set-up file was made more than fifteen minutes before it ran: tap Update now for the controller on that page.",
     "On the Pico: watch the screen. Done when: it shows On the wall and the page the wall is on, and the joystick moved right moves the highlight on the wall.",
     "Where it will live: with the battery box switched off, put three AA cells in it, each one's flat minus end against the spring. Plug its USB lead into the Pico and switch it on. Done when: the screen comes up with no laptop near.",
@@ -1074,7 +1069,7 @@ const controllerGuide: BuildGuide = {
     "The screen stays dark at its very first start: the screen's two files come over Wi-Fi, so until it has joined once there is nothing to show on. Look in Thonny's shell: joining Wi-Fi over and over means the name or password in the set-up file was wrong, or it is out of range.",
     "The screen stays dark after that, with power in: the screen board is the wrong way round or not pressed home. Unplug before you move it.",
     "It says No Wi-Fi: it is out of range, the router is off, or the Wi-Fi's password has changed. A Pico joins 2.4 GHz networks only. It keeps trying by itself; if the password changed, make a new set-up file on the Gadgets page and run it again.",
-    "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+    stopTrouble,
     "It says Can't find the hub: the server's address at home in the set-up file is wrong, or the server is off. It tries the server's name, the name with .local, then the address.",
     "It says That isn't my hub: something answered with a certificate that isn't your hub's, even after the Pico set its clock again. If it stays that way, make a new set-up file. It never sends its token until that check passes.",
     "It says Locked down or Guest mode: that is the hub's state, undone on the phone. Muted means Jarvis is muted, so hold to talk waits; everything else works.",
@@ -1178,14 +1173,11 @@ const doorwayGuide: BuildGuide = {
     "At the door, before the receiver's output goes near the Pico: 10 kΩ from the output lead to 3V3(OUT), and measure the output to GND. About 3.3 V with the beam clear and under 0.6 V with it broken is right. The other way round, it switches on light: switch it over if it can be (the example's button, held 5 to 8 seconds until its two lights blink together), take its other output if it has two, and measure again. If it's still the other way round, it is the wrong receiver. Above 3.3 V means it has a pull-up of its own: don't connect it.",
   ],
   setup: [
-    "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
-    "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
-    "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
-    "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
+    ...boardFirst,
     "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: gadget_link.py, doorway.py and secrets.example.py. Done when: all three are in one folder on the laptop.",
-    "In Thonny: this board is set up by hand, not on the Gadgets page. It is asked by the hub, holds no token and has no updates over Wi-Fi, so its program only changes with a USB lead in it. Open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), gadget_link.py under its own name and doorway.py as main.py. Done when: View, Files shows gadget_link.py and main.py on the Pico.",
+    "In Thonny: this board is set up by hand, not on the Gadgets page. It is asked by the hub, holds no token and has no updates over Wi-Fi, so its program only changes with a USB lead in it. If this Pico has been a gadget, press Stop right before each save, because its old program soon restarts. Open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), gadget_link.py under its own name and doorway.py as main.py. Done when: View, Files shows gadget_link.py and main.py on the Pico.",
     "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. This board posts nothing, so every other line can stay as it is. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
-    "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, then beam proven, then answering on port 80.",
+    "On the Pico: with main.py open, press Stop, then Run. Done when: the shell prints joined Wi-Fi, then answering on port 80, then beam proven.",
     "On the router: find the board in its list of what's connected (it's the new one) and give it a fixed address on your home network, a reserved address for its MAC. Done when: a browser on the laptop shows clear and shut at that address followed by /doorway, clear goes false with a hand in the beam, and shut goes true with the magnet beside the contact.",
     "On the server, in ~/docker: the hub's setting for this board is DOOR_SENSOR in api/.env. Look for the line first: change it if it's there, add it if it isn't. It takes the board's address and nothing else, and does nothing until DOOR is on. Done when: grep DOOR_SENSOR api/.env prints one line, with that address.",
     "Where it will live: unplug it from the laptop and feed it from a USB charger by the door. main.py starts by itself. Done when: the browser still gets an answer with the laptop's lead out.",
@@ -1375,6 +1367,7 @@ const padGuide: BuildGuide = {
   parts: [
     { what: "Raspberry Pi Pico with header pins fitted", count: 1, note: "The original Pico (RP2040), not a Pico 2. It has no radio, and needs none here. A Pico H comes with its pins fitted; a plain Pico needs them soldered." },
     { what: "Micro-USB lead that carries data", count: 1, note: "A charge-only lead has no data wires, and the Pico never shows up on the laptop." },
+    { what: "USB charger", count: 1, note: "For the last step, when it runs with no laptop." },
     { what: "Breadboard, 63 columns", count: 1, note: "The long one. The Pico takes 20 columns and each switch four." },
     { what: "Tactile push switch", count: 4, note: "Up to six fit: add a pin number to KEYS for each." },
     { what: "WS2812B strip cut to one LED per key", count: 1, note: "Cut only on the marked line between pads. Solder three wires to the pads at its input end, marked DIN, 5V and GND." },
@@ -1407,6 +1400,7 @@ const padGuide: BuildGuide = {
     ...picoSetup,
     "With the program running: press each key in turn. Nothing shows until the first press. Done when: the shell says key 1 down and key 1 up as you press and let go, that key's own light is a dim blue while it's held, and 2 and 3 do the same.",
     "Still running: press key 4 twice. Done when: the shell says mute on and its light stays red after you let go, then says mute off and it goes dark.",
+    keepIt("with the lead in a USB charger and no laptop near, a key still lights its own light."),
   ],
   code: padGuideCode,
   trouble: [
@@ -1462,6 +1456,7 @@ const lightsGuide: BuildGuide = {
     meterPart,
     { what: "Power wire, 0.5 to 0.8 mm² (AWG 20 to 18)", count: 2, note: "One red, one black, as short as the room allows." },
     { what: "Micro-USB lead that carries data", count: 1 },
+    { what: "USB charger", count: 1, note: "For the last step, when it runs with no laptop." },
   ],
   wiring: [
     "Everything unplugged. Strips usually arrive with a 3-pin plug and two loose power wires at the input end, the end the printed arrows point away from; use the loose pair for power. Supply minus to the strip's ground, in the thick wire, meeting in a lever connector: the ground connector. Done when: the meter, on continuity, beeps from the adapter's minus terminal to the strip's GND pad.",
@@ -1488,6 +1483,7 @@ const lightsGuide: BuildGuide = {
     ...picoSetup,
     "With the program running and the supply plugged in: look at the strip. Done when: the shell says mode normal and the whole strip is a warm white, as bright at the far end as at the near one.",
     "Still running: type mode gaming in the shell and press Enter, then mode away. Done when: a short orange block runs along a dim strip, and then the strip goes dark.",
+    keepIt("with the Pico's lead in a USB charger, the strip's supply plugged in and no laptop near, the strip comes up warm white."),
   ],
   code: lightsGuideCode,
   trouble: [
@@ -1564,6 +1560,7 @@ const gloveGuide: BuildGuide = {
     ...picoSetup,
     "With the program running, the board flat on the desk: hold it still for a second each time it starts, because the code measures the gyro's resting drift in the first half second. Then tip it and turn it. Done when: the shell prints lines starting move while it moves, and all but stops when it's still.",
     "Still running: touch the two pad wires together for a moment, then again for a second. Done when: the shell says gesture tap, then gesture hold-start, then gesture hold-end as they part.",
+    keepIt("Files in the View menu lists main.py under the Raspberry Pi Pico, and Ctrl-D in the shell, which restarts the Pico as a power-up does, brings the lines starting move back with Run not pressed."),
     "For the AA holder, if you use it: take the USB lead out, wire the holder as the last two wiring lines say and do its check. Done when: the check reads right. The glove's lines only ever go down the USB lead, so with no lead in there is nothing else to see.",
     "On the glove, every lead out and no cells in: mount the board flat on the back of the hand, its X arrow across the knuckles and its Y arrow along the fingers, a pad on the thumb and one on the finger, and the Pico on the wrist. Swap each jumper wire for a soldered flexible one, the same pins to the same pins. Done when: every check with the power off gives the same answers as it did on the breadboard.",
     "On the glove: cover every joint and every bare pin, then fix the wires so that pulling the glove off pulls nothing tight. Done when: plugged in again, tipping the hand up and down changes the second number on the move lines, turning it left and right changes the first, and the glove comes off in one pull.",
@@ -1674,15 +1671,11 @@ const roomBoxGuide: BuildGuide = {
     "With the tag reader fitted, plugged in: DC volts, its 3.3V pin to its GND pin reads 3.2 to 3.4 V, never 5.",
   ],
   setup: [
-    "On the laptop: from micropython.org/download/RPI_PICO_W get the v1.29.0 .uf2 for a Pico WH, or from micropython.org/download/RPI_PICO2_W the one for the Pico 2 W. It is MicroPython v1.29.0, the version the studio runs. Done when: the file is in Downloads.",
-    "On the Pico: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RPI-RP2 appears (RP2350 for the Pico 2 W).",
-    "On the laptop: drag the .uf2 file onto that drive. Done when: the drive goes away by itself. This is needed once per board.",
-    "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-    "On the server, in ~/docker: PICO_GADGETS, SENSORS and LIGHTS each need to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
+    ...eitherPicoSteps,
+    "On the server, in ~/docker: PICO_GADGETS, SENSORS and LIGHTS each need to be on in api/.env. Look for each line first: it may be there already, so change one that's there and add only one that isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
     "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Room box (Room sensors is ticked already) and tap Add it. Then make its set-up file and save it. Done when: gadget-setup.py is in the laptop's Downloads.",
-    "In Thonny: open gadget-setup.py and press Run, once. It puts the link, the box's own token and the hub's certificate on the Pico and restarts it. The box then fetches its sensors' files from the hub by itself and restarts once more. Done when: the shell prints Set up. Restarting. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault. Don't press Stop, which halts the Pico: close Thonny and leave the lead in.",
-    "On the phone: give it two or three minutes, then look at the Gadgets page. Done when: the box says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.",
-    "On the laptop: delete gadget-setup.py. It holds your Wi-Fi password and the box's token. Done when: it is nowhere on the laptop or in the repo.",
+    ...setupFileSteps("Pico"),
+    "On the phone: give it two or three minutes. The box fetches its sensors' files from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the box says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.",
     "On the phone: open My room, then Sensors. Breathe on the BME280, cover the light sensor and wave at the motion sensor. Done when: the room box shows a temperature, humidity, pressure, light and whether anything moved, and within a minute or so the humidity, the light and the movement have each changed.",
     "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself. Done when: readings keep arriving with the laptop shut.",
     "For the lamp: wire it as the lamp's lines say, do its check with every plug out, and plug the box back in. Then on the Gadgets page tap What's fitted under the box, tick Light and tap Save what's fitted. When it says Update ready, tap Update now: the box fetches the lamp's file by itself and restarts. Done when: My room, Lights shows Wooden lamp with a slider, the slider dims the real lamp, and Turn off puts it out.",
@@ -1699,7 +1692,8 @@ const roomBoxGuide: BuildGuide = {
     "It prints part tags not started: no tag reader answers: the reader has no power, a wire is on the wrong pin, or its header isn't soldered through. The rest of the box carries on without it.",
     "A tag does nothing: the hub has never been told what it's for. Tap it once, then give it something to do on the Gadgets page.",
     "The lamp never lights: the load wires are the wrong way round (an LED only lights one way: swap them), or the signal wire isn't on GP22. After a restart it goes back to the level it had, unless the hub has restarted too: then it stays off until you switch it on from the phone.",
-    "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+    neverHeard,
+    stopTrouble,
     "The lamp shows as not answering on the phone: the box isn't running, or Light isn't ticked for it. The hub drops a change the lamp doesn't pick up within three seconds, so nothing switches it on later by surprise.",
   ],
   notCovered: [

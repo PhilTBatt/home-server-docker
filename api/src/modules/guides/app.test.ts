@@ -64,7 +64,7 @@ test("Jarvis or the phone starts one, moves it, shows a wire and stops it, and b
   assert.equal((await app.inject({ method: "POST", url: "/guides/open/show", headers: hub, payload: { colour: "red" } })).statusCode, 404);
   const started = await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { guide: "room board" } });
   assert.equal(started.statusCode, 201, started.body);
-  assert.match(started.json().say, /^The room board, in 29 steps\./);
+  assert.match(started.json().say, /^The room board, in 32 steps\./);
   const moved = await app.inject({ method: "POST", url: "/guides/open/move", cookies: phone, payload: { to: "next" } });
   assert.deepEqual([moved.statusCode, moved.json().open.step, moved.json().open.flash], [200, 2, null]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/guides/open/move", cookies: phone, payload: { to: "step", step: 3 } })).json().open.flash, { what: "part", id: "pico1" });
@@ -85,11 +85,11 @@ test("Jarvis or the phone starts one, moves it, shows a wire and stops it, and b
   const picked = await app.inject({ method: "POST", url: "/guides/open/show", headers: jarvis, payload: { colour: "yellow", pick: "the one to pin 5" } });
   assert.deepEqual([picked.json().shown, picked.json().open.flash], [true, { what: "wire", id: "w5" }]);
   const whole = await app.inject({ url: "/guides/room", headers: hub });
-  assert.deepEqual([whole.json().steps.length, whole.json().at, whole.json().steps[3].step, whole.json().steps[3].short, whole.json().steps[3].id, whole.json().steps[3].kind], [29, 2, 4, "Red: power", "power", "wire"]);
+  assert.deepEqual([whole.json().steps.length, whole.json().at, whole.json().steps[3].step, whole.json().steps[3].short, whole.json().steps[3].id, whole.json().steps[3].kind], [32, 2, 4, "Red: power", "power", "wire"]);
   assert.equal((await app.inject({ url: "/guides/door", headers: hub })).json().at, null);
   assert.equal((await app.inject({ url: "/guides/kettle", headers: hub })).statusCode, 404);
   const closed = await app.inject({ method: "DELETE", url: "/guides/open", cookies: phone });
-  assert.deepEqual(closed.json(), { open: null, say: "Walk-through closed at step 2 of 29. Say carry on with the build to pick it up again." });
+  assert.deepEqual(closed.json(), { open: null, say: "Walk-through closed at step 2 of 32. Say carry on with the build to pick it up again." });
 });
 
 test("an open walk-through takes the wall's circuit page: the starter's board, the step and the wire to pulse, and never his own circuit or a program", async () => {
@@ -261,9 +261,9 @@ test("starting one he'd got part way through begins at the top and says how to g
   for (let turn = 0; turn < 5; turn += 1) await post("phone", "/guides/open/move", { to: "next" });
   await app.inject({ method: "DELETE", url: "/guides/open", cookies: phone });
   const top = await post("jarvis", "/guides/open", { guide: "door board" });
-  assert.deepEqual([top.json().open.step, top.json().say.slice(0, 132)], [1, "The door board, in 16 steps. You got to step 6 last time: say carry on with the build to go back there. Or from the top. Step 1. Lay"]);
+  assert.deepEqual([top.json().open.step, top.json().say.slice(0, 132)], [1, "The door board, in 19 steps. You got to step 6 last time: say carry on with the build to go back there. Or from the top. Step 1. Lay"]);
   const back = await post("jarvis", "/guides/open", { resume: true });
-  assert.deepEqual([back.json().open.step, back.json().say.slice(0, 51)], [6, "Carrying on with the door board. Step 6 of 16. Blac"]);
+  assert.deepEqual([back.json().open.step, back.json().say.slice(0, 51)], [6, "Carrying on with the door board. Step 6 of 19. Blac"]);
   await post("jarvis", "/guides/open", { guide: "door board" });
   await post("jarvis", "/guides/open/move", { to: "next" });
   await app.inject({ method: "DELETE", url: "/guides/open", cookies: phone });

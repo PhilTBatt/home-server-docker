@@ -175,14 +175,23 @@ test("a Pico says it's on while it was heard in the last 90 seconds, and off or 
   assert.equal(line(), "Off or asleep. Last heard 08:05", "with nothing else on the page changed");
 });
 
-test("a test board's file has a way to the steps for a new Pico, in a tab of its own", async () => {
+test("a new Pico's steps come before the file is made, for every kind that's a Pico: the drive's name says which file, a wrong one is ignored without a word, and the port is left on automatic", async () => {
   const page = await withThese([{ ...testBoard, parts: ["run"] }], { "POST /api/gadgets/test-1/setup": { id: "test-1", name: setupName, text: program, version: newest } });
   await page.click(act(row(page), "Set it up again"));
+  assert.deepEqual([page.shown("gadgets-new-pico"), page.byId("gadgets-new-pico").open], [true, false], "folded, as it's once for each Pico");
+  const steps = page.byId("gadgets-new-pico").querySelectorAll("li").map((/** @type {any} */ one) => one.textContent);
+  assert.equal(steps.length, 5);
+  for (const step of steps) assert.match(step, / Done when: /);
+  assert.match(steps[0], /^Hold down BOOTSEL.*a drive called RPI-RP2 or RP2350 comes up/);
+  assert.match(steps[1], /RPI-RP2 is a Pico WH: .*get RPI_PICO_W-20260824-v1\.29\.0\.uf2\. RP2350 is a Pico 2 W: .*get RPI_PICO2_W-20260824-v1\.29\.0\.uf2\./);
+  assert.match(steps[2], /the drive goes away and stays away\. If it comes back, that was the other board's file, which a Pico ignores without a word/);
+  assert.match(steps[3], /Configure interpreter\.\.\., pick MicroPython \(Raspberry Pi Pico\), leave the port on < Try to detect port automatically > and press OK/);
+  assert.match(steps[4], /^Press Stop.*says MicroPython and Raspberry Pi Pico W \(or Pico 2 W\), then >>>\.$/);
+  assert.deepEqual(page.byId("gadgets-new-pico").querySelectorAll("a").map((/** @type {any} */ link) => [link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]), ["https://micropython.org/download/RPI_PICO_W/", "https://micropython.org/download/RPI_PICO2_W/", "https://thonny.org/"].map((href) => [href, "_blank", "noopener noreferrer"]));
   fill(page);
   await send(page, "gadgets-setup-form");
-  assert.deepEqual([page.shown("gadgets-file"), page.text("gadgets-file-guide")], [true, "If this Pico is new, put MicroPython on it first: the first four steps under Setup in any build guide, like lesson 20's in the circuit studio."]);
-  const link = page.byId("gadgets-file-guide").querySelector("a");
-  assert.deepEqual([link.textContent, link.getAttribute("href"), link.target, link.rel], ["lesson 20's", "circuits.html#guide/controller", "_blank", "noopener noreferrer"]);
+  assert.deepEqual([page.shown("gadgets-file"), page.text("gadgets-file-guide"), guideLine("test")], [true, "", ""], "a kind with no lesson of its own isn't sent to another's");
+  assert.deepEqual([page.shown("gadgets-file-bare"), page.shown("gadgets-file-fit")], [false, false], "only a controller has a screen board to wait for");
 });
 
 test("a pad with one dial never lists the second, a dial that turned up all the same is listed, and tags are kept apart from buttons", () => {
@@ -202,8 +211,6 @@ test("the long version named for each gadget is a lesson that's there, by its nu
     assert.deepEqual([there?.number, there?.guide !== undefined], [lesson.number, true], `${kind}: the link opens that lesson's guide`);
     if (kind === "controller") assert.deepEqual([/micropython\.org/, /BOOTSEL/, /\.uf2/, /Thonny/].map((step, one) => step.test(there?.guide?.setup[one] ?? "")), [true, true, true, true], "a new Pico's four steps come first there");
   }
-  const first = lessons.find((/** @type {any} */ one) => `lesson ${one.number}'s` === /lesson \d+'s/.exec(guideLine("test"))?.[0]);
-  assert.deepEqual([/micropython\.org/, /BOOTSEL/, /\.uf2/, /Thonny/].map((step, one) => step.test(first?.guide?.setup[one] ?? "")), [true, true, true, true], "a test board has no lesson of its own, so it's sent to the four steps for a new Pico");
 });
 
 test("Add a gadget asks the kind, a name and what's fitted, with the kind's own parts ticked to begin with, adds it, and goes straight on to setting it up", async () => {
@@ -234,9 +241,16 @@ test("Add a gadget asks the kind, a name and what's fitted, with the kind's own 
   assert.deepEqual([page.text("gadgets-sheet-title"), page.shown("gadgets-setup-form"), page.shown("gadgets-add-form"), page.shown("gadgets-setup-again")], ["Set up Desk pad", true, false, false]);
   await shut(page);
   await page.click("gadgets-add");
+  await pick("shortcuts");
+  for (const [at, tick] of [...page.byId("gadgets-add-parts").querySelectorAll("input")].entries()) tick.checked = at === 0 || at === 3;
+  await send(page, "gadgets-add-form");
+  assert.deepEqual(sent(page).at(-1), ["POST", "/api/gadgets/pico", { kind: "shortcuts", name: "Shortcut pad", parts: ["keypad", "oled"] }], "Keypad and Small screen alone are enough");
+  assert.equal(page.shown("gadgets-setup-form"), true);
+  await shut(page);
+  await page.click("gadgets-add");
   page.byId("gadgets-add-name").value = " ";
   await send(page, "gadgets-add-form");
-  assert.deepEqual([page.text("gadgets-add-status"), sent(page).length], ["Give it a name of up to 40 characters.", 2]);
+  assert.deepEqual([page.text("gadgets-add-status"), sent(page).length], ["Give it a name of up to 40 characters.", 3]);
   const full = await withThese([], { "/api/gadgets": { ...fromTheApi, most: 2, gadgets: [1, 2].map((one) => ({ ...controller, id: `controller-${one}` })) } });
   assert.deepEqual([full.shown("gadgets-add"), full.shown("gadgets-full")], [false, true]);
 });
@@ -286,7 +300,7 @@ test("Set it up says plainly which one step on the server is missing, with the c
   await page.click("gadgets-root-again");
   fill(page);
   await send(page, "gadgets-setup-form");
-  assert.deepEqual([page.shown("gadgets-file"), page.shown("gadgets-file-again")], [true, false], "a new Pico has nothing running, so the words about Stop aren't there");
+  assert.equal(page.shown("gadgets-file"), true);
 });
 
 test("the Wi-Fi's name and password and the server's address are checked, sent once, forgotten at once, and the file is saved from the browser and gone when the sheet is shut", async () => {
@@ -327,11 +341,14 @@ test("the Wi-Fi's name and password and the server's address are checked, sent o
     const guide = page.byId("gadgets-file-guide").querySelector("a");
     assert.deepEqual([guide.textContent, guide.getAttribute("href"), guide.target, guide.rel], ["the build guide of lesson 20 in the circuit studio, Build the controller", "circuits.html#guide/controller", "_blank", "noopener noreferrer"], "in a tab of its own, so the file isn't lost");
     const steps = page.byId("gadgets-file").querySelectorAll("li").map((/** @type {any} */ one) => one.textContent);
-    const says = (/** @type {RegExp} */ words) => steps.findIndex((/** @type {string} */ one) => words.test(one));
-    assert.ok(says(/Configure interpreter\.\.\., pick MicroPython \(Raspberry Pi Pico\)/) === 0 && says(/then Set up\. Restarting\./) === 1, steps.join("\n"));
-    assert.match(steps[2], /^Thonny then says Connection lost in red\. That's not a fault.*Don't press Stop, which halts the Pico\./);
-    assert.match(steps[3], /It has worked when this page says Heard just now/);
-    assert.equal(page.shown("gadgets-file-again"), true, "a Pico already running is lost by Thonny after 8 seconds, so it says how to go on");
+    const inOrder = [/^Plug the Pico into the laptop/, /Configure interpreter\.\.\., pick MicroPython \(Raspberry Pi Pico\), leave the port on < Try to detect port automatically >/, /open gadget-setup\.py from Downloads\. Don't run it yet\./, /^Press Stop, the red stop sign, on a new Pico too\..*is >>>\.$/, /^Straight away, press Run, .*soon starts that again\..*then Set up\. Restarting\.$/, /^Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them\. That's normal.*If there's no wrote above them, the old program got in first: pull the lead out and in, press Stop in the first few seconds, then Run\. Once there is, close Thonny\./, /^Pull the Pico's lead out\. .*then plug the lead back in\./, /^Delete gadget-setup\.py/, /says Heard just now under its name\. If it says Update ready instead, tap Update now\.$/];
+    assert.equal(steps.length, inOrder.length, "one order for a new Pico, one with a program on it and one set up again");
+    steps.forEach((/** @type {string} */ step, /** @type {number} */ at) => {
+      assert.match(step.trim(), inOrder[at]);
+      assert.match(step, /Done when: /, "each says what to see");
+    });
+    assert.equal(/Connection lost|leave the Pico plugged in|leave the lead in/i.test(page.text("gadgets-file")), false, "what Thonny says after a Run that lost the Pico isn't that, and the lead does come out");
+    assert.deepEqual([page.shown("gadgets-file-bare"), page.shown("gadgets-file-fit"), page.shown("gadgets-file-trouble")], [true, true, true], "a controller's screen board waits until the file has replaced whatever program was on the Pico");
     assert.equal(page.page.documentElement.textContent.includes(token), false, "the file is never drawn on the page");
     /** @type {any[]} */
     const links = [];

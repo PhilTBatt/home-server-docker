@@ -2,6 +2,7 @@ import { gadgetProgramWith, hubPosts, type HubPost } from "./board-files.js";
 import { breadboardPart, feedRails, jumperPart, meterPart, railsApart, railsVolts, seatPico } from "./guide-lines.js";
 import { footprint } from "./model.js";
 import type { Circuit, Hole, Part, Wire } from "./model.js";
+import { neverHeard, newPicoSteps, picoWH, setupFileSteps, stopTrouble } from "./setup-steps.js";
 import type { BuildGuide, Lesson, Seen } from "./lessons.js";
 
 export const shortcutParts = ["keypad", "dial", "oled", "buzz"] as const;
@@ -132,14 +133,12 @@ function guideOf(meter: string[]): BuildGuide {
       "The diode: on the diode setting it reads about 0.6 one way and nothing the other. The striped end is the one the black probe is on when it reads.",
     ],
     setup: [
-      "On the laptop: from micropython.org/download/RPI_PICO_W get the v1.29.0 .uf2 file. Done when: the file is in Downloads.",
-      "On the Pico WH: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RPI-RP2 appears.",
-      "On the laptop: drag the .uf2 file onto the RPI-RP2 drive. Done when: the drive goes away by itself. Once per board.",
-      "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-      "On the server, in ~/docker: PICO_GADGETS and LIGHTS (dial 1 dims the room's lights) each need to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
-      "On the laptop, the hub's Gadgets page: tap Add a gadget and pick Shortcut pad. Untick Buzz motor until it's wired, and tick Second dial if you've fitted one. Tap Add it. Done when: the box says Set up Shortcut pad.",
-      "On the laptop: make its set-up file in that box, save it, and open it in Thonny with the Pico plugged in. Press Run once. Done when: Thonny prints Set up. Restarting. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault. Don't press Stop, which halts the Pico: close Thonny and leave the lead in. Then delete the file from the laptop: it holds the Wi-Fi password.",
-      "On the Pico: it joins the Wi-Fi, asks the hub what it is, and fetches its parts' files. Done when: the small screen shows the gadget's name.",
+      ...newPicoSteps(picoWH),
+      "On the server, in ~/docker: PICO_GADGETS and LIGHTS (dial 1 dims the room's lights) each need to be on in api/.env. Look for each line first: it may be there already, so change one that's there and add only one that isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
+      "On the laptop, the hub's Gadgets page: tap Add a gadget and pick Shortcut pad. Untick Buzz motor until it's wired, untick Dial if you haven't fitted one, and tick Second dial if you've fitted two. Keypad and Small screen are enough to begin with. Tap Add it. Done when: the box says Set up Shortcut pad.",
+      "On the laptop: make its set-up file in that box: type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py. Done when: gadget-setup.py is in the laptop's Downloads.",
+      ...setupFileSteps(picoWH.name),
+      "On the Pico: it joins the Wi-Fi, asks the hub what it is, and fetches its parts' files, which takes two or three minutes. The small screen then shows the gadget's name for 20 seconds and goes dark, and any key lights it again. Done when: the small screen shows the gadget's name, or it's dark and pressing key 1 lights it.",
       "On the breadboard: press key 1. Done when: the screen says what the hub did. Once the motor is fitted, it gives one short buzz too.",
       "On the phone, the Gadgets page: press all sixteen keys in turn, from 1 to D, and watch the pad's drawing. Each one does what it's set to, so the lights and the music may change. Done when: each one lights the key of the same name there, and only that one.",
       "If you fitted dial 1, turn it. Done when: the screen shows Lights and a number that follows the dial, with a bar under it.",
@@ -149,7 +148,7 @@ function guideOf(meter: string[]): BuildGuide {
     ],
     code: shortcutCode,
     trouble: [
-      "The screen stays dark: VCC and GND are the other way round on some of these boards, so go by the printed names. Press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in Thonny's shell: it should list 60.",
+      "The screen goes dark: it does that by itself 20 seconds after it last said something, so press a key first. If no key lights it, pull the lead out and read the letters printed by its pins again: VCC and GND are the other way round on some of these boards. If each wire is on its own letters, put the lead back in, press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in Thonny's shell: it should list 60.",
       "The picture is two dots to one side with a stripe of noise at the edge: the screen is the SH1106 kind. On the Gadgets page, under the pad's Options, tick The small screen's picture sits two dots to one side (an SH1106 screen), then pull the pad's lead out and put it back.",
       "A dial does nothing: the same line in the shell should list 48 for the first and 49 for the second. Two dials both at 48 means the second one's address switch is still off.",
       "A turn goes the wrong way: nothing is wired wrong. Which way the board counts is one of the things under Couldn't confirm, and putting it right is one line in part_dial.py.",
@@ -160,7 +159,8 @@ function guideOf(meter: string[]): BuildGuide {
       "The motor never buzzes, or only weakly: the transistor's collector and emitter are swapped, or GP22 isn't reaching its base. It buzzes all the time and stops for a key: the transistor is a PNP. It never stops at all: the base is touching the plus rail.",
       "Two buzzes on every key: the hub refused the press. The screen says why in the hub's own words.",
       "It shows That isn't my hub or Can't find the hub: the same checks as any gadget: set it up again from the Gadgets page.",
-      "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+      neverHeard,
+      stopTrouble,
     ],
     notCovered: [
       "The buzz motor. The studio has no buzz motor: its only motor is a far bigger DC one, the wrong part for a 60 mA disc. So a yellow LED on GP22 stands in for it: one flash is one buzz.",

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { readCircuit, wireColours, type Part, type Wire } from "../circuits/model.js";
 import { starters } from "../circuits/starters.js";
-import { checkSkipped, diagrams, doneMost, endName, firstPower, guideById, guideNamed, guides, heldBetween, mainsLine, poweredBy, powerOut, powerOutFirst, powerOutIfIn, powerSteps, sayMost, shapeOf, shortMost, shownFor, wireLabels, wiresOf, type Guide } from "./guides.js";
+import { checkSkipped, diagrams, doneMost, endName, firstPower, guideById, guideNamed, guides, heldBetween, mainsLine, poweredBy, powerOut, powerOutFirst, powerOutIfIn, powerSteps, sayMost, shapeOf, shortMost, shownFor, wireLabels, wiresOf, type Guide, type GuideStep } from "./guides.js";
 
 test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
   assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller", "robot", "trolley"]);
@@ -123,15 +123,60 @@ test("a supply whose leads aren't red and black is measured before it meets a li
   for (const guide of ["room", "room-box"]) assert.match(say(guide, "motion"), /Check the names on yours first: the order differs between makers\./, guide);
 });
 
-test("running the set-up file says beforehand that Thonny's red Connection lost is right and that Stop halts the Pico", () => {
-  const setups = guides.flatMap((guide) => guide.steps.filter((step) => /set-up file in Thonny/.test(step.say)).map((step) => ({ id: guide.id, say: step.say })));
-  assert.deepEqual(setups.map((one) => one.id), ["shortcut-pad", "controller", "robot", "trolley"]);
-  for (const { id, say } of setups) assert.match(say, /says Connection lost in red\. That's right\. Don't press Stop, which halts it\./, id);
+const setUpHere = ["shortcut-pad", "controller", "robot", "trolley"];
+
+test("a new Pico's file is picked by its name before the file goes on, a wrong one is said to be ignored without a word, and Thonny's port is left on automatic", () => {
+  const boards = ["room", "filament-box", "door", "window", "doorway", "room-box"];
+  assert.deepEqual(guides.filter((guide) => guide.steps.some((step) => /BOOTSEL/.test(step.say))).map((guide) => guide.id), [...boards, ...setUpHere]);
+  for (const id of boards) {
+    const [flash, thonny] = ["flash", "thonny"].map((one) => guideById(id)?.steps.find((step) => step.id === one)) as [GuideStep, GuideStep];
+    assert.match(flash.say, /From micropython\.org\/download get RPI_PICO_W-20260824-v1\.29\.0\.uf2 if the drive's called RPI-RP2, RPI_PICO2_W-20260824-v1\.29\.0\.uf2 if it's RP2350\. Drag it on\.$/, id);
+    assert.match(flash.done, /^The drive went away and stays away.*If it comes back, it ignored the other Pico's file without a word\.$/, id);
+    assert.match(thonny.done, /says MicroPython and Raspberry Pi Pico W, or Pico 2 W, .*No W: the wrong file went on\.$/, `${id}: a file with no W goes on the same Pico, and has no Wi-Fi`);
+    assert.match(thonny.say, /leave the port on Try to detect port automatically and press OK\. Then press Stop/, id);
+  }
+  for (const id of setUpHere) {
+    const steps = guideById(id)?.steps ?? [];
+    const at = steps.findIndex((step) => step.id === "flash");
+    assert.deepEqual(steps.slice(at, at + 3).map((step) => step.id), ["flash", "file", "thonny"], id);
+    const [flash, file, thonny] = steps.slice(at) as [GuideStep, GuideStep, GuideStep];
+    const [drive, own, other, board] = id === "controller" ? ["RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"] : ["RPI-RP2", "RPI_PICO_W", "RPI_PICO2_W", "Pico W"];
+    assert.equal(flash.done, `A drive called ${drive} is on the laptop.`, id);
+    assert.ok(file.say.startsWith(`On micropython.org/download/${own} get ${own}-20260824-v1.29.0.uf2. One starting ${other} is for `), file.say);
+    assert.match(file.say, /ignores it without a word, and the drive comes back/, id);
+    assert.equal(file.done, "The drive went away, and it stays away.", id);
+    assert.match(thonny.say, /leave the port on Try to detect port automatically and press OK\. Then press Stop/, id);
+    assert.ok(thonny.done.includes(`says MicroPython and Raspberry Pi ${board}, then`), thonny.done);
+  }
+});
+
+test("running the set-up file is Stop and then Run whatever is on the Pico, the red words are said to be normal, and the lead comes out and goes back in", () => {
+  for (const id of [...setUpHere, "room", "filament-box", "door", "window", "room-box"]) {
+    const steps = guideById(id)?.steps ?? [];
+    const at = (step: string): number => steps.findIndex((one) => one.id === step);
+    const say = (step: string): string => steps[at(step)]?.say ?? "";
+    assert.ok(at("add") < at("open") && at("open") + 1 === at("setup"), id);
+    assert.match(say("open"), /open gadget-setup\.py from Downloads\. Don't run it yet\.$/, id);
+    assert.match(say("setup"), /^Press Stop, .*on a new Pico too.*press Run straight away.*An old program soon starts itself again\.$/, id);
+    assert.match(steps[at("setup")]?.done ?? "", /^It says wrote a few times, then Set up\. Restarting\. No wrote\? Pull the lead out and in, press Stop in the first few seconds, then Run\.$/, id);
+    const red = steps[at("setup") + 1];
+    assert.equal(red?.id, id === "controller" ? "unplug" : "again", id);
+    assert.match(red?.say ?? "", /^Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them\. That's normal: .* Close Thonny.* pull the (?:Pico's|USB) lead out/, id);
+    assert.ok(at("heard") > at("setup") + 1 && /Delete gadget-setup\.py from the laptop: it holds the Wi-Fi password\./.test(say("heard")), id);
+    assert.equal(steps.some((step) => /Connection lost|Don't press Stop/.test(step.say)), false, id);
+  }
+});
+
+test("the controller's screen board goes on only once the set-up file has replaced whatever program was on the Pico", () => {
+  const ids = guideById("controller")?.steps.map((step) => step.id) ?? [];
+  assert.deepEqual(ids, ["kit", "plain", "bare", "flash", "file", "thonny", "add", "make", "open", "setup", "unplug", "way", "seat", "heard", "try", "menu", "power", "sleep"]);
+  const bare = guideById("controller")?.steps.find((step) => step.id === "bare");
+  assert.match(bare?.say ?? "", /^Leave the screen board on the desk.*old program, even after new MicroPython.*GP15 clashes with the A button\. The set-up file replaces it/);
 });
 
 test("the shortcut pad's small screen is wired by the four letters printed on it, read before its first wire, red for power and black for ground", () => {
   const step = guideById("shortcut-pad")?.steps.find((one) => one.id === "screen");
-  assert.match(step?.say ?? "", /^Read the four letters printed by the small screen's pins before its first wire: some boards run VCC, GND, SCL, SDA and some start with GND\. Go by the letters\./);
+  assert.match(step?.say ?? "", /^Read the four letters printed by the small screen's pins before its first wire: some start with VCC and some with GND\. Push a socket-ended wire onto each pin\./);
   for (const words of ["VCC to the plus rail, red.", "GND to the minus rail, black.", "SCL to GP5 on pin 7.", "SDA to GP4 on pin 6."]) assert.ok(step?.say.includes(words), words);
   assert.match(step?.done ?? "", /red wire starts at the letters VCC and the black one at GND/);
 });
@@ -143,19 +188,28 @@ test("the room box's walk-through says what must be on at the server before the 
   assert.match(steps[at]?.say ?? "", /PICO_GADGETS, SENSORS and LIGHTS each need to be on.*root certificate is missing, the Gadgets page shows its line/);
 });
 
-test("a gadget's set-up file is made in the laptop's browser, where it runs, and the certificate step says where the missing line is shown", () => {
-  for (const id of ["shortcut-pad", "controller"]) {
+test("a gadget's set-up file is made in the laptop's browser, where it runs, button by button, and a missing certificate is put right in the box that says so, once it's open", () => {
+  const makes = /Type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup\.py\.$/;
+  for (const id of [...setUpHere, "room", "filament-box", "door", "window", "room-box"]) {
     const steps = guideById(id)?.steps ?? [];
-    const at = (step: string) => steps.find((one) => one.id === step);
-    assert.match(at("add")?.say ?? "", /^In the laptop's browser, on the hub's Gadgets page, .*Save it there\.$/, id);
-    assert.match(at("root")?.say ?? "", /If it's missing, the Gadgets page shows the line when you set a gadget up\.$/, id);
-    assert.match(at("power")?.say ?? "", /flat minus end/, id);
+    const at = steps.findIndex((step) => step.id === "add");
+    const [add, next] = steps.slice(at) as [GuideStep, GuideStep];
+    const kind = { "shortcut-pad": "Shortcut pad", controller: "Controller", robot: "Robot", trolley: "Robot", room: "Room box", "filament-box": "Filament box", door: "Door board", window: "Window board", "room-box": "Room box" }[id];
+    assert.ok(add.say.startsWith("In the laptop's browser, on the hub's Gadgets page, tap Add a gadget") && add.say.includes(`pick ${kind}`) && /tap Add it\b/.test(add.say), `${id}: ${add.say}`);
+    const file = id === "shortcut-pad" || id === "controller" ? next : add;
+    assert.match(file.say, makes, id);
+    assert.match(file.done, /^The laptop's Downloads has gadget-setup\.py in it/, id);
+    assert.equal(steps.some((step) => step.id === "root"), false, id);
+    if (file === add) continue;
+    assert.equal(add.done, `A box called Set up ${kind} has opened.`);
+    assert.match(next.say, /^If that box says One step on the server is missing, run the command it shows, on the server, then tap Look again\./, `${id}: said once the box is open`);
+    assert.match(steps.find((step) => step.id === "power")?.say ?? "", /flat minus end/, id);
   }
   assert.equal(guides.some((guide) => guide.steps.some((step) => /phone's Gadgets page|README's gadget steps/.test(step.say))), false);
 });
 
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 267);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 303);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);
@@ -167,7 +221,7 @@ test("every step has a short name for the wall's step bar, sixteen characters at
       assert.ok(step.short.toLowerCase().startsWith(`${colour}: `), `${guide.id} ${step.id}: ${step.short} is ${colour}`);
     }
   }
-  assert.deepEqual(guideById("door")?.steps.map((step) => step.short), ["The kit", "The breadboard", "Seat the Pico", "Contact", "Yellow: signal", "Black: ground", "Meter check", "Look it over", "On the server", "Plug it in", "MicroPython", "Thonny", "Gadgets page", "Run it once", "Try it", "Fix it up"]);
+  assert.deepEqual(guideById("door")?.steps.map((step) => step.short), ["The kit", "The breadboard", "Seat the Pico", "Contact", "Yellow: signal", "Black: ground", "Meter check", "Look it over", "On the server", "Plug it in", "MicroPython", "Thonny", "Gadgets page", "Open the file", "Stop then Run", "Lead out and in", "The hub hears it", "Try it", "Fix it up"]);
 });
 
 test("no walk-through tells him to wire mains: where a product needs it, it says the plug-in supply or an electrician", () => {
@@ -255,7 +309,7 @@ test("a step that plugs something in is a power step in every guide, and one tha
   }
   assert.deepEqual(Object.fromEntries(guides.map((guide) => [guide.id, guide.steps.filter((step) => shapeOf(guide, step).kind === "power").map((step) => step.id)])), {
     room: ["run"], "filament-box": ["run"], door: ["run"], window: ["run"], doorway: ["run"], "room-box": ["run"],
-    strips: ["flash", "limit"], "door-opener": ["mains", "supply", "both-in"], "shortcut-pad": ["flash", "setup", "buzz", "power"], controller: ["flash", "setup", "power"], robot: ["flash", "setup", "spin", "both", "aim", "hand", "floor"], trolley: ["flash", "setup", "turn", "touch", "empty"],
+    strips: ["flash", "limit"], "door-opener": ["mains", "supply", "both-in"], "shortcut-pad": ["flash", "open", "buzz", "power"], controller: ["flash", "open", "heard", "power"], robot: ["flash", "open", "spin", "both", "aim", "hand", "floor"], trolley: ["flash", "open", "turn", "touch", "empty"],
   });
   for (const [id, lists] of Object.entries(powerSteps)) for (const step of [...lists.in, ...lists.out, ...lists.on]) assert.ok(guideById(id)?.steps.some((one) => one.id === step), `${id} ${step}`);
   const swap = guideById("doorway") as Guide;
@@ -268,8 +322,28 @@ test("where the power is: in from a power step until a step says the lead's out,
   const pad = guideById("shortcut-pad") as Guide;
   const at = (id: string): number => pad.steps.findIndex((step) => step.id === id);
   assert.equal(firstPower(pad), at("flash"));
-  assert.deepEqual(["kit", "flash", "pico", "check", "setup", "turn", "transistor", "diode", "buzz", "power"].map((id) => poweredBy(pad, at(id))), [-1, at("flash"), -1, -1, at("setup"), at("setup"), -1, -1, at("buzz"), at("power")]);
-  assert.deepEqual([powerOut(pad, at("flash"), at("order")), powerOut(pad, at("rails"), at("pico")), powerOut(pad, at("turn"), at("setup")), powerOut(pad, at("turn"), at("try"))], [powerOutIfIn, "", powerOutFirst, ""]);
-  assert.deepEqual([heldBetween(pad, at("pico"), at("look")), heldBetween(pad, at("pico"), at("setup")), heldBetween(pad, at("setup"), at("try"))], [false, true, true]);
-  assert.deepEqual([checkSkipped(pad, 0, at("rails")), checkSkipped(pad, at("rails"), at("setup")), checkSkipped(pad, at("check"), at("setup")), checkSkipped(pad, at("look"), at("setup"))], [null, at("check"), at("look"), null]);
+  assert.deepEqual(["kit", "flash", "thonny", "unplug", "pico", "check", "open", "heard", "turn", "transistor", "diode", "buzz", "power"].map((id) => poweredBy(pad, at(id))), [-1, at("flash"), at("flash"), -1, -1, -1, at("open"), at("open"), at("open"), -1, -1, at("buzz"), at("power")]);
+  assert.deepEqual([powerOut(pad, at("flash"), at("order")), powerOut(pad, at("rails"), at("pico")), powerOut(pad, at("turn"), at("open")), powerOut(pad, at("turn"), at("try"))], [powerOutIfIn, "", powerOutFirst, ""]);
+  for (const id of setUpHere) {
+    const guide = guideById(id) as Guide;
+    const run = guide.steps.findIndex((step) => step.id === "flash");
+    const end = guide.steps.findIndex((step) => step.id === (id === "shortcut-pad" || id === "controller" ? "unplug" : "heard"));
+    for (let one = run; one < end - (id === "shortcut-pad" || id === "controller" ? 1 : 0); one += 1) assert.equal(powerOut(guide, one, one + 1), "", `${id}: the lead stays in from ${guide.steps[one]?.id} to ${guide.steps[one + 1]?.id}`);
+  }
+  for (const [id, last] of [["room", "place"], ["filament-box", "place"], ["door", "fix"], ["window", "fix"], ["doorway", "swap-out"], ["room-box", "lamp"]] as const) {
+    const guide = guideById(id) as Guide;
+    const run = guide.steps.findIndex((step) => step.id === "run");
+    const end = guide.steps.findIndex((step) => step.id === last);
+    assert.ok(run > 0 && end > run + 5, id);
+    for (let to = run + 1; to < end; to += 1) for (let from = to + 1; from <= end; from += 1) assert.equal(powerOut(guide, from, to), "", `${id}: the lead stays in, back from ${guide.steps[from]?.id} to ${guide.steps[to]?.id}`);
+    for (const wire of ["pico", "check", "look"]) assert.equal(powerOut(guide, end - 1, guide.steps.findIndex((step) => step.id === wire)), powerOutFirst, `${id}: back to ${wire}`);
+  }
+  const doorway = guideById("doorway") as Guide;
+  const by = (id: string): number => doorway.steps.findIndex((step) => step.id === id);
+  for (const [from, to] of [["swap-measure", "swap-beep"], ["swap-receiver", "swap-check"], ["mount", "swap-receiver"], ["hand", "mount"]] as const) assert.equal(powerOut(doorway, by(from), by(to)), powerOutFirst, `both plugs are in by ${from}, and ${to} wants them out`);
+  const controller = guideById("controller") as Guide;
+  const there = (id: string): number => controller.steps.findIndex((step) => step.id === id);
+  assert.deepEqual(["unplug", "way", "seat", "heard", "try"].map((id) => poweredBy(controller, there(id))), [-1, -1, -1, there("heard"), there("heard")], "nothing goes onto the Pico with its lead in");
+  assert.deepEqual([heldBetween(pad, at("pico"), at("look")), heldBetween(pad, at("pico"), at("open")), heldBetween(pad, at("open"), at("try"))], [false, true, true]);
+  assert.deepEqual([checkSkipped(pad, 0, at("rails")), checkSkipped(pad, at("rails"), at("open")), checkSkipped(pad, at("check"), at("open")), checkSkipped(pad, at("look"), at("open"))], [null, at("check"), at("look"), null]);
 });

@@ -1450,7 +1450,7 @@ test("the guides' code runs on the simulated Pico without an error", () => {
 function onTheServer(line, settings) {
   assert.match(line, /^On the server, in ~\/docker/);
   assert.deepEqual(line.match(/\b[A-Z]+(?:_[A-Z]+)*S\b/g), settings, line);
-  assert.match(line, /need to be on in api\/\.env, then docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
+  assert.match(line, /need to be on in api\/\.env\. Look for each line first: it may be there already, so change one that's there and add only one that isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
 }
 
 /** @param {string} line */
@@ -1477,7 +1477,7 @@ test("each sensor board's guide carries its own program and every step to the re
     const add = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap Add a gadget, "));
     assert.ok(guide.setup[add].includes(`pick ${kind}${ticked} and tap Add it. Then make its set-up file`), guide.setup[add]);
     onTheServer(guide.setup[add - 1], ["PICO_GADGETS", "SENSORS"]);
-    assert.ok(guide.setup[add + 1].startsWith("In Thonny: open gadget-setup.py and press Run, once.") && guide.setup.some((/** @type {string} */ line) => line.includes(`the ${kind.toLowerCase()} says Heard just now`)), "one file, run once, and the phone says when it worked");
+    assert.ok(guide.setup[add + 1].startsWith("In Thonny: with the Pico plugged into the laptop, choose File, Open..., then This computer if it asks, and open gadget-setup.py from Downloads. It is the only file this board needs. Don't run it yet.") && guide.setup.some((/** @type {string} */ line) => line.includes(`the ${kind.toLowerCase()} says Heard just now`)), "one file, run once, and the phone says when it worked");
     assert.equal(guide.setup.some((/** @type {string} */ line) => /secrets\.py|main\.py|Save as|openssl|TOKEN/.test(line)), false, `${id}: no file is saved by hand in the steps`);
     assert.ok(guide.trouble.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("Add it again there")), "a board set up by hand is dealt with, out of the steps");
     const last = guide.setup[guide.setup.length - 1];
@@ -1540,7 +1540,7 @@ test("the older guides say when to pull every lead before a wire is moved, and n
   assert.match(readFileSync(new URL("./src/circuits/ui/lesson-strip.tsx", import.meta.url), "utf8"), />Wiring, in this order, with every lead out</);
 });
 
-test("every guide names Thonny's menus as Thonny 5 does, and the ones that end in a set-up file say its red Connection lost is right, never to press Stop, and to look at the Gadgets page", () => {
+test("every guide names Thonny's menus as Thonny 5 does, and the ones that end in a set-up file say Stop, then Run, that the red words after it are normal, to take the lead out and put it back, and to look at the Gadgets page, all in one order", () => {
   const guides = course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined);
   for (const { id, guide } of guides) {
     assert.doesNotMatch(JSON.stringify(guide), /Select interpreter/i, id);
@@ -1550,11 +1550,38 @@ test("every guide names Thonny's menus as Thonny 5 does, and the ones that end i
   }
   const setUp = guides.filter((/** @type {any} */ lesson) => lesson.guide.setup.some((/** @type {string} */ line) => line.includes("Set up. Restarting.")));
   assert.deepEqual(setUp.map((/** @type {any} */ lesson) => lesson.number), [14, 15, 16, 17, 19, 20, 21]);
+  const inOrder = [/^In Thonny: with the Pico plugged into the laptop.*Don't run it yet\. Done when: import machine is its first line\.$/, /^In Thonny: press Stop, the red stop sign, on a new Pico too\..*is >>>\.$/, /^In Thonny: straight away, press Run, .*soon starts that again\. Done when: the shell prints wrote and a file's name a few times, then Set up\. Restarting\.$/, /^In Thonny: red words come next, PROBLEM IN THONNY'S BACK-END with EOF in them\. That is normal.*no wrote above them, the old program got in first: pull the lead out and in, press Stop in the first few seconds, then Run\. Once there is, close Thonny\./, /^On the Pico[^:]*: pull its lead out, .*plug (?:it|the lead) back in/, /^On the laptop: delete gadget-setup\.py\./, /Heard just now|Done when: the small screen shows the gadget's name/];
   for (const { id, guide } of setUp) {
-    const at = guide.setup.findIndex((/** @type {string} */ line) => line.includes("Set up. Restarting."));
-    assert.match(guide.setup[at], /Set up\. Restarting\. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault\. Don't press Stop, which halts the Pico: close Thonny/, id);
-    for (const line of guide.setup.slice(at + 1)) assert.doesNotMatch(line, /the shell/, `${id}: the shell says nothing after the restart`);
+    const at = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("In Thonny: with the Pico plugged into the laptop"));
+    inOrder.forEach((words, more) => assert.match(guide.setup[at + more], words, id));
+    assert.doesNotMatch(JSON.stringify(guide), /Connection lost|Don't press Stop|leave the lead in/, id);
+    for (const line of guide.setup.slice(at + 4)) assert.doesNotMatch(line, /the shell/, `${id}: the shell says nothing after the restart`);
   }
+});
+
+test("every gadget whose files come over the Wi-Fi says what to do when the page never hears from it, and how its own light tells the two reasons apart", () => {
+  const numbers = course.lessons.filter((/** @type {any} */ lesson) => lesson.guide?.trouble.some((/** @type {string} */ line) => /^The Gadgets page never says Heard just now: .*watch the Pico's own small light for a minute/.test(line))).map((/** @type {any} */ lesson) => lesson.number);
+  assert.deepEqual(numbers, [14, 15, 16, 17, 19, 21]);
+});
+
+test("a set-up step that needs a setting on the server says to look for its line first, so none is added twice", () => {
+  const steps = course.lessons.flatMap((/** @type {any} */ lesson) => (lesson.guide?.setup ?? []).filter((/** @type {string} */ line) => line.startsWith("On the server") && line.includes("api/.env")));
+  assert.equal(steps.length, 8);
+  for (const line of steps) assert.match(line, /Look for (?:its|the|each) line first/);
+});
+
+test("a new Pico's firmware is told by the drive's name and the file's, and a file for the other board is said to be ignored without a word", () => {
+  for (const [number, drive, own, other, board] of /** @type {[number, string, string, string, string][]} */ ([[14, "RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"], [15, "RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"], [16, "RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"], [17, "RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"], [18, "RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"], [19, "RPI-RP2", "RPI_PICO_W", "RPI_PICO2_W", "Pico W"], [20, "RP2350", "RPI_PICO2_W", "RPI_PICO_W", "Pico 2 W"]])) {
+    const [get, hold, drag, thonny] = course.lessons.find((/** @type {any} */ lesson) => lesson.number === number).guide.setup;
+    assert.ok(get.includes(`micropython.org/download/${own} get ${own}-20260824-v1.29.0.uf2`) && get.includes(`one that starts ${other} is the`), get);
+    assert.ok(hold.includes(`a drive called ${drive} appears on the laptop. If it's called ${drive === "RP2350" ? "RPI-RP2" : "RP2350"}, `), hold);
+    assert.ok(drag.includes(`onto the ${drive} drive. Done when: the drive goes away and stays away. If it comes back, that was the other board's file: a Pico ignores it without a word.`), drag);
+    assert.match(thonny, new RegExp(`press OK\\. Then press Stop, the red stop sign\\. Done when: the shell at the bottom says MicroPython and Raspberry Pi ${board}, then >>>\\.$`));
+  }
+  const either = course.lessonById("room-box").guide.setup.slice(0, 4).join("\n");
+  assert.match(either, /RPI-RP2 is a Pico WH and needs the RPI_PICO_W file\. RP2350 is a Pico 2 W and needs the RPI_PICO2_W one\./);
+  assert.match(either, /the drive goes away and stays away\. If it comes back, that was the other board's file/);
+  assert.match(course.lessonById("pad").guide.setup.join("\n"), /If it comes back, that was another board's file/);
 });
 
 test("wand, pad and mode lines are read strictly", () => {

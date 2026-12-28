@@ -50,11 +50,17 @@ You need this for every step.
 ## 1. Put the program on
 Do this first, with nothing wired.
 
-1. If the Pico is new, hold its BOOTSEL button (the only one on it), plug it into the laptop, let go, and drag [MicroPython 1.29.0 for the **Pico W**](https://micropython.org/download/RPI_PICO_W/) onto the drive called RPI-RP2. A WH is a W with its pins fitted. The drive goes away by itself.
-2. In the laptop's browser, on the hub's Gadgets page, add a **Robot**. Leave **Wheels** and **Sweeping distance sensor** ticked. Make its set-up file with your Wi-Fi's name and password and the server's address at home, and save it. If the page says something has to be switched on or copied first, do that and come back.
-3. Open the set-up file in [Thonny](https://thonny.org). At the bottom right it should say MicroPython (Raspberry Pi Pico): if not, click there and pick it. Press Run, once. It says Set up, then Restarting, then Connection lost in red. That's right. Don't press Stop. Close Thonny and delete the file: your Wi-Fi password is in it.
-4. Leave it plugged in for two minutes while it fetches its own program.
-5. Drive mode has to be switched on at the hub, once: `DRIVE_MODE=on` in `api/.env`, then `docker compose up -d --wait api` from `~/docker` on the server. After that, on your phone open More, then Workshop, then **Drive mode**.
+1. If the Pico is new, hold its BOOTSEL button (the only one on it), plug it into the laptop and let go. A drive called RPI-RP2 comes up.
+2. Get `RPI_PICO_W-20260824-v1.29.0.uf2` from [MicroPython's page for the **Pico W**](https://micropython.org/download/RPI_PICO_W/) and drag it onto that drive. A WH is a W with its pins fitted. The drive goes away and stays away. If it comes back, that was another board's file, which the Pico ignores without a word.
+3. In the laptop's browser, on the hub's Gadgets page, add a **Robot**. Leave **Wheels** and **Sweeping distance sensor** ticked. Make its set-up file with your Wi-Fi's name and password and the server's address at home, and save it. If the page says something has to be switched on or copied first, do that and come back.
+4. Open [Thonny](https://thonny.org). The first time: Run, Configure interpreter..., MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically >, OK. The bottom right corner then says MicroPython (Raspberry Pi Pico).
+5. In its File menu choose Open..., then This computer if it asks, and open `gadget-setup.py`. Don't run it yet.
+6. Press Stop, on a new Pico too. The shell at the bottom ends in `>>>`.
+7. Press Run straight away, once. It says wrote a few times, then Set up. Restarting. If red words come with no wrote above them, a program already on the Pico got in first: pull the lead out and in, press Stop in the first few seconds, then Run. A robot's own program is back one second after a Stop, so on a Pico that's been a robot before you may need this.
+8. Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them. That's normal. Close Thonny.
+9. Pull the Pico's lead out and plug it back in. Delete `gadget-setup.py`: your Wi-Fi password is in it.
+10. Leave it plugged in for two or three minutes while it fetches its own program.
+11. Drive mode has to be switched on at the hub, once: `DRIVE_MODE=on` in `api/.env`, then `docker compose up -d --wait api` from `~/docker` on the server. After that, on your phone open More, then Workshop, then **Drive mode**.
 
 **You should see:** Heard just now, beside the robot on the Gadgets page, and the drive page on your phone.
 

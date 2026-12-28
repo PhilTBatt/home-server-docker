@@ -57,6 +57,7 @@ export const ownFiles = /** @type {Record<string, { makes: string, holds: string
 });
 
 const onlyAddress = ["handheld"];
+const screenGoesOn = ["controller"];
 const notHomeSays = "The server's address is four numbers with dots between, and at home it starts 192.168, 10 or 172.";
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
@@ -315,15 +316,13 @@ export function addressAsk(address) {
   return isHomeAddress(address.trim()) ? { address: address.trim() } : notHomeSays;
 }
 
-const newPico = ["If this Pico is new, put MicroPython on it first: the first four steps under Setup in any build guide, like ", "lesson 20's", " in the circuit studio."];
-
 /**
  * @param {string} kind
  * @returns {string}
  */
 export function guideLine(kind) {
   const lesson = buildLessons[kind];
-  return lesson === undefined ? newPico.join("") : `The long version, with the wiring and putting MicroPython on a new Pico, is the build guide of lesson ${lesson.number} in the circuit studio, ${lesson.title}.`;
+  return lesson === undefined ? "" : `The long version, with the wiring, is the build guide of lesson ${lesson.number} in the circuit studio, ${lesson.title}.`;
 }
 
 /**
@@ -333,14 +332,13 @@ export function guideLine(kind) {
 function guideBits(kind) {
   if (Object.hasOwn(ownFiles, kind)) return [ownFiles[kind].more];
   const line = guideLine(kind);
-  const lesson = buildLessons[kind];
+  if (line === "") return [];
   const at = line.indexOf("the build guide of");
-  const [before, words, after] = lesson === undefined ? newPico : [line.slice(0, at), line.slice(at, -1), "."];
-  const link = made("a", "", words);
-  link.href = `circuits.html#guide/${(lesson ?? buildLessons.controller).id}`;
+  const link = made("a", "", line.slice(at, -1));
+  link.href = `circuits.html#guide/${buildLessons[kind].id}`;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  return [before, link, after];
+  return [line.slice(0, at), link, "."];
 }
 
 /**
@@ -391,7 +389,10 @@ function sayFile(kind) {
   const own = Object.hasOwn(ownFiles, kind) ? ownFiles[kind] : null;
   const words = own === null ? usual.words : [own.makes, own.holds, own.where];
   lines.forEach((line, at) => line?.replaceChildren(words[at]));
-  steps.replaceChildren(...(own === null ? usual.steps : own.steps.map((step) => made("li", "", step))));
+  steps.replaceChildren(...usual.steps);
+  for (const id of ["gadgets-file-bare", "gadgets-file-fit"]) part(id).hidden = !screenGoesOn.includes(kind);
+  for (const id of ["gadgets-new-pico", "gadgets-file-trouble"]) part(id).hidden = own !== null;
+  if (own !== null) steps.replaceChildren(...own.steps.map((step) => made("li", "", step)));
 }
 
 /**
@@ -585,6 +586,7 @@ export function showSetup(gadget, from) {
   part("gadgets-setup-status").textContent = "";
   part("gadgets-setup-again").hidden = !isSetUp(gadget);
   sayFile(gadget.kind);
+  /** @type {HTMLDetailsElement} */ (part("gadgets-new-pico")).open = false;
   part("gadgets-setup-wifi").hidden = onlyAddress.includes(gadget.kind);
   part("gadgets-other").hidden = now?.kinds.find((kind) => kind.id === gadget.kind)?.parts.length === 0;
   showRoot(now?.rootThere === true);
@@ -643,7 +645,6 @@ async function makeFile(event) {
   file = { name: reply.name, text: reply.text, saved: false, gadget };
   part("gadgets-file-saved").textContent = "";
   part("gadgets-file-guide").replaceChildren(...guideBits(gadget.kind));
-  part("gadgets-file-again").hidden = !isSetUp(gadget) || Object.hasOwn(ownFiles, gadget.kind);
   part("gadgets-file-save").textContent = `Save ${file.name}`;
   showPane("gadgets-file", `${gadget.name}'s file`);
   await hands.reload();

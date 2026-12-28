@@ -162,13 +162,15 @@ test("when a wire's in, the words say where to look at both its ends: a pin coun
   }
 });
 
+const things = "wires?|leads?|pins?|plugs?|legs?|sockets?|connector|rails?|columns?|holes?|row|screws?|resistor|relays?|sensors?|contact|receiver|Pico|USB|breadboard|boards?|cells|supply|motor|servo|flag|wheels?|buttons?|keys?|step|door|book|drawing";
 const seen: readonly [string, RegExp][] = [
-  ["counted", /\b(?:one|two|three|four|five|six|eight|forty|both|each|all|none|no|nothing|empty|only)\b/i],
-  ["heard on the meter or read off it", /\bbeeps?\b|\bsilent\b|\breads\b|\bvolts\b/i],
-  ["read off the part, the page or the shell", /\bbrown, black\b|\bsays?\b|\bshows?\b|\blists?\b|\bprinted\b|\blabelled\b|\bletters\b|\bpage\b|\bscreen\b|\bhas\b|\bdrive\b|\bfile\b|\bconsole\b|\bon the wall\b/i],
-  ["where it is", /\bfinger is on\b|\bin columns? \d+\b|\bin line with\b|\bbeside\b|\bopposite\b|\bat the (?:same|twelfth|first|second|fifth)\b|\btouch(?:es|ing)\b|\bclear of\b|\bout of\b|\blevel\b|\bplugged into\b|\bstraight out\b|\bmatches\b|\bfixed\b|\bon the desk\b|\bswitched off\b|\bin its bag\b|\bwhere it was\b/i],
-  ["seen to happen", /\bturns?\b|\bstop(?:s|ped)?\b|\bstays?\b|\btwists\b|\btug\b|\bopens\b|\bcloses?\b|\bclicks\b|\blights\b|\bmoves\b|\bfollows\b|\bbuzz\b|\bcomes?\b|\bgoes\b|\bdims\b|\bshuts?\b|\bcovers\b|\bspins\b|\bslip\b|\btip\b|\brolls\b|\bstands still\b|\bis on the My room page\b|\bswings?\b|\bdials?\b|\bkeep\b|\bwork\b/i],
+  ["counted", new RegExp(`\\b(?:one|two|three|four|five|six|eight|forty)\\b(?! of (?:it|them|those)\\b)|\\brun past \\d+\\b|\\b(?:both|each|no|neither|nothing|none|only)\\b[^.]*\\b(?:${things})\\b`, "i")],
+  ["heard on the meter or read off it", /\bbeeps?\b|\bsilent\b|\breads (?:about )?\d|\bvolts\b/i],
+  ["read off the part, the page or the shell", /\bbrown, black\b|\bsays?\b|\bshows?\b|\blists?\b|\bprinted\b|\blabelled\b|\bletters\b|\bhas (?:Add a gadget|gadget-setup\.py|a moulded plug|a bit of tape)\b/i],
+  ["where it is", /\bfinger is on\b|\bin columns? \d+\b|\bin line with\b|\bbeside\b|\bopposite\b|\bat the (?:same|twelfth|first|second|fifth)\b|\btouch(?:es|ing)\b|\bclear of\b|\blevel\b|\bplugged into\b|\bstraight out\b|\bon the (?:desk|laptop|wall|My room page)\b|\bswitched off\b|\bin its bag\b|\bin a pile of their own\b|\bback in, and\b|\bis shut\b|\bis under\b|\bcomes from\b/i],
+  ["seen to happen", /\bturns?\b|\bstop(?:s|ped)?\b|\bstays?\b|\btwists\b|\btug\b|\b(?:opens|has opened|is open)\b|\bcloses?\b|\bclicks\b|\blights\b|\bmoves\b|\bfollows\b|\bbuzz\b|\bdims\b|\bcovers\b|\bspins\b|\bslip\b|\btip\b|\brolls\b|\bstands still\b|\bclimb\b|\bcomes (?:on|up)\b|\bgoes (?:back|out)\b|\bkeep arriving\b|\bstill work with\b|\btests pass\b|\bcool to a fingertip\b/i],
 ];
+const nothingToSee: readonly string[] = ["You have done it all.", "It's all done.", "Everything works.", "Nothing is wrong.", "All of it is in.", "The whole board is built.", "Every part is where it should be.", "The sensor is fitted.", "The lead is in.", "Both are done.", "All the wiring is finished."];
 const onlyRepeats: readonly RegExp[] = [
   /\bYou know\b/,
   /^(?:GP\d+|3V3|VCC|VIN|Pin \d+) (?:meets|is on|has|reaches)\b/,
@@ -179,8 +181,10 @@ const onlyRepeats: readonly RegExp[] = [
 ];
 
 test("every step's done is something to see, count, tug, hear or read, never the instruction said back", () => {
+  const canSee = (done: string): boolean => seen.some(([, look]) => look.test(done));
+  for (const empty of nothingToSee) assert.equal(canSee(empty), false, `"${empty}" is let through`);
   for (const { step, where } of all()) {
-    assert.ok(seen.some(([, look]) => look.test(step.done)), `${where}: there's nothing to look for in "${step.done}"`);
+    assert.ok(canSee(step.done), `${where}: there's nothing to look for in "${step.done}"`);
     for (const repeat of onlyRepeats) assert.doesNotMatch(step.done, repeat, where);
   }
 });
@@ -322,10 +326,29 @@ test("at the door each wire of the 12 volt pair has a hole of its own, clear of 
   assert.deepEqual([holesIn(say("swap-receiver")).filter((hole) => hole !== "j19"), stepOf("door-opener", "test-wire").say.includes("out of j19")], [["d45", "d49", "e49"], true]);
 });
 
+test("no walk-through promises how long an old program stays stopped, because a robot's is back a second after Stop where the others' is back in eight", () => {
+  assert.deepEqual(["gadget_link.py", "part_wheels.py"].map((file) => /machine\.WDT\(timeout=(\w+)\)/.exec(boardShared[file] ?? "")?.[1]), ["8000", "DOG_MS"]);
+  assert.match(boardShared["part_wheels.py"] ?? "", /^DOG_MS = 1000$/m);
+  for (const { step, where } of all()) assert.doesNotMatch(`${step.say} ${step.done}`, /\b(?:8|eight) seconds\b/, where);
+  assert.match(stepOf("doorway", "copy").say, /If this Pico's been a gadget, press Stop right before each save: its old program soon restarts\.$/);
+  assert.match(stepOf("doorway", "settings").say, /save it onto the Pico as secrets\.py, after Stop if this Pico's been a gadget\./);
+  assert.match(stepOf("doorway", "try").say, /press Stop, then Run\.$/);
+  assert.match(stepOf("doorway", "settings").done, /list has gadget_link\.py, main\.py and secrets\.py/, "a Pico that's been a gadget has more on it than these");
+});
+
 test("the filament box is tried with something that lasts longer than the minute between its readings", () => {
   assert.match(boardShared["part_sensors.py"] ?? "", /^EVERY = 60000$/m);
   assert.match(boardShared["part_filament.py"] ?? "", /part_sensors\.begin\(link, mine, filament_box\.sensors\.read\)/, "nothing makes it send early");
   assert.match(stepOf("filament-box", "try").say, /sends once a minute, so cup your hand round the sensor for two whole minutes\.$/);
   assert.match(stepOf("filament-box", "try").done, /the degrees climb while your hand's there, or a minute after\.$/);
   for (const { step, where } of all()) assert.doesNotMatch(step.say, /\bbreathe on\b/i, where);
+});
+
+test("a part that has pins of its own is joined by wires with a socket at one end, a thin lead by a lever connector, and a rail that's split half way has its halves joined: each is said, and the kit has them", () => {
+  assert.match(stepOf("shortcut-pad", "kit").done, /four or more of the jumper wires have a socket at one end/);
+  assert.match(stepOf("shortcut-pad", "screen").say, /Push a socket-ended wire onto each pin\./);
+  assert.match(stepOf("doorway", "kit").say, /seven lever connectors/);
+  for (const id of ["contact", "beam"]) assert.match(stepOf("doorway", id).say, /Give soft bare ends a lever connector and a jumper wire each\./, id);
+  for (const id of ["door", "window"]) assert.match(stepOf(id, "kit").say, /two lever connectors/, id);
+  for (const [id, step] of [["room", "power"], ["room-box", "power"], ["shortcut-pad", "rails"]] as const) assert.match(stepOf(id, step).say, /lines have a gap half way, join each rail's (?:two )?halves/, id);
 });

@@ -59,13 +59,20 @@ export const powerOutIfIn = "If the power's in, take it out first.";
 export const lookDone = "It matches the drawing, and nothing bare is touching.";
 
 export type PowerSteps = { in: readonly string[]; out: readonly string[]; on: readonly string[] };
+const boardPower: PowerSteps = { in: ["run"], out: [], on: ["flash", "thonny", "add", "open", "setup", "again", "heard", "try"] };
 export const powerSteps: Readonly<Record<string, PowerSteps>> = {
+  room: boardPower,
+  "filament-box": boardPower,
+  door: boardPower,
+  window: boardPower,
+  doorway: { in: ["run"], out: [], on: ["flash", "thonny", "files", "copy", "settings", "try", "address", "swap", "swap-kit"] },
+  "room-box": { ...boardPower, on: [...boardPower.on, "heat"] },
   strips: { in: ["flash", "limit"], out: [], on: ["wifi", "hub", "try"] },
   "door-opener": { in: ["mains", "supply", "both-in"], out: ["relay"], on: ["force", "hold", "shelly-wifi", "relay-setup", "test-power", "test-stop", "test-own", "door-on", "test-refused", "test-mid", "test-board", "test-wire", "test-held", "test-quiet", "test-dark", "test-shut", "ready"] },
-  "shortcut-pad": { in: ["flash", "setup", "buzz", "power"], out: ["pico", "transistor"], on: ["try", "turn"] },
-  controller: { in: ["flash", "setup", "power"], out: ["unplug"], on: ["try", "menu", "sleep"] },
-  robot: { in: ["flash", "setup", "spin", "both", "aim", "hand", "floor"], out: ["board", "right", "sweep", "body", "three"], on: ["still", "lead"] },
-  trolley: { in: ["flash", "setup", "turn", "touch", "empty"], out: ["board", "pads", "drum"], on: ["lead", "phone"] },
+  "shortcut-pad": { in: ["flash", "open", "buzz", "power"], out: ["unplug", "transistor"], on: ["file", "thonny", "setup", "again", "heard", "try", "turn"] },
+  controller: { in: ["flash", "open", "heard", "power"], out: ["unplug"], on: ["file", "thonny", "add", "make", "open", "setup", "try", "menu", "sleep"] },
+  robot: { in: ["flash", "open", "spin", "both", "aim", "hand", "floor"], out: ["board", "right", "sweep", "body", "three"], on: ["file", "thonny", "add", "open", "setup", "again", "heard", "still", "lead"] },
+  trolley: { in: ["flash", "open", "turn", "touch", "empty"], out: ["board", "pads", "drum"], on: ["file", "thonny", "add", "open", "setup", "again", "heard", "lead", "phone"] },
 };
 const noPowerSteps: PowerSteps = { in: ["run"], out: [], on: [] };
 
@@ -77,6 +84,23 @@ const contactDone = "It beeps with the magnet beside the switch and not with it 
 const contactCheck = "Before any power, with the meter still set to beep: 3V3 to ground, the fifth and third pins from the USB on the far side, must not beep. GP14 to the ground beside it, the nineteenth and eighteenth on your side, should beep only with the magnet near.";
 const contactChecked = "No beep from 3V3 to ground. GP14 to ground beeps with the magnet near and stops with it away.";
 const airOnLead = "On a plug-in lead there's no 3Vo: red goes in a34, black in a32, yellow in a31 and blue in a30.";
+
+type PicoBoard = { drive: string; file: string; shell: string; other: string; otherFor: string };
+const picoWH: PicoBoard = { drive: "RPI-RP2", file: "RPI_PICO_W", shell: "Raspberry Pi Pico W", other: "RPI_PICO2_W", otherFor: "a Pico 2 W" };
+const pico2W: PicoBoard = { drive: "RP2350", file: "RPI_PICO2_W", shell: "Raspberry Pi Pico 2 W", other: "RPI_PICO_W", otherFor: "a Pico WH" };
+
+const flashSteps = (pico: PicoBoard, first: string): GuideStep[] => [
+  { id: "flash", short: "BOOTSEL", say: `${first} Hold BOOTSEL, the only button on it, while you plug it into the laptop with a USB lead that carries data. Then let go.`, done: `A drive called ${pico.drive} is on the laptop.` },
+  { id: "file", short: "The right file", say: `On micropython.org/download/${pico.file} get ${pico.file}-20260824-v1.29.0.uf2. One starting ${pico.other} is for ${pico.otherFor}: this one ignores it without a word, and the drive comes back. Drag the right one onto the drive.`, done: "The drive went away, and it stays away." },
+  { id: "thonny", short: "Thonny", say: "Open Thonny, from thonny.org. In its Run menu choose Configure interpreter, pick MicroPython (Raspberry Pi Pico), leave the port on Try to detect port automatically and press OK. Then press Stop, the red stop sign.", done: `The bottom of Thonny says MicroPython and ${pico.shell}, then three arrows.` },
+];
+
+const makeStep: GuideStep = { id: "make", short: "The set-up file", say: "If that box says One step on the server is missing, run the command it shows, on the server, then tap Look again. Type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py.", done: "The laptop's Downloads has gadget-setup.py in it." };
+const openStep = (first: string): GuideStep => ({ id: "open", short: "Open the file", say: `${first} In Thonny's File menu choose Open, then This computer if it asks, and open gadget-setup.py from Downloads. Don't run it yet.`, done: "The file is open, and its first line is import machine." });
+const setupStep: GuideStep = { id: "setup", short: "Stop then Run", say: "Press Stop, the red stop sign, on a new Pico too: it stops any old program. When three arrows show at the bottom, press Run straight away, the green button with the white arrow, once. An old program soon starts itself again.", done: "It says wrote a few times, then Set up. Restarting. No wrote? Pull the lead out and in, press Stop in the first few seconds, then Run." };
+const redWords = "Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them. That's normal: the Pico restarted and Thonny lost it.";
+const againStep: GuideStep = { id: "again", short: "Lead out and in", say: `${redWords} Close Thonny. Then pull the Pico's lead out, wait a moment and plug it back in, which starts the new program.`, done: "The lead is back in, and Thonny is shut." };
+const heardStep = (first: string): GuideStep => ({ id: "heard", short: "The hub hears it", say: `${first}Delete gadget-setup.py from the laptop: it holds the Wi-Fi password. Then give the Pico two or three minutes. It joins the Wi-Fi, fetches the rest of its program and restarts, all by itself.`, done: "The file is gone, and the Gadgets page says On under its name. If it says Update ready, tap Update now." });
 
 const boardSteps = {
   kit: (parts: string, done: string): GuideStep => ({ id: "kit", short: "The kit", say: `Lay out a Pico W or 2 W with its pins fitted, a full-size breadboard, ${parts}, jumper wires with a pin at each end, a meter and a USB lead that carries data. No power yet.`, done: `The breadboard's numbers run past 60, ${done}, and the USB lead is in nothing.` }),
@@ -97,14 +121,17 @@ const boardSteps = {
   server: (lesson: number): GuideStep => ({ id: "server", short: "On the server", say: `On the server, PICO_GADGETS and SENSORS each need to be on in the hub's settings, and the hub started again. They may be on already, so look at the Gadgets page first. If not, lesson ${lesson}'s build guide has the line.`, done: "The Gadgets page has Add a gadget on it." }),
   start: (): GuideStep[] => [
     { id: "run", short: "Plug it in", say: "Now the power. Plug the USB lead into the Pico and the laptop. If anything gets hot or smells, pull it straight out and go back to the meter check.", done: "Everything on the breadboard is cool to a fingertip, and nothing smells." },
-    { id: "flash", short: "MicroPython", say: "If this Pico is new, get MicroPython 1.29.0 for a Pico W or a Pico 2 W from micropython.org. Pull the lead, hold BOOTSEL, its only button, put the lead back in and let go. Drag the file onto the drive: RPI-RP2 takes the Pico W's, RP2350 the Pico 2 W's.", done: "The drive goes away by itself, or this Pico had it already. A drive that comes straight back was given the other Pico's file." },
-    { id: "thonny", short: "Thonny", say: "Open Thonny on the laptop, from thonny.org if it isn't there. The bottom right should say MicroPython (Raspberry Pi Pico). If not, click there, pick it, and leave the port on automatic. If something's running already, press Stop.", done: "The shell at the bottom shows three small arrows and waits for you." },
+    { id: "flash", short: "MicroPython", say: "If this Pico is new: pull the lead, hold BOOTSEL, its only button, put the lead back in, let go. From micropython.org/download get RPI_PICO_W-20260824-v1.29.0.uf2 if the drive's called RPI-RP2, RPI_PICO2_W-20260824-v1.29.0.uf2 if it's RP2350. Drag it on.", done: "The drive went away and stays away, or this Pico had MicroPython already. If it comes back, it ignored the other Pico's file without a word." },
+    { id: "thonny", short: "Thonny", say: "Open Thonny, from thonny.org. In its Run menu choose Configure interpreter, pick MicroPython (Raspberry Pi Pico), leave the port on Try to detect port automatically and press OK. Then press Stop, the red stop sign.", done: "The bottom of Thonny says MicroPython and Raspberry Pi Pico W, or Pico 2 W, then three arrows. No W: the wrong file went on." },
   ],
   add: (kind: string): GuideStep[] => [
     { id: "add", short: "Gadgets page", say: `In the laptop's browser, on the hub's Gadgets page, tap Add a gadget, pick ${kind} and tap Add it. Type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py.`, done: "The laptop's Downloads has gadget-setup.py in it." },
-    { id: "setup", short: "Run it once", say: "In Thonny, open gadget-setup.py and press Run, once. It ends in red, with Connection lost or PROBLEM IN THONNY'S BACK-END. That's right: the Pico is restarting. Don't press Stop, which halts it. Close Thonny, delete the file, pull the lead and put it back.", done: "The shell said Set up, then Restarting. The file, which holds the Wi-Fi password, is gone from the laptop." },
+    openStep("The Pico's lead is still in."),
+    setupStep,
+    againStep,
+    heardStep(""),
   ],
-  works: (then: string, done: string): GuideStep => ({ id: "try", short: "Try it", say: `Give it two or three minutes: it fetches its own program from the hub and starts again. On your phone open More, My room, Sensors. ${then}`, done }),
+  works: (then: string, done: string): GuideStep => ({ id: "try", short: "Try it", say: `On your phone open More, My room, Sensors. ${then}`, done }),
 };
 
 export const guides: readonly Guide[] = [
@@ -209,13 +236,13 @@ export const guides: readonly Guide[] = [
     names: ["doorway board", "doorway sensor", "doorway sensor board", "door beam", "beam board"],
     starter: "doorway-board",
     steps: [
-      boardSteps.kit("the small beam pair, and the door contact with its magnet", "one eye of the beam pair has two leads and the other three"),
+      boardSteps.kit("the small beam pair, the door contact with its magnet, seven lever connectors", "one eye of the beam pair has two leads and the other three"),
       boardSteps.board(),
       boardSteps.pico(),
       { id: "contact", short: "Contact", say: contactSay, done: contactDone, part: "reed1" },
       { id: "contact-signal", short: "Yellow: contact", say: "Yellow wire from b19, which is GP14, to b30, the contact's first lead.", done: "Yellow is at the nineteenth pin from the USB on your side, the last but one, and in line with one of the contact's leads.", wire: "w1" },
       { id: "contact-ground", short: "Black: contact", say: "Black wire from b18, a ground pin, to b31, the contact's other lead. Shut closes GP14 to ground, so a cut wire reads not shut.", done: "Black is at the eighteenth pin from the USB on your side, next to yellow, and in line with the contact's other lead.", wire: "w2" },
-      { id: "beam", short: "Beam pair", say: "The beam pair has five leads, in a36 to a40: the sender's red and black, then the receiver's red, white and black. The sender is the eye with two leads. On some the white one is yellow.", done: "One eye's two leads are in a36 and a37 and the other's three in a38 to a40, each red first and black last.", part: "beam1" },
+      { id: "beam", short: "Beam pair", say: "The beam pair has five leads, in a36 to a40: the sender's red and black, then the receiver's red, white and black. The sender is the eye with two leads. On some the white one is yellow. Give soft bare ends a lever connector and a jumper wire each.", done: "One eye's two leads are in a36 and a37 and the other's three in a38 to a40, each red first and black last.", part: "beam1" },
       { id: "sender", short: "Orange: sender", say: "Orange wire from j20, which is GP16, to e36, the sender's red lead. The Pico feeds the sender itself so it can darken it.", done: "Orange is at the twentieth pin from the USB on the far side, the last one, and in line with the two-lead eye's red.", wire: "w3" },
       { id: "sender-ground", short: "Purple: sender", say: "Purple wire from j18, a ground pin, to e37, the sender's black lead.", done: "Purple is at the eighteenth pin from the USB on the far side, two along from orange, and in line with that eye's black.", wire: "w4" },
       { id: "receiver-power", short: "Red: receiver", say: "Red wire from j5, the Pico's 3V3 pin, to e38, the receiver's red lead.", done: "Red is at the fifth pin from the USB on the far side, not the first two, which are 5 volts, and in line with the three-lead eye's red.", wire: "w5" },
@@ -225,9 +252,9 @@ export const guides: readonly Guide[] = [
       boardSteps.look(),
       ...boardSteps.start(),
       { id: "files", short: "Its files", say: "This board is set up by hand, not on the Gadgets page. In the laptop's browser, the hub's address followed by /circuits/boards/ and a name gives each file. Save gadget_link.py, doorway.py and secrets.example.py.", done: "One folder on the laptop has all three files in it." },
-      { id: "copy", short: "Onto the Pico", say: "In Thonny, open gadget_link.py and save it onto the Pico under its own name: File, Save as, Raspberry Pi Pico. Then open doorway.py and save it there as main.py.", done: "View, Files lists gadget_link.py and main.py under the Pico." },
-      { id: "settings", short: "Wi-Fi settings", say: "Open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. Every other line can stay as it is. Then close it without saving it on the laptop.", done: "The Pico's list has three files now, secrets.py among them, and the laptop has no secrets.py." },
-      { id: "try", short: "Try it", say: "Stand the two eyes a hand's length apart, facing each other, out of the sun. With main.py open in Thonny, press Run.", done: "The shell says joined Wi-Fi, then answering on port 80, then beam proven." },
+      { id: "copy", short: "Onto the Pico", say: "In Thonny, open gadget_link.py and save it onto the Pico under its own name: File, Save as, Raspberry Pi Pico. Then open doorway.py and save it there as main.py. If this Pico's been a gadget, press Stop right before each save: its old program soon restarts.", done: "View, Files lists gadget_link.py and main.py under the Pico." },
+      { id: "settings", short: "Wi-Fi settings", say: "Open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py, after Stop if this Pico's been a gadget. Every other line can stay as it is. Then close it without saving it on the laptop.", done: "The Pico's list has gadget_link.py, main.py and secrets.py, and the laptop has no secrets.py." },
+      { id: "try", short: "Try it", say: "Stand the two eyes a hand's length apart, facing each other, out of the sun. With main.py open in Thonny, press Stop, then Run.", done: "The shell says joined Wi-Fi, then answering on port 80, then beam proven." },
       { id: "address", short: "Ask it", say: "On the router, give the board a fixed address and write it down: the door opener's walk-through asks for it. In the laptop's browser open that address followed by /doorway, with the magnet beside the switch. Then put a hand in the beam and open it again.", done: "The first time it says clear true and shut true. With your hand in the beam it says clear false." },
       { id: "swap", short: "The door's pair", say: "The small beam pair is for the bench: its sellers give it half a metre, and a doorway is about 76 centimetres. At the door a 12 volt pair rated for 5 metres takes its place. The program stays the same.", done: "An emitter and an NPN receiver are on the desk, both labelled 10 to 30 volts, the receiver with both NO and NC." },
       { id: "swap-kit", short: "The rest of it", say: "Lay out the rest: a PN2222A transistor, two 1 kilohm resistors, one 10 kilohm, two lever connectors that take three wires each, and the plug-in 12 volt supply that feeds the door's two relays.", done: "1 kilohm is brown, black, red and 10 kilohm is brown, black, orange. The transistor says PN2222, not P2N2222." },
@@ -337,14 +364,15 @@ export const guides: readonly Guide[] = [
     names: ["shortcut pad", "shortcuts pad", "macro pad"],
     starter: null,
     steps: [
-      { id: "kit", short: "The kit", say: "Lay out the kit: the Pico WH, a breadboard, the keypad, the dial board with its lead, the small screen, plenty of jumper wires, a USB lead and a meter. For last: the buzz motor, a transistor, a diode, a 1 kilohm resistor and two lever connectors.", done: "Everything is on the desk, and no lead is plugged in." },
+      { id: "kit", short: "The kit", say: "Lay out the kit: the Pico WH, a breadboard, the keypad, the dial board with its lead, the small screen, plenty of jumper wires, a USB lead and a meter. For last: the buzz motor, a transistor, a diode, a 1 kilohm resistor and two lever connectors.", done: "Everything is on the desk, four or more of the jumper wires have a socket at one end, and no lead is plugged in." },
       { id: "order", short: "The order", say: "The order matters. Everything up to the buzz motor needs no soldering, and the pad works without the motor, so the motor comes last.", done: "The motor, transistor, diode, resistor and lever connectors are in a pile of their own, out of the way." },
-      { id: "flash", short: "MicroPython", say: "Put MicroPython on the Pico first. Hold BOOTSEL, plug the USB lead into the laptop, let go, and drag the Pico W build of version 1.29.0 onto the drive called RPI-RP2. Then pull the lead out again.", done: "The drive went away by itself, and the lead is out." },
+      ...flashSteps(picoWH, "Put MicroPython on the Pico first."),
+      { id: "unplug", short: "Lead out", say: "Close Thonny and pull the USB lead out again. Nothing on this pad is wired with power in.", done: "Thonny is shut, and the Pico's lead is out." },
       { id: "pico", short: "Seat the Pico", say: `${layBoard} Seat the Pico WH across the middle gap at that end: pin 1 in c1, its USB socket pointing off the end. Press both ends down evenly.`, done: seated },
       { id: "pins", short: "Finding a pin", say: "Count pins from the USB end: 1 to 20 along your side, and 40 back down to 21 along the far side. So pin 36 is the fifth on the far side. The two holes beside a pin, in the same short column, are joined to it, and that's where its wires go.", done: "Your finger is on the fifth pin from the USB on the far side: pin 36." },
-      { id: "rails", short: "Power rails", say: "Use the long rails on the far side only: red line plus, blue or black line minus. A red wire from pin 36, 3V3 out, goes to the plus rail. A black one from pin 38, a ground, goes to the minus rail. Everything here runs from 3.3 volts, never from VSYS or VBUS.", done: "Red is at the fifth pin from the USB on the far side and black at the third. The first two, VBUS and VSYS, are empty." },
-      { id: "screen", short: "Small screen", say: "Read the four letters printed by the small screen's pins before its first wire: some boards run VCC, GND, SCL, SDA and some start with GND. Go by the letters. VCC to the plus rail, red. GND to the minus rail, black. SCL to GP5 on pin 7. SDA to GP4 on pin 6.", done: "The red wire starts at the letters VCC and the black one at GND, whichever comes first on your board." },
-      { id: "dial", short: "Dial one", say: "The dial board by its lead: red to the plus rail, black to the minus rail, blue to GP4 on pin 6 and yellow to GP5 on pin 7, sharing the screen's two pins. Leave all three of its address switches off.", done: "The sixth and seventh pins from the USB on your side have two wires each: one from the screen, one from the dial." },
+      { id: "rails", short: "Power rails", say: "Use the far side's long rails only: red line plus, blue or black minus. Red wire from pin 36, 3V3 out, to the plus rail. Black from pin 38, a ground, to the minus rail. If the lines have a gap half way, join each rail's halves by wire. Never use VSYS or VBUS.", done: "Red is at the fifth pin from the USB on the far side and black at the third. The first two, VBUS and VSYS, are empty." },
+      { id: "screen", short: "Small screen", say: "Read the four letters printed by the small screen's pins before its first wire: some start with VCC and some with GND. Push a socket-ended wire onto each pin. VCC to the plus rail, red. GND to the minus rail, black. SCL to GP5 on pin 7. SDA to GP4 on pin 6.", done: "The red wire starts at the letters VCC and the black one at GND, whichever comes first on your board." },
+      { id: "dial", short: "Dial one", say: "The dial board by its lead, if you have one: the pad works without. Red to the plus rail, black to the minus rail, blue to GP4 on pin 6 and yellow to GP5 on pin 7, sharing the screen's two pins. Leave all three of its address switches off.", done: "Pins 6 and 7, the sixth and seventh from the USB, have two wires each: the screen's and the dial's. Or you've left the dial out." },
       { id: "dial-two", short: "Dial two", say: "A second dial is optional: red and black to the rails, and its first address switch slid on so the hub can tell them apart. Pins 6 and 7 have no hole left. Move each pin's two wires to an empty column, join that to the pin, and add the second dial's there.", done: "Four wires share the column joined to pin 6, and four the one joined to pin 7. Or you've left the second dial out." },
       { id: "leads", short: "Find the leads", say: "The keypad's leads aren't marked. Push a jumper wire into all eight, and set the meter to beep. Hold key 1 and find the two that beep, often first and fifth from the left. Hold 2: the one that beeps again is row 1, its partner column 2. The other's column 1.", done: "Three leads have a flag of tape on them: row 1, column 1 and column 2." },
       { id: "leads-rest", short: "The other five", say: "Keep a probe on row 1: keys 3 and A find columns 3 and 4. Then a probe on column 1: keys 4, 7 and star find rows 2, 3 and 4. On most keypads, keys facing you, they run rows 1 to 4 then columns 1 to 4 from the left.", done: "All eight leads have a flag: rows 1 to 4 and columns 1 to 4, none said twice." },
@@ -352,11 +380,14 @@ export const guides: readonly Guide[] = [
       { id: "columns", short: "Keypad columns", say: "Pin 13 is a ground, so skip it. The four column leads go to GP10, GP11, GP12 and GP13, which are pins 14 to 17, column 1 first.", done: "Four more flags at the fourteenth to seventeenth pins on your side, with one empty pin between them and the rows." },
       { id: "check", short: "Meter check", say: "Before any power, set the meter to beep. The plus rail to the minus rail must not beep, and GP4 to GP5, pins 6 and 7, must not beep. Hold key 1: pin 9 to pin 14 should. Hold key D: pin 12 to pin 17 should.", done: "No beep from plus to minus, or from pin 6 to pin 7. Key 1 and key D each beep only while they're held." },
       { id: "look", short: "Look it over", say: "Still no power. Look over the whole pad: every lead on the pin you were told, the plus rail fed from pin 36 and nothing on pins 39 or 40, and no bare ends touching.", done: "Every lead is where it should be, and nothing bare is touching." },
-      { id: "root", short: "Certificate", say: "On the server, copy the hub's root certificate into the hub's data folder, once. If it's missing, the Gadgets page shows the line when you set a gadget up.", done: "The set-up box asks for your Wi-Fi, and doesn't say a step is missing." },
-      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, add a shortcut pad and tick the parts you have fitted. Then make its set-up file: the Wi-Fi's name and password, and the server's address at home. Save it there.", done: "The set-up file is on the laptop." },
-      { id: "setup", short: "Run it once", say: "Plug the Pico into the laptop, open the set-up file in Thonny and press Run, once. The Pico restarts, so Thonny says Connection lost in red. That's right. Don't press Stop, which halts it. Close Thonny, then delete the file: it holds the Wi-Fi password.", done: "The shell said Set up, then Restarting, and the file is gone from the laptop." },
-      { id: "try", short: "Try a key", say: "Watch the small screen for two or three minutes. It shows the pad's name once it has found the hub and fetched its program. Then press key 1.", done: "The screen says what the hub did." },
-      { id: "turn", short: "Turn the dial", say: "Turn dial one. The screen shows the lights' level as a large number with a bar under it. Press the dial in to switch the lights on or off.", done: "The number follows the dial." },
+      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, tap Add a gadget and pick Shortcut pad. Tick only the parts you've fitted: Keypad and Small screen are enough. Then tap Add it.", done: "A box called Set up Shortcut pad has opened." },
+      makeStep,
+      openStep("Plug the Pico into the laptop and open Thonny."),
+      setupStep,
+      againStep,
+      heardStep(""),
+      { id: "try", short: "Try a key", say: "Watch the small screen. It shows the pad's name once it has found the hub. Then press key 1.", done: "The screen says what the hub did." },
+      { id: "turn", short: "Turn the dial", say: "If you fitted a dial, turn it. The screen shows the lights' level as a large number with a bar under it. Press the dial in to switch the lights on or off.", done: "The number follows the dial. Or there's no dial on yours." },
       { id: "transistor", short: "The transistor", say: "Now the buzz motor, with the USB lead out. Read the letters on the transistor's flat face. PN2222A, 2N2222, 2N3904 and S8050 are the right kind. S8550 and 2N3906 are the wrong kind: put those back.", done: "Its letters are one of the four right ones, and the USB lead is in nothing." },
       { id: "legs", short: "Its three legs", say: "Push it into three empty columns side by side, its flat face towards you. Its legs are then emitter, base, collector from left to right. One marked P2N2222A is the other way round: collector, base, emitter. A black wire goes from the emitter to the minus rail.", done: "On the meter's diode setting, the red probe on the middle leg reads about 0.6 to each outer leg." },
       { id: "base", short: "Resistor to base", say: "A wire from GP22, pin 29, goes to an empty column, and the 1 kilohm resistor from there to the middle leg, the base. Its bands are brown, black, red, or brown, black, black, brown.", done: "The wire is at the twelfth pin from the USB on the far side, and only the resistor reaches the middle leg." },
@@ -374,14 +405,17 @@ export const guides: readonly Guide[] = [
     steps: [
       { id: "kit", short: "The kit", say: "Lay out the kit: the Pico 2 W, the screen board with its joystick and four buttons, the battery box, three AA cells and a USB lead that carries data. Nothing is plugged in yet.", done: "Everything is on the desk, and the battery box is switched off." },
       { id: "plain", short: "No solder", say: "This build has no wiring and no soldering. The screen board pushes onto the Pico's pins, and that is the whole circuit.", done: "The screen board has two rows of twenty sockets on its back, and the Pico has two rows of twenty pins." },
-      { id: "flash", short: "MicroPython", say: "Put MicroPython on the Pico first, while nothing is plugged onto it. Hold BOOTSEL, plug the USB lead into the laptop, let go, and drag the Pico 2 W build of version 1.29.0 onto the drive called RP2350.", done: "The drive goes away by itself." },
-      { id: "unplug", short: "Lead out", say: "Pull the USB lead out again. The screen board never goes on or comes off with power in.", done: "Nothing is plugged into the Pico." },
+      { id: "bare", short: "Screen stays off", say: "Leave the screen board on the desk until I say. A Pico that's been used may still hold an old program, even after new MicroPython, and one that drives GP15 clashes with the A button. The set-up file replaces it, so that comes first.", done: "Nothing is on the Pico's pins." },
+      ...flashSteps(pico2W, "Put MicroPython on the Pico first."),
+      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it.", done: "A box called Set up Controller has opened." },
+      makeStep,
+      openStep("Plug the Pico into the laptop if it isn't in, its pins still bare, and open Thonny."),
+      setupStep,
+      { id: "unplug", short: "Lead out", say: `${redWords} Close Thonny and pull the USB lead out. The screen board never goes on or comes off with power in.`, done: "Thonny is shut, the lead is out, and any old program has been replaced." },
       { id: "way", short: "Which way", say: "Find the USB mark printed on the screen board. That end goes over the Pico's own USB socket. The wrong way round puts power on the wrong pins.", done: "The mark and the socket are at the same end." },
       { id: "seat", short: "Press it on", say: "Line up all forty pins with the two rows of sockets and press down evenly with both thumbs until the board sits level.", done: "No pin shows beside the sockets and none is bent." },
-      { id: "root", short: "Certificate", say: "On the server, copy the hub's root certificate into the hub's data folder, once. If it's missing, the Gadgets page shows the line when you set a gadget up.", done: "The set-up box asks for your Wi-Fi, and doesn't say a step is missing." },
-      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, add a controller. Then make its set-up file: the Wi-Fi's name and password, and the server's address at home. Save it there.", done: "The set-up file is on the laptop." },
-      { id: "setup", short: "Run it once", say: "Plug the Pico into the laptop, open the set-up file in Thonny and press Run, once. The Pico restarts, so Thonny says Connection lost in red. That's right. Don't press Stop, which halts it. Close Thonny, then delete the file: it holds the Wi-Fi password.", done: "The shell said Set up, then Restarting, and the file is gone from the laptop." },
-      { id: "try", short: "Try it", say: "The screen stays dark for two or three minutes the first time, while it fetches its program. Then it says On the wall, and the page that's up. Push the joystick right.", done: "The highlight on the wall moves." },
+      heardStep("Plug the USB lead back into the Pico. "),
+      { id: "try", short: "Try it", say: "Watch the screen. It says On the wall, and the page that's up. Push the joystick right.", done: "The highlight on the wall moves." },
       { id: "menu", short: "The menu", say: "Press the top button for the menu, move with the joystick, and press the joystick in to pick. From the top, the four buttons are menu, back, tell me more and everything you can do with what's highlighted. Hold back for home, and the bottom one to talk to me.", done: "The page you picked is on the wall, and the screen names it." },
       { id: "power", short: "Batteries", say: "Put three AA cells in the box while it is switched off, each one's flat minus end against the spring. Unplug the laptop, plug the box's lead into the Pico and switch it on.", done: "The screen comes up with no laptop near." },
       { id: "sleep", short: "Sleeping", say: "Left alone it dims after twenty seconds, turns the screen off after a minute and sleeps after five. Any button wakes it. After a sleep it takes a few seconds to find the Wi-Fi again.", done: "The screen dims by itself, goes dark by itself, and comes back when you press a button." },
@@ -395,9 +429,12 @@ export const guides: readonly Guide[] = [
     steps: [
       { id: "kit", short: "The kit", say: "Lay out the kit: a Pico WH, a half-size breadboard, two FS90R servos with their wheels, a four AA box with bare leads and a three AA box with a USB lead. From the starter kit, the small servo, the distance sensor, and a 1 and a 2 kilohm resistor.", done: "Those are on the desk, with seven AA cells, jumper wires and two lever connectors. For later: tape, cable ties, a tub and a bolt." },
       { id: "boxes", short: "Two boxes", say: "The four AA box is for the motors alone, and no motor ever goes on the Pico's 3V3 pin. The three AA box runs the Pico by USB: a motor starting could restart it on a shared one. No cells yet. It wants ordinary ones: rechargeable are too weak for the sensor.", done: "Both boxes are empty. The one with bare leads is by the servos, the one with a USB lead by the Pico." },
-      { id: "flash", short: "MicroPython", say: "If this Pico is new, put MicroPython on it. Hold BOOTSEL, the only button on it, plug it into the laptop with a USB lead that carries data, let go, and drag the Pico W build of version 1.29.0 onto the drive called RPI-RP2.", done: "The drive went away, and the bottom right of Thonny says MicroPython (Raspberry Pi Pico). If not, click there and pick it." },
-      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, add a robot and leave both its parts ticked. Then make its set-up file: the Wi-Fi's name and password, and the server's address at home. Save it there.", done: "The set-up file is on the laptop, and PICO_GADGETS and DRIVE_MODE are both on at the hub." },
-      { id: "setup", short: "Run it once", say: "Plug the Pico into the laptop, open the set-up file in Thonny and press Run, once. The Pico restarts, so Thonny says Connection lost in red. That's right. Don't press Stop, which halts it. Close Thonny, then delete the file: it holds the Wi-Fi password.", done: "The file is gone, and a couple of minutes later the Gadgets page says the robot was heard." },
+      ...flashSteps(picoWH, "If this Pico is new, put MicroPython on it. If not, skip to the Gadgets page."),
+      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, tap Add a gadget, pick Robot, leave both its parts ticked and tap Add it. Type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py.", done: "The laptop's Downloads has gadget-setup.py in it, and PICO_GADGETS and DRIVE_MODE are both on at the hub." },
+      openStep("Plug the Pico into the laptop if it isn't in, and open Thonny."),
+      setupStep,
+      againStep,
+      heardStep(""),
       { id: "board", short: "Breadboard", say: "Pull the lead out. Seat the Pico across the middle gap, its USB socket at the top. Pin 1 is top left. Count down the left to 20, then up the right from 21 to 40. Each short row of five holes is joined, so a wire in a pin's row reaches that pin.", done: "Pin 40 is opposite pin 1 at the USB end, and pins 32 and 31 are the ninth and tenth pins down on the right." },
       { id: "rails", short: "Power rails", say: "Use the long rails on one side only: red is plus, blue is minus. Give each of the motor box's bare leads its own lever connector and a jumper wire: red to the plus rail, black to the minus rail. Then a wire from pin 3, a ground, to the minus rail.", done: "One wire on the plus rail, the box's red, and it never meets the Pico. Two on the minus rail: its black, and pin 3's." },
       { id: "left", short: "Left wheel", say: "The first servo is the left wheel. Push a jumper wire into each hole of its plug: red to the plus rail, brown to the minus rail, orange to pin 1. Screw its wheel on, and tape it to the desk's edge with the wheel hanging clear.", done: "Orange is at the first pin down on the left, beside the USB, and the wheel touches nothing." },
@@ -426,9 +463,12 @@ export const guides: readonly Guide[] = [
     starter: null,
     steps: [
       { id: "kit", short: "The kit", say: "Lay out the kit: a Pico WH, a breadboard, the starter kit's stepper motor and its driver board, six jumper wires with a socket at one end, a phone charger and a micro-USB lead. Later: two milk lids, a pencil, strong thread, foil, tape and an elastic band.", done: "Those are on the desk, with a meter, two wires as long as the track, two heavy books, and something small on wheels to carry the phone." },
-      { id: "flash", short: "MicroPython", say: "If this Pico is new, put MicroPython on it. Hold BOOTSEL, the only button on it, plug it into the laptop with a USB lead that carries data, let go, and drag the Pico W build of version 1.29.0 onto the drive called RPI-RP2.", done: "The drive went away by itself." },
-      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, add a robot. Untick its wheels and sweeping sensor, and tick Trolley on a thread. Make its set-up file: the Wi-Fi's name and password, and the server's address at home. Save it there.", done: "The set-up file is on the laptop, and PICO_GADGETS and DRIVE_MODE are both on at the hub." },
-      { id: "setup", short: "Run it once", say: "Plug the Pico into the laptop, open the set-up file in Thonny and press Run, once. The Pico restarts, so Thonny says Connection lost in red. That's right. Don't press Stop, which halts it. Close Thonny, then delete the file: it holds the Wi-Fi password.", done: "The file is gone, and a couple of minutes later the Gadgets page says the robot was heard." },
+      ...flashSteps(picoWH, "If this Pico is new, put MicroPython on it. If not, skip to the Gadgets page."),
+      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, tap Add a gadget and pick Robot. Untick both its parts, tick Trolley on a thread, tap Add it. Type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py.", done: "The laptop's Downloads has gadget-setup.py in it, and PICO_GADGETS and DRIVE_MODE are both on at the hub." },
+      openStep("Plug the Pico into the laptop if it isn't in, and open Thonny."),
+      setupStep,
+      againStep,
+      heardStep(""),
       { id: "board", short: "Breadboard", say: "Pull the lead out. Seat the Pico across the middle gap, its USB socket at the top. Pin 1 is top left. Count down the left to 20, then up the right from 21 to 40. Each short row of five holes is joined, so a wire in a pin's row reaches that pin.", done: "All forty pins are in, and pin 40 is opposite pin 1, beside the USB." },
       { id: "power-wires", short: "Motor power", say: "Push the motor's white plug into the driver board: it goes in one way. Leave the little jumper beside the power pins on. Then two wires: the driver board's plus to pin 40, and its minus to pin 3. Pin 40 is the 5 volts from the lead.", done: "Plus is at the first pin down on the right, not the fifth, which is 3.3 volts. Minus is at the third pin down on the left." },
       { id: "coils", short: "Four signals", say: "Four wires from the driver board, in order. IN1 to pin 4, IN2 to pin 5, IN3 to pin 6 and IN4 to pin 7. They sit side by side, next to the minus wire on pin 3.", done: "Five wires side by side from the third pin down on the left, none crossing another: minus, IN1, IN2, IN3, IN4." },
@@ -480,7 +520,7 @@ function probes(circuit: Circuit): Hole[] {
 }
 
 function powerStepsOf(guide: Guide): PowerSteps {
-  return guide.starter === null ? (powerSteps[guide.id] ?? noPowerSteps) : noPowerSteps;
+  return powerSteps[guide.id] ?? noPowerSteps;
 }
 
 export function shapeOf(guide: Guide, step: GuideStep): StepShape {

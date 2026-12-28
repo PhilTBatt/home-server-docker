@@ -1982,6 +1982,19 @@
             <form id="gadgets-setup-form" autocomplete="off" hidden>
               <p class="small">This makes one file, gadget-setup.py, to run once on the Pico from your laptop. Open this page in the laptop's browser and the file lands where you need it.</p>
               <p id="gadgets-setup-again" class="small" hidden>Making the file gives this gadget a new token. The one it has now stops at once, so it does nothing until it has the new file.</p>
+              <details id="gadgets-new-pico" class="fold">
+                <summary>A new Pico? Put MicroPython on it first</summary>
+                <div>
+                  <p class="small">Once for each Pico, on the laptop. Skip this if it has been a gadget before.</p>
+                  <ol class="gp-steps">
+                    <li>Hold down BOOTSEL, the only button on the Pico, while you plug its lead into the laptop, then let go. <span class="gp-done">Done when: a drive called RPI-RP2 or RP2350 comes up. If none does, the lead may only charge: try another.</span></li>
+                    <li>The drive's name says which file it needs. RPI-RP2 is a Pico WH: open <a href="https://micropython.org/download/RPI_PICO_W/" target="_blank" rel="noopener noreferrer">MicroPython's Pico W page</a> and get <span class="gp-command">RPI_PICO_W-20260824-v1.29.0.uf2</span>. RP2350 is a Pico 2 W: open <a href="https://micropython.org/download/RPI_PICO2_W/" target="_blank" rel="noopener noreferrer">its Pico 2 W page</a> and get <span class="gp-command">RPI_PICO2_W-20260824-v1.29.0.uf2</span>. <span class="gp-done">Done when: the file is in Downloads.</span></li>
+                    <li>Drag the file onto that drive. <span class="gp-done">Done when: the drive goes away and stays away. If it comes back, that was the other board's file, which a Pico ignores without a word: get the right one and drag that on.</span></li>
+                    <li>Get Thonny from <a href="https://thonny.org/" target="_blank" rel="noopener noreferrer">thonny.org</a> and open it. Open its Run menu, choose Configure interpreter..., pick MicroPython (Raspberry Pi Pico), leave the port on &lt; Try to detect port automatically &gt; and press OK. <span class="gp-done">Done when: the bottom right corner says MicroPython (Raspberry Pi Pico).</span></li>
+                    <li>Press Stop, the red stop sign. <span class="gp-done">Done when: the Shell, at the bottom, says MicroPython and Raspberry Pi Pico W (or Pico 2 W), then &gt;&gt;&gt;.</span></li>
+                  </ol>
+                </div>
+              </details>
               <div id="gadgets-setup-noroot" class="gp-update" hidden>
                 <h3 class="gp-update-title">One step on the server is missing</h3>
                 <p class="small">The hub's root certificate is missing from the hub's data folder, so a gadget couldn't check it's talking to your hub. You do this once, for every gadget. On the server, in ~/docker, run:</p>
@@ -2006,18 +2019,22 @@
               <p id="gadgets-setup-status" class="small" aria-live="polite"></p>
             </form>
             <div id="gadgets-file" hidden>
-              <p>The file's ready. It holds your Wi-Fi's password and this gadget's token, and it's gone from here once you close this.</p>
+              <p>The file's ready. It holds your Wi-Fi's password and this gadget's token, and it's gone from here once you close this. Save it now, and keep this open for the steps below.</p>
               <button id="gadgets-file-save" class="primary gp-go" type="button">Save gadget-setup.py</button>
               <p id="gadgets-file-saved" class="small" aria-live="polite"></p>
               <h3 class="quiet-label">Then, on the laptop</h3>
               <ol class="gp-steps">
-                <li>Plug the Pico in, with MicroPython already on it, and open Thonny. The first time, open its Run menu, choose Configure interpreter..., pick MicroPython (Raspberry Pi Pico) and press OK.</li>
-                <li>In the File menu choose Open..., then This computer, and open gadget-setup.py. In the Run menu choose Run current script, once. It prints wrote six times, then Set up. Restarting.</li>
-                <li>Thonny then says Connection lost in red. That's not a fault: the Pico has restarted. Don't press Stop, which halts the Pico. Close Thonny and leave the Pico plugged in.</li>
-                <li>Give it two or three minutes. It joins your Wi-Fi, fetches the rest of its program and restarts once more, all by itself. It has worked when this page says Heard just now under its name.</li>
-                <li>Delete gadget-setup.py from the laptop, and from your phone if you saved it there. It has your Wi-Fi's password in it.</li>
+                <li>Plug the Pico into the laptop, with MicroPython already on it. <span id="gadgets-file-bare" hidden>If its screen board isn't on yet, leave it off until step 7: an old program on the Pico could clash with its buttons, and this file replaces it.</span> <span class="gp-done">Done when: its lead is in. If a drive called RPI-RP2 or RP2350 comes up, it has no MicroPython yet.</span></li>
+                <li>Open Thonny. The first time, open its Run menu, choose Configure interpreter..., pick MicroPython (Raspberry Pi Pico), leave the port on &lt; Try to detect port automatically &gt; and press OK. <span class="gp-done">Done when: the bottom right corner says MicroPython (Raspberry Pi Pico).</span></li>
+                <li>In the File menu choose Open..., then This computer if it asks, and open gadget-setup.py from Downloads. Don't run it yet. <span class="gp-done">Done when: import machine is its first line.</span></li>
+                <li>Press Stop, the red stop sign, on a new Pico too. It stops whatever the Pico is running. <span class="gp-done">Done when: the last thing in the Shell, at the bottom, is &gt;&gt;&gt;.</span></li>
+                <li>Straight away, press Run, the green button with the white arrow, once. A Pico with a program on it soon starts that again. <span class="gp-done">Done when: the Shell says wrote a few times, then Set up. Restarting.</span></li>
+                <li>Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them. That's normal: the Pico has restarted and Thonny has lost it. If there's no wrote above them, the old program got in first: pull the lead out and in, press Stop in the first few seconds, then Run. Once there is, close Thonny. <span class="gp-done">Done when: you've seen Set up. Restarting. and Thonny is shut.</span></li>
+                <li>Pull the Pico's lead out. <span id="gadgets-file-fit" hidden>Fit the screen board now if it isn't on: its USB mark goes over the Pico's own USB socket. </span>Wait a moment, then plug the lead back in. Thonny can stop the new program while it looks for the Pico, and this starts it again. <span class="gp-done">Done when: the lead is back in, with Thonny still shut.</span></li>
+                <li>Delete gadget-setup.py from the laptop, and from your phone if you saved it there. It has your Wi-Fi's password in it. <span class="gp-done">Done when: it's gone from Downloads.</span></li>
+                <li>Close this and give it two or three minutes. It joins your Wi-Fi, fetches the rest of its program and restarts once more, all by itself. <span class="gp-done">Done when: this page says Heard just now under its name. If it says Update ready instead, tap Update now.</span></li>
               </ol>
-              <p id="gadgets-file-again" class="small" hidden>This Pico has a program running already, so Thonny loses it about 8 seconds after it connects. Open the file first, press Stop, then run it straight after. When it has said Set up, leave Stop alone.</p>
+              <p id="gadgets-file-trouble" class="small">Still nothing after five minutes? Pull the lead out and plug it back in once more. If that doesn't do it, the Wi-Fi's name or password, or the server's address, was wrong in the file: tap Set it up again and type them afresh.</p>
               <p id="gadgets-file-guide" class="small"></p>
             </div>
             <form id="gadgets-fitted-form" hidden>

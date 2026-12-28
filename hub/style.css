@@ -8140,6 +8140,15 @@ dialog::backdrop {
   font-size: 0.9rem;
 }
 
+.gp-steps > li + li {
+  margin-top: 10px;
+}
+
+.gp-done {
+  display: block;
+  color: var(--muted);
+}
+
 .gp-link {
   display: inline-flex;
   align-items: center;

@@ -172,6 +172,26 @@ test("a gadget fetches only its own files, and sends readings only for itself, o
   await off.app.close();
 });
 
+test("a shortcut pad with only Keypad and Small screen ticked is added, set up and fetches those two parts and no dial or motor", async () => {
+  const { app } = await gadgetsApp(on, { root });
+  const added = await app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { kind: "shortcuts", name: "Desk pad", parts: ["oled", "keypad"] } });
+  assert.deepEqual([added.statusCode, added.json().gadget.parts], [201, ["keypad", "oled"]]);
+  const made = await app.inject({ method: "POST", url: `/gadgets/${added.json().gadget.id}/setup`, ...tap, payload: wifi });
+  const text: string = made.json().text;
+  assert.deepEqual([made.statusCode, /part_dial|part_buzz/.test(text), text.includes(String.raw`"slot": "{\"use\":\"a\",\"state\":\"good\",\"version\":\"\"}"`)], [200, false, true]);
+  const mine = overHttps(/TOKEN = \\"([A-Za-z0-9_-]{43})\\"/.exec(text)?.[1] ?? "");
+  const told = (await app.inject({ url: "/gadgets/mine", headers: mine })).json();
+  assert.deepEqual([told.parts, told.options], [["keypad", "oled"], { shifted: false }], "nothing is said of a buzz it hasn't got");
+  const listing = (await app.inject({ url: "/gadgets/update?have=&on=Raspberry%20Pi%20Pico%20W%20with%20RP2040%3B%20MicroPython%201.29.0", headers: mine })).json();
+  assert.deepEqual([listing.go, listing.version, listing.files.map((one: { as: string }) => one.as)], [true, manifestOf(["keypad", "oled"]).version, ["gadget_link.py", "gadget_main.py", "gadget_update.py", "part_keypad.py", "part_oled.py"]], "its first ask is told to go");
+  for (const one of listing.files as { name: string; sha256: string }[]) assert.equal(createHash("sha256").update((await app.inject({ url: `/gadgets/update/${one.name}`, headers: mine })).rawPayload).digest("hex"), one.sha256, one.name);
+  assert.equal((await app.inject({ url: "/gadgets/update/part_dial.py", headers: mine })).statusCode, 404);
+  await app.inject({ url: `/gadgets/update?have=${listing.version}&on=Raspberry%20Pi%20Pico%20W%20with%20RP2040%3B%20MicroPython%201.29.0`, headers: mine });
+  const seen = (await app.inject({ url: "/gadgets", cookies: phone })).json().gadgets.find((one: { id: string }) => one.id === added.json().gadget.id);
+  assert.deepEqual([seen.parts, seen.update.runs, seen.update.ready], [["keypad", "oled"], listing.version, false]);
+  await app.close();
+});
+
 test("the same parts ticked in another order are the same gadget, so saving them again is never a new version", () => {
   assert.deepEqual([readParts(["tags", "keypad", "dial"], "test"), readParts(["dial", "tags", "keypad"], "test")], [["keypad", "dial", "tags"], ["keypad", "dial", "tags"]]);
   assert.equal(manifestOf(readParts(["tags", "sensors", "light"], "roombox") ?? []).version, manifestOf(readParts(["light", "sensors", "tags"], "roombox") ?? []).version);

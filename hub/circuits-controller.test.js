@@ -403,11 +403,14 @@ test("the controller's build steps say what he will really see, and that BOOTSEL
   assert.match(guide.trouble.join("\n"), /dark at its very first start: the screen's two files come over Wi-Fi/);
   assert.match(guide.trouble.join("\n"), /Thonny loses the board about 8 seconds after you press Stop/);
   const server = guide.setup.find((/** @type {string} */ line) => line.startsWith("On the server"));
-  assert.match(server, /^On the server, in ~\/docker: PICO_GADGETS needs to be on in api\/\.env, then docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
+  assert.match(server, /^On the server, in ~\/docker: PICO_GADGETS needs to be on in api\/\.env\. Look for its line first: it may be there already, so change it if it is and add it only if it isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it.")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("each one's flat minus end against the spring")));
   assert.match(guide.setup.at(-1), /pick Controller case under Start from a board case \(needs MODEL_DESIGN on\)/);
-  const out = guide.setup.findIndex((/** @type {string} */ line) => line.includes("unplug it and fit the screen board"));
-  const back = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("Plug the Pico back into the laptop. In Thonny: open gadget-setup.py"));
-  assert.ok(out >= 0 && back > out, "the lead that came out goes back in before Thonny runs the file");
+  const line = (/** @type {RegExp} */ words) => guide.setup.findIndex((/** @type {string} */ one) => words.test(one));
+  const [bare, ran, fitted, drawn] = [/^In Thonny: with the Pico plugged into the laptop and nothing plugged onto it/, /then Set up\. Restarting\.$/, /pull its lead out, fit the screen board as the wiring steps say, then plug the lead back in/, /^On the Pico: watch the screen/].map(line);
+  assert.ok(bare >= 0 && ran > bare && fitted > ran && drawn > fitted, "the set-up file replaces whatever program was on the Pico before the screen board goes on");
+  assert.match(guide.setup[fitted], /an old program can hold a pin high that a button joins to ground, GP15 and the A button for one, and putting MicroPython on again leaves the old main\.py there\. The set-up file has just replaced it\./);
+  assert.equal(guide.setup.filter((/** @type {string} */ one) => /fit the screen board/.test(one)).length, 1);
+  assert.match(guide.wiring[0], /Do the set-up steps below first, as far as the one that fits this board, with nothing plugged onto the Pico\./);
 });
