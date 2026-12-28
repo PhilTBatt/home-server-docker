@@ -107,6 +107,19 @@ The reader's lines as they are now don't say when the last button is let go: tha
 
 A button said to be down for 30 seconds together is let go anyway, and has to be let go for real before it counts again. A press the hub didn't hear within a second and a half is dropped, not done late.
 
+### Joined to the server by Bluetooth as well
+Then every press is heard twice, once each way. The hub counts it once:
+
+- **Two presses of the same button within 0.4 seconds, one each way, are one press.** Whichever is heard first is done. The other is answered and does nothing. A clip-on's press is told with how old it is, so one that was held up still finds its other half.
+- **After two of those the hub knows they're one controller**, and from then the clip-on's buttons are the ones that count: X is the menu, not the pad's Tell me more. A button the clip-on leaves alone (LT, RT, Xbox, Share and the sticks pressed in, to begin with) is still the pad's, and so are the sticks, so holding the right trigger to talk works as it did.
+- **While Jarvis is asking something the pad's come first**, because only the pad can say yes.
+- **While a robot's driven**, the buttons that drive it do nothing on the clip-on, so holding A to go doesn't pick something on the wall as well. B leaves drive mode, as it does on the pad.
+- **Somebody else's controller is another one**, with its own name. If the hub ever takes theirs for yours by chance, one press of theirs is lost and it's put right within 2 seconds.
+- It needs the reader's new lines, and the small screen left ticked in What's fitted, because the clip-on tells the hub that its reader has a controller when it asks what to show. With the lines it sends now the first of each pair counts, so which buttons you get depends on which way was quicker.
+- Joined to the TV's own browser instead, the same step heard twice is done once, as it always was. But a button that does one thing on the pad and another on the clip-on (X and Y) does both, so change one to match or leave the controller off the TV.
+
+An Xbox controller may well drop its Bluetooth when a cable's in it. Nobody has checked with this one.
+
 ### The lines the reader should send
 Plain letters, 115200 baud, 8 bits, no parity, one stop bit. Every line ends with a newline (`\n`), and `\r\n` is taken too.
 

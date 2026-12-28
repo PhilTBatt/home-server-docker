@@ -39,7 +39,7 @@ export type GadgetsSetUp = {
   runnerOf(group: MoveGroup): Runner;
   onScreen(screen: OnScreen): void;
   menuUp(up: () => boolean): void;
-  takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
+  takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null, on?: () => boolean): void;
   heard(id: string): void;
   wall(does: WallDoes): void;
   wallNow(): WallDoes | undefined;
@@ -100,6 +100,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, cable, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
   app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, cable, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? (screenOf?.(gadget) ?? pico.followed(gadget)) : undefined) });
+  pico.reads((id, yes) => presses.reads(id, yes));
   const padGadgets = () => gadgets.list().filter((gadget) => gadget.kind === "pad");
   return {
     gadgets,
@@ -112,7 +113,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     runnerOf: (group) => runners.of(group),
     onScreen: (screen) => presses.onScreen(screen),
     menuUp: (up) => presses.menuUp(up),
-    takeOver: (first) => presses.takeOver(first),
+    takeOver: (first, on) => presses.takeOver(first, on),
     heard: pico.heard,
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,

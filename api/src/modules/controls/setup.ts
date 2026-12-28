@@ -104,6 +104,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
       told(tabMoves.includes(ask.move.id) ? done.said.split(":")[0] : ask.move.name, ask.move.group === "wall");
     },
   });
+  gadgets.presses.padFirst(() => asking() !== null);
   gadgets.menuUp(() => controls.drawer(now()) !== null || wiring.tvUp());
 
   const buttonsFor = (name: string | null): Record<string, ButtonSet> => {

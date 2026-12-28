@@ -267,7 +267,7 @@ def step(now):
     if since(now) <= QUICK:
         lead.timers(now)
     note = lead.note(now)
-    reads = lead.state == "ready"
+    reads = lead.state == "ready" and lead.checked
     if note != mine["note"] or reads != mine["reads"]:
         print("the reader:", note or lead.state or "nothing yet")
         mine["note"] = note

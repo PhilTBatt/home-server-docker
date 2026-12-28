@@ -164,11 +164,11 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     const read = createPadReader(() => randomBytes(4).toString("hex"), wiring.now);
     wiring.studio.join({ on: session.isOn, stop: () => session.stop("other"), sticks: (sticks, held) => void session.sticks(padWho, padName, read(sticks, held)) });
     wiring.gadgets.takeOver(({ gadget, button }) => {
-      if (gadget.kind !== "pad" || !session.isOn() || wiring.held()) return null;
+      if ((gadget.kind !== "pad" && gadget.kind !== "clipon") || !session.isOn() || wiring.held()) return null;
       if (button !== padLeaves) return padKeeps.includes(button) ? {} : null;
       session.stop("button");
       return { press: { move: "close" } };
-    });
+    }, session.isOn);
   }
   app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, films, race, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {

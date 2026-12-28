@@ -378,6 +378,27 @@ test("the screen's wire loose, and the buttons go on working", () => {
   well(run);
 });
 
+test("each time it asks what's on the wall it says whether its reader has a controller it can trust to say everything: yes with the new lines, no without one and no with the old lines", () => {
+  const run = started(`plain = mine
+def mine(query, body):
+    print("asked:", query)
+    return plain(query, body)
+socket.PRETEND["GET /api/gadgets/mine"] = mine
+`, "");
+  const said = () => run.lines().filter((/** @type {string} */ one) => one.startsWith("asked: follow=1")).at(-1);
+  run.go(2.5);
+  assert.equal(said(), "asked: follow=1&reads=no");
+  run.wire("ready\nA\n");
+  run.go(3);
+  assert.equal(said(), "asked: follow=1&reads=no");
+  run.wire(`ready\n${line("")}`);
+  hold(run, "", 0.6);
+  assert.equal(said(), "asked: follow=1&reads=yes", "within moments of the controller");
+  run.wire("no controller\n");
+  run.go(0.6);
+  assert.equal(said(), "asked: follow=1&reads=no");
+});
+
 test("a press that does nothing says why under the page's name, and letting go doesn't rub it out", () => {
   const run = started(replying({ "share down": { ok: false, said: "Nothing's set for that" } }));
   hold(run, "share", 0.1);

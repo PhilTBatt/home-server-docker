@@ -84,3 +84,37 @@ test("it can't say yes to Jarvis: with a question up A says so straight off, nob
   assert.equal(other.said, askWords.again);
   await it.app.close();
 });
+
+test("joined by Bluetooth as well, one press is one step on the wall, by the clip-on's own buttons once the hub has heard both twice, until its reader says there's no controller", async () => {
+  const it = await clipped();
+  const pad = await it.join();
+  let n = 0;
+  const padPress = async (button: string) => (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "padpadpadpad", n: ++n, ago: 5, button, action: "down", from: "Xbox Wireless Controller" } })).json() as { ok: boolean; did: string | null };
+  const reads = (say: string) => it.app.inject({ url: `/gadgets/mine?follow=1&reads=${say}`, headers: overHttps(it.token) });
+  await it.poll("&step=0");
+  await reads("yes");
+  const did = async (button: string) => [(await padPress(button)).did, (await it.press(button)).did];
+  assert.deepEqual([await did("a"), await did("a"), await did("x")], [["pick", null], ["pick", null], [null, "menu"]]);
+  const steps = (await it.poll("&step=0")).controls.steps?.map((step) => step.do);
+  assert.deepEqual(steps, ["choose", "choose", "menu"]);
+  await reads("no");
+  assert.equal((await padPress("b")).did === null, false);
+  await it.app.close();
+});
+
+test("with a question up it's the pad's A that's the yes, though the clip-on heard the same press first, whether or not they're known for one controller yet", async () => {
+  const it = await clipped();
+  const pad = await it.join();
+  await it.poll("&step=0");
+  let n = 1;
+  const padPress = async (button: string) => (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "padpadpadpad", n: ++n, ago: 5, button, action: "down" } })).json() as { said: string };
+  await it.app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "needs", muted: false, heard: null, said: null, yes: { counts: "voice", from: "room", ms: null, id: "0123456789abcdef", button: true } } });
+  assert.equal((await it.press("a")).said, askWords.notThisGadget);
+  const reply = (await it.app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(pad.token), payload: { boot: "padpadpadpad", n: 1, ago: 5, button: "a", action: "down" } })).json();
+  assert.equal(reply.said, askWords.again, "it got as far as the question, which the TV hasn't drawn here");
+  await it.app.inject({ url: "/gadgets/mine?follow=1&reads=yes", headers: overHttps(it.token) });
+  await it.press("lb");
+  await padPress("lb");
+  assert.deepEqual([(await it.press("a")).said, (await padPress("a")).said], ["", askWords.again]);
+  await it.app.close();
+});

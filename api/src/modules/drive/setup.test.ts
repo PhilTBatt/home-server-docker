@@ -54,6 +54,28 @@ test("while drive mode's on the wall's drive page never goes away by itself, one
   assert.equal(up(), null, "off, so it goes as any page does");
 });
 
+test("while drive mode's on a pad's own presses come before a clip-on's of the same controller, and not a moment longer", async (t) => {
+  const app = Fastify();
+  t.after(() => app.close());
+  const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
+  const padFirst: (() => boolean)[] = [];
+  let first: (press: { gadget: { kind: string }; button: string }) => unknown = () => undefined;
+  const gadgets = { gadgets: {}, takeOver: (given: typeof first, on: () => boolean) => void ((first = given), padFirst.push(on)) } as unknown as DriveModeSetUp["gadgets"];
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio });
+  await app.ready();
+  const seen = [padFirst.map((on) => on())];
+  session.start("real");
+  seen.push(padFirst.map((on) => on()));
+  const claims = (kind: string) => ["a", "lb", "menu", "x", "dpad-up"].map((button) => first({ gadget: { kind }, button }));
+  assert.deepEqual([claims("clipon"), claims("pad"), claims("shortcuts")], [[{}, {}, {}, null, null], [{}, {}, {}, null, null], [null, null, null, null, null]], "a clip-on's of the buttons that drive are taken too");
+  assert.deepEqual(first({ gadget: { kind: "clipon" }, button: "b" }), { press: { move: "close" } });
+  assert.equal(session.isOn(), false, "and its B leaves, as the pad's does");
+  session.start("real");
+  session.stop();
+  seen.push(padFirst.map((on) => on()));
+  assert.deepEqual(seen, [[false], [true], [false]]);
+});
+
 test("a video that breaks stops recording and nothing else, and goes with a drive that couldn't be saved", async (t) => {
   const said: string[] = [];
   const app = Fastify({ logger: { level: "warn", stream: { write: (line: string) => void said.push((JSON.parse(line) as { msg: string }).msg) } } });

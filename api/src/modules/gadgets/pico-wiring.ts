@@ -25,6 +25,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
   let lamp: Lamp | undefined;
   let face: Face | undefined;
   let follow: FollowOf | undefined;
+  let reads: ((id: string, yes: boolean) => void) | undefined;
   const mine = picoMine(wiring.on, saved, shared.screen, () => lamp, () => face, () => (follow === undefined ? undefined : (gadget) => (follow as FollowOf)(gadget, options(gadget))));
   app.register(optionRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, parts: saved, saved: kept });
   const updates = createUpdates();
@@ -52,8 +53,10 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
     },
     face: (next: Face | undefined) => void (face = next),
     follow: (next: FollowOf | undefined) => void (follow = next),
+    reads: (next: (id: string, yes: boolean) => void) => void (reads = next),
     followed: (gadget: Gadget): Promise<{ follow: FollowShown }> | undefined => (wiring.on && isPicoKind(gadget.kind) && saved.of(gadget).includes(followPart) ? follow?.(gadget, options(gadget)).then((view) => ({ follow: view })) : undefined),
     mine: (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
+      if (query?.reads !== undefined && wiring.on && gadget.kind === "clipon") reads?.(gadget.id, query.reads === "yes");
       const found = mine(gadget, query);
       return found instanceof Promise ? found.then((one) => withOptions(gadget, one)) : withOptions(gadget, found);
     },

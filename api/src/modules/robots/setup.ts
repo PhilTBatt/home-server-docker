@@ -42,7 +42,7 @@ export function setUpRobots(app: FastifyInstance, options: RobotSetUp): RobotSet
   app.register(driveRoutes, { prefix: options.prefix, drive, store, kept, guest: options.guest, locked: options.locked, openWall: options.openWall });
   if (options.pad !== undefined) {
     app.register(sticksRoute, { prefix: "/gadgets", drive, gadgets: options.pad.gadgets });
-    options.pad.takeOver((press) => (options.held?.() === true ? null : claimed(drive, press)));
+    options.pad.takeOver((press) => (options.held?.() === true ? null : claimed(drive, press)), () => drive.current() !== null);
   }
   app.addHook("onReady", async () => {
     await runner.resume().catch(() => note({ event: "not resumed" }, "the robot runs couldn't be read to carry one on"));

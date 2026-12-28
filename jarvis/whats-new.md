@@ -277,6 +277,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Your small screen can follow the wall. Put it on a Pico, add a Little screen on your phone's Gadgets page, and it shows the page you're on, big, with what's highlighted under it, whoever's moving it.
 - 2026-12-28: The little screen can show what's playing or what I'm doing instead of the page. Tick either on your phone's Gadgets page, or both, and you get me while I'm busy and the music the rest of the time.
 - 2026-12-28: Your Xbox controller can wear that little screen and be read over its cable. A picks, B goes back, X is the menu and Y is Home, all changeable on your phone. Its reader's lines need changing first, and nobody's tried a real controller.
+- 2026-12-28: With your Xbox controller on Bluetooth and on the clip-on's cable at once, a press still only counts once.
 
 ## Already told
 

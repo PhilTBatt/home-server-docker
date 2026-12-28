@@ -41,6 +41,7 @@ async function build(answer: "opened" | "private" | "binned" = "opened") {
   const opened: [string, number | undefined][] = [];
   const moved: string[] = [];
   const firsts: ((press: { gadget: Gadget; button: string }) => ButtonSet | null)[] = [];
+  const padFirst: (() => boolean)[] = [];
   const logs: string[] = [];
   const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
   app.decorateRequest("caller", "none");
@@ -55,7 +56,7 @@ async function build(answer: "opened" | "private" | "binned" = "opened") {
       if (answer === "opened") wall.open = "robots";
       return answer;
     },
-    pad: { gadgets, wallNow: () => ({ at: () => ({ open: wall.open }), move: async (move: string) => (moved.push(move), (wall.open = null), { code: 200, body: {} }) }) as unknown as WallDoes, takeOver: (first) => void firsts.push(first) },
+    pad: { gadgets, wallNow: () => ({ at: () => ({ open: wall.open }), move: async (move: string) => (moved.push(move), (wall.open = null), { code: 200, body: {} }) }) as unknown as WallDoes, takeOver: (first, on) => void (firsts.push(first), padFirst.push(on ?? (() => false))) },
   });
   await app.ready();
   const ask = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown, caller: Caller = "login", headers: Record<string, string> = {}) => {
@@ -66,7 +67,7 @@ async function build(answer: "opened" | "private" | "binned" = "opened") {
     const [, body] = await ask("POST", "/robots", { name, robot });
     return String(body.robot.id);
   };
-  return { app, set, store, mode, wall, opened, moved, firsts, logs, gadgets, controlsFile, evolver, ask, added };
+  return { app, set, store, mode, wall, opened, moved, firsts, padFirst, logs, gadgets, controlsFile, evolver, ask, added };
 }
 
 test("with the saved robots' file damaged, driving one and what its sticks do both say it can't be read, never that there's no such robot or none's open", async () => {
@@ -240,11 +241,27 @@ test("while a robot's driven the sticks, the triggers and A are its own, B and Y
   const all = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "menu", "dpad-left", "stick-up", "stick-right", "rstick-down", "rstick-left"];
   for (const button of all) assert.equal(press(button), null, `${button} with nothing driven`);
   await ask("POST", "/robots/drive", { robot: id });
+  const before = set.drive.pad();
+  for (const button of all) press(button, "clipon");
+  assert.equal(set.drive.pad(), before, "a clip-on's presses say nothing about how old the pad service is");
   assert.deepEqual(Object.fromEntries(all.map((button) => [button, press(button)])), { a: {}, b: { press: { move: "close" } }, x: null, y: { press: { move: "close" } }, lb: null, rb: null, lt: {}, rt: {}, menu: null, "dpad-left": null, "stick-up": {}, "stick-right": {}, "rstick-down": {}, "rstick-left": {} });
   for (const button of all) assert.equal(press(button, "controller"), null, `${button} on a Pico's controller`);
+  for (const button of all) assert.deepEqual(press(button, "clipon"), press(button), `${button} on a clip-on, whose controller may be the one that's driving`);
   assert.equal(set.drive.pad(), "old", "buttons without sticks: its service is from before this");
   await ask("POST", "/robots/drive/stop", {});
   for (const button of all) assert.equal(press(button), null, `${button} once it's over`);
+  await app.close();
+});
+
+test("the pad's own presses come before a clip-on's of the same controller for as long as a robot's driven, and no longer", async () => {
+  const { app, ask, added, padFirst } = await build();
+  const id = await added("Walker", walking());
+  const seen = [padFirst.map((on) => on())];
+  await ask("POST", "/robots/drive", { robot: id });
+  seen.push(padFirst.map((on) => on()));
+  await ask("POST", "/robots/drive/stop", {});
+  seen.push(padFirst.map((on) => on()));
+  assert.deepEqual(seen, [[false], [true], [false]]);
   await app.close();
 });
 

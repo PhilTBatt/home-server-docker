@@ -48,10 +48,10 @@ function isObject(value: unknown): value is Record<string, unknown> {
 const only = (value: unknown, key: string): value is Record<string, unknown> => isObject(value) && Object.keys(value).join(",") === key;
 
 export function claimed(drive: Drive, press: { gadget: Pick<Gadget, "kind">; button: string }): ButtonSet | null {
-  if (press.gadget.kind !== "pad" || drive.current() === null) return null;
+  if ((press.gadget.kind !== "pad" && press.gadget.kind !== "clipon") || drive.current() === null) return null;
   if (leaveButtons.includes(press.button)) return { press: { move: "close" } };
   if (!takenButtons.includes(press.button)) return null;
-  drive.pressed();
+  if (press.gadget.kind === "pad") drive.pressed();
   return {};
 }
 
