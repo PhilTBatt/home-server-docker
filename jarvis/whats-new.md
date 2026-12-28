@@ -303,6 +303,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28 JARVIS_HUB_TOOLS: Say stop, however you like, and a robot you're driving and the door stop as well as me.
 - 2026-12-28 JARVIS_HUB_TOOLS: Ask for a light, a TV or a scene I haven't got and I'll tell you which ones I have.
 - 2026-12-28: If an update stops anything on the server coming back up, me included, it notices by itself now and the last lot of patches is taken back out.
+- 2026-12-28: When the disk's filling up, you can clear what old builds left behind, from the server's terminal. It only says what would go and how much that frees until you tell it to clear.
 
 ## Already told
 

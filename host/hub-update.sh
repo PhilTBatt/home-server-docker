@@ -269,6 +269,8 @@ by_hand() {
     echo "  $1: nothing to install or do. The next batch goes in with the new one"
   elif [ "$1" = host/look.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh"
+  elif [ "$1" = host/old-builds.sh ]; then
+    echo "  $1: nothing to install or do. You run it from this folder when the disk is filling up, and it only looks until you tell it to clear"
   elif [ "$1" = host/tv-check.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder to check an LG TV: bash host/tv-check.sh"
   elif [ "$1" = host/bluetooth-setup.sh ]; then
