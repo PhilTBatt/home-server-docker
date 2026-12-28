@@ -222,6 +222,16 @@ Any design that has a note, says how sure it is, or has parts that say what they
 
 **Printing one.** They're laid out assembled, to be watched, so the checks will say parts are floating or too close: that's true of the layout. To print one, move its parts apart on the bed first.
 
+## Cases to print
+Cases in the studio's own format, each a row under **Cases to print** in the saved list (tap the design's name), just below New design. One so far: the box for the controller's clip-on, in `docs/clip-on-case.md`.
+
+- **A tap opens it** as a new design of yours, exactly as the shelf does, and says which sizes to measure first. If the open design hasn't saved yet, it stays open and nothing changes.
+- **They're data in `cases.ts`**: `make` gives the design, `measure` the sizes to measure (what each is, the guess it starts at, and how far it can go either way), and `together` where each part goes once it's built. The sizes to measure are the first ones in the Sizes sheet.
+- **They say they're untried.** `sure` is `guess` and the note says nobody has printed it. The about bar leads with "Never printed, and its sizes are guesses until you measure them", in place of the words for a thing Claude guessed at.
+- **More** lists every size to measure with what it is now, whether that's still the guess, and how to measure it. Then the order to print in, how it goes together, what's simplified and where the facts are from. **Open Sizes** goes to where you type them in.
+- **It's laid out to print**, so the checks and a 3MF are right as it is. **Assemble** on the about bar shows it put together, in place of Pull it apart, and **Lay it out** goes back.
+- **What the test holds** (`hub/forge-cases.test.js`, on the real solids): every part whole and flat on the bed with no supports, nothing overlapping once it's together, the boards, plugs and screen going in, and all of that again with each size to measure at both ends of its range.
+
 ## How does a real thing work?
 In the Ideas sheet, so it needs `FORGE_IDEAS`.
 - **Name a thing** ("a stapler"). Claude builds a working model of how it thinks the thing works inside, as a design: every part says what it does, and it's driven so that Run shows it working. It lands on the bed as a new design of yours.

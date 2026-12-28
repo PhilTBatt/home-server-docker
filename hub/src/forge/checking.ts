@@ -387,9 +387,9 @@ export function checkDesign(wasm: Wasm2, built: Built, design: Design): Check[] 
       const size = `${alike.length === 1 ? "a" : `${alike.length} holes of`} ${Number(hole.d.toFixed(2))} mm${alike.length === 1 ? " hole" : ""}`;
       checks.push({ id: `hole-${key}`, group: "fit", answer: goesIn ? "unknown" : fit.answer, say: `${name(hole.part)} has ${size}${deep === null ? "" : ` that ${alike.length === 1 ? "stops" : "stop"} part way, ${mm(deepest)} mm deep`}${goesIn ? `${fit.say.replace("passes through", "goes in")}, but not right through` : fit.say}.`, parts: [hole.part], at: { min: [hole.at[0] - r, hole.at[1] - r, hole.at[2] - r], max: [hole.at[0] + r, hole.at[1] + r, hole.at[2] + r] }, ...(fit.answer === "unknown" ? { lookUp: "Screw holes: M2 2.4, M2.5 2.9, M3 3.4, M4 4.5, M5 5.5 mm for the normal fit." } : {}) });
     }
-    for (const pocket of cuts.pockets) {
+    for (const [at, pocket] of cuts.pockets.entries()) {
       const fit = picoPocket(pocket);
-      if (fit === null) continue;
+      if (fit === null || cuts.pockets.slice(0, at).some((other) => other.part === pocket.part && other.size.join() === pocket.size.join())) continue;
       checks.push({ id: `pocket-${pocket.part}`, group: "fit", answer: fit.fits ? "fine" : "problem", say: fit.fits ? `A Pico (${pico.long} by ${pico.wide} mm) drops into ${name(pocket.part)} with ${Number(fit.spare.toFixed(2))} mm to spare each side.` : `${name(pocket.part)}'s pocket is ${mm(pocket.size[0])} by ${mm(pocket.size[1])} mm: a Pico is ${pico.long} by ${pico.wide}, and wants ${pico.clearance} mm of room each side.`, parts: [pocket.part], at: null });
     }
 

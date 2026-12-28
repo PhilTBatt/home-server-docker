@@ -278,6 +278,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: The little screen can show what's playing or what I'm doing instead of the page. Tick either on your phone's Gadgets page, or both, and you get me while I'm busy and the music the rest of the time.
 - 2026-12-28: Your Xbox controller can wear that little screen and be read over its cable. A picks, B goes back, X is the menu and Y is Home, all changeable on your phone. Its reader's lines need changing first, and nobody's tried a real controller.
 - 2026-12-28: With your Xbox controller on Bluetooth and on the clip-on's cable at once, a press still only counts once.
+- 2026-12-28: There's a case to print for the clip-on that sits on your Xbox controller. Open the Design studio, tap the design's name, then Controller clip-on case. Nobody has printed it yet, so it starts with the sizes to measure.
 
 ## Already told
 

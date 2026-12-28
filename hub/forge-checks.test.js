@@ -138,6 +138,12 @@ test("a wall thinner than two nozzle widths is found whichever way it faces, and
   assert.equal(one(check([part("gear", { kind: "gear", teeth: 20, module: 1.5, h: 6, bore: 2.6 })]), "walls").answer, "fine");
 });
 
+test("a part with two pockets for a Pico says so once, and one that's the wrong size beside a right one is still found", () => {
+  const holder = (/** @type {number} */ other) => check([part("case", { kind: "cut", of: [{ kind: "box", size: [60, 60, 8] }, { kind: "box", size: [51.5, 21.5, 8], at: [0, -13, 2] }, { kind: "box", size: [51.5, other, 8], at: [0, 13, 2] }] })]).filter((/** @type {any} */ each) => each.id === "pocket-case");
+  assert.deepEqual(holder(21.5).map((/** @type {any} */ each) => each.answer), ["fine"]);
+  assert.deepEqual(holder(21.1).map((/** @type {any} */ each) => each.answer), ["fine", "problem"]);
+});
+
 test("two parts that overlap are a problem with where, and parts meant to move need the gap between them", () => {
   const overlap = check([part("a", { kind: "box", size: [20, 20, 20] }), part("b", { kind: "box", size: [20, 20, 20] }, [15, 0, 0])]);
   const hit = one(overlap, "overlap-a-b");

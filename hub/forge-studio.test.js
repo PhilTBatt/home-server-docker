@@ -165,6 +165,46 @@ test("shapes added one after another, before the engine has drawn any of them, e
   assert.deepEqual(parts.map((/** @type {any} */ one) => [one.id, one.at]), [["box", [0, 0, 0]], ["box-2", [28, 0, 0]], ["cylinder", [-28, 0, 0]]]);
 });
 
+test("a case to print is a row in Saved designs: a tap opens it as a new design, says what to measure first, and More lists every size with its guess", async (t) => {
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }) });
+  const row = (/** @type {Thing} */ one) => one.attributes["data-case"] === "clip-on";
+  const act = (/** @type {string} */ name) => (/** @type {Thing} */ one) => one.attributes["data-act"] === name;
+  tap(root, classed("fg-name"));
+  await wait(20);
+  assert.match(root.find(row)?.textContent ?? "", /^Controller clip-on case.*Never printed: measure first\.$/);
+  tap(root, row);
+  await wait(100);
+  const { design, doc } = JSON.parse(kept.get("fg-unsaved"));
+  assert.deepEqual([doc.id, doc.name, design.parts.map((/** @type {any} */ one) => one.id), design.sure], [null, "Controller clip-on case", ["left-clip", "right-clip", "box", "lid"], "guess"]);
+  assert.equal(root.find(classed("fg-saved-list")), null, "the list has closed");
+  assert.match(says(root) ?? "", /^Nobody has printed this\. Measure these before you do: .*body_thick.*jumper_depth.*Then tap More/);
+  assert.match(root.find(classed("fg-about-line"))?.textContent ?? "", /^Never printed, and its sizes are guesses until you measure them\./);
+  assert.equal(root.find(act("apart"))?.textContent, "Assemble");
+  tap(root, act("apart"));
+  await wait(20);
+  assert.equal(root.find(act("apart"))?.textContent, "Lay it out");
+  tap(root, act("about"));
+  await wait(20);
+  const listed = design.sizes.filter((/** @type {any} */ size) => root.find((one) => one.attributes["data-measure"] === size.name)?.textContent.startsWith(`${size.name}, ${size.value} mm, a guess (`));
+  assert.equal(listed.length, 15);
+  assert.doesNotMatch(root.find(classed("fg-sheet"))?.textContent ?? "", /Claude built this|guess at the insides/);
+  tap(root, act("sizes"));
+  await wait(20);
+  assert.ok(root.find((one) => one.attributes["data-number"] === "size-body_thick"), "and Open Sizes goes to where they're typed in");
+});
+
+test("a case doesn't open over changes that haven't saved: it stays on them and says so", async (t) => {
+  const root = await studio(t, { hub: hubWith({}) });
+  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await wait(20);
+  tap(root, classed("fg-name"));
+  await wait(20);
+  tap(root, (one) => one.attributes["data-case"] === "clip-on");
+  await wait(250);
+  assert.deepEqual(JSON.parse(kept.get("fg-unsaved")).design.parts.map((/** @type {any} */ one) => one.id), ["box"]);
+  assert.match(root.find(classed("fg-note"))?.textContent ?? "", /hasn't saved yet/);
+});
+
 test("the hub is only told what was found for the design it was found for, and an empty one is told nothing", async (t) => {
   told.length = 0;
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") }, "0000000b": { name: "Second", design: box("two") }, "0000000c": { name: "Bare", design: emptyDesign() } }) });

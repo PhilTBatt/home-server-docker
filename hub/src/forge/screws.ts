@@ -19,6 +19,12 @@ export const sources: Readonly<Record<"clearance" | "tap" | "pico" | "a1" | "pla
   creep: { name: "Printed tough PLA held under a steady pull for an hour, 2023", url: "https://link.springer.com/article/10.1007/s11665-023-08278-6" },
 };
 
+export const caseSources: Readonly<Record<"picoW" | "xboxPad" | "smallScreen", Source>> = {
+  picoW: { name: "The Pico W's board, 51 by 21 by 1 mm (Raspberry Pi's datasheet)", url: "https://pip-assets.raspberrypi.com/categories/686-raspberry-pi-pico-w/documents/RP-008312-DS-2-pico-w-datasheet.pdf" },
+  xboxPad: { name: "Where the USB-C socket, pairing button and bumpers are (Xbox Support's pictures, no sizes)", url: "https://support.xbox.com/en-GB/help/hardware-network/controller/get-to-know-your-xbox-series-x-s-controller" },
+  smallScreen: { name: "One 0.96 inch screen: board 27.3 by 27.3 mm, lit part 21.74 by 10.86 (yours may differ)", url: "https://electronics-lab.com/wp-content/uploads/2025/01/0.96_OLED_diplay.pdf" },
+};
+
 export const screws: readonly Screw[] = [
   { name: "M2", d: 2, close: 2.2, normal: 2.4, loose: 2.6, tap: 1.6 },
   { name: "M2.5", d: 2.5, close: 2.7, normal: 2.9, loose: 3.1, tap: 2.05 },
