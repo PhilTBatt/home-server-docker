@@ -3,9 +3,10 @@ import type { Film } from "./film.js";
 import { paintCaption } from "./overlay.js";
 import { noOrbit, type Screen } from "./screen.js";
 import { saveVideo, type Saved } from "./save-video.js";
+import { trackOf, type Clips } from "./voice-player.js";
 
-export const video = { width: 1920, height: 1080, fps: 30, strip: 0.126 };
-export type Filming = { film: Film; screen: Screen; words: boolean; progress(done: number, all: number): void; stop: AbortSignal; quality?: Quality; size?: { width: number; height: number; fps: number } };
+export const video = { width: 1920, height: 1080, fps: 30, strip: 0.126, rate: 48000 };
+export type Filming = { film: Film; screen: Screen; clips: Clips; voice: boolean; words: boolean; progress(done: number, all: number): void; stop: AbortSignal; quality?: Quality; size?: { width: number; height: number; fps: number } };
 
 export const pictureTall = (height: number, words: boolean): number => (words ? Math.round((height * (1 - video.strip)) / 2) * 2 : height);
 export const framesIn = (film: Film, fps: number): number => Math.max(1, Math.round(film.total * fps));
@@ -22,17 +23,18 @@ export function frameOf(filming: Pick<Filming, "film" | "screen" | "words">, pag
 }
 
 export async function shoot(filming: Filming, drawn: HTMLCanvasElement, over: HTMLCanvasElement): Promise<Saved | { problem: string }> {
-  const { film, stop, progress } = filming;
+  const { film, clips, voice, stop, progress } = filming;
   const { width, height, fps } = filming.size ?? video;
   const page = document.createElement("canvas");
   page.width = width;
   page.height = height;
+  const samples = voice ? trackOf(film, clips, video.rate) : null;
   return saveVideo({
     width,
     height,
     fps,
     frames: framesIn(film, fps),
-    sound: null,
+    sound: samples === null ? null : { rate: video.rate, samples },
     draw: (frame) => {
       frameOf(filming, page, over, drawn, (frame + 0.5) / fps, filming.quality ?? qualities.film, fps);
       return page;

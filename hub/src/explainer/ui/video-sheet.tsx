@@ -3,15 +3,16 @@ import type { Film } from "../film.js";
 import { canSave, type CanSave, type Saved } from "../save-video.js";
 import type { Screen } from "../screen.js";
 import { shoot, video } from "../shoot.js";
+import type { Clips } from "../voice-player.js";
 import { clock } from "./player.js";
 import { Sheet } from "./sheets.js";
 
-export type VideoProps = { film: Film; screen: Screen; words: boolean; onClose: () => void };
+export type VideoProps = { film: Film; screen: Screen; clips: Clips; voice: boolean; words: boolean; onClose: () => void };
 
 export const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "explainer"}.mp4`;
 const small = { width: 1280, height: 720, fps: 30 };
 
-export function VideoSheet({ film, screen, words, onClose }: VideoProps) {
+export function VideoSheet({ film, screen, clips, voice, words, onClose }: VideoProps) {
   const [can, setCan] = useState<CanSave | null>(null);
   const [size, setSize] = useState({ width: video.width, height: video.height, fps: video.fps });
   const [going, setGoing] = useState<{ done: number; all: number; from: number } | null>(null);
@@ -39,11 +40,12 @@ export function VideoSheet({ film, screen, words, onClose }: VideoProps) {
     setProblem(null);
     const from = performance.now();
     setGoing({ done: 0, all: 1, from });
-    const done = await shoot({ film, screen, words, size, stop: control.signal, progress: (at, all) => setGoing({ done: at, all, from }) }, drawn, over).catch((error: unknown) => ({ problem: error instanceof Error ? error.message : "The film couldn't be made." }));
+    const done = await shoot({ film, screen, clips, voice, words, size, stop: control.signal, progress: (at, all) => setGoing({ done: at, all, from }) }, drawn, over).catch((error: unknown) => ({ problem: error instanceof Error ? error.message : "The film couldn't be made." }));
     setGoing(null);
     if ("problem" in done) return setProblem(done.problem);
     setMade({ saved: done, url: URL.createObjectURL(done.blob) });
   };
+  const voiced = voice && Object.keys(clips).length > 0;
   const share = going === null ? 0 : going.done / Math.max(1, going.all);
   const left = going === null || going.done < 8 ? null : ((performance.now() - going.from) / 1000 / going.done) * (going.all - going.done);
 
@@ -54,12 +56,13 @@ export function VideoSheet({ film, screen, words, onClose }: VideoProps) {
           Checking what this browser can do…
         </p>
       ) : (
-        <p class="xp-note">{can.ok ? `This makes a ${size.width} by ${size.height} MP4 film.` : can.words}</p>
+        <p class="xp-note">{can.ok && !voiced ? `This makes a ${size.width} by ${size.height} MP4 film.` : can.words}</p>
       )}
       {can?.ok === true && made === null ? (
         <>
           <p class="xp-note">
-            {clock(film.total)} long, {size.height}p, {words ? "with the words underneath" : "without the words"}, silent. It's drawn a frame at a time, so a slow device takes longer and the film is just as smooth. It stays on this device.
+            {clock(film.total)} long, {size.height}p, {words ? "with the words underneath" : "without the words"}
+            {voiced ? " and Jarvis's voice" : ", silent"}. It's drawn a frame at a time, so a slow device takes longer and the film is just as smooth. It stays on this device.
           </p>
           {going === null ? (
             <button type="button" class="xp-pill xp-main" onClick={() => void start()}>

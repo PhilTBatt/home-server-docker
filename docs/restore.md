@@ -5,7 +5,7 @@ How to get files back from the restic backups. The parts marked "tested" were do
 ## What's in a backup
 - `~/docker`, including every `.env` file and Caddy's `caddy/data` (so the HTTPS root certificate comes back too, and devices keep trusting it).
 - `~/hub-memory`, `~/.claude` and `~/.claude.json`.
-- Not media, not `jellyfin/cache`, and not the map's file in `hub/map/tiles/`, which can be made again (README, The map). Not the videos of your drives in `api/data/drive-films/` either: they're kept on the server only (`docs/drive.md`).
+- Not media, not `jellyfin/cache`, and not the map's file in `hub/map/tiles/`, which can be made again (README, The map). Not the videos of your drives in `api/data/drive-films/` either: they're kept on the server only (`docs/drive.md`). Nor Jarvis's clips of the films' lines in `api/data/explainer-clips/`, which he makes again when asked.
 
 ## What you need
 - restic: `sudo apt install restic`.

@@ -6,11 +6,13 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; why: Why; words: st
 export type Summary = { id: string; name: string; rev: number; changed: string; moments: number };
 export type Listing = { guest: boolean; explanations: Summary[] };
 export type Saved = { id: string; name: string; rev: number; explanation: unknown };
+export type Said = { lines: Record<string, { clip: string; ms: number } | null>; waiting: number; jarvis: "ready" | "away" | "voiceless" };
 export type Ask = (method: string, path: string, body?: unknown, saveKey?: string) => Promise<{ status: number; json: unknown } | null>;
 
 const offline = "The hub can't be reached just now.";
 const odd = "The hub answered with something this page doesn't understand.";
 const idPattern = /^[0-9a-f]{8}$/;
+const clipPattern = /^[0-9a-f]{32}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === "string" ? value.slice(0, 300) : null);
@@ -34,9 +36,23 @@ export function readSaved(json: unknown): Saved | null {
   return isObject(json) && typeof json.id === "string" && idPattern.test(json.id) && typeof json.name === "string" && typeof json.rev === "number" ? { id: json.id, name: json.name.slice(0, 80), rev: json.rev, explanation: json.explanation } : null;
 }
 
+export function readSaid(json: unknown): Said | null {
+  if (!isObject(json) || !isObject(json.lines)) return null;
+  const lines: Said["lines"] = {};
+  for (const [id, line] of Object.entries(json.lines)) lines[id] = isObject(line) && typeof line.clip === "string" && clipPattern.test(line.clip) && typeof line.ms === "number" ? { clip: line.clip, ms: line.ms } : null;
+  return { lines, waiting: typeof json.waiting === "number" ? json.waiting : 0, jarvis: json.jarvis === "ready" || json.jarvis === "voiceless" ? json.jarvis : "away" };
+}
+
 export type Hub = ReturnType<typeof createHub>;
 
-export function createHub(ask: Ask = askHub) {
+export function createHub(ask: Ask = askHub, bytes: (path: string) => Promise<ArrayBuffer | null> = async (path) => {
+  try {
+    const answer = await fetch(path, { credentials: "same-origin" });
+    return answer.ok ? await answer.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}) {
   async function asked<T>(method: string, path: string, body: unknown, read: (json: unknown) => T | null, saveKey?: string): Promise<Reply<T>> {
     const reply = await ask(method, path, body, saveKey);
     if (reply === null) return { ok: false, why: "offline", words: offline };
@@ -56,5 +72,8 @@ export function createHub(ask: Ask = askHub) {
     add: (explanation: Explanation, saveKey: string) => asked("POST", "/api/explainer", { explanation }, readSaved, saveKey),
     save: (id: string, rev: number, explanation: Explanation) => asked("PUT", `/api/explainer/${id}`, { rev, explanation }, readSaved),
     remove: (id: string) => asked("DELETE", `/api/explainer/${id}`, undefined, () => true as const),
+    said: (film: string) => asked("GET", `/api/explainer/voice/${film}`, undefined, readSaid),
+    read: (film: string) => asked("POST", "/api/explainer/voice", { film }, readSaid),
+    clip: (key: string) => bytes(`/api/explainer/clips/${key}`),
   };
 }

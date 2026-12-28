@@ -1,0 +1,23 @@
+export const builtInLines: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  lock: {
+    "a-lock": "This is a lock. It has one job: to turn for one key, and to disappoint all the others.",
+    "it-turns": "Slide the right key in and the middle of the lock turns with it. At the back, a small arm pulls the bolt.",
+    "look-inside": "Why this key, and no other? For that, we go inside.",
+    "the-plug": "The middle is called the plug. It sits in a round hole in the body, and turning is all it wants to do.",
+    "the-pins": "Five holes run down through both. In each sit two pins, one on top of the other, and a spring that pushes them down.",
+    "the-line": "Now look at the line where the plug meets the body. With no key, every upper pin hangs down across it, so the plug can't turn.",
+    "key-goes-in": "Here comes the key. Its slopes lift the pins, and every pin rides up and down over each cut that passes beneath it.",
+    "deep-and-shallow": "Fully in, every pin rests in its own cut. A deep cut has a long pin. A shallow cut has a short one.",
+    "all-level": "So the tops of all five lower pins stop at one height: exactly on the line. Nothing crosses it any more.",
+    "free-to-turn": "Seen from the end, that line is the round edge of the plug. Now it can turn. The lower pins go round with it, and the upper pins stay behind.",
+    "out-again": "Turn it back, draw the key out, and the springs push the upper pins down across the line again. Locked.",
+    "another-key": "Now a different key. It has the very same cuts, with just the second and the fourth swapped.",
+    "wrong-goes-in": "It slides in without complaint. But watch the line.",
+    "too-high": "The second cut is now too shallow. It pushes its lower pin up too far, and the pin sticks out across the line.",
+    "too-low": "The fourth is too deep. Its lower pin isn't lifted far enough, so the upper pin still hangs across the line.",
+    "it-jams": "Either one is enough. Try to turn the plug, and the pin catches on the edge of the body. It stops before it starts.",
+    "wrong-out": "Out it comes. No hard feelings.",
+    "right-again": "The right key is simply the one that lifts all five stacks to the line at once. Then, and only then, it turns.",
+    "the-end": "That's all a key is. Five heights, in the right order.",
+  },
+};

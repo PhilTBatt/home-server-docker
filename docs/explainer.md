@@ -12,7 +12,7 @@ An explanation is a plain file, never code. The same file always makes the same 
 2. **Get the design.** A ready-made one by name (`"from": { "ready": "planetary" }`: `lock`, `escapement`, `planetary`, `spanner`, `valve`, `gears`, `rack`, `hinge`, `slider`, `crank`, `cam`, `ratchet`), or a whole design in the Design studio's format (`"from": { "design": { ... } }`, `docs/forge.md`). Then look at it: `node hub/explainer-check.mjs --parts escapement` (or a film's file) says what its parts and joints are called, the box each part fills, what drives it, where that takes everything and where anything jumps. `--design escapement` gives the whole design, to change and put in the film. Everything below names them.
 3. **Write the moments,** each with one idea, one thing moving and one or two short sentences. Then what each one shows.
 4. **Check it:** `node hub/explainer-check.mjs film.json --keep film.kept.json`. It says what's wrong in a sentence, works every run out from the shapes, and points at what would look wrong: labels that cross or cover each other, a camera that swings too fast, a spring squashed past solid, parts that go through each other. Aim for "nothing looks wrong". It also says how far each joint went and the most it moved in one step: a wheel that went round ten times when you wanted once is only seen there. `--again` works them out afresh, after the design or the engine has changed.
-5. **Look at it:** open Explainers on the phone or the laptop, Make one, then Paste one that's already written, at the bottom, and watch it. Can you follow it? Copy its file, in the ⋯ menu, gives any film's file back: a first go is a good thing to start from.
+5. **Look at it:** open Explainers on the phone or the laptop, Make one, then Paste one that's already written, at the bottom, and watch it with the sound off. Can you still follow it? Copy its file, in the ⋯ menu, gives any film's file back: a first go is a good thing to start from.
 
 ## What makes one clear
 
@@ -37,7 +37,7 @@ Rules of thumb with no study behind them, which the studio keeps to: the camera 
 - **Show it failing,** from the same place, if there's a way it can.
 - **Real again,** doing the same as at the start. Now it makes sense.
 
-Words: short and plain, "you" and "your", about a dozen words a sentence. Say what's on screen as it's on screen. Clear comes first; one light touch at the start or the end, never in the middle of the hard part. Write numbers as words. Between 8 and 20 moments, and 60 to 150 seconds, is about right.
+Words: short and plain, "you" and "your", about a dozen words a sentence. Say what's on screen as it's on screen. Clear comes first; Jarvis's manner is dry, so one light touch at the start or the end, never in the middle of the hard part. Write numbers as words. Between 8 and 20 moments, and 60 to 150 seconds, is about right.
 
 ## The file
 
@@ -153,18 +153,25 @@ With movement turned down in the phone's settings, a film is a row of still pict
 
 Saved films are kept on the server in `api/data/explainer.json`: 30 at most, each with its whole design in it, so changing the design afterwards doesn't change the film. Two devices can't write over each other: the second save is told what's there now. Guests can watch the built-in films and see none of yours, a lockdown closes yours to everyone, and Forget on "What the hub knows about me" removes them all.
 
+## Jarvis's voice
+
+Jarvis reads each line once, in his own voice on the server, and the hub keeps it. It's the same voice whatever `JARVIS_VOICE` is, it costs nothing, and no words leave the house. He does it when nobody needs him, so the first time takes a minute or more for a film with two minutes of talking; after that it's there at once. Change a line and only that line is made again. The words on screen are the words he says, from the same place in the file, and the speaker button turns him off.
+
+With `JARVIS_VOICE` off, or on Piper, Kokoro isn't running, so there's no voice and the film times itself by how long each line would take to say. Clips are in `api/data/explainer-clips/`, up to 1,500 of them and 600 MB, about 2.9 MB for each minute of talking. A clip is only made again when its words change: if you change his house voice, or teach him to say a word differently, the clips already made stay as they are.
+
 ## Saving it as a video
 
-..., Save it as a video. It's made on the device, a frame at a time, at 1080p and 30 frames a second, so a slow laptop takes longer and the film is just as smooth. It has the words underneath if they're on, and no sound. Nothing is sent anywhere: the film is a file on that device.
+..., Save it as a video. It's made on the device, a frame at a time, at 1080p and 30 frames a second, so a slow laptop takes longer and the film is just as smooth. It has the words underneath if they're on, and Jarvis's voice if it's there. Nothing is sent anywhere: the film is a file on that device.
 
 It uses the browser's own `VideoEncoder` ([WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)) and a small MP4 writer of our own (`mp4.ts`), so there's no new package. It only works over https, which `hub.home` is.
 
-| Browser | Video |
-|---|---|
-| Chrome and Edge; Samsung Internet | yes |
-| Firefox on a computer | yes |
-| Safari 16.4 and later | yes |
-| Firefox on Android, anything older | no: open the hub in Chrome instead |
+| Browser | Video | Sound in it |
+|---|---|---|
+| Chrome and Edge on Windows, Mac and Android; Samsung Internet | yes | AAC, which plays everywhere |
+| Chrome on Linux, Firefox on a computer | yes | Opus, which iPhones and some TVs play as silence |
+| Safari 26 and later | yes | AAC |
+| Safari 16.4 to 18 | yes | none |
+| Firefox on Android, anything older | no: open the hub in Chrome instead | |
 
 Checked in December 2026 from [caniuse](https://caniuse.com/webcodecs) and [MDN](https://developer.mozilla.org/en-US/docs/Web/API/VideoEncoder). Only Chrome on Linux has been tried, and the page checks what the browser can really do before it offers.
 
@@ -172,7 +179,7 @@ Checked in December 2026 from [caniuse](https://caniuse.com/webcodecs) and [MDN]
 
 - `format.ts` is the file: its types, its limits and the one strict reader. Nothing in a file is ever run. A design inside one goes through the Design studio's own reader.
 - `film.ts` turns a file and the seconds each line takes into `at(t)`: where everything is at any moment. It's plain sums with no clock, no chance and no memory, which is why a film is the same every time and a video can be drawn as slowly as it likes. `lens.ts` is the camera.
-- `worked.ts` holds what the runs came to. They're worked out from the solids by the Design studio's `runDesign`, on the device, or kept beside a built-in film in its `.kept.json` with a print of the design they were worked out from. If the design changes, the print doesn't match and they're worked out again. The same file holds how long each line takes to say, by moment, so change it with the words. A copy you've made of a built-in film uses the built-in one's runs for as long as the design is the same.
+- `worked.ts` holds what the runs came to. They're worked out from the solids by the Design studio's `runDesign`, on the device, or kept beside a built-in film in its `.kept.json` with a print of the design they were worked out from. If the design changes, the print doesn't match and they're worked out again. The same file holds how long each of Jarvis's lines takes, so the film's timing is right before his clips arrive; it's by moment, so change it with the words. A copy you've made of a built-in film uses the built-in one's runs for as long as the design is the same.
 - `prepare.ts` gets the shapes from the Design studio's worker, so the page itself never holds the shape engine.
 - `draw.ts` and `shaders.ts` draw. Metal, plastic and wood, the soft lights, the cut faces, the lines and the sweep from real to technical are all in one shader, so both looks are the same picture. A cut face is where the light meets the flat plane inside a solid, so it's right for any closed shape and costs nothing extra. `edges.ts` finds every sharp edge once, which gives metal its bright bevels and drawings their lines.
 - `overlay.ts` places labels: it tries every side for each, and keeps the arrangement that crosses nothing and covers nothing that matters. It draws on a flat canvas over the picture, the same one the video uses.

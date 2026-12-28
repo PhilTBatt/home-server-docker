@@ -196,7 +196,7 @@ test("a caption never ends in the middle of a number with a point in it", () => 
   }
 });
 
-test("told how long each line takes to say, the timing follows it, and a line it isn't told about is still guessed", () => {
+test("with Jarvis's clips the timing follows how long each one really is, and a line with no clip is still guessed", () => {
   const voice = { real: 9.5, moves: 1.2, wrong: 12 };
   const guessed = filmOf(everything);
   const spoken = filmOf(everything, voice);
@@ -213,7 +213,7 @@ test("told how long each line takes to say, the timing follows it, and a line it
     const film = filmOf({ ...everything, moments: [plain(0, { say: "One two three four five six and then the tray", labels: [{ on: "tray", text: "Tray", say: "the tray" }] })] }, { "m-0": seconds });
     return through(film, film.beats[0], 1000).findIndex((state) => state.tags[0].shown > 0.5) * (film.beats[0].seconds / 1000);
   };
-  assert.ok(Math.abs(label(8) - label(4) - 4 * ((label(4) - lead + 0.03) / 4)) < 0.15, `a label waits longer when the line is slower: ${label(4)} and ${label(8)}`);
+  assert.ok(Math.abs(label(8) - label(4) - 4 * ((label(4) - lead + 0.03) / 4)) < 0.15, `a label waits longer when the clip is slower: ${label(4)} and ${label(8)}`);
 });
 
 test("the camera moves smoothly from the first second to the last, and never swings faster than is easy to watch, in every film that comes with the studio", async () => {

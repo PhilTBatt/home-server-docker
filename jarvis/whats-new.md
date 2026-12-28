@@ -282,6 +282,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: Say walk me through the clip-on and I'll take you through building it, wire by wire, with what you should see at each step.
 - 2026-12-28 DRIVE_MODE: Your Nunchuk works the menus, your music and a pointer as well as the robot. Hold C for the menu and tap Z to pick. It follows what's on the screen, and your phone shows what each button does. Nobody has tried it on a real one yet.
 - 2026-12-28: Watch how a lock knows its key, from the inside: why the right one turns it and another one jams. It's in Explainers, under Workshop on your phone.
+- 2026-12-28: Watch how a lock knows its key, from the inside: why the right one turns it and another one jams. It's in Explainers, under Workshop on your phone. Pick Have Jarvis read it and I'll say the words.
 - 2026-12-28: Your own designs can be films now. In Explainers, under Workshop, pick Make one and choose a design. I pull it apart, name the pieces and run it, and you change the words. It saves as a video too.
 
 ## Already told

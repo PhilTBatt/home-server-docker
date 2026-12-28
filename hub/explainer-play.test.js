@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bundledText } from "./forge-rig.js";
 
-const { createPlayer, samePlace, stillOf, pacer, steps, slowMs, quickMs, createKeeper, createHub, docOf } = await bundledText('export * from "./src/explainer/play.ts"; export { pacer, steps, slowMs, quickMs } from "./src/explainer/screen.ts"; export { createKeeper, docOf } from "./src/explainer/keeper.ts"; export { createHub } from "./src/explainer/api.ts";');
+const { createPlayer, samePlace, stillOf, pacer, steps, slowMs, quickMs, createSound, trackOf, voiceOf, createKeeper, createHub, docOf } = await bundledText('export * from "./src/explainer/play.ts"; export { pacer, steps, slowMs, quickMs } from "./src/explainer/screen.ts"; export { createSound, trackOf, voiceOf } from "./src/explainer/voice-player.ts"; export { createKeeper, docOf } from "./src/explainer/keeper.ts"; export { createHub } from "./src/explainer/api.ts";');
 
 /** @param {[string, number, number][]} moments */
 function film(moments = [["one", 4, 3], ["two", 6, 5], ["three", 3, 2.5]]) {
@@ -57,15 +57,17 @@ function playing(how = {}) {
   const hand = handClock();
   /** @type {{ t: number, playing: boolean, gap: number }[]} */
   const drawn = [];
+  /** @type {(number | null)[]} */
+  const sounds = [];
   /** @type {any[]} */
   const told = [];
-  const player = createPlayer(how.film ?? film(), { draw: (/** @type {number} */ t, /** @type {boolean} */ on, /** @type {number} */ gap) => drawn.push({ t, playing: on, gap }), told: (/** @type {any} */ state) => told.push(state) }, how.still === true, hand.clock);
-  return { ...hand, player, drawn, told, last: () => told[told.length - 1], picture: () => drawn[drawn.length - 1] };
+  const player = createPlayer(how.film ?? film(), { draw: (/** @type {number} */ t, /** @type {boolean} */ on, /** @type {number} */ gap) => drawn.push({ t, playing: on, gap }), sound: (/** @type {number | null} */ from) => sounds.push(from), told: (/** @type {any} */ state) => told.push(state) }, how.still === true, hand.clock);
+  return { ...hand, player, drawn, sounds, told, last: () => told[told.length - 1], picture: () => drawn[drawn.length - 1] };
 }
 const near = (/** @type {number} */ got, /** @type {number} */ wanted, words = "") => assert.ok(Math.abs(got - wanted) < 1e-6, `${words} ${got}, not ${wanted}`);
 
 test("the film goes by the clock, not by how many pictures were drawn, and says which moment it's in", () => {
-  const { player, frame, last, picture, frames } = playing();
+  const { player, frame, last, picture, sounds, frames } = playing();
   player.seek(0);
   assert.deepEqual([frames.size, last().playing], [0, false], "nothing runs until it's asked to play");
   player.play();
@@ -78,6 +80,7 @@ test("the film goes by the clock, not by how many pictures were drawn, and says 
   frame(200);
   assert.equal(last().moment, 1);
   near(player.now().t, 4.1);
+  assert.deepEqual(sounds, [null, 0], "the sound is started once, and keeps its own time from there");
   player.play();
   assert.equal(frames.size, 1, "asked twice, it plays once");
 });
@@ -91,28 +94,29 @@ test("a picture whose time is stamped just before the tap that started it never 
   near(last().t, 4);
 });
 
-test("pausing stops the clock and the drawing where they are, and playing carries on from there", () => {
-  const { player, frame, last, frames, drawn, picture } = playing();
+test("pausing stops the clock, the sound and the drawing where they are, and playing carries on from there", () => {
+  const { player, frame, last, sounds, frames, picture } = playing();
   player.play();
   frame(1500);
   player.pause();
-  assert.deepEqual([frames.size, last().playing, picture().playing], [0, false, false]);
+  assert.deepEqual([frames.size, last().playing, sounds.at(-1), picture().playing], [0, false, null, false]);
   near(picture().t, 1.5);
   frame(60_000);
   near(player.now().t, 1.5, "a long pause isn't counted");
   player.play();
+  near(Number(sounds.at(-1)), 1.5);
   frame(1000);
   near(last().t, 2.5);
-  const before = drawn.length;
+  const before = sounds.length;
   player.pause();
   player.pause();
-  assert.equal(drawn.length, before + 1, "pausing again does nothing");
+  assert.equal(sounds.length, before + 1, "pausing again says nothing");
 });
 
 test("dragging moves it there, still paused if it was paused and still playing if it was playing, and never off either end", () => {
-  const { player, frame, last, picture } = playing();
+  const { player, frame, last, sounds, picture } = playing();
   player.seek(5);
-  assert.deepEqual([last().playing, last().moment, picture().playing], [false, 1, false]);
+  assert.deepEqual([last().playing, last().moment, picture().playing, sounds.at(-1)], [false, 1, false, null]);
   player.seek(99);
   assert.deepEqual([last().t, last().ended, last().moment], [13, true, 2]);
   player.seek(-3);
@@ -120,18 +124,19 @@ test("dragging moves it there, still paused if it was paused and still playing i
   player.play();
   frame(100);
   player.seek(9.99);
-  assert.equal(last().playing, true);
+  assert.deepEqual([last().playing, sounds.slice(-2)], [true, [null, 9.99]], "the words that were playing stop, and the right ones start");
   frame(20);
   near(last().t, 10.01);
   assert.equal(last().moment, 2);
 });
 
 test("a step forwards while it's paused shows how that moment ends up, and Play still starts it from its beginning", () => {
-  const { player, frame, last, picture } = playing();
+  const { player, frame, last, sounds, picture } = playing();
   player.step(1);
   assert.deepEqual([last().moment, last().playing, player.now().t], [1, false, 4]);
   near(picture().t, 9, "the settled picture");
   player.play();
+  assert.equal(sounds.at(-1), 4);
   frame(100);
   near(last().t, 4.1);
   player.pause();
@@ -159,36 +164,36 @@ test("a step while it's playing plays the next moment from its beginning, and on
 });
 
 test("at the end it stops by itself on the last picture, and Play starts the film again", () => {
-  const { player, frame, last, picture, frames } = playing();
+  const { player, frame, last, sounds, picture, frames } = playing();
   player.seek(12.9);
   player.play();
   frame(500);
-  assert.deepEqual([last().t, last().playing, last().ended, picture().t, picture().playing, frames.size], [13, false, true, 13, false, 0]);
+  assert.deepEqual([last().t, last().playing, last().ended, sounds.at(-1), picture().t, picture().playing, frames.size], [13, false, true, null, 13, false, 0]);
   player.play();
-  assert.deepEqual([last().t, last().playing, last().ended], [0, true, false]);
+  assert.deepEqual([last().t, last().playing, last().ended, sounds.at(-1)], [0, true, false, 0]);
 });
 
 test("with movement turned down it's still pictures, each up for as long as its words take, then the next", () => {
-  const { player, pass, last, drawn, frames } = playing({ still: true });
+  const { player, pass, last, sounds, drawn, frames } = playing({ still: true });
   assert.equal(player.now().t, 3, "it opens on a settled picture");
   player.play();
-  assert.equal(frames.size, 0, "no moving pictures");
+  assert.deepEqual([frames.size, sounds.at(-1)], [0, 0], "no moving pictures, and the words from the moment's start");
   pass(3999);
   assert.equal(last().moment, 0);
   pass(1);
-  assert.deepEqual([last().moment, last().playing, drawn.at(-1)?.t], [1, true, 9]);
+  assert.deepEqual([last().moment, last().playing, drawn.at(-1)?.t, sounds.at(-1)], [1, true, 9, 4]);
   pass(6000);
   assert.deepEqual([last().moment, drawn.at(-1)?.t], [2, 12.5]);
   pass(2999);
   assert.equal(last().playing, true, "the last one gets its time too");
   pass(1);
-  assert.deepEqual([last().playing, last().ended], [false, true]);
+  assert.deepEqual([last().playing, last().ended, sounds.at(-1)], [false, true, null]);
   player.play();
   assert.deepEqual([last().moment, last().playing, last().ended], [0, true, false], "and Play starts it again");
 });
 
-test("with movement turned down, pausing stops the steps, a step waits to be read, and Play on the last one plays that one", () => {
-  const { player, pass, last, waits, picture } = playing({ still: true });
+test("with movement turned down, pausing stops the steps, a step waits to be read, and Play on the last one reads that one out", () => {
+  const { player, pass, last, sounds, waits, picture } = playing({ still: true });
   player.play();
   pass(1000);
   player.pause();
@@ -199,7 +204,7 @@ test("with movement turned down, pausing stops the steps, a step waits to be rea
   player.step(1);
   assert.deepEqual([last().moment, last().playing, picture().t, waits.size], [2, false, 12.5, 0]);
   player.play();
-  assert.equal(last().moment, 2, "it isn't sent back to the beginning");
+  assert.deepEqual([last().moment, sounds.at(-1)], [2, 10], "it isn't sent back to the beginning");
   player.seek(4.5);
   assert.deepEqual([last().moment, picture().t, last().playing], [1, 9, true], "a drag lands on a whole step");
   assert.equal(waits.size, 1);
@@ -207,11 +212,11 @@ test("with movement turned down, pausing stops the steps, a step waits to be rea
 
 test("once it's closed nothing it had started goes on", () => {
   for (const still of [false, true]) {
-    const { player, frames, waits, told } = playing({ still });
+    const { player, frames, waits, sounds, told } = playing({ still });
     player.play();
     const before = told.length;
     player.close();
-    assert.deepEqual([frames.size, waits.size, told.length], [0, 0, before]);
+    assert.deepEqual([frames.size, waits.size, sounds.at(-1), told.length], [0, 0, null, before]);
   }
 });
 
@@ -268,6 +273,93 @@ test("the picture gets better only after a good while of quick frames, and never
   assert.equal(pace.step(), 2);
   some(pace, quickMs - 1, 60);
   assert.equal(pace.step(), 2, "the one that was too slow isn't tried again");
+});
+
+/** @param {Record<string, number>} lengths */
+const clipsOf = (lengths, rate = 100) => Object.fromEntries(Object.entries(lengths).map(([id, duration], k) => [id, { duration, id, getChannelData: () => new Float32Array(Math.round(duration * rate)).fill((k + 1) / 4) }]));
+
+/** @param {{ suspended?: boolean }} [how] */
+function speaker(how = {}) {
+  /** @type {{ clip: string, at: number, from: number, stopped: boolean }[]} */
+  const started = [];
+  /** @type {(() => void)[]} */
+  const waking = [];
+  let made = 0;
+  let closed = 0;
+  const context = {
+    currentTime: 50,
+    state: how.suspended === true ? "suspended" : "running",
+    destination: {},
+    resume: () => new Promise((done) => waking.push(() => ((context.state = "running"), done(undefined)))),
+    createGain: () => ({ connect() {} }),
+    createBufferSource: () => {
+      /** @type {any} */
+      const one = { clip: "", at: 0, from: 0, stopped: false };
+      return { set buffer(/** @type {any} */ clip) { one.clip = clip.id; }, connect() {}, start(/** @type {number} */ at, /** @type {number} */ from) { Object.assign(one, { at, from }); started.push(one); }, stop() { if (one.stopped) throw new Error("already"); one.stopped = true; } };
+    },
+    close: async () => void (closed += 1),
+  };
+  return { sound: createSound(() => ((made += 1), context)), started, waking, going: () => started.filter((one) => !one.stopped).map((one) => one.clip), made: () => made, closed: () => closed };
+}
+const round = (/** @type {number} */ value) => Math.round(value * 1000) / 1000;
+
+test("each line of the voice starts at its own moment, whether the film starts at the beginning or in the middle of one", async () => {
+  const { sound, started, going } = speaker();
+  const clips = clipsOf({ one: 3, two: 5, three: 2 });
+  await sound.play(film(), clips, 0, true);
+  assert.deepEqual(started.map((one) => [one.clip, round(one.at - 50.03), one.from]), [["one", 0.4, 0], ["two", 4.4, 0], ["three", 10.4, 0]]);
+  started.length = 0;
+  await sound.play(film(), clips, 5.4, true);
+  assert.deepEqual(started.map((one) => [one.clip, round(one.at - 50.03), round(one.from)]), [["two", 0, 1], ["three", 5, 0]], "a second into its words, and the one that's over isn't played");
+  started.length = 0;
+  await sound.play(film(), { three: clips.three }, 0, true);
+  assert.deepEqual(going(), ["three"], "a moment with no clip is just quiet");
+});
+
+test("the voice stops when it's told to, when it's started somewhere else, and stays off when it's off", async () => {
+  const { sound, started, going, made, closed } = speaker();
+  const clips = clipsOf({ one: 3, two: 5, three: 2 });
+  await sound.play(film(), clips, 0, false);
+  await sound.play(film(), {}, 0, true);
+  assert.equal(made(), 0, "nothing's opened for a film with nothing to play");
+  await sound.play(film(), clips, 0, true);
+  sound.stop();
+  sound.stop();
+  assert.deepEqual(going(), []);
+  await sound.play(film(), clips, 0, true);
+  await sound.play(film(), clips, 10, true);
+  assert.deepEqual(going(), ["three"], "never two at once");
+  await sound.play(film(), clips, 0, false);
+  assert.deepEqual(going(), [], "turned off while it's speaking");
+  assert.equal(made(), 1);
+  assert.ok(started.length > 0);
+  sound.close();
+  assert.equal(closed(), 1);
+});
+
+test("a phone that's slow to wake its speaker never speaks after a pause, or in two places at once", async () => {
+  const clips = clipsOf({ one: 3, two: 5, three: 2 });
+  const paused = speaker({ suspended: true });
+  const first = paused.sound.play(film(), clips, 0, true);
+  paused.sound.stop();
+  for (const wake of paused.waking) wake();
+  await first;
+  assert.deepEqual(paused.started, []);
+  const moved = speaker({ suspended: true });
+  const both = [moved.sound.play(film(), clips, 0, true), moved.sound.play(film(), clips, 10, true)];
+  for (const wake of moved.waking) wake();
+  await Promise.all(both);
+  assert.deepEqual(moved.going(), ["three"]);
+});
+
+test("a video's sound has each line at the very sample its moment starts speaking, and nothing in between", () => {
+  const rate = 100;
+  const clips = clipsOf({ one: 3, two: 5, three: 9 }, rate);
+  const track = trackOf(film(), clips, rate);
+  assert.equal(track.length, 1300, "as long as the film, whatever the last line does");
+  assert.deepEqual([39, 40, 339, 340, 439, 440, 939, 940, 1039, 1040, 1299].map((at) => track[at]), [0, 0.25, 0.25, 0, 0, 0.5, 0.5, 0, 0, 0.75, 0.75]);
+  assert.equal(trackOf(film(), {}, rate), null, "a film with no voice has no sound at all");
+  assert.deepEqual(voiceOf(clipsOf({ one: 3.14159 })), { one: 3.14 });
 });
 
 const words = (/** @type {string} */ name) => ({ v: 1, name });
@@ -430,7 +522,7 @@ test("the hub's answers are read strictly, and each kind of no has its own words
   /** @type {any[]} */
   const asked = [];
   let reply = /** @type {any} */ (null);
-  const hub = createHub(async (/** @type {any[]} */ ...all) => (asked.push(all), reply));
+  const hub = createHub(async (/** @type {any[]} */ ...all) => (asked.push(all), reply), async () => null);
   const why = async (/** @type {any} */ given, /** @type {() => Promise<any>} */ ask) => {
     reply = given;
     const got = await ask();
@@ -439,7 +531,7 @@ test("the hub's answers are read strictly, and each kind of no has its own words
   const list = () => hub.list();
   assert.deepEqual(await why({ status: 200, json: { guest: false, explanations: [{ id: "0000000a", name: "Example", rev: 2, changed: "x", moments: 4 }, { id: "../x", name: "Bad", rev: 1 }, null] } }, list), { guest: false, explanations: [{ id: "0000000a", name: "Example", rev: 2, changed: "x", moments: 4 }] });
   assert.deepEqual(await Promise.all([null, { status: 401, json: null }, { status: 404, json: null }, { status: 409, json: { error: "no" } }, { status: 423, json: { error: "locked" } }, { status: 502, json: null }, { status: 200, json: [] }].map((one) => ({ one })).map(async ({ one }) => {
-    const mine = createHub(async () => one);
+    const mine = createHub(async () => one, async () => null);
     const got = await mine.list();
     return got.ok ? "ok" : got.why;
   })), ["offline", "login", "gone", "guest", "locked", "offline", "odd"]);
@@ -449,4 +541,5 @@ test("the hub's answers are read strictly, and each kind of no has its own words
   assert.deepEqual(asked.at(-1), ["PUT", "/api/explainer/0000000a", { rev: 3, explanation: {} }, undefined]);
   const kept = await why({ status: 201, json: { id: "0000000b", name: "Example", rev: 1, changed: "x", moments: 4 } }, () => hub.add({}, "0123456789abcdef0123456789abcdef"));
   assert.deepEqual([kept.id, kept.rev, asked.at(-1)], ["0000000b", 1, ["POST", "/api/explainer", { explanation: {} }, "0123456789abcdef0123456789abcdef"]]);
+  assert.deepEqual(await why({ status: 200, json: { lines: { one: { clip: "a".repeat(32), ms: 900 }, two: null, three: { clip: "../x", ms: 1 } }, waiting: 2, jarvis: "something" } }, () => hub.said("lock")), { lines: { one: { clip: "a".repeat(32), ms: 900 }, two: null, three: null }, waiting: 2, jarvis: "away" });
 });

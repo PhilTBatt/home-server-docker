@@ -12,7 +12,7 @@ export const browserClock: Clock = {
   forget: (id) => window.clearTimeout(id),
 };
 
-export type Hooks = { draw(t: number, playing: boolean, gap: number): void; told(state: Told): void };
+export type Hooks = { draw(t: number, playing: boolean, gap: number): void; sound(from: number | null): void; told(state: Told): void };
 
 export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, clock: Clock = browserClock) {
   let t = stillSteps ? stillOf(film, 0) : 0;
@@ -41,7 +41,10 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     t = Math.min(film.total, from.t + Math.max(0, at - from.at) / 1000);
     const gap = at - last;
     last = at;
-    if (t >= film.total) playing = false;
+    if (t >= film.total) {
+      playing = false;
+      hooks.sound(null);
+    }
     hooks.draw(t, playing, gap);
     tell();
     if (playing) ticket = clock.frame(tick);
@@ -53,6 +56,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     if (next >= film.beats.length) {
       playing = false;
       over = true;
+      hooks.sound(null);
       return tell();
     }
     show(next);
@@ -71,11 +75,13 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     playing = true;
     if (stillSteps) {
       const beat = film.beats[moment];
+      hooks.sound(beat?.from ?? 0);
       timer = clock.wait(stepOn, (beat?.seconds ?? 2) * 1000);
       return tell();
     }
     from = { t, at: clock.now() };
     last = from.at;
+    hooks.sound(t);
     tell();
     ticket = clock.frame(tick);
   };
@@ -91,6 +97,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
       if (!playing) return;
       playing = false;
       rest();
+      hooks.sound(null);
       hooks.draw(t, false, 0);
       tell();
     },
@@ -98,6 +105,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
       const on = playing;
       rest();
       playing = false;
+      hooks.sound(null);
       const time = Math.max(0, Math.min(film.total, to));
       if (stillSteps) show(momentAt(time));
       else {
@@ -113,6 +121,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
       const to = Math.max(0, Math.min(film.beats.length - 1, back ? moment : moment + by));
       rest();
       playing = false;
+      hooks.sound(null);
       show(to, !on);
       if (on) begin();
     },
@@ -120,12 +129,14 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
       const on = playing;
       rest();
       playing = false;
+      hooks.sound(null);
       show(at, !on);
       if (on) begin();
     },
     close() {
       playing = false;
       rest();
+      hooks.sound(null);
     },
   };
 }

@@ -137,6 +137,20 @@ test("a change that can't be saved is thrown and nothing in memory changes", asy
   assert.deepEqual((await store.list()).map((one) => [one.name, one.rev]), [["Example film", 1]]);
 });
 
+test("whoever asked to be told is told after each change is on disk and before it's answered, never after a refused one, and may read the store", async () => {
+  const { store } = await made();
+  const told: string[][] = [];
+  store.whenChanged(async () => void told.push((await store.all()).map((one) => one.name)));
+  store.whenChanged(async () => { throw new Error("a listener's own trouble"); });
+  await store.add(example(), at);
+  await store.save("00000001", example("Example two"), 1, later);
+  await store.copy("00000001", later);
+  await store.remove("00000001");
+  await assert.rejects(store.save("00000002", example(), 9, later), Stale);
+  await store.forget();
+  assert.deepEqual(told, [["Example film"], ["Example two"], ["Example two", "Copy of Example two"], ["Copy of Example two"], []]);
+});
+
 test("Forget lists what's held in plain words, counts it and empties it through the store itself", async () => {
   const { file, store, notes } = await made();
   await store.add(example(), later);

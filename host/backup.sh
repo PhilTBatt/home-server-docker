@@ -208,7 +208,7 @@ done
 
 if [ "$dry_run" = yes ]; then
   echo "Dry run: would stop ${to_stop[*]:-nothing}, back up, then start them again."
-  restic backup --dry-run --exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" "${paths[@]}" || exit
+  restic backup --dry-run --exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" "${paths[@]}" || exit
   restic forget --dry-run "${keep[@]}"
   exit
 fi
@@ -226,7 +226,7 @@ if [ ${#to_stop[@]} -gt 0 ]; then
   fi
 fi
 
-restic backup --exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" "${paths[@]}"
+restic backup --exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" "${paths[@]}"
 status=$?
 if [ $status -ne 0 ]; then
   fail "restic backup exited with $status" "The backup failed: restic exited with $status, so no old backups were removed."

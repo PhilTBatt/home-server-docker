@@ -104,6 +104,7 @@ export type ExplanationStore = {
   remove(id: string): Promise<boolean>;
   all(): Promise<readonly Saved[]>;
   forget(): Promise<number>;
+  whenChanged(listener: () => Promise<void>): void;
 };
 
 export function createExplanationStore(options: { file?: string; note?: ExplainerNote; save?: (file: string, text: string) => Promise<void>; newId?: () => string } = {}): ExplanationStore {
@@ -115,6 +116,7 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       await saveAtomically(path, text);
     });
+  const listeners: (() => Promise<void>)[] = [];
   let kept: readonly Saved[] | null = null;
   let bad = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -153,6 +155,11 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
     await save(file, text);
     kept = next;
   };
+  const changing = async <T>(work: () => Promise<T>): Promise<T> => {
+    const done = await inTurn(work);
+    for (const listener of listeners) await listener().catch(() => undefined);
+    return done;
+  };
   const fresh = (before: readonly Saved[]): string => {
     let id = newId();
     while (before.some((one) => one.id === id)) id = newId();
@@ -177,7 +184,7 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       return inTurn(async () => (await loaded()).find((one) => one.id === id) ?? null);
     },
     add(explanation, at, own) {
-      return inTurn(async () => {
+      return changing(async () => {
         const before = await writable();
         const sent = own === undefined ? undefined : before.find((one) => one.id === own);
         if (sent === undefined) return added(before, own ?? fresh(before), explanation, at);
@@ -185,7 +192,7 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       });
     },
     save(id, explanation, rev, at) {
-      return inTurn(async () => {
+      return changing(async () => {
         const before = await writable();
         const old = before.find((one) => one.id === id);
         if (old === undefined) return null;
@@ -194,7 +201,7 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       });
     },
     copy(id, at) {
-      return inTurn(async () => {
+      return changing(async () => {
         const before = await writable();
         const old = before.find((one) => one.id === id);
         if (old === undefined) return null;
@@ -203,7 +210,7 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       });
     },
     remove(id) {
-      return inTurn(async () => {
+      return changing(async () => {
         const before = await writable();
         if (!before.some((one) => one.id === id)) return false;
         await keep(before.filter((one) => one.id !== id));
@@ -214,13 +221,16 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       return inTurn(writable);
     },
     forget() {
-      return inTurn(async () => {
+      return changing(async () => {
         const gone = (await loaded()).length;
         await keep([]);
         bad = false;
         options.note?.({ event: "forgotten", gone }, "every saved explanation was forgotten");
         return gone;
       });
+    },
+    whenChanged(listener) {
+      listeners.push(listener);
     },
   };
 }

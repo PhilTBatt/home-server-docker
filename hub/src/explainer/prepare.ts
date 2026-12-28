@@ -11,7 +11,7 @@ import { designFor, restWorked, runOf, unpacked, workedFrom, type Packed, type W
 
 export type Kept = { runs?: Record<string, Packed>; voice?: Voice; others?: readonly Packed[] };
 export type Maker = { draw(design: Design): Promise<Answer>; run(design: Design, fine?: number): Promise<Answer>; stop?: () => void };
-export type Ready = { film: Film; loaded: Loaded; missing: string[]; again(explanation: Explanation): Ready };
+export type Ready = { film: Film; loaded: Loaded; missing: string[]; again(explanation: Explanation, voice: Voice): Ready };
 
 const grown = (into: Bounds | null, box: Bounds): Bounds => (into === null ? { min: [...box.min] as V3, max: [...box.max] as V3 } : { min: into.min.map((one, k) => Math.min(one, box.min[k] as number)) as V3, max: into.max.map((one, k) => Math.max(one, box.max[k] as number)) as V3 });
 
@@ -57,7 +57,7 @@ export async function prepare(explanation: Explanation, design: Design, maker: M
     if (found !== undefined) around = grown(around, boxOf(rest[part.id] ?? placed([0, 0, 0], [0, 0, 0]), found.min, found.max));
   }
   const settled = around ?? { min: [-1, -1, -1] as V3, max: [1, 1, 1] as V3 };
-  const again = (now: Explanation, voice: Voice = {}): Ready => {
+  const again = (now: Explanation, voice: Voice): Ready => {
     const film = makeFilm({
       explanation: now,
       design,
@@ -73,5 +73,5 @@ export async function prepare(explanation: Explanation, design: Design, maker: M
     for (const beat of film.beats) whole = grown(whole, film.boundsAt(beat.at));
     return { film, missing, again, loaded: { shapes, paints: surfacesOf(now, design, Object.fromEntries(now.runs.map((run) => [run.name, designFor(design, run)]))), coils: now.coils, faces: now.faces, unit: now.scale, around: settled, whole, ground: now.stage === "bench" ? settled.min[2] : null } };
   };
-  return again(explanation, kept.voice);
+  return again(explanation, kept.voice ?? {});
 }

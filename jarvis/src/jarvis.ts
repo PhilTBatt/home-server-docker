@@ -67,6 +67,7 @@ import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
 import { onDriveWord } from "./drive-words.js";
 import { onDesignWord } from "./design-words.js";
+import { lineDesk, watchFilmLines } from "./explainer-voice.js";
 import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
 import { forgeGateOn } from "./forge-tools.js";
 import { buttonGateOn } from "./button-may.js";
@@ -495,6 +496,7 @@ try {
   const talk = earsCall === null ? undefined : startTalk({ call: earsCall, wake: config.ears === "wake" });
   if (talk !== undefined) process.stdout.write(`${printable(await talk.check(starting.signal))}\n`);
   const speeches = new Set<{ stop(): void }>();
+  if (config.hubToken !== null) void watchFilmLines({ desk: lineDesk(config.hubToken), engine: config.voice === "off" ? null : houseVoice(config, saidWords.all), quiet: () => chatReady && speeches.size === 0 && !morningLoud && dipWatch?.quiet() !== false, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   const quieting = config.interrupt === true && shown !== undefined ? quietWall(shown.chat) : undefined;
   const cutIn = stopOnCutIn(speeches, quieting?.cut);
   const pageModeOn = config.pageMode === true && pageMaker !== undefined && config.hubToken !== null && earsCall !== null && config.ears === "wake";

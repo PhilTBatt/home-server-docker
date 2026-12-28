@@ -30,6 +30,12 @@ export const NextIcon = () => (
     <path d="M7 6l8 6-8 6zM18 6v12" />
   </Icon>
 );
+export const VoiceIcon = ({ on }: { on: boolean }) => (
+  <Icon prefix={prefix}>
+    <path d="M4 10v4h3.5L12 18V6L7.5 10z" />
+    {on ? <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" /> : <path d="M16 10l4.5 4.5M20.5 10L16 14.5" />}
+  </Icon>
+);
 export const WordsIcon = ({ on }: { on: boolean }) => (
   <Icon prefix={prefix}>
     <rect x="3" y="6" width="18" height="12" rx="2.5" />

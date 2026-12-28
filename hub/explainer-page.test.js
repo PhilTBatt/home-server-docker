@@ -114,7 +114,7 @@ test("the page's own code never writes HTML, never runs words as code, keeps not
     never(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|dangerouslySetInnerHTML|\beval\(|new Function|<style|\sstyle=\{?"|confirm\(|alert\(|localStorage|sessionStorage|indexedDB|document\.cookie|serviceWorker/, "does something a page here never does");
     never(/(^|[^:"'`\\])\/\/(?!\/).*|\/\*.*/m, "has a comment");
     never(/["'`](?:https?:)?\/\/[a-z].*/, "names an outside address");
-    for (const [, path] of text.matchAll(/["`](\/api\/[a-z][^"`$?]*)/g)) assert.match(path, /^\/api\/(explainer|model-library)\/?$/, `${name}: ${path}`);
+    for (const [, path] of text.matchAll(/["`](\/api\/[a-z][^"`$?]*)/g)) assert.match(path, /^\/api\/(explainer(\/(voice|clips)\/?)?|model-library)\/?$/, `${name}: ${path}`);
   }
   const api = source("api.ts");
   assert.match(api, /credentials: "same-origin", cache: "no-store"/);
@@ -128,6 +128,9 @@ test("the page reads what the hub's routes really answer: a save gives the film'
   assert.match(routes, /saveIdOf\(request, 8\)/);
   assert.match(routes, /error instanceof Stale\) return reply\.code\(409\)\.send\(\{ error: staleExplanation, current: \{ rev: /);
   assert.match(source("api.ts"), /\[saveKeyHeader\]: saveKey/);
+  const voice = read("../api/src/modules/explainer/voice.ts");
+  assert.match(voice, /export type JarvisNow = "ready" \| "away" \| "voiceless";/);
+  assert.match(voice, /return \{ lines, waiting: toMake\.size, jarvis: /);
 });
 
 test("every button is a real button with a type, icon-only ones are named, and the page keeps to the shared pieces", () => {

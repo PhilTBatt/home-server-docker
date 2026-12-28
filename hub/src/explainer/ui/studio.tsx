@@ -5,7 +5,7 @@ import { fetchPieces } from "../../pieces/show.js";
 import { merges, redone, remembered, undone, undoWords, you } from "../../studio/history.js";
 import type { SaveStatus } from "../../studio/autosave.js";
 import { useBack } from "../../studio/back.js";
-import { createHub, type Hub, type Summary } from "../api.js";
+import { createHub, type Hub, type Said, type Summary } from "../api.js";
 import { edited, type Edit } from "../edit.js";
 import { builtIn, builtIns, keptRuns, type Get } from "../films.js";
 import { readExplanation, type Explanation } from "../format.js";
@@ -13,6 +13,7 @@ import { createKeeper, docOf, type Doc, type Keeper } from "../keeper.js";
 import { fromDesign, fromPieces, fromReady } from "../make.js";
 import { prepare, type Kept, type Maker, type Ready } from "../prepare.js";
 import { readyMade } from "../ready.js";
+import { createSound, decoded, voiceOf, type Clips } from "../voice-player.js";
 import { shapesFor } from "../from-model.js";
 import type { Told } from "../play.js";
 import type { createScreen } from "../screen.js";
@@ -24,13 +25,16 @@ import { Shelf } from "./shelf.js";
 import { TopBar, type Item } from "./top-bar.js";
 import { VideoSheet } from "./video-sheet.js";
 
-export type StudioProps = { open: string | null; hub?: Hub; maker?: Maker; get?: Get; designs?: ReturnType<typeof designHub>; pieces?: typeof fetchPieces; ask?: (path: string) => Promise<unknown>; makeScreen?: typeof createScreen };
+export type StudioProps = { open: string | null; hub?: Hub; maker?: Maker; get?: Get; designs?: ReturnType<typeof designHub>; pieces?: typeof fetchPieces; ask?: (path: string) => Promise<unknown>; makeScreen?: typeof createScreen; decode?: typeof decoded };
 type Open = { source: "built" | "mine" | "loose"; id: string; ready: Ready; begin: boolean };
 type Sheet = "make" | "paste" | "about" | "bin" | "name" | "video" | null;
 type Step = { by: string; label?: string; explanation: Explanation };
+type Heard = { said: Said; clips: Clips };
 
 const reduced = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+export const askAgainMs = 4000;
 export const guestLookMs = 10000;
+export const voiceWaitMs = 6000;
 const notYet = "Your last film isn't saved yet.";
 const noChoices: Choices = { designs: null, models: null, words: null };
 
@@ -46,6 +50,7 @@ export function Studio(props: StudioProps) {
     const forge = createForge();
     return { draw: forge.draw, run: (design, fine) => forge.ask({ kind: "run", design, fine }), stop: forge.stop };
   }, []);
+  const sound = useMemo(() => createSound(), []);
   const ask = props.ask ?? readJson;
   const [mine, setMine] = useState<Summary[] | null>(null);
   const [guest, setGuest] = useState(false);
@@ -53,6 +58,9 @@ export function Studio(props: StudioProps) {
   const [opening, setOpening] = useState<{ name: string; words: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  const [clips, setClips] = useState<Clips>({});
+  const [said, setSaid] = useState<Said | null>(null);
+  const [voice, setVoice] = useState(true);
   const [words, setWords] = useState(true);
   const [wide, setWide] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -65,6 +73,7 @@ export function Studio(props: StudioProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [news, setNews] = useState("");
   const [choices, setChoices] = useState<Choices>(noChoices);
+  const [unread, setUnread] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(true);
   const [steps, setSteps] = useState<{ past: Step[]; future: Step[]; merge: string | null }>({ past: [], future: [], merge: null });
   const held = useRef<Held | null>(null);
@@ -72,10 +81,14 @@ export function Studio(props: StudioProps) {
   const turn = useRef(0);
   const shown = useRef<Open | null>(null);
   shown.current = open;
+  const clipsNow = useRef<Clips>(clips);
+  clipsNow.current = clips;
   const asked = useRef<Open["source"] | null>(null);
   const guestHere = useRef(false);
   const looks = useRef({ sent: 0, read: 0 });
   const behind = useRef<Keeper[]>([]);
+  const asking = useRef<number | null>(null);
+  const filming = useRef<{ late: (() => void) | null } | null>(null);
 
   const look = async (): Promise<boolean> => {
     const mineNow = (looks.current.sent += 1);
@@ -137,8 +150,12 @@ export function Studio(props: StudioProps) {
   const close = () => {
     if (asked.current !== null && shown.current === null) maker.stop?.();
     turn.current += 1;
+    if (asking.current !== null) window.clearTimeout(asking.current);
+    asking.current = null;
+    filming.current = null;
     asked.current = null;
     shown.current = null;
+    sound.stop();
     if (keeper.current !== null) {
       behind.current.push(keeper.current);
       if (!guestHere.current) void catchUp().then(look);
@@ -150,8 +167,11 @@ export function Studio(props: StudioProps) {
     setTurned(false);
     setMenu(false);
     setWide(false);
+    setClips({});
+    setSaid(null);
     setStatus(null);
     setProblem(null);
+    setUnread(null);
     setSteps({ past: [], future: [], merge: null });
   };
 
@@ -169,27 +189,74 @@ export function Studio(props: StudioProps) {
     };
     if ("problem" in read) return fail(read.problem);
     const { explanation, design } = read;
+    const voiced = source === "loose" ? Promise.resolve(null) : fetchVoice(id);
     const own = await shapesFor(explanation, maker, props.pieces ?? fetchPieces);
     if ("problem" in own) return fail(own.problem);
     const slow = source !== "built" && explanation.runs.some((run) => run.fine !== undefined);
     const ready = await prepare(explanation, design, own.maker, slow ? { ...kept, others: await keptRuns(props.get) } : kept, say);
     if ("problem" in ready) return fail(ready.problem);
+    const heard = await Promise.race([voiced, new Promise<null>((done) => window.setTimeout(() => done(null), voiceWaitMs))]);
     if (mineNow !== turn.current) return false;
+    setClips(heard?.clips ?? {});
+    setSaid(heard?.said ?? null);
     if (doc !== null) {
+      let sent = false;
       const next = createKeeper(hub, doc(explanation), (now, state) => {
         if (keeper.current !== next) return;
         setStatus(state);
-        if (state.kind !== "saved" || now.id === null) return;
+        if (state.kind === "saving") sent = true;
+        if (state.kind !== "saved" || !sent || now.id === null) return;
+        sent = false;
         const saved = now.id;
         setOpen((was) => (was?.source === "loose" ? { ...was, source: "mine", id: saved } : was));
+        if (now.explanation.moments.some((one) => one.say !== "" && clipsNow.current[one.id] === undefined)) void hear(saved, turn.current);
       });
       keeper.current = next;
       next.start();
     }
     setOpening(null);
     setMoment(0);
-    setOpen({ source, id, ready, begin: begin && !reduced() });
+    setOpen({ source, id, ready: heard === null || Object.keys(heard.clips).length === 0 ? ready : ready.again(explanation, voiceOf(heard.clips)), begin: begin && !reduced() });
+    if (heard === null) void voiced.then((late) => took(id, mineNow, late));
+    else if (heard.said.waiting > 0) later(id, mineNow);
     return true;
+  };
+
+  const fetchVoice = async (film: string): Promise<Heard | null> => {
+    const reply = await hub.said(film);
+    if (!reply.ok) return null;
+    const lines = Object.entries(reply.value.lines);
+    if (lines.length === 0 || (reply.value.waiting > 0 && lines.some(([, line]) => line === null))) return { said: reply.value, clips: {} };
+    const got = await Promise.all(lines.map(async ([id, line]) => {
+      const bytes = line === null ? null : await hub.clip(line.clip);
+      return [id, bytes === null ? null : await (props.decode ?? decoded)(bytes)] as const;
+    }));
+    return { said: reply.value, clips: Object.fromEntries(got.filter((one): one is [string, AudioBuffer] => one[1] !== null)) };
+  };
+  const later = (film: string, mineNow: number) => {
+    if (asking.current !== null) window.clearTimeout(asking.current);
+    asking.current = window.setTimeout(() => {
+      asking.current = null;
+      if (mineNow === turn.current) void hear(film, mineNow);
+    }, askAgainMs);
+  };
+  const hear = async (film: string, mineNow: number) => {
+    const about = keeper.current?.doc().explanation;
+    const heard = await fetchVoice(film);
+    if (about === keeper.current?.doc().explanation) took(film, mineNow, heard);
+  };
+  const took = (film: string, mineNow: number, heard: Heard | null) => {
+    if (mineNow !== turn.current || heard === null) return;
+    if (filming.current !== null) {
+      filming.current.late = () => took(film, mineNow, heard);
+      return;
+    }
+    setSaid(heard.said);
+    if (Object.keys(heard.clips).length > 0) {
+      setClips(heard.clips);
+      setOpen((was) => (was === null ? was : { ...was, begin: false, ready: was.ready.again(was.ready.film.explanation, voiceOf(heard.clips)) }));
+      setNews("Jarvis has read it out.");
+    } else if (heard.said.waiting > 0 && heard.said.jarvis === "ready") later(film, mineNow);
   };
 
   const openBuilt = async (id: string) => {
@@ -225,6 +292,7 @@ export function Studio(props: StudioProps) {
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("beforeunload", leave);
+      sound.close();
     };
   }, []);
 
@@ -238,7 +306,9 @@ export function Studio(props: StudioProps) {
     if (now === null) return;
     const before = now.ready.film.explanation;
     if (step !== null) setSteps((was) => ({ past: merges(was.merge, step.merge, was.past) ? was.past : remembered(was.past, { by: you, label: step.label, explanation: before }), future: [], merge: step.merge }));
-    setOpen({ ...now, begin: false, ready: now.ready.again(explanation) });
+    const lengths = Object.fromEntries(Object.entries(voiceOf(clips)).filter(([id]) => explanation.moments.some((one) => one.id === id && before.moments.find((other) => other.id === id)?.say === one.say)));
+    setClips((all) => Object.fromEntries(Object.entries(all).filter(([id]) => lengths[id] !== undefined)));
+    setOpen({ ...now, begin: false, ready: now.ready.again(explanation, lengths) });
     keeper.current?.change(explanation);
   };
   const edit = (one: Edit, label: string): boolean => {
@@ -290,6 +360,7 @@ export function Studio(props: StudioProps) {
 
   const items: Item[] = open === null ? [] : [
     ...(open.source === "built" ? (guest ? [] : [{ id: "copy", name: "Make a copy to change" }]) : [{ id: "edit", name: editing ? "Just watch it" : "Change it" }, { id: "name", name: "Its name" }]),
+    ...(guest || said === null || Object.values(said.lines).every((line) => line !== null) ? [] : [{ id: "read", name: "Have Jarvis read it" }]),
     ...(drawn ? [{ id: "video", name: "Save it as a video" }] : []),
     { id: "about", name: "About this film" },
     ...(guest ? [] : [{ id: "file", name: "Copy its file" }]),
@@ -306,7 +377,7 @@ export function Studio(props: StudioProps) {
       void builtIn(open.id, props.get).then(async (got) => {
         if (mineNow !== turn.current) return;
         if (!("problem" in got)) Object.assign(kept, got.kept);
-        if (await show("loose", "", copy, kept, copy.name, (explanation) => ({ id: null, rev: 0, explanation }), false)) setEditing(true);
+        if (await show("loose", "", copy, { ...kept, voice: { ...kept.voice, ...voiceOf(clips) } }, copy.name, (explanation) => ({ id: null, rev: 0, explanation }), false)) setEditing(true);
       });
       return;
     }
@@ -314,17 +385,34 @@ export function Studio(props: StudioProps) {
       const text = JSON.stringify(open.ready.film.explanation);
       return void navigator.clipboard.writeText(text).then(() => setNews("Copied. Paste it to Claude, or into Paste one."), () => setNews("This browser wouldn't let it be copied."));
     }
+    if (id === "read" && open !== null) {
+      const mineNow = turn.current;
+      return void (async () => {
+        setUnread(null);
+        if ((await keeper.current?.settle()) === false) return;
+        const film = keeper.current?.doc().id ?? open.id;
+        const reply = await hub.read(film);
+        if (mineNow !== turn.current) return;
+        if (!reply.ok) return setUnread(reply.words);
+        setNews("Jarvis has been asked. It's added when he's done, and it takes a minute or two.");
+        await hear(film, mineNow);
+      })();
+    }
     held.current?.player.pause();
     setProblem(null);
+    if (id === "video") filming.current = { late: null };
     setSheet(id as Sheet);
   };
 
   const film = open?.ready.film ?? null;
+  const reading = said !== null && said.waiting > 0;
+  const voiceWords = unread ?? (!reading ? null : said.jarvis === "ready" ? `Jarvis is reading it out: ${said.waiting} to go` : said.jarvis === "voiceless" ? "Jarvis's voice is off, so the words carry it" : "Jarvis isn't running, so the words carry it");
+  const saving = status !== null && (status.kind !== "saved" || voiceWords === null) ? status : null;
   const stuck = status?.kind === "failing" && ["stale", "gone"].includes(keeper.current?.why() ?? "");
 
   return (
     <div class={`xp-studio${open === null ? "" : " xp-watching"}`}>
-      <TopBar title={film?.explanation.name ?? opening?.name ?? "Explainers"} under={status?.words ?? ""} tone={status?.kind === "failing" ? "bad" : status?.kind === "saved" ? "good" : "plain"} items={items} open={menu} onOpen={setMenu} onItem={pick} onHome={settleBack ? close : null} />
+      <TopBar title={film?.explanation.name ?? opening?.name ?? "Explainers"} under={saving?.words ?? voiceWords ?? ""} tone={saving?.kind === "failing" ? "bad" : saving?.kind === "saved" ? "good" : "plain"} items={items} open={menu} onOpen={setMenu} onItem={pick} onHome={settleBack ? close : null} />
       <p class="xp-news" role="status">
         {news}
       </p>
@@ -344,7 +432,7 @@ export function Studio(props: StudioProps) {
         </main>
       ) : (
         <main class={editing ? "xp-work xp-changing" : "xp-work"}>
-          <Player ready={open.ready} words={words} stillSteps={reduced()} begin={open.begin} wide={wide} plain={editing || wide} onWords={() => setWords(!words)} onWide={() => setWide(!wide)} onHeld={(next) => (held.current = next)} onDrawn={setDrawn} onTold={(told: Told) => setMoment(told.moment)} onTurned={setTurned} makeScreen={props.makeScreen} />
+          <Player ready={open.ready} clips={clips} sound={sound} voice={voice} words={words} stillSteps={reduced()} begin={open.begin} wide={wide} plain={editing || wide} hasVoice={Object.keys(clips).length > 0} onVoice={() => setVoice(!voice)} onWords={() => setWords(!words)} onWide={() => setWide(!wide)} onHeld={(next) => (held.current = next)} onDrawn={setDrawn} onTold={(told: Told) => setMoment(told.moment)} onTurned={setTurned} makeScreen={props.makeScreen} />
           {editing && film !== null ? (
             <aside class="xp-side" aria-label="Change it">
               <div class="xp-row xp-side-top">
@@ -420,9 +508,12 @@ export function Studio(props: StudioProps) {
         close();
         void look();
       })()} /> : null}
-      {sheet === "video" && open !== null && held.current !== null ? <VideoSheet film={open.ready.film} screen={held.current.screen} words={words} onClose={() => {
+      {sheet === "video" && open !== null && held.current !== null ? <VideoSheet film={open.ready.film} screen={held.current.screen} clips={clips} voice={voice} words={words} onClose={() => {
+        const late = filming.current?.late ?? null;
+        filming.current = null;
         setSheet(null);
         held.current?.still();
+        late?.();
       }} /> : null}
     </div>
   );

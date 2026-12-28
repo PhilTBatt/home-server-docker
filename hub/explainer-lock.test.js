@@ -135,7 +135,7 @@ test("the lock's film reads, what's kept beside it was worked out from this very
   assert.deepEqual([done.found.filter((/** @type {any} */ one) => one.asked !== true), done.missing], [[], []]);
   assert.deepEqual(done.found.map((/** @type {any} */ one) => one.moment), ["it-jams"], "and the one thing it notes is the wrong key stopping, which is the point of it");
   assert.deepEqual(done.kept.runs, kept.runs, "nothing had to be worked out again");
-  assert.deepEqual(Object.keys(kept.voice ?? {}).filter((id) => !explanation.moments.some((/** @type {any} */ one) => one.id === id)), [], "every line that's been timed is a moment that's there");
+  assert.deepEqual(Object.keys(kept.voice ?? {}).filter((id) => !explanation.moments.some((/** @type {any} */ one) => one.id === id)), [], "every line of Jarvis's is a moment that's there");
 });
 
 test("what's kept is what the shapes give: the pins dropped onto each key again, and pushed along by it, end up where the file says", () => {

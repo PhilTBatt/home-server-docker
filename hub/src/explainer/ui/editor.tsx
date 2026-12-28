@@ -22,7 +22,7 @@ function Words({ moment, onDone }: { moment: Moment; onDone: (say: string) => vo
   const left = most.say - text.length;
   return (
     <label class="xp-field">
-      <span>The words</span>
+      <span>What Jarvis says</span>
       <textarea class="xp-text" rows={4} maxLength={most.say} value={text} onInput={(event) => setText((event.target as HTMLTextAreaElement).value)} onBlur={done}></textarea>
       {left < 40 ? <small role="status">{left} characters left</small> : null}
     </label>

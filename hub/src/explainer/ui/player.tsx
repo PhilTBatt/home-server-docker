@@ -4,16 +4,17 @@ import type { Ready } from "../prepare.js";
 import { qualities } from "../draw.js";
 import { createPlayer, samePlace, type Player, type Told } from "../play.js";
 import { createScreen, noOrbit, pacer, steps, type Orbit, type Screen } from "../screen.js";
-import { BeforeIcon, NextIcon, PauseIcon, PlayIcon, WideIcon, WordsIcon } from "./icons.js";
+import type { Clips, Sound } from "../voice-player.js";
+import { BeforeIcon, NextIcon, PauseIcon, PlayIcon, VoiceIcon, WideIcon, WordsIcon } from "./icons.js";
 
 export type Seen = { yaw: number; pitch: number; zoom: number };
 export type Held = { player: Player; screen: Screen; orbit: () => Orbit; front: () => void; still: () => void };
-export type PlayerProps = { ready: Ready; words: boolean; stillSteps: boolean; begin: boolean; wide: boolean; plain: boolean; onWords: () => void; onWide: () => void; onHeld: (held: Held | null) => void; onDrawn: (drawn: boolean) => void; onTold: (told: Told) => void; onTurned: (turned: boolean) => void; makeScreen?: typeof createScreen };
+export type PlayerProps = { ready: Ready; clips: Clips; sound: Sound; voice: boolean; words: boolean; stillSteps: boolean; begin: boolean; wide: boolean; plain: boolean; hasVoice: boolean; onVoice: () => void; onWords: () => void; onWide: () => void; onHeld: (held: Held | null) => void; onDrawn: (drawn: boolean) => void; onTold: (told: Told) => void; onTurned: (turned: boolean) => void; makeScreen?: typeof createScreen };
 
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const zoomed = (zoom: number) => Math.max(0.3, Math.min(3, zoom));
 
-export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, onWide, onHeld, onDrawn, onTold, onTurned, makeScreen = createScreen }: PlayerProps) {
+export function Player({ ready, clips, sound, voice, words, stillSteps, begin, wide, plain, hasVoice, onVoice, onWords, onWide, onHeld, onDrawn, onTold, onTurned, makeScreen = createScreen }: PlayerProps) {
   const film: Film = ready.film;
   const picture = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -22,6 +23,8 @@ export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, 
   const [trouble, setTrouble] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const held = useRef<{ screen: Screen; player: Player | null; pace: ReturnType<typeof pacer>; orbit: Orbit; easing: number | null; refine: number | null; wasPlaying: boolean; shown: number; film: Film | null } | null>(null);
+  const options = useRef({ voice, clips, sound });
+  options.current = { voice, clips, sound };
 
   const paint = (t: number, playing: boolean, gap: number) => {
     const now = held.current;
@@ -78,6 +81,11 @@ export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, 
     now.screen.load(film, ready.loaded);
     const player = createPlayer(film, {
       draw: paint,
+      sound: (from) => {
+        const { sound: out, clips: all, voice: on } = options.current;
+        if (from === null) out.stop();
+        else void out.play(film, all, from, on);
+      },
       told: (next) => {
         setTold(next);
         onTold(next);
@@ -128,6 +136,14 @@ export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, 
       document.removeEventListener("visibilitychange", hide);
     };
   }, [ready, stillSteps]);
+
+  useEffect(() => {
+    const player = held.current?.player;
+    const now = player?.now();
+    if (player === null || player === undefined || now === undefined || !now.playing) return;
+    if (voice) void sound.play(film, clips, now.t, true);
+    else sound.stop();
+  }, [voice]);
 
   const settle = () => {
     const now = held.current;
@@ -278,6 +294,11 @@ export function Player({ ready, words, stillSteps, begin, wide, plain, onWords, 
               {clock(told.t)} of {clock(film.total)}
             </small>
           </p>
+          {hasVoice ? (
+            <button type="button" class="xp-round" aria-label={voice ? "Turn Jarvis's voice off" : "Turn Jarvis's voice on"} aria-pressed={voice} onClick={onVoice}>
+              <VoiceIcon on={voice} />
+            </button>
+          ) : null}
           <button type="button" class="xp-round" aria-label={words ? "Turn the words off" : "Turn the words on"} aria-pressed={words} onClick={onWords}>
             <WordsIcon on={words} />
           </button>
