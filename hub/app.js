@@ -1703,6 +1703,10 @@ async function logOutDevice(session, button) {
     const next = afterLogOut(response.status, session.current);
     if (next === "login") {
       devicesLoggedOut();
+      if (session.current) {
+        closeTalk();
+        emailPage.forget();
+      }
       return;
     }
     if (next === "reload") {
@@ -1973,6 +1977,10 @@ function hush(card) {
   forgetTile(card);
 }
 
+function readAllAgain() {
+  for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
+}
+
 function guestsChanged() {
   guestTurns += 1;
   if (modeSeen === "guest") {
@@ -1984,7 +1992,7 @@ function guestsChanged() {
     if (knownFeatures?.emailReader === true) emailPage.hide("guest");
     for (const card of guestCardsOn(knownFeatures ?? {})) if (cardLoads[card].busy?.() !== true) hush(card);
   }
-  for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
+  readAllAgain();
   libraryCard.guestsChanged(modeSeen === "guest");
   dayMapCard.again();
   findBox.again();
@@ -3462,7 +3470,7 @@ async function loadCalendar() {
       const head = wordsIn("h3", "quiet-label", [day.name, day.sub].filter((part) => part !== "").join(" \u00b7 "));
       const list = document.createElement("ul");
       list.className = "rows";
-      list.append(...(day.events.length === 0 ? [wordsIn("li", "row", "Nothing planned.")] : day.events.map(calendarRow)));
+      list.append(...(day.events.length === 0 ? [wordsIn("li", "row", view.none)] : day.events.map(calendarRow)));
       if (day.more !== "") list.append(wordsIn("li", "row small", day.more));
       block.append(head, list);
       return block;
@@ -3561,14 +3569,13 @@ function clearMail(hidden) {
  * @param {boolean} locked
  */
 function hubLocked(locked) {
-  if (knownFeatures?.deliveries === true && knownFeatures.emailReader === true) {
-    if (locked) forgetTile("deliveries-card");
-    loadedAt.delete("deliveries-card");
-  }
+  if (locked && knownFeatures?.deliveries === true && knownFeatures.emailReader === true) forgetTile("deliveries-card");
+  readAllAgain();
   emailLocked(locked);
-  if (!locked) return unhushTalk("locked");
-  recentSheet.hide();
-  hushTalk("locked");
+  if (locked) {
+    recentSheet.hide();
+    hushTalk("locked");
+  } else unhushTalk("locked");
   refreshHome();
 }
 
@@ -3647,11 +3654,13 @@ function drawMail() {
     }),
   );
   if (view.more !== "") list.append(wordsIn("li", "row small", view.more));
+  const said = chosen?.badge === "!" && emailPage.askedFor(view.chosen);
   mailList.replaceChildren(
-    ...(view.problem === "" ? [] : [calendarLine(view.addGmail ? "This account was signed in before Gmail was added: sign out, then sign in again and tick every box." : view.problem, "calendar-problem")]),
+    ...(view.problem === "" || said ? [] : [calendarLine(view.addGmail ? "The hub hasn't been let into this account's Gmail: sign out, then sign in again and tick every box." : view.problem, "calendar-problem")]),
     ...(view.empty === "" ? [] : [calendarLine(view.empty)]),
     ...(view.lines.length === 0 && view.more === "" ? [] : [list]),
   );
+  emailPage.foot();
 }
 
 async function loadHere() {
@@ -5683,6 +5692,7 @@ logoutButton.addEventListener("click", async () => {
     if ("caches" in window) void window.caches.delete("hub-shared-file").catch(() => false);
     showView(false);
     closeTalk();
+    emailPage.forget();
     message.textContent = "Logged out.";
     return;
   }

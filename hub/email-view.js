@@ -35,7 +35,7 @@ const unseenButLines = /(?![\n\t])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/g
  * @typedef {{ id: AccountId, label: string | null, from: string, until: string }} Missed
  * @typedef {{ id: AccountId, label: string | null, count: number, since: string }} Unread
  * @typedef {{ what: "judged" | "key" | "undo" | "stopped", at: string }} Aside
- * @typedef {{ on: true, jarvis: boolean, accounts: Account[], look: Look, important: Item[], importantOf: number, lately: number, warned: Warned[], drafts: Waiting[], undo: Undo[], undoMore: number, late: Late[], missed: Missed[], forClaude: number, unread: Unread[], aside: Aside[] }} EmailReply
+ * @typedef {{ on: true, jarvis: boolean, accounts: Account[], look: Look, important: Item[], importantOf: number, lately: number, warned: Warned[], drafts: Waiting[], undo: Undo[], undoMore: number, late: Late[], missed: Missed[], forClaude: number, unread: Unread[], aside: Aside[], signedOut?: AccountId[] }} EmailReply
  * @typedef {{ words: string, host: string, address: string, hides: string | null }} Link
  * @typedef {{ key: string, from: string | null, address: string | null, domain: string | null, checked: "passed" | "failed" | "not-checked", to: AccountId, label: string | null, subject: string | null, at: string | null, inbox: boolean, secret: boolean, warn: string | null, readable: boolean, text: string, cut: boolean, hiddenWords: number, attachments: number, pictures: number, links: Link[], gmail: string | null, unsubscribe: "one-press" | "archive-only", replyTo: string | null, replyNote: string | null }} Message
  * @typedef {{ what: "date" | "booking" | "bill" | "code", title: string, date: string | null, time: string | null, until: string | null, place: string | null, amount: string | null, code: string | null, remind: string | null, calendar: string | null }} Pulled
@@ -227,7 +227,7 @@ function isUndo(value) {
  * @returns {value is EmailReply}
  */
 export function isEmailReply(value) {
-  return isObject(value) && value.on === true && typeof value.jarvis === "boolean" && isList(value.accounts, 2, isAccount) && isLook(value.look) && isList(value.important, importantMost, isItem) && isCount(value.importantOf) && isCount(value.lately) && isList(value.warned, 5, (one) => isObject(one) && isFromSomeone(one) && isWords(one.why)) && isList(value.drafts, 20, isWaiting) && isList(value.undo, 10, isUndo) && isCount(value.undoMore) && isList(value.late, 2, isLate) && isList(value.missed, 2, isMissed) && isCount(value.forClaude) && isList(value.unread, 2, isUnread) && isList(value.aside, 4, isAside);
+  return isObject(value) && value.on === true && typeof value.jarvis === "boolean" && isList(value.accounts, 2, isAccount) && (value.signedOut === undefined || isList(value.signedOut, 2, (one) => one === "a" || one === "b")) && isLook(value.look) && isList(value.important, importantMost, isItem) && isCount(value.importantOf) && isCount(value.lately) && isList(value.warned, 5, (one) => isObject(one) && isFromSomeone(one) && isWords(one.why)) && isList(value.drafts, 20, isWaiting) && isList(value.undo, 10, isUndo) && isCount(value.undoMore) && isList(value.late, 2, isLate) && isList(value.missed, 2, isMissed) && isCount(value.forClaude) && isList(value.unread, 2, isUnread) && isList(value.aside, 4, isAside);
 }
 
 /**
@@ -513,11 +513,13 @@ export function headsMissing(reply) {
 /**
  * @param {Account[]} accounts
  * @param {ReadonlyMap<AccountId, string>} names
+ * @param {readonly AccountId[]} [read]
  * @returns {string}
  */
-export function signedOutWords(accounts, names) {
+export function signedOutWords(accounts, names, read = []) {
   if (accounts.length !== 1) return "";
   const id = accounts[0].id === "a" ? "b" : "a";
+  if (!names.has(id) && !read.includes(id)) return "";
   return `${accountWords({ id, label: names.get(id) ?? null })} isn't signed in, so its email isn't looked through.`;
 }
 
@@ -527,6 +529,15 @@ export function signedOutWords(accounts, names) {
  */
 export function accountWords(account) {
   return oneLine(account.label) || (account.id === "a" ? "Your first account" : "Your second account");
+}
+
+/**
+ * @param {Pick<Account, "id" | "label" | "why">} account
+ * @returns {string}
+ */
+export function needWords(account) {
+  const why = oneLine(account.why).replace(/\.$/, "") || "it needs signing in again before the hub can open its email";
+  return oneLine(account.label) === "" && /^the (first|second) google account /i.test(why) ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.` : `${accountWords(account)}: ${why}.`;
 }
 
 /**

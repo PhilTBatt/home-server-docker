@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { deliveriesView, deliveryLine, isDeliveriesReply, isDelivery } from "./deliveries-card.js";
+import { deliveriesTile, deliveriesView, deliveryLine, isDeliveriesReply, isDelivery } from "./deliveries-card.js";
 import { wiringProblems } from "./card-wiring.js";
 
 /** @type {import("./deliveries-card.js").DeliveryShown} */
@@ -30,6 +30,9 @@ test("the card says how many today and in all, nothing in guest mode, and what's
   assert.deepEqual(deliveriesView({ ...reply, guest: true, deliveries: [] }), { summary: "Hidden while guests are here.", lines: [], note: "" });
   assert.deepEqual(deliveriesView({ ...reply, guest: true, locked: true, deliveries: [] }), { summary: "Hidden while the hub's locked down.", lines: [], note: "" });
   assert.match(deliveriesView({ ...reply, source: { state: "failed", why: "Gmail answered 500" } }).note, /^The email couldn't be read just now: Gmail answered 500\. Showing what the hub already knew\.$/);
+  const blind = deliveriesView({ ...reply, source: { state: "failed", why: "No Google account is signed in yet: open google.html on the hub" }, deliveries: [] });
+  assert.deepEqual([blind.summary, blind.note], ["The hub can't say what's on its way.", "The email couldn't be read just now: No Google account is signed in yet."], "nothing's known, so nothing's said to be on its way or not");
+  assert.deepEqual(deliveriesTile({ ...reply, source: { state: "failed", why: "Gmail answered 500" }, deliveries: [] }), [{ is: "look", text: "The email couldn't be read" }]);
 });
 
 test("the phone asks for GET /deliveries only when the features list says deliveries, and the card's parts are in index.html with classes of their own", () => {

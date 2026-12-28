@@ -351,6 +351,21 @@ test("a question he's being asked goes with its answers when guests come; in a l
   assert.deepEqual(await seen(lock), ["Jarvis is asking:", "Reminder: ring the clinic.", true, false], "and the box shuts itself once it's been answered");
 });
 
+test("a lockdown started somewhere else empties the page that's open as soon as the phone hears of it, and it's back as soon as it's undone", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const open = page.replies["/api/lockdown"];
+  await page.open("workshop/filament");
+  await page.pass(35_000, 1_000);
+  const rows = page.byId("filament-rows").children.length;
+  assert.ok(rows > 0);
+  Object.assign(page.replies, { "/api/lockdown": { ...open, locked: true, since: "2026-12-14T08:05:00.000Z", by: "voice" }, "/api/filament": () => replied(423, { error: "The hub's locked down, so the filament stock isn't read or changed until that's undone" }) });
+  await page.pass(11_000, 1_000);
+  assert.deepEqual([page.byId("filament-rows").children.length, /locked down/.test(page.text("filament-status")), page.shown("filament-guest")], [0, true, false]);
+  Object.assign(page.replies, { "/api/lockdown": open, "/api/filament": pageReplies()["/api/filament"] });
+  await page.pass(11_000, 1_000);
+  assert.deepEqual([page.byId("filament-rows").children.length, /locked down/.test(page.text("filament-status"))], [rows, false]);
+});
+
 test("the print list never says guests are here in a lockdown, though his models go from the page just after it", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   const open = page.replies["/api/lockdown"];

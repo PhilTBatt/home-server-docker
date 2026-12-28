@@ -9,7 +9,7 @@ import type { Notification } from "../notify/notifier.js";
 import type { PersonalStore } from "../privacy/stores.js";
 import type { Reminders } from "../reminders/reminders.js";
 import { apart, wordsApart } from "./apart.js";
-import { createDaily, dailyEveryMs, type Daily, type Late } from "./daily.js";
+import { createDaily, dailyEveryMs, signedOutKeptMs, type Daily, type Late } from "./daily.js";
 import { createEmailDesk, type EmailDesk } from "./desk.js";
 import { emailDeskRoutes } from "./desk-routes.js";
 import { createEmailBox } from "./gmail-box.js";
@@ -58,6 +58,7 @@ export type EmailView = {
   on: true;
   jarvis: boolean;
   accounts: { id: GoogleAccountId; label: string | null; ready: boolean; why: string | null }[];
+  signedOut: GoogleAccountId[];
   look: LookView;
   important: Item[];
   importantOf: number;
@@ -200,6 +201,7 @@ export function createEmail(deps: EmailDeps): Email {
         on: true,
         jarvis: jarvisThere(),
         accounts: accounts.map(({ id, label, ready: fine, why }) => ({ id, label, ready: fine, why })),
+        signedOut: googleAccountIds.filter((id) => !accounts.some((one) => one.id === id) && (store.data().readAt[id] ?? 0) > now() - signedOutKeptMs),
         look: look.view(),
         important: items,
         importantOf: items.length < mostImportant ? items.length : Math.max(items.length, important.count()),

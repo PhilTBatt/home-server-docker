@@ -357,6 +357,16 @@ details details {
   color: var(--muted);
 }
 
+#email-remind-times .option {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 8px;
+}
+
+#email-remind-times .option-name {
+  flex-basis: 8rem;
+}
+
 .option[aria-pressed="true"]::after {
   content: "";
   flex: 0 0 6px;

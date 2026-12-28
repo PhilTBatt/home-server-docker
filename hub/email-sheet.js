@@ -618,6 +618,11 @@ export function createEmailSheet(given) {
     if (!sheet.open) wipe();
   });
 
+  const leave = () => {
+    if (sheet.open) sheet.close();
+    wipe();
+  };
+
   return {
     /**
      * @param {string} key
@@ -667,13 +672,13 @@ export function createEmailSheet(given) {
      * @param {string} key
      */
     doubts: (key) => [...doubted.values()].some((one) => one.key === key),
+    leave,
     unsure: () => [...doubted].some(([id, one]) => one.away || !(sheet.open && draft?.id === id)),
     forget() {
       wants.clear();
       edits.clear();
       doubted.clear();
-      if (sheet.open) sheet.close();
-      wipe();
+      leave();
     },
   };
 }

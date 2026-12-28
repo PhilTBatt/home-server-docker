@@ -1,7 +1,7 @@
 // @ts-check
 import { byId, createEmailAsk, made, press, says } from "./email-parts.js";
 import { createEmailSheet, undoIn, unreadWords } from "./email-sheet.js";
-import { accountWords, archivedWords, draftRow, headsMissing, hiddenWords, inPlace, isEmailReply, isLately, isObject, isSenders, isUndoList, itemRow, keyPattern, latelyRow, lookView, moreWords, noHeadsWords, noteWords, oneLine, pressWords, senderRow, signedOutWords, stillGoing, stoppedRow, toldKey, undoRow, warnedRow } from "./email-view.js";
+import { accountWords, archivedWords, draftRow, headsMissing, hiddenWords, inPlace, isEmailReply, isLately, isObject, isSenders, isUndoList, itemRow, keyPattern, latelyRow, lookView, moreWords, needWords, noHeadsWords, noteWords, oneLine, pressWords, senderRow, signedOutWords, stillGoing, stoppedRow, toldKey, undoRow, warnedRow } from "./email-view.js";
 import { keyUntilSaved, saveAnswered, saveKeyHeader } from "./save-key.js";
 import { createSeeAll } from "./see-all.js";
 import { offerAgain, readAgain } from "./try-again.js";
@@ -122,7 +122,7 @@ export function createEmailPage(given) {
     run += 1;
     newest = Promise.resolve("open");
     wipe();
-    sheet.forget();
+    sheet.leave();
     state = "open";
     reader.hidden = true;
     byId("email-hidden").hidden = true;
@@ -138,6 +138,7 @@ export function createEmailPage(given) {
     newest = Promise.resolve("hidden");
     wipe();
     sheet.forget();
+    given.sheets.closePick();
     undoLine.clear();
     state = "hidden";
     reader.hidden = true;
@@ -444,6 +445,10 @@ export function createEmailPage(given) {
     drawUndo();
   });
 
+  const foot = () => {
+    if (state !== "hidden") byId("mail-foot").hidden = reply !== null && ready.size === 0 && !byId("email-needs").hidden && byId("mail-list").querySelector("li") === null;
+  };
+
   const drawAll = () => {
     if (reply === null) return;
     const { accounts, warned, drafts } = reply;
@@ -453,12 +458,11 @@ export function createEmailPage(given) {
     for (const one of accounts) if (one.ready) ready.add(one.id);
     reader.hidden = false;
     byId("email-hidden").hidden = true;
-    byId("mail-foot").hidden = false;
     byId("mail-foot-words").textContent = any ? openWords : readOnlyWords;
     says(byId("email-problem"), headsMissing({ important: any ? reply.important : [], warned }) ? noHeadsWords : "");
     for (const one of accounts) if (one.label !== null) names.set(one.id, one.label);
-    const signedOut = signedOutWords(accounts, names);
-    const needs = [...accounts.filter((one) => !one.ready).map((one) => `${accountWords(one)}: ${oneLine(one.why).replace(/\.$/, "") || "it needs signing in again before the hub can open its email"}.`), ...(signedOut === "" ? [] : [signedOut])];
+    const signedOut = signedOutWords(accounts, names, reply.signedOut);
+    const needs = [...accounts.filter((one) => !one.ready).map(needWords), ...(signedOut === "" ? [] : [signedOut])];
     byId("email-needs").hidden = needs.length === 0;
     draw("email-needs", needs, () => {
       const link = /** @type {HTMLAnchorElement} */ (made("a", "sign-in-link", "Google sign-in"));
@@ -467,6 +471,7 @@ export function createEmailPage(given) {
       way.append(link);
       return [...needs.map((one) => made("p", "small", one)), way];
     });
+    foot();
     const notes = noteWords(reply, names, now);
     byId("email-notes").hidden = notes.length === 0;
     draw("email-notes", notes, () => notes.map((one) => made("p", "small", one)));
@@ -579,6 +584,7 @@ export function createEmailPage(given) {
       return "open";
     },
     hide,
+    forget: () => sheet.forget(),
     /**
      * @param {string} id
      */
@@ -588,6 +594,12 @@ export function createEmailPage(given) {
       else say(got.ok ? unreadWords : got.says);
     },
     there: () => reply !== null && state === "open",
+    foot,
+    /**
+     * @param {string | null} account
+     * @returns {boolean}
+     */
+    askedFor: (account) => state === "open" && reply !== null && reply.accounts.some((one) => one.id === account && !one.ready),
     /**
      * @param {string} answer
      * @returns {Promise<string | null>}

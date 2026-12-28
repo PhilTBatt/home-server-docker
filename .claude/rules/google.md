@@ -14,6 +14,9 @@ paths:
   - "hub/google.js"
   - "jarvis/src/email-desk.ts"
   - "jarvis/src/email-asks.ts"
+  - "hub/calendar-card.js"
+  - "hub/mail-card.js"
+  - "hub/email-*.js"
 ---
 
 # Calendar, mail, deliveries and YouTube
@@ -52,3 +55,5 @@ paths:
 - `question.ts` builds Gmail searches itself: words are cut to letters and digits and put in quotes, so nothing Claude or an email says can be a search operator. What's said is checked by `tidyLine` and `isSecret` once more. Nothing found goes through `notFound`, which names an account that was refused or isn't ready (`partSays`), one of them and once: never say there's nothing when part of his email wasn't looked in.
 - The timer for new email starts in `setUpEmail`'s `onListen`, so no test starts it by itself. `killed.test.ts` kills a look outright in a process of its own and checks nothing's lost: keep it quick. Tests use `emailKit` in `look-stand-in.ts`: the pretend Gmail, a pretend Claude that goes through the real shapes, and a clock that moves only when something waits.
 - With `EMAIL_READER` on (patch 769), `mail-routes.ts` treats a subject as a stranger's words: `GET /mail/subjects` is `countsOnly` (what `get_mail` gives Jarvis and Claude Code), `GET /mail` is `caller === "login"` only, and both are refused in guest mode and a lockdown, checked before Gmail's asked and again before the answer goes. Off, both are as record 0143 left them. Deliveries come out of subjects too, so whatever shows one on the wall or to a token takes it through `wordsFor` (`deliveries/routes.ts`), which keeps only shops the hub knows. Jarvis's half is in `jarvis-answers.md`.
+- The phone's Calendar & mail page says a thing once. In `calendarCard` a `failed` source gives no days and no "Nothing planned.", and an account that couldn't be read makes it `none`'s longer words, wherever nothing is said to be planned. `emailPage.askedFor(account)` is why `drawMail` leaves out a sign-in line the reader has already said, and `emailPage.foot()` hides the second Google sign-in link; call it after anything that changes the unread list.
+- What he's typed in the email sheet (`wants`, `edits`, and `doubted` for a Send whose answer was lost) outlives a login that runs out: `off` calls `sheet.leave()`. Only logging out (`emailPage.forget`), guests and a lockdown call `forget()`. `emailPage.hide` also calls `sheets.closePick()`, since the open list of accounts has their unread counts.

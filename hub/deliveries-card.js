@@ -92,8 +92,9 @@ export function deliveriesView(reply) {
   if (reply.guest) return { summary: hiddenWords[reply.locked === true ? "locked" : "guest"], lines: [], note: "" };
   const lines = reply.deliveries.map(deliveryLine);
   const coming = reply.deliveries.filter((one) => one.status !== "delivered").length;
-  const summary = reply.deliveries.length === 0 ? "Nothing on its way that your email mentions." : reply.todayCount > 0 ? `${reply.todayCount} coming today, ${coming} on the way in all.` : `${coming} on the way.`;
-  const note = reply.source.state === "failed" ? `The email couldn't be read just now: ${reply.source.why ?? "no reason given"}. Showing what the hub already knew.` : "Picked out of your unread email's subjects. Delivered ones go after a day.";
+  const blind = reply.source.state === "failed" && reply.deliveries.length === 0;
+  const summary = blind ? "The hub can't say what's on its way." : reply.deliveries.length === 0 ? "Nothing on its way that your email mentions." : reply.todayCount > 0 ? `${reply.todayCount} coming today, ${coming} on the way in all.` : `${coming} on the way.`;
+  const note = reply.source.state === "failed" ? `The email couldn't be read just now: ${(reply.source.why ?? "no reason given").replace(/: open google\.html on the hub$/, "")}.${blind ? "" : " Showing what the hub already knew."}` : "Picked out of your unread email's subjects. Delivered ones go after a day.";
   return { summary, lines, note };
 }
 
@@ -109,7 +110,7 @@ export function deliveriesTile(reply) {
   const out = coming.filter((one) => one.status === "out");
   const due = coming.filter((one) => one.today);
   const first = out[0] ?? due[0] ?? coming[0] ?? reply.deliveries[0];
-  if (first === undefined) return [{ is: "line", text: "Nothing on its way." }];
+  if (first === undefined) return reply.source.state === "failed" ? [{ is: "look", text: "The email couldn't be read" }] : [{ is: "line", text: "Nothing on its way." }];
   const title = out.length > 0 ? `${out.length} out today` : due.length > 0 ? `${due.length} due today` : coming.length > 0 ? `${coming.length} on the way` : `${reply.deliveries.length} delivered`;
   const more = (coming.length === 0 ? reply.deliveries : coming).length - 1;
   return [

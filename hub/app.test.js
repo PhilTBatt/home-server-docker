@@ -406,6 +406,26 @@ test("Log in tapped twice sends one login, not two, and a wrong token twice coun
   assert.equal(page.asked("/api/auth/login", "POST"), 2, "and he can try again");
 });
 
+test("logging this phone out from the list of logins leaves nothing of Jarvis's answer, as Log out does, and logging out another one leaves it up", async () => {
+  const { sessions } = pageReplies()["/api/auth/sessions"];
+  for (const current of [true, false]) {
+    const page = await openPage({ features: { talk: true, loginSessions: true }, replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, taps: false, notMe: true }, "/api/talk/not-me": () => replied(202, { id: talkId }), [talkPath]: talkView({ state: "answered", heard: "what's on today", text: "Dentist at 3." }), "/api/auth/login": { ok: true } } });
+    page.byId("talk-sheet").hidden = false;
+    await page.click("talk-not-me");
+    await page.pass(1_000);
+    assert.equal(page.text("talk-answer"), "Dentist at 3.");
+    await page.open("security");
+    const row = sessions.findIndex((/** @type {any} */ one) => one.current === current);
+    page.replies[`DELETE /api/auth/sessions/${sessions[row].id}`] = { done: true };
+    await page.click(page.byId("devices-list").children[row].querySelector("button"));
+    await page.settle();
+    assert.equal(page.shown("login-form"), current);
+    if (current) page.byId("login-form").requestSubmit();
+    await page.pass(1_000);
+    assert.deepEqual([page.shown("talk-sheet"), page.byId("talk-answer").hidden], [!current, current]);
+  }
+});
+
 test("logging back in straight away leaves one loop asking what he can tap, whether the last ask was waiting its turn or on its way", async () => {
   for (const waiting of [0, 2_500]) {
     const page = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true, taps: true, notMe: false }, "/api/talk/answers": { taps: true, key: null, answers: [] }, "/api/auth/login": { ok: true } } });

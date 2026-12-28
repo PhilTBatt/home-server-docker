@@ -171,6 +171,12 @@ test("Remind me offers tonight, tomorrow, the day before or a time picked, sends
   assert.deepEqual(sent(page, "/api/email/item/a-m10/remind")[1], { at: "2026-12-20T18:30:00.000Z" });
 });
 
+test("a time to be reminded goes under its name when they don't both fit, so big text never cuts Tomorrow in two", () => {
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(style, /\n#email-remind-times \.option \{\n {2}flex-wrap: wrap;\n/);
+  assert.match(style, /\n#email-remind-times \.option-name \{\n {2}flex-basis: 8rem;\n\}/);
+});
+
 test("an opened email is words only: nothing in it is ever a page, no picture's asked for until his tap, and a link shows its whole address before it can be opened", async () => {
   const page = await openEmail({ "POST /api/email/message/a-m10/pictures": { pictures: [{ id: "p1", alt: "Our logo" }] } });
   await page.click(button(page.byId("email-list").children[0], "Open"));
@@ -695,6 +701,56 @@ test("with neither account signed in again there's today's list as it was, and o
   assert.match(page.text("mail-list"), /Parcel Co/);
 });
 
+test("an account that needs signing in again is told to once, with one way to do it, and today's list still says when it can't be read for another reason", async () => {
+  const why = "The first Google account was signed in without Gmail: on the hub's Google sign-in page press Sign out beside it, then Sign in with Google, and tick every box";
+  const account = { id: "a", label: null, state: "no-access", why: "the first Google account was signed in without Gmail: sign out, then sign in again and tick every box", unread: null, messages: [], more: 0 };
+  const links = (/** @type {Page} */ page) => [...page.byId("mail-card").querySelectorAll("a")].filter((one) => one.textContent === "Google sign-in" && page.shown(one)).length;
+  const page = await openEmail({ "/api/email": { ...good, important: [], warned: [], drafts: [], undo: [], accounts: [{ ...good.accounts[0], id: "a", label: null, ready: false, why }] }, "/api/mail": { source: { state: "failed", why: account.why }, at: null, accounts: [account] } });
+  assert.deepEqual([page.text("email-needs"), page.text("mail-list"), links(page)], [`${why}.Google sign-in`, "", 1]);
+  page.replies["/api/mail"] = { source: { state: "failed", why: "Gmail answered 500" }, at: null, accounts: [{ ...account, state: "failed", why: "Gmail answered 500" }] };
+  await page.pass(125_000, 5_000);
+  assert.match(page.text("mail-list"), /Gmail answered 500/);
+  const nobody = await openEmail({ "/api/email": { ...good, important: [], warned: [], drafts: [], undo: [], accounts: [] }, "/api/mail": { source: { state: "failed", why: "No Google account is signed in yet: open google.html on the hub" }, at: null, accounts: [] } });
+  assert.deepEqual([nobody.text("mail-list"), links(nobody)], ["No Google account is signed in yet", 1]);
+});
+
+test("the list of accounts, open when guests come or the hub's locked down, shuts with its counts gone", async () => {
+  for (const [how, told] of /** @type {const} */ ([["guests", { "/api/mode": guest, "/api/email": () => replied(409, { error: "guest" }) }], ["lockdown", { "/api/lockdown": { locked: true }, "/api/email": () => replied(423, { error: "locked" }) }]])) {
+    const page = await openEmail({ "/api/lockdown": { locked: false } });
+    await page.click("mail-account");
+    assert.match(page.text("pick-options"), /6 unread/, how);
+    Object.assign(page.replies, told);
+    await page.pass(10_500, 500);
+    assert.deepEqual([page.byId("pick-sheet").open, page.text("pick-options")], [false, ""], how);
+  }
+});
+
+test("a reply half written when the login runs out is there after logging in again, and gone after logging out", async () => {
+  const words = "Any morning after the twelfth";
+  const reopen = async (/** @type {Page} */ page) => {
+    await page.open("calendar/email");
+    await page.click(button(page.byId("email-list").children[0], "Open"));
+    await page.click(button(page.byId("email-open"), "Write a reply"));
+  };
+  for (const [how, left] of /** @type {const} */ ([["ran out", words], ["logged out", ""]])) {
+    const page = await openEmail({ "/api/auth/login": { ok: true }, "/api/auth/logout": { ok: true } });
+    await reopen(page);
+    page.byId("email-want-words").value = words;
+    page.byId("email-want-words").dispatchEvent(pageEvent("input"));
+    if (how === "ran out") {
+      page.replies["/api/mail"] = () => replied(401, {});
+      await page.pass(125_000, 5_000);
+    } else await page.click("logout");
+    assert.deepEqual([page.shown("dashboard"), page.byId("email-want-words").value], [false, ""], how);
+    page.replies["/api/mail"] = pageReplies()["/api/mail"];
+    page.byId("token").value = "made-up";
+    page.byId("login-form").requestSubmit();
+    await page.settle();
+    await reopen(page);
+    assert.equal(page.byId("email-want-words").value, left, how);
+  }
+});
+
 test("when Gmail can't be read it's said once, and the rows keep what the hub does know", async () => {
   const nobody = { from: null, address: null, subject: null };
   const page = await openEmail({ "/api/email": { ...good, important: good.important.map((/** @type {any} */ one) => ({ ...one, ...nobody })), warned: good.warned.map((/** @type {any} */ one) => ({ ...one, ...nobody })) } });
@@ -714,7 +770,9 @@ test("a Google account that's signed out is said in one line, with where to sign
   page.replies["/api/email"] = { ...good, accounts: [home] };
   await page.pass(125_000, 5_000);
   assert.deepEqual([page.shown("email-needs"), page.text("email-needs"), page.byId("email-needs").querySelector("a").href], [true, "Work isn't signed in, so its email isn't looked through.Google sign-in", "google.html"]);
-  const fresh = await openEmail({ "/api/email": { ...good, accounts: [home] } });
+  const only = await openEmail({ "/api/email": { ...good, accounts: [home], signedOut: [] } });
+  assert.deepEqual([only.shown("email-needs"), /isn't signed in/.test(only.text("mail-card"))], [false, false], "one account, and never a second");
+  const fresh = await openEmail({ "/api/email": { ...good, accounts: [home], signedOut: ["b"] } });
   assert.equal(fresh.text("email-needs"), "Your second account isn't signed in, so its email isn't looked through.Google sign-in");
 });
 
@@ -760,4 +818,38 @@ test("a line at the top says when an account hasn't been read, and an archive th
   Object.assign(page.replies, { "/api/mode": guest, "/api/email": silent });
   await page.pass(10_500, 500);
   assert.deepEqual([page.text("email-notes"), page.shown("email-notes"), page.text("email-undo-more")], ["", false, ""]);
+});
+
+test("a reply half written outlives a login that runs out as another phone's being logged out, and goes when this phone's the one logged out from the list", async () => {
+  const words = "Any morning after the twelfth";
+  const { sessions } = pageReplies()["/api/auth/sessions"];
+  const reopen = async (/** @type {Page} */ page) => {
+    await page.open("calendar/email");
+    await page.click(button(page.byId("email-list").children[0], "Open"));
+    await page.click(button(page.byId("email-open"), "Write a reply"));
+  };
+  for (const [current, reply, left] of /** @type {[boolean, () => Response, string][]} */ ([[false, () => replied(401, {}), words], [true, () => replied(200, {}), ""]])) {
+    const at = sessions.findIndex((/** @type {any} */ one) => one.current === current);
+    const page = await openEmail({ "/api/auth/login": { ok: true }, [`DELETE /api/auth/sessions/${sessions[at].id}`]: reply }, { ...on, loginSessions: true });
+    await reopen(page);
+    page.byId("email-want-words").value = words;
+    page.byId("email-want-words").dispatchEvent(pageEvent("input"));
+    await page.back();
+    await page.open("security");
+    await page.click(page.byId("devices-list").querySelectorAll("button")[at]);
+    assert.equal(page.shown("dashboard"), false);
+    page.byId("token").value = "made-up";
+    page.byId("login-form").requestSubmit();
+    await page.settle();
+    await reopen(page);
+    assert.equal(page.byId("email-want-words").value, left, current ? "this phone" : "another");
+  }
+});
+
+test("why an account's unread can't be read is still said when it's the other one that needs signing in again", async () => {
+  const [first, second] = good.accounts;
+  const why = "the second Google account was signed in without Gmail";
+  const account = { id: "a", label: "Home", state: "ok", why: null, unread: 0, messages: [], more: 0 };
+  const page = await openEmail({ "/api/email": { ...good, accounts: [{ ...first, id: "a", ready: false, why: "Sign out, then sign in again" }, { ...(second ?? first), id: "b", ready: true, why: null }] }, "/api/mail": { source: { state: "ok", why: null }, at: null, accounts: [{ ...account, id: "b", label: "Work", state: "no-access", why, unread: null }] } });
+  assert.match(page.text("mail-list"), /The second Google account was signed in without Gmail/);
 });

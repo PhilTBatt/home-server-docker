@@ -131,8 +131,10 @@ test("a row Gmail couldn't be read for says so nowhere in the row, and keeps the
 test("a Google account that's signed out is named, by its label when the page has seen it, and two or none say nothing here", () => {
   const [home, work] = good.accounts;
   assert.equal(signedOutWords([home], new Map([["b", "Work"]])), "Work isn't signed in, so its email isn't looked through.");
-  assert.equal(signedOutWords([home], new Map()), "Your second account isn't signed in, so its email isn't looked through.");
-  assert.equal(signedOutWords([work], new Map()), "Your first account isn't signed in, so its email isn't looked through.");
+  assert.equal(signedOutWords([home], new Map(), ["b"]), "Your second account isn't signed in, so its email isn't looked through.");
+  assert.equal(signedOutWords([work], new Map(), ["a"]), "Your first account isn't signed in, so its email isn't looked through.");
+  assert.deepEqual([signedOutWords([home], new Map()), signedOutWords([home], new Map(), [])], ["", ""], "with only ever one account there's nothing signed out");
+  assert.deepEqual([isEmailReply({ ...good, signedOut: ["b"] }), isEmailReply({ ...good, signedOut: ["c"] }), isEmailReply({ ...good, signedOut: "b" })], [true, false, false]);
   assert.deepEqual([signedOutWords([home, work], new Map()), signedOutWords([], new Map())], ["", ""]);
 });
 

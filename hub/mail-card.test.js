@@ -22,7 +22,7 @@ test("an empty inbox, no accounts and a missing chosen account read plainly", ()
   const empty = mailCard({ ...reply, accounts: [{ ...reply.accounts[0], unread: 0, more: 0, messages: [] }] }, "b", now);
   assert.deepEqual([empty.chosen, empty.empty], ["a", "Nothing unread in the inbox."]);
   const none = mailCard({ source: { state: "failed", why: "No Google account is signed in yet: open google.html on the hub" }, at: null, accounts: [] }, "a", now);
-  assert.deepEqual([none.chosen, none.problem, none.tabs], [null, "No Google account is signed in yet: open google.html on the hub", []]);
+  assert.deepEqual([none.chosen, none.problem, none.tabs], [null, "No Google account is signed in yet", []]);
   assert.equal(mailWhen("2026-11-30T07:30:00Z", now), "30 min");
   assert.equal(mailWhen("2026-11-30T06:05:00Z", now), "06:05");
   assert.equal(mailWhen(null, now), "");
@@ -47,7 +47,7 @@ test("an account signed in with the older, wider Gmail permission shows the hub'
   const wide = { ...reply, accounts: [{ ...reply.accounts[1], why: "the second Google account was signed in with the older, wider Gmail permission: sign out, then sign in again and tick every box" }] };
   assert.ok(isMailReply(wide));
   const view = mailCard(wide, "b", Date.parse("2026-11-30T08:00:00Z"));
-  assert.deepEqual([view.addGmail, view.problem], [false, "the second Google account was signed in with the older, wider Gmail permission: sign out, then sign in again and tick every box"]);
+  assert.deepEqual([view.addGmail, view.problem], [false, "The second Google account was signed in with the older, wider Gmail permission: sign out, then sign in again and tick every box"]);
 });
 
 test("a subject or sender carrying hidden tag letters, an isolate or a variation selector is refused, as the API should have cleaned it", () => {

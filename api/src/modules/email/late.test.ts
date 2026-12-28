@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { lateNote, mostNewAtOnce, stuckEveryMs } from "./daily.js";
 import { emailKit, type KitOptions } from "./look-stand-in.js";
-import { standInMail } from "./stand-in.js";
+import { standInAccounts, standInMail } from "./stand-in.js";
 
 const dayMs = 86_400_000;
 const hourMs = 3_600_000;
@@ -225,4 +225,15 @@ test("one new email Google can't give is asked for until it can, over a restart 
     await next.email.daily.tick();
     assert.deepEqual([next.store.data().judged.get("a-bad")?.verdict, next.store.data().stuck.a, (await next.email.view()).unread], ["matters", [], []], `${on} ${days}`);
   }
+});
+
+test("an account that was being read and is now signed out is named for the phone, for thirty days, and one there never was isn't", async () => {
+  const kit = await begun();
+  assert.deepEqual((await kit.email.view()).signedOut, []);
+  await kit.gmail.auth.signOut("b");
+  assert.deepEqual((await kit.email.view()).signedOut, ["b"]);
+  kit.clock.at += 31 * dayMs;
+  assert.deepEqual((await kit.email.view()).signedOut, []);
+  const only = await begun({ accounts: { a: standInAccounts.a } });
+  assert.deepEqual([(await only.email.view()).accounts.length, (await only.email.view()).signedOut], [1, []]);
 });

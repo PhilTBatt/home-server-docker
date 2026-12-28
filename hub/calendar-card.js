@@ -14,7 +14,7 @@ const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
  * @typedef {{ source: { state: string, why: string | null }, at: string | null, today: string, accounts: CalendarAccount[], days: CalendarDay[] }} CalendarReply
  * @typedef {{ when: string, title: string, where: string, account: string, tentative: boolean, past: boolean }} CardEvent
  * @typedef {{ name: string, sub: string, events: CardEvent[], more: string }} CardDay
- * @typedef {{ days: CardDay[], problems: string[], empty: string }} CardView
+ * @typedef {{ days: CardDay[], problems: string[], empty: string, none: string }} CardView
  */
 
 /**
@@ -79,6 +79,15 @@ export function cardWhen(event, date) {
 }
 
 /**
+ * @param {string} why
+ * @returns {string}
+ */
+export function problemWords(why) {
+  const plain = why.replace(/: open google\.html on the hub$/, "");
+  return `${plain.charAt(0).toUpperCase()}${plain.slice(1)}`;
+}
+
+/**
  * @param {CalendarReply} reply
  * @param {number} now
  * @param {number} [days]
@@ -99,12 +108,15 @@ export function calendarCard(reply, now, days = 3) {
     }));
     return { name: named.name, sub: named.sub, events, more: day.more > 0 ? `+ ${day.more} more` : "" };
   });
-  const problems = [
-    ...(reply.source.state === "failed" && reply.source.why !== null ? [reply.source.why] : []),
-    ...reply.accounts.filter((one) => one.state !== "ok" && one.why !== null && reply.source.state !== "failed").map((one) => /** @type {string} */ (one.why)),
-  ];
-  const empty = reply.source.state === "ok" && shown.every((day) => day.events.length === 0) ? "Nothing planned." : "";
-  return { days: shown.filter((day) => day.events.length > 0 || day.name === "Today"), problems, empty };
+  const failed = reply.source.state === "failed";
+  const missing = reply.accounts.some((one) => one.state !== "ok");
+  const problems = [...new Set([
+    ...(failed && reply.source.why !== null ? [reply.source.why] : []),
+    ...reply.accounts.filter((one) => one.state !== "ok" && one.why !== null && !failed).map((one) => /** @type {string} */ (one.why)),
+  ].map(problemWords))];
+  const none = missing ? "Nothing planned in the calendar that could be read." : "Nothing planned.";
+  const nothing = shown.every((day) => day.events.length === 0);
+  return { days: nothing ? [] : shown.filter((day) => day.events.length > 0 || (day.name === "Today" && !failed)), problems, empty: nothing && !failed ? none : "", none };
 }
 
 const tileLetters = 25;

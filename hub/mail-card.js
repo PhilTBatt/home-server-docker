@@ -1,4 +1,5 @@
 // @ts-check
+import { problemWords } from "./calendar-card.js";
 
 export const cardMessagesMost = 15;
 const hidden = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/u;
@@ -88,9 +89,9 @@ export function mailWhen(at, now) {
 export function mailCard(reply, wanted, now) {
   const chosenAccount = reply.accounts.find((one) => one.id === wanted) ?? reply.accounts[0] ?? null;
   const tabs = reply.accounts.map((one) => ({ id: one.id, name: one.label ?? (one.id === "a" ? "First" : "Second"), badge: one.state === "ok" && one.unread !== null ? (one.unread > 999 ? "999+" : String(one.unread)) : one.state === "no-access" ? "!" : "?", chosen: one.id === chosenAccount?.id }));
-  if (chosenAccount === null) return { tabs, chosen: null, lines: [], more: "", problem: reply.source.why ?? "No Google account is signed in yet", empty: "", addGmail: false };
+  if (chosenAccount === null) return { tabs, chosen: null, lines: [], more: "", problem: problemWords(reply.source.why ?? "No Google account is signed in yet"), empty: "", addGmail: false };
   const lines = chosenAccount.messages.map((one) => ({ ...(one.id === undefined ? {} : { id: one.id }), from: one.from ?? "(No sender)", subject: one.subject ?? "(No subject)", when: mailWhen(one.at, now) }));
-  const problem = chosenAccount.state === "ok" ? "" : (chosenAccount.why ?? "This account couldn't be read just now");
+  const problem = chosenAccount.state === "ok" ? "" : problemWords(chosenAccount.why ?? "This account couldn't be read just now");
   const empty = chosenAccount.state === "ok" && chosenAccount.unread === 0 ? "Nothing unread in the inbox." : "";
   return { tabs, chosen: chosenAccount.id, lines, more: chosenAccount.more > 0 ? `+ ${chosenAccount.more} more unread` : "", problem, empty, addGmail: chosenAccount.state === "no-access" && /tick every box$/.test(chosenAccount.why ?? "") && !/older, wider Gmail permission/.test(chosenAccount.why ?? "") };
 }

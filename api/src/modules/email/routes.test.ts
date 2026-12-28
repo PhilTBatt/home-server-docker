@@ -114,7 +114,7 @@ test("the whole way round over the routes: count, start with Jarvis answering, r
   const reply = await ask("login", "GET /email");
   assert.equal(reply.headers["cache-control"], "no-store");
   const view = reply.json();
-  assert.deepEqual(Object.keys(view).sort(), ["accounts", "aside", "drafts", "forClaude", "important", "importantOf", "jarvis", "late", "lately", "look", "missed", "on", "undo", "undoMore", "unread", "warned"]);
+  assert.deepEqual(Object.keys(view).sort(), ["accounts", "aside", "drafts", "forClaude", "important", "importantOf", "jarvis", "late", "lately", "look", "missed", "on", "signedOut", "undo", "undoMore", "unread", "warned"]);
   assert.equal(view.look.state, "done");
   assert.ok(view.look.spentUsd > 0);
   assert.deepEqual(Object.keys(view.important[0]).sort(), ["address", "at", "doBy", "from", "key", "kind", "line", "proved", "remindAt", "secret", "stopped", "subject", "waiting", "warn"]);

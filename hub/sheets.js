@@ -81,6 +81,11 @@ export function createSheets(levels, opened = () => {}) {
     closeRead() {
       /** @type {HTMLDialogElement} */ (document.getElementById("read-sheet")).close();
     },
+    closePick() {
+      pickSheet.close();
+      pickTitle.textContent = "";
+      pickOptions.replaceChildren();
+    },
     closeAll() {
       for (const sheet of sheets) sheet.close();
     },
