@@ -256,7 +256,12 @@ check "its model and that file are mounted read-only, and Docker won't make them
 check "and it has no other" "2" "$(grep -c -e 'source:' -e '^      - [./~][^ ]*:' <<< "$whisper")"
 check "its /tmp, where it writes each recording while it works, is in memory, never on disk" "    tmpfs:
       - /tmp" "$(grep -A1 '^    tmpfs:$' <<< "$whisper")"
-check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' <<< "$whisper")"
+check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'extra_hosts' <<< "$whisper")"
+check "Whisper drops every Linux power and can't gain one, with nothing else under security_opt" "    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command:|1|1" "$(grep -A4 '^    cap_drop:$' <<< "$whisper" | sed -E 's/^(    [a-z_]+:).*/\1/')|$(grep -c '^    cap_drop:' <<< "$whisper")|$(grep -c '^    security_opt:' <<< "$whisper")"
 check "it comes back by itself, as ears does" "    restart: unless-stopped" "$(grep 'restart:' <<< "$whisper")"
 check "it has a 1 GiB memory limit, twice what it was measured using" "    mem_limit: 1g" "$(grep '^    mem_limit:' <<< "$whisper")"
 check "its swap limit is a setting, WHISPER_MEMSWAP_LIMIT, read right after it" '    mem_limit: 1g
@@ -289,7 +294,12 @@ check "and it has no other" "1" "$(grep -c -e 'source:' -e '^      - [./~][^ ]*:
 check "its /tmp is in memory" "    tmpfs:
       - /tmp" "$(grep -A1 '^    tmpfs:$' <<< "$wake")"
 check "it comes back by itself, as ears does" "    restart: unless-stopped" "$(grep 'restart:' <<< "$wake")"
-check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'environment:' -e 'env_file:' <<< "$wake")"
+check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'extra_hosts' -e 'environment:' -e 'env_file:' <<< "$wake")"
+check "the wake word's container drops every Linux power and can't gain one, with nothing else under security_opt" "    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command:|1|1" "$(grep -A4 '^    cap_drop:$' <<< "$wake" | sed -E 's/^(    [a-z_]+:).*/\1/')|$(grep -c '^    cap_drop:' <<< "$wake")|$(grep -c '^    security_opt:' <<< "$wake")"
 check "it has a 256 MB memory limit" "    mem_limit: 256m" "$(grep '^    mem_limit:' <<< "$wake")"
 check "it's on the ears network and no other" "    networks:
       - ears" "$(grep -A2 '^    networks:$' <<< "$wake" | grep -e 'networks:' -e '^      - ')"

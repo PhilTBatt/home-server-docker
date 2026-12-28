@@ -861,7 +861,12 @@ check "Kokoro's four settings: it warms up with Jarvis's default voice, asks Hug
       ENABLE_WEB_PLAYER: \"false\"
       API_LOG_LEVEL: ERROR" "$(grep -A4 '^    environment:$' <<< "$kokoro")"
 check "and no others" "    mem_limit: 2g" "$(grep -A5 '^    environment:$' <<< "$kokoro" | tail -n 1)"
-check "Kokoro runs as its image's own ordinary user, with no extra reach into the server" "0" "$(grep -c -e 'user:' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'group_add' <<< "$kokoro")"
+check "Kokoro runs as its image's own ordinary user, with no extra reach into the server" "0" "$(grep -c -e 'user:' -e 'pid:' -e 'ipc:' -e 'extra_hosts' -e 'group_add' <<< "$kokoro")"
+check "Kokoro drops every Linux power and can't gain one, with nothing else under security_opt" "    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:|1|1" "$(grep -A4 '^    cap_drop:$' <<< "$kokoro" | sed -E 's/^(    [a-z_]+:).*/\1/')|$(grep -c '^    cap_drop:' <<< "$kokoro")|$(grep -c '^    security_opt:' <<< "$kokoro")"
 check "the speech network has no way out to the internet" "  speech:
     internal: true" "$(grep -A1 '^  speech:$' "$compose_file")"
 speech=$(awk '/^[^ \t\r#]/ {top = $0} top == "networks:" && /^  speech:$/ {on=1; next} on && (/^[^ \t\r#]/ || /^  ?[^ \t\r#]/) {on=0} on && !/^[ \t\r]*(#|$)/' "$compose_file")
@@ -895,7 +900,10 @@ check "Piper's healthcheck is its image's own, asking for its description, every
       retries: 3
       start_period: 1m
       start_interval: 2s' "$(grep -A6 '^    healthcheck:$' <<< "$piper")"
-check "Piper runs as its image's own user, with no extra reach into the server" "0" "$(grep -c -e 'user:' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'group_add' <<< "$piper")"
+check "Piper runs as its image's own user, with no extra reach into the server" "0" "$(grep -c -e 'user:' -e 'pid:' -e 'ipc:' -e 'extra_hosts' -e 'group_add' <<< "$piper")"
+check "Piper can't gain a Linux power (it stays root, so what it has is what its image needs), with nothing else under security_opt" "    security_opt:
+      - no-new-privileges:true
+    command:|0|1" "$(grep -A2 '^    security_opt:$' <<< "$piper" | sed -E 's/^(    [a-z_]+:).*/\1/')|$(grep -c '^    cap_drop:' <<< "$piper")|$(grep -c '^    security_opt:' <<< "$piper")"
 check "the compose service has the name and the image's port that Jarvis asks" "2" "$(grep -c -e '^export const piperHost = "piper";$' -e '^export const piperPort = 10200;$' "$here/../jarvis/src/piper.ts")"
 check "Piper's voices are git-ignored, so the public repo never holds them" "1" "$(grep -c '^piper/voices/$' "$here/../.gitignore")"
 others=$(awk '/^  (kokoro|piper):$/ {skip=1; next} skip && /^  [a-z]/ {skip=0} skip && /^[a-z]/ {skip=0} !skip' "$compose_file")

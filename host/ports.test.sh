@@ -103,6 +103,20 @@ check "its tunnel waits half an hour for you to approve its login, as look.sh sa
 check "and its tunnel only its own Tailscale login and what to pass on" "- type: bind source: ./look/tunnel target: /state $closed - ./mcp/look-serve.json:/serve/look-serve.json:ro" "$(mounts look-tunnel)"
 check "which is one address, over https, to that page alone" '{"AllowFunnel":{"${TS_CERT_DOMAIN}:443":true},"TCP":{"443":{"HTTPS":true}},"Web":{"${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://look:8080"}}}}}' "$(python3 -I -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True, separators=(",", ":")))' "$repo/mcp/look-serve.json")"
 
+given_up() {
+  awk '
+    /^networks:$/ { exit }
+    /^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1); part = ""; next }
+    /^    [a-z_]+:/ { part = $1; next }
+    /^      - / && part == "cap_drop:" { drops[name] = drops[name] "," $2 }
+    /^      - / && part == "security_opt:" { opts[name] = opts[name] "," $2 }
+    END { for (name in opts) if (!(name in drops)) drops[name] = ",nothing"; for (name in drops) print name, substr(drops[name], 2), substr(opts[name], 2) }
+  ' "$1" | LC_ALL=C sort
+}
+nnp=no-new-privileges:true
+check "what each container gives up: ours everything, a ready-made app what its image's own code or docs were checked for, and the Beszel agent nothing, which is decided (record 0088)" "adguard NET_RAW $nnp|api ALL $nnp|beszel NET_RAW $nnp|byparr ALL $nnp|caddy NET_RAW $nnp|ears ALL $nnp|homepage nothing $nnp|jarvis ALL $nnp|jellyfin ALL $nnp|kokoro ALL $nnp|kuma nothing $nnp|look ALL $nnp|look-tunnel ALL $nnp|mcp ALL $nnp|openscad ALL $nnp|openwakeword ALL $nnp|piper nothing $nnp|prowlarr nothing $nnp|qbittorrent nothing $nnp|radarr nothing $nnp|robots ALL $nnp|seerr ALL $nnp|sonarr nothing $nnp|whisper ALL $nnp" "$(given_up "$compose" | paste -sd '|')"
+check "no compose file turns off Docker's own list of allowed system calls or its AppArmor rules" "0" "$(cat "${everyfile[@]}" | grep -cE '(seccomp|apparmor|label|systempaths)[:=]')"
+
 media='${HUB_HOME:?set HUB_HOME in .env}/media'
 fixed='bind: create_host_path: false'
 check "Jellyfin's media folder comes from HUB_HOME, and a wrong path fails instead of making an empty folder" "- ./jellyfin/config:/config - ./jellyfin/cache:/cache - type: bind source: $media/library target: /media $fixed" "$(mounts jellyfin)"

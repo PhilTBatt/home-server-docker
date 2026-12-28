@@ -22,10 +22,11 @@ registerHooks({
 });
 
 const readyMade = ["adguard", "homepage", "kuma", "caddy", "jellyfin", "qbittorrent", "prowlarr", "sonarr", "radarr", "byparr", "seerr", "beszel", "beszel-agent", "kokoro", "piper", "whisper", "openwakeword"];
+const gainsNothing = /^    security_opt:\n      - no-new-privileges:true$/m;
 const locks = [
   ["can write its own files (read_only: true)", /^    read_only: true$/m],
   ["keeps Linux's special powers (cap_drop: ALL)", /^    cap_drop:\n      - ALL$/m],
-  ["could gain more (no-new-privileges)", /^    security_opt:\n      - no-new-privileges:true$/m],
+  ["could gain more (no-new-privileges)", gainsNothing],
 ];
 const loosened = /^    (?:read_only: false|privileged:|cap_add:|user: ["']?(?:root|0)\b)/m;
 const keptTwins = ["CANVAS", "EXPLAIN", "HOUSE_SOUNDS", "MUSIC_BARS", "PROJECTOR", "TEACH"];
@@ -153,7 +154,10 @@ function containers() {
   const services = servicesIn("docker-compose.yaml");
   if (services.size === 0) wrong.push("containers: no service could be read in docker-compose.yaml");
   for (const [name, text] of services) {
-    if (readyMade.includes(name) && !/^    build:/m.test(text)) continue;
+    if (readyMade.includes(name) && !/^    build:/m.test(text)) {
+      if (name !== "beszel-agent" && !gainsNothing.test(text)) wrong.push(`containers: ${name} is a ready-made app that could gain more of Linux's special powers (no-new-privileges)`);
+      continue;
+    }
     const faults = locks.filter(([, held]) => !held.test(text)).map(([words]) => words);
     if (runsAsRoot(text)) faults.push("runs as root");
     if (loosened.test(text)) faults.push("has a line that loosens it");

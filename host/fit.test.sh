@@ -183,6 +183,17 @@ change compose/docker-compose.sound.yaml $'  jarvis:\n' $'  jarvis:\n    read_on
 check "and an add-on file that undoes it, which docker compose would let win" "wrong containers: compose/docker-compose.sound.yaml loosens jarvis" "$(fit | grep '^wrong ')"
 restore compose/docker-compose.sound.yaml
 
+python3 -I - "$copy/docker-compose.yaml" << 'PY'
+import sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+old = "    security_opt:\n      - no-new-privileges:true\n"
+at = text.index(old, text.index("\n  sonarr:\n"))
+open(path, "w", encoding="utf-8").write(text[:at] + text[at + len(old):])
+PY
+check "a ready-made app that could gain powers" "wrong containers: sonarr is a ready-made app that could gain more of Linux's special powers (no-new-privileges)" "$(fit | grep '^wrong ')"
+restore docker-compose.yaml
+
 printf 'nothing: here\n' > "$copy/docker-compose.yaml"
 check_has "a compose file it can't read is said, not passed" "wrong containers: no service could be read in docker-compose.yaml" "$(fit)"
 restore docker-compose.yaml
