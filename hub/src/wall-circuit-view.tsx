@@ -303,10 +303,16 @@ export function GuideBoard({ circuit, guide, size, moving }: { circuit: Circuit;
   return <BoardView circuit={layout.shown} readOnly cover={cover} fitKey={`${guide.show} ${circuit.parts.length} ${circuit.wires.length} ${cover.left} ${cover.right}`} label="The board for this step" overlay={overlay} />;
 }
 
+export const guideLongFrom = 330;
+
+export function guideLong({ say, done }: Pick<GuideStep, "say" | "done">): boolean {
+  return say.length * 2 + done.length > guideLongFrom;
+}
+
 export function GuideCard({ view, guide }: { view: CircuitView; guide: GuideStep }) {
   const circuit = guide.show === "words" ? null : checked(view.circuit);
   return (
-    <div class={`ccw-guide ccw-guide-${circuit === null ? "words" : guide.show}`}>
+    <div class={`ccw-guide ccw-guide-${circuit === null ? "alone" : guide.show}${guideLong(guide) ? " ccw-guide-long" : ""}`}>
       <div class="ccw-guide-words">
         <p class="ccw-guide-count">
           <span class="ccw-guide-step">{guide.step}</span>

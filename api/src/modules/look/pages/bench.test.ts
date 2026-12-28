@@ -91,21 +91,22 @@ test("a lesson's step fits the panel whole, says no Done when, and draws every p
 
 test("the parts come first, then a wire's step takes the wire's colour, its pins and its two ends", async () => {
   const parts = await page(walkAt("room", 0), { turned: true });
-  assert.deepEqual([parts.title, parts.under, parts.tabs[0]?.name, parts.tabs[2]?.name], ["The workbench", "Building the room board. Your phone turns it.", "The parts", "Red: power"]);
+  assert.deepEqual([parts.title, parts.under, parts.tabs[0]?.name, parts.tabs[4]?.name], ["The workbench", "Building the room board. Your phone turns it.", "The parts", "Red: power"]);
   const first = parts.tabs[0]?.body as LookBody;
-  assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "20"]]]);
-  const red = (await page(walkAt("room", 2))).tabs[2]?.body as LookBody;
-  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 2 of 20", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
+  assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "29"]]]);
+  const red = (await page(walkAt("room", 4))).tabs[4]?.body as LookBody;
+  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 4 of 29", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
   const draw = red.draw as { ends: string[]; lit: { joins: string[] }; placed: { parts: string[]; joins: string[] }; foot: string[] };
-  assert.deepEqual([draw.ends, draw.lit.joins, draw.placed, draw.foot], [["Pin 36", "+ rail"], ["w1"], { parts: ["pico1"], joins: ["w1"] }, ["Done when: The plus rail is fed from 3V3, never from VBUS."]]);
-  assert.equal(((await page(walkAt("room", 3))).tabs[3]?.body as LookBody).tone, "stone", "a black wire isn't drawn in black words");
-  assert.equal((await page(walkAt("room", 2))).under, "Building the room board.", "and it only says the phone turns it when it has");
+  assert.deepEqual([draw.ends, draw.lit.joins, draw.placed, draw.foot], [["Pin 36", "+ rail"], ["w1"], { parts: ["pico1"], joins: ["w1"] }, ["If the rails’ printed lines have a gap half way, join each rail’s two halves with a short wire.", "Done when: Red is at the fifth pin from the USB on the far side, and on the red line. The first two pins are 5 volts, and nothing is on those."]]);
+  assert.deepEqual((((await page(walkAt("room", 2))).tabs[2]?.body as LookBody).draw as { thing: string; placed: unknown }).placed, { parts: [], joins: [] }, "the breadboard's own step draws it bare");
+  assert.equal(((await page(walkAt("room", 5))).tabs[5]?.body as LookBody).tone, "stone", "a black wire isn't drawn in black words");
+  assert.equal((await page(walkAt("room", 4))).under, "Building the room board.", "and it only says the phone turns it when it has");
   const room = (walkAt("room", 2).draw as { circuit: Circuit }).circuit;
   assert.deepEqual([endLabel(room, "b31"), endLabel(room, "bn3"), endLabel(room, "a60")], ["SCL", "− rail", "a60"]);
 });
 
 test("a wire asked for by its colour is lit instead of the step's own, even one that isn't in yet", () => {
-  const bench = walkAt("room", 2, { flash: { what: "join", id: "w13" } });
+  const bench = walkAt("room", 4, { flash: { what: "join", id: "w13" } });
   const draw = benchBody(bench, walks).draw as { lit: { joins: string[] }; placed: { joins: string[] }; ends: string[] };
   assert.deepEqual([draw.lit.joins, draw.placed.joins, draw.ends], [["w13"], ["w1", "w13"], ["Pin 20", "OUT"]]);
 });
@@ -113,7 +114,7 @@ test("a wire asked for by its colour is lit instead of the step's own, even one 
 test("a step with nothing to draw says its words large and never borrows a board, and a long one keeps its warning", () => {
   const swing = benchBody(walkAt("door-opener", 1), walks);
   assert.deepEqual([(swing.draw as { thing: string }).thing, swing.sub], ["words", "Done when: The door moves freely over its whole swing."]);
-  const relay = benchBody(walkAt("door-opener", 9), walks);
+  const relay = benchBody(walkAt("door-opener", (guides.find((guide) => guide.id === "door-opener")?.steps.findIndex((step) => step.id === "relay") ?? 0) + 1), walks);
   assert.equal((relay.draw as { thing: string }).thing, "diagram");
   assert.match(((relay.draw as { foot: string[] }).foot[0] ?? ""), /^Never its normally open one/);
   assert.deepEqual(fitted("Short."), { sub: "Short.", over: "" });

@@ -303,7 +303,7 @@
   margin: 0;
 }
 
-.ccw-guide.ccw-guide-words .ccw-guide-words {
+.ccw-guide-alone .ccw-guide-words {
   width: auto;
   flex: 1;
   padding: 60px 140px 0;
@@ -336,14 +336,30 @@
   color: var(--text);
 }
 
-.ccw-guide.ccw-guide-words .ccw-guide-say {
+.ccw-guide-alone .ccw-guide-say {
   font-size: 44px;
+}
+
+.ccw-guide-long .ccw-guide-step {
+  font-size: 64px;
+}
+
+.ccw-guide-long .ccw-guide-say {
+  font-size: 26px;
+}
+
+.ccw-guide-alone.ccw-guide-long .ccw-guide-say {
+  font-size: 38px;
 }
 
 .ccw-guide-done {
   font-size: 22px;
   line-height: 1.3;
   color: var(--mint);
+}
+
+.ccw-guide-long:not(.ccw-guide-alone) .ccw-guide-done {
+  font-size: 19px;
 }
 
 .ccw-guide-hint {

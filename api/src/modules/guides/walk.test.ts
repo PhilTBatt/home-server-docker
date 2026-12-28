@@ -5,7 +5,7 @@ import { starters } from "../circuits/starters.js";
 import { guideFrom } from "./make.js";
 import { cantWaitSay, createWalk, idleMs, isColour, lastSay, lastToGoSay, laterSay, mostWrong, mustGoFirstSay, pickOf, wrongMost, type Moved, type WalkView } from "./walk.js";
 
-test("nothing is open until one is started, and starting says the first step and lights its part", () => {
+test("nothing is open until one is started, starting says the first step, and a part's step lights its part", () => {
   const walk = createWalk();
   assert.equal(walk.open(), null);
   assert.equal(walk.circuit(), null);
@@ -15,9 +15,13 @@ test("nothing is open until one is started, and starting says the first step and
   assert.equal(walk.start("the kettle"), null);
   const started = walk.start("room board");
   assert.ok(started);
-  assert.match(started.say, /^The room board, in 20 steps\. Say next step when each is done\. Step 1\. Seat the Pico/);
-  assert.deepEqual({ ...started.view, say: "", done: "" }, { guide: "room", title: "The room board", step: 1, of: 20, id: "pico", short: "Seat the Pico", say: "", done: "", show: { kind: "board", name: "Room sensor board" }, flash: { what: "part", id: "pico1" }, key: 1, colours: ["red", "black", "blue", "green", "yellow"], kind: "part", need: started.view.need, mark: started.view.mark, board: "full" });
-  assert.deepEqual([started.view.need?.kind, started.view.need?.name, started.view.mark?.part, started.view.mark?.holes.length, started.view.mark?.wire], ["pico", "Pico", "pico1", 40, null]);
+  assert.match(started.say, /^The room board, in 29 steps\. Say next step when each is done\. Step 1\. Lay out /);
+  assert.deepEqual([started.view.id, started.view.kind, started.view.flash, started.view.need, started.view.mark], ["kit", "words", null, null, null]);
+  walk.move("next");
+  const seat = walk.move("next");
+  assert.ok(seat);
+  assert.deepEqual({ ...seat.view, say: "", done: "" }, { guide: "room", title: "The room board", step: 3, of: 29, id: "pico", short: "Seat the Pico", say: "", done: "", show: { kind: "board", name: "Room sensor board" }, flash: { what: "part", id: "pico1" }, key: 3, colours: ["red", "black", "blue", "green", "yellow"], kind: "part", need: seat.view.need, mark: seat.view.mark, board: "full" });
+  assert.deepEqual([seat.view.need?.kind, seat.view.need?.name, seat.view.mark?.part, seat.view.mark?.holes.length, seat.view.mark?.wire], ["pico", "Pico", "pico1", 40, null]);
   assert.equal(walk.circuit()?.code, "");
   assert.equal(walk.circuit()?.wires.length, 13);
 });
@@ -25,23 +29,24 @@ test("nothing is open until one is started, and starting says the first step and
 test("next and back move one step and never past either end; again and where stay put; every move gets a new key so the wall pulses again", () => {
   const walk = createWalk();
   walk.start("door");
+  walk.move("next");
+  walk.move("next");
   const second = walk.move("next");
-  assert.deepEqual([second?.view.step, second?.view.flash, second?.say.startsWith("Step 2 of 8. The door contact's two leads")], [2, { what: "part", id: "reed1" }, true]);
+  assert.deepEqual([second?.view.step, second?.view.flash, second?.say.startsWith("Step 4 of 16. Set the meter to beep")], [4, { what: "part", id: "reed1" }, true]);
   const third = walk.move("next");
-  assert.deepEqual([third?.view.step, third?.view.flash], [3, { what: "wire", id: "w1" }]);
+  assert.deepEqual([third?.view.step, third?.view.flash], [5, { what: "wire", id: "w1" }]);
   const again = walk.move("again");
   assert.equal(again?.say, third?.view.say);
   assert.ok((again?.view.key ?? 0) > (third?.view.key ?? 0));
-  assert.equal(walk.move("where")?.say, "The door board, step 3 of 8. Done when: GP14 meets the contact.");
-  assert.equal(walk.move("back")?.view.step, 2);
-  assert.equal(walk.move("back")?.view.step, 1);
+  assert.equal(walk.move("where")?.say, "The door board, step 5 of 16. Done when: Yellow is at the nineteenth pin from the USB on your side, the last but one, and in line with one of the contact's leads.");
+  for (const step of [4, 3, 2, 1]) assert.equal(walk.move("back")?.view.step, step);
   const first = walk.move("back");
   assert.deepEqual([first?.view.step, first?.say.startsWith("This is the first step. ")], [1, true]);
-  for (let turn = 0; turn < 7; turn += 1) walk.move("next");
-  assert.equal(walk.open()?.step, 8);
+  for (let turn = 0; turn < 15; turn += 1) walk.move("next");
+  assert.equal(walk.open()?.step, 16);
   const end = walk.move("next");
-  assert.deepEqual([end?.view.step, end?.say], [8, "That was the last step. Say stop the walk-through when you're finished."]);
-  assert.deepEqual(walk.close(), { say: "Walk-through closed at step 8 of 8." });
+  assert.deepEqual([end?.view.step, end?.say], [16, "That was the last step. Say stop the walk-through when you're finished."]);
+  assert.deepEqual(walk.close(), { say: "Walk-through closed at step 16 of 16." });
   assert.equal(walk.open(), null);
 });
 
@@ -59,12 +64,12 @@ test("a step can be gone to by its number, which counts as a move; one that isn'
   const walk = createWalk();
   assert.equal(walk.move("step", 3), null);
   walk.start("door");
-  const gone = walk.move("step", 4);
-  assert.deepEqual([gone?.view.step, gone?.view.short, gone?.view.flash, gone?.say.startsWith("Step 4 of 8. Black wire")], [4, "Black: ground", { what: "wire", id: "w2" }, true]);
+  const gone = walk.move("step", 6);
+  assert.deepEqual([gone?.view.step, gone?.view.short, gone?.view.flash, gone?.say.startsWith("Step 6 of 16. Black wire")], [6, "Black: ground", { what: "wire", id: "w2" }, true]);
   const key = gone?.view.key ?? 0;
-  for (const wrong of [-1, 9, 2.5, undefined]) {
+  for (const wrong of [-1, 17, 2.5, undefined]) {
     const kept = walk.move("step", wrong);
-    assert.deepEqual([kept?.view.step, kept?.view.key, kept?.say], [4, key, "There are 8 steps, and this is step 4."], String(wrong));
+    assert.deepEqual([kept?.view.step, kept?.view.key, kept?.say], [6, key, "There are 16 steps, and this is step 6."], String(wrong));
   }
   assert.equal(walk.move("step", 1)?.view.step, 1);
 });
@@ -83,8 +88,7 @@ test("a colour with one wire is shown; with two, the one in the step is shown, e
   }
   assert.equal(walk.show("yellow", "the temperature sensor one")?.kind, "ask", "both yellow wires touch it, so that doesn't choose");
   assert.equal(walk.show("yellow", "the nice one")?.kind, "ask");
-  for (let turn = 0; turn < 11; turn += 1) walk.move("next");
-  assert.equal(walk.open()?.id, "light-clock");
+  while (walk.open()?.id !== "light-clock") assert.notEqual(walk.move("next")?.last, true);
   const own = walk.show("yellow");
   assert.deepEqual([own?.kind, own?.kind === "shown" ? own.view.flash : null], ["shown", { what: "wire", id: "w9" }], "the step's own yellow wire");
   assert.deepEqual(walk.show("purple"), { kind: "none", say: "There's no purple wire on this one." });
@@ -174,7 +178,7 @@ test("a tick moves on only from the step it was made on: an older step's key doe
   const first = walk.start("door")?.view as WalkView;
   assert.equal(walk.done(first.key + 1), null, "a key that was never given out");
   const second = walk.done(first.key) as Moved;
-  assert.deepEqual([second.view.step, second.say.startsWith("Step 2 of 8. ")], [2, true]);
+  assert.deepEqual([second.view.step, second.say.startsWith("Step 2 of 16. ")], [2, true]);
   assert.equal(walk.done(first.key), null, "the same tick twice moves on once");
   assert.equal(walk.open()?.step, 2);
   walk.move("again");
@@ -184,9 +188,9 @@ test("a tick moves on only from the step it was made on: an older step's key doe
   walk.move("back");
   walk.move("next");
   assert.equal(walk.done(second.view.key + 2), null, "a tick from before he went back and forward again");
-  for (let turn = 0; turn < 5; turn += 1) walk.move("next");
+  while (walk.open()?.step !== 16) walk.move("next");
   const end = walk.done(walk.open()?.key ?? 0);
-  assert.deepEqual([end?.last, end?.view.step, end?.say], [true, 8, lastSay]);
+  assert.deepEqual([end?.last, end?.view.step, end?.say], [true, 16, lastSay]);
 });
 
 test("next step with the number of an earlier step says where he is and moves nothing, and one with no number or this step's moves on", () => {
@@ -198,7 +202,7 @@ test("next step with the number of an earlier step says where he is and moves no
   const second = walk.open() as WalkView;
   walk.move("again");
   assert.equal(walk.move("next", undefined, second.key, "voice")?.view.step, 3);
-  assert.equal(walk.move("next", undefined, second.key, "voice")?.say, `Step 3 of 8. ${walk.open()?.say}`, "he moved that one on himself, so nothing calls it right");
+  assert.equal(walk.move("next", undefined, second.key, "voice")?.say, `Step 3 of 16. ${walk.open()?.say}`, "he moved that one on himself, so nothing calls it right");
   assert.equal(walk.move("next", undefined, undefined, "voice")?.view.step, 4);
   assert.equal(walk.move("next", undefined, 999, "voice")?.view.step, 5, "a number this hub never gave is no reason to stand still");
   assert.equal(walk.move("back", undefined, first.key, "voice")?.view.step, 4, "only next step minds");
@@ -222,7 +226,7 @@ test("a build that's held stops at the step before power however it's moved, ope
   assert.deepEqual(heard.splice(0), [`held voice ${power - 1}`, `held bench ${power - 1}`, `held phone ${power - 1}`]);
   walk.close();
   const again = walk.beginGuide(guideById("door") as Guide, { index: power - 1, say: "Carrying on. Now the power." });
-  assert.deepEqual([again?.view.step, again?.say], [power - 1, `${again?.view.title}. Step ${power - 1} of 8. ${again?.view.say}`]);
+  assert.deepEqual([again?.view.step, again?.say], [power - 1, `${again?.view.title}. Step ${power - 1} of 16. ${again?.view.say}`]);
   walk.start("window");
   assert.equal(walk.move("next")?.held, undefined, "another build isn't");
   walk.start("door");
@@ -246,10 +250,10 @@ test("whoever listens hears every change once, why and by whom, and one that thr
   walk.show("black", undefined, "voice");
   walk.wrong("The yellow one was a hole out.");
   walk.close("phone");
-  assert.deepEqual(heard.splice(0), ["opened voice pico 1", "moved phone contact 2", "moved bench signal 3", "moved voice signal 3", "shown voice signal 3", "noted other signal 3", "closed phone nothing"]);
+  assert.deepEqual(heard.splice(0), ["opened voice kit 1", "moved phone breadboard 2", "moved bench pico 3", "moved voice pico 3", "shown voice pico 3", "noted other pico 3", "closed phone nothing"]);
   walk.start("door");
   walk.start("window");
-  assert.deepEqual(heard.splice(0), ["opened other pico 1", "opened other pico 1"], "one replaced by another says only what's open now");
+  assert.deepEqual(heard.splice(0), ["opened other kit 1", "opened other kit 1"], "one replaced by another says only what's open now");
   at += idleMs + 1;
   walk.open();
   walk.open();
@@ -258,11 +262,11 @@ test("whoever listens hears every change once, why and by whom, and one that thr
   locked = true;
   walk.open();
   locked = false;
-  assert.deepEqual(heard.splice(0), ["opened other pico 1", "closed other nothing"]);
+  assert.deepEqual(heard.splice(0), ["opened other kit 1", "closed other nothing"]);
   walk.start("door");
   walk.drop();
   walk.drop();
-  assert.deepEqual(heard.splice(0), ["opened other pico 1", "closed other nothing"]);
+  assert.deepEqual(heard.splice(0), ["opened other kit 1", "closed other nothing"]);
   off();
   walk.start("door");
   assert.deepEqual(heard, []);
@@ -288,13 +292,17 @@ test("what he's got wrong is kept with the build: newest dozen, tidied and cut, 
 test("putting a step off shows another that can go in now, and it comes back before what hangs off it and before the checks", () => {
   const walk = createWalk();
   walk.start("room");
-  assert.deepEqual([walk.move("later")?.say.slice(0, 49), walk.open()?.id], [`${laterSay} Step 1 of 20. The te`, "air"], "the Pico can wait for a sensor");
   const ids = (): string[] => (walk.guide()?.steps ?? []).map((step) => step.id);
-  assert.deepEqual(ids().slice(0, 3), ["air", "pico", "power"], "but it's back before the first wire that meets it");
-  assert.equal(new Set(ids()).size, 20);
+  const upTo = (id: string): void => { while (walk.open()?.id !== id) if (walk.move("next")?.last === true) assert.fail(id); };
+  assert.equal(walk.move("later")?.say, cantWaitSay, "laying out the kit can't wait");
+  upTo("pico");
+  assert.deepEqual([walk.move("later")?.say.slice(0, 49), walk.open()?.id], [`${laterSay} Step 3 of 29. The te`, "air"], "the Pico can wait for a sensor");
+  assert.deepEqual(ids().slice(2, 5), ["air", "pico", "power"], "but it's back before the first wire that meets it");
+  assert.equal(new Set(ids()).size, 29);
   walk.start("door");
-  const only = walk.move("next") && walk.move("next") && walk.move("later");
-  assert.deepEqual([only?.view.id, ids()], ["ground", ["pico", "contact", "ground", "signal", "check", "look", "run", "fix"]]);
+  upTo("signal");
+  const only = walk.move("later");
+  assert.deepEqual([only?.view.id, ids().slice(3, 8)], ["ground", ["contact", "ground", "signal", "check", "look"]]);
   const last = (walk.move("next"), walk.move("later"));
   assert.deepEqual([last?.say, last?.view.id], [lastToGoSay, "signal"]);
   walk.move("next");
@@ -372,7 +380,7 @@ test("a build whose lead goes in and comes out again knows which it is: the pad'
     while (walk.open()?.id !== id) if (walk.move("next")?.last === true) assert.fail(id);
     return walk.move("back");
   };
-  assert.match(to("rails")?.say ?? "", /^Step 4 of/, "its lead came out before the Pico was seated");
+  assert.match(to("rails")?.say ?? "", /^Step 5 of/, "its lead came out before the Pico was seated");
   assert.match(to("setup")?.say ?? "", /^If the power's in, take it out first\. /);
   assert.match(to("turn")?.say ?? "", /^Step \d+ of \d+\. Watch the small screen/, "trying a key needs the power in");
   assert.match(to("base")?.say ?? "", /^Step /, "the lead's out for the motor");

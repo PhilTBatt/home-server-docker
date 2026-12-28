@@ -16,7 +16,7 @@ test("there is a walk-through for each sensor board, the light strips and the do
       assert.match(name, /^[a-z]+(?: [a-z]+){0,3}$/);
       assert.equal(guideNamed(`the ${name}`), guide, name);
     }
-    assert.ok(guide.steps.length >= 5 && guide.steps.length <= 24, guide.id);
+    assert.ok(guide.steps.length >= 5 && guide.steps.length <= 40, `${guide.id}: the phone's list of walk-throughs takes 40 steps at most`);
     assert.equal(new Set(guide.steps.map((step) => step.id)).size, guide.steps.length, guide.id);
   }
   assert.equal(guideNamed("The Room Board."), guideById("room"));
@@ -55,6 +55,7 @@ test("a board's walk-through takes its wiring from the starter: every wire it sh
 });
 
 test("every step that shows something names a starter or a drawing that exists, and what it lights is in it", () => {
+  assert.equal(diagrams.words ?? starters.find((one) => one.id === "words"), undefined, "nothing is drawn by the name that means words alone");
   for (const [id, drawn] of Object.entries(diagrams)) {
     assert.deepEqual(readCircuit(JSON.parse(JSON.stringify(drawn.circuit))), { circuit: drawn.circuit }, id);
     assert.equal(starters.some((one) => one.id === id), false);
@@ -62,7 +63,7 @@ test("every step that shows something names a starter or a drawing that exists, 
   for (const guide of guides) {
     for (const step of guide.steps) {
       const shown = shownFor(guide, step);
-      if (step.show === undefined && guide.starter === null) {
+      if (step.show === "words" || (step.show === undefined && guide.starter === null)) {
         assert.equal(shown, null);
         assert.ok(step.wire === undefined && step.part === undefined, `${guide.id} ${step.id} has nothing to light`);
         continue;
@@ -116,7 +117,9 @@ test("the words are the butler's: short, plain, British, with no exclamation, ap
 
 test("a supply whose leads aren't red and black is measured before it meets a light strip's controller, and a motion sensor goes in by the names on it", () => {
   const say = (guide: string, id: string) => guideById(guide)?.steps.find((step) => step.id === id)?.say ?? "";
-  assert.match(say("strips", "power"), /If the leads aren't red and black, find plus with the meter first, then unplug the supply again/);
+  assert.match(say("strips", "plus"), /If the leads aren't red and black, find plus with the meter first, then unplug the supply again/);
+  assert.match(say("strips", "power"), /^Still unplugged: .*Backwards kills the controller and the strip\.$/);
+  assert.match(say("door-opener", "shelly"), /If the 12 volt supply's leads aren't red and black, find plus with the meter first\. Then with it unplugged/);
   for (const guide of ["room", "room-box"]) assert.match(say(guide, "motion"), /Check the names on yours first: the order differs between makers\./, guide);
 });
 
@@ -152,7 +155,7 @@ test("a gadget's set-up file is made in the laptop's browser, where it runs, and
 });
 
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 200);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 267);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);
@@ -164,7 +167,7 @@ test("every step has a short name for the wall's step bar, sixteen characters at
       assert.ok(step.short.toLowerCase().startsWith(`${colour}: `), `${guide.id} ${step.id}: ${step.short} is ${colour}`);
     }
   }
-  assert.deepEqual(guideById("door")?.steps.map((step) => step.short), ["Seat the Pico", "Contact", "Yellow: signal", "Black: ground", "Meter check", "Look it over", "Try it", "Fix it up"]);
+  assert.deepEqual(guideById("door")?.steps.map((step) => step.short), ["The kit", "The breadboard", "Seat the Pico", "Contact", "Yellow: signal", "Black: ground", "Meter check", "Look it over", "On the server", "Plug it in", "MicroPython", "Thonny", "Gadgets page", "Run it once", "Try it", "Fix it up"]);
 });
 
 test("no walk-through tells him to wire mains: where a product needs it, it says the plug-in supply or an electrician", () => {
@@ -187,7 +190,7 @@ test("the door opener's walk-through wires the resting contact that holds the do
   assert.ok(guide);
   const ids = guide.steps.map((step) => step.id);
   assert.ok(ids.indexOf("own-sensor") < ids.indexOf("relay") && ids.indexOf("hold") < ids.indexOf("relay") && ids.indexOf("coil") < ids.indexOf("relay") && ids.indexOf("relay") < ids.indexOf("test-power") && ids.indexOf("test-power") < ids.indexOf("board") && ids.indexOf("board") < ids.indexOf("test-stop"));
-  assert.deepEqual(ids.slice(-9), ["test-stop", "test-own", "test-refused", "test-mid", "test-board", "test-held", "test-quiet", "test-dark", "ready"]);
+  assert.deepEqual(ids.slice(-12), ["test-stop", "test-own", "door-on", "test-refused", "test-mid", "test-board", "test-wire", "test-held", "test-quiet", "test-dark", "test-shut", "ready"]);
   const first = guide.steps[ids.indexOf("test-stop")];
   assert.match(first?.say ?? "", /rolled-up duvet or a big cushion\. Never a hand, and never a dog\./);
   assert.match(guide.steps[ids.indexOf("relay")]?.say ?? "", /common and normally closed contacts go across the operator's push-button input.*nothing else\. Never its normally open one/);
@@ -200,15 +203,21 @@ test("the door opener's walk-through wires the resting contact that holds the do
 test("at the door the doorway board's bench beam is swapped for a 12 volt pair, its output measured before it meets the Pico, and 12 volts never touches a pin", () => {
   const steps = guideById("doorway")?.steps ?? [];
   const ids = steps.map((step) => step.id);
-  assert.deepEqual(ids.slice(ids.indexOf("run")), ["run", "swap", "swap-emitter", "swap-check", "swap-receiver", "mount", "hand"]);
+  assert.deepEqual(ids.slice(ids.indexOf("address")), ["address", "swap", "swap-kit", "swap-out", "swap-emitter", "swap-supply", "swap-check", "swap-beep", "swap-measure", "swap-receiver", "mount", "hand"]);
   const say = (id: string) => steps[ids.indexOf(id)]?.say ?? "";
   assert.match(say("swap"), /half a metre.*76 centimetres.*12 volt pair rated for 5 metres/);
-  assert.match(say("swap-emitter"), /^Pull the board's USB lead and the 12 volt plug first\..*PN2222A's collector.*1 kilohm to GP16\. The supply's ground joins a Pico ground pin\.$/);
-  assert.match(say("swap-check"), /^Still unplugged: .*output through 10 kilohms to 3V3 and nowhere else\. Then plug both in and measure.*under 0\.6 broken\.$/);
+  assert.match(say("swap-out"), /^Pull the board's USB lead and the 12 volt plug first\./);
+  assert.match(say("swap-emitter"), /^Still unplugged\. A PN2222A's legs .*emitter, base, collector\..*1 kilohm from d41 to d37: GP16 to the base\. The 12 volt emitter's blue lead goes to the collector, e38\.$/);
+  assert.match(say("swap-supply"), /^Still unplugged\. The supply's plus and both brown leads .*none of them goes in the breadboard\. The supply's ground joins a Pico ground pin/);
+  assert.match(say("swap-check"), /^Still unplugged\. .*output through 10 kilohms to 3V3 and nowhere else\./);
+  assert.match(say("swap-beep"), /^Still unplugged, the meter set to beep\. The plus connector must not beep to the minus one, nor to the Pico's 3V3, GP16, GP17 or VBUS/);
+  assert.match(say("swap-measure"), /^Only if all five were silent, plug both in\. .*under 0\.6 broken\..*Above 3\.3, stop there\.$/);
+  assert.match(steps[ids.indexOf("swap-measure")]?.done ?? "", /never above 3\.3 volts/);
   const coloursOf = (step: string) => (starters.find((one) => one.id === "doorway-board")?.circuit.wires ?? []).filter((wire) => steps.some((one) => one.id === step && one.wire === wire.id)).map((wire) => wire.colour);
+  for (const step of ["sender", "sender-ground", "receiver-power", "receiver-signal", "receiver-ground"]) assert.match(say("swap-out"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
+  for (const step of ["contact-signal", "contact-ground"]) assert.match(steps[ids.indexOf("swap-out")]?.done ?? "", new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
   for (const step of ["sender", "sender-ground"]) assert.match(say("swap-emitter"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
-  for (const step of ["receiver-power", "receiver-signal", "receiver-ground"]) assert.match(say("swap-check"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
-  assert.match(say("swap-receiver"), /^Only if that was right: pull both plugs, .*1 kilohm to GP17\. Plus 12 volts never touches a Pico pin\. Then plug both in\.$/);
+  assert.match(say("swap-receiver"), /^Only if that was right: pull both plugs, .*1 kilohm to GP17: .*j19\. Plus 12 volts never touches a Pico pin\. Then plug both in\.$/);
 });
 
 test("every breadboard guide has the meter check, then a look at the whole board, before any power; the written words tell every reader what each step needs and which holes it's about", () => {
@@ -236,22 +245,22 @@ test("every breadboard guide has the meter check, then a look at the whole board
 });
 
 test("a step that plugs something in is a power step in every guide, and one that says which leads to pull first stays words", () => {
-  const plugs = /(?:^|\. |, |then |and |of |or )(?:plug (?:in the USB lead|the supply in|the USB lead into|the Pico into|the pad back in|the box's lead)|feed the pad)|^The operator runs from the mains|share one 12 volt plug-in supply|flash WLED onto it/i;
+  const plugs = /(?:^|\. |, |then |and |of |or )(?:plug (?:in the USB lead|the supply in|the USB lead into|the Pico into|the pad back in|the box's lead)|feed the pad)|^The operator runs from the mains|(?:^|\. )Plug (?:the 12 volt supply|the operator) in|flash WLED onto it/i;
   for (const guide of guides) {
     for (const step of guide.steps) {
       const { kind } = shapeOf(guide, step);
       if (plugs.test(step.say)) assert.equal(kind, "power", `${guide.id} ${step.id}: ${step.say}`);
-      if (/^(?:Pull|Still unplugged|Only if that was right: pull)/.test(step.say)) assert.equal(kind, "words", `${guide.id} ${step.id}`);
+      if (/^(?:Pull|Still unplugged|Only if)/.test(step.say)) assert.equal(kind, "words", `${guide.id} ${step.id}`);
     }
   }
   assert.deepEqual(Object.fromEntries(guides.map((guide) => [guide.id, guide.steps.filter((step) => shapeOf(guide, step).kind === "power").map((step) => step.id)])), {
     room: ["run"], "filament-box": ["run"], door: ["run"], window: ["run"], doorway: ["run"], "room-box": ["run"],
-    strips: ["flash", "limit"], "door-opener": ["mains", "supply"], "shortcut-pad": ["flash", "setup", "buzz", "power"], controller: ["flash", "setup", "power"], robot: ["flash", "setup", "spin", "both", "aim", "hand", "floor"], trolley: ["flash", "setup", "turn", "touch", "empty"],
+    strips: ["flash", "limit"], "door-opener": ["mains", "supply", "both-in"], "shortcut-pad": ["flash", "setup", "buzz", "power"], controller: ["flash", "setup", "power"], robot: ["flash", "setup", "spin", "both", "aim", "hand", "floor"], trolley: ["flash", "setup", "turn", "touch", "empty"],
   });
   for (const [id, lists] of Object.entries(powerSteps)) for (const step of [...lists.in, ...lists.out, ...lists.on]) assert.ok(guideById(id)?.steps.some((one) => one.id === step), `${id} ${step}`);
   const swap = guideById("doorway") as Guide;
   const at = (id: string): number => swap.steps.findIndex((step) => step.id === id);
-  for (const id of ["swap", "swap-emitter", "swap-check", "swap-receiver", "mount", "hand"]) assert.equal(shapeOf(swap, swap.steps[at(id)] as Guide["steps"][number]).kind, "words", id);
+  for (const id of ["swap", "swap-kit", "swap-out", "swap-emitter", "swap-supply", "swap-check", "swap-beep", "swap-measure", "swap-receiver", "mount", "hand"]) assert.equal(shapeOf(swap, swap.steps[at(id)] as Guide["steps"][number]).kind, "words", id);
   assert.equal(powerOut(swap, at("swap-check"), at("swap-emitter")), powerOutFirst, "its board's been powered since it was tried");
 });
 

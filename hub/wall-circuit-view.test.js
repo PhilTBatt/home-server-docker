@@ -292,9 +292,35 @@ test("a step with a drawing uses the studio's diagram, and a step with only word
   assert.equal(all(drawn, "DiagramView").length, 1);
   assert.equal(all(drawn, "BoardView").length, 0);
   const words = tree(CircuitBoard({ view: circuitView(/** @type {CircuitPage} */ (/** @type {unknown} */ ({ ...guided, circuit: null, guide: { ...step, show: "words", flash: null } }))) }));
-  assert.equal(words[0].class, "ccw-guide ccw-guide-words");
+  assert.equal(words[0].class, "ccw-guide ccw-guide-alone");
+  assert.equal(all(words, "ccw-guide-words").length, 1, "the narrow column beside a board is never the whole card's own class, or words alone are squeezed into it");
   assert.equal(all(words, "ccw-guide-board").length, 0);
   assert.equal(all(words, "ccw-guide-say")[0].text, "Example words for the step.");
+});
+
+test("a step with a lot to say is drawn smaller, so the longest words a guide may have stay on the screen, and a short one stays large", async () => {
+  const { CircuitBoard } = await views();
+  const css = readFileSync(new URL("./wall-circuit.css", import.meta.url), "utf8");
+  const guides = readFileSync(new URL("../api/src/modules/guides/guides.ts", import.meta.url), "utf8");
+  const [sayMost, doneMost] = ["sayMost", "doneMost"].map((name) => Number(new RegExp(`export const ${name} = (\\d+);`).exec(guides)?.[1]));
+  /** @param {string} rule @returns {number} */
+  const size = (rule) => Number(new RegExp(`\\n${rule.replace(/[.():]/g, "\\$&")} \\{[^}]*font-size: (\\d+)px`).exec(css)?.[1]);
+  /** @param {{ say: string, done: string, show: string }} words */
+  const classOf = (words) => String(tree(CircuitBoard({ view: circuitView(/** @type {CircuitPage} */ (/** @type {unknown} */ ({ ...guided, circuit: words.show === "words" ? null : circuit, guide: { ...step, flash: null, ...words } }))) }))[0].class);
+  /** @param {number} letters @param {number} px @param {number} wide @param {number} line */
+  const tall = (letters, px, wide, line) => Math.ceil(letters / Math.floor((wide / px / 0.52) * 0.92)) * px * line;
+  for (const [say, done] of [[sayMost, doneMost], [sayMost, 40], [200, 0], [165, 0], [150, 30], [130, 70], [100, 130], [95, doneMost], [60, 60]]) {
+    for (const show of ["board", "words"]) {
+      const long = classOf({ say: "x".repeat(say), done: "x".repeat(done), show }).includes("ccw-guide-long");
+      const [column, top] = show === "board" ? [400 - 24, 18] : [1264 - 280, 60];
+      const sayPx = size(show === "board" ? (long ? ".ccw-guide-long .ccw-guide-say" : ".ccw-guide-say") : long ? ".ccw-guide-alone.ccw-guide-long .ccw-guide-say" : ".ccw-guide-alone .ccw-guide-say");
+      const donePx = size(show === "board" && long ? ".ccw-guide-long:not(.ccw-guide-alone) .ccw-guide-done" : ".ccw-guide-done");
+      const count = size(long ? ".ccw-guide-long .ccw-guide-step" : ".ccw-guide-step") * 0.9;
+      const used = top + count + 16 + tall(say, sayPx, column, 1.22) + 16 + tall(done + 11, donePx, column, 1.3) + 16 + 2 * 15 * 1.3 + 14;
+      assert.ok(used <= 720 - 46 - 8, `${say} and ${done} letters ${show === "board" ? "beside a board" : "alone"} take ${Math.round(used)} of 666 px`);
+    }
+  }
+  assert.equal(classOf({ say: "x".repeat(100), done: "x".repeat(60), show: "board" }), "ccw-guide ccw-guide-board");
 });
 
 test("the pulse borrows the wall's own glow, its still twin has none, and the diagram's own button is hidden on the wall", () => {

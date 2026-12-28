@@ -49,8 +49,8 @@ test("the phone starts a walk-through and the wall's page opens for it; the benc
   assert.ok(["bench", "circuit"].includes((await page())?.id ?? ""));
   const up = (await as(hub, "/bench")).json();
   assert.deepEqual([up.kind, up.what, up.id, up.at, up.look], ["bench", "walk", "door", 1, { yaw: 0, pitch: 32, zoom: 1 }]);
-  assert.equal((await phone("/guides/open/move", { to: "step", step: 4 })).json().open.short, "Black: ground");
-  assert.equal((await as(jarvis, "/bench")).json().at, 4);
+  assert.equal((await phone("/guides/open/move", { to: "step", step: 6 })).json().open.short, "Black: ground");
+  assert.equal((await as(jarvis, "/bench")).json().at, 6);
   assert.deepEqual([(await phone("/bench/show", { what: "circuit" })).statusCode, (await phone("/bench/show", { what: "circuit" })).json()], [409, benchWalking]);
 });
 

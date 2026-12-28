@@ -38,6 +38,8 @@ after(async () => {
   for (const app of apps) await app.close();
 });
 
+const picoStep = 3;
+
 async function made(options: Made = {}) {
   const settings: Record<string, string> = { ...fewest, ...sessionsOn, MODES: "on", LOCKDOWN: "on", BENCH_CAMERA: "on", ...options.settings };
   const config = readConfig(settings);
@@ -62,7 +64,11 @@ async function made(options: Made = {}) {
   const seen = (more: Partial<SeenPost> = {}) => app.inject({ method: "POST", url: "/benchcam/seen", ...phone, payload: { session, camera: "on", trouble: null, board: "half", rails: null, verdict: null, tapped: null, answer: null, ...more } });
   const frame = (payload: Buffer = picture) => app.inject({ method: "PUT", url: "/benchcam/frame", headers: { ...own, "content-type": "image/jpeg" }, cookies, payload });
   const look = (more: Partial<LookPost> = {}, payload: Buffer = picture) => app.inject({ method: "POST", url: "/benchcam/look", headers: { ...own, "content-type": "image/jpeg", [lookHeader]: Buffer.from(JSON.stringify({ session, ask: "step", key: null, by: "asked", request: null, ...more })).toString("base64url") }, cookies, payload });
-  const build = (guide = "door") => app.inject({ method: "POST", url: "/guides/open", ...phone, payload: { guide } });
+  const build = async (guide = "door") => {
+    const opened = await app.inject({ method: "POST", url: "/guides/open", ...phone, payload: { guide } });
+    if (opened.statusCode === 201) await app.inject({ method: "POST", url: "/guides/open/move", ...phone, payload: { to: "step", step: picoStep } });
+    return opened;
+  };
   return { app, phone, cookies, folder, guest, lockdown, start, seen, frame, look, build, id: () => session };
 }
 
@@ -94,7 +100,7 @@ test("with BENCH_CAMERA off, or not there, no camera session can start: every ro
     assert.deepEqual([(await app.inject({ url: "/benchcam/frame", headers: wall })).statusCode, (await app.inject({ url: "/benchcam/frame", headers: jarvis })).statusCode], [404, 403], "the wall hears it's off, and nobody new may ask");
     assert.equal((await look()).statusCode, 404);
     assert.equal((await build("room")).statusCode, 201);
-    assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", ...phone, payload: { to: "next" } })).json().open.step, 2);
+    assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", ...phone, payload: { to: "next" } })).json().open.step, picoStep + 1);
     assert.equal((await app.inject({ method: "POST", url: "/guides/open/without", ...phone, payload: { said: "a red wire" } })).statusCode, 200);
     assert.equal((await app.inject({ url: "/bench", ...phone })).json().draw.circuit.parts.length, 4, "the page draws the board from the workbench instead");
   }
@@ -187,19 +193,19 @@ test("a whole step: he starts, sees the step, ticks it, and Jarvis's wait is ans
   await build();
   await start();
   const first = (await seen()).json();
-  assert.deepEqual([first.step.step, first.step.kind, first.looks, first.jarvis, first.waiting, first.wanted, first.circuit.length], [1, "part", { on: false, usedToday: 0, most: 60, thisBuild: 0 }, { here: false, muted: null }, false, false, 16]);
+  assert.deepEqual([first.step.step, first.step.kind, first.looks, first.jarvis, first.waiting, first.wanted, first.circuit.length], [picoStep, "part", { on: false, usedToday: 0, most: 60, thisBuild: 0 }, { here: false, muted: null }, false, false, 16]);
   assert.deepEqual((await app.inject({ url: "/benchcam/next?muted=yes", headers: jarvis })).json().lines, [], "his first question has no after and gets no old line");
   const opened = (await app.inject({ url: "/benchcam/next?after=0&muted=yes", headers: jarvis })).json();
   assert.deepEqual([opened.lines[0].kind, opened.lines[0].listen], ["opened", true]);
   const waiting = app.inject({ url: `/benchcam/next?after=${opened.last}&muted=no`, headers: jarvis });
   await new Promise((resolve) => setTimeout(resolve, 20));
   const ticked = (await seen({ verdict: { key: first.step.key, verdict: { kind: "ticked" } } })).json();
-  assert.deepEqual([ticked.step.step, ticked.jarvis], [2, { here: true, muted: false }]);
+  assert.deepEqual([ticked.step.step, ticked.jarvis], [picoStep + 1, { here: true, muted: false }]);
   const next = (await waiting).json();
   assert.equal(next.lines[0].say, `That's it. ${ticked.step.say}`);
-  assert.equal((await app.inject({ url: "/guides/open", headers: jarvis })).json().open.step, 2, "the one walk moved");
+  assert.equal((await app.inject({ url: "/guides/open", headers: jarvis })).json().open.step, picoStep + 1, "the one walk moved");
   const his = (await app.inject({ url: "/benchcam", headers: jarvis })).json();
-  assert.deepEqual([his.open, his.step.step, his.circuit.board, his.circuit.parts[0].kind, "wanted" in his], [true, 2, "full", "pico", false]);
+  assert.deepEqual([his.open, his.step.step, his.circuit.board, his.circuit.parts[0].kind, "wanted" in his], [true, picoStep + 1, "full", "pico", false]);
   assert.deepEqual(["circuit" in (await app.inject({ url: "/benchcam", headers: hub })).json(), JSON.stringify(his).includes("import ")], [false, false]);
   for (const query of ["after=-1", "after=x", "after=1&muted=maybe"]) assert.equal((await app.inject({ url: `/benchcam/next?${query}`, headers: jarvis })).statusCode, 400);
 });

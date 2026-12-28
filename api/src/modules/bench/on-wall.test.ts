@@ -33,6 +33,7 @@ function rig(more: Partial<WalkView> = {}) {
   const asked: boolean[] = [];
   const walk = createWalk({ now: () => at });
   walk.start("door");
+  while (walk.open()?.mark?.part !== "pico1") walk.move("next");
   const seen: Walk = { ...walk, open: () => { const open = walk.open(); return open === null ? null : { ...open, ...more }; } };
   const build = createBuildOnWall({ walk: seen, glance: (wanted) => { asked.push(wanted); return glance; }, changed: () => void (stirred += 1), now: () => at });
   return { walk, build, asked, is: (next: BenchGlance | null) => { glance = next; build.look(); }, on: (ms: number) => { at += ms; build.look(); }, stirred: () => stirred };
@@ -132,6 +133,7 @@ async function hub(more: Record<string, string> = {}) {
   const picture = async (who: object = { headers: wall }) => (await app.inject({ url: "/benchcam/frame?t=7", ...who })).statusCode;
   const ask = async (rev: number) => (await app.inject({ url: `/wall/bench/look?after=${rev}`, headers: wall })).json();
   assert.equal((await app.inject({ method: "POST", url: "/guides/open", ...phone, payload: { guide: "door" } })).statusCode, 201);
+  assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", ...phone, payload: { to: "step", step: 3 } })).json().open.mark.part, "pico1");
   return { app, modes, lockdown, page, picture, ask };
 }
 
@@ -166,7 +168,7 @@ test("from the phone's camera to the wall and back: the page is asked for again 
   assert.deepEqual([await picture(), await picture(phone), await picture({ headers: jarvis }), await picture({ headers: { authorization: `Bearer ${settings.API_TOKEN}` } })], [200, 200, 403, 403]);
   assert.equal(await next(() => seen({ verdict: { key: on.key, verdict: { kind: "ticked" } } })), "step");
   const ticked = await page();
-  assert.deepEqual([ticked.at, ticked.build.saw], [2, { kind: "ticked", say: thatsIt, hole: null, want: null }]);
+  assert.deepEqual([ticked.at, ticked.build.saw], [4, { kind: "ticked", say: thatsIt, hole: null, want: null }]);
   assert.equal(await next(() => seen({ camera: "lost", trouble: "moved" })), "camera");
   const lost = await page();
   assert.deepEqual([lost.build.live, lost.build.note], [null, "lost"]);

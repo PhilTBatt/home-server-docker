@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { picoPins, type Circuit } from "../circuits/model.js";
-import { guides, shownFor } from "../guides/guides.js";
+import { starters } from "../circuits/starters.js";
+import { guides, shownFor, type Guide } from "../guides/guides.js";
 import { createWalk, sourceOf, type WalkPlace } from "../guides/walk.js";
+import { guidePage } from "../guides/wall.js";
 import { nullFacts, readBuild, type Build, type Kind, type Part, type PlugKind } from "../pc/model.js";
 import { caseById, caseNamed, caseOutline, cases, caseSteps, fromCase, outerOf } from "./cases.js";
 import { fromCircuit } from "./from-circuit.js";
@@ -71,11 +73,41 @@ test("every step of every walk-through fits the bench: a drawing of its own or w
       assert.equal(lit?.facts.at(-1)?.[0] === "Next", index < guide.steps.length - 1);
     }
   }
-  const door = fromWalk(placed("door", 2));
+  const at = (id: string, step: string): number => (guides.find((one) => one.id === id)?.steps ?? []).findIndex((one) => one.id === step);
+  const door = fromWalk(placed("door", at("door", "contact")));
   assert.deepEqual(door?.parts.map((one) => one.name), ["Pico", "Contact"]);
   assert.deepEqual(door?.joins.map((one) => [one.id, one.colour, one.fromPin]), [["w1", "yellow", 19], ["w2", "black", 18]]);
-  assert.equal(fromWalk(placed("doorway", 14))?.draw.by, "words", "the 12 volt pair isn't in the drawing, so the bench board isn't borrowed for it");
-  assert.equal(fromWalk(placed("strips", 3))?.draw.by, "diagram");
+  assert.equal(fromWalk(placed("strips", at("strips", "power")))?.draw.by, "diagram");
+  assert.deepEqual([fromWalk(placed("room", at("room", "breadboard")))?.draw.by, fromWalk(placed("room", at("room", "kit")))?.draw.by], ["circuit", "words"], "the breadboard is drawn for the step that lays it down");
+});
+
+test("a step whose words name a hole is drawn with that hole in use or has words alone, on the wall's old page and on the workbench: the door's 12 volt pair is in no drawing, so the bench pair's isn't shown beside it", () => {
+  let named = 0;
+  const looks = (guide: Guide, index: number) => {
+    const walk = createWalk();
+    assert.ok(walk.beginGuide(guide, { index }), guide.id);
+    const page = guidePage(walk, undefined, 0);
+    const bench = fromWalk(walk.place() as WalkPlace);
+    assert.ok(page !== null && bench !== null, `${guide.id} ${index}`);
+    return { old: [page.guide.show, page.circuit] as const, bench: [bench.draw.by, "circuit" in bench.draw ? bench.draw.circuit : null] as const };
+  };
+  for (const guide of [...guides, ...starters.map((one) => starterGuide(one.id) as Guide)]) {
+    for (const [index, step] of guide.steps.entries()) {
+      const { old, bench } = looks(guide, index);
+      const holes = [...`${step.say} ${step.done}`.matchAll(/\b(?:[a-j]|[tb][pn])\d{1,2}\b/g)].map(([hole]) => hole).filter((hole) => !(hole === "b7" && ["breadboard", "pico"].includes(step.id)));
+      for (const [look, circuit] of [old, bench]) {
+        if (circuit === null) continue;
+        const used = new Set([...circuit.parts.flatMap((one) => one.at), ...circuit.wires.flatMap((wire) => [wire.from, wire.to])]);
+        for (const hole of holes) assert.ok(used.has(hole), `${guide.id} ${step.id} says ${hole}, and nothing is in it on the ${look} beside the words`);
+        named += holes.length;
+      }
+    }
+  }
+  assert.ok(named > 1000, String(named));
+  const doorway = guides.find((one) => one.id === "doorway") as Guide;
+  const from = doorway.steps.findIndex((step) => step.id === "swap-emitter");
+  assert.equal(looks(doorway, from - 1).old[0], "board", "the bench pair is still on the board until it comes out");
+  for (let index = from; index < doorway.steps.length; index += 1) assert.deepEqual(looks(doorway, index), { old: ["words", null], bench: ["words", null] }, doorway.steps[index]?.id);
 });
 
 test("a small screen's facts on the TV are its four holes in line and the letters its drawing has, in either order", () => {
