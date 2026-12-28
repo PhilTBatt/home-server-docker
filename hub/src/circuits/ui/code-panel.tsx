@@ -287,9 +287,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
                 ? "Running."
                 : "Paused."
               : snap.pico.ranCode !== null
-                ? snap.running
-                  ? "The program finished. The circuit runs on."
-                  : "The program finished."
+                ? (snap.pico.note ?? (snap.running ? "The program finished. The circuit runs on." : "The program finished."))
                 : text.trim() === ""
                   ? "No code yet. Play runs just the circuit."
                   : "Play runs the circuit and this code.";

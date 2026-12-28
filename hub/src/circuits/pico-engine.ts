@@ -720,10 +720,13 @@ export function createPico(options: PicoOptions): Pico {
           return;
         }
       } else if (phase === "err") {
-        if (byte === 4) phase = "tail";
-        else if (trace.length < serialCaps.trace) trace.push(byte);
+        if (byte === 4) {
+          phase = "tail";
+          tail = "";
+        } else if (trace.length < serialCaps.trace) trace.push(byte);
       } else if (phase === "tail") {
-        if (byte === 62) {
+        tail = (tail + String.fromCharCode(byte)).slice(-64);
+        if (tail === ">" || tail.endsWith(rawBanner)) {
           finish();
           receive(bytes.subarray(index + 1));
           return;
@@ -1036,6 +1039,7 @@ export function createPico(options: PicoOptions): Pico {
       pending = null;
       if (wasRunning) {
         report(lastReport);
+        emit({ type: "fault", reason: "restarted", message: "Your code restarted the Pico, with a reset or a watchdog it didn't feed." });
         emit({ type: "ended", error: null, stopped: false });
       }
       boot();

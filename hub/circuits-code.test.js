@@ -17,6 +17,7 @@ const course = await bundled("./src/circuits/lessons.ts");
 const model = await bundled("./src/circuits/model.ts");
 const strip = await bundled("./src/circuits/ui/lesson-strip.tsx");
 const bar = await bundled("./src/circuits/ui/run-bar.tsx");
+const control = await bundled("./src/circuits/ui/run-controller.ts");
 
 /** @param {string} message @param {string} text @param {number | null} [line] */
 const plain = (message, text, line = null) => code.friendlyError({ line, message }, text).plain;
@@ -140,6 +141,7 @@ test("the run bar turns to the error while stopped, names the line, and clears w
   assert.equal(bar.stoppedWords(snap({ error: { line: 9, message: "x", trace: "" } })), "Your code stopped at line 9");
   assert.equal(bar.stoppedWords(snap({ error: { line: null, message: "x", trace: "" } })), "Your code stopped");
   assert.equal(bar.stoppedWords(snap({ status: "failed" })), "The Pico stopped");
+  assert.equal(bar.stoppedWords(snap({ status: "failed", note: control.loadFailed })), "The Pico didn't start", "its firmware never came, so nothing ran to stop");
   assert.equal(bar.stoppedWords(snap({ error: { line: 9, message: "x", trace: "" } }, true)), null);
 });
 

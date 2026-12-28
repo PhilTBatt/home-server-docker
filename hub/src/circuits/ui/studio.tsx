@@ -927,18 +927,18 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const panelShut = onCode ? pretendShutOnCode : pretendShut;
   const panelOnShut = onCode ? setPretendShutOnCode : setPretendShut;
   const pretendPanel =
-    lesson === null || typing ? null : lesson.id === "pad" ? (
-      <PretendPad controller={controller} shut={panelShut} onShut={panelOnShut} />
+    lesson === null ? null : lesson.id === "pad" ? (
+      <PretendPad controller={controller} shut={panelShut} away={typing} onShut={panelOnShut} />
     ) : lesson.id === "lights" ? (
-      <PretendModes controller={controller} shut={panelShut} onShut={panelOnShut} chosen={mode} onMode={pickMode} />
+      <PretendModes controller={controller} shut={panelShut} away={typing} onShut={panelOnShut} chosen={mode} onMode={pickMode} />
     ) : lesson.id === "glove" ? (
-      <PretendWall controller={controller} shut={panelShut} onShut={panelOnShut}>
+      <PretendWall controller={controller} shut={panelShut} away={typing} onShut={panelOnShut}>
         {hasImu && !onCode ? <TiltBox tilt={tilt} motion={snap.motion} wired={snap.wiring.imu !== null} onPhone={phoneTo} onPad={padTo} compact /> : null}
       </PretendWall>
     ) : lesson.id === askerLesson ? (
-      <PretendAsker controller={controller} shut={panelShut} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
+      <PretendAsker controller={controller} shut={panelShut} away={typing} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
     ) : pretend[lesson.id] !== undefined ? (
-      <PretendHub controller={controller} shut={panelShut} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
+      <PretendHub controller={controller} shut={panelShut} away={typing} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
     ) : null;
   const codePanel = (
     <CodePanel code={circuit.code} onCode={(text) => setState((before) => setCode(before, text))} controller={controller} snap={snap} canUndo={!readOnly && canUndo(state)} canRedo={!readOnly && canRedo(state)} onUndo={undoNow} onRedo={redoNow} typing={typing} extra={tiltBox} />
@@ -1119,7 +1119,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           lesson={lesson}
           reached={learning.reached}
           shut={stripShut || typing}
-          alone={pretendPanel === null}
+          alone={pretendPanel === null || typing}
           note={doneNote}
           next={lessonAfter(lesson.id)}
           onShut={setStripShut}

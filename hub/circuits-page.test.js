@@ -154,6 +154,10 @@ test("a step that couldn't be opened is said once and goes by itself, never left
   assert.match(studio, /if \(board === null\) setState\(\(state\) => \(\{ \.\.\.state, say: "Couldn't open that step, so this is where you'd got to in the lesson\." \}\)\);/);
 });
 
+test("the Code tab says the Pico restarted, or stopped answering, in place of saying the program finished", () => {
+  assert.match(sources.get("src/circuits/ui/code-panel.tsx") ?? "", /snap\.pico\.ranCode !== null\s*\? \(snap\.pico\.note \?\? \(snap\.running \? "The program finished\. The circuit runs on\." : "The program finished\."\)\)/);
+});
+
 test("the ⋯ menu has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
   const bar = sources.get("src/circuits/ui/top-bar.tsx") ?? "";
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";

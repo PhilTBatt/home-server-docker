@@ -445,3 +445,53 @@ test("a login that runs out with Add to a project open says to log in, with the 
   assert.match(box.textContent, /^Couldn't add it\. Log in, then come back\.Log in/);
   assert.equal(box.find(says("Log in", "a"))?.attributes.href, "/#circuits");
 });
+
+test("the pretend hub keeps the answer he chose and what was posted while the phone's keys are up, and a board opened next starts with a hub that says yes", async (t) => {
+  /** @type {Set<() => void>} */
+  const heard = new Set();
+  const port = { height: 640, scale: 1, offsetTop: 0, addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ work) => heard.add(work), removeEventListener: (/** @type {string} */ _type, /** @type {() => void} */ work) => heard.delete(work) };
+  const page = /** @type {any} */ (globalThis);
+  page.window.visualViewport = port;
+  t.after(() => Object.assign(page.window, { visualViewport: null }));
+  /** @type {any} */
+  let controller = null;
+  const root = await studio(t, { hub: hubWith({}), onRun: (/** @type {any} */ one) => (controller = one) }, { hash: "#lesson/14/1" });
+  await wait(100);
+  /** @type {number[]} */
+  const set = [];
+  const was = controller.setHubReply;
+  controller.setHubReply = (/** @type {number} */ reply) => (set.push(reply), was(reply));
+  const panel = () => /** @type {Thing} */ (root.find(classed("cs-pretend")));
+  const chosen = () => root.find((one) => one.attributes["aria-pressed"] === "true" && classed("cs-mode")(one))?.textContent;
+  assert.equal(chosen(), "Hub says yes");
+  tap(root, says("Wrong token"));
+  await wait(10);
+  assert.deepEqual([chosen(), set], ["Wrong token", [401]]);
+  const keys = async (/** @type {number} */ height) => {
+    port.height = height;
+    for (const work of [...heard]) work();
+    await wait(20);
+  };
+  await keys(360);
+  assert.equal(panel().attributes.hidden, true, "out of the way of the keys");
+  assert.equal(root.find(classed("cs-lesson-alone")) !== null, true, "and the lesson's folded line has its room");
+  await keys(640);
+  assert.deepEqual([panel().attributes.hidden === true, chosen(), set], [false, "Wrong token", [401]], "it said yes again while the board still got the wrong token");
+  /** @type {any} */ (globalThis).location.hash = "#lesson/1/1";
+  happens("hashchange");
+  await wait(50);
+  assert.deepEqual([root.find(classed("cs-pretend")), set.length, set.at(-1) === 401], [null, 2, false], "no other board is left with a refusing hub and no button to change it");
+  for (const id of ["pad", "lights", "glove", "doorway-sensor"]) {
+    /** @type {any} */ (globalThis).location.hash = `#lesson/${lib.lessons.find((/** @type {any} */ one) => one.id === id).number}/2`;
+    happens("hashchange");
+    await wait(50);
+    const [here, wall] = [panel(), /** @type {any} */ (root.find(classed("cs-wall-canvas")))];
+    if (wall !== null) Object.assign(wall, { clientWidth: 300, clientHeight: 170, getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) });
+    await keys(360);
+    assert.deepEqual([panel() === here, here.attributes.hidden], [true, true], id);
+    if (wall !== null) wall.width = 1;
+    await keys(640);
+    assert.deepEqual([panel() === here, here.attributes.hidden === true], [true, false], id);
+    if (wall !== null) assert.equal(wall.width, 300, "the pretend wall's drawn again once it's back");
+  }
+});

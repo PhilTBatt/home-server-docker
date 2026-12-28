@@ -73,7 +73,7 @@ export type RunController = {
 
 export const tapMs = 150;
 const publishEveryMs = 100;
-const loadFailed = "The Pico's firmware didn't load. Check the hub is reachable, then try again.";
+export const loadFailed = "The Pico's firmware didn't load. Check the hub is reachable, then try again.";
 
 function signature(frame: RunFrame): string {
   let text = frame.solved ? "" : "x";

@@ -29,9 +29,9 @@ function useLines(controller: RunController, onLines: (lines: readonly string[])
   }, [controller]);
 }
 
-function Panel({ title, says, shut, onShut, children }: { title: string; says: string; shut: boolean; onShut: (shut: boolean) => void; children: ComponentChildren }) {
+function Panel({ title, says, shut, away = false, onShut, children }: { title: string; says: string; shut: boolean; away?: boolean | undefined; onShut: (shut: boolean) => void; children: ComponentChildren }) {
   return (
-    <section class={`cs-pretend${shut ? " cs-pretend-shut" : ""}`} aria-label={title}>
+    <section class={`cs-pretend${shut ? " cs-pretend-shut" : ""}`} aria-label={title} hidden={away}>
       <button type="button" class="cs-pretend-top" aria-expanded={shut ? "false" : "true"} onClick={() => onShut(!shut)}>
         <span class="cs-pretend-name">{title}</span>
         <span class="cs-pretend-says">{says}</span>
@@ -44,9 +44,9 @@ function Panel({ title, says, shut, onShut, children }: { title: string; says: s
   );
 }
 
-export type PretendProps = { controller: RunController; shut: boolean; onShut: (shut: boolean) => void };
+export type PretendProps = { controller: RunController; shut: boolean; away?: boolean; onShut: (shut: boolean) => void };
 
-export function PretendPad({ controller, shut, onShut }: PretendProps) {
+export function PretendPad({ controller, shut, away, onShut }: PretendProps) {
   const [view, setView] = useState<PadView>(quietPad);
   useLines(
     controller,
@@ -54,7 +54,7 @@ export function PretendPad({ controller, shut, onShut }: PretendProps) {
     () => setView(quietPad),
   );
   return (
-    <Panel title="Pretend hub" says={pretend.pad ?? ""} shut={shut} onShut={onShut}>
+    <Panel title="Pretend hub" says={pretend.pad ?? ""} shut={shut} away={away} onShut={onShut}>
       <div class="cs-pad">
         <ol class="cs-pad-keys" aria-label="Keys the pad says are down">
           {view.down.map((down, index) => (
@@ -71,7 +71,7 @@ export function PretendPad({ controller, shut, onShut }: PretendProps) {
   );
 }
 
-export function PretendModes({ controller, shut, onShut, chosen, onMode }: PretendProps & { chosen: string | null; onMode: (mode: string) => void }) {
+export function PretendModes({ controller, shut, away, onShut, chosen, onMode }: PretendProps & { chosen: string | null; onMode: (mode: string) => void }) {
   const [printed, setPrinted] = useState<string | null>(null);
   const running = useSnapshot(controller).pico.status === "running";
   useLines(
@@ -81,7 +81,7 @@ export function PretendModes({ controller, shut, onShut, chosen, onMode }: Prete
   );
   const said = !running ? "Run the code first: the buttons send their lines to a running program." : printed === null ? "The code hasn't printed a mode yet" : chosen !== null && chosen !== printed ? `Sent mode ${chosen}. The code printed: mode ${printed}` : `The code printed: mode ${printed}`;
   return (
-    <Panel title="Pretend hub" says={pretend.lights ?? ""} shut={shut} onShut={onShut}>
+    <Panel title="Pretend hub" says={pretend.lights ?? ""} shut={shut} away={away} onShut={onShut}>
       <div class="cs-modes" role="group" aria-label="The hub's modes. Each sends a line such as mode gaming to the Pico">
         {hubModes.map((mode) => (
           <button key={mode} type="button" class="cs-pill cs-mode" disabled={!running} aria-pressed={running && mode === printed ? "true" : "false"} onClick={() => onMode(mode)}>
@@ -103,7 +103,7 @@ const hubAnswers: readonly { name: string; reply: number }[] = [
   { name: "Hub not there", reply: hubReplies.unreachable },
 ];
 
-export function PretendHub({ controller, shut, onShut, says }: PretendProps & { says: string }) {
+export function PretendHub({ controller, shut, away, onShut, says }: PretendProps & { says: string }) {
   const [last, setLast] = useState<HubPost | null>(null);
   const [count, setCount] = useState(0);
   const [reply, setReply] = useState<number>(hubReplies.fine);
@@ -125,9 +125,10 @@ export function PretendHub({ controller, shut, onShut, says }: PretendProps & { 
       setCount(0);
     },
   );
+  useEffect(() => () => controller.setHubReply(hubReplies.fine), [controller]);
   const answer = last === null ? "" : last.status === null ? " No answer came back." : last.status === 204 ? " The hub took it (204)." : last.status === 401 ? " The hub refused the token (401)." : ` The hub answered ${last.status}.`;
   return (
-    <Panel title="Pretend hub" says={says} shut={shut} onShut={onShut}>
+    <Panel title="Pretend hub" says={says} shut={shut} away={away} onShut={onShut}>
       <div class="cs-modes" role="group" aria-label="How the pretend hub answers the board's next post">
         {hubAnswers.map((one) => (
           <button
@@ -164,7 +165,7 @@ export function saidWords(said: BoardSaid | null, count: number): string {
   return `Answer ${count}: the doorway is ${body.clear ? "clear" : "not clear"} and the door is ${body.shut ? "shut" : "not shut"}.`;
 }
 
-export function PretendAsker({ controller, shut, onShut, says }: PretendProps & { says: string }) {
+export function PretendAsker({ controller, shut, away, onShut, says }: PretendProps & { says: string }) {
   const [last, setLast] = useState<BoardSaid | null>(null);
   const [count, setCount] = useState(0);
   const running = useSnapshot(controller).pico.status === "running";
@@ -183,7 +184,7 @@ export function PretendAsker({ controller, shut, onShut, says }: PretendProps & 
     },
   );
   return (
-    <Panel title="Pretend hub" says={says} shut={shut} onShut={onShut}>
+    <Panel title="Pretend hub" says={says} shut={shut} away={away} onShut={onShut}>
       <div class="cs-modes" role="group" aria-label="Questions the pretend hub can ask the board">
         {boardQuestions.map((one) => (
           <button key={one.name} type="button" class="cs-pill cs-mode" disabled={!running} onClick={() => controller.askBoard(one.ask)}>
@@ -202,7 +203,7 @@ type Ripple = { words: string; at: number; x: number; y: number; centre: boolean
 
 const rippleMs = 900;
 
-export function PretendWall({ controller, shut, onShut, children }: PretendProps & { children?: ComponentChildren }) {
+export function PretendWall({ controller, shut, away, onShut, children }: PretendProps & { children?: ComponentChildren }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [last, setLast] = useState<string | null>(null);
   const scene = useRef<{ aim: WallAim | null; target: WallAim | null; ripples: Ripple[]; frame: number; drawnAt: number }>({ aim: null, target: null, ripples: [], frame: 0, drawnAt: 0 });
@@ -309,9 +310,9 @@ export function PretendWall({ controller, shut, onShut, children }: PretendProps
       if (scene.current.frame !== 0) cancelAnimationFrame(scene.current.frame);
       scene.current.frame = 0;
     };
-  }, [shut]);
+  }, [shut, away]);
   return (
-    <Panel title="Pretend wall" says={pretend.glove ?? ""} shut={shut} onShut={onShut}>
+    <Panel title="Pretend wall" says={pretend.glove ?? ""} shut={shut} away={away} onShut={onShut}>
       <div class="cs-wall-row">
         <div class="cs-wall">
           <canvas ref={canvas} class="cs-wall-canvas" aria-label="The pretend wall: a dot that follows the move lines"></canvas>

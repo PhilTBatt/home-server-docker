@@ -12,7 +12,7 @@ export type Air = { temp: number; humidity: number; lux: number };
 export type StripFrame = { gpio: number; pixels: Uint8Array };
 export type PicoError = { line: number | null; message: string; trace: string };
 export type PicoState = "off" | "booting" | "ready" | "loading" | "running";
-export type PicoFault = "second-core" | "stuck" | "crash" | "load";
+export type PicoFault = "second-core" | "stuck" | "restarted" | "crash" | "load";
 export type PicoFrame = { type: "frame"; time: number; speed: number; pins: PinReport[]; text: string; dropped: number; strips: StripFrame[]; screens?: Screen[] };
 export type PicoEvent =
   | { type: "state"; state: PicoState }

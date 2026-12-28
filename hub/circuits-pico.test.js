@@ -626,6 +626,7 @@ test("starting a thread says the second core is not simulated and restarts", () 
 test("a reset from the code, or the watchdog, restarts the Pico", () => {
   const reset = run("import machine\nmachine.reset()\n", 1);
   assert.deepEqual(reset.ended, { type: "ended", error: null, stopped: false });
+  assert.deepEqual(reset.events.filter((event) => event.type === "fault").map((event) => event.reason), ["restarted"], "so the page doesn't say the program finished");
   assert.equal(until(() => pico.state() === "ready", 2), true);
   const from = start("from machine import WDT\nimport time\nw = WDT(timeout=100)\ntime.sleep(5)\n");
   const began = pico.time();
@@ -634,6 +635,18 @@ test("a reset from the code, or the watchdog, restarts the Pico", () => {
   assert.ok(pico.time() < began);
   assert.equal(until(() => pico.state() === "ready", 2), true);
   assert.equal(run("print('back again')").text, "back again\r\n");
+});
+
+test("a program that ends itself with sys.exit() or a soft reset just ends, and none of the restart's own words are printed as his", () => {
+  for (const code of ["import sys\nprint('hi')\nsys.exit()\nprint('never')\n", "import machine\nprint('hi')\nmachine.soft_reset()\nprint('never')\n"]) {
+    const from = events.length;
+    const ran = run(code, 4);
+    assert.deepEqual(ran.ended, { type: "ended", error: null, stopped: false }, code);
+    pico.advance(0.5);
+    assert.equal(since(from).text, "hi\r\n", code);
+    assert.equal(pico.state(), "ready");
+    assert.equal(run("print('next')").text, "next\r\n", "and the next program runs");
+  }
 });
 
 test("paced turns follow the clock, drop old debt and report the speed", () => {

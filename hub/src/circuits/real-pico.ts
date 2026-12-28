@@ -4,7 +4,7 @@ import { cleaned } from "./owned.js";
 export type RealState = "waiting" | "running" | "ended" | "crashed" | "stopped" | "cut" | "missed";
 export type RealRun = { id: string; state: RealState; stopping: boolean; error: string | null; lines: { n: number; text: string }[]; last: number; dropped: number };
 export type RealBoard = { id: string; name: string; awake: boolean; says: string | null };
-export type RealView = { kind: "unknown" | "off" | "login" | "guest" | "locked" | "offline" } | { kind: "there"; board: RealBoard | null; run: RealRun | null };
+export type RealView = { kind: "unknown" | "off" | "login" | "guest" | "locked" } | { kind: "offline"; running?: true } | { kind: "there"; board: RealBoard | null; run: RealRun | null };
 export type RealTrouble = { line: number | null; message: string };
 export type RealGo = { href: string; words: string };
 export type RealWords = { button: "Run on my Pico" | "Stop my Pico"; live: boolean; says: string; more: string; differs: string; bad: boolean; go: RealGo | null };
@@ -48,7 +48,7 @@ export function readReal(reply: { status: number; json: unknown } | null): RealV
 }
 
 export function live(view: RealView): boolean {
-  return view.kind === "there" && view.run !== null && (view.run.state === "waiting" || view.run.state === "running");
+  return view.kind === "offline" ? view.running === true : view.kind === "there" && view.run !== null && (view.run.state === "waiting" || view.run.state === "running");
 }
 
 export function mergeLines(before: readonly { n: number; text: string }[], run: RealRun | null, id: string | null): { n: number; text: string }[] {
@@ -97,14 +97,15 @@ export function realWords(view: RealView, code: string, asking: boolean): RealWo
   const run = (says: string, more = "", bad = false, differs = "", go: RealGo | null = null): RealWords => ({ button: "Run on my Pico", live: false, says, more, differs, bad, go });
   const sending = "Sending to your Pico…";
   if (view.kind === "unknown") return run(asking ? sending : "");
+  if (view.kind === "offline" && view.running === true) return { button: "Stop my Pico", live: true, says: "The hub didn't answer.", more: "Your code was still running on your Pico when the hub last answered. This page keeps trying.", differs: "", bad: true, go: null };
   if (view.kind !== "there") return run(shut[view.kind].says, shut[view.kind].more, true, "", shut[view.kind].go);
   const state = view.run?.state ?? null;
   const board = view.board;
   const differs = board === null ? "" : boardDiffers(board.says, code);
   if (view.run !== null && (state === "waiting" || state === "running")) {
     const quiet = state === "running" && board !== null && !board.awake;
-    const says = view.run.stopping ? "Stopping…" : state === "waiting" ? sending : "Running on your Pico.";
-    const more = view.run.stopping ? "Code that never sleeps or prints can't hear Stop, so the board restarts itself instead: about ten seconds." : quiet ? "It's gone quiet: it's restarting itself, or it's unplugged." : "";
+    const says = view.run.stopping ? "Stopping…" : state === "waiting" ? sending : quiet ? "Your Pico's gone quiet." : "Running on your Pico.";
+    const more = view.run.stopping ? "Code that never sleeps or prints can't hear Stop, so the board restarts itself instead: about ten seconds." : quiet ? "It's restarting itself, or it's unplugged, so your code may have stopped." : "";
     return { button: "Stop my Pico", live: true, says, more, differs, bad: false, go: null };
   }
   if (board === null) return run("No test board yet.", "On the Gadgets page tap Add a gadget, pick Test board, then set it up.", true, "", { href: "/#gadgets", words: "Open Gadgets" });
@@ -130,13 +131,15 @@ export function realNote(words: RealWords, showing: boolean): string {
   return parts.filter((one) => one !== "").join(" ");
 }
 
+export const lostRunWords = "The hub didn't answer, so your code may not have been sent. Tap Run on my Pico to try again.";
+
 export function createRealPico(ask: Ask) {
   return {
     look: async (after: number) => readReal(await ask("GET", `/api/gadgets/code?after=${after}`)),
-    run: async (code: string): Promise<{ ok: true } | { ok: false; words: string }> => {
+    run: async (code: string): Promise<{ ok: true } | { ok: false; words: string; lost?: true }> => {
       const reply = await ask("POST", "/api/gadgets/code", { code });
       if (reply !== null && reply.status === 201) return { ok: true };
-      if (reply === null) return { ok: false, words: "The hub didn't answer, so it wasn't sent." };
+      if (reply === null) return { ok: false, words: lostRunWords, lost: true };
       if (reply.status === 400) return { ok: false, words: "There's no code to send." };
       if (reply.status === 409) return { ok: false, words: "Not sent: your test board wasn't ready just then. Tap Run on my Pico again." };
       const said = isObject(reply.json) && typeof reply.json.error === "string" ? cleaned(reply.json.error).slice(0, 240) : "";
@@ -193,7 +196,7 @@ export function createRealLink(ask: Ask, keep: RealKeep, hidden: () => boolean =
     const mine = (turn += 1);
     const now = await hub.look(had.last);
     if (mine !== turn) return;
-    seen = now;
+    seen = now.kind === "offline" && wasLive ? { kind: "offline", running: true } : now;
     if (now.kind === "there") {
       const run = now.run;
       if (run !== null && (run.id !== gone || live(now))) {
@@ -247,10 +250,12 @@ export function createRealLink(ask: Ask, keep: RealKeep, hidden: () => boolean =
       lines = [];
       had = none;
       tell();
+      const known = seen.kind === "there" ? { run: seen.run?.id ?? null } : null;
       const done = await hub.run(text);
       await look();
       asking = false;
-      if (!done.ok && !blocked(seen)) refused = done.words;
+      const there = live(seen) || (known !== null && seen.kind === "there" && seen.run !== null && seen.run.id !== known.run);
+      if (!done.ok && !blocked(seen) && !(done.lost === true && there)) refused = done.words;
       tell();
     },
     async stop() {

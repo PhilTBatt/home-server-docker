@@ -249,7 +249,7 @@ test("the studio's words for the real board: every state in plain words, and wha
   assert.deepEqual([words(run("waiting")).button, words(run("waiting")).says], ["Stop my Pico", "Sending to your Pico…"]);
   assert.deepEqual([words(run("running")).button, words(run("running")).live, words(run("running")).says, words(run("running")).more], ["Stop my Pico", true, "Running on your Pico.", ""]);
   assert.match(words(run("running")).differs, /Pico 2 W/, "what differs is there while it runs, which is when it matters");
-  assert.match(words(run("running", {}, false)).more, /gone quiet/);
+  assert.deepEqual([words(run("running", {}, false)).says, words(run("running", {}, false)).more], ["Your Pico's gone quiet.", "It's restarting itself, or it's unplugged, so your code may have stopped."], "it never says it's running when the board has stopped answering");
   assert.equal(words(run("running", { stopping: true })).says, "Stopping…");
   assert.match(words(run("running", { stopping: true })).more, /the board restarts itself/);
   assert.match(words(run("ended")).says, /^Finished on your Pico/);
@@ -348,6 +348,36 @@ test("a run that wasn't sent never sits above what the run before it printed", a
   off();
 });
 
+test("when the hub's answer to a run is lost, the board says what became of it: running if it got there, and never that it wasn't sent", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { hub, link, words, running } = pretendLink();
+  const off = link.subscribe(() => {});
+  running("aaaaaaaa", ["old"], "ended");
+  await link.run("print('old')");
+  hub.post = null;
+  await link.run("print('new')");
+  assert.equal(words(), real.lostRunWords, "the last run is the only one there, so it says it may not have gone");
+  assert.doesNotMatch(real.lostRunWords, /wasn't sent/);
+  running("bbbbbbbb", [], "running");
+  await link.run("print('new')");
+  assert.equal(words(), "Running on your Pico.");
+  running("cccccccc", ["new"], "ended");
+  await link.run("print('new')");
+  assert.equal(words(), "Finished on your Pico.");
+  hub.post = { status: 409, json: {} };
+  running("dddddddd", ["someone else's"], "ended");
+  await link.run("print('new')");
+  assert.match(words(), /^Not sent: your test board wasn't ready just then\./, "a hub that said no is believed, whatever else has run");
+  off();
+  for (const [state, says] of [["ended", real.lostRunWords], ["running", "Running on your Pico."]]) {
+    const fresh = pretendLink();
+    fresh.hub.post = /** @type {any} */ (null);
+    fresh.running("eeeeeeee", [], state);
+    await fresh.link.run("print('new')");
+    assert.equal(fresh.words(), says, "with nothing known of what ran before, only a program that's running is taken for this one");
+  }
+});
+
 test("what the real board prints is still there after a look at the board or the diagram, and after Clear while it runs new lines keep coming", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { hub, link, words, texts, running, kept } = pretendLink();
@@ -407,6 +437,34 @@ test("an answer that was already on its way when he tapped never shows the run b
   open();
   await settle();
   assert.deepEqual([words(), texts()], ["Running on your Pico.", ["new"]]);
+  off();
+});
+
+test("with the hub away while his code runs, the page never says it isn't running, and Stop is still the button", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { hub, link, words, texts, running } = pretendLink();
+  const off = link.subscribe(() => {});
+  running("aaaaaaaa", ["one"]);
+  await link.run("print('one')");
+  const all = () => real.realWords(link.snapshot().view, "", link.snapshot().asking);
+  hub.status = 0;
+  for (let turn = 0; turn < 3; turn += 1) {
+    t.mock.timers.tick(real.realLiveMs);
+    await settle();
+    assert.deepEqual([all().button, all().live, words()], ["Stop my Pico", true, "The hub didn't answer."]);
+    assert.match(all().more, /still running on your Pico when the hub last answered/);
+  }
+  link.clear();
+  assert.deepEqual([link.snapshot().showing, texts()], [true, []], "Clear takes the lines away, not the box");
+  hub.status = 200;
+  running("aaaaaaaa", ["one", "two"], "ended");
+  t.mock.timers.tick(real.realLiveMs);
+  await settle();
+  assert.deepEqual([all().button, texts()], ["Run on my Pico", ["two"]]);
+  hub.status = 0;
+  t.mock.timers.tick(real.realIdleMs);
+  await settle();
+  assert.deepEqual([all().button, all().live], ["Run on my Pico", false], "a run that had ended isn't said to be going");
   off();
 });
 

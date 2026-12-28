@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { clockWords, paceWords, stepSizes } from "../run-loop.js";
 import { PauseIcon, PlayIcon, ProbeIcon, ResetIcon, StepIcon } from "./icons.js";
-import type { RunController, RunSnapshot } from "./run-controller.js";
+import { loadFailed, type RunController, type RunSnapshot } from "./run-controller.js";
 
 export function useSnapshot(controller: RunController): RunSnapshot {
   const [snap, setSnap] = useState(controller.snapshot());
@@ -18,7 +18,7 @@ function stepWords(seconds: number): string {
 
 export function stoppedWords(snap: RunSnapshot): string | null {
   if (snap.running) return null;
-  if (snap.pico.status === "failed") return "The Pico stopped";
+  if (snap.pico.status === "failed") return snap.pico.note === loadFailed ? "The Pico didn't start" : "The Pico stopped";
   const error = snap.pico.error;
   if (error === null) return null;
   return error.line === null ? "Your code stopped" : `Your code stopped at line ${error.line}`;
