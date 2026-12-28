@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { detailPages } from "./wall-cards.js";
 import { pageGroups } from "./wall-pages.js";
-import { footprints, frostLineOf, glass, isWindowPage, lightsOf, litShare, moonNoteOf, moonShade, placeInSky, tonightOf, windowMost, windowPageKeys, windowView } from "./wall-window.js";
+import { footprints, frostLineOf, glass, isWindowPage, labelWidth, lightsOf, litShare, moonNoteOf, moonShade, placeInSky, placeLabels, tonightOf, touches, windowMost, windowNote, windowPageKeys, windowStates, windowView } from "./wall-window.js";
 
 const ids = Object.keys(footprints);
 const districtOf = (/** @type {string} */ id) => (["caddy", "adguard", "api", "mcp", "homepage"].includes(id) ? "civic" : ["openwakeword", "ears", "whisper", "jarvis", "kokoro", "piper", "speech"].includes(id) ? "voice" : ["beszel-agent", "kuma", "beszel"].includes(id) ? "watch" : "media");
@@ -95,14 +95,105 @@ test("the sky through the window runs from east on the left to west on the right
   assert.deepEqual(view.planets.map((planet) => planet.name), ["Jupiter"]);
 });
 
-test("in daylight no stars or lines are drawn, and the words say it's still light", () => {
+test("in daylight no stars or lines are drawn, and the words say it's daylight", () => {
   const view = windowView(samplePage({ dark: "day" }));
   assert.deepEqual([view.stars.length, view.twinkles.length, view.lines.length], [0, 0, 0]);
-  assert.match(view.sub, /^still light/);
+  assert.equal(view.sub, "daylight \u00b7 looking south over the city");
   assert.deepEqual(view.planets, [], "nor planets");
   assert.deepEqual(windowView(samplePage({ planets: [{ name: "Venus", az: 230, alt: 9, mag: -4, direction: "south-west", up: true }] })).planets, [], "a planet under 10 degrees is behind the city");
-  assert.equal(windowView(samplePage()).sub, "dark since 15:39 \u00b7 looking south over the city");
+  assert.equal(windowView(samplePage()).sub, "the sun set at 15:39 \u00b7 looking south over the city");
   assert.equal(windowView(samplePage({ sunset: null })).sub, "looking south over the city");
+});
+
+test("the words about the time are right all day: the strip says now, and a sunset or a frost still to come is never told as gone or as tonight's", () => {
+  const cold = { temp: 1, sky: "clear", coldest: -2, frost: true, credit: "Weather data by Open-Meteo.com" };
+  /** @type {[string, "night" | "twilight" | "day", string, string][]} */
+  const day = [
+    ["00:01", "night", "looking south over the city", "Frost tonight \u00b7 down to \u22122\u00b0"],
+    ["04:59", "night", "looking south over the city", "Frost tonight \u00b7 down to \u22122\u00b0"],
+    ["07:10", "twilight", "looking south over the city", "Cold enough for frost \u00b7 down to \u22122\u00b0"],
+    ["09:30", "day", "daylight \u00b7 looking south over the city", "Cold enough for frost \u00b7 down to \u22122\u00b0"],
+    ["12:00", "day", "daylight \u00b7 looking south over the city", "Cold enough for frost \u00b7 down to \u22122\u00b0"],
+    ["15:45", "twilight", "the sun set at 15:39 \u00b7 looking south over the city", "Cold enough for frost \u00b7 down to \u22122\u00b0"],
+    ["23:58", "night", "the sun set at 15:39 \u00b7 looking south over the city", "Frost tonight \u00b7 down to \u22122\u00b0"],
+  ];
+  for (const [clock, dark, sub, frostLine] of day) {
+    const view = windowView(samplePage({ clock, dark, weather: cold }));
+    assert.deepEqual([clock, view.sub, view.frostLine], [clock, sub, frostLine]);
+  }
+  assert.doesNotMatch(windowNote, /tonight/i);
+});
+
+/**
+ * @param {(id: string, i: number) => string} stateOf
+ * @returns {{ id: string, state: string, sub: string }[]}
+ */
+const cityOf = (stateOf) => ids.map((id, i) => ({ id, state: stateOf(id, i), sub: { starting: "starting", problem: "needs a look", off: "off" }[stateOf(id, i)] ?? "" }));
+
+/** @returns {((id: string, i: number) => string)[]} */
+function everyCity() {
+  const mixed = Array.from({ length: 150 }, (_, n) => (/** @type {string} */ _id, /** @type {number} */ i) => windowStates[Math.floor(Math.abs(Math.sin((n + 1) * 7.31 + i * 3.17) * 1000)) % windowStates.length]);
+  return [...windowStates.map((state) => () => state), ...mixed];
+}
+
+test("no building's name sits on another's, behind a bar of the window or off the glass, whatever state each is in", () => {
+  const bars = [{ left: 595, right: 605, top: 0, bottom: 424 }, { left: 0, right: 1200, top: 132, bottom: 140 }];
+  for (const stateOf of everyCity()) {
+    const city = cityOf(stateOf);
+    const labels = placeLabels(city);
+    const words = city.map((one) => one.state).join(" ");
+    labels.forEach(({ box }, i) => {
+      const foot = footprints[ids[i]];
+      assert.ok(box.right - box.left >= Math.max(labelWidth(ids[i]), labelWidth(city[i].sub)), ids[i]);
+      assert.ok(box.left >= 0 && box.right <= glass.width && box.top >= 0 && box.bottom <= glass.ground, `${ids[i]} on the glass: ${words}`);
+      assert.ok(box.left < foot.x + foot.w && box.right > foot.x, `${ids[i]} over its own building: ${words}`);
+      assert.ok(!bars.some((bar) => touches(box, bar)), `${ids[i]} behind a bar: ${words}`);
+      labels.forEach((other, j) => assert.ok(j === i || !touches(box, other.box), `${ids[i]} on ${ids[j]}: ${words}`));
+    });
+  }
+});
+
+test("a name's room is at least as wide as its letters in the fonts a TV might fall back on", () => {
+  const widest = { caddy: 45.8, adguard: 63, homepage: 78.9, openwakeword: 112, whisper: 57.9, kokoro: 50, qbittorrent: 79.5, prowlarr: 62.2, jellyfin: 48.5, "beszel-agent": 96.5, "needs a look": 88.6, starting: 54.8 };
+  for (const [name, wide] of Object.entries(widest)) assert.ok(labelWidth(name) >= wide + 12 - 1, `${name}: ${labelWidth(name)}`);
+});
+
+test("a name pushed up out of the way has a line down to its building, and one on its roof has none", () => {
+  const plain = windowView(samplePage()).buildings;
+  assert.deepEqual(plain.filter((one) => one.lead !== null).map((one) => one.id), []);
+  const page = samplePage({ buildings: samplePage().buildings.map((one) => ({ ...one, state: "problem", cpu: null })), up: 0 });
+  const crowded = windowView(page).buildings.filter((one) => one.lead !== null);
+  assert.ok(crowded.length > 0);
+  for (const { id, x, w, top, lead } of crowded) {
+    assert.ok(lead !== null && lead[0] === lead[2] && lead[0] >= x && lead[0] <= x + w && lead[1] < lead[3] && lead[3] <= top, id);
+  }
+});
+
+test("the moon's name, a planet's and a plane's keep clear of the buildings' names and each other, and one hidden by a building has none", () => {
+  const states = (/** @type {number} */ n) => samplePage().buildings.map((one, i) => ({ ...one, state: windowStates[(i + n) % windowStates.length], cpu: null }));
+  let named = 0;
+  for (let az = 90; az <= 270; az += 6) {
+    for (let alt = 1; alt <= 75; alt += 9) {
+      const page = samplePage({ buildings: states(az), up: 0, moon: { ...samplePage().moon, az, alt }, planets: [{ name: "Jupiter", az, alt: 40, mag: -2, direction: "south", up: true }, { name: "Mercury", az: 270 - (az - 90), alt: 40, mag: 0, direction: "south", up: true }], planes: [{ az, alt: 41, label: "FLIGHT1347 \u00b7 39,000 ft" }, { az, alt: 38, label: "A320 \u00b7 8,000 ft" }] });
+      const view = windowView(page);
+      const boxes = view.buildings.map((one) => {
+        const wide = Math.max(labelWidth(one.label), labelWidth(one.sub));
+        return { left: one.labelX - wide / 2, right: one.labelX + wide / 2, top: one.labelY, bottom: one.labelY + (one.sub === "" ? 18 : 36) };
+      });
+      /** @type {[[number, number] | null | undefined, number, number][]} */
+      const names = [[view.moon?.at, 90, 38], ...view.planets.map((one) => /** @type {[[number, number] | null, number, number]} */ ([one.at, labelWidth(one.name), 20])), ...view.planes.map((one) => /** @type {[[number, number] | null, number, number]} */ ([one.at, labelWidth(one.label), 18]))];
+      for (const [at, wide, tall] of names) {
+        if (at === null || at === undefined) continue;
+        named += 1;
+        const box = { left: at[0], right: at[0] + wide, top: at[1], bottom: at[1] + tall };
+        assert.ok(!boxes.some((one) => touches(box, one)), `a name on another with the moon at ${az}, ${alt}`);
+        boxes.push(box);
+      }
+    }
+  }
+  assert.ok(named > 700, `${named} names found a place`);
+  const behind = windowView(samplePage({ moon: { ...samplePage().moon, az: 155, alt: 5 } }));
+  assert.ok(behind.moon !== null && behind.moon.at === null, "no name on the wall of the building it's behind");
 });
 
 test("the moon is drawn where it is, with its lit part, or a word says where it's gone", () => {
@@ -183,7 +274,7 @@ test("tonight's strip: the temperature, the sky, frost when it's near freezing, 
 test("planes have a slot: none are drawn until their source sends them", () => {
   assert.deepEqual(windowView(samplePage()).planes, []);
   const view = windowView(samplePage({ planes: [{ az: 180, alt: 37.5, label: "Flight 1347" }] }));
-  assert.deepEqual(view.planes, [{ x: 600, y: 198, label: "Flight 1347" }]);
+  assert.deepEqual(view.planes, [{ x: 600, y: 198, label: "Flight 1347", at: [609, 189] }]);
 });
 
 test("the page is light: a handful of moving layers, counted, with every animation stopped in low power and for reduced motion", () => {

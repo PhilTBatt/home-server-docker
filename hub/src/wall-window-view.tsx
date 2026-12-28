@@ -81,13 +81,15 @@ export function CityWindowScene({ view }: { view: WindowView }) {
             </g>
           )}
         </svg>
-        {view.planets.map((planet) => (
-          <span key={planet.name} class="cw-sky-name" style={{ left: px(planet.x + 8), top: px(planet.y - 10) }}>
-            {planet.name}
-          </span>
-        ))}
-        {view.moon === null ? null : (
-          <span class="cw-moon-name" style={{ left: px(view.moon.x + view.moon.r + 10), top: px(view.moon.y - 20) }}>
+        {view.planets.map((planet) =>
+          planet.at === null ? null : (
+            <span key={planet.name} class="cw-sky-name" style={{ left: px(planet.at[0]), top: px(planet.at[1]) }}>
+              {planet.name}
+            </span>
+          ),
+        )}
+        {view.moon === null || view.moon.at === null ? null : (
+          <span class="cw-moon-name" style={{ left: px(view.moon.at[0]), top: px(view.moon.at[1]) }}>
             <span class="cw-moon-label">{view.moon.label}</span>
             <span class="cw-moon-sub">{view.moon.sub}</span>
           </span>
@@ -95,7 +97,11 @@ export function CityWindowScene({ view }: { view: WindowView }) {
         {view.planes.map((plane, i) => (
           <span key={i} class="cw-plane" style={{ left: px(plane.x), top: px(plane.y) }}>
             <span class="cw-plane-dot"></span>
-            <span class="cw-plane-label">{plane.label}</span>
+            {plane.at === null ? null : (
+              <span class="cw-plane-label" style={{ left: px(plane.at[0] - plane.x), top: px(plane.at[1] - plane.y) }}>
+                {plane.label}
+              </span>
+            )}
           </span>
         ))}
         {view.beams.map((beam, i) => (
@@ -107,6 +113,9 @@ export function CityWindowScene({ view }: { view: WindowView }) {
           {view.buildings.map((one) => (
             <Building key={one.id} one={one} frost={view.frost} />
           ))}
+          <g class="cw-leads">
+            {view.buildings.map((one) => (one.lead === null ? null : <line key={one.id} x1={one.lead[0]} y1={one.lead[1]} x2={one.lead[2]} y2={one.lead[3]} />))}
+          </g>
           {view.flickers.length === 0 ? null : (
             <g class="cw-flicker">
               {view.flickers.map((light) => (
@@ -144,8 +153,8 @@ export function CityWindowScene({ view }: { view: WindowView }) {
       <span class="cw-mullion" aria-hidden="true"></span>
       <span class="cw-transom" aria-hidden="true"></span>
       <span class="cw-sill" aria-hidden="true"></span>
-      <section class="cw-tonight" aria-label="Tonight">
-        <span class="cw-tonight-kicker">Tonight</span>
+      <section class="cw-tonight" aria-label="Now">
+        <span class="cw-tonight-kicker">Now</span>
         {view.tonight.map((part) => (
           <span key={part.text} class={`cw-tonight-part cw-p-${part.tone}`}>
             {part.text}

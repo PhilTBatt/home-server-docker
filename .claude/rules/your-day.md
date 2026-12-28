@@ -45,6 +45,9 @@ paths:
   - "api/src/modules/look/**"
   - "hub/wall-look*.js"
   - "jarvis/src/wall.ts"
+  - "api/src/modules/wall/city-window.ts"
+  - "hub/wall-window.js"
+  - "hub/src/wall-window-view.tsx"
 ---
 
 # The morning, reminders, modes, weather, bins and recaps
@@ -74,3 +77,4 @@ paths:
 - `api/src/modules/morning/last-night.ts`: while he slept, for Good morning. `createLastNight(sources)` gives a reader taking `now` and the reach, which must be `wallReach(...)`: every event goes through `canSee`, and what isn't an event (tests, updates, batches, Claude's work, parcels, held alerts, the rain) counts as `home`. Each source is optional and one that throws is left out; never turn that into "nothing happened". Lines are finished words from fixed patterns, a print's name aside (outside text, cut to 24). A new kind of line goes in `otherItems` with its tone (`bad` needs him, `watch` came right by itself, `next` is news, `soft` is only worth it on a quiet night). Only an app that's `always` on in `server-map.ts` can have fallen over: Jarvis's own parts come and go. `Modes.released()` is how many alerts the last bedtime held, in memory only.
 - What he's waiting on an answer to (Home, the moments and any page): the question goes to the wall only as `said`, his own words out loud, never in `yes`. `WallAnswer.asks` sets it as he starts saying a yes question (`askedCore`), `WallChat.asked` when he starts listening after his own question, both do nothing in the quiet chat, and both are dropped the moment he's answered or stops listening. On the screen `askingNow` (`hub/wall-look-talk.js`) decides what's shown over a page: a question from the phone or typed gets fixed words, never `said`, since that's something he said before it.
 - Home's notes (`look/pages/home-notes.ts`): `what` and `since` stay at 80 letters each, since a wall page left open from before refuses a longer one and then the whole of Home; the rest goes in `whole`, and `notesNow` (`hub/wall-look.js`) shows it whole or in turns by the room under the panel. `backupTrouble` is the one place that says a backup failed, is late or never ran, for the note and for the server tab, which says "All good" only with no problem, no trouble and nothing unheard. A clock time on Home that can be another day's goes through `sinceWords` or says yesterday or tomorrow.
+- The window over the city's names (`hub/wall-window.js`): `placeLabels` finds each building's name a place by the letters' own widths (a wide font's, since the TV may not have ours), never on another name or behind a bar, and `nameSpot` fits the moon's, the planets' and the planes' round them or leaves one out. A new building, state word or thing with a name goes through them; the test tries every state. The words under the window are about now at every hour: nothing there says tonight unless `frostLineOf` does.

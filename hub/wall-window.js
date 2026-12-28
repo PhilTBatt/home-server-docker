@@ -10,7 +10,7 @@ export const windowMost = { stars: 220, lines: 400, buildings: 22, planes: 12, c
 export const glass = { left: 40, top: 100, width: 1200, height: 424, ground: 388 };
 export const view = { from: 90, to: 270, highest: 75 };
 export const lowestPlanet = 10;
-export const windowNote = "Tonight's sky over the server-city, looking south: east on the left, west on the right. Each building is a container, lit by how hard it's working, worked out on the hub with no outside connection.";
+export const windowNote = "The sky over the server-city now, looking south: east on the left, west on the right. Each building is a container, lit by how hard it's working, worked out on the hub with no outside connection.";
 
 /**
  * @typedef {[number, number, number, number]} WindowStar
@@ -21,14 +21,16 @@ export const windowNote = "Tonight's sky over the server-city, looking south: ea
  * @typedef {{ temp: number | null, sky: string, coldest: number | null, frost: boolean, credit: string }} WindowWeather
  * @typedef {{ az: number, alt: number, label: string }} WindowPlane
  * @typedef {{ kind: "window", at: string, clock: string, day: string, dark: "night" | "twilight" | "day", sunset: string | null, moon: WindowMoon, planets: WindowPlanet[], stars: WindowStar[], lines: WindowSegment[], buildings: WindowBuilding[], up: number, watched: boolean, weather: WindowWeather | null, planes: WindowPlane[] | null, credit: string }} WindowPage
+ * @typedef {{ left: number, right: number, top: number, bottom: number }} Box
+ * @typedef {{ x: number, y: number, box: Box }} PlacedLabel
  * @typedef {{ x: number, w: number, h: number, shape: "block" | "tower" | "gate" | "dome" | "wide" }} Footprint
  * @typedef {{ x: number, y: number, on: boolean }} PaneLight
- * @typedef {{ id: string, district: string, state: string, shape: Footprint["shape"], x: number, w: number, h: number, top: number, lights: PaneLight[], label: string, sub: string, labelX: number, labelY: number, tone: string }} PlacedBuilding
+ * @typedef {{ id: string, district: string, state: string, shape: Footprint["shape"], x: number, w: number, h: number, top: number, lights: PaneLight[], label: string, sub: string, labelX: number, labelY: number, lead: [number, number, number, number] | null, tone: string }} PlacedBuilding
  * @typedef {{ x: number, y: number, r: number, alpha: number, colour: string }} PlacedStar
  * @typedef {{ x1: number, y1: number, x2: number, y2: number }} PlacedLine
- * @typedef {{ name: string, x: number, y: number, r: number }} PlacedPlanet
- * @typedef {{ x: number, y: number, r: number, shade: string, label: string, sub: string }} PlacedMoon
- * @typedef {{ x: number, y: number, label: string }} PlacedPlane
+ * @typedef {{ name: string, x: number, y: number, r: number, at: [number, number] | null }} PlacedPlanet
+ * @typedef {{ x: number, y: number, r: number, shade: string, label: string, sub: string, at: [number, number] | null }} PlacedMoon
+ * @typedef {{ x: number, y: number, label: string, at: [number, number] | null }} PlacedPlane
  * @typedef {{ name: string, count: string, x: number, tone: string }} PlacedDistrict
  * @typedef {{ text: string, tone: string }} TonightPart
  * @typedef {{ dark: string, frost: boolean, frostLine: string, clock: string, sub: string, moonNote: string, stars: PlacedStar[], twinkles: PlacedStar[], lines: PlacedLine[], planets: PlacedPlanet[], moon: PlacedMoon | null, planes: PlacedPlane[], buildings: PlacedBuilding[], flickers: { x: number, y: number }[], beams: { x: number, y: number }[], orb: { x: number, y: number } | null, districts: PlacedDistrict[], tonight: TonightPart[], credit: string, layers: number }} WindowView
@@ -61,6 +63,11 @@ export const footprints = {
 };
 
 export const districtNames = { civic: "Civic centre", voice: "Voice quarter", media: "Media district", watch: "Watchtowers" };
+/** @type {readonly [string, number][]} */
+const letterWidths = [["ijl", 0.36], ["frt-", 0.48], [" .,\u00b7", 0.38], ["mwMW%", 1.02]];
+/** @type {readonly Box[]} */
+const bars = [{ left: 595, right: 605, top: 0, bottom: glass.height }, { left: 0, right: glass.width, top: 132, bottom: 140 }];
+const ringBox = { left: 414, right: 450, top: 128, bottom: 164 };
 const districtX = { civic: 12, voice: 280, media: 618, watch: 1012 };
 const stateWords = { up: "", starting: "starting", problem: "needs a look", off: "off", unchecked: "" };
 const skyWords = { clear: "clear", partly: "some cloud", cloudy: "cloudy", fog: "fog", drizzle: "drizzle", rain: "rain", "heavy-rain": "heavy rain", showers: "showers", sleet: "sleet", hail: "hail", snow: "snow", thunder: "thunder", unknown: "" };
@@ -314,7 +321,8 @@ export function tonightOf(page) {
 export function frostLineOf(page) {
   const weather = page.weather;
   if (weather === null || !weather.frost) return "";
-  return weather.coldest === null ? "Frost tonight" : `Frost tonight \u00b7 down to ${degrees(weather.coldest)}`;
+  const what = page.clock >= "16:00" || page.clock < "05:00" ? "Frost tonight" : "Cold enough for frost";
+  return weather.coldest === null ? what : `${what} \u00b7 down to ${degrees(weather.coldest)}`;
 }
 
 /**
@@ -330,11 +338,105 @@ export function moonNoteOf(page) {
 
 /**
  * @param {string} words
- * @param {number} perLetter
  * @returns {number}
  */
-export function labelWidth(words, perLetter) {
-  return words === "" ? 0 : Math.round(words.length * perLetter + 12);
+export function labelWidth(words) {
+  if (words === "") return 0;
+  const wide = [...words].reduce((sum, letter) => sum + (letterWidths.find(([letters]) => letters.includes(letter))?.[1] ?? 0.67), 0);
+  return Math.round(wide * 14 + 12);
+}
+
+/**
+ * @param {Box} a
+ * @param {Box} b
+ * @param {number} [across]
+ * @param {number} [down]
+ * @returns {boolean}
+ */
+export function touches(a, b, across = 0, down = 0) {
+  return a.left < b.right + across && a.right > b.left - across && a.top < b.bottom + down && a.bottom > b.top - down;
+}
+
+/**
+ * @param {Box} box
+ * @param {readonly Box[]} others
+ * @returns {boolean}
+ */
+function isClear(box, others) {
+  return box.left >= 2 && box.right <= glass.width - 2 && box.top >= 2 && box.bottom <= glass.ground - 4 && ![...bars, ...others].some((one) => touches(box, one, 3, 2));
+}
+
+/**
+ * @param {readonly { id: string, state: string, sub: string }[]} buildings
+ * @returns {PlacedLabel[]}
+ */
+export function placeLabels(buildings) {
+  const labels = buildings.map(({ id, state, sub }) => {
+    const foot = footprints[id];
+    const top = glass.ground - foot.h;
+    const tall = sub === "" ? 18 : 36;
+    const lift = id === "jarvis" && state === "up" ? 52 : foot.shape === "gate" ? 34 : foot.shape === "tower" ? 22 : 4;
+    return { foot, top, tall, centre: foot.x + foot.w / 2, wide: Math.max(labelWidth(id), labelWidth(sub)), start: top - lift - tall };
+  });
+  const walls = labels.map(({ foot, top }) => ({ left: foot.x, right: foot.x + foot.w, top: top - 5, bottom: glass.ground }));
+  const ring = buildings.some((one) => one.id === "jarvis" && one.state === "up") ? [ringBox] : [];
+  const choices = labels.map((one, i) => {
+    const reach = Math.max(0, Math.floor((one.wide + one.foot.w) / 20) - 1);
+    /** @type {(PlacedLabel & { cost: number })[]} */
+    const spots = [];
+    for (let step = -reach; step <= reach; step++) {
+      const x = tenth(Math.min(glass.width - one.wide / 2 - 2, Math.max(one.wide / 2 + 2, one.centre + step * 10)));
+      for (let y = one.start - 88; y <= one.start + 40; y += 4) {
+        const box = { left: x - one.wide / 2, right: x + one.wide / 2, top: y, bottom: y + one.tall };
+        if (!isClear(box, ring)) continue;
+        const over = walls.reduce((sum, wall, j) => (j === i || !touches(box, wall) ? sum : sum + (Math.min(box.right, wall.right) - Math.max(box.left, wall.left)) * (Math.min(box.bottom, wall.bottom) - Math.max(box.top, wall.top))), 0);
+        spots.push({ x, y, box, cost: Math.abs(y - one.start) + Math.abs(x - one.centre) * 0.4 + over * 0.02 });
+      }
+    }
+    return spots.sort((a, b) => a.cost - b.cost);
+  });
+  const order = labels.map((_, i) => i).sort((a, b) => labels[a].foot.h - labels[b].foot.h);
+  /** @type {(PlacedLabel | undefined)[]} */
+  const placed = labels.map(() => undefined);
+  for (let round = 0; round < 3; round++) {
+    for (const i of order) placed[i] = choices[i].find((spot) => placed.every((other, j) => j === i || other === undefined || !touches(spot.box, other.box, 3, 2)));
+  }
+  return labels.map((one, i) => {
+    const spot = placed[i];
+    if (spot !== undefined) return { x: spot.x, y: spot.y, box: spot.box };
+    return { x: one.centre, y: one.start, box: { left: one.centre - one.wide / 2, right: one.centre + one.wide / 2, top: one.start, bottom: one.start + one.tall } };
+  });
+}
+
+/** @type {{ key: string, labels: PlacedLabel[] }} */
+const lastLabels = { key: "", labels: [] };
+
+/**
+ * @param {readonly { id: string, state: string, sub: string }[]} buildings
+ * @returns {PlacedLabel[]}
+ */
+function labelsFor(buildings) {
+  const key = buildings.map((one) => `${one.id} ${one.state}`).join();
+  if (lastLabels.key !== key) Object.assign(lastLabels, { key, labels: placeLabels(buildings) });
+  return lastLabels.labels;
+}
+
+/**
+ * @param {{ x: number, y: number }} at
+ * @param {number} away
+ * @param {number} wide
+ * @param {number} tall
+ * @param {readonly Box[]} taken
+ * @returns {Box | null}
+ */
+export function nameSpot(at, away, wide, tall, taken) {
+  const sides = [at.x + away, at.x - away - wide];
+  const spots = [...[-0.5, -1, 0, -1.6, 0.6].flatMap((share) => sides.map((left) => [left, at.y + tall * share])), [at.x - wide / 2, at.y - away - tall], [at.x - wide / 2, at.y + away]];
+  for (const [left, top] of spots) {
+    const box = { left: tenth(left), right: tenth(left + wide), top: tenth(top), bottom: tenth(top + tall) };
+    if (isClear(box, taken)) return box;
+  }
+  return null;
 }
 
 /**
@@ -353,32 +455,44 @@ export function windowView(page) {
         return { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
       })
     : [];
-  const planets = page.planets.filter((planet) => showsStars && planet.alt >= lowestPlanet).map((planet) => ({ name: planet.name, ...placeInSky(planet.az, planet.alt), r: tenth(Math.max(2, 3.6 - 0.4 * planet.mag)) }));
-  const moonSeen = page.moon.up && page.moon.az >= view.from && page.moon.az <= view.to && page.moon.alt <= view.highest;
-  const moonAt = placeInSky(page.moon.az, Math.max(0, page.moon.alt));
-  const moon = moonSeen ? { ...moonAt, r: 22, shade: moonShade(page.moon, 22, 0, 0), label: "The Moon", sub: `${Math.round(page.moon.lit * 100)}% lit` } : null;
-  const planes = (page.planes ?? []).map((plane) => ({ ...placeInSky(plane.az, plane.alt), label: plane.label }));
   const order = Object.keys(footprints);
-  /** @type {{ left: number, right: number, top: number, bottom: number }[]} */
-  const taken = [];
-  const buildings = page.buildings
+  const standing = page.buildings
     .slice()
     .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-    .map((building) => {
-      const foot = footprints[building.id];
-      const top = glass.ground - foot.h;
-      const sub = /** @type {Record<string, string>} */ (stateWords)[building.state] ?? "";
-      const centre = tenth(foot.x + foot.w / 2);
-      const half = Math.max(labelWidth(building.id, 8.4), labelWidth(sub, 7.6)) / 2;
-      const labelX = tenth(Math.min(glass.width - half - 2, Math.max(half + 2, centre)));
-      const tall = sub === "" ? 18 : 36;
-      const start = building.id === "jarvis" && building.state === "up" ? top - 70 : foot.shape === "gate" ? top - 52 : foot.shape === "tower" ? top - 40 : top - 22 - (tall - 18);
-      let labelY = start;
-      const clash = (/** @type {number} */ y) => taken.some((box) => labelX - half < box.right + 4 && labelX + half > box.left - 4 && y < box.bottom + 2 && y + tall > box.top - 2);
-      while (clash(labelY) && labelY > 0) labelY -= 20;
-      taken.push({ left: labelX - half, right: labelX + half, top: labelY, bottom: labelY + tall });
-      return { id: building.id, district: building.district, state: building.state, shape: foot.shape, x: foot.x, w: foot.w, h: foot.h, top, lights: lightsOf(building, foot), label: building.id, sub, labelX, labelY, tone: building.district };
-    });
+    .map((building) => ({ building, id: building.id, state: building.state, sub: /** @type {Record<string, string>} */ (stateWords)[building.state] ?? "" }));
+  const labels = labelsFor(standing);
+  const buildings = standing.map(({ building, sub }, i) => {
+    const foot = footprints[building.id];
+    const top = glass.ground - foot.h;
+    const { x, y, box } = labels[i];
+    const footed = tenth(Math.min(foot.x + foot.w - 4, Math.max(foot.x + 4, x)));
+    /** @type {[number, number, number, number] | null} */
+    const lead = top - box.bottom > (foot.shape === "block" || foot.shape === "wide" || foot.shape === "dome" ? 14 : 44) && !(building.id === "jarvis" && building.state === "up") ? [footed, box.bottom, footed, foot.shape === "tower" ? top - 12 : top - 5] : null;
+    return { id: building.id, district: building.district, state: building.state, shape: foot.shape, x: foot.x, w: foot.w, h: foot.h, top, lights: lightsOf(building, foot), label: building.id, sub, labelX: x, labelY: y, lead, tone: building.district };
+  });
+  const taken = labels.map((one) => one.box);
+  const isHidden = (/** @type {{ x: number, y: number }} */ at) => buildings.some((one) => at.x >= one.x && at.x <= one.x + one.w && at.y >= one.top);
+  /** @type {(at: { x: number, y: number }, away: number, wide: number, tall: number) => [number, number] | null} */
+  const nameAt = (at, away, wide, tall) => {
+    const spot = isHidden(at) ? null : nameSpot(at, away, wide, tall, taken);
+    if (spot === null) return null;
+    taken.push(spot);
+    return [spot.left, spot.top];
+  };
+  const moonSeen = page.moon.up && page.moon.az >= view.from && page.moon.az <= view.to && page.moon.alt <= view.highest;
+  const moonAt = placeInSky(page.moon.az, Math.max(0, page.moon.alt));
+  if (moonSeen) taken.push({ left: moonAt.x - 22, right: moonAt.x + 22, top: moonAt.y - 22, bottom: moonAt.y + 22 });
+  const moon = moonSeen ? { ...moonAt, r: 22, shade: moonShade(page.moon, 22, 0, 0), label: "The Moon", sub: `${Math.round(page.moon.lit * 100)}% lit`, at: nameAt(moonAt, 30, 96, 42) } : null;
+  const planets = page.planets.filter((planet) => showsStars && planet.alt >= lowestPlanet).map((planet) => {
+    const at = placeInSky(planet.az, planet.alt);
+    return { name: planet.name, ...at, r: tenth(Math.max(2, 3.6 - 0.4 * planet.mag)), at: nameAt(at, 8, Math.round(labelWidth(planet.name) * 1.15), 20) };
+  });
+  const planes = (page.planes ?? []).map((plane) => {
+    const at = placeInSky(plane.az, plane.alt);
+    const spot = nameSpot(at, 9, labelWidth(plane.label), 18, taken);
+    if (spot !== null) taken.push(spot);
+    return { ...at, label: plane.label, at: spot === null ? null : /** @type {[number, number]} */ ([spot.left, spot.top]) };
+  });
   const flickers = buildings
     .filter((one) => one.state === "up")
     .flatMap((one) => one.lights.filter((light, i) => !light.on && i % 9 === 4).map((light) => ({ x: tenth(one.x + light.x), y: one.top + light.y })))
@@ -387,7 +501,8 @@ export function windowView(page) {
   const jarvis = buildings.find((one) => one.id === "jarvis");
   const orb = jarvis === undefined || jarvis.state !== "up" ? null : { x: tenth(jarvis.x + jarvis.w / 2), y: jarvis.top - 26 };
   const districts = windowDistricts.map((district) => ({ name: /** @type {Record<string, string>} */ (districtNames)[district], count: String(page.buildings.filter((one) => one.district === district).length), x: /** @type {Record<string, number>} */ (districtX)[district], tone: district }));
-  const sub = page.dark === "day" ? "still light \u00b7 looking south over the city" : page.sunset === null ? "looking south over the city" : `dark since ${page.sunset} \u00b7 looking south over the city`;
+  const light = page.dark === "day" ? "daylight \u00b7 " : page.sunset !== null && page.clock >= page.sunset ? `the sun set at ${page.sunset} \u00b7 ` : "";
+  const sub = `${light}looking south over the city`;
   const credit = page.weather === null ? page.credit : `${page.credit} \u00b7 ${page.weather.credit}`;
   const layers = (twinkles.length > 0 ? 1 : 0) + (flickers.length > 0 ? 1 : 0) + beams.length + (orb === null ? 0 : 1) + 1 + planes.length;
   return { dark: page.dark, frost: page.weather?.frost === true, frostLine: frostLineOf(page), clock: `${page.day} \u00b7 ${page.clock}`, sub, moonNote: moonNoteOf(page), stars, twinkles, lines, planets, moon, planes, buildings, flickers, beams, orb, districts, tonight: tonightOf(page), credit, layers };

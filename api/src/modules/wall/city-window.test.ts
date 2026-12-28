@@ -148,6 +148,17 @@ test("without Beszel, or when it couldn't be read, every building is unchecked a
   }
 });
 
+test("an agent of Beszel's that's gone quiet leaves every building unchecked, never needing a look", () => {
+  const page = cityWindowPage(sky(), read([], { stale: 22 }), null, at);
+  assert.ok(page.buildings.every((one) => one.state === "unchecked"));
+  assert.deepEqual([page.up, page.watched], [0, false]);
+});
+
+test("a forecast that's gone old says nothing about now", () => {
+  const page = cityWindowPage(sky(), null, weather({ stale: true }), at);
+  assert.deepEqual([page.weather, page.sunset], [null, null]);
+});
+
 test("frost shows when it's at or below 2 degrees now or in the next twelve hours of the forecast", () => {
   assert.equal(frostAtOrBelow, 2);
   assert.equal(windowWeather(weather())?.frost, false, "3 degrees at the coldest");

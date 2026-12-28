@@ -154,13 +154,13 @@
 }
 
 .cw-plane {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   z-index: 3;
 }
 
 .cw-plane-dot {
+  position: absolute;
+  left: -3px;
+  top: -3px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -168,10 +168,12 @@
 }
 
 .cw-plane-label {
+  position: absolute;
   padding: 0 6px;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.65);
   font-size: 14px;
+  line-height: 18px;
   color: #c9d4e0;
 }
 
@@ -284,6 +286,15 @@
 
 .cw-s-off {
   opacity: 0.45;
+}
+
+.cw-label.cw-s-off {
+  opacity: 0.8;
+}
+
+.cw-leads line {
+  stroke: rgba(228, 236, 245, 0.55);
+  stroke-width: 1.5;
 }
 
 .cw-s-problem .cw-body {

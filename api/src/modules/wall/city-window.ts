@@ -3,7 +3,7 @@ import type { Sky } from "../forecast/types.js";
 import type { Dark, SkyMoon, SkyPage, SkyPlanet } from "../sky/sky.js";
 import { windowPlanes, type PlanesRead } from "../planes/feed.js";
 import { londonNow } from "../trains/alerts.js";
-import { matchesContainer } from "./container-states.js";
+import { matchesContainer, seeing } from "./container-states.js";
 import type { WeatherPage } from "./weather.js";
 
 export const cityDistricts = ["civic", "voice", "media", "watch"] as const;
@@ -100,7 +100,7 @@ export function coldestOf(weather: WeatherPage): number | null {
 }
 
 export function windowWeather(weather: WeatherPage | null | undefined): WindowWeather | null {
-  if (weather === null || weather === undefined || weather.state === "off" || weather.now === null) return null;
+  if (weather === null || weather === undefined || weather.state === "off" || weather.stale || weather.now === null) return null;
   const coldest = coldestOf(weather);
   return { temp: weather.now.temp, sky: weather.now.sky, coldest, frost: coldest !== null && coldest <= frostAtOrBelow, credit: weather.credit };
 }
@@ -121,7 +121,7 @@ export function cityWindowPage(sky: SkyPage, beszel: BeszelRead | null | undefin
     .sort((a, b) => a[2] - b[2])
     .slice(0, windowStars);
   const lines = sky.lines.filter(([az1, alt1, az2, alt2]) => inWindow(az1, alt1) && inWindow(az2, alt2)).slice(0, windowLines);
-  const buildings = cityStates(beszel);
+  const buildings = cityStates(seeing(beszel));
   const shownWeather = windowWeather(weather);
   return {
     kind: "window",

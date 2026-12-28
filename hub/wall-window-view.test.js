@@ -143,6 +143,8 @@ test("a building that needs a look is marked and says so, and the moving layers 
   assert.equal(withClass(drawn, "cw-s-problem").length, 4, "two buildings and their two labels");
   assert.deepEqual(withClass(drawn, "cw-label-sub").map((one) => one.text), ["needs a look", "needs a look"]);
   assert.equal(withClass(drawn, "cw-orb").length, 0, "no glowing ring over a Jarvis that's down");
+  const crowd = await scene({ ...page, buildings: buildings.map((one) => ({ ...one, state: "problem" })), up: 0 });
+  assert.ok(withClass(crowd, "cw-leads")[0].children.length > 0, "a name pushed up has a line to its building");
   assert.equal(withClass(drawn, "cw-beam").length, 1);
 });
 
@@ -163,5 +165,6 @@ test("in daylight the sky is drawn empty, with the words saying so", async () =>
   assert.equal(withClass(drawn, "cw-stars")[0].children.length, 0);
   assert.equal(withClass(drawn, "cw-twinkle").length, 0);
   assert.equal(withClass(drawn, "cw-day").length, 1);
-  assert.match(withClass(drawn, "cw-sub")[0].text, /^still light/);
+  assert.match(withClass(drawn, "cw-sub")[0].text, /^daylight/);
+  assert.equal(withClass(drawn, "cw-tonight-kicker")[0].text, "Now", "what's under the window is now's, whatever the hour");
 });
