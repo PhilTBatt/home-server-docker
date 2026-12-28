@@ -23,7 +23,7 @@ export const fileBytesMost = 256 * 1024;
 export type Delivery = { id: string; shop: string | null; ref: string | null; item: string | null; status: DeliveryStatus; day: string | null; lastDay: string | null; at: string; since: string; messages: string[] };
 export type Stored = { deliveries: Delivery[]; seen: { key: string; at: string }[] };
 export type DeliveryShown = { id: string; shop: string | null; ref: string | null; item: string | null; status: DeliveryStatus; day: string | null; lastDay: string | null; at: string; today: boolean; said: string };
-export type DeliveriesView = { source: SourceState; at: string | null; guest: boolean; today: string; count: number; todayCount: number; deliveries: DeliveryShown[] };
+export type DeliveriesView = { source: SourceState; at: string | null; guest: boolean; locked?: true; today: string; count: number; todayCount: number; deliveries: DeliveryShown[] };
 export type DeliveriesCard = { count: number; shops: string[]; more: number };
 export type DeliveriesLog = (line: string) => void;
 export type Deliveries = { view(guest: boolean): Promise<DeliveriesView>; card(guest: boolean): DeliveriesCard | null; kept(): Promise<{ items: number; oldest: string | null }>; forget(): Promise<void> };

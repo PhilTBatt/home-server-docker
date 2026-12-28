@@ -35,6 +35,30 @@ test("the card says how many today and in all, nothing in guest mode, and what's
   assert.deepEqual(deliveriesTile({ ...reply, source: { state: "failed", why: "Gmail answered 500" }, deliveries: [] }), [{ is: "look", text: "The email couldn't be read" }]);
 });
 
+test("in a lockdown it says so, not that guests are here", () => {
+  const shut = { ...reply, guest: true, locked: true, count: 0, todayCount: 0, deliveries: [] };
+  assert.ok(isDeliveriesReply(shut));
+  assert.deepEqual(deliveriesView(shut), { summary: "Hidden while the hub is locked down.", lines: [], note: "" });
+  assert.deepEqual(deliveriesTile(shut), [{ is: "line", text: "Hidden while the hub is locked down." }]);
+  assert.deepEqual(deliveriesTile({ ...shut, locked: undefined }), [{ is: "line", text: "Hidden while guests are here." }]);
+});
+
+test("once everything has come it says so, never 0 on the way", () => {
+  const come = { ...out, status: /** @type {const} */ ("delivered"), today: false, said: "delivered today" };
+  assert.equal(deliveriesView({ ...reply, count: 1, todayCount: 0, deliveries: [come] }).summary, "The one that was coming has come.");
+  assert.equal(deliveriesView({ ...reply, count: 2, todayCount: 0, deliveries: [come, { ...come, id: "0000000c" }] }).summary, "All 2 that were coming have come.");
+});
+
+test("when the email can't be read the two lines say the same thing: what it knew and when, or that it can't tell", () => {
+  const failed = { ...reply, source: { state: /** @type {const} */ ("failed"), why: "Gmail answered 500" } };
+  assert.equal(deliveriesView(failed).summary, "At 09:00: 1 coming today, 1 on the way in all.");
+  assert.equal(deliveriesView({ ...failed, at: "2026-12-02T21:05:00.000Z" }).summary, "On Wed 2 Dec at 21:05: 1 coming today, 1 on the way in all.");
+  assert.equal(deliveriesView({ ...failed, at: null }).summary, "When the email was last read: 1 coming today, 1 on the way in all.");
+  const none = deliveriesView({ ...failed, at: null, count: 0, todayCount: 0, deliveries: [] });
+  assert.deepEqual([none.summary, none.note], ["Can't tell what's on its way.", "The email couldn't be read just now: Gmail answered 500."]);
+  assert.deepEqual(deliveriesTile({ ...failed, count: 0, todayCount: 0, deliveries: [] }), [{ is: "line", text: "The email couldn't be read" }]);
+});
+
 test("the phone asks for GET /deliveries only when the features list says deliveries, and the card's parts are in index.html with classes of their own", () => {
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
