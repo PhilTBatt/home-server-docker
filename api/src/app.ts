@@ -1680,6 +1680,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
           ["design", options.config.modelDesign !== undefined],
           ["parts", partsDrawer !== undefined],
           ["backup", true],
+          ["canvas", options.config.canvas !== undefined],
+          ["pages", options.config.canvas?.jarvisPages === true],
         ];
         return new Set(has.filter(([, on]) => on).map(([need]) => need));
       },

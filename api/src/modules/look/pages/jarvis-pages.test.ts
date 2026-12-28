@@ -81,3 +81,17 @@ test("Ask Jarvis is greyed until he's sent what he can do, and a guest's list ha
   const tiles = (guest.page.tabs.find((tab) => tab.id === "ask")?.body?.draw?.tiles ?? []) as { open: string }[];
   assert.ok(tiles.every((tile) => !["train", "printer", "games", "security", "daymap"].includes(tile.open)));
 });
+
+test("Ask Jarvis offers a card or a page only when this hub takes them, whatever he's been told he can do", async () => {
+  const offers = async (settings: Record<string, string>) => {
+    const { app, open, look } = await appWith(settings);
+    await open("ask");
+    const phrase = (id: string) => ({ id, does: "x", says: ["x"], parts: null, room: true, phone: null, typed: "to Claude", when: null, switches: [], hub: [] });
+    for (const [url, payload] of [["/wall/jarvis/switches", { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_CANVAS: "on", JARVIS_PAGES: "on" } }], ["/phrases", { phrases: ["page"].map(phrase) }], ["/wall/jarvis", { activity: "waiting", muted: false, heard: null, said: null }]] as const) assert.equal((await app.inject({ method: "POST", url, headers: jarvis, payload })).statusCode, 200, url);
+    const says = ((await look("ask")).page.tabs.find((tab) => tab.id === "makeme")?.body?.draw?.tiles ?? []) as { head: string }[];
+    return says.map((tile) => tile.head).filter((head) => ["A page", "A picture"].includes(head));
+  };
+  assert.deepEqual(await offers({}), []);
+  assert.deepEqual(await offers({ CANVAS: "on" }), ["A picture"]);
+  assert.deepEqual(await offers({ CANVAS: "on", CANVAS_PAGES: "on", CANVAS_JARVIS_PAGES: "on" }), ["A page", "A picture"]);
+});

@@ -13,6 +13,7 @@ export const mostFolders = 8;
 export const mostDots = 90;
 const wireSteps = 20;
 const golden = 2.39996;
+const widestName = 200;
 
 /** @param {unknown} value @returns {value is Record<string, any>} */
 function isObject(value) {
@@ -95,7 +96,7 @@ function paintWire(pen, draw, t, a, still) {
     else pen.swarm(x, y, on ? 74 : 36, still ? 3 + j : t, a * (on ? 1 : 0.7), { n: on ? 1700 : 420, c: ball.tone, w: 0.8, j: 0.06, wait: true });
     if (draw.built || ball.off) dashedRing(pen, x, y, r, a * (on ? 1 : 0.6));
     else pen.arc(x, y, r, 0, 6.3, on ? ball.tone : "stone", on ? 4 : 2.4, a * (on ? 1 : 0.6));
-    pen.text(ball.name, x, y + 140, on ? 42 : 34, on && !ball.off ? lookTheme.ink : lookTheme.soft, a, "center", 700);
+    pen.text(ball.name, x, y + 140, !on ? 34 : pen.wide(ball.name, 42, 700) > widestName ? 36 : 42, on && !ball.off ? lookTheme.ink : lookTheme.soft, a, "center", 700);
     if (ball.time !== null) pen.text(ball.time.replace("under ", "<"), x, y + 184, 32, on && !ball.off ? ball.tone : lookTheme.soft, a, "center", 500);
   });
   pen.settle(a);

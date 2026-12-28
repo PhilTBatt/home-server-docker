@@ -7,7 +7,7 @@ import { askLook, quietWords, soonWords, type AskDraw, type AskParts } from "./a
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
-const every: HubNeed[] = ["lights", "spotify", "reminders", "printer", "restart", "tvs", "commute", "calendar", "lists", "design", "parts", "backup"];
+const every: HubNeed[] = ["lights", "spotify", "reminders", "printer", "restart", "tvs", "commute", "calendar", "lists", "design", "parts", "backup", "canvas", "pages"];
 const his = { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_WEB: "ask", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_MAKE_IDEAS: "on" };
 const ids = [...new Set(askLines.flatMap((line) => (line.by === null ? [] : [line.by])))].concat("page", "back", "never-mind", "keep-page", "lights-level", "quiz");
 const pages = ["home", "daymap", "calendar", "weather", "train", "server", "how", "ask", "printer", "sky", "library", "music", "settings"].map((id) => ({ id, title: id }));
@@ -128,4 +128,17 @@ test("only a light whose name his code takes is said, and words never run past t
   assert.equal(lightToSay(["desk", "big light"]), "big light");
   assert.equal(lightToSay(["party lamp", "printer light", "shelf"]), "lights");
   assert.equal(filled("Put the wall on the {tv} TV", { light: null, tv: "x".repeat(40), app: null }), null);
+});
+
+test("what he'd put on the wall is only offered while the hub takes cards, and a page only while it takes his pages", async () => {
+  const makes = async (without: HubNeed[]) => { const page = await read(parts({ hub: async () => new Set(every.filter((need) => !without.includes(need))) })); return [body(page, "makeme").big, ...draw(page, "makeme").tiles.map((tile) => tile.head)]; };
+  assert.deepEqual(await makes([]), ["A new page", "A page", "A chart", "A picture", "A list", "A plan", "A part"]);
+  assert.deepEqual(await makes(["pages"]), ["Something new", "A chart", "A picture", "A list", "A plan", "A part"]);
+  assert.deepEqual(await makes(["canvas", "pages"]), ["Something new", "A list", "A part"]);
+  const without = await read(parts({ hub: async () => new Set(every.filter((need) => need !== "canvas" && need !== "pages")) }));
+  assert.deepEqual([body(without, "findout").sub, body(without, "makeme").sub], ["He’ll look it up if he needs to.", "Ask, and he’ll make it."], "nothing's said to go on the wall when it can't");
+});
+
+test("waiting to hear what he can do never says the hub has only just started, since it may not have", () => {
+  assert.doesNotMatch(soonWords, /just started/);
 });

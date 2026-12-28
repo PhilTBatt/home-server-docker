@@ -58,6 +58,12 @@ function listed(words: readonly string[]): string {
 
 export type HowFacts = { page: HowPage; switches: ReadonlyMap<string, string> | null; timed: boolean; talk: boolean; music: boolean; whisperMb: number | null; running?: boolean | null };
 
+const voiceNames: Readonly<Record<string, string>> = { piper: "Piper", elevenlabs: "ElevenLabs" };
+
+function voiceName(value: string | null | undefined): string {
+  return voiceNames[value ?? ""] ?? "Kokoro";
+}
+
 function stateOf(page: HowPage, id: string): "on" | "off" | "untold" {
   const step = page.steps.find((one) => one.id === id);
   return step === undefined || step.state === "untold" ? "untold" : step.state === "on" ? "on" : "off";
@@ -82,7 +88,7 @@ export function wireOf(facts: HowFacts): HowBall[] {
     pushed ? { name: "Button", time: null, tone: "next", off: false } : { name: "His name", time: time("wake", off("wake")), tone: "next", off: off("wake") },
     { name: "Whisper", time: time("whisper", off("whisper")), tone: "jarvis", off: off("whisper") },
     { name: "Claude", time: secondsOf(times.of("claude")), tone: "civic", off: false },
-    { name: voice === "piper" ? "Piper" : "Kokoro", time: time("kokoro", said), tone: "watch", off: said },
+    { name: voiceName(voice), time: time("kokoro", said), tone: "watch", off: said },
     { name: plays === "wall" ? "The wall" : plays === "both" ? "Speakers" : "Speaker", time: said ? "off" : null, tone: "watch", off: said },
   ];
 }
@@ -106,7 +112,7 @@ export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" 
   const { page } = facts;
   const times = page.told ? timesOf(page.timings) : timesOf(null);
   const balls = wireOf(facts);
-  const built = !page.told;
+  const built = !page.told || facts.running === false;
   const plain = facts.running === true || facts.running === null ? soonBuiltWords : builtWords;
   const draw = (lit: number[], waves: HowDraw["waves"]): HowDraw => ({ kind: "wire", balls, lit, waves, built });
   const sub = (words: string, timed: boolean) => {
@@ -141,7 +147,7 @@ export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" 
     }),
     answers: speaks
       ? bodyOf({
-          kick: voice?.value === "piper" ? "Piper" : "Kokoro",
+          kick: voiceName(voice?.value),
           big: "Words to voice",
           sub: sub("He starts talking before he’s finished thinking.", true),
           tone: "watch",
@@ -166,9 +172,9 @@ export function brainBody(page: BrainPage): LookBody {
   return bodyOf({
     kick: "The brain",
     big: `${page.notes}\u00a0${page.notes === 1 ? "note" : "notes"}`,
-    sub: links.length > 0 ? "The notes he can read. The lines are folders that mention each other." : "The notes he can read, by folder.",
+    sub: `${links.length > 0 ? "The notes he can read. The lines are folders that mention each other." : "The notes he can read, by folder."}${page.more === 0 ? "" : ` ${page.more} more ${page.more === 1 ? "folder isn’t" : "folders aren’t"} drawn.`}`,
     tone: "media",
-    rows: [["Newest", page.latest[0]?.title ?? null], ["Most linked", page.mostLinked?.title ?? null], ["Changed this week", String(recent)]],
+    rows: [["Newest", page.latest[0]?.title ?? null], ["Most linked", page.mostLinked?.title ?? null], ["Changed this week", page.more === 0 ? String(recent) : null]],
     draw: { kind: "brain", folders, links } satisfies BrainDraw,
   });
 }

@@ -1,6 +1,6 @@
 export type AskTab = "ask" | "doit" | "findout" | "makeme";
 export type HisNeed = "tools" | "actions" | "web" | "canvas" | "pages" | "ideas";
-export type HubNeed = "lights" | "spotify" | "reminders" | "printer" | "restart" | "tvs" | "commute" | "calendar" | "lists" | "design" | "parts" | "backup";
+export type HubNeed = "lights" | "spotify" | "reminders" | "printer" | "restart" | "tvs" | "commute" | "calendar" | "lists" | "design" | "parts" | "backup" | "canvas" | "pages";
 export type AskLine = { id: string; tab: AskTab; head: string; says: string; by: string | null; claude: string | null; tools: readonly string[]; his: readonly HisNeed[]; hub: readonly HubNeed[]; guests?: "too" | "only" };
 export type ShowTile = { id: string; head: string; says: string; thing: ShowThing; page: string; tab?: string };
 export type ShowThing = "outside" | "city" | "print" | "train" | "week" | "moon" | "films" | "game" | "record";

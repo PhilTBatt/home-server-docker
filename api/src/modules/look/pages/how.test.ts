@@ -136,3 +136,24 @@ test("seconds, memory, folders and dots are put plainly", () => {
   assert.ok(dots.reduce((sum, one) => sum + one, 0) <= 92 && dots[3] === 1 && dots[4] === 0);
   assert.deepEqual(dotsOf([3, 4]), [3, 4]);
 });
+
+test("the voice is named as the one he really speaks in", async () => {
+  const page = await read(parts({ ...his, JARVIS_VOICE: "elevenlabs" }));
+  assert.equal(body(page, "answers").kick, "ElevenLabs");
+  assert.equal((body(page, "how").draw as HowDraw).balls[4].name, "ElevenLabs");
+  assert.equal(body(await read(parts({ ...his, JARVIS_VOICE: "piper" })), "answers").kick, "Piper");
+});
+
+test("once he's stopped it says so at once, while the hub still remembers how he was set up", async () => {
+  const stopped = await read(parts({ ...his, JARVIS_EARS: "push" }, { running: () => false }));
+  for (const id of ["how", "listens", "thinks", "answers"]) assert.equal(body(stopped, id).sub, builtWords, id);
+  assert.deepEqual([body(stopped, "how").big, (body(stopped, "how").draw as HowDraw).built], ["Hold to talk", true]);
+  assert.notEqual(body(await read(parts(his, { running: () => true })), "how").sub, builtWords);
+});
+
+test("folders there's no room to draw are counted, and what changed isn't said when some of it isn't there", async () => {
+  const notes = Array.from({ length: 24 }, (_, i) => ({ path: `folder${i % 12}/n${i}.md`, title: `Note ${i}`, about: null, reviewed: null, changedAt: now.toISOString() }));
+  const many = body(await read(parts(his, { brain: () => brainPage({ map: { ...map, notes, links: [] }, ageMs: 0 }, now) }), { tab: "brain" }), "brain");
+  assert.deepEqual([many.big, many.sub], ["24\u00a0notes", "The notes he can read, by folder. 4 more folders aren’t drawn."]);
+  assert.ok(!many.rows.some(([name]) => name === "Changed this week"));
+});

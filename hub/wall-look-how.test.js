@@ -42,3 +42,12 @@ test("a drawing it can't read is turned down, and the grey outline says nothing"
   for (const bad of [{}, { ...wire, balls: wire.balls.slice(1) }, { ...wire, lit: [] }, { ...wire, lit: [6] }, { ...wire, waves: "up" }, { ...wire, built: undefined }, { ...brain, folders: [] }, { ...brain, links: [{ a: 0, b: 9, strands: 1 }] }, { ...brain, links: [{ a: 0, b: 1, strands: 0.5 }] }, { ...brain, folders: [{ ...brain.folders[0], dots: 5000 }] }]) assert.equal(look.fits("how", bad), false, JSON.stringify(bad).slice(0, 80));
   assert.deepEqual(drawn(look, fixtures.full, "how", { a: -1 }).words, []);
 });
+
+test("a voice with a long name stays between its neighbours", () => {
+  const page = structuredClone(fixtures.full);
+  for (const tab of page.tabs) if (tab.body?.draw?.kind === "wire") tab.body.draw.balls[4].name = "ElevenLabs";
+  const { written } = drawn(look, page, "answers");
+  assert.deepEqual([onTop(written), outsideArea(written)], [[], []]);
+  const name = written.find((/** @type {{ words: string }} */ one) => one.words === "ElevenLabs");
+  assert.ok(name !== undefined && name.box[2] - name.box[0] < 210, JSON.stringify(name));
+});
