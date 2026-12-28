@@ -134,3 +134,8 @@ test("the talk box is never taller than the screen has room for: sideways or wit
   assert.match(ruleOf("\n.talk-sheet"), /scroll-padding-bottom: 90px;/, "the box he types in comes up clear of the row of buttons that stays at the bottom");
   assert.match(ruleOf("\n#talk-taps"), /flex-wrap: wrap;/, "a third answer goes under the others, never off the side");
 });
+
+test("two boxes side by side in a form go one under the other once the text's too big for both, so a date is never cut short", () => {
+  assert.match(ruleOf(".parts-pair"), /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, max\(8\.25rem, 50% - 4px\)\), 1fr\)\);/, "never three across, and two at 320px wide, which was measured in Chrome");
+  assert.match(ruleOf(".parts-pair"), /gap: 8px;/);
+});

@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isModelResult, isModelsFound, isModelsReply, makerWorldWords, modelAsk, modelFacts, modelsEmptyWords, modelsNoneWords, printTime, shortCount, sourceNotes, sourcesIn } from "./models-card.js";
+import { saveWaitMs } from "./half-typed.js";
+import { isModelResult, isModelsFound, isModelsReply, makerWorldWords, modelAsk, modelFacts, modelsEmptyWords, modelsNoneWords, printTime, searchWaitMs, shortCount, sourceNotes, sourcesIn } from "./models-card.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -179,4 +180,69 @@ test("a search that can't be read says so with Try again and reads when it's bac
     await page.settle();
     assert.deepEqual([page.text("models-status"), rows(page).length], ["", 3]);
   }
+});
+
+test("Add to the print list says what came of it on its own model's sheet, or on the card once that's shut, and never that it failed when it's on the list", async () => {
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  const item = pageReplies()["/api/print-list"].items[0];
+  const page = await openPage({ features: { models: true }, replies: { ...pageReplies(), "POST /api/print-list": () => new Promise((done) => (answer = done)), [`PUT /api/print-list/${item.id}/model`]: offline } });
+  await page.open("workshop/models");
+  const rows = () => page.byId("models-results").querySelectorAll("button");
+  const title = pageReplies()["/api/models"].found.results[0].title;
+  await page.click(rows()[0]);
+  await page.click("model-sheet-add");
+  await page.back();
+  await page.click(rows()[1]);
+  answer(replied(201, { item }));
+  await page.settle();
+  assert.deepEqual([page.text("model-sheet-status"), page.byId("model-sheet-add").disabled, page.text("models-status")], ["", false, `${title}: On the print list, but the model couldn't be linked to it.`]);
+});
+
+const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+
+test("a search and Add to the print list each end if the hub never answers, and a link that's never answered still counts as on the list", async () => {
+  const item = pageReplies()["/api/print-list"].items[0];
+  const page = await openPage({ features: { models: true }, replies: { ...pageReplies(), "POST /api/models/search": hangs, "POST /api/print-list": hangs, [`PUT /api/print-list/${item.id}/model`]: hangs } });
+  await page.open("workshop/models");
+  page.byId("models-text").value = "hook";
+  page.byId("models-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.equal(page.byId("models-find").disabled, true);
+  await page.pass(searchWaitMs, 5_000);
+  assert.deepEqual([page.byId("models-find").disabled, page.text("models-status")], [false, "Couldn't reach the API."]);
+  await page.click(page.byId("models-results").querySelector("button"));
+  await page.click("model-sheet-add");
+  await page.pass(saveWaitMs);
+  assert.deepEqual([page.text("model-sheet-status"), page.byId("model-sheet-add").disabled], ["Couldn't reach the API.", false]);
+  page.replies["POST /api/print-list"] = () => replied(201, { item });
+  const read = page.asked("/api/print-list");
+  await page.click("model-sheet-add");
+  await page.pass(saveWaitMs);
+  assert.equal(page.text("model-sheet-status"), "On the print list, but the model couldn't be linked to it.");
+  assert.ok(page.asked("/api/print-list") > read, "and the list is read again, since it's on it");
+});
+
+test("a sheet shut before the answer comes has it on the card, and a no for one model leaves another's Add as it was", async () => {
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  const page = await openPage({ features: { models: true }, replies: { ...pageReplies(), "POST /api/print-list": () => new Promise((done) => (answer = done)) } });
+  await page.open("workshop/models");
+  const open = (/** @type {number} */ index) => page.click(page.byId("models-results").querySelectorAll("button")[index]);
+  const title = pageReplies()["/api/models"].found.results[0].title;
+  await open(0);
+  await page.click("model-sheet-add");
+  await page.back();
+  answer(replied(500, { error: "no room" }));
+  await page.settle();
+  assert.equal(page.text("models-status"), `${title}: Couldn't add it: no room.`);
+  await open(0);
+  await page.click("model-sheet-add");
+  const first = answer;
+  await page.back();
+  await open(1);
+  await page.click("model-sheet-add");
+  first(replied(500, { error: "no room" }));
+  await page.settle();
+  assert.equal(page.byId("model-sheet-add").disabled, true, "the second one's still being added");
 });

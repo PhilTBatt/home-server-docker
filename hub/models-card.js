@@ -1,9 +1,12 @@
 // @ts-check
+import { saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 
 export const modelQueryMost = 80;
 export const modelSourceNames = /** @type {const} */ ({ printables: "Printables", thingiverse: "Thingiverse", makerworld: "MakerWorld" });
 export const modelLinkStarts = /** @type {const} */ ({ printables: "https://www.printables.com/model/", thingiverse: "https://www.thingiverse.com/thing:", makerworld: "https://makerworld.com/" });
+export const searchWaitMs = 60_000;
 export const modelsEmptyWords = "Search to find something to print";
 export const modelsNoneWords = "Nothing found for that. Try other words, or ask Claude to design it.";
 export const makerWorldWords = "MakerWorld doesn't let the hub look, so this opens its own search in your browser. Jarvis can add links he finds when you ask him by voice.";
@@ -248,28 +251,30 @@ async function loadDetails(model) {
 /**
  * @param {string} text
  * @param {ModelResult | null} model
- * @param {HTMLElement} status
+ * @param {(words: string) => void} say
  * @returns {Promise<boolean>}
  */
-async function toPrintList(text, model, status) {
+async function toPrintList(text, model, say) {
+  let there = false;
   try {
-    const added = await fetch("/api/print-list", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const added = await fetch("/api/print-list", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }), signal: within(saveWaitMs) });
     /** @type {unknown} */
     const reply = await added.json().catch(() => null);
     if (!added.ok || !isObject(reply) || !isObject(reply.item) || typeof reply.item.id !== "string") {
-      status.textContent = `Couldn't add it: ${errorText(reply, added.status)}.`;
+      say(`Couldn't add it: ${errorText(reply, added.status)}.`);
       return false;
     }
     if (model === null) {
-      status.textContent = added.status === 201 ? "On the print list, as a design to ask Claude for." : "That was already on the print list.";
+      say(added.status === 201 ? "On the print list, as a design to ask Claude for." : "That was already on the print list.");
       return true;
     }
-    const linked = await fetch(`/api/print-list/${reply.item.id}/model`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: model.ref, title: model.title }) });
-    status.textContent = linked.ok ? "On the print list, linked to this model." : "On the print list, but the model couldn't be linked to it.";
+    there = true;
+    const linked = await fetch(`/api/print-list/${reply.item.id}/model`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: model.ref, title: model.title }), signal: within(saveWaitMs) });
+    say(linked.ok ? "On the print list, linked to this model." : "On the print list, but the model couldn't be linked to it.");
     return true;
   } catch {
-    status.textContent = "Couldn't reach the API.";
-    return false;
+    say(there ? "On the print list, but the model couldn't be linked to it." : "Couldn't reach the API.");
+    return there;
   }
 }
 
@@ -347,6 +352,10 @@ export async function loadModels() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 423) {
+        showModels({ guest: true, thingiverse: false, found: null });
+        /** @type {HTMLDialogElement} */ (part("model-sheet")).close();
+      }
       sayLoad(status, `Couldn't load the models: ${errorText(reply, response.status)}.`);
       return false;
     }
@@ -379,7 +388,7 @@ async function search(event) {
   button.disabled = true;
   status.textContent = "Looking…";
   try {
-    const response = await fetch("/api/models/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
+    const response = await fetch("/api/models/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked), signal: within(searchWaitMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -439,14 +448,16 @@ export function showModelsCard(on, opener, listChanged = () => {}, design = null
     if (shown === null) return;
     const button = /** @type {HTMLButtonElement} */ (part("models-design-list"));
     button.disabled = true;
-    if (await toPrintList(shown.design, null, part("models-status"))) await listChanged();
+    if (await toPrintList(shown.design, null, (words) => void (part("models-status").textContent = words))) await listChanged();
     button.disabled = false;
   });
   part("model-sheet-add").addEventListener("click", async () => {
-    if (opened === null) return;
+    const model = opened;
+    if (model === null) return;
     const button = /** @type {HTMLButtonElement} */ (part("model-sheet-add"));
+    const here = () => opened === model && /** @type {HTMLDialogElement} */ (part("model-sheet")).open;
     button.disabled = true;
-    if (await toPrintList(opened.title, opened, part("model-sheet-status"))) await listChanged();
-    else button.disabled = false;
+    if (await toPrintList(model.title, model, (words) => void (part(here() ? "model-sheet-status" : "models-status").textContent = here() ? words : `${model.title}: ${words}`))) await listChanged();
+    else if (opened === model) button.disabled = false;
   });
 }

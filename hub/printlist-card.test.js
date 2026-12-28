@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { saveWaitMs } from "./half-typed.js";
 import { iconNames } from "./icons.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -139,4 +140,36 @@ test("a list that can't be read says so with Try again, keeps the page's tile, a
     await page.settle();
     assert.deepEqual([page.text("printlist-status"), rows(page).length, page.byId("printlist-card").querySelector(".try-again")], ["", 3, null]);
   }
+});
+
+test("adding, ticking and removing each end if the hub never answers, and what's typed since for the next one stays", async () => {
+  const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+  const { items } = pageReplies()["/api/print-list"];
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "POST /api/print-list": hangs, [`POST /api/print-list/${items[0].id}/done`]: hangs, [`DELETE /api/print-list/${items[0].id}`]: hangs } });
+  await page.open("workshop/print");
+  const add = async (/** @type {string} */ words) => {
+    page.byId("printlist-text").value = words;
+    page.byId("printlist-form").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+  };
+  await add("A hook");
+  await page.pass(saveWaitMs);
+  assert.deepEqual([page.text("printlist-status"), page.byId("printlist-add").disabled, page.byId("printlist-text").value], ["Couldn't reach the API.", false, "A hook"]);
+  const buttons = () => page.byId("printlist-rows").children[0].querySelectorAll("button");
+  for (const at of [0, buttons().length - 1]) {
+    page.byId("printlist-status").textContent = "";
+    const button = buttons()[at];
+    await page.click(button);
+    assert.equal(button.disabled, true);
+    await page.pass(saveWaitMs);
+    assert.equal(page.text("printlist-status"), "Couldn't reach the API.");
+  }
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  page.replies["POST /api/print-list"] = () => new Promise((done) => (answer = done));
+  await add("A hook");
+  page.byId("printlist-text").value = "A shelf bracket";
+  answer(replied(201, { item: items[0] }));
+  await page.settle();
+  assert.deepEqual([page.byId("printlist-text").value, page.text("printlist-status")], ["A shelf bracket", "Added."]);
 });

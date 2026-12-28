@@ -125,6 +125,7 @@ test("the shared parts are big enough to tap: a view's segment even with five at
   const inside = 320 - 2 * 16 - 2 * pxOf(box, "padding") - 2 - 4 * pxOf(box, "gap");
   assert.ok(Math.max(...pages.map((page) => page.views.length)) <= 5, "with six or more the page needs rows instead");
   assert.ok(inside / 5 >= least);
+  assert.match(box, /flex-wrap: wrap;/, "bigger text goes onto a second line, never over the name beside it");
   const letters = pages.filter((page) => page.views.length === 5).map((page) => page.views.map((view) => view.name).join("").length);
   assert.ok(letters.every((count) => count <= 26), "five names any longer than the Workshop's don't fit at 320px wide, which was measured in Chrome");
   assert.ok(pxOf(ruleOf(".segment"), "height") >= least);

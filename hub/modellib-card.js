@@ -1,5 +1,7 @@
 // @ts-check
 import { wirePad } from "./bench-pad.js";
+import { saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { addToProject } from "./making-card.js";
 import { printerWords } from "./share-file.js";
@@ -319,7 +321,7 @@ async function nextPlate() {
  */
 async function send(path, ask) {
   try {
-    const response = await fetch(path, ask);
+    const response = await fetch(path, typeof ask.body === "string" || ask.method === "DELETE" ? { ...ask, signal: within(saveWaitMs) } : ask);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     return { ok: response.ok, reply, words: response.ok ? "" : errorText(reply, response.status) };
@@ -330,56 +332,73 @@ async function send(path, ask) {
 
 const json = { "Content-Type": "application/json" };
 
+/**
+ * @param {LibraryModel} model
+ * @returns {boolean}
+ */
+function onShow(model) {
+  return opened?.id === model.id;
+}
+
+/**
+ * @param {LibraryModel} model
+ * @param {string} words
+ */
+function tell(model, words) {
+  if (onShow(model)) part("modellib-sheet-status").textContent = words;
+  else part("modellib-status").textContent = `${model.title}: ${words}`;
+}
+
 async function saveWhich() {
-  if (opened === null) return;
-  const status = part("modellib-sheet-status");
+  const was = opened;
+  if (was === null) return;
   const ref = /** @type {HTMLSelectElement} */ (part("modellib-which")).value;
-  const sent = await send(`/api/model-library/${opened.id}/details`, { method: "PUT", headers: json, body: JSON.stringify({ ref: ref === "" ? null : ref }) });
+  const sent = await send(`/api/model-library/${was.id}/details`, { method: "PUT", headers: json, body: JSON.stringify({ ref: ref === "" ? null : ref }) });
   if (!sent.ok || !isObject(sent.reply) || !isLibraryModel(sent.reply.model)) {
-    status.textContent = `Couldn't save that: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
+    tell(was, `Couldn't save that: ${sent.ok ? "the reply couldn't be read" : sent.words}.`);
     return;
   }
   const model = sent.reply.model;
-  opened = model;
-  part("modellib-sheet-title").textContent = model.title;
-  showCredit(model);
-  status.textContent = ref === "" ? "Saved as your own." : "Saved, with its author and licence.";
+  if (onShow(was)) {
+    opened = model;
+    part("modellib-sheet-title").textContent = model.title;
+    showCredit(model);
+  }
+  tell(model, ref === "" ? "Saved as your own." : "Saved, with its author and licence.");
   await loadModelLibrary();
 }
 
 async function toWall() {
-  if (opened === null) return;
-  const status = part("modellib-sheet-status");
-  const shown = await send("/api/bench/show", { method: "POST", headers: json, body: JSON.stringify({ what: "model", id: opened.id }) });
-  if (!shown.ok) {
-    status.textContent = `Couldn't put it on the wall: ${shown.words}.`;
-    return;
-  }
+  const model = opened;
+  if (model === null) return;
+  const shown = await send("/api/bench/show", { method: "POST", headers: json, body: JSON.stringify({ what: "model", id: model.id }) });
+  if (!shown.ok) return tell(model, `Couldn't put it on the wall: ${shown.words}.`);
   const up = isObject(shown.reply) && shown.reply.wall === "opened";
+  if (!onShow(model)) return tell(model, up ? "It's on the wall." : "The wall didn't open it.");
   part("modellib-turn").hidden = !up;
-  status.textContent = up ? "On the wall. Drag in the box to turn it, or say turn it round, zoom in or next plate." : isObject(shown.reply) && typeof shown.reply.say === "string" ? shown.reply.say : "The wall didn't open it.";
+  part("modellib-sheet-status").textContent = up ? "On the wall. Drag in the box to turn it, or say turn it round, zoom in or next plate." : isObject(shown.reply) && typeof shown.reply.say === "string" ? shown.reply.say : "The wall didn't open it.";
 }
 
 async function toPrintList() {
-  if (opened === null) return;
-  const status = part("modellib-sheet-status");
-  const added = await send("/api/print-list", { method: "POST", headers: json, body: JSON.stringify({ text: opened.title }) });
+  const model = opened;
+  if (model === null) return;
+  const added = await send("/api/print-list", { method: "POST", headers: json, body: JSON.stringify({ text: model.title }) });
   const item = isObject(added.reply) && isObject(added.reply.item) && typeof added.reply.item.id === "string" ? added.reply.item.id : null;
   if (!added.ok || item === null) {
-    status.textContent = `Couldn't add it: ${added.ok ? "the reply couldn't be read" : added.words}.`;
+    tell(model, `Couldn't add it: ${added.ok ? "the reply couldn't be read" : added.words}.`);
     return;
   }
-  const linked = await send(`/api/print-list/${item}/model`, { method: "PUT", headers: json, body: JSON.stringify({ id: opened.id, title: opened.title }) });
-  status.textContent = linked.ok ? "On the print list, linked to this model." : "On the print list, but the model couldn't be linked to it.";
+  const linked = await send(`/api/print-list/${item}/model`, { method: "PUT", headers: json, body: JSON.stringify({ id: model.id, title: model.title }) });
+  tell(model, linked.ok ? "On the print list, linked to this model." : "On the print list, but the model couldn't be linked to it.");
   await links.printListChanged?.();
 }
 
 let sure = false;
 
 async function remove() {
-  if (opened === null) return;
+  const model = opened;
+  if (model === null) return;
   const button = part("modellib-delete");
-  const status = part("modellib-sheet-status");
   if (!sure) {
     sure = true;
     button.textContent = "Tap again to delete it for good";
@@ -387,12 +406,9 @@ async function remove() {
   }
   sure = false;
   button.textContent = "Delete this model";
-  const gone = await send(`/api/model-library/${opened.id}`, { method: "DELETE" });
-  if (!gone.ok) {
-    status.textContent = `Couldn't delete it: ${gone.words}.`;
-    return;
-  }
-  /** @type {HTMLDialogElement} */ (part("modellib-sheet")).close();
+  const gone = await send(`/api/model-library/${model.id}`, { method: "DELETE" });
+  if (!gone.ok) return tell(model, `Couldn't delete it: ${gone.words}.`);
+  if (onShow(model)) /** @type {HTMLDialogElement} */ (part("modellib-sheet")).close();
   part("modellib-status").textContent = "Deleted.";
   await loadModelLibrary();
 }
@@ -448,6 +464,10 @@ export async function loadModelLibrary() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 423) {
+        showLibrary({ guest: true, models: [], room: null });
+        for (const id of ["modellib-sheet", "design-sheet", "pieces-sheet"]) /** @type {HTMLDialogElement} */ (part(id)).close();
+      }
       sayLoad(status, `Couldn't load your models: ${errorText(reply, response.status)}.`);
       return false;
     }
@@ -486,7 +506,7 @@ async function upload() {
   }
   status.textContent = sent.reply.model.sliced ? `Kept. ${printerWords(sent.reply)}` : "Kept. Say which model it is, so its author and licence stay with it.";
   await loadModelLibrary();
-  openLibraryModel(sent.reply.model, input);
+  if (part("modellib-card").closest("[hidden]") === null && document.querySelector("dialog[open]") === null) openLibraryModel(sent.reply.model, input);
 }
 
 let wired = false;

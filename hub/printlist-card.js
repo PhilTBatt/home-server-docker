@@ -1,4 +1,6 @@
 // @ts-check
+import { saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 
 export const printTextMost = 80;
@@ -206,6 +208,10 @@ export async function loadPrintList() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 423) {
+        showPrintList({ items: [], guest: true });
+        lastShown = null;
+      }
       sayLoad(status, `Couldn't load the print list: ${errorText(reply, response.status)}.`);
       return false;
     }
@@ -233,7 +239,7 @@ async function change(button, path, ask, good, bad) {
   const status = part("printlist-status");
   button.disabled = true;
   try {
-    const response = await fetch(path, ask);
+    const response = await fetch(path, { ...ask, signal: within(saveWaitMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     status.textContent = response.ok ? good : `${bad}: ${errorText(reply, response.status)}.`;
@@ -250,7 +256,8 @@ async function addToPrintList(event) {
   event.preventDefault();
   const status = part("printlist-status");
   const box = /** @type {HTMLInputElement} */ (part("printlist-text"));
-  const asked = printAsk(box.value);
+  const typed = box.value;
+  const asked = printAsk(typed);
   if (typeof asked === "string") {
     status.textContent = asked;
     return;
@@ -258,7 +265,7 @@ async function addToPrintList(event) {
   const button = /** @type {HTMLButtonElement} */ (part("printlist-add"));
   button.disabled = true;
   try {
-    const response = await fetch("/api/print-list", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
+    const response = await fetch("/api/print-list", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked), signal: within(saveWaitMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -266,7 +273,7 @@ async function addToPrintList(event) {
       return;
     }
     status.textContent = response.status === 201 ? "Added." : "That was already on it.";
-    box.value = "";
+    if (box.value === typed) box.value = "";
   } catch {
     status.textContent = "Couldn't reach the API.";
   } finally {

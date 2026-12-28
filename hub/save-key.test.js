@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { saveWaitMs } from "./half-typed.js";
 import { PageElement, pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -371,7 +372,7 @@ test("words shared again after their answer was lost keep their key, on the same
   const first = await share("Red LEDs and a switch", offline);
   const key = await first.keep();
   assert.match(key ?? "", /^[0-9a-f]{32}$/);
-  assert.match(first.page.text("share-message"), /^Couldn't reach the hub\./);
+  assert.match(first.page.text("share-message"), /^Couldn't reach the hub\. It may not have been kept: tap again,/, "its answer was lost, so it never says it wasn't kept");
   assert.equal(await first.keep(), key, "Keep pressed again");
   assert.ok(![...kept.values()].join("").includes("LEDs"), "the words themselves aren't left on the phone");
   const other = await (await share("Something else", offline)).keep();

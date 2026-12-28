@@ -351,6 +351,20 @@ test("a question he's being asked goes with its answers when guests come; in a l
   assert.deepEqual(await seen(lock), ["Jarvis is asking:", "Reminder: ring the clinic.", true, false], "and the box shuts itself once it's been answered");
 });
 
+test("the print list never says guests are here in a lockdown, though his models go from the page just after it", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const open = page.replies["/api/lockdown"];
+  await page.open("workshop/print");
+  await page.pass(35_000, 1_000);
+  assert.ok(page.byId("printlist-rows").children.length > 0);
+  const shut = () => replied(423, { error: "The hub's locked down" });
+  Object.assign(page.replies, { "/api/lockdown": { ...open, locked: true, since: "2026-12-14T08:05:00.000Z", by: "voice" }, "/api/print-list": shut, "/api/printer": shut });
+  const give = holding(page, "/api/model-library");
+  await page.pass(11_000, 1_000);
+  await give(0, shut());
+  assert.deepEqual([page.shown("printlist-guest"), page.byId("printlist-rows").children.length, page.text("printlist-status")], [false, 0, "Couldn't load the print list: The hub's locked down."]);
+});
+
 test("coming out of guest mode brings everything back at once", async () => {
   const good = pageReplies();
   const page = await openPage({ features: featuresOf("all"), replies: { ...good, ...guestReplies() } });

@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { saveWaitMs } from "./half-typed.js";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { creditWords, fileProblem, fileWords, isLibraryModel, isLibraryReply, libraryEmptyWords, libraryMatch, no3dNoPictureWords, no3dWords, sizeWords, viewerHook, look3dWords } from "./modellib-card.js";
@@ -89,6 +90,7 @@ test("a model's sheet says who made it and under what licence with a link to its
   assert.equal(page.byId("modellib-sheet").open, true);
   assert.deepEqual([page.text("modellib-sheet-title"), page.text("modellib-sheet-by"), page.text("modellib-sheet-licence"), page.text("modellib-sheet-file"), page.byId("modellib-sheet-source").href, page.shown("modellib-sheet-source"), page.byId("modellib-sheet-picture").src], ["Cable clip v3", "By maker_one", "CC BY-NC", "3MF · 2.3 MB · 2 plates", "https://www.printables.com/model/101-cable-clip-v3", true, "/api/model-library/000000aa/picture"]);
   page.byId("modellib-sheet").close();
+  await page.pass(5);
   rows(page)[1].querySelector("button").click();
   assert.deepEqual([page.text("modellib-sheet-by"), page.shown("modellib-sheet-terms"), page.shown("modellib-sheet-source"), page.shown("modellib-sheet-picture")], ["Your own", false, false, false]);
   const which = page.byId("modellib-which");
@@ -276,5 +278,127 @@ test("a sliced file the printer side refused says why under the picker, and only
     picker.dispatchEvent(pageEvent("change"));
     await page.settle();
     assert.equal(page.text("modellib-status"), says);
+  }
+});
+
+test("a slow answer about one model never lands on another's sheet, and shutting the sheet meanwhile still links it on the print list", async () => {
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  const slow = () => new Promise((done) => (answer = done));
+  const item = pageReplies()["/api/print-list"].items[0];
+  const page = await workshop({ "/api/model-library": reply, "POST /api/print-list": slow, [`PUT /api/print-list/${item.id}/model`]: { item } });
+  const open = (/** @type {number} */ index) => page.click(rows(page)[index].querySelector("button"));
+  await open(0);
+  await page.click("modellib-list");
+  page.byId("modellib-sheet").close();
+  await page.settle();
+  await open(1);
+  answer(replied(201, { item }));
+  await page.settle();
+  assert.deepEqual([page.text("modellib-sheet-status"), page.text("modellib-status")], ["", `${reply.models[0].title}: On the print list, linked to this model.`]);
+  assert.deepEqual(page.asks.findLast((one) => one.method === "PUT")?.body, { id: reply.models[0].id, title: reply.models[0].title });
+  page.replies[`DELETE /api/model-library/${reply.models[1].id}`] = slow;
+  await page.click("modellib-delete");
+  await page.click("modellib-delete");
+  page.byId("modellib-sheet").close();
+  await page.settle();
+  await open(0);
+  answer(replied(200, {}));
+  await page.settle();
+  assert.equal(page.byId("modellib-sheet").open, true, "deleting one doesn't shut the other");
+});
+
+test("a model that's finished sending opens its sheet only if he's still there with nothing else open", async () => {
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  const page = await workshop({ "/api/model-library": reply, "POST /api/model-library/upload": () => new Promise((done) => (answer = done)) });
+  const picker = page.byId("modellib-file");
+  const send = async () => {
+    picker.files = [new File([new Uint8Array(8)], "Bracket.stl")];
+    picker.dispatchEvent(pageEvent("change"));
+    await page.settle();
+  };
+  await send();
+  await page.open("workshop/log");
+  await page.click("notebook-new");
+  answer(replied(201, { model: clip }));
+  await page.settle();
+  assert.deepEqual([page.byId("modellib-sheet").open, page.byId("notebook-sheet").open], [false, true]);
+  await page.back();
+  await page.open("workshop/models");
+  await send();
+  answer(replied(201, { model: clip }));
+  await page.settle();
+  assert.equal(page.byId("modellib-sheet").open, true);
+});
+
+const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+
+test("saving which model it is, putting it on the wall and deleting it each end if the hub never answers, and a big file is never cut off", async () => {
+  const page = await workshop({ "/api/model-library": reply, [`PUT /api/model-library/${clip.id}/details`]: hangs, "POST /api/bench/show": hangs, [`DELETE /api/model-library/${clip.id}`]: hangs, "POST /api/model-library/upload": hangs });
+  await page.click(rows(page)[0].querySelector("button"));
+  for (const [button, says] of [["modellib-save", "Couldn't save that"], ["modellib-wall", "Couldn't put it on the wall"], ["modellib-delete", "Couldn't delete it"]]) {
+    await page.click(button);
+    if (button === "modellib-delete") await page.click(button);
+    await page.pass(saveWaitMs);
+    assert.match(page.text("modellib-sheet-status"), new RegExp(`^${says}: `), button);
+  }
+  await page.back();
+  const picker = page.byId("modellib-file");
+  picker.files = [new File([new Uint8Array(8)], "Bracket.stl")];
+  picker.dispatchEvent(pageEvent("change"));
+  await page.settle();
+  const going = page.text("modellib-status");
+  await page.pass(saveWaitMs * 3);
+  assert.equal(page.text("modellib-status"), going, "a slow file is still on its way");
+});
+
+test("what came of saving a model or showing it is said by its name once another one's open, or its sheet is shut", async () => {
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  const slow = () => new Promise((done) => (answer = done));
+  const page = await workshop({ "/api/model-library": reply, [`PUT /api/model-library/${clip.id}/details`]: slow, "POST /api/bench/show": slow });
+  const open = (/** @type {number} */ index) => page.click(rows(page)[index].querySelector("button"));
+  await open(0);
+  await page.click("modellib-save");
+  await page.back();
+  await open(1);
+  answer(replied(200, { model: { ...clip, title: "Cable clip v4" } }));
+  await page.settle();
+  assert.deepEqual([page.text("modellib-sheet-title"), page.text("modellib-sheet-status"), page.text("modellib-status")], [hook.title, "", "Cable clip v4: Saved, with its author and licence."]);
+  await page.back();
+  await open(0);
+  await page.click("modellib-wall");
+  await page.back();
+  answer(replied(200, { wall: "opened" }));
+  await page.settle();
+  assert.deepEqual([page.text("modellib-status"), page.byId("modellib-turn").hasAttribute("hidden")], [`${clip.title}: It's on the wall.`, true], "nothing to turn it with is left on a shut sheet");
+});
+
+test("a lockdown shuts the designer and Put it together too", async () => {
+  for (const sheet of ["design-sheet", "pieces-sheet"]) {
+    const page = await workshop({ "/api/model-library": reply });
+    page.byId(sheet).showModal();
+    page.replies["/api/model-library"] = () => replied(423, { error: "The hub's locked down" });
+    await page.pass(61_000);
+    assert.equal(page.byId(sheet).open, false, sheet);
+  }
+});
+
+test("a model that's finished sending doesn't open its sheet on another page, nor over another sheet on its own", async () => {
+  /** @type {(response: Response) => void} */
+  let answer = () => {};
+  for (const away of [async (/** @type {any} */ page) => page.open("workshop/log"), async (/** @type {any} */ page) => page.click(rows(page)[1].querySelector("button"))]) {
+    const page = await workshop({ "/api/model-library": reply, "POST /api/model-library/upload": () => new Promise((done) => (answer = done)) });
+    const picker = page.byId("modellib-file");
+    picker.files = [new File([new Uint8Array(8)], "Bracket.stl")];
+    picker.dispatchEvent(pageEvent("change"));
+    await page.settle();
+    await away(page);
+    const title = page.text("modellib-sheet-title");
+    const open = page.byId("modellib-sheet").open;
+    answer(replied(201, { model: clip }));
+    await page.settle();
+    assert.deepEqual([page.byId("modellib-sheet").open, page.text("modellib-sheet-title")], [open, title]);
   }
 });

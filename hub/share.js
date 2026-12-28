@@ -1,5 +1,7 @@
 // @ts-check
 import { markOf, newSaveKey, saveKeyHeader } from "./save-key.js";
+import { saveWaitMs } from "./half-typed.js";
+import { within } from "./kept.js";
 import { sharedError, sharedFrom, sharedPreview, sharingStops, showSharedOnWall } from "./shared-card.js";
 import { fileSizeWords, keptWords, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile, sendSharedFile, forgetSharedFile } from "./share-file.js";
 
@@ -13,6 +15,7 @@ function byId(id) {
   return element;
 }
 
+const lostWords = "Couldn't reach the hub. It may not have been kept: tap again, or share it again when you're back on the home network or Tailscale. It's only ever kept once.";
 const message = byId("share-message");
 const form = byId("share-form");
 const print = /** @type {HTMLInputElement} */ (byId("share-print"));
@@ -76,7 +79,7 @@ async function send(onWall) {
     const { key, mark } = await saving;
     const others = () => unanswered().filter((one) => one.key !== key);
     keepUnanswered([{ key, mark, at: Date.now() }, ...others()]);
-    const response = await fetch("/api/shared", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: key }, body: JSON.stringify({ title: preview.title, text: preview.text, url: preview.url, print: print.checked }) });
+    const response = await fetch("/api/shared", { method: "POST", headers: { "Content-Type": "application/json", [saveKeyHeader]: key }, body: JSON.stringify({ title: preview.title, text: preview.text, url: preview.url, print: print.checked }), signal: within(saveWaitMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -89,7 +92,7 @@ async function send(onWall) {
     form.hidden = true;
     message.textContent = onWall ? `Kept. ${await showSharedOnWall()}` : "Kept. It's on the hub page under Shared things.";
   } catch {
-    message.textContent = "Couldn't reach the hub. It wasn't kept: share it again when you're back on the home network or Tailscale.";
+    message.textContent = lostWords;
     keepButton.disabled = false;
     wallButton.disabled = false;
   }
@@ -139,7 +142,7 @@ async function start() {
     message.textContent = "Nothing was shared. In another app, tap Share and pick Home Hub.";
     return;
   }
-  const response = await fetch("/api/system/features");
+  const response = await fetch("/api/system/features", { signal: within(saveWaitMs) });
   const stops = sharingStops(response.status, await response.json().catch(() => null));
   if (stops !== "") {
     message.textContent = stops;
