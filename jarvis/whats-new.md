@@ -297,6 +297,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: The Deals page opens on Hunt now. Tap Have a look and it goes through your robot parts searches once, even the ones that are off, shows the best it found, and says how many of the day's eBay calls that took.
 - 2026-12-28 JARVIS_HUB_ACTIONS: Ask me to have a look for robot parts, or for something like cheap Roombas, and I'll go through your own eBay searches there and then and tell you what's worth a look.
 - 2026-12-28: There's a list of sixty cheap things worth having under Hunt on the Deals page, most of them robot parts. Each says what's inside, what it's good for and roughly what to pay, and a star saves it for later.
+- 2026-12-28: There's a ready-made list of 71 eBay searches for robot parts and scrap: old Roombas, motors, wheels, servos, cracked phones, till screens. Copy it in once, and they stay off until you ask me or the Deals page to have a look.
 
 ## Already told
 

@@ -71,7 +71,7 @@ A missing switch, or a value that isn't one of those listed, stops the API start
 To switch on: set `DEALS=on`, then `docker compose up --build --wait api`. To switch off: `DEALS=off` and the same command.
 
 ## The search list: `deals/searches.json`
-Copy `api/src/modules/deals/searches.example.json` to `deals/searches.json` and edit it. Git ignores it, because this repo is public and the list says what I'm shopping for and how much I'll pay. A catalogue of 114 more searches, all switched off, is in `catalogue.example.json` beside it: see "The catalogue" below.
+Copy `api/src/modules/deals/searches.example.json` to `deals/searches.json` and edit it. Git ignores it, because this repo is public and the list says what I'm shopping for and how much I'll pay. A catalogue of 114 more searches, all switched off, is in `catalogue.example.json` beside it: see "The catalogue" below. A list of 71 for robot parts and scrap is in `scrap.example.json`: see "The ready-made list".
 
 ```
 {
@@ -178,12 +178,26 @@ A search with `"group": "electronics"` is for things to take apart or build with
 
 A search with no group, or one like cooling that has no title checks of its own, can be moved in or out without starting fresh. One of a kind that has them (RAM, storage, CPUs and so on) starts fresh, because its rules change. One moved out alerts for listings that appear from then on. Fault messages still come: a search eBay refuses is a problem whatever its group.
 
+### The ready-made list
+`api/src/modules/deals/scrap.example.json` holds 71 searches in this group, every one switched off: 47 for robot parts (whole robot vacuums and their lasers, motors, wheels, servos and steppers, robot kits and toy robots, RC cars, controllers and sensors, and things with motors in to strip), then 3 for phones and tablets, 3 for laptops, 6 for boards, 7 for screens and tills and 5 for tools. With the catalogue and the example that's under 200 of the 300 there can be. To use it:
+1. Copy it to `deals/scrap.json`.
+2. Name it under `more` in `deals/searches.json`: `"more": ["catalogue.json", "scrap.json"]`, or just `"more": ["scrap.json"]` without the catalogue. Leave every search off: "Have a look" runs them when you ask (see "Having a look"). Asking Jarvis works straight away; the phone's list of what to look for follows within about 10 minutes.
+
+If you ever undo this batch, take `"scrap.json"` out of `more` first: older versions don't know the `electronics` group and would refuse the whole list.
+
+How much to trust it:
+- **Every search was tried on at least 40 made-up listings it should show and 40 it should hide**, through the same matching the watcher uses, and `scrap.test.ts` does that again with every change (the titles are in `scrap.titles.json`). None has been tried on the real eBay, so expect some junk at first. "What was hidden" only knows about a switched-on search; for a switched-off one, look at what it brings back and add a word to its `exclude`.
+- **What you found by hand is in it.** Whole robot vacuums are used or for parts, from about £12, without `virtual wall`, `lighthouse`, `speaker`, `handle`, `base`, `wheel`, `bumper`, `sensor` or `tape`, and never leaving out `dock` or `charger`, only `dock only` and `charger only`. So one sold "with home base", or with a "faulty wheel", is hidden: take the word out of that search to see them. `fs90r`, `omni wheel`, `wii motion plus`, `sphero`, `rovio`, `anki cozmo` and `soldering` are never searched for alone. There are no Kindles.
+- **The prices are guesses**, made from what the parts cost new and what's sold second-hand by shops, not from eBay. They decide what counts as at or under your price, so change any that look wrong.
+- **An auction under a search's `minPrice` doesn't show** until its bids pass it.
+- **Several `exclude` lists are at or near the most there can be, 50 words**, so adding one there means taking one out.
+
 ## Having a look
 A search that's off can still be run once, when you ask. On the phone it's Hunt, the first view on the Deals page: pick what to look for (robot parts unless you change it), tap "Have a look", and it follows along until it's done. Every search in the Searches view, on or off, has a "Have a look" of its own, and what it finds is under Hunt too. Asking works as well: "have a look for robot parts", or "see if there are any cheap Roombas", to Jarvis (with `JARVIS_HUB_ACTIONS=on`) or to Claude Code.
 
 - **What it does.** It asks eBay once for each search it's for, one page of results each (the newest 200), and puts them through the same rules a check does. Then it reads the ten best listings in full, for the seller's note on the condition and whether it's collection only.
 - **What it shows.** The best of what it found, at most 10 from any one search and 60 in all, in the order electronics always have (see "Electronics"): whole things at or under your price, newest first, then dearer ones, then what looks like a spare part. It says how many eBay calls it used, and how many are left for looks today.
-- **Its calls come out of the same day's `callsPerDay`.** Looks have a quarter of them between them (750 of 3,000), and less when the switched-on searches still need what's left: before each search it works out how many calls those will use before midnight and leaves them alone, with one to spare. If a look doesn't all fit, it goes in order, robot parts first, stops at the first search it can't afford and names every search it left out under "Not looked at". Looks also read at most 50 of the day's 150 listings in full, so opening one by hand still works at the end of a day of looking. A look costs one call a search (more for one with `hideDetails`) and up to ten for the notes, so all the robot parts searches in the ready-made list come to about 60.
+- **Its calls come out of the same day's `callsPerDay`.** Looks have a quarter of them between them (750 of 3,000), and less when the switched-on searches still need what's left: before each search it works out how many calls those will use before midnight and leaves them alone, with one to spare. If a look doesn't all fit, it goes in order, robot parts first, stops at the first search it can't afford and names every search it left out under "Not looked at". Looks also read at most 50 of the day's 150 listings in full, so opening one by hand still works at the end of a day of looking. A look costs one call a search (more for one with `hideDetails`) and up to ten for the notes, so all the robot parts searches in the ready-made list come to 57.
 - **It changes nothing.** The search stays off. No alert goes to your phone, nothing counts as seen, and a switched-on search's next check is as it would have been. If one search is refused it says so and the rest carry on; if eBay says to wait, the look stops asking it there and names what it didn't get to, while a HotUKDeals search carries on.
 - **It's kept in memory only,** and gone after six hours or a restart. Only the counts of calls are saved, the day's and the looks' share of it, every ten calls and at the end, so a restart can't start the count again. One look at a time.
 
