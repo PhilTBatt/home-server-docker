@@ -62,6 +62,7 @@ test("every class the studio draws has a rule, every button is 44 px or more and
     const body = rules.find((rule) => rule.selectors.includes(`.${name}`))?.body ?? "";
     assert.match(body, /(?:min-)?height:\s*(4[4-9]|[5-9]\d)px/, `${name} is a thumb's size`);
   }
+  assert.match(rules.find((rule) => rule.selectors.includes(".rb-controls"))?.body ?? "", /flex-wrap:\s*wrap/, "Back to my robot goes on a second line on a narrow phone, never off its side");
   for (const [, size, unit] of css.matchAll(/font-size:\s*([\d.]+)(rem|px)/g)) assert.ok(Number(size) * (unit === "rem" ? 16 : 1) >= 12, `font-size ${size}${unit}`);
 });
 

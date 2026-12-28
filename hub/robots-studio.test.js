@@ -11,6 +11,10 @@ const here = new URL(".", import.meta.url).pathname;
 const folder = mkdtempSync(join(tmpdir(), "robots-studio-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 const pretendPhysics = 'const seen = globalThis.physics; export const ready = async () => { seen.asked += 1; if (seen.broken) throw new Error("no signal"); }; export const createSim = (robot, scene) => { seen.scenes.push(scene); const mine = { dt: seen.ticks.shift() ?? 1 / 120, steps: 0 }; seen.sims.push(mine); return { dt: mine.dt, motors: 2, step(commands) { mine.steps += 1; seen.commands.push([...commands]); }, senses(out) { out.length = 0; }, state: () => ({ x: seen.x, y: 0, z: 0, up: 1, pitch: 0, roll: 0, energy: 0, stalled: 0 }), pose(out) { for (const _part of robot.parts) out.push(0, 0, 0, 0, 0, 0, 10000); }, free() {} }; };';
+const pretendPico = 'export const startPico = async (handlers) => { const mine = { closed: false, close() { mine.closed = true; }, state: () => "running", pins: () => [], setImu() {}, setMotion() {}, setKit() {}, setInput() {}, run() { handlers.onState("running"); } }; globalThis.picos.push(mine); handlers.onState("ready"); setTimeout(() => handlers.onState("running"), 1); return mine; };';
+/** @type {any[]} */
+const picos = [];
+Object.assign(globalThis, { picos });
 const built = await build({
   stdin: { contents: 'export { Studio } from "./src/robots/ui/studio.tsx"; export { createHub } from "./src/robots/api.ts"; export * as keeper from "./src/robots/keeper.ts"; export * as store from "./src/robots/store.ts"; export * as evolve from "./src/robots/evolve.ts"; export * as words from "./src/robots/ui/studio.tsx"; export * as api from "./src/robots/api.ts"; export { goalOf } from "./src/robots/goals.ts"; export { driveOf } from "./src/robots/brain.ts"; export { starters } from "./src/robots/starters.ts"; export { h, render } from "preact";', resolveDir: here, loader: "ts" },
   bundle: true,
@@ -20,7 +24,7 @@ const built = await build({
   absWorkingDir: here,
   jsx: "automatic",
   jsxImportSource: "preact",
-  plugins: [{ name: "pretend-physics", setup: (one) => (one.onResolve({ filter: /physics\/world\.js$/ }, () => ({ path: "world", namespace: "pretend" })), one.onLoad({ filter: /.*/, namespace: "pretend" }, () => ({ contents: pretendPhysics, loader: "js" }))) }],
+  plugins: [{ name: "pretend-physics", setup: (one) => (one.onResolve({ filter: /pico-client\.js$/ }, () => ({ path: "pico", namespace: "pretend" })), one.onLoad({ filter: /^pico$/, namespace: "pretend" }, () => ({ contents: pretendPico, loader: "js" })), one.onResolve({ filter: /physics\/world\.js$/ }, () => ({ path: "world", namespace: "pretend" })), one.onLoad({ filter: /.*/, namespace: "pretend" }, () => ({ contents: pretendPhysics, loader: "js" }))) }],
 });
 
 class Thing {
@@ -99,6 +103,7 @@ class Thing {
     return true;
   }
   focus() {}
+  setPointerCapture() {}
   select() {}
   scrollIntoView() {}
   querySelector() {
@@ -187,7 +192,7 @@ async function go(ms) {
 function server() {
   const at = "2026-12-25T10:00:00.000Z";
   /** @type {any} */
-  const made = { robots: new Map(), open: null, down: false, out: false, slow: "", arrive: null, asked: [], runs: [], boards: [], wall: { shown: true, say: "It's on the wall." }, broken: null, next: 1 };
+  const made = { robots: new Map(), open: null, down: false, out: false, slow: "", arrive: null, asked: [], runs: [], boards: [], wall: { shown: true, say: "It's on the wall." }, broken: null, sticks: {}, next: 1 };
   const summary = (/** @type {any} */ one) => ({ id: one.id, name: one.name, rev: one.rev, changed: at, parts: one.robot.parts.length, motors: 2, grams: 100 });
   made.put = (/** @type {string} */ name, /** @type {any} */ robot) => {
     const id = String(made.next++).padStart(8, "0");
@@ -206,6 +211,9 @@ function server() {
     if (path === "/api/robots/open") return (made.open = body.id), [200, { open: body.id }];
     if (path === "/api/robots/challenges") return [200, { challenges: made.boards }];
     if (path === "/api/robots/wall") return [200, made.wall];
+    const sticks = /^\/api\/robots\/([0-9a-f]{8})\/controls$/.exec(path)?.[1];
+    if (sticks !== undefined && method === "PUT") made.sticks[sticks] = body.controls;
+    if (sticks !== undefined) return [200, { controls: made.sticks[sticks] ?? null }];
     if (path === "/api/robots/drive") return [200, { driving: null, pad: "none", padSay: "No controller is connected yet." }];
     if (path === "/api/robots/runs") return [200, { runs: made.runs, going: null, paused: false, down: false, most: 24 }];
     if (path.startsWith("/api/robots/runs/")) {
@@ -681,7 +689,7 @@ test("if the physics doesn't load Play says so, and the next Play tries again", 
   physics.broken = false;
   await tap(button("Play"));
   await go(200);
-  assert.deepEqual([physics.asked, physics.scenes.length, button("Pause") !== undefined, live()], [2, 1, true, ""]);
+  assert.deepEqual([physics.asked, physics.scenes.length, button("Stop") !== undefined, live()], [2, 1, true, ""]);
 });
 
 test("a replay is run on the ground its run was for: the stairs, the shoves, the weight and the mark", async () => {
@@ -1228,7 +1236,7 @@ test("a run on this page carries on while he's on another tab, and what he'd pic
   assert.equal(button("Stopping…").disabled, true, "it says it heard, since the generation it's on is finished first");
   worker.onmessage({ data: { type: "done", why: "stopped" } });
   await go(40);
-  assert.equal(button("Stopping…"), undefined);
+  assert.ok(button("Stopping…") === undefined);
   render(null, shown);
   shown = null;
   await go(40);
@@ -1285,7 +1293,8 @@ test("taking a robot from a line says when its body changes too, even when only 
   await go(200);
   await tap(all((one) => one.localName === "g")[0]);
   await tap(button("Make it my robot"));
-  assert.equal(live(), "Your robot took generation 0's body and brain. Undo puts it back.");
+  await go(2000);
+  assert.deepEqual([live(), status()], ["Your robot took generation 0's body and brain. Undo puts it back.", "Saved"]);
   await tap(all((one) => one.localName === "g")[1]);
   await tap(button("Make it my robot"));
   assert.match(live(), /^Your robot took generation \d's brain\. Undo puts it back\.$/);
@@ -1304,4 +1313,154 @@ test("the phone reads a run as strictly as a robot: one wrong thing in it and it
     assert.equal(api.readRuns({ runs: [from(change)], going: null }), null);
   }
   for (const change of [(/** @type {any} */ r) => delete r.tree[0].outcome.distance, (/** @type {any} */ r) => (r.tree[1].parent = "77-7"), (/** @type {any} */ r) => r.tree[0].genome.brain.pop(), (/** @type {any} */ r) => (r.tree[0].from = null), (/** @type {any} */ r) => (r.branches[0].best = "9-9"), (/** @type {any} */ r) => (r.branches[0].alive = 1), (/** @type {any} */ r) => (r.branches[1].id = 0), (/** @type {any} */ r) => (r.branches = []), (/** @type {any} */ r) => (r.base.parts[0].kind = "engine")]) assert.equal(api.readRunView(from(change)), null, String(change));
+});
+
+test("a robot that drove off is back in the middle of the picture when it's stopped, and the button that puts it back to the start says Stop", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  const canvas = () => all((one) => one.localName === "canvas")[0];
+  const still = canvas().dataset.parts;
+  await tap(button("Play"));
+  await go(200);
+  physics.x = 3;
+  await go(1500);
+  assert.ok(button("Pause") === undefined);
+  await tap(button("Stop"));
+  await go(100);
+  assert.deepEqual([canvas().dataset.playing, canvas().dataset.parts], ["no", still]);
+});
+
+test("a net that had learnt something is never emptied without a word: a new sensor, more cells or another kind of brain each say so, and one Undo brings it back", async () => {
+  const on = server();
+  const learnt = { ...crawler, brain: { kind: "net", hz: 0.9692877862816576, hidden: 3, weights: Array(3 * 3 + 2 * (3 + 1)).fill(0.5) } };
+  on.open = on.put("Crawler", learnt);
+  await page(on);
+  const brain = () => kept().robot.brain;
+  assert.deepEqual(brain(), learnt.brain);
+  await tap(button("Brain"));
+  const tray = () => classed("rb-body")[0].textContent;
+  assert.match(tray(), /Beat0\.97 a second/, "a beat evolution found is a number he can read");
+  assert.match(tray(), /Evolution has filled it in\./);
+  await tap(button("Pattern"));
+  assert.deepEqual([live(), isBad(), brain().kind], [store.brainGoneWords, true, "pattern"]);
+  await go(2000);
+  assert.deepEqual([live(), status()], [store.brainGoneWords, "Saved"], "it isn't gone again a second later, when it saves");
+  await tap(button("Undo"));
+  assert.deepEqual(brain(), learnt.brain);
+  const cells = all((one) => one.localName === "input" && one.parentNode.textContent.startsWith("Cells"))[0];
+  for (const more of ["4", "5", "6"]) {
+    cells.value = more;
+    cells.fire("input");
+    await go(40);
+  }
+  assert.deepEqual([live(), isBad(), brain().hidden], [store.netGoneWords, true, 6]);
+  assert.match(tray(), /It's empty, so it does nothing until evolution fills it in\./);
+  await tap(button("Undo"));
+  assert.deepEqual(brain(), learnt.brain, "a whole slide is one step back");
+  const state = store.initial(learnt);
+  const pad = store.padsOf(learnt, "body").find((/** @type {any} */ one) => one.face === "+y");
+  assert.deepEqual([store.add(state, pad, "tilt").said, store.add(state, pad, "plate").said], [store.netGoneWords, null]);
+  const patterned = { ...crawler, brain: { kind: "pattern", hz: 1, waves: [{ amp: 0.5, phase: 0, mid: 0 }, { amp: 0, phase: 0, mid: 0 }] } };
+  assert.equal(store.setWave(store.initial(patterned), 0, { amp: 0 }).said, null, "turning a swing down himself needs no telling");
+  assert.equal(store.setBrain(store.initial(crawler), { kind: "net", hz: 1, hidden: 3, weights: learnt.brain.weights.map(() => 0) }, "x").said, null, "nor does a brain with nothing in it");
+});
+
+test("the simulated Pico goes with the robot it was started for, and with the program", async () => {
+  const on = server();
+  const coded = (/** @type {any} */ robot) => ({ ...robot, brain: { kind: "code", source: "print(1)" } });
+  on.open = on.put("Wheels", coded(wheels));
+  on.put("Crawler", coded(crawler));
+  await page(on);
+  picos.length = 0;
+  await tap(button("Brain"));
+  await tap(button("Run on the simulated Pico"));
+  await go(200);
+  assert.ok(button("Stop the Pico") !== undefined);
+  await opening("Crawler");
+  assert.equal(title(), "Crawler");
+  await tap(button("Brain"));
+  assert.deepEqual([picos[0].closed, button("Stop the Pico") === undefined, button("Run on the simulated Pico") !== undefined], [true, true, true], "the other robot's program isn't shown as running on this one");
+  await tap(button("Pattern"));
+  await tap(button("Undo"));
+  await tap(button("Run on the simulated Pico"));
+  await go(200);
+  assert.equal(picos[1].closed, false);
+  await tap(button("Redo"));
+  await go(40);
+  assert.deepEqual([picos[1].closed, kept().robot.brain.kind], [true, "pattern"], "a brain with no program isn't driven by one");
+});
+
+test("what he'd set on the sticks is never written over because it couldn't be read", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  const [left, right] = wheels.joints.filter((/** @type {any} */ one) => one.motor !== null).map((/** @type {any} */ one) => one.id);
+  on.sticks[on.open] = { [left]: { to: "rx", flip: true }, [right]: { to: "ry", flip: false } };
+  const set = JSON.parse(JSON.stringify(on.sticks[on.open]));
+  await page(on);
+  const real = on.hub.controls;
+  let fails = 1;
+  on.hub.controls = (/** @type {string} */ id) => (fails-- > 0 ? Promise.resolve({ ok: false, why: "offline", words: api.offlineWords }) : real(id));
+  await tap(button("More"));
+  await tap(button("Drive it on the TV"));
+  await go(100);
+  const motor = () => all((one) => one.localName === "button" && one.getAttribute("data-motor") === left)[0];
+  assert.deepEqual([motor().disabled, motor().textContent], [true, `${left}Not known yet`]);
+  assert.match(classed("rb-sheet-body")[0].textContent, /Couldn't read what you'd set here, so it can't be changed just now\. The hub didn't answer\./);
+  await go(2200);
+  assert.deepEqual([motor().disabled, motor().textContent], [false, `${left}Right stick, side to side, the other way round`], "it's read again by itself");
+  await tap(motor());
+  const flip = all((one) => one.localName === "input", classed("rb-stick-set")[0])[0];
+  flip.checked = false;
+  flip.fire("change");
+  await go(100);
+  assert.deepEqual(on.sticks[on.open], { ...set, [left]: { to: "rx", flip: false } }, "the other wheel's is still there");
+});
+
+test("a try's answer that comes after he's left Challenges is said where he is", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  await page(on);
+  await tap(button("Challenges"));
+  await go(100);
+  on.hub.attempt = () => new Promise((resolve) => setTimeout(() => resolve({ ok: true, value: { scored: false, why: "It fell off the edge.", facts: "" } }), 500));
+  await tap(all((one) => one.localName === "button" && one.textContent === "Try my robot")[1]);
+  await tap(button("Build"));
+  await go(700);
+  assert.deepEqual([live(), isBad()], ["Climb the highest step: It fell off the edge.", true]);
+});
+
+test("a tap anywhere else shuts the menu", async () => {
+  const on = server();
+  await page(on);
+  await tap(button("Close"));
+  await tap(button("More"));
+  assert.equal(classed("rb-menu").length, 1);
+  await tap(button("Close the menu"));
+  assert.equal(classed("rb-menu").length, 0);
+});
+
+test("a model that couldn't be fetched is said to be that, not one with no shape, and one tap adds one", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.hub.models = async () => ({ ok: true, value: [{ id: "gear", title: "Gear", type: "stl" }] });
+  await page(on);
+  const canvas = all((one) => one.localName === "canvas")[0];
+  const [, x, y] = JSON.parse(canvas.dataset.parts).find((/** @type {any[]} */ one) => one[0] === "body");
+  for (let near = 0; near < 60 && button("Add a model from the library") === undefined; near += 4) {
+    for (const type of ["pointerdown", "pointerup"]) for (const one of canvas.heard.get(type)) one({ pointerId: 1, isPrimary: true, clientX: x + near, clientY: y + near / 2, timeStamp: 1 });
+    await go(40);
+  }
+  await tap(button("Add a model from the library"));
+  await go(40);
+  const real = globalThis.fetch;
+  /** @type {(value: any) => void} */
+  let answer = () => undefined;
+  globalThis.fetch = /** @type {any} */ (() => new Promise((resolve) => (answer = resolve)));
+  await tap(classed("rb-pick")[0]);
+  assert.equal(classed("rb-pick")[0].disabled, true);
+  answer({ ok: false });
+  await go(40);
+  globalThis.fetch = real;
+  assert.deepEqual([classed("rb-said")[0].textContent, classed("rb-pick")[0].disabled], ["That model couldn't be fetched from the hub. Tap it to try again.", false]);
 });

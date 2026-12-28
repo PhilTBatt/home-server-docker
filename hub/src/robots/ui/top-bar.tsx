@@ -38,6 +38,7 @@ export function TopBar(props: TopBarProps) {
         <button type="button" ref={more} class="rb-round" aria-label="More" aria-haspopup="menu" aria-expanded={props.menuOpen ? "true" : "false"} onClick={() => props.onMenu(!props.menuOpen)}>
           <MoreIcon prefix="rb" />
         </button>
+        {props.menuOpen ? <button type="button" class="rb-menu-back" aria-label="Close the menu" tabIndex={-1} onClick={() => props.onMenu(false)}></button> : null}
         {props.menuOpen ? (
           <div ref={menu} class="rb-menu" role="menu" aria-label="More" onKeyDown={menuKey}>
             <button type="button" class="rb-menu-item" role="menuitem" onClick={props.onName}>

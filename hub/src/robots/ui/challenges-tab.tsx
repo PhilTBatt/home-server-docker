@@ -1,5 +1,5 @@
 import { plaSource, plaAlso } from "../sources.js";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { sentence, type Board, type Hub, type TryRow } from "../api.js";
 import { challenges, type Challenge } from "../challenges.js";
 import type { Robot } from "../model.js";
@@ -23,6 +23,8 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
     if (got.ok) setBoards(got.value);
     setProblem(got.ok ? null : `Couldn't read the scores. ${sentence(got.words)}`);
   };
+  const live = useRef(true);
+  useEffect(() => () => void (live.current = false), []);
   useEffect(() => void load(), [away]);
   const attempt = async (challenge: Challenge): Promise<void> => {
     const need = challenge.needs(robot);
@@ -33,9 +35,10 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
     onWatch(challenge);
     const got = await hub.attempt(challenge.id, { saved: robotId as string });
     setBusy(null);
-    if (!got.ok) return setLast({ id: challenge.id, words: `No score. ${sentence(got.words)}` });
+    const tell = (words: string, bad: boolean): void => (live.current ? setLast({ id: challenge.id, words }) : say(`${challenge.name}: ${words}`, bad));
+    if (!got.ok) return tell(`No score. ${sentence(got.words)}`, true);
     const tried = got.value;
-    setLast({ id: challenge.id, words: tried.scored ? `${tried.score} ${challenge.unit}${tried.place >= 0 ? `, number ${tried.place + 1} on the board` : ", not in the top ten"}. ${tried.facts}` : `${tried.why} ${tried.facts}`.trim() });
+    tell(tried.scored ? `${tried.score} ${challenge.unit}${tried.place >= 0 ? `, number ${tried.place + 1} on the board` : ", not in the top ten"}. ${tried.facts}` : `${tried.why} ${tried.facts}`.trim(), !tried.scored);
     if (tried.scored) setBoards((before) => (before === null ? before : before.map((one) => (one.id === challenge.id ? { ...one, board: tried.board } : one))));
   };
   const print = async (row: TryRow): Promise<void> => {

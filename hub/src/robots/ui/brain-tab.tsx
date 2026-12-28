@@ -1,6 +1,7 @@
 import { motorNames } from "../brain.js";
 import { defaultHidden, emptyNet, limits, netShape, stillBrain, type Brain, type Robot, type Wave } from "../model.js";
-import { outOfDate, pinWords, starterFor } from "../pico-bridge.js";
+import { cantSense, outOfDate, pinWords, starterFor } from "../pico-bridge.js";
+import { isLearnt } from "../store.js";
 import { Choice, Note, Panel, Slide } from "./bits.js";
 
 export type BrainProps = {
@@ -8,7 +9,7 @@ export type BrainProps = {
   hand: readonly number[];
   drive: "brain" | "hand" | "pico";
   pico: { state: string; text: string; error: string | null } | null;
-  onBrain: (brain: Brain, label: string) => void;
+  onBrain: (brain: Brain, label: string, merge?: string) => void;
   onWave: (at: number, change: Partial<Wave>) => void;
   onHz: (hz: number) => void;
   onDrive: (drive: "brain" | "hand") => void;
@@ -18,6 +19,10 @@ export type BrainProps = {
   onStopCode: () => void;
   onPad: () => void;
 };
+
+export function beatWords(hz: number): string {
+  return `${Math.round(hz * 100) / 100} a second`;
+}
 
 export function BrainTab(props: BrainProps) {
   const { robot } = props;
@@ -51,7 +56,7 @@ export function BrainTab(props: BrainProps) {
           <Choice label="Kind of brain" value={brain.kind} options={[{ id: "pattern", name: "Pattern" }, { id: "net", name: "Net" }, { id: "code", name: "My code" }]} onPick={pick} />
           {brain.kind === "pattern" ? (
             <Panel title="A repeating pattern for each motor">
-              <Slide label="Beat" value={brain.hz} min={limits.hzLow} max={limits.hzHigh} step={0.1} shown={`${brain.hz} a second`} onInput={props.onHz} />
+              <Slide label="Beat" value={brain.hz} min={limits.hzLow} max={limits.hzHigh} step={0.1} shown={beatWords(brain.hz)} onInput={props.onHz} />
               {brain.waves.map((wave, at) => (
                 <div class="rb-wave">
                   <h4 class="rb-sub">{names[at]}</h4>
@@ -64,15 +69,18 @@ export function BrainTab(props: BrainProps) {
           ) : null}
           {brain.kind === "net" ? (
             <Panel title="A small neural net">
-              <Note>{`${netShape(robot, brain.hidden).inputs} inputs (its sensors, a two-part beat and a constant), ${brain.hidden} cells in the middle, ${netShape(robot, brain.hidden).outputs} motors out: ${brain.weights.length} weights. It starts empty, so it does nothing until evolution fills it in.`}</Note>
-              <Slide label="Beat" value={brain.hz} min={limits.hzLow} max={limits.hzHigh} step={0.1} shown={`${brain.hz} a second`} onInput={props.onHz} />
-              <Slide label="Cells" value={brain.hidden} min={1} max={limits.hidden} step={1} onInput={(hidden) => props.onBrain(emptyNet(robot, hidden, brain.hz), "changed the net's size")} />
+              <Note>{`${netShape(robot, brain.hidden).inputs} inputs (its sensors, a two-part beat and a constant), ${brain.hidden} cells in the middle, ${netShape(robot, brain.hidden).outputs} motors out: ${brain.weights.length} weights. ${isLearnt(brain) ? "Evolution has filled it in. Changing how many cells it has empties it." : "It's empty, so it does nothing until evolution fills it in."}`}</Note>
+              <Slide label="Beat" value={brain.hz} min={limits.hzLow} max={limits.hzHigh} step={0.1} shown={beatWords(brain.hz)} onInput={props.onHz} />
+              <Slide label="Cells" value={brain.hidden} min={1} max={limits.hidden} step={1} onInput={(hidden) => props.onBrain(emptyNet(robot, hidden, brain.hz), "changed the net's size", "cells")} />
               <Note>Add a tilt, distance or touch sensor in Build and the net can react to it. A pattern can't.</Note>
             </Panel>
           ) : null}
           {brain.kind === "code" ? (
             <Panel title="Your own MicroPython">
               {outOfDate(robot).map((line) => (
+                <Note tone="warn">{line}</Note>
+              ))}
+              {cantSense(robot).map((line) => (
                 <Note tone="warn">{line}</Note>
               ))}
               <textarea class="rb-code" aria-label="MicroPython" spellcheck={false} autoCapitalize="off" autoComplete="off" maxLength={limits.source} value={brain.source} onInput={(event) => props.onCode((event.target as HTMLTextAreaElement).value)}></textarea>

@@ -133,13 +133,17 @@ export function SavedSheet({ hub, openId, name, onOpen, onRename, onNew, onGone,
 export function ModelSheet({ hub, onAdd, onClose }: { hub: Hub; onAdd: (ref: string, size: Vec, grams: number) => void; onClose: () => void }) {
   const [models, setModels] = useState<{ id: string; title: string; type: "stl" | "3mf" }[] | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [measuring, setMeasuring] = useState(false);
   useEffect(() => {
     void hub.models().then((got) => (got.ok ? setModels(got.value) : setSaid(`Couldn't read the model library. ${sentence(got.words)}`)));
   }, []);
   const pick = async (model: { id: string; title: string; type: "stl" | "3mf" }): Promise<void> => {
+    setMeasuring(true);
     setSaid("Measuring it…");
     const bytes = await modelBytes(model.id, model.type);
-    const facts = bytes === null ? null : model.type === "stl" ? stlFacts(bytes) : meshFacts(bytes);
+    setMeasuring(false);
+    if (bytes === null) return setSaid("That model couldn't be fetched from the hub. Tap it to try again.");
+    const facts = model.type === "stl" ? stlFacts(bytes) : meshFacts(bytes);
     if (facts === null) return setSaid("That model's shape couldn't be read, so its size and weight aren't known.");
     onAdd(model.id, facts.size, facts.grams);
   };
@@ -150,7 +154,7 @@ export function ModelSheet({ hub, onAdd, onClose }: { hub: Hub; onAdd: (ref: str
       {models !== null && models.length === 0 ? <Note>The model library is empty.</Note> : null}
       <div class="rb-picks">
         {(models ?? []).map((model) => (
-          <button type="button" class="rb-pick" onClick={() => void pick(model)}>
+          <button type="button" class="rb-pick" disabled={measuring} onClick={() => void pick(model)}>
             <span class="rb-pick-name">{model.title}</span>
             <span class="rb-pick-say">{model.type === "stl" ? "STL" : "3MF"}</span>
           </button>

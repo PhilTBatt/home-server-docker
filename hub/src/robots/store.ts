@@ -199,12 +199,25 @@ function flipped(face: Face): Face {
   return face === "+z" ? "-z" : face === "-z" ? "+z" : face;
 }
 
+export const netGoneWords = "Its net has a different shape now, so what it had learnt is gone. Undo brings it back.";
+export const brainGoneWords = "The brain it had is put away. Undo brings it back.";
+
+export function isLearnt(brain: Brain): boolean {
+  return brain.kind === "code" || (brain.kind === "net" ? brain.weights.some((weight) => weight !== 0) : brain.waves.some((wave) => wave.amp !== 0 || wave.mid !== 0));
+}
+
+function goneWords(before: Brain, after: Brain): string | null {
+  if (!isLearnt(before) || (isLearnt(after) && after.kind !== "code")) return null;
+  if (before.kind !== after.kind) return brainGoneWords;
+  return after.kind === "net" ? netGoneWords : null;
+}
+
 function step(state: State, robot: Robot, label: string, merge: string | null = null, selected: Selected = state.selected): State {
   const cant = cantKeep(robot);
   if (cant !== null) return { ...state, merge: null, said: cant };
   const joined = merges(state.merge, merge, state.past);
   const past = joined ? state.past : remembered(state.past, { robot: state.robot, label, by: you });
-  return { ...state, robot, selected, past, future: [], merge, said: null };
+  return { ...state, robot, selected, past, future: [], merge, said: goneWords(state.robot.brain, robot.brain) ?? (joined && state.said === netGoneWords ? state.said : null) };
 }
 
 export function add(state: State, pad: Pad, kind: AddKind): State {

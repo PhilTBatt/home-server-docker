@@ -34,11 +34,6 @@ export function BuildTab({ state, onResize, onJoint, onGrams, onRemove, onMirror
           Both sides
         </button>
       </div>
-      {state.said !== null ? (
-        <p class="rb-said" role="status">
-          {state.said}
-        </p>
-      ) : null}
       {part === null ? (
         <div class="rb-row">
           <Note>Tap a part, then a + on it to add something there. Drag to turn it, pinch to zoom.</Note>

@@ -61,6 +61,7 @@ export function Stage(props: StageProps) {
   const runners = useRef<Runner[]>([]);
   const built = useRef("");
   const fitted = useRef("");
+  const wasLive = useRef(false);
   const pending = useRef(false);
   const clock = useRef({ last: 0, owed: 0, t: 0, fps: 60 });
 
@@ -173,7 +174,8 @@ export function Stage(props: StageProps) {
         const from = fitted.current === "room" ? { ...camera.current, yaw: startCamera.yaw, pitch: startCamera.pitch } : camera.current;
         fitted.current = fitKey;
         camera.current = framed(from, solids);
-      }
+      } else if (!live && wasLive.current) camera.current = { ...camera.current, target: framed(camera.current, solids).target };
+      wasLive.current = live;
       if (live && now.scene.room === null) {
         const lead = runners.current[0] as Runner;
         const at = lead.sim.state();

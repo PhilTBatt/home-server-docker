@@ -472,6 +472,9 @@ test("his own program gets each distance as an echo and each switch as a level, 
   assert.match(listed, /GP18 and GP19: s0, Trig and Echo/);
   const eyes = bridge.pinWords(sensing(legs, Array(5).fill("distance")));
   assert.deepEqual(eyes.filter((/** @type {string} */ line) => line.endsWith(", which the simulated Pico hasn't got")).map((/** @type {string} */ line) => line.split(": ")[1]), ["s4, Trig and Echo, which the simulated Pico hasn't got"]);
+  assert.deepEqual(bridge.cantSense(robot), ["The simulated Pico has one tilt sensor, so nothing answers for s3 here. On a real Pico it works."], "and it's said above his program, not only in the list under it");
+  assert.deepEqual(bridge.cantSense(sensing(legs, Array(6).fill("distance"))), ["The simulated Pico works 4 distance sensors, so here s4 and s5 see nothing. On a real Pico they work."]);
+  assert.deepEqual(bridge.cantSense(sensing(legs, ["tilt", "distance", "touch"])), []);
 });
 
 test("the program a new code brain starts with drives every motor on its own pins", { timeout: 120000 }, () => {

@@ -121,6 +121,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
     else setSaid(quiet);
   });
 
+  const stopped = useRef<() => void>(() => undefined);
   const keeper = useMemo(
     () =>
       createKeeper({
@@ -135,8 +136,8 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
         changed: () => {
           setWatch(null);
           setPlaying(false);
-          setDrive("brain");
           setHand([]);
+          stopped.current();
         },
       }),
     [hub],
@@ -214,7 +215,11 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
     setPico(null);
     setDrive("brain");
   };
+  stopped.current = stopPico;
   useEffect(() => () => picoClient.current?.close(), []);
+  useEffect(() => {
+    if (state.robot.brain.kind !== "code" && pico !== null) stopPico();
+  }, [state.robot.brain.kind]);
   const runCode = (): void => {
     const brain = state.robot.brain;
     if (brain.kind !== "code") return;
@@ -263,10 +268,13 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
     senseFeed.current.feed(senses);
   };
 
+  const hold = (): void => void (told.current = { until: Date.now() + tellMs, untilSaved: false });
   const change = (next: State): void => {
     const refused = next.robot === now.current.state.robot;
+    const gone = next.said === store.netGoneWords || next.said === store.brainGoneWords;
     setState(next);
-    if (next.said !== null) say(next.said, refused);
+    if (gone) hold();
+    if (next.said !== null) say(next.said, refused || gone);
   };
   const edit = (work: (before: State) => State): void => {
     setPlaying(false);
@@ -275,7 +283,9 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   };
   const take = (robot: Robot, words: string): void => {
     edit((before) => store.replace(before, robot, words));
-    if (now.current.state.said === null) say(`Your robot ${words}. Undo puts it back.`);
+    if (now.current.state.said !== null) return;
+    hold();
+    say(`Your robot ${words}. Undo puts it back.`);
   };
   const tapped = (tap: Tap): void => {
     if (tab !== "build" || watch !== null) return;
@@ -330,7 +340,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
         <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} onStuck={() => (setPlaying(false), say(physicsWords, true))} pins={() => picoClient.current?.pins() ?? []} onSenses={sensed} onTap={tapped} />
         <div class="rb-controls" role="toolbar" aria-label="Play">
           <button type="button" class={`rb-pill rb-play${playing ? " rb-on" : ""}`} aria-pressed={playing ? "true" : "false"} data-play onClick={() => play(!playing)}>
-            {playing ? "Pause" : "Play"}
+            {playing ? "Stop" : "Play"}
           </button>
           <button type="button" class="rb-pill" onClick={() => (setRunKey(runKey + 1), play(true))}>
             From the start
@@ -362,7 +372,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
               hand={hand}
               drive={drive}
               pico={pico}
-              onBrain={(brain, words) => (stopPico(), change(store.setBrain(state, brain, words)))}
+              onBrain={(brain, words, merge) => (stopPico(), change(store.setBrain(state, brain, words, merge)))}
               onWave={(at, fields) => change(store.setWave(state, at, fields))}
               onHz={(hz) => change(store.setHz(state, hz))}
               onDrive={(next) => (stopPico(), setDrive(next), setWatch(null))}

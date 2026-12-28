@@ -136,6 +136,17 @@
   position: relative;
 }
 
+.rb-menu-back {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
 .rb-menu {
   position: absolute;
   top: 48px;
@@ -227,13 +238,14 @@
 
 .rb-controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
   gap: 6px;
-  overflow-x: auto;
   padding: 6px 8px;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   background: var(--panel);
-  scrollbar-width: none;
 }
 
 .rb-controls[hidden] {

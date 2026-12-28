@@ -83,6 +83,16 @@ export function imuOf(robot: Robot): { sda: number; scl: number } | null {
   return tilt === undefined || tilt.kind !== "tilt" || tilt.pins === null ? null : { sda: tilt.pins.sda, scl: tilt.pins.scl };
 }
 
+export function cantSense(robot: Robot): string[] {
+  const wired = pinsOf(robot).sensors.filter((one) => one.pins !== null);
+  const level = wired.filter((one) => one.kind === "tilt").slice(1).map((one) => one.part.id);
+  const blind = wired.filter((one) => one.kind === "distance").slice(kitMost.sonars).map((one) => one.part.id);
+  const lines: string[] = [];
+  if (level.length > 0) lines.push(`The simulated Pico has one tilt sensor, so nothing answers for ${listed(level)} here. On a real Pico ${level.length === 1 ? "it works" : "they work"}.`);
+  if (blind.length > 0) lines.push(`The simulated Pico works ${kitMost.sonars} distance sensors, so here ${listed(blind)} ${blind.length === 1 ? "sees" : "see"} nothing. On a real Pico ${blind.length === 1 ? "it works" : "they work"}.`);
+  return lines;
+}
+
 export function pinWords(robot: Robot): string[] {
   const plan = pinsOf(robot);
   const gp = (pins: readonly number[]): string => pins.map((pin) => `GP${pin}`).join(" and ");

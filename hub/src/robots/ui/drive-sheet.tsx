@@ -30,10 +30,12 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<{ words: string; bad: boolean } | null>(null);
   const [unread, setUnread] = useState<string | null>(null);
+  const [known, setKnown] = useState<boolean | string>(robotId === null);
   const live = useRef(true);
+  const read = useRef<boolean>(false);
   const controls = controlsFor(robot, kept);
   const joints = motorJoints(robot);
-  const cant = cantDrive(robot, controls);
+  const cant = known === true ? cantDrive(robot, controls) : null;
   const going = now !== null && now.driving !== null;
   const mine = going && now.driving?.robot === robotId;
 
@@ -47,10 +49,20 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
     setNow(got.ok ? got.value : null);
     setUnread(got.ok ? null : `Couldn't read what's on the TV. ${sentence(got.words)}`);
   };
+  const readKept = async (): Promise<void> => {
+    if (robotId === null || read.current) return;
+    const got = await hub.controls(robotId);
+    if (!live.current || read.current) return;
+    if (got.ok) {
+      read.current = true;
+      setKept(got.value.controls);
+    }
+    setKnown(got.ok ? true : `Couldn't read what you'd set here, so it can't be changed just now. ${sentence(got.words)}`);
+  };
   useEffect(() => {
     void look();
-    if (robotId !== null) void hub.controls(robotId).then((got) => (live.current && got.ok ? setKept(got.value.controls) : undefined));
-    const timer = window.setInterval(() => (document.hidden ? undefined : void look()), drivePollMs);
+    void readKept();
+    const timer = window.setInterval(() => (document.hidden ? undefined : void look().then(readKept)), drivePollMs);
     return () => {
       live.current = false;
       window.clearInterval(timer);
@@ -103,16 +115,16 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
       </Panel>
       {joints.length > 0 ? (
         <Panel title="What moves what">
-          <Note>{robotId === null ? "You can change these once it's saved." : "Tap a motor to change what moves it. A change works straight away, even while you're driving."}</Note>
+          <Note tone={typeof known === "string" ? "warn" : "plain"}>{typeof known === "string" ? known : !known ? "Reading what you've set…" : robotId === null ? "You can change these once it's saved." : "Tap a motor to change what moves it. A change works straight away, even while you're driving."}</Note>
           <div class="rb-lines">
             {joints.map((joint) => {
               const control = controls[joint.id] as Control;
-              const on = picked === joint.id && robotId !== null;
+              const on = picked === joint.id && robotId !== null && known === true;
               return (
                 <div>
-                  <button type="button" class={`rb-line${on ? " rb-on" : ""}`} aria-expanded={on ? "true" : "false"} disabled={robotId === null} data-motor={joint.id} onClick={() => setPicked(on ? null : joint.id)}>
+                  <button type="button" class={`rb-line${on ? " rb-on" : ""}`} aria-expanded={on ? "true" : "false"} disabled={robotId === null || known !== true} data-motor={joint.id} onClick={() => setPicked(on ? null : joint.id)}>
                     <span class="rb-line-name">{joint.id}</span>
-                    <span class="rb-facts">{controlWords(control)}</span>
+                    <span class="rb-facts">{known === true ? controlWords(control) : "Not known yet"}</span>
                   </button>
                   {on ? (
                     <div class="rb-stick-set">
