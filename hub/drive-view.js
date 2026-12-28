@@ -46,9 +46,12 @@ export const troubleWords = {
   login: ["You're not logged in", "Log in to the hub on this device, and it comes back here"],
 };
 
-/** @type {Partial<Record<SticksKind, string>>} */
+/** @typedef {SticksKind | "nunchuk-stick"} Hold */
+
+/** @type {Partial<Record<Hold, string>>} */
 export const holdWords = {
   nunchuk: "Hold Z, and tilt it",
+  "nunchuk-stick": "Hold Z, and push the stick",
   pad: "Hold the right trigger, and use the left stick",
   controller: "Hold A, and use the joystick",
   handheld: "Hold L or R, and use the Circle Pad",
@@ -137,7 +140,7 @@ export function delayWords(ms) {
 }
 
 /**
- * @param {{ look: Look | null, trouble: Trouble | null, ageMs: number | null, hold: SticksKind | null, menus?: boolean, again?: boolean }} now
+ * @param {{ look: Look | null, trouble: Trouble | null, ageMs: number | null, hold: Hold | null, menus?: boolean, again?: boolean }} now
  * @returns {Words}
  */
 export function saysFor({ look, trouble, ageMs, hold, menus = false, again = false }) {
@@ -409,10 +412,10 @@ function say(element, words) {
  * @param {{
  *   host: HTMLElement, ask: Ask, clock?: Clock, changes?: boolean,
  *   heard?: (look: Look) => void, troubled?: (trouble: Trouble | null) => void,
- *   hold?: () => SticksKind | null, again?: () => boolean, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
+ *   hold?: () => Hold | null, holds?: (kind: SticksKind) => Hold, again?: () => boolean, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
  * }} parts
  */
-export function createView({ host, ask, clock = ownClock(), changes = false, heard, troubled, hold = () => null, again = () => false, hidden = () => document.hidden, size }) {
+export function createView({ host, ask, clock = ownClock(), changes = false, heard, troubled, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, size }) {
   const root = made("div", "drv");
   const picture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-picture"));
   const over = made("div", "drv-over");
@@ -657,7 +660,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
 
   const paintWords = () => {
     const now = clock.now();
-    const said = saysFor({ look, trouble, ageMs: liveMs(), hold: look?.driver?.kind ?? hold(), menus: changes, again: again() });
+    const said = saysFor({ look, trouble, ageMs: liveMs(), hold: look?.driver ? holds(look.driver.kind) : hold(), menus: changes, again: again() });
     const key = `${said.big}\n${said.small.replace(/\d+/, "")}`;
     if (key !== wordsKey) {
       wordsKey = key;

@@ -4,6 +4,8 @@ import type { GadgetsSetUp } from "../gadgets/setup.js";
 import type { Drive } from "../robots/drive.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs } from "../wall/pages.js";
+import type { Hand } from "../nunchuk/hand.js";
+import type { Choice } from "../nunchuk/sets.js";
 import { createKeptSetup, type KeptSetup } from "./kept.js";
 import type { FilmStore, FilmWriter } from "./film.js";
 import type { LogStore } from "./log-store.js";
@@ -36,6 +38,8 @@ export type DriveModeSetUp = {
   gadgets: Pick<GadgetsSetUp, "gadgets" | "takeOver" | "heard">;
   studio: Pick<Drive, "join" | "stop" | "look">;
   wall?: Pick<JarvisDesk, "keepPage">;
+  hand: (session: Session) => Hand;
+  choose: (next: Choice) => Promise<"saved" | "not saved">;
 };
 
 export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Session {
@@ -170,7 +174,7 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       return { press: { move: "close" } };
     }, session.isOn);
   }
-  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, films, race, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, logs, films, race, hand: wiring.hand(session), choose: wiring.choose, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {
     session.stop("closing");
     waits.close();

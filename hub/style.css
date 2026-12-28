@@ -6707,6 +6707,32 @@ dialog::backdrop {
   margin: 10px 8px 6px;
 }
 
+.nunchuk-does {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+
+.nunchuk-does dt {
+  font-weight: 600;
+}
+
+.nunchuk-does dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.nunchuk-said {
+  min-height: 1.45em;
+}
+
+.nunchuk-choices {
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+
 @media (max-width: 345px) {
   .trackpad-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));

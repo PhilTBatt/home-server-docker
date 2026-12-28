@@ -387,7 +387,7 @@ test("a test board's buttons run nothing at all, because code on it can press th
   const { app, id, token, gadgets, pass } = await bench({ ...on, GADGETS_TALK_BUTTON: "on" });
   const listed = (await app.inject({ url: "/gadgets/moves", headers: hub })).json().moves as { id: string; suits: string[]; notFor?: string[] }[];
   assert.deepEqual(listed.map((move) => [move.id, move.notFor]), moves.map((move) => [move.id, move.id === "talk" ? ["test", "tag"] : ["test"]]));
-  const given: Record<string, string | number> = { page: "trains", scene: "film", minutes: 5, percent: 40, playlist: "spotify:playlist:0123456789abcdefghijkl" };
+  const given: Record<string, string | number> = { page: "trains", scene: "film", minutes: 5, percent: 40, playlist: "spotify:playlist:0123456789abcdefghijkl", set: "music" };
   const other = await gadgets.add({ name: "Sofa controller", kind: "controller" }, new Date());
   assert.ok(typeof other === "object");
   const put = (gadget: string, set: object) => app.inject({ method: "PUT", url: `/gadgets/${gadget}/buttons/fake`, ...tap, payload: set });

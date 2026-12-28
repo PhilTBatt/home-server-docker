@@ -8,7 +8,7 @@ import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
 const usual = { order: usualOrder, off: [] };
-const his = { order: ["music", "favourites", "pages", "lights", "scenes", "timer", "jarvis"], off: ["timer"] };
+const his = { order: ["music", "favourites", "pages", "lights", "scenes", "timer", "nunchuk", "jarvis"], off: ["timer"] };
 
 /**
  * @param {Record<string, unknown>} [replies]
@@ -28,9 +28,9 @@ async function opened(replies = {}) {
 }
 
 test("the hub's order is taken only if it's of sections the page knows, one left out goes last, and moving and switching change only what was asked", () => {
-  assert.deepEqual(usualOrder, ["favourites", "pages", "music", "lights", "scenes", "timer", "jarvis"]);
+  assert.deepEqual(usualOrder, ["favourites", "pages", "music", "lights", "scenes", "timer", "nunchuk", "jarvis"]);
   assert.deepEqual(orderFrom(his), his);
-  assert.deepEqual(orderFrom({ order: ["jarvis"], off: [] })?.order, ["jarvis", "favourites", "pages", "music", "lights", "scenes", "timer"]);
+  assert.deepEqual(orderFrom({ order: ["jarvis"], off: [] })?.order, ["jarvis", "favourites", "pages", "music", "lights", "scenes", "timer", "nunchuk"]);
   for (const odd of [null, [], {}, { order: usualOrder }, { order: ["toString"], off: [] }, { order: ["music", "music"], off: [] }, { order: usualOrder, off: ["door"] }, { order: "music", off: [] }]) assert.equal(orderFrom(odd), null, JSON.stringify(odd));
   assert.deepEqual(moved(usual, "music", -1).order.slice(0, 3), ["favourites", "music", "pages"]);
   assert.deepEqual(moved(usual, "music", 1).order.slice(2, 4), ["lights", "music"]);
@@ -51,7 +51,7 @@ test("The menu on the wall is a quiet fold on Gadgets: his order with Up, Down a
   assert.equal(page.page.activeElement, mover("favourites", "down"), "at the top Up has gone quiet, so Down has the focus");
   await page.click(mover("jarvis", "up"));
   assert.equal(page.page.activeElement, mover("jarvis", "up"));
-  await tick(6, true);
+  await tick(5, true);
   assert.deepEqual(/** @type {{ off: string[] }} */ (sent().at(-1)).off, []);
   assert.equal(page.shown("gadgets-menu-usual"), true);
   await page.click("gadgets-menu-usual");
@@ -66,13 +66,11 @@ test("taps quicker than the hub are never lost or out of order: one save at a ti
   const waiting = [];
   const { page, rows, mover, sent } = await opened({ [`PUT ${orderPath}`]: () => new Promise((done) => waiting.push(done)) });
   page.byId("gadgets-menu").setAttribute("open", "");
-  await page.click(mover("jarvis", "up"));
-  await page.click(mover("jarvis", "up"));
-  await page.click(mover("jarvis", "up"));
+  for (let i = 0; i < 4; i += 1) await page.click(mover("jarvis", "up"));
   assert.equal(sent().length, 1);
   waiting.shift()?.(sent()[0]);
   await page.settle();
-  const last = { order: ["favourites", "pages", "music", "jarvis", "lights", "scenes", "timer"], off: [] };
+  const last = { order: ["favourites", "pages", "music", "jarvis", "lights", "scenes", "timer", "nunchuk"], off: [] };
   assert.deepEqual([sent().length, sent()[1]], [2, last]);
   page.replies[orderPath] = usual;
   await page.pass(againAfterMs + 6000, 5000);
@@ -116,7 +114,7 @@ test("it isn't there for guests, in a lockdown or with a hub too old to have it;
   assert.equal(page.text("gadgets-menu-status"), "Couldn't read the API's reply.");
   page.replies[orderPath] = his;
   await page.pass(5100);
-  assert.deepEqual([page.text("gadgets-menu-status"), rows().length], ["", 7]);
+  assert.deepEqual([page.text("gadgets-menu-status"), rows().length], ["", 8]);
   page.forget();
   await page.pass(20_000);
   assert.equal(page.asked(orderPath), 0, "once it's read it isn't asked for every five seconds");

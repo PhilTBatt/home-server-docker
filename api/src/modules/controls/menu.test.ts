@@ -15,6 +15,7 @@ const parts = (more: Partial<MenuParts> = {}, order: Partial<MenuOrder> = {}): M
   lights: () => true,
   scenes: async () => [{ id: "film-night", name: "film night" }],
   timer: () => true,
+  nunchuk: () => ({ pin: "auto", music: true, pointer: true }),
   jarvis: () => ({ muted: false }),
   ...more,
 });
@@ -45,6 +46,7 @@ test("each part that isn't set up, has nothing in it or breaks takes only its ow
   assert.deepEqual(await ids({ lights: () => false }), without("lights", "scenes"), "a scene is mostly the lights, so with none there's none to set");
   assert.deepEqual(await ids({ scenes: async () => [] }), without("scenes"));
   assert.deepEqual(await ids({ timer: () => false }), without("timer"));
+  assert.deepEqual(await ids({ nunchuk: () => null }), without("nunchuk"), "one that's never been heard has nothing to set");
   assert.deepEqual(await ids({ jarvis: () => null }), without("jarvis"), "he isn't running");
   const broken = () => {
     throw new Error("broken");
@@ -55,7 +57,7 @@ test("each part that isn't set up, has nothing in it or breaks takes only its ow
   assert.deepEqual(await ids({ scenes: async () => broken() }), without("scenes"));
   assert.deepEqual(await ids({ timer: broken }), without("timer"));
   assert.deepEqual(await ids({ jarvis: broken }), without("jarvis"));
-  assert.deepEqual(await menuOf(parts({ favourites: () => [], pages: () => [], music: () => false, lights: () => false, timer: () => false, jarvis: () => null })), { sections: [] });
+  assert.deepEqual(await menuOf(parts({ favourites: () => [], pages: () => [], music: () => false, lights: () => false, timer: () => false, nunchuk: () => null, jarvis: () => null })), { sections: [] });
 });
 
 test("guests get the pages they may see and the lights, and nothing of the music, the scenes, a timer or Jarvis", async () => {
@@ -70,6 +72,12 @@ test("mute is there unless he's muted already, since nothing on the wall can und
   const jarvis = async (muted: boolean | null) => (await menuOf(parts({ jarvis: () => ({ muted }) }))).sections.at(-1)?.items.map((item) => item.id);
   assert.deepEqual(await jarvis(true), ["jarvis-quieter", "jarvis-louder", "jarvis-stop"]);
   for (const muted of [false, null]) assert.deepEqual(await jarvis(muted), ["jarvis-quieter", "jarvis-louder", "jarvis-stop", "jarvis-mute"], String(muted));
+});
+
+test("the Nunchuk's part says which set it's on now, and offers music and the pointer only where the hub has them", async () => {
+  const items = async (held: { pin: "auto" | "music"; music: boolean; pointer: boolean }) => (await menuOf(parts({ nunchuk: () => held }))).sections.find((one) => one.id === "nunchuk")?.items.map((item) => [item.title, "run" in item.do && item.do.with]);
+  assert.deepEqual(await items({ pin: "music", music: true, pointer: true }), [["Follow the screen", "auto"], ["Menus", "menus"], ["Music (now)", "music"], ["Pointer", "pointer"]]);
+  assert.deepEqual(await items({ pin: "auto", music: false, pointer: false }), [["Follow the screen (now)", "auto"], ["Menus", "menus"]]);
 });
 
 test("long and odd names are cut and never cut in half, a scene whose name can't be a button's is left out, and a section stops at its most", async () => {

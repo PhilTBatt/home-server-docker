@@ -144,6 +144,11 @@ export function createWallControls(parts) {
     parts.missed(parts.place().page, why);
   };
 
+  const askMenuAgain = () => {
+    menuAskedAt = -Infinity;
+    askMenu();
+  };
+
   const askMenu = () => {
     const now = parts.now();
     if (menuAsking || now - menuAskedAt < (menu === null ? 2_000 : 1_000)) return;
@@ -303,7 +308,7 @@ export function createWallControls(parts) {
     } else if ("home" in what) {
       shut();
       askHub({ press, home: true }, "");
-    } else askHub({ press, run: what.run, ...(what.with === undefined ? {} : { with: what.with }) }, title, `Done: ${title}`);
+    } else askHub({ press, run: what.run, ...(what.with === undefined ? {} : { with: what.with }) }, title, `Done: ${title}`, what.run === "nunchuk-set" ? askMenuAgain : undefined);
   };
 
   /** @param {number | null} press */
@@ -344,7 +349,7 @@ export function createWallControls(parts) {
   const goesBack = () => parts.place().open || (parts.putsBack?.() ?? parts.more() === "That’ll do");
   const padIsHere = () => ownBy !== null && padAt >= remoteAt && parts.now() - padAt < litMs;
   const byNow = () => (padIsHere() ? ownBy : by);
-  const padUsed = () => device === "pad" && (padIsHere() || by?.kind === "pad" || by?.kind === "controller");
+  const padUsed = () => device === "pad" && (padIsHere() || by?.kind === "pad" || by?.kind === "controller" || by?.kind === "nunchuk");
 
   /** @param {{ id: string, title: string, starred: boolean } | null} page @returns {Row[]} */
   const starRows = (page) => (page === null || !canAsk() || guests() || neverStarred.includes(page.id) ? [] : [{ kind: "act", id: `star-${page.id}`, title: page.starred ? `Take ${page.title} out of favourites` : `Keep ${page.title} in favourites`, tone: "next", act: page.starred ? "unstar" : "star" }]);
@@ -403,10 +408,7 @@ export function createWallControls(parts) {
     if (row.kind !== "act") return;
     const page = row.id.replace(/^(?:star|open)-/, "");
     if (row.act === "star" || row.act === "unstar") {
-      askHub({ press, star: page, on: row.act === "star" }, "", row.act === "star" ? "Kept in favourites" : "Out of favourites", () => {
-        menuAskedAt = -Infinity;
-        askMenu();
-      });
+      askHub({ press, star: page, on: row.act === "star" }, "", row.act === "star" ? "Kept in favourites" : "Out of favourites", askMenuAgain);
       return backInDrawer();
     }
     if (row.act.startsWith("open:")) return doIt({ open: page }, open.title, press);

@@ -1,4 +1,5 @@
 import type { LookTone } from "../look/types.js";
+import { pins, pinTitles, type Pin } from "../nunchuk/sets.js";
 import type { MenuOrder, SectionId } from "./order.js";
 import { sectionTitles } from "./order.js";
 
@@ -17,6 +18,7 @@ export type MenuParts = {
   lights: () => boolean;
   scenes: () => Promise<readonly { id: string; name: string }[]>;
   timer: () => boolean;
+  nunchuk?: () => { pin: Pin; music: boolean; pointer: boolean } | null;
   jarvis: () => { muted: boolean | null } | null;
 };
 
@@ -25,7 +27,7 @@ export const timerMinutes = [5, 10, 20, 30, 60] as const;
 export const lightLevels = [["Low", 20], ["Half", 50], ["Full", 100]] as const;
 export const mostItems = 60;
 export const mostTitle = 40;
-const tones: Readonly<Record<SectionId, LookTone>> = { favourites: "next", pages: "civic", music: "media", lights: "next", scenes: "watch", timer: "field", jarvis: "jarvis" };
+const tones: Readonly<Record<SectionId, LookTone>> = { favourites: "next", pages: "civic", music: "media", lights: "next", scenes: "watch", timer: "field", nunchuk: "watch", jarvis: "jarvis" };
 const idPart = /^[a-z0-9-]{1,34}$/;
 
 function capital(words: string): string {
@@ -43,6 +45,11 @@ async function itemsOf(id: SectionId, parts: MenuParts, guest: boolean): Promise
   if (id === "music") return parts.music() ? [{ id: "music-play-pause", title: "Play or pause", do: { run: "music-play-pause" } }, { id: "music-next", title: "Next song", do: { run: "music-next" } }, { id: "music-previous", title: "Previous song", do: { run: "music-previous" } }] : [];
   if (id === "scenes") return parts.lights() ? (await parts.scenes()).filter((scene) => idPart.test(scene.id)).map((scene): MenuItem => ({ id: `scene-${scene.id}`, title: capital(scene.name), do: { run: "scene", with: scene.id } })) : [];
   if (id === "timer") return parts.timer() ? timerMinutes.map((minutes): MenuItem => ({ id: `timer-${minutes}`, title: `${minutes} minutes`, do: { run: "timer", with: minutes } })) : [];
+  if (id === "nunchuk") {
+    const held = parts.nunchuk?.() ?? null;
+    if (held === null) return [];
+    return pins.filter((pin) => (pin !== "music" || held.music) && (pin !== "pointer" || held.pointer)).map((pin): MenuItem => ({ id: `nunchuk-${pin}`, title: pin === held.pin ? `${pinTitles[pin]} (now)` : pinTitles[pin], do: { run: "nunchuk-set", with: pin } }));
+  }
   const jarvis = parts.jarvis();
   if (jarvis === null) return [];
   return [

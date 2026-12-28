@@ -15,6 +15,7 @@ export const sectionNames = /** @type {Record<string, string>} */ ({
   lights: "Lights",
   scenes: "Room scenes",
   timer: "Timer",
+  nunchuk: "Nunchuk",
   jarvis: "Jarvis",
 });
 export const usualOrder = Object.keys(sectionNames);

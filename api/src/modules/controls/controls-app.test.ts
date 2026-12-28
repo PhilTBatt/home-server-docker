@@ -311,7 +311,7 @@ test("the menu's order is his to change from the phone, and it's kept", async ()
   const folder = await mkdtemp(join(tmpdir(), "controls-"));
   const it = await sofa({ REMINDERS: "on" }, { reminders: timers(), wallMenuFile: join(folder, "menu.json") });
   const send = (payload: object, headers: Record<string, string> = page) => it.app.inject({ method: "PUT", url: "/controls/order", cookies: phone, headers, payload });
-  const order = ["timer", "favourites", "pages", "music", "lights", "scenes", "jarvis"];
+  const order = ["timer", "favourites", "pages", "music", "lights", "scenes", "nunchuk", "jarvis"];
   assert.deepEqual((await send({ order, off: ["pages"] })).json(), { order, off: ["pages"] });
   const menu = (await it.app.inject({ url: "/controls/menu", headers: wall })).json() as { sections: { id: string }[] };
   assert.deepEqual(menu.sections.map((one) => one.id), ["timer"]);

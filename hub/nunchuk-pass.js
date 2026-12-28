@@ -1,0 +1,58 @@
+// @ts-check
+import { times } from "./drive-shared.js";
+import { handPath } from "./nunchuk-guide.js";
+import { isNunchuk } from "./pad-sticks.js";
+
+const sticksFile = "./drive-sticks.js";
+const sendMostMs = 1000;
+const noMs = 60_000;
+const shut = [401, 403, 404, 423];
+
+export function nunchukPlugged() {
+  return [...(navigator.getGamepads?.() ?? [])].some((pad) => pad !== null && pad.connected !== false && isNunchuk(pad.id));
+}
+
+/** @param {{ came?: () => void, refused?: (status: number) => void }} [tell] */
+export function passNunchuk({ came = () => undefined, refused = () => undefined } = {}) {
+  /** @type {Promise<ReturnType<typeof import("./drive-sticks.js").createSticks> | null> | null} */
+  let coming = null;
+  let quietUntil = 0;
+  let asked = 0;
+  let set = "";
+  /** @type {number | null} */
+  let sight = null;
+
+  /** @param {import("./drive-sticks.js").HandSticks} one @returns {Promise<any>} */
+  const hand = async (one) => {
+    if (!one.go && Date.now() < quietUntil) return {};
+    const at = (asked += 1);
+    const reply = await fetch(handPath, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(one), keepalive: true, signal: AbortSignal.timeout(sendMostMs) });
+    const behind = reply.headers.get("x-sight-ms");
+    if (at === asked) sight = behind === null ? null : Number(behind);
+    if (shut.includes(reply.status)) {
+      if (Date.now() >= quietUntil) refused(reply.status);
+      quietUntil = Date.now() + noMs;
+      return {};
+    }
+    if (!reply.ok) return null;
+    quietUntil = 0;
+    const got = await reply.json();
+    if (got.set !== set) {
+      set = got.set;
+      came();
+    }
+    return got;
+  };
+
+  const look = async () => {
+    const there = nunchukPlugged();
+    if (there) coming ??= import(sticksFile).then((file) => file.createSticks({ send: hand, hand, only: true, ageMs: () => sight ?? times.pictureForgetMs }), () => null);
+    const sticks = await coming;
+    if (nunchukPlugged()) sticks?.start();
+    else sticks?.stop();
+    if (sticks === null) coming = null;
+    came();
+  };
+  for (const type of ["gamepadconnected", "gamepaddisconnected"]) window.addEventListener(type, () => void look());
+  if (nunchukPlugged()) void look();
+}

@@ -4,6 +4,7 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { Hand } from "../nunchuk/hand.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs } from "../wall/pages.js";
 import { createFilmStore, type FilmStore } from "./film.js";
@@ -16,6 +17,7 @@ import { drivePage, setUpDriveMode, tickEveryMs, type DriveModeSetUp } from "./s
 const noFilms = createFilmStore({ folder: "/nowhere" });
 const noRaces = createRaceStore({ file: "/nowhere/race.json" });
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const unheld = { hand: () => ({}) as Hand, choose: async () => "saved" as const };
 
 test("while drive mode's on the wall's drive page never goes away by itself, one that was asked to stay longer still does, and another page is left alone", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
@@ -25,7 +27,7 @@ test("while drive mode's on the wall's drive page never goes away by itself, one
   t.after(() => app.close());
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, now: () => at, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: desk });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, now: () => at, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: desk, ...unheld });
   await app.ready();
   const later = async (ms: number) => {
     at += ms;
@@ -87,7 +89,7 @@ test("a video that breaks stops recording and nothing else, and goes with a driv
   const logs: LogStore = { ...createLogStore({ folder: "/nowhere" }), add: (log) => add(log) };
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk(), ...unheld });
   await app.ready();
   let n = 0;
   let again = false;
@@ -138,7 +140,7 @@ test("Record pressed in one go of drive mode never turns on in the next, and one
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: { byToken: () => null }, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
   const origin = "https://hub.home";
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films, races: noRaces, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films, races: noRaces, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk(), ...unheld });
   const press = () => app.inject({ method: "POST", url: "/drive/film", headers: { origin, "sec-fetch-site": "same-origin", "content-type": "application/json" }, payload: { on: true } });
   await app.ready();
   session.start("real");
@@ -170,7 +172,7 @@ test("half a video is cleared up as the hub starts, with nobody opening the page
     t.after(() => app.close());
     const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
     const gadgets = { gadgets: {}, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-    setUpDriveMode(app, { prefix: "/drive", on, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: createFilmStore({ folder }), races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+    setUpDriveMode(app, { prefix: "/drive", on, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: createFilmStore({ folder }), races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk(), ...unheld });
     await app.ready();
     await nap(50);
     assert.deepEqual(await readdir(folder), [], String(on));
@@ -189,7 +191,7 @@ test("whatever goes wrong with a drive's log, the drive goes on, stop still stop
   const origin = "http://hub.home";
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const gadgets = { gadgets: { byToken: () => null }, takeOver: () => {} } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films: noFilms, races: noRaces, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk() });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs, films: noFilms, races: noRaces, origins: [origin], guest: () => false, locked: () => false, held: () => false, gadgets, studio, wall: createJarvisDesk(), ...unheld });
   await app.ready();
   let n = 0;
   const drive = async (after: () => void = () => {}, last: () => Promise<void> = async () => {}) => {

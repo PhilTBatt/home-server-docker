@@ -12,7 +12,7 @@ import { createMissed, type Missed } from "./missed.js";
 import { createMenuOrder, usualOrder, type MenuOrderStore } from "./order.js";
 import { createTwice, padHereRoutes } from "./pad-here.js";
 import { controlsLocked, controlsPhoneOnly, controlsRoutes, controlsWallOff, noScreen, phoneGadget, type Favourites } from "./routes.js";
-import { byOf, createControls, type Controls, type StepDo, type WallControls } from "./steps.js";
+import { byOf, createControls, type By, type Controls, type StepDo, type WallControls } from "./steps.js";
 
 export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "menu-down": "down", "menu-left": "left", "menu-right": "right", pick: "choose", close: "back", "menu-close": "back", menu: "menu", "all-of-it": "all", "what-buttons-do": "buttons", "tell-me-more": "more" };
 export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", used: "" };
@@ -41,7 +41,7 @@ export type ControlsWiring = {
   missedFile?: string;
   polled?: () => void;
 };
-export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null> };
+export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null>; step: (what: StepDo, gadget: Gadget, by: By) => Promise<RunDone> | null; told: (name: string, away: boolean) => void };
 
 export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): ControlsSetUp {
   const now = wiring.now ?? (() => Date.now());
@@ -140,6 +140,8 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     order,
     missed,
     menu,
+    step: (what, gadget, by) => step(what, gadget, touchButton, { by }),
+    told,
     over: () => controls.lead(now()) !== null && (controls.drawer(now()) !== null || asking() !== null),
     wall: {
       polled(screen, at) {

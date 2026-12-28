@@ -20,6 +20,11 @@ test("the menu holds what the page says it does and nothing else, with going bac
   assert.deepEqual([row(menu, "view:robot")?.on, row(menu, "view:room")?.on, menu.groups[2].label], [true, false, "Top speed, now 60%"]);
   assert.deepEqual(keys(menuOf(lookOf({ want: "pretend", cameras: [], view: null }), "main")), ["drive", "slower", "faster", "wheels", "real", "race", "camera", "try", "leave"]);
   assert.deepEqual(keys(menuOf(lookOf(), "race")), ["main", "race:start"]);
+  const hand = /** @type {import("./nunchuk-guide.js").HandNow} */ ({ pin: "auto", steer: "tilt", set: "robot", driving: true, heardMs: 20, usedMs: 20, does: [], music: true, pointer: false, said: null, sightMs: null });
+  assert.equal(row(menuOf(lookOf(), "main", null, null, hand), "nunchuk")?.words, "Steers by tilting");
+  const inside = menuOf(lookOf(), "nunchuk", null, null, { ...hand, pin: "music", steer: "stick" });
+  assert.deepEqual([inside.title, keys(inside), inside.groups.flatMap((one) => one.rows).filter((one) => one.on).map((one) => one.key)], ["Nunchuk", ["main", "steer:tilt", "steer:stick", "pin:auto", "pin:menus", "pin:music"], ["steer:stick", "pin:music"]]);
+  assert.equal(menuOf(lookOf(), "nunchuk").title, "Menu", "with no Nunchuk there's nothing to go into");
   assert.deepEqual([row(menuOf(lookOf({ setup: { ...setup, top: 20 } }), "main"), "slower")?.off, row(menuOf(lookOf({ setup: { ...setup, top: 100 } }), "main"), "faster")?.off], [true, true]);
 });
 

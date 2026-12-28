@@ -26,6 +26,13 @@ export function readSticks(value: unknown): Sticks | null {
   return { v: 1, boot, n, kind, go, drive, slide, spin, buttons };
 }
 
+export function readHand(value: unknown): (Sticks & { y: number }) | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { y, ...rest } = value as Record<string, unknown>;
+  const sticks = readSticks(rest);
+  return sticks === null || sticks.kind !== "nunchuk" || !share(y) ? null : { ...sticks, y };
+}
+
 function readEcho(value: unknown): Echo | null {
   if (!only(value, "a", "mm") || !between(value.a, -90, 90)) return null;
   return value.mm === null || between(value.mm, 0, 5000) ? { a: value.a, mm: value.mm } : null;

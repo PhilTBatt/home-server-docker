@@ -5,6 +5,8 @@ paths:
   - "hub/drive-nunchuk*.js"
   - "hub/circuits/boards/nunchuk*.py"
   - "hub/circuits/boards/part_nunchuk.py"
+  - "hub/nunchuk-*.js"
+  - "api/src/modules/nunchuk/**"
 ---
 
 # Drive mode's controllers and the Nunchuk
@@ -18,7 +20,13 @@ paths:
 - A `standard` pad that shows the same for `stillMs` has its sticks put to rest (`silent`), as `host/pad.py` has it, because a browser shows a dead pad's last push till the computer drops it. **Its trigger and buttons stay as they are.** Saying `go: false` there would count as a real let-go, here and at the hub, and a twitch would then drive with a trigger nobody has let go of.
 - A pad is read only with the `standard` mapping, or as our own Nunchuk by its name. Anything else is listed as one this browser doesn't know and never drives, because its trigger can't be told from its sticks.
 - The Nunchuk over USB is found by "Nunchuk" in its name, never by its number: 2e8a:0005 is any Pico with MicroPython, and it has to stay that so Thonny finds it. `readNunchuk` knows the three ways browsers number it by how many buttons there are. Changing `SAYS`, the button bits or the axes in `nunchuk_usb.py` means changing that too, and `hub/drive-nunchuk-usb.test.js` has every byte.
-- The last axis is a beat that's different in every report. A browser shows a hung Pico's last report for ever, Z held and all, and this is the only thing that tells: keep it changing in every report, away from the middle, where Linux rounds to nothing, and under 0.6 of the way, where `host/pad.py` would call it a push of a stick on the wall. The buttons stay clear of the triggers for the same reason: a right trigger on the wall can be hold to talk.
+- The last axis is a beat that's different in every report, with the thumb stick's up and down in its size (`beaten`, `pushOf`), missing out the older program's 25, 40 and 55 so that one reads as a stick at rest. It's there since a spare button would press Back or OK on an Android phone outside the hub. A browser shows a hung Pico's last report for ever, Z held and all, and this is the only thing that tells: keep it changing in every report, away from the middle, where Linux rounds to nothing, and under 0.6 of the way, where `host/pad.py` would call it a push of a stick on the wall. The buttons stay clear of the triggers for the same reason: a right trigger on the wall can be hold to talk.
+- **The hub decides what a Nunchuk's button does, never a page or the Pico** (record 0376): `take` in `api/src/modules/nunchuk/hand.ts`. The set never changes while Z is held, Z counts only once it's been let go in the set it's in (`free`), and the stick has to come back to the middle after a change (`wait`). Every message goes on to `session.sticks`, with `go: false` and still sticks unless the set is the robot, or drive mode wouldn't know it had let go.
+- Its presses go through `controlsSet.step`, which can't answer Jarvis's yes or no. Never give it a move that says yes or talks. It can pick Mute in the wall's menu like any controller; nothing there unmutes.
+- A new button in a set changes `doesOf` in `sets.ts` too: it's the guide the phone draws, so nothing is written twice on the pages.
+- A tap of Z is a let-go within `tapMostMs`, so a page or a wire that drops out mid-hold doesn't pick. One quicker than a message is sent late with everything else still (`quickZ`), never while the set's the robot. The page sends one still message (`postOwn`) before the first real one, or the hub would take Z for held since before.
+- With guests here the hub passes on only stillness, whatever the set.
+- `hub/nunchuk-pass.js` is how the app and the wall pass on one that's plugged in: `createSticks` with `only`, which reads no keyboard, pad or thumbs. `padHere` leaves it out by name, or the wall would read it as a controller as well.
 - `machine.USBDevice` is used as it is, with no package. The built-in serial port is always kept (`BUILTIN_DEFAULT`), and C held at the start skips `nunchuk_usb` altogether. Never let either go: together they're the way back in.
 - Whether a computer is on the other end of the lead is read from the chip's count of USB frames (`FRAMES`, a register that's the same on both Picos), because a charger never sends one and MicroPython doesn't say when a lead is pulled or a laptop sleeps.
 - `part_nunchuk.py` is one or the other: with a computer on the lead it never posts sticks, or one press would count twice. `early` runs before the Wi-Fi (`gadget_main.py`), so it works with no Wi-Fi at all, and it goes on until the Wi-Fi is up and Z isn't held, so a new program on trial still gets to ask the hub.

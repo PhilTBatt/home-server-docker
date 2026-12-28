@@ -1,11 +1,14 @@
 // @ts-check
 import { clearMm, createMenu, createPusher, menuOf, setupAfter, spinOf, testMostMs } from "./drive-menu.js";
 import { bootWord, sticksOf, times } from "./drive-shared.js";
+import { drawGuide, handPath, heardLately, isHandNow, setNames, usedLately } from "./nunchuk-guide.js";
 import { againWords, createView, delayWords, nextEye, saysFor, slowFromMs, troubleOf, troubleWords } from "./drive-view.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Setup} Setup */
 /** @typedef {import("./drive-shared.js").Sticks} Sticks */
+/** @typedef {import("./drive-sticks.js").HandSticks} HandSticks */
+/** @typedef {import("./nunchuk-guide.js").HandNow} HandNow */
 /** @typedef {import("./drive-view.js").Trouble} Trouble */
 /** @typedef {typeof import("./drive-sticks.js")} SticksFile */
 /** @typedef {ReturnType<SticksFile["createSticks"]>} Controllers */
@@ -26,6 +29,9 @@ const aloneMs = 1500;
 const theirsMs = 1500;
 const knownMs = 1000;
 const handEveryMs = 200;
+const askHandEveryMs = 1000;
+const aheadDegrees = 20;
+const aheadOldMs = 1000;
 const tapEndMs = 350;
 const closeSays = "Something's close in front, so it can't be tried here. Give it half a metre of room";
 
@@ -63,7 +69,14 @@ let ownSent = 0;
 let hubHasGo = false;
 let goComing = false;
 let refusedAt = Infinity;
-let pictureHere = false;
+/** @type {boolean | null} */
+let pictureHere = null;
+/** @type {boolean | null} */
+let watched = null;
+/** @type {HandNow | null} */
+let handNow = null;
+let handAsked = 0;
+let inHand = false;
 let stopping = false;
 let filming = false;
 let filmAsking = false;
@@ -151,7 +164,11 @@ const view = createView({
     if (is !== null && is !== "lost") settle();
     show();
   },
-  hold: () => sticks?.now()?.kind ?? sticks?.there()[0]?.kind ?? null,
+  hold() {
+    const kind = sticks?.now()?.kind ?? sticks?.there()[0]?.kind ?? null;
+    return kind === null ? null : holdOf(kind);
+  },
+  holds: holdOf,
   again: heldOn,
 });
 
@@ -184,13 +201,36 @@ async function tell(path, body, method = "POST") {
   return false;
 }
 
-/** @param {Sticks} one @param {(reply: Response | null) => void} [came] @returns {Promise<any>} */
+/** @param {import("./drive-shared.js").SticksKind} kind @returns {import("./drive-view.js").Hold} */
+function holdOf(kind) {
+  return kind === "nunchuk" && handNow?.steer === "stick" ? "nunchuk-stick" : kind;
+}
+
+/** @param {Partial<import("./nunchuk-guide.js").HandNow> | null} choice @returns {Promise<void>} */
+async function askHand(choice = null) {
+  const number = (handAsked += 1);
+  try {
+    const reply = await ask(handPath, { cache: "no-store", headers: { "x-screen": view.screen, ...(choice === null ? {} : { "Content-Type": "application/json" }) }, ...(choice === null ? {} : { method: "PUT", body: JSON.stringify(choice) }), signal: AbortSignal.timeout(tellMostMs) });
+    const got = await reply.json().catch(() => null);
+    if (!reply.ok && choice !== null) say(typeof got?.error === "string" ? got.error : troubleWords[troubleOf(reply.status)][0]);
+    if (number !== handAsked) return;
+    if (!reply.ok || !isHandNow(got)) return;
+    handNow = got;
+    inHand = heardLately(got) && sticks?.now()?.go !== true && (inHand || usedLately(got));
+    if (!plugged()) watched = got.sightMs !== null;
+    if (isOn()) show();
+  } catch {
+    if (choice !== null) say(troubleWords.lost[0]);
+  }
+}
+
+/** @param {Sticks | HandSticks} one @param {(reply: Response | null) => void} [came] @returns {Promise<any>} */
 async function send(one, came) {
   mine.add(`page-${one.boot}`);
   const stop = new AbortController();
   const late = setTimeout(() => stop.abort(), sendMostMs);
   try {
-    const reply = await ask("/api/drive/sticks", { method: "POST", headers: { "Content-Type": "application/json", "x-screen": view.screen }, body: JSON.stringify(one), keepalive: true, signal: stop.signal });
+    const reply = await ask("y" in one ? handPath : "/api/drive/sticks", { method: "POST", headers: { "Content-Type": "application/json", "x-screen": view.screen }, body: JSON.stringify(one), keepalive: true, signal: stop.signal });
     came?.(reply);
     return reply.ok ? await reply.json() : null;
   } catch {
@@ -201,19 +241,22 @@ async function send(one, came) {
   }
 }
 
-/** @param {Sticks} one @returns {Promise<any>} */
+/** @param {Sticks | HandSticks} one @returns {Promise<any>} */
 async function sendOwn(one) {
   const number = (ownSent += 1);
   if (!one.go) hubHasGo = false;
   goComing = one.go;
   const got = await send(one, (reply) => {
     const ms = reply?.headers.get("x-sight-ms") ?? null;
-    if (number === ownSent) screenMs = ms === null ? null : Number(ms);
+    if (number !== ownSent) return;
+    screenMs = ms === null ? null : Number(ms);
+    if (reply?.ok === true) watched = ms !== null;
   });
   if (number === ownSent) {
     goComing = false;
     hubHasGo = got !== null && one.go;
   }
+  if (typeof got?.set === "string" && handNow !== null && got.set !== handNow.set) void askHand();
   refusedAt = one.go && got?.yours === false && got.stopped === "let-go" ? Math.min(refusedAt, performance.now()) : Infinity;
   return got;
 }
@@ -244,7 +287,8 @@ function stopped() {
 }
 
 const plugged = () => touch && sticks?.plugged() === true;
-const handUp = () => plugged() && !pictureHere;
+const holding = () => plugged() || (touch && inHand);
+const handUp = () => holding() && !(pictureHere ?? watched === false);
 
 function endPretend() {
   if (pretend === null) return;
@@ -286,6 +330,7 @@ function onLook(look) {
     place = "main";
     pusher.reset();
     if (menuUp) requestAnimationFrame(steer);
+    void askHand();
   }
   show();
 }
@@ -296,10 +341,10 @@ function show() {
   const away = guests || (trouble !== null && trouble !== "lost") || look === null || !look.on;
   if (ready.hidden === away) ready.hidden = !away;
   document.body.classList.toggle("drv-menu-up", !away && (menuUp || spinning));
-  if (!plugged()) pictureHere = false;
+  if (!holding()) pictureHere = watched = null;
   const up = !away && handUp();
   hand.hidden = !up;
-  handBack.hidden = away || up || !plugged();
+  handBack.hidden = away || up || !holding();
   view.blind(up);
   if (up) showHand(look);
   surface.hidden = away || up || trouble !== null || !touch || menuUp || sticks === null;
@@ -308,15 +353,26 @@ function show() {
   again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
-  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting(), view.race()));
+  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting(), view.race(), nunchukHere()));
 }
 
 /** @param {Look} look */
 function showHand(look) {
-  const words = saysFor({ look, trouble, ageMs: 0, hold: "nunchuk", again: heldOn() });
+  const words = saysFor({ look, trouble, ageMs: 0, hold: holdOf("nunchuk"), again: heldOn() });
+  const set = handNow?.set ?? "robot";
+  if (set !== "robot" && look.stopped === "let-go") Object.assign(words, { big: `It works ${setNames[set].toLowerCase()} now`, small: "Pick Follow the screen in the menu to drive with it" });
   const slow = screenMs !== null && screenMs > slowFromMs;
-  const sight = look.view === null ? "" : screenMs === null ? "No other screen is showing the picture, so it goes slowly. Open drive mode on the one you're watching" : slow ? `The screen you're watching is ${delayWords(screenMs)} behind, so it goes slower` : "";
-  for (const [id, says] of [["drv-hand-big", words.big || "Driving"], ["drv-hand-small", words.big === againWords ? "" : words.small], ["drv-hand-sight", sight]]) if (part(id).textContent !== says) part(id).textContent = says;
+  const sight = look.view === null || !plugged() ? "" : screenMs === null ? "No other screen is showing the picture, so it goes slowly. Open drive mode on the one you're watching" : slow ? `The screen you're watching is ${delayWords(screenMs)} behind, so it goes slower` : "";
+  for (const [id, says] of [["drv-hand-big", words.big || "Driving"], ["drv-hand-small", words.big === againWords ? "" : words.small], ["drv-hand-sight", sight], ["drv-hand-facts", factsOf(look)], ["drv-hand-set", handNow === null ? "" : `What it does now: ${setNames[set].toLowerCase()}`]]) if (part(id).textContent !== says) part(id).textContent = says;
+  drawGuide(part("drv-hand-does"), handNow?.does ?? []);
+}
+
+const nunchukHere = () => (plugged() || handNow?.heardMs !== null ? handNow : null);
+
+/** @param {Look} look @returns {string} */
+function factsOf({ setup, echoes }) {
+  const ahead = echoes.flatMap((one) => (one.mm !== null && Math.abs(one.a) <= aheadDegrees && one.ageMs < aheadOldMs ? [one.mm] : []));
+  return `Top speed ${setup.top}%. ${ahead.length === 0 ? "Nothing heard close ahead" : `Nearest thing ahead ${(Math.min(...ahead) / 1000).toFixed(1)} m`}`;
 }
 
 async function stopNow() {
@@ -457,15 +513,19 @@ async function pick(key, by = "here") {
   const look = view.look();
   if (look === null || !look.on || spinning) return;
   const [what, which] = key.split(":");
-  if (what === "main" || what === "wheels" || what === "wheel" || key === "race") {
+  if (what === "main" || what === "wheels" || what === "wheel" || key === "race" || key === "nunchuk") {
     const from = place;
     place = key;
-    menu.show(menuOf(look, place, tilting(), view.race()), key === "race" ? firstRace() : what === "main" ? (from === "race" ? "race" : "wheels") : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
+    menu.show(menuOf(look, place, tilting(), view.race(), nunchukHere()), key === "race" ? firstRace() : key === "nunchuk" ? `steer:${handNow?.steer ?? "tilt"}` : what === "main" ? (from === "race" || from === "nunchuk" ? from : "wheels") : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
     return;
   }
   if (by === "own" && ["drive", "spin", "pretend", "real", "camera", "race"].includes(what)) {
     if (!(await hubKnows())) return say(troubleWords.lost[0]);
     if (!isOn() || spinning) return;
+  }
+  if ((what === "steer" || what === "pin") && handNow !== null) {
+    const { pin, steer } = handNow;
+    return askHand(/** @type {Partial<HandNow>} */ ({ pin, steer, [what]: which }));
   }
   if (what === "race") {
     if (await tell("/race", { do: which })) await tell("/menu", { open: false });
@@ -531,7 +591,8 @@ const menu = createMenu({ box: menuBox, pick: (key) => void pick(key), hold: pre
 function menuPush() {
   const driver = view.look()?.driver ?? null;
   if (driver !== null && !mine.has(driver.id)) return { pushed: driver.id.startsWith("page-") ? null : driver, far: true };
-  return { pushed: sticks?.now() ?? null, far: false };
+  const own = sticks?.now() ?? null;
+  return { pushed: own?.kind === "nunchuk" ? { go: own.go, drive: own.y ?? 0 } : own, far: false };
 }
 
 function steer() {
@@ -642,7 +703,6 @@ part("drv-hand-menu").addEventListener("click", () => void tell("/menu", { open:
 for (const [id, here] of /** @type {[string, boolean][]} */ ([["drv-hand-picture", true], ["drv-hand-back", false]])) {
   part(id).addEventListener("click", () => {
     pictureHere = here;
-    screenMs = null;
     show();
   });
 }
@@ -660,8 +720,11 @@ setInterval(() => {
 }, readyEveryMs);
 setInterval(() => void askMode(), modeEveryMs);
 setInterval(() => {
-  if (!document.hidden && isOn() && (plugged() || !hand.hidden || !handBack.hidden)) show();
+  if (!document.hidden && isOn() && (holding() || !hand.hidden || !handBack.hidden)) show();
 }, handEveryMs);
+setInterval(() => {
+  if (!document.hidden && isOn()) void askHand();
+}, askHandEveryMs);
 
 view.facts.append(part("drv-film"), handBack, opener);
 view.start();
@@ -670,7 +733,7 @@ void stayAwake();
 void askMode();
 void load(sticksFile).then((/** @type {SticksFile | null} */ file) => {
   sticksAsked = true;
-  if (file !== null) sticks = file.createSticks({ send: sendOwn, ageMs: sightMs, surface });
+  if (file !== null) sticks = file.createSticks({ send: sendOwn, hand: sendOwn, ageMs: sightMs, surface });
   const look = view.look();
   if (look !== null) onLook(look);
   else show();

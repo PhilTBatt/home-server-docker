@@ -738,7 +738,12 @@ test("a phone with the Nunchuk plugged in is only a controller: no picture's ask
   await drive.pass(200, 20);
   assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-sticks"), drive.shown("drv-hand-back"), pictures() > 0], [false, true, false, true]);
   drive.sticks.plugged = true;
-  await drive.pass(300, 20);
+  const post = async (/** @type {number | null} */ sight) => {
+    drive.replies["POST /api/drive/hand"] = sighted(sight);
+    await drive.sticks.parts.hand({ ...sticksOf({ boot: "0a0b0c0d", n: 1, kind: "nunchuk", go: false }), y: 0 });
+    await drive.pass(300, 20);
+  };
+  await post(40);
   assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-sticks"), drive.text("drv-hand-big"), drive.text("drv-hand-small")], [true, false, "Hold to drive", "Hold Z, and tilt it"]);
   assert.equal(drive.asks.filter((one) => one.path === "/api/drive" && one.screen !== undefined).length, 1, "the hub's told this screen has stopped showing it");
   const before = pictures();
@@ -761,6 +766,14 @@ test("a phone with the Nunchuk plugged in is only a controller: no picture's ask
     await drive.pass(300, 20);
     assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-hand-back")], [plugged, false], "plugging it in again starts as the controller");
   }
+  await post(null);
+  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-hand-back")], [false, true], "no other screen has the picture, so it's here");
+  await post(40);
+  assert.equal(drive.shown("drv-hand"), true, "and a big one showing it takes it back");
+  drive.replies["POST /api/drive/hand"] = () => replied(500, { error: "no" });
+  await drive.sticks.parts.hand({ ...sticksOf({ boot: "0a0b0c0d", n: 2, kind: "nunchuk", go: false }), y: 0 });
+  await drive.pass(300, 20);
+  assert.equal(drive.shown("drv-hand"), true, "a hub that didn't answer hasn't said nobody's watching");
   await drive.click("drv-hand-stop");
   await drive.pass(100, 20);
   assert.deepEqual([drive.sent("/stop"), drive.sticks.on, drive.shown("drv-hand"), drive.shown("drv-ready")], [[{}], false, false, true]);
@@ -782,6 +795,63 @@ test("Stop lets go here first, so it works with the hub gone, and what's held ha
   drive.set({});
   await drive.pass(200, 20);
   assert.deepEqual([drive.sticks.on, drive.sticks.starts], [true, starts + 1]);
+});
+
+/** @param {any} [more] */
+const handOf = (more = {}) => ({ pin: "auto", steer: "tilt", set: "robot", driving: true, heardMs: 40, usedMs: 40, does: [{ on: "Hold Z", does: "Go. Let go and it stops" }], music: true, pointer: false, said: null, sightMs: 60, ...more });
+
+test("a Nunchuk on the Wi-Fi puts the phone on its buttons while another screen has the picture, with what each does, the top speed and what's ahead", async () => {
+  let hand = handOf({ heardMs: null });
+  const drive = await openDrive({ look: {}, touch: true, replies: { "/api/drive/hand": () => hand } });
+  await drive.pass(1200, 50);
+  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-sticks")], [false, true], "none has been heard");
+  await drive.click("drv-open");
+  await drive.pass(100, 20);
+  assert.equal(drive.row("nunchuk"), null, "so the menu has nothing about it");
+  await drive.click(drive.row("drive"));
+  hand = handOf({ usedMs: null });
+  await drive.pass(1200, 50);
+  assert.equal(drive.shown("drv-hand"), false, "one lying on the table doesn't take the phone");
+  hand = handOf();
+  drive.set({ echoes: [{ i: 1, a: 5, mm: 830, at: null, ageMs: 100 }, { i: 2, a: 60, mm: 200, at: null, ageMs: 100 }, { i: 3, a: 0, mm: 100, at: null, ageMs: 2500 }] });
+  await drive.pass(1200, 50);
+  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-sticks"), drive.text("drv-hand-set"), drive.text("drv-hand-does"), drive.text("drv-hand-facts"), drive.text("drv-hand-sight")], [true, false, "What it does now: the robot", "Hold ZGo. Let go and it stops", "Top speed 60%. Nearest thing ahead 0.8 m", ""]);
+  hand = handOf({ steer: "stick", sightMs: null });
+  await drive.pass(1200, 50);
+  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-hand-back")], [false, true], "nobody else is showing it");
+  await drive.click("drv-hand-back");
+  assert.deepEqual([drive.shown("drv-hand"), drive.text("drv-hand-small")], [true, "Hold Z, and push the stick"]);
+  hand = handOf({ pin: "music", set: "music" });
+  await drive.pass(1200, 50);
+  assert.deepEqual([drive.text("drv-hand-big"), drive.text("drv-hand-small")], ["It works music now", "Pick Follow the screen in the menu to drive with it"]);
+  hand = handOf({ heardMs: 9000 });
+  await drive.pass(1200, 50);
+  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-sticks")], [false, true], "it's gone quiet, so the thumbs are back");
+});
+
+test("the menu swaps how the Nunchuk steers and what it works, one that can't be saved is said, and its own stick moves the highlight", async () => {
+  const hand = handOf();
+  const drive = await openDrive({ look: {}, replies: { "/api/drive/hand": () => hand, "PUT /api/drive/hand": (/** @type {any} */ one) => Object.assign(hand, one.body) } });
+  await drive.click("drv-open");
+  await drive.pass(100, 20);
+  await drive.click(drive.row("nunchuk"));
+  assert.deepEqual([drive.lit(), drive.row("steer:tilt").getAttribute("aria-pressed"), drive.row("pin:pointer")], ["steer:tilt", "true", null], "no pointer with the wand off");
+  await drive.click(drive.row("steer:stick"));
+  await drive.click(drive.row("pin:music"));
+  assert.deepEqual(drive.sent("/hand", "PUT"), [{ pin: "auto", steer: "stick" }, { pin: "music", steer: "stick" }]);
+  assert.deepEqual([drive.row("steer:stick").getAttribute("aria-pressed"), drive.row("pin:music").getAttribute("aria-pressed")], ["true", "true"]);
+  drive.replies["PUT /api/drive/hand"] = () => replied(500, { error: "That couldn't be saved" });
+  await drive.click(drive.row("pin:auto"));
+  assert.deepEqual([drive.text("drv-said"), drive.row("pin:music").getAttribute("aria-pressed")], ["That couldn't be saved", "true"]);
+  await drive.click(drive.row("main"));
+  assert.equal(drive.lit(), "nunchuk");
+  const own = { kind: "nunchuk", name: "Nunchuk", go: false, drive: -1, slide: 0, spin: 0, buttons: 0, y: 0 };
+  drive.sticks.held = own;
+  await drive.pass(100, 20);
+  assert.equal(drive.lit(), "nunchuk", "leaning it isn't choosing");
+  drive.sticks.held = { ...own, y: -1 };
+  await drive.pass(100, 20);
+  assert.equal(drive.lit(), "camera");
 });
 
 test("Stop stays under the finger until it lifts, so the tap can't land on Start, and the space bar presses it too", async () => {

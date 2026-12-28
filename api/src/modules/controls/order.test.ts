@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createMenuOrder, orderMostBytes, readOrder, sectionIds, sectionTitles, usualOrder } from "./order.js";
 
-const mixed = ["timer", "favourites", "pages", "music", "lights", "scenes", "jarvis"] as (typeof sectionIds)[number][];
+const mixed = ["timer", "favourites", "pages", "music", "lights", "scenes", "nunchuk", "jarvis"] as (typeof sectionIds)[number][];
 const usual = { order: [...sectionIds], off: [] };
 const said = (lines: string[]) => (line: string) => void lines.push(line);
 
@@ -38,7 +38,7 @@ test("his order is kept in its own file, only his to read, and is there again af
 test("a section that came later than his saved order goes on the end of it, so a new one never costs him what he chose", async () => {
   const store = createMenuOrder({ file: "/nowhere", read: async () => JSON.stringify({ order: ["timer", "pages", "favourites"], off: ["pages"] }) });
   await store.load();
-  assert.deepEqual([store.now(), store.readable()], [{ order: ["timer", "pages", "favourites", "music", "lights", "scenes", "jarvis"], off: ["pages"] }, true]);
+  assert.deepEqual([store.now(), store.readable()], [{ order: ["timer", "pages", "favourites", "music", "lights", "scenes", "nunchuk", "jarvis"], off: ["pages"] }, true]);
 });
 
 test("a damaged file gives the usual order, says so once in the log without a word of it, and is kept as .bad when he next chooses", async () => {

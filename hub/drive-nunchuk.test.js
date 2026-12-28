@@ -47,9 +47,9 @@ const crooked = `
 def move(now):
     fore = lean(now, 2, 25) + lean(now, 4, -20) + lean(now, 5, 20)
     side = lean(now, 3, 25) + lean(now, 5.5, -20)
-    return fore, side, 90 * ease(now, 7, 7.8) - 90 * ease(now, 8.4, 9.2), 0, 0, False, now > 1.5
+    return fore, side, 90 * ease(now, 7, 7.8) - 90 * ease(now, 8.4, 9.2) + 90 * ease(now, 9.7, 10.5), 0, 0, False, now > 1.5 and not between(now, 9.4, 10.8)
 mount = wires.times(wires.turn(0, 40), wires.turn(2, 70))
-bus, pad = play(move, 9.4, mount=mount`;
+bus, pad = play(move, 10.8, mount=mount`;
 
 for (const [name, more] of Object.entries({ "a MotionPlus in its lead": "plus=True", "an MPU-6050 on its wires": "gyro=True" })) {
   test(`${name}, held against it crooked: twisting it turns the robot the same way, and leaning it doesn't`, () => {
@@ -58,6 +58,7 @@ for (const [name, more] of Object.entries({ "a MotionPlus in its lead": "plus=Tr
     assert.equal(run.said[0], more === "plus=True" ? "True None [b'\\xf0U', b'\\xfe\\x05']" : "False 104 [b'\\xf0U']");
     assert.ok(most(run.seen, "spin", 7, 8) > 0.4, `clockwise ${most(run.seen, "spin", 7, 8)}`);
     assert.ok(most(run.seen, "spin", 8.4, 9.3) < -0.4, `the other way ${most(run.seen, "spin", 8.4, 9.3)}`);
+    assert.equal(most(run.seen, "spin", 9.6, 10.8), 0, "only while Z is held");
     assert.ok(Math.abs(most(run.seen, "spin", 1.5, 6.8)) < 0.08, `leaning only ${most(run.seen, "spin", 1.5, 6.8)}`);
     assert.ok(near(run.seen, 2.5).drive > 0.35 && near(run.seen, 3.5).slide > 0.35);
   });
@@ -244,7 +245,7 @@ function overWifi(move, look) {
 test("on its own battery it's a gadget: whole messages, 20 a second while it's held and 2 when it isn't, let go at once, and a tap is a tap", () => {
   overWifi(`
 def move(now):
-    return lean(now, 8, 25), 0, 0, 0, 0, between(now, 10, 10.2), between(now, 7.5, 9.6)
+    return lean(now, 8, 25), 0, 0, 0, between(now, 10.6, 11), between(now, 10, 10.2), between(now, 7.5, 9.6)
 `, (run) => {
     /** @type {{ at: number, body: any }[]} */
     const sent = [];
@@ -258,9 +259,9 @@ def move(now):
     assert.equal(run.state.error, null, run.state.error ?? "");
     const all = sent.map((one) => one.body);
     for (const [i, one] of all.entries()) {
-      assert.deepEqual(Object.keys(one).sort(), Object.keys(example).sort());
+      assert.deepEqual(Object.keys(one).sort(), [...Object.keys(example), "y"].sort());
       assert.deepEqual([one.v, one.kind, one.n, one.boot, /^[0-9a-f]{8}$/.test(one.boot)], [1, "nunchuk", i + 1, all[0].boot, true]);
-      for (const share of [one.drive, one.slide, one.spin]) assert.ok(share >= -1 && share <= 1);
+      for (const share of [one.drive, one.slide, one.spin, one.y]) assert.ok(share >= -1 && share <= 1);
     }
     const goes = sent.filter((one) => one.body.go);
     const first = /** @type {any} */ (goes[0]).at, last = /** @type {any} */ (goes.at(-1)).at;
@@ -276,6 +277,9 @@ def move(now):
     assert.ok(Math.max(...all.map((one) => one.drive)) > 0.35);
     assert.deepEqual(all.filter((one) => one.buttons !== 0).map((one) => one.buttons), [1]);
     assert.ok(!run.state.text.includes("USB:") || run.state.text.includes("no game controller over USB"), "it goes on without the USB part's file");
+    const pushed = sent.filter((one) => one.body.y !== 0);
+    assert.ok(pushed.length >= 3 && pushed.every((one) => one.body.y === 1 && !one.body.go), `${pushed.length} while the stick's pushed`);
+    assert.ok(/** @type {any} */ (sent[sent.indexOf(/** @type {any} */ (pushed.at(-1))) + 1]).at - /** @type {any} */ (pushed.at(-1)).at <= 0.2, "and the middle's said at once");
   });
 });
 

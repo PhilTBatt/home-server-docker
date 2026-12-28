@@ -1,3 +1,4 @@
+import { isPin } from "../nunchuk/sets.js";
 import type { Gadget, GadgetKind } from "./gadgets.js";
 import { isTagButton } from "./tags.js";
 
@@ -5,7 +6,7 @@ export const moveGroups = ["wall", "tv", "house", "jarvis"] as const;
 export type MoveGroup = (typeof moveGroups)[number];
 export const moveSuits = ["press", "hold", "dial"] as const;
 export type Suits = (typeof moveSuits)[number];
-export const moveTakes = ["page", "scene", "minutes", "percent", "playlist"] as const;
+export const moveTakes = ["page", "scene", "minutes", "percent", "playlist", "set"] as const;
 export type Takes = (typeof moveTakes)[number];
 export type MoveEntry = { id: string; name: string; suits: readonly Suits[]; takes?: Takes; group: MoveGroup; again?: number; holdAfter?: number; notFor?: readonly (GadgetKind | "tag")[] };
 export type MoveRef = { move: string; with?: string | number };
@@ -46,6 +47,7 @@ const listed: readonly MoveEntry[] = [
   { id: "music-volume", name: "Music volume to", suits: ["press", "hold", "dial"], takes: "percent", group: "house" },
   { id: "music-playlist", name: "Play a playlist", suits: ["press", "hold"], takes: "playlist", group: "house" },
   { id: "timer", name: "Start a timer", suits: ["press", "hold"], takes: "minutes", group: "house" },
+  { id: "nunchuk-set", name: "What the Nunchuk works", suits: ["press"], takes: "set", group: "house" },
   { id: "talk", name: "Hold to talk", suits: ["press", "hold"], group: "jarvis", holdAfter: talkAfterMs },
   { id: "stop-talking", name: "Stop him talking", suits: ["press"], group: "jarvis" },
   { id: "mute", name: "Mute Jarvis", suits: ["press", "hold"], group: "jarvis" },
@@ -99,6 +101,7 @@ export function withFits(takes: Takes | undefined, value: unknown): boolean {
   if (takes === "page") return typeof value === "string" && pagePattern.test(value);
   if (takes === "scene") return typeof value === "string" && value.length <= 26 && scenePattern.test(value);
   if (takes === "playlist") return typeof value === "string" && playlistPattern.test(value);
+  if (takes === "set") return isPin(value);
   if (takes === "minutes") return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= mostMinutes;
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100;
 }

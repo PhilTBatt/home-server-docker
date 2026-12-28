@@ -30,12 +30,13 @@ They fade back when nothing's changed for a few seconds.
 ## The Nunchuk on your phone, the picture on a bigger screen
 Open the drive page on both: the phone with the Nunchuk plugged into it, and a laptop on the TV or the TV itself. Nothing's cast. The hub sends the picture straight to the big screen.
 
-Once the Nunchuk's plugged into the phone and a button on it has been pressed, the phone turns into just a controller:
-- **No picture.** It asks the hub for none, so the big screen has the signal to itself. **Show the picture here** brings it back, and **Just the Nunchuk** puts it away.
+**While another screen has the picture,** the phone turns into just a controller. It does that with the Nunchuk plugged into it once a button on it has been pressed, or when you use one that's on the Wi-Fi. One lying on the table changes nothing. **While no other screen has the picture,** the phone shows it, with the map, so you can drive with the phone alone. It swaps by itself as that changes, until you press one of the two buttons that swap it yourself; then it stays how you put it until the Nunchuk's gone. As a controller it has:
+- **No picture.** It asks the hub for none, so the big screen has the signal to itself. **Show the picture here** brings it back, and **Buttons, no picture** puts it away.
+- **What the Nunchuk does now,** button by button, with the top speed and the nearest thing ahead of the robot.
 - **A big Stop.** It lets go the moment you touch it, then turns drive mode off everywhere. It stays there until your finger's off the glass, so the tap can't land on Start.
-- **No sticks on the glass,** with the picture showing or not, so a stray thumb can't drive. Pull the Nunchuk out and they're back.
+- **No sticks on the glass.** With the Nunchuk plugged in they're gone while the picture's showing too, so a stray thumb can't drive. Pull it out and they're back.
 - **It slows by the screen you're watching,** not by the phone. If that screen's picture is over 250 ms behind, it drives slower and says why. With no other screen showing the picture it goes slowly, as it does whenever it can't see. With two showing, it goes by the one furthest behind. The hub can't tell which one you're looking at, so a wall in another room with the picture up counts as well. A screen that drops off the network counts as further and further behind for a minute, so close its page if you've finished with it.
-- **The menu's highlight moves on the phone,** not on the big screen, since the phone is what reads the Nunchuk.
+- **The menu's highlight moves on the phone,** not on the big screen, since the phone is what reads the Nunchuk. With the Nunchuk on the Wi-Fi it moves on both.
 
 Keep that page in front with the phone's screen on. If it goes to the background or the phone locks, the robot stops.
 

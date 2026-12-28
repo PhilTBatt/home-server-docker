@@ -9,7 +9,8 @@ Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the 
 ## What does what
 | | Hold to drive | Forwards and back | Lean, or slide | Turn | Next view | Slower, faster | Menu | Leave |
 |---|---|---|---|---|---|---|---|---|
-| Nunchuk | Z | push it, pull it | lean it | thumb stick, or twist | tap C | hold C, stick down or up | hold C for a second | |
+| Nunchuk, tilting | Z | push it, pull it | lean it | thumb stick, or twist | tap C | hold C, stick down or up | hold C for a second | |
+| Nunchuk, by its stick | Z | thumb stick | | thumb stick, or twist | tap C | hold C, stick down or up | hold C for a second | |
 | Xbox controller | right trigger | left stick | left stick | right stick | Y | LB, RB | Menu | B |
 | Keyboard | Space | W, S | Q, E | A, D | V | - and = | M | Esc |
 | Touch | a thumb on the left stick | left stick | left stick | right stick | on the drive page | in the menu | on the drive page | on the drive page |
@@ -24,6 +25,27 @@ Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the 
 - The phone's tilt is off until you ask: **Steer by tilting it** in the drive page's menu, or **Tilt this phone instead** on the try page. However you're holding it as your thumb lands is level.
 
 - **With the Nunchuk plugged into a phone, the sticks on its screen and its tilt are off,** so a stray thumb can't drive. `drive-screen.md` says what the phone shows then.
+
+## What else the Nunchuk works
+The hub gives the Nunchuk one of four sets of buttons, and the phone shows which one it's on and what each button does.
+
+| | The robot | Menus | Music | Pointer |
+|---|---|---|---|---|
+| Stick | turns it, or drives it | moves the highlight, and keeps going while it's held | left and right skip, up and down are the volume | moves the pointer |
+| Tap Z | | picks what's lit | play or pause | clicks |
+| Hold Z | drives, and letting go stops | lean left or right for the page before or after | roll it like a knob for the volume | tilt it to aim |
+| Tap C | next view | back | likes the song | back |
+| Hold C | the menu | the menu | the menu | the menu |
+
+- **Which set it's on follows the screen.** It's the robot while drive mode's on, music while Now playing is on the wall, and the menus the rest of the time. While the wall's menu is up it's always the menus.
+- **You can pin one** in the wall's menu under Nunchuk, in drive mode's menu, or on the phone (Wall, then Trackpad). A pinned set stays put in drive mode too, so Z won't drive until you put it back on Follow the screen. The pointer is only ever pinned.
+- **Tilting does nothing without Z,** and Z being let go always stops the robot.
+- **The set never changes while Z is held.** After it has changed, Z has to be let go once and the stick has to come back to the middle before they count.
+- **Drive by the stick or by tilting** is in drive mode's menu, under Nunchuk, and on the phone.
+- It needs `DRIVE_MODE` and `PICO_GADGETS` on. Music needs `SPOTIFY`, and the pointer needs `WAND`; without them that set isn't offered.
+- It can't say yes to Jarvis, talk to him or unmute him. With guests here or in a lockdown it does nothing. It can pick anything in the wall's menu, though, and Mute Jarvis is in there: only the server can undo that.
+- **A tap of Z is under 0.6 seconds.** Hold it longer and let go, and nothing's picked.
+- Plugged into a phone or laptop by USB, it works these from the hub's app or the wall when that's the page in front there, and from the drive page once drive mode's on. A page that isn't in front reads nothing. Driving from the app or the wall goes slowly unless some screen has a fresh picture.
 
 ## The Nunchuk
 It's a thumb stick, two buttons and a tilt sensor, on four wires. A Pico reads it and is a controller in one of two ways, and picks by itself:
@@ -110,14 +132,14 @@ Turn drive mode on, open the try-it page, and hold C for a second.
 **You should see:** the menu open on the drive screen, and "You're holding a Nunchuk, over the Wi-Fi" on the try-it page. Nothing moves while the menu's open, so this is the safe way to look at it. Hold C again to shut it. After that, Z drives.
 
 ### 7. Twist, if you want it
-Without this, the thumb stick turns the robot. With it, twisting does too, and the stick still works. Add either one and the Pico finds it by itself at the next start:
+Without this, the thumb stick turns the robot. With it, twisting while you hold Z does too, and the stick still works. Add either one and the Pico finds it by itself at the next start:
 
 - **A Wii MotionPlus** between the Nunchuk and the wires. The Nunchuk plugs into it, and your four wires go into its plug, notch on the left as before. No soldering.
 - **The kit's MPU-6050** beside it on the breadboard, a wire each from the same four rows: VCC to 3V3, GND to GND, SCL to GP5, SDA to GP4. Its pins probably need soldering.
 
 Hold it against the Nunchuk any way round. It works out which way is up from how it moves, so it doesn't have to be straight, but it does have to move with the Nunchuk. With the MotionPlus, push, pull and lean it both ways for a few seconds first: until it has seen it lean two ways it can't tell a twist from a tilt, and it leaves the turning to the stick.
 
-**You should see:** on the try-it page, "Turn" lights up when you twist it without touching the thumb stick, and doesn't when you only lean it. If it never does, pull the Pico's lead out, check the wires, and start it again: it only looks for one as the Nunchuk starts.
+**You should see:** on the try-it page, "Turn" lights up when you hold Z and twist it without touching the thumb stick, and doesn't when you only lean it. If it never does, pull the Pico's lead out, check the wires, and start it again: it only looks for one as the Nunchuk starts.
 
 ### Without tilt
 On the Gadgets page, the Nunchuk has "Tilting the Nunchuk drives". Turned off, the thumb stick does forwards, back and turning, and it can be held any way up. It takes effect the next time the Pico starts.
@@ -133,8 +155,9 @@ Hold C while you plug it in, and keep holding for five seconds. It leaves the US
 - Its Wi-Fi goes, or the hub: nothing arrives, the hub forgets it after 0.3 seconds, and the robot stops.
 
 ## For whoever works on it
-- `hub/drive-sticks.js` is the only place a page reads a controller. `createSticks({ send, ageMs, surface })`: the page's own `send` posts one message and gives back the hub's answer, or `null` if it failed. It slows the driving as the picture gets old (`calm`, from `ageMs`), so the page doesn't. `tilt()` asks for the phone's tilt, from a tap, and answers whether it's on. `stop()` turns it off again.
-- Over USB the Pico is a game controller called "Home Hub Nunchuk": sixteen buttons and four axes, 48 bits, on its third interface, with MicroPython's own serial port left as it was. X is the lean, Y the push (up is forwards), Z the turning, Rz the beat. Button 8 is Z held, 7 next view, 12 the menu, 14 slower, 15 faster.
+- **Its messages** go to `POST /drive/hand`, over the Wi-Fi or from a page: the same as any controller's with `y`, the stick's up and down, and the answer has `set`. `api/src/modules/nunchuk/hand.ts` turns them into what the set does. `GET /drive/hand` is what the phone shows, and `PUT /drive/hand` `{ pin, steer }` is what you pick, kept in `/data/nunchuk.json`. A Pico with the program from before this still drives, and its stick's up and down count for nothing till it updates itself on the Wi-Fi.
+- `hub/drive-sticks.js` is the only place a page reads a controller. `createSticks({ send, hand, only, ageMs, surface })`: the page's own `send` posts one message and gives back the hub's answer, or `null` if it failed. It slows the driving as the picture gets old (`calm`, from `ageMs`), so the page doesn't. `tilt()` asks for the phone's tilt, from a tap, and answers whether it's on. `stop()` turns it off again.
+- Over USB the Pico is a game controller called "Home Hub Nunchuk": sixteen buttons and four axes, 48 bits, on its third interface, with MicroPython's own serial port left as it was. X is the lean, Y the push (up is forwards), Z the turning, Rz the beat. The beat has the stick's up and down in it: its size is 26, and 2 for each of 15 steps from down to up, and 1 that comes and goes, missing out 40 and 55 (with 25, the older program's three), with the sign swapped every report (`beaten` in `nunchuk_usb.py`, `pushOf` in `drive-sticks.js`). Button 8 is Z held, 7 next view, 12 the menu, 14 slower, 15 faster.
 - Those buttons and axes were picked because every browser can be read from them. Chrome numbers a controller it doesn't know in three ways: by its usage on Windows and a Mac (six axes, the beat sixth), in order on Linux (four axes), and through Android's own names on a phone (four axes, seventeen buttons or more, with buttons 3, 6 and 13 left out or moved). From Chrome's own source, `device/gamepad` in https://github.com/chromium/chromium.
 - The tilt's signs are Dolphin's (`IMUAccelerometer.cpp` and `MotionPlus.cpp` in https://github.com/dolphin-emu/dolphin) and agree with the readings on https://wiibrew.org/wiki/Wiimote/Extension_Controllers/Nunchuck : a lean to the right and a tilt forwards both make their number bigger.
 - A MotionPlus has no sense of down, so its up is learnt: `Axis` in `nunchuk.py` compares how the Nunchuk's tilt changes with what the MotionPlus says at the same moment. The MPU-6050 has its own, and uses that.

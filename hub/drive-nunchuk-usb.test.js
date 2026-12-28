@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { engine } from "./circuits-pico-bench.js";
+import { pushOf } from "./drive-sticks.js";
 import { createHost, gadget, gadgetFiles } from "./drive-nunchuk-rig.js";
 
 const says = [0x05, 0x01, 0x09, 0x05, 0xa1, 0x01, 0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x10, 0x81, 0x02, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x04, 0x81, 0x02, 0xc0];
@@ -52,7 +53,7 @@ test("what it says it is over USB, byte by byte: the Pico's own serial port as i
   host.go(50);
   host.type(`${gadgetFiles(engine.installer)}${gadget(`
 def move(now):
-    return lean(now, 4, 30, 1.2), 0, 0, 0, 0, between(now, 2.4, 2.6), between(now, 3.4, 6)
+    return lean(now, 4, 30, 1.2), 0, 0, 0, between(now, 2.8, 3.1), between(now, 2.4, 2.6), between(now, 3.4, 6)
 `)}`);
   host.hub(3);
   host.type("\x04");
@@ -84,6 +85,9 @@ def move(now):
   for (const one of read) assert.ok(Math.abs(one.axes[3] ?? 0) > 20 && Math.abs(one.axes[3] ?? 0) < 60, "a beat no browser rounds away and no wall takes for a push of a stick");
   for (let i = 1; i < read.length; i += 1) assert.notEqual(read[i]?.axes[3], read[i - 1]?.axes[3], "every report has a new beat");
   assert.ok(read.slice(1).every((one, i) => one.at - (read[i]?.at ?? 0) < 250), "and there's never long between two");
+  const pushed = read.filter((one) => pushOf((one.axes[3] ?? 0) / 127) !== 0);
+  assert.ok(pushed.length >= 3 && pushed.every((one) => one.at > 2750 && one.at < 3250), "the stick's up and down go in the beat");
+  assert.equal(Math.max(...pushed.map((one) => pushOf((one.axes[3] ?? 0) / 127))), 1);
   const held = read.filter((one) => (one.down & 1 << 7) !== 0);
   assert.ok(held.length > 20 && held.every((one) => one.at > 3300 && one.at < 6300));
   assert.ok(Math.min(...held.map((one) => one.axes[1] ?? 0)) < -60, "pushing is up on the stick");

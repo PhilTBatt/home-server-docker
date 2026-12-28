@@ -191,6 +191,18 @@ test("a page picked in the menu puts it away and opens; something to do is done 
   assert.deepEqual([one.asked.at(-1), one.drawer()], [{ press: 9, open: "train" }, null]);
 });
 
+test("choosing what the Nunchuk works reads the menu again, so the one marked as now is the one just picked", async () => {
+  const pinned = (/** @type {string} */ pin) => ({ sections: [{ id: "nunchuk", title: "Nunchuk", tone: "watch", items: [["auto", "Follow the screen"], ["menus", "Menus"]].map(([id, title]) => ({ id: `nunchuk-${id}`, title: id === pin ? `${title} (now)` : title, do: { run: "nunchuk-set", with: id } })) }] });
+  const one = wall({ menu: { status: 200, body: pinned("auto") } });
+  await one.settle();
+  await one.press("menu", "choose", "down");
+  assert.equal(one.drawer()?.on, "Menus");
+  one.on.menu = { status: 200, body: pinned("menus") };
+  await one.press("choose");
+  await one.settle();
+  assert.deepEqual([one.asked, one.drawer()?.on], [[{ press: 4, run: "nunchuk-set", with: "menus" }], "Menus (now)"]);
+});
+
 test("a menu the hub can't give says so and fills in when it can, and it's asked for again only when it's getting old", async () => {
   const one = wall({ menu: new Error("gone") });
   await one.press("menu");

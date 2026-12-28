@@ -38,7 +38,7 @@ export function away(ms) {
 
 const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "leavePlan", "shared", "projector", "tvs"];
 const always = ["alerts", "heartbeat", "dailySummary", "memoryInbox", "memoryUpload", "deals", "findPhone", "trains", "reminders", "chores", "sessions", "spotify", "talk", "wall", "events", "morning", "switches", "modes", "settings", "loginSessions"];
-const others = ["lights", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
+const others = ["lights", "driveMode", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
 const rest = ["libraryPhone", "libraryPlay", "libraryWall"];
 
 /**
@@ -213,7 +213,8 @@ function eachReply() {
     "/api/gadgets/moves": fixture("gadgets-card", "table"),
     "/api/gadgets/bluetooth": () => ({ ...fixture("gadgets-bluetooth", "fromTheApi"), at: new Date().toISOString() }),
     "/api/gadgets/pico": fixture("gadgets-pico", "kinds"),
-    "/api/controls/order": { order: ["favourites", "pages", "music", "lights", "scenes", "timer", "jarvis"], off: [] },
+    "/api/drive/hand": { pin: "auto", steer: "tilt", set: "menus", driving: false, heardMs: 40, usedMs: 40, does: [{ on: "Tap Z", does: "Pick" }, { on: "Tap C", does: "Back" }], music: true, pointer: false, said: null, sightMs: null },
+    "/api/controls/order": { order: ["favourites", "pages", "music", "lights", "scenes", "timer", "nunchuk", "jarvis"], off: [] },
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
     "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },
     "/api/projects/making": { guest: false, damaged: false, projects: [{ id: "0a0b0c0d", name: "Walker", next: { text: "Order the servos", at: away(-hour) }, notes: "Four legs", made: away(-3 * day), changed: away(-hour), links: [{ kind: "circuit", id: "0a1b2c3d", name: "Night light", at: away(-2 * day), here: true }, { kind: "model", id: "000000aa", name: "Cable clip v3", at: away(-day), here: true }] }, { id: "0a0b0c0e", name: "Desk lamp", next: null, notes: "", made: away(-5 * day), changed: away(-4 * day), links: [] }], most: { projects: 60, links: 200, name: 60, next: 200, notes: 4000 } },

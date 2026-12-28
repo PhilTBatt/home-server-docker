@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 import { buttons, calm, times } from "./drive-shared.js";
-import { createSticks, isNunchuk, kindNames, levelOf, padName, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
+import { createSticks, isNunchuk, kindNames, levelOf, padName, pushOf, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
 
 /** @typedef {import("./drive-shared.js").Sticks} Sticks */
 const { swap, menu, slower, faster, leave } = buttons;
@@ -73,6 +73,12 @@ function openPage(has = {}) {
 
 /** @param {string} id @param {number} axes @param {number} count @param {string} [mapping] */
 const padOf = (id, axes, count, mapping = "") => ({ id, index: 0, connected: true, mapping, axes: Array.from({ length: axes }, () => 0), buttons: Array.from({ length: count }, () => ({ pressed: false, value: 0 })) });
+/** @param {number} n @param {number} [push] */
+const beatOf = (n, push = 0) => {
+  let size = 26 + 2 * (Math.round(push * 7) + 7) + ((n % 4) >> 1);
+  for (const old of [40, 55]) size += Number(size >= old);
+  return ((n % 2 === 1 ? 1 : -1) * size) / 127;
+};
 /** @param {any} pad @param {number} at @param {boolean} on */
 const press = (pad, at, on) => Object.assign(pad.buttons[at], { pressed: on, value: Number(on) });
 const xbox = () => padOf("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", 4, 17, "standard");
@@ -168,10 +174,10 @@ test("the Nunchuk's Pico plugged in is read the same whichever way a browser num
     const pad = padOf(id, axes, count);
     assert.equal(isNunchuk(id), true);
     const { sticks, go, last, sent } = openPage({ pads: [pad] });
-    let beating = true;
+    let beating = true, beats = 0, push = 0;
     const alive = async (/** @type {number} */ ms) => {
       for (let gone = 0; gone < ms; gone += 40) {
-        if (beating) pad.axes[beat] = pad.axes[beat] === 1 ? -1 : (pad.axes[beat] ?? 0) + 0.5;
+        if (beating) pad.axes[beat] = beatOf(beats++, push);
         await go(40);
       }
     };
@@ -194,6 +200,11 @@ test("the Nunchuk's Pico plugged in is read the same whichever way a browser num
       await alive(120);
       assert.deepEqual([...new Set(sent.slice(from).map((one) => one.body.buttons))].filter(Boolean), [bit]);
     }
+    for (const to of [1, -0.571, 0]) {
+      push = to;
+      await alive(80);
+      assert.equal(sticks.now()?.y, to, "the stick's up and down come in the beat");
+    }
     beating = false;
     const stuck = Date.now();
     await alive(480);
@@ -206,7 +217,103 @@ test("the Nunchuk's Pico plugged in is read the same whichever way a browser num
     sticks.stop();
     mock.timers.reset();
   }
-  assert.deepEqual(readNunchuk(padOf("Nunchuk", 4, 16)), { go: false, drive: 0, slide: 0, spin: 0, buttons: 0 });
+  assert.deepEqual(readNunchuk(padOf("Nunchuk", 4, 16)), { go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0 });
+  for (let n = 0; n < 4; n += 1) for (let step = -7; step <= 7; step += 1) assert.equal(pushOf(beatOf(n, step / 7)), Math.round((step / 7) * 1000) / 1000 || 0);
+  for (const old of [25, 40, 55]) assert.equal(pushOf(old / 127) || pushOf(-old / 127), 0, "a Pico with the older program is a stick at rest");
+});
+
+test("the Nunchuk's own way in: its messages carry the stick, go at once when it's pushed and let go, and slow down only while it's driving", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  let beats = 0, push = 0;
+  const { page, go, hub, sent } = openPage({ pads: [pad] });
+  /** @type {any[]} */
+  const got = [];
+  const answer = { set: "menus" };
+  const sticks = createSticks({ send: () => assert.fail("only through its own"), hand: (one) => (got.push(one), { ...answer }), only: true, ageMs: () => hub.age }, { page, now: () => Date.now() });
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 40) {
+      pad.axes[5] = beatOf(beats++, push);
+      await go(40);
+    }
+  };
+  sticks.start();
+  page.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code: "Space" }));
+  await alive(400);
+  assert.ok(got.length <= 2 && got.every((one) => !one.go && one.kind === "nunchuk" && one.y === 0), "the keyboard isn't his to send here");
+  push = 1;
+  const before = got.length;
+  await alive(400);
+  const fast = got.slice(before);
+  assert.ok(fast.length >= 6 && fast.slice(1).every((one) => one.y === 1), `${fast.length} while it's pushed`);
+  push = 0;
+  await alive(80);
+  assert.equal(got.at(-1).y, 0, "back in the middle is said at once");
+  hub.age = 5000;
+  await alive(40);
+  press(pad, 7, true);
+  push = 1;
+  await alive(120);
+  assert.deepEqual([got.at(-1).go, got.at(-1).y], [true, 1], "an old picture is nothing to a menu");
+  answer.set = "robot";
+  await alive(160);
+  assert.ok(got.at(-1).y < 0.5, "but it slows the robot");
+  pad.connected = false;
+  await go(100);
+  assert.deepEqual([got.at(-1).go, sent.length], [false, 0], "pulled out with Z held, the hub's told");
+  const gone = got.length;
+  await go(2000);
+  assert.equal(got.length, gone, "and with none here nothing's sent");
+  sticks.stop();
+});
+
+test("the first press after a quiet spell isn't lost, a tap quicker than the hub is sent late and still, and never one that would drive", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  let beats = 0;
+  const { page, go } = openPage({ pads: [pad] });
+  /** @type {any[]} */
+  const got = [];
+  const answer = { set: "menus" };
+  let takes = 0;
+  const hand = async (/** @type {any} */ one) => {
+    got.push(one);
+    if (takes > 0) await new Promise((done) => setTimeout(done, takes));
+    return { ...answer };
+  };
+  const sticks = createSticks({ send: () => null, hand, only: true }, { page, now: () => Date.now() });
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 20) {
+      pad.axes[5] = beatOf(beats++);
+      await go(20);
+    }
+  };
+  const goes = () => got.splice(0).map((one) => one.go).filter((one, i, all) => i === 0 || one !== all[i - 1]);
+  sticks.start();
+  await alive(200);
+  press(pad, 7, true);
+  await alive(100);
+  press(pad, 7, false);
+  await alive(100);
+  assert.deepEqual(goes(), [false, true, false], "the hub hears it let go before it hears it held");
+  takes = 300;
+  await alive(520);
+  got.length = 0;
+  pad.axes[1] = -1;
+  press(pad, 7, true);
+  await alive(60);
+  press(pad, 7, false);
+  await alive(900);
+  const late = got.filter((one) => one.go);
+  assert.deepEqual([late.length, late[0]?.drive, late[0]?.y], [1, 0, 0]);
+  answer.set = "robot";
+  await alive(900);
+  got.length = 0;
+  while (got.length === 0) await alive(20);
+  press(pad, 7, true);
+  await alive(60);
+  press(pad, 7, false);
+  await alive(900);
+  assert.equal(got.some((one) => one.go), false, "a drive that's over is never sent");
+  sticks.stop();
 });
 
 test("two sticks on the glass: a thumb on the left one is go wherever it lands, the right one turns, and they're there only where there's a touch screen", async () => {
@@ -513,10 +620,11 @@ test("a Nunchuk put down on the desk, leaning all the time, never takes the menu
   const { sticks, go, key, hub, last } = openPage({ pads: [nunchuk] });
   const alive = async (/** @type {number} */ ms) => {
     for (let gone = 0; gone < ms; gone += 40) {
-      nunchuk.axes[5] = nunchuk.axes[5] === 1 ? -1 : (nunchuk.axes[5] ?? 0) + 0.5;
+      nunchuk.axes[5] = beatOf(beats++);
       await go(40);
     }
   };
+  let beats = 0;
   sticks.start();
   await alive(200);
   assert.equal(sticks.now(), null, "lying there isn't being held");

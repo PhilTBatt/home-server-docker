@@ -150,8 +150,8 @@ export function firstSpot(list, page) {
 }
 
 /** @type {Record<string, string>} */
-export const glyphs = { a: "A", b: "B", x: "X", y: "Y", lb: "LB", rb: "RB", lt: "LT", rt: "RT", view: "View", menu: "Menu", xbox: "Xbox", share: "Share", ls: "Left stick press", rs: "Right stick press", press: "Stick press", up: "Up", down: "Down", left: "Left", right: "Right" };
-const glyphOrder = ["a", "b", "x", "y", "menu", "view", "xbox", "lb", "rb", "lt", "rt", "press", "share", "ls", "rs"];
+export const glyphs = { a: "A", b: "B", x: "X", y: "Y", lb: "LB", rb: "RB", lt: "LT", rt: "RT", view: "View", menu: "Menu", xbox: "Xbox", share: "Share", ls: "Left stick press", rs: "Right stick press", press: "Stick press", up: "Up", down: "Down", left: "Left", right: "Right", z: "Z", c: "C" };
+const glyphOrder = ["a", "b", "x", "y", "menu", "view", "xbox", "lb", "rb", "lt", "rt", "press", "share", "ls", "rs", "z", "c"];
 /** @type {By} */
 export const usualBy = { kind: "pad", buttons: { a: { press: "pick" }, b: { press: "close", hold: "home" }, x: { press: "tell-me-more" }, y: { press: "all-of-it" }, menu: { press: "menu" }, view: { press: "what-buttons-do" } } };
 

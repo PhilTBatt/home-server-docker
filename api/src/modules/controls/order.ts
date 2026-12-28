@@ -3,9 +3,9 @@ import { dirname, join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
 import { dataDir } from "../modes/setup.js";
 
-export const sectionIds = ["favourites", "pages", "music", "lights", "scenes", "timer", "jarvis"] as const;
+export const sectionIds = ["favourites", "pages", "music", "lights", "scenes", "timer", "nunchuk", "jarvis"] as const;
 export type SectionId = (typeof sectionIds)[number];
-export const sectionTitles: Readonly<Record<SectionId, string>> = { favourites: "Favourite pages", pages: "Every page", music: "Music", lights: "Lights", scenes: "Room scenes", timer: "Timer", jarvis: "Jarvis" };
+export const sectionTitles: Readonly<Record<SectionId, string>> = { favourites: "Favourite pages", pages: "Every page", music: "Music", lights: "Lights", scenes: "Room scenes", timer: "Timer", nunchuk: "Nunchuk", jarvis: "Jarvis" };
 export type MenuOrder = { order: SectionId[]; off: SectionId[] };
 export const usualOrder: Readonly<MenuOrder> = { order: [...sectionIds], off: [] };
 export const orderFile = join(dataDir, "wall-menu.json");

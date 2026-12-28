@@ -41,7 +41,7 @@ function rig(more: { locked?: () => boolean; saved?: string; answer?: (ask: RunA
 }
 
 test("the list of moves has every move the brief names, each once, with a plain name, and nothing on the never-list", () => {
-  assert.deepEqual(moves.map((move) => move.id), ["next-page", "previous-page", "next-tab", "previous-tab", "up", "close", "home", "open-page", "menu", "pick", "tell-me-more", "all-of-it", "what-buttons-do", "menu-up", "menu-down", "menu-left", "menu-right", "menu-close", "scene", "lights-on", "lights-off", "lights-switch", "lights-dim", "music-play-pause", "music-next", "music-previous", "music-volume", "music-playlist", "timer", "talk", "stop-talking", "mute", "louder", "quieter"]);
+  assert.deepEqual(moves.map((move) => move.id), ["next-page", "previous-page", "next-tab", "previous-tab", "up", "close", "home", "open-page", "menu", "pick", "tell-me-more", "all-of-it", "what-buttons-do", "menu-up", "menu-down", "menu-left", "menu-right", "menu-close", "scene", "lights-on", "lights-off", "lights-switch", "lights-dim", "music-play-pause", "music-next", "music-previous", "music-volume", "music-playlist", "timer", "nunchuk-set", "talk", "stop-talking", "mute", "louder", "quieter"]);
   for (const move of moves) {
     assert.match(move.id, /^[a-z-]{1,32}$/);
     assert.match(move.name, /^[\x20-\x7E]{2,60}$/);

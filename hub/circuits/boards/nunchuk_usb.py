@@ -14,7 +14,9 @@ SOON_MS = 20
 HELD_MS = 50
 IDLE_MS = 100
 TAP_MS = 100
-BEATS = (-55, -40, -25, 25, 40, 55)
+BEAT_LEAST = 26
+OLD_BEATS = (40, 55)
+STEPS = 7
 GO, SWAP, MENU, SLOWER, FASTER = 1 << 7, 1 << 6, 1 << 11, 1 << 13, 1 << 14
 SHOWN = ((1, SWAP), (2, MENU), (4, SLOWER), (8, FASTER))
 SAYS = bytes((
@@ -61,6 +63,13 @@ def share(value):
     return max(-127, min(127, round(value * 127)))
 
 
+def beaten(beat, push):
+    size = BEAT_LEAST + 2 * (push + STEPS) + (beat >> 1)
+    for old in OLD_BEATS:
+        size += size >= old
+    return size if beat & 1 else -size
+
+
 class Usb:
     def __init__(self):
         self.open = False
@@ -72,6 +81,7 @@ class Usb:
         self.sent = self.looked
         self.last = None
         self.beat = 0
+        self.push = 0
         self.tap = 0
         self.tapped = None
         self.device = machine.USBDevice()
@@ -135,12 +145,14 @@ class Usb:
             if tap & bit:
                 down |= button
         what = struct.pack("<Hbbb", down, share(held.slide), share(-held.drive), share(held.spin))
+        push = max(-STEPS, min(STEPS, round(held.y * STEPS)))
         gone = since(now, self.sent)
-        changed = self.last is None or what != self.last[:5]
+        changed = self.last is None or what != self.last[:5] or push != self.push
         if self.busy or gone < SOON_MS or not (changed or gone >= (HELD_MS if held.go else IDLE_MS)):
             return False
-        self.beat = (self.beat + 1) % len(BEATS)
-        self.last = what + struct.pack("<b", BEATS[self.beat])
+        self.beat = (self.beat + 1) % 4
+        self.push = push
+        self.last = what + struct.pack("<b", beaten(self.beat, push))
         self.sent = now
         self.busy = True
         try:

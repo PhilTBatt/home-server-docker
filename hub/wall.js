@@ -116,6 +116,7 @@ import { pageViews, preactFolder } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
 import { createDriving, createPadHand, padSays } from "./wall-cast-pad.js";
 import { robotDriven, sticksRestWhile } from "./robots-frame.js";
+import { passNunchuk } from "./nunchuk-pass.js";
 import { padHere } from "./pad-sticks.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
@@ -6416,6 +6417,7 @@ window.addEventListener("pointerdown", (event) => {
 window.addEventListener("pointermove", (event) => castTalk.move({ x: event.clientX, y: event.clientY }));
 window.addEventListener("pointerup", () => castTalk.up());
 if (casting.asked) castPadTick();
+passNunchuk({ refused: (status) => controls.say(status === 401 || status === 403 ? "Log in to the hub app on this device, then the Nunchuk can work this" : "The hub isn't taking the Nunchuk just now") });
 window.addEventListener("pointercancel", () => castTalk.cancel());
 window.addEventListener("contextmenu", (event) => {
   if (document.body.classList.contains("wcast-talk")) event.preventDefault();

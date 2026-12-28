@@ -386,7 +386,7 @@ import part_nunchuk
 MINE = {"id": "nunchuk-1", "name": "Nunchuk", "kind": "nunchuk", "parts": ["nunchuk"], "options": {"tilt": True}}
 SAID = {"v": 1, "on": True, "yours": True, "top": 60, "wheels": "two", "menu": False, "view": None, "stopped": None, "near": None}
 socket.PRETEND["GET /api/gadgets/mine"] = MINE
-socket.PRETEND["POST /api/drive/sticks"] = lambda query, body: (200, SAID)
+socket.PRETEND["POST /api/drive/hand"] = lambda query, body: (200, SAID)
 began = time.ticks_ms()
 def seconds():
     return time.ticks_diff(time.ticks_ms(), began) / 1000

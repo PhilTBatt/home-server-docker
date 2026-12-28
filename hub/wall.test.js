@@ -251,6 +251,11 @@ test("a controller on the phone that's casting works the wall there: the highlig
   pads.now = [null];
   await wall.pass(50, 16);
   assert.match(stripNow(wall), /gone quiet/);
+  for (const pad of [held(), held("y")]) {
+    pads.now = [{ ...pad, id: "Home Hub Nunchuk" }];
+    await wall.pass(50, 16);
+  }
+  assert.equal(sent.length, 2, "a Nunchuk's buttons are the hub's to read, not a controller's");
   Object.defineProperty(wall.page, "hidden", { value: true, configurable: true });
   pads.now = [held("y")];
   await wall.pass(second);

@@ -280,6 +280,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: With your Xbox controller on Bluetooth and on the clip-on's cable at once, a press still only counts once.
 - 2026-12-28: There's a case to print for the clip-on that sits on your Xbox controller. Open the Design studio, tap the design's name, then Controller clip-on case. Nobody has printed it yet, so it starts with the sizes to measure.
 - 2026-12-28: Say walk me through the clip-on and I'll take you through building it, wire by wire, with what you should see at each step.
+- 2026-12-28 DRIVE_MODE: Your Nunchuk works the menus, your music and a pointer as well as the robot. Hold C for the menu and tap Z to pick. It follows what's on the screen, and your phone shows what each button does. Nobody has tried it on a real one yet.
 
 ## Already told
 

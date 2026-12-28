@@ -44,7 +44,7 @@ Everything goes through the hub over plain https, held open where something has 
 ## The Xbox pad on the server
 The pad that's already joined to the server drives the real robot while drive mode's on: right trigger held to drive, left stick to go and lean, right stick to turn, Y for the next view, bumpers slower and faster, Menu for the menu, B to leave. Until it's off, those buttons do nothing else on the wall. While the wall's own menu is up, or Jarvis is asking something, the pad is the wall's and the robot stops. It also stops while another of the pad's buttons waits on the hub for longer than a blink, and when the pad has said nothing at all for three seconds, in case its battery has gone: move a stick and it goes again.
 
-The pad service has to be installed again once (`host/pad.py` changed). Until then B still leaves, and the pad can't drive. A Nunchuk's Pico plugged into the server by USB looks like a game controller too: the service leaves it alone, so its buttons never work the wall.
+The pad service has to be installed again once (`host/pad.py` changed). Until then B still leaves, and the pad can't drive. A Nunchuk's Pico plugged into the server by USB looks like a game controller too: the service leaves it alone, so plugged in there it works nothing. Anywhere else the hub works the wall with it (`drive-controllers.md`).
 
 A drive on the TV from the Robotics studio and drive mode never run at once: starting one ends the other.
 
@@ -96,6 +96,8 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | `PUT /drive/setup` | you |
 | `POST /drive/view`, `POST /drive/menu` | you, your controller, the 3DS |
 | `POST /drive/sticks` | you, the Nunchuk, your controller, the 3DS |
+| `POST /drive/hand` | you, the Nunchuk |
+| `GET /drive/hand`, `PUT /drive/hand` | you |
 | `POST /drive/robot` | the robot, and you for the pretend one |
 | `POST /drive/cameras/:id/ready`, `POST /drive/cameras/:id/frame` | you, a camera board as itself |
 | `GET /drive/cameras/:id/frame` | you, the wall, the 3DS |

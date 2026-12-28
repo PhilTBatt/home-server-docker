@@ -311,7 +311,7 @@ class Held:
 
     def idle(self):
         self.go = False
-        self.drive = self.slide = self.spin = 0
+        self.drive = self.slide = self.spin = self.y = 0
         self.ready = self.was_go = False
         self.free = self.was_c = False
         self.used = True
@@ -338,14 +338,15 @@ class Held:
         if go and not self.was_go and self.tilts and max(abs(one) for one in pad.tilt()) > OTHER_WAY:
             pad.again()
         self.was_go = self.go = go
+        self.y = 0 if self.speeds else pad.y
         if self.tilts:
             fore, lean = pad.tilt()
             self.drive = bend(fore, DEAD, FULL)
             self.slide = bend(lean, DEAD, FULL)
         else:
-            self.drive = 0 if self.speeds else pad.y
+            self.drive = self.y
             self.slide = 0
-        self.spin = clamp(pad.x + bend(pad.twist(), STILL, TURNING), -1, 1)
+        self.spin = clamp(pad.x + bend(pad.twist() if go else 0, STILL, TURNING), -1, 1)
 
     def press(self, pad, now):
         if not pad.c:

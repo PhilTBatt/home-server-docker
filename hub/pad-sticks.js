@@ -9,6 +9,9 @@
 export const restingPush = 0.14;
 const none = Object.freeze({ x: 0, y: 0 });
 
+/** @param {string | undefined} id @returns {boolean} */
+export const isNunchuk = (id) => /nunchuk/i.test(id ?? "");
+
 /** @param {unknown} value @returns {number} */
 function held(value) {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
@@ -38,6 +41,6 @@ export function sticksOf(pad) {
  */
 export function padHere(browser = navigator) {
   if (typeof browser.getGamepads !== "function") return null;
-  const pads = [...browser.getGamepads()].filter((pad) => pad !== null && pad.connected !== false);
+  const pads = [...browser.getGamepads()].filter((pad) => pad !== null && pad.connected !== false && !isNunchuk(pad.id));
   return pads.sort((a, b) => Number(b?.mapping === "standard") - Number(a?.mapping === "standard") || (b?.timestamp ?? 0) - (a?.timestamp ?? 0))[0] ?? null;
 }

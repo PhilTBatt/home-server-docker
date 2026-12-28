@@ -15,7 +15,6 @@ STALE_MS = 20
 HOST_MS = 1500
 AFTER_MS = 60
 STEP_MS = 4
-MENU_PUSH = 0.5
 
 link = None
 pad = None
@@ -26,8 +25,8 @@ boot = None
 count = 0
 sent = None
 wait = 0
-said = {}
 last_go = False
+last_push = False
 last_tap = 0
 let_go = None
 
@@ -102,28 +101,33 @@ def tidy(value):
     return round(max(-1, min(1, value)), 3) + 0.0
 
 
+def pushed():
+    return bool(pad.x or pad.y)
+
+
 def busy():
-    return held.go or last_tap or held.taps or pad.c or pad.x or pad.y or (said.get("menu") and abs(held.drive) >= MENU_PUSH)
+    return held.go or last_tap or held.taps or pad.c or pushed()
 
 
 def body():
-    global last_go
+    global last_go, last_push
     if time.ticks_diff(time.ticks_ms(), sent) > STALE_MS:
         held.step(time.ticks_ms())
     last_go = held.go
+    last_push = pushed()
     return {
         "v": 1, "boot": boot, "n": count, "kind": "nunchuk", "go": last_go,
         "drive": tidy(held.drive), "slide": tidy(held.slide), "spin": tidy(held.spin), "buttons": last_tap,
+        "y": tidy(held.y),
     }
 
 
 def send(now):
-    global count, sent, wait, said, last_tap
+    global count, sent, wait, last_tap
     count += 1
     last_tap = 0 if last_tap or not held.taps else held.taps.pop(0)
     sent = now
-    status, reply = link.ask("POST", "/drive/sticks", body)
-    said = reply if status == 200 and isinstance(reply, dict) else {}
+    status, _ = link.ask("POST", "/drive/hand", body)
     wait = OFF_MS if status == 404 else REFUSED_MS if 400 <= status < 500 and status != 429 else 0
 
 
@@ -139,6 +143,6 @@ def step(now):
     if not link.joined():
         return
     gone = nunchuk.LONG_AGO if sent is None else nunchuk.since(now, sent)
-    soon = held.go != last_go or held.taps
+    soon = held.go != last_go or held.taps or pushed() != last_push
     if gone >= max(wait, SOON_MS if soon else HELD_MS if busy() else REST_MS):
         send(now)
