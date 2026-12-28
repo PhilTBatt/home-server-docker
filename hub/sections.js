@@ -116,6 +116,7 @@ export const guestCards = [
   "making-card",
   "mail-card",
   "gadgets-card",
+  "lib-card",
 ];
 
 /**

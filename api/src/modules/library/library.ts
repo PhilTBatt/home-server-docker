@@ -73,6 +73,14 @@ export function guestShelves(page: LibraryShelves): LibraryShelves {
   return { ...page, unwatched: null, shelves, sessions: [] };
 }
 
+export function guestTitle<T extends Pick<LibraryTitle, "progress" | "played" | "seasons">>(title: T): T {
+  return { ...title, progress: null, played: false, seasons: title.seasons.map((season) => ({ ...season, episodes: season.episodes.map((one) => ({ ...one, progress: null, played: false })) })) };
+}
+
+export function guestYoutube(shelf: YoutubeShelf): YoutubeShelf {
+  return { ...shelf, channels: shelf.channels.filter((channel) => channel.from === "chosen"), subscriptions: subscriptionsOff };
+}
+
 export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {}): Library {
   const now = deps.now ?? Date.now;
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));

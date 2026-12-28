@@ -808,7 +808,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const librarySettings = options.config.library;
   const libraryReader = librarySettings === undefined ? undefined : (options.library ?? createLibrary(librarySettings, { log: (facts, line) => app.log.info({ library: facts }, line), subscriptions: googleParts?.youtube }));
   const libraryWall = libraryReader !== undefined && options.config.features.wall;
-  app.register(libraryRoutes, { prefix: "/library", library: libraryReader, play: librarySettings?.play === true, phone: librarySettings?.phone === true, youtube: librarySettings?.youtube !== null && librarySettings?.youtube !== undefined, openWall: libraryWall ? (by) => {
+  app.register(libraryRoutes, { prefix: "/library", guest: () => guestNow(), library: libraryReader, play: librarySettings?.play === true, phone: librarySettings?.phone === true, youtube: librarySettings?.youtube !== null && librarySettings?.youtube !== undefined, openWall: libraryWall ? (by) => {
     if (binnedPage("library")) return "binned";
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("library")) return "private";
     desk.openPage("library", by, Date.now());

@@ -1760,6 +1760,14 @@ dialog::backdrop {
   min-width: 0;
 }
 
+.playing-device {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .playing-title {
   font-size: 0.85rem;
   font-weight: 600;
@@ -3721,6 +3729,7 @@ dialog::backdrop {
 }
 
 .lib-search[hidden],
+.lib-check[hidden],
 .lib-shelves[hidden],
 .lib-sheet[hidden],
 .lib-youtube[hidden],
@@ -3914,8 +3923,12 @@ dialog::backdrop {
   background: #000;
 }
 
+#lib-answer {
+  scroll-margin: 14px 0 11rem;
+}
+
 .lib-season-name {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 0;
   font-weight: 600;
   cursor: pointer;
@@ -3923,7 +3936,7 @@ dialog::backdrop {
 
 .lib-episode-pick {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);

@@ -77,6 +77,7 @@
               <input id="lib-search-text" type="search" maxlength="100" placeholder="Search films and shows" autocomplete="off">
               <button type="submit">Search</button>
             </form>
+            <button id="lib-search-back" type="button" class="lib-back" hidden>Back to the library</button>
             <div id="lib-shelves" class="lib-shelves"></div>
             <div id="lib-sheet" class="lib-sheet" hidden>
               <button id="lib-back" type="button" class="lib-back">Back to the library</button>
@@ -89,7 +90,7 @@
               </div>
               <p id="lib-sheet-overview" class="lib-overview"></p>
               <p id="lib-sheet-next" class="lib-next"></p>
-              <label class="lib-check"><input id="lib-from-start" type="checkbox"> Start from the beginning</label>
+              <label id="lib-from-start-row" class="lib-check" hidden><input id="lib-from-start" type="checkbox"> Start from the beginning</label>
               <ul id="lib-apps" class="lib-apps"></ul>
               <div class="lib-more-buttons">
                 <button id="lib-show-wall" type="button" hidden>Show on the wall</button>
@@ -106,6 +107,7 @@
                 <input id="lib-youtube-text" type="search" maxlength="100" placeholder="Search YouTube" autocomplete="off">
                 <button type="submit">Search</button>
               </form>
+              <button id="lib-youtube-back" type="button" class="lib-back" hidden>Back to your channels</button>
               <p id="lib-youtube-status" class="small" aria-live="polite"></p>
               <ul id="lib-youtube-list" class="lib-youtube-list"></ul>
             </details>
@@ -121,7 +123,7 @@
           <section id="spotify-card" class="card" hidden>
             <h2>Spotify</h2>
             <p id="spotify-now" class="small">Loading...</p>
-            <a class="button-link" href="spotify.html">Open Spotify controls</a>
+            <a class="button-link" href="spotify.html">Spotify sign-in</a>
           </section>
         </div>
         <div id="view-media-downloads" class="stack view" hidden>
@@ -2493,7 +2495,7 @@
           <svg class="level" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><g fill="#5FD4F4"><rect x="0" y="9" width="3" height="6" rx="1.5"></rect><rect x="5" y="4" width="3" height="16" rx="1.5"></rect><rect x="10" y="7" width="3" height="10" rx="1.5"></rect><rect x="15" y="1" width="3" height="22" rx="1.5"></rect><rect x="20" y="6" width="3" height="12" rx="1.5"></rect><rect x="25" y="9" width="3" height="6" rx="1.5"></rect><rect x="30" y="5" width="3" height="14" rx="1.5"></rect></g></svg>
           <span class="playing-words">
             <span id="playing-title" class="playing-title"></span>
-            <span id="playing-device" class="small"></span>
+            <span id="playing-device" class="small playing-device"></span>
           </span>
           <button id="playing-pause" class="round outline" type="button" aria-label="Pause"><svg class="when-playing" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg><svg class="when-paused" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7Z"></path></svg></button>
           <button id="playing-next" class="round" type="button" aria-label="Next track"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l10-7Z"></path><rect x="16" y="5" width="3" height="14" rx="1"></rect></svg></button>

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
+import { buildApp } from "../../app.js";
+import { readConfig } from "../../config.js";
+import { createModes } from "../modes/modes.js";
 import { createPosterCache } from "../mediapage/posters.js";
 import { SourceFailed } from "../mediapage/ask.js";
 import { RangeRefused, type Library } from "./library.js";
@@ -152,6 +155,49 @@ test("show puts a real title on the wall through the wall's own page, and is ref
   const guarded = await appWith({ library, openWall: () => "private" });
   assert.deepEqual((await guarded.inject({ method: "POST", url: "/library/show", payload: { itemId } })).json(), privateNow);
   assert.equal((await app.inject({ method: "POST", url: "/library/show", payload: { itemId: "x" } })).statusCode, 400);
+});
+
+test("with guests here the phone's shelves are the guests' ones and its YouTube is the chosen channels only, as on the wall", async () => {
+  let guests = false;
+  const channel = (from: "chosen" | "subscribed") => ({ id: from, name: from, from, videos: [] });
+  const { library, asked } = standLibrary({ youtube: async () => ({ source: { state: "ok", why: null }, channels: [channel("chosen"), channel("subscribed")], subscriptions: { state: "ok", why: null, channels: 1, at: null }, searchesLeft: 50 }) } as Partial<Library>);
+  const app = await appWith({ library, youtube: true, guest: () => guests });
+  const read = async (url: string) => (await app.inject({ method: "GET", url })).json();
+  assert.deepEqual([(await read("/library")).guest, (await read("/library/youtube")).channels.length], [undefined, 2]);
+  guests = true;
+  assert.equal((await read("/library")).guest, true);
+  const youtube = await read("/library/youtube");
+  assert.deepEqual([youtube.guest, youtube.channels.map((one: { from: string }) => one.from), youtube.subscriptions.state], [true, ["chosen"], "off"]);
+  assert.deepEqual(asked.map((one) => one.with), [false, true], "the shelves are asked for as a guest's");
+});
+
+test("with guests here a title doesn't say which episodes have been watched, and still says what Play would start", async () => {
+  const episode = (id: string, played: boolean, progress: number | null) => ({ id: id.repeat(32), title: "Harbour Light", season: 1, episode: 1, minutes: 24, progress, played });
+  const next = { id: "b".repeat(32), title: "The Far Lamp", season: 1, episode: 2, fromMinutes: 6 };
+  const series = { ...title, type: "series", played: true, progress: 0.4, next, seasons: [{ number: 1, name: "Season 1", episodes: [episode("a", true, null), episode("b", false, 0.25)] }] } as unknown as LibraryTitle;
+  let guests = false;
+  const { library } = standLibrary({ title: async () => series });
+  const app = await appWith({ library, guest: () => guests });
+  const read = async () => (await app.inject({ method: "GET", url: `/library/titles/${itemId}` })).json();
+  assert.deepEqual(await read(), JSON.parse(JSON.stringify(series)));
+  guests = true;
+  const seen = await read();
+  assert.deepEqual([seen.played, seen.progress, seen.seasons[0].episodes.map((one: { played: boolean; progress: number | null }) => [one.played, one.progress]), seen.next], [false, null, [[false, null], [false, null]], next]);
+});
+
+test("the hub itself tells the library when guests are here", async () => {
+  const env = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", LOCKDOWN: "on", PRIVACY: "on", PRIVACY_FORGET: "on", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef" };
+  const config = readConfig(env);
+  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  await modes.load(new Date());
+  const { library, asked } = standLibrary();
+  const app = await buildApp({ logger: false, config, modes, library });
+  const read = async () => (await app.inject({ method: "GET", url: "/library", headers: { authorization: `Bearer ${env.API_TOKEN}` } })).json();
+  assert.equal((await read()).guest, undefined);
+  await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  assert.equal((await read()).guest, true);
+  assert.deepEqual(asked.filter((one) => one.what === "shelves").map((one) => one.with), [false, true]);
+  await app.close();
 });
 
 test("what Phil or Jarvis searches for never reaches the API's log, in the library or on YouTube", async () => {

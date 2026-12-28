@@ -5,6 +5,7 @@ paths:
   - "api/src/modules/mediapage/**"
   - "api/src/modules/library/**"
   - "host/jellyfin-user.sh"
+  - "hub/library-card.js"
 ---
 
 # Spotify, the media page and the library
@@ -19,3 +20,4 @@ paths:
 - `GET /library/search` takes `q`, or `genre` and `surprise=yes`, never both; the pick is random and only `IsUnplayed` for a surprise.
 - Posters on the new look's canvas go through `hub/wall-look-pictures.js`: only the hub's own `/api/...` addresses, 80 kept, a failed one tried again after a minute, and `pen.again()` draws the page once more when one arrives.
 - The wall's Now playing page in the new look (`api/src/modules/look/pages/music.ts`, `hub/wall-look-music.js`) reads only `createMusicNow().read()`. The bar counts on from when the screen first saw that answer (`sinceSeen`), so it never needs the hub's clock and the TV's to agree. The words say "next song", never "next one", which turns the wall's page, and only offer what Jarvis can do with his hub actions on (`jarvisHas` in `app.ts`). It's orange, not the red it was drawn in, since red means something's wrong. Never call the rings the sound.
+- The phone's library card (`hub/library-card.js`): what a search finds stands over the shelves through `levels.over`, like a title, so back always leads to the shelves, drawn at once from `state.own` (the last good read, kept while a search is up). Every answer is checked against the turn it was asked in (`state.asked`, `searches`, `videoSearches`, `guests`) before it touches the page, and every ask has an end (`within`): a new ask needs both, or one hung search or play leaves the card stuck. `lib-card` is in `guestCards`: `guestsChanged` forgets `state.own` and the shelves are read again as a guest's. A title says which episodes have been watched, so `guestTitle` takes that off, in the hub's answer (`GET /library/titles/:id`) and on a sheet that's already open; what Play would start stays, since it has to be true.

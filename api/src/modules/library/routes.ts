@@ -3,7 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { isObject, SourceFailed, whyOf } from "../mediapage/ask.js";
 import { posterSecurity } from "../mediapage/routes.js";
 import { pageBinned } from "../wall/routes.js";
-import { RangeRefused, readRange, type Library } from "./library.js";
+import { guestTitle, guestYoutube, RangeRefused, readRange, type Library } from "./library.js";
 import { libraryPosterPattern } from "./types.js";
 
 export const libraryOff = { error: "The library is switched off: set LIBRARY to on, with LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN, in api/.env" };
@@ -63,7 +63,7 @@ function failed(error: unknown): { code: number; body: { error: string } } {
   return { code: status === 404 ? 404 : 502, body: { error: whyOf(error, "Jellyfin") } };
 }
 
-export type LibraryRouteOptions = { library?: Library; play: boolean; phone: boolean; youtube: boolean; openWall?: (by: "jarvis" | "words") => "opened" | "private" | "binned" };
+export type LibraryRouteOptions = { library?: Library; play: boolean; phone: boolean; youtube: boolean; openWall?: (by: "jarvis" | "words") => "opened" | "private" | "binned"; guest?: () => boolean };
 
 export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app, options) => {
   const library = options.library;
@@ -71,7 +71,9 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
 
   app.get("/", async (_request, reply) => {
     if (library === undefined) return reply.code(404).send(libraryOff);
-    return reply.headers(noStore).send(await library.shelves(false));
+    const guest = options.guest?.() === true;
+    const shelves = await library.shelves(guest);
+    return reply.headers(noStore).send(guest ? { ...shelves, guest } : shelves);
   });
 
   app.get<{ Querystring: { q?: string; genre?: string; surprise?: string } }>("/search", { logLevel: "warn" }, async (request, reply) => {
@@ -118,7 +120,8 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     const itemId = readItemId(request.params.id);
     if (itemId === null) return reply.code(400).send(noItem);
     try {
-      return reply.headers(noStore).send(await library.title(itemId, false));
+      const title = await library.title(itemId, false);
+      return reply.headers(noStore).send(options.guest?.() === true ? guestTitle(title) : title);
     } catch (error) {
       const answer = failed(error);
       return reply.code(answer.code).send(answer.body);
@@ -176,7 +179,8 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
 
   app.get("/youtube", async (_request, reply) => {
     if (library === undefined || !options.youtube) return reply.code(404).send(library === undefined ? libraryOff : youtubeOff);
-    return reply.headers(noStore).send(await library.youtube());
+    const newest = await library.youtube();
+    return reply.headers(noStore).send(options.guest?.() === true ? { ...guestYoutube(newest), guest: true } : newest);
   });
 
   app.get<{ Querystring: { q?: string } }>("/youtube/search", { logLevel: "warn" }, async (request, reply) => {

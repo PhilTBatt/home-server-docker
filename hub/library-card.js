@@ -1,10 +1,16 @@
 // @ts-check
 
-import { continueSub, minutesWords, posterUrl, readLibraryPage, tileSub } from "./wall-library.js";
+import { within } from "./kept.js";
+import { continueSub, countsWords, minutesWords, posterUrl, readLibraryPage, tileSub } from "./wall-library.js";
 import { episodeTag } from "./wall-media.js";
 
 export const libraryEveryMs = 60_000;
 export const queryMost = 100;
+export const askMostMs = 15_000;
+export const playMostMs = 30_000;
+export const slowSays = "The hub took too long to answer. Try again.";
+export const playSlowSays = "The hub took too long to answer. Look at the screen before you try again.";
+export const guestShelvesSays = "What you've been watching is hidden while guests are here.";
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 
 /**
@@ -104,6 +110,14 @@ export function titleSheet(title, chosen) {
 }
 
 /**
+ * @param {Title} title
+ * @returns {Title}
+ */
+export function guestTitle(title) {
+  return { ...title, progress: null, played: false, seasons: title.seasons.map((season) => ({ ...season, episodes: season.episodes.map((one) => ({ ...one, progress: null, played: false })) })) };
+}
+
+/**
  * @param {{ fromMinutes: number }} playing
  * @param {boolean} fromStart
  * @returns {string}
@@ -200,6 +214,23 @@ async function bodyOf(response) {
 }
 
 /**
+ * @param {number} left
+ * @returns {string}
+ */
+export function searchesWords(left) {
+  return `From YouTube · ${left} ${left === 1 ? "search" : "searches"} left today.`;
+}
+
+/**
+ * @param {AbortSignal} signal
+ * @param {string} [slow]
+ * @returns {string}
+ */
+function notReached(signal, slow = slowSays) {
+  return signal.aborted ? slow : "Couldn't reach the API.";
+}
+
+/**
  * @param {unknown} body
  * @param {number} status
  * @returns {string}
@@ -238,11 +269,14 @@ function poster(url, failed = () => {}) {
 export function createLibraryCard(options) {
   /** @type {(() => void) | null} */
   let leave = null;
+  /** @type {(() => void) | null} */
+  let leaveSearch = null;
   const card = byId("lib-card");
   const status = byId("lib-status");
   const shelvesBox = byId("lib-shelves");
   const searchForm = /** @type {HTMLFormElement} */ (byId("lib-search-form"));
   const searchText = /** @type {HTMLInputElement} */ (byId("lib-search-text"));
+  const searchBack = byId("lib-search-back");
   const sheet = byId("lib-sheet");
   const back = /** @type {HTMLButtonElement} */ (byId("lib-back"));
   const sheetPoster = byId("lib-sheet-poster");
@@ -251,6 +285,7 @@ export function createLibraryCard(options) {
   const sheetOverview = byId("lib-sheet-overview");
   const sheetNext = byId("lib-sheet-next");
   const fromStart = /** @type {HTMLInputElement} */ (byId("lib-from-start"));
+  const fromStartRow = byId("lib-from-start-row");
   const apps = byId("lib-apps");
   const wallButton = /** @type {HTMLButtonElement} */ (byId("lib-show-wall"));
   const phoneButton = /** @type {HTMLButtonElement} */ (byId("lib-play-phone"));
@@ -260,10 +295,11 @@ export function createLibraryCard(options) {
   const youtubeBox = byId("lib-youtube");
   const youtubeForm = /** @type {HTMLFormElement} */ (byId("lib-youtube-form"));
   const youtubeText = /** @type {HTMLInputElement} */ (byId("lib-youtube-text"));
+  const youtubeBack = byId("lib-youtube-back");
   const youtubeList = byId("lib-youtube-list");
   const youtubeStatus = byId("lib-youtube-status");
-  /** @type {{ at: number, title: Title | null, chosen: string | null, asked: number, searching: boolean, found: boolean, videosFound: boolean, searchedAt: number, shelves: string, videos: string }} */
-  const state = { at: 0, title: null, chosen: null, asked: 0, searching: false, found: false, videosFound: false, searchedAt: 0, shelves: "", videos: "" };
+  /** @type {{ at: number, title: Title | null, chosen: string | null, asked: number, searching: number, searches: number, found: boolean, videosFound: boolean, videoSearches: number, searchedAt: number, guests: number, shelves: string, videos: string, own: { shelves: CardShelf[], line: string } | null, ownVideos: { videos: CardVideo[], line: string } | null }} */
+  const state = { at: 0, title: null, chosen: null, asked: 0, searching: 0, searches: 0, found: false, videosFound: false, videoSearches: 0, searchedAt: 0, guests: 0, shelves: "", videos: "", own: null, ownVideos: null };
 
   const features = () => options.features() ?? {};
 
@@ -317,19 +353,26 @@ export function createLibraryCard(options) {
     }
     card.hidden = false;
     state.at = Date.now();
+    const guests = state.guests;
     try {
       const response = await fetch("/api/library", { cache: "no-store" });
       const body = await bodyOf(response);
-      if (state.found || state.searching) return;
+      if (state.guests !== guests) return;
       const shelves = response.ok ? readShelves(body) : null;
-      if (shelves === null) {
+      if (shelves !== null) {
+        const counts = shelves.source.state === "ok" ? countsWords(shelves.counts) : `Jellyfin couldn't be read: ${shelves.source.why ?? "couldn't check"}.`;
+        state.own = { shelves: cardShelves(shelves), line: [counts, isObject(body) && body.guest === true ? guestShelvesSays : ""].filter((part) => part !== "").join(" · ") };
+      }
+      if (state.found || state.searching !== 0) return;
+      if (shelves === null || state.own === null) {
         status.textContent = `Couldn't load the library: ${reasonOf(body, response.status)}.`;
         state.at = 0;
         return false;
       }
-      status.textContent = shelves.source.state === "ok" ? [shelves.counts.films === null ? "" : `${shelves.counts.films} films`, shelves.counts.shows === null ? "" : `${shelves.counts.shows} shows`].filter((part) => part !== "").join(" · ") : `Jellyfin couldn't be read: ${shelves.source.why ?? "couldn't check"}.`;
-      drawShelves(cardShelves(shelves));
+      status.textContent = state.own.line;
+      drawShelves(state.own.shelves);
     } catch {
+      if (state.found || state.searching !== 0) return;
       status.textContent = "Couldn't reach the API.";
       state.at = 0;
       return false;
@@ -340,6 +383,7 @@ export function createLibraryCard(options) {
    * @param {string} id
    */
   async function openTitle(id) {
+    if (state.searching !== 0 && !state.found) dropSearch();
     const asked = ++state.asked;
     leave ??= options.over(() => {
       leave = null;
@@ -348,15 +392,19 @@ export function createLibraryCard(options) {
     sheet.hidden = false;
     shelvesBox.hidden = true;
     searchForm.hidden = true;
+    searchBack.hidden = true;
     sheetTitle.textContent = "Loading...";
+    for (const part of [fromStartRow, wallButton, phoneButton]) part.hidden = true;
+    fromStart.checked = false;
     for (const box of [sheetMeta, sheetOverview, sheetNext, answer]) box.textContent = "";
     apps.replaceChildren();
     episodes.replaceChildren();
     sheetPoster.replaceChildren();
     stopVideo();
     state.chosen = null;
+    const signal = within(askMostMs);
     try {
-      const response = await fetch(`/api/library/titles/${encodeURIComponent(id)}`, { cache: "no-store" });
+      const response = await fetch(`/api/library/titles/${encodeURIComponent(id)}`, { cache: "no-store", signal });
       const body = await bodyOf(response);
       if (asked !== state.asked) return;
       const title = response.ok ? readTitle(body) : null;
@@ -367,7 +415,7 @@ export function createLibraryCard(options) {
       state.title = title;
       drawSheet();
     } catch {
-      if (asked === state.asked) sheetTitle.textContent = "Couldn't reach the API.";
+      if (asked === state.asked) sheetTitle.textContent = notReached(signal);
     }
   }
 
@@ -396,6 +444,7 @@ export function createLibraryCard(options) {
             })
         : []),
     );
+    fromStartRow.hidden = view.playing === null;
     wallButton.hidden = on.libraryWall !== true;
     phoneButton.hidden = on.libraryPhone !== true || view.playing === null;
     episodes.replaceChildren(
@@ -424,6 +473,16 @@ export function createLibraryCard(options) {
   }
 
   /**
+   * @param {number} asked
+   * @param {string} words
+   */
+  function say(asked, words) {
+    if (asked !== state.asked) return;
+    answer.textContent = words;
+    answer.scrollIntoView({ block: "nearest" });
+  }
+
+  /**
    * @param {CardApp} app
    */
   async function play(app) {
@@ -431,22 +490,20 @@ export function createLibraryCard(options) {
     if (title === null) return;
     const view = titleSheet(title, state.chosen);
     if (view.playing === null) return;
-    answer.textContent = `Asking ${app.name}...`;
+    const asked = state.asked;
+    say(asked, `Asking ${app.name}...`);
     for (const button of apps.querySelectorAll("button")) /** @type {HTMLButtonElement} */ (button).disabled = true;
+    const signal = within(playMostMs);
     try {
-      const response = await fetch("/api/library/play", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: view.playing.id, sessionId: app.id, ...(fromStart.checked ? { fromStart: true } : {}) }) });
-      answer.textContent = playAnswer(await bodyOf(response), app.name);
+      const response = await fetch("/api/library/play", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: view.playing.id, sessionId: app.id, ...(fromStart.checked ? { fromStart: true } : {}) }), signal });
+      say(asked, playAnswer(await bodyOf(response), app.name));
     } catch {
-      answer.textContent = "Couldn't reach the API.";
+      say(asked, notReached(signal, playSlowSays));
     }
-    const reread = await fetch(`/api/library/titles/${encodeURIComponent(title.id)}`, { cache: "no-store" }).then(bodyOf).catch(() => null);
-    const fresh = readTitle(reread);
-    if (fresh !== null && state.title?.id === fresh.id) {
-      state.title = fresh;
-      const said = answer.textContent;
-      drawSheet();
-      answer.textContent = said;
-    }
+    const fresh = asked !== state.asked ? null : readTitle(await fetch(`/api/library/titles/${encodeURIComponent(title.id)}`, { cache: "no-store", signal: within(askMostMs) }).then(bodyOf).catch(() => null));
+    if (asked !== state.asked) return;
+    if (fresh !== null && fresh.id === title.id) state.title = fresh;
+    drawSheet();
   }
 
   function stopVideo() {
@@ -463,7 +520,53 @@ export function createLibraryCard(options) {
     sheet.hidden = true;
     shelvesBox.hidden = false;
     searchForm.hidden = false;
+    searchBack.hidden = !state.found;
+    if (state.own === null && !state.found) void loadShelves();
   }
+
+  function showOwn() {
+    status.textContent = state.own?.line ?? "Loading...";
+    drawShelves(state.own?.shelves ?? []);
+  }
+
+  /**
+   * @param {string} words
+   */
+  function searchFailed(words) {
+    status.textContent = words;
+    if (!state.found && state.own !== null) drawShelves(state.own.shelves);
+  }
+
+  function dropSearch() {
+    state.searches += 1;
+    state.searching = 0;
+    state.found = false;
+    searchText.value = "";
+    searchBack.hidden = true;
+    state.at = 0;
+    showOwn();
+    if (state.own === null) void loadShelves();
+  }
+
+  function closeSearch() {
+    leaveSearch?.();
+    leaveSearch = null;
+    dropSearch();
+  }
+
+  function closeVideos() {
+    state.videoSearches += 1;
+    state.videosFound = false;
+    youtubeText.value = "";
+    youtubeBack.hidden = true;
+    youtubeStatus.textContent = state.ownVideos?.line ?? "Loading...";
+    drawVideos(state.ownVideos?.videos ?? []);
+    state.at = 0;
+    if (state.ownVideos === null) void loadYoutube();
+  }
+
+  searchBack.addEventListener("click", closeSearch);
+  youtubeBack.addEventListener("click", closeVideos);
 
   back.addEventListener("click", () => {
     leave?.();
@@ -475,13 +578,15 @@ export function createLibraryCard(options) {
   wallButton.addEventListener("click", async () => {
     const title = state.title;
     if (title === null) return;
-    answer.textContent = "Putting it on the wall...";
+    const asked = state.asked;
+    say(asked, "Putting it on the wall...");
+    const signal = within(askMostMs);
     try {
-      const response = await fetch("/api/library/show", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: title.id }) });
+      const response = await fetch("/api/library/show", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: title.id }), signal });
       const body = await bodyOf(response);
-      answer.textContent = response.ok ? "On the wall for two minutes." : `Couldn't put it on the wall: ${reasonOf(body, response.status)}.`;
+      say(asked, response.ok ? "Put on the wall for two minutes." : `Couldn't put it on the wall: ${reasonOf(body, response.status)}.`);
     } catch {
-      answer.textContent = "Couldn't reach the API.";
+      say(asked, notReached(signal));
     }
   });
 
@@ -505,14 +610,23 @@ export function createLibraryCard(options) {
   searchForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const query = queryOf(searchText.value);
-    if (query === null || state.searching) return;
-    state.searching = true;
+    if (query === null) {
+      if (state.found) closeSearch();
+      return;
+    }
+    if (state.searching !== 0) return;
+    state.searches += 1;
+    const mine = state.searches;
+    state.searching = mine;
     status.textContent = "Searching...";
+    const signal = within(askMostMs);
     try {
-      const response = await fetch(`/api/library/search?${new URLSearchParams({ q: query }).toString()}`, { cache: "no-store" });
+      const response = await fetch(`/api/library/search?${new URLSearchParams({ q: query }).toString()}`, { cache: "no-store", signal });
       const body = await bodyOf(response);
+      if (mine !== state.searches) return;
+      if (card.closest("[hidden]") !== null) return dropSearch();
       if (!response.ok) {
-        status.textContent = `Couldn't search: ${reasonOf(body, response.status)}.`;
+        searchFailed(`Couldn't search: ${reasonOf(body, response.status)}.`);
         return;
       }
       const items = readItems(body);
@@ -521,10 +635,16 @@ export function createLibraryCard(options) {
       state.at = Date.now();
       state.searchedAt = state.at;
       state.found = true;
+      searchBack.hidden = !sheet.hidden;
+      searchText.blur();
+      leaveSearch ??= options.over(() => {
+        leaveSearch = null;
+        dropSearch();
+      });
     } catch {
-      status.textContent = "Couldn't reach the API.";
+      if (mine === state.searches) searchFailed(notReached(signal));
     } finally {
-      state.searching = false;
+      if (state.searching === mine) state.searching = 0;
     }
   });
 
@@ -553,18 +673,22 @@ export function createLibraryCard(options) {
   async function loadYoutube() {
     youtubeBox.hidden = features().libraryYoutube !== true;
     if (youtubeBox.hidden) return;
+    const guests = state.guests;
     try {
       const response = await fetch("/api/library/youtube", { cache: "no-store" });
       const body = await bodyOf(response);
+      if (state.guests !== guests) return;
+      if (response.ok) state.ownVideos = { videos: readVideos(body), line: youtubeLine(body) };
       if (state.videosFound) return;
-      if (!response.ok) {
+      if (!response.ok || state.ownVideos === null) {
         youtubeStatus.textContent = `Couldn't load YouTube: ${reasonOf(body, response.status)}.`;
         state.at = 0;
         return false;
       }
-      youtubeStatus.textContent = youtubeLine(body);
-      drawVideos(readVideos(body));
+      youtubeStatus.textContent = state.ownVideos.line;
+      drawVideos(state.ownVideos.videos);
     } catch {
+      if (state.videosFound) return;
       youtubeStatus.textContent = "Couldn't reach the API.";
       state.at = 0;
       return false;
@@ -574,22 +698,31 @@ export function createLibraryCard(options) {
   youtubeForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const query = queryOf(youtubeText.value);
-    if (query === null) return;
+    if (query === null) {
+      if (state.videosFound) closeVideos();
+      return;
+    }
+    state.videoSearches += 1;
+    const mine = state.videoSearches;
     youtubeStatus.textContent = "Searching YouTube...";
+    const signal = within(askMostMs);
     try {
-      const response = await fetch(`/api/library/youtube/search?${new URLSearchParams({ q: query }).toString()}`, { cache: "no-store" });
+      const response = await fetch(`/api/library/youtube/search?${new URLSearchParams({ q: query }).toString()}`, { cache: "no-store", signal });
       const body = await bodyOf(response);
+      if (mine !== state.videoSearches) return;
       if (!response.ok) {
         youtubeStatus.textContent = `Couldn't search YouTube: ${reasonOf(body, response.status)}.`;
         return;
       }
       const left = isObject(body) && typeof body.searchesLeft === "number" ? body.searchesLeft : null;
-      youtubeStatus.textContent = left === null ? "From YouTube." : `From YouTube · ${left} searches left today.`;
+      youtubeStatus.textContent = left === null ? "From YouTube." : searchesWords(left);
       state.searchedAt = Date.now();
       state.videosFound = true;
+      youtubeBack.hidden = false;
+      youtubeText.blur();
       drawVideos(readVideos(body));
     } catch {
-      youtubeStatus.textContent = "Couldn't reach the API.";
+      if (mine === state.videoSearches) youtubeStatus.textContent = notReached(signal);
     }
   });
 
@@ -605,11 +738,26 @@ export function createLibraryCard(options) {
       return !read.includes(false);
     },
     arrived() {
-      if ((!state.found && !state.videosFound) || Date.now() - state.searchedAt < libraryEveryMs) return false;
-      state.found = false;
+      if (!state.videosFound || Date.now() - state.searchedAt < libraryEveryMs) return false;
       state.videosFound = false;
+      youtubeBack.hidden = true;
       state.at = 0;
       return true;
+    },
+    /**
+     * @param {boolean} guests
+     */
+    guestsChanged(guests) {
+      state.guests += 1;
+      if (guests && state.title !== null) {
+        state.title = guestTitle(state.title);
+        drawSheet();
+      }
+      state.own = null;
+      state.at = 0;
+      if (!state.found) drawShelves([]);
+      state.ownVideos = null;
+      if (!state.videosFound) drawVideos([]);
     },
   };
 }

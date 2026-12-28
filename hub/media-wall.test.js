@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -121,4 +122,39 @@ test("reviewing the wall's pages is a row on the Wall tab, only with its switch,
   const off = await openPage({ features: { wand: true, wall: true }, replies: { ...pageReplies(), "/api/wand/state": () => replied(404, {}) } });
   await off.click("tab-button-wall");
   assert.deepEqual([off.shown("page-review-link"), off.shown("touch-wall")], [false, false]);
+});
+
+test("a Pause or Next that didn't go through is said over the bottom bar on whichever page you're on, and the button works again", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/spotify/pause": () => replied(502, { error: "Spotify didn't answer" }), "POST /api/spotify/next": offline } });
+  await page.open("media/downloads");
+  await page.click("playing-pause");
+  assert.deepEqual([page.shown("undo-line"), page.page.querySelector(".undo-words")?.textContent, page.byId("playing-pause").disabled], [true, "Couldn't pause: Spotify didn't answer.", false]);
+  await page.click("playing-next");
+  assert.equal(page.page.querySelector(".undo-words")?.textContent, "Couldn't skip: the hub couldn't be reached.");
+  page.replies["POST /api/spotify/next"] = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+  await page.click("playing-next");
+  assert.equal(page.byId("playing-next").disabled, true);
+  await page.pass(15_000);
+  assert.equal(page.byId("playing-next").disabled, false, "one that's never answered gives the button back");
+  await page.pass(9_000);
+  await page.click("playing-pause");
+  await page.pass(5_000);
+  page.replies["POST /api/spotify/next"] = offline;
+  await page.click("playing-next");
+  await page.pass(5_000);
+  assert.deepEqual([page.shown("undo-line"), page.page.querySelector(".undo-words")?.textContent], [true, "Couldn't skip: the hub couldn't be reached."], "the last one's time being up doesn't take this one away");
+  await page.pass(9_000);
+  assert.equal(page.shown("undo-line"), false);
+  const paused = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/spotify/playing": { ...pageReplies()["/api/spotify/playing"], playing: false }, "POST /api/spotify/play": () => replied(502, { error: "Spotify didn't answer" }) } });
+  await paused.open("media/downloads");
+  await paused.click("playing-pause");
+  assert.equal(paused.page.querySelector(".undo-words")?.textContent, "Couldn't play: Spotify didn't answer.");
+});
+
+test("a long speaker name keeps to one line, and the link under Listen says where it goes", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(css, /\.playing-device \{[^}]*-webkit-line-clamp: 1;/);
+  assert.match(html, /<span id="playing-device" class="small playing-device">/);
+  assert.match(html, /<a class="button-link" href="spotify\.html">Spotify sign-in<\/a>/);
 });

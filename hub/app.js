@@ -78,6 +78,7 @@ import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
 import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
+import { createUndoLine } from "./undo-line.js";
 import { showImageUpdates, updatesLine } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
 import { readDevicesPage } from "./wall-devices.js";
@@ -572,6 +573,7 @@ const tvRows = new Map();
 /** @type {number | undefined} */
 let tvsCheck;
 const tvLineHeldMs = 8_000;
+const controlMostMs = 15_000;
 /** @type {number | undefined} */
 let projectorCheck;
 let forgetArmedAt = 0;
@@ -1982,6 +1984,7 @@ function guestsChanged() {
     for (const card of guestCardsOn(knownFeatures ?? {})) if (cardLoads[card].busy?.() !== true) hush(card);
   }
   for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
+  libraryCard.guestsChanged(modeSeen === "guest");
   dayMapCard.again();
   findBox.again();
   think.guests(modeSeen === "guest");
@@ -4149,21 +4152,21 @@ async function loadPlaying() {
 }
 
 /**
- * @param {"pause" | "next"} action
+ * @param {"pause" | "play" | "next"} action
  * @param {HTMLButtonElement} button
  */
 async function controlPlaying(action, button) {
   button.disabled = true;
+  const failed = (/** @type {string} */ why) => createUndoLine(byId("undo-line")).say(`Couldn't ${action === "next" ? "skip" : action}: ${why}.`);
   try {
-    const response = await fetch(`/api/spotify/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const response = await fetch(`/api/spotify/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: within(controlMostMs) });
     if (!response.ok) {
       /** @type {unknown} */
       const reply = await response.json().catch(() => null);
-      const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
-      homeStatus.textContent = `Couldn't ${action === "pause" ? "pause" : "skip"}: ${error}.`;
+      failed(isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`);
     }
   } catch {
-    homeStatus.textContent = "Couldn't reach the API.";
+    failed("the hub couldn't be reached");
   }
   button.disabled = false;
   setTimeout(loadPlaying, 600);

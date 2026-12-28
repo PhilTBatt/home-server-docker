@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { cardApps, cardShelves, fromWords, playAnswer, queryOf, readItems, readShelves, readTitle, readVideos, titleSheet, youtubeLine } from "./library-card.js";
+import { askMostMs, cardApps, cardShelves, fromWords, guestShelvesSays, playAnswer, playMostMs, playSlowSays, queryOf, readItems, readShelves, readTitle, readVideos, searchesWords, slowSays, titleSheet, youtubeLine } from "./library-card.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
+import { offline, openPage, replied } from "./page-rig.js";
 
 const film = "aaaaaaaabbbbccccddddeeeeeeeeeeee";
 const series = "9999999988887777666655555555555f";
@@ -100,4 +103,382 @@ test("the card lives in the Media tab, hidden until the library is on, with ever
   const classes = [...source.matchAll(/make\("[a-z0-9]+", `?"?([^"`,)]+)/g)].flatMap((match) => match[1].split(" ")).filter((name) => /^lib-[a-z-]*[a-z]$/.test(name));
   assert.ok(classes.length > 20);
   for (const name of new Set(classes)) assert.ok(css.includes(`.${name}`), `${name} is styled`);
+});
+
+const hangs = (/** @type {unknown} */ _ask, /** @type {AbortSignal | null | undefined} */ signal) => new Promise((_done, refuse) => signal?.addEventListener("abort", () => refuse(signal.reason)));
+
+/**
+ * @param {Record<string, unknown>} [replies]
+ */
+async function watching(replies = {}) {
+  const good = pageReplies();
+  const [first, second] = good["/api/library"].shelves[0].items;
+  const titleOf = (/** @type {{ id: string, title: string }} */ one) => ({ ...title, id: one.id, title: one.title, type: "film", seasons: [], next: { id: one.id, title: one.title, season: null, episode: null, fromMinutes: 6 } });
+  const page = await openPage({ features: { ...featuresOf("all"), library: true, libraryPlay: true, libraryPhone: true, libraryWall: true, libraryYoutube: true }, replies: { ...good, "/api/library/search": { items: [item(film, "A found film")] }, "/api/library/youtube": { source: { state: "ok", why: null }, videos: [{ id: "abcdefghijk", title: "From a channel", channel: "A channel" }] }, "/api/library/youtube/search": { searchesLeft: 1, videos: [{ id: "zzzzzzzzzzz", title: "A found video", channel: "Another" }] }, [`/api/library/titles/${first.id}`]: titleOf(first), [`/api/library/titles/${second.id}`]: titleOf(second), ...replies } });
+  await page.open("media");
+  const search = async (/** @type {string} */ words, box = "lib-search") => {
+    page.byId(`${box === "lib-search" ? "lib-search" : "lib-youtube"}-text`).value = words;
+    page.byId(`${box === "lib-search" ? "lib-search" : "lib-youtube"}-form`).dispatchEvent(pageEvent("submit"));
+    await page.settle();
+  };
+  const tile = (/** @type {number} */ at) => page.byId("lib-shelves").querySelectorAll(".lib-tile")[at];
+  const plays = () => page.byId("lib-apps").querySelectorAll("button");
+  return { page, search, tile, plays };
+}
+
+test("a search has a way back to the library: its own button, the phone's back, and a search for nothing, at once and with no signal", async () => {
+  const { page, search } = await watching();
+  const shelves = page.text("lib-shelves");
+  const line = page.text("lib-status");
+  assert.equal(page.shown("lib-search-back"), false);
+  const at = page.view.history.at;
+  for (const way of ["button", "back", "empty"]) {
+    page.byId("lib-search-text").focus();
+    await search("found");
+    assert.notEqual(/** @type {any} */ (page.page).activeElement?.id, "lib-search-text", "the keyboard goes, so what's found can be seen");
+    assert.deepEqual([page.shown("lib-search-back"), page.view.history.at, /A found film/.test(page.text("lib-shelves"))], [true, at + 1, true], way);
+    const good = page.replies["/api/library"];
+    page.replies["/api/library"] = offline;
+    if (way === "button") await page.click("lib-search-back");
+    if (way === "back") await page.back();
+    if (way === "empty") await search("  ");
+    await page.pass(5);
+    assert.deepEqual([page.text("lib-shelves"), page.text("lib-status"), page.byId("lib-search-text").value, page.shown("lib-search-back"), page.view.history.at], [shelves, line, "", false, at], way);
+    page.replies["/api/library"] = good;
+  }
+  await search("found");
+  await page.click(page.byId("lib-shelves").querySelector(".lib-tile"));
+  assert.equal(page.shown("lib-search-back"), false, "a title has its own");
+  await page.back();
+  assert.deepEqual([page.shown("lib-sheet"), page.shown("lib-search-back"), /A found film/.test(page.text("lib-shelves"))], [false, true, true], "back from a title is the search it came from");
+  await page.back();
+  assert.equal(page.text("lib-shelves"), shelves);
+});
+
+test("a YouTube search has a way back to your channels, and says one search left as one", async () => {
+  const { page, search } = await watching();
+  const videos = page.text("lib-youtube-list");
+  assert.match(videos, /From a channel/);
+  await search("found", "youtube");
+  assert.deepEqual([page.byId("lib-youtube-back").hasAttribute("hidden"), /A found video/.test(page.text("lib-youtube-list")), page.text("lib-youtube-status")], [false, true, "From YouTube · 1 search left today."]);
+  await page.click("lib-youtube-back");
+  assert.deepEqual([page.byId("lib-youtube-back").hasAttribute("hidden"), page.text("lib-youtube-list"), page.byId("lib-youtube-text").value], [true, videos, ""]);
+  assert.equal(searchesWords(2), "From YouTube · 2 searches left today.");
+});
+
+test("a search, a title or a video search the hub never answers ends by itself and says so, and the next one works", async () => {
+  const { page, search, tile } = await watching({ "/api/library/search": hangs, "/api/library/youtube/search": hangs });
+  const shelves = page.text("lib-shelves");
+  await search("found");
+  await search("found", "youtube");
+  assert.equal(page.text("lib-status"), "Searching...");
+  await page.pass(askMostMs + 500);
+  assert.deepEqual([page.text("lib-status"), page.text("lib-youtube-status"), page.text("lib-shelves")], [slowSays, slowSays, shelves]);
+  page.replies["/api/library/search"] = { items: [item(film, "A found film")] };
+  await search("found");
+  assert.match(page.text("lib-shelves"), /A found film/);
+  await page.click("lib-search-back");
+  const first = pageReplies()["/api/library"].shelves[0].items[0];
+  page.replies[`/api/library/titles/${first.id}`] = hangs;
+  await page.click(tile(0));
+  await page.pass(askMostMs + 500);
+  assert.equal(page.text("lib-sheet-title"), slowSays);
+});
+
+test("a title that couldn't be opened offers nothing to press but the way back, and starting again is ticked for one title only", async () => {
+  const first = pageReplies()["/api/library"].shelves[0].items[0];
+  const { page, tile } = await watching();
+  await page.click(tile(0));
+  assert.deepEqual(["lib-from-start-row", "lib-show-wall", "lib-play-phone"].map((id) => page.shown(id)), [true, true, true]);
+  page.byId("lib-from-start").checked = true;
+  await page.click("lib-back");
+  await page.click(tile(1));
+  assert.deepEqual([page.byId("lib-from-start").checked, page.text("lib-sheet-next").endsWith("from 6 min in")], [false, true]);
+  await page.click("lib-back");
+  page.replies[`/api/library/titles/${first.id}`] = () => replied(502, { error: "couldn't reach Jellyfin" });
+  await page.click(tile(0));
+  assert.equal(page.text("lib-sheet-title"), "Couldn't open it: couldn't reach Jellyfin.");
+  assert.deepEqual(["lib-from-start-row", "lib-show-wall", "lib-play-phone"].map((id) => page.shown(id)), [false, false, false]);
+});
+
+test("what came of a play is said in view, only on the title it was for, and the buttons work again whatever happened", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const { page, tile, plays } = await watching({ "POST /api/library/play": () => new Promise((done) => waiting.push(done)) });
+  await page.click(tile(0));
+  await page.click(plays()[0]);
+  assert.deepEqual([page.text("lib-answer"), plays()[0].disabled, /** @type {any} */ (page.page).scrolledInto?.id], ["Asking Projector...", true, "lib-answer"]);
+  await page.click("lib-back");
+  await page.click(tile(1));
+  waiting[0]({ ok: true, state: "playing" });
+  await page.settle();
+  assert.deepEqual([page.text("lib-answer"), plays()[0].disabled], ["", false], "nothing about the other film");
+  const [first, second] = pageReplies()["/api/library"].shelves[0].items;
+  page.replies[`/api/library/titles/${second.id}`] = offline;
+  page.replies["POST /api/library/play"] = offline;
+  await page.click(plays()[0]);
+  assert.deepEqual([page.text("lib-answer"), plays()[0].disabled], ["Couldn't reach the API.", false]);
+  page.replies["POST /api/library/play"] = hangs;
+  await page.click(plays()[0]);
+  await page.pass(playMostMs + 500);
+  assert.deepEqual([page.text("lib-answer"), plays()[0].disabled], [playSlowSays, false]);
+  assert.notEqual(first.id, second.id);
+});
+
+test("with guests here the shelves are read again as a guest's, and what you've been watching is gone from the page before that", async () => {
+  const good = pageReplies()["/api/library"];
+  const { page } = await watching();
+  assert.match(page.text("lib-shelves"), /Continue watching/);
+  page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: "guest" };
+  /** @type {((reply: unknown) => void) | undefined} */
+  let give;
+  page.replies["/api/library"] = () => new Promise((done) => (give = done));
+  await page.click(page.byId("mode-buttons").children[1]);
+  assert.deepEqual([page.byId("lib-card").classList.contains("hushed"), page.text("lib-shelves")], [true, ""]);
+  give?.({ ...good, guest: true, shelves: good.shelves.slice(1) });
+  await page.settle();
+  assert.deepEqual([page.byId("lib-card").classList.contains("hushed"), /Continue watching/.test(page.text("lib-shelves")), page.text("lib-status")], [false, false, `412 films · 63 shows · ${guestShelvesSays}`]);
+});
+
+test("an episode and a season are big enough to tap", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  for (const name of ["lib-season-name", "lib-episode-pick"]) assert.match(css, new RegExp(`\\.${name} \\{[^}]*min-height: 44px;`), name);
+});
+
+/**
+ * @returns {{ reply: () => Promise<unknown>, give: (reply: unknown) => void }}
+ */
+function late() {
+  /** @type {(reply: unknown) => void} */
+  let give = () => {};
+  const waiting = new Promise((done) => (give = done));
+  return { reply: () => waiting, give: (reply) => give(reply) };
+}
+
+test("a search's answer that comes after you've gone back is dropped, the next search is its own, and however many there were one step back leaves them", async () => {
+  const [old, next] = [late(), late()];
+  const { page, search } = await watching();
+  const shelves = page.text("lib-shelves");
+  const at = page.view.history.at;
+  await search("found");
+  await search("found again");
+  assert.equal(page.view.history.at, at + 1, "one step, not one for each search");
+  page.replies["/api/library/search"] = old.reply;
+  await search("old");
+  await page.click("lib-search-back");
+  assert.equal(page.text("lib-shelves"), shelves);
+  page.replies["/api/library/search"] = next.reply;
+  const asks = () => page.asked("/api/library/search");
+  const before = asks();
+  await search("next");
+  assert.equal(asks(), before + 1, "it doesn't wait for the one left behind");
+  old.give({ items: [item(film, "The old one")] });
+  await page.settle();
+  assert.deepEqual([page.text("lib-status"), /The old one/.test(page.text("lib-shelves"))], ["Searching...", false]);
+  await search("next");
+  assert.equal(asks(), before + 1, "the next one's still going, so it isn't asked twice");
+  next.give({ items: [item(film, "The next one")] });
+  await page.settle();
+  assert.match(page.text("lib-shelves"), /The next one/);
+});
+
+test("the shelves that come while a search is up wait behind it, and are there when it fails or you go back, and a miss of theirs isn't said over it", async () => {
+  const good = pageReplies()["/api/library"];
+  const [shelves, find] = [late(), late()];
+  const { page, search } = await watching({ "/api/library": shelves.reply, "/api/library/search": find.reply });
+  await search("found");
+  shelves.give(good);
+  await page.settle();
+  assert.deepEqual([page.text("lib-status"), page.text("lib-shelves")], ["Searching...", ""]);
+  find.give(replied(502, { error: "couldn't reach Jellyfin" }));
+  await page.settle();
+  assert.deepEqual([page.text("lib-status"), /Continue watching/.test(page.text("lib-shelves"))], ["Couldn't search: couldn't reach Jellyfin.", true]);
+
+  const slower = late();
+  const second = await watching({ "/api/library": slower.reply });
+  await second.search("found");
+  slower.give(good);
+  await second.page.settle();
+  assert.match(second.page.text("lib-shelves"), /A found film/);
+  second.page.replies["/api/library"] = offline;
+  await second.page.click("lib-search-back");
+  assert.match(second.page.text("lib-shelves"), /Continue watching/, "kept while the search was up");
+
+  const missed = late();
+  const third = await watching({ "/api/library": missed.reply });
+  await third.search("found");
+  missed.give(offline);
+  await third.page.settle();
+  assert.equal(third.page.text("lib-status"), "1 found");
+  third.page.replies["/api/library"] = good;
+  await third.page.click("lib-search-back");
+  assert.match(third.page.text("lib-shelves"), /Continue watching/, "never read, so they're asked for");
+});
+
+test("a YouTube search's way back: a search for nothing, an answer left behind, and channels that were never read", async () => {
+  const [videos, find] = [late(), late()];
+  const { page, search } = await watching({ "/api/library/youtube": offline });
+  assert.equal(page.text("lib-youtube-status"), "Couldn't reach the API.");
+  page.byId("lib-youtube-text").focus();
+  await search("found", "youtube");
+  assert.notEqual(/** @type {any} */ (page.page).activeElement?.id, "lib-youtube-text", "the keyboard goes, so what's found can be seen");
+  page.replies["/api/library/youtube"] = { source: { state: "ok", why: null }, videos: [{ id: "abcdefghijk", title: "From a channel", channel: "A channel" }] };
+  page.replies["/api/library/youtube/search"] = find.reply;
+  await search("found again", "youtube");
+  await search("  ", "youtube");
+  assert.deepEqual([page.byId("lib-youtube-back").hasAttribute("hidden"), /From a channel/.test(page.text("lib-youtube-list"))], [true, true]);
+  find.give({ searchesLeft: 1, videos: [{ id: "zzzzzzzzzzz", title: "Left behind", channel: "Another" }] });
+  await page.settle();
+  assert.doesNotMatch(page.text("lib-youtube-list"), /Left behind/);
+  page.replies["/api/library/youtube"] = videos.reply;
+  await page.pass(61_000);
+  page.replies["/api/library/youtube/search"] = { searchesLeft: 1, videos: [{ id: "zzzzzzzzzzz", title: "A found video", channel: "Another" }] };
+  await search("found", "youtube");
+  videos.give(offline);
+  await page.settle();
+  assert.equal(page.text("lib-youtube-status"), "From YouTube · 1 search left today.", "a miss of the channels isn't said over it");
+});
+
+test("reading a title again after a play never puts it over another title, and one that's never answered gives the buttons back", async () => {
+  const [first, second] = pageReplies()["/api/library"].shelves[0].items;
+  const again = late();
+  const { page, tile, plays } = await watching({ "POST /api/library/play": { ok: true, state: "playing" } });
+  await page.click(tile(0));
+  const good = page.replies[`/api/library/titles/${first.id}`];
+  page.replies[`/api/library/titles/${first.id}`] = again.reply;
+  await page.click(plays()[0]);
+  await page.click("lib-back");
+  await page.click(tile(1));
+  again.give(good);
+  await page.settle();
+  assert.equal(page.text("lib-sheet-title"), second.title);
+  page.replies[`/api/library/titles/${second.id}`] = hangs;
+  await page.click(plays()[0]);
+  await page.pass(askMostMs + 500);
+  assert.deepEqual([page.text("lib-answer"), plays()[0].disabled], ["Playing on Projector.", false]);
+});
+
+test("Show on the wall says it was put there, ends if the hub never answers, and a title with nothing to play has no box for starting again", async () => {
+  const [first, second] = pageReplies()["/api/library"].shelves[0].items;
+  const { page, tile } = await watching({ "POST /api/library/show": {} });
+  await page.click(tile(0));
+  await page.click("lib-show-wall");
+  assert.equal(page.text("lib-answer"), "Put on the wall for two minutes.");
+  page.replies["POST /api/library/show"] = hangs;
+  await page.click("lib-show-wall");
+  await page.pass(askMostMs + 500);
+  assert.equal(page.text("lib-answer"), slowSays);
+  await page.click("lib-back");
+  page.replies[`/api/library/titles/${second.id}`] = { ...title, id: second.id, title: second.title, type: "film", seasons: [], next: null };
+  await page.click(tile(1));
+  assert.deepEqual([page.text("lib-sheet-next"), page.shown("lib-from-start-row")], ["Nothing in this to play yet.", false]);
+  assert.notEqual(first.id, second.id);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /<label id="lib-from-start-row" class="lib-check" hidden>/, "nor before one's been opened");
+  assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /\n\.lib-check\[hidden\],\n(?:\.[a-z-]+\[hidden\],?\s)+\{\n {2}display: none;/, "and hidden is hidden, whatever else its rule says");
+  assert.match(readFileSync(new URL("./style.css", import.meta.url), "utf8"), /#lib-answer \{[^}]*scroll-margin: 14px 0 11rem;/, "what's said isn't left under the bottom bar");
+});
+
+test("guests coming while the library's being read, searched or has a title open leave nothing of what you've been watching on the page", async () => {
+  const good = pageReplies()["/api/library"];
+  const guest = { ...good, guest: true, shelves: good.shelves.slice(1) };
+  const mode = async (/** @type {any} */ page, /** @type {string} */ to) => {
+    page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: to };
+    await page.pass(11_000);
+  };
+  const [shelves, videos] = [late(), late()];
+  const reading = await watching({ "/api/library": shelves.reply, "/api/library/youtube": videos.reply });
+  reading.page.replies["/api/library"] = guest;
+  reading.page.replies["/api/library/youtube"] = { guest: true, source: { state: "ok", why: null }, videos: [] };
+  await mode(reading.page, "guest");
+  shelves.give(good);
+  videos.give({ source: { state: "ok", why: null }, videos: [{ id: "abcdefghijk", title: "From a subscription", channel: "A channel" }] });
+  await reading.page.settle();
+  assert.deepEqual([/Continue watching/.test(reading.page.text("lib-shelves")), reading.page.text("lib-youtube-list")], [false, ""], "an answer asked for before they came");
+
+  const searching = await watching();
+  await searching.search("found");
+  await searching.search("found", "youtube");
+  searching.page.replies["/api/library"] = guest;
+  searching.page.replies["/api/library/youtube"] = hangs;
+  await mode(searching.page, "guest");
+  await searching.page.click("lib-search-back");
+  await searching.page.click("lib-youtube-back");
+  assert.deepEqual([/Continue watching/.test(searching.page.text("lib-shelves")), searching.page.text("lib-youtube-list")], [false, ""], "going back from a search");
+
+  const watched = { ...title, id: good.shelves[0].items[0].id };
+  const open = await watching({ [`/api/library/titles/${watched.id}`]: watched });
+  await open.page.click(open.tile(0));
+  const seen = () => open.page.byId("lib-episodes").querySelectorAll(".lib-watched").length;
+  assert.equal(seen(), 1);
+  open.page.replies["/api/library"] = offline;
+  await mode(open.page, "guest");
+  assert.deepEqual([seen(), open.page.shown("lib-sheet"), open.page.text("lib-sheet-title")], [0, true, watched.title], "which episodes you've watched");
+  open.page.replies["/api/library"] = guest;
+  await open.page.click("lib-back");
+  assert.deepEqual([/Continue watching/.test(open.page.text("lib-shelves")), open.page.byId("lib-shelves").children.length > 0], [false, true], "and the shelves are read as they shut it");
+});
+
+test("a title opened while a search is on its way isn't left with a step of Back under it that shows nothing, and one opened from a search keeps its way back", async () => {
+  const [find, newer] = [late(), late()];
+  const { page, search, tile } = await watching({ "/api/library/search": find.reply });
+  const [line, shelves, at] = [page.text("lib-status"), page.text("lib-shelves"), page.view.history.at];
+  await search("found");
+  await page.click(tile(0));
+  find.give({ items: [item(film, "A found film")] });
+  await page.settle();
+  await page.back();
+  assert.deepEqual([page.shown("lib-sheet"), page.text("lib-shelves"), page.text("lib-status"), page.view.history.at], [false, shelves, line, at], "he went for the title instead");
+  const first = pageReplies()["/api/library"].shelves[0].items[0];
+  page.replies["/api/library/search"] = { items: [item(first.id, first.title)] };
+  await search("found");
+  page.replies["/api/library/search"] = newer.reply;
+  await search("newer");
+  await page.click(tile(0));
+  newer.give({ items: [item(film, "A newer film")] });
+  await page.settle();
+  assert.equal(page.shown("lib-search-back"), false, "the title has its own");
+  await page.click("lib-back");
+  assert.deepEqual([page.shown("lib-search-back"), /A newer film/.test(page.text("lib-shelves"))], [true, true]);
+  const [lost, video] = [late(), late()];
+  page.replies["/api/library/search"] = lost.reply;
+  await search("lost");
+  await page.click("lib-search-back");
+  lost.give(offline);
+  await page.settle();
+  assert.equal(page.text("lib-status"), line);
+  await search("found", "youtube");
+  const channels = "Newest from your channels. Videos open in YouTube.";
+  page.replies["/api/library/youtube/search"] = video.reply;
+  await search("lost", "youtube");
+  await page.click("lib-youtube-back");
+  video.give(offline);
+  await page.settle();
+  assert.equal(page.text("lib-youtube-status"), channels);
+});
+
+test("what a search finds once he's gone to another page is dropped, so the phone's back never has a step that does nothing", async () => {
+  const find = late();
+  const { page, search } = await watching({ "/api/library/search": find.reply });
+  const [line, shelves] = [page.text("lib-status"), page.text("lib-shelves")];
+  await search("found");
+  await page.click("tab-button-more");
+  await page.pass(10);
+  const at = [page.view.history.at, page.view.history.length];
+  find.give({ items: [item(film, "A found film")] });
+  await page.settle();
+  assert.deepEqual([page.view.history.at, page.view.history.length], at);
+  await page.click("tab-button-media");
+  await page.pass(10);
+  assert.deepEqual([page.shown("lib-search-back"), page.text("lib-shelves"), page.text("lib-status"), page.byId("lib-search-text").value], [false, shelves, line, ""]);
+});
+
+test("videos found a while ago are gone when you come back to the page, and their way back with them", async () => {
+  const { page, search } = await watching();
+  await search("found", "youtube");
+  await page.click("tab-button-home");
+  await page.pass(61_000);
+  await page.open("media");
+  await page.settle();
+  assert.deepEqual([page.byId("lib-youtube-back").hasAttribute("hidden"), /From a channel/.test(page.text("lib-youtube-list"))], [true, true]);
 });
