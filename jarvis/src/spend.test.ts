@@ -9,17 +9,17 @@ import { readConfig, spendLimitNotes } from "./config.js";
 import { afterWarning, createSpendBook, londonDate, readLimit, reached, rebuildFrom, spendLine, spendOffWhy, spendTimeoutMs, spendToHub, spentIn, spentInText, warnedFile, warningDue, watchSpend, weekFrom, type SpendBody, type Warned, type WarnedStore } from "./spend.js";
 
 const key = "sk-ant-test-key";
-const base = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
+const base = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on", API_TOKEN: "hub-token" };
 const none: Warned = { day: null, month: null };
 
 test("his limits are optional, in dollars, and read whenever his answer log and the hub's tools are on; a line for JARVIS_SPEND itself does nothing", () => {
   assert.equal(readConfig({ ANTHROPIC_API_KEY: key, JARVIS_LOG: "off" }).spend, null);
   assert.equal("spendLimits" in readConfig({ ...base, JARVIS_SPEND: "yes" }), false);
   assert.deepEqual(readConfig({ ...base, JARVIS_SPEND_DAY: " 5 ", JARVIS_SPEND_MONTH: "62.50" }).spendLimits, { day: 5, month: 62.5 });
-  for (const without of [{ JARVIS_LOG: "off" }, { JARVIS_HUB_TOOLS: "off" }]) {
+  for (const without of [{ JARVIS_LOG: "off" }, { API_TOKEN: "" }]) {
     const config = readConfig({ ...base, ...without, JARVIS_SPEND_DAY: "nonsense" });
     assert.equal("spendLimits" in config, false, "not read where he can't use it");
-    assert.deepEqual(spendLimitNotes(config), ["JARVIS_SPEND_DAY is set, but spending is only counted with JARVIS_LOG=on and JARVIS_HUB_TOOLS=on, so there's no limit"], "but never ignored in silence");
+    assert.deepEqual(spendLimitNotes(config), ["JARVIS_SPEND_DAY is set, but spending is only counted with JARVIS_LOG=on and his login for the hub, API_TOKEN, so there's no limit"], "but never ignored in silence");
   }
   for (const bad of ["0", "-1", "5.555", "1e3", "$5", "100001", "five"]) {
     const config = readConfig({ ...base, JARVIS_SPEND_DAY: bad, JARVIS_SPEND_MONTH: "60" });

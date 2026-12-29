@@ -192,11 +192,6 @@ else
   token=$(setting API_TOKEN api/.env)
   [ -z "$token" ] || echo "Jarvis is using the hub's main API_TOKEN, because JARVIS_API_TOKEN has no value in api/.env." >&2
 fi
-if [ -z "$token" ]; then
-  echo "No API_TOKEN found in api/.env." >&2
-  exit 1
-fi
-
 if [ "${1:-}" = check ]; then
   if [ "$ears" != off ]; then
     API_TOKEN="$token" EARS_TOKEN="$ears_token" exec docker compose run --rm -T -e API_TOKEN -e EARS_TOKEN jarvis npm run --silent check-settings

@@ -39,10 +39,10 @@ export function houseSoundSay(labels: readonly SoundLabel[]): string {
   return [...new Set(labels)].map((label) => saying[label]).join(" ");
 }
 
-export function readHouseSoundsMode(value: string | undefined, ears: string, hubTools: string): HouseSoundsMode {
+export function readHouseSoundsMode(value: string | undefined, ears: string, hub: boolean): HouseSoundsMode {
   const mode = value?.trim() || "off";
   if (!(houseSoundsModes as readonly string[]).includes(mode)) throw new Error(`JARVIS_HOUSE_SOUNDS must be off, on or say, not "${mode}"`);
-  if (mode !== "off" && (ears !== "wake" || hubTools !== "on")) throw new Error(`JARVIS_HOUSE_SOUNDS is ${mode}, but he passes the labels ears hears while it listens for the wake word on to the hub, so it needs JARVIS_EARS=wake and JARVIS_HUB_TOOLS=on too. Set those, or set JARVIS_HOUSE_SOUNDS=off`);
+  if (mode !== "off" && (ears !== "wake" || !hub)) throw new Error(`JARVIS_HOUSE_SOUNDS is ${mode}, but he passes the labels ears hears while it listens for the wake word on to the hub, so it needs JARVIS_EARS=wake and his login for the hub, API_TOKEN, which bash host/jarvis.sh passes in from api/.env. Set those, or set JARVIS_HOUSE_SOUNDS=off`);
   return mode as HouseSoundsMode;
 }
 

@@ -8,12 +8,12 @@ import { switchesOf } from "./switches.js";
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-test("JARVIS_HOUSE_SOUNDS is off unless on or say, needs JARVIS_EARS=wake and JARVIS_HUB_TOOLS=on, and anything else stops him, saying what it must be", () => {
-  for (const value of [undefined, "", " off "]) assert.equal(readHouseSoundsMode(value, "off", "off"), "off");
-  assert.equal(readHouseSoundsMode(" on ", "wake", "on"), "on");
-  assert.equal(readHouseSoundsMode("say", "wake", "on"), "say");
-  assert.throws(() => readHouseSoundsMode("yes", "wake", "on"), /JARVIS_HOUSE_SOUNDS must be off, on or say, not "yes"/);
-  for (const [ears, hub] of [["push", "on"], ["off", "on"], ["wake", "off"]]) assert.throws(() => readHouseSoundsMode("on", ears, hub), /needs JARVIS_EARS=wake and JARVIS_HUB_TOOLS=on too/, `${ears} ${hub}`);
+test("JARVIS_HOUSE_SOUNDS is off unless on or say, needs JARVIS_EARS=wake and his login for the hub, and anything else stops him, saying what it must be", () => {
+  for (const value of [undefined, "", " off "]) assert.equal(readHouseSoundsMode(value, "off", false), "off");
+  assert.equal(readHouseSoundsMode(" on ", "wake", true), "on");
+  assert.equal(readHouseSoundsMode("say", "wake", true), "say");
+  assert.throws(() => readHouseSoundsMode("yes", "wake", true), /JARVIS_HOUSE_SOUNDS must be off, on or say, not "yes"/);
+  for (const [ears, hub] of [["push", true], ["off", true], ["wake", false]] as const) assert.throws(() => readHouseSoundsMode("on", ears, hub), /needs JARVIS_EARS=wake and his login for the hub, API_TOKEN/, `${ears} ${hub}`);
   const config = readConfig(base);
   assert.equal("houseSounds" in config, false);
   assert.equal(switchesOf(config).JARVIS_HOUSE_SOUNDS, "off");

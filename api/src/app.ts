@@ -1001,7 +1001,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const restarts = !features.chores || options.chores === undefined ? undefined : (options.restarts ?? createRestarts({
     chores: createChores({ dir: restartsDir, jobs: isRestartJob, log: { info: (fields, message) => app.log.info({ restarts: fields }, message), warn: (fields, message) => app.log.warn({ restarts: fields }, message) } }),
     canPath: join(restartsDir, "results", "runner-can.json"),
-    actsOn: () => ["JARVIS_HUB_TOOLS", "JARVIS_HUB_ACTIONS"].every((key) => jarvisSwitches.view(Date.now())?.switches.some(([name, value]) => name === key && value === "on") === true),
+    actsOn: () => jarvisSwitches.view(Date.now())?.switches.some(([name, value]) => name === "JARVIS_HUB_ACTIONS" && value === "on") === true,
     guest: guestNow,
     locked: () => lockdownStore?.locked() === true,
     tiles: async () => ((await pageDetails.health?.()) as HealthPage | undefined)?.groups.flatMap((group) => group.tiles) ?? null,
@@ -1793,7 +1793,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       media: mediaReader,
       sources: { newest: options.config.media.jellyfin, coming: options.config.media.sonarr || options.config.media.radarr, downloads: options.config.media.qbit },
       spaceGB: async () => (await (options.status ?? readStatus)()).diskAvailableGB,
-      help: () => ({ finds: jarvisHas("JARVIS_HUB_TOOLS"), plays: jarvisHas("JARVIS_HUB_ACTIONS") }),
+      help: () => ({ finds: jarvisSwitches.view(Date.now()) !== null, plays: jarvisHas("JARVIS_HUB_ACTIONS") }),
     },
     games: {
       sessions: playTimeReader === undefined ? undefined : async () => {

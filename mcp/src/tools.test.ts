@@ -1297,11 +1297,11 @@ test("get_timings asks GET /timings, returns it as text, and says what each stag
 });
 
 test("get_phrases asks GET /phrases, returns it as text, and says what each part means, that only switched-on entries are listed, when it's stale, that it only reads, its switches and its 404", async () => {
-  const page = { phrases: [{ id: "time", does: "say the time", says: ["what time is it"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_HUB_TOOLS"], hub: [] }], toldAt: "2026-12-05T12:00:00.000Z", stale: false };
+  const page = { phrases: [{ id: "time", does: "say the time", says: ["what time is it"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: ["JARVIS_HUB_ACTIONS"], hub: [] }], toldAt: "2026-12-05T12:00:00.000Z", stale: false };
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_phrases");
-  for (const words of [/own code handles before Claude sees it/, /says \(every way/, /parts \(/, /asks first/, /says why/, /typed \(/, /said out loud/, /Only entries whose Jarvis switches are on/, /more than 15 minutes ago/, /what can I say\?/, /full list is on his phone/, /only reads/, /Jarvis sends the list whenever JARVIS_HUB_TOOLS is on/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/own code handles before Claude sees it/, /says \(every way/, /parts \(/, /asks first/, /says why/, /typed \(/, /said out loud/, /Only entries whose Jarvis switches are on/, /more than 15 minutes ago/, /what can I say\?/, /full list is on his phone/, /only reads/, /Jarvis sends the list whenever he has his login for the hub/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_phrases", {});
   assert.deepEqual(fake.calls, ["GET /phrases"]);

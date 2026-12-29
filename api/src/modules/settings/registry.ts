@@ -184,7 +184,6 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_FOLLOW_UP: "listening on after an answer",
   JARVIS_HOUSE_SOUNDS: "sounds the house hears",
   JARVIS_HUB_ACTIONS: "doing things on the hub",
-  JARVIS_HUB_TOOLS: "reading the hub",
   JARVIS_INTERRUPT: "cutting him off by voice",
   JARVIS_LOG: "a log of his answers",
   JARVIS_MAKE_IDEAS: "what can I make",

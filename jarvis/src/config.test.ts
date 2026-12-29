@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { brainDir, builtInLine, builtInSettings, chatModes, defaultKokoroVoice, defaultPiperVoice, defaultVolume, engines, followUpSeconds, liveFactsModes, freshUnread, readConfig, readVolume, speechBundleModes, speechStarts, speechStops, spokenStyleModes, thinkingHistories, voiceModes } from "./config.js";
+import { brainDir, builtInLine, builtInSettings, chatModes, defaultKokoroVoice, defaultPiperVoice, defaultVolume, engines, followUpSeconds, liveFactsModes, freshUnread, noHubLine, readConfig, readVolume, speechBundleModes, speechStarts, speechStops, spokenStyleModes, thinkingHistories, voiceModes } from "./config.js";
 import { switchesOf } from "./switches.js";
 
 const key = "sk-ant-test-key";
@@ -102,7 +102,7 @@ test("refuses an empty API key", () => {
 });
 
 test("ignores other settings", () => {
-  assert.deepEqual(readConfig({ ...base, API_TOKEN: "other", OTHER_SETTING: "x" }), { apiKey: key, engine: "sdk", thinkingHistory: "keep", chats: "fresh", lengthHints: "note", lengthWarn: 80000, lengthCap: null, hubToken: null, hubActions: false, musicYes: "changes", sessionNotes: true, voice: "off", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80, speechStart: "sentence", speechStop: "now", persona: null, ears: "off", earsToken: null, followUp: null, trainAlerts: false, brainQuestions: false, digest: false, phone: false, wall: false, projector: false, wallPages: "off", wallBrain: false, guest: true, modes: false, reminders: false, morning: false, voices: false, sessions: false, otherVoices: "answer", web: "off", webBy: "claude", webToken: null, webLog: false, log: false, spend: null, freshChat: 180 });
+  assert.deepEqual(readConfig({ ...base, OTHER_SETTING: "x" }), { apiKey: key, engine: "sdk", thinkingHistory: "keep", chats: "fresh", lengthHints: "note", lengthWarn: 80000, lengthCap: null, hubToken: null, hubActions: false, musicYes: "changes", sessionNotes: true, voice: "off", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80, speechStart: "sentence", speechStop: "now", persona: null, ears: "off", earsToken: null, followUp: null, trainAlerts: false, brainQuestions: false, digest: false, phone: false, wall: false, projector: false, wallPages: "off", wallBrain: false, guest: true, modes: false, reminders: false, morning: false, voices: false, sessions: false, otherVoices: "answer", web: "off", webBy: "claude", webToken: null, webLog: false, log: false, spend: null, freshChat: 180 });
 });
 test("JARVIS_LENGTH_HINTS chooses who says a chat is getting long: the length note by default, or Jarvis himself", () => {
   assert.equal(readConfig(base).lengthHints, "note");
@@ -136,22 +136,36 @@ test("JARVIS_LENGTH_CAP is off unless set, and must be above the warning", () =>
   assert.throws(() => readConfig({ ...base, JARVIS_LENGTH_WARN: "120000", JARVIS_LENGTH_CAP: "100000" }), { message: "JARVIS_LENGTH_CAP (100000) must be above JARVIS_LENGTH_WARN (120000)" });
 });
 
-test("JARVIS_HUB_TOOLS is off unless set, and then the API token passed in is kept for the hub's MCP server; with it off, the token is ignored", () => {
-  assert.equal(readConfig(base).hubToken, null);
-  assert.equal(readConfig({ ...base, API_TOKEN: "hub-token" }).hubToken, null);
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "off", API_TOKEN: "hub-token" }).hubToken, null);
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "", API_TOKEN: "hub-token" }).hubToken, null);
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" }).hubToken, "hub-token");
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: " on ", API_TOKEN: " hub-token " }).hubToken, "hub-token");
+test("he reads the hub whenever he has a login for it: the token passed in is kept for the hub's MCP server, whatever a leftover JARVIS_HUB_TOOLS line says", () => {
+  const whole = readConfig({ ...base, API_TOKEN: "hub-token" });
+  assert.deepEqual([whole.hubToken, whole.wall, whole.wallPages, whole.brainQuestions, whole.modes, whole.reminders, whole.bins], ["hub-token", true, "on", true, true, true, true]);
+  assert.equal(readConfig({ ...base, API_TOKEN: " hub-token " }).hubToken, "hub-token");
+  for (const left of ["", "on", " on ", "off", "On", "yes", "1"]) assert.deepEqual(readConfig({ ...base, JARVIS_HUB_TOOLS: left, API_TOKEN: "hub-token" }), whole, left);
 });
 
-test("JARVIS_HUB_TOOLS must be on or off, and on needs the API token, which host/jarvis.sh passes in", () => {
-  for (const bad of ["On", "yes", "true", "1"]) {
-    assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: bad, API_TOKEN: "hub-token" }), { message: `JARVIS_HUB_TOOLS must be on or off, not "${bad}"` }, bad);
-  }
+test("with no login for the hub he starts with the brain and chat only, whatever a leftover line says, and has one line saying so", () => {
   for (const token of [undefined, "", "   "]) {
-    assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: token }), { message: "JARVIS_HUB_TOOLS is on, but there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in" }, String(token));
+    for (const left of [undefined, "on", "off", "nonsense"]) {
+      const alone = readConfig({ ...base, API_TOKEN: token, JARVIS_HUB_TOOLS: left });
+      assert.deepEqual(alone, readConfig(base), `${token} ${left}`);
+      assert.deepEqual([alone.hubToken, alone.hubActions, alone.wall, alone.wallPages, alone.modes, alone.sessionNotes, alone.guest], [null, false, false, "off", false, true, true]);
+    }
   }
+  const main = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.equal(main.split("${noHubLine}").length, 2, "said once");
+  assert.ok(main.includes("if (config.hubToken === null) process.stdout.write(`${noHubLine}\\n`);"));
+  assert.match(noHubLine, /^No login for the hub: there's no API_TOKEN, .* brain and chat only$/);
+  assert.ok(!noHubLine.includes("JARVIS_HUB_TOOLS"));
+});
+
+test("with no login for the hub, only a switch that can't work without it stops him, naming the missing token and never the old switch", () => {
+  const ears = { JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_VOICE: "kokoro", JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_ELEVENLABS_KEY: elevenKey };
+  for (const [name, value] of [["HUB_ACTIONS", "on"], ["VOICE", "elevenlabs"], ["PLACES", "on"], ["PAGES", "on"], ["PROJECTOR", "on"], ["MUSIC_BARS", "on"], ["EXPLAIN", "on"], ["TEACH", "on"], ["SPEAKS_ON", "wall"], ["HOUSE_SOUNDS", "say"], ["TVS", "on"], ["RESEARCH", "on"]] as const) {
+    const env = { ...base, ...ears, [`JARVIS_${name}`]: value };
+    assert.throws(() => readConfig(env), (error: Error) => error.message.startsWith(`JARVIS_${name} is ${value}, but `) && error.message.includes("his login for the hub") && error.message.includes("API_TOKEN") && !error.message.includes("HUB_TOOLS"), name);
+    assert.doesNotThrow(() => readConfig({ ...env, API_TOKEN: "hub-token" }), name);
+  }
+  assert.doesNotThrow(() => readConfig({ ...base, ...ears, JARVIS_FOLLOW_UP: "5", JARVIS_CONVERSATION: "on", JARVIS_INTERRUPT: "on", JARVIS_WEB: "auto", JARVIS_DIGEST: "on", JARVIS_MAKE_IDEAS: "on", JARVIS_MORNING_LISTEN: "15", JARVIS_SPEND_DAY: "5" }));
 });
 
 test("JARVIS_DIGEST is off unless set, and must be on or off", () => {
@@ -174,8 +188,8 @@ test("JARVIS_MUSIC_YES is changes unless set, and must be changes or all", () =>
   }
 });
 
-test("JARVIS_HUB_ACTIONS is off unless set, must be on or off, and needs the hub's tools on", () => {
-  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
+test("JARVIS_HUB_ACTIONS is off unless set, must be on or off, and needs his login for the hub", () => {
+  const withTools = { ...base, API_TOKEN: "hub-token" };
   assert.equal(readConfig(withTools).hubActions, false);
   assert.equal(readConfig({ ...withTools, JARVIS_HUB_ACTIONS: "" }).hubActions, false);
   assert.equal(readConfig({ ...withTools, JARVIS_HUB_ACTIONS: "off" }).hubActions, false);
@@ -185,8 +199,8 @@ test("JARVIS_HUB_ACTIONS is off unless set, must be on or off, and needs the hub
   for (const bad of ["On", "yes", "true", "1"]) {
     assert.throws(() => readConfig({ ...withTools, JARVIS_HUB_ACTIONS: bad }), { message: `JARVIS_HUB_ACTIONS must be on or off, not "${bad}"` }, bad);
   }
-  for (const tools of [{}, { JARVIS_HUB_TOOLS: "off", API_TOKEN: "hub-token" }]) {
-    assert.throws(() => readConfig({ ...base, ...tools, JARVIS_HUB_ACTIONS: "on" }), { message: "JARVIS_HUB_ACTIONS is on, but JARVIS_HUB_TOOLS is off. The actions come with the hub's tools, so turn both on" });
+  for (const tools of [{}, { JARVIS_HUB_TOOLS: "on", API_TOKEN: " " }]) {
+    assert.throws(() => readConfig({ ...base, ...tools, JARVIS_HUB_ACTIONS: "on" }), { message: "JARVIS_HUB_ACTIONS is on, but he does those through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_HUB_ACTIONS=off" });
   }
 });
 
@@ -246,7 +260,7 @@ test("anything else in JARVIS_VOICE stops Jarvis and is named", () => {
 const elevenKey = ["stand", "in", "for", "tests", "0".repeat(20)].join("_");
 
 test("the online voice needs its key, and without that voice the key is never even read", () => {
-  const online = { ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
+  const online = { ...base, JARVIS_VOICE: "elevenlabs", API_TOKEN: "hub-token" };
   assert.deepEqual(readConfig({ ...online, JARVIS_ELEVENLABS_KEY: ` ${elevenKey} ` }).elevenlabs, { key: elevenKey, most: 140_000 });
   assert.equal(readConfig({ ...online, JARVIS_ELEVENLABS_KEY: elevenKey }).voice, "elevenlabs");
   for (const missing of [undefined, "", "  "]) assert.throws(() => readConfig({ ...online, JARVIS_ELEVENLABS_KEY: missing }), /^Error: JARVIS_VOICE is elevenlabs, but there's no JARVIS_ELEVENLABS_KEY\. Make a key on their site, as the README says, and put it in jarvis\/\.env, or set JARVIS_VOICE=kokoro$/);
@@ -254,13 +268,13 @@ test("the online voice needs its key, and without that voice the key is never ev
 });
 
 test("the online voice needs the hub's tools, since a voice can only be picked through them", () => {
-  for (const tools of [{}, { JARVIS_HUB_TOOLS: "off", API_TOKEN: "hub-token" }]) assert.throws(() => readConfig({ ...base, ...tools, JARVIS_VOICE: "elevenlabs", JARVIS_ELEVENLABS_KEY: elevenKey }), { message: "JARVIS_VOICE is elevenlabs, but his voice is picked on the phone, through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_VOICE=kokoro" });
+  for (const tools of [{}, { JARVIS_HUB_TOOLS: "on", API_TOKEN: " " }]) assert.throws(() => readConfig({ ...base, ...tools, JARVIS_VOICE: "elevenlabs", JARVIS_ELEVENLABS_KEY: elevenKey }), { message: "JARVIS_VOICE is elevenlabs, but his voice is picked on the phone, through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_VOICE=kokoro" });
 });
 
 test("a key of the wrong shape is refused by the setting's name, and the message never holds it", () => {
   for (const bad of ["short", `${elevenKey} JARVIS_LOG=on`, `"${elevenKey}"`, `${elevenKey}\nx`, "k".repeat(201), `${elevenKey}é`]) {
     assert.throws(
-      () => readConfig({ ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: bad }),
+      () => readConfig({ ...base, JARVIS_VOICE: "elevenlabs", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: bad }),
       (error: Error) => error.message.startsWith("JARVIS_ELEVENLABS_KEY doesn't look like a key. ") && !error.message.includes(bad) && !error.message.includes(elevenKey),
       bad,
     );
@@ -268,7 +282,7 @@ test("a key of the wrong shape is refused by the setting's name, and the message
 });
 
 test("JARVIS_ELEVENLABS_CHARACTERS is the most in a month, 140,000 unless it's set, and a whole number from a thousand to five million, voice or not", () => {
-  const most = (value?: string) => readConfig({ ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: elevenKey, JARVIS_ELEVENLABS_CHARACTERS: value }).elevenlabs?.most;
+  const most = (value?: string) => readConfig({ ...base, JARVIS_VOICE: "elevenlabs", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: elevenKey, JARVIS_ELEVENLABS_CHARACTERS: value }).elevenlabs?.most;
   assert.deepEqual([most(), most(""), most(" 1000 "), most("5000000")], [140_000, 140_000, 1_000, 5_000_000]);
   for (const value of ["999", "5000001", "140,000", "1e5", "-5000", "lots", "1500.5"]) assert.throws(() => readConfig({ ...base, JARVIS_ELEVENLABS_CHARACTERS: value }), { message: `JARVIS_ELEVENLABS_CHARACTERS must be a whole number from 1000 to 5000000, like 140000, with no commas, not "${value}"` });
 });
@@ -351,7 +365,7 @@ test("an answer's speech starts with its whole first sentence unless JARVIS_SPEE
 });
 
 test("with the online voice a clause start is left alone, since each piece has a voice of its own and one sentence must never have two", () => {
-  const online = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t".repeat(40), JARVIS_VOICE: "elevenlabs", JARVIS_ELEVENLABS_KEY: `sk_${"0a".repeat(24)}` };
+  const online = { ...base, API_TOKEN: "t".repeat(40), JARVIS_VOICE: "elevenlabs", JARVIS_ELEVENLABS_KEY: `sk_${"0a".repeat(24)}` };
   assert.equal(readConfig({ ...online, JARVIS_SPEECH_START: "clause" }).speechStart, "sentence");
   assert.equal(readConfig({ ...online, JARVIS_VOICE: "kokoro", JARVIS_SPEECH_START: "clause" }).speechStart, "clause");
   assert.throws(() => readConfig({ ...online, JARVIS_SPEECH_START: "word" }), { message: 'JARVIS_SPEECH_START must be sentence or clause, not "word"' });
@@ -522,25 +536,25 @@ test("look-ups by the API need no plan token and keep none, and look-ups by Clau
 
 test("JARVIS_PROJECTOR is off by default, and needs the hub's tools, since the projector is switched through the hub", () => {
   assert.equal(readConfig(base).projector, false);
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_PROJECTOR: "on" }).projector, true);
+  assert.equal(readConfig({ ...base, API_TOKEN: "a-token", JARVIS_PROJECTOR: "on" }).projector, true);
   assert.throws(() => readConfig({ ...base, JARVIS_PROJECTOR: "on" }), /JARVIS_PROJECTOR is on, but the projector is switched through the hub/);
   assert.throws(() => readConfig({ ...base, JARVIS_PROJECTOR: "yes" }), /JARVIS_PROJECTOR must be on or off, not "yes"/);
 });
 
 test("JARVIS_MUSIC_BARS is off unless set to on, left out while off, and needs the hub's tools and the wake word", () => {
-  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
+  const ready = { ...base, API_TOKEN: "a-token", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
   for (const value of [undefined, "", "off", " off "]) assert.equal("musicBars" in readConfig({ ...ready, JARVIS_MUSIC_BARS: value }), false, JSON.stringify(value));
   assert.equal(readConfig({ ...ready, JARVIS_MUSIC_BARS: " on " }).musicBars, true);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...ready, JARVIS_MUSIC_BARS: value }), { message: `JARVIS_MUSIC_BARS must be on or off, not "${value}"` });
-  for (const missing of [{ JARVIS_HUB_TOOLS: "off" }, { JARVIS_EARS: "push" }]) assert.throws(() => readConfig({ ...ready, ...missing, JARVIS_MUSIC_BARS: "on" }), /needs JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake too/);
+  for (const missing of [{ API_TOKEN: "" }, { JARVIS_EARS: "push" }]) assert.throws(() => readConfig({ ...ready, ...missing, JARVIS_MUSIC_BARS: "on" }), /needs JARVIS_EARS=wake and his login for the hub, API_TOKEN/);
 });
 
 test("JARVIS_PLACES is left out unless on, needs the hub's tools, and anything else stops start-up", () => {
-  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
+  const withTools = { ...base, API_TOKEN: "hub-token" };
   assert.equal(readConfig(base).places, undefined);
   assert.equal(readConfig({ ...withTools, JARVIS_PLACES: "off" }).places, undefined);
   assert.equal(readConfig({ ...withTools, JARVIS_PLACES: "on" }).places, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_PLACES: "on" }), { message: "JARVIS_PLACES is on, but your places come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PLACES=off" });
+  assert.throws(() => readConfig({ ...base, JARVIS_PLACES: "on" }), { message: "JARVIS_PLACES is on, but your places come from the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_PLACES=off" });
   assert.throws(() => readConfig({ ...withTools, JARVIS_PLACES: "yes" }), { message: 'JARVIS_PLACES must be on or off, not "yes"' });
 });
 
@@ -550,7 +564,7 @@ test("JARVIS_WEB_AFTER_OUTSIDE is left out unless it's ask or block, which need 
   assert.equal(readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: " ask " }).webAfterOutside, "ask");
   assert.equal(readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: "block" }).webAfterOutside, "block");
   for (const value of ["yes", "Ask", "on", "true"]) assert.throws(() => readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: value }), { message: `JARVIS_WEB_AFTER_OUTSIDE must be off, ask or block, not "${value}"` });
-  const pagesWeb = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
+  const pagesWeb = { ...base, API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
   for (const web of [undefined, "off", "ask"]) {
     for (const mode of ["ask", "block"]) {
       assert.throws(() => readConfig({ ...base, JARVIS_WEB: web, JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_WEB_AFTER_OUTSIDE: mode }), { message: `JARVIS_WEB_AFTER_OUTSIDE is ${mode}, but it's about the look-ups he makes himself and the pages Claude Code makes with the web, so it needs JARVIS_WEB=auto or JARVIS_PAGES_WEB=on too. Set one of those, or set JARVIS_WEB_AFTER_OUTSIDE=off` });
@@ -576,7 +590,7 @@ test("JARVIS_SKIP_THINKING is left out unless it's on, with either engine", () =
 });
 
 test("a reminder that looks like a lure always asks first while he can set reminders, whatever a leftover line says, and he starts without the hub's actions", () => {
-  const actions = { ...base, JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
+  const actions = { ...base, JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
   for (const value of [undefined, "", "off", "lures", "nonsense"]) {
     assert.equal(readConfig({ ...actions, JARVIS_REMINDER_YES: value }).reminderYes, true, String(value));
     assert.equal("reminderYes" in readConfig({ ...base, JARVIS_REMINDER_YES: value }), false, String(value));
@@ -588,7 +602,7 @@ test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper
   for (const value of [undefined, "", "off"]) assert.equal("foundOnly" in readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), false);
   assert.equal(readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: " on " }).foundOnly, true);
   for (const value of ["yes", "results", "On"]) assert.throws(() => readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), { message: `JARVIS_WEB_FOUND_ONLY must be on or off, not "${value}"` });
-  const pages = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
+  const pages = { ...base, API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
   for (const env of [{ ...base, JARVIS_WEB_FOUND_ONLY: "on" }, { ...claude, JARVIS_WEB_BY: "api", JARVIS_WEB_FOUND_ONLY: "on" }, { ...pages, JARVIS_WEB_FOUND_ONLY: "on" }]) assert.throws(() => readConfig(env), { message: "JARVIS_WEB_FOUND_ONLY is on, but it's about the sites Claude Code opens for his look-ups and his pages, so it needs JARVIS_WEB on with JARVIS_WEB_BY=claude, or JARVIS_PAGES_WEB=on. Set one of those, or set JARVIS_WEB_FOUND_ONLY=off" });
   for (const [web, more] of [["off", {}], ["ask", { JARVIS_WEB: "ask", JARVIS_WEB_BY: "api" }]] as const) {
     const config = readConfig({ ...pages, ...more, JARVIS_PAGES_WEB: "on", JARVIS_WEB_FOUND_ONLY: "on" });
@@ -597,7 +611,7 @@ test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper
 });
 
 test("JARVIS_MORNING_LISTEN is off unless it's 2 to 20 whole seconds, and needs follow-ups", () => {
-  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_EARS: "wake", EARS_TOKEN: "an-ears-token", JARVIS_FOLLOW_UP: "6" };
+  const ready = { ...base, API_TOKEN: "a-token", JARVIS_EARS: "wake", EARS_TOKEN: "an-ears-token", JARVIS_FOLLOW_UP: "6" };
   for (const value of [undefined, "", "off"]) assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: value }).morningListen, undefined, JSON.stringify(value));
   assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: " 15 " }).morningListen, 15);
   assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: "20" }).morningListen, 20);
@@ -609,7 +623,7 @@ test("how's my day, office days by voice and cards on the wall come with the hub
   const parts = (env: Record<string, string>) => { const config = readConfig(env); return [config.daySummary, config.officeDays, config.canvas]; };
   for (const value of ["", "on", "off", "nonsense"]) {
     const lines = { JARVIS_DAY_SUMMARY: value, JARVIS_OFFICE_DAYS: value, JARVIS_CANVAS: value };
-    assert.deepEqual(parts({ ...base, ...lines, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" }), [true, true, true], value);
+    assert.deepEqual(parts({ ...base, ...lines, API_TOKEN: "hub-token" }), [true, true, true], value);
     assert.deepEqual(parts({ ...base, ...lines }), [undefined, undefined, undefined], value);
   }
 });
@@ -625,8 +639,8 @@ test("JARVIS_FRESH_CHAT is a length in minutes and never a switch: unset, off or
 });
 
 test("a setting that's built in now is gone: a line for it left in .env changes nothing, whatever it says, and he says which can go", () => {
-  const whole = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_VOICE: "kokoro" };
-  assert.equal(builtInSettings.length, 51);
+  const whole = { ...base, API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_VOICE: "kokoro" };
+  assert.equal(builtInSettings.length, 52);
   const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
   const told = switchesOf(readConfig(whole));
   for (const name of builtInSettings) {

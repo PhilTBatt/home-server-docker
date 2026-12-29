@@ -124,7 +124,7 @@ test("save that to the brain posts a note that marks his answer as information, 
 test("with no hub token or no hub, he says so instead of throwing", async () => {
   const none = thatTracker({ token: null });
   none.keep(answer);
-  assert.match((await none.act("phone", signal)).note ?? "", /JARVIS_HUB_TOOLS=on/);
+  assert.match((await none.act("phone", signal)).note ?? "", /put JARVIS_API_TOKEN in api\/\.env and start Jarvis again/);
   const gone = thatTracker({ token: "t", url: "http://127.0.0.1:9" });
   gone.keep(answer);
   assert.match((await gone.act("brain", signal)).note ?? "", /couldn't reach the hub/);

@@ -29,7 +29,7 @@ import { builtListed, closeWallPage, projectorCodeWords, findPhone, keepPageWord
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch, type HubParts } from "./chat.js";
-import { brainDir, builtInLine, freshUnread, readConfig, spendLimitNotes, withoutValue, type VoiceMode } from "./config.js";
+import { brainDir, builtInLine, freshUnread, noHubLine, readConfig, spendLimitNotes, withoutValue, type VoiceMode } from "./config.js";
 import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
@@ -458,6 +458,7 @@ try {
   if (builtIn !== null) process.stdout.write(`${builtIn}\n`);
   const followsHub = followedLine(process.env);
   if (followsHub !== null) process.stdout.write(`${followsHub}\n`);
+  if (config.hubToken === null) process.stdout.write(`${noHubLine}\n`);
   for (const note of hubNotes) warn(note);
   for (const note of spendLimitNotes(config)) warn(note);
   const freshNotSet = freshUnread(process.env);

@@ -113,7 +113,7 @@ export function nextSaid(seen: Seen, now: Date): string {
 }
 
 export async function onBuildWord(token: string | null, word: BuildWord, signal: AbortSignal, now = new Date(), url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: failed(buildFailedSay, hubToolsOffWhy), note: "the build list is the hub's, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(buildFailedSay, hubToolsOffWhy), note: "the build list is the hub's, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   const headers = { Authorization: `Bearer ${token}` };
   try {
     if (word.kind === "add") {

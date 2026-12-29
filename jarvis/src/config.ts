@@ -163,12 +163,14 @@ export type Config = {
   deckbuilder?: true;
 };
 
-export const builtInSettings = ["JARVIS_SPEECH_BUNDLE", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN", "JARVIS_LIVE_FACTS", "JARVIS_INTRO", "JARVIS_CLOCK", "JARVIS_FILLER", "JARVIS_INSTANT_LINES", "JARVIS_VOLUMES", "JARVIS_SAID_ALOUD", "JARVIS_MISSED", "JARVIS_LOOKING_AT", "JARVIS_THAT", "JARVIS_ASK_FIRST", "JARVIS_CLOSE_LOOP", "JARVIS_SAY_AGAIN", "JARVIS_WHY", "JARVIS_JOURNAL", "JARVIS_CANT_DO", "JARVIS_WHATS_NEW", "JARVIS_PHRASES", "JARVIS_VOICE_MORE", "JARVIS_SNOOZE", "JARVIS_TURN_CHECK", "JARVIS_CAREFUL_HEARING", "JARVIS_NO_FOLLOW_AFTER_FULL", "JARVIS_SPOKEN_YES", "JARVIS_WAKE_WHY", "JARVIS_STAMPS", "JARVIS_PHONE_WORDS", "JARVIS_TAP_ANSWERS", "JARVIS_CANVAS", "JARVIS_DAY_SUMMARY", "JARVIS_OFFICE_DAYS", "JARVIS_REMINDER_YES", "JARVIS_VOLUMES_SHOWN", "JARVIS_DONE_SOUNDS", "JARVIS_SESSION_NOTES", "JARVIS_BRAIN_QUESTIONS", "JARVIS_GUEST", "JARVIS_MODES", "JARVIS_REMINDERS", "JARVIS_BINS", "JARVIS_WALL", "JARVIS_WALL_PAGES", "JARVIS_PAGE_SETS", "JARVIS_WALL_BRAIN", "JARVIS_DAY_OFF", "JARVIS_ROUTINES", "JARVIS_PAGE_REVIEW", "JARVIS_WEB_LOG"] as const;
+export const builtInSettings = ["JARVIS_SPEECH_BUNDLE", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN", "JARVIS_LIVE_FACTS", "JARVIS_INTRO", "JARVIS_CLOCK", "JARVIS_FILLER", "JARVIS_INSTANT_LINES", "JARVIS_VOLUMES", "JARVIS_SAID_ALOUD", "JARVIS_MISSED", "JARVIS_LOOKING_AT", "JARVIS_THAT", "JARVIS_ASK_FIRST", "JARVIS_CLOSE_LOOP", "JARVIS_SAY_AGAIN", "JARVIS_WHY", "JARVIS_JOURNAL", "JARVIS_CANT_DO", "JARVIS_WHATS_NEW", "JARVIS_PHRASES", "JARVIS_VOICE_MORE", "JARVIS_SNOOZE", "JARVIS_TURN_CHECK", "JARVIS_CAREFUL_HEARING", "JARVIS_NO_FOLLOW_AFTER_FULL", "JARVIS_SPOKEN_YES", "JARVIS_WAKE_WHY", "JARVIS_STAMPS", "JARVIS_PHONE_WORDS", "JARVIS_TAP_ANSWERS", "JARVIS_HUB_TOOLS", "JARVIS_CANVAS", "JARVIS_DAY_SUMMARY", "JARVIS_OFFICE_DAYS", "JARVIS_REMINDER_YES", "JARVIS_VOLUMES_SHOWN", "JARVIS_DONE_SOUNDS", "JARVIS_SESSION_NOTES", "JARVIS_BRAIN_QUESTIONS", "JARVIS_GUEST", "JARVIS_MODES", "JARVIS_REMINDERS", "JARVIS_BINS", "JARVIS_WALL", "JARVIS_WALL_PAGES", "JARVIS_PAGE_SETS", "JARVIS_WALL_BRAIN", "JARVIS_DAY_OFF", "JARVIS_ROUTINES", "JARVIS_PAGE_REVIEW", "JARVIS_WEB_LOG"] as const;
 
 export function builtInLine(env: Record<string, string | undefined>): string | null {
   const left = builtInSettings.filter((name) => (env[name]?.trim() ?? "") !== "");
   return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in jarvis/.env does nothing. It" : "these lines in jarvis/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}`;
 }
+
+export const noHubLine = "No login for the hub: there's no API_TOKEN, which bash host/jarvis.sh passes in from api/.env. He starts with the brain and chat only";
 
 function freshMinutes(text: string | undefined): number | null {
   const set = text?.trim() ?? "";
@@ -182,7 +184,7 @@ export function freshUnread(env: Record<string, string | undefined>): string | n
 }
 
 export function spendLimitNotes(config: Pick<Config, "spendLimitsUnread" | "spendLimitsIdle">): string[] {
-  const idle = (config.spendLimitsIdle ?? []).map((name) => `${name} is set, but spending is only counted with JARVIS_LOG=on and JARVIS_HUB_TOOLS=on, so there's no limit`);
+  const idle = (config.spendLimitsIdle ?? []).map((name) => `${name} is set, but spending is only counted with JARVIS_LOG=on and his login for the hub, API_TOKEN, so there's no limit`);
   return idle.concat((config.spendLimitsUnread ?? []).map((name) => `${name} can't be read, so there's no limit for it: it must be a number of US dollars above 0 and at most ${mostLimitUsd}, with at most two decimal places, like 5 or 2.50`));
 }
 
@@ -279,13 +281,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (capText !== "off" && lengthCap === null) throw new Error(`JARVIS_LENGTH_CAP must be a whole number of tokens above 0, like 150000, or off, not "${capText}"`);
   const warnSource = env.JARVIS_LENGTH_WARN?.trim() ? "" : ", the default";
   if (lengthCap !== null && lengthCap <= lengthWarn) throw new Error(`JARVIS_LENGTH_CAP (${lengthCap}) must be above JARVIS_LENGTH_WARN (${lengthWarn}${warnSource})`);
-  const hubTools = env.JARVIS_HUB_TOOLS?.trim() || "off";
-  if (hubTools !== "on" && hubTools !== "off") throw new Error(`JARVIS_HUB_TOOLS must be on or off, not "${hubTools}"`);
   const token = env.API_TOKEN?.trim() ?? "";
-  if (hubTools === "on" && token === "") throw new Error("JARVIS_HUB_TOOLS is on, but there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in");
+  const hub = token !== "";
   const hubActions = env.JARVIS_HUB_ACTIONS?.trim() || "off";
   if (hubActions !== "on" && hubActions !== "off") throw new Error(`JARVIS_HUB_ACTIONS must be on or off, not "${hubActions}"`);
-  if (hubActions === "on" && hubTools !== "on") throw new Error("JARVIS_HUB_ACTIONS is on, but JARVIS_HUB_TOOLS is off. The actions come with the hub's tools, so turn both on");
+  if (hubActions === "on" && !hub) throw new Error("JARVIS_HUB_ACTIONS is on, but he does those through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_HUB_ACTIONS=off");
   const musicYes = env.JARVIS_MUSIC_YES?.trim() || "changes";
   if (musicYes !== "changes" && musicYes !== "all") throw new Error(`JARVIS_MUSIC_YES must be changes or all, not "${musicYes}"`);
   const voice = env.JARVIS_VOICE?.trim() || "off";
@@ -301,7 +301,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const characters = Number(charactersText);
   if (!/^\d{1,9}$/.test(charactersText) || characters < elevenCharacters.least || characters > elevenCharacters.most) throw new Error(`JARVIS_ELEVENLABS_CHARACTERS must be a whole number from ${elevenCharacters.least} to ${elevenCharacters.most}, like ${elevenCharacters.usual}, with no commas, not "${charactersText}"`);
   const elevenKey = env.JARVIS_ELEVENLABS_KEY?.trim() ?? "";
-  if (voice === "elevenlabs" && hubTools !== "on") throw new Error("JARVIS_VOICE is elevenlabs, but his voice is picked on the phone, through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_VOICE=kokoro");
+  if (voice === "elevenlabs" && !hub) throw new Error("JARVIS_VOICE is elevenlabs, but his voice is picked on the phone, through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_VOICE=kokoro");
   if (voice === "elevenlabs" && elevenKey === "") throw new Error("JARVIS_VOICE is elevenlabs, but there's no JARVIS_ELEVENLABS_KEY. Make a key on their site, as the README says, and put it in jarvis/.env, or set JARVIS_VOICE=kokoro");
   if (voice === "elevenlabs" && !elevenKeyPattern.test(elevenKey)) throw new Error("JARVIS_ELEVENLABS_KEY doesn't look like a key. It must be the key alone on one line, as they showed it, with no quotes or spaces inside it");
   const volume = readVolume(env);
@@ -334,10 +334,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (voices === "on" && ears === "off") throw new Error("JARVIS_VOICES is on, but voices come from ears, so it needs JARVIS_EARS=push or wake too. Set that, or set JARVIS_VOICES=off");
   const places = env.JARVIS_PLACES?.trim() || "off";
   if (places !== "on" && places !== "off") throw new Error(`JARVIS_PLACES must be on or off, not "${places}"`);
-  if (places === "on" && hubTools !== "on") throw new Error("JARVIS_PLACES is on, but your places come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PLACES=off");
+  if (places === "on" && !hub) throw new Error("JARVIS_PLACES is on, but your places come from the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_PLACES=off");
   const pages = env.JARVIS_PAGES?.trim() || "off";
   if (pages !== "on" && pages !== "off") throw new Error(`JARVIS_PAGES must be on or off, not "${pages}"`);
-  if (pages === "on" && hubTools !== "on") throw new Error("JARVIS_PAGES is on, but his pages go up through the hub like his cards, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PAGES=off");
+  if (pages === "on" && !hub) throw new Error("JARVIS_PAGES is on, but his pages go up through the hub like his cards, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_PAGES=off");
   const pagesWeb = env.JARVIS_PAGES_WEB?.trim() || "off";
   if (pagesWeb !== "on" && pagesWeb !== "off") throw new Error(`JARVIS_PAGES_WEB must be on or off, not "${pagesWeb}"`);
   if (pagesWeb === "on" && pages !== "on") throw new Error("JARVIS_PAGES_WEB is on, but it lets the Claude Code that writes his pages search the web, so it needs JARVIS_PAGES=on too. Set that, or set JARVIS_PAGES_WEB=off");
@@ -354,10 +354,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (digest !== "on" && digest !== "off") throw new Error(`JARVIS_DIGEST must be on or off, not "${digest}"`);
   const projector = env.JARVIS_PROJECTOR?.trim() || "off";
   if (projector !== "on" && projector !== "off") throw new Error(`JARVIS_PROJECTOR must be on or off, not "${projector}"`);
-  if (projector === "on" && hubTools !== "on") throw new Error("JARVIS_PROJECTOR is on, but the projector is switched through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PROJECTOR=off");
+  if (projector === "on" && !hub) throw new Error("JARVIS_PROJECTOR is on, but the projector is switched through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_PROJECTOR=off");
   const musicBars = env.JARVIS_MUSIC_BARS?.trim() || "off";
   if (musicBars !== "on" && musicBars !== "off") throw new Error(`JARVIS_MUSIC_BARS must be on or off, not "${musicBars}"`);
-  if (musicBars === "on" && (hubTools !== "on" || ears !== "wake")) throw new Error("JARVIS_MUSIC_BARS is on, but he passes the room's loudness from ears to the wall, so it needs JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake too. Set those, or set JARVIS_MUSIC_BARS=off");
+  if (musicBars === "on" && (!hub || ears !== "wake")) throw new Error("JARVIS_MUSIC_BARS is on, but he passes the room's loudness from ears to the wall, so it needs JARVIS_EARS=wake and his login for the hub, API_TOKEN, which bash host/jarvis.sh passes in from api/.env. Set those, or set JARVIS_MUSIC_BARS=off");
   const web = env.JARVIS_WEB?.trim() || "off";
   if (!isWebMode(web)) throw new Error(`JARVIS_WEB must be ${webModes.slice(0, -1).join(", ")} or ${webModes[webModes.length - 1]}, not "${web}"`);
   const webBy = env.JARVIS_WEB_BY?.trim() || "claude";
@@ -387,7 +387,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const spendLimit = (name: string): number | null => {
     const text = env[name]?.trim() || "";
     if (text === "") return null;
-    if (log !== "on" || hubTools !== "on") {
+    if (log !== "on" || !hub) {
       spendLimitsIdle.push(name);
       return null;
     }
@@ -398,16 +398,16 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const spendLimits = { day: spendLimit("JARVIS_SPEND_DAY"), month: spendLimit("JARVIS_SPEND_MONTH") };
   const explain = env.JARVIS_EXPLAIN?.trim() || "off";
   if (explain !== "on" && explain !== "off") throw new Error(`JARVIS_EXPLAIN must be on or off, not "${explain}"`);
-  if (explain === "on" && hubTools !== "on") throw new Error("JARVIS_EXPLAIN is on, but the explanation is asked for through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_EXPLAIN=off");
+  if (explain === "on" && !hub) throw new Error("JARVIS_EXPLAIN is on, but the explanation is asked for through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_EXPLAIN=off");
   const teach = env.JARVIS_TEACH?.trim() || "off";
   if (teach !== "on" && teach !== "off") throw new Error(`JARVIS_TEACH must be on or off, not "${teach}"`);
-  if (teach === "on" && hubTools !== "on") throw new Error("JARVIS_TEACH is on, but the last patch comes from the hub and your answers go to the brain's inbox through it, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_TEACH=off");
+  if (teach === "on" && !hub) throw new Error("JARVIS_TEACH is on, but the last patch comes from the hub and your answers go to the brain's inbox through it, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_TEACH=off");
   const speaksOn = env.JARVIS_SPEAKS_ON?.trim() || "server";
   if (speaksOn !== "server" && speaksOn !== "wall" && speaksOn !== "both") throw new Error(`JARVIS_SPEAKS_ON must be server, wall or both, not "${speaksOn}"`);
   if (speaksOn !== "server" && voice === "off") throw new Error(`JARVIS_SPEAKS_ON is ${speaksOn}, but his voice is off, so there's nothing for the wall to play. Set JARVIS_VOICE=kokoro, piper or elevenlabs, or set JARVIS_SPEAKS_ON=server`);
-  if (speaksOn !== "server" && hubTools !== "on") throw new Error(`JARVIS_SPEAKS_ON is ${speaksOn}, but his voice reaches the wall through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_SPEAKS_ON=server`);
+  if (speaksOn !== "server" && !hub) throw new Error(`JARVIS_SPEAKS_ON is ${speaksOn}, but his voice reaches the wall through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_SPEAKS_ON=server`);
   const houseSoundsSetting = env.JARVIS_HOUSE_SOUNDS?.trim() || "off";
-  const houseSounds = readHouseSoundsMode(houseSoundsSetting, ears, hubTools);
+  const houseSounds = readHouseSoundsMode(houseSoundsSetting, ears, hub);
   const listenText = env.JARVIS_MORNING_LISTEN?.trim() || "off";
   const morningListen = listenText === "off" ? null : Number(listenText);
   if (morningListen !== null && (!/^[0-9]+$/.test(listenText) || morningListen < morningListenSeconds.least || morningListen > morningListenSeconds.most)) throw new Error(`JARVIS_MORNING_LISTEN must be off or a whole number of seconds from ${morningListenSeconds.least} to ${morningListenSeconds.most}, like 15, not "${listenText}"`);
@@ -416,8 +416,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (makeIdeas !== "on" && makeIdeas !== "off") throw new Error(`JARVIS_MAKE_IDEAS must be on or off, not "${makeIdeas}"`);
   const tvs = env.JARVIS_TVS?.trim() || "off";
   if (tvs !== "on" && tvs !== "off") throw new Error(`JARVIS_TVS must be on or off, not "${tvs}"`);
-  if (tvs === "on" && hubTools !== "on") throw new Error("JARVIS_TVS is on, but the TVs are switched through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_TVS=off");
-  const research = researchSetting(env.JARVIS_RESEARCH?.trim() || "off", { webToken, hubTools: hubTools === "on" });
+  if (tvs === "on" && !hub) throw new Error("JARVIS_TVS is on, but the TVs are switched through the hub, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_TVS=off");
+  const research = researchSetting(env.JARVIS_RESEARCH?.trim() || "off", { webToken, hub });
   if (research && webToken !== null && /\s/.test(webToken)) throw new Error("JARVIS_WEB_TOKEN must be the token alone on one line, with no spaces in it");
-  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, ...(hubActions === "on" ? { reminderYes: true as const } : {}), sessionNotes: true, voice, kokoroVoice, kokoroSpeed, piperVoice, ...(voice === "elevenlabs" ? { elevenlabs: { key: elevenKey, most: characters } } : {}), volume, speechStart, speechStop, persona: persona === "off" ? null : persona, ears, earsToken: ears === "off" ? null : earsToken, followUp, ...(conversation === "on" ? { conversation: true as const } : {}), ...(interrupt === "on" ? { interrupt: true as const } : {}), trainAlerts: false, brainQuestions: hubTools === "on", digest: digest === "on", phone: false, wall: hubTools === "on", projector: projector === "on", wallPages: hubTools === "on" ? "on" : "off", wallBrain: hubTools === "on", guest: true, modes: hubTools === "on", reminders: hubTools === "on", morning: false, voices: voices === "on", sessions: false, otherVoices: otherVoices as OtherVoices, web, webBy, ...(foundOnly === "on" ? { foundOnly: true as const } : {}), webToken: needsToken || pages === "on" || research ? webToken : null, webLog: log === "on", ...(webAfterOutside === "off" ? {} : { webAfterOutside: webAfterOutside as AfterOutside }), ...(effort === "off" ? {} : { effort: effort as Effort }), ...(skipThinking === "on" ? { skipThinking: true as const } : {}), ...(cache === "1h" ? { cache: "1h" as const } : {}), log: log === "on", spend: null, ...(spendLimits.day === null && spendLimits.month === null ? {} : { spendLimits }), ...(spendLimitsUnread.length === 0 ? {} : { spendLimitsUnread }), ...(spendLimitsIdle.length === 0 ? {} : { spendLimitsIdle }), ...(speaksOn === "server" ? {} : { speaksOn }), ...(explain === "on" ? { explain: true } : {}), ...(teach === "on" ? { teach: true as const } : {}), ...(musicBars === "on" ? { musicBars: true as const } : {}), ...(houseSounds === "off" ? {} : { houseSounds }), ...(hubTools === "on" ? { officeDays: true as const, dayOff: true as const, routines: true as const } : {}), freshChat: freshMinutes(env.JARVIS_FRESH_CHAT) ?? freshUsual, ...(tvs === "on" ? { tvs: true as const } : {}), ...(hubTools === "on" ? { pageReview: true as const, pageSets: "on" as const } : {}), ...(places === "on" ? { places: true as const } : {}), ...(hubTools === "on" ? { canvas: true as const } : {}), ...(pages === "on" ? { pages: true as const } : {}), ...(research ? { research: true as const } : {}), ...(pagesWeb === "on" ? { pagesWeb: true as const } : {}), ...(pageMode === "on" ? { pageMode: true as const } : {}), ...(pageLike === "on" ? { pageLike: true as const } : {}), ...(better === "on" ? { better: true as const } : {}), ...(hubTools === "on" ? { bins: true as const } : {}), ...(morningListen === null ? {} : { morningListen }), ...(hubTools === "on" ? { volumesShown: true as const } : {}), ...(hubTools === "on" ? { daySummary: true as const } : {}), ...(makeIdeas === "on" ? { makeIdeas: true as const } : {}) };
+  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hub ? token : null, hubActions: hubActions === "on", musicYes, ...(hubActions === "on" ? { reminderYes: true as const } : {}), sessionNotes: true, voice, kokoroVoice, kokoroSpeed, piperVoice, ...(voice === "elevenlabs" ? { elevenlabs: { key: elevenKey, most: characters } } : {}), volume, speechStart, speechStop, persona: persona === "off" ? null : persona, ears, earsToken: ears === "off" ? null : earsToken, followUp, ...(conversation === "on" ? { conversation: true as const } : {}), ...(interrupt === "on" ? { interrupt: true as const } : {}), trainAlerts: false, brainQuestions: hub, digest: digest === "on", phone: false, wall: hub, projector: projector === "on", wallPages: hub ? "on" : "off", wallBrain: hub, guest: true, modes: hub, reminders: hub, morning: false, voices: voices === "on", sessions: false, otherVoices: otherVoices as OtherVoices, web, webBy, ...(foundOnly === "on" ? { foundOnly: true as const } : {}), webToken: needsToken || pages === "on" || research ? webToken : null, webLog: log === "on", ...(webAfterOutside === "off" ? {} : { webAfterOutside: webAfterOutside as AfterOutside }), ...(effort === "off" ? {} : { effort: effort as Effort }), ...(skipThinking === "on" ? { skipThinking: true as const } : {}), ...(cache === "1h" ? { cache: "1h" as const } : {}), log: log === "on", spend: null, ...(spendLimits.day === null && spendLimits.month === null ? {} : { spendLimits }), ...(spendLimitsUnread.length === 0 ? {} : { spendLimitsUnread }), ...(spendLimitsIdle.length === 0 ? {} : { spendLimitsIdle }), ...(speaksOn === "server" ? {} : { speaksOn }), ...(explain === "on" ? { explain: true } : {}), ...(teach === "on" ? { teach: true as const } : {}), ...(musicBars === "on" ? { musicBars: true as const } : {}), ...(houseSounds === "off" ? {} : { houseSounds }), ...(hub ? { officeDays: true as const, dayOff: true as const, routines: true as const } : {}), freshChat: freshMinutes(env.JARVIS_FRESH_CHAT) ?? freshUsual, ...(tvs === "on" ? { tvs: true as const } : {}), ...(hub ? { pageReview: true as const, pageSets: "on" as const } : {}), ...(places === "on" ? { places: true as const } : {}), ...(hub ? { canvas: true as const } : {}), ...(pages === "on" ? { pages: true as const } : {}), ...(research ? { research: true as const } : {}), ...(pagesWeb === "on" ? { pagesWeb: true as const } : {}), ...(pageMode === "on" ? { pageMode: true as const } : {}), ...(pageLike === "on" ? { pageLike: true as const } : {}), ...(better === "on" ? { better: true as const } : {}), ...(hub ? { bins: true as const } : {}), ...(morningListen === null ? {} : { morningListen }), ...(hub ? { volumesShown: true as const } : {}), ...(hub ? { daySummary: true as const } : {}), ...(makeIdeas === "on" ? { makeIdeas: true as const } : {}) };
 }

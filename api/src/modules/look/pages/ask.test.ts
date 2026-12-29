@@ -8,7 +8,7 @@ import { askLook, quietWords, soonWords, type AskDraw, type AskParts } from "./a
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
 const every: HubNeed[] = ["lights", "spotify", "reminders", "printer", "restart", "tvs", "commute", "calendar", "lists", "design", "parts", "backup", "canvas", "pages"];
-const his = { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_WEB: "ask", JARVIS_PAGES: "on", JARVIS_MAKE_IDEAS: "on" };
+const his = { JARVIS_HUB_ACTIONS: "on", JARVIS_WEB: "ask", JARVIS_PAGES: "on", JARVIS_MAKE_IDEAS: "on" };
 const ids = [...new Set(askLines.flatMap((line) => (line.by === null ? [] : [line.by])))].concat("page", "back", "never-mind", "keep-page", "lights-level", "quiz");
 const pages = ["home", "daymap", "calendar", "weather", "train", "server", "how", "ask", "printer", "sky", "library", "music", "settings"].map((id) => ({ id, title: id }));
 const forGuests = ["home", "calendar", "weather", "server", "how", "ask", "sky"];
@@ -95,7 +95,7 @@ test("when he isn't running or his list is old, everything is greyed and nothing
 });
 
 test("without his actions, the web or pages, the words say so", async () => {
-  const page = await read(parts({ made: undefined }, { JARVIS_HUB_TOOLS: "on" }));
+  const page = await read(parts({ made: undefined }, { JARVIS_VOICE: "kokoro" }));
   assert.match(body(page, "doit").sub, /JARVIS_HUB_ACTIONS/);
   assert.ok(!body(page, "doit").rows.some(([name]) => name === "Always asks first"));
   assert.deepEqual(body(page, "findout").rows, [["Looks in", "your notes"], ["Quiz", "“quiz me on trains”"]]);

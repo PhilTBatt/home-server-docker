@@ -69,17 +69,19 @@ async function realHub(t: TestContext) {
   return { app, state, ended, fix, tells };
 }
 
-test("the hub's own restarts offer a restart only once Jarvis has said both his hub tools and his changes are on", async (t) => {
+test("the hub's own restarts offer a restart only once Jarvis has said his changes on the hub are on, whatever an older one says about his old switch", async (t) => {
   const { app, state, fix, tells } = await realHub(t);
   const view = (await app.inject({ method: "GET", url: "/restart", headers: hub })).json();
   assert.deepEqual([view.ready, view.why], [true, null], "the runner's list is read from the folder the app was given");
   assert.deepEqual(await fix(), [], "he hasn't told the hub anything yet");
-  const notEnough: Record<string, string>[] = [{ JARVIS_HUB_TOOLS: "on" }, { JARVIS_HUB_ACTIONS: "on" }, { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "off" }, { JARVIS_HUB_TOOLS: "words", JARVIS_HUB_ACTIONS: "on" }];
+  const notEnough: Record<string, string>[] = [{ JARVIS_VOICE: "kokoro" }, { JARVIS_HUB_ACTIONS: "off" }, { JARVIS_HUB_TOOLS: "on" }, { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "off" }, { JARVIS_HUB_ACTIONS: "words" }];
   for (const switches of notEnough) {
     await tells(switches);
     assert.deepEqual(await fix(), [], JSON.stringify(switches));
   }
   await tells({ JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on" });
+  assert.equal((await fix()).length, 1, "a Jarvis from before the update");
+  await tells({ JARVIS_HUB_ACTIONS: "on" });
   const offered = await fix();
   assert.equal(offered.length, 1);
   assert.match(offered[0] ?? "", /^To fix it, say “restart /);

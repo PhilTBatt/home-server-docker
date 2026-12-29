@@ -78,7 +78,7 @@ test("every phrase the live facts tell him to give is one his code really answer
 
 test("with ears on but no hub token, they say notes, the phone, train times and the server check won't work until hub tools are on", () => {
   const facts = liveFacts({ ...all, codeWordsReachHub: false });
-  assert.ok(facts.includes("Notes, finding his phone, train times and the server check go through the hub, so they won't work until he turns your hub tools on."), facts);
+  assert.ok(facts.includes("Notes, finding his phone, train times and the server check go through the hub, so they won't work: you were started with no login for the hub."), facts);
   assert.ok(facts.indexOf("won't work until") < facts.indexOf("If he asks you for one of those"), facts);
 });
 

@@ -593,7 +593,7 @@ export function withHubToken(env: Record<string, string | undefined>, hub: HubSe
 }
 
 export function hubNotBuilt(file: string): string {
-  return `JARVIS_HUB_TOOLS is on, but the MCP server isn't built: there's no ${file}. Build it with npm ci and npm test in mcp/, as the README says`;
+  return `He has a login for the hub, but the MCP server isn't built: there's no ${file}. Build it with npm ci and npm test in mcp/, as the README says`;
 }
 
 export function checkHubServer(file: string, exists: (path: string) => boolean = existsSync): void {

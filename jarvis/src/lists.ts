@@ -13,7 +13,7 @@ export const listItemsAtOnce = 5;
 export const listItemMost = 80;
 export const listClearAgainMs = 30_000;
 export const listsOffNote = "lists are off in the hub, so it may be older than Jarvis: rebuild it with docker compose up --build --wait api";
-export const listsHubOffNote = "lists are kept on the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env";
+export const listsHubOffNote = "lists are kept on the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh";
 export const listsGuestSay = "The hub's in guest mode, so the lists stay as they are.";
 export const listsPronounItems = ["that", "this", "it", "them", "those", "these", "one", "something", "that one", "this one", "a song", "this song", "that song"];
 const hubListsOff = "Lists are switched off";

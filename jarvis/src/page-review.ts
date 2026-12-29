@@ -16,7 +16,7 @@ export const reviewWords: Readonly<Record<ReviewWord, readonly string[]>> = {
 export const reviewWholeOnly: readonly string[] = ["this one's finished", "this one is finished", "this one needs work", "bin this one"];
 
 export const reviewOffNote = "page review goes on the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
-export const reviewHubOffNote = "the page review is kept on the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env";
+export const reviewHubOffNote = "the page review is kept on the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh";
 export const reviewGuestSay = "The hub's in guest mode, so the page review waits.";
 export const reviewPhoneSay = "Sort pages from Page review in the app: it shows which page is up.";
 export const reviewNoneLeftSay = "Every page that can be shown is sorted.";

@@ -165,7 +165,7 @@ async function loop(token: string, word: Extract<PinWord, { kind: "loop" }>, sig
 }
 
 export async function pinAction(token: string | null, word: PinWord, signal: AbortSignal, url = hubApiUrl, now = new Date()): Promise<CodeWordReply> {
-  if (token === null) return { say: failed(pinFailed, hubToolsOffWhy), note: "keeping pages up goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(pinFailed, hubToolsOffWhy), note: "keeping pages up goes through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   if (word.kind === "until") {
     const at = nextAt(word.at, now);
     return pinAction(token, { kind: "for", page: word.page, minutes: Math.ceil((at.getTime() - now.getTime()) / 60_000), until: londonClock(at).time }, signal, url, now);

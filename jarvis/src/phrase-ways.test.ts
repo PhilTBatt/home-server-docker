@@ -7,10 +7,10 @@ import { phrasesListed } from "./live-facts.js";
 import { phraseToolDescription } from "./phrase-tool.js";
 import { isSetPhrase, changesThings, emailNone, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
-import { followedNames } from "./twins.js";
+import { followedNames, hubThere } from "./twins.js";
 
 const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
-const everything = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
+const everything = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames, hubThere].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
 
 test("every set phrase is in exactly one group, so a new one has to be given a group before it can be used through the tool", () => {
   const listed = [...Object.values(phraseWays).flat(), ...emailNone] as string[];
@@ -64,9 +64,9 @@ test("the list has what he can do with the settings that are on, never what only
   assert.equal(without.length, all.length - Object.keys(ownTools).length);
   assert.deepEqual(phraseList({}), []);
   assert.ok(all.includes("next page: go to the next page") && all.includes("previous page: go back a page"), "never a bare next or previous, which do nothing to a page with no slideshow on");
-  const modes = (hubTools: string) => phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: hubTools }).some((line) => line.includes("gaming"));
+  const modes = (hub: string) => phraseList({ JARVIS_EARS: "wake", HUB: hub }).some((line) => line.includes("gaming"));
   assert.deepEqual([modes("on"), modes("off")], [true, false], "the modes come with the hub's tools, and not without them");
-  assert.ok(!phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }).some((line) => line.includes("the dogs were fed")), "not with the dog log off");
+  assert.ok(!phraseList({ JARVIS_EARS: "wake", HUB: "on" }).some((line) => line.includes("the dogs were fed")), "not with the dog log off");
 });
 
 test("with the hub's email reader off the email phrases are none of his: not on the list, not known to the tool, and not set phrases when he says one", () => {

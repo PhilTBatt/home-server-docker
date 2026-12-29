@@ -181,7 +181,7 @@ export function thatTracker(options: { token: string | null; url?: string; now?:
         last = null;
         return { say: thatStaleSay };
       }
-      if (options.token === null) return { say: failed(problems[word], hubToolsOffWhy), note: "this goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+      if (options.token === null) return { say: failed(problems[word], hubToolsOffWhy), note: "this goes through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
       const text = last.text;
       try {
         if (word === "phone") return await toPhone(text, options.token, signal, url);

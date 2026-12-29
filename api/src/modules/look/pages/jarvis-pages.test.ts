@@ -28,7 +28,7 @@ test("each of the three pages answers the wall only while it's open, with Jarvis
   assert.equal((await look("how")).status, 404);
   await open("how");
   assert.match((await look("how")).page.tabs[0].body?.sub ?? "", /isn’t running/);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_EARS: "push", JARVIS_VOICE: "piper", JARVIS_HUB_TOOLS: "on" } } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_EARS: "push", JARVIS_VOICE: "piper" } } })).statusCode, 200);
   const how = (await look("how")).page;
   assert.equal(how.tabs[0].body?.big, "Hold to talk");
   assert.deepEqual(how.tabs.map((tab) => [tab.id, tab.body === null]), [["how", false], ["listens", false], ["thinks", false], ["answers", false], ["brain", true], ["tiny", false]]);
@@ -71,7 +71,7 @@ test("Ask Jarvis is greyed until he's sent what he can do, and a guest's list ha
   await open("ask");
   assert.ok((await look("ask")).page.tabs.every((tab) => tab.body?.state === "off"));
   const phrase = (id: string) => ({ id, does: "x", says: ["x"], parts: null, room: true, phone: null, typed: "to Claude", when: null, switches: [], hub: [] });
-  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_WEB: "ask" } } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_WEB: "ask" } } })).statusCode, 200);
   assert.equal((await app.inject({ method: "POST", url: "/phrases", headers: jarvis, payload: { phrases: ["page", "time", "date", "server-check", "quiz", "trains"].map(phrase) } })).statusCode, 200);
   assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "waiting", muted: false, heard: null, said: null } })).statusCode, 200);
   const usual = (await look("ask")).page;
@@ -88,7 +88,7 @@ test("Ask Jarvis offers a card or a page only when this hub takes them, whatever
     const { app, open, look } = await appWith(settings, cards);
     await open("ask");
     const phrase = (id: string) => ({ id, does: "x", says: ["x"], parts: null, room: true, phone: null, typed: "to Claude", when: null, switches: [], hub: [] });
-    for (const [url, payload] of [["/wall/jarvis/switches", { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_PAGES: "on" } }], ["/phrases", { phrases: ["page"].map(phrase) }], ["/wall/jarvis", { activity: "waiting", muted: false, heard: null, said: null }]] as const) assert.equal((await app.inject({ method: "POST", url, headers: jarvis, payload })).statusCode, 200, url);
+    for (const [url, payload] of [["/wall/jarvis/switches", { switches: { JARVIS_HUB_ACTIONS: "on", JARVIS_PAGES: "on" } }], ["/phrases", { phrases: ["page"].map(phrase) }], ["/wall/jarvis", { activity: "waiting", muted: false, heard: null, said: null }]] as const) assert.equal((await app.inject({ method: "POST", url, headers: jarvis, payload })).statusCode, 200, url);
     const says = ((await look("ask")).page.tabs.find((tab) => tab.id === "makeme")?.body?.draw?.tiles ?? []) as { head: string }[];
     return says.map((tile) => tile.head).filter((head) => ["A page", "A picture"].includes(head));
   };

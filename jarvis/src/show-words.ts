@@ -84,7 +84,7 @@ function showOf(fields: Record<string, unknown>): { name: string | null; count: 
 }
 
 export async function startSlideshow(token: string | null, word: Extract<ShowWord, { kind: "slideshow" }>, signal: AbortSignal, url = hubApiUrl): Promise<ShowReply> {
-  if (token === null) return { say: failed(showFailed, hubToolsOffWhy), note: "slideshows go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(showFailed, hubToolsOffWhy), note: "slideshows go through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   try {
     const body = { sets: word.sets, ...(word.gapSeconds === null ? {} : { gapSeconds: word.gapSeconds }), ...(word.shuffled ? { order: "shuffled" } : {}), by: "words" };
     const { status, fields } = await post("/wall/show", body, token, signal, url);

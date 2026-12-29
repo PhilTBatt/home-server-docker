@@ -8,7 +8,7 @@ export type GroupPart = { id: string; name: string; says: string; state: "on" | 
 export type HowPage = { kind: "how"; told: boolean; ageMs: number | null; steps: Part[]; reach: Part[]; words: Part[]; groups: GroupPart[]; timings?: TimingsSummary | null };
 export type HowGroup = { id: string; name: string; says: string; always?: true; hubTools?: true; switches: readonly string[]; tools: readonly string[] };
 
-type Rule = { id: string; when?: [string, readonly string[]]; value?: [string, readonly string[]]; needs?: string[]; hub?: (keyof Features)[]; follows?: keyof Features };
+type Rule = { id: string; hubTools?: true; when?: [string, readonly string[]]; value?: [string, readonly string[]]; needs?: string[]; hub?: (keyof Features)[]; follows?: keyof Features };
 
 const listening = ["push", "wake"] as const;
 const voices = ["kokoro", "piper", "elevenlabs"] as const;
@@ -28,30 +28,30 @@ export const stepRules: readonly Rule[] = [
 ];
 
 export const reachRules: readonly Rule[] = [
-  { id: "tools", when: ["JARVIS_HUB_TOOLS", onOnly], value: ["JARVIS_HUB_ACTIONS", onOff] },
+  { id: "tools", hubTools: true, value: ["JARVIS_HUB_ACTIONS", onOff] },
   { id: "brain" },
   { id: "notes" },
   { id: "lookups", when: ["JARVIS_WEB", ["ask", "auto"]], value: ["JARVIS_WEB", ["ask", "auto"]] },
-  { id: "wall", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["wall"] },
-  { id: "phone", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], follows: "talk" },
-  { id: "modes", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["modes"] },
-  { id: "trains", when: ["JARVIS_HUB_TOOLS", onOnly], follows: "trainAlerts" },
-  { id: "reminders", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["reminders"] },
-  { id: "morning", when: ["JARVIS_HUB_TOOLS", onOnly], follows: "morning" },
-  { id: "sessions", when: ["JARVIS_HUB_TOOLS", onOnly], follows: "sessions" },
-  { id: "opens", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["wall"] },
+  { id: "wall", hubTools: true, hub: ["wall"] },
+  { id: "phone", hubTools: true, needs: ["JARVIS_EARS"], follows: "talk" },
+  { id: "modes", hubTools: true, hub: ["modes"] },
+  { id: "trains", hubTools: true, follows: "trainAlerts" },
+  { id: "reminders", hubTools: true, hub: ["reminders"] },
+  { id: "morning", hubTools: true, follows: "morning" },
+  { id: "sessions", hubTools: true, follows: "sessions" },
+  { id: "opens", hubTools: true, hub: ["wall"] },
 ];
 
 export const wordRules: readonly Rule[] = [
-  { id: "notes", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], hub: ["memoryUpload"] },
-  { id: "phone", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], hub: ["findPhone"] },
-  { id: "trains", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], hub: ["trains"] },
-  { id: "server", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"] },
+  { id: "notes", hubTools: true, needs: ["JARVIS_EARS"], hub: ["memoryUpload"] },
+  { id: "phone", hubTools: true, needs: ["JARVIS_EARS"], hub: ["findPhone"] },
+  { id: "trains", hubTools: true, needs: ["JARVIS_EARS"], hub: ["trains"] },
+  { id: "server", hubTools: true, needs: ["JARVIS_EARS"] },
   { id: "clock", when: ["JARVIS_EARS", listening] },
   { id: "lookup", when: ["JARVIS_WEB", ["ask", "auto"]], needs: ["JARVIS_EARS"] },
-  { id: "projector", when: ["JARVIS_PROJECTOR", onOnly], needs: ["JARVIS_HUB_TOOLS", "JARVIS_EARS"], hub: ["projector"] },
-  { id: "pages", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], hub: ["wall"] },
-  { id: "modes", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], hub: ["modes"] },
+  { id: "projector", when: ["JARVIS_PROJECTOR", onOnly], needs: ["JARVIS_EARS"], hub: ["projector"] },
+  { id: "pages", hubTools: true, needs: ["JARVIS_EARS"], hub: ["wall"] },
+  { id: "modes", hubTools: true, needs: ["JARVIS_EARS"], hub: ["modes"] },
   { id: "guest", when: ["JARVIS_EARS", listening] },
 ];
 
@@ -116,7 +116,8 @@ export const howGroups: readonly HowGroup[] = [
     id: "server",
     name: "The server",
     says: "Health, alerts, downloads, backups, containers, updates, the network and watchers; anything that changes asks your yes",
-    switches: ["JARVIS_HUB_TOOLS", "JARVIS_HUB_ACTIONS"],
+    hubTools: true,
+    switches: ["JARVIS_HUB_ACTIONS"],
     tools: ["get_status", "get_alerts", "get_features", "get_downloads", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_held_notifications", "get_chore", "get_restarts", "restart_apps", "get_nightly_tests", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_image_updates", "get_diagnostics", "get_explorer", "get_screens", "get_connections", "get_parts", "get_app_opens", "stop_download", "start_download", "add_watcher", "cancel_watcher", "run_chore", "update_container"],
   },
   {
@@ -231,10 +232,9 @@ export const howGroups: readonly HowGroup[] = [
 function partOf(rule: Rule, switches: Map<string, string> | null, features: Features): Part {
   const raw = rule.value === undefined || switches === null ? undefined : switches.get(rule.value[0]);
   const value = raw !== undefined && rule.value !== undefined && rule.value[1].includes(raw) ? raw : null;
-  if (rule.when === undefined) return { id: rule.id, state: "on", value, blockedBy: [] };
+  if (rule.when === undefined && rule.hubTools !== true) return { id: rule.id, state: "on", value, blockedBy: [] };
   if (switches === null) return { id: rule.id, state: "untold", value: null, blockedBy: [] };
-  const own = switches.get(rule.when[0]);
-  if (own === undefined || !rule.when[1].includes(own)) return { id: rule.id, state: "off", value, blockedBy: [] };
+  if (rule.when !== undefined && !rule.when[1].includes(switches.get(rule.when[0]) ?? "")) return { id: rule.id, state: "off", value, blockedBy: [] };
   if (rule.follows !== undefined && features[rule.follows] !== true) return { id: rule.id, state: "off", value, blockedBy: [] };
   const hubOff = (rule.hub ?? []).filter((name) => features[name] !== true);
   const blockedBy = [
@@ -251,8 +251,8 @@ function groupOf(group: HowGroup, switches: Map<string, string> | null): GroupPa
   const shown = { id: group.id, name: group.name, says: group.says };
   if (group.always === true) return { ...shown, state: "on" };
   if (switches === null) return { ...shown, state: "untold" };
-  const keys = group.switches.length > 0 && group.hubTools !== true ? group.switches : [...group.switches, "JARVIS_HUB_TOOLS"];
-  return { ...shown, state: keys.some((key) => (switches.get(key) ?? "off") !== "off") ? "on" : "off" };
+  if (group.hubTools === true || group.switches.length === 0) return { ...shown, state: "on" };
+  return { ...shown, state: group.switches.some((key) => (switches.get(key) ?? "off") !== "off") ? "on" : "off" };
 }
 
 export function howPage(features: Features, jarvis: JarvisSwitchesView | null, timings?: TimingsSummary | null): HowPage {

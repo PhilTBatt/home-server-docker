@@ -88,7 +88,7 @@ test("until Jarvis tells the hub his switches, the page draws how he's built, da
   ]);
   assert.equal(spot(view, "unasked").note, "only reminders, train changes, the morning, a waiting session and opening pages");
   assert.deepEqual(view.pills, [{ text: "Now: Waiting", tone: "plain" }, { text: "Jarvis hasn't told the hub his switches", tone: "warn" }]);
-  assert.match(view.note, /^This is how he's built\. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_HUB_TOOLS on\. He never touches the mic: ears owns it\.$/);
+  assert.match(view.note, /^This is how he's built\. Which parts are on shows once Jarvis tells the hub his switches, with his login for it\. He never touches the mic: ears owns it\.$/);
   assert.equal(view.flow, "demo");
 });
 
@@ -178,7 +178,7 @@ test("what he says unasked is only what's on, with anything waiting on a switch 
   assert.deepEqual(unaskedOf(set({ opens: ["on"] })), { state: "on", note: "only opening pages" }, "opening a page himself is something he does unasked");
   assert.deepEqual(unaskedOf(set({ sessions: ["on"], trains: ["on"] })), { state: "on", note: "only train changes and a waiting session" });
   assert.deepEqual(unaskedOf(set({ trains: ["on"], reminders: ["blocked", ["REMINDERS"]], morning: ["blocked", ["MORNING"]] })), { state: "on", note: "only train changes; reminders and the morning need REMINDERS and MORNING" });
-  assert.deepEqual(unaskedOf(set({ reminders: ["blocked", ["JARVIS_HUB_TOOLS", "REMINDERS"]], morning: ["blocked", ["JARVIS_HUB_TOOLS"]] })), { state: "blocked", note: "nothing yet; reminders and the morning need JARVIS_HUB_TOOLS and REMINDERS" });
+  assert.deepEqual(unaskedOf(set({ reminders: ["blocked", ["JARVIS_EARS", "REMINDERS"]], morning: ["blocked", ["JARVIS_EARS"]] })), { state: "blocked", note: "nothing yet; reminders and the morning need JARVIS_EARS and REMINDERS" });
   assert.deepEqual(unaskedOf(set({ trains: ["on"], reminders: ["blocked", ["REMINDERS"]] })), { state: "on", note: "only train changes; reminders need REMINDERS" });
   assert.deepEqual(unaskedOf(set({ trains: ["on"], morning: ["blocked", ["MORNING"]] })), { state: "on", note: "only train changes; the morning needs MORNING" });
   assert.deepEqual(unaskedOf(set({ trains: ["on"], sessions: ["blocked", ["SESSIONS"]] })), { state: "on", note: "only train changes; a waiting session needs SESSIONS" });

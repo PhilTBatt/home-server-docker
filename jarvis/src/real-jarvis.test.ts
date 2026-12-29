@@ -93,3 +93,18 @@ test("started for real in a lockdown, he sends ElevenLabs nothing at all, from h
   kokoro().forEach((line, at) => assert.ok(house.played()[at].includes(kokoroSound(line)), line));
   assert.equal(await counted(), used);
 });
+
+test("started for real with no login for the hub, he has the brain and chat only, says so once and asks the hub nothing; with one he reads it, whatever a leftover line says", async (t) => {
+  const house = await realJarvis();
+  t.after(() => house.close());
+  const said = "No login for the hub: there's no API_TOKEN";
+  const alone = await house.start({ API_TOKEN: "", JARVIS_HUB_TOOLS: "on" });
+  await alone.type("what do you make of the weather");
+  assert.equal(await alone.end(), 0, alone.output());
+  assert.equal(alone.output().split(said).length, 2, alone.output());
+  assert.ok(house.asked.some(toClaude) && house.asked.every(toClaude), "nothing went to the hub");
+  const him = await house.start({ JARVIS_HUB_TOOLS: "off" });
+  assert.equal(await him.end(), 0, him.output());
+  assert.ok(!him.output().includes(said), him.output());
+  assert.ok(house.asked.some((one) => one.path === "/system/features" && one.headers.authorization === `Bearer ${house.secrets.hub}`));
+});

@@ -111,7 +111,7 @@ export function watchLockdown(deps: { ask: LockdownAsk; signal: AbortSignal; mut
 }
 
 export async function lockDown(ask: LockdownAsk | null, signal: AbortSignal, watch?: LockdownWatch): Promise<CodeWordReply> {
-  if (ask === null) return { say: lockFailedSay, note: "lockdown goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (ask === null) return { say: lockFailedSay, note: "lockdown goes through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   try {
     const { status, fields } = await ask("/lockdown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ by: "voice" }) }, signal);
     if (status === 404) return { say: lockFailedSay, note: lockdownOffNote };

@@ -25,7 +25,7 @@ test("the wall reads the Library page through the real app only while it's open,
   assert.deepEqual(page.tabs.map((tab: { id: string }) => tab.id), ["library", "media", "downloads", "everything"], "what's new and downloads need no switch");
   assert.match(page.tabs[0].body.sub, /Lanterns of the Ninth Sea/);
   assert.doesNotMatch(JSON.stringify(page), /“play it”|surprise me/);
-  await server.inject({ method: "POST", url: "/wall/jarvis/switches", headers: hub, payload: { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on" } } });
+  await server.inject({ method: "POST", url: "/wall/jarvis/switches", headers: hub, payload: { switches: { JARVIS_HUB_ACTIONS: "on" } } });
   assert.match(JSON.stringify((await look()).json()), /“play it”.*surprise me/);
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const guest = (await look()).json();

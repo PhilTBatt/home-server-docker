@@ -54,7 +54,7 @@ export function sceneSaid(fields: Record<string, unknown>): string | null {
 
 export async function sceneAction(token: string | null, word: SceneWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
   const problem = `I couldn't set the room for ${word.name}.`;
-  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "scenes go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "scenes go through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   try {
     const { status, fields } = await hubAsk(`/scenes/${encodeURIComponent(word.id)}/set`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" }, signal, url);
     if (status === 200) {

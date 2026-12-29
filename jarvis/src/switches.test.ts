@@ -23,7 +23,6 @@ test("a setting with choices sends its choice, and anything that's a name, a num
   const config = readConfig({
     ...base,
     JARVIS_LOG: "on",
-    JARVIS_HUB_TOOLS: "on",
     API_TOKEN: "hub-token-secret",
     JARVIS_VOICE: "kokoro",
     JARVIS_EARS: "wake",
@@ -38,8 +37,8 @@ test("a setting with choices sends its choice, and anything that's a name, a num
   const switches = switchesOf(config);
   assert.ok(!JSON.stringify(switches).includes("75.5"));
   assert.deepEqual(
-    [switches.JARVIS_HUB_TOOLS, switches.JARVIS_VOICE, switches.JARVIS_EARS, switches.JARVIS_FOLLOW_UP, switches.JARVIS_PERSONA, switches.JARVIS_WEB, switches.JARVIS_LOG],
-    ["on", "kokoro", "wake", "on", "on", "ask", "on"],
+    [switches.JARVIS_VOICE, switches.JARVIS_EARS, switches.JARVIS_FOLLOW_UP, switches.JARVIS_PERSONA, switches.JARVIS_WEB, switches.JARVIS_LOG],
+    ["kokoro", "wake", "on", "on", "ask", "on"],
   );
   const sent = JSON.stringify(switches);
   for (const secret of [key, "hub-token-secret", "ears-token-secret", "butler", "5"]) assert.ok(!sent.includes(`"${secret}"`) && !sent.includes(secret === "5" ? '"5"' : secret), secret);
@@ -50,7 +49,7 @@ test("a setting with choices sends its choice, and anything that's a name, a num
 
 test("the online voice is told by name only: never its key, nor how much of the month it may use", () => {
   const secret = "k".repeat(40);
-  const switches = switchesOf(readConfig({ ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: secret, JARVIS_ELEVENLABS_CHARACTERS: "123456" }));
+  const switches = switchesOf(readConfig({ ...base, JARVIS_VOICE: "elevenlabs", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: secret, JARVIS_ELEVENLABS_CHARACTERS: "123456" }));
   assert.equal(switches.JARVIS_VOICE, "elevenlabs");
   assert.ok(!JSON.stringify(switches).includes(secret) && !JSON.stringify(switches).includes("123456"));
   assert.match(switches.JARVIS_VOICE, /^[a-z]{1,12}$/);

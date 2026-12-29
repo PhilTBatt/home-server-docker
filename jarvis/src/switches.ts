@@ -14,7 +14,6 @@ const onOff = (on: boolean): string => (on ? "on" : "off");
 
 export function switchesOf(config: Config): Switches {
   return {
-    JARVIS_HUB_TOOLS: onOff(config.hubToken !== null),
     JARVIS_HUB_ACTIONS: onOff(config.hubActions),
     JARVIS_VOICE: config.voice,
     JARVIS_PERSONA: onOff(config.persona !== null),

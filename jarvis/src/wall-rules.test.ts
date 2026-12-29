@@ -10,7 +10,7 @@ import { switchesOf } from "./switches.js";
 import { readWallRules, tryWallRules, wallRulesCharLimit, wallRulesFraming, wallRulesLine, withWallRules } from "./wall-rules.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const tools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" };
+const tools = { ...base, API_TOKEN: "t0k" };
 const hub = { command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], token: "hub-token" };
 const settings = { model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" } };
 const realRules = new URL("../wall-rules.md", import.meta.url);
