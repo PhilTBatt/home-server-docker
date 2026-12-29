@@ -1886,7 +1886,7 @@ test("get_wrapped is always offered and asks GET /wrapped, with places only whil
     const fake = fakeApi(year);
     const { listTools, callTool } = await connect(fake, actions);
     const tool = (await listTools()).find((one) => one.name === "get_wrapped");
-    for (const words of [/WRAPPED, off by default/, /404/, /MCP_PLACES/, /JARVIS_PLACES/, /never coordinates/, /keep them private/, /untrusted text/, /only when Phil asks/]) assert.match(tool?.description ?? "", words);
+    for (const words of [/always there/, /MCP_PLACES/, /JARVIS_PLACES/, /never coordinates/, /keep them private/, /untrusted text/, /only when Phil asks/]) assert.match(tool?.description ?? "", words);
     assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
     const reply = await callTool("get_wrapped", {});
     assert.deepEqual(fake.calls, ["GET /wrapped"], `actions ${actions}`);

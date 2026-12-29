@@ -204,9 +204,9 @@ check_has "a file that can't be read is said, not skipped" "wrong wall: couldn't
 check_has "and the other checks still run" "checked " "$output"
 restore api/src/modules/wall/pages.ts
 
-change api/src/modules/settings/registry.ts 'export const jarvisNames: Readonly<Record<string, string>> = {' 'export const jarvisNames: Readonly<Record<string, string>> = { JARVIS_WRAPPED: "made up, for this test",'
-change README.md '`WRAPPED`' '`WRAPPED` and `JARVIS_WRAPPED`'
-check_has "a setting of Jarvis's that's one of the hub's over again is wrong, whatever either is set to" "wrong settings: JARVIS_WRAPPED is the hub's WRAPPED over again, and Jarvis follows the hub's own switches now (jarvis/src/twins.ts)" "$(fit)"
+change api/src/modules/settings/registry.ts 'export const jarvisNames: Readonly<Record<string, string>> = {' 'export const jarvisNames: Readonly<Record<string, string>> = { JARVIS_WALL_LOW_POWER: "made up, for this test",'
+change README.md '`WALL_LOW_POWER`' '`WALL_LOW_POWER` and `JARVIS_WALL_LOW_POWER`'
+check_has "a setting of Jarvis's that's one of the hub's over again is wrong, whatever either is set to" "wrong settings: JARVIS_WALL_LOW_POWER is the hub's WALL_LOW_POWER over again, and Jarvis follows the hub's own switches now (jarvis/src/twins.ts)" "$(fit)"
 restore api/src/modules/settings/registry.ts README.md
 
 output=$(fit "TEACH=on")

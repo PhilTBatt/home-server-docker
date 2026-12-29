@@ -27,7 +27,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "GOOGLE_CALENDAR", name: "your calendar", category: "day", phone: "off-only" },
   { key: "GMAIL", name: "unread email counts", category: "day", phone: "off-only" },
   { key: "RECAP_SUNDAY", name: "the recap on Sunday evening", category: "day", phone: "off-only" },
-  { key: "WRAPPED", name: "your year so far", category: "day", phone: "both" },
   { key: "DIARY", name: "a note each morning about yesterday", category: "day", phone: "off-only" },
   { key: "DOG_LOG", name: "when the dogs were fed and walked", category: "day", phone: "off-only" },
   { key: "TRAIN_ALERTS", name: "morning train alerts to your phone", category: "commute", phone: "both" },

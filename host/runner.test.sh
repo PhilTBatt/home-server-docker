@@ -866,13 +866,14 @@ apply_refused "switching on one the phone only switches off" 'DAILY_SUMMARY=on\n
 apply_refused "switching on another of those" 'GMAIL=on\n' "GMAIL can only be switched off from the phone"
 apply_refused "a name twice" 'DAILY_SUMMARY=on\nMORNING=off\nDAILY_SUMMARY=off\n' "DAILY_SUMMARY is in the list twice"
 apply_refused "no changes at all" '' "the list had no changes in it"
-apply_refused "more than 20 changes" "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script" | tr ' ' '\n' | head -n 21 | sed 's/$/=on\\n/' | tr -d '\n')" "the list had more than 20 changes"
+phone_list() { { sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script" | tr ' ' '\n' | sed 's/$/=on/'; sed -n -E 's/^apply_off_only="([A-Z0-9_ ]+)"$/\1/p' "$script" | tr ' ' '\n' | sed 's/$/=off/'; } | head -n "$1"; }
+apply_refused "more than 20 changes" "$(phone_list 21 | sed 's/$/\\n/' | tr -d '\n')" "the list had more than 20 changes"
 fresh
 apply_env $'DAILY_SUMMARY=off'
-printf 'switches-apply\n%s\n' "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script" | tr ' ' '\n' | head -n 20 | sed 's/$/=on/')" > "$work/hub/chores/requests/$id1.job"
+printf 'switches-apply\n%s\n' "$(phone_list 20)" > "$work/hub/chores/requests/$id1.job"
 run > /dev/null
 check_has "exactly 20 changes are taken" '"job":"switches-apply","state":"done","exit":0' "$(result "$id1")"
-check "and every one is in api/.env once" "20" "$(grep -c -x -E '[A-Z0-9_]+=on' "$work/hub/api/.env" | awk '{ print $1 - 3 }')"
+check "and every one is in api/.env once" "20" "$(phone_list 20 | while read -r line; do [ "$(grep -c "^${line%%=*}=" "$work/hub/api/.env")" = 1 ] && grep -x "$line" "$work/hub/api/.env"; done | wc -l | tr -d ' ')"
 apply_refused "a value that isn't on or off" 'DAILY_SUMMARY=maybe\n' "line 2 of the list isn't NAME=on or NAME=off"
 apply_refused "a name in small letters" 'daily_summary=on\n' "line 2 of the list isn't NAME=on or NAME=off"
 apply_refused "a name with nothing after it" 'DAILY_SUMMARY\n' "line 2 of the list isn't NAME=on or NAME=off"
@@ -1160,7 +1161,7 @@ for name in PROJECTOR; do
   check "$name is only ever switched off from the phone, since its other half is Jarvis's and was only switched on at the desk" "apply_off_only" "$(sed -n -E 's/^(apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/\1 \2 /p' "$script" | grep " $name " | cut -d" " -f1)"
 done
 built_in=$(sed -n '/^export const builtInHub/,/^] as const;$/p' "$here/../api/src/built-in.ts" | grep -oE '"[A-Z0-9_]+"' | tr -d '"')
-check "the hub has its list of what's built in" "97" "$(wc -w <<< "$built_in" | tr -d ' ')"
+check "the hub has its list of what's built in" "98" "$(wc -w <<< "$built_in" | tr -d ' ')"
 check "and nothing built in is in any of the runner's lists, so no chore writes a line that does nothing" "" "$(for name in $built_in; do sed -n -E 's/^(switches|apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -q " $name " && printf '%s ' "$name"; done)"
 for name in CHORES SWITCHES SETTINGS_FLIP LOGIN_GUARD LOGIN_SESSIONS LOCKDOWN DEALS_AI LAB; do
   check "$name is in neither of the runner's lists" "0" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -c " $name ")"
