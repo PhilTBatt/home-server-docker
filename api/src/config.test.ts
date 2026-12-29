@@ -74,7 +74,7 @@ test("reads every setting into its own field", () => {
     media: { jellyfin: true, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: true, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
     beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
     kuma: { on: false, url: "http://kuma:3001", slug: "" },
-    updates: { on: false },
+    updates: { on: true },
     drill: { on: false },
     forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
     github: { on: false, token: "" },
@@ -971,9 +971,8 @@ test("a line of Kuma's that can't be right leaves the monitors off and is named,
   off({ KUMA_URL: "ftp://kuma", KUMA_STATUS_PAGE: "ho--me" }, ["KUMA_URL", "KUMA_STATUS_PAGE"]);
 });
 
-test("SECURITY_UPDATES is off unless set to on, and anything else is refused", () => {
-  assert.deepEqual([readConfig(complete).updates, readConfig({ ...complete, SECURITY_UPDATES: "off" }).updates, readConfig({ ...complete, SECURITY_UPDATES: "on" }).updates], [{ on: false }, { on: false }, { on: true }]);
-  assert.throws(() => readConfig({ ...complete, SECURITY_UPDATES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SECURITY_UPDATES (off or on)" });
+test("the update count is always read, whatever a line left for SECURITY_UPDATES says", () => {
+  for (const left of ["", "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, SECURITY_UPDATES: left }).updates, { on: true }, left);
 });
 
 const mediaDefaults = { jellyfin: true, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: true, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };

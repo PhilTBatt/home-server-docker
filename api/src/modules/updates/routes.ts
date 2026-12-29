@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Updates } from "./types.js";
 
-export const updatesOff = { error: "The update count is switched off: set SECURITY_UPDATES to on in api/.env" };
+export const updatesOff = { error: "The update count is switched off" };
 
 export const updates: FastifyPluginAsync<{ updates?: Updates }> = async (app, options) => {
   app.get("/", async (_request, reply) => {

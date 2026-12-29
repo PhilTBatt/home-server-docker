@@ -48,14 +48,14 @@ test("a count older than 3 hours is still shown, marked stale", () => {
   assert.deepEqual([old.source.state, old.stale, old.total], ["ok", true, 12]);
 });
 
-test("no file yet says to look at the timer", async () => {
+test("no file means the check isn't installed, so it reads as off and not as a failure", async () => {
   const updates = createUpdates({ path: join(await folder(), "updates.json"), now: () => at });
-  assert.deepEqual(await updates.read(), { source: { state: "failed", why: "The server hasn't counted its updates yet: see home-hub-updates.timer" }, checkedAt: null, total: null, security: null, reboot: null, stale: false });
+  assert.deepEqual(await updates.read(), { source: { state: "off", why: null }, checkedAt: null, total: null, security: null, reboot: null, stale: false });
 });
 
 test("a missing folder reads the same as a missing file", async () => {
   const updates = createUpdates({ path: join(tmpdir(), "no-such-updates-folder-here", "updates.json"), now: () => at });
-  assert.equal((await updates.read()).source.why, updatesWhys.notYet);
+  assert.deepEqual((await updates.read()).source, { state: "off", why: null });
 });
 
 test("a file over 4 KB is refused without being parsed", async () => {

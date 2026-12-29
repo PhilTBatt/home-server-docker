@@ -16,10 +16,10 @@ test("GET /updates gives the count as it is, kept from the browser's cache", asy
   assert.deepEqual(Object.keys(reply.json()), ["source", "checkedAt", "total", "security", "reboot", "stale"]);
 });
 
-test("GET /updates is a 404 saying how to switch it on while SECURITY_UPDATES is off", async () => {
+test("GET /updates is a 404 with nothing to read", async () => {
   const app = Fastify();
   app.register(updates, { prefix: "/updates" });
   const reply = await app.inject({ method: "GET", url: "/updates" });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The update count is switched off: set SECURITY_UPDATES to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The update count is switched off" }]);
   assert.deepEqual(updatesOff, reply.json());
 });

@@ -15,7 +15,6 @@ export const mostCount = 100_000;
 const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
 export const updatesWhys = {
-  notYet: "The server hasn't counted its updates yet: see home-hub-updates.timer",
   notFile: "The update count isn't a plain file",
   tooBig: "The update count file is too big",
   notJson: "The update count file isn't JSON",
@@ -25,10 +24,13 @@ export const updatesWhys = {
 } as const;
 
 class CountFailed extends Error {}
+class NoCount extends Error {}
 
 function failed(why: string): UpdatesRead {
   return { source: { state: "failed", why }, checkedAt: null, total: null, security: null, reboot: null, stale: false };
 }
+
+const none: UpdatesRead = { source: { state: "off", why: null }, checkedAt: null, total: null, security: null, reboot: null, stale: false };
 
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= mostCount;
@@ -39,7 +41,7 @@ async function readSmall(path: string): Promise<string> {
   try {
     handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new CountFailed(updatesWhys.notYet);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new NoCount();
     throw new CountFailed(updatesWhys.unreadable);
   }
   try {
@@ -86,7 +88,7 @@ export function createUpdates(options: UpdatesOptions = {}): Updates {
     try {
       read = readCount(await readSmall(path), now());
     } catch (error) {
-      read = failed(error instanceof CountFailed ? error.message : updatesWhys.unreadable);
+      read = error instanceof NoCount ? none : failed(error instanceof CountFailed ? error.message : updatesWhys.unreadable);
     }
     try {
       const counts: UpdatesFacts = read.source.state === "ok" ? { total: read.total ?? 0, security: read.security ?? 0, reboot: read.reboot ? 1 : 0, stale: read.stale ? 1 : 0 } : {};
