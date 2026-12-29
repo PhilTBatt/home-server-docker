@@ -46,6 +46,16 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".TalkActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/talk_label"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Hub.Talk" />
+
         <receiver
             android:name=".HubWidget"
             android:exported="false"

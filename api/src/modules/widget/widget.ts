@@ -15,10 +15,11 @@ export type WidgetTrain =
   | ({ state: "ok"; way: "out" | "home"; checked: string | null; goes: string; onIt: boolean; platformWas: string | null; leaveBy: string | null; before: string[]; after: WidgetRow[] } & WidgetRow);
 export type WidgetItem = { kind: "event" | "reminder"; title: string; when: string; on: boolean; till: string | null };
 export type WidgetToday = { state: "ok" | "failed" | "off"; items: WidgetItem[]; more: number; tomorrow: string | null };
-export type WidgetAnswer = { at: string; day: string; again: number; hidden: "guest" | "lockdown" | null; off: string | null; train: WidgetTrain | null; today: WidgetToday | null };
+export type WidgetAnswer = { at: string; day: string; again: number; hidden: "guest" | "lockdown" | null; talk: boolean; off: string | null; train: WidgetTrain | null; today: WidgetToday | null };
 export type WidgetParts = {
   guest: () => boolean;
   locked: () => boolean;
+  talk: boolean;
   office: (now: Date) => boolean;
   isIn?: () => boolean | null;
   train?: (now: Date, ask: MyTrainAsk) => Promise<MyTrain>;
@@ -75,7 +76,7 @@ export function todayOf(calendar: CalendarRead | null | undefined, reminders: re
 
 export function createWidget(parts: WidgetParts) {
   return async (now: Date): Promise<WidgetAnswer> => {
-    const plain: WidgetAnswer = { at: now.toISOString(), day: londonDay(now), again: usualAgain, hidden: null, off: null, train: null, today: null };
+    const plain: WidgetAnswer = { at: now.toISOString(), day: londonDay(now), again: usualAgain, hidden: null, talk: parts.talk, off: null, train: null, today: null };
     const shut = () => (parts.locked() ? ("lockdown" as const) : parts.guest() ? ("guest" as const) : null);
     const hidden = shut();
     if (hidden !== null) return { ...plain, hidden };

@@ -14,7 +14,7 @@ class PictureTest {
     private val next = train + mapOf("state" to "ok", "way" to "out", "checked" to "07:30", "goes" to "2026-11-24T08:02:00Z", "onIt" to false, "platformWas" to null, "leaveBy" to "07:48", "before" to emptyList<String>(), "after" to listOf(train + mapOf("leaves" to "08:17", "expected" to "08:21", "late" to 4), train + mapOf("leaves" to "08:32", "expected" to "08:32")))
     private fun item(whenIs: String, title: String, till: String?, on: Boolean = false) = mapOf("kind" to "event", "title" to title, "when" to whenIs, "on" to on, "till" to till)
     private val today = mapOf("state" to "ok", "items" to listOf(item("09:30", "Stand-up", "2026-11-24T09:45:00Z"), item("11:00", "Planning", "2026-11-24T12:00:00Z")), "more" to 0, "tomorrow" to "08:15 Dentist")
-    private val whole = mapOf("at" to "2026-11-24T07:30:00.000Z", "day" to "2026-11-24", "again" to 120, "hidden" to null, "off" to null, "train" to next, "today" to today)
+    private val whole = mapOf("at" to "2026-11-24T07:30:00.000Z", "day" to "2026-11-24", "again" to 120, "hidden" to null, "talk" to true, "off" to null, "train" to next, "today" to today)
     private fun known(fields: Map<String, Any?> = whole, at: Instant = now, trouble: Trouble? = null) = Known(answerFrom(fields), at, trouble)
     private fun after(minutes: Long) = now.plusSeconds(minutes * 60)
 
@@ -23,7 +23,7 @@ class PictureTest {
         val picture = pictureOf(known(), now)
         assertEquals(Top("Next train", "08:02", "On time", Tone.GOOD, true, "3", null, "Leave by 07:48", "Then 08:21 (4 late), 08:32", "On time", Page.TRAIN), picture.top)
         assertEquals(listOf(Row("09:30", "Stand-up", false), Row("11:00", "Planning", false)), picture.rows)
-        assertEquals(listOf("Today", "Tomorrow: 08:15 Dentist", "Updated 07:30", false), listOf(picture.head, picture.tail, picture.foot, picture.old))
+        assertEquals(listOf("Today", "Tomorrow: 08:15 Dentist", "Updated 07:30", false, true), listOf(picture.head, picture.tail, picture.foot, picture.old, picture.talk))
     }
 
     @Test
@@ -92,6 +92,7 @@ class PictureTest {
         val pictures = listOf(pictureOf(known(hiding), now), pictureOf(known(hiding + ("hidden" to "lockdown")), now), pictureOf(known(hiding + ("hidden" to "something new")), now), pictureOf(known(trouble = Trouble.LOGIN), now))
         assertEquals(listOf("Guests are here", "Locked down", "Locked down", "Log in"), pictures.map { it.top.big })
         pictures.forEach { assertFalse(it.toString(), listOf("08:02", "Stand-up", "Dentist").any(it.toString()::contains)) }
+        assertTrue(pictures.none(Picture::talk))
         val sneaky = pictureOf(known(whole + ("hidden" to "guest")), now)
         assertFalse(sneaky.toString().contains("Stand-up"))
     }

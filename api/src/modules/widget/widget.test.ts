@@ -20,7 +20,7 @@ const his = (more: Partial<MyTrain> = {}): MyTrain => ({ state: "ok", way: "out"
 const event = (title: string | null, start: string, end: string, more: Partial<CalendarEvent> = {}): CalendarEvent => ({ account: "personal", title, start, end, allDay: false, kind: "default", tentative: false, location: "a private place", ...more }) as CalendarEvent;
 const calendar = (today: CalendarEvent[], tomorrow: CalendarEvent[] = [], more: Partial<CalendarRead> = {}): CalendarRead => ({ source: { state: "ok", why: null }, at: tuesday.toISOString(), today: "2026-11-24", timeZone: "Europe/London", accounts: [], days: [{ date: "2026-11-24", events: today, more: 0 }, { date: "2026-11-25", events: tomorrow, more: 0 }], ...more });
 const reminder = (text: string, at: string, more: Partial<Reminder> = {}) => ({ id: text, text, kind: "reminder", mode: null, first: at, at, ...more }) as Reminder;
-const parts = (more: Partial<WidgetParts> = {}): WidgetParts => ({ guest: () => false, locked: () => false, office: () => true, train: async () => his(), calendar: async () => calendar([event("Stand-up", "2026-11-24T09:30:00Z", "2026-11-24T09:45:00Z")]), reminders: () => [], ...more });
+const parts = (more: Partial<WidgetParts> = {}): WidgetParts => ({ guest: () => false, locked: () => false, talk: true, office: () => true, train: async () => his(), calendar: async () => calendar([event("Stand-up", "2026-11-24T09:30:00Z", "2026-11-24T09:45:00Z")]), reminders: () => [], ...more });
 
 test("a late train says its new time, how late, its platform, when to leave and when it really goes", () => {
   const train = trainOf(his({ train: picked(row("08:02", { expected: "08:09", late: 7, platform: "4", platformWas: "3", leaveBy: "07:55" })) }), tuesday);
@@ -99,6 +99,11 @@ test("no train on a day off or once he's home, and the phone asks more often onl
   assert.notEqual((await createWidget(parts({ train: async () => home, isIn: () => null }))(tuesday)).train, null);
   const holiday = await createWidget(parts({ office: () => false }))(new Date("2026-12-28T09:00:00Z"));
   assert.equal(holiday.off, "Boxing Day (bank holiday)");
+});
+
+test("the microphone is on the widget only while talking to Jarvis is switched on", async () => {
+  assert.equal((await createWidget(parts())(tuesday)).talk, true);
+  assert.equal((await createWidget(parts({ talk: false }))(tuesday)).talk, false);
 });
 
 test("the train's live place is never asked for, since that costs a paid read", async () => {

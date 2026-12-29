@@ -94,6 +94,17 @@
             android:textColor="@color/text"
             android:textSize="18sp"
             android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/talk_beside"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/raised_round"
+            android:contentDescription="@string/talk_label"
+            android:padding="9dp"
+            android:src="@drawable/microphone"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
@@ -209,5 +220,15 @@
             android:maxLines="1"
             android:textColor="@color/muted"
             android:textSize="12sp" />
+
+        <ImageView
+            android:id="@+id/talk"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/raised_round"
+            android:contentDescription="@string/talk_label"
+            android:padding="7dp"
+            android:src="@drawable/microphone"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Home Hub</string>
+    <string name="talk_label">Talk to Jarvis</string>
     <string name="widget_label">Train and today</string>
     <string name="widget_about">Your next train and what\'s on today, from the hub.</string>
     <string name="platform">Platform</string>
     <string name="away_title">Can\'t reach the hub</string>
     <string name="away_words">%1$s.\nTrying again by itself in %2$d seconds.</string>
     <string name="away_retry">Try now</string>
+    <string name="talk_yes">Yes</string>
+    <string name="talk_no">No</string>
+    <string name="talk_close">Close</string>
 </resources>

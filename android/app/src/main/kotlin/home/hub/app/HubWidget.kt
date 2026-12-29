@@ -119,11 +119,16 @@ private fun views(context: Context, picture: Picture, width: Int, height: Int): 
     views.setTextViewText(R.id.updated, foot)
     views.setColor(R.id.updated, "setTextColor", footColour)
     views.setContentDescription(R.id.updated, "${picture.foot}. Tap to ask again")
+    views.setViewVisibility(R.id.talk, if (picture.talk) View.VISIBLE else View.GONE)
+    views.setViewVisibility(R.id.talk_beside, if (picture.talk && wide && !room.foot) View.VISIBLE else View.GONE)
+    val talk = PendingIntent.getActivity(context, 0, Intent(context, TalkActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     views.setOnClickPendingIntent(android.R.id.background, opening(context, Page.HOME))
     views.setOnClickPendingIntent(R.id.top, opening(context, top.opens))
     views.setOnClickPendingIntent(R.id.kick, if (room.foot) opening(context, top.opens) else Asking.askAgain(context))
     views.setOnClickPendingIntent(R.id.today, opening(context, Page.TODAY))
     views.setOnClickPendingIntent(R.id.updated, Asking.askAgain(context))
+    views.setOnClickPendingIntent(R.id.talk, talk)
+    views.setOnClickPendingIntent(R.id.talk_beside, talk)
     return views
 }
 

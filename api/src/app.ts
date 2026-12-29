@@ -1702,6 +1702,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       timed: timingsStore !== undefined,
       brain: (at) => brainPage(brainMaps.view(at.getTime()), at),
       whisperMb: beszelRead === undefined ? undefined : async () => (await beszelRead()).containers.find((one) => one.name === "whisper")?.memoryMB ?? null,
+      talk: features.talk,
       music: spotifyParts === undefined ? undefined : async () => (await spotifyParts.auth.status()).signedIn,
     },
     ask: {
@@ -1829,6 +1830,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     read: createWidget({
       guest: () => guestNow(),
       locked: () => lockdownStore?.locked() === true,
+      talk: features.talk,
       office: (now) => goesIn(officeDays === undefined ? undefined : (day) => officeDays.officeToday(day), now),
       isIn: homeSeen?.home,
       train: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),

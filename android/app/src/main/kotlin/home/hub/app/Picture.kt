@@ -37,6 +37,7 @@ data class Picture(
     val tail: String? = null,
     val foot: String = "",
     val old: Boolean = false,
+    val talk: Boolean = false,
 )
 
 val london: ZoneId = ZoneId.of("Europe/London")
@@ -154,7 +155,7 @@ fun pictureOf(known: Known, now: Instant): Picture {
     if (answer.hidden == "guest") return Picture(Top("Home Hub", "Guests are here", "Your train and day are hidden"), foot = foot, old = old)
     if (answer.hidden != null) return Picture(Top("Home Hub", "Locked down", "Only the hub\u2019s own page undoes it"), foot = foot, old = old)
     if (LocalDate.ofInstant(now, london).toString() != answer.day) {
-        return Picture(Top(dayWords.format(LocalDate.ofInstant(now, london)), "Not sure", "Nothing from the hub yet today"), foot = foot, old = true)
+        return Picture(Top(dayWords.format(LocalDate.ofInstant(now, london)), "Not sure", "Nothing from the hub yet today"), foot = foot, old = true, talk = answer.talk)
     }
     val items = answer.today?.items.orEmpty().filter { it.till == null || it.till.isAfter(now) }
     val rowsOf = { some: List<Item> -> some.map { Row(it.time, it.title, it.on) } }
@@ -166,11 +167,11 @@ fun pictureOf(known: Known, now: Instant): Picture {
     if (answer.trains != null) {
         val top = trainTop(answer.trains, now, if (live(known, now)) null else clock.format(at))
         val head = if (answer.today == null) null else if (items.isEmpty() && answer.today.answered) "Nothing else today" else "Today"
-        return Picture(top, head, rowsOf(items), more, tail, foot, old)
+        return Picture(top, head, rowsOf(items), more, tail, foot, old, answer.talk)
     }
     val next = items.firstOrNull { it.till != null } ?: items.firstOrNull()
     val top = dayTop(answer, answer.today, next)
-    return Picture(top, null, rowsOf(items.filter { it !== next }), more, tail.takeIf { it != top.words }, foot, old)
+    return Picture(top, null, rowsOf(items.filter { it !== next }), more, tail.takeIf { it != top.words }, foot, old, answer.talk)
 }
 
 data class Room(

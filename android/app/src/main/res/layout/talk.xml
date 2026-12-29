@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:keepScreenOn="true"
+    android:orientation="vertical">
+
+    <View
+        android:id="@+id/talk_outside"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/talk_close" />
+
+    <LinearLayout
+        android:id="@+id/talk_sheet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/talk_sheet"
+        android:clickable="true"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/talk_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:textColor="@color/muted"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/talk_heard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:textColor="@color/muted"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/talk_answer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingMultiplier="1.15"
+                android:textColor="@color/text"
+                android:textIsSelectable="true"
+                android:textSize="18sp"
+                android:visibility="gone" />
+        </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/talk_asking"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/talk_yes"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/raised_button"
+                android:text="@string/talk_yes"
+                android:textAllCaps="false"
+                android:textColor="@color/text"
+                android:textSize="17sp" />
+
+            <Button
+                android:id="@+id/talk_no"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/raised_button"
+                android:text="@string/talk_no"
+                android:textAllCaps="false"
+                android:textColor="@color/text"
+                android:textSize="17sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="160dp"
+            android:layout_height="140dp"
+            android:layout_marginTop="8dp">
+
+            <View
+                android:id="@+id/talk_glow"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:layout_gravity="center"
+                android:background="@drawable/talk_glow"
+                android:visibility="invisible" />
+
+            <ImageView
+                android:id="@+id/talk_button"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:layout_gravity="center"
+                android:background="@drawable/raised_round"
+                android:clickable="true"
+                android:contentDescription="@string/talk_label"
+                android:focusable="true"
+                android:padding="24dp"
+                android:src="@drawable/microphone" />
+        </FrameLayout>
+
+        <ProgressBar
+            android:id="@+id/talk_time"
+            style="@android:style/Widget.DeviceDefault.ProgressBar.Horizontal"
+            android:layout_width="160dp"
+            android:layout_height="6dp"
+            android:importantForAccessibility="no"
+            android:max="300"
+            android:progressTint="@color/accent" />
+
+        <TextView
+            android:id="@+id/talk_close"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:paddingHorizontal="24dp"
+            android:text="@string/talk_close"
+            android:textColor="@color/accent"
+            android:textSize="16sp" />
+    </LinearLayout>
+</LinearLayout>
