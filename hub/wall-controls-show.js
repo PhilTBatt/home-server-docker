@@ -403,6 +403,10 @@ export function createWallControls(parts) {
       parts.places?.go(tile.key, {});
       return;
     }
+    if (byNunchuk() && tile?.here === true && parts.place().page === "music") {
+      spot = null;
+      return;
+    }
     if (spot === null || spot.kind !== "spot") {
       if (!stepIn() && parts.more() !== null) parts.tellMore();
       return;
@@ -477,6 +481,7 @@ export function createWallControls(parts) {
   const doIt = (what, title, press) => {
     if ("open" in what) {
       shut();
+      if (byNunchuk()) spot = null;
       askHub({ press, open: what.open }, `Opening ${title}`);
     } else if ("home" in what) {
       shut();
@@ -522,6 +527,7 @@ export function createWallControls(parts) {
   const goesBack = () => parts.place().open || (parts.putsBack?.() ?? parts.more() === "That’ll do");
   const padIsHere = () => ownBy !== null && padAt >= remoteAt && parts.now() - padAt < litMs;
   const byNow = () => (padIsHere() ? ownBy : by);
+  const byNunchuk = () => device === "pad" && byNow()?.kind === "nunchuk";
   const padUsed = () => device === "pad" && (padIsHere() || by?.kind === "pad" || by?.kind === "clipon" || by?.kind === "controller" || by?.kind === "nunchuk");
 
   /** @param {{ id: string, title: string, starred: boolean } | null} page @returns {Row[]} */
@@ -701,9 +707,13 @@ export function createWallControls(parts) {
     } else if (what === "lb" || what === "rb") {
       shut();
       const up = placesUp();
-      spot = null;
+      spot = up !== null && byNunchuk() ? { kind: "place", key: up.at } : null;
       if (up !== null) besidePlace(up, what === "lb" ? -1 : 1);
-    } else if (open !== null) inDrawer(what, from.press);
+    } else if (open !== null) {
+      inDrawer(what, from.press);
+      const up = placesUp();
+      if (open === null && up !== null && spot === null && byNunchuk() && (what === "back" || what === "menu")) spot = { kind: "place", key: up.at };
+    }
     else if (inPlaces(what, from.press)) keepLit();
     else if (/** @type {readonly string[]} */ (ways).includes(what)) move(/** @type {Way} */ (what));
     else if (what === "choose") {
@@ -811,7 +821,7 @@ export function createWallControls(parts) {
     const row = open?.rows.find((one) => one.id === open?.at);
     if (open !== null) return row === undefined || !canPick(row) ? null : { words: row.title };
     const at = current();
-    if (at === null || parts.place().opening) return null;
+    if (at === null || (parts.place().opening && at.kind !== "place" && at.kind !== "page")) return null;
     const { title, page } = parts.words(at);
     return page !== undefined ? { page } : title === "" ? null : { words: title };
   };

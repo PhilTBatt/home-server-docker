@@ -672,6 +672,49 @@ test("LB and RB go round the places, from anywhere, and put the panel away", asy
   assert.deepEqual([went, drawer()], [[["music", true], ["home", true], ["music", true]], null]);
 });
 
+test("the Nunchuk's lean leaves the place it lands on lit, and shutting the menu with it lands there too, so the stick goes on from there", async () => {
+  const { controls, ring, went, up, drawer, settle, on, tells, asked } = placed();
+  let n = 0;
+  const nunchuk = async (/** @type {string} */ what) => {
+    controls.take({ boot: "k1", n: (n += 1), lead: true, by: { kind: "nunchuk", buttons: { z: { press: "pick" }, c: { press: "close", hold: "menu" } } }, steps: [{ n, do: what, agoMs: 0 }] });
+    await settle();
+  };
+  controls.take({ boot: "k1", n: 0, lead: true, by: null, steps: [] });
+  await nunchuk("rb");
+  assert.deepEqual([went, ring()], [[["music", true]], ringAt(100, 30)]);
+  up.at = "play";
+  await nunchuk("choose");
+  assert.equal(ring(), null, "Z goes into it");
+  up.at = "day";
+  await nunchuk("menu");
+  assert.notEqual(drawer(), null);
+  await nunchuk("back");
+  assert.deepEqual([drawer(), ring()], [null, ringAt(100, 30)]);
+  await nunchuk("right");
+  assert.deepEqual(went.at(-1), ["music", true]);
+  Object.assign(up, { at: "play", tiles: [{ key: "music", out: false, here: true }] });
+  on.place = { ...on.place, page: "music" };
+  await nunchuk("down");
+  assert.notEqual(ring(), null);
+  await nunchuk("choose");
+  assert.deepEqual([ring(), tells()], [null, 0], "Z on the music's own tile hands over to the music as well");
+  await nunchuk("rb");
+  await nunchuk("menu");
+  await nunchuk("up");
+  await nunchuk("choose");
+  assert.deepEqual([drawer(), asked.at(-1)?.open, controls.spot()], [null, "server", null], "and so does a page opened from the menu");
+});
+
+test("a place goes on being told as lit while its page opens, so the hub doesn't take the stick for the music on the way past", async () => {
+  const { controls, press, on, up } = placed();
+  await press("up", "up");
+  assert.notEqual(controls.tells().lit, null);
+  on.place = { ...on.place, page: "music", opening: true };
+  up.at = "play";
+  on.things = [...on.things, at("place", "play", 200, 30)];
+  assert.notEqual(controls.tells().lit, null);
+});
+
 test("with places View says what LB, RB and Y do there", async () => {
   const { drawer, controls } = placed();
   controls.take({ boot: "k1", n: 1, lead: true, by: { ...by, buttons: { ...by.buttons, lb: { press: "previous-tab" }, rb: { press: "next-tab" } } }, steps: [{ n: 1, do: "buttons", agoMs: 0 }] });

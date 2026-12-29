@@ -232,3 +232,17 @@ test("only a page he's logged in to can say it's the app that's in front, and an
   await it.send({ buttons: buttons.menu });
   assert.match(JSON.stringify((await it.poll("&step=0", seq)).controls), new RegExp(drivingSaid));
 });
+
+test("a screen that has places gets the next place from Z and a lean, and while something's lit there the music page doesn't take the stick", async (t) => {
+  const it = await sofa(t);
+  const first = await it.poll("&places=yes");
+  await it.send({ go: true });
+  await it.send({ go: true, slide: 0.8 });
+  await it.send();
+  const next = await it.poll("&places=yes&step=0&litpage=music", first.seq);
+  assert.deepEqual(next.controls.steps?.map((one) => one.do), ["rb"]);
+  await it.open("music");
+  assert.equal((await it.send()).set, "menus");
+  await it.poll("&places=yes");
+  assert.equal((await it.send()).set, "music");
+});

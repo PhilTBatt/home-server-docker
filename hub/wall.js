@@ -5467,6 +5467,7 @@ export function render() {
   showZoom();
   touchControl?.show();
   if (moreWord(newLook.covers(), targets()) !== moreTold.word) moreTold.again.abort();
+  else if (controls.tells().places !== moreTold.places) tellNow();
   drawPointer(now);
   const seenBy = locked ? "locked" : picture?.mode === "guest" ? "guest" : "him";
   if (menuFor !== seenBy) {

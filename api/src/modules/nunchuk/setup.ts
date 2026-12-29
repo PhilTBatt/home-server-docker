@@ -79,6 +79,11 @@ export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): Nunch
         guest: wiring.guest,
         drawer: () => wiring.controls().controls.drawer(Date.now()) !== null,
         wall: () => wiring.controls().controls.lead(Date.now()) !== null,
+        places() {
+          const { controls } = wiring.controls();
+          const at = Date.now();
+          return controls.places(at) ? { lit: controls.lit(at) !== null } : null;
+        },
         elsewhere: () => wiring.controls().told(drivingSaid, false),
         page() {
           const open = wiring.desk.view(Date.now()).page;

@@ -16,7 +16,7 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
   const did: string[] = [];
   const session: Session = createSession({ now: () => at });
   const heard: { go: boolean; drive: number; slide: number; spin: number; buttons: number }[] = [];
-  const state = { choice: { ...usualChoice, ...start.choice }, page: start.page ?? null, drawer: start.drawer === true, wall: false, wand: start.wand !== false, guest: false, spot: { x: 0, y: 0 }, answer: fine };
+  const state = { choice: { ...usualChoice, ...start.choice }, page: start.page ?? null, drawer: start.drawer === true, wall: false, places: null as { lit: boolean } | null, wand: start.wand !== false, guest: false, spot: { x: 0, y: 0 }, answer: fine };
   const say = (what: string) => {
     did.push(what);
     return Promise.resolve(state.answer);
@@ -27,6 +27,7 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
     guest: () => state.guest,
     drawer: () => state.drawer,
     wall: () => state.wall,
+    places: () => state.places,
     elsewhere: () => void did.push("elsewhere"),
     page: () => state.page,
     music: () => true,
@@ -339,4 +340,32 @@ test("in drive mode with the menus pinned, holding C in the app opens drive mode
   assert.equal(it.send({ at: "app" }).set, "app");
   assert.equal(it.send({ at: "app", buttons: buttons.menu }).app, undefined);
   assert.deepEqual([it.session.look().menu, it.all()], [true, ["elsewhere"]]);
+});
+
+test("on the look with places along the top, Z and a lean is the next place, and passing over the music there doesn't stop him going on", () => {
+  const it = rig();
+  it.state.places = { lit: false };
+  it.send({ go: true });
+  it.send({ go: true, slide: 0.8 });
+  it.send();
+  it.send({ go: true });
+  it.send({ go: true, slide: -0.8 });
+  it.send();
+  assert.deepEqual(it.all(), ["rb", "lb"]);
+  Object.assign(it.state, { page: "music", places: { lit: true } });
+  assert.equal(it.send({ spin: 1 }).set, "menus");
+  assert.deepEqual(it.all(), ["right"]);
+  it.state.places = { lit: false };
+  assert.equal(it.send().set, "music", "Z on the place puts the highlight away, and then it's the music");
+  const guide = () => it.hand.view().does.map((one) => one.does);
+  assert.ok(guide().includes("Back to the places"));
+  it.state.choice = { ...usualChoice, pin: "music" };
+  assert.ok(!guide().includes("Back to the places"), "pinned, shutting the menu only goes back to the music");
+  it.state.choice = { ...usualChoice };
+  it.state.page = null;
+  it.send();
+  assert.ok(guide().includes("The place before, the next place"));
+  Object.assign(it.state, { page: "music", places: null });
+  assert.equal(it.send().set, "music");
+  assert.ok(!guide().includes("Back to the places"));
 });

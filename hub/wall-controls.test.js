@@ -165,3 +165,9 @@ test("the highlight is bright, ringed twice, moves by being slid and never laid 
   assert.doesNotMatch(css, /@container|@starting-style|anchor\(|:has\(|text-wrap: pretty|interpolate-size|field-sizing|linear\(0/, "webOS 25 is Chromium 120");
   assert.doesNotMatch(css, /backdrop-filter|filter: blur/, "nothing that costs a slow screen a frame");
 });
+
+test("nothing in the drawer's own look brings it back once it's shut", () => {
+  const shows = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => /(?:^|[\s;])display:/.test(body) && !/display:\s*none/.test(body)).flatMap(([, names]) => names.split(",").map((name) => name.trim()));
+  assert.ok(shows.includes(".ct-drawer"));
+  assert.deepEqual(shows.filter((name) => /\.ct-(?:drawer|ring|shade|strip)(?:[.:[][^ ]*)$/.test(name) && !name.includes(":not([hidden])")), []);
+});

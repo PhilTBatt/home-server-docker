@@ -10,6 +10,7 @@ import { gettingNote, notBuiltNote } from "./wall-retry.js";
 import { oldPlaces } from "./wall-look-places.js";
 import * as drawnHome from "./wall-look-fixtures/home.js";
 import { litMs } from "./wall-controls.js";
+import { places } from "./wall-look-fixtures/places.js";
 import { openWall, wallItem, wallPicture } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
@@ -1734,4 +1735,19 @@ test("a Nunchuk plugged into the screen the wall's on: with drive mode on, the w
   set = "robot";
   await beat();
   assert.match(stripNow(wall), /Drive mode is on, so the Nunchuk works the robot/);
+});
+
+test("the wall tells the hub it has places as soon as they're drawn, without waiting for a press", async () => {
+  /** @type {(given: unknown) => void} */
+  let come = () => undefined;
+  const late = new Promise((done) => void (come = done));
+  const wall = await openWall({ picture: newLook, looks: { ...looks, places: () => late } });
+  const told = () => wall.asks.filter((one) => one.path.startsWith("/api/wall/jarvis") && one.path.includes("&places=yes")).length;
+  await wall.pass(3 * second);
+  assert.equal(told(), 0);
+  come(places);
+  await wall.pass(2 * second);
+  assert.equal(told(), 1);
+  await wall.pass(5 * second);
+  assert.ok(told() <= 2, "once is enough");
 });

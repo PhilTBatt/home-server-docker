@@ -33,11 +33,12 @@ The hub gives the Nunchuk one of five sets of buttons, and the phone shows which
 |---|---|---|---|---|---|
 | Stick | turns it, or drives it | moves the highlight, and keeps going while it's held | left and right skip, up and down are the volume | moves the pointer | moves the highlight, and scrolls when there's nothing near |
 | Tap Z | | picks what's lit | play or pause | clicks | opens what's lit |
-| Hold Z | drives, and letting go stops | lean left or right for the page before or after | roll it like a knob for the volume | tilt it to aim | lean left or right for the tab before or after |
+| Hold Z | drives, and letting go stops | lean left or right for the place before or after, along the top of the TV | roll it like a knob for the volume | tilt it to aim | lean left or right for the tab before or after |
 | Tap C | next view | back | likes the song | back | back |
 | Hold C | the menu | the menu | the menu | the menu | the Menu, and holding it again shuts it |
 
 - **Which set it's on follows the screen.** It's the robot while drive mode's on, music while Now playing is on the wall, and the menus the rest of the time. While the wall's menu is up it's always the menus.
+- **Going past the music doesn't stop you.** While something on the TV has the highlight round it, the stick goes on moving that. Tap Z on Watch and play and the highlight goes away, and then it's the music. To get back, hold C for the menu and tap C to shut it: the highlight's on the place along the top again. With Music pinned it stays the music, until you change that in the menu under Nunchuk.
 - **The hub app is for when it's plugged into the phone or laptop that has the app in front.** It works the app on every tab, whatever the wall is showing, but on the Wall page it works the wall if a screen has the wall open. A page that opens outside the app, like the circuit studio, doesn't read it. Pinned to music or the pointer, it does those from the app too.
 - **While drive mode's on, holding C opens drive mode's menu,** on the drive page and nowhere else, whatever's pinned. A wall that's open says so.
 - **You can pin one** in the wall's menu under Nunchuk, in drive mode's menu, or on the phone (Wall, then Trackpad). A pinned set stays put in drive mode too, so Z won't drive until you put it back on Follow the screen. The pointer is only ever pinned.

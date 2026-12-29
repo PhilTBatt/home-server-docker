@@ -34,7 +34,13 @@ const others: Readonly<Record<Exclude<HandSet, "robot">, readonly Does[]>> = {
   pointer: [{ on: "Stick", does: "Move the pointer" }, { on: "Tap Z", does: "Click" }, { on: "Hold Z, tilt it", does: "Aim" }, { on: "Tap C", does: "Back" }, { on: "Hold C", does: "The menu" }],
 };
 
-export function doesOf(set: HandSet, steer: Steer, menuUp: boolean): readonly Does[] {
+const alongTop: Readonly<Record<"menus" | "music", readonly Does[]>> = {
+  menus: others.menus.map((one) => (one.does === "Previous page, next page" ? { ...one, does: "The place before, the next place" } : one)),
+  music: [...others.music.slice(0, -1), { on: "Hold C, then tap C", does: "Back to the places" }, ...others.music.slice(-1)],
+};
+
+export function doesOf(set: HandSet, steer: Steer, menuUp: boolean, places = false): readonly Does[] {
+  if (places && (set === "menus" || set === "music")) return alongTop[set];
   if (set !== "robot") return others[set];
   return menuUp ? driveMenu : [...robot[steer], ...robotToo];
 }

@@ -292,7 +292,6 @@
   right: 48px;
   top: 138px;
   bottom: auto;
-  display: grid;
   grid-template: auto minmax(0, 1fr) / 1fr auto;
   align-items: baseline;
   gap: 14px 20px;
@@ -301,6 +300,10 @@
   padding: 18px 26px 26px;
   border: 1.5px solid rgba(201, 211, 230, 0.3);
   border-radius: 18px;
+}
+
+.ct-drawer.ct-panel:not([hidden]) {
+  display: grid;
 }
 
 .ct-panel .ct-title {

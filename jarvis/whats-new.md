@@ -404,3 +404,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29: The hub app has a new look. Nine places are along the top, and you swipe between them. At the bottom are Home, your inbox, me, and a Menu with every page in it.
 - 2026-12-29: The top of each place in the hub app is a picture with the one thing to know. Tap it to open it up. On Travel you can drag your train along the line and see when you'd be where.
 - 2026-12-29: The hub app's Home has one line of what needs you, and your lamp and what's playing are there to tap. I only listen while you hold my button.
+- 2026-12-29 DRIVE_MODE: Your Nunchuk works the new TV look by itself. Hold Z and lean for the next place along the top. The places light up under a mouse or the Nunchuk's pointer too, and a click opens one.

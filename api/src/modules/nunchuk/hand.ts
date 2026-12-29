@@ -38,6 +38,7 @@ export type HandDoes = {
   guest: () => boolean;
   drawer: () => boolean;
   wall: () => boolean;
+  places: () => { lit: boolean } | null;
   elsewhere: () => void;
   page: () => string | null;
   music: () => boolean;
@@ -86,7 +87,7 @@ export function createHand(does: HandDoes): Hand {
     if ((pin === "auto" || pin === "menus") && (from === "app" || (from === "app-wall" && !does.wall()))) return "app";
     if (does.drawer()) return "menus";
     if (pin !== "auto") return pin;
-    return does.page() === "music" ? "music" : "menus";
+    return does.page() === "music" && does.places()?.lit !== true ? "music" : "menus";
   };
   const did = (what: string, set: HandSet, work: Promise<RunDone>, loud = true): void => {
     const told = (done: RunDone): void => {
@@ -112,6 +113,7 @@ export function createHand(does: HandDoes): Hand {
     if (press.leant || Math.abs(lean) < leanIn) return;
     press.leant = press.used = true;
     if (does.drawer()) return;
+    if (does.places() !== null) return did(lean > 0 ? "next-place" : "previous-place", set, does.step(lean > 0 ? "rb" : "lb", from), false);
     const move = lean > 0 ? "next-page" : "previous-page";
     did(move, set, does.run(move, from));
   };
@@ -220,7 +222,7 @@ export function createHand(does: HandDoes): Hand {
       const live = heardAt !== null && at - heardAt <= goneMs;
       const set = live && shown !== null ? shown : wanted();
       const driving = does.session.isOn();
-      return { ...choice, set, driving, heardMs: heardAt === null ? null : at - heardAt, usedMs: usedAt === null ? null : at - usedAt, does: doesOf(set, choice.steer, driving && does.session.look().menu), music: does.music(), pointer: does.pointer.on(), said: said !== null && at - said.at <= saidKeptMs ? { text: said.text, ok: said.ok } : null };
+      return { ...choice, set, driving, heardMs: heardAt === null ? null : at - heardAt, usedMs: usedAt === null ? null : at - usedAt, does: doesOf(set, choice.steer, driving && does.session.look().menu, does.places() !== null && choice.pin !== "music"), music: does.music(), pointer: does.pointer.on(), said: said !== null && at - said.at <= saidKeptMs ? { text: said.text, ok: said.ok } : null };
     },
     heard: () => heardAt !== null,
   };

@@ -770,6 +770,21 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
   outline-offset: 3px;
 }
 
+.lk-placed .lk-seat:not(.lk-now):hover {
+  border-radius: 15px;
+  background: rgba(201, 211, 230, 0.16);
+  color: #fff;
+}
+
+.lk-placed .lk-mail:hover {
+  border-radius: 15px;
+  background: rgba(201, 211, 230, 0.16);
+}
+
+.lk-placed .lk-tile:not(.lk-here):hover {
+  border-color: var(--c);
+}
+
 .lk-fade {
   position: absolute;
   inset: 0;
