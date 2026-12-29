@@ -26,6 +26,11 @@ esac
 
 cd "$(dirname "$0")/.." || exit 1
 
+forget_early_keys() {
+  local early
+  [ ! -t 0 ] || IFS= read -r -s -t 0.2 -N 100000 early || true
+}
+
 apps_now() {
   local ids seen
   ids=$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project.working_dir=$PWD" --filter label=com.docker.compose.oneoff=False 2> /dev/null) || return 1
@@ -316,6 +321,7 @@ offer_installs() {
     echo "Changed: $file"
     show_change "$file"
     began=$(date +%s)
+    forget_early_keys
     read -r -p "Install it to $(destination "$file")? [y/N] " answer || answer=""
     took asking
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
@@ -457,6 +463,7 @@ if [ ${#watched[@]} -gt 0 ] && [ -z "$since" ]; then
     echo "What decides what runs as root in effect (compose files, Dockerfiles, the Caddyfile, links, .mcp.json, .gitignore, .gitattributes):"
     show_change "${shown[@]}"
   fi
+  forget_early_keys
   read -r -p "Update to this? [y/N] " answer || answer=""
   if [ "$answer" != y ] && [ "$answer" != Y ]; then
     echo "Stopped: nothing was changed. To read every change first: git diff ${before:0:7} ${after:0:7}"

@@ -751,6 +751,11 @@ times_taken() {
   [ -z "$text" ] || printf '"steps":{%s},' "$text"
 }
 
+forget_early_keys() {
+  local early
+  [ ! -t 0 ] || IFS= read -r -s -t 0.2 -N 100000 early || true
+}
+
 still_going() {
   local parent=$$ nap="" at left usually="${usual[$step]:-}" words=""
   [ "$on_terminal" = yes ] || return 0
@@ -789,10 +794,13 @@ host_tests() {
 }
 
 plan_tests() {
-  local part test
+  local part test command same
   [ "${PATCHES_TESTS:-yes}" = yes ] || return 0
   for part in api ears mcp jarvis hub; do
-    if grep -q "^$part/" <<< "$2"; then plan+=("$part-tests"); fi
+    grep -q "^$part/" <<< "$2" || continue
+    command=$(suite_command "$1" "$part")
+    same=$(tests_get "$1" "$command") || same=""
+    passed_already "$part" "$same" > /dev/null || plan+=("$part-tests")
   done
   while IFS= read -r test; do
     [ -z "$test" ] || plan+=("$(basename "$test" .test.sh | sed 's/^/host-/')")
@@ -872,6 +880,49 @@ where_failures() {
   for file in "$1"/*.txt; do say "  tail -n 40 ${file#"$root"/}"; done
 }
 
+tests_get() {
+  local where="$1" command="$2" image made folder given
+  [[ "$command" == "git ls-files -z "*" | tar --null --no-recursion -T - -cf - | docker run "* ]] || return 1
+  [[ ! "$command" =~ \ (-v|--volume|--volumes-from|--env-file|--tmpfs)|[,\"\'=]src= ]] || return 1
+  [ "$(grep -o -e ' --mount' <<< "$command" | wc -l)" -eq "$(grep -oE 'source=[^,"]+' <<< "$command" | wc -l)" ] || return 1
+  image=$(grep -oE ' node:[A-Za-z0-9.@:-]+ ' <<< "$command" | tr -d ' ')
+  [[ -n "$image" && "$image" != *$'\n'* ]] || return 1
+  made=$(docker image inspect -f '{{.Id}}' "$image" 2> /dev/null) && [ -n "$made" ] || return 1
+  given=$(set -o pipefail; cd "$where" && bash -c "${command%%" | tar --null "*}" | tar --null --no-recursion -T - --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - 2> /dev/null | sha256sum) || return 1
+  while IFS= read -r folder; do
+    [ -n "$folder" ] || continue
+    [ -d "$folder" ] || return 1
+    given+=$(set -o pipefail; find -H "$folder" -printf '%P %y %m %s %T@ %l\0' 2> /dev/null | LC_ALL=C sort -z | sha256sum) || return 1
+  done < <(grep -oE 'source=[^,"]+' <<< "$command" | cut -d= -f2-)
+  given+=$(sha256sum < "$root/host/patches.sh") || return 1
+  printf '%s\n' "$command" "$made" "$given" | sha256sum | cut -d' ' -f1
+}
+
+passed_already() {
+  local part="$1" same="$2" at name kept tests age
+  [ -n "$same" ] || return 1
+  while read -r at name kept tests; do
+    [[ "$at" =~ ^[0-9]{1,12}$ && "$tests" =~ ^[0-9]{1,9}$ && "$name" = "$part" && "$kept" = "$same" ]] || continue
+    age=$(($(date +%s) - at))
+    [ "$age" -ge 0 ] && [ "$age" -lt 86400 ] || continue
+    if [ "$age" -lt 5400 ]; then echo "$tests tests passed $(about "$age") ago"
+    else echo "$tests tests passed about $(((age + 1800) / 3600)) hours ago"
+    fi
+    return
+  done <<< "$earlier_passes"
+  return 1
+}
+
+keep_pass() {
+  local part="$1" same="$2" tests
+  tests=$(sed -nE 's/^ℹ tests ([0-9]+)$/\1/p' <<< "$3" | head -n 1)
+  [ -n "$same" ] && [ -n "$tests" ] && ! grep -q '^ℹ cancelled [1-9]' <<< "$3" || return 0
+  {
+    awk -v now="$(date +%s)" '$1 <= now && now - $1 < 86400' "$store/.passed" 2> /dev/null
+    echo "$(date +%s) $part $same $tests"
+  } > "$store/.passed.new" && mv -f "$store/.passed.new" "$store/.passed"
+}
+
 counted() {
   grep -q '^ℹ tests ' <<< "$1"
 }
@@ -887,7 +938,7 @@ never_arrived() {
 }
 
 run_suites() {
-  local where="$1" changed="$2" part command out failed="" lost
+  local where="$1" changed="$2" part command out failed="" lost same already
   undelivered=""
   missing_here=""
   [ "${PATCHES_TESTS:-yes}" = yes ] || { say "Tests were skipped (PATCHES_TESTS=no)."; return 0; }
@@ -898,6 +949,11 @@ run_suites() {
     if [ -z "$command" ]; then
       say "  $part: README has no test command for it, so it wasn't tested."
       failed+="$part "
+      continue
+    fi
+    same=$(tests_get "$where" "$command") || same=""
+    if already=$(passed_already "$part" "$same"); then
+      say "  $part: $already on exactly the same files and packages, so they aren't run again."
       continue
     fi
     start_step "$part-tests" "  Testing $part..."
@@ -915,6 +971,7 @@ run_suites() {
     if grep -q '^ℹ fail 0$' <<< "$out" && grep -q '^ℹ tests [1-9]' <<< "$out" && ! grep -q '^ℹ cancelled [1-9]' <<< "$out"; then
       end_step
       say "  $part: $(grep '^ℹ tests' <<< "$out" | head -n 1 | sed 's/^ℹ //'), none failed."
+      [ "$(tests_get "$where" "$command")" != "$same" ] || keep_pass "$part" "$same" "$out"
     elif [ -n "$lost" ] && [[ "$command" == *"npm ci "* ]]; then
       say "  $part: a download failed twice ($lost never arrived), so its tests didn't run."
       keep_failure "$part" "$out"
@@ -969,6 +1026,7 @@ run_suites() {
   [ -z "$undelivered$missing_here" ] || return 2
 }
 
+earlier_passes=""
 went_in=()
 part_in=()
 left_out=()
@@ -1704,6 +1762,7 @@ apply() {
   started=$(date +%s)
   before=$(git rev-parse HEAD)
   load_times apply
+  earlier_passes=$(cat "$store/.passed" 2> /dev/null)
   while :; do
     try_waiting "$before" "$started" || return 1
     plan_tests "$trial" "$changed"
@@ -1771,6 +1830,7 @@ apply() {
     local answer
     rest_words
     asked_at=$(date +%s)
+    forget_early_keys
     read -r -p "Put these in, rebuild and restart what changed? [y/N] " answer || answer=""
     waited=$((waited + $(date +%s) - asked_at))
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
@@ -1867,6 +1927,7 @@ undo() {
   if [ "$yes" != yes ]; then
     local answer
     rest_words
+    forget_early_keys
     read -r -p "Take them out, rebuild and restart what changed? [y/N] " answer || answer=""
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       say "Stopped: nothing was changed."

@@ -606,13 +606,16 @@ with_suite "npm ci -q" "$all_pass"
 (cd "$server" && REBUILD_FAILS=yes HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh apply --yes > /dev/full 2> /dev/null)
 check "a rebuild that fails is still taken back out when what it says can't be written, to a file on a full disk for one" "41: the start|42: the lights dim|Revert \"42: the lights dim\"" "$(subjects)"
 cat > "$work/on-a-terminal.py" << 'PY'
-import os, pty, signal, sys, time
+import json, os, pty, signal, sys, time
 
 stop_at = sys.argv[1].encode()
 child, terminal = pty.fork()
 if child == 0:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     os.execvp("bash", ["bash", "host/patches.sh", *sys.argv[2:]])
+typing = json.loads(os.environ.get("TYPING", "[]"))
+if typing and typing[0][0] == "":
+    os.write(terminal, typing.pop(0)[1].encode())
 said = b""
 pressed = stop_at == b""
 seen = None
@@ -624,6 +627,9 @@ while True:
         time.sleep(0.1)
     except OSError:
         break
+    if typing and typing[0][0].encode() in said:
+        time.sleep(0.6)
+        os.write(terminal, typing.pop(0)[1].encode())
     if seen is None and stop_at in said:
         seen = time.time()
     if not pressed and seen is not None and time.time() - seen > float(os.environ.get("HOLD", "0")):
@@ -653,6 +659,14 @@ check "and leaves nothing running that would carry on saying it" "0" "$(pgrep -f
 slow_suite 5
 output=$(PATCHES_STILL_FIRST=1 PATCHES_STILL_THEN=1 run apply --yes)
 check_lacks "with no terminal there's nobody to say it to" "Still going" "$output"
+slow_suite 3
+output=$(TYPING='[["Testing what changed", "y\n\u0004y\n"], ["[y/N]", "\n"]]' on_a_terminal "" apply)
+check "a y typed while the tests ran isn't taken for the answer: it still waits for one, and Enter then is a no" "Stopped: nothing was changed.|41: the start" "$(grep '^Stopped' <<< "$output" || sed -n 's/^.*\(Stopped: .*\)$/\1/p' <<< "$output")|$(subjects)"
+output=$(TYPING='[["Testing what changed", "\n\nn"], ["[y/N]", "y\n"]]' on_a_terminal "" apply)
+check "nor is an Enter, so the wait isn't lost to it, and a y at the question puts them in" "ended 0|41: the start|42: the lights dim" "$(tail -n 1 <<< "$output")|$(subjects)"
+output=$(TYPING='[["", "\u0004y\n"], ["[y/N]", "\n"]]' on_a_terminal "" undo)
+check "undo's question is the same: what was typed before it doesn't answer it" "yes|41: the start|42: the lights dim" "$(grep -q 'Stopped: nothing was changed.' <<< "$output" && echo yes)|$(subjects)"
+run undo --yes > /dev/null
 sed -i '/^sleep /d' "$work/api-suite"
 with_suite "npm ci -q" "$all_pass"
 output=$(REBUILD_FAILS=yes run apply --yes)
@@ -1925,6 +1939,93 @@ mkdir "$server/look"
 touch "$server/look/on"
 PATCHES_TESTS=no on_a_terminal "Put these in" apply > /dev/null
 check "and what it had said by then is kept, the question too" "1" "$(grep -c 'Put these in, rebuild' "$server/patches/.last-run.txt")"
+
+cat > "$work/bin/docker" << 'FAKE'
+#!/bin/bash
+if [ "$1 $2" = "image inspect" ]; then [ ! -e "$WORK/no-image" ] && cat "$WORK/image"; exit; fi
+tar -xOf - api/code.txt | tail -n 1 >> "$WORK/api-runs"
+cat "$WORK/api-says"
+FAKE
+chmod +x "$work/bin/docker"
+tested_twice() {
+  fresh
+  rm -f "$work/api-runs" "$work/no-image"
+  tr '~' '\n' <<< "$all_pass" > "$work/api-says"
+  echo "sha256:one" > "$work/image"
+  sed -i "s#^git ls-files -z api .*#git ls-files -z api jarvis/whats-new.md | tar --null --no-recursion -T - -cf - | docker run --rm -i -u node --mount \"type=bind,source=\$PWD/api/node_modules,target=/deps/node_modules,readonly\" node:26-alpine sh -c 'npm test'#" "$server/README.md"
+  echo 'node_modules/' >> "$server/.gitignore"
+  mkdir -p "$server/api/node_modules/one"
+  echo code > "$server/api/node_modules/one/index.js"
+  git -C "$server" commit -q -a --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+  begin_batch lights
+  add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+  end_batch
+  deliver lights
+  run apply <<< n > /dev/null
+}
+api_runs() { grep -c . "$work/api-runs"; }
+tested_twice
+output=$(run apply <<< y)
+check "after a no, the same batch goes in without running tests again that passed on the same files and packages" "0|1|41: the start|42: the lights dim" "$?|$(api_runs)|$(subjects)"
+check_has "it says which it didn't run, and when they passed" "  api: 3 tests passed under a minute ago on exactly the same files and packages, so they aren't run again." "$output"
+check_lacks "and doesn't count them as a step" "the API's tests" "$output"
+tested_twice
+begin_batch hall
+add_patch hall "the hall" 'echo three >> api/new.txt'
+end_batch
+deliver hall
+output=$(run apply <<< n)
+check "a file added by another batch runs them again" "2" "$(api_runs)"
+check_has "and they're a step like any other" "the API's tests" "$output"
+tested_twice
+begin_batch news
+add_patch news "the news" 'echo "- news" >> jarvis/whats-new.md' no jarvis
+end_batch
+deliver news
+run apply <<< n > /dev/null
+check "so does one outside its folder that the tests are given" "2" "$(api_runs)"
+tested_twice
+begin_batch elsewhere
+add_patch elsewhere "elsewhere" 'echo two >> jarvis/code.txt' no jarvis
+end_batch
+deliver elsewhere
+run apply <<< n > /dev/null
+check "one they aren't given doesn't" "1" "$(api_runs)"
+again_after() {
+  tested_twice
+  (cd "$server" && eval "$1")
+  run apply <<< n > /dev/null
+  api_runs
+}
+check "a package that's changed runs them again" "2" "$(again_after 'echo more >> api/node_modules/one/index.js')"
+check "one that's changed to the same size too" "2" "$(again_after 'echo CODE > api/node_modules/one/index.js')"
+check "and one that's gone" "2" "$(again_after 'rm -r api/node_modules/one')"
+check "packages that aren't there at all run them again" "2" "$(again_after 'rm -r api/node_modules')"
+check "a newer Node runs them again" "2" "$(again_after 'echo sha256:two > "$work/image"')"
+check "one that can't be asked about does too" "2" "$(again_after 'touch "$work/no-image"')"
+check "a pass from over a day ago runs them again" "2" "$(again_after 'awk "{ \$1 -= 86401; print }" patches/.passed > patches/p && mv patches/p patches/.passed')"
+check "one from just under a day ago doesn't" "1" "$(again_after 'awk "{ \$1 -= 86000; print }" patches/.passed > patches/p && mv patches/p patches/.passed')"
+check "one from the future, when the clock's been wrong, runs them again" "2" "$(again_after 'awk "{ \$1 += 9999; print }" patches/.passed > patches/p && mv patches/p patches/.passed')"
+check "a kept line that makes no sense runs them again" "2" "$(again_after 'echo "a[0] api x 3" > patches/.passed')"
+check "and one for other files" "2" "$(again_after 'sed -i "s/ api [0-9a-f]*/ api 0123/" patches/.passed')"
+check "a changed patches.sh runs them again, since what counts as a pass may have changed" "2" "$(again_after 'echo >> host/patches.sh; git commit -qam "a new script"; git push -q 2> /dev/null')"
+check "a changed test command does too" "2" "$(again_after 'sed -i "s/npm test/npm test again/" README.md; git commit -qam "a new command"; git push -q 2> /dev/null')"
+tested_twice
+printf '✖ the lights dim (2ms)\nℹ tests 3\nℹ pass 2\nℹ fail 1\n' > "$work/api-says"
+rm "$server/patches/.passed"
+run apply --yes > /dev/null
+run apply --yes > /dev/null
+check "a failure is never kept as a pass" "3|no|41: the start" "$(api_runs)|$([ -s "$server/patches/.passed" ] && echo yes || echo no)|$(subjects)"
+tested_twice
+rm "$server/patches/.passed"
+printf 'ℹ tests 3\nℹ pass 2\nℹ fail 0\nℹ cancelled 1\n' > "$work/api-says"
+run apply <<< n > /dev/null
+check "nor are tests that were cut off, which Node doesn't count as failed" "2|no" "$(api_runs)|$([ -s "$server/patches/.passed" ] && echo yes || echo no)"
+for given in '--mount type=bind,src=/tmp,target=/more' '-v/tmp:/more' '-v /tmp:/more' '--volume=/tmp:/more' '--env-file /tmp/more' '--mount type=volume,target=/more'; do
+  check "tests given something the script can't look at are run again: $given" "2" "$(again_after "sed -i 's#run --rm -i#run --rm $given -i#' README.md; git commit -qam 'more given'; git push -q 2> /dev/null; run apply <<< n > /dev/null; sed -i 1d '$work/api-runs'")"
+done
+rm "$work/bin/docker"
 
 output=$(run apply --sideways)
 check "an option it doesn't know is a usage line" "2" "$?"

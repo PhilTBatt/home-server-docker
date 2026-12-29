@@ -1482,6 +1482,42 @@ look_repos
 change host/look.sh
 check_has "its script is run from the folder, so there's nothing to install" "host/look.sh: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh" "$(ANSWERS='y\n' update)"
 
+cat > "$work/typed-early.py" << 'PY'
+import os, pty, sys
+
+child, terminal = pty.fork()
+if child == 0:
+    os.execvp("bash", ["bash", "host/hub-update.sh"])
+os.write(terminal, b"y\n\x04y\n")
+said = b""
+answered = False
+while True:
+    try:
+        said += os.read(terminal, 65536)
+    except OSError:
+        break
+    if not answered and sys.argv[1].encode() in said:
+        answered = True
+        os.write(terminal, sys.argv[2].encode() + b"\n")
+os.waitpid(child, 0)
+sys.stdout.buffer.write(said.replace(b"\r", b""))
+PY
+typed_early() {
+  (cd "$work/server" && PATH="$work/bin-sudo:$work/bin:$PATH" DOCKER_LOG="$work/docker.log" HUB_SETTLE_SECONDS=0 python3 -I "$work/typed-early.py" "$@" 2>&1)
+}
+fresh_repos
+change docker-compose.yaml api/src/server.ts
+before=$(git -C "$work/server" rev-parse HEAD)
+output=$(typed_early "Update to this?" n)
+check "a y typed before it asks isn't taken for the answer" "1|$before" "$(grep -c 'Stopped: nothing was changed' <<< "$output")|$(git -C "$work/server" rev-parse HEAD)"
+fresh_repos
+printf '#!/bin/bash\n' > "$work/laptop/host/digest.sh"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m digest
+git -C "$work/laptop" push -q 2>/dev/null
+output=$(typed_early "Install it to" n)
+check "nor for whether to install a file on the server" "1|" "$(grep -c 'Skipped. To install it later: sudo install host/digest.sh' <<< "$output")|$(grep '^sudo' "$work/docker.log")"
+
 check "nothing here asked for the real sudo, systemctl, ssh or scp, which would have changed the server" "" "$(cat "$work/reached.log")"
 
 echo "$passed passed, $failed failed"
