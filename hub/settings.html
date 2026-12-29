@@ -6,11 +6,11 @@
     <meta name="referrer" content="no-referrer">
     <title>Home Hub settings</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="page-look.css">
     <script type="module" src="settings.js"></script>
   </head>
   <body class="switches-page settings-page">
-    <p><a href="/#settings">Back to the hub</a></p>
-    <h1>Settings</h1>
+    <header class="page-top"><a class="page-back" href="/#settings" aria-label="Back to the hub"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a><h1>Settings</h1></header>
     <p class="small">How the hub is set up, and how to change each thing. Only Jarvis's voice, and how he says a word, are changed from this page. Once you've changed the hub's settings file, restart the hub on the server: docker compose up -d api, in ~/docker. A key is never shown.</p>
     <p id="settings-message" aria-live="polite">Loading...</p>
 

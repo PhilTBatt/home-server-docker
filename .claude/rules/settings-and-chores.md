@@ -8,6 +8,7 @@ paths:
   - "hub/switches.js"
   - "hub/switches-view.test.js"
   - "hub/settings.html"
+  - "hub/page-look.css"
   - "hub/settings.js"
   - "hub/settings-view.js"
   - "hub/voice-card.js"
