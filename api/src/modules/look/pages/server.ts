@@ -132,7 +132,7 @@ export function cityBody(health: HealthPage, apps: Apps, more: Pick<ServerParts,
   const lines = [
     downLine(apps.down, more.since ?? (() => null), now),
     apps.unwell.length === 0 ? "" : `${namesOf(apps.unwell)} ${apps.unwell.length === 1 ? "isn’t" : "aren’t"} well.`,
-    apps.sees === "ok" ? "" : apps.sees === "off" ? "Switch on SERVER_BESZEL to see the apps." : "Beszel didn’t answer, so there may be more.",
+    apps.sees === "ok" ? "" : apps.sees === "off" ? "The hub needs Beszel’s login to see the apps." : "Beszel didn’t answer, so there may be more.",
     !bad && apps.sees === "ok" ? "Everything that should be running is." : "",
   ].filter((line) => line !== "");
   const fix = apps.down.length === 0 ? null : toFix(apps.down, more.restarts);
@@ -300,7 +300,7 @@ export function memoryBody(health: HealthPage, apps: Apps, day: MemoryHistory | 
   const split = memorySplit(health, apps);
   if (split === null) return failedBody("the server");
   const hungry = apps.all.reduce<App | null>((best, app) => (app.mb !== null && (best === null || app.mb > (best.mb ?? 0)) ? app : best), null);
-  const sub = apps.sees === "off" ? "Switch on SERVER_BESZEL to see what’s using it." : apps.sees === "failed" ? "Beszel didn’t answer, so I can’t say what’s using it." : hungry === null ? "" : `${hungry.name} is the hungry one.`;
+  const sub = apps.sees === "off" ? "The hub needs Beszel’s login to see what’s using it." : apps.sees === "failed" ? "Beszel didn’t answer, so I can’t say what’s using it." : hungry === null ? "" : `${hungry.name} is the hungry one.`;
   return bodyOf({
     kick: "Memory",
     big: memoryLine(health) ?? "",

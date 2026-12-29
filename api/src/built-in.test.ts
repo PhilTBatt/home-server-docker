@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "./app.js";
-import { adguardNeeds, binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, leaveNudgeNeeds, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
+import { adguardNeeds, beszelNeeds, binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, kumaNeeds, leaveNudgeNeeds, leftOffLine, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
@@ -23,13 +23,15 @@ const spotify = { SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY
 const adguard = { ADGUARD_USER: "hub", ADGUARD_PASSWORD: "made-up-password" };
 const tailscale = { TAILSCALE_CLIENT_ID: "made-up-id", TAILSCALE_CLIENT_SECRET: "made-up-secret" };
 const library = { LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef" };
-const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, ...spotify, ...adguard, ...tailscale, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
+const beszel = { BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-pass" };
+const kuma = { KUMA_STATUS_PAGE: "home" };
+const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, ...spotify, ...adguard, ...tailscale, ...beszel, ...kuma, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("91 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 91);
-  assert.equal(new Set(builtInHub).size, 91);
+test("93 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 93);
+  assert.equal(new Set(builtInHub).size, 93);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -90,6 +92,7 @@ test("a part that's off says it's switched off, as Jarvis listens for, and names
   const waits: [string, readonly string[]][] = [
     ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds], ["/disruptions", disruptionNeeds],
     ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", [...steamNeeds, "XBOX=on"]], ["/achievements", [...steamNeeds, "XBOX=on"]], ["/steam", steamNeeds], ["/library", libraryNeeds], ["/network", [...adguardNeeds, ...tailscaleNeeds]], ["/deckbuilder", ["DECKBUILDER_TOKEN"]],
+    ["/containers", beszelNeeds], ["/monitors", kumaNeeds],
   ];
   for (const [url, needs] of waits) {
     const reply = await app.inject({ url, headers: { authorization: `Bearer ${fewest.API_TOKEN}` } });
@@ -139,6 +142,8 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["Tailscale on the network page", (config) => config.network.tailscale && !config.network.adguard, tailscale],
     ["play time", (config) => config.playTime?.on === true, steam],
     ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
+    ["the server's apps, from Beszel", (config) => config.beszel.on, beszel],
+    ["Kuma's monitors", (config) => config.kuma.on, kuma],
     ["the map of the UK", (config) => config.wall.map === true, wall],
     ["marks on the map", (config) => config.wall.mapMarks === true, wall],
     ["touching the wall", (config) => config.wall.touch === true, wall],
@@ -200,6 +205,13 @@ test("at the start the hub names the lines that do nothing, once, without what t
   assert.deepEqual(checkSettings({ ...whole, WALL: "off" }), { ok: true, line: `${hubSettingsFine}\nBuilt in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL` });
   assert.match(checkSettings({ ...whole, WALL: "off", WALL_TOKEN: "short" }).line, /^The hub wouldn't start with these settings\. .*WALL_TOKEN/);
   assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst builtIn = builtInLine\(process\.env\);\nif \(builtIn !== null\) app\.log\.info\(builtIn\);\n/);
+});
+
+test("a part left off for a line that's missing or can't be used is named once at the start, and in the check before a restart, never with what it says", () => {
+  assert.deepEqual([leftOffLine(undefined), leftOffLine([])], [null, null]);
+  assert.equal(leftOffLine(["BESZEL_PASSWORD"]), "Left off for now, since this line in api/.env is missing or can't be used: BESZEL_PASSWORD");
+  assert.deepEqual(checkSettings({ ...whole, BESZEL_USER: "not-an-email", KUMA_STATUS_PAGE: "ho--me" }), { ok: true, line: `${hubSettingsFine}\nLeft off for now, since these lines in api/.env are missing or can't be used: BESZEL_USER, KUMA_STATUS_PAGE` });
+  assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst leftOff = leftOffLine\(config\.leftOff\);\nif \(leftOff !== null\) app\.log\.warn\(leftOff\);\n/);
 });
 
 test("there means every one of the names has something in it", () => {

@@ -1,4 +1,4 @@
-import { binsNeeds, featureNeeds, forecastNeeds, leaveNudgeNeeds } from "../../built-in.js";
+import { beszelNeeds, binsNeeds, featureNeeds, forecastNeeds, kumaNeeds, leaveNudgeNeeds } from "../../built-in.js";
 import type { Config } from "../../config.js";
 import type { GeneralGroup, GeneralPage } from "./general.js";
 
@@ -17,6 +17,8 @@ const parts: readonly BuiltInPart[] = [
   { id: "waiting-forecast", name: "the forecast and the night sky", there: (config) => config.forecast.on, needs: forecastNeeds },
   { id: "waiting-bins", name: "bin day", there: (config) => config.bins !== undefined, needs: binsNeeds },
   { id: "waiting-spotify", name: "Spotify", there: (config) => config.features.spotify, needs: featureNeeds.spotify },
+  { id: "waiting-beszel", name: "the server's apps, heat and memory, from Beszel", there: (config) => config.beszel.on, needs: beszelNeeds },
+  { id: "waiting-kuma", name: "the monitors in Uptime Kuma", there: (config) => config.kuma.on, needs: kumaNeeds },
   { id: "waiting-heartbeat", name: "the heartbeat to Healthchecks.io", there: (config) => config.features.heartbeat, needs: featureNeeds.heartbeat },
 ];
 

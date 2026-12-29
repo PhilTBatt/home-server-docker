@@ -101,8 +101,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "BACKUP_DRILL", name: "a warning when the restore test fails", category: "watching", phone: "desk" },
   { key: "SECURITY_UPDATES", name: "updates waiting on the server", category: "watching", phone: "desk" },
   { key: "UPDATE_WATCH", name: "checking for hub updates", category: "watching", phone: "off-only" },
-  { key: "SERVER_BESZEL", name: "the server's numbers from Beszel", category: "watching", phone: "both" },
-  { key: "HEALTH_KUMA", name: "the monitors in Uptime Kuma", category: "watching", phone: "both" },
   { key: "NIGHTLY_TESTS", name: "the hub's tests every night", category: "building", phone: "off-only" },
   { key: "LOGIN_GUARD", name: "stricter logins: https only, with a lockout", category: "safety", phone: "desk" },
   { key: "LOGIN_SESSIONS", name: "a login per device", category: "safety", phone: "desk" },

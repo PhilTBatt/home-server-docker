@@ -1567,13 +1567,13 @@ test("a real network read logs only how many devices and each source's state, ne
   for (const hidden of ["Secret Laptop", "192.0.2.77", "hidden.example.com", secret, "hub-reader"]) assert.ok(!all.includes(hidden), hidden);
 });
 
-test("with SERVER_BESZEL off, GET /containers is a 404 saying how to switch it on", async () => {
+test("without Beszel's login, GET /containers is a 404 saying what it needs", async () => {
   const app = await buildRealApp({ logger: false, config });
   const reply = await app.inject({ method: "GET", url: "/containers", headers: goodHeader });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Container states are switched off: set SERVER_BESZEL to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Container states are switched off: they need BESZEL_USER and BESZEL_PASSWORD in api/.env" }]);
 });
 
-test("with SERVER_BESZEL on, the hub's token reads GET /containers and the wall's token can't, as for /network", async () => {
+test("with Beszel's login there, the hub's token reads GET /containers and the wall's token can't, as for /network", async () => {
   let asked = 0;
   const shown = { source: { state: "ok" as const, why: null }, host: null, containers: [], dropped: 0, stale: 0 };
   const beszel = { read: async () => (asked++, shown) };
@@ -1614,15 +1614,15 @@ test("a real Beszel read logs only counts and the state, never a name, the email
   for (const hidden of ["secret-box", "secret-container", "hub@example.org", password, token]) assert.ok(!all.includes(hidden), hidden);
 });
 
-test("with HEALTH_KUMA and SECURITY_UPDATES off, GET /monitors and GET /updates are 404s saying how to switch them on", async () => {
+test("without Kuma's status page and with SECURITY_UPDATES off, GET /monitors and GET /updates are 404s saying what they need", async () => {
   const app = await buildRealApp({ logger: false, config });
   const monitors = await app.inject({ method: "GET", url: "/monitors", headers: goodHeader });
-  assert.deepEqual([monitors.statusCode, monitors.json()], [404, { error: "Kuma's monitors are switched off: set HEALTH_KUMA to on in api/.env" }]);
+  assert.deepEqual([monitors.statusCode, monitors.json()], [404, { error: "Kuma's monitors are switched off: they need KUMA_STATUS_PAGE in api/.env" }]);
   const updates = await app.inject({ method: "GET", url: "/updates", headers: goodHeader });
   assert.deepEqual([updates.statusCode, updates.json()], [404, { error: "The update count is switched off: set SECURITY_UPDATES to on in api/.env" }]);
 });
 
-test("with HEALTH_KUMA and SECURITY_UPDATES on, the hub's token reads GET /monitors and GET /updates and the wall's token can't", async () => {
+test("with Kuma's status page named and SECURITY_UPDATES on, the hub's token reads GET /monitors and GET /updates and the wall's token can't", async () => {
   const asked = { kuma: 0, updates: 0 };
   const monitorsShown = { source: { state: "ok" as const, why: null }, title: null, monitors: [], up: 0, down: 0, pending: 0, maintenance: 0, unknown: 0, incident: null, dropped: 0 };
   const updatesShown = { source: { state: "ok" as const, why: null }, checkedAt: "2026-11-28T12:00:00.000Z", total: 3, security: 1, reboot: false, stale: false };
@@ -2875,7 +2875,7 @@ test("with MEMORY_WATCH off, GET /memory-watch is a 404 and the memory page isn'
   for (const on of [config, { ...config, beszel: memoryBeszel }]) {
     const app = await buildRealApp({ logger: false, config: on, beszel: { read: async () => memoryShown } });
     const reply = await app.inject({ method: "GET", url: "/memory-watch", headers: goodHeader });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The memory watch is switched off: set MEMORY_WATCH (and SERVER_BESZEL) to on in api/.env" }]);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The memory watch is switched off: it needs MEMORY_WATCH=on, BESZEL_USER and BESZEL_PASSWORD in api/.env" }]);
     const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
     assert.ok(!listed.includes("memory") && listed.includes("server"));
     assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "memory", by: "words" } })).statusCode, 404);

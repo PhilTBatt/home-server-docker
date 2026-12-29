@@ -7,7 +7,7 @@ import { hubSettings } from "./registry.js";
 import { waitingAlerts, waitingAlertsMore, waitingGroup, waitingWhere, waitingWhereMany, withWaiting } from "./waiting.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
-const all = { ...fewest, RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", NTFY_TOPIC: "test-topic", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "ZZ99ZZ", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", HEALTHCHECK_URL: "https://hc.example/ping/test" };
+const all = { ...fewest, RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", NTFY_TOPIC: "test-topic", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "ZZ99ZZ", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", HEALTHCHECK_URL: "https://hc.example/ping/test", BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-pass", KUMA_STATUS_PAGE: "home" };
 
 test("the Settings page names what each part that's off is waiting for, by the setting's name only, and says nothing once they're all there", () => {
   const group = waitingGroup(readConfig(fewest));
@@ -20,6 +20,8 @@ test("the Settings page names what each part that's off is waiting for, by the s
     ["waiting-forecast", "Waiting for FORECAST_LATITUDE and FORECAST_LONGITUDE"],
     ["waiting-bins", "Waiting for BINS_HOUSE, BINS_STREET and BINS_POSTCODE"],
     ["waiting-spotify", "Waiting for SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI"],
+    ["waiting-beszel", "Waiting for BESZEL_USER and BESZEL_PASSWORD"],
+    ["waiting-kuma", "Waiting for KUMA_STATUS_PAGE"],
     ["waiting-heartbeat", "Waiting for HEALTHCHECK_URL"],
   ]);
   const known = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches]);
@@ -51,7 +53,7 @@ test("GET /settings/general carries it after the page's own groups, without a va
   };
   const some = await read({ ...all, HEALTHCHECK_URL: "", WALL_TOKEN: "" });
   assert.deepEqual(some.json().groups.at(-1), waitingGroup(readConfig({ ...all, HEALTHCHECK_URL: "", WALL_TOKEN: "" })));
-  for (const value of [all.RAIL_DATA_KEY, all.NTFY_TOPIC, all.BINS_STREET, all.API_TOKEN]) assert.ok(!some.body.includes(value), "a name only, never what's set");
+  for (const value of [all.RAIL_DATA_KEY, all.NTFY_TOPIC, all.BINS_STREET, all.BESZEL_PASSWORD, all.API_TOKEN]) assert.ok(!some.body.includes(value), "a name only, never what's set");
   const none = (await read(all)).json();
   assert.equal(none.groups.some((group: { id: string }) => group.id === "waiting"), false);
   assert.deepEqual(some.json().groups.slice(0, -1).map((group: { id: string }) => group.id), none.groups.map((group: { id: string }) => group.id));
