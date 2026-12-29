@@ -873,7 +873,11 @@ function startPage() {
     sleepy = lock === null;
     if (lock === null) awake = null;
     lock?.addEventListener("release", () => {
-      if (awake === mine) awake = null;
+      if (awake !== mine) return;
+      awake = null;
+      setTimeout(() => {
+        if (view.now().stage === "on") void stayAwake();
+      }, againMs[1]);
     });
     draw();
   }
