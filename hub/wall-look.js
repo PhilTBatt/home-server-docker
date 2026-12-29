@@ -378,7 +378,7 @@ export function subSize(sub) {
 }
 
 /** @param {string} words @param {number} size @param {number} room @param {(word: string) => number} [widthOf] @param {number} [space] @returns {number} */
-function linesIn(words, size, room, widthOf = wordWide, space = 0.3) {
+export function linesIn(words, size, room, widthOf = wordWide, space = 0.3) {
   let lines = words.trim() === "" ? 0 : 1;
   let wide = 0;
   for (const word of words.split(/[ \t\n]+/)) {
@@ -477,7 +477,7 @@ export function notesNow(notes, { words, rows, steps, button }, now) {
 }
 
 /**
- * @typedef {{ kind: "tab" | "spot" | "more", key: string, box: { left: number, top: number, width: number, height: number } }} LookTarget
+ * @typedef {{ kind: "tab" | "spot" | "more" | "place" | "page" | "mail", key: string, box: { left: number, top: number, width: number, height: number } }} LookTarget
  * @param {import("./wall-look-pen.js").LookSpot[]} spots
  * @returns {LookTarget[]}
  */

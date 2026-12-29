@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import type { Leads } from "../wallpages/leads.js";
 import type { Look, LookHides } from "./look.js";
 
 export const noSuchLook = { error: "That page isn't one the wall's new look draws, or what it shows is switched off", none: true };
@@ -10,9 +11,11 @@ export const lookNotForJarvis = { error: "The wall's pages hold words from outsi
 export const lookLocked = { error: "The hub is locked down, so no page is read until that's undone" };
 export const lookFailed = { error: "The hub couldn't put that page together just now" };
 
+export const placesId = "places";
+
 const quiet = { logLevel: "warn" as const };
 
-export type LookRouteParts = { look: Look; on: boolean; guest: () => boolean; hides: () => LookHides; locked?: () => boolean; open: () => string | null; picked?: () => string | null; now?: () => Date };
+export type LookRouteParts = { look: Look; on: boolean; guest: () => boolean; hides: () => LookHides; locked?: () => boolean; open: () => string | null; picked?: () => string | null; places?: Leads["read"]; now?: () => Date };
 
 export const lookRoutes: FastifyPluginAsync<LookRouteParts> = async (app, options) => {
   const now = options.now ?? (() => new Date());
@@ -36,6 +39,7 @@ export const lookRoutes: FastifyPluginAsync<LookRouteParts> = async (app, option
         const home = await options.look.home(ask, hides);
         return home === null ? reply.code(404).send(noSuchLook) : home;
       }
+      if (page === placesId) return options.places === undefined ? reply.code(404).send(noSuchLook) : await options.places({ guest, now: ask.now }, hides);
       if (!options.look.has(page)) return reply.code(404).send(noSuchLook);
       if (hides.page(page)) return reply.code(403).send(lookPrivate);
       if (options.open() !== page) return reply.code(404).send(lookNotOpen);

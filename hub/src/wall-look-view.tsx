@@ -2,6 +2,7 @@ import { render } from "preact";
 import type { LookBody, LookPage, LookTab, LookWords } from "../wall-look-pen.js";
 import { lookColours } from "../wall-look-pen.js";
 import { barTabs, barWide, fit, noteLong, panelSizes, sameFrame, type LookNote } from "../wall-look.js";
+import { boxSizes, gap, tile, type PlacesView } from "../wall-look-seats.js";
 
 export type FrameView = {
   page: LookPage;
@@ -17,12 +18,14 @@ export type FrameView = {
   bare: boolean;
   wordsKey: string;
   picked: LookWords | null;
+  places?: PlacesView | null;
 };
 
-export type FrameActs = { tab: (id: string) => void; more: () => void };
+export type FrameActs = { tab: (id: string) => void; more: () => void; open?: (id: string) => void; mail?: () => void };
 
 export const tellMore = "Tell me more";
 export const thatllDo = "That’ll do";
+export const aboutThis = "More about this";
 
 function moreWords(view: FrameView): string | null {
   if (view.body.flip !== undefined) return view.flip ? view.body.flip.off : view.body.flip.on;
@@ -56,16 +59,17 @@ function Panel({ view, acts, steps }: { view: FrameView; acts: FrameActs; steps:
   const flipped = view.flip && view.body.flip !== undefined;
   const words = view.picked ?? (flipped && view.body.flip !== undefined ? view.body.flip.words : view.body);
   const rows = (view.more || view.bare || flipped) && words.rows.length > 0 ? words.rows : null;
-  const button = steps && !view.bare;
-  const sizes = panelSizes(words, rows, { steps, button });
+  const places = view.places ?? null;
+  const button = steps && !view.bare && places === null;
+  const sizes = places === null ? panelSizes(words, rows, { steps, button }) : boxSizes(words, rows);
   return (
-    <section class={sizes.tight ? "lk-panel lk-tight" : "lk-panel"} aria-live="polite" style={{ "--lk-tint": lookColours[view.body.tone] ?? lookColours.soft }}>
+    <section class={sizes.tight ? "lk-panel lk-tight" : "lk-panel"} aria-live="polite" style={{ "--lk-tint": places?.tint ?? lookColours[view.body.tone] ?? lookColours.soft }}>
       <div class="lk-words" key={view.wordsKey}>
         <span class="lk-kick">{words.kick}</span>
         <span class="lk-big" style={{ fontSize: `${sizes.big}px` }}>
           {words.big}
         </span>
-        {words.sub === "" ? null : (
+        {words.sub === "" || (places !== null && rows !== null) ? null : (
           <span class="lk-sub" style={{ fontSize: `${sizes.sub}px` }}>
             {words.sub}
           </span>
@@ -137,7 +141,119 @@ function Caption({ text, colour, hint, asks }: { text: string; colour: string; h
   );
 }
 
+function About({ view, acts }: { view: FrameView; acts: FrameActs }) {
+  const words = moreWords(view);
+  const on = view.more || (view.flip && view.body.flip !== undefined);
+  return words === null ? null : (
+    <button type="button" class={on ? "lk-about lk-lit" : "lk-about"} data-lk="more" aria-pressed={on} aria-label={view.body.flip === undefined ? aboutThis : words} onClick={acts.more}>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="lk-about-ring" cx="24" cy="24" r="18.5" />
+        <circle class="lk-about-dot" cx="24" cy="15.6" r="2.7" />
+        <path class="lk-about-stem" d="M24 22.4V33.4" />
+      </svg>
+    </button>
+  );
+}
+
+const teeth = Array.from({ length: 8 }, (_, i) => {
+  const turn = (i * Math.PI) / 4;
+  const at = (far: number) => `${(20 + far * Math.cos(turn)).toFixed(1)} ${(20 + far * Math.sin(turn)).toFixed(1)}`;
+  return `M${at(11)}L${at(16.5)}`;
+}).join("");
+
+function Cog() {
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="10.5" fill="none" stroke="currentColor" stroke-width="3.4" />
+      <circle cx="20" cy="20" r="3.4" fill="currentColor" />
+      <path d={teeth} stroke="currentColor" stroke-width="5.4" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+function Pill({ seat }: { seat: { left: number; wide: number } | undefined }) {
+  return seat === undefined ? null : (
+    <span class="lk-pill" style={{ transform: `translateX(${seat.left}px)`, width: `${seat.wide}px` }}>
+      <span></span>
+    </span>
+  );
+}
+
+function Places({ places, acts }: { places: PlacesView; acts: FrameActs }) {
+  const seat = places.seats.find((one) => one.id === places.at);
+  return (
+    <nav class="lk-rail lk-places" aria-label="Places" style={{ width: `${places.room}px`, fontSize: `${places.size}px` }}>
+      <span class="lk-rail-back"></span>
+      <Pill seat={seat} />
+      {places.seats.map((one) => (
+        <button type="button" key={one.id} data-lk={one.key} class={["lk-seat", one === seat ? "lk-now" : "", one.bad ? "lk-bad" : ""].filter((name) => name !== "").join(" ")} aria-label={one.bad ? `${one.name}, something’s wrong` : one.name} aria-current={one === seat ? "true" : undefined} style={{ left: `${one.left}px`, width: `${one.wide}px`, "--u": one.bad ? lookColours.bad : one.colour }} onClick={() => acts.open?.(one.id)}>
+          <span>{one.cog ? <Cog /> : one.says}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function Low({ places, acts }: { places: PlacesView; acts: FrameActs }) {
+  return (
+    <nav class={places.steps ? "lk-rail lk-low lk-stepped" : "lk-rail lk-low"} aria-label="On this page" style={{ fontSize: `${places.lowSize}px` }}>
+      <Pill seat={places.low.find((one) => one.now)} />
+      {places.low.map((one) => (
+        <button type="button" key={one.key} data-lk={one.key} class={["lk-seat", one.now ? "lk-now" : "", one.done ? "lk-done-step" : ""].filter((name) => name !== "").join(" ")} aria-label={one.name} aria-current={one.now ? (places.steps ? "step" : "page") : undefined} style={{ left: `${one.left}px`, width: `${one.wide}px` }} onClick={() => (one.key.startsWith("tab:") ? acts.tab(one.id) : acts.open?.(one.id))}>
+          <span>{one.says}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function Tiles({ places, acts }: { places: PlacesView; acts: FrameActs }) {
+  return (
+    <nav class="lk-tiles" aria-label={places.home ? "Going on now" : "Pages here"}>
+      {places.tiles.map((one, i) => (
+        <button type="button" key={one.key} data-lk={`page:${one.key}`} class={["lk-tile", one.here ? "lk-here" : "", one.out ? "lk-out" : "", one.bad ? "lk-bad" : ""].filter((name) => name !== "").join(" ")} aria-current={one.here ? "page" : undefined} aria-label={one.says === "" ? one.name : `${one.name}, ${one.says}`} style={{ left: `${(i % 2) * (tile.wide + gap)}px`, top: `${Math.floor(i / 2) * (tile.high + gap)}px`, "--c": one.colour }} onClick={() => acts.open?.(one.key)}>
+          {one.out ? <i class="lk-corner"></i> : null}
+          <canvas aria-hidden="true" data-thumb={one.key} data-lives={one.here ? "yes" : undefined}></canvas>
+          <span class="lk-tile-name">{one.name}</span>
+          <span class="lk-tile-says">{one.says}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function Mail({ places, acts }: { places: PlacesView; acts: FrameActs }) {
+  const { count, bad, left, wide } = places.mail;
+  return (
+    <button type="button" data-lk="mail" class={["lk-mail", count === 0 ? "lk-none" : "", bad ? "lk-bad" : ""].filter((name) => name !== "").join(" ")} aria-label={count === 0 ? "Inbox and quick things, all clear" : `Inbox and quick things, ${count} ${count === 1 ? "needs" : "need"} you`} style={{ left: `${left}px`, width: `${wide}px` }} onClick={acts.mail}>
+      <canvas aria-hidden="true" data-thumb="inbox" data-small="yes"></canvas>
+      <span>{count}</span>
+    </button>
+  );
+}
+
+function PlacedFrame({ view, acts, places }: { view: FrameView; acts: FrameActs; places: PlacesView }) {
+  return (
+    <div class={["lk", "lk-frame", "lk-placed", view.moves ? "lk-moves" : "", view.dim ? "lk-dim" : ""].filter((name) => name !== "").join(" ")} style={{ "--p": places.colour }}>
+      <div class="lk-fade"></div>
+      <h2 class="lk-heard">{view.page.title}</h2>
+      <Places places={places} acts={acts} />
+      <Mail places={places} acts={acts} />
+      <span class="lk-clock">{view.clock}</span>
+      <div class="lk-side">
+        <Panel view={view} acts={acts} steps={false} />
+        <About view={view} acts={acts} />
+      </div>
+      <Tiles places={places} acts={acts} />
+      {places.low.length === 0 ? null : <Low places={places} acts={acts} />}
+      {view.caption === null ? null : <Caption text={view.caption.text} colour={view.caption.colour} hint={view.caption.hint} asks={view.caption.asks} />}
+      {view.body.credit === undefined ? null : <span class="lk-credit">{view.body.credit}</span>}
+    </div>
+  );
+}
+
 export function Frame({ view, acts }: { view: FrameView; acts: FrameActs }) {
+  if (view.places) return <PlacedFrame view={view} acts={acts} places={view.places} />;
   const tabs = barTabs(view.page);
   const steps = view.page.bar === "steps";
   return (

@@ -15,7 +15,8 @@ import { controlsLocked, controlsPhoneOnly, controlsRoutes, controlsWallOff, noS
 import { byOf, createControls, type By, type Controls, type StepDo, type WallControls } from "./steps.js";
 
 export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "menu-down": "down", "menu-left": "left", "menu-right": "right", pick: "choose", close: "back", "menu-close": "back", menu: "menu", "all-of-it": "all", "what-buttons-do": "buttons", "tell-me-more": "more" };
-export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", used: "" };
+export const placeDos: Readonly<Record<string, StepDo>> = { "previous-tab": "lb", "next-tab": "rb" };
+export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", lb: "The place before", rb: "The next place", used: "" };
 export const toldKinds: readonly Gadget["kind"][] = ["pad", "controller", "clipon"];
 export const notTold: readonly string[] = ["talk"];
 export const tabMoves: readonly string[] = ["next-tab", "previous-tab"];
@@ -33,6 +34,7 @@ export type ControlsWiring = {
   asks?: PadAsks;
   pageThere: (id: string) => boolean;
   favourites: () => Favourites;
+  aside?: <T extends { code: number }>(id: string, work: () => Promise<T>) => Promise<T>;
   origins: readonly string[];
   guest: () => boolean;
   locked: () => boolean;
@@ -91,7 +93,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
 
   gadgets.onScreen({
     first(ask) {
-      const what = screenDos[ask.move.id];
+      const what = screenDos[ask.move.id] ?? (controls.places(now()) ? placeDos[ask.move.id] : undefined);
       if (what === undefined && (ask.how === "press" || ask.how === "hold") && toldKinds.includes(ask.gadget.kind) && twice.already("service", ask.move.id)) return Promise.resolve({ ok: true, said: "" });
       if (what === undefined || ask.how === "let-go" || ask.how === "lost") return null;
       if (controls.lead(now()) === null && controls.seenLately(now(), screenAwayMs)) return { ok: false, why: "nothing there", said: noScreen.error };
@@ -117,7 +119,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   app.addHook("onReady", async () => {
     await Promise.all([order.load(), missed.load()]);
   });
-  app.register(controlsRoutes, { prefix: wiring.prefix, on: wiring.on, controls, wall: gadgets.wallNow, runner: runnerOf, menu, allowed, order, missed, pageThere: wiring.pageThere, favourites: wiring.favourites, step: (what, gadget, button) => step(what, gadget, button, { by: { kind: "touch", buttons: {} } }), moved: (name) => told(name, true), origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now });
+  app.register(controlsRoutes, { prefix: wiring.prefix, on: wiring.on, controls, wall: gadgets.wallNow, runner: runnerOf, menu, allowed, order, missed, pageThere: wiring.pageThere, favourites: wiring.favourites, aside: wiring.aside, step: (what, gadget, button) => step(what, gadget, button, { by: { kind: "touch", buttons: {} } }), moved: (name) => told(name, true), origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now });
 
   app.register(padHereRoutes, {
     prefix: wiring.prefix,

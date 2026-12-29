@@ -1,169 +1,469 @@
 // @ts-check
 import { ease, lookTheme, mix } from "./wall-look-pen.js";
-import { drawPrint, shapeOf } from "./wall-look-print.js";
+import { drawPrint, printedOf, shapeOf, solidOf } from "./wall-look-print.js";
 import { moonAt } from "./wall-look-night.js";
-import { city, downBlock, outside, pitch, plate, sinceSeen, trainStop } from "./wall-look-things.js";
+import { sinceSeen } from "./wall-look-things.js";
+import { dayOf, minuteOf, rowOf } from "./wall-look-day.js";
+import { city, cityOf, comingOf, gauge, missingAt, namesDown, outside, pitch, railway, stopAt, trainOf } from "./wall-look-home-scenes.js";
+import { grow } from "./wall-look-seats.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
-/** @typedef {import("./wall-look-pen.js").LookTab} LookTab */
+/** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
+/** @typedef {import("./wall-look-home-scenes.js").HomeThing} HomeThing */
+/** @typedef {import("./wall-look-day.js").Day} Day */
+/** @typedef {import("./wall-look-day.js").DayTime} DayTime */
+/** @typedef {ReturnType<typeof shapeOf>} Outline */
+/** @typedef {{ outline: Outline, x: number, y: number, size: number }} Seat */
+/** @typedef {{ now: number, at: number, first: number, items: (DayTime & { x: number })[] }} DayLine */
+/** @typedef {{ all: HomeThing[], seats: (Seat | null)[], minute: number | null, day: DayLine | null }} Held */
 /** @typedef {Record<string, any>} Draw */
 
 const kinds = ["football", "clock", "timer", "outside", "train", "server", "print", "cards"];
-/** @type {Record<string, string>} */
+/** @type {Readonly<Record<string, string>>} */
 const usual = { next: "clock", outside: "outside", train: "train", server: "server", print: "print" };
-/** @type {Record<string, [number, number]>} */
-const sizes = { football: [48, 11.5], clock: [215, 58], timer: [215, 58], print: [54, 12.5] };
-/** @type {number[][][]} */
-const seats = [[], [[1635, 510]], [[1635, 330], [1635, 690]], [[1510, 330], [1760, 330], [1635, 690]], [[1510, 330], [1760, 330], [1510, 690], [1760, 690]]];
-const seatRoom = 206;
-const farthest = 1836;
-const cardWide = 320;
-const cardGap = 345;
+/** @type {Readonly<Record<string, (pen: Pen, t: number, one: HomeThing, h: number) => void>>} */
+const scenes = { football: pitch, outside, train: railway, server: city, print: gauge };
 export const mostThings = 5;
 
-/** @param {Record<string, Draw | null>} draws @returns {Draw[] | null} */
-function cardsOf(draws) {
-  return Object.values(draws).find((draw) => draw?.thing === "cards")?.cards ?? null;
+/** @param {number} size @returns {number} */
+const px = (size) => size / grow;
+const left = 690, right = 1830, top = 175, foot = 912;
+const wide = right - left;
+const gap = px(20);
+const rail = foot - px(96);
+const heroDeep = foot - px(136) - top;
+const nameSize = px(33);
+const quick = 0.07;
+const mostTimes = 4;
+const turn = Math.PI * 2;
+const dark = "#121520";
+/** @type {Readonly<Record<string, number>>} */
+const yaws = { train: 0.5, football: 0.42 };
+const pitchOf = 0.52;
+const sheet = { x: left - 20, y: top - 6, w: wide + 34, h: Math.ceil(foot - top) + 16 };
+
+/** @type {WeakMap<LookPage, HomeThing[]>} */
+const listed = new WeakMap();
+/** @type {WeakMap<Draw, HomeThing>} */
+const cardThings = new WeakMap();
+/** @type {WeakMap<Pen, { t: number, up: Map<string, number> }>} */
+const moves = new WeakMap();
+
+/** @param {LookPage} page @returns {Draw[] | null} */
+function cardsOf(page) {
+  return page.tabs.find((tab) => tab.body?.draw?.thing === "cards")?.body?.draw?.cards ?? null;
 }
 
-/** @param {LookFrame} f @returns {{ tab: LookTab, draw: Draw, grey: boolean }[]} */
-function things(f) {
-  /** @type {{ tab: LookTab, draw: Draw, grey: boolean }[]} */
+/** @param {LookPage} page @returns {HomeThing[]} */
+function thingsOf(page) {
+  const had = listed.get(page);
+  if (had !== undefined) return had;
+  const sky = page.tabs.find((tab) => tab.id === "outside")?.body?.draw ?? null;
+  /** @type {HomeThing[]} */
   const all = [];
-  for (const tab of f.page.tabs.filter((one) => one.of === undefined).slice(0, mostThings)) {
-    const draw = f.draws[tab.id];
-    if (draw !== null && draw !== undefined && tab.body?.state !== "failed") {
-      if (look.fits(tab.id, draw)) all.push({ tab, draw, grey: false });
-    } else if (tab.body?.state === "failed" && usual[tab.id] !== undefined) all.push({ tab, draw: { thing: usual[tab.id], label: "No answer", tone: "stone", down: null, share: null, cloud: 0 }, grey: true });
+  for (const tab of page.tabs.filter((one) => one.of === undefined).slice(0, mostThings)) {
+    const draw = tab.body?.draw ?? null;
+    const failed = tab.body?.state === "failed";
+    if (draw !== null && !failed) {
+      if (draw.thing !== "cards" && look.fits(tab.id, draw)) all.push({ id: tab.id, tab, draw, grey: false, sky, cold: parseInt(draw.label.replace("\u2212", "-"), 10) <= 6 });
+    } else if (failed && usual[tab.id] !== undefined) all.push({ id: tab.id, tab, draw: { thing: usual[tab.id], label: "No answer", tone: "stone", down: null, share: null, cloud: 0, sun: true }, grey: true, sky: null, cold: false });
   }
+  listed.set(page, all);
   return all;
 }
 
-/** @param {string} kind @param {number} place @param {number} others @returns {number[]} */
-function seat(kind, place, others) {
-  const [big, small] = sizes[kind] ?? [56, 15.5];
-  if (place === 0) return [others === 0 ? 1250 : 1010, kind === "print" ? 700 : kind === "clock" || kind === "timer" ? 520 : kind === "football" ? 600 : 630, big, 1];
-  const at = seats[Math.min(4, others)][place - 1] ?? seats[4][3];
-  return [at[0], at[1], small, 0];
-}
-
-/** @param {string[]} ids @param {string} up @param {string} id @returns {number} */
-function placeOf(ids, up, id) {
-  return id === up ? 0 : ids.filter((one) => one !== up).indexOf(id) + 1;
-}
-
-/** @param {Pen} pen @param {Draw} draw @param {number} x @param {number} y @param {number} size @param {boolean} hero */
-function clockThing(pen, draw, x, y, size, hero) {
-  const whole = 1 - pen.scatter;
-  pen.lamp(x, y, size * 1.8, draw.tone, 0.16);
-  pen.clockRing(x, y, size, (draw.share ?? 0) * whole, draw.tone, whole, draw.clock ?? undefined);
-  if (!hero) return;
-  if (!draw.clock && draw.tone !== "stone") pen.text(draw.label, x, y, 64, lookTheme.soft, whole, "center", 600);
-  if (typeof draw.title === "string" && draw.title !== "") pen.wrap(draw.title, 600, 44, 2, 700).forEach((line, i) => pen.text(line, x, y + size + 78 + i * 52, 44, lookTheme.ink, whole, "center", 700));
-}
-
-/** @param {Pen} pen @param {number} t @param {Draw} draw @param {number} x @param {number} y @param {number} size @param {boolean} hero @param {boolean} still */
-function timerThing(pen, t, draw, x, y, size, hero, still) {
-  const whole = 1 - pen.scatter;
-  const left = Math.max(0, draw.left - (still ? 0 : sinceSeen(draw, t)));
-  pen.lamp(x, y, size * 1.8, draw.tone, 0.16);
-  for (let q = 0; hero && q < 60; q++) {
-    const g = (q / 60) * Math.PI * 2;
-    pen.line([[x + Math.sin(g) * (size - 34), y - Math.cos(g) * (size - 34)], [x + Math.sin(g) * (size - (q % 5 ? 46 : 58)), y - Math.cos(g) * (size - (q % 5 ? 46 : 58))]], q < left ? draw.tone : "grid", 4, (q < left ? 0.9 : 0.6) * whole, { flat: 1 });
+/** @param {HomeThing} one @param {Outline} outline @returns {[number, number, number]} */
+function roomOf(one, outline) {
+  const { thing, cloud, sun } = one.draw;
+  if (thing === "football") return [13.9, 6.7, 3.4];
+  if (thing === "outside") return [11.2, (cloud ?? 1) > 0 || sun ? 6.5 : 6.2, 3.2];
+  if (thing === "train") return [15.4, 4.1, 5.1];
+  if (thing === "server") return [11.2, 6.5, 3.2];
+  if (thing === "print" && outline !== null) {
+    const { tall, tile } = solidOf(outline);
+    return [tile * 2.84, Math.max(tile * 0.83, tall * 0.87 + 1.7), tile * 0.71 + 0.45];
   }
-  pen.clockRing(x, y, size, (left / 60) * whole, draw.tone, whole);
-  if (hero) pen.text(draw.label, x, y, size * 0.72, lookTheme.ink, whole, "center", 700);
+  if (thing === "print") return [11.5, 5.4, 3.7];
+  return [2.3, 1.15, 1.15];
 }
 
-/** @param {Pen} pen @param {number} t @param {Draw} draw @param {number} x @param {number} y @param {number} size @param {boolean} hero @param {number} spin */
-function printThing(pen, t, draw, x, y, size, hero, spin) {
-  const outline = draw.shape === null || draw.shape === undefined ? null : shapeOf(draw.shape, pen.again);
-  if (outline !== null && typeof draw.share === "number" && !pen.bare) return drawPrint(pen, outline, draw.done ? 1 : draw.share, t, x, y, size, 1, { yaw: 0.74 + spin, nozzle: hero && !draw.done });
-  const whole = 1 - pen.scatter;
-  pen.model(plate("plate"), t, x, y, size, 1, { thin: !hero, spin, sway: 0.1, flat: true });
-  if (typeof draw.share !== "number") return;
-  const wide = size * 7;
-  const top = y - size * 4.9;
-  pen.meter(x - wide / 2, top, wide, Math.max(7, size * 0.34), draw.share, draw.tone, whole);
-  if (hero) pen.text(draw.label, x, top - 70, 92, lookTheme.ink, whole, "center", 700);
+/** @param {[number, number, number]} room @param {number} x @param {number} y @param {number} w @param {number} h @returns {{ x: number, y: number, size: number }} */
+function fitted([across, up, down], x, y, w, h) {
+  const size = Math.min(w / across, h / (up + down));
+  return { x: x + w / 2, y: y + (h - (up + down) * size) / 2 + up * size, size };
 }
 
-/** @param {Pen} pen @param {number} t @param {Draw} draw @param {number} x @param {number} y @param {number} size @param {boolean} hero @param {number} spin @param {boolean} still */
-function thing(pen, t, draw, x, y, size, hero, spin, still) {
-  if (draw.thing === "timer") return timerThing(pen, t, draw, x, y, size, hero, still);
-  if (draw.thing === "clock") return clockThing(pen, draw, x, y, size, hero);
-  pen.lamp(x, y, size * 9, draw.tone, hero ? 0.22 : 0.12);
-  if (draw.thing === "print") return printThing(pen, t, draw, x, y, size, hero, hero ? spin : 0);
-  const model = draw.thing === "football" ? pitch : draw.thing === "outside" ? outside(draw) : draw.thing === "train" ? trainStop : city(draw.down);
-  pen.model(model, t, x, y, size, 1, { thin: !hero, spin: hero ? spin : 0, sway: 0.1, c: draw.tone, flat: true });
+/** @param {Pen} pen @param {LookPage} page @returns {Held} */
+function heldFor(pen, page) {
+  const kept = /** @type {WeakMap<LookPage, Held>} */ (pen.keep("home/held", () => new WeakMap()));
+  const had = kept.get(page);
+  if (had !== undefined) return had;
+  const all = thingsOf(page);
+  const made = { all, seats: all.map(() => null), minute: -1, day: null };
+  kept.set(page, made);
+  return made;
 }
 
-/** @param {number} at @param {number} count @returns {number} */
-function cardMiddle(at, count) {
-  return 1250 + (at - (count - 1) / 2) * cardGap;
+/** @param {Pen} pen @param {Held} held @param {LookPage} page @returns {DayLine | null} */
+function dayFor(pen, held, page) {
+  const minute = minuteOf(page);
+  if (held.minute === minute) return held.day;
+  held.minute = minute;
+  const day = dayOf(page, minute);
+  return (held.day = day === null ? null : dayLine(pen, fewer(day)));
 }
 
-/** @param {Pen} pen @param {LookFrame} f @param {Draw[]} cards */
-function paintCards(pen, f, cards) {
-  cards.slice(0, 3).forEach((card, i, all) => {
-    const x = cardMiddle(i, all.length);
-    const g = ease(f.a * 1.5 - i * 0.12) * (1 - pen.scatter * 0.6);
-    const on = card.tab === f.tab;
-    pen.card(x - cardWide / 2, 210, cardWide, 560, g, { on, c: card.tone });
-    if (card.thing === "moon") moonAt(pen, x, 420, 100, g, card.lit, card.growing);
-    else if (card.thing === "clock") {
-      pen.clockRing(x, 420, 100, card.share ?? 0, card.tone, g, card.clock ?? undefined);
-    } else pen.model(outside(card), f.t, x, 430, 23, g, { thin: true, c: card.tone });
-    pen.text(card.name, x, 640, 34, lookTheme.soft, g, "center", 500, true);
-    const size = Math.max(28, Math.min(46, Math.floor((46 * (cardWide - 24)) / Math.max(1, pen.wide(card.words, 46, 700)))));
-    pen.text(pen.clip(card.words, cardWide - 24, size, 700), x, 694, size, lookTheme.ink, g, "center", 700);
+/** @param {HomeThing} one @returns {string} */
+const underClock = ({ draw, grey, tab }) => (grey ? "" : !draw.clock ? "The rest of today’s yours" : draw.title === "" ? tab.name : "");
+
+/** @param {Pen} pen @param {Held} held @param {number} i @returns {Seat} */
+function seatFor(pen, held, i) {
+  const one = held.all[i];
+  const outline = one.draw.thing === "print" && !one.grey && one.draw.shape != null ? shapeOf(one.draw.shape, pen.again) : null;
+  const had = held.seats[i];
+  if (had !== null && had.outline === outline) return had;
+  const named = one.draw.thing === "clock" && underClock(one) !== "" ? 96 : 0;
+  const ring = one.draw.thing === "clock" || one.draw.thing === "timer" ? 24 : 0;
+  const made = { outline, ...(one.grey ? fitted(roomOf(one, outline), 1000, 420, 510, rail - 456) : fitted(roomOf(one, outline), left + 8, top + ring, wide - 16, heroDeep - named - ring * 2)) };
+  if (one.draw.thing === "train") made.x += made.size * 0.4;
+  return (held.seats[i] = made);
+}
+
+/** @param {Pen} pen @param {LookFrame} f @param {Held} held @returns {Map<string, number>} */
+function moved(pen, f, held) {
+  let had = moves.get(pen);
+  if (had === undefined) moves.set(pen, (had = { t: f.t, up: new Map() }));
+  const by = f.still || f.e >= 1 ? 1 : 1 - Math.exp(-Math.min(0.05, Math.max(0, f.t - had.t)) / quick);
+  had.t = f.t;
+  for (const { id } of held.all) {
+    const was = had.up.get(id) ?? (id === f.from ? 1 : 0);
+    had.up.set(id, was + ((id === f.tab ? 1 : 0) - was) * by);
+  }
+  return had.up;
+}
+
+/** @param {Pen} pen @param {string} words @param {number} x @param {number} y @param {number} size @param {string} c @param {number} a @param {CanvasTextAlign} [align] */
+function say(pen, words, x, y, size, c, a, align = "left", weight = 700, body = false) {
+  if (a <= 0.01) return;
+  const k = pen.k;
+  k.font = pen.font(size, weight, body);
+  k.textAlign = align;
+  k.textBaseline = "middle";
+  k.globalAlpha = Math.min(1, a);
+  k.fillStyle = pen.colour(c);
+  k.fillText(words, x, y);
+  k.globalAlpha = 1;
+}
+
+/** @param {Pen} pen @param {number} x @param {number} y @param {number} r @param {number} a @param {number} from @param {number} to @param {string} c */
+function ticks(pen, x, y, r, a, from, to, c) {
+  for (let i = 0; i < 60; i++) {
+    const g = (i / 60) * turn, long = i % 5 ? 10 : 22, on = i >= from && i < to;
+    pen.line([[x + Math.sin(g) * r, y - Math.cos(g) * r], [x + Math.sin(g) * (r - long), y - Math.cos(g) * (r - long)]], on ? c : "grid", i % 5 ? 3 : 4, a * (on ? 0.95 : 0.7), { flat: 1 });
+  }
+}
+
+/** @param {Pen} pen @param {HomeThing} one @param {number} x @param {number} y @param {number} size @param {number} h @param {number} a @param {number | null} now */
+function clockScene(pen, one, x, y, size, h, a, now) {
+  const { draw } = one;
+  const free = !draw.clock && !one.grey;
+  const hands = draw.clock ?? (free && now !== null ? `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}` : undefined);
+  const r = size * 1.04;
+  pen.clockRing(x, y, r, free ? 0 : (draw.share ?? 0), draw.tone, a, hands);
+  if (free && now !== null) {
+    const from = now < 12 * 60 ? 0 : ((now % 720) / 720) * turn;
+    pen.arc(x, y, r, from - Math.PI / 2, turn - Math.PI / 2 - 0.001, draw.tone, Math.max(5, r * 0.09), a);
+  }
+  if (h < 0.4) return;
+  const g = a * (h - 0.4) / 0.6;
+  ticks(pen, x, y, r * 0.86, g, 0, 0, draw.tone);
+  const words = underClock(one);
+  if (words !== "") pen.text(words, x, y + r + 66, 52, lookTheme.ink, g, "center", 700);
+}
+
+/** @param {Pen} pen @param {HomeThing} one @param {number} x @param {number} y @param {number} size @param {number} h @param {number} a @param {number} t @param {boolean} still */
+function timerScene(pen, one, x, y, size, h, a, t, still) {
+  const { draw } = one;
+  const gone = Math.max(0, draw.left - (still ? 0 : sinceSeen(draw, t)));
+  const r = size * 1.04;
+  pen.clockRing(x, y, r, gone > 0 ? gone / 60 : 1, draw.tone, gone > 0 || still ? a : a * (0.7 + 0.3 * Math.sin(t * 5)));
+  if (h > 0.4) ticks(pen, x, y, r * 0.86, a, 0, gone, draw.tone);
+  pen.text(draw.label, x, y, Math.max(33, r * 0.8), lookTheme.ink, a, "center", 700);
+}
+
+/** @param {Pen} pen @param {LookFrame} f @param {HomeThing} one @param {Seat} seat @param {number} up @param {number | null} now */
+function scene(pen, f, one, seat, up, now) {
+  const { thing, tone } = one.draw;
+  const { x, y } = seat;
+  const size = seat.size * mix(0.82, 1, up);
+  const solid = f.a * up;
+  const a = solid * (1 - ease(pen.scatter * 1.5));
+  if (thing === "clock" || thing === "timer") {
+    pen.lamp(x, y, size * 2, tone, 0.16 * solid);
+    if (thing === "clock") clockScene(pen, one, x, y, size, up, a, now);
+    else timerScene(pen, one, x, y, size, up, a, f.t, f.still);
+    return;
+  }
+  pen.lamp(x, y, size * 9, tone, mix(0.12, 0.2, up) * solid);
+  if (thing === "print" && seat.outline !== null) {
+    drawPrint(pen, seat.outline, one.draw.done ? 1 : one.draw.share, f.t, x, y, size, solid, { yaw: pitchOf + f.spin * up, pitch: pitchOf, nozzle: up > 0.6 && !one.draw.done });
+    return;
+  }
+  pen.camera((yaws[thing] ?? pitchOf) + 0.05 * Math.sin(f.t * 0.3) + f.spin * up, pitchOf, size, x, y);
+  pen.begin();
+  scenes[thing](pen, f.t, one, up);
+  pen.end(solid);
+}
+
+/** @param {Pen} pen @param {number[]} from @param {string} words @param {number} y @param {string} c @param {number} a */
+function pin(pen, from, words, y, c, a) {
+  const size = 40;
+  const long = pen.wide(words, size, 700);
+  const x = right - 12 - long;
+  const under = from[0] > x - 10;
+  if (under) pen.line([[Math.min(from[0], x + long - 12), y + size * 0.62], from], c, 2.4, a * 0.9, { flat: 1 });
+  else pen.line([from, [Math.max(from[0], x - 60), y], [x - 14, y]], c, 2.4, a * 0.9, { flat: 1 });
+  pen.arc(from[0], from[1], 4, 0, turn, c, 4, a);
+  pen.text(words, x, y, size, c === "soft" ? lookTheme.ink : c, a, "left", 700);
+}
+
+/** @param {Pen} pen @param {NonNullable<Outline>} outline @param {number} share @returns {number[]} */
+function rimOf(pen, outline, share) {
+  const solid = solidOf(outline);
+  const slab = solid.slabs[Math.max(0, printedOf(solid, share) - 1)];
+  /** @type {number[]} */
+  let best = [-Infinity, 0];
+  for (const [x, y] of slab.rings[0].points) {
+    const at = pen.project([x, y, slab.z]);
+    if (at[0] > best[0]) best = at;
+  }
+  return best;
+}
+
+/** @param {Pen} pen @param {HomeThing} one @param {Seat} seat @param {number} a */
+function pins(pen, one, seat, a) {
+  const { thing } = one.draw;
+  if (thing === "football") {
+    const { yes, asked, words } = comingOf(one);
+    if (words === null) return;
+    const x = right - 12, says = `${words} coming`;
+    if (yes < asked) pin(pen, pen.project([...missingAt(yes).slice(0, 2), 1]), says, top + 30, "soft", a);
+    else pen.text(says, x, top + 30, 40, lookTheme.ink, a, "right", 700);
+  } else if (thing === "train") {
+    const { from, known, under, on } = trainOf(one);
+    if (known && from !== null) {
+      const [x, y] = pen.project(stopAt.theirs);
+      const name = pen.clip(from, 300, 36, 500, true);
+      pen.text(name, Math.max(left + 6 + pen.wide(name, 36, 500, true) / 2, x), y + 48, 36, lookTheme.soft, a, "center", 500, true);
+    }
+    const [x, y] = pen.project(stopAt.yours);
+    const long = under === "" ? 0 : pen.wide(under, 34, 500, true);
+    const at = Math.min(x, right - 12 - Math.max(long, 190) / 2);
+    pen.text(on ? "You’re on it" : "Your stop", at, y + 52, 42, lookTheme.ink, a, "center", 700);
+    pen.text(under, at, y + 98, 34, lookTheme.soft, a, "center", 500, true);
+  } else if (thing === "server") {
+    const names = namesDown(one.tab);
+    const { red, blocks } = cityOf(one);
+    red.forEach((i, at) => {
+      if (at > 2) return;
+      const { x, y, w, h } = blocks[i];
+      const [bx, by, bw, bh] = pen.around(x, y, 0, w, w, h, 18);
+      pen.lock(bx, by, bw, bh, "bad", a, 1);
+      if (names[at] !== undefined) pin(pen, [bx, by - bh / 2], names[at], top + 30 + (Math.min(names.length, 3) - 1 - at) * 56, "bad", a);
+    });
+  } else if (thing === "print" && !one.draw.done && typeof one.draw.share === "number") {
+    const layer = rowOf(one.tab, "Layer");
+    if (layer === null) return;
+    const from = seat.outline === null ? pen.project([1.9, -1.9, 4.6 * one.draw.share]) : rimOf(pen, seat.outline, one.draw.share);
+    pin(pen, from, `Layer ${layer}`, top + 30, "soft", a);
+  }
+}
+
+/** @param {Day} day @returns {Day} */
+function fewer({ now, items }) {
+  const coming = items.filter((one) => !one.past);
+  const kept = coming.length <= mostTimes ? coming : [...coming].sort((a, b) => a.rank - b.rank).slice(0, mostTimes);
+  const gone = items.filter((one) => one.past).slice(0, kept.length < mostTimes ? 1 : 0);
+  return { now, items: [...gone, ...kept].sort((a, b) => a.at - b.at) };
+}
+
+/** @param {Pen} pen @param {Day} day @returns {DayLine} */
+function dayLine(pen, { now, items }) {
+  const here = px(110);
+  const room = wide - here;
+  const names = items.map((one) => pen.wide(one.name, nameSize, 600, true) + 4);
+  const least = px(100), fair = items.length === 0 ? 0 : room / items.length - px(14);
+  let most = room;
+  while (most > fair && names.reduce((sum, name) => sum + Math.max(least, Math.min(most, name)) + px(14), 0) > room) most -= 6;
+  const needs = names.map((name) => Math.max(least, Math.min(most, name)) + px(14));
+  const spare = items.length === 0 ? 0 : (room - needs.reduce((sum, one) => sum + one, 0)) / items.length;
+  const passed = items.filter((one) => one.past).length;
+  /** @type {(DayTime & { x: number })[]} */
+  const laid = [];
+  let x = left, at = left + here / 2;
+  items.forEach((one, i) => {
+    if (i === passed) {
+      at = x + here / 2;
+      x += here;
+    }
+    const own = needs[i] + spare;
+    laid.push({ ...one, x: x + own / 2, name: pen.clip(one.name, needs[i] - px(10), nameSize, 600, true) });
+    x += own;
   });
+  if (passed === items.length) at = x + here / 2;
+  return { items: laid, at, now, first: passed < items.length ? passed : -1 };
+}
+
+/** @param {Pen} pen @param {DayLine | null} day @param {Map<string, number>} up @param {number} a */
+function lineOf(pen, day, up, a) {
+  if (day === null || a <= 0.01) return;
+  const { items, at, first } = day;
+  pen.line([[left + 6, rail], [at, rail]], "next", 3, a * 0.8, { flat: 1 });
+  pen.line([[at, rail], [right - 6, rail]], "grid", 3, a * 0.6, { flat: 1 });
+  let lit = 0;
+  const told = new Set();
+  for (const one of items) if (!told.has(one.tab)) {
+    told.add(one.tab);
+    lit += up.get(one.tab) ?? 0;
+  }
+  lit = Math.min(1, lit);
+  told.clear();
+  items.forEach((one, i) => {
+    const mine = told.has(one.tab) ? 0 : (up.get(one.tab) ?? 0);
+    told.add(one.tab);
+    const on = Math.max(mine, i === first ? 1 - lit : 0);
+    const c = pen.colour(one.tone);
+    pen.lamp(one.x, rail, 40, c, 0.5 * on * a);
+    pen.k.beginPath();
+    pen.k.arc(one.x, rail, mix(7, 11, on), 0, 7);
+    pen.k.globalAlpha = Math.min(1, a);
+    pen.k.fillStyle = on > 0.02 ? pen.blend("#2A3042", c, on) : "#2A3042";
+    pen.k.fill();
+    pen.k.lineWidth = 2.5;
+    pen.k.strokeStyle = c;
+    pen.k.globalAlpha = a * mix(0.75, 1, on);
+    pen.k.stroke();
+    pen.k.globalAlpha = 1;
+    say(pen, one.time, one.x, rail + px(40), px(40), on > 0.5 || one.tone === "bad" ? one.tone : lookTheme.ink, a, "center");
+    say(pen, one.name, one.x, rail + px(80), nameSize, on > 0.5 ? lookTheme.ink : lookTheme.soft, a, "center", on > 0.5 ? 600 : 500, true);
+  });
+  if (items.length === 0) say(pen, "Nothing else with a time on it today", (at + right) / 2, rail + px(44), nameSize, lookTheme.soft, a, "center", 500, true);
+  pen.arc(at, rail, 8, 0, turn, lookTheme.ink, 5, a);
+  say(pen, "Now", at, rail + px(40), px(36), lookTheme.ink, a, "center", 700);
+}
+
+/** @param {Pen} pen @param {DayLine | null} day @param {number} a @param {number} t @param {boolean} still */
+function nowOn(pen, day, a, t, still) {
+  if (day !== null) pen.lamp(day.at, rail, 34 + (still ? 0 : 5 * Math.sin(t * 2.2)), lookTheme.ink, 0.6 * a);
+}
+
+/** @param {Pen} pen @param {LookFrame} f @param {Held} held @param {number} a @param {() => void} paint */
+function resting(pen, f, held, a, paint) {
+  const kept = pen.keep("home/sheet", () => ({ canvas: pen.makeCanvas(sheet.w, sheet.h), held: /** @type {Held | null} */ (null), tab: "", minute: /** @type {number | null} */ (-1) }));
+  if (kept.held !== held || kept.tab !== f.tab || kept.minute !== held.minute) {
+    const real = pen.k;
+    const flat = kept.canvas.getContext("2d");
+    if (flat === null) return paint();
+    flat.setTransform(1, 0, 0, 1, 0, 0);
+    flat.clearRect(0, 0, sheet.w, sheet.h);
+    flat.setTransform(1, 0, 0, 1, -sheet.x, -sheet.y);
+    pen.k = flat;
+    try {
+      paint();
+    } finally {
+      pen.k = real;
+    }
+    Object.assign(kept, { held, tab: f.tab, minute: held.minute });
+  }
+  pen.k.globalAlpha = Math.min(1, a);
+  pen.k.drawImage(kept.canvas, sheet.x, sheet.y);
+  pen.k.globalAlpha = 1;
 }
 
 /** @param {Pen} pen @param {LookFrame} f */
 function paintThings(pen, f) {
-  const all = things(f);
-  const ids = all.map((one) => one.tab.id);
-  const others = ids.length - 1;
-  for (const { tab, draw, grey } of all) {
-    const was = seat(draw.thing, placeOf(ids, ids.includes(f.from) ? f.from : f.tab, tab.id), others);
-    const is = seat(draw.thing, placeOf(ids, f.tab, tab.id), others);
-    const [x, y, size, hero] = was.map((from, i) => mix(from, is[i], f.e));
-    pen.bare = grey;
-    thing(pen, f.t, draw, x, y, size, hero > 0.5, f.spin, f.still);
-    if (hero > 0.9 && draw.thing === "server" && draw.down > 0) {
-      const [bx, by, bw, bh] = pen.around(...downBlock());
-      pen.lock(bx, by, bw, bh, "bad", ease(f.e), ease(f.e));
-    }
+  const held = heldFor(pen, f.page);
+  const up = moved(pen, f, held);
+  const whole = f.a * (1 - pen.scatter);
+  pen.bare = false;
+  const day = dayFor(pen, held, f.page);
+  if (f.still || f.e >= 1) resting(pen, f, held, whole, () => lineOf(pen, day, up, 1));
+  else lineOf(pen, day, up, whole);
+  nowOn(pen, day, whole, f.t, f.still);
+  held.all.forEach((one, i) => {
+    const h = up.get(one.id) ?? 0;
+    if (h < 0.02) return;
+    const seat = seatFor(pen, held, i);
+    pen.bare = one.grey;
+    scene(pen, f, one, seat, h, day?.now ?? null);
+    if (h > 0.9 && !one.grey) pins(pen, one, seat, whole * (h - 0.9) * 10);
     pen.bare = false;
-    const a = f.a * (1 - Math.min(1, hero * 3));
-    const name = pen.clip(tab.name, seatRoom, 31, 500, true);
-    pen.text(name, Math.min(x, farthest - pen.wide(name, 31, 500, true) / 2), y + 118, 31, lookTheme.soft, a, "center", 500, true);
-    pen.text(pen.clip(draw.label, seatRoom, grey ? 32 : 42, 700), x, y + 160, grey ? 32 : 42, grey ? lookTheme.soft : draw.tone === "bad" ? "bad" : lookTheme.ink, a, "center", 700);
-  }
+  });
+}
+
+/** @param {number} at @param {number} count @returns {[number, number]} */
+const cardSeat = (at, count) => {
+  const own = Math.min(520, (wide - gap * (count - 1)) / count);
+  return [(left + right) / 2 + (at - (count - 1) / 2) * (own + gap) - own / 2, own];
+};
+
+/** @param {Draw} card @param {HomeThing["tab"]} tab @returns {HomeThing} */
+const cardThing = (card, tab) => {
+  const had = cardThings.get(card);
+  if (had !== undefined) return had;
+  const made = { id: "outside", tab, draw: card, grey: false, sky: null, cold: false };
+  cardThings.set(card, made);
+  return made;
+};
+
+/** @param {Pen} pen @param {LookFrame} f @param {Draw[]} cards */
+function paintCards(pen, f, cards) {
+  const held = heldFor(pen, f.page);
+  const whole = f.a * (1 - pen.scatter * 0.6);
+  const up = moved(pen, f, held);
+  const day = dayFor(pen, held, f.page);
+  lineOf(pen, day, up, whole);
+  nowOn(pen, day, whole, f.t, f.still);
+  const shown = cards.slice(0, 3);
+  shown.forEach((card, i) => {
+    const [x, w] = cardSeat(i, shown.length);
+    const middle = x + w / 2;
+    const g = ease(f.a * 1.5 - i * 0.12) * (1 - pen.scatter * 0.6);
+    pen.card(x, top, w, heroDeep, g, { r: px(16), f: 0.86, bg: dark });
+    pen.lamp(middle, top + 220, 210, card.tone, 0.14 * g);
+    if (card.thing === "moon") moonAt(pen, middle, top + 220, 112, g, card.lit, card.growing);
+    else if (card.thing === "clock") pen.clockRing(middle, top + 220, 116, card.share ?? 0, card.tone, g, card.clock ?? undefined);
+    else {
+      pen.camera(0.74 + 0.08 * Math.sin(f.t * 0.3), 0.62, 27.5, middle, top + 262);
+      pen.begin();
+      outside(pen, f.t, cardThing(card, f.page.tabs[0]), 0.4);
+      pen.end(g);
+    }
+    say(pen, card.name, middle, top + heroDeep - 134, px(36), lookTheme.soft, g, "center", 500, true);
+    const size = Math.max(34, Math.min(54, Math.floor((54 * (w - 28)) / Math.max(1, pen.wide(card.words, 54, 700)))));
+    say(pen, pen.clip(card.words, w - 28, size, 700), middle, top + heroDeep - 74, size, lookTheme.ink, g, "center", 700);
+  });
 }
 
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
-  cont: 2,
+  cont: 1,
   turns: true,
   fits: (_tab, draw) => kinds.includes(draw.thing) && typeof draw.label === "string" && typeof draw.tone === "string" && (draw.thing !== "cards" || (Array.isArray(draw.cards) && draw.cards.length > 0)),
   paint(pen, f) {
-    const cards = cardsOf(f.draws);
+    const cards = cardsOf(f.page);
     if (cards !== null) paintCards(pen, f, cards);
     else paintThings(pen, f);
   },
   bare(pen, f) {
-    paintThings(pen, f);
+    this.paint(pen, f);
   },
   spots(f) {
-    const cards = cardsOf(f.draws);
-    if (cards !== null) return cards.slice(0, 3).flatMap((card, i, all) => (card.tab === undefined || card.tab === f.tab ? [] : [{ key: `home-${card.tab}`, tab: card.tab, box: /** @type {[number, number, number, number]} */ ([cardMiddle(i, all.length) - cardWide / 2, 210, cardMiddle(i, all.length) + cardWide / 2, 770]) }]));
-    const ids = things(f).map((one) => one.tab.id);
-    return ids.filter((id) => id !== f.tab).map((id) => {
-      const [x, y] = seat("", placeOf(ids, f.tab, id), ids.length - 1);
-      return { key: `home-${id}`, tab: id, box: [x - 118, y - 130, x + 118, y + 186] };
+    return (cardsOf(f.page) ?? []).slice(0, 3).flatMap((card, i, all) => {
+      if (card.tab === undefined || card.tab === f.tab) return [];
+      const [x, w] = cardSeat(i, all.length);
+      return [{ key: `home-${card.tab}`, tab: card.tab, box: /** @type {[number, number, number, number]} */ ([x, top, x + w, top + heroDeep]) }];
     });
   },
 };

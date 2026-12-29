@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
+import { places } from "./wall-look-fixtures/places.js";
 import { full } from "./wall-look-fixtures/home.js";
 import { look as homeLook } from "./wall-look-home.js";
-import { createLookShow, holdMs } from "./wall-look-show.js";
+import { createLookShow, holdMs, wantMs } from "./wall-look-show.js";
 import { homeTabMs } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-show.js").LookNow} LookNow */
@@ -372,4 +373,105 @@ test("a page or Home that can't be read while the hub's answering is said to be 
 test("it can say whether a page's drawing is here yet, so the clock in the corner stays till the big one can be drawn", async () => {
   const { show } = await shown();
   assert.deepEqual([show.drawn("home"), show.drawn("standby")], [true, false]);
+});
+
+/** @param {any} [more] */
+async function placedShow(more = {}) {
+  /** @type {any[]} */
+  const went = [];
+  let mails = 0;
+  const box = { hidden: true, classList: { list: new Set(), toggle(/** @type {string} */ name, /** @type {boolean} */ on) { on ? this.list.add(name) : this.list.delete(name); } } };
+  const got = await shown({ answers: { places, music: page("music", ["music"]), daymap: page("daymap", ["one", "two"], { bar: "steps" }), overnight: page("overnight", ["night"]), ...more.answers }, parts: { box, places: true, goes: (/** @type {string} */ id, /** @type {boolean} */ aside) => void went.push([id, aside]), mail: () => void mails++, ...more.parts } });
+  return { ...got, went, mails: () => mails, box };
+}
+
+test("a screen that's told the places draws them, with no notes beside, and one that isn't keeps the frame it had", async () => {
+  const { view, open, box, put, show } = await placedShow();
+  assert.deepEqual([view().places?.at, view().notes, box.classList.list.has("lk-on-places")], ["home", [], true]);
+  await open("sky");
+  assert.deepEqual([view().places?.at, view().places?.low.map((/** @type {any} */ one) => one.key)], ["day", ["tab:sky", "tab:moon", "page:overnight"]]);
+  assert.equal(show.more(), "More about this");
+  await put({ moment: "ringing", open: null, local: page("ringing", ["ringing"]) });
+  assert.deepEqual([view().places ?? null, box.classList.list.has("lk-on-places"), show.placed()], [null, false, null], "a phone ringing takes the whole wall");
+  const old = await shown({ answers: { places } });
+  assert.deepEqual([old.view().places ?? null, old.show.placed()], [null, null]);
+});
+
+test("the same places are the same drawing, so a clock tick draws nothing new in the rows", async () => {
+  const { view, put } = await placedShow();
+  const first = view().places;
+  await put({ clock: "18:25" });
+  assert.equal(view().places, first);
+});
+
+test("guests arriving never see the places read before", async () => {
+  const { view, put, show } = await placedShow();
+  assert.notEqual(show.placed(), null);
+  await put({ guest: true });
+  assert.equal(view().places ?? null, null, "his places are never shown to them, and these say they're his");
+});
+
+test("a move lights where it's going at once, asks the hub once he's rested on it, and gives up if it never opens", async () => {
+  const { view, went, clock, show, open, settle } = await placedShow();
+  await open("sky");
+  assert.equal(show.go("daymap", { aside: true, restMs: 200 }), true);
+  assert.deepEqual([view().places.tiles.find((/** @type {any} */ one) => one.here)?.key, went], ["daymap", []]);
+  show.go("sky", { aside: true, restMs: 200 });
+  show.go("daymap", { aside: true, restMs: 200 });
+  clock.pass(210);
+  assert.deepEqual(went, [["daymap", true]], "passing over one never opens it");
+  assert.equal(view().page.id, "sky", "what was up stays till the next one's here");
+  await open("daymap");
+  assert.deepEqual([view().places.tiles.find((/** @type {any} */ one) => one.here)?.key, view().places.steps], ["daymap", true]);
+  show.go("sky", { aside: true });
+  assert.deepEqual(went.at(-1), ["sky", true]);
+  clock.pass(wantMs + 100);
+  await settle();
+  await open("daymap");
+  assert.equal(view().places.tiles.find((/** @type {any} */ one) => one.here)?.key, "daymap");
+  show.go("sky", { aside: true });
+  show.unwant();
+  assert.equal(view().places.tiles.find((/** @type {any} */ one) => one.here)?.key, "daymap", "the hub said no, so it goes straight back");
+});
+
+test("along the bottom, the tabs change here and the page beside them opens, and it stops at the ends", async () => {
+  const { view, open, show, went, picked } = await placedShow();
+  await open("sky");
+  assert.equal(show.beside(-1), false);
+  assert.equal(show.beside(1), true);
+  assert.deepEqual([view().tab.id, picked.at(-1)], ["moon", ["sky", "moon"]]);
+  assert.equal(show.beside(1), true);
+  assert.deepEqual(went, [["overnight", true]]);
+  await open("overnight");
+  assert.equal(show.beside(-1), true, "and back to the page it sits beside");
+  assert.deepEqual([went.at(-1), view().places.at, view().places.low.find((/** @type {any} */ one) => one.now)?.key], [["moon", true], "day", "tab:moon"], "lit at once, with the same places round it");
+});
+
+test("going to one tab of a page from the inbox keeps the places up while it opens", async () => {
+  const { view, show, went, open } = await placedShow();
+  await open("sky");
+  show.go("health");
+  assert.deepEqual([went.at(-1), view().places?.at, view().places.low.find((/** @type {any} */ one) => one.now)?.key], [["health", false], "day", "tab:sky"]);
+});
+
+test("the Wi-Fi code is the one drawing that isn't enlarged, since a phone has to read it", async () => {
+  const code = page("settings", ["wifi"]);
+  code.tabs[0].body = { ...code.tabs[0].body, draw: { kind: "code" } };
+  const { box, open } = await placedShow({ answers: { settings: code } });
+  assert.equal(box.classList.list.has("lk-on-code"), false);
+  await open("settings");
+  assert.equal(box.classList.list.has("lk-on-code"), true);
+  await open("sky");
+  assert.equal(box.classList.list.has("lk-on-code"), false);
+});
+
+test("pressing a place, a tile that leads away or the count does what each says", async () => {
+  const { frames, went, mails, show } = await placedShow();
+  const { acts } = frames.at(-1);
+  acts.open("server");
+  acts.open("play");
+  acts.mail();
+  assert.deepEqual([went, mails()], [[["server", false], ["music", true]], 1]);
+  assert.deepEqual(show.words({ kind: "place", key: "play" }), { title: "Watch and play", choose: "Open", page: "music" });
+  assert.equal(show.words({ kind: "mail", key: "mail" }).title, "Inbox");
 });

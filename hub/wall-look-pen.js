@@ -29,7 +29,7 @@ export const lookTheme = {
 };
 /** @type {Record<string, string>} */
 export const lookColours = {
-  jarvis: "#5FD8F0", next: "#FFC857", watch: "#5CE8A4", bad: "#FF6A55", media: "#FF9E4A", civic: "#A48BFF", voice: "#5FD8F0", field: "#6FB7FF", soft: "#B3BBCB",
+  jarvis: "#5FD8F0", next: "#FFC857", watch: "#5CE8A4", bad: "#FF6A55", media: "#FF9E4A", pink: "#FF8FC2", civic: "#A48BFF", voice: "#5FD8F0", field: "#6FB7FF", soft: "#B3BBCB",
   grass: "#5CE8A4", wall: "#F2E6CF", roof: "#FF7F6B", cloud: "#DDE8F5", stone: "#B8AFA2", train: "#5CE8A4", slab: "#7C8CA8", plate: "#7C8CA8", print: "#FF9E4A",
   line: "#FFFFFF", post: "#8A97A5", grid: "#5A6680", ghost: "#F0C9A0", case: "#7FD6E8", board: "#5CE8A4", chip: "#FFC857", metal: "#E8EDF2", sense: "#A48BFF",
 };
@@ -534,9 +534,8 @@ export class Pen {
     return canvas;
   }
 
-  /** @param {number} t @param {boolean} [awake] */
-  ring(t, awake = true) {
-    const x = 132, y = 96;
+  /** @param {number} t @param {boolean} [awake] @param {[number, number]} [at] */
+  ring(t, awake = true, [x, y] = [132, 96]) {
     const c = awake ? "jarvis" : "slab";
     const b = 1 + 0.06 * Math.sin(t * 2.2);
     this.lamp(x, y, 84 * b, c, awake ? 0.5 : 0.2);

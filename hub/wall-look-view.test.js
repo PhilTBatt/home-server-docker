@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { places } from "./wall-look-fixtures/places.js";
+import { placesView } from "./wall-look-seats.js";
 import { barWide, panelSizes } from "./wall-look.js";
 import { isLookDrawer } from "./wall-preact.js";
 
@@ -172,4 +174,50 @@ test("tabs whose names are too long for the bar give way, but never the one that
 test("a row whose name leaves no room for its value is still a row, and never holds the wall up", () => {
   const sizes = panelSizes({ kick: "One", big: "Two", sub: "Three", rows: [] }, [["A name as long as the hub may ever send", "and a value with it"]], { steps: false, button: false });
   assert.equal(sizes.tight, false);
+});
+
+const placed = (/** @type {any} */ up = {}, /** @type {any} */ more = {}) => drawn({ places: placesView(places, { id: "home", tabs: [{ id: "next", name: "Five-a-side" }, { id: "outside", name: "Outside" }], tab: "next", steps: false, tone: "", ...up }), ...more });
+const keys = (/** @type {Tree[]} */ trees) => all(trees, "lk-tile").map((one) => one.props["data-lk"]);
+
+test("with places it's a row of them on top, four tiles and its tabs along the bottom, with no title, notes or bar of its own", () => {
+  const one = placed({}, { notes: full.notes });
+  assert.deepEqual(all(one, "lk-seat").map((seat) => seat.props["data-lk"]), ["place:home", "place:day", "place:play", "place:server", "place:settings", "tab:next", "tab:outside"]);
+  assert.deepEqual(keys(one), ["page:music", "page:server"]);
+  assert.deepEqual(all(one, "lk-now").map((seat) => seat.props["data-lk"]), ["place:home", "tab:next"]);
+  for (const gone of ["lk-title", "lk-notes", "lk-note", "lk-bar"]) assert.deepEqual(all(one, gone), [], gone);
+  assert.equal(all(one, "lk-mail")[0].props["data-lk"], "mail");
+  assert.match(String(all(one, "lk-mail")[0].props["aria-label"]), /12/);
+});
+
+test("the little i is a button that says what it does, lights when it's open, and isn't there with nothing more to tell", () => {
+  const [about] = all(placed(), "lk-about");
+  assert.deepEqual([about.tag, about.props["data-lk"], about.props["aria-label"], about.props["aria-pressed"]], ["button", "more", "More about this", false]);
+  assert.equal(all(placed({}, { more: true }), "lk-lit").length, 1);
+  const bare = { ...full.home.tabs[0].body, rows: [] };
+  assert.deepEqual(all(placed({}, { body: bare }), "lk-about"), []);
+  assert.doesNotMatch(placed({}, { more: true }).map((one) => one.text).join(" "), /Tell me more|That’ll do/);
+});
+
+test("only the tile that's up moves, one that leads somewhere else has its corner, and the one that's up is lit", () => {
+  const home = placed();
+  assert.equal(all(home, "lk-corner").length, 2);
+  const day = placed({ id: "sky", tabs: [{ id: "sky", name: "Tonight" }], tab: "sky" });
+  assert.deepEqual([all(day, "lk-here").map((one) => one.props["data-lk"]), all(day, "lk-corner").length], [["page:sky"], 1]);
+  const lives = (/** @type {Tree[]} */ trees) => all(trees, "lk-tile").filter((one) => one.inside.some((inner) => inner.props["data-lives"] === "yes")).map((one) => one.props["data-lk"]);
+  assert.deepEqual([lives(home), lives(day)], [[], ["page:sky"]]);
+});
+
+test("a press on a place, a tile, a tab and the count each go to what they say", () => {
+  /** @type {string[]} */
+  const did = [];
+  const on = { tab: (/** @type {string} */ id) => did.push(`tab ${id}`), more: () => did.push("more"), open: (/** @type {string} */ id) => did.push(`open ${id}`), mail: () => did.push("mail") };
+  const one = tree(views.Frame({ view: view({ places: placesView(places, { id: "sky", tabs: [{ id: "sky", name: "Tonight" }, { id: "moon", name: "The moon" }], tab: "sky", steps: false, tone: "" }) }), acts: on }));
+  const press = (/** @type {string} */ name, /** @type {string} */ key) => all(one, name).find((it) => it.props["data-lk"] === key)?.props.onClick();
+  press("lk-seat", "place:play");
+  press("lk-seat", "tab:moon");
+  press("lk-seat", "page:overnight");
+  press("lk-tile", "page:daymap");
+  press("lk-mail", "mail");
+  press("lk-about", "more");
+  assert.deepEqual(did, ["open play", "tab moon", "open overnight", "open daymap", "mail", "more"]);
 });

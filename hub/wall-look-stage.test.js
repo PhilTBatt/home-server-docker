@@ -204,7 +204,7 @@ test("a drawing that throws becomes the grey one with its words, once, and never
     assert.ok(failed.length <= 1);
     assert.deepEqual(stage.spots(), []);
     const before = frames();
-    stage.show(scene({ look: homeLook }));
+    stage.show(scene({ look: { ...homeLook, spots: () => [{ key: "one", box: [900, 300, 1000, 400], tab: "one" }] } }));
     clock.pass(500);
     assert.ok(frames() > before, "the next good drawing is drawn");
     assert.ok(stage.spots().length > 0);

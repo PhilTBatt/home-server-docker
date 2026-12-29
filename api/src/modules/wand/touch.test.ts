@@ -62,7 +62,7 @@ test("swipe and pinch are refused as before while WALL_TOUCH is off, and checked
 test("the next page goes round the wall's pages in order, either way, skipping what isn't shown", () => {
   const all = () => true;
   const ids = wallPages.filter((page) => page.listed !== false).map((page) => page.id);
-  assert.ok(ids.length === 17 && !ids.includes("football"));
+  assert.ok(ids.length === 20 && !ids.includes("football"));
   assert.equal(nextPage("football", "next", all), ids[0], "from a page off the list it goes on round the list");
   assert.equal(nextPage(null, "next", all), ids[0]);
   assert.equal(nextPage(null, "back", all), ids[ids.length - 1]);

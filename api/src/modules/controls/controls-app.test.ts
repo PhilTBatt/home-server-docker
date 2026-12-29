@@ -331,3 +331,35 @@ test("presses that did nothing are counted by page and reason, and nothing else 
   assert.deepEqual(seen.days[0].pages, [{ page: "home", why: "nothing that way", count: 2 }, { page: "server", why: "not drawn", count: 1 }]);
   await over(it);
 });
+
+test("LB and RB go to a screen that shows the places as steps, and on one that doesn't they are the tabs as before", async () => {
+  const it = await sofa();
+  await it.poll(tv, "&places=yes");
+  await it.ask({ open: "server" });
+  assert.deepEqual([(await it.press("rb")).said, (await it.press("lb")).said], ["The next place", "The place before"]);
+  const now = await it.poll(tv, "&places=yes&step=0");
+  assert.deepEqual([now.controls.steps?.map((one) => one.do), now.page?.tab ?? null], [["rb", "lb"], "server"]);
+  await it.poll(tv, "&step=2");
+  await it.press("rb");
+  assert.deepEqual((await it.poll(tv, "&step=2")).controls.steps?.map((one) => one.do), ["used"]);
+  assert.equal((await it.poll()).page?.tab, "health");
+  assert.equal((await it.app.inject({ url: `/wall/jarvis?screen=${tv}&places=no`, headers: wall })).statusCode, 400);
+  await over(it);
+});
+
+test("a page only passed through isn't one to step back to, and going to another place forgets the way there", async () => {
+  const it = await sofa();
+  const at = async () => (await it.poll()).page?.id ?? null;
+  await it.poll();
+  await it.ask({ open: "bench" });
+  await it.ask({ open: "security" });
+  await it.ask({ open: "server", aside: true });
+  await it.ask({ back: true });
+  assert.equal(await at(), "bench", "past the one he only passed");
+  await it.ask({ open: "security" });
+  await it.ask({ open: "how", aside: true });
+  await it.ask({ back: true });
+  assert.equal(await at(), null, "a new place starts again");
+  for (const wrong of [{ open: "how", aside: false }, { open: "how", aside: 1 }, { home: true, aside: true }]) assert.equal((await it.ask(wrong)).statusCode, 400);
+  await over(it);
+});

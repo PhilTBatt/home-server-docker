@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeMs, createWand, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, moreTitle, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, spotTitle, stepTitle, titleOf, twistNeedsTurns } from "./wand.js";
+import { activeMs, createWand, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, moreTitle, mailTitle, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, spotTitle, stepTitle, titleOf, twistNeedsTurns } from "./wand.js";
 import { resolvePage } from "../wall/pages.js";
 
 test("a move is exactly a whole seq from 0 and x and y from -1 to 1, and nothing else", () => {
@@ -47,6 +47,13 @@ test("a tab, a page's button and a thing in a drawing can be pointed at, and onl
   assert.deepEqual([titleOf({ kind: "spot", key: "spot" }), titleOf({ kind: "more", key: "more" })], [spotTitle, moreTitle]);
   assert.equal(pageOfPointing({ kind: "tab", key: "memory" }), "memory", "so a private one is hidden from guests like its page");
   for (const pointing of [{ kind: "tab", key: "outside" }, { kind: "spot", key: "spot" }, { kind: "more", key: "more" }] as const) assert.equal(pageOfPointing(pointing), null);
+});
+
+test("a place, one of its tiles and the inbox can be pointed at, and a private page's tile is hidden from guests like the page", () => {
+  assert.deepEqual([readPointing("place:play"), readPointing("page:music"), readPointing("mail:mail")], [{ kind: "place", key: "play" }, { kind: "page", key: "music" }, { kind: "mail", key: "mail" }]);
+  for (const text of ["place:shed", "place:music", "page:nowhere", "mail:inbox"]) assert.equal(readPointing(text), "wrong", text);
+  assert.deepEqual([titleOf({ kind: "place", key: "play" }), titleOf({ kind: "page", key: "music" }), titleOf({ kind: "mail", key: "mail" })], ["Watch and play", "Now playing", mailTitle]);
+  assert.deepEqual([pageOfPointing({ kind: "page", key: "music" }), pageOfPointing({ kind: "place", key: "play" }), pageOfPointing({ kind: "mail", key: "mail" })], ["music", null, null]);
 });
 
 test("a pointing's title is fixed by the hub, never sent by a screen, and only cards and items name a page", () => {

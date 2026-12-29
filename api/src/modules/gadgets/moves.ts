@@ -20,8 +20,8 @@ export const runsNothing: readonly GadgetKind[] = ["test"];
 const listed: readonly MoveEntry[] = [
   { id: "next-page", name: "Next page", suits: ["press"], group: "wall", again: pageAgainMs },
   { id: "previous-page", name: "Previous page", suits: ["press"], group: "wall", again: pageAgainMs },
-  { id: "next-tab", name: "Next tab, or next page where there are no tabs", suits: ["press"], group: "wall", again: pageAgainMs },
-  { id: "previous-tab", name: "Previous tab, or previous page where there are no tabs", suits: ["press"], group: "wall", again: pageAgainMs },
+  { id: "next-tab", name: "Next place on the TV, or next tab", suits: ["press"], group: "wall", again: pageAgainMs },
+  { id: "previous-tab", name: "Place before on the TV, or previous tab", suits: ["press"], group: "wall", again: pageAgainMs },
   { id: "up", name: "Up a level", suits: ["press", "hold"], group: "wall" },
   { id: "close", name: "Back", suits: ["press", "hold"], group: "wall" },
   { id: "home", name: "Home", suits: ["press", "hold"], group: "wall" },

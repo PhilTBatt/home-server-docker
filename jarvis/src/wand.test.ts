@@ -57,6 +57,23 @@ test("open that asks the wand what's pointed at with the hub's token, then opens
   assert.deepEqual(await openPointed(token, pages, false, signal, card.url), { say: pageShownSay, did: pagePutUp("server") }, "a card opens its page too");
 });
 
+test("open that at a place along the top opens that place's first page, at a picture tile its page, and at the count your inbox", async () => {
+  const named = [...pages, { ...pages[0], id: "train", title: "Next train", private: false }, { ...pages[0], id: "inbox", title: "Inbox", private: true }];
+  for (const [pointing, page] of [
+    [{ kind: "place", key: "travel", title: "Travel" }, "train"],
+    [{ kind: "page", key: "server", title: "The server" }, "server"],
+    [{ kind: "mail", key: "mail", title: "Your inbox" }, "inbox"],
+  ] as const) {
+    const hub = await wandHub(pointing, { status: 200, body: { page } });
+    await openPointed(token, named, false, signal, hub.url);
+    assert.deepEqual(hub.asked.map((one) => one.body), ["", JSON.stringify({ page, by: "wand" })], pointing.kind);
+  }
+  const home = await wandHub({ kind: "place", key: "home", title: "Home" });
+  assert.deepEqual(await openPointed(token, named, false, signal, home.url), { say: cantOpenSay }, "Home isn't a page to open");
+  const kept = await wandHub({ kind: "mail", key: "mail", title: "Your inbox" });
+  assert.deepEqual(await openPointed(token, named, true, signal, kept.url), { say: pagePrivateSay }, "and a guest is kept out of the inbox");
+});
+
 test("with nothing pointed at he says so, and opens nothing", async () => {
   const hub = await wandHub(null);
   assert.deepEqual(await openPointed(token, pages, false, signal, hub.url), { say: notPointingSay });

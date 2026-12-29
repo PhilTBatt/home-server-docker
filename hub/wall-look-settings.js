@@ -9,7 +9,7 @@ import { quietZone, sizes } from "./wall-wifi.js";
 
 export const mostCells = 18;
 export const mostGroups = 9;
-export const mostInGroup = 3;
+export const mostInGroup = 5;
 export const codeTop = 184;
 export const codeRoom = 712;
 /** @type {Record<Link["state"], string>} */
@@ -108,6 +108,11 @@ function groupAt(j) {
   return [700 + (j % 3) * 382, 184 + Math.floor(j / 3) * 244];
 }
 
+/** @param {number} count @returns {{ step: number, size: number }} */
+export function rowsIn(count) {
+  return count <= 3 ? { step: 44, size: 30 } : count === 4 ? { step: 36, size: 28 } : { step: 28, size: 25 };
+}
+
 /** @param {{ star?: unknown }} page @param {{ tone: string }} cell @returns {string} */
 export function starTone(page, cell) {
   return page.star === true ? cell.tone : lookTheme.ink;
@@ -120,7 +125,8 @@ function pages(pen, cells, a) {
     const [x, y] = groupAt(j);
     pen.card(x, y, 362, 226, g);
     pen.text(pen.clip(cell.name, 312, 36, 700), x + 26, y + 40, 36, cell.tone, g, "left", 700);
-    cell.pages.forEach((page, q) => pen.text(pen.clip(page.name, 316, 30, 500, true), x + 26, y + 90 + q * 44, 30, starTone(page, cell), g, "left", 500, true));
+    const { step, size } = rowsIn(cell.pages.length);
+    cell.pages.forEach((page, q) => pen.text(pen.clip(page.name, 316, size, 500, true), x + 26, y + 90 + q * step, size, starTone(page, cell), g, "left", 500, true));
   });
 }
 
@@ -149,7 +155,8 @@ export const look = {
     if (draw === null || draw.kind !== "pages") return [];
     return /** @type {Group[]} */ (draw.cells).flatMap((cell, j) => {
       const [x, y] = groupAt(j);
-      return cell.pages.map((page, q) => ({ key: `page-${page.open}`, open: page.open, box: /** @type {[number, number, number, number]} */ ([x + 6, y + 69 + q * 44, x + 356, y + 111 + q * 44]) }));
+      const { step } = rowsIn(cell.pages.length);
+      return cell.pages.map((page, q) => ({ key: `page-${page.open}`, open: page.open, box: /** @type {[number, number, number, number]} */ ([x + 6, y + 91 - step / 2 + q * step, x + 356, y + 89 + step / 2 + q * step]) }));
     });
   },
 };

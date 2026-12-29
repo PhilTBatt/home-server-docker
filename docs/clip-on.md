@@ -73,7 +73,7 @@ Kind `clipon`, with the parts `wire` (`part_wire.py`) and `follow`. The controll
 | X, Menu | The menu |
 | Y | Home |
 | D-pad | Moves the highlight |
-| LB, RB | The tab before, the tab after |
+| LB, RB | The place before, the place after |
 | View | What every button does |
 | LT, RT, Xbox, Share, the sticks pressed in | Nothing yet |
 

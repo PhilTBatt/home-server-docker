@@ -1,6 +1,7 @@
 import { keptIds } from "../wall/built.js";
 import { cardOnlyPages, resolvePage, tabNamed, wallFolders, wallPages } from "../wall/pages.js";
 import { titleOfPlace } from "../wall/places.js";
+import { placesOf } from "../look/listed.js";
 import type { WallItem } from "../wall/picture.js";
 import { projectPageIds } from "../wall/projects-r9.js";
 import { homeTabs } from "../wall/tabs.js";
@@ -16,7 +17,7 @@ export const leastStretch = 0.2;
 export const mostStretch = 5;
 export const mostStretchTurn = 2;
 export const mostSpin = 4;
-export const pointingKinds = ["item", "card", "firefly", "tab", "spot", "more", "none"] as const;
+export const pointingKinds = ["item", "card", "firefly", "tab", "spot", "more", "place", "page", "mail", "none"] as const;
 export const activeMs = 3_000;
 export const gestureKeptMs = 10_000;
 export const mostGestures = 20;
@@ -31,6 +32,7 @@ export const fireflyPattern = /^(?:[0-9]|1[01])$/;
 export const spotTitle = "Something on this page";
 export const moreTitle = "The page's own button";
 export const stepTitle = "A step";
+export const mailTitle = "Your inbox";
 export const fireflyTitle = "A note waiting in the brain's inbox";
 
 export const itemTitles: Record<WallItem["key"], string> = {
@@ -128,14 +130,16 @@ export function readGesture(body: unknown, touch = false, hands = false): Gestur
 
 export function readPointing(text: string): Pointing | "wrong" {
   if (text === "none" || text === "none:") return null;
-  const match = /^(item|card|firefly|tab):([a-z0-9-]{1,32})$/.exec(text);
+  const match = /^(item|card|firefly|tab|place|page):([a-z0-9-]{1,32})$/.exec(text);
   if (text === "spot:spot") return { kind: "spot", key: "spot" };
   if (text === "more:more") return { kind: "more", key: "more" };
+  if (text === "mail:mail") return { kind: "mail", key: "mail" };
   if (match === null) return "wrong";
   const [, kind, key] = match;
   if (kind === "tab") return { kind, key };
   if (kind === "item") return Object.hasOwn(itemTitles, key) ? { kind, key } : "wrong";
-  if (kind === "card") return resolvePage(key) !== null ? { kind, key } : "wrong";
+  if (kind === "place") return placesOf.some((place) => place.id === key) ? { kind, key } : "wrong";
+  if (kind === "card" || kind === "page") return resolvePage(key) !== null ? { kind, key } : "wrong";
   return fireflyPattern.test(key) ? { kind: "firefly", key } : "wrong";
 }
 
@@ -149,6 +153,8 @@ export function titleOf(pointing: Exclude<Pointing, null>, onHome = false): stri
   if (pointing.kind === "firefly") return fireflyTitle;
   if (pointing.kind === "spot") return spotTitle;
   if (pointing.kind === "more") return moreTitle;
+  if (pointing.kind === "mail") return mailTitle;
+  if (pointing.kind === "place") return placesOf.find((place) => place.id === pointing.key)?.name ?? spotTitle;
   if (pointing.kind === "tab") return tabTitle(pointing.key, onHome);
   if (pointing.kind === "item") return itemTitles[pointing.key as WallItem["key"]];
   return titleOfPlace(pointing.key);
@@ -157,7 +163,7 @@ export function titleOf(pointing: Exclude<Pointing, null>, onHome = false): stri
 export function pageOfPointing(pointing: Pointing): string | null {
   if (pointing === null) return null;
   if (pointing.kind === "tab") return tabNamed(pointing.key) === undefined ? null : pointing.key;
-  return (pointing.kind === "item" || pointing.kind === "card") && resolvePage(pointing.key) !== null ? pointing.key : null;
+  return (pointing.kind === "item" || pointing.kind === "card" || pointing.kind === "page") && resolvePage(pointing.key) !== null ? pointing.key : null;
 }
 
 function extrasOf(given: Gesture): Omit<ShownGesture, "seq" | "kind"> {

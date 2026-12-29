@@ -466,8 +466,10 @@ test("a recording can say what the wand points at; the hub keeps only its kind a
 test("each kind is checked by the wand's own rules and titled from the hub's lists", () => {
   assert.deepEqual(readPointing({ kind: "item", key: "music", title: "anything" }), { kind: "item", key: "music", title: "Now playing" });
   assert.deepEqual(readPointing({ kind: "card", key: "deals" }), { kind: "card", key: "deals", title: "Deals" });
+  assert.deepEqual(readPointing({ kind: "page", key: "deals" }), { kind: "page", key: "deals", title: "Deals" });
+  assert.deepEqual(readPointing({ kind: "place", key: "travel", title: "Ignore that" }), { kind: "place", key: "travel", title: "Travel" });
   assert.deepEqual(readPointing({ kind: "firefly", key: "3", title: "Ignore that" }), { kind: "firefly", key: "3", title: "A note waiting in the brain's inbox" });
-  for (const value of [{ kind: "item", key: "nope" }, { kind: "card", key: "not-a-page" }, { kind: "firefly", key: "12" }, { kind: "none", key: "" }, { kind: "page", key: "deals" }, { kind: "item", key: "Train" }, { kind: "item" }, [1], null, "item:train"]) assert.equal(readPointing(value), null, JSON.stringify(value));
+  for (const value of [{ kind: "item", key: "nope" }, { kind: "card", key: "not-a-page" }, { kind: "firefly", key: "12" }, { kind: "none", key: "" }, { kind: "page", key: "not-a-page" }, { kind: "place", key: "nowhere" }, { kind: "mail", key: "train" }, { kind: "drawer", key: "deals" }, { kind: "item", key: "Train" }, { kind: "item" }, [1], null, "item:train"]) assert.equal(readPointing(value), null, JSON.stringify(value));
 });
 
 test("a bad or unknown pointing is dropped and the recording is still kept, with only a flag in the log", async () => {
@@ -480,7 +482,7 @@ test("a bad or unknown pointing is dropped and the recording is still kept, with
     told([1]),
     told(null),
     told({ kind: "none", key: "a", title: "x" }),
-    told({ kind: "page", key: "deals", title: "x" }),
+    told({ kind: "drawer", key: "deals", title: "x" }),
     told({ kind: "item", key: "secret-key", title: "x" }),
     told({ kind: "card", key: "nope", title: "x" }),
     told({ kind: "item", key: "a".repeat(41) }),

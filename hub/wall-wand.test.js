@@ -80,6 +80,7 @@ test("what's pointed at goes in the query as kind:key, or none", () => {
   assert.equal(pointingOf({ kind: "tab", key: "memory" }), "tab:memory");
   assert.equal(pointingOf({ kind: "spot", key: "home-server" }), "spot:spot", "what's in a drawing is never named to the hub");
   assert.equal(pointingOf({ kind: "more", key: "more" }), "more:more");
+  assert.deepEqual([pointingOf({ kind: "place", key: "play" }), pointingOf({ kind: "page", key: "music" }), pointingOf({ kind: "mail", key: "mail" })], ["place:play", "page:music", "mail:mail"]);
   assert.equal(pointingOf({ kind: "fit", key: "fit" }), "none:");
   assert.equal(pointingOf(null), "none:");
   assert.equal(pointingOf({ kind: "item", key: "a&b=c" }), "none:");

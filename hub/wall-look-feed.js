@@ -1,5 +1,6 @@
 // @ts-check
 import { isLookHome, isLookPage } from "./wall-look.js";
+import { isPlaces } from "./wall-look-seats.js";
 
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
 /** @typedef {import("./wall-look.js").LookHome} LookHome */
@@ -7,6 +8,9 @@ import { isLookHome, isLookPage } from "./wall-look.js";
 
 export const homeEveryMs = 30_000;
 export const pageEveryMs = 30_000;
+export const placesEveryMs = 15_000;
+export const placesSoonMs = 3_000;
+export const placesRestMs = 60_000;
 export const askAgainMs = 5_000;
 export const askAgainMost = 60_000;
 export const keptAnswerMs = 90_000;
@@ -49,6 +53,8 @@ export function createLookFeed(ask, now, heard) {
   /** @type {KeptPage | null} */
   let open = null;
   let round = 0;
+  /** @type {{ value: import("./wall-look-seats.js").PlacesNow | null, askedAt: number, gotAt: number, asking: boolean, none: boolean, misses: number, asked: boolean }} */
+  const places = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false, none: false, misses: 0, asked: false };
   /** @type {Map<string, KeptPage>} */
   const kept = new Map();
 
@@ -73,6 +79,37 @@ export function createLookFeed(ask, now, heard) {
       home.asked ||= started === round;
       heard();
     }
+  };
+
+  const askPlaces = async () => {
+    places.asking = true;
+    places.askedAt = now();
+    const started = round;
+    try {
+      const got = await ask(lookAddress("places", null));
+      if (started !== round) return;
+      places.misses = answered(got.status) ? 0 : places.misses + 1;
+      places.none = got.status === 404;
+      if (got.status === 200 && isPlaces(got.body)) {
+        if (JSON.stringify(got.body) !== JSON.stringify(places.value)) places.value = got.body;
+        places.gotAt = now();
+      }
+    } catch {
+      if (started === round) places.misses++;
+    } finally {
+      places.asking = false;
+      places.asked ||= started === round;
+      heard();
+    }
+  };
+
+  /** @returns {boolean} */
+  const placesDue = (/** @type {boolean} */ resting) => {
+    const since = now() - places.askedAt;
+    if (places.none) return since >= homeEveryMs;
+    if (places.value === null || places.misses > 0) return since >= askAgainIn(places.misses);
+    if (resting) return since >= placesRestMs;
+    return since >= (places.value.places.some((place) => place.tiles.some((tile) => tile.says.length === 0)) && now() - firstAt < homeEveryMs ? placesSoonMs : placesEveryMs);
   };
 
   /** @param {KeptPage} one @param {string} id @param {string | null} tab */
@@ -109,14 +146,19 @@ export function createLookFeed(ask, now, heard) {
 
   /** @type {string | null} */
   let openId = null;
+  let firstAt = -Infinity;
   /** @type {string | undefined} */
   let openKey;
 
   return {
-    /** @param {{ id: string | null, tab: string | null, home: boolean, key?: string }} want */
+    /** @param {{ id: string | null, tab: string | null, home: boolean, places?: boolean, resting?: boolean, key?: string }} want */
     follow(want) {
       const at = now();
       if (want.home && !home.asking && at - home.askedAt >= (home.none || (home.value !== null && at - home.gotAt < homeEveryMs * 2) ? homeEveryMs : askAgainIn(home.misses))) void askHome();
+      if (want.places === true && !places.asking && placesDue(want.resting === true)) {
+        if (firstAt === -Infinity) firstAt = at;
+        void askPlaces();
+      }
       if (openId !== null && openId !== want.id && open?.page?.guest === true) kept.delete(openId);
       if (openId !== null && openId !== want.id && neverKept.includes(openId)) kept.delete(openId);
       if (want.id === null) {
@@ -142,6 +184,7 @@ export function createLookFeed(ask, now, heard) {
     },
     again() {
       home.askedAt = -Infinity;
+      places.askedAt = -Infinity;
       if (open !== null) open.askedAt = -Infinity;
     },
     forget() {
@@ -150,11 +193,16 @@ export function createLookFeed(ask, now, heard) {
       home.value = null;
       home.askedAt = home.gotAt = -Infinity;
       home.asked = false;
+      places.value = null;
+      places.askedAt = places.gotAt = firstAt = -Infinity;
+      places.asked = false;
       open = null;
       openId = null;
     },
     home: () => (home.value !== null && now() - home.gotAt < keptAnswerMs ? home.value : null),
     homeNone: () => home.none,
+    places: () => (places.value !== null && !places.none && now() - places.gotAt < keptAnswerMs ? places.value : null),
+    placesAsked: () => places.asked,
     homeAsked: () => home.asked,
     /** @param {string} id @param {string} [key] @returns {{ page: LookPage | null, failed: boolean, none: boolean }} */
     page: (id, key) => {

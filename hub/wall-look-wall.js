@@ -30,6 +30,7 @@ import { driveUp, showDrive } from "./wall-drive.js";
  *   views: () => unknown,
  *   fetch: (address: string) => Promise<{ status: number, body: unknown }>,
  *   post: (address: string, body: Record<string, unknown>) => void,
+ *   goes?: (id: string, aside: boolean) => void, mail?: () => void,
  *   again: () => void, now: () => number, missing?: () => boolean, held?: () => boolean, failed?: (page: string, how: "not drawn" | "not read") => void,
  * }} WallLookParts
  */
@@ -112,6 +113,9 @@ export function createWallLook(parts) {
     failed: (page, how) => parts.failed?.(page, how),
     later: (run, ms) => setTimeout(run, ms),
     unlater: (timer) => clearTimeout(timer),
+    places: true,
+    goes: parts.touching ? (id) => parts.post(pageAskPath, { page: id, by: "wand" }) : parts.goes,
+    mail: parts.mail,
     ...(parts.touching ? { opens: (/** @type {string} */ id) => parts.post(pageAskPath, { page: id, by: "wand" }) } : {}),
   });
   document.addEventListener("visibilitychange", () => {
@@ -267,6 +271,7 @@ export function createWallLook(parts) {
         turn: page?.id === "bench" ? { ...(benchTurn.turn() ?? { yaw: 0, pitch: 32 }), zoom: Math.min(3, (benchTurn.turn()?.zoom ?? 1) * zoom) } : turned,
         spin,
       });
+      show.sharp(Math.min(2, Math.max(1, Math.round((globalThis.devicePixelRatio || 1) * 2) / 2)));
       covering = show.shown() && (show.ready() || parts.missing?.() !== true);
       box.hidden = !covering;
       stage.classList.toggle("lk-on", covering);

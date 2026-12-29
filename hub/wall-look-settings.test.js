@@ -1,6 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { lookColours } from "./wall-look-pen.js";
 import { isLookPage } from "./wall-look.js";
 import { codeRoom, codeTop, gridOf, look, mostCells } from "./wall-look-settings.js";
 import { quietZone, sizes } from "./wall-wifi.js";
@@ -76,11 +78,29 @@ test("each page's name opens that page when it's touched, and only on Every page
   assert.deepEqual(drawn(look, fixtures.full, "switches").spots, []);
 });
 
+test("Every page is drawn with as many pages as the hub's longest place has, each inside its card and none on another", () => {
+  const listed = readFileSync(new URL("../api/src/modules/look/listed.ts", import.meta.url), "utf8");
+  const drive = "drivePageId";
+  const cells = [...listed.matchAll(/id: "\w+", name: "([^"]+)", tone: "(\w+)", ids: \[([^\]]*)\]/g)].map(([, name, tone, ids]) => ({ name, tone, pages: ids.split(",").filter((/** @type {string} */ id) => id.trim() !== "").map((/** @type {string} */ id) => ({ name: "While you slept", open: id.trim() === drive ? "drive" : id.trim().replaceAll('"', "") })) }));
+  assert.equal(cells.length, 9);
+  for (const groups of [cells, [{ ...cells[1], pages: ["one", "two", "three", "four", "five"].map((open) => ({ name: open, open })) }]]) {
+    const draw = { kind: "pages", cells: groups };
+    assert.equal(look.fits("pages", draw), true);
+    const spots = look.spots?.(/** @type {any} */ ({ draw })) ?? [];
+    assert.equal(spots.length, groups.flatMap((one) => one.pages).length);
+    spots.forEach((one, i) => {
+      assert.ok(one.box[3] <= 184 + 244 * Math.floor((one.box[1] - 184) / 244) + 226, one.key);
+      spots.slice(i + 1).forEach((two) => assert.ok(one.box[2] <= two.box[0] || two.box[2] <= one.box[0] || one.box[3] <= two.box[1] || two.box[3] <= one.box[1], `${one.key} ${two.key}`));
+    });
+  }
+  for (const { tone } of cells) assert.ok(tone in lookColours, `${tone} isn't a colour the drawings know`);
+});
+
 test("nothing moves once it's settled, and a drawing it can't read is turned down", () => {
   assert.equal(look.rests?.(/** @type {any} */ ({})), true);
   const code = /** @type {any} */ (fixtures.guest.tabs[0].body.draw);
   const links = /** @type {any} */ (fixtures.full.tabs[0].body.draw);
   const kinds = /** @type {any} */ (fixtures.full.tabs[1].body.draw);
-  for (const bad of [{}, { ...code, size: 28 }, { ...code, rows: code.rows.slice(1) }, { ...code, rows: [...code.rows.slice(1), "x".repeat(29)] }, { ...links, cells: [] }, { ...links, cells: Array(19).fill(links.cells[0]) }, { ...links, cells: [{ ...links.cells[0], state: "constructor" }] }, { ...kinds, cells: [{ ...kinds.cells[0], share: 2 }] }, { kind: "pages", cells: [{ name: "x", tone: "next", pages: Array(4).fill({ name: "x", open: "x" }) }] }]) assert.equal(look.fits("settings", bad), false, JSON.stringify(bad).slice(0, 60));
+  for (const bad of [{}, { ...code, size: 28 }, { ...code, rows: code.rows.slice(1) }, { ...code, rows: [...code.rows.slice(1), "x".repeat(29)] }, { ...links, cells: [] }, { ...links, cells: Array(19).fill(links.cells[0]) }, { ...links, cells: [{ ...links.cells[0], state: "constructor" }] }, { ...kinds, cells: [{ ...kinds.cells[0], share: 2 }] }, { kind: "pages", cells: [{ name: "x", tone: "next", pages: Array(6).fill({ name: "x", open: "x" }) }] }]) assert.equal(look.fits("settings", bad), false, JSON.stringify(bad).slice(0, 60));
   assert.deepEqual(drawn(look, fixtures.full, "settings", { a: -1 }).words, []);
 });

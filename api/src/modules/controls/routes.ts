@@ -15,7 +15,7 @@ export const controlsCallers = { error: "The wall's menu is read by the wall's o
 export const controlsPhoneOnly = { error: "Only the phone does this" };
 export const controlsLocked = { error: "The hub is locked down, so the wall's buttons wait until that's undone" };
 export const controlsGuest = { error: "The hub's in guest mode, so that's left as it is until that's off" };
-export const doShape = { error: "Send exactly { screen, press } and one of open with a page's name, back: true, home: true, run with a move and with if it takes something, or star with a page's name and on" };
+export const doShape = { error: "Send exactly { screen, press } and one of open with a page's name and aside if it is only passing, back: true, home: true, run with a move and with if it takes something, or star with a page's name and on" };
 export const pressGone = { error: "That press was used already, or it was too long ago" };
 export const needsPress = { error: "Only choosing it with a controller does that from the wall" };
 export const notInMenu = { error: "That isn't in the menu just now" };
@@ -42,7 +42,7 @@ export type PhonePress = (typeof phonePresses)[number];
 export const phoneGadget: Gadget = { id: "phone", kind: "pad", name: "Phone", addedAt: "", tokenAt: "" };
 const namePattern = /^[a-z]{1,20}$/;
 
-export type ControlsAsk = { screen: string; press: number | null } & ({ kind: "open"; open: string } | { kind: "back" } | { kind: "home" } | { kind: "run"; run: string; with?: string | number } | { kind: "star"; star: string; on: boolean });
+export type ControlsAsk = { screen: string; press: number | null } & ({ kind: "open"; open: string; aside?: true } | { kind: "back" } | { kind: "home" } | { kind: "run"; run: string; with?: string | number } | { kind: "star"; star: string; on: boolean });
 
 export function readDo(body: unknown): ControlsAsk | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -52,6 +52,7 @@ export function readDo(body: unknown): ControlsAsk | null {
   const from = { screen, press: press as number | null };
   const keys = Object.keys(one).filter((key) => key !== "screen" && key !== "press").sort().join(",");
   if (keys === "open") return typeof one.open === "string" && namePattern.test(one.open) ? { ...from, kind: "open", open: one.open } : null;
+  if (keys === "aside,open") return typeof one.open === "string" && namePattern.test(one.open) && one.aside === true ? { ...from, kind: "open", open: one.open, aside: true } : null;
   if (keys === "back" || keys === "home") return one[keys] === true ? { ...from, kind: keys } : null;
   if (keys === "on,star") return typeof one.star === "string" && namePattern.test(one.star) && typeof one.on === "boolean" ? { ...from, kind: "star", star: one.star, on: one.on } : null;
   if (keys !== "run" && keys !== "run,with") return null;
@@ -72,6 +73,7 @@ export type ControlsRouteParts = {
   missed: Missed;
   pageThere: (id: string) => boolean;
   favourites: () => Favourites;
+  aside?: <T extends { code: number }>(id: string, work: () => Promise<T>) => Promise<T>;
   step: (what: StepDo, gadget: Gadget, button: string) => Promise<RunDone> | null;
   moved: (name: string) => void;
   origins: readonly string[];
@@ -137,7 +139,8 @@ export const controlsRoutes: FastifyPluginAsync<ControlsRouteParts> = async (app
       if (done.ok) return { ok: true };
       return reply.code(done.why === "locked" ? 423 : 409).send({ error: wallWords({ did: move.id, why: done.why, said: done.said }) });
     }
-    const answer = ask.kind === "open" ? await does.open({ page: ask.open, by: wallBy }) : ask.kind === "back" ? await does.back(wallBy) : await does.home(wallBy);
+    const opens = (page: string) => does.open({ page, by: wallBy });
+    const answer = ask.kind === "open" ? await (ask.aside === true && options.aside !== undefined ? options.aside(ask.open, () => opens(ask.open)) : opens(ask.open)) : ask.kind === "back" ? await does.back(wallBy) : await does.home(wallBy);
     return reply.code(answer.code).send(answer.code === 200 ? { ok: true, ...("open" in answer.body ? { open: answer.body.open } : {}) } : answer.body);
   });
 

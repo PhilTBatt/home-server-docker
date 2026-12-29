@@ -24,12 +24,15 @@ import type { Downs } from "./modules/look/downs.js";
 import { namedDays, serverLooks } from "./modules/look/pages/server.js";
 import { guestSight, loginsOf } from "./modules/look/pages/security.js";
 import { lightToSay, type HisNeed, type HubNeed } from "./modules/look/asks.js";
-import { listedNow, mostOpened } from "./modules/look/listed.js";
+import { keepLights } from "./modules/wallpages/lights-kept.js";
+import { createLeads } from "./modules/wallpages/leads.js";
+import { listedNow, mostOpened, placeIdOf } from "./modules/look/listed.js";
 import { setUpPageFavourites } from "./modules/wall/favourite-routes.js";
 import { starredMap, type PageFavourites } from "./modules/wall/favourites.js";
 import { createLook, type HomeReader } from "./modules/look/look.js";
 import { hisNeeds } from "./modules/look/pages/ask.js";
 import { drivePageId } from "./modules/look/pages/drive.js";
+import { benchBody } from "./modules/look/pages/bench.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
 import { keepHome } from "./modules/wallpages/inbox.js";
 import { printerPartsOf } from "./modules/look/pages/printer.js";
@@ -168,7 +171,7 @@ import { pageMap } from "./modules/wall/page-map.js";
 import { createFolderPick, folderMap, guessHome } from "./modules/wall/folders.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
 import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, pageShownMs, resolvePage, wallPages, shownMsOf } from "./modules/wall/pages.js";
-import { fullPages, homePage, nameThere, nothingLeft, pageOf, placeHidden } from "./modules/wall/places.js";
+import { fullPages, homePage, nameThere, nothingLeft, pageOf, placeHidden, titleOfPlace } from "./modules/wall/places.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
@@ -1284,6 +1287,12 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     gadgets: gadgetSet,
     desk,
     tvUp: tvSet.up,
+    aside: async (id, work) => {
+      const was = desk.view(Date.now()).page?.id ?? homePage;
+      const done = await trail.sideways(work);
+      if (done.code === 200 && placeIdOf(was) !== placeIdOf(pageOf(id))) trail.forget();
+      return done;
+    },
     asks: padAsks,
     menu: {
       pages: async (guest) => (options.config.wall.look === "new" ? lookListed(guest).groups : [{ name: "Home", tone: "next" as const, pages: [{ id: "home", title: "Home" }] }, ...pageFavourites.menu().folders.map((folder) => ({ name: folder.title, tone: "civic" as const, pages: folder.pages }))]),
@@ -1561,6 +1570,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     drill: drillReader === undefined ? undefined : () => drillReader.read(),
     answers: connectionStatus === undefined ? undefined : () => internetAnswer(connectionStatus, Date.now()),
   };
+  const roomLights = room === undefined ? undefined : keepLights(() => room.list());
   const lookParts: LookParts = {
     home: {
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
@@ -1778,7 +1788,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     overnight: lookMorningParts,
     inbox: { notes: async (at) => (await homeKept.read({ guest: false, now: at })).notes, there: (id) => lookThere(resolvePage(id)?.page ?? id) },
-    myroom: { lights: room === undefined ? undefined : () => room.list(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at) },
+    myroom: { lights: roomLights === undefined ? undefined : () => roomLights.now(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at) },
   };
   if (features.wall && options.config.wall.look === "new") {
     pageDetails.inbox = async () => ({ kind: "inbox" });
@@ -1786,11 +1796,29 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }
   const homeRead = lookHome(lookParts) as HomeReader;
   const homeKept = keepHome(({ guest, now }) => homeRead({ tab: null, guest, now, picked: null }));
-  const wallLook = createLook({ ...lookPages(lookParts), robots: robotSet.look }, async (ask) => {
+  const lookReaders = { ...lookPages(lookParts), robots: robotSet.look };
+  const wallLook = createLook(lookReaders, async (ask) => {
     const home = await homeRead(ask);
     homeKept.heard(ask.guest, home, ask.now.getTime());
     return home;
-  }, (facts, line) => app.log.warn(facts, line));
+  }, (facts, line) => app.log.warn(facts, line), (page, ask) => {
+    const body = page.tabs.find((tab) => tab.id === page.opens)?.body;
+    if (body !== undefined && body !== null) leads.heard(page.id, ask.guest, body, ask.now.getTime());
+  });
+  const leads = createLeads({
+    pages: lookReaders,
+    title: titleOfPlace,
+    there: (id) => lookThere(id) && wallThere(id),
+    home: (ask) => homeKept.read(ask),
+    departures: stationBoards === undefined ? undefined : async () => (await favouritesNow(stationBoards, stationFavourites, ownStations)).list.map((one) => one.name),
+    lights: roomLights === undefined ? undefined : () => roomLights.lately(),
+    bench: async (guest) => benchBody(await bench.view(guest), guideWalk.list()),
+  });
+  lockdownStore?.whenLocked?.(() => {
+    leads.forget();
+    homeKept.forget();
+    roomLights?.forget();
+  });
   speedPages = () => {
     const shut = placeHidden(options.config.wall.privatePages, wallMode?.() ?? null, () => false);
     return wallPages.map((page) => page.id).filter((id) => wallLook.has(id) && wallThere(id) && !shut.name(id));
@@ -1801,6 +1829,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }, picked: () => {
     const { page, opens } = desk.view(Date.now());
     return page?.what ?? (page?.tab === "onedeal" ? dealPick.opened(opens) : null);
-  } });
+  }, places: options.config.wall.look === "new" ? leads.read : undefined });
   return app;
 }

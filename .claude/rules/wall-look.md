@@ -12,6 +12,7 @@ paths:
   - "hub/src/wall-look-view.tsx"
   - "hub/fonts/**"
   - "api/src/modules/look/**"
+  - "api/src/modules/wallpages/**"
   - "api/src/modules/wall/tabs.ts"
   - "api/src/modules/wall/pages.ts"
   - "api/src/modules/wall/places.ts"
@@ -56,7 +57,7 @@ paths:
 - `look/listed.ts` is the wall's 18 pages in their nine groups, and `listedNow` which are there: a page is there when its reader is (`look.has`), so a page's own file decides.
 - Drive mode is on that list as well, only while `DRIVE_MODE` is on (`lookThere` in `app.ts`), though `pages.ts` says `listed: false` so nobody swipes to it. His controller asks whether to turn drive mode on only when he's picked that row, so off the list it could never be asked.
 - Settings in guest mode is the Wi-Fi tab alone, held in three places: `settingsLook` returns nothing else, `alwaysPrivate` in `wall/tabs.ts` trims the rest (`connections`, `switches`, `pages`), and `wifiPage` makes no code unless the hub itself is in guest mode. Never put `wifi` or `settings` in `alwaysPrivate`, never send its `draw` in another tab or page, and keep `createLookShow` forgetting its pages when guest mode turns on or off (`hub/wall-look-guests.test.js`), which is what takes his own pages off the screen at once too. `neverKept` in `wall-look-feed.js` drops Settings, and the code with it, as soon as the page closes.
-- The code is drawn in whole-pixel squares, pure black on white with four clear squares round it and nothing over it: a glow, a grain or a half pixel stops a phone reading it.
+- The code is drawn in whole-pixel squares, pure black on white with four clear squares round it and nothing over it: a glow, a grain or a half pixel stops a phone reading it, so its tab isn't enlarged with the rest of the drawings (`lk-on-code`).
 - A switch's example on Settings comes from a row whose `flip` isn't null, never a login or privacy one, and never one in `switchesTaken`: "turn off the projector" is his code's own words for the projector itself.
 
 ## What Jarvis is looking at, and his yes
@@ -137,7 +138,7 @@ paths:
 - Notes are in `home-notes.ts`. A note's `tab` is its kind (`noteKinds`), which is how the guest rules hide it and how Home leaves out a note its open tab already says. `server`, `train` and `print` are both kinds and tabs. Alerts or a backup that were asked and didn't answer are `unheard`: the server tab never says "All good" over them, and each gets a "No answer from" note. All of them are sent, worst first; the screen shows two.
 - `cut` in `parts.ts` keeps no-break spaces: "16 min" must never break over two lines.
 - For a guest the readers for the private parts aren't even asked. Test a new part there first.
-- `hub/wall-look-home.js` seats one to five things by how many there are. A tab whose `state` is `failed` keeps its seat in grey with "No answer". A guest's page is one drawing, `thing: "cards"`, whichever tab is up.
+- `hub/wall-look-home.js` draws only the tab that's up, with `dayOf` (`wall-look-day.js`) as a line of today under it, read from Home's own words. A tab whose `state` is `failed` is drawn in grey. A guest's page is one drawing, `thing: "cards"`, whichever tab is up.
 
 ## The moments the screen puts together itself
 - `talkPage(jarvis, now)`, `ringPage(ringing, now)` and `timerHome(home, timer, now)` are pure: they turn what the long poll and the picture already say into a `LookPage` on the screen, because the hub's 30 second read would be too late. `sinceMs` is how long ago it was read. Null (or the same object back) means nothing to show.
@@ -171,3 +172,7 @@ paths:
 - `need.ts` and `strip.ts` are the strip under the drawing. A resistor, LED, diode, big capacitor, wire and meter have drawings of their own; every other kind is its solids from `board3d.ts`. The strip keeps one height, so his board doesn't jump when a tick comes and goes.
 - A model being put together is `together.ts`: `draw.build.goes` has every step (which pieces, on what, where, which way up) and `pieces/place.ts`, the phone's own code, works out where each sits from the outline's slices. The pieces on, the one moving and the ones in front of it are three canvases of their own, so sliding it is three copies and never a new drawing. `slab.ts` paints one slice whichever way it's turned, for this and for a model at rest: walls inside an opening first, then the outside, then the top with its openings left open. `goes` it can't read, or that names a piece the outline hasn't got, is the model on its plate with the step's piece lit.
 - Favourites on Every page (`listedNow`'s third argument, `star: true` on a page in `pagesBody`): there's no tenth card, because nine fill the drawing. A starred page goes first in its own group, the groups with one go first in the order starred, and `starTone` in `hub/wall-look-settings.js` writes its name in the group's colour. `fits` takes `star` only as `true`.
+
+## The places
+- `api/src/modules/wallpages/leads.ts` answers `places` on the look's own route. `placeTiles` is each place's four, `placesOf` in `look/listed.ts` what's in each. A new page goes in both, and needs a picture in `hub/wall-look-thumbs.js`. Never put a new file in `modules/look/`: `.gitignore` hides it.
+- `wall-look-seats.js` is every size in the frame, and moves the drawing by `grow` and `lift` instead of changing any drawing.

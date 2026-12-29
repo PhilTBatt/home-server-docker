@@ -23,6 +23,8 @@ export const placesOf: readonly { id: PlaceId; name: string; tone: LookTone; ids
 ];
 export const listedGroups: readonly ListedGroup[] = placesOf.map(({ id, name, tone, ids }) => ({ id, name, tone, pages: wallPages.filter((page) => ids.includes(page.id)).map(({ id: page, title }) => ({ id: page, title })) }));
 export const listedPages: readonly ListedPage[] = listedGroups.flatMap((group) => group.pages);
+export const alongside: Readonly<Record<string, string>> = { overnight: "sky" };
+export const placeIdOf = (page: string): PlaceId | null => (page === "home" ? "home" : (placesOf.find((place) => place.ids.includes(alongside[page] ?? page))?.id ?? null));
 export const comesUpItself = ["Good morning", "Leave now", "Jarvis talking", "Where’s my phone?"] as const;
 
 export type ListedView = { groups: { name: string; tone: LookTone; pages: (ListedPage & { star?: true })[] }[]; there: number; off: number };

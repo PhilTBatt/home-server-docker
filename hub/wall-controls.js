@@ -5,7 +5,7 @@
  * @typedef {{ kind: string, key: string, box: Box }} Target
  * @typedef {{ kind: string, key: string }} Spot
  * @typedef {"up" | "down" | "left" | "right"} Way
- * @typedef {Way | "choose" | "back" | "more" | "all" | "menu" | "buttons" | "used"} StepDo
+ * @typedef {Way | "choose" | "back" | "more" | "all" | "menu" | "buttons" | "lb" | "rb" | "used"} StepDo
  * @typedef {{ n: number, do: StepDo, agoMs: number, name?: string, away?: true }} Step
  * @typedef {{ kind: string, buttons: Record<string, { press?: string, hold?: string }>, names?: Record<string, string> }} By
  * @typedef {{ boot: string, n: number, lead: boolean, steps?: Step[], by?: By | null, ask?: { id: string, can: boolean } }} ControlsView
@@ -13,11 +13,12 @@
  * @typedef {{ id: string, title: string, do: MenuDo, group?: string, tone?: string, star?: true }} MenuItem
  * @typedef {{ id: string, title: string, tone: string, items: MenuItem[] }} MenuSection
  * @typedef {{ sections: MenuSection[] }} Menu
- * @typedef {{ kind: "item", id: string, title: string, tone: string, item: MenuItem } | { kind: "section", id: string, title: string, tone: string } | { kind: "heading", id: string, title: string } | { kind: "act", id: string, title: string, tone: string, act: string } | { kind: "note", id: string, title: string }} Row
+ * @typedef {{ line?: string, go?: string, thumb?: string, band?: number, need?: boolean, tail?: boolean, tone?: string }} RowMore
+ * @typedef {RowMore & ({ kind: "item", id: string, title: string, tone: string, item: MenuItem } | { kind: "section", id: string, title: string, tone: string } | { kind: "heading", id: string, title: string } | { kind: "act", id: string, title: string, tone: string, act: string } | { kind: "note", id: string, title: string })} Row
  */
 
 export const ways = /** @type {const} */ (["up", "down", "left", "right"]);
-export const stepDos = /** @type {const} */ ([...ways, "choose", "back", "more", "all", "menu", "buttons", "used"]);
+export const stepDos = /** @type {const} */ ([...ways, "choose", "back", "more", "all", "menu", "buttons", "lb", "rb", "used"]);
 export const stripMs = 5_000;
 export const litMs = 60_000;
 export const sayMs = 3_000;
@@ -284,12 +285,12 @@ export const remoteCodes = { 461: "back", 10009: "back", 403: "menu", 404: "more
 
 /**
  * @param {string} screen
- * @param {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null, lit?: Lit | null }} tells
+ * @param {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null, lit?: Lit | null, places?: boolean }} tells
  * @param {boolean} hidden
  * @returns {string}
  */
 export function screenQuery(screen, tells, hidden) {
-  return `&screen=${screen}${tells.step === null ? "" : `&step=${tells.step}`}${hidden ? "&hidden=yes" : ""}${tells.usedMs === null ? "" : `&used=${tells.usedMs}`}${tells.drawer === null ? "" : `&drawer=${tells.drawer}`}${tells.on === null ? "" : `&on=${encodeURIComponent(tells.on)}`}${tells.ask === null ? "" : `&ask=${tells.ask}`}${litQuery(tells.lit ?? null)}`;
+  return `&screen=${screen}${tells.step === null ? "" : `&step=${tells.step}`}${hidden ? "&hidden=yes" : ""}${tells.usedMs === null ? "" : `&used=${tells.usedMs}`}${tells.drawer === null ? "" : `&drawer=${tells.drawer}`}${tells.on === null ? "" : `&on=${encodeURIComponent(tells.on)}`}${tells.ask === null ? "" : `&ask=${tells.ask}`}${litQuery(tells.lit ?? null)}${tells.places === true ? "&places=yes" : ""}`;
 }
 
 /** @typedef {{ words: string } | { page: string }} Lit */

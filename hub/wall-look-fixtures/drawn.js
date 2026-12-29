@@ -26,7 +26,7 @@ export function drawn(look, page, tab, more = {}) {
     },
     set(_, name, value) {
       kept[name] = value;
-      if (name === "font") size = Number(/(\d+)px/.exec(value)?.[1]);
+      if (name === "font") size = Number(/([\d.]+)px/.exec(value)?.[1]);
       return true;
     },
   });

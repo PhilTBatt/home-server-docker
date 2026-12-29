@@ -9,7 +9,7 @@ import { changeMs, paceAfter, startPace, stepKeptMs } from "./wall-look.js";
 /** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
 /** @typedef {import("./wall-look-pen.js").LookSpot} LookSpot */
 /** @typedef {{ key: string, page: LookPage, tab: string, body: LookBody, look: Look | null, flip: boolean, pick: string | null }} Scene */
-/** @typedef {{ still: boolean, dim: boolean, awake: boolean, spin?: number, turn?: { yaw: number, pitch: number, zoom: number } | null }} Mood */
+/** @typedef {{ still: boolean, dim: boolean, awake: boolean, spin?: number, turn?: { yaw: number, pitch: number, zoom: number } | null, orb?: [number, number] }} Mood */
 /** @typedef {{ now: () => number, ask: (run: () => void) => number, cancel: (id: number) => void, makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, held?: () => boolean, stepped?: (step: number) => void, failed?: (key: string) => void, later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void }} StageParts */
 
 const restGap = 62;
@@ -185,7 +185,7 @@ export function createStage(context, parts, firstStep = 0) {
       k.fillRect(0, 0, lookWide, lookTall);
       k.globalAlpha = 1;
     }
-    pen.ring(t, mood.awake);
+    pen.ring(t, mood.awake, mood.orb);
     if (p >= 1) from = null;
   };
 
@@ -306,7 +306,7 @@ export function createStage(context, parts, firstStep = 0) {
     },
     /** @param {Mood} next */
     feel(next) {
-      if (next.still !== mood.still || next.dim !== mood.dim || next.awake !== mood.awake || next.spin !== mood.spin || !sameTurn(next.turn, mood.turn)) {
+      if (next.still !== mood.still || next.dim !== mood.dim || next.awake !== mood.awake || next.spin !== mood.spin || next.orb !== mood.orb || !sameTurn(next.turn, mood.turn)) {
         owed = true;
         mood = next;
         wake();

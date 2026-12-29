@@ -744,3 +744,413 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
 .sp-note[hidden] {
   display: none;
 }
+
+#look.lk-on-places .lk-canvas {
+  transform-origin: 0 0;
+  transform: translate(-83.27px, -35.3px) scale(1.09123);
+}
+
+#look.lk-on-places.lk-on-code .lk-canvas {
+  transform: none;
+}
+
+.lk-placed button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lk-placed button:focus-visible {
+  outline: 4px solid #f6f4f0;
+  outline-offset: 3px;
+}
+
+.lk-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 62% at 66% 34%, color-mix(in srgb, var(--p) 9%, transparent), transparent 72%),
+    linear-gradient(90deg, rgba(9, 10, 18, 0) 6%, rgba(9, 10, 18, 0.55) 9%, rgba(9, 10, 18, 0.5) 17%, rgba(9, 10, 18, 0) 39.5%);
+}
+
+.lk-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.lk-placed .lk-clock {
+  right: 48px;
+  top: 54px;
+  font-size: 56px;
+}
+
+.lk-placed .lk-credit {
+  right: 48px;
+  bottom: 10px;
+}
+
+.lk-placed .lk-caption {
+  left: 650px;
+  top: 150px;
+  width: 760px;
+  z-index: 2;
+}
+
+.lk-rail {
+  position: absolute;
+  height: 72px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.lk-places {
+  left: 140px;
+  top: 46px;
+}
+
+.lk-low {
+  left: 48px;
+  top: 962px;
+  width: 1824px;
+}
+
+.lk-rail-back,
+.lk-mail::before {
+  content: "";
+  position: absolute;
+  inset: 0 6px;
+  box-sizing: border-box;
+  transform: skewX(-9deg);
+  border: 1.5px solid rgba(201, 211, 230, 0.2);
+  border-radius: 16px;
+  background: rgba(17, 20, 31, 0.84);
+}
+
+.lk-pill {
+  position: absolute;
+  left: 7px;
+  top: 0;
+  height: 72px;
+}
+
+.lk-pill span {
+  position: absolute;
+  inset: 0 3px;
+  transform: skewX(-9deg);
+  border-radius: 15px;
+  background: var(--p);
+  box-shadow: 0 0 32px -10px var(--p);
+}
+
+.lk-moves .lk-pill {
+  transition: transform 0.17s cubic-bezier(0.2, 0.85, 0.2, 1), width 0.17s cubic-bezier(0.2, 0.85, 0.2, 1);
+}
+
+.lk-placed .lk-seat {
+  position: absolute;
+  top: 0;
+  height: 72px;
+  margin-left: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  color: #e6e9f0;
+}
+
+.lk-seat > span {
+  position: relative;
+  padding-bottom: 1px;
+}
+
+.lk-seat svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+
+.lk-placed .lk-seat.lk-now {
+  color: #13100a;
+}
+
+.lk-places .lk-seat:not(.lk-now) > span::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -16px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--u);
+}
+
+.lk-places .lk-seat:last-child:not(.lk-now) > span::after {
+  bottom: -9px;
+}
+
+.lk-stepped .lk-seat > span {
+  transform: translateY(-4px);
+}
+
+.lk-stepped .lk-seat.lk-now > span {
+  transform: none;
+}
+
+.lk-stepped .lk-seat:not(.lk-now)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 4px;
+  background: #3a4155;
+}
+
+.lk-stepped .lk-seat.lk-done-step:not(.lk-now)::after {
+  background: var(--p);
+}
+
+.lk-placed .lk-mail {
+  position: absolute;
+  top: 46px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px 0 10px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lk-mail::before {
+  inset: 0;
+}
+
+.lk-mail canvas {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 62px;
+}
+
+.lk-mail span {
+  position: relative;
+  flex: 1;
+  text-align: center;
+}
+
+.lk-mail.lk-bad span {
+  color: #ff7d6a;
+}
+
+.lk-mail.lk-none span {
+  color: #b3bbcb;
+}
+
+.lk-placed .lk-side {
+  left: 48px;
+  top: 138px;
+  width: 560px;
+  height: 372px;
+}
+
+.lk-placed .lk-panel {
+  width: 560px;
+  height: 372px;
+  max-height: none;
+  padding: 20px 24px 0;
+  gap: 0;
+  border: 1.5px solid rgba(201, 211, 230, 0.2);
+  border-radius: 16px;
+  background: rgba(17, 20, 31, 0.84);
+}
+
+.lk-placed .lk-words {
+  gap: 8px;
+}
+
+.lk-placed .lk-kick {
+  max-width: 446px;
+  line-height: 1.14;
+}
+
+.lk-placed .lk-big {
+  line-height: 1.04;
+}
+
+.lk-placed .lk-sub {
+  line-height: 1.27;
+  text-wrap: pretty;
+}
+
+.lk-placed .lk-rows {
+  margin-top: 12px;
+}
+
+.lk-placed .lk-row {
+  padding: 6px 0;
+  border-top: 1.5px solid rgba(201, 211, 230, 0.2);
+  font-size: 34px;
+  line-height: 1.16;
+}
+
+.lk-placed .lk-row-name {
+  font-size: 31px;
+  line-height: 1.24;
+}
+
+.lk-placed.lk-moves .lk-words,
+.lk-placed.lk-moves .lk-rows {
+  animation: lk-shown 0.16s ease-out both;
+}
+
+@keyframes lk-shown {
+  from {
+    opacity: 0;
+  }
+}
+
+.lk-placed .lk-about {
+  position: absolute;
+  left: 494px;
+  top: 10px;
+  width: 56px;
+  height: 56px;
+  color: var(--p);
+}
+
+.lk-about svg {
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+
+.lk-about-ring {
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 3.4;
+}
+
+.lk-about-dot {
+  fill: currentColor;
+}
+
+.lk-about-stem {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4.6;
+  stroke-linecap: round;
+}
+
+.lk-lit .lk-about-ring {
+  fill: var(--p);
+}
+
+.lk-lit .lk-about-dot {
+  fill: #13100a;
+}
+
+.lk-lit .lk-about-stem {
+  stroke: #13100a;
+}
+
+.lk-tiles {
+  position: absolute;
+  left: 48px;
+  top: 530px;
+  width: 560px;
+  height: 412px;
+}
+
+.lk-placed .lk-tile {
+  position: absolute;
+  width: 270px;
+  height: 196px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(201, 211, 230, 0.2);
+  border-radius: 16px;
+  background: rgba(17, 20, 31, 0.84);
+  text-align: center;
+}
+
+.lk-placed .lk-tile.lk-here {
+  border: 3px solid var(--c);
+  background: radial-gradient(76% 72% at 50% 36%, color-mix(in srgb, var(--c) 17%, transparent), transparent), rgba(17, 20, 31, 0.84);
+}
+
+.lk-tile canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 118px;
+}
+
+.lk-tile-name,
+.lk-tile-says {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lk-tile-name {
+  top: 110px;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+.lk-tile-says {
+  top: 149px;
+  font-size: 31px;
+  font-weight: 500;
+  line-height: 1.16;
+  color: #b3bbcb;
+}
+
+.lk-here .lk-tile-says {
+  color: var(--c);
+}
+
+.lk-tile.lk-bad .lk-tile-says {
+  color: #ff7d6a;
+}
+
+.lk-corner {
+  position: absolute;
+  right: -10px;
+  top: -4px;
+  width: 42px;
+  height: 46px;
+  transform: skewX(-9deg);
+  border-radius: 0 0 0 10px;
+  background: var(--c);
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-moves .lk-pill {
+    transition: none;
+  }
+
+  .lk-placed.lk-moves .lk-words,
+  .lk-placed.lk-moves .lk-rows {
+    animation: none;
+  }
+}

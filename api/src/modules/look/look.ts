@@ -23,7 +23,7 @@ export type Look = {
   opensAt(id: string): string | undefined;
 };
 
-export function createLook(pages: LookPages, home: HomeReader | undefined, warn: (facts: object, line: string) => void = () => undefined): Look {
+export function createLook(pages: LookPages, home: HomeReader | undefined, warn: (facts: object, line: string) => void = () => undefined, heard: (page: LookPage, ask: LookAsk) => void = () => undefined): Look {
   const there = new Map<string, string[]>();
   const opens = new Map<string, string>();
   return {
@@ -43,6 +43,7 @@ export function createLook(pages: LookPages, home: HomeReader | undefined, warn:
         return pageOf({ id, title: "Home Hub", under: "", now: ask.now, guest: ask.guest, tabs: [{ id, name: "Home Hub", body: failedBody("the hub") }] });
       }
       const shown = trimmed(page, hides);
+      heard(shown, ask);
       if (!ask.guest) {
         there.set(id, shown.tabs.filter((tab) => tab.of === undefined).map((tab) => tab.id));
         opens.set(id, shown.opens);

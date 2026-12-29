@@ -21,34 +21,27 @@ test("every home the hub could send is one the screen takes, and no label lands 
       assert.ok(look.fits(tab.id, tab.body.draw), `${name} ${tab.id}`);
       const { written } = drawn(look, home.home, tab.id);
       assert.deepEqual(onTop(written), [], `${name} ${tab.id}`);
-      assert.deepEqual(written.filter(({ box: [x, y, X, Y] }) => x < 690 || y < 180 || X > 1850 || Y > 900).map((one) => one.words), [], `${name} ${tab.id}`);
+      assert.deepEqual(written.filter(({ box: [x, y, X, Y] }) => x < 690 || y < 175 || X > 1850 || Y > 913).map((one) => one.words), [], `${name} ${tab.id}`);
     }
   }
 });
 
-test("the ones that aren't up stay beside it with their name and one short fact, and picking one opens it", () => {
+test("only what's up is drawn, with its day in a line under it, and nothing down the side to pick", () => {
   const { words, spots } = drawn(look, sets.plain.home, "next");
-  assert.deepEqual(words, ["Outside", "4°", "Train", "18:51", "Server", "2 down", "Print", "64%"]);
-  assert.deepEqual(spots.map((spot) => spot.tab), ["outside", "train", "server", "print"]);
-  for (const name of ["few", "two", "clock", "four", "plain"]) {
-    const page = sets[name].home;
-    const { spots: boxes } = drawn(look, page, page.tabs[0].id);
-    assert.equal(boxes.length, page.tabs.length - 1, name);
-    for (const { box } of boxes) assert.ok(box[0] >= 1320 && box[2] <= 1880 && box[1] >= 180 && box[3] <= 900, name);
-    boxes.forEach((one, i) => boxes.slice(i + 1).forEach((two) => assert.ok(one.box[2] <= two.box[0] || two.box[2] <= one.box[0] || one.box[3] <= two.box[1] || two.box[3] <= one.box[1], name)));
-  }
+  assert.deepEqual(words, ["18:51", "Train", "19:00", "Five-a-side", "20:10", "Print done", "22:00", "Most rain", "Now", "9 of 10 coming"]);
+  assert.deepEqual(spots, [], "the rest are its tabs, along the bottom");
+  for (const tab of sets.plain.home.tabs) assert.equal(drawn(look, sets.plain.home, tab.id).words.includes("Five-a-side"), true, `${tab.id}: the line stays whatever's up`);
 });
 
-test("a part that failed stays there in grey saying so, with nothing made up", () => {
-  const { words } = drawn(look, sets.failed.home, "outside");
-  assert.deepEqual(words, ["Next", "No answer", "Train", "No answer", "Server", "No answer"]);
-  assert.deepEqual(drawn(look, sets.failed.home, "next", { a: -1 }).words, ["Outside", "4°", "Train", "No answer", "Server", "No answer"]);
+test("a part that failed is drawn in grey with nothing made up, and the line has only what's known", () => {
+  assert.deepEqual(drawn(look, sets.failed.home, "outside").words, ["22:00", "Most rain", "06:00", "Down to −1°", "Now"]);
+  assert.doesNotThrow(() => drawn(look, sets.failed.home, "next", { a: -1 }));
 });
 
 test("guests get their three cards whichever tab is up, and only the ones that open are pickable", () => {
   for (const tab of ["outside", "next"]) {
     const { words, spots } = drawn(look, sets.guest.home, tab);
-    assert.deepEqual(words, ["Outside", "4°, dry", "The moon", "Nearly full", "Busy", "19:00"]);
+    assert.deepEqual(words.slice(-6), ["Outside", "4°, dry", "The moon", "Nearly full", "Busy", "19:00"]);
     assert.deepEqual(spots.map((spot) => spot.tab), [tab === "outside" ? "next" : "outside"]);
   }
 });
@@ -61,7 +54,7 @@ test("a guest's card says its words whole, in smaller letters when they're long:
     const said = written.find((one) => one.words === words);
     assert.ok(said !== undefined, `${words}: ${written.map((one) => one.words).join(", ")}`);
     const [left, top, right, bottom] = said.box;
-    assert.ok(right - left <= 296.5 && bottom - top >= 28, words);
+    assert.ok(right - left <= 340 && bottom - top >= 28, words);
   }
 });
 
@@ -71,7 +64,7 @@ test("an odd drawing is turned down", () => {
 });
 
 const now = Date.parse("2026-05-12T17:24:00.000Z");
-test("a name of a dozen letters is never cut, whichever seat it has", () => {
+test("a name of a dozen letters is never cut on the line of today", () => {
   for (const tab of ["outside", "train", "server"]) for (const name of ["timer", "over", "full"]) assert.ok(drawn(look, sets[name].home, tab).words.includes("Five-a-side"), `${name} ${tab}`);
 });
 

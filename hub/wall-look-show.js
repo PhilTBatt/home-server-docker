@@ -4,6 +4,8 @@ import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
 import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
+import { drawThumb, thumbEveryMs, thumbSize } from "./wall-look-thumbs.js";
+import { hostOf, onWall, orbAt, placeOf, placesView } from "./wall-look-seats.js";
 import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, notesNow, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
@@ -24,6 +26,7 @@ import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep
  *   now: () => number, frame: (run: () => void) => number, cancel: (id: number) => void,
  *   makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, held?: () => boolean,
  *   picked: (page: string, tab: string) => void, again: () => void, fonts?: () => Promise<unknown>, opens?: (id: string) => void, failed?: (page: string, how: "not drawn" | "not read") => void,
+ *   places?: boolean, goes?: (id: string, aside: boolean) => void, mail?: () => void,
  *   later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void,
  * }} ShowParts
  */
@@ -33,6 +36,10 @@ export const holdMs = 900;
 export const fontsMs = 1_500;
 export const viewsAgainMs = 5_000;
 export const pickSettlesMs = 1_500;
+export const wantMs = 6_000;
+
+/** @type {LookNote[]} */
+const noNotes = [];
 
 /** @param {string} id @param {string} title @param {string} under @param {Partial<LookBody>} body @returns {LookPage} */
 function plainPage(id, title, under, body) {
@@ -90,6 +97,17 @@ export function createLookShow(parts) {
   /** @type {LookNow | null} */
   let last = null;
   let unread = "";
+  /** @type {{ view: import("./wall-look-seats.js").PlacesView, key: string } | null} */
+  let placed = null;
+  /** @type {{ id: string, tab: string | null, at: number, from: string, sent: boolean } | null} */
+  let want = null;
+  /** @type {unknown} */
+  let wantTimer = null;
+  /** @type {unknown} */
+  let thumbTimer = null;
+  /** @type {WeakMap<Element, string>} */
+  const thumbed = new WeakMap();
+  let small = 1;
   /** @type {LookNote[]} */
   let notesUp = [];
 
@@ -191,11 +209,96 @@ export function createLookShow(parts) {
     const body = up?.tab.body ?? null;
     if (body === null || last === null || last.moment === "ringing" || last.moment === "talk") return null;
     if (body.flip !== undefined) return open.flip ? body.flip.off : body.flip.on;
-    return body.rows.length === 0 ? null : open.more ? "That’ll do" : "Tell me more";
+    return body.rows.length === 0 ? null : placed !== null ? "More about this" : open.more ? "That’ll do" : "Tell me more";
   };
 
   /** @returns {boolean} */
   const homeTurned = () => myHome !== null && up?.key === "home" && (homeTabNow(null, last?.homeTab ?? null, parts.now()) ?? homeOpens) !== up.tab.id;
+
+  /** @param {string} openKey @returns {string | null} */
+  const wantNow = (openKey) => {
+    if (want !== null && ((want.sent && openKey !== want.from) || parts.now() - want.at >= wantMs)) want = null;
+    return want?.id ?? null;
+  };
+
+  /** @param {LookNow} at @param {string} key @param {LookPage} page @param {LookTab} tab @param {LookBody} body @returns {import("./wall-look-seats.js").PlacesView | null} */
+  const placesFor = (at, key, page, tab, body) => {
+    const places = parts.places === true && (at.moment === "home" ? key === "home" : at.moment === "page") ? feed.places() : null;
+    if (places === null || places.guest !== at.guest) return null;
+    const openId = at.moment === "page" ? (at.open?.id ?? "home") : "home";
+    const wants = wantNow(at.moment === "page" ? (at.open?.key ?? "") : "home");
+    const id = wants === null || placeOf(places, wants) === null ? openId : wants;
+    const host = hostOf(places, id);
+    const own = host === page.id ? page : feed.page(host).page;
+    const view = placesView(places, { id, tabs: own === null ? [{ id: host, name: placeOf(places, id)?.pages.find((one) => one.id === host)?.name ?? "" }] : barTabs(own), tab: (id === wants ? want?.tab : null) ?? tab.of ?? tab.id, steps: own?.bar === "steps", tone: id === page.id ? body.tone : "" });
+    if (view === null) return null;
+    const written = JSON.stringify(view);
+    if (placed === null || placed.key !== written) placed = { view, key: written };
+    return placed.view;
+  };
+
+  /** @param {string} id @param {boolean} aside */
+  const send = (id, aside) => {
+    if (want !== null) want.sent = true;
+    parts.goes?.(id, aside);
+  };
+
+  /** @param {string} id @param {{ aside?: boolean, restMs?: number, tab?: string | null }} [how] @returns {boolean} */
+  const go = (id, { aside = false, restMs = 0, tab = null } = {}) => {
+    if (last === null || placed === null || parts.goes === undefined) return false;
+    want = { id, tab, at: parts.now(), from: last.moment === "page" ? (last.open?.key ?? "") : "home", sent: false };
+    if (wantTimer !== null) parts.unlater?.(wantTimer);
+    wantTimer = null;
+    if (restMs === 0 || parts.later === undefined) send(tab ?? id, aside);
+    else wantTimer = parts.later(() => {
+      wantTimer = null;
+      send(tab ?? id, aside);
+    }, restMs);
+    parts.again();
+    return true;
+  };
+
+  /** @param {string} id */
+  const openPlace = (id) => {
+    const page = feed.places()?.places.find((one) => one.id === id)?.pages[0];
+    if (page !== undefined) go(page.id, { aside: true });
+  };
+  const openPage = (/** @type {string} */ id) => void go(id, { aside: placed?.view.tiles.find((one) => one.key === id)?.out !== true });
+  const hostPage = (/** @type {string} */ id) => {
+    const places = feed.places();
+    return places === null ? id : hostOf(places, id);
+  };
+  const openMail = () => parts.mail?.();
+
+  /** @param {ParentNode} within @param {boolean} calm @returns {boolean} */
+  const drawThumbs = (within, calm) => {
+    const at = parts.now();
+    let lives = false;
+    for (const canvas of within.querySelectorAll("canvas[data-thumb]")) {
+      if (!(canvas instanceof HTMLCanvasElement)) continue;
+      const id = canvas.dataset.thumb ?? "";
+      const tiny = canvas.dataset.small === "yes";
+      const [wide, tall] = tiny ? [62, 62] : [canvas.offsetWidth, canvas.offsetHeight];
+      const moves = canvas.dataset.lives === "yes" && !calm;
+      const key = `${id}/${moves}/${wide}/${small}`;
+      lives ||= moves;
+      if (wide === 0 || (!moves && thumbed.get(canvas) === key)) continue;
+      if (drawThumb(canvas, id, { t: moves ? (at / 1000) % 86_400 : 3, wide, tall, sharp: small, size: tiny ? 6 : thumbSize, makeCanvas: parts.makeCanvas })) thumbed.set(canvas, key);
+    }
+    return lives;
+  };
+
+  const thumbs = () => {
+    thumbTimer = null;
+    if (!shown || placed === null || !parts.visible()) return;
+    const lives = drawThumbs(parts.holder, last?.still === true || (stage?.step() ?? 0) >= 2);
+    if (lives && parts.later !== undefined && parts.held?.() !== true) thumbTimer = parts.later(() => void parts.frame(thumbs), thumbEveryMs);
+  };
+  const wakeThumbs = () => {
+    if (thumbTimer === null) thumbs();
+  };
+
+  const acts = { tab: pickTab, more: tellMore, open: (/** @type {string} */ id) => (feed.places()?.places.some((one) => one.id === id && !one.pages.some((page) => page.id === id)) ? openPlace(id) : openPage(id)), mail: openMail };
 
   /** @param {boolean} on */
   const setShown = (on) => {
@@ -218,6 +321,8 @@ export function createLookShow(parts) {
         mine = null;
         myHome = null;
         held = null;
+        placed = null;
+        want = null;
       }
       if (at !== null) guest = at.guest;
       if (at === null || at.moment === "locked") {
@@ -232,6 +337,9 @@ export function createLookShow(parts) {
         }
         up = null;
         held = null;
+        placed = null;
+        want = null;
+        parts.box.classList?.toggle("lk-on-places", false);
         if (at !== null) {
           mine = null;
           myHome = null;
@@ -239,7 +347,7 @@ export function createLookShow(parts) {
         setShown(false);
         return;
       }
-      feed.follow({ id: at.moment === "page" && at.open?.old === undefined ? (at.open?.id ?? null) : null, tab: at.moment === "page" && at.open !== null ? (mine !== null && mine.key === at.open.key ? mine.tab : at.open.tab) : null, home: true, key: at.open?.key });
+      feed.follow({ id: at.moment === "page" && at.open?.old === undefined ? (at.open?.id ?? null) : null, tab: at.moment === "page" && at.open !== null ? (mine !== null && mine.key === at.open.key ? mine.tab : at.open.tab) : null, home: true, places: parts.places === true, resting: at.moment !== "home" && at.moment !== "page", key: at.open?.key });
       wakeViews();
       if (fontsAskedAt === Infinity) {
         fontsAskedAt = parts.now();
@@ -255,7 +363,7 @@ export function createLookShow(parts) {
         open.hubTab = at.open.tab;
         if (mine !== null && mine.key === at.open.key && mine.tab !== at.open.tab && parts.now() - mine.at > pickSettlesMs) mine = null;
       }
-      if (!fontsReady && parts.now() - fontsAskedAt < fontsMs) {
+      if ((!fontsReady || (parts.places === true && !feed.placesAsked())) && parts.now() - fontsAskedAt < fontsMs) {
         setShown(true);
         return;
       }
@@ -294,15 +402,19 @@ export function createLookShow(parts) {
       if (open.pick !== null && body.draw !== null && body.draw.picks?.[open.pick] === undefined) open.pick = null;
       up = { page: now.page, tab: face, key: now.key };
       setShown(true);
+      const bare = at.moment === "ringing" || at.moment === "talk";
+      const places = bare ? null : placesFor(at, now.key, now.page, face, body);
+      if (places === null) placed = null;
+      parts.box.classList?.toggle("lk-on-places", places !== null);
+      parts.box.classList?.toggle("lk-on-code", body.draw?.kind === "code");
       const look = drawingOf(now.key === "home" || now.key === now.page.id ? now.page.id : now.key);
-      stage?.feel({ still: at.still, dim: at.dim, awake: at.awake, spin: at.spin, turn: at.turn });
+      stage?.feel({ still: at.still, dim: at.dim, awake: at.awake, spin: at.spin, turn: at.turn, ...(places === null ? {} : { orb: orbAt }) });
       stage?.show({ key: now.key, page: now.page, tab: face.id, body, look, flip: open.flip, pick: open.pick });
       if (views === null) return;
       const quiet = at.still || (stage?.step() ?? 0) >= 3;
       const picked = open.pick === null ? null : (body.draw?.picks?.[open.pick] ?? null);
       const words = picked ?? (open.flip && body.flip !== undefined ? body.flip.words : body);
       const steps = now.page.bar === "steps";
-      const bare = at.moment === "ringing" || at.moment === "talk";
       views.drawFrame(parts.holder, {
         page: now.page,
         tab: ready ? tab : { ...tab, body: face.body },
@@ -310,20 +422,22 @@ export function createLookShow(parts) {
         clock: at.clock,
         more: open.more,
         flip: open.flip,
-        notes: notesFor(now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2), { words, rows: (open.more || bare || open.flip) && words.rows.length > 0 ? words.rows : null, steps, button: steps && !bare }),
+        places,
+        notes: places !== null ? noNotes : notesFor(now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2), { words, rows: (open.more || bare || open.flip) && words.rows.length > 0 ? words.rows : null, steps, button: steps && !bare }),
         caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : at.said.asks === true ? { text: askNow(at.said.text, at.said.ageMs, at.said.hint), colour: at.said.colour, hint: at.said.hint ?? null, asks: true } : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined, at.said.quoted), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ? hintNow(at.said.hint, at.said.text === "") : null },
         moves: !quiet,
         dim: at.dim,
         bare,
         wordsKey: `${now.key}/${face.id}/${open.flip}/${open.pick ?? ""}`,
         picked,
-      }, { tab: pickTab, more: tellMore });
+      }, acts);
+      if (places !== null) wakeThumbs();
     },
     /** @param {boolean} [all] @returns {LookTarget[]} */
     targets(all = false) {
       if (!shown || up === null) return [];
       /** @type {LookTarget[]} */
-      const list = [...spotTargets((stage?.spots() ?? []).filter((spot) => spot.open === undefined || all || parts.opens !== undefined))];
+      const list = spotTargets((stage?.spots() ?? []).filter((spot) => spot.open === undefined || all || parts.opens !== undefined || placed !== null)).map((one) => (placed === null ? one : { ...one, box: onWall(one.box) }));
       for (const element of parts.holder.querySelectorAll("[data-lk]")) {
         if (!(element instanceof HTMLElement)) continue;
         const key = element.dataset.lk ?? "";
@@ -332,7 +446,8 @@ export function createLookShow(parts) {
           left += one.offsetLeft;
           top += one.offsetTop;
         }
-        list.push({ kind: key === "more" ? "more" : "tab", key: key === "more" ? "more" : key.slice(4), box: { left: left * lookScale, top: top * lookScale, width: element.offsetWidth * lookScale, height: Math.min(element.offsetHeight, barEnds - top) * lookScale } });
+        const kind = key.split(":")[0];
+        list.push({ kind: /** @type {LookTarget["kind"]} */ (kind), key: key.slice(kind.length + 1) || kind, box: { left: left * lookScale, top: top * lookScale, width: element.offsetWidth * lookScale, height: Math.min(element.offsetHeight, (placed === null ? barEnds : lookTall) - top) * lookScale } });
       }
       return list;
     },
@@ -341,6 +456,12 @@ export function createLookShow(parts) {
       const nothing = { title: up?.page.title ?? "", choose: "Choose" };
       if (up === null) return nothing;
       const spot = target.kind === "spot" ? (stage?.spots() ?? []).find((one) => one.key === target.key) : undefined;
+      if (target.kind === "mail") return { title: "Inbox", choose: "Open" };
+      if (target.kind === "place") {
+        const place = feed.places()?.places.find((one) => one.id === target.key);
+        return { title: place?.name ?? up.page.title, choose: "Open", page: place?.pages[0]?.id };
+      }
+      if (target.kind === "page") return { title: placed?.view.tiles.find((one) => one.key === target.key)?.name ?? up.page.title, choose: "Open", page: target.key };
       if (target.kind === "more") return { title: up.page.title, choose: moreNow() ?? "Tell me more" };
       const id = target.kind === "tab" ? target.key : spot?.tab;
       if (id !== undefined) {
@@ -355,6 +476,19 @@ export function createLookShow(parts) {
       return { title: picked?.kick || picked?.big || up.page.title, choose: spot.pick !== undefined && open.pick === spot.pick ? "Put it back" : "Look closer" };
     },
     more: () => (shown ? moreNow() : null),
+    pictures: (/** @type {ParentNode} */ within) => void drawThumbs(within, true),
+    placed: () => (shown && placed !== null ? { ...placed.view, pages: (feed.places()?.places ?? []).map((one) => ({ id: one.id, first: one.pages[0].id })), mails: feed.places()?.mail ?? null, asks: feed.places()?.places.some((one) => one.id === "jarvis") === true } : null),
+    go,
+    /** @param {number} sharp */
+    sharp(sharp) {
+      if (sharp === small) return;
+      small = sharp;
+      wakeThumbs();
+    },
+    unwant() {
+      want = null;
+      parts.again();
+    },
     /** @param {string} key @returns {string | null} */
     opensAt: (key) => (stage?.spots() ?? []).find((one) => one.key === key)?.open ?? null,
     /** @returns {boolean} */
@@ -384,9 +518,15 @@ export function createLookShow(parts) {
         pickTab(target.key);
         return true;
       }
+      if (target.kind === "place") return openPlace(target.key), true;
+      if (target.kind === "page") return openPage(target.key), true;
+      if (target.kind === "mail") return openMail(), true;
       const spot = target.kind === "spot" ? (stage?.spots() ?? []).find((one) => one.key === target.key) : undefined;
       if (spot === undefined) return false;
-      if (spot.open !== undefined) parts.opens?.(spot.open);
+      if (spot.open !== undefined) {
+        if (placed !== null && parts.opens === undefined) go(spot.open);
+        else parts.opens?.(spot.open);
+      }
       else if (spot.tab !== undefined) pickTab(spot.tab);
       else {
         open.pick = spot.pick === undefined || open.pick === spot.pick ? null : spot.pick;
@@ -397,6 +537,16 @@ export function createLookShow(parts) {
     /** @param {1 | -1} way @returns {boolean} */
     beside(way) {
       if (!shown || up === null || last === null || last.moment === "ringing" || last.moment === "talk" || up.page.id === "bench") return false;
+      if (placed !== null) {
+        const { low } = placed.view;
+        const next = low[low.findIndex((one) => one.now) + way];
+        if (next === undefined) return false;
+        if (next.key.startsWith("page:")) return go(next.id, { aside: true });
+        const host = hostPage(up.page.id);
+        if (host !== up.page.id) return go(host, { aside: true, tab: next.id });
+        pickTab(next.id);
+        return true;
+      }
       const next = tabBeside(up.page, up.tab.id, way);
       if (next === null) return false;
       pickTab(next);

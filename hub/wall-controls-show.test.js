@@ -51,6 +51,7 @@ function wall(options = {}) {
     used: () => undefined,
     lit: () => void lits.push(controls.tells().lit),
     later: (/** @type {() => void} */ run, /** @type {number} */ ms) => void timers.push({ at: now + ms, run }),
+    ...options.parts,
   }));
   const find = (/** @type {string} */ name) => /** @type {any} */ (box.querySelector(`.${name}`));
   let n = 0;
@@ -623,4 +624,124 @@ test("a screen that isn't the one being used, or a hub that's locked down, is ne
   it.take({ lead: false });
   await it.pass(ownLeadMs + 1);
   assert.equal(it.controls.tells().lit, null);
+});
+
+const mails = { count: 1, bad: true, rows: [{ tone: "bad", name: "An app’s stopped", line: "Since 17:52", open: "server", act: "The server" }], more: 0, says: { lights: "40%", music: "", timer: "Not on" } };
+
+/** @param {any} [more] */
+function placed(more = {}) {
+  /** @type {any} */
+  const up = { at: "day", pages: [{ id: "home", first: "home" }, { id: "day", first: "daymap" }, { id: "play", first: "music" }], tiles: [{ key: "daymap", out: false, here: true }, { key: "sky", out: false, here: false }, { key: "music", out: true, here: false }, { key: "weather", out: false, here: false }], low: [{ now: true }], mails, asks: true, ...more };
+  /** @type {any[]} */
+  const went = [];
+  const got = wall({ parts: { places: { now: () => up.off === true ? null : up, go: (/** @type {string} */ id, /** @type {any} */ how) => void went.push([id, how.aside === true]), refused: () => void went.push("refused") } } });
+  got.on.things = [at("place", "day", 100, 30), at("mail", "mail", 1050, 30), at("page", "daymap", 30, 350), at("page", "sky", 225, 350), at("page", "music", 30, 500), at("page", "weather", 225, 500), at("spot", "one", 700, 300), at("spot", "two", 900, 300), at("tab", "a", 60, 640)];
+  got.on.place = { page: "daymap", title: "Your day", tab: "a", tabs: 2, opening: false, open: true };
+  return { ...got, up, went };
+}
+
+test("with places the arrows go along the tabs, up to the tiles, on up to the places and across to the count", async () => {
+  const { press, ring, went, on, up, drawer, strip } = placed();
+  on.beside = true;
+  await press("right");
+  assert.deepEqual([ring(), went, strip()], [null, [], ""], "left and right are the tabs along the bottom, with no bar of buttons");
+  await press("up");
+  assert.equal(ring(), ringAt(30, 350), "up lands on the tile that's up");
+  await press("right");
+  assert.deepEqual([ring(), went], [ringAt(225, 350), [["sky", true]]], "and resting on another opens it");
+  await press("down", "left");
+  assert.deepEqual([ring(), went.length], [ringAt(30, 500), 2], "one that leads somewhere else waits to be chosen");
+  await press("up", "up");
+  assert.equal(ring(), ringAt(100, 30));
+  await press("right");
+  assert.deepEqual(went.at(-1), ["music", true], "along the top opens each place's first page");
+  up.at = "play";
+  await press("right");
+  assert.equal(ring(), ringAt(1050, 30), "past the last place is the count");
+  await press("choose");
+  assert.equal(drawer()?.title, "Needs you");
+});
+
+test("LB and RB go round the places, from anywhere, and put the panel away", async () => {
+  const { press, went, up, drawer } = placed();
+  await press("rb");
+  up.at = "play";
+  await press("rb");
+  up.at = "home";
+  await press("menu", "lb");
+  assert.deepEqual([went, drawer()], [[["music", true], ["home", true], ["music", true]], null]);
+});
+
+test("with places View says what LB, RB and Y do there", async () => {
+  const { drawer, controls } = placed();
+  controls.take({ boot: "k1", n: 1, lead: true, by: { ...by, buttons: { ...by.buttons, lb: { press: "previous-tab" }, rb: { press: "next-tab" } } }, steps: [{ n: 1, do: "buttons", agoMs: 0 }] });
+  const rows = drawer()?.rows.join("|") ?? "";
+  assert.match(rows, /The next place/);
+  assert.match(rows, /The place before/);
+  assert.match(rows, /YYour inbox, and everything else/);
+});
+
+test("A goes into the picture and chooses there, B comes back out a step at a time, then goes back a page", async () => {
+  const { press, ring, went, asked, tapped, on } = placed();
+  await press("choose");
+  assert.equal(ring(), ringAt(700, 300));
+  await press("right", "choose");
+  assert.deepEqual([ring(), tapped], [ringAt(900, 300), ["two"]]);
+  await press("left", "left");
+  assert.equal(ring(), ringAt(30, 350), "left off the picture is the tiles");
+  await press("right", "right");
+  assert.equal(ring(), ringAt(700, 300), "right off the tiles is the picture");
+  await press("back");
+  assert.deepEqual([ring(), asked], [null, []]);
+  await press("back");
+  assert.deepEqual(asked, [{ press: 13, back: true }].map((one) => ({ ...one, press: asked[0]?.press })));
+  await press("up", "down", "choose");
+  assert.deepEqual(went.at(-1), ["music", false], "a tile that leads away opens as a page of its own, so Back returns here");
+  on.things = on.things.filter((/** @type {any} */ one) => one.kind !== "spot");
+  const { press: other, tells, on: bare } = placed();
+  bare.things = bare.things.filter((/** @type {any} */ one) => one.kind !== "spot");
+  await other("choose");
+  assert.equal(tells(), 1, "with nothing in the picture A is the little i");
+});
+
+test("the panel has what needs him and every part of the menu, steered by line and column", async () => {
+  const { press, drawer, asked, controls } = placed();
+  await press("all");
+  assert.deepEqual([drawer()?.title, drawer()?.rows.length], ["Needs you", 6]);
+  assert.match(String(drawer()?.on), /An app’s stopped/);
+  await press("choose");
+  assert.equal(asked.at(-1)?.open, "server");
+  assert.equal(drawer(), null);
+  await press("menu", "down", "down", "right");
+  assert.match(String(drawer()?.on), /Every page/);
+  await press("choose");
+  assert.equal(drawer()?.title, "Every page");
+  await press("back", "menu");
+  assert.equal(drawer(), null);
+  assert.equal(controls.tells().places, true);
+});
+
+test("This page still keeps a page in favourites, and lists everything he can do with it", async () => {
+  const { press, drawer } = placed();
+  await press("menu");
+  await press("down", "down", "right", "right");
+  assert.match(String(drawer()?.on), /This page/);
+  await press("choose");
+  assert.ok(drawer()?.rows.some((/** @type {string} */ row) => /in favourites/.test(row)), JSON.stringify(drawer()?.rows));
+});
+
+test("when the hub won't open where a move was going, what's lit goes straight back", async () => {
+  const { controls, went, on, settle } = placed();
+  on.ask = { status: 409, body: { error: "Not now" } };
+  controls.goes("sky", true);
+  await settle();
+  assert.deepEqual([went], [["refused"]]);
+});
+
+test("a wall whose places go away steers as it did before", async () => {
+  const { press, up, ring, controls } = placed();
+  up.off = true;
+  await press("right");
+  assert.notEqual(ring(), null);
+  assert.equal(controls.tells().places, false);
 });

@@ -268,7 +268,7 @@ const shown = new Map();
 const ringSlots = new Map();
 
 /**
- * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas" | "claudepage" | "tab" | "spot" | "more", key: string, box: import("./wall-cards.js").Box }} Target
+ * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas" | "claudepage" | "tab" | "spot" | "more" | "place" | "page" | "mail", key: string, box: import("./wall-cards.js").Box }} Target
  */
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
@@ -2900,8 +2900,8 @@ function targets() {
 }
 
 const screenName = touching ? null : newScreenId();
-/** @type {{ word: "yes" | "no" | null, urgent: string, lit: string, again: AbortController, at: number }} */
-const moreTold = { word: null, urgent: "", lit: "", again: new AbortController(), at: -Infinity };
+/** @type {{ word: "yes" | "no" | null, urgent: string, lit: string, places: boolean, again: AbortController, at: number }} */
+const moreTold = { word: null, urgent: "", lit: "", places: false, again: new AbortController(), at: -Infinity };
 
 /**
  * @returns {Target[]}
@@ -2981,6 +2981,12 @@ const controls = createWallControls({
   tap: controlTap,
   more: () => (newLook.covers() ? newLook.show.more() : null),
   beside: (way) => newLook.covers() && newLook.show.beside(way),
+  places: {
+    now: () => (newLook.covers() ? newLook.show.placed() : null),
+    go: (id, how) => newLook.show.go(id, how),
+    refused: () => newLook.show.unwant(),
+    draw: (within) => newLook.show.pictures(within),
+  },
   driven: robotDriven,
   tellMore: () => void newLook.tap({ kind: "more", key: "more" }),
   putBack: controlPutBack,
@@ -3047,7 +3053,12 @@ const padHand = createPadHand({
   buttons: () => castPad.buttons ?? {},
   now: () => Date.now(),
   step: (what) => controls.press(what, { press: null, device: "pad", here: true }),
-  tab: (way) => newLook.covers() && newLook.show.beside(way),
+  tab: (way) => {
+    if (!newLook.covers()) return false;
+    if (newLook.show.placed() === null) return newLook.show.beside(way);
+    controls.press(way === 1 ? "rb" : "lb", { press: null, device: "pad", here: true });
+    return true;
+  },
   nothing: (button) => controls.say(castPad.buttons === null ? (castPad.login ? padLogin : "One moment: the hub hasn't said what your buttons do yet") : `${glyphs[button] ?? "That button"} does nothing yet: the Gadgets page sets it`),
   run: (ref) => {
     if (ref.move === "stop-talking") castTalk.quiet();
@@ -3126,7 +3137,7 @@ function tellNow() {
   const tells = controls.tells();
   const since = Date.now() - moreTold.at;
   const used = tells.usedMs !== null && tells.usedMs < tellAgainMs;
-  const wants = (used && (!controls.told() || (pages.opened !== null && since > keepToldMs))) || (screenName !== null && litQuery(tells.lit) !== moreTold.lit);
+  const wants = (used && (!controls.told() || (pages.opened !== null && since > keepToldMs))) || (screenName !== null && (litQuery(tells.lit) !== moreTold.lit || tells.places !== moreTold.places));
   if (since > deafMs || controls.urgent() !== moreTold.urgent || (wants && since >= tellAgainMs)) return moreTold.again.abort();
   if (!wants || tellSoon !== null) return;
   const at = moreTold.at;
@@ -5963,6 +5974,7 @@ async function followJarvis(signal) {
       moreTold.word = moreWord(newLook.covers(), targets());
       moreTold.urgent = controls.urgent();
       moreTold.lit = litQuery(controls.tells().lit);
+      moreTold.places = controls.tells().places;
       moreTold.again = again;
       moreTold.at = Date.now();
       const response = await fetch(`/api/wall/jarvis?after=${state.seq}&private=${encodeURIComponent(pages.privateNow.join(","))}${moreQuery(moreTold.word)}${screenName === null ? "" : screenQuery(screenName, controls.tells(), document.hidden)}`, { cache: "no-store", signal: limited(again.signal, jarvisLimitMs) });
@@ -6027,6 +6039,8 @@ const newLook = createWallLook({
   missing: lookNeverBuilt,
   held: () => controls.holding(),
   failed: tellMissed,
+  goes: (id, aside) => controls.goes(id, aside),
+  mail: () => void newLook.show.go("inbox"),
   fetch: async (address) => {
     const response = await fetch(address, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
     if (refused(response)) return { status: 401, body: null };

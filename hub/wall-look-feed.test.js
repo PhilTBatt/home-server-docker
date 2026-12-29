@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handClock } from "./wall-look-canvas-rig.js";
+import { places } from "./wall-look-fixtures/places.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, mostKeptPages, pageEveryMs, quickPages } from "./wall-look-feed.js";
+import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, mostKeptPages, pageEveryMs, placesEveryMs, placesSoonMs, quickPages } from "./wall-look-feed.js";
 
 /** @param {string} id @param {Record<string, string | null>} tabs @returns {import("./wall-look-pen.js").LookPage} */
 function page(id, tabs, guest = false) {
@@ -338,4 +339,42 @@ test("a page the hub says it has nothing for this time keeps its old drawing for
   feed.follow({ id: "house", tab: null, home: false, key: "house@3" });
   await settle();
   assert.deepEqual([feed.page("house", "house@3").none, feed.page("house", "house@4").none, feed.page("house").none], [true, true, true]);
+});
+
+test("the places are asked for only by a screen that shows them, soon after it starts and then every 15 seconds, and go with everything else", async () => {
+  const { clock, asked, answers, feed, settle } = fed();
+  const count = () => asked.filter((one) => one.startsWith("/api/wall/look/places")).length;
+  answers["/api/wall/look/places"] = { status: 200, body: places };
+  const want = { id: null, tab: null, home: true };
+  feed.follow(want);
+  await settle();
+  assert.deepEqual([count(), feed.placesAsked(), feed.places()], [0, false, null]);
+  feed.follow({ ...want, places: true });
+  await settle();
+  assert.deepEqual([count(), feed.placesAsked(), feed.places()?.places.length], [1, true, places.places.length]);
+  clock.move(placesSoonMs);
+  feed.follow({ ...want, places: true });
+  await settle();
+  assert.equal(count(), 2, "the first answers are filling in, so it looks again soon");
+  const first = feed.places();
+  clock.move(placesEveryMs);
+  feed.follow({ ...want, places: true, resting: true });
+  await settle();
+  assert.equal(count(), 2, "at night, and with nothing on it, it asks once a minute");
+  feed.follow({ ...want, places: true });
+  await settle();
+  assert.equal(feed.places(), first, "the same answer again is the same places, so nothing is drawn for it");
+  answers["/api/wall/look/places"] = { status: 200, body: { kind: "look" } };
+  feed.again();
+  feed.follow({ ...want, places: true });
+  await settle();
+  clock.move(keptAnswerMs);
+  assert.equal(feed.places(), null, "an odd answer is never shown, and the old one goes when it's too old");
+  answers["/api/wall/look/places"] = { status: 200, body: places };
+  feed.again();
+  feed.follow({ ...want, places: true });
+  await settle();
+  assert.notEqual(feed.places(), null);
+  feed.forget();
+  assert.deepEqual([feed.places(), feed.placesAsked()], [null, false]);
 });

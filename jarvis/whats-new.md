@@ -400,3 +400,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-28 DRIVE_MODE: Plug your Nunchuk into your phone and it moves round the hub app. The stick moves a highlight, Z opens it, C goes back and holding C opens More. On the Wall tab it still works the wall.
 - 2026-12-29: You can set up a Pico by plugging it into your phone. No laptop. The Gadgets page puts everything on it, MicroPython included.
 - 2026-12-29: Say show me what needs me, and the TV shows your inbox. Say show me my bedroom, and it shows your room with the lamps as they are now.
+- 2026-12-29: The TV has a new look. Your places are along the top, with four picture tiles and the page's own tabs along the bottom. The left and right bumpers change place, and Y opens your inbox.

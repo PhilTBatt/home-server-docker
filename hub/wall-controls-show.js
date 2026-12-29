@@ -1,5 +1,6 @@
 // @ts-check
 import { lookColours } from "./wall-look-pen.js";
+import { panelBeside, panelRows } from "./wall-panel.js";
 import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, freshSteps, hintsFor, isControls, isMenu, litMs, litQuery, menuRows, mostRemembered, nearest, rememberMs, rowBeside, sameSpot, saidShort, sayMs, scrolledTo, stripMs, targetOf, usualBy, ways } from "./wall-controls.js";
 
 /** @typedef {import("./wall-controls.js").Target} Target */
@@ -11,6 +12,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
 /** @typedef {import("./wall-controls.js").Row} Row */
 /** @typedef {import("./wall-controls.js").MenuDo} MenuDo */
 /** @typedef {"pad" | "remote" | "touch"} Device */
+/** @typedef {{ at: string, pages: { id: string, first: string }[], tiles: { key: string, out: boolean, here: boolean }[], low: { now: boolean }[], mails: import("./wall-look-seats.js").PlacesNow["mail"] | null, asks: boolean }} PlacesUp */
 /** @typedef {"nothing that way" | "nothing to choose" | "still opening" | "hub said no" | "not drawn" | "not read" | "too late"} Why */
 /** @typedef {{ page: string, title: string, name?: string, tab: string | null, tabs: number, opening: boolean, open: boolean, starred?: boolean }} Place */
 /**
@@ -24,6 +26,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
  *   tellMore: () => void,
  *   putBack: () => boolean, putsBack?: () => boolean, guest?: () => boolean,
  *   pageRun?: () => { title: string, run: string }[],
+ *   places?: { now: () => PlacesUp | null, go: (id: string, how: { aside?: boolean, restMs?: number }) => boolean, refused: () => void, draw?: (within: HTMLElement) => void },
  *   ask: (body: Record<string, unknown>) => Promise<{ status: number, body: unknown }>,
  *   menu: () => Promise<{ status: number, body: unknown }>,
  *   missed: (page: string, why: Why) => void,
@@ -45,6 +48,8 @@ export const mostBeside = 44;
 export const ownLeadMs = 3_000;
 export const lookAgainMs = 2_000;
 export const holdDrawMs = 900;
+export const placeRestMs = 180;
+export const tileRestMs = 230;
 export const neverStarred = ["canvas", "claudepage"];
 const ringPad = 5;
 
@@ -69,6 +74,7 @@ export function createWallControls(parts) {
   const inner = made("div", "ct-in");
   const drawer = made("section", "ct-drawer");
   const drawerTitle = made("h2", "ct-title");
+  const drawerCount = made("span", "ct-count");
   const drawerRoom = made("div", "ct-room");
   const drawerList = made("div", "ct-list");
   const strip = made("div", "ct-strip");
@@ -77,7 +83,7 @@ export function createWallControls(parts) {
   drawer.setAttribute("aria-label", "The wall's menu");
   strip.setAttribute("role", "status");
   drawerRoom.append(drawerList);
-  drawer.append(drawerTitle, drawerRoom);
+  drawer.append(drawerTitle, drawerCount, drawerRoom);
   strip.append(stripSaid, stripHints);
   inner.append(drawer, strip);
   parts.box.replaceChildren(shade, ring, inner);
@@ -176,9 +182,19 @@ export function createWallControls(parts) {
     );
   };
 
+  /** @returns {{ mails: import("./wall-look-seats.js").PlacesNow["mail"], asks: boolean } | null} */
+  const inPanel = () => {
+    const up = placesUp();
+    return up === null || up.mails === null ? null : { mails: up.mails, asks: up.asks };
+  };
+
   const fill = () => {
     if (open === null) return;
-    if (open.kind === "menu") {
+    const mail = open.kind === "menu" && open.section === null ? inPanel() : null;
+    if (mail !== null) {
+      open.title = guests() ? "Menu" : "Needs you";
+      open.rows = panelRows(menu, mail.mails, { guest: guests(), asks: mail.asks, failed: menuFailed });
+    } else if (open.kind === "menu") {
       const rows = menu === null ? [] : menuRows(menu, open.section);
       open.title = open.section === null ? "Menu" : (menu?.sections.find((one) => one.id === open?.section)?.title ?? "Menu");
       const star = buttonFor(byNow() ?? usualBy, ["all-of-it"]);
@@ -220,7 +236,36 @@ export function createWallControls(parts) {
     if (remembered.size > mostRemembered) remembered.delete([...remembered.keys()][0]);
   };
 
+  const keepLit = () => {
+    usedAt = parts.now();
+  };
+
+  /** @returns {PlacesUp | null} */
+  const placesUp = () => parts.places?.now() ?? null;
+
+  /** @param {PlacesUp} up */
+  const settlePlaces = (up) => {
+    const page = parts.place().page;
+    guessed = false;
+    if (page !== placeKey) {
+      placeKey = page;
+      if (spot?.kind === "spot") spot = null;
+    }
+    if (spot === null) return;
+    if (spot.kind === "place") {
+      spot = { kind: "place", key: up.at };
+      return;
+    }
+    const there = targetOf(parts.targets(), spot);
+    if (there !== null) lastBox = there.box;
+    else spot = spot.kind !== "spot" || lastBox === null ? null : (closest(inPicture(), lastBox) ?? null);
+  };
+
+  const inPicture = () => parts.targets().filter((one) => one.kind === "spot");
+
   const settle = () => {
+    const up = placesUp();
+    if (up !== null) return settlePlaces(up);
     const place = parts.place();
     const list = parts.targets();
     if (place.page !== placeKey) {
@@ -260,6 +305,130 @@ export function createWallControls(parts) {
     nothing("nothing that way", "Nothing that way");
   };
 
+  /** @returns {boolean} */
+  const stepIn = () => {
+    const [first] = inPicture();
+    if (first === undefined) return false;
+    put(first);
+    return true;
+  };
+
+  /** @param {PlacesUp} up @param {number} i */
+  const toTile = (up, i) => {
+    const tile = up.tiles[i];
+    if (tile === undefined) return;
+    spot = { kind: "page", key: tile.key };
+    if (!tile.out && !tile.here) parts.places?.go(tile.key, { aside: true, restMs: tileRestMs });
+  };
+
+  /** @param {PlacesUp} up @param {1 | -1} way @param {boolean} [round] @returns {boolean} */
+  const besidePlace = (up, way, round = true) => {
+    const at = up.pages.findIndex((one) => one.id === up.at);
+    const next = round ? up.pages[(at + way + up.pages.length) % up.pages.length] : up.pages[at + way];
+    if (next === undefined) return false;
+    parts.places?.go(next.first, { aside: true, restMs: placeRestMs });
+    return true;
+  };
+
+  /** @param {Way} way */
+  const stuck = (way) => {
+    nudge(way);
+    parts.missed(parts.place().page, "nothing that way");
+  };
+
+  /** @param {PlacesUp} up @param {Way} way @returns {void} */
+  const moveInPlaces = (up, way) => {
+    settle();
+    const turn = way === "left" || way === "up" ? -1 : 1;
+    if (spot === null) {
+      if (way === "left" || way === "right") return parts.beside?.(turn) === true ? undefined : stuck(way);
+      if (way === "down") return stuck(way);
+      const here = up.tiles.findIndex((one) => one.here);
+      if (up.tiles.length === 0) spot = { kind: "place", key: up.at };
+      else toTile(up, here !== -1 ? here : up.tiles.length > 2 ? 2 : 0);
+      return;
+    }
+    if (spot.kind === "mail") {
+      if (way === "left") spot = { kind: "place", key: up.at };
+      else if (way === "down") spot = null;
+      else stuck(way);
+      return;
+    }
+    if (spot.kind === "place") {
+      if (way === "up") return stuck(way);
+      if (way === "down") {
+        if (up.tiles.length === 0) spot = null;
+        else toTile(up, Math.max(0, up.tiles.findIndex((one) => one.here)));
+        return;
+      }
+      if (besidePlace(up, turn, false)) return;
+      if (way === "right") spot = { kind: "mail", key: "mail" };
+      else stuck(way);
+      return;
+    }
+    if (spot.kind === "page") {
+      const i = up.tiles.findIndex((one) => one.key === spot?.key);
+      if (way === "up") {
+        if (i < 2) spot = { kind: "place", key: up.at };
+        else toTile(up, i - 2);
+      } else if (way === "down") {
+        if (up.tiles[i + 2] === undefined) spot = null;
+        else toTile(up, i + 2);
+      } else if (way === "left") {
+        if (i % 2 === 1) toTile(up, i - 1);
+        else stuck(way);
+      } else if (i % 2 === 0 && up.tiles[i + 1] !== undefined) toTile(up, i + 1);
+      else if (!stepIn()) stuck(way);
+      return;
+    }
+    const at = current();
+    const next = at === null ? null : nearest(inPicture(), at, way);
+    if (next !== null) return put(next);
+    if (way === "left" && up.tiles.length > 0) return toTile(up, Math.max(0, up.tiles.findIndex((one) => one.here)));
+    stuck(way);
+  };
+
+  /** @param {PlacesUp} up @param {number | null} press @returns {void} */
+  const chooseInPlaces = (up, press) => {
+    settle();
+    if (parts.place().opening && spot?.kind !== "mail") return;
+    if (spot?.kind === "mail") return openMenu();
+    if (spot?.kind === "place") {
+      spot = null;
+      return;
+    }
+    const tile = spot?.kind === "page" ? up.tiles.find((one) => one.key === spot?.key) : undefined;
+    if (tile?.out === true) {
+      spot = null;
+      parts.places?.go(tile.key, {});
+      return;
+    }
+    if (spot === null || spot.kind !== "spot") {
+      if (!stepIn() && parts.more() !== null) parts.tellMore();
+      return;
+    }
+    const at = current();
+    if (at === null) return;
+    const { now: already } = parts.words(at);
+    if (already !== undefined) return say(already);
+    put(at);
+    const page = parts.tap(at);
+    if (page !== null) {
+      spot = null;
+      askHub({ press, open: page }, "");
+    }
+  };
+
+  /** @param {number | null} press */
+  const backInPlaces = (press) => {
+    if (parts.putBack()) return;
+    if (spot !== null) {
+      spot = null;
+      return;
+    }
+    if (parts.place().open) askHub({ press, back: true }, "");
+  };
+
   /** @param {Way} way */
   const noList = (way) => {
     if ((way === "left" || way === "right") && parts.beside?.(way === "left" ? -1 : 1) === true) return;
@@ -276,8 +445,8 @@ export function createWallControls(parts) {
     }, nudgeMs);
   };
 
-  /** @param {Record<string, unknown>} body @param {string} doing @param {string} [did] @param {() => void} [then] */
-  const askHub = (body, doing, did = "", then = undefined) => {
+  /** @param {Record<string, unknown>} body @param {string} doing @param {string} [did] @param {() => void} [then] @param {() => void} [failed] */
+  const askHub = (body, doing, did = "", then = undefined, failed = undefined) => {
     if (doing !== "") say(doing, "yes", 10_000);
     waiting = true;
     const mine = said;
@@ -288,12 +457,16 @@ export function createWallControls(parts) {
           if (did !== "") say(did, "yes");
           else if (said === mine) say("");
           then?.();
-        } else if (got.status === 404 && errorOf(got.body) === null) nothing("hub said no", "The hub needs its update for that");
+          return void paint();
+        }
+        failed?.();
+        if (got.status === 404 && errorOf(got.body) === null) nothing("hub said no", "The hub needs its update for that");
         else nothing("hub said no", got.status === 401 ? "This screen needs pairing again" : (errorOf(got.body) ?? "The hub couldn't do that just now"));
         paint();
       },
       () => {
         waiting = false;
+        failed?.();
         nothing("hub said no", "The hub isn't answering");
         paint();
       },
@@ -386,8 +559,9 @@ export function createWallControls(parts) {
     const place = parts.place();
     const at = current();
     const words = at === null ? null : parts.words(at);
+    const placed = placesUp() !== null;
     /** @type {Record<string, string>} */
-    const here = { pick: words === null || words.now !== undefined ? "Choose what's highlighted" : words.choose, close: goesBack() ? "Back" : place.page === "home" ? "Nothing: you're on Home" : "Nothing just now", home: "Go Home", "tell-me-more": parts.more() ?? "Ask Jarvis what this page is", "all-of-it": "Everything you can do with it", "what-buttons-do": "This list", menu: "The menu", "next-page": "Next page", "previous-page": "Previous page", "next-tab": place.tabs > 1 ? "Next tab" : "Next page", "previous-tab": place.tabs > 1 ? "Previous tab" : "Previous page", talk: "Hold to talk to Jarvis", "stop-talking": "Stop Jarvis talking" };
+    const here = { pick: words === null || words.now !== undefined ? "Choose what's highlighted" : words.choose, close: goesBack() ? "Back" : place.page === "home" ? "Nothing: you're on Home" : "Nothing just now", home: "Go Home", "tell-me-more": parts.more() ?? "Ask Jarvis what this page is", "all-of-it": placed ? "Your inbox, and everything else" : "Everything you can do with it", "what-buttons-do": "This list", menu: "The menu", "next-page": "Next page", "previous-page": "Previous page", "next-tab": placed ? "The next place" : place.tabs > 1 ? "Next tab" : "Next page", "previous-tab": placed ? "The place before" : place.tabs > 1 ? "Previous tab" : "Previous page", talk: "Hold to talk to Jarvis", "stop-talking": "Stop Jarvis talking" };
     const driving = device === "pad" && parts.driven?.() === true ? [{ glyph: "While you drive", says: "A, the sticks and the triggers are the robot's. B or Y leaves" }] : [];
     const lines = [...driving, ...buttonLines(byNow() ?? usualBy, (move) => here[move] ?? null)];
     openDrawer("buttons", "What the buttons do here", lines.map((line, i) => ({ kind: "heading", id: `line-${i}`, title: `${line.glyph}\t${line.says}` })));
@@ -414,6 +588,7 @@ export function createWallControls(parts) {
     if (row.act.startsWith("open:")) return doIt({ open: page }, open.title, press);
     if (row.act.startsWith("run:")) return doIt({ run: row.act.slice(4) }, row.title, press);
     if (row.act === "menu") return openMenu();
+    if (row.act === "here") return openSheet();
     if (row.act === "buttons") return openButtons();
     shut();
     if (row.act === "choose") choose(press);
@@ -443,6 +618,13 @@ export function createWallControls(parts) {
   /** @param {StepDo} what @param {number | null} press */
   const inDrawer = (what, press) => {
     if (open === null) return;
+    if (open.kind === "menu" && open.section === null && inPanel() !== null) {
+      if (what === "up" || what === "down" || what === "left" || what === "right") open.at = panelBeside(open.rows, open.at, what);
+      else if (what === "choose") pickRow(press);
+      else if (what === "buttons") openButtons();
+      else if (what !== "more") shut();
+      return;
+    }
     if (["up", "down", "right", "all"].includes(what) && open.kind !== "buttons" && !open.rows.some(canPick)) return nothing("nothing to choose", "There's nothing to choose here yet");
     if (what === "up" || what === "down") {
       const was = open.at;
@@ -487,6 +669,18 @@ export function createWallControls(parts) {
     );
   };
 
+  /** @param {StepDo} what @param {number | null} press @returns {boolean} */
+  const inPlaces = (what, press) => {
+    const up = placesUp();
+    if (up === null) return false;
+    if (/** @type {readonly string[]} */ (ways).includes(what)) moveInPlaces(up, /** @type {Way} */ (what));
+    else if (what === "choose") chooseInPlaces(up, press);
+    else if (what === "back") backInPlaces(press);
+    else if (what === "all") openMenu();
+    else return false;
+    return true;
+  };
+
   /** @param {StepDo} what @param {{ press: number | null, device: Device, name?: string, away?: boolean, here?: boolean }} from */
   const press = (what, from) => {
     const now = parts.now();
@@ -504,7 +698,13 @@ export function createWallControls(parts) {
     else if (what === "used") {
       if (from.away === true) shut();
       if (from.name !== undefined) say(from.name, "yes", 1_800);
+    } else if (what === "lb" || what === "rb") {
+      shut();
+      const up = placesUp();
+      spot = null;
+      if (up !== null) besidePlace(up, what === "lb" ? -1 : 1);
     } else if (open !== null) inDrawer(what, from.press);
+    else if (inPlaces(what, from.press)) keepLit();
     else if (/** @type {readonly string[]} */ (ways).includes(what)) move(/** @type {Way} */ (what));
     else if (what === "choose") {
       if (wasLit) choose(from.press);
@@ -525,10 +725,16 @@ export function createWallControls(parts) {
     parts.box.classList.toggle("ct-open", on);
     if (open === null) return;
     const now = open;
-    const key = `${now.kind}/${now.section ?? ""}/${now.title}/${JSON.stringify(now.rows.map((row) => [row.id, row.title, row.kind === "item" && row.item.star === true]))}`;
+    const key = `${now.kind}/${now.section ?? ""}/${now.title}/${placesUp()?.mails?.count ?? ""}/${JSON.stringify(now.rows.map((row) => [row.id, row.title, row.line, row.go, row.kind === "item" && row.item.star === true]))}`;
     if (drawer.dataset.shown !== key) {
       drawer.dataset.shown = key;
       drawer.classList.toggle("ct-wide", now.kind === "buttons");
+      drawer.classList.toggle("ct-panel", placesUp() !== null);
+      parts.box.classList.toggle("ct-placed", placesUp() !== null);
+      const needs = now.rows.filter((row) => row.id.startsWith("need-")).length;
+      const count = now.section === null && needs > 0 ? (placesUp()?.mails?.count ?? needs) : 0;
+      drawerCount.textContent = count === 0 ? "" : `${count} thing${count === 1 ? "" : "s"}`;
+      drawer.setAttribute("aria-label", placesUp() === null ? "The wall's menu" : "Inbox, lights, music and the rest of the menu");
       drawerTitle.textContent = now.title;
       drawerList.replaceChildren(
         ...now.rows.map((row) => {
@@ -537,14 +743,30 @@ export function createWallControls(parts) {
           one.dataset.row = row.id;
           if (now.kind === "buttons") one.append(made("span", "ct-glyph", glyph), made("span", "ct-name", words));
           else {
-            if ("tone" in row) one.style.setProperty("--ct-tint", lookColours[row.tone] ?? lookColours.soft);
-            one.append(made("span", "ct-name", words));
-            if (row.kind === "section") one.append(made("span", "ct-in-mark", "›"));
+            if (row.tone !== undefined) one.style.setProperty("--ct-tint", lookColours[row.tone] ?? lookColours.soft);
+            if (row.need === true) one.classList.add("ct-need");
+            if (row.tail === true) one.classList.add("ct-tail");
+            if (row.band !== undefined) one.classList.add(`ct-band-${row.band}`);
+            if (row.thumb === "clock") one.append(made("span", "ct-clock"));
+            else if (row.thumb !== undefined) {
+              const canvas = made("canvas", "ct-thumb");
+              canvas.dataset.thumb = row.thumb;
+              one.append(canvas);
+            }
+            if (row.line === undefined) one.append(made("span", "ct-name", words));
+            else {
+              const both = made("span", "ct-name");
+              both.append(made("span", "ct-what", words), made("span", "ct-line", row.line));
+              one.append(both);
+            }
+            if (row.go !== undefined) one.append(made("span", "ct-go", row.go));
+            if (row.kind === "section" && row.band === undefined) one.append(made("span", "ct-in-mark", "›"));
             if (row.kind === "item" && row.item.star === true && now.section !== null) one.append(made("span", "ct-star", "★"));
           }
           return one;
         }),
       );
+      parts.places?.draw?.(drawerList);
     }
     for (const child of drawerList.children) child.classList.toggle("ct-on", /** @type {HTMLElement} */ (child).dataset.row === now.at && now.kind !== "buttons");
     const at = /** @type {HTMLElement | undefined} */ ([...drawerList.children].find((child) => child.classList.contains("ct-on")));
@@ -605,7 +827,7 @@ export function createWallControls(parts) {
     const question = askNowIs();
     const askNow = question !== null && leads() && padUsed();
     if (askNow && question?.id !== askShown) said = null;
-    const on = askNow || said !== null || (leads() && now - usedAt < stripMs) || (open !== null && lit(now));
+    const on = askNow || said !== null || (placesUp() === null && ((leads() && now - usedAt < stripMs) || (open !== null && lit(now))));
     if (!on) return hideStrip();
     const at = open === null ? current() : null;
     const words = at === null ? null : parts.words(at);
@@ -638,6 +860,7 @@ export function createWallControls(parts) {
   const paint = () => {
     if (open !== null && (open.over !== parts.place().page || !leads() || !lit(parts.now()))) shut();
     if (lit(parts.now())) settle();
+    else if (placesUp() !== null) spot = null;
     paintDrawer();
     paintRing();
     paintStrip();
@@ -683,6 +906,12 @@ export function createWallControls(parts) {
       return steps.length > 0;
     },
     press,
+    /** @param {string} id @param {boolean} aside */
+    goes(id, aside) {
+      const failed = () => parts.places?.refused();
+      if (id === "home") askHub({ press: null, home: true }, "", "", undefined, failed);
+      else askHub({ press: null, open: id, ...(aside ? { aside: true } : {}) }, "", "", undefined, failed);
+    },
     paint,
     shut,
     /** @param {string} text */
@@ -691,8 +920,8 @@ export function createWallControls(parts) {
       usedAt = parts.now();
       paint();
     },
-    /** @returns {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null, lit: import("./wall-controls.js").Lit | null }} */
-    tells: () => ({ step: seen?.n ?? null, usedMs: Math.max(remoteAt, padAt) === -Infinity ? null : Math.max(0, Math.round(parts.now() - Math.max(remoteAt, padAt))), drawer: open === null ? null : open.kind, on: open?.kind === "menu" ? open.at : null, ask: askShown === "" || askShown !== asked?.id ? null : askShown, lit: litNow() }),
+    /** @returns {{ step: number | null, usedMs: number | null, drawer: string | null, on: string | null, ask: string | null, lit: import("./wall-controls.js").Lit | null, places: boolean }} */
+    tells: () => ({ step: seen?.n ?? null, usedMs: Math.max(remoteAt, padAt) === -Infinity ? null : Math.max(0, Math.round(parts.now() - Math.max(remoteAt, padAt))), drawer: open === null ? null : open.kind, on: open?.kind === "menu" ? open.at : null, ask: askShown === "" || askShown !== asked?.id ? null : askShown, lit: litNow(), places: placesUp() !== null }),
     /** @returns {string} */
     urgent: () => `${open?.kind ?? ""}/${askShown}`,
     holding: () => open !== null || parts.now() - usedAt < holdDrawMs,
