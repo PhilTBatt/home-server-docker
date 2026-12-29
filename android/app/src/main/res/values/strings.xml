@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Home Hub</string>
+    <string name="share_label">Home Hub</string>
     <string name="talk_label">Talk to Jarvis</string>
     <string name="widget_label">Train and today</string>
     <string name="widget_about">Your next train and what\'s on today, from the hub.</string>

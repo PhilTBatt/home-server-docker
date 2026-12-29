@@ -1,8 +1,10 @@
 package home.hub.app
 
+import java.net.URLEncoder
 
 const val HUB = "https://hub.home"
 const val APP_NAME = "HomeHubApp/1"
+const val SHARED_WORDS_MOST = 4000
 
 enum class Page(val address: String) {
     HOME("$HUB/"),
@@ -27,3 +29,10 @@ fun whereGoes(address: String, inFrame: Boolean, chromeOnly: Set<String> = needs
 }
 
 fun worthReturningTo(address: String?): String = if (address != null && isHub(address) && !address.startsWith("$HUB/share.html")) address else Page.HOME.address
+
+fun shareAddress(title: String?, text: String?): String {
+    val fields = listOf("title" to title, "text" to text).mapNotNull { (name, words) ->
+        if (words.isNullOrBlank()) null else "$name=${URLEncoder.encode(words.take(SHARED_WORDS_MOST), "UTF-8")}"
+    }
+    return "$HUB/share.html?${fields.joinToString("&")}"
+}

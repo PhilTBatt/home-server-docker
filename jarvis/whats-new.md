@@ -307,6 +307,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: There's an Android app of your own for the hub, to put on your phone from the laptop with Android Studio. It opens the hub full screen, with a login of its own that you can end from Security on your phone's page.
 - 2026-12-29: The app has a widget for your home screen: your next train with its platform and when to leave, then what's on today. It hides everything while guests are here, and it never wakes your phone to ask.
 - 2026-12-29 TALK: Tap the microphone on the app's widget and I'm listening at once, whatever your phone was showing. Tap again to send.
+- 2026-12-29: With SHARED on in the hub, share a page or some words from any app on your phone to Home Hub, and keep it with a tap.
 
 ## Already told
 

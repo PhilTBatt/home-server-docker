@@ -47,6 +47,14 @@ class AddressesTest {
     }
 
     @Test
+    fun `a share is the address the hub's own share page reads`() {
+        assertEquals("https://hub.home/share.html?title=A+page&text=https%3A%2F%2Fexample.com%2F%3Fa%3D1%26b%3D2%23c", shareAddress("A page", "https://example.com/?a=1&b=2#c"))
+        assertEquals("https://hub.home/share.html?text=50%25+off", shareAddress(null, "50% off"))
+        assertTrue(isHub(shareAddress("\u2019\ud83d\ude82", "a\nb")))
+        assertEquals(SHARED_WORDS_MOST + "https://hub.home/share.html?text=".length, shareAddress("", "a".repeat(9000)).length)
+    }
+
+    @Test
     fun `the login is picked out of the cookies, and the hub's own token never is`() {
         val session = "aB3-_".repeat(8) + "xyz"
         assertEquals(session, sessionIn("a=b; hub_session=$session; c=d"))

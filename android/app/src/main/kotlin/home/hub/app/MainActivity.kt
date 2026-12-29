@@ -87,6 +87,7 @@ class MainActivity : Activity() {
     }
 
     private fun addressIn(intent: Intent): String? {
+        if (intent.action == Intent.ACTION_SEND) return shareAddress(intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(), intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
         return Page.entries.find { it.name == intent.getStringExtra(PAGE) }?.address
     }
 
