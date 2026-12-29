@@ -15,7 +15,9 @@ test("what counts as his is what the wall counts, and every kind of note has a p
   assert.deepEqual(forHim, JSON.parse(/export const forHim[^=]*= (\[[^\]]*\])/.exec(api("wallpages/inbox.ts"))?.[1] ?? "null"));
   const kinds = JSON.parse(/export const noteKinds = (\[[^\]]*\])/.exec(api("look/pages/home-notes.ts"))?.[1] ?? "null");
   assert.deepEqual(Object.keys(noteGoes).sort(), [...kinds].sort());
+  assert.deepEqual(Object.entries(noteGoes).filter(([, goes]) => goes.route === null).map(([kind, goes]) => [kind, goes.act]), [["jarvis", ""]], "Health says nothing about Jarvis, so his note has no button");
   for (const [kind, goes] of Object.entries(noteGoes)) {
+    if (goes.route === null) continue;
     assert.notEqual(pageOf(goes.route.page), null, kind);
     if (goes.route.view !== null) assert.equal(settled(goes.route, featuresOf("all")).view, goes.route.view, kind);
     assert.ok(goes.art in thumbs || goes.art in drawings, kind);

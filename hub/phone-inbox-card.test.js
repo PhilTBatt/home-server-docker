@@ -20,7 +20,7 @@ test("each item says who sent it and when, and keeps its words and line breaks a
   const line = inboxLine(/** @type {any} */ (fromTheApi.items[0]));
   assert.deepEqual([line.heading, line.text], ["From Jarvis", "The next train is at 08:12.\n\nThen 08:42."]);
   assert.match(line.when, /Sat/);
-  assert.equal(inboxLine(/** @type {any} */ ({ ...fromTheApi.items[0], from: "claude", title: "Notes" })).heading, "Notes (from claude code)");
+  assert.equal(inboxLine(/** @type {any} */ ({ ...fromTheApi.items[0], from: "claude", title: "Notes" })).heading, "Notes (from Claude Code)");
   assert.match(emptyWords(/** @type {any} */ (fromTheApi)), /send that to my phone/);
   assert.equal(emptyWords(/** @type {any} */ ({ ...fromTheApi, guest: true })), "Hidden while the hub's in guest mode.");
 });

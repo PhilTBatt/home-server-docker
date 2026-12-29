@@ -821,7 +821,9 @@ const places = createPlaces({ flags: () => knownFeatures, gone: () => levels.all
 const turns = createTurns({ area: dashboard, levels, row: places, drawn: pageDrawn });
 /** @type {import("./app-home.js").Playing | null} */
 let playingNow = null;
-const tops = createTops({ leads: () => leads.now(), view: () => levels.now().view, seen: tileSeen, playing: () => playingNow });
+/** @type {number | null} */
+let inboxCount = null;
+const tops = createTops({ leads: () => leads.now(), view: () => levels.now().view, seen: tileSeen, playing: () => playingNow, messages: () => (knownFeatures?.phoneInbox === true ? inboxCount : 0) });
 const home = createHome({
   leads: () => leads.now(),
   seen: tileSeen,
@@ -3170,7 +3172,10 @@ function showHome(features) {
   showChanges(features.talk === true, followTalk);
   byId("talk-recent").hidden = features.talk !== true;
   showCantDo(features.phoneInbox === true);
-  showInbox(features.phoneInbox === true, sheets, (count) => levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`));
+  showInbox(features.phoneInbox === true, sheets, (count) => {
+    inboxCount = count;
+    levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`);
+  });
   showInboxFrom();
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);

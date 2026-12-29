@@ -50,7 +50,7 @@ test("an inbox item is a short row that opens its whole text in a sheet, as plai
   const row = page.byId("inbox-list").querySelector("button");
   assert.equal(row.querySelector(".row-sub").className, "row-sub two-lines");
   await page.click(row);
-  assert.deepEqual([page.byId("read-sheet").open, page.text("read-title"), page.text("read-note"), page.byId("read-words").textContent], [true, "Recipe (from claude code)", "Mon 07:53", text]);
+  assert.deepEqual([page.byId("read-sheet").open, page.text("read-title"), page.text("read-note"), page.byId("read-words").textContent], [true, "Recipe (from Claude Code)", "Mon 07:53", text]);
   assert.equal(page.byId("read-words").children.length, 0);
   await page.back();
   assert.equal(page.page.activeElement, row);

@@ -159,12 +159,14 @@ export function createPlaces(deps, leads) {
   function drawAways() {
     const on = deps.flags();
     if (on === null) return;
+    const at = deps.now();
     for (const box of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".pic-tiles[data-doors]"))) {
       const id = /** @type {TabId} */ (box.dataset.doors);
       const away = awayOn(id, on, deps.gone());
       const had = awayTiles.get(id);
-      if (away === null) {
+      if (away === null || (away.route.page === id && at.page === id && at.view === away.route.view)) {
         had?.remove();
+        if (box.childElementCount === 0) box.hidden = true;
         continue;
       }
       const tile = had ?? picTile({ page: away.route.page, name: away.name, art: away.art, tone: colours[id], away: toneOf(away.route.page), press: () => deps.go(away.route) });
