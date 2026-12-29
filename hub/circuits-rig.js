@@ -131,7 +131,11 @@ Object.assign(globalThis, { window: Object.assign(Object.create(globalThis), lis
 
 const made = await build({ stdin: { contents: 'export { render, h } from "preact"; export { Studio } from "./src/circuits/ui/studio.tsx"; export { Inspector } from "./src/circuits/ui/inspector.tsx"; export { KitControls } from "./src/circuits/ui/kit-controls.tsx"; export { starters } from "./src/circuits/starters.ts"; export { lessons } from "./src/circuits/lessons.ts"; export { kitChecks } from "./src/circuits/kit-checks.ts"; export { catalogue, emptyCircuit, footprint, kinds } from "./src/circuits/model.ts"; export { damaged, loginWords } from "./src/circuits/api.ts"; export { AddToProject } from "./src/projects/add-to-project.tsx";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
 export const lib = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
-export const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
+const pause = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
+export const wait = async (/** @type {number} */ ms) => {
+  await pause(ms);
+  for (let turn = 0; turn < 8; turn += 1) await pause(0);
+};
 export const classed = (/** @type {string} */ name) => (/** @type {Thing} */ one) => String(one.attributes.class ?? "").split(" ").includes(name);
 export const says = (/** @type {string} */ words, /** @type {string} */ tag = "button") => (/** @type {Thing} */ one) => one.nodeName === tag && one.textContent === words;
 export const labelled = (/** @type {string} */ words) => (/** @type {Thing} */ one) => one.attributes["aria-label"] === words;
