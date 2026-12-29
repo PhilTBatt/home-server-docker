@@ -16,6 +16,7 @@ async function bundled(entry) {
 
 export const engine = await bundled("./src/circuits/pico-engine.ts");
 export const files = await bundled("./src/circuits/board-files.ts");
+export const quickSteps = (await bundled("./src/circuits/pico-quick.ts")).quickSteps;
 const bootrom = readFileSync(new URL("./circuits/pico/bootrom-b1.bin", import.meta.url));
 const firmware = readFileSync(new URL("./circuits/pico/micropython-rp2-pico-v1.29.0.bin", import.meta.url));
 

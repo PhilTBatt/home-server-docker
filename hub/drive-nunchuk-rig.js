@@ -1,7 +1,7 @@
 // @ts-check
 import { readFileSync } from "node:fs";
 import { Simulator } from "rp2040js";
-import { bench, engine, files } from "./circuits-pico-bench.js";
+import { bench, engine, files, quickSteps } from "./circuits-pico-bench.js";
 
 export const wires = `import math
 import time
@@ -216,6 +216,7 @@ const firmware = readFileSync(new URL("./circuits/pico/micropython-rp2-pico-v1.2
 
 export function createHost() {
   const sim = new Simulator();
+  const steps = quickSteps(sim.rp2040, () => false);
   const chip = sim.rp2040;
   chip.logger = { debug() {}, warn() {}, error() {}, info() {} };
   const words = new Uint32Array(bootrom.byteLength >> 2);
@@ -360,7 +361,7 @@ export function createHost() {
         if (chip.core.waiting) {
           const wait = sim.clock.nanosToNextAlarm;
           sim.clock.tick(Math.max(8, Math.min(wait > 0 ? wait : 1e5, 1e5, end - sim.clock.nanos)));
-        } else sim.clock.tick(chip.core.executeInstruction() * 8);
+        } else steps(end, 1024);
         each();
       }
     },

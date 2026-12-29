@@ -4,6 +4,7 @@ import { createKit } from "./pico-kit.js";
 import type { KitPin } from "./pico-kit.js";
 import type { KitSetting, RoughWires } from "./kit-types.js";
 import { adcChannels, adcFullVolts, gpioCount, stillAir, stillMotion } from "./pico-protocol.js";
+import { quickSteps } from "./pico-quick.js";
 import { createGadgets } from "./gadget-devices.js";
 import type { DialMove, Gadget } from "./gadget-devices.js";
 import type { Air, I2cSensor, ImuSetting, Motion, PicoError, PicoEvent, PicoState, PinPull, PinReport, PinUse, StripFrame } from "./pico-protocol.js";
@@ -59,7 +60,6 @@ export const fileRules = { name: /^[a-z_][a-z0-9_]{0,23}\.py$/, most: 16, chars:
 export const hubScratch = 0x4005800c;
 export const askScratch = 0x40058010;
 
-const cycleNanos = 8;
 const readMode = 1;
 const flashStart = 0x10000000;
 const rawBanner = "raw REPL; CTRL-B to exit\r\n>";
@@ -436,6 +436,7 @@ export function createPico(options: PicoOptions): Pico {
   let sim: Simulator | null = null;
   const leads = [0, 1].map(() => ({ bytes: [] as number[], due: 0 }));
   let mcu: RP2040 | null = null;
+  let quick: ReturnType<typeof quickSteps> | null = null;
   let cdc: USBCDC | null = null;
   let current: PicoState = "off";
   let halted = false;
@@ -944,6 +945,7 @@ export function createPico(options: PicoOptions): Pico {
   function boot(): void {
     sim = new Simulator();
     mcu = sim.rp2040;
+    quick = quickSteps(mcu, () => halted);
     mcu.logger = quiet;
     mcu.loadBootrom(bootWords);
     mcu.flash.set(options.firmware, 0);
@@ -1094,7 +1096,7 @@ export function createPico(options: PicoOptions): Pico {
   }
 
   function runUntil(target: number, wallDeadline: number | null): void {
-    if (sim === null || mcu === null) return;
+    if (sim === null || mcu === null || quick === null) return;
     const clock = sim.clock;
     const core = mcu.core;
     let steps = 0;
@@ -1107,8 +1109,7 @@ export function createPico(options: PicoOptions): Pico {
           clock.tick(wait > 0 && wait < left ? wait : left);
           steps += 64;
         } else {
-          clock.tick(core.executeInstruction() * cycleNanos);
-          steps += 1;
+          steps += quick(target, 1024 - steps);
         }
         if (steps >= 1024) {
           steps = 0;
