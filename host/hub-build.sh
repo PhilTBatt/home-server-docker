@@ -29,12 +29,38 @@ base=(docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u 
 install=("${base[@]}" -v "$PWD/hub/node_modules:/hub/node_modules")
 build=("${base[@]}" --network none -v "$PWD/hub/node_modules:/hub/node_modules:ro")
 
+installed=hub/node_modules/.installed
+
+packages_now() {
+  [ -s hub/package-lock.json ] && [ ! -L hub/node_modules ] && [ -n "$(find hub/node_modules -mindepth 1 -maxdepth 1 ! -name .installed -print -quit)" ] || return 1
+  {
+    cat hub/package.json hub/package-lock.json
+    grep '^FROM ' api/Dockerfile 2> /dev/null
+    uname -m
+    find hub/node_modules -mindepth 1 ! -path "$installed" -printf '%P %y %m %s %T@ %l\0' | LC_ALL=C sort -z
+  } | sha256sum
+}
+
+builder_works() {
+  "${build[@]}" "$image" npx --no-install esbuild --version > /dev/null
+}
+
+packages_are_here() {
+  local now
+  [ -f "$installed" ] && [ ! -L "$installed" ] && now=$(packages_now) && [ "$(cat "$installed")" = "$now" ] && builder_works
+}
+
 install_packages() {
-  "${install[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund && "${build[@]}" "$image" npx --no-install esbuild --version > /dev/null
+  local now
+  rm -f "$installed"
+  "${install[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund && builder_works || return 1
+  if now=$(packages_now); then (umask 022 && echo "$now" > "$installed") 2> /dev/null || rm -f "$installed"; fi
 }
 
 trap 'rmdir hub/dist 2> /dev/null; exit 130' INT
-if ! install_packages; then
+if packages_are_here; then
+  echo "The pages' packages are already here, just as they were installed for this package-lock.json, so they aren't installed again."
+elif ! install_packages; then
   echo "That didn't install (what went wrong is above), so it's being tried once more..."
   if ! install_packages; then
     rmdir hub/dist 2> /dev/null
