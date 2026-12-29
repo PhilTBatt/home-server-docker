@@ -43,7 +43,7 @@ const agents: [string, string][] = [
   ["Mozilla/5.0 (Linux; Android 11; X96Q Build/RP1A.200720.011; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Safari/537.36 Fully/1.55.3", "TV \u00b7 Fully Kiosk"],
   ["Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36", "Android phone \u00b7 Chrome"],
   ["Mozilla/5.0 (Linux; Android 16; Pixel 7 Build/BP2A.250605.031; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 HomeHubApp/1", "Android phone \u00b7 Home Hub app"],
-  ["Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Unknown device \u00b7 Chrome"],
+  ["Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Tablet \u00b7 Chrome"],
   ["curl/8.5.0", "Unknown device \u00b7 Other browser"],
   ["", "Unknown device \u00b7 Other browser"],
 ];
@@ -56,6 +56,28 @@ test("a session's label is fixed words picked from the User-Agent, never any of 
   const [device, browser] = labelFor(agents[0][0]).split(" \u00b7 ");
   assert.ok((deviceWords as readonly string[]).includes(device));
   assert.ok((browserWords as readonly string[]).includes(browser));
+});
+
+test("a tablet is called a tablet, a Fire tablet by its model or by Silk hiding Android, and a TV stays a TV", () => {
+  const like = "AppleWebKit/537.36 (KHTML, like Gecko)";
+  const said: [string, string][] = [
+    [`Mozilla/5.0 (Linux; Android 11; KFABCD) ${like} Silk/140.1.1 like Chrome/140.0.0.0 Safari/537.36`, "Fire tablet \u00b7 Silk"],
+    [`Mozilla/5.0 (Linux; Android 11; KFABCD Build/RS8101.1849N) ${like} Silk/140.1.1 like Chrome/140.0.0.0 Mobile Safari/537.36`, "Fire tablet \u00b7 Silk"],
+    [`Mozilla/5.0 (X11; Linux x86_64) ${like} Silk/140.1.1 like Chrome/140.0.0.0 Safari/537.36`, "Fire tablet \u00b7 Silk"],
+    [`Mozilla/5.0 (Linux; Android 11; KFABCD Build/RS8101.1849N; wv) ${like} Version/4.0 Chrome/140.0.0.0 Safari/537.36`, "Fire tablet \u00b7 Chrome"],
+    ["Mozilla/5.0 (Android 11; Tablet; rv:140.0) Gecko/140.0 Firefox/140.0", "Tablet \u00b7 Firefox"],
+    [`Mozilla/5.0 (Linux; Android 16; SM-X710 Build/BP2A.250605.031; wv) ${like} Version/4.0 Chrome/140.0.0.0 Safari/537.36 HomeHubApp/1`, "Tablet \u00b7 Home Hub app"],
+    [`Mozilla/5.0 (Linux; Android 9; AFTMM Build/PS7233; wv) ${like} Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36`, "TV \u00b7 Chrome"],
+    [`Mozilla/5.0 (Linux; Android 11; AFTKA) ${like} Silk/140.1.1 like Chrome/140.0.0.0 Safari/537.36`, "TV \u00b7 Silk"],
+    [`Mozilla/5.0 (Linux; Android 12; Android TV) ${like} Chrome/120.0.0.0 Safari/537.36`, "TV \u00b7 Chrome"],
+  ];
+  for (const [agent, label] of said) assert.equal(labelFor(agent), label, agent);
+});
+
+test("the logins file is read back with a Fire tablet's login in it", async () => {
+  const { file, store } = await setUp();
+  await store.create("Mozilla/5.0 (Linux; Android 11; KFABCD) AppleWebKit/537.36 (KHTML, like Gecko) Silk/140.1.1 like Chrome/140.0.0.0 Safari/537.36");
+  assert.deepEqual(readSessions(await readFile(file, "utf8"))?.map((one) => one.label), ["Fire tablet \u00b7 Silk"]);
 });
 
 test("a device's label reads only the first 512 characters of its User-Agent", () => {
