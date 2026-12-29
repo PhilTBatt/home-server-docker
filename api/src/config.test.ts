@@ -80,8 +80,8 @@ test("reads every setting into its own field", () => {
     drill: { on: false },
     forecast: { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" },
     github: { on: false, token: "" },
-    devices: { on: false, ping: false },
-    explorer: { on: false },
+    devices: { on: true, ping: false },
+    explorer: { on: true },
     projects: { repos: [], token: "" },
     spend: { on: false },
     phrases: { on: true },
@@ -97,6 +97,7 @@ test("reads every setting into its own field", () => {
     disruptions: { source: "board", url: "", key: "", evening: 1140, morning: 390 },
     stationBoards: { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "AAA" },
     commute: { on: true },
+    houseMap: { on: true },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -147,6 +148,7 @@ test("ignores anything else in the environment", () => {
     "disruptions",
     "stationBoards",
     "commute",
+    "houseMap",
     "features",
   ]);
 });
@@ -1432,20 +1434,13 @@ test("the leave-now nudge is there with the train alerts, your train and the wal
   assert.equal("leave" in readConfig({ ...complete, TRAIN_ALERTS: "off", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }), false);
 });
 
-test("DEVICES and DEVICES_PING are off unless set, take only off or on, and need nothing else", () => {
-  assert.deepEqual(readConfig(complete).devices, { on: false, ping: false });
-  assert.deepEqual(readConfig({ ...complete, DEVICES: "on" }).devices, { on: true, ping: false });
-  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", DEVICES_PING: "on" }).devices, { on: true, ping: true });
-  assert.throws(() => readConfig({ ...complete, DEVICES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: DEVICES (off or on)" });
+test("devices on the network, what each can do and the house map are always there, whatever a line left for DEVICES or EXPLORER says; the ping sweep keeps its switch", () => {
+  for (const left of [undefined, "off", "on", "yes"]) {
+    const config = readConfig({ ...complete, DEVICES: left, EXPLORER: left });
+    assert.deepEqual([config.devices, config.explorer, config.houseMap], [{ on: true, ping: false }, { on: true }, { on: true }]);
+  }
+  assert.deepEqual(readConfig({ ...complete, DEVICES: "off", DEVICES_PING: "on" }).devices, { on: true, ping: true });
   assert.throws(() => readConfig({ ...complete, DEVICES_PING: "sweep" }), { message: "Settings in api/.env with a value that isn't allowed: DEVICES_PING (off or on)" });
-});
-
-test("EXPLORER is off unless set, takes only off or on, and needs DEVICES on", () => {
-  assert.deepEqual(readConfig(complete).explorer, { on: false });
-  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", EXPLORER: "on" }).explorer, { on: true });
-  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", EXPLORER: "off" }).explorer, { on: false });
-  assert.throws(() => readConfig({ ...complete, DEVICES: "on", EXPLORER: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLORER (off or on)" });
-  assert.throws(() => readConfig({ ...complete, EXPLORER: "on" }), { message: "Settings in api/.env with a value that isn't allowed: EXPLORER (on needs DEVICES=on too)" });
 });
 
 test("Xbox is off by default, adds nothing to the config while off, and its key isn't read then", () => {

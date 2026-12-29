@@ -20,13 +20,13 @@ const coordinates = { FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
 const wall = { WALL_TOKEN: "test-wall-token-0123456789abcdef0123" };
 const steam = { STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
 const library = { LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef" };
-const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DEVICES: "on", WAND: "on" };
+const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", WAND: "on" };
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("62 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 62);
-  assert.equal(new Set(builtInHub).size, 62);
+test("64 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 64);
+  assert.equal(new Set(builtInHub).size, 64);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "spotify", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -86,7 +86,7 @@ test("a part that's off says it's switched off, as Jarvis listens for, and names
   const app = await buildApp({ logger: false, config: readConfig(fewest) });
   const waits: [string, readonly string[]][] = [
     ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds], ["/disruptions", disruptionNeeds],
-    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", ["STEAM=on", "XBOX=on"]], ["/house-map", ["DEVICES=on"]],
+    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", ["STEAM=on", "XBOX=on"]],
   ];
   for (const [url, needs] of waits) {
     const reply = await app.inject({ url, headers: { authorization: `Bearer ${fewest.API_TOKEN}` } });
@@ -125,7 +125,6 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["commute stats", (config) => config.commute?.on === true, { ...rail, ...alerts }],
     ["the leave buzz", (config) => config.leave?.nudge === true, { ...rail, ...alerts, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }],
     ["play time", (config) => config.playTime?.on === true, steam],
-    ["the house map", (config) => config.houseMap?.on === true, { DEVICES: "on" }],
     ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
     ["touching the wall", (config) => config.wall.touch === true, { WAND: "on", ...wall }],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
@@ -136,7 +135,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     assert.equal(on(readConfig({ ...fewest, ...needs })), true, what);
   }
   const bare = readConfig(fewest);
-  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics].map((one) => one?.on), Array.from({ length: 8 }, () => true), "these need nothing");
+  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap].map((one) => one?.on), Array.from({ length: 11 }, () => true), "these need nothing");
   assert.deepEqual([bare.parts, bare.settings?.on, bare.settings?.flip, bare.settingsGeneral?.on], [{ deals: false }, true, false, true]);
   assert.deepEqual(Object.entries(bare.wall).filter(([, value]) => value === true), [], "and with no WALL_TOKEN nothing of the wall's is on");
 });
@@ -169,6 +168,8 @@ test("at the start the hub names the lines that do nothing, once, without what t
   assert.equal(builtInLine({ ...whole, WALL: "", BINS: "  " }), null, "an empty line says nothing");
   assert.equal(builtInLine({ ...whole, WALL: "on" }), "Built in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL");
   assert.equal(builtInLine({ ...whole, WALL: "on", BINS: "a-secret", REMINDERS: "off" }), "Built in now, so these lines in api/.env do nothing. They can go once you're sure you won't undo this: REMINDERS, WALL, BINS");
+  assert.equal(builtInLine({ ...whole, WALL: "on", DEVICES: "on", EXPLORER: "on" }), "Built in now, so these lines in api/.env do nothing. They can go once you're sure you won't undo this: WALL, DEVICES, EXPLORER. Keep DEVICES and EXPLORER until the new home-hub-scout is installed, since the one from before still reads them: bash host/hub-update.sh offers it");
+  assert.match(builtInLine({ ...whole, DEVICES: "on" }) ?? "", /: DEVICES\. Keep DEVICES until the new home-hub-scout is installed, since the one from before still reads it: bash host\/hub-update\.sh offers it$/);
   assert.deepEqual(checkSettings({ ...whole, WALL: "off" }), { ok: true, line: `${hubSettingsFine}\nBuilt in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL` });
   assert.match(checkSettings({ ...whole, WALL: "off", WALL_TOKEN: "short" }).line, /^The hub wouldn't start with these settings\. .*WALL_TOKEN/);
   assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst builtIn = builtInLine\(process\.env\);\nif \(builtIn !== null\) app\.log\.info\(builtIn\);\n/);

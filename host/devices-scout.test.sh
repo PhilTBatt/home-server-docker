@@ -78,7 +78,7 @@ fresh() {
   rm -rf "$work/case"
   mkdir -p "$work/case/out"
   chmod 700 "$work/case/out"
-  printf 'DEVICES=on\nDEVICES_PING=off\n' > "$work/case/env"
+  printf 'DEVICES_PING=off\n' > "$work/case/env"
   printf 'default via 192.168.50.1 dev wlx0 proto dhcp src 192.168.50.20 metric 600\n' > "$work/case/route"
   printf '3: wlx0    inet 192.168.50.20/24 brd 192.168.50.255 scope global dynamic wlx0\\       valid_lft 80000sec preferred_lft 80000sec\n' > "$work/case/addr"
   cat > "$work/case/neigh" <<'TABLE'
@@ -112,25 +112,27 @@ run() {
 mdns_said='"asked":3,"types":2,"packets":4,"dropped":0,"ignored":0,"cut":false,"heard":[{"ip":"192.168.50.40","services":[{"type":"_googlecast._tcp","name":"Front Room TV","port":8009,"txt":{"md":"Example TV"}}]}]'
 ssdp_said='"asked":1,"packets":2,"dropped":0,"ignored":0,"cut":false,"heard":[{"ip":"192.168.50.40","server":"Linux UPnP/1.0","types":["urn:dial-multiscreen-org:service:dial:1"]},{"ip":"192.168.50.41","server":"","types":["roku:ecp"]}]'
 
-fresh
-printf 'DEVICES=off\n' > "$work/case/env"
-said=$(run)
-check "with DEVICES off the scout does nothing and says so" "DEVICES isn't on in $work/case/env, so the scout did nothing.
-exit=0" "$said"
-check "with DEVICES off nothing is written" "" "$(ls -A "$work/case/out")"
-check "with DEVICES off ip is never run" "" "$(cat "$work/case/ip-args")"
+for left in 'DEVICES=off\nEXPLORER=off\n' 'DEVICES=maybe\n' 'API_TOKEN=x\n' ''; do
+  fresh
+  printf "$left" > "$work/case/env"
+  said=$(run)
+  check_has "the scout runs because it's installed, whatever is left of its two old lines (${left:-an empty file})" "Scout: 3 probes run, 4 neighbours seen, 3 answers kept" "$said"
+  check "and never pings unless DEVICES_PING says so (${left:-an empty file})" "" "$(cat "$work/case/ping-args")"
+done
 
 fresh
 rm -f "$work/case/env"
 said=$(run)
-check_has "with no api/.env the scout does nothing" "so the scout did nothing" "$said"
+check_has "with no api/.env, so no way to tell a lockdown, the scout does nothing" "so the scout did nothing" "$said"
+check "and nothing is written" "" "$(ls -A "$work/case/out")"
+check "and neither ip nor the explorer is run" "" "$(cat "$work/case/ip-args" "$work/case/py-args")"
 
 fresh
 said=$(run)
 check "a run reads only the default route, the home address and the home interface's neighbours" "-4 route show default
 -4 -o addr show dev wlx0
 -4 neigh show dev wlx0" "$(cat "$work/case/ip-args")"
-check_has "a run says counts only" "Scout: 1 probes run, 4 neighbours seen," "$said"
+check_has "a run says counts only" "Scout: 3 probes run, 4 neighbours seen," "$said"
 check_has "a run exits 0" "exit=0" "$said"
 file=$(cat "$work/case/out/scout.json")
 check_has "the file names its own format" '{"scout":1,"at":"' "$file"
@@ -158,7 +160,7 @@ if command -v python3 > /dev/null; then
 fi
 
 fresh
-printf 'DEVICES=on\nDEVICES_PING=on\n' > "$work/case/env"
+printf 'DEVICES_PING=on\n' > "$work/case/env"
 said=$(PING_ANSWERS="192.168.50.1 192.168.50.77" run)
 check "the sweep pings each address of the home /24 once, but not the server" "253" "$(wc -l < "$work/case/ping-args")"
 check_lacks "the sweep skips the server's own address" "192.168.50.20
@@ -169,13 +171,13 @@ file=$(cat "$work/case/out/scout.json")
 check_has "the ping part is there" '"ping":{"at":"' "$file"
 check_has "the ping part counts what was sent and lists the addresses that answered, in order" '"ok":true,"sent":253,"answered":["192.168.50.1","192.168.50.77"]}' "$file"
 check_has "ping comes before the neighbour read, so the table is fresh" '"parts":{"ping":' "$file"
-check_has "two probes ran" "Scout: 2 probes run" "$said"
+check_has "all four probes ran" "Scout: 4 probes run" "$said"
 if command -v python3 > /dev/null; then
   check "the file with both parts is valid JSON" "ok" "$(python3 -c 'import json,sys; json.load(open(sys.argv[1])); print("ok")' "$work/case/out/scout.json" 2>&1)"
 fi
 
 fresh
-printf 'DEVICES=on\nDEVICES_PING=on\n' > "$work/case/env"
+printf 'DEVICES_PING=on\n' > "$work/case/env"
 printf '1 0\n' > "$work/case/range"
 run > /dev/null
 file=$(cat "$work/case/out/scout.json")
@@ -186,7 +188,7 @@ check_has "the neighbour part is still written" '"neigh":{"at":"' "$file"
 
 for code in 2 126; do
   fresh
-  printf 'DEVICES=on\nDEVICES_PING=on\n' > "$work/case/env"
+  printf 'DEVICES_PING=on\n' > "$work/case/env"
   PING_EXIT=$code run > /dev/null
   check_has "a ping that can't run (exit $code) fails the sweep with a fixed why, rather than reading as nobody answering" '"ping":{"at":"' "$(cat "$work/case/out/scout.json")"
   check_has "the why for exit $code is ping-failed" '"ok":false,"why":"ping-failed"}' "$(cat "$work/case/out/scout.json")"
@@ -212,9 +214,9 @@ if command -v systemd-analyze > /dev/null 2>&1; then
 fi
 
 fresh
-printf 'DEVICES=on\nDEVICES_PING=on\n' > "$work/case/env"
+printf 'DEVICES_PING=on\n' > "$work/case/env"
 run > /dev/null
-printf 'DEVICES=on\nDEVICES_PING=off\n' > "$work/case/env"
+printf 'DEVICES_PING=off\n' > "$work/case/env"
 run > /dev/null
 check_lacks "turning DEVICES_PING off removes the old ping part" '"ping"' "$(cat "$work/case/out/scout.json")"
 check "and its file" "no" "$([ -e "$work/case/out/parts/ping.json" ] && echo yes || echo no)"
@@ -289,14 +291,7 @@ check_has "at most 512 neighbours are kept" "512 neighbours seen" "$said"
 
 fresh
 said=$(run)
-check "with EXPLORER left out the explorer is never asked" "" "$(cat "$work/case/py-args")"
-check_lacks "and there's no mdns part" '"mdns"' "$(cat "$work/case/out/scout.json")"
-check_has "and the line says no answers were kept" "4 neighbours seen, 0 answers kept from the explorer." "$said"
-
-fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
-said=$(run)
-check "with EXPLORER on the explorer is asked for mDNS and SSDP once each, isolated, with the server's home address only" "-I $work/explorer.py mdns 192.168.50.20
+check "the explorer is asked for mDNS and SSDP once each, isolated, with the server's home address only" "-I $work/explorer.py mdns 192.168.50.20
 -I $work/explorer.py ssdp 192.168.50.20" "$(cat "$work/case/py-args")"
 file=$(cat "$work/case/out/scout.json")
 check_has "the mdns part is the explorer's answer with the time and ok" '"mdns":{"at":"' "$file"
@@ -323,25 +318,18 @@ check "after an hour mDNS is asked again, and SSDP waits its own hour" "-I $work
 said=$(run --only ssdp)
 check "--only ssdp asks it now" "-I $work/explorer.py ssdp 192.168.50.20" "$(cat "$work/case/py-args")"
 check_has "and only it" "Scout: 1 probes run" "$said"
-printf 'DEVICES=on\nEXPLORER=off\n' > "$work/case/env"
-run > /dev/null
-check_lacks "turning EXPLORER off removes the explorer's parts from the file" '"mdns"' "$(cat "$work/case/out/scout.json")"
-check "and their files" "no no" "$([ -e "$work/case/out/parts/mdns.json" ] && echo yes || echo no) $([ -e "$work/case/out/parts/ssdp.json" ] && echo yes || echo no)"
 
 fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
 PY_MDNS="no-multicast" PY_SSDP="no-multicast" PY_EXIT=1 run > /dev/null
 check_has "an explorer that fails with a fixed word gives that why" '"mdns":{"at":"' "$(cat "$work/case/out/scout.json")"
 check_has "the why" '"ok":false,"why":"no-multicast"}' "$(cat "$work/case/out/scout.json")"
 
 fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
 PY_MDNS='Traceback (most recent call last): 192.168.50.40' PY_SSDP='x' PY_EXIT=1 run > /dev/null
 check_lacks "anything else it says on failing never reaches the file" "Traceback" "$(cat "$work/case/out/scout.json")"
 check_has "it's a fixed why instead" '"why":"explorer-failed"' "$(cat "$work/case/out/scout.json")"
 
 fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
 PY_MDNS='"heard":[],"bad":1}, "x":{' PY_SSDP='"asked":1,"heard":[]
 "asked":1' run > /dev/null
 check_lacks "an answer that doesn't start the way the explorer's do never reaches the file" '"bad"' "$(cat "$work/case/out/scout.json")"
@@ -349,20 +337,17 @@ check_has "nor one over two lines" '"ssdp":{"at":"' "$(cat "$work/case/out/scout
 check "both are fixed whys" "2" "$(grep -o '"why":"explorer-failed"' "$(echo "$work/case/out/scout.json")" | wc -l)"
 
 fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
 EXPLORER_FILE="$work/not-there.py" run > /dev/null
 check_has "a missing explorer says so" '"why":"no-explorer"' "$(cat "$work/case/out/scout.json")"
 check "and nothing is run" "" "$(cat "$work/case/py-args")"
 
 fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
 : > "$work/case/route"
 run > /dev/null
 check_has "with no home network the explorer isn't asked" '"mdns":{"at":"' "$(cat "$work/case/out/scout.json")"
 check "and nothing is run" "" "$(cat "$work/case/py-args")"
 
 fresh
-printf 'DEVICES=on\nEXPLORER=on\n' > "$work/case/env"
 printf '"asked":1,"heard":["%s"]\n' "$(head -c 140000 /dev/zero | tr '\0' a)" > "$work/case/big"
 PY_MDNS_FILE="$work/case/big" run > /dev/null
 check_has "an answer over 128 KB is refused" '"why":"explorer-failed"' "$(cat "$work/case/out/scout.json")"

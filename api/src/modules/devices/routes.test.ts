@@ -29,14 +29,14 @@ test("GET /devices gives the page, in guest mode while the hub is in guest mode,
   assert.deepEqual(asked, [["page", false, true], ["page", true, true]]);
 });
 
-test("GET /devices and naming are 404s that say how to switch it on while DEVICES is off", async () => {
+test("GET /devices and naming are 404s with no tracker to read, saying it's switched off", async () => {
   const app = Fastify();
   app.register(devices, { prefix: "/devices", guest: () => false });
   for (const [method, url] of [["GET", "/devices"], ["POST", "/devices/0123456789ab/name"]] as const) {
     const reply = await app.inject({ method, url, payload: method === "POST" ? { name: "x" } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, devicesOff]);
   }
-  assert.match(devicesOff.error, /DEVICES to on/);
+  assert.match(devicesOff.error, /^Device tracking is switched off/);
 });
 
 test("POST /devices/<id>/name takes a name and a kind and nothing else", async () => {

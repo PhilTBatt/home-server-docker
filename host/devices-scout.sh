@@ -56,7 +56,7 @@ wanted_neigh() {
 }
 
 wanted_mdns() {
-  [ "$(setting EXPLORER)" = on ]
+  true
 }
 
 wanted_ssdp() {
@@ -211,8 +211,8 @@ elif [ $# -ne 0 ]; then
   exit 1
 fi
 
-if [ "$(setting DEVICES)" != on ]; then
-  echo "DEVICES isn't on in $env_file, so the scout did nothing."
+if [ ! -f "$env_file" ] || [ ! -r "$env_file" ]; then
+  echo "Couldn't read $env_file, which says whether to ping and whether there's a lockdown to ask about, so the scout did nothing."
   exit 0
 fi
 

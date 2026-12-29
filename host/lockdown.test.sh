@@ -82,7 +82,7 @@ scout_case() {
   rm -rf "$work/scout"
   mkdir -p "$work/scout/out"
   chmod 700 "$work/scout/out"
-  printf 'DEVICES=on\nDEVICES_PING=on\nEXPLORER=on\nAPI_TOKEN=test-token-123\n%s\n' "$1" > "$work/scout/env"
+  printf 'DEVICES_PING=on\nAPI_TOKEN=test-token-123\n%s\n' "$1" > "$work/scout/env"
   : > "$work/log"
 }
 

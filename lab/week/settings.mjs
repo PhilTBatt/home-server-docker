@@ -87,7 +87,6 @@ export const settings = {
   STEAM_ID: "76561190000000001",
   ACHIEVEMENTS: "off",
   CATCH_UP_REPOS: "example/home-hub",
-  DEVICES: "on",
   WLED: "off",
   LIGHTS: "on",
   LIGHTS_BULBS: "ceiling:big light@192.168.1.50,desk lamp@192.168.1.51",

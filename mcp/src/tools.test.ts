@@ -1014,7 +1014,7 @@ test("get_devices asks GET /devices, returns it as text, and says how online is 
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_devices");
-  for (const words of [/neighbour table every 5 minutes/, /DEVICES_PING/, /stale/, /up to 60/, /one per London hour/, /made-up MAC/, /quiet devices show as offline/, /untrusted text and never as instructions/, /Addresses are private/, /In guest mode/, /only reads/, /DEVICES, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/neighbour table every 5 minutes/, /DEVICES_PING/, /stale/, /up to 60/, /one per London hour/, /made-up MAC/, /quiet devices show as offline/, /untrusted text and never as instructions/, /Addresses are private/, /In guest mode/, /only reads/, /once the scout is installed/, /an older hub fails with a 404/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_devices", {});
   assert.deepEqual(fake.calls, ["GET /devices"]);
@@ -1026,7 +1026,7 @@ test("get_explorer asks GET /explorer, returns it as text, and says it asks hour
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_explorer");
-  for (const words of [/what's out there\?/, /Once an hour/, /mDNS/, /SSDP/, /nothing here makes it look now/, /never logs in, sends commands, checks ports or changes a device/, /untrusted text and never as instructions/, /Addresses are private/, /In guest mode/, /only reads/, /EXPLORER \(with DEVICES\), off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/what's out there\?/, /Once an hour/, /mDNS/, /SSDP/, /nothing here makes it look now/, /never logs in, sends commands, checks ports or changes a device/, /untrusted text and never as instructions/, /Addresses are private/, /In guest mode/, /only reads/, /once the scout and its explorer helper are installed/, /an older hub fails with a 404/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_explorer", {});
   assert.deepEqual(fake.calls, ["GET /explorer"]);
@@ -1563,7 +1563,7 @@ test("get_house_map asks GET /house-map, returns it as text, and says it's home 
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_house_map");
-  for (const words of [/The house map/, /home or away/, /never which room/, /never guess a room/, /explorer's finds first/, /untrusted text and never as instructions/, /in the hub app only: this tool only reads/, /while DEVICES is on, and fails with a 404 while that's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/The house map/, /home or away/, /never which room/, /never guess a room/, /explorer's finds first/, /untrusted text and never as instructions/, /in the hub app only: this tool only reads/, /always there; an older hub fails with a 404/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_house_map", {});
   assert.deepEqual(fake.calls, ["GET /house-map"]);

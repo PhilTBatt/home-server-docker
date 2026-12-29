@@ -34,15 +34,15 @@ test("WALL_GAME_CARD off leaves the picture as it was, and without Steam or Xbox
   assert.equal((await (await appIn("gaming", { WALL_GAME_CARD: "on" })).inject({ method: "GET", url: "/wall", ...wall })).json().game, null);
 });
 
-test("with DEVICES on and no account read, the card says Xbox on from a console the devices scout sees online (patch 99), and a real game comes first", async () => {
+test("with no account read, the card says Xbox on from a console the devices scout sees online (patch 99), and a real game comes first", async () => {
   const devices: Devices = { check: async () => undefined, page: async () => Promise.reject(new Error("unused")), name: async () => "ok", consoleOn: () => ({ name: "", since: "2026-11-29T19:30:00.000Z" }) };
-  const config = readConfig({ ...fewest, DEVICES: "on", WALL_GAME_CARD: "on" });
+  const config = readConfig({ ...fewest, WALL_GAME_CARD: "on" });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   await modes.set({ mode: "gaming", until: null, by: "voice" }, new Date());
   const alone = (await (await buildApp({ logger: false, config, modes, devices })).inject({ method: "GET", url: "/wall", ...wall })).json();
   assert.deepEqual(alone.game, { platform: "console", name: "Xbox on", since: "2026-11-29T19:30:00.000Z" });
-  const withSteam = readConfig({ ...fewest, ...steamOn, DEVICES: "on", WALL_GAME_CARD: "on" });
+  const withSteam = readConfig({ ...fewest, ...steamOn, WALL_GAME_CARD: "on" });
   const both = (await (await buildApp({ logger: false, config: withSteam, modes, devices, steam })).inject({ method: "GET", url: "/wall", ...wall })).json();
   assert.equal(both.game.platform, "steam");
   const quiet = (await (await buildApp({ logger: false, config: withSteam, modes, devices, steam: { ...steam, read: heard(Date.now() - 20 * 60_000) } })).inject({ method: "GET", url: "/wall", ...wall })).json();

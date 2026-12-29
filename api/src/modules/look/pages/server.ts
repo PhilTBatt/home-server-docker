@@ -378,7 +378,7 @@ const short = (name: string) => (name === unnamed ? "Unnamed" : cut(name, 40));
 export type NetworkRead = { network: NetworkPage | null | undefined; devices: DevicesPage | null | undefined; kinds: KindCount[] | null };
 
 export function networkBodies(read: NetworkRead, now: Date): { network: LookBody; blocked: LookBody | null } | null {
-  const { devices } = read;
+  const devices = read.devices?.scout.state === "failed" && read.devices.counts.known === 0 ? undefined : read.devices;
   const network = read.network === undefined || read.network?.adguard.state === "off" ? undefined : read.network;
   if (network === undefined && devices === undefined) return null;
   const guard = network?.adguard.state === "ok" ? network.adguard : null;
