@@ -39,8 +39,8 @@ export class PageText {
 
 export class PageTarget {
   constructor() {
-    /** @type {Map<string, { run: (event: any) => void, once: boolean, first: boolean }[]>} */
-    this.listening = new Map();
+    /** @type {Map<string, { run: (event: any) => void, once: boolean, first: boolean }[]> | null} */
+    this.listening = null;
   }
 
   /**
@@ -49,6 +49,7 @@ export class PageTarget {
    * @param {{ once?: boolean, capture?: boolean } | boolean} [options]
    */
   addEventListener(type, run, options) {
+    this.listening ??= new Map();
     const kept = this.listening.get(type) ?? [];
     if (!kept.some((one) => one.run === run)) this.listening.set(type, [...kept, { run, once: typeof options === "object" && options.once === true, first: options === true || (typeof options === "object" && options.capture === true) }]);
   }
@@ -58,7 +59,7 @@ export class PageTarget {
    * @param {(event: any) => void} run
    */
   removeEventListener(type, run) {
-    this.listening.set(type, (this.listening.get(type) ?? []).filter((one) => one.run !== run));
+    this.listening?.set(type, (this.listening.get(type) ?? []).filter((one) => one.run !== run));
   }
 
   /**
@@ -67,7 +68,7 @@ export class PageTarget {
    */
   heard(event, first = false) {
     event.currentTarget = this;
-    for (const one of (this.listening.get(event.type) ?? []).filter((one) => one.first === first)) {
+    for (const one of (this.listening?.get(event.type) ?? []).filter((one) => one.first === first)) {
       if (one.once) this.removeEventListener(event.type, one.run);
       one.run.call(this, event);
     }
@@ -134,11 +135,40 @@ function readSimple(text) {
   return { simple, rest };
 }
 
+/** @type {Map<string, Chain[]>} */
+const selectors = new Map();
+/** @type {Map<string, string[]>} */
+const splits = new Map();
+
+/**
+ * @param {string} words
+ * @returns {string[]}
+ */
+function split(words) {
+  const kept = splits.get(words);
+  if (kept !== undefined) return kept;
+  const names = words.split(/\s+/).filter((one) => one !== "");
+  splits.set(words, names);
+  return names;
+}
+
 /**
  * @param {string} selector
  * @returns {Chain[]}
  */
 function readSelector(selector) {
+  const kept = selectors.get(selector);
+  if (kept !== undefined) return kept;
+  const chains = chainsIn(selector);
+  selectors.set(selector, chains);
+  return chains;
+}
+
+/**
+ * @param {string} selector
+ * @returns {Chain[]}
+ */
+function chainsIn(selector) {
   return selector.split(/,(?![^()]*\))/).map((one) => {
     /** @type {Chain} */
     const chain = [];
@@ -157,7 +187,69 @@ function readSelector(selector) {
   });
 }
 
+class PageClasses {
+  /** @param {PageElement} element */
+  constructor(element) {
+    this.element = element;
+  }
+
+  names() {
+    return split(this.element.className);
+  }
+
+  /** @param {string} name */
+  contains(name) {
+    return this.names().includes(name);
+  }
+
+  /** @param {string[]} names */
+  add(...names) {
+    this.element.className = [...new Set([...this.names(), ...names])].join(" ");
+  }
+
+  /** @param {string[]} names */
+  remove(...names) {
+    this.element.className = this.names().filter((one) => !names.includes(one)).join(" ");
+  }
+
+  /**
+   * @param {string} name
+   * @param {boolean} [force]
+   */
+  toggle(name, force) {
+    const on = force ?? !this.contains(name);
+    if (on) this.add(name);
+    else this.remove(name);
+    return on;
+  }
+}
+
+/** @extends {Map<string, string>} */
+class PageAttributes extends Map {
+  /** @param {PageElement} element */
+  constructor(element) {
+    super();
+    this.element = element;
+  }
+
+  /**
+   * @param {string} name
+   * @param {string} value
+   */
+  set(name, value) {
+    if (name === "id") this.element.ownerDocument.named(value).add(this.element);
+    return super.set(name, value);
+  }
+}
+
 export class PageElement extends PageTarget {
+  /** @type {Record<string, any> | undefined} */
+  #style;
+  /** @type {Record<string, string | undefined> | undefined} */
+  #dataset;
+  /** @type {PageClasses | undefined} */
+  #classList;
+
   /**
    * @param {string} tag
    * @param {PageDocument} page
@@ -167,13 +259,22 @@ export class PageElement extends PageTarget {
     this.tagName = tag.toUpperCase();
     this.ownerDocument = page;
     /** @type {Map<string, string>} */
-    this.attributes = new Map();
+    this.attributes = new PageAttributes(this);
     /** @type {(PageElement | PageText)[]} */
     this.childNodes = [];
     /** @type {PageElement | null} */
     this.parentElement = null;
-    /** @type {Record<string, any>} */
-    this.style = {
+    /** @type {string | null} */
+    this.typed = null;
+    /** @type {boolean | null} */
+    this.ticked = null;
+    /** @type {{ left: number, top: number, width: number, height: number }} */
+    this.box = { left: 0, top: 0, width: 0, height: 0 };
+  }
+
+  /** @returns {Record<string, any>} */
+  get style() {
+    return (this.#style ??= {
       transform: "",
       setProperty(/** @type {string} */ name, /** @type {string} */ value) {
         this[name] = value;
@@ -181,15 +282,12 @@ export class PageElement extends PageTarget {
       removeProperty(/** @type {string} */ name) {
         delete this[name];
       },
-    };
-    /** @type {string | null} */
-    this.typed = null;
-    /** @type {boolean | null} */
-    this.ticked = null;
-    /** @type {{ left: number, top: number, width: number, height: number }} */
-    this.box = { left: 0, top: 0, width: 0, height: 0 };
+    });
+  }
+
+  get dataset() {
     const element = this;
-    this.dataset = new Proxy(/** @type {Record<string, string | undefined>} */ ({}), {
+    return (this.#dataset ??= new Proxy(/** @type {Record<string, string | undefined>} */ ({}), {
       get: (_, name) => (typeof name === "string" ? element.attributes.get(`data-${dashed(name)}`) : undefined),
       set: (_, name, value) => {
         element.attributes.set(`data-${dashed(String(name))}`, String(value));
@@ -200,19 +298,11 @@ export class PageElement extends PageTarget {
         return true;
       },
       has: (_, name) => element.attributes.has(`data-${dashed(String(name))}`),
-    });
-    this.classList = {
-      names: () => (element.attributes.get("class") ?? "").split(/\s+/).filter((one) => one !== ""),
-      contains: (/** @type {string} */ name) => element.classList.names().includes(name),
-      add: (/** @type {string[]} */ ...names) => void (element.className = [...new Set([...element.classList.names(), ...names])].join(" ")),
-      remove: (/** @type {string[]} */ ...names) => void (element.className = element.classList.names().filter((one) => !names.includes(one)).join(" ")),
-      toggle: (/** @type {string} */ name, /** @type {boolean | undefined} */ force) => {
-        const on = force ?? !element.classList.contains(name);
-        if (on) element.classList.add(name);
-        else element.classList.remove(name);
-        return on;
-      },
-    };
+    }));
+  }
+
+  get classList() {
+    return (this.#classList ??= new PageClasses(this));
   }
 
   get id() {
@@ -472,7 +562,32 @@ export class PageElement extends PageTarget {
 
   /** @returns {PageElement[]} */
   everyone() {
-    return this.children.flatMap((one) => [one, ...one.everyone()]);
+    /** @type {PageElement[]} */
+    const all = [];
+    this.gather(all);
+    return all;
+  }
+
+  /** @param {PageElement[]} all */
+  gather(all) {
+    for (const one of this.childNodes) {
+      if (!(one instanceof PageElement)) continue;
+      all.push(one);
+      one.gather(all);
+    }
+  }
+
+  /**
+   * @param {string} id
+   * @returns {PageElement | null}
+   */
+  withId(id) {
+    for (const one of this.childNodes) {
+      if (!(one instanceof PageElement)) continue;
+      const found = one.id === id ? one : one.withId(id);
+      if (found !== null) return found;
+    }
+    return null;
   }
 
   /**
@@ -484,9 +599,26 @@ export class PageElement extends PageTarget {
     return this.everyone().filter((one) => chains.some((chain) => one.fitsChain(chain, this)));
   }
 
-  /** @param {string} selector */
+  /**
+   * @param {Chain[]} chains
+   * @param {PageElement} scope
+   * @returns {PageElement | null}
+   */
+  firstOf(chains, scope) {
+    for (const one of this.childNodes) {
+      if (!(one instanceof PageElement)) continue;
+      const found = chains.some((chain) => one.fitsChain(chain, scope)) ? one : one.firstOf(chains, scope);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+
+  /**
+   * @param {string} selector
+   * @returns {PageElement | null}
+   */
   querySelector(selector) {
-    return this.querySelectorAll(selector)[0] ?? null;
+    return this.firstOf(readSelector(selector), this);
   }
 
   /**
@@ -683,6 +815,8 @@ export class PageDocument extends PageTarget {
     this.watchers = new Set();
     /** @type {Map<string, PageElement>} */
     this.found = new Map();
+    /** @type {Map<string, Set<PageElement>>} */
+    this.ids = new Map();
     /** @type {PageElement | null} */
     this.scrolledInto = null;
     /** @type {PageElement | null} */
@@ -695,6 +829,16 @@ export class PageDocument extends PageTarget {
     this.body = root.querySelector("body") ?? this.documentElement;
     /** @type {PageElement} */
     this.activeElement = this.body;
+  }
+
+  /**
+   * @param {string} id
+   * @returns {Set<PageElement>}
+   */
+  named(id) {
+    const some = this.ids.get(id) ?? new Set();
+    this.ids.set(id, some);
+    return some;
   }
 
   /** @param {string} tag */
@@ -719,7 +863,8 @@ export class PageDocument extends PageTarget {
   getElementById(id) {
     const kept = this.found.get(id);
     if (kept !== undefined && kept.id === id && kept.isConnected) return kept;
-    const found = this.documentElement.everyone().find((one) => one.id === id) ?? null;
+    const some = id === "" ? [] : [...this.named(id)].filter((one) => one.id === id && one !== this.documentElement && one.isConnected);
+    const found = id === "" || some.length > 1 ? this.documentElement.withId(id) : (some[0] ?? null);
     if (found !== null) this.found.set(id, found);
     return found;
   }

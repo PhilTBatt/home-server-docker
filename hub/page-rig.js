@@ -8,12 +8,33 @@ const here = new URL(".", import.meta.url).href;
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const startedAt = Date.parse("2026-12-14T08:05:00.000Z");
 let opened = 0;
+/** @type {Map<string, string>} */
+const sources = new Map();
+/** @type {Map<string, Intl.DateTimeFormat>} */
+const formats = new Map();
+
+Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+  construct(target, asked) {
+    const key = JSON.stringify(asked);
+    const format = formats.get(key) ?? new target(...asked);
+    formats.set(key, format);
+    return format;
+  },
+});
 
 registerHooks({
   resolve(specifier, context, next) {
     const found = next(specifier, context);
     const page = /\?page=\d+$/.exec(context.parentURL ?? "");
     return page !== null && found.url.startsWith(here) ? { ...found, url: `${found.url}${page[0]}` } : found;
+  },
+  load(url, context, next) {
+    const at = url.search(/\?page=\d+$/);
+    if (at === -1 || context.format !== "module") return next(url, context);
+    const file = url.slice(0, at);
+    const source = sources.get(file) ?? readFileSync(new URL(file), "utf8");
+    sources.set(file, source);
+    return { format: "module", source, shortCircuit: true };
   },
 });
 
