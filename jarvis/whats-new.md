@@ -314,6 +314,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 EXPLAINER_FILMS: Ask me to make a film about how something works, like a door handle. I say roughly what it costs, get on with it while we talk, and tell you once when it's in Explainers.
 - 2026-12-29 EXPLAINER_FILMS: Tell me what's wrong with a film, like make it slower or the second bit's wrong, and I make a changed copy. The one you had stays as it was.
 - 2026-12-29 EXPLAINER_FILMS: With a design open in the Design studio, say make a film about the lock I've got open and I make one from it.
+- 2026-12-29: Log in to the hub on a tablet and your list of logged in devices calls it a tablet, or a Fire tablet, instead of an unknown device.
 
 ## Already told
 
