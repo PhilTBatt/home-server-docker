@@ -29,6 +29,7 @@ test("what's built in is there in every chat he starts, waiting on no setting", 
     "skipCode: true, bundle: true, after, filler: fillerFor(speaking)",
     "judge: turnCheck({ apiKey: config.apiKey, model: chatModel }),",
     "notAfterFull: true }",
+    "    doneSounds: speaking === null ? undefined : doneSoundsFor(speaking),\n",
   ]) assert.ok(jarvis.includes(always), always);
 });
 
