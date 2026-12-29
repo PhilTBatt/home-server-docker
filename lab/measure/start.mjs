@@ -12,7 +12,6 @@ export { tokens };
 export const measured = {
   ...settings,
   DEALS: "on",
-  DEALS_SEEN: "disk",
   DEALS_AI: "off",
   EBAY_ENVIRONMENT: "production",
   EBAY_CLIENT_ID: "lab-ebay-client-id",
@@ -28,7 +27,6 @@ export const measured = {
   WORKSHOP: "on",
   FORGE_IDEAS: "on",
   ROOM_TWIN: "on",
-  DEALS_PAGE: "on",
   PARTS_DEALS: "on",
   DECK: "on",
   DRIVE_MODE: "on",

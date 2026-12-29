@@ -15,7 +15,6 @@ const complete = {
   DEALS: "on",
   NTFY_TOPIC: "test-topic",
   HEALTHCHECK_URL: "https://hc-ping.com/test",
-  DEALS_SEEN: "memory",
   EBAY_ENVIRONMENT: "production",
   EBAY_CLIENT_ID: "test-ebay-id",
   EBAY_CLIENT_SECRET: "test-ebay-secret",
@@ -47,7 +46,7 @@ const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: 
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model", ...alwaysPrivate], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
 const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", wand: true, touch: true, remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, showMum: { stops: defaultStops } };
-const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
+const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false, page: true };
 
 const withoutPage = (config: object): object => ({ ...config, settings: undefined });
 
@@ -187,7 +186,7 @@ test("with nothing set, the always-needed settings and every switch are named, i
 
 test("with every main switch on and nothing else set, every other setting is named, in a fixed order", () => {
   assert.throws(() => readConfig({ DAILY_SUMMARY: "on", DEALS: "on", TRAIN_ALERTS: "on", CHORES: "on", SESSIONS: "on", TALK: "on", LOGIN_GUARD: "on", PROJECTOR: "on", MORNING: "on", SWITCHES: "on" }), {
-    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, NTFY_TOPIC, DEALS_SEEN, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI, TRAIN_ALERT_DAYS, TRAIN_ALERT_WINDOW, TRAIN_ALERT_REMINDER, PROJECTOR_HOST, MORNING_AT. Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)",
+    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, NTFY_TOPIC, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI, TRAIN_ALERT_DAYS, TRAIN_ALERT_WINDOW, TRAIN_ALERT_REMINDER, PROJECTOR_HOST, MORNING_AT. Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)",
   });
 });
 
@@ -438,7 +437,7 @@ test("switchedOff agrees with what readConfig reads", () => {
   assert.deepEqual(switchedOff(config.features), ["heartbeat"]);
 });
 
-const dealsOff = { ...complete, DEALS: "off", DEALS_SEEN: undefined, EBAY_ENVIRONMENT: undefined, EBAY_CLIENT_ID: undefined, EBAY_CLIENT_SECRET: undefined, DEALS_AI: undefined };
+const dealsOff = { ...complete, DEALS: "off", EBAY_ENVIRONMENT: undefined, EBAY_CLIENT_ID: undefined, EBAY_CLIENT_SECRET: undefined, DEALS_AI: undefined };
 
 test("a missing DEALS is refused like any other switch", () => {
   assert.throws(() => readConfig({ ...complete, DEALS: undefined }), {
@@ -463,9 +462,9 @@ test("with the deal watcher off, none of its settings are needed, and it shows a
 
 test("with the deal watcher on, each of its settings is needed, and all the missing ones are named at once", () => {
   assert.throws(() => readConfig({ ...dealsOff, DEALS: "on" }), {
-    message: "Missing settings in api/.env: DEALS_SEEN, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI",
+    message: "Missing settings in api/.env: EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI",
   });
-  for (const name of ["DEALS_SEEN", "EBAY_ENVIRONMENT", "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "DEALS_AI"]) {
+  for (const name of ["EBAY_ENVIRONMENT", "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "DEALS_AI"]) {
     assert.throws(() => readConfig({ ...complete, [name]: undefined }), { message: `Missing settings in api/.env: ${name}` });
     assert.throws(() => readConfig({ ...complete, [name]: "" }), { message: `Missing settings in api/.env: ${name}` });
   }
@@ -479,16 +478,13 @@ test("the deal watcher needs the ntfy topic even with alerts and the daily summa
 });
 
 test("the deal watcher's settings are read as given", () => {
-  const config = readConfig({ ...complete, DEALS_SEEN: "disk", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: " id=with#odd ", EBAY_CLIENT_SECRET: "s3cret=" });
-  assert.deepEqual(config.deals, { seen: "disk", ebayEnvironment: "sandbox", ebayClientId: " id=with#odd ", ebayClientSecret: "s3cret=", ai: false });
+  const config = readConfig({ ...complete, EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: " id=with#odd ", EBAY_CLIENT_SECRET: "s3cret=" });
+  assert.deepEqual(config.deals, { seen: "memory", ebayEnvironment: "sandbox", ebayClientId: " id=with#odd ", ebayClientSecret: "s3cret=", ai: false, page: true });
 });
 
-test("DEALS_SEEN must be memory or disk, exactly", () => {
-  for (const value of ["file", "Memory", "DISK", "on", "off", " memory", "disk "]) {
-    assert.throws(() => readConfig({ ...complete, DEALS_SEEN: value }), {
-      message: "Settings in api/.env with a value that isn't allowed: DEALS_SEEN (memory or disk)",
-    });
-  }
+test("seen listings are only ever kept in memory, whatever a line left for DEALS_SEEN says", () => {
+  for (const value of ["disk", "memory", "file", "DISK", "on", ""]) for (const base of [complete, dealsOff]) assert.deepEqual(readConfig({ ...base, DEALS_SEEN: value }), readConfig(base), value);
+  assert.equal(readConfig({ ...complete, DEALS_SEEN: "disk" }).deals.seen, "memory");
 });
 
 test("EBAY_ENVIRONMENT must be production or sandbox, exactly", () => {
@@ -500,20 +496,20 @@ test("EBAY_ENVIRONMENT must be production or sandbox, exactly", () => {
 });
 
 test("a choice with a bad value is refused even while the deal watcher is off, so a typo can't wait for the day it's switched on", () => {
-  assert.throws(() => readConfig({ ...dealsOff, DEALS_SEEN: "file" }), {
-    message: "Settings in api/.env with a value that isn't allowed: DEALS_SEEN (memory or disk)",
+  assert.throws(() => readConfig({ ...dealsOff, EBAY_ENVIRONMENT: "file" }), {
+    message: "Settings in api/.env with a value that isn't allowed: EBAY_ENVIRONMENT (production or sandbox)",
   });
 });
 
 test("every kind of problem is reported together, in a fixed order", () => {
-  assert.throws(() => readConfig({ ...complete, API_TOKEN: undefined, CHORES: "yes", DEALS_SEEN: "file", EBAY_ENVIRONMENT: "live", EBAY_CLIENT_SECRET: undefined }), {
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: undefined, CHORES: "yes", WALL_GLOW: "file", EBAY_ENVIRONMENT: "live", EBAY_CLIENT_SECRET: undefined }), {
     message:
-      "Missing settings in api/.env: API_TOKEN, EBAY_CLIENT_SECRET. Settings in api/.env that must be on or off: CHORES. Settings in api/.env with a value that isn't allowed: DEALS_SEEN (memory or disk), EBAY_ENVIRONMENT (production or sandbox)",
+      "Missing settings in api/.env: API_TOKEN, EBAY_CLIENT_SECRET. Settings in api/.env that must be on or off: CHORES. Settings in api/.env with a value that isn't allowed: EBAY_ENVIRONMENT (production or sandbox), WALL_GLOW (off or dim or on)",
   });
 });
 
 test("an error about the deal settings never includes the eBay keys or a bad value", () => {
-  const env = { ...complete, EBAY_CLIENT_ID: "real-looking-id", EBAY_CLIENT_SECRET: "real-looking-secret", DEALS_SEEN: "somewhere-odd", NTFY_TOPIC: undefined };
+  const env = { ...complete, EBAY_CLIENT_ID: "real-looking-id", EBAY_CLIENT_SECRET: "real-looking-secret", EBAY_ENVIRONMENT: "somewhere-odd", NTFY_TOPIC: undefined };
   assert.throws(
     () => readConfig(env),
     (error: Error) => ["real-looking-id", "real-looking-secret", "somewhere-odd"].every((value) => !error.message.includes(value)),
@@ -536,13 +532,13 @@ test("with the deal watcher off, DEALS_AI=on changes nothing that's switched on"
   assert.deepEqual(switchedOff(config.features), ["deal watcher"]);
 });
 
-test("DEALS_PAGE is off unless it says on, needs DEALS=on, and changes nothing else in the deal settings", () => {
-  assert.equal(readConfig(complete).deals.page, undefined);
-  assert.equal(readConfig({ ...complete, DEALS_PAGE: "off" }).deals.page, undefined);
-  assert.equal(readConfig({ ...complete, DEALS_PAGE: "on" }).deals.page, true);
-  assert.deepEqual(Object.keys(readConfig(complete).deals), ["seen", "ebayEnvironment", "ebayClientId", "ebayClientSecret", "ai"]);
-  assert.throws(() => readConfig({ ...dealsOff, DEALS_PAGE: "on" }), { message: "Settings in api/.env with a value that isn't allowed: DEALS_PAGE (on needs DEALS=on too)" });
-  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, DEALS_PAGE: value }), { message: "Settings in api/.env with a value that isn't allowed: DEALS_PAGE (off or on)" });
+test("the deal watcher's page is there whenever the watcher is, whatever a line left for DEALS_PAGE says, and changes nothing else in the deal settings", () => {
+  for (const value of [undefined, "off", "on", "yes"]) {
+    assert.equal(readConfig({ ...complete, DEALS_PAGE: value }).deals.page, true);
+    assert.equal(readConfig({ ...dealsOff, DEALS_PAGE: value }).deals.page, undefined);
+  }
+  assert.deepEqual(Object.keys(readConfig(complete).deals), ["seen", "ebayEnvironment", "ebayClientId", "ebayClientSecret", "ai", "page"]);
+  assert.deepEqual(Object.keys(readConfig(dealsOff).deals), ["seen", "ebayEnvironment", "ebayClientId", "ebayClientSecret", "ai"]);
 });
 
 test("train times need both stations and the board's address once the rail key is set, and nothing without it", () => {

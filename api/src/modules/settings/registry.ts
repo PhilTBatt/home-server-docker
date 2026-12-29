@@ -125,8 +125,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "ROADMAP", name: "the build list", category: "building", phone: "both" },
   { key: "DEALS", name: "the deal watcher", category: "building", phone: "both" },
   { key: "DEALS_AI", name: "letting Claude read the deal listings", category: "building", needed: true, phone: "desk" },
-  { key: "DEALS_PAGE", name: "the deal watcher's page", category: "building", phone: "off-only" },
-  { key: "DEALS_SEEN", name: "where seen deals are kept", category: "building", words: ["memory", "disk"], needed: true, phone: "desk" },
   { key: "EBAY_ENVIRONMENT", name: "the real eBay or its test site", category: "building", words: ["production", "sandbox"], needed: true, phone: "desk" },
   { key: "PARTS_DEALS", name: "missing parts go to the deal watcher", category: "building", phone: "off-only" },
   { key: "LAB", name: "lab mode: stand-ins for the outside world", category: "lab", phone: "desk" },

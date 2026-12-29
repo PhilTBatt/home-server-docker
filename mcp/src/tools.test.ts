@@ -1732,7 +1732,7 @@ test("get_deal_page asks GET /deals/ai/page, so eBay's prices reach Claude and J
   assert.deepEqual(Object.keys((tool.inputSchema as { properties?: object }).properties ?? {}), []);
   await callTool("get_deal_page", {});
   assert.deepEqual(api.calls, ["GET /deals/ai/page"]);
-  for (const words of [/DEALS_PAGE, off by default/, /404/, /never includes a listing/, /DEALS_AI/, /his own numbers, never eBay's/]) assert.match(tool.description ?? "", words);
+  for (const words of [/while the deal watcher \(DEALS\) is on/, /404/, /never includes a listing/, /DEALS_AI/, /his own numbers, never eBay's/]) assert.match(tool.description ?? "", words);
 });
 
 test("get_connections asks GET /connections and says what it covers, that it's since the API started, by host only, never keys, the limits, that it only reads, when to use it, its switch and its 404", async () => {

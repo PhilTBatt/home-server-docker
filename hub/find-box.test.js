@@ -39,7 +39,7 @@ test("what the hub found says what it is and where it opens; a setting opens its
   const says = () => "Mon 08:00";
   assert.deepEqual(hubFound({ source: "reminders", id: "r1", title: "ring the dentist", when: "2026-12-21T08:00:00.000Z" }, all, says), { name: "Ring the dentist", under: "Reminder, Mon 08:00", route: { page: "lists", view: "reminders" }, link: null });
   assert.equal(hubFound({ source: "phrases", id: "p", title: "say the time", when: null }, all, says)?.under, "Something to say to Jarvis");
-  assert.deepEqual(hubFound({ source: "settings", id: "DEALS_PAGE", title: "what things are worth", when: null }, all, says), { name: "What things are worth", under: "Switch", route: null, link: "switches.html#find=DEALS_PAGE" });
+  assert.deepEqual(hubFound({ source: "settings", id: "PARTS_DEALS", title: "what things are worth", when: null }, all, says), { name: "What things are worth", under: "Switch", route: null, link: "switches.html#find=PARTS_DEALS" });
   assert.equal(hubFound({ source: "settings", id: "general:office-days", title: "Office days", when: null }, all, says)?.link, "settings.html#find=office-days");
   assert.equal(hubFound({ source: "constructor", id: "x", title: "x", when: null }, all, says), null);
   assert.equal(hubFound({ source: "deliveries", id: "x", title: "x", when: null }, { ...all, deliveries: false }, says), null);
@@ -48,7 +48,7 @@ test("what the hub found says what it is and where it opens; a setting opens its
 });
 
 test("a link to one setting carries only its name, and anything else after find= is nothing", () => {
-  for (const id of ["DEALS_PAGE", "office-days"]) assert.equal(findIn(new URL(settingLink(id), "http://hub.home/").hash), id);
+  for (const id of ["PARTS_DEALS", "office-days"]) assert.equal(findIn(new URL(settingLink(id), "http://hub.home/").hash), id);
   for (const bad of ["", "#find=", "#find=%", "#find=<b>", "#find=%3Cb%3E", `#find=${"A".repeat(41)}`, "#other=DEALS"]) assert.equal(findIn(bad), "", bad);
 });
 

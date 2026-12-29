@@ -8,9 +8,7 @@ const asked = readAsked(process.argv.slice(2));
 checkHere();
 const more = {
   DEALS: "on",
-  DEALS_SEEN: "disk",
   DEALS_AI: "off",
-  DEALS_PAGE: "on",
   PARTS_DEALS: "on",
   EBAY_ENVIRONMENT: "production",
   EBAY_CLIENT_ID: "lab-ebay-client-id",

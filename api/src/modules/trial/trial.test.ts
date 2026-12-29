@@ -15,7 +15,7 @@ import { startTrial, trialFeatures, trialFetch, trialParts, TrialRefused } from 
 const everything: Record<string, string> = {
   API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", WALL_TOKEN: "test-wall-token-0123456789abcdef0123",
   NTFY_TOPIC: "test-topic", HEALTHCHECK_URL: "https://hc-ping.com/made-up", LOGIN_GUARD: "off", LOGIN_SESSIONS: "on",
-  DAILY_SUMMARY: "on", DEALS: "on", DEALS_SEEN: "disk", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "made-up", EBAY_CLIENT_SECRET: "made-up", DEALS_AI: "on",
+  DAILY_SUMMARY: "on", DEALS: "on", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "made-up", EBAY_CLIENT_SECRET: "made-up", DEALS_AI: "on",
   RAIL_DATA_KEY: "made-up-key", TRAINS_FROM: "KGX", TRAINS_TO: "YRK", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/a/GetDepBoardWithDetails",
   TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "mon", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45",
   CHORES: "on", SESSIONS: "on", SWITCHES: "on", SETTINGS_FLIP: "on", TALK: "on", MORNING: "on", MORNING_AT: "06:45",

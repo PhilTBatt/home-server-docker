@@ -530,7 +530,7 @@ const everything: Record<string, string> = {
   ...sessionsOn,
   API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", LOCATION_TOKEN: "location-token-0123456789abcdef0123", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123",
   QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", NTFY_TOPIC: "test-topic", HEALTHCHECK_URL: "https://hc-ping.com/made-up",
-  DEALS_SEEN: "memory", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "made-up", EBAY_CLIENT_SECRET: "made-up",
+  EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "made-up", EBAY_CLIENT_SECRET: "made-up",
   RAIL_DATA_KEY: "made-up", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/made-up/GetDepBoardWithDetails", TRAINS_CHANGE_AT: "CCC", TRAINS_CHANGE_MINUTES: "3", RAIL_ARRIVALS_KEY: "made-up", TRAINS_ARRIVALS_URL: "https://api1.raildata.org.uk/made-up/GetArrBoardWithDetails",
   TRAIN_ALERT_DAYS: "mon", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", TRAINS_HOME_WINDOW: "17:00-18:30", TRAINS_HOME_REMINDER: "16:45", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_PLACES: "Work=Far End", MORNING_AT: "06:45", OFFICE_DAYS: "tue,thu",
   TFGM_KEY: "test-tram-key-0123456789", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay", TRAM_RADAR: "timetable", RTT_TOKEN: "made-up-rtt-token-0123456789", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_RADAR_STATIONS: "TQA,TQB",
