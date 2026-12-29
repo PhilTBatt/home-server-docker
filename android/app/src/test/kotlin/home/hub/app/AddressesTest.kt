@@ -45,4 +45,15 @@ class AddressesTest {
         assertEquals("https://hub.home/#travel/now", worthReturningTo("https://hub.home/#travel/now"))
         listOf("https://hub.home/share.html?text=old", "https://hub.home/share.html", "https://example.com/", "about:blank", null).forEach { assertEquals("https://hub.home/", worthReturningTo(it)) }
     }
+
+    @Test
+    fun `the login is picked out of the cookies, and the hub's own token never is`() {
+        val session = "aB3-_".repeat(8) + "xyz"
+        assertEquals(session, sessionIn("a=b; hub_session=$session; c=d"))
+        assertEquals(session, sessionIn("hub_session=$session"))
+        assertEquals(null, sessionIn("hub_token=$session"))
+        assertEquals(null, sessionIn("not_hub_session=$session"))
+        assertEquals(null, sessionIn("hub_session=short"))
+        assertEquals(null, sessionIn(null))
+    }
 }

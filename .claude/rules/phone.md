@@ -51,6 +51,7 @@ paths:
   - "hub/sections.js"
   - "hub/today.js"
   - "android/**"
+  - "api/src/modules/widget/**"
 ---
 
 # Talking from the phone, find my phone and the inbox

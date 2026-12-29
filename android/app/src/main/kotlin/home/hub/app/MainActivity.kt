@@ -26,6 +26,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+import java.io.IOException
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -67,13 +69,25 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         setContentView(all)
-        wanted = saved?.getString(WANTED) ?: Page.HOME.address
+        wanted = saved?.getString(WANTED) ?: addressIn(intent) ?: Page.HOME.address
         web.loadUrl(wanted)
+        if (saved == null) thread { HubWidget.showInPicker(this, samplePicture) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        wanted = addressIn(intent) ?: return
+        if (!engineGone) web.loadUrl(wanted)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         out.putString(WANTED, wanted)
+    }
+
+    private fun addressIn(intent: Intent): String? {
+        return Page.entries.find { it.name == intent.getStringExtra(PAGE) }?.address
     }
 
     private fun setUp(web: WebView) {
@@ -101,6 +115,11 @@ class MainActivity : Activity() {
         if (failed) tryAgain()
     }
 
+    override fun onPause() {
+        super.onPause()
+        keepLogin()
+    }
+
     override fun onStop() {
         super.onStop()
         started = false
@@ -113,6 +132,18 @@ class MainActivity : Activity() {
         (web.parent as? ViewGroup)?.removeView(web)
         web.destroy()
         super.onDestroy()
+    }
+
+    private fun keepLogin() {
+        val session = sessionIn(CookieManager.getInstance().getCookie(HUB))
+        thread {
+            try {
+                if (session == null) Login(this).forget() else Login(this).keep(session)
+            } catch (_: IOException) {
+                return@thread
+            }
+            if (HubWidget.isOut(this)) Asking.now(this)
+        }
     }
 
     fun moved(address: String) {
@@ -247,6 +278,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val PAGE = "page"
         private const val WANTED = "wanted"
         private var triesSoFar = 0
         private const val FOR_PAGE = 1

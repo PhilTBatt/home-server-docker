@@ -43,6 +43,8 @@ import { answerReaders } from "./modules/look/answer-rows.js";
 import { appsFrom } from "./modules/look/apps.js";
 import { answerRows, type AnswerReaders } from "./modules/wall/using.js";
 import { lookRoutes } from "./modules/look/routes.js";
+import { widget } from "./modules/widget/routes.js";
+import { createWidget } from "./modules/widget/widget.js";
 import { startKey } from "./modules/look/pages/daymap.js";
 import { aheadOf } from "./modules/forecast/ahead.js";
 import { leaveLook, trainAlone } from "./modules/look/pages/leave.js";
@@ -61,7 +63,7 @@ import type { OnBoard } from "./modules/trains/change-watch.js";
 import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
 import { wallLeave, withLeavePage } from "./modules/trains/leave-page.js";
-import { clockMinutes, londonNow } from "./modules/trains/alerts.js";
+import { clockMinutes, goesIn, londonNow } from "./modules/trains/alerts.js";
 import { monthsBefore } from "./modules/commute/month.js";
 import { leaveRoute } from "./modules/trains/leave-routes.js";
 import { createTramsBody, tramsOfBody, type TramsView } from "./modules/trams/board.js";
@@ -1822,6 +1824,18 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     const shut = placeHidden(options.config.wall.privatePages, wallMode?.() ?? null, () => false);
     return wallPages.map((page) => page.id).filter((id) => wallLook.has(id) && wallThere(id) && !shut.name(id));
   };
+  app.register(widget, {
+    prefix: "/widget",
+    read: createWidget({
+      guest: () => guestNow(),
+      locked: () => lockdownStore?.locked() === true,
+      office: (now) => goesIn(officeDays === undefined ? undefined : (day) => officeDays.officeToday(day), now),
+      isIn: homeSeen?.home,
+      train: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),
+      calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
+      reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined,
+    }),
+  });
   app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
     const open = desk.view(Date.now()).page;
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;

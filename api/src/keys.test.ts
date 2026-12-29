@@ -389,6 +389,7 @@ const whoMayUse = {
     GET /voice /voice/clip/:id
     POST /voice/play /voice/use /voice/words /voice/words/play /voice/words/remove
     POST /wall/speed
+    GET /widget
     GET /workshop-log/photos/:photo
     POST /workshop-log/:id/brain /workshop-log/:id/photos
     PUT /workshop-log/:id /workshop-log/notebook/:id

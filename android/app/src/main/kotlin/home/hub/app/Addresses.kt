@@ -6,6 +6,8 @@ const val APP_NAME = "HomeHubApp/1"
 
 enum class Page(val address: String) {
     HOME("$HUB/"),
+    TRAIN("$HUB/#travel/now"),
+    TODAY("$HUB/#calendar"),
 }
 
 enum class Goes { HERE, CHROME, BROWSER, NOWHERE }

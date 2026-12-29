@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="ground">#F6F9FD</color>
+    <color name="raised">#E4ECF6</color>
+    <color name="line">#C4D2E3</color>
+    <color name="text">#0D1522</color>
+    <color name="muted">#47586D</color>
+    <color name="accent">#0A6C8B</color>
+    <color name="good">#08704C</color>
+    <color name="late">#9A4300</color>
+    <color name="bad">#B3221C</color>
     <color name="hub_ground">#080C13</color>
 </resources>

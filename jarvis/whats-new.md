@@ -305,6 +305,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28: When the disk's filling up, you can clear what old builds left behind, from the server's terminal. It only says what would go and how much that frees until you tell it to clear.
 - 2026-12-29: Your ready-made apps, like Seerr and Radarr, move to newer versions one at a time, each with a copy of its data first, and one that is not right goes back by itself.
 - 2026-12-29: There's an Android app of your own for the hub, to put on your phone from the laptop with Android Studio. It opens the hub full screen, with a login of its own that you can end from Security on your phone's page.
+- 2026-12-29: The app has a widget for your home screen: your next train with its platform and when to leave, then what's on today. It hides everything while guests are here, and it never wakes your phone to ask.
 
 ## Already told
 

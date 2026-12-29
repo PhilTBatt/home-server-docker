@@ -46,6 +46,16 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".HubWidget"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/hub_widget" />
+        </receiver>
+
         <provider
             android:name=".PhotoShelf"
             android:authorities="home.hub.app.photo"
