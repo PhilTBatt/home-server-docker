@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { mock } from "node:test";
 import { PageDocument, PageElement, PageTarget, PageWatcher, pageEvent } from "./page-dom.js";
+import { pageModules } from "./page-modules.js";
 
 const here = new URL(".", import.meta.url).href;
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -21,6 +22,13 @@ Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
     return format;
   },
 });
+
+for (const [name, enough] of /** @type {const} */ ([["toLocaleString", /"(?:weekday|year|month|day|hour|minute|second)":/], ["toLocaleDateString", /"(?:weekday|year|month|day)":/], ["toLocaleTimeString", /"(?:hour|minute|second)":/]])) {
+  const own = Date.prototype[name];
+  Date.prototype[name] = /** @type {(this: Date, locales?: any, options?: any) => string} */ (function (locales, options) {
+    return enough.test(JSON.stringify(options) ?? "") && !Number.isNaN(this.getTime()) ? new Intl.DateTimeFormat(locales, options).format(this) : own.call(this, locales, options);
+  });
+}
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -231,8 +239,8 @@ export async function openPage(options = {}) {
   const ask = async (/** @type {string} */ address, /** @type {RequestInit | undefined} */ init) => {
     const path = address.split("?")[0];
     const method = init?.method ?? "GET";
-    const saveKey = new Headers(init?.headers).get("save-key");
-    const screen = new Headers(init?.headers).get("x-screen");
+    const headers = init?.headers === undefined ? null : new Headers(init.headers);
+    const [saveKey, screen] = [headers?.get("save-key") ?? null, headers?.get("x-screen") ?? null];
     const one = { method, path: address, ...(init?.keepalive === true ? { outlives: true } : {}), ...(saveKey === null ? {} : { saveKey }), ...(screen === null ? {} : { screen }), body: typeof init?.body === "string" ? JSON.parse(init.body) : (init?.body ?? null) };
     asks.push(one);
     const key = [`${method} ${address}`, `${method} ${path}`, address, path].find((name) => name in replies);
@@ -263,7 +271,8 @@ export async function openPage(options = {}) {
     for (let turn = 0; turn < 12; turn++) await new Promise((done) => setImmediate(done));
   };
   opened += 1;
-  await import(`./${options.script ?? "app.js"}?page=${opened}`);
+  const mark = `?page=${opened}`;
+  await pageModules((url) => import(url.startsWith(here) ? `${url}${mark}` : url))(`./${options.script ?? "app.js"}`);
   await settle();
   const pass = async (/** @type {number} */ ms, /** @type {number} */ most = 500) => {
     let left = ms;
