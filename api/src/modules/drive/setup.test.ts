@@ -56,6 +56,35 @@ test("while drive mode's on the wall's drive page never goes away by itself, one
   assert.equal(up(), null, "off, so it goes as any page does");
 });
 
+test("if Jarvis's part breaks in the middle of a go, his go ends, the hub stays up and drive mode carries on for a person", async (t) => {
+  const app = Fastify();
+  t.after(() => app.close());
+  const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
+  const gadgets = { gadgets: { find: () => null }, takeOver: () => {}, heard: () => {} } as unknown as DriveModeSetUp["gadgets"];
+  let broken = false;
+  const bedtime = (): boolean => {
+    if (broken) throw new Error("broken on purpose");
+    return false;
+  };
+  app.addHook("onRequest", async (request) => void Object.assign(request, { caller: "jarvis" }));
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, ...unheld, himself: { on: true, bedtime } });
+  await app.ready();
+  session.start("pretend");
+  const report = (n: number) => session.robot("robot-1", "Rover", { v: 1, boot: "51d00c7a", n, got: 0, pretend: true, wheels: [0, 0], stopped: null, sweep: [], at: null, battery: null });
+  report(1);
+  session.ready("pretend-robot", { v: 1, boot: "77aa01fe", name: "Robot", kind: "pretend", after: -1 });
+  const started = await app.inject({ method: "POST", url: "/drive/himself/go", payload: { goal: "look", words: "have a look round" } });
+  assert.equal(started.statusCode, 200, started.body);
+  broken = true;
+  await nap(tickEveryMs * 4);
+  broken = false;
+  const told = (await app.inject({ url: "/drive/himself" })).json() as { on: boolean; ended: { why: string } | null };
+  assert.deepEqual([told.on, told.ended?.why, session.isOn()], [false, "failed", true]);
+  session.sticks("pad-1", "Pad", { v: 1, boot: "9f3a1c2e", n: 1, kind: "pad", go: false, drive: 0, slide: 0, spin: 0, buttons: 0 });
+  session.sticks("pad-1", "Pad", { v: 1, boot: "9f3a1c2e", n: 2, kind: "pad", go: true, drive: 0.5, slide: 0, spin: 0, buttons: 0 });
+  assert.equal(session.order().go, true);
+});
+
 test("while drive mode's on a pad's own presses come before a clip-on's of the same controller, and not a moment longer", async (t) => {
   const app = Fastify();
   t.after(() => app.close());

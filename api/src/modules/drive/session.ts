@@ -32,6 +32,7 @@ export type Session = {
   show(to: string): Look | null;
   menu(open: boolean): Look;
   sticks(who: string, name: string, sticks: Sticks): SticksReply;
+  drop(who: string): void;
   robot(id: string, name: string, report: Report): Order;
   mine(id: string, report: Pick<Report, "pretend">): boolean;
   order(): Order;
@@ -268,6 +269,15 @@ export function createSession(options: SessionOptions = {}): Session {
       }
       bump();
       return answer();
+    },
+    drop(who) {
+      if (!hands.delete(who)) return;
+      if (menuBy === who) menuBy = null;
+      if (driving === who) {
+        driving = null;
+        goAt = -Infinity;
+      }
+      bump();
     },
     robot(id, name, report) {
       if (on && !mine(id, report)) return waiting();

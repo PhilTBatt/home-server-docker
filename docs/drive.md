@@ -14,6 +14,7 @@ This is the front page: what the hub's end does. Each other piece has a page of 
 | The pretend robot and room, with nothing built | `drive-pretend.md` |
 | Away from home, and your own controller | `drive-away.md` |
 | The 3DS | `drive-3ds.md` |
+| Jarvis driving it himself, one short move at a time | `drive-himself.md` |
 
 ## Turning it on
 `DRIVE_MODE=on` in `api/.env`. The things you hold and the robot join on the phone's Gadgets page, each with a key of its own, so `PICO_GADGETS` has to be on too, and that needs `LOGIN_SESSIONS`. With `DRIVE_MODE` off every address below answers 404.
@@ -53,6 +54,8 @@ A drive on the TV from the Robotics studio and drive mode never run at once: sta
 - `get_drive_mode` tells him and Claude Code whether it's on, which robot, who's driving, why it's standing still and how many cameras are ready and sending. It never has a picture, a place or what the sensor heard.
 - `get_drives` gives them both the numbers of the newest 20 past drives, with what was measured kept apart from what was only counted. It never has a route, a place or a picture.
 - `stop_drive_mode` lets Claude Code stop it. Nothing gives Claude a way to start it, drive it or see through it.
+
+**With `JARVIS_DRIVES` on, one part of that changes** (off unless you turn it on; record @@RECORD:jarvis-drives-himself@@). You can ask Jarvis, out loud in the room, to have a look round or find something, and he drives the robot to do it: one picture from its camera goes to Claude, he makes one short move, and he looks again. The hub holds the speed, the time and the number of pictures. Only your own words start it, each time, and never from your phone. Anybody touching a controller or pressing Stop ends it, and so do guests, a party, a lockdown and bedtime. His thinking still can't start it, turn drive mode on or drive in any other way, and nothing gives Claude Code a tool to start it, drive it or see through it. All of it is in `drive-himself.md`.
 
 ## Past drives
 Every drive is saved by itself, the pretend robot's too. Open **Past drives** on the drive page (`hub/drive-log.html`) before you start: the numbers, the route drawn from above that you can play back, charts of speed and delays, what happened and when, and a second drive beside it to compare. A real drive is only compared with a real one.
@@ -107,6 +110,8 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | `POST /drive/race` | you |
 | `POST /drive/film`, and `/drive/logs/:id/film` to see or delete a video | you |
 
+With `JARVIS_DRIVES` on there are more, under `/drive/himself`: Jarvis's own key can ask for one short move at a time and gets the picture he decides from, and you and the wall can see that picture and what he's doing. The table for those is in `drive-himself.md`.
+
 "You" is a phone or laptop logged in, and only from the hub's own page. The rest have a key each, joined on the Gadgets page and taken away there. What each one could do if somebody else got it is in the decision record "Drive mode".
 
 ## When it won't
@@ -117,5 +122,6 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | "That key may not do that" (403) | The right key on the wrong address: a camera sending sticks, say |
 | It won't start, and guests are here (409) | Guest mode. It goes off when they arrive |
 | "locked down" (423) | A lockdown. Only stop works |
+| "Jarvis driving himself is switched off" (404) | `JARVIS_DRIVES` isn't `on` in `api/.env` |
 | A camera's page says its name is taken (410) | Another one opened with the same name since. The newest has it |
 | The pad's buttons do nothing in drive mode | The pad service is the old one: install `host/pad.py` again |

@@ -270,6 +270,8 @@ const whoMayUse = {
     POST /benchcam/ask /benchcam/wait
     POST /door/close
     POST /page-review/pile /page-review/show /page-review/unbin
+    GET /drive/himself
+    POST /drive/himself/end
   `,
   "hub or Jarvis": `
     POST /bins/evening/said
@@ -320,6 +322,7 @@ const whoMayUse = {
     POST /diagnostics/speed /diagnostics/speed/phone /diagnostics/speed/press /diagnostics/speed/stop
     POST /door/fault/clear /door/open/ask
     GET /drive/cameras/:id/frame /drive/live /drive/logs/:id /drive/logs/:id/film /drive/logs/:id/film/:n /drive/race
+    GET /drive/himself/frame /drive/himself/live
     GET /drive/hand
     PUT /drive/hand
     DELETE /drive/logs/:id /drive/logs/:id/film
@@ -427,6 +430,7 @@ const whoMayUse = {
     GET /voice/next
     POST /voice/:id/done /voice/:id/sound /voice/told
     POST /wall/jarvis/volumes
+    POST /drive/himself/go /drive/himself/hold /drive/himself/look /drive/himself/move /drive/himself/plan
   `,
   "its own key": `
     GET /gadgets/mine /gadgets/update /gadgets/update/:file
@@ -445,6 +449,7 @@ const alsoOpenTo = {
     GET /controls/menu
     POST /controls/do /controls/missed
     GET /drive /drive/cameras/:id/frame /drive/live /drive/race
+    GET /drive/himself /drive/himself/frame /drive/himself/live
     GET /events/feed /events/today
     GET /library/poster/:id /media/poster/:id /models/pictures/:key /notebook/photos/:photo /shapes/:key /spotify/cover/:id
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
