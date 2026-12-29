@@ -47,6 +47,7 @@ FAKE
 cat > "$work/bin/restic" <<'FAKE'
 #!/bin/bash
 printf 'restic %s\n' "$*" >> "$STAND/log"
+if [ "$1" = --retry-lock ]; then shift 2; fi
 case "$1" in
   cat) exit "${RESTIC_CAT_EXIT:-0}" ;;
   backup)
@@ -124,12 +125,14 @@ settings="$work/etc/backup.env"
 list="$state/backup-stopped"
 ping_url="https://hc.example/ping/0000-test-check"
 eight="jellyfin sonarr radarr prowlarr seerr kuma beszel qbittorrent"
-excludes="--exclude $from/docker/jellyfin/cache --exclude $from/docker/hub/map/tiles --exclude $from/docker/api/data/drive-films --exclude $from/docker/api/data/explainer-clips"
-paths="$from/docker $from/hub-memory $from/.claude $from/.claude.json"
+excludes="--exclude $from/docker/jellyfin/cache --exclude $from/docker/hub/map/tiles --exclude $from/docker/api/data/drive-films --exclude $from/docker/api/data/explainer-clips --exclude $state/backup-*"
+homes="$from/docker $from/hub-memory $from/.claude $from/.claude.json"
+paths="$homes $state"
+units="$work/units"
 a_time='20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'
 
 fresh() {
-  rm -rf "$work/home" "$state" "$work/etc"
+  rm -rf "$work/home" "$state" "$work/etc" "$units"
   rm -f "$work/log" "$work/curl-args" "$work/curl-stdin" "$work/out" "$work/err" "$work/docker-cwd" "$work/list-at-stop" "$work/running-at-backup" \
     "$work/wont-start" "$work/mend" "$work/hold-restic" "$work/hold-start" "$work/in-restic" "$work/in-start" "$work/restic-pid" "$work/pwned" "$work/backup.lock"
   mkdir -p "$from/docker" "$from/hub-memory" "$from/.claude" "$work/etc"
@@ -141,13 +144,13 @@ fresh() {
 }
 
 backup() {
-  PATH="$work/bin:$PATH" STAND="$work" HOME_HUB_BACKUP_SETTINGS="${SETTINGS_AT-$settings}" HOME_HUB_BACKUP_STATUS="${STATUS_AT-$state}" HOME_HUB_BACKUP_LOCK="$work/backup.lock" HOME_HUB_BACKUP_LOCK_WAIT="${LOCK_WAIT:-1}" \
+  PATH="$work/bin:$PATH" STAND="$work" HOME_HUB_BACKUP_SETTINGS="${SETTINGS_AT-$settings}" HOME_HUB_BACKUP_UNITS="$units" HOME_HUB_BACKUP_STATUS="${STATUS_AT-$state}" HOME_HUB_BACKUP_LOCK="$work/backup.lock" HOME_HUB_BACKUP_LOCK_WAIT="${LOCK_WAIT:-1}" \
     bash "$here/backup.sh" "$@" < /dev/null
 }
 
 begin() {
   (
-    export PATH="$work/bin:$PATH" STAND="$work" HOME_HUB_BACKUP_SETTINGS="$settings" HOME_HUB_BACKUP_STATUS="$state" HOME_HUB_BACKUP_LOCK="$work/backup.lock" HOME_HUB_BACKUP_LOCK_WAIT="${LOCK_WAIT:-1}"
+    export PATH="$work/bin:$PATH" STAND="$work" HOME_HUB_BACKUP_SETTINGS="$settings" HOME_HUB_BACKUP_UNITS="$units" HOME_HUB_BACKUP_STATUS="$state" HOME_HUB_BACKUP_LOCK="$work/backup.lock" HOME_HUB_BACKUP_LOCK_WAIT="${LOCK_WAIT:-1}"
     exec bash "$here/backup.sh" "$@" < /dev/null > "$work/out" 2> "$work/err"
   ) &
   pid=$!
@@ -236,7 +239,7 @@ sync $state
 docker compose stop $eight
 restic backup $excludes $paths
 docker compose start $eight
-restic forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+restic --retry-lock 2h forget --prune --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 curl" "$(log)"
 check "it says what it stops and starts" "Stopping: $eight
 Starting: $eight" "$output"
@@ -246,11 +249,28 @@ check "and everything is up afterwards" "$all_up" "$(up)"
 check "restic is left to deal with a broken pipe its own way" "$(trap -p PIPE)" "$(cat "$work/restic-pipe")"
 check "the last run is a time and ok" 1 "$(grep -c -x "$a_time ok" "$state/backup-last-run")"
 check "the last good backup is a time" 1 "$(grep -c -x "$a_time" "$state/backup-last-success")"
-check "nothing else is left in the status folder" "backup-last-run backup-last-success" "$(ls -A "$state" | tr '\n' ' ' | sed 's/ $//')"
+check "nothing else is left in the status folder" "backup-last-run backup-last-success units-on" "$(ls -A "$state" | tr '\n' ' ' | sed 's/ $//')"
 check "Healthchecks is told once, with the result as the body and the address on stdin" "-fsS -m 10 --retry 5 -o /dev/null --data-raw ok -K -" "$(cat "$work/curl-args")"
 check "the address ends with the exit code" "url = \"$ping_url/0\"" "$(cat "$work/curl-stdin")"
 check_lacks "and is never on curl's command line" "hc.example" "$(cat "$work/curl-args")"
 check "the list was whole before the first stop" "$(printf '%s\n' $eight)" "$(cat "$work/list-at-stop")"
+
+fresh
+mkdir -p "$units/timers.target.wants" "$units/multi-user.target.wants" "$state"
+: > "$units/timers.target.wants/home-hub-updates.timer"
+: > "$units/timers.target.wants/home-hub-scout@you.timer"
+: > "$units/timers.target.wants/apt-daily.timer"
+: > "$units/timers.target.wants/home-hub bad.timer"
+: > "$units/multi-user.target.wants/wifi-watchdog.timer"
+: > "$units/home-hub-look@.timer"
+backup > /dev/null 2>&1
+check "a backup notes which of the hub's own timers and services are on, and nothing else" "home-hub-scout@you.timer home-hub-updates.timer wifi-watchdog.timer" "$(tr '\n' ' ' < "$state/units-on" | sed 's/ $//')"
+check_has "and keeps the status folder, less this machine's own backup results" "--exclude $state/backup-* $homes $state" "$(log)"
+rm -r "$units"
+backup > /dev/null 2>&1
+check "a machine with none on yet doesn't wipe the list a restore brought back" 3 "$(grep -c . "$state/units-on")"
+backup --dry-run > /dev/null 2>&1
+check_has "a dry run counts the status folder too when it's there" "restic backup --dry-run $excludes $paths" "$(log)"
 
 fresh
 printf '%s\n' adguard jellyfin kuma api > "$work/running"
@@ -268,7 +288,7 @@ output=$(backup 2>&1)
 check "with none of the eight running nothing is stopped, started or noted, and the backup still runs" "0 restic cat config
 docker compose ps --status running --services
 restic backup $excludes $paths
-restic forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+restic --retry-lock 2h forget --prune --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 curl" "$? $(log)"
 check "and counts as ok" 1 "$(grep -c -x "$a_time ok" "$state/backup-last-run")"
 
@@ -292,8 +312,8 @@ output=$(backup --dry-run 2>&1)
 check "a dry run ends well and says what it would stop" "0 Dry run: would stop $eight, back up, then start them again." "$? $output"
 check "it only asks restic what it would do" "restic cat config
 docker compose ps --status running --services
-restic backup --dry-run $excludes $paths
-restic forget --dry-run --keep-daily 7 --keep-weekly 4 --keep-monthly 6" "$(log)"
+restic backup --dry-run $excludes $homes
+restic forget --dry-run --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 6" "$(log)"
 check "and writes nothing, not even the status folder" no "$([ -e "$state" ] && echo yes || echo no)"
 check "and everything stays up" "$all_up" "$(up)"
 
@@ -430,11 +450,11 @@ check "a broken-pipe signal doesn't end the run" yes "$(kill -0 "$pid" 2> /dev/n
 rm "$work/hold-restic"
 ended
 check "which goes on to finish and is recorded as it went" "0 1" "$code $(grep -c -x "$a_time ok" "$state/backup-last-run")"
-check "with old backups removed and everything up" "1 $all_up" "$(grep -c '^restic forget --prune' "$work/log") $(up)"
+check "with old backups removed and everything up" "1 $all_up" "$(grep -c '^restic --retry-lock 2h forget --prune' "$work/log") $(up)"
 
 fresh
 touch "$work/hold-restic"
-PATH="$work/bin:$PATH" STAND="$work" HOME_HUB_BACKUP_SETTINGS="$settings" HOME_HUB_BACKUP_STATUS="$state" HOME_HUB_BACKUP_LOCK="$work/backup.lock" HOME_HUB_BACKUP_LOCK_WAIT=1 \
+PATH="$work/bin:$PATH" STAND="$work" HOME_HUB_BACKUP_SETTINGS="$settings" HOME_HUB_BACKUP_UNITS="$units" HOME_HUB_BACKUP_STATUS="$state" HOME_HUB_BACKUP_LOCK="$work/backup.lock" HOME_HUB_BACKUP_LOCK_WAIT=1 \
   bash "$here/backup.sh" < /dev/null 2> "$work/err" | { read -r first; exec <&-; echo "$first" > "$work/first-line"; until_there "$work/in-restic"; rm "$work/hold-restic"; }
 check "its output going away after the first line" "Stopping: $eight" "$(cat "$work/first-line")"
 check "doesn't leave the apps stopped" "docker compose start $eight $all_up" "$(grep 'compose start' "$work/log") $(up)"
@@ -497,7 +517,7 @@ sync $state
 docker compose stop jellyfin sonarr kuma
 restic backup $excludes $paths
 docker compose start jellyfin sonarr kuma
-restic forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+restic --retry-lock 2h forget --prune --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 curl" "$? $(log)"
 check_has "saying what it found" "Starting what a backup that was cut short left stopped: jellyfin sonarr kuma" "$output"
 check "they were down again for the copy" "adguard api" "$(sort "$work/running-at-backup" | tr '\n' ' ' | sed 's/ $//')"
@@ -693,7 +713,7 @@ sync $state
 docker compose stop jellyfin kuma
 restic backup $excludes $paths
 docker compose start jellyfin kuma
-restic forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+restic --retry-lock 2h forget --prune --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 curl" "$code $(log)"
 check "and the list is gone at the end" no "$([ -e "$list" ] && echo yes || echo no)"
 

@@ -68,7 +68,7 @@ restic cat config > /dev/null 2>&1 || fail repository
 step=list
 filter=(--host "$host")
 for path in "${paths[@]}"; do filter+=(--path "$path"); done
-found=$(restic snapshots --latest 1 --json "${filter[@]}" 2>/dev/null) || fail list
+found=$(restic snapshots --json "${filter[@]}" latest 2>/dev/null) || fail list
 ids=$(grep -o -E '"id":"[^"]*"' <<< "$found")
 [ "$(grep -c '' <<< "$ids")" -eq 1 ] || fail list
 snapshot=${ids#\"id\":\"}

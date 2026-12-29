@@ -151,11 +151,11 @@ check "no temporary result is left behind" "backup-drill.json" "$(ls -A "$state"
 snapshot=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 check "every call waits up to 30 minutes for a lock, as the night's backup or prune can hold one" 4 "$(grep -c '^--retry-lock 30m ' "$work/args")"
 check "the repository is opened first" "--retry-lock 30m cat config" "$(head -1 "$work/args")"
-check "the newest backup of this server's backed-up folders is found once" "--retry-lock 30m snapshots --latest 1 --json --host $(uname -n) --path $from/docker --path $from/hub-memory --path $from/.claude --path $from/.claude.json" "$(sed -n 2p "$work/args")"
+check "the newest backup of this server's backed-up folders is found once" "--retry-lock 30m snapshots --json --host $(uname -n) --path $from/docker --path $from/hub-memory --path $from/.claude --path $from/.claude.json latest" "$(sed -n 2p "$work/args")"
 check "and that one snapshot is listed" "--retry-lock 30m ls --long $snapshot" "$(sed -n 3p "$work/args")"
 check_has "and the one file is restored from the same snapshot" "--retry-lock 30m restore $snapshot --quiet --target $scratch_root/home-hub-drill." "$(sed -n 4p "$work/args")"
 check_has "by its exact path" "--include $from/docker/api/settings.conf" "$(sed -n 4p "$work/args")"
-check "latest is never asked for, so a newer backup made mid-drill can't change which one is read" 0 "$(grep -c -E ' latest( |$)' "$work/args")"
+check "latest is only asked for once, and never to list or restore, so a newer backup made mid-drill can't change which one is read" "1 snapshots" "$(grep -E ' latest( |$)' "$work/args" | awk '{ print $3 }' | sort | uniq -c | awk '{ print $1, $2 }')"
 check "the folders asked for are the ones the backup backs up" "$(grep -E '^(docker_dir|paths)=' "$here/backup.sh")" "$(grep -E '^(docker_dir|paths)=' "$here/backup-drill.sh")"
 
 fresh

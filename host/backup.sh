@@ -4,7 +4,9 @@ settings=${HOME_HUB_BACKUP_SETTINGS:-/etc/home-hub/backup.env}
 status_dir=${HOME_HUB_BACKUP_STATUS:-/var/lib/home-hub}
 lock=${HOME_HUB_BACKUP_LOCK:-/run/home-hub-backup.lock}
 lock_wait=${HOME_HUB_BACKUP_LOCK_WAIT:-300}
+units_dir=${HOME_HUB_BACKUP_UNITS:-/etc/systemd/system}
 stopped_list="$status_dir/backup-stopped"
+units_list="$status_dir/units-on"
 apps=(jellyfin sonarr radarr prowlarr seerr kuma beszel qbittorrent)
 keep=(--keep-daily 7 --keep-weekly 4 --keep-monthly 6)
 
@@ -84,6 +86,15 @@ note_stopped() {
   fi
   rm -f -- "$stopped_list.tmp" 2> /dev/null
   return 1
+}
+
+note_units() {
+  local names
+  names=$(find "$units_dir" -path '*.wants/*' \( -name 'home-hub-*' -o -name 'wifi-watchdog*' \) 2> /dev/null | sed 's|.*/||' | grep -E '^[A-Za-z0-9@_.-]+$' | LC_ALL=C sort -u)
+  if [ -z "$names" ] && [ -s "$units_list" ]; then return 0; fi
+  mkdir -p "$status_dir" && printf '%s\n' "$names" > "$units_list.tmp" && mv -T "$units_list.tmp" "$units_list" && return 0
+  rm -f -- "$units_list.tmp" 2> /dev/null
+  echo "Couldn't note which timers are on ($units_list), so a restore won't be able to say." >&2
 }
 
 clear_stopped() {
@@ -209,6 +220,10 @@ if ! restic cat config > /dev/null; then
   fail "couldn't open the backup repository" "Can't open the backup repository, so nothing was backed up. Check RESTIC_REPOSITORY and RESTIC_PASSWORD_FILE in $settings."
 fi
 
+skipped=(--exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" --exclude "$status_dir/backup-*")
+if [ "$dry_run" = no ]; then note_units; fi
+if [ -d "$status_dir" ]; then paths+=("$status_dir"); fi
+
 cd "$docker_dir" || fail "couldn't open the docker folder"
 running=$(docker compose ps --status running --services) || fail "couldn't list the running apps"
 for app in "${apps[@]}"; do
@@ -217,8 +232,8 @@ done
 
 if [ "$dry_run" = yes ]; then
   echo "Dry run: would stop ${to_stop[*]:-nothing}, back up, then start them again."
-  restic backup --dry-run --exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" "${paths[@]}" || exit
-  restic forget --dry-run "${keep[@]}"
+  restic backup --dry-run "${skipped[@]}" "${paths[@]}" || exit
+  restic forget --dry-run --group-by host "${keep[@]}"
   exit
 fi
 
@@ -235,7 +250,7 @@ if [ ${#to_stop[@]} -gt 0 ]; then
   fi
 fi
 
-restic backup --exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" "${paths[@]}"
+restic backup "${skipped[@]}" "${paths[@]}"
 status=$?
 if [ $status -ne 0 ]; then
   fail "restic backup exited with $status" "The backup failed: restic exited with $status, so no old backups were removed."
@@ -246,7 +261,7 @@ if [ "$apps_down" = yes ] && ! start_again; then
   fail "the apps didn't all start again"
 fi
 
-restic forget --prune "${keep[@]}"
+restic --retry-lock 2h forget --prune --group-by host "${keep[@]}"
 status=$?
 if [ $status -ne 0 ]; then
   fail "removing old backups failed (restic exited with $status)" "Backed up, but removing old backups failed: restic exited with $status."
