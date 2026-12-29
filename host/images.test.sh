@@ -187,6 +187,7 @@ check "the services built here have no image line to pin" "api ears look mcp ope
 app_rows=$(sed -n '/^### Newer versions of the ready-made apps$/,/^### /p' "$repo/README.md" | sed -nE 's/^\| ([A-Z][A-Za-z ]+|qBittorrent) \| [0-9][0-9A-Za-z._]* \| `([0-9a-f]{12})` \|$/\1 \2/p' | sed 's/^Uptime Kuma/kuma/' | tr '[:upper:]' '[:lower:]')
 app_pins=$(awk -F '\t' '$2 == "docker-compose.yaml" && $4 ~ /^(seerr|homepage|kuma|byparr|prowlarr|sonarr|radarr|qbittorrent|adguard|caddy|jellyfin)$/ { digest = $5; sub(/^.*@sha256:/, "", digest); print $4 " " substr(digest, 1, 12) }' <<< "$found")
 check "README's table of the ready-made apps names a version for the digest each one is pinned to" "$(LC_ALL=C sort <<< "$app_pins")" "$(LC_ALL=C sort <<< "$app_rows")"
+check "Seerr isn't back on 3.4.1, which lets anybody on the network fill the disk with no sign-in (GHSA-849x-56wc-5rrv)" "" "$(git -C "$repo" grep -l -e 'f4768d''e5f616')"
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
