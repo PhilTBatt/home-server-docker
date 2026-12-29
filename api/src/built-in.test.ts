@@ -24,9 +24,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("65 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 65);
-  assert.equal(new Set(builtInHub).size, 65);
+test("66 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 66);
+  assert.equal(new Set(builtInHub).size, 66);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "spotify", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -127,6 +127,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["play time", (config) => config.playTime?.on === true, steam],
     ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
     ["the map of the UK", (config) => config.wall.map === true, wall],
+    ["marks on the map", (config) => config.wall.mapMarks === true, wall],
     ["touching the wall", (config) => config.wall.touch === true, { WAND: "on", ...wall }],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
     ["the wall's newer pages", (config) => config.wall.folders === true && config.wall.pageSets === true && config.wall.city === true && config.wall.cast === true && config.wall.remote && config.wall.notes && config.wall.music && config.wall.lookUps && config.wall.weather && config.wall.builtPages && config.wall.showMum !== undefined, wall],

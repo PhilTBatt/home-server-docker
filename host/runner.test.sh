@@ -770,10 +770,10 @@ apply_rest() {
 }
 
 fresh
-apply_env $'API_TOKEN=secret-value-123\nDAILY_SUMMARY=off\n#ROADMAP=on\nMORNING=on\nWALL_MAP_MARKS=off'
+apply_env $'API_TOKEN=secret-value-123\nDAILY_SUMMARY=off\n#ROADMAP=on\nMORNING=on\nWALL_LOW_POWER_MORE=off'
 ask_apply "$id1" $'DAILY_SUMMARY=on\nROADMAP=on\nMORNING=off\nWALL_LOW_POWER=on\n'
 output=$(run)
-check "switches-apply changes each line that's there, adds a line for each that isn't, and touches nothing else: not a comment, not a longer name" "API_TOKEN=secret-value-123 DAILY_SUMMARY=on #ROADMAP=on MORNING=off WALL_MAP_MARKS=off ROADMAP=on WALL_LOW_POWER=on" "$(apply_rest)"
+check "switches-apply changes each line that's there, adds a line for each that isn't, and touches nothing else: not a comment, not a longer name" "API_TOKEN=secret-value-123 DAILY_SUMMARY=on #ROADMAP=on MORNING=off WALL_LOW_POWER_MORE=off ROADMAP=on WALL_LOW_POWER=on" "$(apply_rest)"
 check "with one restart of the API for the whole list" "$work/hub :: compose --ansi never up -d --no-deps --force-recreate --wait api" "$(cat "$work/docker.log")"
 check "api/.env keeps its permissions" "600" "$(stat -c %a "$work/hub/api/.env")"
 check "and neither the copy of the old file nor any other is left beside it" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
@@ -1159,7 +1159,7 @@ for name in PROJECTOR WALL_PINS ACHIEVEMENTS TIMINGS; do
   check "$name is only ever switched off from the phone, since its other half is Jarvis's and was only switched on at the desk" "apply_off_only" "$(sed -n -E 's/^(apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/\1 \2 /p' "$script" | grep " $name " | cut -d" " -f1)"
 done
 built_in=$(sed -n '/^export const builtInHub/,/^] as const;$/p' "$here/../api/src/built-in.ts" | grep -oE '"[A-Z0-9_]+"' | tr -d '"')
-check "the hub has its list of what's built in" "65" "$(wc -w <<< "$built_in" | tr -d ' ')"
+check "the hub has its list of what's built in" "66" "$(wc -w <<< "$built_in" | tr -d ' ')"
 check "and nothing built in is in any of the runner's lists, so no chore writes a line that does nothing" "" "$(for name in $built_in; do sed -n -E 's/^(switches|apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -q " $name " && printf '%s ' "$name"; done)"
 for name in CHORES SWITCHES SETTINGS_FLIP LOGIN_GUARD LOGIN_SESSIONS LOCKDOWN DEALS_AI LAB; do
   check "$name is in neither of the runner's lists" "0" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -c " $name ")"

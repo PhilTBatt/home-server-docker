@@ -11,6 +11,7 @@ export const builtInHub = [
   "DISRUPTIONS",
   "DEVICES", "EXPLORER",
   "WALL_MAP",
+  "WALL_MAP_MARKS",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;

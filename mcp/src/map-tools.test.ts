@@ -80,7 +80,7 @@ test("Phil's places go by name only, and only with the places switch, which the 
   assert.deepEqual(off.calls, []);
   const on = await connect({ places: true });
   const described = (await on.listTools()).find((one) => one.name === "show_on_map")?.description ?? "";
-  for (const words of [/only by name/, /Never give a position for one of his places/, /never a position/, /guests included/, /WALL_MAP_MARKS/]) assert.match(described, words);
+  for (const words of [/only by name/, /Never give a position for one of his places/, /never a position/, /guests included/, /WALL_TOKEN/]) assert.match(described, words);
   await on.callTool("show_on_map", { seconds: 60, marks: [{ kind: "route", via: [{ place: "home" }, madeUpTown], tone: "warm" }] });
   assert.deepEqual(on.calls, ['POST /wall/map/marks {"by":"claude","seconds":60,"places":true,"marks":[{"kind":"route","via":[{"place":"home"},{"lon":-2.1,"lat":52.6}],"tone":"warm"}]}']);
   assert.ok(refused(await on.callTool("show_on_map", { marks: [{ kind: "pin", at: { place: "home", lon: -2.1, lat: 52.6 } }] })), "a place can't come with a position");

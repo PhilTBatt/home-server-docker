@@ -323,6 +323,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: Your phone can line a projector or a screen up with its camera, so the light lands on the right hole of your real board. It needs the bench camera switched on. No real projector has been tried.
 - 2026-12-29 DRIVE_MODE: Lift your robot's wheels and hold Check the wires in drive mode's menu to test its wiring. With its battery wire fitted, that checks the power too. Show the wiring lights it all up live on your phone and the TV.
 - 2026-12-29: Say "show me the map" and a map of the UK opens on your wall. It needs no switch now.
+- 2026-12-29 JARVIS_HUB_TOOLS: Ask me to show you two towns on the map with a line between them, and I put them up on your wall.
 
 ## Already told
 

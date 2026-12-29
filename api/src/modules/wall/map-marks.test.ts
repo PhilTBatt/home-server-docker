@@ -16,8 +16,8 @@ const hubToken = "test-token-0123456789abcdef0123456789";
 const hubHeader = { authorization: `Bearer ${hubToken}` };
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
 const base: Record<string, string> = { API_TOKEN: hubToken, QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-const mapOn = base;
-const marksOn = { ...mapOn, WALL_MAP_MARKS: "on" };
+const marksOn = base;
+const noWall = { ...base, WALL_TOKEN: "" };
 const locationToken = "location-token-0123456789abcdef0123";
 const ownPlaces: OwnPlace[] = [
   { id: "home", name: "Example Home", lat: 54.123456, lon: -1.234567 },
@@ -56,12 +56,13 @@ function refusedWhy(body: unknown): string {
 
 const madeUpTown = { lon: -2.1, lat: 52.6 };
 
-test("WALL_MAP_MARKS is left out unless set to on, takes only off or on, and on needs the wall", () => {
-  assert.equal("mapMarks" in readConfig(mapOn).wall, false);
-  assert.equal("mapMarks" in readConfig({ ...mapOn, WALL_MAP_MARKS: "off" }).wall, false);
+test("marks on the map are there with the wall and left out without it, and a line left for them does nothing", () => {
   assert.equal(readConfig(marksOn).wall.mapMarks, true);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...marksOn, WALL_MAP_MARKS: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MAP_MARKS (off or on)" }, value);
-  assert.throws(() => readConfig({ ...marksOn, WALL_TOKEN: "" }), { message: /WALL_MAP_MARKS \(on needs WALL_TOKEN set too\)/ });
+  assert.equal("mapMarks" in readConfig(noWall).wall, false);
+  for (const value of ["on", "off", "yes", "1"]) {
+    assert.equal(readConfig({ ...marksOn, WALL_MAP_MARKS: value }).wall.mapMarks, true, value);
+    assert.equal("mapMarks" in readConfig({ ...noWall, WALL_MAP_MARKS: value }).wall, false, value);
+  }
 });
 
 test("a good ask is read exactly as sent: every kind, every field, coordinates and names untouched", () => {
@@ -204,8 +205,9 @@ test("the store keeps one set of marks until its time is up, hides Phil's own pl
   assert.deepEqual(mapPage(null), { kind: "map", marks: null });
 });
 
-async function appWith(env: Record<string, string>, mode: { now: string } = { now: "normal" }) {
-  const config = readConfig(env);
+async function appWith(env: Record<string, string>, mode: { now: string } = { now: "normal" }, marks = true) {
+  const read = readConfig(env);
+  const config = marks ? read : { ...read, wall: { ...read.wall, mapMarks: undefined } };
   const location = config.location === undefined ? undefined : createLocation(config.location, { store: memoryStore() });
   const modes = { view: () => ({ mode: mode.now, since: "2026-12-03T08:00:00.000Z", until: null, by: "phone", held: 0 }) } as unknown as Modes;
   const desk = createJarvisDesk();
@@ -213,8 +215,23 @@ async function appWith(env: Record<string, string>, mode: { now: string } = { no
   return Object.assign(app, { desk });
 }
 
-test("with WALL_MAP_MARKS off every marks route is a 404 that says how, and the map's details are as before", async () => {
-  const app = await appWith(mapOn);
+test("a hub with no wall has no marks: the route is a 404 that says the wall is off", async () => {
+  const app = await appWith({ ...noWall, LOCATION: "on", LOCATION_TOKEN: locationToken });
+  const reply = await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: ask([{ kind: "pin", at: madeUpTown }]) });
+  assert.equal(reply.statusCode, 404);
+  assert.match(reply.json().error, /^The wall is switched off/);
+  await app.close();
+});
+
+test("with the wall there and location off, public pins go up and a place of his is refused, not shown", async () => {
+  const app = await appWith(marksOn);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: ask([{ kind: "pin", at: madeUpTown }]) })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/map/marks", headers: hubHeader, payload: ask([{ kind: "pin", at: { place: "Example Home" } }], { places: true }) })).statusCode, 404);
+  await app.close();
+});
+
+test("built without the marks, every marks route is a 404 that says so, and the map's details are only the map", async () => {
+  const app = await appWith(marksOn, undefined, false);
   for (const [method, url] of [["GET", "/wall/map/marks"], ["POST", "/wall/map/marks"], ["POST", "/wall/map/marks/clear"]] as const) {
     const reply = await app.inject({ method, url, headers: hubHeader, payload: method === "POST" ? { by: "claude" } : undefined });
     assert.equal(reply.statusCode, 404);

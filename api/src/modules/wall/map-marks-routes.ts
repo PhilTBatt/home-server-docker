@@ -4,7 +4,7 @@ import type { JarvisDesk } from "./jarvis.js";
 import { markBys, readMarksAsk, resolveMarks, type MapMarks, type PlaceBook, type OwnPlace } from "./map-marks.js";
 import { pageBinned, switchedOff } from "./routes.js";
 
-export const marksOff = { error: "Marks on the map are switched off: set WALL_MAP_MARKS to on in api/.env" };
+export const marksOff = { error: "Marks on the map are switched off: they need WALL_TOKEN in api/.env" };
 export const marksPrivate = { error: "The map is private, so nothing is put on it while the hub is in guest mode" };
 export const clearWhy = { error: `Send only by: ${markBys.join(" or ")}` };
 

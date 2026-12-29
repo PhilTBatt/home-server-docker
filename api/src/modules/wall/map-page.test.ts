@@ -39,6 +39,6 @@ test("with no wall the map can't be opened; with one it's listed, opens, and the
   assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: hubHeader, payload: { page: "map", by: "jarvis" } })).statusCode, 200);
   const read = await on.inject({ method: "GET", url: "/wall/pages/map", cookies: { wall_token: wallToken } });
   assert.equal(read.statusCode, 200);
-  assert.deepEqual(read.json().details, { kind: "map" });
+  assert.deepEqual(read.json().details, { kind: "map", marks: null });
   await on.close();
 });
