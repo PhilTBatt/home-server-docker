@@ -106,6 +106,7 @@ test("reads every setting into its own field", () => {
     houseMap: { on: true },
     recap: { on: true, sunday: false },
     wrapped: { on: true },
+    roadmap: { on: true },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -163,6 +164,7 @@ test("ignores anything else in the environment", () => {
     "stationBoards",
     "commute",
     "wrapped",
+    "roadmap",
     "houseMap",
     "recap",
     "features",

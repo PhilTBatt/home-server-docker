@@ -770,31 +770,31 @@ apply_rest() {
 }
 
 fresh
-apply_env $'API_TOKEN=secret-value-123\nDAILY_SUMMARY=off\n#ROADMAP=on\nMORNING=on\nWALL_LOW_POWER_MORE=off'
-ask_apply "$id1" $'DAILY_SUMMARY=on\nROADMAP=on\nMORNING=off\nWALL_LOW_POWER=on\n'
+apply_env $'API_TOKEN=secret-value-123\nDAILY_SUMMARY=off\n#WALL_CITY_STANDBY=on\nMORNING=on\nWALL_LOW_POWER_MORE=off'
+ask_apply "$id1" $'DAILY_SUMMARY=on\nWALL_CITY_STANDBY=on\nMORNING=off\nWALL_LOW_POWER=on\n'
 output=$(run)
-check "switches-apply changes each line that's there, adds a line for each that isn't, and touches nothing else: not a comment, not a longer name" "API_TOKEN=secret-value-123 DAILY_SUMMARY=on #ROADMAP=on MORNING=off WALL_LOW_POWER_MORE=off ROADMAP=on WALL_LOW_POWER=on" "$(apply_rest)"
+check "switches-apply changes each line that's there, adds a line for each that isn't, and touches nothing else: not a comment, not a longer name" "API_TOKEN=secret-value-123 DAILY_SUMMARY=on #WALL_CITY_STANDBY=on MORNING=off WALL_LOW_POWER_MORE=off WALL_CITY_STANDBY=on WALL_LOW_POWER=on" "$(apply_rest)"
 check "with one restart of the API for the whole list" "$work/hub :: compose --ansi never up -d --no-deps --force-recreate --wait api" "$(cat "$work/docker.log")"
 check "api/.env keeps its permissions" "600" "$(stat -c %a "$work/hub/api/.env")"
 check "and neither the copy of the old file nor any other is left beside it" "" "$(ls -A "$work/hub/api" | grep -v '^\.env$')"
 check_has "the result says it's done" '"job":"switches-apply","state":"done","exit":0,"timedOut":false' "$(result "$id1")"
 check_has "with a 5-minute limit" '"limitSeconds":300}' "$(result "$id1")"
-check_has "the output names what was set" "set DAILY_SUMMARY=on ROADMAP=on MORNING=off WALL_LOW_POWER=on in api/.env (2 of them as new lines), restarting the API" "$(cat "$work/hub/chores/results/$id1.out")"
+check_has "the output names what was set" "set DAILY_SUMMARY=on WALL_CITY_STANDBY=on MORNING=off WALL_LOW_POWER=on in api/.env (2 of them as new lines), restarting the API" "$(cat "$work/hub/chores/results/$id1.out")"
 check_lacks "and nothing else from api/.env is ever in the output or the journal" "secret-value-123" "$(cat "$work/hub/chores/results/$id1.out") $output"
 check "the request is gone" "" "$(ls -A "$work/hub/chores/requests")$(ls -A "$work/hub/chores/results" | grep '^\.request-')"
 
 fresh
 printf 'CHORES=on\nSWITCHES=on\nSETTINGS_FLIP=on\nDAILY_SUMMARY=off' > "$work/hub/api/.env"
 chmod 640 "$work/hub/api/.env"
-ask_apply "$id1" $'ROADMAP=on\n'
+ask_apply "$id1" $'WALL_CITY_STANDBY=on\n'
 run > /dev/null
-check "a file whose last line has no line end gets one before the new line, so the two can't run together" "CHORES=on|SWITCHES=on|SETTINGS_FLIP=on|DAILY_SUMMARY=off|ROADMAP=on|" "$(tr '\n' '|' < "$work/hub/api/.env")"
+check "a file whose last line has no line end gets one before the new line, so the two can't run together" "CHORES=on|SWITCHES=on|SETTINGS_FLIP=on|DAILY_SUMMARY=off|WALL_CITY_STANDBY=on|" "$(tr '\n' '|' < "$work/hub/api/.env")"
 check "whatever permissions it had are kept" "640" "$(stat -c %a "$work/hub/api/.env")"
 
 fresh
 apply_env $'API_TOKEN=secret-value-123\nDAILY_SUMMARY=off\nMORNING=on'
 cp -p "$work/hub/api/.env" "$work/before.env"
-ask_apply "$id1" $'DAILY_SUMMARY=on\nROADMAP=on\nMORNING=off\n'
+ask_apply "$id1" $'DAILY_SUMMARY=on\nWALL_CITY_STANDBY=on\nMORNING=off\n'
 DOCKER_FAIL="up -d" run > /dev/null
 check "if the API doesn't come back, the whole old file is put back, byte for byte" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
 check "with its permissions" "600" "$(stat -c %a "$work/hub/api/.env")"
@@ -950,7 +950,7 @@ for env in $'DAILY_SUMMARY=off\nDAILY_SUMMARY=off' $'DAILY_SUMMARY=off\nDAILY_SU
   fresh
   apply_env "MORNING=on"$'\n'"$env"
   cp -p "$work/hub/api/.env" "$work/before.env"
-  ask_apply "$id1" $'MORNING=off\nDAILY_SUMMARY=on\nROADMAP=on\n'
+  ask_apply "$id1" $'MORNING=off\nDAILY_SUMMARY=on\nWALL_CITY_STANDBY=on\n'
   run > /dev/null
   check "a name that's in api/.env twice or in another spelling refuses the whole list, the good lines too ($(printf '%s' "$env" | tr '\n\r' ' ~'))" "same" "$(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
   check "and docker isn't touched" "" "$(cat "$work/docker.log")"
@@ -984,7 +984,7 @@ fresh
 apply_env $'DAILY_SUMMARY=off\nMORNING=on'
 chmod 640 "$work/hub/api/.env"
 cp -p "$work/hub/api/.env" "$work/before.env"
-ask_apply "$id1" $'DAILY_SUMMARY=on\nROADMAP=on\n'
+ask_apply "$id1" $'DAILY_SUMMARY=on\nWALL_CITY_STANDBY=on\n'
 DOCKER_FAIL="up -d" run > /dev/null
 check "the file that's put back has the permissions api/.env had, not the kept copy's owner-only ones" "640 same" "$(stat -c %a "$work/hub/api/.env") $(cmp -s "$work/before.env" "$work/hub/api/.env" && echo same)"
 
@@ -1063,10 +1063,10 @@ printf 'LOGIN_GUARD=on\n' >> "$PWD/api/.env"
 exit 3
 FAKE
 chmod +x "$work/bin/docker"
-ask_apply "$id1" $'DAILY_SUMMARY=on\nROADMAP=on\n'
+ask_apply "$id1" $'DAILY_SUMMARY=on\nWALL_CITY_STANDBY=on\n'
 run > /dev/null
 mv "$work/bin/docker-real" "$work/bin/docker"
-check "if something else changed api/.env while the API was restarting, the old file is not put back over that change" "CHORES=on SWITCHES=on SETTINGS_FLIP=on DAILY_SUMMARY=on TRAINS_FROM=BBB ROADMAP=on LOGIN_GUARD=on" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
+check "if something else changed api/.env while the API was restarting, the old file is not put back over that change" "CHORES=on SWITCHES=on SETTINGS_FLIP=on DAILY_SUMMARY=on TRAINS_FROM=BBB WALL_CITY_STANDBY=on LOGIN_GUARD=on" "$(tr '\n' ' ' < "$work/hub/api/.env" | sed 's/ $//')"
 check_has "the chore says so" "api/.env was changed by something else while it was restarting, so it wasn't put back: the file as it was before the list is kept beside it as .env.kept." "$(cat "$work/hub/chores/results/$id1.out")"
 check_has "with the exit code for a file that needs looking at" '"exit":69' "$(result "$id1")"
 kept=$(ls -A "$work/hub/api" | grep '^\.env\.kept\.')
@@ -1161,7 +1161,7 @@ for name in PROJECTOR; do
   check "$name is only ever switched off from the phone, since its other half is Jarvis's and was only switched on at the desk" "apply_off_only" "$(sed -n -E 's/^(apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/\1 \2 /p' "$script" | grep " $name " | cut -d" " -f1)"
 done
 built_in=$(sed -n '/^export const builtInHub/,/^] as const;$/p' "$here/../api/src/built-in.ts" | grep -oE '"[A-Z0-9_]+"' | tr -d '"')
-check "the hub has its list of what's built in" "100" "$(wc -w <<< "$built_in" | tr -d ' ')"
+check "the hub has its list of what's built in" "101" "$(wc -w <<< "$built_in" | tr -d ' ')"
 check "and nothing built in is in any of the runner's lists, so no chore writes a line that does nothing" "" "$(for name in $built_in; do sed -n -E 's/^(switches|apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -q " $name " && printf '%s ' "$name"; done)"
 for name in CHORES SWITCHES SETTINGS_FLIP LOGIN_GUARD LOGIN_SESSIONS LOCKDOWN DEALS_AI LAB; do
   check "$name is in neither of the runner's lists" "0" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -c " $name ")"

@@ -330,6 +330,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: You can put a clock or a card beside the wall. Open Fit to the wall on the screen or projector, and add one there.
 - 2026-12-29: Your day on your phone has a Year tab, with your games, places and commits added up so far.
 - 2026-12-29 DOG_LOG: Tell me I've fed the dogs, or we took the dogs out, and I note it. Then ask, has anyone fed the dogs?
+- 2026-12-29: The build list on the wall shows what's planned as well as what's waiting. Ask me what's next on the build list and I read you the next one.
 
 ## Already told
 

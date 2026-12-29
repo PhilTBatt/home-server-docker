@@ -8,7 +8,7 @@ import { readConfig } from "../../config.js";
 import { hiddenNow, openOnlyPages, wallPages } from "../wall/pages.js";
 import { createRoadmap, emptyRoadmap, readItem, readRoadmap, readRoadmapText, roadmapCaps, roadmapFile, roadmapName, roadmapPage, roadmapSections, roadmapWhy } from "./roadmap.js";
 import { createPatches, noPatches } from "./patches.js";
-import { roadmapFailed, roadmapGuest } from "./routes.js";
+import { roadmapGuest } from "./routes.js";
 
 const sample = `# Build list
 
@@ -132,9 +132,10 @@ function fakeModes() {
 
 const nowhere = createPatches({ dir: "/nowhere/patches" });
 
-test("ROADMAP is off unless set: the brain's file is never read, and the build list still says what's waiting and what went in", async () => {
-  const config = readConfig(env);
-  assert.equal(config.roadmap, undefined);
+test("the plan is always read, and a line left for it does nothing; a hub built without it never reads the brain's file and still says what's waiting and what went in", async () => {
+  for (const value of ["on", "off", "yes"]) assert.deepEqual(readConfig({ ...env, ROADMAP: value }), readConfig(env), value);
+  assert.deepEqual(readConfig(env).roadmap, { on: true });
+  const config = { ...readConfig(env), roadmap: undefined };
   assert.ok(config.wall.privatePages.includes("roadmap"), "always private, since what's asked for is his own words");
   assert.ok(openOnlyPages.includes("roadmap"));
   const app = await buildApp({ logger: false, config, patches: nowhere, roadmap: { read: async () => assert.fail("never read while off") } });
@@ -142,12 +143,10 @@ test("ROADMAP is off unless set: the brain's file is never read, and the build l
   assert.deepEqual([off.statusCode, off.json()], [200, { ...emptyRoadmap("off", roadmapWhy.off), patches: noPatches }]);
   assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: bearer })).json().pages.some((page: { id: string }) => page.id === "roadmap"));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "roadmap", by: "words" } })).statusCode, 200);
-  assert.throws(() => readConfig({ ...env, ROADMAP: "yes" }), /ROADMAP/);
 });
 
-test("with ROADMAP on, the hub's token reads the list, the wall reads its page only while it's open, the wall's token can't read GET /roadmap, and a failed read is a 503", async () => {
-  const config = readConfig({ ...env, ROADMAP: "on" });
-  assert.deepEqual(config.roadmap, { on: true });
+test("the hub's token reads the list, the wall reads its page only while it's open, the wall's token can't read GET /roadmap, and a failed read still answers with what the script left", async () => {
+  const config = readConfig(env);
   assert.ok(config.wall.privatePages.includes("roadmap"), "always private, listed or not");
   const dir = await mkdtemp(join(tmpdir(), "roadmap-app-"));
   const file = join(dir, roadmapName);
@@ -164,13 +163,18 @@ test("with ROADMAP on, the hub's token reads the list, the wall reads its page o
   assert.deepEqual([page.kind, page.state, page.sections.length, page.next.number], ["roadmap", "ok", roadmapSections.length, "240"]);
   await writeFile(file, Buffer.from([0, 0]));
   const failed = await app.inject({ method: "GET", url: "/roadmap", headers: bearer });
-  assert.deepEqual([failed.statusCode, failed.json()], [503, { ...roadmapFailed, why: roadmapWhy.notText }]);
-  const thrown = await buildApp({ logger: false, config, roadmap: { read: async () => Promise.reject(new Error("boom")) } });
-  assert.deepEqual((await thrown.inject({ method: "GET", url: "/roadmap", headers: bearer })).json(), { ...roadmapFailed, why: null });
+  const waiting = { ...noPatches, seenAt: "2026-12-18T10:00:00.000Z", waiting: [{ name: "lights", patches: 1, why: "ready" }] } as unknown as typeof noPatches;
+  assert.deepEqual([failed.statusCode, failed.json()], [200, { ...emptyRoadmap("failed", roadmapWhy.notText), patches: noPatches }]);
+  const thrown = await buildApp({ logger: false, config, patches: { ...nowhere, view: async () => waiting }, roadmap: { read: async () => Promise.reject(new Error("boom")) } });
+  const still = await thrown.inject({ method: "GET", url: "/roadmap", headers: bearer });
+  assert.deepEqual([still.statusCode, still.json()], [200, { ...emptyRoadmap("failed", roadmapWhy.unread), patches: waiting }], "any patches waiting? never breaks over the plan");
+  assert.equal((await thrown.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "roadmap", by: "words" } })).statusCode, 200);
+  const shown = await thrown.inject({ method: "GET", url: "/wall/pages/roadmap", ...wall });
+  assert.deepEqual([shown.statusCode, shown.json().details.state, shown.json().details.patches], [200, "failed", waiting], "and the wall's page says the plan couldn't be read, beside what's waiting");
 });
 
 test("in guest mode GET /roadmap is a 403 and the page is hidden: not listed for the wall, not opened and its details refused", async () => {
-  const config = readConfig({ ...env, ROADMAP: "on" });
+  const config = readConfig(env);
   const { now, modes } = fakeModes();
   const app = await buildApp({ logger: false, config, modes, roadmap: { read: async () => ({ ...(await createRoadmap("/nowhere/roadmap.md").read()) }) } });
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "roadmap", by: "words" } })).statusCode, 200);

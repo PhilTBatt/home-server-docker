@@ -26,6 +26,7 @@ export const builtInHub = [
   "WRAPPED",
   "DOG_LOG",
   "SHARED",
+  "ROADMAP",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;

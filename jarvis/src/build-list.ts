@@ -36,7 +36,7 @@ export const notSeenSay = "I don't know yet. I'm told each time you run the patc
 
 type Waiting = { name: string; patches: number; why: string };
 type Went = { name: string | null; first: number; last: number; at: string };
-type Seen = { seenAt: string | null; waiting: Waiting[]; went: Went[]; trouble: { result: string } | null; asked: { words: string }[]; next: { title: string } | null };
+type Seen = { seenAt: string | null; waiting: Waiting[]; went: Went[]; trouble: { result: string } | null; asked: { words: string }[]; next: { title: string } | null; planFailed: boolean };
 
 const whys: Readonly<Record<string, string>> = { ready: "ready", "builds on": "ready", "needs another": "waiting for another one first", clashes: "clashing, so it needs a chat", "fails a test": "failing a test, so it needs a chat", damaged: "damaged, so it needs sending again", "part in": "only part in, so it needs a chat" };
 const troubles: Readonly<Record<string, string>> = { "put back": "it put itself back", "rebuild failed": "the rebuild failed", "tests failed": "a test failed", "download failed": "a download failed", "bad setting": "a setting was wrong", "adds an ignored file": "it would have written over a file of yours", "nothing fitted": "nothing fitted" };
@@ -60,6 +60,7 @@ export function readBuildList(fields: Record<string, unknown>): Seen | null {
     trouble,
     asked: list<{ words: string }>(patches.asked, (one) => typeof one.words === "string"),
     next: isObject(fields.next) && typeof fields.next.title === "string" ? { title: fields.next.title } : null,
+    planFailed: fields.state === "failed",
   };
 }
 
@@ -103,6 +104,7 @@ export function nextSaid(seen: Seen, now: Date): string {
   const asked = seen.asked.slice(0, 3).map((one) => one.words);
   const more = seen.asked.length - asked.length;
   const parts = [
+    ...(seen.planFailed ? ["I couldn't read the plan in your notes."] : []),
     ...(seen.next === null ? [] : [`Next on the plan is ${seen.next.title}.`]),
     ...(seen.waiting.length === 0 ? [] : [waitingSaid({ ...seen, trouble: null }, now)]),
     ...(asked.length === 0 ? [] : [`You've asked for ${asked.join("; ")}${more > 0 ? `; and ${more} more` : ""}.`]),

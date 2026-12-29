@@ -112,7 +112,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "SWITCHES", name: "flipping switches from the hub", category: "building", phone: "desk" },
   { key: "GITHUB", name: "your GitHub", category: "building", phone: "off-only" },
   { key: "PROJECTS_BRAIN", name: "brain notes for projects", category: "building", phone: "off-only" },
-  { key: "ROADMAP", name: "the build list", category: "building", phone: "both" },
   { key: "DEALS", name: "the deal watcher", category: "building", phone: "both" },
   { key: "DEALS_AI", name: "letting Claude read the deal listings", category: "building", needed: true, phone: "desk" },
   { key: "EBAY_ENVIRONMENT", name: "the real eBay or its test site", category: "building", words: ["production", "sandbox"], needed: true, phone: "desk" },
