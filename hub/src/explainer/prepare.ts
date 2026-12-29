@@ -6,10 +6,11 @@ import { restOf } from "../forge/motion.js";
 import type { Loaded } from "./draw.js";
 import type { Explanation, Problem, V3 } from "./format.js";
 import { makeFilm, type Bounds, type Film, type Voice } from "./film.js";
+import type { MovesKept } from "./moves-kept.js";
 import { surfacesOf } from "./paints.js";
 import { designFor, restWorked, runOf, unpacked, workedFrom, type Packed, type Worked } from "./worked.js";
 
-export type Kept = { runs?: Record<string, Packed>; voice?: Voice; others?: readonly Packed[] };
+export type Kept = { runs?: Record<string, Packed>; voice?: Voice; others?: readonly Packed[]; device?: MovesKept };
 export type Maker = { draw(design: Design): Promise<Answer>; run(design: Design, fine?: number): Promise<Answer>; stop?: () => void };
 export type Ready = { film: Film; loaded: Loaded; missing: string[]; again(explanation: Explanation, voice: Voice): Ready };
 
@@ -44,11 +45,18 @@ export async function prepare(explanation: Explanation, design: Design, maker: M
       worked.set(run.name, restWorked(made));
       continue;
     }
+    const before = (await kept.device?.find(made, run.fine)) ?? null;
+    if (before !== null) {
+      worked.set(run.name, before);
+      continue;
+    }
     say(`Working out how it moves: ${run.name}.`);
     const answer = await maker.run(made, run.fine);
     if (answer.kind !== "ran") return { problem: answer.kind === "failed" ? answer.words : `The run '${run.name}' couldn't be worked out.` };
     if (answer.tape.frames.length === 0) return { problem: answer.tape.stop?.say ?? `The run '${run.name}' has nothing in it.` };
-    worked.set(run.name, workedFrom(made, answer.tape, run.fine));
+    const now = workedFrom(made, answer.tape, run.fine);
+    worked.set(run.name, now);
+    if (answer.tape.notes.length === 0) void kept.device?.keep(made, now, run.fine);
   }
   const rest = restOf(design);
   let around: Bounds | null = null;

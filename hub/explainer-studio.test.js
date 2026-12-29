@@ -1296,6 +1296,22 @@ test("a copy of a film that took a long time to work out uses the ready-made one
   assert.deepEqual(ran, [4], "another design is worked out here, as finely as its file asks");
 });
 
+test("one of his films is worked out once on a device, and the next time it's opened its moves are the ones kept there", async (t) => {
+  const moving = { ...pot, joints: [{ id: "lift", part: "lid", on: "base", kind: "slide", at: [0, 0, 0], axis: "z", min: null, max: null, spring: "none", free: false }], drive: [{ joint: "lift", by: "hand", from: 0, to: 20, rpm: 10 }] };
+  const film = { ...lockFilm, name: "Example mine", from: { design: moving }, runs: [{ name: "open" }], moments: lockFilm.moments.map((/** @type {any} */ one, /** @type {number} */ at) => (at === 1 ? { ...one, run: { name: "open", to: 1 } } : one)) };
+  let ran = 0;
+  const own = { draw: maker.draw, run: async (/** @type {any} */ design) => ((ran += 1), maker.run(design)) };
+  /** @type {any[]} */
+  const held = [];
+  const moves = { find: async () => held[0] ?? null, keep: async (/** @type {any} */ _, /** @type {any} */ worked) => void held.push(worked) };
+  for (const time of ["first", "second"]) {
+    const root = await studio(t, house({ "0000000a": film }), { maker: own, moves });
+    await tap(root, "Example mine", 100);
+    assert.ok(offers(root, "More"), time);
+    assert.deepEqual([ran, held.length], [1, 1], time);
+  }
+});
+
 test("a copy of a ready-made film is as long as the film it came from, before Jarvis has read either", async (t) => {
   const kept = { voice: { one: 11, two: 13, three: 12 } };
   const root = await studio(t, house(), { get: async (/** @type {string} */ path) => (path.endsWith("kept.json") ? kept : getFilm(path)) });
