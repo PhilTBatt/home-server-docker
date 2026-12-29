@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootedSays, faultSays, fetchSays, heardMostMs, heardSays, plainSays, restartedSays, silentSays, tapSays, usbSays, waitSays } from "./gadgets-put.js";
+import { bootedSays, chromeSays, faultSays, fetchSays, heardMostMs, heardSays, plainSays, restartedSays, silentSays, tapSays, usbSays, waitSays } from "./gadgets-put.js";
 import { flashStart, pageBytes } from "./pico-boot.js";
 import { bootPico, uf2 } from "./pico-boot-rig.js";
 import { wifiKey } from "./wifi-kept.js";
@@ -158,6 +158,7 @@ test("a laptop, a browser that can't reach USB and a camera board keep the file 
     const page = await setUpPage(usb, {}, agent);
     assert.deepEqual([page.shown("gadgets-put-go"), page.text("gadgets-setup-go"), page.byId("gadgets-setup-go").className], [false, "Make the file", "primary gp-go"]);
     assert.match(page.byId("gadgets-setup-form").querySelector("p").textContent, /^This makes one file/);
+    assert.equal(page.text("gadgets-new-laptop") === chromeSays, usb === null, "only a phone is told that Chrome could");
     await putIt(page);
     assert.equal(page.shown("gadgets-file"), true);
   }

@@ -1,5 +1,5 @@
 // @ts-check
-import { createPut, saveText, usbSays } from "./gadgets-put.js";
+import { chromeSays, createPut, saveText, usbSays } from "./gadgets-put.js";
 import { halfTypedWords } from "./half-typed.js";
 import { sensorWhen } from "./room-sensors.js";
 import { dropWifi, keepWifi, keptWifi } from "./wifi-kept.js";
@@ -421,7 +421,7 @@ function sayFile(kind) {
   const words = own === null ? [...usual.words] : [own.makes, own.holds, own.where, usual.words[3]];
   if (byPhone) [words[0], words[3]] = [usbSays, forgetsSays];
   part("gadgets-new-phone").hidden = !byPhone;
-  part("gadgets-new-laptop").textContent = byPhone ? "Or do it on a laptop:" : "Once for each Pico, on the laptop. Skip this if it has been a gadget before.";
+  part("gadgets-new-laptop").textContent = byPhone ? "Or do it on a laptop:" : own === null && put.chromeCould() ? chromeSays : "Once for each Pico, on the laptop. Skip this if it has been a gadget before.";
   showKept(byPhone ? keptWifi(setupAsk) : null);
   part("gadgets-wifi-remember").hidden = !byPhone || kept !== null;
   part("gadgets-put-go").hidden = !byPhone;

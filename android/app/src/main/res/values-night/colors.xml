@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#0D1522</color>
-    <color name="raised">#18283F</color>
-    <color name="line">#22314A</color>
-    <color name="text">#E4ECF5</color>
-    <color name="muted">#A9B8CA</color>
-    <color name="accent">#5FD4F4</color>
-    <color name="good">#5EE3B0</color>
-    <color name="late">#FF9F5A</color>
-    <color name="bad">#FF8A80</color>
+    <color name="ground">#121520</color>
+    <color name="raised">#1F2433</color>
+    <color name="line">#373B48</color>
+    <color name="text">#F6F4F0</color>
+    <color name="muted">#B3BBCB</color>
+    <color name="accent">#5FD8F0</color>
+    <color name="good">#5CE8A4</color>
+    <color name="late">#FFC857</color>
+    <color name="bad">#FF6A55</color>
 </resources>

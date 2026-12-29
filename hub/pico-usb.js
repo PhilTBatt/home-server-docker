@@ -35,13 +35,19 @@ export class PicoFault extends Error {
   }
 }
 
+/** @returns {boolean} */
+const onAndroid = () => /\bAndroid\b/.test(navigator.userAgent ?? "");
+
 /**
  * @returns {Usb | null}
  */
 export function usbHere() {
-  const usb = /** @type {{ usb?: Usb, userAgent?: string }} */ (navigator);
-  return usb.usb !== undefined && /\bAndroid\b/.test(usb.userAgent ?? "") ? usb.usb : null;
+  const usb = /** @type {{ usb?: Usb }} */ (navigator);
+  return usb.usb !== undefined && onAndroid() ? usb.usb : null;
 }
+
+/** @returns {boolean} */
+export const chromeCould = () => onAndroid() && usbHere() === null;
 
 /**
  * @param {UsbDevice} device

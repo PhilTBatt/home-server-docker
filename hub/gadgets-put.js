@@ -1,9 +1,10 @@
 // @ts-check
 import { within } from "./kept.js";
 import { putPython } from "./pico-boot.js";
-import { PicoFault, deviceKind, lookAt, openSerial, pickPico, putOn, readOwn, stopIt, usbHere } from "./pico-usb.js";
+import { PicoFault, chromeCould, deviceKind, lookAt, openSerial, pickPico, putOn, readOwn, stopIt, usbHere } from "./pico-usb.js";
 
 export const usbSays = "Plug the Pico into this phone, with a lead that carries data. Leave any batteries off it. Your phone puts the program on, and the Pico runs on its power meanwhile.";
+export const chromeSays = "Chrome can do this with the Pico plugged into this phone, but this app or browser can't. Open hub.home in Chrome for that, or do it on a laptop:";
 export const heardMostMs = 300_000;
 export const lookEveryMs = 4_000;
 export const faultSays = {
@@ -242,6 +243,7 @@ export function createPut() {
 
   return {
     here: () => usbHere() !== null,
+    chromeCould,
     /** @param {Job} next */
     start(next) {
       job = next;
