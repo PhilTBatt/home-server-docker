@@ -72,19 +72,27 @@ export function asNow(counts: OpenCounts): OpenCounts {
 
 export type WallOpens = { there: () => readonly string[]; titles: Readonly<Record<string, string>> };
 
-export function opensView(days: ReadonlyMap<string, OpenCounts>, today: string, wall: { there: readonly string[]; titles: Readonly<Record<string, string>> } = { there: [], titles: {} }): OpensView {
+export type OpenSums = { since: string | null; days: number; rows: ReadonlyMap<string, OpenedRow> };
+
+export function sumOpens(days: ReadonlyMap<string, OpenCounts>, today: string): OpenSums {
   const from = daysBefore(today, lately - 1);
   const rows = new Map<string, OpenedRow>();
-  for (const day of [...days.keys()].sort()) {
+  const inOrder = [...days.keys()].sort();
+  for (const day of inOrder) {
     for (const [id, count] of Object.entries(asNow(days.get(day) ?? {}))) {
       const row = rows.get(id) ?? { id, total: 0, last30: 0, days: 0, last: day };
       rows.set(id, { id, total: row.total + count, last30: row.last30 + (day >= from ? count : 0), days: row.days + 1, last: day });
     }
   }
-  const opened = [...rows.values()].sort((a, b) => b.last30 - a.last30 || b.total - a.total || (a.id < b.id ? -1 : 1));
+  return { since: inOrder[0] ?? null, days: days.size, rows };
+}
+
+export function opensView(days: ReadonlyMap<string, OpenCounts>, today: string, wall: { there: readonly string[]; titles: Readonly<Record<string, string>> } = { there: [], titles: {} }, sums: OpenSums = sumOpens(days, today)): OpensView {
+  const { rows } = sums;
+  const opened = [...rows.values()].map((row) => ({ ...row })).sort((a, b) => b.last30 - a.last30 || b.total - a.total || (a.id < b.id ? -1 : 1));
   const never = [...openPlaces, ...wall.there].filter((id) => !rows.has(id));
   const titles = Object.fromEntries([...rows.keys(), ...never].flatMap((id) => (Object.hasOwn(wall.titles, id) ? [[id, wall.titles[id]]] : [])));
-  return { today, since: [...days.keys()].sort()[0] ?? null, days: days.size, opened, never, titles };
+  return { today, since: sums.since, days: sums.days, opened, never, titles };
 }
 
 export function createOpens(options: { file?: string; log?: OpensLog; save?: (file: string, text: string) => Promise<void> } = {}): Opens {
@@ -96,6 +104,11 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
       await saveAtomically(path, text);
     });
   let days: Map<string, OpenCounts> | null = null;
+  let summed: { of: ReadonlyMap<string, OpenCounts>; today: string; sums: OpenSums } | null = null;
+  const sumsOf = (held: ReadonlyMap<string, OpenCounts>, today: string): OpenSums => {
+    if (summed === null || summed.of !== held || summed.today !== today) summed = { of: held, today, sums: sumOpens(held, today) };
+    return summed.sums;
+  };
   let queue: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     const next = queue.then(work, work);
@@ -132,7 +145,12 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
         await save(file, textOf(after));
         days = after;
       }),
-    view: (at, wall) => inTurn(async () => opensView(await loaded(), londonNow(at).day, wall === undefined ? undefined : { there: wall.there(), titles: wall.titles })),
+    view: (at, wall) =>
+      inTurn(async () => {
+        const held = await loaded();
+        const today = londonNow(at).day;
+        return opensView(held, today, wall === undefined ? undefined : { there: wall.there(), titles: wall.titles }, sumsOf(held, today));
+      }),
     between: (from, to) =>
       inTurn(async () => {
         const totals: OpenCounts = {};
