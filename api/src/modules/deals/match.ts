@@ -4,7 +4,7 @@ import type { BuyingOption, Listing, ListingOption } from "./source.js";
 const hourMs = 60 * 60 * 1000;
 const buyingNames: Record<Buying, BuyingOption> = { "buy it now": "FIXED_PRICE", "auction": "AUCTION" };
 
-export function plainWords(text: string): string {
+function worked(text: string): string {
   const words = text
     .replace(/\p{S}/gu, " ")
     .normalize("NFKD")
@@ -15,6 +15,26 @@ export function plainWords(text: string): string {
     .replace(/([0-9])(gb|tb|mb|mhz|ghz|w)(?![a-z0-9])/g, "$1 $2")
     .trim();
   return ` ${words} `;
+}
+
+export const shortWords = 200;
+export const mostWordsKept = 2_000;
+let wordsNow = new Map<string, string>();
+let wordsBefore = new Map<string, string>();
+let lastLong = { text: "", words: worked("") };
+
+export function plainWords(text: string): string {
+  if (text.length > shortWords) {
+    if (lastLong.text !== text) lastLong = { text, words: worked(text) };
+    return lastLong.words;
+  }
+  const words = wordsNow.get(text) ?? wordsBefore.get(text) ?? worked(text);
+  if (wordsNow.size >= mostWordsKept && !wordsNow.has(text)) {
+    wordsBefore = wordsNow;
+    wordsNow = new Map();
+  }
+  wordsNow.set(text, words);
+  return words;
 }
 
 export function hasPhrase(title: string, phrase: string): boolean {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { alwaysExcluded, avoidWord, cautions, chooseOption, guidePercent, hasPhrase, hiddenReasons, isAuctionOnly, isGreat, matches, offEbaySign, plainWords, postageMissing, priorityFor, ruleChecks, sizeInTitle, standing, titleDoubt, totalPrice, underGuide, unitPrice, whyNot, withOption } from "./match.js";
+import { alwaysExcluded, avoidWord, cautions, chooseOption, guidePercent, hasPhrase, hiddenReasons, isAuctionOnly, isGreat, matches, mostWordsKept, offEbaySign, plainWords, postageMissing, priorityFor, ruleChecks, shortWords, sizeInTitle, standing, titleDoubt, totalPrice, underGuide, unitPrice, whyNot, withOption } from "./match.js";
 import { plainText } from "./ebay.js";
 import { avoidLists, checkedGroups, groups, readSearches, type Search } from "./searches.js";
 import type { Listing, ListingOption } from "./source.js";
@@ -1736,4 +1736,44 @@ test("no power is faulty, but no power cable only means the cable isn't in the b
   for (const fine of ["Dell OptiPlex 7070 (no power cable)", "Dell OptiPlex no power lead", "ThinkCentre Tiny, no power adapter", "HP Mini no power adaptors", "NUC no power brick", "Dell no power cord", "Dell NO-POWER-CABLE", "Dell no  power  lead"]) assert.equal(avoided(fine), undefined, fine);
   assert.equal(avoided("Dell OptiPlex no power supply"), undefined);
   assert.equal(avoided("Dell OptiPlex no power supply", "incomplete"), "no power supply");
+});
+
+test("a title's words are worked out once, however many phrases it's held against, and only so many are kept", () => {
+  const real = String.prototype.normalize;
+  let worked = 0;
+  String.prototype.normalize = function counted(this: string, ...given: []) {
+    worked += 1;
+    return real.apply(this, given);
+  };
+  const taken = () => {
+    const now = worked;
+    worked = 0;
+    return now;
+  };
+  try {
+    const phrases = Array.from({ length: 40 }, (_, index) => `made up fault ${index}`);
+    assert.equal(avoidWord("Counted title one, 32GB", phrases), undefined);
+    assert.equal(taken(), 41, "the title and each phrase once");
+    assert.equal(avoidWord("Counted title two, 32GB", phrases), undefined);
+    assert.equal(taken(), 1, "the phrases are known by now");
+    assert.equal(avoidWord("Counted title two, made up fault 39", phrases), "made up fault 39");
+    assert.equal(taken(), 1);
+    offEbaySign("A first look, so every phrase is known");
+    taken();
+    assert.equal(offEbaySign("Counted title three"), null);
+    assert.equal(taken(), 1);
+    const long = "Works well and is sold as seen. ".repeat(40);
+    assert.ok(long.length > shortWords);
+    assert.equal(offEbaySign(long), null);
+    assert.equal(taken(), 1, "a long description too");
+    assert.equal(plainWords(`${long}Cash only`).endsWith(" cash only "), true);
+    assert.equal(plainWords(long).endsWith(" as seen "), true, "the last long one is never given for another");
+    taken();
+    for (let index = 0; index < mostWordsKept * 2 + 2; index += 1) plainWords(`Other title ${index}`);
+    taken();
+    assert.equal(plainWords("Counted title two, 32GB"), " counted title two 32 gb ");
+    assert.equal(taken(), 1, "the ones not asked for lately were let go");
+  } finally {
+    String.prototype.normalize = real;
+  }
 });
