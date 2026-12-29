@@ -231,6 +231,13 @@ test("the robots are drawn in a frame with no origin, no camera, no microphone a
   assert.equal(rig.frames.length, 2, "and made afresh next time");
 });
 
+test("a long pause between frames isn't taken for slow drawing", () => {
+  const page = readFileSync(new URL("./src/robots-wall.ts", import.meta.url), "utf8");
+  assert.match(page, /const real = last === 0 \? 16 : now - last;\s*const gap = Math\.min\(250, real\);/);
+  assert.match(page, /judge\(now, real\);/);
+  assert.match(page, /if \(gap > 400 \|\| document\.hidden\) judged = /);
+});
+
 test("a drive isn't followed until the frame can hear it, so what the hub says first, that no controller's connected, is never lost", async () => {
   const rig = holder({ replies: async (address) => (address === livePath ? { ok: true, body: new ReadableStream({ start: (control) => control.enqueue(new TextEncoder().encode('data: {"pad":"none"}\n\n')) }) } : { ok: false }) });
   rig.held.show(driveDraw, 1);
@@ -341,12 +348,22 @@ test("a pad joined to the screen that's showing it drives too, without its stick
   rig.draw();
   assert.deepEqual(rig.told.at(-1)[0], { kind: "live", message: { s: [0, 1, 0, 0, 0, 0], a: 0, own: true } });
   const lives = () => rig.asked.filter(([address]) => address.startsWith(livePath));
-  assert.deepEqual(lives().map(([address, init]) => [address, init.body]), [[livePath, undefined]], "nothing about where the stick is goes anywhere");
+  await rig.turn();
+  assert.deepEqual(lives().map(([address, init]) => [address, init.body]), [[livePath, undefined], [`${livePath}?moving=yes`, undefined]], "said the moment it moves, and nothing about where the stick is goes anywhere");
   await rig.pass(movingMs - 1);
   rig.draw();
   await rig.pass(1);
   await rig.turn();
-  assert.deepEqual(lives().map(([address]) => address), [livePath, `${livePath}?moving=yes`]);
+  assert.deepEqual(lives().map(([address]) => address), [livePath, `${livePath}?moving=yes`, `${livePath}?moving=yes`]);
+  pads[0].axes = [0, 0, 0, 0];
+  rig.draw();
+  await rig.pass(movingMs);
+  await rig.pass(movingMs * 3);
+  assert.equal(lives().length, 3, "still, it asks for nothing");
+  pads[0].axes = [0, -1, 0, 0];
+  rig.draw();
+  await rig.turn();
+  assert.equal(lives().length, 4, "and moved again after a long rest, it says so again");
 });
 
 test("while the wall's menu is open over a drive the robot stands still, and an A that chose something there never reaches it afterwards", () => {

@@ -312,7 +312,7 @@ export function checkDesign(wasm: Wasm2, built: Built, design: Design): Check[] 
         if (side !== null) thin = { min: [side.z - 0.5, side.rect.min[1], -side.rect.max[0]], max: [side.z + 0.5, side.rect.max[1], -side.rect.min[0]] };
       }
       if (thin !== null) thins.push({ id: one.id, box: thin });
-      const split = one.local.decompose();
+      const split = one.world.decompose();
       for (const piece of split) bin.push(piece);
       if (split.length > 1 && split.length <= 60) {
         const lowest = Math.min(...split.map((piece) => piece.boundingBox().min[2]));

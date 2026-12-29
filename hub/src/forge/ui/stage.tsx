@@ -109,6 +109,7 @@ export function Stage(props: StageProps) {
   const building = useRef<{ busy: boolean; next: Design | null }>({ busy: false, next: null });
   const preview = useRef<Record<string, Mat>>({});
   const fitted = useRef(-1);
+  const shownOf = useRef<Design | null>(null);
   const wasEmpty = useRef(true);
   const known = useRef(new Set<string>());
   const grown = useRef({ by: 1, turn: 0 });
@@ -205,6 +206,7 @@ export function Stage(props: StageProps) {
         for (const id of [...drawn.current.keys()]) if (!keep.has(id)) drawn.current.delete(id);
         for (const part of answer.parts) drawn.current.set(part.id, part);
         if (building.current.next === null) {
+          shownOf.current = design;
           latest.current.onBuilt(answer, boxesOf(design, drawn.current));
           setShownKey((key) => key + 1);
         }
@@ -267,9 +269,15 @@ export function Stage(props: StageProps) {
     draw();
   };
 
-  useEffect(() => {
-    fitted.current = props.fitKey;
+  const fitOwed = (): boolean => {
+    if (fitted.current === latest.current.fitKey || shownOf.current !== latest.current.design) return false;
+    fitted.current = latest.current.fitKey;
     fitNow();
+    return true;
+  };
+
+  useEffect(() => {
+    if (!fitOwed()) fitNow();
   }, [props.fitKey]);
 
   useEffect(() => {
@@ -286,7 +294,7 @@ export function Stage(props: StageProps) {
       }
       return false;
     });
-    if (shownKey > 0 && ((wasEmpty.current && ids.size > 0) || (lost && added.length <= 2))) fitNow();
+    if (!fitOwed() && shownKey > 0 && ((wasEmpty.current && ids.size > 0) || (lost && added.length <= 2))) fitNow();
     wasEmpty.current = ids.size === 0;
     known.current = ids;
   }, [shownKey]);
@@ -312,6 +320,7 @@ export function Stage(props: StageProps) {
 
   const down = (event: PointerEvent) => {
     const at = spot(event);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     pointers.current.set(event.pointerId, at);
     if (pointers.current.size === 2) {

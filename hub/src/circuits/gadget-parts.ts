@@ -36,6 +36,13 @@ function netsOf(circuit: Circuit): (strip: string) => string {
     const b = find(stripOf(wire.to));
     if (a !== b) parent.set(a, b);
   }
+  const pico = circuit.parts.find((part) => part.kind === "pico");
+  const grounds = picoPins.flatMap((pin, index) => (pin.role === "gnd" && pico?.at[index] !== undefined ? [stripOf(pico.at[index])] : []));
+  for (const ground of grounds) {
+    const a = find(ground);
+    const b = find(grounds[0] as string);
+    if (a !== b) parent.set(a, b);
+  }
   return find;
 }
 

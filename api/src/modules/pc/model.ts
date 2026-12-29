@@ -771,7 +771,7 @@ export function applyOps(build: Build, ops: readonly Op[]): { build: Build; made
         parts[index] = part;
       } else {
         part.have = op.have;
-        part.paid = op.paid ?? null;
+        part.paid = op.paid !== undefined ? op.paid : op.have === "need" ? null : old.paid;
         parts[index] = part;
       }
     }

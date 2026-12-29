@@ -196,6 +196,21 @@ test("pictures are dropped, never queued: the next one waits for the worker's an
   assert.equal(bench.view().session.phase, "stopped");
 });
 
+test("stopped while the circuit was on its way, the next start gets it", async () => {
+  /** @type {(value: any) => void} */
+  let land = () => {};
+  const { bench, seen, answers } = await started(rig({ answers: { "GET /api/benchcam/circuit": () => new Promise((done) => (land = done)) } }));
+  await rest();
+  bench.stop();
+  land({ status: 200, json: { mark: "m1", circuit } });
+  await rest();
+  answers["GET /api/benchcam/circuit"] = { status: 200, json: { mark: "m1", circuit } };
+  bench.start();
+  await rest();
+  assert.deepEqual(seen.sent.filter((/** @type {any} */ one) => one.kind === "circuit").at(-1)?.circuit, circuit);
+  assert.deepEqual(bench.view().circuit, circuit);
+});
+
 test("the worker gets the step only once the board's agreed, with the circuit, and the hub gets no picture until a TV asks for one", async () => {
   const { bench, seen, answers } = await started(rig());
   await rest();

@@ -3,114 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "esbuild";
 import { part } from "./forge-rig.js";
-
-class Thing {
-  /** @param {string} name */
-  constructor(name) {
-    this.nodeName = name;
-    this.localName = name;
-    this.nodeType = name === "#text" ? 3 : 1;
-    /** @type {Thing[]} */
-    this.childNodes = [];
-    /** @type {Record<string, any>} */
-    this.attributes = {};
-    /** @type {Record<string, (event: any) => void>} */
-    this.heard = {};
-    /** @type {Thing | null} */
-    this.parentNode = null;
-    this.data = "";
-    this.dataset = {};
-    this.style = { setProperty() {} };
-    this.isConnected = true;
-    this.offsetWidth = 0;
-    this.offsetHeight = 0;
-  }
-  get firstChild() {
-    return this.childNodes[0] ?? null;
-  }
-  get nextSibling() {
-    const all = this.parentNode?.childNodes ?? [];
-    return all[all.indexOf(this) + 1] ?? null;
-  }
-  get parentElement() {
-    return this.parentNode;
-  }
-  /** @returns {string} */
-  get textContent() {
-    return this.nodeType === 3 ? this.data : this.childNodes.map((one) => one.textContent).join("");
-  }
-  /** @param {Thing} child @param {Thing | null} before */
-  insertBefore(child, before) {
-    child.remove();
-    this.childNodes.splice(before === null || before === undefined ? this.childNodes.length : this.childNodes.indexOf(before), 0, child);
-    child.parentNode = this;
-    return child;
-  }
-  /** @param {Thing} child */
-  appendChild(child) {
-    return this.insertBefore(child, null);
-  }
-  /** @param {Thing} child */
-  removeChild(child) {
-    child.remove();
-  }
-  remove() {
-    const all = this.parentNode?.childNodes ?? [];
-    if (all.includes(this)) all.splice(all.indexOf(this), 1);
-    this.parentNode = null;
-  }
-  /** @param {string} name @param {any} value */
-  setAttribute(name, value) {
-    this.attributes[name] = value;
-  }
-  /** @param {string} name */
-  removeAttribute(name) {
-    delete this.attributes[name];
-  }
-  /** @param {string} name @param {(event: any) => void} work */
-  addEventListener(name, work) {
-    this.heard[name.toLowerCase()] = work;
-  }
-  removeEventListener() {}
-  getBoundingClientRect() {
-    return { left: 0, top: 0, width: 360, height: 640 };
-  }
-  getContext() {
-    return null;
-  }
-  focus() {}
-  blur() {}
-  select() {}
-  contains() {
-    return true;
-  }
-  querySelector() {
-    return null;
-  }
-  querySelectorAll() {
-    return [];
-  }
-  /** @param {(one: Thing) => boolean} wanted @returns {Thing | null} */
-  find(wanted) {
-    if (wanted(this)) return this;
-    for (const one of this.childNodes) {
-      const found = one.find(wanted);
-      if (found !== null) return found;
-    }
-    return null;
-  }
-  /** @param {string} type @param {any} [target] */
-  fire(type, target = this) {
-    this.heard[type]?.call(this, { type, target, preventDefault() {}, stopPropagation() {} });
-  }
-}
-
-const listens = { addEventListener() {}, removeEventListener() {} };
-const page = { ...listens, querySelector: () => null, visibilityState: "visible", activeElement: null, documentElement: new Thing("html"), body: new Thing("body"), createElement: (/** @type {string} */ name) => new Thing(name), createElementNS: (/** @type {string} */ _space, /** @type {string} */ name) => new Thing(name), createTextNode: (/** @type {string} */ text) => Object.assign(new Thing("#text"), { data: text }) };
-/** @type {any} */
-const kept = new Map();
-Object.assign(globalThis, { document: page, HTMLElement: Thing, history: { state: null, pushState() {}, back() {} }, sessionStorage: { getItem: (/** @type {string} */ key) => kept.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => kept.set(key, value), removeItem: (/** @type {string} */ key) => kept.delete(key) } });
-Object.assign(globalThis, { window: Object.assign(Object.create(globalThis), listens, { visualViewport: null, innerHeight: 640, devicePixelRatio: 1, setTimeout, setInterval: () => 0, clearTimeout, clearInterval() {} }), requestAnimationFrame: (/** @type {() => void} */ work) => setTimeout(work, 0), cancelAnimationFrame: clearTimeout });
+import { Thing, kept, listens } from "./studio-dom.js";
 
 const made = await build({ stdin: { contents: 'export { render, h } from "preact"; export { Studio } from "./src/forge/ui/studio.tsx"; export { NumberRow } from "./src/forge/ui/number-row.tsx"; export { SizesSheet } from "./src/forge/ui/sizes-sheet.tsx"; export { useIdeasWith } from "./src/forge/ui/ideas-panel.tsx"; export { lostWords, waitingWords } from "./src/forge/ideas.ts"; export { emptyDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
 const { render, h, Studio, NumberRow, SizesSheet, useIdeasWith, lostWords, waitingWords, emptyDesign } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
@@ -410,6 +303,51 @@ test("a list that comes late never swaps away what he's started since", async (t
   await wait(40);
   assert.equal(root.find(classed("fg-name-only"))?.textContent, "Design 1 2", "and it's told apart from one saved with that name");
   assert.equal(JSON.parse(kept.get("fg-unsaved")).design.parts.length, 0);
+});
+
+test("a second new design has a name of its own, though the first was only just saved", async (t) => {
+  /** @type {string[]} */
+  const added = [];
+  const root = await studio(t, { hub: hubWith({}, { add: async (/** @type {string} */ name, /** @type {any} */ design) => (added.push(name), { ok: true, value: { rev: 1, design: { id: `0000000${added.length}`, name, rev: 1, changed: "", by: "phone", parts: design.parts.length, joints: 0 } } }) }) });
+  for (let turn = 0; turn < 3; turn += 1) {
+    tap(root, (one) => one.attributes["data-maker"] === "box");
+    await wait(20);
+    tap(root, (one) => one.attributes["aria-label"] === "More");
+    await wait(20);
+    tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "New design");
+    await wait(60);
+  }
+  assert.deepEqual([added.length, new Set(added).size], [3, 3], added.join(", "));
+});
+
+test("Claude's change to a design that isn't open is said to be waiting, and goes in when that one's opened", async (t) => {
+  /** @type {any} */
+  let now = { ...takesView, work: { ...takesView.work, kind: "change" } };
+  const saved = { "0000000a": { name: "First", design: box("one") }, "0000000b": { name: "Second", design: box("two") } };
+  /** @type {string[]} */
+  const landed = [];
+  const { root, sheet, look } = await asksClaude(t, { view: async () => now, landed: async (/** @type {string} */ id) => void landed.push(id) }, { hub: hubWith(saved) });
+  now = { ...takesView, work: null, done: { id: "fedcba9876543210", kind: "change", design: "0000000b", rev: 1, ops: [{ op: "rename", id: "two", name: "Renamed by Claude" }], words: ["Renamed it."] } };
+  await look();
+  assert.match(sheet().textContent, /Claude's change is ready, for a design that isn't open\./);
+  assert.deepEqual(landed, []);
+  tap(root, (one) => one.attributes["aria-label"] === "Close");
+  await wait(20);
+  tap(root, classed("fg-name"));
+  await wait(20);
+  tap(root, (one) => classed("fg-saved-card-open")(one) && one.textContent.startsWith("Second"));
+  await wait(120);
+  assert.deepEqual([landed, JSON.parse(kept.get("fg-unsaved")).design.parts[0].name], [["fedcba9876543210"], "Renamed by Claude"]);
+});
+
+test("a size half typed for one part never goes to the next one picked, and what's opened over another design is framed once it's drawn", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (/** @type {string} */ name) => readFileSync(new URL(`./src/forge/ui/${name}`, import.meta.url), "utf8");
+  assert.deepEqual([...read("inspector.tsx").matchAll(/<NumberRow key=\{([^}]*\}[^}]*\}[^}]*)\}/g)].map((one) => one[1].startsWith("`${part.id}:")), [true, true]);
+  const stage = read("stage.tsx");
+  assert.match(stage, /if \(document\.activeElement instanceof HTMLElement\) document\.activeElement\.blur\(\);/);
+  assert.match(stage, /if \(fitted\.current === latest\.current\.fitKey \|\| shownOf\.current !== latest\.current\.design\) return false;\s*fitted\.current = latest\.current\.fitKey;\s*fitNow\(\);/);
+  assert.match(stage, /if \(!fitOwed\(\) && shownKey > 0/);
 });
 
 test("a line that stays, like the hub being away, never covers Run or Pull it apart, and opening a shelf thing over an unsaved one says why not", async (t) => {

@@ -1188,6 +1188,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target !== event.currentTarget && (event.key === "Enter" || event.key === " ")) return;
     const centre = { x: size.current.width / 2, y: size.current.height / 2 };
     if (!readOnly && holeKeys.includes(event.key) && !event.shiftKey) {
       event.preventDefault();

@@ -279,6 +279,10 @@ test("a walk-through's step is its number and words, large, beside the board wit
   const quiet = all(tree(CircuitBoard({ view: circuitView(guided, { still: true }) })), "BoardView")[0];
   const stillDrawn = tree(/** @type {(context: unknown) => unknown} */ (quiet.props?.overlay)({ holePoint: () => ({ x: 1, y: 1 }), spots: new Map() }));
   assert.deepEqual([all(stillDrawn, "ccw-guide-pulse").length, all(stillDrawn, "ccw-guide-still").length, all(stillDrawn, "ccw-guide-mark").length], [0, 1, 1], "with low power or reduced motion the wire is lit and doesn't pulse");
+  const battery = /** @type {CircuitPage} */ (/** @type {unknown} */ ({ ...guided, guide: { ...step, flash: { what: "part", id: "bat1" } } }));
+  const aside = all(tree(CircuitBoard({ view: circuitView(battery) })), "BoardView")[0];
+  const lit = all(tree(/** @type {(context: unknown) => unknown} */ (aside.props?.overlay)({ holePoint: () => ({ x: 1, y: 1 }), spots: new Map() })), "ccw-guide-pulse")[0];
+  assert.equal((lit.children ?? []).filter((one) => one.tag === "circle").length, 2, "a battery drawn beside the board still has its two holes lit");
   assert.deepEqual(guideMarks(circuit, { what: "wire", id: "w2" }).holes, ["b13", "tn13"]);
   assert.deepEqual(guideMarks(circuit, { what: "part", id: "led1" }), { path: null, holes: ["c9", "c13"] });
   assert.deepEqual(guideMarks(circuit, { what: "wire", id: "w9" }), { path: null, holes: [] });

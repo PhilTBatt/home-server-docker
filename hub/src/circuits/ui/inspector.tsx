@@ -45,7 +45,14 @@ function unitFor(value: number, units: readonly { name: string; scale: number }[
 
 const unitWaitMs = 250;
 
-function ValueBox({ part, onSet }: { part: Part; onSet: (value: number) => void }) {
+type Waiting = { current: { timer: number; run: () => void } | null };
+
+function letGo(waiting: Waiting): void {
+  if (waiting.current !== null) clearTimeout(waiting.current.timer);
+  waiting.current = null;
+}
+
+function ValueBox({ part, waiting, onSet }: { part: Part; waiting: Waiting; onSet: (value: number) => void }) {
   const units = part.kind === "capacitor" ? faradUnits : ohmUnits;
   const value = part.value ?? 0;
   const [unit, setUnit] = useState(unitFor(value, units));
@@ -55,11 +62,7 @@ function ValueBox({ part, onSet }: { part: Part; onSet: (value: number) => void 
     setUnit(next);
     setText(trimmed(value / (units[next] as { scale: number }).scale));
   }, [part.id, value]);
-  const waiting = useRef<{ timer: number; run: () => void } | null>(null);
-  const settle = () => {
-    if (waiting.current !== null) clearTimeout(waiting.current.timer);
-    waiting.current = null;
-  };
+  const settle = () => letGo(waiting);
   useEffect(
     () => () => {
       const left = waiting.current;
@@ -178,9 +181,37 @@ function PartActions({ part, circuit, actions }: { part: Part; circuit: Circuit;
   );
 }
 
+function ValueControl({ part, actions }: { part: Part; actions: InspectorActions }) {
+  const waiting: Waiting = useRef(null);
+  return (
+    <div class="cs-control">
+      <p class="cs-value">
+        <strong>{valueWords(part.kind, part.value as number)}</strong>
+        <span class="cs-sr">{valueSaid(part.kind, part.value as number)}</span>
+      </p>
+      <div class="cs-chips" role="group" aria-label="Common values">
+        {chipsFor(part).map((value) => (
+          <button
+            type="button"
+            class="cs-pill"
+            aria-pressed={Math.abs(value - (part.value as number)) <= value * 1e-9 ? "true" : "false"}
+            onClick={() => {
+              letGo(waiting);
+              actions.setField(part.id, "value", value);
+            }}
+          >
+            {valueWords(part.kind, value)}
+          </button>
+        ))}
+      </div>
+      {catalogue[part.kind].range === undefined ? null : <ValueBox part={part} waiting={waiting} onSet={(value) => actions.setField(part.id, "value", value)} />}
+    </div>
+  );
+}
+
 function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit; actions: InspectorActions }) {
   const fields = catalogue[part.kind].fields;
-  const free = catalogue[part.kind].range !== undefined;
+
   const aFirst = part.kind === "switch" ? holePoint(part.at[0] as string).x < holePoint(part.at[2] as string).x : true;
   const leftSet = aFirst ? 0 : 1;
   if (isSensor(part) || isGadget(part.kind) || isKit(part.kind)) {
@@ -195,20 +226,7 @@ function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit
   return (
     <div class="cs-controls">
       {fields.includes("value") && part.value !== undefined ? (
-        <div class="cs-control">
-          <p class="cs-value">
-            <strong>{valueWords(part.kind, part.value)}</strong>
-            <span class="cs-sr">{valueSaid(part.kind, part.value)}</span>
-          </p>
-          <div class="cs-chips" role="group" aria-label="Common values">
-            {chipsFor(part).map((value) => (
-              <button type="button" class="cs-pill" aria-pressed={Math.abs(value - (part.value as number)) <= value * 1e-9 ? "true" : "false"} onClick={() => actions.setField(part.id, "value", value)}>
-                {valueWords(part.kind, value)}
-              </button>
-            ))}
-          </div>
-          {free ? <ValueBox part={part} onSet={(value) => actions.setField(part.id, "value", value)} /> : null}
-        </div>
+        <ValueControl part={part} actions={actions} />
       ) : null}
       {fields.includes("colour") ? (
         <div class="cs-chips" role="group" aria-label="Colour">

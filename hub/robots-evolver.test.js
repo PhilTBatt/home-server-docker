@@ -27,6 +27,27 @@ function fakeChild() {
   return child;
 }
 
+test("a run stopped or finished while it's paused leaves the evolver free to answer", async () => {
+  for (const end of ["stop", "done"]) {
+    /** @type {any[]} */
+    const children = [];
+    const evolver = main.createEvolver(() => (children.push(fakeChild()), children.at(-1)));
+    evolver.begin("0000000a", base, evolve.begin(base, { ...evolve.defaults, size: 4 }), 5);
+    children[0].emit("message", { type: "ready" });
+    evolver.pause(true);
+    if (end === "stop") evolver.stop();
+    else children[0].emit("message", { type: "done", why: "reached" });
+    assert.equal(evolver.state(-1).job.paused, false, end);
+    if (end === "done") assert.equal(children[0].signals.at(-1), "SIGCONT", "never left asleep");
+    const answer = evolver.task({ kind: "gait" });
+    children.at(-1).emit("message", { type: "ready" });
+    const asked = children.at(-1).sent.at(-1);
+    children.at(-1).emit("message", { type: "task", id: asked.id, result: { ok: true } });
+    assert.deepEqual(await answer, { ok: true });
+    evolver.close();
+  }
+});
+
 test("the evolver starts a worker only when a run or a question arrives, takes one run at a time, and gives back the newest generation", () => {
   const children = [];
   const evolver = main.createEvolver(() => {

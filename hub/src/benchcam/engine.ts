@@ -171,6 +171,7 @@ export function createBench(deps: BenchDeps) {
     void lock?.release();
     lock = null;
     lookingSince = null;
+    if (circuit?.circuit === null) circuit = null;
     if (id !== null) void deps.hub.stop(id);
     id = null;
     frameMs = 0;

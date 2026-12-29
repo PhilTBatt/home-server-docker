@@ -59,7 +59,7 @@ export function createEvolver(launch: Launch) {
     made.on("error", () => {
       if (made !== child) return;
       stopChild();
-      if (job !== null && job.done === null) job.done = "the evolver's worker couldn't start";
+      if (job !== null && job.done === null) [job.done, job.paused] = ["the evolver's worker couldn't start", false];
     });
     made.on("message", (message: FromWorker) => {
       if (made !== child) return;
@@ -72,6 +72,8 @@ export function createEvolver(launch: Launch) {
         job.ms = message.ms;
       } else if (message.type === "done" && job !== null) {
         job.done = message.why;
+        if (job.paused) made.kill("SIGCONT");
+        job.paused = false;
         restIdle();
       } else if (message.type === "task") {
         const held = waiting.get(message.id);
@@ -86,7 +88,7 @@ export function createEvolver(launch: Launch) {
       if (made !== child) return;
       child = null;
       up = false;
-      if (job !== null && job.done === null) job.done = "the evolver's worker stopped";
+      if (job !== null && job.done === null) [job.done, job.paused] = ["the evolver's worker stopped", false];
       for (const [id, held] of waiting) {
         clearTimeout(held.timer);
         held.resolve({ error: "the evolver's worker stopped" });
@@ -120,7 +122,7 @@ export function createEvolver(launch: Launch) {
     stop(): void {
       if (job === null) return;
       if (job.done === null) {
-        job.done = "stopped";
+        [job.done, job.paused] = ["stopped", false];
         stopChild();
       }
     },

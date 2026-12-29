@@ -110,20 +110,67 @@ print("then", pad.sampler is not None)
   assert.deepEqual(lines.filter((line) => /^(before|after|then) /.test(line)), ["before True", "after ended False", "then True"]);
 });
 
-test("a crash comes back with its line, and the link is still asked afterwards", () => {
+test("a crash comes back with its line, then the board restarts so a motor it left on stops, and the link is still asked afterwards", () => {
   const { run, told, lines } = ran(`link.start()
 part.start(link, {})
 offer("bbbbbbbb", "print('before')\\nx = 1\\ny = x / 0\\nprint('never')\\n")
 turns(4)
-print("after", hub["state"])
+print("never here")
 `, 40);
-  assert.equal(run.state.error, null, run.state.text);
+  assert.equal(run.state.ended, true, run.state.text);
+  assert.equal(lines.includes("never here"), false, run.state.text);
   const last = told.filter((/** @type {any} */ said) => said.run === "bbbbbbbb").pop();
   assert.equal(last.state, "crashed");
   assert.ok(last.error.includes('File "<string>", line 3') && last.error.includes("ZeroDivisionError"), last.error);
   assert.equal(real.errorLineOf(last.error), 3);
-  assert.ok(lines.includes("after crashed"));
-  assert.equal(told[told.length - 1].state, "idle", "it went back to asking");
+  const after = ran(`with open("run.json", "w") as file:
+    json.dump({"id": "bbbbbbbb", "state": "crashed", "told": True}, file)
+link.start()
+part.start(link, {})
+hub.update({"id": "bbbbbbbb", "state": "crashed"})
+turns(2)
+print("after", hub["state"], hub["fetched"])
+`, 40);
+  assert.ok(after.lines.includes("after crashed 0"), after.run.state.text);
+  assert.equal(after.told[after.told.length - 1].state, "idle", "it went back to asking");
+});
+
+test("a program stops by itself about half a minute after the hub is lost, and one the hub still answers carries on", () => {
+  const program = "import time\\nfor n in range(500):\\n    time.sleep(0.1)\\n";
+  const lost = ran(`link.start()
+part.start(link, {})
+offer("efefefef", "${program}")
+real_step = asked
+def once(query, body):
+    said = real_step(query, body)
+    if hub["state"] == "running":
+        socket.PRETEND["POST /api/gadgets/run"] = lambda query, body: (503, "")
+    return said
+socket.PRETEND["POST /api/gadgets/run"] = once
+turns(1)
+print("never here")
+`, 80);
+  assert.equal(lost.run.state.ended, true, lost.run.state.text);
+  assert.equal(lost.lines.includes("never here"), false, lost.run.state.text);
+  assert.ok(lost.run.state.took > 28 && lost.run.state.took < 48, `${lost.run.state.took} s ${lost.run.state.text}`);
+  const kept = ran(`link.start()
+part.start(link, {})
+offer("efefefef", "${program}")
+turns(1)
+print("after", hub["state"])
+`, 80);
+  assert.ok(kept.lines.includes("after ended"), kept.run.state.text);
+});
+
+test("one long print reaches the hub whole", () => {
+  const { run, text } = ran(`link.start()
+part.start(link, {})
+offer("fefefefe", "print('a' * 1500 + 'b' * 1000)\\n")
+turns(2)
+print("after", hub["state"])
+`, 40);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.equal(text, `${"a".repeat(1500)}${"b".repeat(1000)}\n`);
 });
 
 test("Stop ends a loop that sleeps and one that swallows it, each by a clean restart; a loop that never lets go is restarted by the watchdog and not run again", () => {

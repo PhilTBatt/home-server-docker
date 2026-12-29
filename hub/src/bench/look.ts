@@ -190,7 +190,7 @@ const state = {
 const shapes = new WeakMap<object, unknown>();
 
 function shapeOf(outline: Outline): unknown {
-  if (!shapes.has(outline)) shapes.set(outline, [outline.size, outline.bed ?? 0, outline.pieces.map((piece) => [piece.id, piece.colour, piece.high, piece.boxes.length, piece.layers.map((layer) => [layer.z, ...layer.loops.map((loop) => loop.length + (loop[0] ?? 0))])])]);
+  if (!shapes.has(outline)) shapes.set(outline, JSON.stringify([outline.size, outline.bed ?? 0, outline.pieces]));
   return shapes.get(outline);
 }
 

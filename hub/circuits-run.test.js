@@ -756,6 +756,67 @@ test("opening another circuit stops and resets a paused program, so Play runs th
   }
 });
 
+test("a Pico that crashed is never given the next run: Play, Restart and a reset each start a new one", async () => {
+  const { starters } = /** @type {any} */ (awaitedStarters);
+  const tilt = starters.find((/** @type {any} */ one) => one.id === "tilt-sensor").circuit;
+  const browser = fakeBrowser();
+  try {
+    for (const again of ["runCode", "reset"]) {
+      browser.workers.length = 0;
+      const run = control.createRunController(tilt, { worker: "w.js", files: "f/" });
+      run.play();
+      await browser.settle();
+      browser.workers[0].onmessage({ data: { type: "state", state: "running" } });
+      browser.workers[0].onmessage({ data: { type: "fault", reason: "crash", message: "The Pico stopped." } });
+      assert.equal(run.snapshot().pico.status, "failed");
+      if (again === "reset") {
+        run.reset();
+        assert.equal(run.snapshot().pico.status, "idle");
+        run.play();
+      } else run.runCode();
+      await browser.settle();
+      assert.deepEqual([browser.workers.length, browser.workers[0].closed, runsOf(browser.workers[1])], [2, true, [tilt.code]], again);
+      run.dispose();
+    }
+  } finally {
+    browser.undo();
+  }
+});
+
+test("a program that never stops printing doesn't hold the readings still", async () => {
+  const { starters } = /** @type {any} */ (awaitedStarters);
+  const tilt = starters.find((/** @type {any} */ one) => one.id === "tilt-sensor").circuit;
+  const browser = fakeBrowser();
+  const real = performance.now;
+  let now = 1_000;
+  /** @type {((at: number) => void) | null} */
+  let frame = null;
+  try {
+    performance.now = () => now;
+    /** @type {any} */ (globalThis).requestAnimationFrame = (/** @type {(at: number) => void} */ work) => ((frame = work), 1);
+    const run = control.createRunController(tilt, { worker: "w.js", files: "f/" });
+    run.play();
+    await browser.settle();
+    const worker = browser.workers[0];
+    worker.onmessage({ data: { type: "state", state: "running" } });
+    /** @type {Set<number>} */
+    const times = new Set();
+    for (let turn = 1; turn <= 40; turn += 1) {
+      now += 20;
+      worker.onmessage({ data: { type: "frame", time: turn * 0.02, text: `line ${turn}\n`, dropped: 0, pins: [], strips: [], speed: 1 } });
+      const work = frame;
+      frame = null;
+      work?.(now);
+      times.add(run.snapshot().frame?.time ?? 0);
+    }
+    assert.ok(times.size >= 6, `the readings moved ${times.size} times in 0.8 s`);
+    run.dispose();
+  } finally {
+    performance.now = real;
+    browser.undo();
+  }
+});
+
 test("a circuit opened while the Pico's firmware is still loading never gets the old circuit's code", async () => {
   const { starters } = /** @type {any} */ (awaitedStarters);
   const tilt = starters.find((/** @type {any} */ one) => one.id === "tilt-sensor").circuit;

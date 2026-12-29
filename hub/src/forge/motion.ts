@@ -131,15 +131,16 @@ export function linked(design: Design, start: Values, held: ReadonlySet<string>)
     const range = limitsOf(design, joint);
     const step = joint.kind === "turn" ? 2 : 0.5;
     const from = values[link.solve] ?? 0;
+    const within = (value: number) => Math.max(range.min, Math.min(range.max, value));
     const gapAt = (value: number) => rodGap(design, link, { ...values, [link.solve]: value });
     const here = gapAt(from);
     if (Math.abs(here) < 1e-6) continue;
     let found: number | null = null;
     for (let k = 1; k <= 120 && found === null; k += 1) {
       for (const side of [1, -1]) {
-        const a = from + side * (k - 1) * step;
-        const b = from + side * k * step;
-        if (b < range.min - 1e-9 || b > range.max + 1e-9) continue;
+        const a = within(from + side * (k - 1) * step);
+        const b = within(from + side * k * step);
+        if (a === b) continue;
         const fa = gapAt(a);
         const fb = gapAt(b);
         if (fa === 0 || fa * fb > 0) continue;

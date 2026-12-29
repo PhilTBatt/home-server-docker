@@ -72,6 +72,7 @@ test("syntax, indents, types and the I2C bus each get their own words, and anyth
   assert.equal(plain("SyntaxError: invalid syntax", "while True\n    pass\n", 1), "Line 1 needs a `:` at the end: `while True:`");
   assert.equal(plain("SyntaxError: invalid syntax", "x = 1\nif x = 1:\n    pass\n", 2), "Line 2 uses `=` to compare. In an `if` or `while`, compare with `==`.");
   assert.equal(plain("SyntaxError: invalid syntax", "print((1, 2)\nx = 1\n", 2), "A bracket opened on line 1 is never closed.");
+  assert.equal(plain("SyntaxError: invalid syntax", "x = [\n1\n2\n]\n", 3), "Something's wrong inside the bracket opened on line 1. Look for a missing comma.", "one that closes further down isn't called unclosed");
   assert.match(plain("SyntaxError: invalid syntax", 'print("hi)\n', 1) ?? "", /quote on line 1/);
   assert.match(plain("IndentationError: unexpected indent", "x = 1\n    y = 2\n", 2) ?? "", /^Line 2 is pushed in further/);
   assert.match(plain("IndentationError: unindent doesn't match any outer indent level", "", 3) ?? "", /^Line 3 doesn't line up/);

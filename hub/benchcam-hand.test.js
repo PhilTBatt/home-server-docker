@@ -79,10 +79,29 @@ test("the drawing has only what should be on the board by now and what goes in n
   hand.start();
   await rest();
   assert.deepEqual(hand.view().drawing.circuit.parts.map((/** @type {any} */ one) => one.id), ["r1"]);
-  const alone = rig({ "GET /api/bench": { status: 200, json: { draw: { by: "circuit", circuit: built } } }, "GET /api/guides/starter-one-led": null });
+  const alone = rig({ "GET /api/bench": { status: 200, json: { draw: { by: "circuit", circuit: built } } }, "GET /api/guides/starter-one-led": { status: 404, json: null } });
   alone.hand.start();
   await rest();
   assert.equal(alone.hand.view().drawing.circuit.parts.length, 3);
+});
+
+test("a drawing or a list of steps the hub didn't answer for is asked for again, and the whole board is never put up in its place", async () => {
+  const built = { ...circuit, parts: [{ id: "r1", kind: "resistor", at: ["a1", "a5"], value: 470 }, { id: "led1", kind: "led", at: ["c5", "c6"], colour: "red" }], wires: [] };
+  const steps = [{ id: "r1", mark: { holes: ["a1", "a5"], wire: null, part: "r1" } }, { id: "w1", mark: null }, { id: "led1", mark: { holes: ["c5", "c6"], wire: null, part: "led1" } }];
+  const there = { status: 200, json: { draw: { by: "circuit", circuit: built } } };
+  for (const missed of [null, { status: 502, json: null }]) for (const which of ["GET /api/bench", "GET /api/guides/starter-one-led"]) {
+    const { hand, seen, replies, paths } = rig({ "GET /api/bench": there, "GET /api/guides/starter-one-led": { status: 200, json: { steps } }, [which]: missed });
+    hand.start();
+    await rest();
+    assert.equal(hand.view().drawing, null, which);
+    replies[which] = which === "GET /api/bench" ? there : { status: 200, json: { steps } };
+    seen.timers[0].work();
+    await rest();
+    assert.deepEqual(hand.view().drawing?.circuit.parts.map((/** @type {any} */ one) => one.id), ["r1"], which);
+    seen.timers[0].work();
+    await rest();
+    assert.equal(paths().filter((/** @type {string} */ path) => path === which).length, 2, "and once it's there it isn't asked for again");
+  }
 });
 
 test("Done, Back and Do another first move the hub's own walk, a step said to Jarvis shows here too, and a late tap skips nothing", async () => {

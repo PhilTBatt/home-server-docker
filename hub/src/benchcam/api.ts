@@ -273,13 +273,16 @@ export function createBenchHub(ask: Ask = askHub) {
       const read = readWalk(reply.json.open);
       return read === null ? { ok: false, status: 502, words: oddWords } : { ok: true, ...read, note: cleaned(saidFirst(reply.json)), held: reply.json.held === true };
     },
-    async drawing(): Promise<HandDrawing | null> {
+    async drawing(): Promise<HandDrawing | "missed" | null> {
       const reply = await ask("GET", "/api/bench");
-      return reply !== null && good(reply.status) ? readDrawing(reply.json) : null;
+      if (reply === null || reply.status >= 500) return "missed";
+      return good(reply.status) ? readDrawing(reply.json) : null;
     },
-    async places(guide: string): Promise<HandPlaces> {
-      const reply = idWords.test(guide) ? await ask("GET", `/api/guides/${guide}`) : null;
-      if (reply === null || !good(reply.status) || !isObject(reply.json) || !Array.isArray(reply.json.steps)) return [];
+    async places(guide: string): Promise<HandPlaces | "missed"> {
+      if (!idWords.test(guide)) return [];
+      const reply = await ask("GET", `/api/guides/${guide}`);
+      if (reply === null || reply.status >= 500) return "missed";
+      if (!good(reply.status) || !isObject(reply.json) || !Array.isArray(reply.json.steps)) return [];
       return reply.json.steps.slice(0, 240).flatMap((one: unknown) => (isObject(one) && typeof one.id === "string" ? [{ id: one.id.slice(0, 60), mark: readMark(one.mark) }] : []));
     },
     async reopen(guide: string): Promise<boolean> {

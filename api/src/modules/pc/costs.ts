@@ -110,12 +110,31 @@ function fitsGroup(part: Part, search: WatchedSearch): boolean {
   return search.group !== null && groupsOf[part.kind].includes(search.group);
 }
 
+function cleanName(name: string): string {
+  return name.normalize("NFKC").replace(/×/g, "x").replace(/[^A-Za-z0-9 .,:+&()'/_-]/g, " ").replace(/\s+/g, " ").trim().replace(/^[^A-Za-z0-9]+/, "");
+}
+
 export function drawerName(name: string): string {
-  const cleaned = name.normalize("NFKC").replace(/×/g, "x").replace(/[^A-Za-z0-9 .,:+&()'/_-]/g, " ").replace(/\s+/g, " ").trim().replace(/^[^A-Za-z0-9]+/, "");
+  const cleaned = cleanName(name);
   if (cleaned.length <= drawerNameMost) return cleaned;
-  const cut = cleaned.slice(0, drawerNameMost + 1);
+  const own = ` (${markOf(cleaned)})`;
+  return `${cutAt(cleaned, drawerNameMost - own.length)}${own}`;
+}
+
+function cutAt(text: string, most: number): string {
+  const cut = text.slice(0, most + 1);
   const space = cut.lastIndexOf(" ");
-  return (space > 10 ? cut.slice(0, space) : cleaned.slice(0, drawerNameMost)).trim();
+  return (space > 10 ? cut.slice(0, space) : text.slice(0, most)).trim();
+}
+
+function markOf(text: string): string {
+  let mark = 0;
+  for (const letter of tokensOf(text).join(" ")) mark = (Math.imul(mark, 31) + letter.charCodeAt(0)) >>> 0;
+  return (mark % 36 ** 4).toString(36).padStart(4, "0");
+}
+
+function cutBefore(part: Part, entry: DrawerEntry): boolean {
+  return part.name.length > drawerNameMost && entry.deal?.words === dealWordsOf(part.name) && sameName(entry.name, cutAt(cleanName(part.name), drawerNameMost));
 }
 
 export function dealWordsOf(name: string): string {
@@ -131,7 +150,7 @@ function sameName(a: string, b: string): boolean {
 
 export function drawerEntryFor(part: Part, drawer: readonly DrawerEntry[]): DrawerEntry | null {
   const name = drawerName(part.name);
-  return drawer.find((entry) => sameName(entry.name, name)) ?? null;
+  return drawer.find((entry) => sameName(entry.name, name)) ?? drawer.find((entry) => cutBefore(part, entry)) ?? null;
 }
 
 export function rowStatus(search: WatchedSearch, row: PriceRow | null): string {

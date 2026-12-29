@@ -153,6 +153,13 @@ test("what you'd need groups the open circuit's parts and adds the breadboard an
   for (const row of rows) assert.doesNotMatch(row.words, /£|\$|price|buy|shop|http/i);
 });
 
+test("two of the same sensor are two to have, whatever each is made to read; two resistors of different values are still two rows", () => {
+  const circuit = { v: 1, board: "half", parts: [{ id: "s1", kind: "sonar", at: [], value: 20 }, { id: "s2", kind: "sonar", at: [], value: 50 }, { id: "r1", kind: "resistor", at: [], value: 330 }, { id: "r2", kind: "resistor", at: [], value: 470 }], wires: [], code: "" };
+  const needs = owned.needsOf(circuit);
+  assert.deepEqual(needs.slice(0, 3).map((/** @type {any} */ one) => [one.kind, one.count]), [["sonar", 2], ["resistor", 1], ["resistor", 1]]);
+  assert.equal(owned.matchNeed(needs[0], [entry("HC-SR04 ultrasonic sensor", 1)]).how, "short");
+});
+
 test("the needs sheet sums up what's in the drawer and copies only what's missing, as plain text with no prices or shops", () => {
   const circuit = starters[1].circuit;
   const needs = owned.needsOf(circuit);

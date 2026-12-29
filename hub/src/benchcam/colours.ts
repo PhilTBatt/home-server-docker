@@ -28,7 +28,7 @@ export function fullOf(r: number, g: number, b: number): number {
 }
 
 export function hueIn(hue: number, band: Hue, slack = 0): boolean {
-  return (hue >= band.from - slack && hue <= band.to + slack) || (hue - 360 >= band.from - slack && hue - 360 <= band.to + slack);
+  return [hue, hue - 360, hue + 360].some((one) => one >= band.from - slack && one <= band.to + slack);
 }
 
 export function nameOf(r: number, g: number, b: number): WireColour | null {

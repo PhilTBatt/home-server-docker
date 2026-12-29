@@ -696,6 +696,7 @@ holding = False
 flicked = time.ticks_add(last, -1000)
 twisting = False
 flipped = False
+turned = last
 
 while True:
     now = time.ticks_ms()
@@ -707,8 +708,12 @@ while True:
     gz -= bias[2]
     if az < -0.5:
         flipped = True
-    elif flipped and az > 0.5:
+        turned = now
+    elif flipped and (az < 0.5 or max(abs(gx), abs(gy), abs(gz)) > 20):
+        turned = now
+    elif flipped and time.ticks_diff(now, turned) > 200:
         flipped = False
+        twisting = False
         pitch = math.degrees(math.atan2(ay, az))
         roll = math.degrees(math.atan2(ax, az))
         level = pitch

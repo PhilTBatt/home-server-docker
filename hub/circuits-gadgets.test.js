@@ -1102,6 +1102,18 @@ test("fed from VBUS a part pulls SDA and SCL to 5 V: the part says so and the Pi
   }
 });
 
+test("BME280: every one of the Pico's ground pins is the same ground, so ADDR to any of them moves it to 0x76", () => {
+  const { circuit } = starter("weather-sensor");
+  const pico = circuit.parts.find((/** @type {any} */ one) => one.kind === "pico");
+  const taken = [...circuit.parts.flatMap((/** @type {any} */ one) => one.at), ...circuit.wires.flatMap((/** @type {any} */ one) => [one.from, one.to])];
+  const beside = (/** @type {string} */ hole) => ["a", "b", "j", "i"].map((row) => `${row}${hole.slice(1)}`).find((one) => model.stripOf(one) === model.stripOf(hole) && !taken.includes(one));
+  const grounds = model.picoPins.flatMap((/** @type {any} */ pin, /** @type {number} */ index) => (pin.role === "gnd" ? [beside(pico.at[index])] : []));
+  assert.ok(grounds.length >= 7);
+  for (const hole of grounds) assert.equal(gadgets.gadgetPins(changed(circuit, (draft) => void draft.wires.push({ id: "w7", from: "e34", to: hole, colour: "black" })))[0].address, 0x76, hole);
+  const power = beside(pico.at[model.picoPins.findIndex((/** @type {any} */ pin) => pin.name === "3V3(OUT)")]);
+  assert.equal(gadgets.gadgetPins(changed(circuit, (draft) => void draft.wires.push({ id: "w7", from: "e34", to: power, colour: "red" })))[0].address, 0x77);
+});
+
 test("two parts at one address on the same two wires are both told, and a different address or other pins clears it", () => {
   const twin = (/** @type {number} */ address) =>
     changed(starter("dial-board").circuit, (draft) => {

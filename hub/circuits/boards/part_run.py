@@ -14,6 +14,7 @@ CODE = "run.py"
 POLL = 1500
 BUSY = 500
 AWAY = 5000
+LOST = 30000
 BATCH = 1024
 HELD = 4096
 GRACE = 2000
@@ -27,6 +28,7 @@ sent = None
 running = None
 stopping = None
 due = 0
+answered = 0
 dirty = False
 missed = 0
 telling = False
@@ -66,7 +68,8 @@ def restart():
 def catch(*args, **more):
     global size, dropped
     text = more.get("sep", " ").join(str(one) for one in args) + more.get("end", "\n")
-    held.append(text)
+    for at in range(0, len(text), BATCH):
+        held.append(text[at:at + BATCH])
     size += len(text)
     while size > HELD and len(held) > 1:
         size -= len(held.pop(0))
@@ -82,8 +85,6 @@ def batch():
         text = ""
         while held and len(text) + len(held[0]) <= BATCH:
             text += held.pop(0)
-        if not text:
-            text = held.pop(0)[:BATCH]
         size = sum(len(one) for one in held)
         sent = text
     return sent or ""
@@ -111,7 +112,7 @@ def tell(state, error=None):
 
 
 def breathe():
-    global due, stopping
+    global due, answered, stopping
     link.feed()
     now = time.ticks_ms()
     if stopping is not None:
@@ -122,9 +123,12 @@ def breathe():
     if time.ticks_diff(now, due) < 0:
         return
     reply = tell("running")
-    due = time.ticks_add(time.ticks_ms(), BUSY if reply is not None else AWAY)
-    if reply is not None and reply.get("stop"):
-        stopping = time.ticks_ms()
+    now = time.ticks_ms()
+    due = time.ticks_add(now, BUSY if reply is not None else AWAY)
+    if reply is not None:
+        answered = now
+    if reply is None and time.ticks_diff(now, answered) > LOST or reply is not None and reply.get("stop"):
+        stopping = now
         raise Stop()
 
 
@@ -165,7 +169,7 @@ def finish(state, error):
 
 
 def run(offer):
-    global running, stopping, due, dirty, seq, sent, dropped, size
+    global running, stopping, due, answered, dirty, seq, sent, dropped, size
     name = offer.get("id")
     if not isinstance(name, str) or name == last.get("id"):
         return
@@ -192,7 +196,8 @@ def run(offer):
         finish("stopped", None)
         running = None
         return
-    due = time.ticks_add(time.ticks_ms(), BUSY)
+    answered = time.ticks_ms()
+    due = time.ticks_add(answered, BUSY)
     state = "ended"
     error = None
     for rest in resting:
@@ -230,7 +235,7 @@ def run(offer):
     except Exception as problem:
         say("couldn't tell the hub how it ended:", problem)
     running = None
-    if state == "stopped" or not last.get("told"):
+    if state != "ended" or not last.get("told"):
         restart()
 
 

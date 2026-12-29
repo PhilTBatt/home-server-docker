@@ -300,5 +300,9 @@ test("a part in the parts drawer is a sure match only by its model, and the kind
   const found = owned.drawerRows("cpu", drawer, rows);
   assert.deepEqual(found.map((/** @type {any} */ one) => [one.entry.id, one.how, one.row?.id ?? null]), [["a", "sure", "1"]]);
   assert.equal(owned.drawerWords(owned.drawerRows("gpu", drawer, [{ id: "9", name: "MSI RTX 3060" }])[0]), "Your 'Old graphics card' isn't in the list: add it with what you know");
+  const slots = owned.readDrawer({ parts: [{ id: "a", name: "Crucial P5 M.2 SSD", count: 1, place: null }, { id: "b", name: "AM4 cooler bracket", count: 1, place: null }] });
+  assert.equal(owned.matchPart({ kind: "storage", name: "1 TB M.2 NVMe SSD" }, slots).how, "guess", "any drive can be M.2, so it isn't a model");
+  assert.equal(owned.matchPart({ kind: "board", name: "MSI B550 AM4 motherboard" }, slots).how, "none", "nor is the socket");
+  assert.equal(owned.matchPart({ kind: "storage", name: "Crucial P5 1TB" }, slots).how, "guess");
   assert.equal(owned.safeName("<b>Old card!</b>"), "b Old card /b", "only the characters a part's name may have");
 });

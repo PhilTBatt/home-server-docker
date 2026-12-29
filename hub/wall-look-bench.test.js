@@ -195,6 +195,13 @@ test("the next plate of a model is drawn, not the last one again, though it has 
   assert.ok(first > 1.5 && next < 0.7, `${first}, then ${next}`);
 });
 
+test("a design changed only in the middle of a slice is drawn as it is now", () => {
+  const cut = (/** @type {number} */ x) => ({ size: [60, 60, 20], pieces: [solidPiece("p1", "#ff0000", [10, 20].map((z) => ({ z, loops: [[0, 0, 60, 0, x, 60, 0, 60]] })))] });
+  const top = (/** @type {any} */ { areas }) => areas.filter((/** @type {any} */ one) => one.c === "#ff0000").at(-1).q;
+  const before = top(paintedModel(cut(60)));
+  assert.notDeepEqual(top(paintedModel(cut(20), { key: 2 })), before);
+});
+
 test("a model is seen from the side the phone shows it from", () => {
   const { pen } = paintedModel({ size: [40, 40, 40], pieces: [solidPiece("p1", "#ff0000", slab([20, 40], [0, 0, 40, 40]))] });
   assert.ok(Math.atan2(pen.view.s, pen.view.c) > 0.5, "its right side is towards you");

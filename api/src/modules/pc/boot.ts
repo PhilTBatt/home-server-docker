@@ -1,4 +1,4 @@
-import { checkBuild, type Check, type RuleId } from "./check.js";
+import { checkBuild, driveFit, type Check, type RuleId } from "./check.js";
 import { kindNames, socketsOf, type Build, type Kind, type Part, type PartOf } from "./model.js";
 import { powerOf, spare } from "./power.js";
 
@@ -246,9 +246,10 @@ function memoryStage(kit: Kit): Stage {
   if (fitted.length === 0) {
     findings.push(stops(dram, sticks.length === 0 ? "There's no memory in the build, and the firmware can't go on without it." : `The memory (${listed(ids(...sticks))}) isn't in the slots, and the firmware can't go on without it.`, "Fit the memory in the slots the board's manual gives: line up the notch and push each stick straight down until the clips close by themselves.", ids(...sticks, main), [s.asusLeds, s.asusMemory]));
   } else {
-    const type = checkOf(kit, "memory-type");
-    const slots = checkOf(kit, "memory-slots");
-    const size = checkOf(kit, "memory-size");
+    const inSlots = loose.length === 0 ? kit : { ...kit, checks: checkBuild({ ...kit.build, parts: kit.build.parts.filter((part) => part.kind !== "memory" || part.at !== null) }) };
+    const type = checkOf(inSlots, "memory-type");
+    const slots = checkOf(inSlots, "memory-slots");
+    const size = checkOf(inSlots, "memory-size");
     if (type?.result === "no") findings.push(stops("The sticks won't go into the slots.", type.say, "Use desktop memory of the type the board takes.", type.ids, [s.asusMemory]));
     else {
       if (slots?.result === "no") findings.push(warns("It should carry on, with the memory in single channel, which is slower. None of the makers' pages opened says it won't start like this.", `${slots.say} A1 and A2 are channel A and B1 and B2 channel B, so dual channel needs a stick in each: ASRock's manual says one or three sticks can't run dual channel, and Corsair says the wrong slots can stop full performance.`, "When it's off and unplugged, move the sticks to the slots the board's manual gives: on most boards A2 for one stick, A2 and B2 for two, all four for four. Kingston says to check the manual, since it varies by maker.", slots.ids, [s.asrockSlots, s.corsairSlots, s.kingstonSlots]));
@@ -311,8 +312,10 @@ function displayStage(kit: Kit): Stage {
   return stageOf("display", { see: `A picture comes up on the monitor, from ${through}.`, why: "The firmware looks for a graphics output: a graphics card's, or the CPU's own graphics through the board's outputs.", ids: cards.length > 0 ? ids(cards[0]) : ids(main), sources: [s.asusLeds] }, findings);
 }
 
+const wrongSlot = "is in an M.2 slot that doesn't suit it";
+
 function driveProblem(build: Build, drive: PartOf<"storage">): string | null {
-  if (drive.at !== null && drive.at.startsWith("m2-")) return null;
+  if (drive.at !== null && drive.at.startsWith("m2-")) return driveFit(build, drive, drive.at)?.result === "no" ? wrongSlot : null;
   const sata = socketsOf(build).some((spot) => spot.part === drive.id && spot.socket === "data");
   if (!sata) return drive.at === null ? "isn't in an M.2 slot" : null;
   const data = build.plugs.some((plug) => plug.kind === "sata-data" && plug.from === drive.id);
@@ -328,13 +331,14 @@ function driveStage(kit: Kit): Stage {
   const findings: Finding[] = [];
   const boot = `${lights} the BOOT light stays on, and ASUS's single-light boards blink very slowly (4 seconds on, 4 seconds off). What the screen says differs by board.`;
   const fix = "Plug the SATA cables in firmly at both ends, or reseat the M.2 drive and its screw. Then try another cable, port or drive.";
+  const move = "Move it to an M.2 slot that takes its size and its kind (SATA or NVMe): the board's manual says which each slot takes.";
   const problems = drives.map((drive) => ({ drive, problem: driveProblem(build, drive) }));
   const ready = problems.filter((one) => one.problem === null).map((one) => one.drive);
   const broken = problems.filter((one): one is { drive: PartOf<"storage">; problem: string } => one.problem !== null);
   if (drives.length === 0) findings.push(stops(`No boot drive found: ${boot}`, "There's no drive in the build, so there's nothing to start from.", "Add a drive (an M.2 SSD in an M.2 slot, or a SATA drive with both its cables), then put an operating system on it.", [], [s.asusLeds, s.asusCore, s.gigabyte]));
-  else if (ready.length === 0) findings.push(stops(`No boot drive found: ${boot}`, `${broken.map((one) => `${one.drive.id} ${one.problem}.`).join(" ")}`, fix, ids(...drives), [s.asusLeds, s.asusCore]));
+  else if (ready.length === 0) findings.push(stops(`No boot drive found: ${boot}`, `${broken.map((one) => `${one.drive.id} ${one.problem}.`).join(" ")}`, broken.every((one) => one.problem === wrongSlot) ? move : fix, ids(...drives), [s.asusLeds, s.asusCore]));
   else {
-    for (const one of broken) findings.push(warns(`${one.drive.id} won't show up.`, `${one.drive.id} ${one.problem}.`, fix, ids(one.drive), [s.asusLeds]));
+    for (const one of broken) findings.push(warns(`${one.drive.id} won't show up.`, `${one.drive.id} ${one.problem}.`, one.problem === wrongSlot ? move : fix, ids(one.drive), [s.asusLeds]));
     const shared = checkOf(kit, "m2-sata");
     if (shared?.result === "no") findings.push(warns("A drive on a shared SATA port won't show up.", shared.say, "Move that drive to a SATA port the M.2 slot doesn't share, as the board's manual gives.", shared.ids, []));
   }

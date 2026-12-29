@@ -13,7 +13,7 @@ async function bundled(contents) {
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 }
 
-const B = await bundled('export * from "./movement.ts"; export * from "./watch.ts"; export * from "./view.ts"; export * from "./eyes.ts"; export * from "./flat.ts"; export { holeSpot } from "./board-find.ts";');
+const B = await bundled('export * from "./movement.ts"; export * from "./watch.ts"; export * from "./view.ts"; export * from "./eyes.ts"; export * from "./flat.ts"; export { holeSpot } from "./board-find.ts"; export { nameOf } from "./colours.ts";');
 
 /**
  * @param {number} width
@@ -21,6 +21,10 @@ const B = await bundled('export * from "./movement.ts"; export * from "./watch.t
  * @param {number} value
  */
 const plain = (width, height, value) => new Uint8Array(width * height).fill(value);
+
+test("a purple wire is purple on its pink side too, and the other colours keep their names", () => {
+  assert.deepEqual([[200, 50, 190], [120, 50, 200], [200, 40, 40], [200, 40, 60], [40, 60, 200]].map(([r, g, b]) => B.nameOf(r / 255, g / 255, b / 255)), ["purple", "purple", "red", "red", "blue"]);
+});
 
 test("movement is a finger-sized change over the board, not noise, a lamp being turned up, or something beside it", () => {
   const [width, height] = [960, 540];

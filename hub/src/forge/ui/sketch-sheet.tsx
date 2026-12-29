@@ -1,5 +1,5 @@
 import { useRef, useState } from "preact/hooks";
-import { envOf, evalNum, limits, type Design, type Extrude, type Op, type Part } from "../model.js";
+import { envOf, evalNum, limits, type Design, type Extrude, type Num, type Op, type Part } from "../model.js";
 import { mainPath, mainSolid } from "../handles.js";
 import { Sheet } from "./sheet.js";
 
@@ -49,9 +49,11 @@ export function crosses(points: readonly P[]): boolean {
 
 export function SketchSheet({ design, part, onOps, onClose }: { design: Design; part: Part; onOps: (ops: readonly Op[], label?: string) => void; onClose: () => void }) {
   const [points, setPoints] = useState<P[]>(() => outlineOf(design, part) ?? []);
+  const solid = mainSolid(part) as Extrude | null;
+  const given = useRef(new Map(points.map((point, at) => [point, solid?.outline[at] as [Num, Num]])));
   const [picked, setPicked] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ at: number; moved: boolean } | null>(null);
+  const drag = useRef<{ at: number; moved: boolean; from: P } | null>(null);
   const xs = points.map((point) => point[0]);
   const ys = points.map((point) => point[1]);
   const span = Math.max(40, Math.max(...xs, 0) - Math.min(...xs, 0) + 20, Math.max(...ys, 0) - Math.min(...ys, 0) + 20);
@@ -77,7 +79,7 @@ export function SketchSheet({ design, part, onOps, onClose }: { design: Design; 
       if (Math.hypot(point[0] - at[0], point[1] - at[1]) <= reach && (near === null || Math.hypot(point[0] - at[0], point[1] - at[1]) < Math.hypot((points[near] as P)[0] - at[0], (points[near] as P)[1] - at[1]))) near = k;
     });
     if (near !== null) {
-      drag.current = { at: near, moved: false };
+      drag.current = { at: near, moved: false, from: at };
       setPicked(near);
       return;
     }
@@ -86,12 +88,13 @@ export function SketchSheet({ design, part, onOps, onClose }: { design: Design; 
     const next = [...points.slice(0, after + 1), at, ...points.slice(after + 1)];
     setPoints(next);
     setPicked(after + 1);
-    drag.current = { at: after + 1, moved: false };
+    drag.current = { at: after + 1, moved: false, from: at };
   };
   const move = (event: PointerEvent) => {
     const held = drag.current;
     if (held === null) return;
     const at = toWorld(event);
+    if (!held.moved && at[0] === held.from[0] && at[1] === held.from[1]) return;
     held.moved = true;
     setPoints((before) => before.map((point, k) => (k === held.at ? at : point)));
   };
@@ -100,10 +103,10 @@ export function SketchSheet({ design, part, onOps, onClose }: { design: Design; 
     setPoints((before) => [...before]);
   };
   const bad = points.length < 3 ? "An outline needs at least three points: tap the grid to add them." : crosses(points) ? "The outline crosses itself: move a point so it doesn't." : null;
-  const solid = mainSolid(part) as Extrude | null;
+  const fixed = [...given.current].some(([point, was]) => was.some((one) => typeof one === "string") && !points.includes(point));
   const save = () => {
     if (bad !== null || solid === null) return;
-    onOps([{ op: "shape", id: part.id, shape: replaceMain(part, { ...solid, outline: points.map((point) => [point[0], point[1]] as [number, number]) }) }], `redrew ${part.name}`);
+    onOps([{ op: "shape", id: part.id, shape: replaceMain(part, { ...solid, outline: points.map((point) => given.current.get(point) ?? [point[0], point[1]]) }) }], `redrew ${part.name}`);
     onClose();
   };
   const chosen = picked === null ? null : (points[picked] ?? null);
@@ -128,6 +131,7 @@ export function SketchSheet({ design, part, onOps, onClose }: { design: Design; 
       </svg>
       <p class="fg-muted" role="status">
         {bad ?? (chosen === null ? `${points.length} corners.` : `Corner ${(picked as number) + 1} of ${points.length}: ${chosen[0]}, ${chosen[1]} mm.`)}
+        {fixed ? " A corner you moved or took out was worked out from your sizes. It won't change with them now." : ""}
       </p>
       <div class="fg-row">
         <button type="button" class="fg-pill" disabled={picked === null || points.length <= 3} onClick={() => {

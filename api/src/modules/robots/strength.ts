@@ -43,6 +43,10 @@ export function strengthOf(robot: Robot, load: number, on: string | null = null)
     cx += (weights.get(part.id) as number) * part.at[0];
     cz += (weights.get(part.id) as number) * part.at[2];
   }
+  for (const joint of robot.joints) {
+    cx += motorWeight(joint) * joint.at[0];
+    cz += motorWeight(joint) * joint.at[2];
+  }
   cx /= total;
   cz /= total;
   const xs = supports.map((part) => [part.at[0] - part.size[0] / 2, part.at[0] + part.size[0] / 2]).flat();

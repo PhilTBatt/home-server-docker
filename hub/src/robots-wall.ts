@@ -443,7 +443,8 @@ function judge(now: number, gap: number): void {
 let started = 0;
 function loop(now: number): void {
   raf = resting ? 0 : requestAnimationFrame(loop);
-  const gap = last === 0 ? 16 : Math.min(250, now - last);
+  const real = last === 0 ? 16 : now - last;
+  const gap = Math.min(250, real);
   if (detail === 0 && gap + owed < 30) {
     owed += gap;
     last = now;
@@ -453,7 +454,7 @@ function loop(now: number): void {
   stage?.size(innerWidth, innerHeight, scale);
   player?.frame(now, gap + owed);
   owed = 0;
-  judge(now, gap);
+  judge(now, real);
 }
 
 function rest(): void {

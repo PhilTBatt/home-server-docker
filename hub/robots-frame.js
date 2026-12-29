@@ -104,6 +104,8 @@ export function createRobotsFrame(parts) {
   /** @type {Pushed | null} */
   let own = null;
   let ownMovedAt = -Infinity;
+  /** @type {(() => void) | null} */
+  let sayMoving = null;
   /** @type {Record<string, string>} */
   const pace = {};
 
@@ -189,6 +191,7 @@ export function createRobotsFrame(parts) {
       const moved = own === null || seen.a !== own.a || seen.s.some((one, at) => one !== own?.s[at]);
       if (moved || seen.s.some((one) => one !== 0)) {
         ownMovedAt = parts.now();
+        sayMoving?.();
         tell({ kind: "live", message: gate({ ...seen, own: true }) });
       } else if (own === null) tell({ kind: "live", message: { pad: "there" } });
       own = seen;
@@ -203,10 +206,17 @@ export function createRobotsFrame(parts) {
       const cut = new AbortController();
       const stop = () => cut.abort();
       mine.signal.addEventListener("abort", stop);
-      const refresh = parts.pads === undefined ? null : parts.wait(() => (parts.now() - ownMovedAt < movingMs ? cut.abort() : undefined), movingMs);
       const startedAt = parts.now();
+      const moving = startedAt - ownMovedAt < movingMs;
+      let early = false;
+      const refresh = parts.pads === undefined || !moving ? null : parts.wait(() => (parts.now() - ownMovedAt < movingMs ? cut.abort() : (sayMoving = nowMoving)), movingMs);
+      const nowMoving = () => {
+        sayMoving = null;
+        early = true;
+        cut.abort();
+      };
+      sayMoving = moving ? null : nowMoving;
       try {
-        const moving = parts.now() - ownMovedAt < movingMs;
         const got = await parts.fetch(`${livePath}${moving ? "?moving=yes" : ""}`, { signal: cut.signal, cache: "no-store" });
         if (got.ok && got.body !== null) {
           const reader = got.body.getReader();
@@ -224,11 +234,12 @@ export function createRobotsFrame(parts) {
       } catch {
         if (live !== mine) return;
       } finally {
+        sayMoving = null;
         mine.signal.removeEventListener("abort", stop);
         if (refresh !== null) parts.unwait(refresh);
       }
       if (live !== mine) return;
-      if (cut.signal.aborted && parts.now() - startedAt >= movingMs) continue;
+      if (cut.signal.aborted && (early || parts.now() - startedAt >= movingMs)) continue;
       await new Promise((resolve) => parts.wait(() => resolve(undefined), wait));
       wait = Math.min(againMost, wait * 2);
     }

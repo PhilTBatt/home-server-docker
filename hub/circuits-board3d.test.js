@@ -145,6 +145,16 @@ test("a short resistor stands up and a long one lies down, banded by its value",
   checkClear(/** @type {Circuit} */ (short), "short resistor");
 });
 
+test("a diode's stripe is at the end of its second leg, lying down or standing up", () => {
+  for (const at of [["b2", "b7"], ["b2", "b3"]]) {
+    /** @type {Solid[]} */
+    const solids = lib.sceneOf({ v: 1, board: "half", parts: [{ id: "d1", kind: "diode", at }], wires: [], code: "" });
+    const [body, band] = ["body", "band"].map((role) => /** @type {Solid} */ (solids.find((solid) => solid.role === role)));
+    const along = band.at.map((value, index) => value - body.at[index]).reduce((sum, value, index) => sum + value * /** @type {Vec} */ (body.axis)[index], 0);
+    assert.ok(along > 0, `${at}`);
+  }
+});
+
 test("fields change the shape: capacitor by value, switch by set, battery by volts, strip by count", () => {
   /** @param {Circuit} circuit @returns {Solid[]} */
   const scene = (circuit) => lib.sceneOf(circuit);

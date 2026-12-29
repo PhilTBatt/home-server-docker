@@ -44,6 +44,12 @@ test("a plain box on the bed passes every check, each in a plain sentence, with 
   assert.deepEqual(words.summaryOf(checks), { problems: 0, unknown: 0, fine: 5, words: "Everything checked is fine" });
 });
 
+test("two pieces are judged as the part really sits, turned and all", () => {
+  const pair = (/** @type {number[]} */ at) => ({ kind: "join", of: [{ kind: "box", size: [10, 10, 10] }, { kind: "box", size: [10, 10, 10], at }] });
+  assert.equal(one(check([{ ...part("two", pair([0, 0, 30])), turn: [90, 0, 0], at: [0, 0, 5] }]), "pieces-two"), undefined, "one above the other, laid down, both sit on the bed");
+  assert.match(one(check([{ ...part("two", pair([0, 30, 0])), turn: [90, 0, 0], at: [0, 0, 5] }]), "pieces-two")?.say ?? "", /separate pieces/, "side by side, stood up, one's in the air");
+});
+
 test("a rough time is said as a person would, never 1 hours or 1.25 hours", () => {
   assert.deepEqual([2, 48, 55, 62, 74, 90, 200].map(checking.timeWords), ["5 minutes", "50 minutes", "1 hour", "1 hour", "1 hour 15 minutes", "1 hour 30 minutes", "3 hours 15 minutes"]);
 });

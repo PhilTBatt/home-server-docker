@@ -418,6 +418,19 @@ test("asking for the steps draws every piece on one picture, sends it once with 
   assert.deepEqual([posts.length, posts[0].body.words, Buffer.from(posts[0].body.picture, "base64").length], [1, "1. Fit the lid", 1000]);
 });
 
+test("one look that doesn't get through while Claude writes the steps isn't the end of it", async () => {
+  const id = "0000000a";
+  drawingOn();
+  const told = [[200, { places: "rough", claude: { working: false, failed: null } }], [202, {}], null, [502, { error: "x" }], [200, { claude: { working: true } }], [200, { claude: { working: false, failed: null } }]];
+  const get = async () => {
+    const next = /** @type {any} */ (told.shift());
+    if (next === null) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify(next[1]), { status: next[0] });
+  };
+  assert.deepEqual(await lib.writeSteps(id, null, { get, shower: pretend([]), wait: async () => {} }), { ok: true });
+  assert.equal(told.length, 0);
+});
+
 test("the drawing beside his photo says so when it's only roughly right", () => {
   assert.deepEqual([lib.stepHeading("rough", 12), lib.stepHeading("real", 12)], ["DRAWING: roughly how it looks, step 12", "DRAWING: how it should look after step 12"]);
   assert.match(readFileSync(new URL("./src/pieces/for-bench.ts", import.meta.url), "utf8"), /stepHeading\(shower\.scene\.places, step\)/);

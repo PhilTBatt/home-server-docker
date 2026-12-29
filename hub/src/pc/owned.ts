@@ -45,8 +45,10 @@ export function tokensOf(text: string): string[] {
     .filter((one) => one.length >= 2 && !generic.has(one));
 }
 
+const formOrSocket = /^(m\.2|am\d\+?|fm\d\+?|lga\d+|s?tr[x45]\d?|str\d|swrx\d|sp\d|pcie\d?(\.\d)?|sata\d|gen\d|usb\d(\.\d)?|ddr\d[a-z]?)$/;
+
 export function modelTokens(text: string): string[] {
-  return tokensOf(text).filter((one) => /\d/.test(one) && /[a-z]/.test(one) && one.length >= 3 && !/^\d+(gb|tb|mm|w|mhz|cl\d*|x\d+gb)$/.test(one));
+  return tokensOf(text).filter((one) => /\d/.test(one) && /[a-z]/.test(one) && one.length >= 3 && !/^\d+(gb|tb|mm|w|mhz|cl\d*|x\d+gb)$/.test(one) && !formOrSocket.test(one));
 }
 
 export function looksLike(kind: Kind, name: string): boolean {

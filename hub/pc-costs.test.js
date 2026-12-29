@@ -226,10 +226,21 @@ test("'watch for deals' builds the parts drawer entry its own route takes, and P
   assert.match(missingSearch.why.join(" "), /the deal watcher has no search for it: PARTS_DEALS may be off/);
 });
 
+test("two long names that only differ at the end each have their own drawer entry, and one saved before that is still found", () => {
+  const [small, big] = ["16GB", "32GB"].map((size) => model.applyOps(model.emptyBuild(), [{ op: "add", kind: "memory", name: `Corsair Vengeance RGB Pro DDR4 3600MHz ${size}` }]).build.parts[0]);
+  const entry = (/** @type {string} */ name, /** @type {any} */ part) => ({ id: "0000beef", name, count: 0, want: 1, deal: { words: costs.dealWordsOf(part.name), most: null }, missing: true });
+  assert.notEqual(costs.drawerName(small.name), costs.drawerName(big.name));
+  const now = [entry(costs.drawerName(small.name), small)];
+  assert.deepEqual([costs.drawerEntryFor(small, now)?.id, costs.drawerEntryFor(big, now)], ["0000beef", null]);
+  assert.equal(costs.watchRequest(big, now, costs.dealWordsOf(big.name), "").method, "POST", "never the other one's deal words changed");
+  const before = [entry("Corsair Vengeance RGB Pro DDR4 3600MHz", small)];
+  assert.deepEqual([costs.drawerEntryFor(small, before)?.id, costs.drawerEntryFor(big, before)], ["0000beef", null]);
+});
+
 test("the drawer entry: a long or odd name is cut to the drawer's rule, an existing entry is changed not doubled, and bad input says what's wrong", () => {
   const long = model.applyOps(model.emptyBuild(), [{ op: "add", kind: "storage", name: "Samsung 990 Pro 2TB NVMe M.2 2280 PCIe 4.0 SSD with heatsink" }]).build.parts[0];
   const asked = costs.watchRequest(long, [], costs.dealWordsOf(long.name), "");
-  assert.equal(asked.body.name, "Samsung 990 Pro 2TB NVMe M.2 2280 PCIe");
+  assert.match(asked.body.name, /^Samsung 990 Pro 2TB NVMe M\.2 2280 \([a-z0-9]{4}\)$/);
   assert.ok(asked.body.name.length <= 40);
   assert.deepEqual(asked.body.deal, { words: "samsung 990 pro 2tb nvme m.2 2280 pcie 4.0 ssd with heatsink", most: null });
   assert.ok("fields" in drawerApi.readFields(asked.body, true));

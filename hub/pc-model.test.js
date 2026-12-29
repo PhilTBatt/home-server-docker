@@ -383,3 +383,14 @@ test("a part added by its facts alone gets a fixed name made from them", () => {
     assert.equal(model.readName(name), name, `${name} passes the name rule`);
   }
 });
+
+test("a part marked owned or bought again without a price keeps the price it had, and one that's needed again loses it", () => {
+  const start = read(example());
+  /** @param {any} op */
+  const cpu = (op) => {
+    const done = model.applyOps(start, [{ op: "have", id: "cpu1", ...op }]);
+    assert.ok("build" in done, "problem" in done ? done.problem : "");
+    return done.build.parts.find((/** @type {any} */ one) => one.id === "cpu1")?.paid;
+  };
+  assert.deepEqual([cpu({ have: "owned" }), cpu({ have: "owned", paid: null }), cpu({ have: "bought", paid: 100 }), cpu({ have: "need" })], [8999, null, 100, null]);
+});

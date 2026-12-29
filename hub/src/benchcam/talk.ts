@@ -16,6 +16,8 @@ export type TalkDeps = {
 };
 
 export const pollMs = 700;
+export const soundAgainMs = 800;
+export const mostSoundTries = 5;
 export const giveUpMs = 7 * 60_000;
 export const holdHint = "Hold it while you talk, then let go.";
 export const stateWords: Readonly<Record<TalkState, string>> = {
@@ -49,6 +51,7 @@ export function createBenchTalk(deps: TalkDeps) {
   let misses = 0;
   let stopLooking = (): void => undefined;
   let buffers = 0;
+  let wanted = 0;
   let playAt = 0;
   let playing: AudioBufferSourceNode[] = [];
   let fetching = false;
@@ -76,20 +79,36 @@ export function createBenchTalk(deps: TalkDeps) {
     id = null;
     misses = 0;
     buffers = 0;
+    wanted = 0;
     asks = 0;
     show({ heard: "", answer: "", question: "", over: true });
   }
 
-  async function fetchVoice(mine: string, wanted: number): Promise<void> {
+  async function pieceOf(mine: string): Promise<AudioBuffer | null> {
+    try {
+      const sound = await deps.sound(voiceUrl(mine, buffers));
+      return sound === null || id !== mine ? null : await deps.context().decodeAudioData(sound);
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchVoice(mine: string): Promise<void> {
     if (fetching) return;
     fetching = true;
+    let tries = 0;
     try {
       while (id === mine && buffers < wanted) {
-        const sound = await deps.sound(voiceUrl(mine, buffers));
-        if (sound === null || id !== mine) return;
-        const context = deps.context();
-        const buffer = await context.decodeAudioData(sound);
+        const buffer = await pieceOf(mine);
         if (id !== mine) return;
+        if (buffer === null) {
+          tries += 1;
+          if (tries >= mostSoundTries) return;
+          await new Promise<void>((done) => void deps.later(done, soundAgainMs));
+          continue;
+        }
+        tries = 0;
+        const context = deps.context();
         if (onArrival(buffers > 0, true) === "start") playAt = context.currentTime;
         buffers += 1;
         const source = context.createBufferSource();
@@ -104,6 +123,7 @@ export function createBenchTalk(deps: TalkDeps) {
       return;
     } finally {
       fetching = false;
+      if (id !== null && id !== mine && buffers < wanted) void fetchVoice(id);
     }
   }
 
@@ -133,8 +153,8 @@ export function createBenchTalk(deps: TalkDeps) {
     if (seen.state === "asking") asks = seen.asks;
     const over = seen.state === "failed" || (seen.state === "answered" && !seen.voiceComing);
     show({ words: stateWords[seen.state], heard: seen.heard ?? "", answer: seen.text ?? "", question: seen.state === "asking" ? (seen.question ?? "") : "", over });
-    const pieces = voicePieces(seen);
-    if (pieces > buffers) void fetchVoice(mine, pieces);
+    wanted = Math.max(wanted, voicePieces(seen));
+    if (wanted > buffers) void fetchVoice(mine);
     if (!over) lookSoon(pollMs);
   }
 

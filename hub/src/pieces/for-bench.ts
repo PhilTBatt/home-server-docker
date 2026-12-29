@@ -96,8 +96,9 @@ export async function writeSteps(id: string, words: string | null, options: Writ
     if (!asked.ok) return { ok: false, says: wordsOf(await asked.json().catch(() => null), asked.status) };
     for (let waited = 0; waited < askMostMs; waited += askEveryMs) {
       await wait(askEveryMs);
-      const reply = await send(`/api/pieces/${id}`, { cache: "no-store" });
-      const now: unknown = await reply.json().catch(() => null);
+      const reply = await send(`/api/pieces/${id}`, { cache: "no-store" }).catch(() => null);
+      const now: unknown = await reply?.json().catch(() => null);
+      if (reply === null || reply.status >= 500 || (reply.ok && (now ?? null) === null)) continue;
       if (!reply.ok) return { ok: false, says: wordsOf(now, reply.status) };
       const claude = (now as { claude?: { working?: unknown; failed?: unknown } }).claude;
       if (claude?.working === true) continue;

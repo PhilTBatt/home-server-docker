@@ -180,10 +180,12 @@ function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const boughtByValue: readonly string[] = ["battery", "resistor", "pot", "capacitor"];
+
 export function needsOf(circuit: Circuit): Need[] {
   const needs = new Map<string, Need>();
   for (const part of circuit.parts) {
-    const value = part.kind === "supply" ? undefined : part.value;
+    const value = boughtByValue.includes(part.kind) ? part.value : undefined;
     const key = `${part.kind}:${value ?? ""}:${part.colour ?? ""}:${part.kind === "strip" ? (part.count ?? "") : ""}`;
     const known = needs.get(key);
     if (known !== undefined) {

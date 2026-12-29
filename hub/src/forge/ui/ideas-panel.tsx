@@ -29,6 +29,8 @@ export type IdeasState = {
 let shared: IdeasState | null = null;
 let hubIdeas: Ideas | null = null;
 
+export const otherDesignWords = "Claude's change is ready, for a design that isn't open. Open that one and it goes in.";
+
 export function useIdeasWith(ideas: Ideas | null): void {
   hubIdeas = ideas;
 }
@@ -70,7 +72,8 @@ function useIdeas(props: FgContext): IdeasState {
       }
       const now = latest.current;
       if (done.kind === "change") {
-        if (now.state.doc.id !== done.design) return;
+        if (now.state.doc.id !== done.design) return setNote(otherDesignWords);
+        setNote((note) => (note === otherDesignWords ? null : note));
         seen.current = done.id;
         void ideas.landed(done.id);
         if (now.state.doc.rev !== done.rev || now.unsaved) {
@@ -125,6 +128,11 @@ function useIdeas(props: FgContext): IdeasState {
   useEffect(() => {
     if (on === true) void loadTree(null);
   }, [on, loadTree]);
+
+  const doc = props.state.doc.id;
+  useEffect(() => {
+    if (view?.done?.kind === "change") land(view.done);
+  }, [doc, view?.done, land]);
 
   const working = view?.work !== null && view !== null;
   const following = working || on === null || (on && lost !== null);

@@ -82,19 +82,22 @@ export function hollowOps(design: Design, part: Part, wall = 2): { ops: Op[] } |
     return made;
   };
   const taken: string[] = [];
+  const round = shape.kind === "box" || shape.kind === "cylinder" ? shape.round : undefined;
+  const eased = round === undefined || (evalNum(round, env) ?? 0) <= thick ? {} : { round: `max(0,${wrapped(round)}-wall)` };
+  const tall = (h: Num): Num => (round === undefined || (evalNum(round, env) ?? 0) <= thick ? h : `${wrapped(h)}+${wrapped(round)}`);
   if (shape.kind === "box") {
     const size = shape.size.map((one, at) => named(one, ["w", "d", "h"][at] as string, taken)) as [Num, Num, Num];
     const smallest = Math.min(...shape.size.slice(0, 2).map((one) => evalNum(one, env) ?? 0));
     if (smallest <= thick * 2 + 0.4 || (evalNum(shape.size[2], env) ?? 0) <= thick + 0.4) return { problem: `${part.name} is too small to hollow with ${thick} mm walls.` };
     const outer: Shape = { kind: "box", size, ...(shape.round === undefined ? {} : { round: shape.round }) };
-    const inner: Shape = { kind: "box", size: [`${wrapped(size[0])}-2*wall`, `${wrapped(size[1])}-2*wall`, size[2]], at: [0, 0, "wall"] };
+    const inner: Shape = { kind: "box", size: [`${wrapped(size[0])}-2*wall`, `${wrapped(size[1])}-2*wall`, tall(size[2])], ...eased, at: [0, 0, "wall"] };
     ops.push({ op: "shape", id: part.id, shape: { kind: "cut", of: [outer, inner] } });
   } else if (shape.kind === "cylinder") {
     const r = named(shape.r, "r", taken);
     const h = named(shape.h, "h", taken);
     if ((evalNum(shape.r, env) ?? 0) <= thick + 0.4 || (evalNum(shape.h, env) ?? 0) <= thick + 0.4) return { problem: `${part.name} is too small to hollow with ${thick} mm walls.` };
     const outer: Shape = { kind: "cylinder", r, h, ...(shape.round === undefined ? {} : { round: shape.round }) };
-    ops.push({ op: "shape", id: part.id, shape: { kind: "cut", of: [outer, { kind: "cylinder", r: `${wrapped(r)}-wall`, h, at: [0, 0, "wall"] }] } });
+    ops.push({ op: "shape", id: part.id, shape: { kind: "cut", of: [outer, { kind: "cylinder", r: `${wrapped(r)}-wall`, h: tall(h), ...eased, at: [0, 0, "wall"] }] } });
   }
   return { ops };
 }

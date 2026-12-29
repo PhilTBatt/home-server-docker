@@ -155,6 +155,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
         setLoadNote(null);
         heard(reply);
         setState((state) => savedAs(state, reply.value.design.id, reply.value.rev, edits));
+        setListing((list) => (list === null ? null : [reply.value.design, ...list.filter((one) => one.id !== reply.value.design.id)]));
         if (doc.id === null) void hub.open(reply.value.design.id);
         return newest.edits === edits;
       }
@@ -377,7 +378,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     return false;
   };
 
-  const names = (listing ?? []).map((one) => one.name);
+  const names = (): string[] => [...(listing ?? []).map((one) => one.name), ...(stateNow().doc.id === null ? [] : [stateNow().doc.name])];
   const showDesign = (doc: { id: string | null; name: string; rev: number }, design: Design, unsaved: boolean) => {
     setState((state) => openDesign(state, doc, design, unsaved));
     setFitKey((key) => key + 1);
@@ -406,12 +407,12 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const onNew = () =>
     during(async () => {
       if (!(await settle())) return;
-      showDesign({ id: null, name: newName(names), rev: 0 }, emptyDesign(), false);
+      showDesign({ id: null, name: newName(names()), rev: 0 }, emptyDesign(), false);
     });
   const onCase = (one: Case) =>
     during(async () => {
       if (!(await settle())) return;
-      showDesign({ id: null, name: freeName(one.name, names), rev: 0 }, one.make(), true);
+      showDesign({ id: null, name: freeName(one.name, names()), rev: 0 }, one.make(), true);
       setState((state) => ({ ...state, say: `${one.first} Then tap More: it lists all ${one.measure.length} and how to measure each.` }));
     });
   const onCopy = (id: string) =>
@@ -484,7 +485,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   }, []);
 
   const baseChecks = useMemo(() => madeChecks(built?.problems ?? []), [built]);
-  const context: FgContext = { state, design: state.design, boxes, built, forge, apply, edit: setState, readOnly, prefix: "fg", show, say: (words) => setState((before) => ({ ...before, say: words })), checks: baseChecks, tried: [], openSheet: setSheet, hub, unsaved: dirty, settle, replace: (design, name) => showDesign({ id: null, name: freeName(name ?? newName(names), names), rev: 0 }, design, true), Sheet };
+  const context: FgContext = { state, design: state.design, boxes, built, forge, apply, edit: setState, readOnly, prefix: "fg", show, say: (words) => setState((before) => ({ ...before, say: words })), checks: baseChecks, tried: [], openSheet: setSheet, hub, unsaved: dirty, settle, replace: (design, name) => showDesign({ id: null, name: freeName(name ?? newName(names()), names()), rev: 0 }, design, true), Sheet };
   const used = givenPanels.map((panel) => panel.use?.(context));
   const checks = [...baseChecks, ...givenPanels.flatMap((panel, at) => panel.checks?.(context, used[at]) ?? [])];
   const checking = givenPanels.some((panel, at) => panel.busy?.(context, used[at]) === true);

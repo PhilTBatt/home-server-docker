@@ -144,7 +144,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
       pushed.current = props.code;
       setText(props.code);
     }
-  }, [props.code]);
+  });
   useEffect(
     () => () => {
       push();
@@ -261,6 +261,9 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   const lines = lineCount(text);
   const typingHere = props.typing && sendFocus;
   const canSend = programOn;
+  useEffect(() => {
+    if (!canSend) setSendFocus(false);
+  }, [canSend]);
   const reads = /\binput\s*\(|\bstdin\b/.test(snap.pico.ranCode ?? text);
   const sendWhy = status === "loading" ? "Wait for the program to start." : snap.running && snap.pico.ranCode !== null ? "The program has finished. Tap Restart to run it again, then type to it here." : "Press Play to run the program, then type to it here.";
   const talk = stopped === null ? (real.showing && real.words.bad && real.words.more !== "" ? { plain: real.words.more, raw: "" } : null) : friendlyError(stopped, ran ?? text);
@@ -374,7 +377,10 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
               placeholder="Type MicroPython here, or tap Start with a blink."
               onInput={(event) => change((event.target as HTMLTextAreaElement).value)}
               onBlur={push}
-              onFocus={() => requestAnimationFrame(keepCaret)}
+              onFocus={() => {
+                setSendFocus(false);
+                requestAnimationFrame(keepCaret);
+              }}
               onBeforeInput={(event) => {
                 if ((event as InputEvent).inputType === "insertLineBreak") {
                   event.preventDefault();

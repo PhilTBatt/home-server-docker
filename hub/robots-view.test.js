@@ -115,6 +115,15 @@ test("only the pads on faces turned to the camera are shown, and a tap takes the
   assert.ok(under.some((/** @type {any} */ item) => item.pad.face === "-y"), "from underneath, the underside's pads show");
 });
 
+test("whether a robot tips doesn't depend on where it's drawn, motors and all", () => {
+  for (const starter of starters.slice(0, 4)) {
+    const here = strength.strengthOf(starter.robot, 0);
+    const moved = copy(starter.robot);
+    for (const one of [...moved.parts, ...moved.joints]) one.at = [one.at[0] + 900, one.at[1], one.at[2] + 700];
+    assert.equal(strength.strengthOf(moved, 0).tips, here.tips, starter.name);
+  }
+});
+
 test("the strength estimate shares the weight between the feet, grows with the load, and gives a range, not a number", () => {
   const robot = starters[0].robot;
   const light = strength.strengthOf(robot, 0);

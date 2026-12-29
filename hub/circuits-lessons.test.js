@@ -1540,6 +1540,35 @@ test("the older guides say when to pull every lead before a wire is moved, and n
   assert.match(readFileSync(new URL("./src/circuits/ui/lesson-strip.tsx", import.meta.url), "utf8"), />Wiring, in this order, with every lead out</);
 });
 
+test("the glove turned over by hand sends centre once and nothing else, and points at the middle after, whichever way it went over", () => {
+  for (const way of ["roll", "pitch"]) {
+    const r = bench(course.lessonById("glove"), { drift: true });
+    r.edit([{ op: "connect", from: "i25", to: "a6" }]);
+    r.motion({});
+    r.code(course.lessonById("glove").guide.code);
+    r.play();
+    r.go(1.2);
+    const turn = (/** @type {number} */ from, /** @type {number} */ to) => {
+      const by = from < to ? 10 : -10;
+      for (let angle = from; angle !== to; angle += by) {
+        const [side, down, rate] = [sin(angle), cos(angle), by * 10];
+        r.motion(way === "roll" ? { ax: side, az: down, gy: -rate } : { ay: side, az: down, gx: rate });
+        r.go(0.1);
+      }
+    };
+    turn(0, 180);
+    r.motion({ az: -1 });
+    r.go(0.3);
+    const before = r.state.text.length;
+    turn(180, 0);
+    r.motion({});
+    r.go(1);
+    const lines = r.state.text.slice(before).split(/\r?\n/).filter((/** @type {string} */ line) => line !== "");
+    assert.deepEqual(lines.filter((/** @type {string} */ line) => !line.startsWith("move")), ["centre"], way);
+    assert.match(lines.at(-1) ?? "", /^move -?0\.0\d -?0\.0\d$/, way);
+  }
+});
+
 test("every guide names Thonny's menus as Thonny 5 does, and the ones that end in a set-up file say Stop, then Run, that the red words after it are normal, to take the lead out and put it back, and to look at the Gadgets page, all in one order", () => {
   const guides = course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined);
   for (const { id, guide } of guides) {

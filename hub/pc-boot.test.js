@@ -237,6 +237,16 @@ test("no CPU stops at the firmware; no memory stops at memory training; no drive
   assert.equal(boot.bootRun(cabled).through, true);
 });
 
+test("a drive in an M.2 slot that doesn't take it isn't found, and memory still on the desk doesn't spoil the memory that's fitted", () => {
+  const b = clean();
+  const small = apply(b, [{ op: "set", id: "board1", fact: "m2", value: [{ id: "m2-1", sizes: "2242", pcie: true, sata: true, turnsOff: [] }] }]);
+  stopsAt(boot.bootRun(small), "drive", [/No boot drive found/, /doesn't suit it/, /Move it to an M\.2 slot/]);
+  const spare = apply(b, [{ op: "add", kind: "memory", at: null, facts: { type: "DDR5", sticks: 1, gbEach: 16, laptop: false } }]);
+  const run = boot.bootRun(spare);
+  assert.notEqual(run.stopped?.id, "memory", run.summary);
+  assert.equal(run.stages.find((stage) => stage.id === "memory")?.state === "stops", false);
+});
+
 test("an unknown BIOS says can't tell and carries on, never a pretend pass", () => {
   const run = boot.bootRun(apply(clean(), [{ op: "set", id: "board1", fact: "biosForCpu", value: null }]));
   assert.equal(run.through, true);

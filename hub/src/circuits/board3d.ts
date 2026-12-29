@@ -377,10 +377,10 @@ function axial(make: Maker, part: Part, length: number, width: number, colour: s
   const flat = pair.span >= length + 3;
   const centre: Vec = flat ? high(pair.mid, boardTop + width / 2 + 0.6) : high(pair.a, boardTop + 1.2 + length / 2);
   const axis: Vec = flat ? pair.along : [0, 1, 0];
-  const flip = flat ? 1 : -1;
+
   make.add(part.id, "body", "cylinder", centre, [width, length, width], colour, finish, { axis });
   if (ends) for (const end of [-1, 1]) make.add(part.id, "end", "sphere", plus(centre, times(axis, end * (length / 2 - width / 2 - 0.1))), [width + 0.5, width + 0.5, width + 0.5], colour, finish);
-  for (const band of bands) make.add(part.id, "band", "cylinder", plus(centre, times(axis, flip * band.at * length)), [width + (ends && Math.abs(band.at) > 0.25 ? 0.62 : 0.14), length * 0.085, width], band.colour, "gloss", { axis });
+  for (const band of bands) make.add(part.id, "band", "cylinder", plus(centre, times(axis, band.at * length)), [width + (ends && Math.abs(band.at) > 0.25 ? 0.62 : 0.14), length * 0.085, width], band.colour, "gloss", { axis });
   if (flat) {
     const y = centre[1];
     make.leg(part, 0, bent([plus(centre, times(axis, -length / 2)), high(pair.a, y), pair.a], 1));

@@ -14,8 +14,8 @@ export type HandTo = "next" | "back" | "later";
 export type HandHub = {
   walk: () => Promise<HandRead>;
   move: (to: HandTo, key: number) => Promise<HandMoved>;
-  drawing: () => Promise<HandDrawing | null>;
-  places: (guide: string) => Promise<HandPlaces>;
+  drawing: () => Promise<HandDrawing | "missed" | null>;
+  places: (guide: string) => Promise<HandPlaces | "missed">;
   reopen: (guide: string) => Promise<boolean>;
   carryOn: () => Promise<{ ok: boolean; words: string }>;
   finish: () => Promise<{ ok: boolean; status: number; words: string }>;
@@ -96,7 +96,9 @@ export function createByHand(deps: HandDeps) {
     const mine = run;
     const [whole, places] = await Promise.all([deps.hub.drawing(), deps.hub.places(guide)]);
     if (run !== mine || drawn !== wanted) return;
-    const drawing = whole?.by === "circuit" ? { ...whole, circuit: soFar(whole.circuit, places, step.id) } : whole;
+    const missed = whole === "missed" || (whole?.by === "circuit" && places === "missed");
+    if (missed) drawn = "";
+    const drawing = missed || whole === null ? null : whole.by === "circuit" && places !== "missed" ? { ...whole, circuit: soFar(whole.circuit, places, step.id) } : whole;
     const same = held === `${guide} ${shows}`;
     if (drawing !== null) held = `${guide} ${shows}`;
     show({ drawing: drawing ?? (step.board !== null && same ? view.drawing : null) });

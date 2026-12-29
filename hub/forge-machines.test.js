@@ -36,6 +36,7 @@ function run(design) {
 }
 /** @param {string} id */
 const made = (id) => machines.assemblyDesign(model.emptyDesign(), machines.machines.find((/** @type {any} */ one) => one.id === id).make());
+const boxAt = (/** @type {number[]} */ min, /** @type {number[]} */ max) => ({ min, max });
 /** @param {number} a @param {number} b @param {number} within */
 const close = (a, b, within) => assert.ok(Math.abs(a - b) <= within, `${a} is not within ${within} of ${b}`);
 const joint = (/** @type {string} */ id, /** @type {string} */ partId, /** @type {string | null} */ on, /** @type {string} */ kind, /** @type {number[]} */ at, /** @type {string} */ axis, more = {}) => ({ id, part: partId, on, kind, at, axis, min: null, max: null, spring: "none", free: false, ...more });
@@ -137,6 +138,72 @@ test("meshing again after the teeth change puts the new ratio in, whichever way 
   const fewer = { ...gears, parts: gears.parts.map((/** @type {any} */ one) => (one.id === "other" ? { ...one, shape: { ...one.shape, teeth: 27 } } : one)) };
   assert.deepEqual([mesh(fewer).links.map((/** @type {any} */ link) => link.ratio), run(mesh(fewer)).tape.stop], [[-1.5], null]);
   assert.equal(machines.meshOps(gears, "gear", "other").ops.some((/** @type {any} */ op) => op.op === "link" || op.op === "unlink"), false, "nothing changed, so the link is left alone");
+});
+
+test("a gear meshed with another is let go by the one it was with, and the drive follows it", () => {
+  const gear = (/** @type {string} */ id, /** @type {number} */ teeth, /** @type {number[]} */ at) => part(id, { kind: "gear", teeth, module: 1.5, h: 6, bore: 2.6 }, at);
+  const mesh = (/** @type {any} */ design, /** @type {string} */ mover, /** @type {string} */ other) => {
+    const meshed = machines.meshOps(design, mover, other);
+    assert.equal(meshed.problem, undefined);
+    return model.applyOps(design, meshed.ops).design;
+  };
+  let design = read({ ...model.emptyDesign(), parts: [gear("a", 30, [0, 0, 0]), gear("b", 15, [40, 0, 0]), gear("c", 20, [100, 60, 0])] });
+  design = mesh(design, "b", "a");
+  assert.equal(design.drive[0].joint, "a-turn");
+  design = mesh(design, "b", "c");
+  assert.deepEqual(design.links.map((/** @type {any} */ link) => [link.from, link.to]), [["c-turn", "b-turn"]]);
+  assert.deepEqual(design.drive.map((/** @type {any} */ phase) => phase.joint), ["c-turn"]);
+  const ran = run(design);
+  assert.equal(ran.tape.stop, null);
+  assert.ok(Math.abs(ran.of("b-turn").at(-1)) > 700, "and it turns");
+  const chain = mesh(mesh(read({ ...model.emptyDesign(), parts: [gear("a", 30, [0, 0, 0]), gear("b", 15, [40, 0, 0]), gear("c", 20, [100, 0, 0])] }), "b", "a"), "c", "b");
+  assert.equal(chain.links.length, 2, "a third gear on the end of the train takes nothing away");
+  assert.equal(mesh(chain, "b", "a").links.length, 2, "nor does meshing again what's already where it should be");
+});
+
+test("a rack or a gear that already moves another way is refused, and the ready-made pair stays inside the rack's own ends", () => {
+  const pair = () => read({ ...model.emptyDesign(), parts: [part("rack", { kind: "rack", teeth: 12, module: 1.5, h: 6, back: 4 }), part("gear", { kind: "gear", teeth: 20, module: 1.5, h: 6, bore: 2.6 }, [0, 40, 0])] });
+  const joint = (/** @type {string} */ id, /** @type {string} */ kind, /** @type {string} */ axis) => ({ id: `${id}-joint`, part: id, on: null, kind, at: [0, 0, 0], axis, min: null, max: null });
+  for (const [id, kind, axis] of [["rack", "slide", "z"], ["rack", "slide", "y"], ["gear", "turn", "x"]]) assert.match(machines.meshOps({ ...pair(), joints: [joint(id, kind, axis)] }, "gear", "rack").problem, new RegExp(`Example ${id} already moves another way`));
+  const meshed = machines.meshOps(pair(), "gear", "rack");
+  const design = model.applyOps(pair(), meshed.ops).design;
+  const { min, max } = design.joints.find((/** @type {any} */ one) => one.id === "rack-slide");
+  const ran = run(design);
+  assert.equal(ran.tape.stop, null);
+  for (const at of ran.of("rack-slide")) assert.ok(at >= min - 1e-6 && at <= max + 1e-6, `${at} is past its ends`);
+  assert.ok(Math.max(...ran.of("rack-slide")) > max - 0.5, "and uses nearly all of it");
+});
+
+test("a rack that only slides one way is driven the way it can go", () => {
+  const start = read({ ...model.emptyDesign(), parts: [part("rack", { kind: "rack", teeth: 12, module: 1.5, h: 6, back: 4 }), part("gear", { kind: "gear", teeth: 20, module: 1.5, h: 6, bore: 2.6 }, [0, 40, 0])] });
+  for (const [min, max] of [[0, 15], [-15, 0], [-15, 15]]) {
+    const own = { id: "rack-joint", part: "rack", on: null, kind: "slide", at: [0, 0, 0], axis: "x", min, max, spring: "none", free: false };
+    const meshed = machines.meshOps({ ...start, joints: [own] }, "gear", "rack");
+    const applied = model.applyOps({ ...start, joints: [own] }, meshed.ops);
+    assert.ok("design" in applied, JSON.stringify(applied));
+    const design = applied.design;
+    const ran = run(design);
+    const at = ran.of("rack-joint");
+    assert.ok(Math.max(...at) - Math.min(...at) > (max - min) * 0.9, `${min} to ${max} moves`);
+    assert.ok(Math.min(...at) >= min - 1e-6 && Math.max(...at) <= max + 1e-6, `${min} to ${max} stays inside`);
+  }
+});
+
+test("a part changed from turning to sliding is driven as a slide, and back again", () => {
+  const box = boxAt([-10, -10, 0], [10, 10, 10]);
+  let design = read({ ...model.emptyDesign(), parts: [part("block", { kind: "box", size: [20, 20, 10] })] });
+  for (const [kind, from, to] of [["turn", 0, 360], ["slide", -20, 20], ["turn", 0, 360]]) {
+    const { ops } = machines.jointOps(design, "block", kind, kind === "turn" ? "z" : "x", null, box);
+    design = model.applyOps(design, ops).design;
+    assert.deepEqual([design.joints.length, design.joints[0].kind, design.drive.map((/** @type {any} */ phase) => [phase.from, phase.to])], [1, kind, [[from, to]]]);
+  }
+});
+
+test("a rod still reaches when the answer is closer to a joint's end than one step of the search", () => {
+  const design = read({ ...model.emptyDesign(), parts: [part("arm", { kind: "box", size: [4, 4, 4] }), part("block", { kind: "box", size: [4, 4, 4] })], joints: [{ id: "arm-slide", part: "arm", on: null, kind: "slide", at: [0, 0, 0], axis: "x", min: null, max: null, spring: "none", free: false }, { id: "block-slide", part: "block", on: null, kind: "slide", at: [0, 0, 0], axis: "x", min: 0, max: 40, spring: "none", free: false }], links: [{ kind: "rod", from: { part: "arm", at: [0, 0, 0] }, to: { part: "block", at: [30, 0, 0] }, solve: "block-slide", rod: null }] });
+  const near = motion.linked(design, { "arm-slide": 0.1, "block-slide": 0.3 }, new Set());
+  assert.equal(near.problem, null);
+  close(near.values["block-slide"], 0.1, 1e-6);
 });
 
 test("the hinge folds flat, the block slides its rail, and the crank turns a slider back and forth by twice its throw", () => {

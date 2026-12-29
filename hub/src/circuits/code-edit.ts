@@ -323,7 +323,16 @@ function syntaxWords(code: string, line: number | null): string {
     }
     if (depth < 0) return `Line ${index + 1} closes a bracket that was never opened.`;
   }
-  if (depth > 0) return `A bracket opened on line ${openedAt} is never closed.`;
+  if (depth > 0) {
+    for (const { text } of lines.slice(last)) {
+      for (const letter of text) {
+        if ("([{".includes(letter)) depth += 1;
+        else if (")]}".includes(letter)) depth -= 1;
+        if (depth === 0) return `Something's wrong inside the bracket opened on line ${openedAt}. Look for a missing comma.`;
+      }
+    }
+    return `A bracket opened on line ${openedAt} is never closed.`;
+  }
   return `Python couldn't make sense of ${where}. Look for a missing \`:\`, bracket or quote, or a word spelt wrong.`;
 }
 

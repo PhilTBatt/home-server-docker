@@ -112,6 +112,27 @@ test("Hollow names the sizes and leaves walls of the thickness asked for, and th
   assert.match(makers.lidOps({ ...model.emptyDesign(), parts: [part("box", { kind: "box", size: [60, 40, 25] })] }, part("box", { kind: "box", size: [60, 40, 25] }), boxOf([0, 0, 0], [1, 1, 1])).problem, /Hollow Example box first/);
 });
 
+test("a box or cylinder with well-rounded edges has no holes in it once it's hollowed, and its mouth stays wide open", () => {
+  for (const [shape, top, wide] of /** @type {[any, number, number][]} */ ([[{ kind: "box", size: [60, 40, 25], round: 8 }, 25, 56], [{ kind: "cylinder", r: 25, h: 30, round: 9 }, 30, 46]])) {
+    const { ops } = makers.hollowOps({ ...model.emptyDesign(), parts: [part("pot", shape)] }, part("pot", shape));
+    const design = after({ ...model.emptyDesign(), parts: [part("pot", shape)] }, ops);
+    const built = engine.build(design);
+    assert.deepEqual(built.problems, []);
+    const { local } = built.parts[0];
+    assert.equal(local.genus(), 0, `${shape.kind}: no way through a wall`);
+    const ring = local.slice(top - 10);
+    const spans = ring.toPolygons().map((/** @type {number[][]} */ each) => Math.max(...each.map((spot) => spot[0])) - Math.min(...each.map((spot) => spot[0])));
+    close(Math.min(...spans), wide, 0.5);
+    ring.delete();
+    built.free();
+  }
+});
+
+test("Done in the outline keeps a corner that wasn't touched worked out from its sizes", async () => {
+  const text = (await import("node:fs")).readFileSync(new URL("./src/forge/ui/sketch-sheet.tsx", import.meta.url), "utf8");
+  assert.match(text, /outline: points\.map\(\(point\) => given\.current\.get\(point\) \?\? \[point\[0\], point\[1\]\]\)/);
+});
+
 test("pulling a face changes the one size behind it, keeps the opposite face still, and goes through a named size when there is one", () => {
   const design = { ...model.emptyDesign(), sizes: [{ name: "tall", value: 20 }], parts: [part("box", { kind: "box", size: [40, 30, "tall"] }), part("cyl", { kind: "cylinder", r: 10, h: 20 }), part("sum", { kind: "box", size: ["tall*2", 10, 10] }), part("cut", { kind: "cut", of: [{ kind: "box", size: [40, 30, 20] }, { kind: "sphere", r: 3 }] })] };
   const [box, cyl, sum, cut] = design.parts;

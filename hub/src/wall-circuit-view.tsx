@@ -278,7 +278,7 @@ export function GuideBoard({ circuit, guide, size, moving }: { circuit: Circuit;
   const layout = layoutFor(circuit, size);
   const cover = coverOf(layout, circuit, size);
   const leads = layout.sides ? circuit.parts.filter(isOffBoard) : [];
-  const marks = guideMarks(layout.shown, guide.flash);
+  const marks = guideMarks(circuit, guide.flash);
   const overlay = (context: OverlayContext) => (
     <g>
       {leads.map((part) => (

@@ -111,6 +111,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
   let handle = 0;
   let last = 0;
   let published = 0;
+  let shownAt = 0;
   let lastSignature = "";
   let smooth = 1;
   let lastMotion = 0;
@@ -141,6 +142,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
   const publish = (change: Partial<RunSnapshot> = {}): void => {
     snap = { ...snap, ...change };
     published = typeof performance === "undefined" ? 0 : performance.now();
+    if (change.frame !== undefined) shownAt = published;
     for (const listener of [...listeners]) listener();
   };
   const pico = (change: Partial<RunSnapshot["pico"]>): void => publish({ pico: { ...snap.pico, ...change } });
@@ -190,7 +192,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
   const show = (frame: RunFrame, force: boolean): void => {
     const sig = signature(frame);
     const now = performance.now();
-    if (!force && sig === lastSignature && now - published < publishEveryMs) return;
+    if (!force && sig === lastSignature && now - shownAt < publishEveryMs) return;
     lastSignature = sig;
     const mine = smooth < 0.9 ? smooth : null;
     const theirs = snap.pico.status === "running" ? snap.pico.speed : null;
@@ -439,6 +441,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
       for (const strip of circuit.parts) if (strip.kind === "strip") runner.setStrip(strip.id, null);
       for (const screen of circuit.parts) if (screen.kind === "oled") runner.setScreen(screen.id, null);
       runner.reset();
+      if (snap.pico.status === "failed" && client !== null) closePico();
       if (client !== null) {
         client.stop();
         client.softReset();
@@ -500,6 +503,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
         emit({ type: "ran" });
         wake();
       }
+      if (snap.pico.status === "failed" && client !== null) closePico();
       if (client === null) return launch(code);
       client.pause(false);
       held = false;
