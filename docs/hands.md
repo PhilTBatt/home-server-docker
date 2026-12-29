@@ -2,7 +2,7 @@
 
 Point, pinch, grab and throw things on the wall with a bare hand. This page explains what's built well enough to explain it to someone else and to change it, then how to try it all with nothing bought, and how to plug a real sensor in. Numbers say where they come from: most are from a simulator or from drawn hands, because no real sensor, real room or real hand has been in front of this yet.
 
-Everything here is behind one switch, `HANDS=on` in the top-level `.env`. It needs `WALL_TOKEN` and `WAND=on` too.
+Everything here is behind one switch, `HANDS=on` in the top-level `.env`. It needs `WALL_TOKEN` too.
 
 **Reading order.** [The whole thing on one screen](#the-whole-thing-on-one-screen) is the map. [What happens when you pinch to open the Server](#what-happens-when-you-pinch-to-open-the-server) follows one tap through every piece with real names and numbers. [The ideas behind it](#the-ideas-behind-it) explains the computer-vision and signal ideas in a few lines each. After that come the reference sections: [each piece in detail](#each-piece-in-detail), [how well it does](#how-well-it-does) (with [what to expect in a room](#in-a-room-drawn-hands-in-drawn-rooms) and [on the TV box](#on-the-tv-box)), [trying it](#try-it-with-nothing-bought), [adding a sensor](#add-a-sensor-in-an-afternoon), [what a sensor needs](#what-a-sensor-needs-to-deliver), [security](#the-security-side), [what was and wasn't measured](#what-was-measured-and-what-couldnt-be) and [the choices still open](#choices-still-open).
 
@@ -99,7 +99,7 @@ POST /api/wand/move
 
 At most 30 a second, one at a time, rounded to three places, and the same spot again every 2 seconds while awake so the wall knows the hand is still there. `seq` is a count that always goes up (the clock in milliseconds, or one more than last time), so the hub can drop a late, out-of-order spot.
 
-The hub (`api/src/modules/wand/`) checks it: the login cookie and that it came from the hub's own page (as for every change on the hub), `WAND` on, the body under 256 bytes, exactly `seq`, `x` and `y` with `x` and `y` from -1 to 1 (`readMove()`), no more than 60 spots a second, and a `seq` newer than the last one. Then `createWand().move()` keeps it as the newest spot, counts it, and wakes any long poll that's waiting. A spot counts as "active" for 3 seconds.
+The hub (`api/src/modules/wand/`) checks it: the login cookie and that it came from the hub's own page (as for every change on the hub), the wall set up (the wand comes with it), the body under 256 bytes, exactly `seq`, `x` and `y` with `x` and `y` from -1 to 1 (`readMove()`), no more than 60 spots a second, and a `seq` newer than the last one. Then `createWand().move()` keeps it as the newest spot, counts it, and wakes any long poll that's waiting. A spot counts as "active" for 3 seconds.
 
 On the TV box, `followWand()` in `hub/wall.js` always has one long poll waiting: `GET /api/wall/wand?after=<the last seq it saw>&pointing=none`. The hub holds it open for up to 20 seconds and answers the moment anything changes, with the newest spot and any recent gestures. The wall turns the spot into a place on its 1280 by 720 stage (`stageSpot()`: `x` 0.31 is 838 pixels across, `y` -0.2 is 288 down), `drawPointer()` works out what's under it (`pages.reached`), the Server swells to say it's reached, and the light (`hub/wall-hands-show.js`) glides and springs there. The `pointing=` part tells the hub what the wall has reached, which is how the phone can say what you're pointing at. The wall asks again at once.
 
@@ -141,7 +141,7 @@ The spot first, so the pointer is exactly where the pinch began even if the hand
 
 ### 7. The hub checks the tap
 
-The same login and origin checks, then: `WAND` on (otherwise 404), the body under 512 bytes, exactly `seq` and `kind` (`readGesture()`), `tap` being one of the wand's own kinds (so it's taken even with `HANDS` off), no more than 10 gestures a second (429 otherwise), and a `seq` newer than the last gesture's. `createWand().gesture()` keeps it for 10 seconds (at most 20 kept), bumps the feed's own `seq` and wakes the wall's poll. It answers `{"seq": 4182, "kept": true}`. The hub doesn't know what's under the light and opens nothing itself: a tap carries no page.
+The same login and origin checks, then: the wall set up (otherwise 404), the body under 512 bytes, exactly `seq` and `kind` (`readGesture()`), `tap` being one of the wand's own kinds (so it's taken even with `HANDS` off), no more than 10 gestures a second (429 otherwise), and a `seq` newer than the last gesture's. `createWand().gesture()` keeps it for 10 seconds (at most 20 kept), bumps the feed's own `seq` and wakes the wall's poll. It answers `{"seq": 4182, "kept": true}`. The hub doesn't know what's under the light and opens nothing itself: a tap carries no page.
 
 ### 8. The wall opens the Server
 

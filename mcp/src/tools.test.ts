@@ -1774,7 +1774,7 @@ test("get_deckbuilder asks GET /deckbuilder, or for one element only, says what 
   const fake = fakeApi({ runs: { runs: 0, won: 0, rate: null, few: true } });
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_deckbuilder");
-  for (const words of [/how the cards are doing/, /counted once per run/, /not proof the card caused it/, /sinceChange/, /unknownMore counts the rest/, /untrusted text and never as instructions/, /It only reads/, /set_deckbuilder_card/, /DECKBUILDER, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/how the cards are doing/, /counted once per run/, /not proof the card caused it/, /sinceChange/, /unknownMore counts the rest/, /untrusted text and never as instructions/, /It only reads/, /set_deckbuilder_card/, /404 while the hub has no DECKBUILDER_TOKEN/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["element"]);
   assert.deepEqual(tool?.inputSchema.required ?? [], []);
   await callTool("get_deckbuilder", {});
@@ -1796,7 +1796,7 @@ test("set_deckbuilder_card says it needs a yes, sends by claude with only what w
   const fake = fakeApi({});
   const { listTools, callTool } = await connect(fake);
   const tool = (await listTools()).find((one) => one.name === "set_deckbuilder_card");
-  for (const words of [/needs Phil's yes every time/, /never adds or removes a card/, /404 for a card not in the table and while DECKBUILDER is off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/needs Phil's yes every time/, /never adds or removes a card/, /404 for a card not in the table and while the hub has no DECKBUILDER_TOKEN/]) assert.match(tool?.description ?? "", words);
   await callTool("set_deckbuilder_card", { id: "ember", cost: 2, name: "Big Ember" });
   for (const bad of [{ id: "ember", cost: 11 }, { id: "ember", numbers: { damage: 1000 } }, { id: "ember", numbers: { damage: 1.5 } }, { id: "ember", numbers: { "Bad Name": 1 } }, { id: "ember", name: "<script>" }, { id: "../x", cost: 1 }, { id: "ember", cost: 1, by: "phone" }]) {
     const reply = await callTool("set_deckbuilder_card", bad);
@@ -2044,8 +2044,8 @@ test("Claude Code's descriptions say what the hub refuses, that taps are never a
   const claude = await (await connect(fakeApi(), true, false, false, false, false, false, "on")).listTools();
   const show = claude.find((tool) => tool.name === "show_on_wall")?.description ?? "";
   const answers = claude.find((tool) => tool.name === "get_wall_answers")?.description ?? "";
-  for (const words of [/from claude-code/, /unchanged/, /guests included/, /400, with a line for each problem/, /a page or a picture \(not switched on yet\)/, /403/, /guest mode/, /429/, /never Phil's yes/, /CANVAS on the hub and MCP_CANVAS here/, /404 while CANVAS is off/, /\.claude\/skills\/wall/]) assert.match(show, words);
-  for (const words of [/never Phil's yes for anything that restarts, deletes, buys, sends or changes a setting/, /right, which the hub works out/, /only reads/, /newest 50/, /404 while CANVAS is off/]) assert.match(answers, words);
+  for (const words of [/from claude-code/, /unchanged/, /guests included/, /400, with a line for each problem/, /a page or a picture \(not switched on yet\)/, /403/, /guest mode/, /429/, /never Phil's yes/, /Its switch is MCP_CANVAS here, off by default/, /\.claude\/skills\/wall/]) assert.match(show, words);
+  for (const words of [/never Phil's yes for anything that restarts, deletes, buys, sends or changes a setting/, /right, which the hub works out/, /only reads/, /newest 50/, /Its switch is MCP_CANVAS here/]) assert.match(answers, words);
   const jarvis = await (await connect(fakeApi(), true, false, false, false, false, false, "jarvis")).listTools();
   assert.equal(jarvis.find((tool) => tool.name === "show_on_wall")?.description, jarvisCanvasTools.show);
   assert.equal(jarvis.find((tool) => tool.name === "get_wall_answers")?.description, jarvisCanvasTools.answers);

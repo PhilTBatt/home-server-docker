@@ -242,7 +242,7 @@ test("a list the hub can't read is left alone: nothing is shown, and a share mad
 });
 
 test("Jarvis can open the shared page on the wall, but his token can't read what's on it; the wall's can, to draw it", async () => {
-  const { app } = await appWith({ SHARED: "on", WALL: "on", WAND: "on" });
+  const { app } = await appWith({ SHARED: "on", WALL: "on" });
   await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { title: "Words from outside", url: "https://example.com/model" } });
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: jarvis, payload: { page: "shared", by: "jarvis" } })).statusCode, 200);
   const taken = await app.inject({ url: "/wand/take", headers: jarvis });

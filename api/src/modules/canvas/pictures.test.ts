@@ -17,7 +17,7 @@ const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMOR
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
 const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
-const cardsOn = { CANVAS: "on" };
+const cardsOn = {};
 const on = { ...cardsOn, CANVAS_PICTURES: "on" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const jarvis = { authorization: `Bearer ${jarvisToken}` };
@@ -55,13 +55,13 @@ function picturesIn(body: { parts: Record<string, unknown>[]; beside?: Record<st
   return [...body.parts, ...(body.beside ?? [])].flatMap((part) => (part.type === "image" ? [part] : part.type === "steps" ? (part.steps as Record<string, unknown>[]).flatMap((step) => (step.image === undefined ? [] : [step.image as Record<string, unknown>])) : []));
 }
 
-test("CANVAS_PICTURES is off unless on, needs CANVAS, isn't a switch chore, and off leaves the config as it was", () => {
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on" }).canvas, { on: true });
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on", CANVAS_PICTURES: "off" }).canvas, { on: true });
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on", CANVAS_PICTURES: "on" }).canvas, { on: true, pictures: true });
+test("CANVAS_PICTURES is off unless on, needs nothing else, isn't a switch chore, and off leaves the config as it was", () => {
+  assert.deepEqual(readConfig(env).canvas, { on: true });
+  assert.deepEqual(readConfig({ ...env, CANVAS_PICTURES: "off" }).canvas, { on: true });
+  assert.deepEqual(readConfig({ ...env, CANVAS_PICTURES: "on" }).canvas, { on: true, pictures: true });
   assert.equal(Object.keys(readConfig({ ...env, ...on }).features).length, 23);
-  for (const extra of [{ CANVAS_PICTURES: "on" }, { CANVAS: "off", CANVAS_PICTURES: "on" }]) assert.throws(() => readConfig({ ...env, ...extra }), { message: "Settings in api/.env with a value that isn't allowed: CANVAS_PICTURES (on needs CANVAS=on too)" }, JSON.stringify(extra));
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...env, CANVAS: "on", CANVAS_PICTURES: value }), { message: "Settings in api/.env with a value that isn't allowed: CANVAS_PICTURES (off or on)" }, value);
+  for (const value of ["off", "yes"]) assert.deepEqual(readConfig({ ...env, CANVAS: value, CANVAS_PICTURES: "on" }).canvas, { on: true, pictures: true }, "a leftover CANVAS line changes nothing");
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...env, CANVAS_PICTURES: value }), { message: "Settings in api/.env with a value that isn't allowed: CANVAS_PICTURES (off or on)" }, value);
 });
 
 test("off, POST /canvas takes what it took before: no pictures, the old schema and a 256 KB body, and the picture routes are 404s the wall's token can't reach", async () => {

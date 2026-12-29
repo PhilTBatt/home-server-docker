@@ -37,7 +37,7 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
 const openOnWall = async (app: Awaited<ReturnType<typeof appWith>>["app"]) => (await app.inject({ url: "/wall/jarvis?after=-1", headers: hub })).json().page as { id: string; by: string; shownMs?: number } | null;
 
 
-const on = { WAND: "on" };
+const on = {};
 type App = Awaited<ReturnType<typeof appWith>>["app"];
 const bin = (app: App, page: string) => app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "binned", page } });
 const open = (app: App, page: string, who: object = { headers: hub }) => app.inject({ method: "POST", url: "/wall/page", ...who, payload: { page, by: "words" } });

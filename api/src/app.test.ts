@@ -1776,10 +1776,10 @@ test("a real media read logs only each source's state and counts, never a key", 
 
 const wandSources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
 
-test("with WAND on the phone moves and gestures with the hub's token, the wall reads them with its own, and the wall's token can't post or take", async () => {
+test("with the wand the phone moves and gestures with the hub's token, the wall reads them with its own, and the wall's token can't post or take", async () => {
   const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, wand: true } }, wallSources: wandSources });
   const wall = { authorization: `Bearer ${wallToken}` };
-  assert.equal((await app.inject({ method: "GET", url: "/wall", headers: wall })).json().wand, true, "WAND reaches the page");
+  assert.equal((await app.inject({ method: "GET", url: "/wall", headers: wall })).json().wand, true, "the wand reaches the page");
   for (const [method, url, payload] of [["POST", "/wand/move", { seq: 1, x: 0, y: 0 }], ["POST", "/wand/gesture", { seq: 1, kind: "tap" }], ["GET", "/wand/state", undefined], ["GET", "/wand/take", undefined], ["GET", "/wall/wand/", undefined], ["HEAD", "/wall/wand", undefined]] as const) {
     assert.equal((await app.inject({ method, url, payload, headers: wall })).statusCode, 401, `${method} ${url} with the wall's header`);
     assert.equal((await app.inject({ method, url, payload, cookies: { wall_token: wallToken } })).statusCode, 401, `${method} ${url} with the wall's cookie`);
@@ -1799,7 +1799,7 @@ test("with WAND on the phone moves and gestures with the hub's token, the wall r
   await app.close();
 });
 
-test("with WAND off, or WALL off, every wand route is a 404 and the picture says the wand is off", async () => {
+test("in a hub built without the wand, or with no wall, every wand route is a 404 and the picture says the wand is off", async () => {
   for (const off of [config, { ...config, wall: { ...config.wall, wand: true }, features: { ...config.features, wall: false } }]) {
     const app = await buildRealApp({ logger: false, config: off, wallSources: wandSources });
     for (const [method, url] of [["POST", "/wand/move"], ["POST", "/wand/gesture"], ["GET", "/wand/state"], ["GET", "/wand/take"]] as const) {
@@ -3589,10 +3589,10 @@ async function deckbuilderApp(extra: Partial<Config> = {}) {
   return buildRealApp({ logger: false, config: { ...config, deckbuilder: { on: true, token: gameToken }, ...extra }, deckbuilderDir: dir });
 }
 
-test("with DECKBUILDER off, /deckbuilder is a 404 saying how to switch it on and the features list is as it was", async () => {
+test("with no DECKBUILDER_TOKEN, /deckbuilder is a 404 saying what it needs and the features list is as it was", async () => {
   const app = await buildRealApp({ logger: false, config });
   const reply = await app.inject({ method: "GET", url: "/deckbuilder", headers: goodHeader });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The deckbuilder is switched off: set DECKBUILDER to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The deckbuilder is switched off: it needs DECKBUILDER_TOKEN in api/.env" }]);
   assert.equal("deckbuilder" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
   const game = await app.inject({ method: "POST", url: "/deckbuilder/runs", headers: { authorization: `Bearer ${gameToken}`, "x-forwarded-proto": "https" }, payload: madeUpRun });
   assert.equal(game.statusCode, 401, "no token is known for the game while it's off");

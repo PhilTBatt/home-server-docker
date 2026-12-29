@@ -284,13 +284,13 @@ test("locking down sends the wall back to its main page at once and says so in t
 
 test("while locked a page sent to the wall from the phone is refused with why, where unlocked it opens", async () => {
   const { lockdown } = await madeLockdown();
-  const app = await built({ LOCKDOWN: "on", WAND: "on" }, { lockdown });
+  const app = await built({ LOCKDOWN: "on" }, { lockdown });
   const send = (seq: number) => app.inject({ method: "POST", url: "/wand/gesture", headers: bearer, payload: { seq, kind: "flick-up", page: "calendar" } });
   await lockdown.lock("phone", new Date());
   const refused = await send(1);
   assert.deepEqual([refused.statusCode, refused.json()], [423, wandLocked]);
   assert.equal((await app.inject({ url: "/wand/state", headers: bearer })).json().open, null);
-  const open = await built({ LOCKDOWN: "on", WAND: "on" }, { lockdown: (await madeLockdown()).lockdown });
+  const open = await built({ LOCKDOWN: "on" }, { lockdown: (await madeLockdown()).lockdown });
   assert.equal((await open.inject({ method: "POST", url: "/wand/gesture", headers: bearer, payload: { seq: 1, kind: "flick-up", page: "calendar" } })).statusCode, 200);
   await app.close();
   await open.close();
@@ -391,7 +391,7 @@ test("while locked every route the wall's token can read gets the 423 but GET /w
   assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, wallSpeedRoute, ...controlsWallRoutes, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, ...driveModeWallReads, benchFrameRead])].sort());
   for (const route of lockedWallReads) assert.ok(wallTokenRoutes.has(route), route);
   const { lockdown } = await madeLockdown();
-  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on", MODELS: "on" });
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on", MODELS: "on" });
   const app = await buildApp({ logger: false, config, lockdown, claudePagesFolder: await mkdtemp(join(tmpdir(), "lockdown-pages-")) });
   await app.ready();
   const routes = routesOf(app.printRoutes({ commonPrefix: false }));
@@ -419,7 +419,7 @@ test("while locked every route the wall's token can read gets the 423 but GET /w
 
 test("the routes that need no credential are a fixed list, found by sending nothing to every route the API has, and none of them reads a body over 1 KiB from a caller nobody has checked", async () => {
   const mostOpenBody = 1024;
-  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_PAIR_WINDOW: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_PAIR_WINDOW: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });
   const app = await buildApp({ logger: false, config, claudePagesFolder: await mkdtemp(join(tmpdir(), "open-pages-")) });
   await app.ready();
   const routes = routesOf(app.printRoutes({ commonPrefix: false }));

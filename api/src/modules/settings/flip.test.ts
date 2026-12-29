@@ -16,6 +16,7 @@ import { hubSettings } from "./registry.js";
 import { settingsRoutes } from "./routes.js";
 import { settingsPage, type SettingRow } from "./page.js";
 
+const placesToken = "test-places-token-0123456789abcdef0123";
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "on", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", MORNING: "on", SWITCHES: "on", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", SETTINGS_FLIP: "on", MORNING_AT: "06:45", WALL_LOW_POWER: "on" };
 const trainsSet = { RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERT_DAYS: "tue,thu", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", TRAINS_HOME_WINDOW: "17:00-18:30", TRAINS_HOME_REMINDER: "16:45" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -74,7 +75,7 @@ test("every setting on the list has a rule for the phone: the 10 keep theirs, th
   for (const key of ["RAIL_STATIONS", "WALL_VOICE", "MUSIC_BARS", "LIBRARY_PLAY", "NOTIFY_BATCH"]) assert.equal(rule(key), "off-only", `${key}: switched on it adds a route, a tool, kept text or calls outside, so it's more than a display toggle`);
   for (const entry of hubSettings.filter((one) => one.words !== undefined || one.needed === true)) assert.equal(entry.phone, "desk", `${entry.key} isn't on or off, or has no default, so the phone never changes it`);
   assert.equal(rule("WALL_WEATHER_TOP"), "desk", "three words, though the list doesn't spell them out");
-  for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "CANVAS", "SHARED", "DECKBUILDER", "EXPLAIN", "REMINDERS_LATER", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
+  for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "SHARED", "EXPLAIN", "REMINDERS_LATER", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
   for (const key of ["PROJECTOR", "ACHIEVEMENTS"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
   for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "MEDIA_QBIT"]) assert.equal(rule(key), "both", key);
   assert.deepEqual(phoneTap("ROADMAP", true), { allowed: true, warning: null });
@@ -361,7 +362,7 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
 });
 
 test("the check says which settings a list would leave missing or not allowed, under the change that causes it, and the flip runs the same check and queues nothing for a list that can't start", async () => {
-  const { app, waiting, check, flip } = await hubWith({ ...trainsSet, CANVAS: "on", MCP_CANVAS: "on" });
+  const { app, waiting, check, flip } = await hubWith({ ...trainsSet, LOCATION: "on", LOCATION_TOKEN: placesToken, MCP_PLACES: "on" });
   const fine = await check(one("DAILY_SUMMARY", true));
   assert.deepEqual([fine.statusCode, fine.json(), fine.headers["cache-control"]], [200, { ok: true, rows: [], general: null }, "no-store"]);
   const beszel = { key: "SERVER_BESZEL", missing: ["BESZEL_PASSWORD", "BESZEL_USER"], wrong: [], with: [], other: false };
@@ -372,9 +373,9 @@ test("the check says which settings a list would leave missing or not allowed, u
   const refused = await flip(three);
   assert.deepEqual([refused.statusCode, refused.json()], [409, { ...flipWontStart, check: { ok: false, rows: [beszel, home], general: null } }]);
   assert.deepEqual(await waiting(), [], "nothing is queued, so nothing restarts, for a list that can't start");
-  const off = await check(one("CANVAS", false));
-  assert.deepEqual(off.json(), { ok: false, rows: [{ key: "CANVAS", missing: [], wrong: ["MCP_CANVAS"], with: [], other: false }], general: null }, "switching off something another switch needs is caught the same way");
-  assert.equal((await flip(one("CANVAS", false))).statusCode, 409);
+  const off = await check(one("LOCATION", false));
+  assert.deepEqual(off.json(), { ok: false, rows: [{ key: "LOCATION", missing: [], wrong: ["MCP_PLACES"], with: [], other: false }], general: null }, "switching off something another switch needs is caught the same way");
+  assert.equal((await flip(one("LOCATION", false))).statusCode, 409);
   const together = { changes: [{ key: "TRAINS_HOME", on: true }, { key: "TRAIN_ALERTS", on: true }] };
   assert.deepEqual((await check(together)).json(), { ok: true, rows: [], general: null }, "two that need each other are fine in one list");
   assert.deepEqual(await waiting(), []);
@@ -442,7 +443,7 @@ test("the check never repeats a value: every word of its answer is a setting's n
   assert.deepEqual(problemOf("missing", "TRAINS_FROM"), { kind: "missing", name: "TRAINS_FROM", with: [] });
   assert.deepEqual(problemOf("missing", "RAIL_RADAR_STATIONS (up to 6 stations' three-letter codes whose trains the radar follows)"), { kind: "missing", name: "RAIL_RADAR_STATIONS", with: [] }, "a missing setting that comes with a hint is still only its name");
   assert.deepEqual(problemOf("wrong", "TRAINS_TO (a different station from TRAINS_FROM, like KGX or ZZTOP_SECRET, never sk-ant-0123)"), { kind: "wrong", name: "TRAINS_TO", with: ["TRAINS_FROM"] }, "of a hint only the names of other settings are kept");
-  assert.deepEqual(problemOf("wrong", "CANVAS_PAGES (on needs CANVAS=on and WALL_TOKEN set too)"), { kind: "wrong", name: "CANVAS_PAGES", with: ["CANVAS", "WALL_TOKEN"] });
+  assert.deepEqual(problemOf("wrong", "WALL_CAST_TALK (on needs WALL_TOKEN set and TALK=on too)"), { kind: "wrong", name: "WALL_CAST_TALK", with: ["WALL_TOKEN", "TALK"] });
   for (const text of ["KGX (a station)", "sk-ant-0123456789 (a key)", "ZZTOP_SECRET", "", "trains_from", "https://example.invalid/TRAINS_FROM", " TRAINS_FROM", "TRAINS_FROMX (close to a name)"]) assert.deepEqual(problemOf("wrong", text), { kind: "other", name: "", with: [] }, `${text}: a message that doesn't start with a setting's name gives no words at all`);
   assert.deepEqual(notSwitches.filter((name) => hubSettings.some((entry) => entry.key === name)), []);
   assert.equal(settingNames.size, hubSettings.length + notSwitches.length);
@@ -476,9 +477,9 @@ test("the check never repeats a value: every word of its answer is a setting's n
     for (const row of answer.rows) assert.ok(row.key === "ROADMAP" || row.key === "WALL_SURFACES", "a row is only ever one of the changes asked about");
   }
   assert.ok(seen > 1000, `${seen} names seen over every setting given a planted value in turn`);
-  const { app, check, flip } = await hubWith({ CANVAS: "on", MCP_CANVAS: "on" });
-  const reply = await check(one("CANVAS", false));
-  for (const secret of [fewest.API_TOKEN, fewest.WALL_TOKEN, fewest.JARVIS_API_TOKEN, "test-topic", "wobble"]) assert.ok(!reply.body.includes(secret) && !(await flip(one("CANVAS", false))).body.includes(secret), "no token, topic or value in either answer");
+  const { app, check, flip } = await hubWith({ LOCATION: "on", LOCATION_TOKEN: placesToken, MCP_PLACES: "on" });
+  const reply = await check(one("LOCATION", false));
+  for (const secret of [fewest.API_TOKEN, fewest.WALL_TOKEN, fewest.JARVIS_API_TOKEN, "test-topic", "wobble", placesToken]) assert.ok(!reply.body.includes(secret) && !(await flip(one("LOCATION", false))).body.includes(secret), "no token, topic or value in either answer");
   await app.close();
 });
 

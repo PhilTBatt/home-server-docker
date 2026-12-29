@@ -502,7 +502,7 @@ test("a bad or unknown pointing is dropped and the recording is still kept, with
   assert.doesNotMatch(lines.join("\n"), /secret-key/);
 });
 
-test("with WAND off the pointing header is ignored altogether, good or bad", async () => {
+test("with no wand the pointing header is ignored altogether, good or bad", async () => {
   const lines: string[] = [];
   const { app, desk, clock } = buildApp(allOn, 50, lines, false);
   await seen(app);

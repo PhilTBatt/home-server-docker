@@ -209,13 +209,13 @@ change README.md '`WRAPPED`' '`WRAPPED` and `JARVIS_WRAPPED`'
 check_has "a setting of Jarvis's that's one of the hub's over again is wrong, whatever either is set to" "wrong settings: JARVIS_WRAPPED is the hub's WRAPPED over again, and Jarvis follows the hub's own switches now (jarvis/src/twins.ts)" "$(fit)"
 restore api/src/modules/settings/registry.ts README.md
 
-output=$(fit "CANVAS=on")
-check_has "one he keeps a switch of his own for, on in the hub and off in Jarvis, is worth a look" "look settings: CANVAS is on in the hub and JARVIS_CANVAS is off, so Jarvis does nothing with it" "$output"
+output=$(fit "TEACH=on")
+check_has "one he keeps a switch of his own for, on in the hub and off in Jarvis, is worth a look" "look settings: TEACH is on in the hub and JARVIS_TEACH is off, so Jarvis does nothing with it" "$output"
 check "but isn't wrong" "" "$(grep '^wrong ' <<< "$output")"
-check_has "and the other way round" "look settings: JARVIS_CANVAS is on and CANVAS is off in the hub, so Jarvis has nothing to ask it for" "$(fit "JARVIS_CANVAS=on")"
-check "with both on there's nothing to say" "" "$(fit "CANVAS=on JARVIS_CANVAS=on" | grep CANVAS)"
-check "and with no switches given, as for a batch being tried, nothing is guessed" "" "$(fit | grep CANVAS)"
-check "a value that isn't on, off or set is never taken in" "" "$(fit "CANVAS=on JARVIS_CANVAS=a-secret" | grep secret)"
+check_has "and the other way round" "look settings: JARVIS_TEACH is on and TEACH is off in the hub, so Jarvis has nothing to ask it for" "$(fit "JARVIS_TEACH=on")"
+check "with both on there's nothing to say" "" "$(fit "TEACH=on JARVIS_TEACH=on" | grep TEACH)"
+check "and with no switches given, as for a batch being tried, nothing is guessed" "" "$(fit | grep TEACH)"
+check "a value that isn't on, off or set is never taken in" "" "$(fit "TEACH=on JARVIS_TEACH=a-secret" | grep secret)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

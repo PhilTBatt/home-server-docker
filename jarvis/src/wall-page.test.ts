@@ -463,7 +463,7 @@ test("the hub's refusal is handled: nothing shows, his note says what to switch,
   const cases: [number, Record<string, unknown>, string, "hub off" | "hub refused"][] = [
     [403, { error: "Pages are written by Claude Code with the hub's token: Jarvis asks Claude Code for one" }, "the hub doesn't take pages from Jarvis: set CANVAS_JARVIS_PAGES=on in api/.env", "hub off"],
     [400, { error: "Pages aren't switched on on this hub: send kind card, a card built from parts" }, "pages are off on the hub: set CANVAS_PAGES=on and CANVAS_JARVIS_PAGES=on in api/.env", "hub off"],
-    [404, { error: "Cards on the wall are switched off: set CANVAS to on in api/.env" }, "cards are off on the hub: set CANVAS=on in api/.env", "hub off"],
+    [404, { error: "Cards on the wall are switched off in this hub" }, "cards are off on the hub, so it may be older than Jarvis", "hub off"],
     [400, { error: "That page has markup the wall refuses: take it out and send it again", problems: ["a tag that loads, links or leaves"] }, "the hub said 400: That page has markup the wall refuses: take it out and send it again", "hub refused"],
     [403, { error: "That page is private, so it isn't shown or changed while the hub is in guest mode" }, "the hub said 403: That page is private, so it isn't shown or changed while the hub is in guest mode", "hub refused"],
     [429, {}, "the hub said 429: the hub replied 429", "hub refused"],

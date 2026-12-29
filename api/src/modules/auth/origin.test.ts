@@ -234,7 +234,7 @@ test("with it on, reading is untouched from anywhere, a HEAD too, apart from the
 });
 
 test("with it on, tokens in a header are never asked where they came from: the hub's, Jarvis's and the wall's work with no Origin and with any", async () => {
-  const { app, callers, refusals } = await hubWith({ ...checked, CANVAS: "on" });
+  const { app, callers, refusals } = await hubWith(checked);
   await jarvisListening(app);
   for (const headers of [{}, { origin: "https://evil.example", "sec-fetch-site": "cross-site" }, { origin: "null" }]) {
     assert.equal((await app.inject({ method: "POST", url: "/mode", headers: { ...hub, ...headers }, payload: { mode: "gaming", by: "phone" } })).statusCode, 200);

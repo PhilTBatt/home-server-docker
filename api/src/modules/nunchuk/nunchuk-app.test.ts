@@ -51,9 +51,10 @@ function music() {
   return { state, parts: { auth, client: createSpotifyClient({ auth, fetcher: spotify.fetcher, now: () => 0 }) }, calls: () => spotify.seen.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.url.pathname.replace(/^\/v1/, "")}${decodeURIComponent(one.url.search)}`) };
 }
 
-async function sofa(t: TestContext, settings: Record<string, string> = {}, nunchukFile?: string, wiz = pretendWiz()) {
+async function sofa(t: TestContext, settings: Record<string, string> = {}, nunchukFile?: string, wiz = pretendWiz(), wand = true) {
   const dir = await mkdtemp(join(tmpdir(), "nunchuk-app-"));
-  const config = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", WAND: "on", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: standInClientId, SPOTIFY_REDIRECT_URI: standInRedirect, ...settings });
+  const read = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: standInClientId, SPOTIFY_REDIRECT_URI: standInRedirect, ...settings });
+  const config = wand ? read : { ...read, wall: { ...read.wall, wand: false, touch: undefined } };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const lockdown = createLockdown({ file: lockdownPath(dir) });
   await lockdown.load();
@@ -219,7 +220,7 @@ test("a set is pinned from the phone or the wall's own menu, is there after a re
 });
 
 test("before one has been heard the wall's menu has nothing about it, and with no music or wand those two sets aren't offered", async (t) => {
-  const it = await sofa(t, { SPOTIFY: "off", WAND: "off" });
+  const it = await sofa(t, { SPOTIFY: "off" }, undefined, false);
   assert.deepEqual(await it.menu(), ["Follow the screen (now)", "Menus"]);
   const { music: hasMusic, pointer } = await it.view();
   assert.deepEqual([hasMusic, pointer], [false, false]);
@@ -349,7 +350,7 @@ test("a turned board is back how it started when the page is closed and opened a
 
 test("each extra button does what's picked on the phone: the next set that's there, Home, the music, and it's there after a restart", async (t) => {
   const file = join(await mkdtemp(join(tmpdir(), "nunchuk-kept-")), "nunchuk.json");
-  const it = await sofa(t, { WAND: "off" }, file);
+  const it = await sofa(t, {}, file, undefined, false);
   const picked = await it.choose({ extras: ["next-set", "home", "play-pause", "menu"] });
   assert.deepEqual([picked.statusCode, (picked.json() as HandView).extras.map((one) => one.does)], [200, ["next-set", "home", "play-pause", "menu"]]);
   assert.deepEqual((await it.choose({ extras: ["next-set"] })).json(), wrongShape);

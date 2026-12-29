@@ -29,7 +29,7 @@ const locks = [
   ["could gain more (no-new-privileges)", gainsNothing],
 ];
 const loosened = /^    (?:read_only: false|privileged:|cap_add:|user: ["']?(?:root|0)\b)/m;
-const keptTwins = ["CANVAS", "EXPLAIN", "HOUSE_SOUNDS", "MUSIC_BARS", "PROJECTOR", "TEACH"];
+const keptTwins = ["EXPLAIN", "HOUSE_SOUNDS", "MUSIC_BARS", "PROJECTOR", "TEACH"];
 const wrong = [];
 const look = [];
 const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : "");

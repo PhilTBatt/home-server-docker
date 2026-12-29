@@ -22,7 +22,7 @@ async function buildApp(options: { on?: boolean; privatePages?: string[]; mode?:
 const move = (app: Awaited<ReturnType<typeof buildApp>>["app"], seq: number, x = 0, y = 0) => app.inject({ method: "POST", url: "/wand/move", payload: { seq, x, y } });
 const gesture = (app: Awaited<ReturnType<typeof buildApp>>["app"], payload: object) => app.inject({ method: "POST", url: "/wand/gesture", payload });
 
-test("every route is a 404 that says so while WAND is off, even with a body that wouldn't parse", async () => {
+test("every route is a 404 that says so with no wand, even with a body that wouldn't parse", async () => {
   const { app, kept } = await buildApp({ on: false });
   for (const [method, url] of [["POST", "/wand/move"], ["POST", "/wand/gesture"], ["GET", "/wall/wand"], ["GET", "/wall/wand?after=-1&pointing=card:server"], ["GET", "/wand/state"], ["GET", "/wand/take"]] as const) {
     const response = await app.inject({ method, url, payload: method === "POST" ? { seq: 1, x: 0, y: 0 } : undefined });

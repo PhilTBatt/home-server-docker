@@ -20,13 +20,13 @@ const coordinates = { FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
 const wall = { WALL_TOKEN: "test-wall-token-0123456789abcdef0123" };
 const steam = { STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
 const library = { LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef" };
-const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", WAND: "on" };
+const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("74 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 74);
-  assert.equal(new Set(builtInHub).size, 74);
+test("77 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 77);
+  assert.equal(new Set(builtInHub).size, 77);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "spotify", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -86,7 +86,7 @@ test("a part that's off says it's switched off, as Jarvis listens for, and names
   const app = await buildApp({ logger: false, config: readConfig(fewest) });
   const waits: [string, readonly string[]][] = [
     ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds], ["/disruptions", disruptionNeeds],
-    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", ["STEAM=on", "XBOX=on"]],
+    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", ["STEAM=on", "XBOX=on"]], ["/deckbuilder", ["DECKBUILDER_TOKEN"]],
   ];
   for (const [url, needs] of waits) {
     const reply = await app.inject({ url, headers: { authorization: `Bearer ${fewest.API_TOKEN}` } });
@@ -108,7 +108,7 @@ test("each of the hub's 23 parts that's built in is on exactly when what it need
     for (const name of needs) {
       assert.ok(notSwitches.includes(name), `${name} is a key, an address or a token, never a switch`);
       assert.equal(readConfig({ ...fewest, ...given[name] }).features[feature], true, feature);
-      assert.equal(readConfig({ ...whole, TRAIN_ALERTS: "off", WAND: "off", [name]: "" }).features[feature], false, `${feature} without ${name}`);
+      assert.equal(readConfig({ ...whole, TRAIN_ALERTS: "off", [name]: "" }).features[feature], false, `${feature} without ${name}`);
     }
   }
   assert.deepEqual([waitsFor("trainAlerts"), waitsFor("talk")], [["TRAIN_ALERTS"], ["TALK"]], "a part with a switch of its own waits for that");
@@ -128,7 +128,9 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
     ["the map of the UK", (config) => config.wall.map === true, wall],
     ["marks on the map", (config) => config.wall.mapMarks === true, wall],
-    ["touching the wall", (config) => config.wall.touch === true, { WAND: "on", ...wall }],
+    ["touching the wall", (config) => config.wall.touch === true, wall],
+    ["the wand", (config) => config.wall.wand, wall],
+    ["the deckbuilder", (config) => config.deckbuilder?.on === true, { DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" }],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
     ["what Jarvis is doing in the glow", (config) => config.wall.glowStates === true, { ...wall, WALL_GLOW: "dim" }],
     ["keeping a page up", (config) => config.wall.pins === true, wall],
@@ -140,7 +142,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     assert.equal(on(readConfig({ ...fewest, ...needs })), true, what);
   }
   const bare = readConfig(fewest);
-  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap, bare.recap, bare.goodnight, bare.timings, bare.lists].map((one) => one?.on), Array.from({ length: 15 }, () => true), "these need nothing");
+  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap, bare.recap, bare.goodnight, bare.timings, bare.lists, bare.canvas].map((one) => one?.on), Array.from({ length: 16 }, () => true), "these need nothing");
   assert.deepEqual([bare.parts, bare.settings?.on, bare.settings?.flip, bare.settingsGeneral?.on], [{ deals: false }, true, false, true]);
   assert.deepEqual(Object.entries(bare.wall).filter(([, value]) => value === true), [], "and with no WALL_TOKEN nothing of the wall's is on");
 });
@@ -163,7 +165,7 @@ test("half of a pair, or a key without the stations that go with it, still stops
 
 test("a switch that's still one says which setting it needs when what it needs is built in", () => {
   const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE)`), Object.keys(env)[0]);
-  for (const name of ["WAND", "WALL_GLOW", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
+  for (const name of ["WALL_GLOW", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
   wrong({ TRAIN_ALERTS: "on", NTFY_TOPIC: "test-topic", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" });
   for (const text of sources(src).map((file) => readFileSync(file, "utf8"))) assert.doesNotMatch(text, new RegExp(`\\(on (?:only )?needs [^)"]*\\b(?:${builtInHub.join("|")})=on`));
 });
