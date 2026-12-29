@@ -158,3 +158,18 @@ test("alerts today aren't yesterday's still, before the first check after midnig
   assert.deepEqual(await rows("2026-05-12T22:59:00Z"), ["Under your price", "Alerts today", "The links"]);
   assert.deepEqual(await rows("2026-05-12T23:01:00Z"), ["Under your price", "The links"]);
 });
+
+test("prices are written without setting the format up again for each one", () => {
+  const real = Number.prototype.toLocaleString;
+  let setUp = 0;
+  Number.prototype.toLocaleString = function counted(this: number, ...given: Parameters<typeof real>) {
+    setUp += 1;
+    return real.apply(this, given);
+  };
+  try {
+    assert.deepEqual([1_050, 100, 123_456_700, 123_456_789, 0, -250].map(poundsOf), ["£10.50", "£1", "£1,234,567", "£1,234,567.89", "£0", "£-2.50"]);
+  } finally {
+    Number.prototype.toLocaleString = real;
+  }
+  assert.equal(setUp, 0);
+});

@@ -21,8 +21,11 @@ const groupNames: Record<string, string> = { "whole pc": "PCs", server: "Servers
 const months = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", month: "long" });
 const days = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "long" });
 
+const whole = new Intl.NumberFormat("en-GB");
+const withPence = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function poundsOf(pence: number): string {
-  return pence % 100 === 0 ? `£${(pence / 100).toLocaleString("en-GB")}` : `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `£${(pence % 100 === 0 ? whole : withPence).format(pence / 100)}`;
 }
 
 export function apartWords(under: number): string {
