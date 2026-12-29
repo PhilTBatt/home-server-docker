@@ -787,6 +787,9 @@ const modeEveryMs = 10_000;
 /** @type {string | null} */ let modeSeen = null;
 /** @type {string | null} */ let modeDrawn = null;
 let modeMissed = false;
+let hubMisses = 0;
+const missesGone = 2;
+const healthCards = ["doctor-card", "alerts-card", "backup-card", "status-card"];
 let guestTurns = 0;
 /** @type {number | undefined} */ let modeTimer;
 let counting = false;
@@ -1054,7 +1057,7 @@ async function loadWifi() {
 
 
 async function loadServer() {
-  const got = await fetchReply("/api/system/status", "Couldn't load the server status");
+  const got = await fetchReply("/api/system/status", "Couldn't load the server status", healthWait());
   if ("text" in got) {
     serverText.textContent = got.text;
     ringState.diskFree = null;
@@ -1070,7 +1073,7 @@ async function loadServer() {
 }
 
 async function loadBackup() {
-  const got = await fetchReply("/api/system/backup", "Couldn't load the backup status");
+  const got = await fetchReply("/api/system/backup", "Couldn't load the backup status", healthWait());
   const look = "text" in got ? backupUnread : backupLook(/** @type {import("./backup-card.js").BackupState} */ (got.reply), Date.now());
   drawBackupIcon(byId("backup-icon"), look);
   ringState.backupOld = look.old;
@@ -1088,7 +1091,7 @@ async function loadBackup() {
 }
 
 async function loadAlerts() {
-  const got = await fetchReply("/api/system/alerts", "Couldn't load alerts");
+  const got = await fetchReply("/api/system/alerts", "Couldn't load alerts", healthWait());
   if ("text" in got) {
     alertsList.replaceChildren(listItem(got.text));
     ringState.alerts = "unread";
@@ -1166,7 +1169,7 @@ function doctorNotRead(text) {
 }
 
 async function loadDoctor() {
-  const got = await fetchReply("/api/system/doctor", "Couldn't check the server");
+  const got = await fetchReply("/api/system/doctor", "Couldn't check the server", healthWait());
   if ("text" in got) {
     doctorNotRead(got.text);
     return false;
@@ -2112,9 +2115,36 @@ function guestsChanged() {
 
 const benchDoor = createBenchDoor({ says: (line) => levels.says("benchcam", line, line !== null), ask: (path) => fetch(path), go: () => levels.down({ page: "benchcam", view: null }), busy: () => isBusy(document), now: () => Date.now(), kept: () => window.sessionStorage ?? null });
 
+/** @returns {RequestInit | undefined} */
+function healthWait() {
+  return hubMisses >= missesGone ? { signal: within(cardWaitMs) } : undefined;
+}
+
+/** @param {boolean} answered */
+function hubHeard(answered) {
+  const before = hubMisses;
+  hubMisses = answered || document.hidden ? 0 : before + 1;
+  if (document.hidden || (answered ? before < missesGone : hubMisses !== missesGone)) return;
+  for (const card of ["ring", ...healthCards]) loadedAt.delete(card);
+  if (!answered) leads.serverUnsure();
+  leadsAt = -leadsEveryMs;
+  refreshHome();
+}
+
+/**
+ * @param {string} input
+ * @param {RequestInit} [init]
+ */
+async function askHub(input, init) {
+  const response = await fetch(input, init).catch(() => null);
+  hubHeard(response !== null && response.status < 500);
+  if (response === null) throw new Error("the hub didn't answer");
+  return response;
+}
+
 function watchMode() {
   if (document.hidden) return;
-  void kept.askLock((input, init) => fetch(input, init));
+  void kept.askLock(askHub);
   void benchDoor.look();
   loadedAt.delete("mode");
   void loadCard("mode");
@@ -3245,7 +3275,7 @@ const alsoNeeds = {
 
 /** @type {Record<string, CardLoad>} */
 const cardLoads = {
-  "ring": { every: 0, load: () => loadCards(["doctor-card", "alerts-card", "backup-card", "status-card"]) },
+  "ring": { every: 0, load: () => loadCards(healthCards) },
   "morning-card": { every: 0, load: () => loadMorning() },
   "nfc-card": { every: Number.POSITIVE_INFINITY, load: () => nfcTags.show(true) },
   "mode": { every: 0, load: () => loadMode(), host: "mode-sheet" },
@@ -5284,6 +5314,7 @@ playingPause.addEventListener("click", async () => {
 });
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", () => {
+  hubMisses = 0;
   if (document.hidden) return kept.asleep();
   void kept.askLock((input, init) => fetch(input, init));
   if (knownFeatures !== null && !keptOnly && knownFeatures.modes !== true) void kept.modeRead();
