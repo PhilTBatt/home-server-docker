@@ -55,8 +55,10 @@ export type Library = {
 
 export type LibraryDeps = { fetcher?: typeof fetch; now?: () => number; wait?: (ms: number) => Promise<void>; log?: LibraryLog; subscriptions?: Subscriptions };
 
+const londonDays = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
+
 export function londonDay(at: number): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+  return londonDays.format(new Date(at));
 }
 
 export function readRange(value: unknown): string | null {
