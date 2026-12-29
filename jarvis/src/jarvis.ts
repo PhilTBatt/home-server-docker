@@ -404,6 +404,7 @@ try {
     logged.log = log;
     return {
       session: chat,
+      lookFirst: !guest && hubOn,
       record: log?.record,
       rate: log?.rate,
       recordNewChat: log?.newChat,

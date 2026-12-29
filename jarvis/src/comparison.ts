@@ -91,6 +91,7 @@ export function isLogLine(value: unknown): value is LogLine {
     (line.recovered === null || typeof line.recovered === "boolean") &&
     (line.spokeFirst === undefined || line.spokeFirst === null || typeof line.spokeFirst === "boolean") &&
     (line.retried === undefined || line.retried === null || typeof line.retried === "boolean") &&
+    (line.lookedFirst === undefined || line.lookedFirst === true) &&
     isHeard(line.heard)
   );
 }

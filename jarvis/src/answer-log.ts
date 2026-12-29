@@ -135,6 +135,7 @@ export type LogLine = {
   outsideRefused?: number;
   spokeFirst?: boolean | null;
   retried?: boolean | null;
+  lookedFirst?: true;
   heard?: LoggedHeard;
   phone?: true;
 };
@@ -217,6 +218,7 @@ export function logLine(context: LogContext, chat: string, question: number, at:
     ...(outside !== undefined && (context.webAfterOutside === "ask" || context.webAfterOutside === "block") ? { outsideAsked: outside.asked, outsideYes: outside.yes, outsideRefused: outside.refused } : {}),
     spokeFirst: stats?.spokeFirst ?? null,
     retried: stats?.retried ?? null,
+    ...(stats?.lookedFirst === true ? { lookedFirst: true as const } : {}),
     ...(outcome.phone === true ? { phone: true as const } : {}),
     ...(outcome.heard === undefined ? {} : { heard: { recordedMs: Math.round(outcome.heard.recordedMs), textMs: Math.round(outcome.heard.textMs), ...(outcome.heard.wake === true ? { wake: true as const } : {}), ...(outcome.heard.follow === true ? { follow: true as const } : {}), ...(outcome.heard.button === true ? { button: true as const } : {}), ...(outcome.heard.ender === undefined ? {} : { ender: outcome.heard.ender }), ...(outcome.heard.pauseMs === undefined ? {} : { pauseMs: outcome.heard.pauseMs }), ...(outcome.heard.wakeMs === undefined ? {} : { wakeMs: Math.round(outcome.heard.wakeMs) }), ...(outcome.heard.full === true ? { full: true as const } : {}), ...(outcome.heard.voice === undefined ? {} : { voice: outcome.heard.voice.owner ? ("owner" as const) : outcome.heard.voice.who === null ? ("unknown" as const) : ("known" as const) }) } }),
   };

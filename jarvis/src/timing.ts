@@ -13,6 +13,7 @@ export type AnswerStats = {
   refusedTools: string[];
   spokeFirst: boolean | null;
   retried: boolean | null;
+  lookedFirst?: true;
 };
 
 export type Answer = {

@@ -14,6 +14,7 @@ import { followOnNote, isRecent, type FollowOnCheck } from "./look-up-follow.js"
 import type { LookUpMode } from "./look-up-log.js";
 import { inHisWords, isPhraseTool, afterOthersWordsDoes, phraseAfter, phraseDone, phraseEmail, phraseEmailOne, phraseEmailTyped, phraseHisOnly, phraseIn, phraseNoYes, phraseOwnTool, phraseRoomOnly, phraseToolName, phraseUnknown, phraseUndoYours, type PhraseTool } from "./phrase-tool.js";
 import type { ToolOutcome } from "./brain-tools.js";
+import { askLookingFirst, lookingFirstNote } from "./look-first.js";
 import { bringsOthersWords, bringsOutsideText, isLookUpTool, lookUpToolName, questionIn, type OutsideWatch } from "./look-up-tool.js";
 import type { CircuitGate } from "./circuit-tools.js";
 import type { PcGate } from "./pc-tools.js";
@@ -352,6 +353,7 @@ export function notDroppedNote(why: string): string {
 }
 
 export type ChatDeps = {
+  lookFirst?: boolean;
   lines: AsyncIterable<string>;
   session: AgentSession;
   write: (text: string) => void;
@@ -1086,8 +1088,9 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       : (phrase) =>
           usePhrase(deps, state, { heard, own, yes: (does) => confirm(phraseToolName, { does }), note: (text) => show(`${newLine()}${text}`), outside: () => ((state.othersWords = true), (deps.web?.tool ?? deps.outside)?.saw?.()) }, phrase),
   );
+  const ask: AgentSession["ask"] = deps.lookFirst === true && keepCant ? (question, listener = {}) => askLookingFirst(deps.session, question, listener, () => show(`${newLine()}  (${lookingFirstNote})\n`)) : (question, listener) => deps.session.ask(question, listener);
   const timer = withPausableTimeout(
-    deps.session.ask(withSizeLine(withTimeLine(withFactsChange(withAloud(withMisheard(withBench(screen ? `${message}\n\n${shortSpokenLine}` : message, state.benchLine), misheard), aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
+    ask(withSizeLine(withTimeLine(withFactsChange(withAloud(withMisheard(withBench(screen ? `${message}\n\n${shortSpokenLine}` : message, state.benchLine), misheard), aloud), factsLine), deps.clock === undefined ? null : timeLine(deps.clock())), deps.sizeLine?.(state.lastRequestTokens) ?? null), {
       text: (given) => {
         streamed = true;
         const passed = hold === null ? given : hold.push(given);
