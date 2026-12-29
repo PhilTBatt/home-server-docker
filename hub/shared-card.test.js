@@ -51,10 +51,10 @@ test("what another app shares is read from the address: the title, the words and
   assert.equal(safeLink("http://[::1]:8080/x"), null);
 });
 
-test("sharing while the hub's starting again says it isn't answering, and only a hub that says so has sharing switched off", () => {
+test("sharing while the hub's starting again says it isn't answering, and only a hub without sharing says it can't be shared to", () => {
   assert.equal(sharingStops(200, { shared: true }), "");
-  assert.equal(sharingStops(200, { shared: false }), "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.");
-  assert.equal(sharingStops(200, {}), "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.");
+  assert.equal(sharingStops(200, { shared: false }), "This hub can't be shared to yet, so nothing was kept. It can once the hub is up to date.");
+  assert.equal(sharingStops(200, {}), "This hub can't be shared to yet, so nothing was kept. It can once the hub is up to date.");
   assert.equal(sharingStops(401, { error: "Unauthorized" }), "Log in to Home Hub first, then share it again.");
   for (const status of [500, 502, 503, 504]) assert.equal(sharingStops(status, null), "The hub isn't answering just now. It wasn't kept: share it again in a minute.", String(status));
 });

@@ -25,6 +25,7 @@ export const builtInHub = [
   "WALL_SURFACES",
   "WRAPPED",
   "DOG_LOG",
+  "SHARED",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;

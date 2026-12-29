@@ -84,8 +84,8 @@ test("the list is tidy: no setting twice, every category used and known, names s
 });
 
 test("a value is only ever on, off, one of that setting's own words, set or unset, and always a word the page will take", () => {
-  const seen = seenOf({ SHARED: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", ROADMAP: " on ", REMINDERS: "on" }, { SHARED: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
-  assert.deepEqual([seen.SHARED, seen.PARTY, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
+  const seen = seenOf({ WALL_LOW_POWER: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", ROADMAP: " on ", REMINDERS: "on" }, { WALL_LOW_POWER: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
+  assert.deepEqual([seen.WALL_LOW_POWER, seen.PARTY, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
   assert.deepEqual([seen.PROJECTOR_POWER.value, seen.FOOTBALL_COMPETITION.value], ["wake-sleep", "PL"], "a word with a hyphen or capitals is still a word");
   assert.deepEqual(seen.FORECAST_SOURCE, { value: "metoffice", given: true }, "one of its own words shows even when the feature it belongs to is off and the hub never read it");
   assert.deepEqual([seen.TRAMS.value, seen.LOCATION.value], [settingSet, settingSet], "never the text itself");
@@ -117,14 +117,14 @@ test("a value is only ever on, off, one of that setting's own words, set or unse
 });
 
 test("the page groups the hub's settings by category with counts, names a flip only for the switches a chore can flip and only while flipping is on, and groups Jarvis's as How Jarvis works does, by their plain names", () => {
-  const config = readConfig({ ...fewest, SHARED: "on", MORNING: "on", MORNING_AT: "06:45", CHORES: "on", SWITCHES: "on", NIGHTLY_TESTS: "off" });
+  const config = readConfig({ ...fewest, WALL_LOW_POWER: "on", MORNING: "on", MORNING_AT: "06:45", CHORES: "on", SWITCHES: "on", NIGHTLY_TESTS: "off" });
   assert.ok(config.settings !== undefined);
   const page = settingsPage(config.settings.seen, config.features, null);
   assert.equal(page.jarvis, null);
   assert.deepEqual(page.hub.groups.map((group) => group.id), settingCategories.map((category) => category.id));
   assert.equal(page.hub.on + page.hub.off, hubSettings.length);
   const row = (key: string) => page.hub.groups.flatMap((group) => group.rows).find((one) => one.key === key);
-  assert.deepEqual(row("SHARED"), { key: "SHARED", name: "share to the hub from any app", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null }, "on, but not one a chore flips");
+  assert.deepEqual(row("WALL_LOW_POWER"), { key: "WALL_LOW_POWER", name: "low power for a slow screen", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null }, "on, but not one a chore flips");
   assert.deepEqual(row("MORNING"), { key: "MORNING", name: "the wake-up in the morning", value: "on", given: true, on: true, flip: "switch-off-morning", say: "the morning", tap: false, warning: null });
   assert.deepEqual(["REMINDERS", "WALL", "SETTINGS"].map(row), [undefined, undefined, undefined], "what's built in has no row");
   assert.deepEqual([row("TALK")?.flip, row("TALK")?.say, row("TALK")?.name], [null, null, "talk to Jarvis from the phone"], "TALK is off, and no chore switches it on, so nothing says to ask for one");

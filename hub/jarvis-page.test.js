@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
-import { openPage } from "./page-rig.js";
+import { openPage, replied } from "./page-rig.js";
 import { phrasesFirst } from "./phrases-card.js";
 
 const options = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => page.byId("pick-options").children;
@@ -105,4 +105,17 @@ test("what Claude sent still opens only in its own locked box, and nothing of it
   await page.open("jarvis/claude");
   assert.deepEqual([page.asked("/api/canvas"), page.asked("/api/canvas/pages"), page.shown("cpg")], [1, 1, true]);
   assert.equal(page.byId("view-jarvis-claude").querySelectorAll("iframe").length, 0);
+});
+
+test("with nothing shared yet the card says how to share, and one that can't be read says that, not that it's empty", async () => {
+  const good = pageReplies()["/api/shared"];
+  const page = await openPage({ features: { shared: true }, replies: { ...pageReplies(), "/api/shared": { ...good, items: [] } } });
+  await page.open("jarvis/inbox");
+  assert.deepEqual([page.shown("shared-card"), page.shown("shared-empty"), page.byId("shared-list").children.length], [true, true, 0]);
+  const empty = page.text("shared-empty");
+  const broken = await openPage({ features: { shared: true }, replies: { ...pageReplies(), "/api/shared": () => replied(500, { error: "no" }) } });
+  await broken.open("jarvis/inbox");
+  assert.equal(broken.shown("shared-card"), true);
+  assert.ok(!broken.shown("shared-empty") || broken.text("shared-empty") !== empty);
+  assert.match(broken.text("shared-status"), /^Couldn't load the shared things: /);
 });

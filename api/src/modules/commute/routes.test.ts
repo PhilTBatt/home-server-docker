@@ -38,8 +38,8 @@ test("commute stats are there with the train alerts, whatever a line left for CO
 
 test("the commute page is private in guest mode, listed or not, and once only", () => {
   assert.ok(!readConfig({ ...fewest, TRAIN_ALERTS: "off" }).wall.privatePages.includes("commute"));
-  assert.deepEqual(readConfig(fewest).wall.privatePages, ["commute", "wrapped", "roadmap", "model", ...alwaysPrivate]);
-  assert.deepEqual(readConfig({ ...fewest, WALL_PRIVATE_PAGES: "deals,commute" }).wall.privatePages, ["deals", "commute", "wrapped", "roadmap", "model", ...alwaysPrivate]);
+  assert.deepEqual(readConfig(fewest).wall.privatePages, ["commute", "wrapped", "roadmap", "model", "shared", ...alwaysPrivate]);
+  assert.deepEqual(readConfig({ ...fewest, WALL_PRIVATE_PAGES: "deals,commute" }).wall.privatePages, ["deals", "commute", "wrapped", "roadmap", "model", "shared", ...alwaysPrivate]);
 });
 
 test("without the train alerts GET /commute is a 404 that says how, the page isn't listed and the features list doesn't say commute", async () => {

@@ -36,17 +36,14 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean }
   return { app, file, modes };
 }
 
-test("SHARED is left out unless set to on, turning it on hides the page in guest mode, and anything else is refused in the usual words", () => {
-  assert.ok(!("shared" in readConfig(fewest)));
-  assert.ok(!readConfig(fewest).wall.privatePages.includes("shared"));
-  const on = readConfig({ ...fewest, SHARED: "on" });
-  assert.deepEqual(on.shared, { on: true });
-  assert.ok(on.wall.privatePages.includes("shared"));
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, SHARED: value }), { message: "Settings in api/.env with a value that isn't allowed: SHARED (off or on)" }, value);
+test("sharing is always there and its page always hidden in guest mode, and a line left for it does nothing", () => {
+  assert.deepEqual(readConfig(fewest).shared, { on: true });
+  assert.ok(readConfig(fewest).wall.privatePages.includes("shared"));
+  for (const value of ["on", "off", "yes", "1"]) assert.deepEqual(readConfig({ ...fewest, SHARED: value }), readConfig(fewest), value);
 });
 
-test("with SHARED off, every /shared route is a 404 saying how to switch it on, the features list says so and the wall won't open the page", async () => {
-  const { app } = await appWith({ WALL: "on" });
+test("a hub built without sharing answers every /shared route with a 404 that says so, leaves it out of the features and won't open its page", async () => {
+  const app = await buildApp({ logger: false, config: { ...readConfig(fewest), shared: undefined } });
   for (const [method, url] of [["GET", "/shared"], ["POST", "/shared"], ["DELETE", "/shared"], ["DELETE", "/shared/0123abcd"], ["POST", "/shared/0123abcd/print"]] as const) {
     const reply = await app.inject({ method, url, cookies: phone, payload: method === "POST" ? { text: "x", print: true } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, sharedOff], `${method} ${url}`);
@@ -76,7 +73,7 @@ test("a link is kept only when it's a plain http or https address: no other sche
 });
 
 test("only the phone's own login shares, marks and removes; the hub's token reads; Jarvis and the wall get nothing", async () => {
-  const { app, file } = await appWith({ SHARED: "on" });
+  const { app, file } = await appWith({});
   const sent = await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { title: "A print", text: "https://example.com/model/1", print: true } });
   assert.equal(sent.statusCode, 201);
   const item = sent.json().item as { id: string; title: string; link: string; print: boolean; text: null };
@@ -105,7 +102,7 @@ test("only the phone's own login shares, marks and removes; the hub's token read
 });
 
 test("in guest mode nothing is shared and the list comes back empty", async () => {
-  const { app, modes } = await appWith({ SHARED: "on", MODES: "on" });
+  const { app, modes } = await appWith({ MODES: "on" });
   await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { text: "before the guests came" } });
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   assert.deepEqual((await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { text: "x" } })).json(), sharedGuest);
@@ -144,7 +141,7 @@ test("a file of the wrong shape, or with a link or words the hub wouldn't have s
   const shared = createShared({ file });
   await assert.rejects(shared.view(), { message: sharedBroken });
   await assert.rejects(shared.add({ title: "After", text: null, link: null, print: false }, new Date("2026-12-08T12:00:00.000Z")), { message: sharedBroken });
-  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SHARED: "on" }), shared, sharedFile: file });
+  const app = await buildApp({ logger: false, config: readConfig({ ...fewest }), shared, sharedFile: file });
   assert.deepEqual([(await app.inject({ url: "/shared", cookies: phone })).statusCode, (await app.inject({ url: "/shared", cookies: phone })).json()], [500, sharedDamaged]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { text: "After", print: false } })).json(), sharedDamaged);
   assert.match(sharedDamaged.error, new RegExp(sharedStore(shared).title), "what to forget is named as the privacy page names it");
@@ -162,11 +159,11 @@ test("the wall's page is the newest things and the ones to print, with each link
   assert.doesNotMatch(JSON.stringify(page), /secret-path|token=|https?:/);
 });
 
-test("the page is in the page list, a folder and the explanations, opens only by asking, and with SHARED on the wall opens it and gives its details", async () => {
+test("the page is in the page list, a folder and the explanations, opens only by asking, and the wall opens it and gives its details", async () => {
   assert.equal(wallPages.find((page) => page.id === "shared")?.title, "Shared things");
   assert.deepEqual(homeOf("shared"), { folder: "folderhouse", section: "Extras" });
   assert.ok(openOnlyPages.includes("shared") && typeof pageAbout.shared === "string");
-  const { app } = await appWith({ SHARED: "on", WALL: "on" });
+  const { app } = await appWith({ WALL: "on" });
   await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { title: "A model", url: "https://example.com/model", print: true } });
   const opened = await app.inject({ method: "POST", url: "/wall/page", cookies: phone, payload: { page: "shared", by: "wand", seconds: 60 } });
   assert.deepEqual([opened.statusCode, opened.json()], [200, { open: "shared", seconds: 60 }]);
@@ -175,7 +172,7 @@ test("the page is in the page list, a folder and the explanations, opens only by
 });
 
 test("the shared things are listed on what the hub knows about me, and forgetting them clears them", async () => {
-  const { app } = await appWith({ SHARED: "on", PRIVACY: "on", PRIVACY_FORGET: "on" });
+  const { app } = await appWith({ PRIVACY: "on", PRIVACY_FORGET: "on" });
   await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { text: "keep this" } });
   const rows = (await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string; place: string; items: number; forget: string; kept: string }[];
   const row = rows.find((one) => one.id === "shared");
@@ -184,8 +181,9 @@ test("the shared things are listed on what the hub knows about me, and forgettin
   assert.match(row.kept, /the newest 100/);
   const forgot = await app.inject({ method: "POST", url: "/privacy/shared/forget", cookies: phone, payload: { yes: "shared" } });
   assert.deepEqual([forgot.statusCode, forgot.json().done, forgot.json().row.items], [200, "forgot", 0]);
-  const without = await appWith({ PRIVACY: "on" });
-  assert.ok(!((await without.app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string }[]).some((one) => one.id === "shared"));
+  const config = readConfig({ ...fewest, PRIVACY: "on" });
+  const without = await buildApp({ logger: false, config: { ...config, shared: undefined }, sharedFile: join(await folder(), "shared.json") });
+  assert.ok(!((await without.inject({ url: "/privacy", headers: hub })).json().stores as { id: string }[]).some((one) => one.id === "shared"));
 });
 
 test("a link found inside the words loses the punctuation that followed it, and the words lose the whole of it", () => {
@@ -235,14 +233,14 @@ test("a list the hub can't read is left alone: nothing is shown, and a share mad
   await assert.rejects(shared.add({ title: "x", text: null, link: null, print: false }, new Date()));
   assert.ok((await stat(file)).isDirectory(), "still what it was");
   assert.deepEqual(notes, ["the shared things couldn't be read, so nothing is shown or changed until they can be"], "said once, not on every read the wall makes while the page is open");
-  const config = readConfig({ ...fewest, SHARED: "on" });
+  const config = readConfig({ ...fewest });
   const app = await buildApp({ logger: false, config, shared, sharedFile: file });
   assert.deepEqual([(await app.inject({ url: "/shared", cookies: phone })).statusCode, (await app.inject({ url: "/shared", cookies: phone })).json()], [500, sharedNotRead]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { text: "x" } })).json(), sharedNotSaved);
 });
 
 test("Jarvis can open the shared page on the wall, but his token can't read what's on it; the wall's can, to draw it", async () => {
-  const { app } = await appWith({ SHARED: "on", WALL: "on" });
+  const { app } = await appWith({ WALL: "on" });
   await app.inject({ method: "POST", url: "/shared", cookies: phone, payload: { title: "Words from outside", url: "https://example.com/model" } });
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: jarvis, payload: { page: "shared", by: "jarvis" } })).statusCode, 200);
   const taken = await app.inject({ url: "/wand/take", headers: jarvis });
