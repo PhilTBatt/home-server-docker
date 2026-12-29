@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
+import { readyPico } from "./circuits-kept-pico.js";
 
 const here = new URL(".", import.meta.url).pathname;
 
@@ -47,9 +48,7 @@ function bench(start, extra = {}) {
   assert.ok("circuit" in read, read.problem);
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 16 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 16 });
   heard.length = 0;
   const runner = running.createRunner(circuit);
   let wiring = loop.wiringOf(circuit);

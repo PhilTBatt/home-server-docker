@@ -2,163 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { build } from "esbuild";
-import { ramDisk } from "./circuits-pico-bench.js";
-
-/**
- * @typedef {import("./src/circuits/model.js").Circuit} Circuit
- * @typedef {import("./src/circuits/pico-protocol.js").PicoEvent} PicoEvent
- * @typedef {import("./src/circuits/pico-protocol.js").PinReport} PinReport
- */
-
-const here = new URL(".", import.meta.url).pathname;
-const folder = new URL("./circuits/boards/", import.meta.url);
-
-/**
- * @param {string} entry
- * @returns {Promise<any>}
- */
-async function bundled(entry) {
-  const built = await build({ entryPoints: [new URL(entry, import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: here });
-  return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
-}
-
-const engine = await bundled("./src/circuits/pico-engine.ts");
-const model = await bundled("./src/circuits/model.ts");
-const running = await bundled("./src/circuits/runner.ts");
-const loop = await bundled("./src/circuits/run-loop.ts");
-const files = await bundled("./src/circuits/board-files.ts");
-const { starters } = await bundled("./src/circuits/starters.ts");
-const course = await bundled("./src/circuits/lessons.ts");
-const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-const bootrom = readFileSync(new URL("./circuits/pico/bootrom-b1.bin", import.meta.url));
-const firmware = readFileSync(new URL("./circuits/pico/micropython-rp2-pico-v1.29.0.bin", import.meta.url));
-const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
-
-/** @param {string} name */
-const onDisk = (name) => readFileSync(new URL(name, folder), "utf8");
-
-/**
- * @param {string} id
- * @returns {Circuit}
- */
-function starter(id) {
-  const found = starters.find((/** @type {any} */ one) => one.id === id);
-  assert.ok(found, `there is a ${id} starter`);
-  return found.circuit;
-}
-
-/**
- * @param {Circuit} start
- * @param {{ code?: string, files?: Record<string, string> | null }} [extra]
- */
-function bench(start, extra = {}) {
-  let circuit = extra.code === undefined ? start : { ...start, code: extra.code };
-  /** @type {PicoEvent[]} */
-  const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {PicoEvent} */ event) => heard.push(event), reportEvery: 16 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
-  heard.length = 0;
-  const runner = running.createRunner(circuit);
-  let wiring = loop.wiringOf(circuit);
-  const cosim = loop.createCosim();
-  /** @type {PinReport[]} */
-  const pins = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "in", pull: "none", level: 0, duty: 0, edges: 0, use: "none" }));
-  const port = {
-    pins: () => pins,
-    setInput: (/** @type {number} */ gpio, /** @type {0 | 1 | null} */ level) => pico.setInput(gpio, level),
-    setAdc: (/** @type {number} */ channel, /** @type {number} */ volts) => pico.setAdc(channel, volts),
-    setImu: (/** @type {any} */ imu) => pico.setImu(imu),
-    setStrips: (/** @type {number[]} */ gpios) => pico.setStrips(gpios),
-    setSensors: (/** @type {any[]} */ sensors) => pico.setSensors(sensors),
-    setAir: (/** @type {any} */ air) => pico.setAir(air),
-    setGadgets: (/** @type {any[]} */ list) => pico.setGadgets(list),
-  };
-  const state = { text: "", error: /** @type {string | null} */ (null), running: false, ended: false, times: /** @type {number[]} */ ([]), frame: runner.frame() };
-  let taken = 0;
-  let counted = 0;
-  const drain = () => {
-    for (; taken < heard.length; taken += 1) {
-      const event = heard[taken];
-      if (event.type === "frame") {
-        for (const pin of event.pins) pins[pin.gpio] = pin;
-        state.text += event.text;
-        const now = state.text.split("would post: ").length - 1;
-        for (; counted < now; counted += 1) state.times.push(event.time);
-      } else if (event.type === "ended") {
-        state.running = false;
-        state.ended = true;
-        if (event.error !== null) state.error = event.error.message;
-      } else if (event.type === "state" && event.state === "running") {
-        state.running = true;
-      }
-    }
-  };
-  pico.setGadgets([]);
-  cosim.wire(port, wiring, runner.tick(1 / 60));
-  pico.setFiles(extra.files === undefined ? files.boardFilesFor(circuit.code) : extra.files);
-  pico.setHubReply(0);
-  pico.run(circuit.code);
-  const api = {
-    state,
-    pico,
-    pins,
-    /** @param {number} seconds */
-    go(seconds) {
-      const step = 1 / 20;
-      for (let gone = 0; gone < seconds - 1e-9; gone += step) {
-        pico.advance(step);
-        drain();
-        cosim.before(runner, port);
-        const frame = runner.tick(step);
-        cosim.after(frame, port, wiring);
-        cosim.wire(port, wiring, frame);
-        state.frame = frame;
-      }
-    },
-    /** @param {() => boolean} done @param {number} most */
-    until(done, most) {
-      for (let gone = 0; gone < most && !done(); gone += 0.05) api.go(0.05);
-      return done();
-    },
-    /** @param {string} id @param {Record<string, number>} fields */
-    set(id, fields) {
-      const made = model.applyOps(circuit, [{ op: "set", id, ...fields }]);
-      assert.ok("circuit" in made, made.problem);
-      circuit = made.circuit;
-      runner.setCircuit(circuit);
-      wiring = loop.wiringOf(circuit);
-      cosim.wire(port, wiring, state.frame);
-    },
-    /** @param {(circuit: Circuit) => Circuit} change */
-    swap(change) {
-      circuit = change(circuit);
-      runner.setCircuit(circuit);
-      wiring = loop.wiringOf(circuit);
-      cosim.wire(port, wiring, state.frame);
-    },
-    posts() {
-      return files.hubPosts(state.text.replace(/\r/g, ""));
-    },
-    lines() {
-      return state.text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
-    },
-  };
-  return api;
-}
-
-/**
- * @param {number} got
- * @param {number} wanted
- * @param {number} within
- * @param {string} what
- */
-function near(got, wanted, within, what) {
-  assert.ok(typeof got === "number" && Math.abs(got - wanted) <= within, `${what}: wanted ${wanted}, got ${got}`);
-}
-
-const box = starter("room-box-board");
+import { bench, box, course, dutyOf, engine, files, loop, model, near, notes, onDisk, partsOn, pretendClock, readme, rough, starter, toldLamp } from "./circuits-roombox-bench.js";
 
 test("the room box starter is the BME280, the VEML7700 and a motion sensor on the pins the real box uses, with no fault", () => {
   const wiring = loop.wiringOf(box);
@@ -257,11 +101,6 @@ test("the filament box program takes a BME280 as well as an SHT40, and posts onl
   assert.deepEqual(Object.keys(post.body.readings).sort(), ["humidity", "pressure", "temp"]);
   near(post.body.readings.pressure, 1013, 0.2, "pressure");
 });
-
-const partsOn = (/** @type {string[]} */ parts, more = "") => {
-  const given = files.boardFilesFor(`import gadget_link\n${parts.map((part) => `import part_${part}`).join("\n")}\n`);
-  return { ...given, "secrets.py": `${given["secrets.py"]}GADGET = True\nFITTED = ${JSON.stringify(parts)}\n${more}` };
-};
 
 test("the room box's own program: the link first, then the sensors part, which posts as the gadget and at once when something moves or the light changes a lot", () => {
   const run = bench(box, { code: files.gadgetProgram, files: partsOn(["sensors"]) });
@@ -377,9 +216,6 @@ test("the room box's build guide: the pin plan is the parts' own pins with none 
   assert.ok(readFileSync(new URL("./src/circuits/ui/circuits-sheet.tsx", import.meta.url), "utf8").includes(">Starting set<"));
 });
 
-/** @param {number} level */
-const dutyOf = (level) => (level / 100) ** 2.2;
-
 test("the lamp part on the simulated Pico: off at boot and until told, then PWM on GP22 at the level the hub gives, faded there", () => {
   const untold = bench(box, { code: files.gadgetProgram, files: partsOn(["light"]) });
   untold.go(4);
@@ -387,7 +223,7 @@ test("the lamp part on the simulated Pico: off at boot and until told, then PWM 
   assert.equal(untold.state.error, null, untold.state.text);
   assert.equal(untold.pins[22].use, "pwm");
   assert.equal(untold.pins[22].duty, 0, "a hub that has said no level leaves the lamp off");
-  const told = bench(box, { code: files.gadgetProgram, files: partsOn(["light"], 'LAMP = {"v": 3, "level": 60}\n') });
+  const told = bench(box, { code: toldLamp('{"v": 3, "level": 60}'), files: partsOn(["light"]) });
   /** @type {number[]} */
   const seen = [];
   for (let step = 0; step < 100; step += 1) {
@@ -404,7 +240,7 @@ test("the lamp part on the simulated Pico: off at boot and until told, then PWM 
 test("the lamp part shows what Jarvis is doing with brightness, drawn on the Pico from a state: breathing while he thinks, steady while he listens", () => {
   /** @param {string} lamp @param {number} seconds */
   const duties = (lamp, seconds) => {
-    const run = bench(box, { code: files.gadgetProgram, files: partsOn(["light"], `LAMP = ${lamp}\n`) });
+    const run = bench(box, { code: toldLamp(lamp), files: partsOn(["light"]) });
     run.go(6);
     /** @type {number[]} */
     const seen = [];
@@ -495,23 +331,6 @@ test("a part fitted later is ticked behind What's fitted, saved, then taken with
   }
 });
 
-const pretendClock = `import time
-now = [1000]
-def later(ms):
-    now[0] = time.ticks_add(now[0], ms)
-class Clock:
-    slept = 0
-    def ticks_ms(self):
-        return now[0]
-    def ticks_add(self, a, b):
-        return time.ticks_add(a, b)
-    def ticks_diff(self, a, b):
-        return time.ticks_diff(a, b)
-    def sleep_ms(self, ms):
-        self.slept = max(self.slept, ms)
-        later(min(ms, 1000))
-`;
-
 test("the light sensor reads after a week without a six-day sleep, and is set up again after a loose wire instead of saying 0 for ever", () => {
   const run = bench(box, { code: `${pretendClock}import gadget_link
 import veml7700
@@ -538,90 +357,6 @@ print("back", light.lux())
   assert.equal(run.state.error, null, run.state.text);
   assert.deepEqual(run.lines().slice(-4), ["first 219 205", "a week later 219 205", "loose wire 0", "back 219"]);
 });
-
-test("the tag reader's aerial and timer are switched on again after a loose wire, and only then", () => {
-  const run = bench(box, { code: `import gadget_link
-import mfrc522
-class Pin:
-    def value(self, level):
-        pass
-class Chip:
-    def __init__(self):
-        self.lose()
-    def lose(self):
-        self.kept = {mfrc522.VERSION: 0x92, mfrc522.TX_CONTROL: 0x80}
-        self.at = 0
-    def write(self, data):
-        self.at = data[0] >> 1 & 0x3F
-        if len(data) > 1:
-            self.kept[self.at] = data[1]
-            if self.at == mfrc522.T_PRESCALER:
-                sets[0] += 1
-    def read(self, most):
-        return bytes((self.kept.get(self.at, 0),))
-sets = [0]
-chip = Chip()
-reader = mfrc522.MFRC522(chip, Pin())
-def state():
-    return sets[0], chip.kept.get(mfrc522.TX_CONTROL), chip.kept.get(mfrc522.T_MODE), chip.kept.get(mfrc522.TX_ASK)
-reader.uid()
-reader.uid()
-print("start", *state())
-chip.lose()
-reader.uid()
-reader.uid()
-print("back", *state())
-` });
-  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.deepEqual(run.lines().slice(-2), ["start 1 131 128 64", "back 2 131 128 64"]);
-});
-
-test("a tag already lying on the reader as the box starts does nothing: it counts once it has been lifted and tapped", () => {
-  const code = `import builtins
-import io
-import time
-builtins.open = lambda name, mode="r": io.BytesIO(b"k" * 32)
-import gadget_link as link
-import mfrc522
-import part_tags
-link.start()
-mine = {"id": "roombox-1"}
-part_tags.start(link, mine)
-def looks(number, times):
-    mfrc522.seen[0] = number
-    for _ in range(times):
-        link.feed()
-        part_tags.step(time.ticks_ms())
-        time.sleep_ms(160)
-looks(b"\\x01\\x02\\x03\\x04", 8)
-print("left there", link.count)
-looks(None, 1)
-looks(b"\\x01\\x02\\x03\\x04", 3)
-print("one missed look", link.count)
-looks(None, 4)
-print("lifted", link.count)
-looks(b"\\x01\\x02\\x03\\x04", 3)
-print("tapped", link.count)
-looks(None, 4)
-looks(b"\\x05\\x06\\x07\\x08", 2)
-print("another", link.count)
-`;
-  const given = files.boardFilesFor(`import secrets\n\nsecrets.FITTED = ["tags"]\nimport gadget_link\n`);
-  assert.ok(given["part_tags.py"] !== undefined);
-  const run = bench(starter("room-box-board"), { code, files: { ...given, "mfrc522.py": "seen = [None]\n\n\nclass MFRC522:\n    def __init__(self, *more):\n        pass\n\n    def uid(self):\n        return seen[0]\n" } });
-  assert.equal(run.until(() => run.state.ended, 14), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.deepEqual(run.lines().filter((line) => /^(left|one|lifted|tapped|another) /.test(line)), ["left there 0", "one missed look 0", "lifted 0", "tapped 2", "another 4"], run.state.text);
-});
-
-/** @param {ReturnType<typeof bench>} run @param {number} gpio @param {number} seconds @param {(ms: number) => 0 | 1} level */
-function rough(run, gpio, seconds, level) {
-  for (let ms = 0; ms < seconds * 1000; ms += 1) {
-    run.pico.setInput(gpio, level(ms));
-    run.pico.advance(0.001);
-  }
-}
 
 test("noise on a door contact's wire is no door opening: a hum, short dips and a break of 50 ms post nothing, and a real opening is posted in about a tenth of a second", () => {
   const run = bench(starter("door-board"), { code: files.gadgetProgram, files: partsOn(["door"]) });
@@ -697,144 +432,6 @@ print("and then", sent[0]["motion"], len(sent))
   assert.deepEqual(run.lines(), ["first [{'open': False}]", "it won't settle, so nothing is sent", "a minute of noise []", "then open [{'open': True}]", "held back []", "the rest [{'temp': 21}]", "and then False 1"]);
 });
 
-const pretendReader = `${pretendClock}import builtins
-import io
-import random
-builtins.open = lambda name, mode="r": io.BytesIO(b"k" * 32)
-import gadget_link
-import mfrc522
-import part_tags
-class Chip:
-    def __init__(self):
-        self.tag = None
-        self.dead = None
-        self.miss = self.wild = 0
-        self.lose()
-    def lose(self):
-        self.kept = {mfrc522.VERSION: 0x92, mfrc522.TX_CONTROL: 0x80}
-        self.fifo = []
-        self.at = 0
-    def answer(self, asked):
-        tag = self.tag
-        if tag is None or self.kept[mfrc522.TX_CONTROL] & 3 != 3 or random.random() < self.miss:
-            return []
-        whole = list(tag) + [tag[0] ^ tag[1] ^ tag[2] ^ tag[3]]
-        if asked == [mfrc522.WAKE]:
-            return [4, 0]
-        if asked == [0x93, 0x20]:
-            return whole
-        return [8] + list(mfrc522.crc_a(bytes((8,)))) if asked[:7] == [0x93, 0x70] + whole else []
-    def write(self, data):
-        if self.dead is not None:
-            return
-        self.at = data[0] >> 1 & 0x3F
-        if data[0] & 0x80:
-            return
-        if self.at == mfrc522.FIFO:
-            self.fifo.append(data[1])
-        elif self.at == mfrc522.LEVEL:
-            self.fifo = []
-        else:
-            self.kept[self.at] = data[1]
-        if self.at == mfrc522.FRAMING and data[1] & 0x80:
-            self.fifo = self.answer(self.fifo)
-            self.kept[mfrc522.IRQ] = 0x30 if self.fifo else 0x01
-    def read(self, most):
-        asks[0] += 1
-        if self.dead is not None:
-            return bytes((self.dead,))
-        if random.random() < self.wild:
-            return bytes((random.getrandbits(8),))
-        if self.at == mfrc522.FIFO:
-            return bytes((self.fifo.pop(0) if self.fifo else 0,))
-        return bytes((len(self.fifo) if self.at == mfrc522.LEVEL else self.kept.get(self.at, 0),))
-class Link:
-    def press(self, button, action, ago=0):
-        if action == "down":
-            taps[0] += 1
-        return {"ok": True}
-    def flash(self, ms):
-        pass
-random.seed(4)
-asks = [0]
-taps = [0]
-chip = Chip()
-link = Link()
-link.keyed = gadget_link.keyed
-clock = Clock()
-part_tags.names.update({"time": clock, "SPI": lambda *more, **named: chip})
-mfrc522.names["time"] = clock
-def looks(ms):
-    end = time.ticks_add(now[0], ms)
-    while time.ticks_diff(end, now[0]) > 0:
-        part_tags.step(now[0])
-        later(10)
-def tapped():
-    count, taps[0] = taps[0], 0
-    return count
-`;
-
-test("a tag lying on the reader is tapped once whatever the wires do: the reader's wire or power out and back, and answers lost or garbled", () => {
-  const run = bench(box, { code: `${pretendReader}part_tags.start(link, {"id": "roombox-1"})
-looks(1000)
-chip.tag = bytes((1, 2, 3, 4))
-looks(1000)
-print("put down", tapped())
-for dead in (0, 255):
-    chip.dead = dead
-    looks(1200)
-    chip.dead = None
-    looks(1200)
-    print("wire out", tapped())
-chip.dead = 0
-chip.lose()
-looks(1200)
-chip.dead = None
-looks(1200)
-print("power out", tapped())
-chip.miss = 0.2
-looks(12000)
-print("answers lost", tapped())
-chip.miss = 0
-chip.wild = 0.1
-looks(12000)
-print("answers garbled", tapped())
-chip.wild = 0
-looks(300)
-chip.tag = None
-looks(600)
-chip.wild = 0.2
-looks(12000)
-chip.wild = 0
-print("nothing there", tapped())
-looks(300)
-chip.tag = bytes((1, 2, 3, 4))
-looks(400)
-print("put down again", tapped())
-` });
-  assert.equal(run.until(() => run.state.ended, 90), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.deepEqual(run.lines(), ["a tag was tapped: done", "put down 1", "wire out 0", "wire out 0", "power out 0", "answers lost 0", "answers garbled 0", "nothing there 0", "a tag was tapped: done", "put down again 1"]);
-});
-
-test("a reader that doesn't answer at the start is looked for once a second, cheaply, and works as soon as it's there", () => {
-  const run = bench(box, { code: `${pretendReader}chip.dead = 255
-part_tags.start(link, {"id": "roombox-1"})
-asks[0] = 0
-began = now[0]
-looks(10000)
-print("asked", asks[0], clock.slept)
-chip.dead = None
-looks(1700)
-chip.tag = bytes((1, 2, 3, 4))
-looks(300)
-print("tapped", tapped())
-` });
-  assert.equal(run.until(() => run.state.ended, 30), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.deepEqual(run.lines(), ["the tag reader isn't up, so it's looked for once a second: no tag reader answers", "asked 9 5", "a tag was tapped: done", "tapped 1"]);
-});
-
 test("the room box's steps say what a person needs: a line that works in the shell, the watchdog after Stop, the pocket for the BME280, the switch board's printed order and the early Pico 2 W's pull-down", () => {
   const guide = course.lessons.find((/** @type {any} */ one) => one.id === "room-box").guide;
   const trouble = guide.trouble.join("\n");
@@ -843,106 +440,4 @@ test("the room box's steps say what a person needs: a line that works in the she
   assert.match(trouble, /Thonny loses the board about 8 seconds after you press Stop/);
   assert.match(trouble, /Pico 2 W may do it by itself.*A4/);
   assert.match(guide.setup.join("\n"), /the BME280 in the pocket at its far end/);
-});
-
-/**
- * @param {string} part
- * @param {string} id
- */
-function slotProgram(part, id) {
-  const names = ["gadget_update.py", ...files.partFiles[part]];
-  const slot = Object.fromEntries([["gadget_main.py", files.gadgetProgram], ...names.map((name) => [name, name === "gadget_update.py" ? files.gadgetUpdate : files.boardShared[name]])]);
-  return `${ramDisk}import json
-import socket
-FILES = json.loads(${JSON.stringify(JSON.stringify(slot))})
-os.mkdir("a")
-os.mkdir("b")
-for name in FILES:
-    with open("a/" + name, "w") as file:
-        file.write(FILES[name])
-for name in ("gadget_main.py", "part_sensors.py", "room_sensors.py", "filament_box.py", "door.py", "window.py"):
-    with open(name, "w") as file:
-        file.write("raise ValueError('an old file beside main.py was used')\\n")
-with open("slot", "w") as file:
-    file.write('{"use": "a", "state": "good", "version": "v-1"}')
-del FILES
-socket.PRETEND["GET /api/gadgets/mine"] = {"id": "${id}", "name": "Made up", "parts": ["${part}"], "version": "v-1"}
-socket.PRETEND["GET /api/gadgets/update"] = {"version": "v-1", "go": False, "files": []}
-import gadget_boot
-gadget_boot.start()
-`;
-}
-
-const slotFiles = () => ({ "secrets.py": `${files.boardSim["secrets.py"]}GADGET = True\n`, "network.py": files.boardSim["network.py"], "socket.py": files.boardSim["socket.py"], "ssl.py": files.boardSim["ssl.py"], "ntptime.py": files.boardSim["ntptime.py"], "gadget_link.py": files.boardShared["gadget_link.py"], "gadget_boot.py": files.gadgetBoot });
-
-for (const [what, id, keys] of /** @type {const} */ ([["filament-box-board", "filament-box", ["humidity", "temp"]], ["room-box-board", "filamentbox-1", ["humidity", "pressure", "temp"]]])) {
-  test(`the filament box as a gadget on the ${what}'s sensor: its own program runs as a part out of a slot, past old files beside main.py, and posts ${keys.join(", ")} as ${id}${keys.length === 3 ? ", once a minute" : ""}`, () => {
-    const run = bench(starter(what), { code: slotProgram("filament", id), files: slotFiles() });
-    assert.equal(run.until(() => run.posts().some((/** @type {any} */ post) => post.status !== null), 20), true, run.state.text);
-    assert.equal(run.state.error, null, run.state.text);
-    assert.ok(run.lines().includes(`I am ${id} with 1 parts`) && run.lines().includes("filament box sensor: air"), run.state.text);
-    const post = run.posts()[0];
-    assert.deepEqual([post.status, post.body.board, Object.keys(post.body.readings).sort()], [204, id, [...keys]]);
-    near(post.body.readings.temp, 21, 0.1, "temperature");
-    assert.equal(run.state.text.includes("an old file"), false);
-    if (keys.length === 2) return;
-    run.go(57);
-    assert.equal(run.posts().length, 1, "nothing in between");
-    assert.equal(run.until(() => run.posts().length === 2, 5), true, run.state.text);
-    assert.equal(run.state.running, true, "the watchdog was fed all the while");
-  });
-}
-
-for (const [what, part, id] of [["door-board", "door", "doorboard-1"], ["window-board", "window", "windowboard-1"]]) {
-  test(`the ${part} board as a gadget: its own program runs as a part out of a slot, and a change is posted at once, never twice in 5 s`, () => {
-    const run = bench(starter(what), { code: slotProgram(part, id), files: slotFiles() });
-    assert.equal(run.until(() => run.posts().some((/** @type {any} */ post) => post.status !== null), 20), true, run.state.text);
-    assert.equal(run.state.error, null, run.state.text);
-    assert.ok(run.lines().includes(`${part}: shut`), run.state.text);
-    run.swap((circuit) => ({ ...circuit, code: "" }));
-    assert.deepEqual([run.posts()[0].body.board, run.posts()[0].body.readings], [id, { open: false }]);
-    run.go(6);
-    assert.equal(run.posts().length, 1);
-    run.set("reed1", { set: 0 });
-    run.go(1);
-    assert.deepEqual(run.posts().slice(1).map((/** @type {any} */ post) => post.body.readings), [{ open: true }], "posted at once");
-    run.set("reed1", { set: 1 });
-    run.go(2);
-    assert.equal(run.posts().length, 2, "nothing more inside the 5 s");
-    run.go(4);
-    assert.deepEqual(run.posts()[2]?.body.readings, { open: false });
-    assert.equal(run.state.running, true);
-    assert.equal(run.state.text.includes("an old file"), false);
-  });
-}
-
-test("a filament box gadget with its sensor unplugged says so and keeps trying, and takes the sensor when it's back", () => {
-  const box15 = starter("filament-box-board");
-  const run = bench({ ...box15, parts: box15.parts.filter((/** @type {any} */ part) => part.kind === "pico"), wires: [] }, { code: slotProgram("filament", "filamentbox-1"), files: slotFiles() });
-  run.go(16);
-  assert.equal(run.posts().length, 0, run.state.text);
-  assert.ok(run.lines().includes("filament box sensor: nothing answers") && run.lines().includes("no sensor answers yet"), run.state.text);
-  assert.equal(run.lines().some((/** @type {string} */ line) => line.startsWith("part ")), false, "the part isn't dropped");
-  run.swap(() => ({ ...box15, code: "" }));
-  assert.equal(run.until(() => run.posts().length > 0, 25), true, run.state.text);
-  assert.deepEqual(Object.keys(run.posts()[0].body.readings).sort(), ["humidity", "temp"]);
-});
-
-test("each sensor board's program is written once: it runs by itself as main.py, and as a part it's imported, never copied", () => {
-  for (const [part, name, board] of [["filament", "filament_box.py", "filament-box"], ["door", "door.py", "room-door"], ["window", "window.py", "room-window"]]) {
-    const program = onDisk(name);
-    const wrapped = onDisk(`part_${part}.py`);
-    assert.ok(program.endsWith(`if __name__ == "__main__":\n    gadget_link.run("${board}", ${part === "filament" ? "sensors.read" : "read, is_open"})\n`), name);
-    assert.equal(program.split("gadget_link.run(").length, 2, `${name} starts its own loop only when it's the program`);
-    assert.ok(wrapped.startsWith(`import ${name.slice(0, -3)}\nimport part_sensors\n`) && wrapped.includes("part_sensors.begin(link, mine, ") && wrapped.includes("part_sensors.step(now)"), wrapped);
-    assert.equal(/Pin\(|I2C\(|readings\(|ticks/.test(wrapped), false, `part_${part}.py has no pins, no reading and no timing of its own`);
-    assert.equal(files.boardPrograms[board], files.boardShared[name], "and the studio's lesson runs the same text");
-    assert.equal(files.boardShared[name], program);
-    assert.equal(files.boardShared[`part_${part}.py`], wrapped);
-    assert.ok(notes.includes(`\`part_${part}.py\``), `docs/circuits.md names part_${part}.py`);
-    const given = Object.keys(files.boardFilesFor(files.gadgetProgramWith([part])));
-    assert.deepEqual(given.slice(6), files.partFiles[part]);
-    assert.ok(given.length <= engine.fileRules.most);
-  }
-  assert.equal(/gadget_link\.run|part_/.test(onDisk("doorway.py")), false, "the doorway board isn't a gadget");
 });

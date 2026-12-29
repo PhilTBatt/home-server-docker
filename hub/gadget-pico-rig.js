@@ -1,5 +1,6 @@
 // @ts-check
 import { readFileSync } from "node:fs";
+import { readyPico } from "./circuits-kept-pico.js";
 import { bundled } from "./forge-rig.js";
 
 const engine = await bundled("./src/circuits/pico-engine.ts");
@@ -19,9 +20,7 @@ export const keyNames = ["1", "2", "3", "a", "4", "5", "6", "b", "7", "8", "9", 
 export function bench(circuit, code, own = {}) {
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 4 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 4 });
   heard.length = 0;
   const runner = running.createRunner(circuit);
   const wiring = loop.wiringOf(circuit);

@@ -187,6 +187,8 @@ test("each test's Pico has nothing left of the one before, and one that was hand
   one.setGadgets([{ kind: "oled", id: "oled1", sda: 4, scl: 5, sh1106: false }]);
   one.setStrips([12]);
   run(one, first, mess);
+  one.setFiles(null);
+  one.run("while True:\n    pass\n");
   /** @type {any[]} */
   const second = [];
   const two = readyPico(engine, { bootrom: rom, firmware, emit: (event) => second.push(event), reportEvery: 5 });
