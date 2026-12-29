@@ -18,3 +18,28 @@ test("England's bank holidays move to the next working day when they fall on a w
 test("the days with names have them, and the rest have none", () => {
   assert.deepEqual(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01", "2027-03-07", "2027-02-09", "2027-06-20", "2027-05-03", "2026-12-23"].map(namedDay), ["Christmas Eve", "Christmas Day", "Boxing Day", "New Year\u2019s Eve", "New Year\u2019s Day", "Mother\u2019s Day", "Pancake Day", "Father\u2019s Day", "Early May bank holiday", null]);
 });
+
+test("a year's bank holidays are worked out once however many days are asked about, and nobody can change what's kept", () => {
+  const real = Date.prototype.getUTCDay;
+  let looks = 0;
+  Date.prototype.getUTCDay = function counted(this: Date) {
+    looks += 1;
+    return real.call(this);
+  };
+  try {
+    bankHolidayOn("2031-06-02");
+    const once = looks;
+    assert.ok(once > 0);
+    for (let day = 0; day < 365; day += 1) {
+      const date = new Date(Date.UTC(2031, 0, 1 + day)).toISOString().slice(0, 10);
+      const found = bankHolidayOn(date);
+      if (found !== null) found.name = "changed";
+    }
+    assert.equal(looks, once);
+  } finally {
+    Date.prototype.getUTCDay = real;
+  }
+  for (let year = 2020; year < 2050; year += 1) for (const day of bankHolidays(year)) assert.deepEqual(bankHolidayOn(day.date), day);
+  assert.deepEqual(bankHolidays(2031).map((one) => bankHolidayOn(one.date)), bankHolidays(2031));
+  assert.equal(bankHolidayOn("2031-06-03"), null);
+});
