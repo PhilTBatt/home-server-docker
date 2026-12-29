@@ -122,3 +122,30 @@ body.tw-touch * {
   color: var(--text);
   font-size: 14px;
 }
+
+@media (min-width: 700px) and (min-height: 600px) and (pointer: coarse) {
+  .tw-back {
+    left: 4px;
+    top: 4px;
+    padding: 2px 8px;
+  }
+
+  .tw-back::after {
+    content: "";
+    position: absolute;
+    inset: -5px -5px -20px;
+  }
+
+  .tw-felt-box {
+    top: auto;
+    bottom: 4px;
+  }
+
+  .tw-hints {
+    flex-direction: row;
+  }
+
+  .tw-note {
+    bottom: 40px;
+  }
+}
