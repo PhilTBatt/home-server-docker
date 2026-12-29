@@ -14,7 +14,7 @@ import { endOf, lineFrom, start, tripAt } from "./train-line.js";
  * @typedef {import("./app-leads.js").Leads} Leads
  * @typedef {import("./sections.js").TabId} TabId
  * @typedef {{ kick: string, big: string, sub: string, facts: [string, string][], bad: boolean, art: string }} Said
- * @typedef {{ leads: () => Leads, view: () => string | null, seen: (card: string) => { read: unknown, at?: string | null } | null | undefined, playing: () => { name: string, by: string, on: boolean } | null, messages: () => number | null, now?: () => number }} Deps
+ * @typedef {{ leads: () => Leads, view: () => string | null, seen: (card: string) => { read: unknown, at?: string | null } | null | undefined, playing: () => { name: string, by: string, on: boolean } | null, messages: () => number | null, on?: (card: string) => boolean, now?: () => number }} Deps
  */
 
 export const low = 142;
@@ -45,6 +45,18 @@ export function trainSaid(read, now) {
   return { kick: "Next train", big: leg.leaves, sub: `To ${to}, ${how}.`, facts: later };
 }
 
+const roomNames = [["lights-card", "lights"], ["scenes-card", "scenes"], ["door-card", "the door"], ["sensors-card", "sensors"], ["gadgets-card", "gadgets"], ["guide-card", "build walk-throughs"]];
+
+/**
+ * @param {(card: string) => boolean} on
+ * @returns {string}
+ */
+export function roomSub(on) {
+  const names = roomNames.filter(([card]) => on(card)).map(([, name]) => name);
+  const words = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /**
  * @param {TabId} id
  * @param {Deps} deps
@@ -63,6 +75,7 @@ export function saidFor(id, deps) {
     const isTime = /^\d{1,2}:\d{2}/.test(head.big);
     return { kick: isTime ? head.kick : kick, big: head.big, sub: isTime ? head.sub : `${head.kick}. ${head.sub}`, facts: head.facts, bad: head.bad, art: head.art ?? (head.bad && leads.opens === "server" ? "serverbad" : (artOfTab[leads.opens] ?? "home")) };
   }
+  if (id === "room" && deps.on !== undefined) return { ...plain, sub: roomSub(deps.on) || plain.sub };
   if (id === "jarvis" && deps.view() === "inbox" && leads.asked) {
     const { needs, known } = leads;
     return { ...plain, kick: "Inbox", big: needs.length === 0 ? "All clear" : `${needs.length} for you`, sub: elseWords(known.length, deps.messages()), bad: needs.some((one) => one.bad), art: "inbox" };

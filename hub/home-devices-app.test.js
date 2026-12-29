@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { houseLine } from "./home-devices.js";
-import { deviceDetail, devicesAppView, hereShown, nameSuggestions, offersNote, onSince } from "./home-devices-app.js";
+import { deviceDetail, devicesAppView, hereShown, nameSuggestions, noneFoundWords, noneSeenWords, offersNote, onSince } from "./home-devices-app.js";
 
 const now = Date.parse("2026-11-30T19:40:00.000Z");
 const hours = (/** @type {number[]} */ lit) => Array.from({ length: 24 }, (_, hour) => (lit.includes(hour) ? "1" : "0")).join("");
@@ -102,4 +102,17 @@ test("the phone's card for every device has one look, on the Every device card",
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(style, /\.dva\[hidden\] \{\n  display: none;/);
   assert.doesNotMatch(app, /dva[^\n]*innerHTML/);
+});
+
+test("with none known there are no counts, and it says what finds them and how to start it", () => {
+  const none = page([]);
+  assert.deepEqual([devicesAppView(none, { now }).counts, devicesAppView(none, { now }).empty], ["", noneSeenWords]);
+  const failed = { ...none, scout: { ...none.scout, state: /** @type {const} */ ("failed"), why: "The scout hasn't run yet: see home-hub-scout@<user>.timer", at: null } };
+  assert.deepEqual([devicesAppView(failed, { now }).counts, devicesAppView(failed, { now }).empty, houseLine(failed).text], ["", noneFoundWords, "No devices found yet"]);
+  const unread = { ...failed, scout: { ...failed.scout, why: "The hub couldn't read the scout's file" } };
+  assert.equal(devicesAppView(unread, { now }).empty, "No devices yet. The hub couldn't read the scout's file.", "a scout that's set up isn't told to set itself up");
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const about = readme.slice(readme.indexOf("\n### Every device\n"), readme.indexOf("\n### The house map\n"));
+  assert.match(about, /every 5 minutes/);
+  assert.match(about, /\nInstalling it: /);
 });

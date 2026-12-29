@@ -141,3 +141,14 @@ test("a shut top is drawn once and rests, however often the page is read again, 
     delete glass.requestAnimationFrame;
   }
 });
+
+test("House's top names only what's showing there", async () => {
+  const deps = { view: () => null, seen: () => undefined, playing: () => null, leads: () => readLeads(null, null) };
+  const sub = (/** @type {string[]} */ ...cards) => saidFor("room", { ...deps, on: (card) => cards.includes(card) }).sub;
+  assert.equal(sub("gadgets-card", "guide-card"), "Gadgets and build walk-throughs");
+  assert.equal(sub("lights-card", "door-card", "guide-card"), "Lights, the door and build walk-throughs");
+  const page = await openPage({ features: featuresOf("none"), replies: pageReplies() });
+  await page.click("tab-button-room");
+  await page.settle();
+  assert.equal(page.page.querySelector('[data-top="room"] .top-sub')?.textContent, "Gadgets and build walk-throughs");
+});

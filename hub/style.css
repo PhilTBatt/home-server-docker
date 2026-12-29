@@ -219,6 +219,10 @@ details details {
   margin: 0 0 -12px;
 }
 
+.card > .small:empty {
+  margin: 0 0 -4px;
+}
+
 .page-top {
   display: flex;
   align-items: center;
@@ -1523,6 +1527,10 @@ details details {
   margin-top: 0.4rem;
 }
 
+#wake-state:not(:empty)::before {
+  content: "\00b7 ";
+}
+
 .card-label {
   font-family: var(--body);
   font-size: 0.75rem;
@@ -2690,6 +2698,10 @@ dialog::backdrop {
 .wand-status {
   text-align: center;
   line-height: 1.5;
+}
+
+#wand-status {
+  min-height: 3em;
 }
 
 .wand-send-status {
@@ -5002,6 +5014,18 @@ dialog::backdrop {
 .parts-form {
   display: flex;
   flex-direction: column;
+}
+
+.parts-find {
+  margin-bottom: 8px;
+}
+
+.parts-form > .small:empty {
+  margin: 0;
+}
+
+.parts-form > .small:not(:empty) {
+  margin: 0 0 12px;
 }
 
 .parts-find > button,
@@ -7965,6 +7989,7 @@ dialog::backdrop {
 }
 
 .worklog-tools > select {
+  margin: 0;
   flex: 1 1 0;
   min-width: 0;
 }

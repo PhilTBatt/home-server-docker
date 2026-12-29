@@ -187,7 +187,7 @@ test("Add something asks what sort, then which, leaves out what's in already, an
   await page.click("making-add");
   await page.click(page.byId("pick-options").children[1]);
   await page.pass(swapMs + 20);
-  assert.equal(page.text("making-sheet-status"), "There's none of those yet.");
+  assert.equal(page.text("making-sheet-status"), "No robots yet. Make one in the Robotics studio, in Workshop.");
 });
 
 test("a thing in a project opens where it lives, one that's gone doesn't, and Back comes back to the projects", async () => {

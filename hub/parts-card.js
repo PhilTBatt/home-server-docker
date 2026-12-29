@@ -60,6 +60,7 @@ const idPattern = /^[0-9a-f]{8}$/;
 const countWaitMs = 10_000;
 export const damagedWords = "The drawer's list can't be read, so nothing in it is shown or changed until api/data/parts.json on the server is fixed or removed.";
 export const unreadWords = "Not read yet.";
+export const noneFitsWords = "Nothing in the drawer fits that.";
 const scanFormats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
 
 /**
@@ -245,6 +246,7 @@ let stream = null;
 /** @type {number | null} */
 let scanTimer = null;
 let starting = false;
+let loadFailed = false;
 
 /**
  * @param {string} text
@@ -313,6 +315,7 @@ function draw() {
     item.append(words, buttons);
     return item;
   });
+  part("parts-none").textContent = shownView.parts.length > 0 && items.length === 0 ? noneFitsWords : "";
   part("parts-list").replaceChildren(...items);
 }
 
@@ -336,6 +339,7 @@ function takeView(reply, before) {
 function notRead(problem) {
   if (shownView === null) part("parts-summary").textContent = unreadWords;
   sayLoad(part("parts-status"), problem);
+  loadFailed = true;
   return false;
 }
 
@@ -345,6 +349,7 @@ export async function loadParts() {
     const problem = status !== 200 ? `Couldn't load the parts drawer: ${errorText(reply, status)}.` : isPartsView(reply) ? null : "Couldn't read the API's reply.";
     if (problem !== null) return notRead(problem);
     clearLoad(part("parts-status"));
+    loadFailed = false;
     takeView(reply, before);
     return true;
   } catch {
@@ -591,7 +596,10 @@ export function showParts(on, sheetsOnPage) {
     typed.shut();
     editing = null;
   });
-  input("parts-filter").addEventListener("input", () => draw());
+  input("parts-filter").addEventListener("input", () => {
+    if (stream === null && !loadFailed) part("parts-status").textContent = "";
+    draw();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && stream !== null) stopScan();
   });

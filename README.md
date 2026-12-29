@@ -1231,7 +1231,7 @@ Naming: in the hub app, "Every device" (House, then Around the house) lists them
 
 When the router gives a gone device's address to another one, only the device last seen there is shown with AdGuard's or Tailscale's name for it; the older one goes back to "Unnamed device" unless you've named it.
 
-When the scout hasn't looked, or not for a while, Around the house's line says how many devices are known and that who's here now isn't, rather than that nobody is.
+When the scout hasn't looked, or not for a while, Around the house's line says how many devices are known and that who's here now isn't, rather than that nobody is. With none known yet it says so with no counts, and the page says what finds them.
 
 With the wall there, the card is drawn as the **DevicesApp** board (patch 119): how many are here and away, then a warm "New on the network" card for each device first seen in the last day and not named yet (when it was first seen and its strip for today, with Name it and Later; Later hides it until the page reloads), then Here now (seven, and a line to show the rest) and Away, each with when it was last seen. Tapping one opens its page: its kind, when it was last seen (and since when today), today's strip with the hours marked, yesterday's hours, when it was first seen, its address and MAC, and what the explorer found it offers, each marked "could use" ("None of these are wired up yet"). Name it or Rename opens the naming screen: the same name and kind as before, with suggestions from the name it gave the explorer and its kind. Rooms and "tell me when it joins" on the board wait for patch 138 and a later patch. In guest mode it shows names (with addresses taken out), kinds and who's here only, and no naming.
 
