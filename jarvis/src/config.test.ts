@@ -632,7 +632,7 @@ test("JARVIS_FRESH_CHAT is a length in minutes and never a switch: unset, off or
 
 test("a setting that's built in now is gone: a line for it left in .env changes nothing, whatever it says, and he says which can go", () => {
   const whole = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_VOICE: "kokoro" };
-  assert.equal(builtInSettings.length, 49);
+  assert.equal(builtInSettings.length, 50);
   const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
   const told = switchesOf(readConfig(whole));
   for (const name of builtInSettings) {

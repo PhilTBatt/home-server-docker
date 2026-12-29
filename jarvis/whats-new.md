@@ -324,6 +324,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 DRIVE_MODE: Lift your robot's wheels and hold Check the wires in drive mode's menu to test its wiring. With its battery wire fitted, that checks the power too. Show the wiring lights it all up live on your phone and the TV.
 - 2026-12-29: Say "show me the map" and a map of the UK opens on your wall. It needs no switch now.
 - 2026-12-29 JARVIS_HUB_TOOLS: Ask me to show you two towns on the map with a line between them, and I put them up on your wall.
+- 2026-12-29 JARVIS_HUB_TOOLS: The Settings page on your phone shows my three volumes as numbers now, and how long ago I sent them, with nothing to switch on.
 
 ## Already told
 
@@ -385,7 +386,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-08: Your phone has a Settings page that says how things are set up and where each is changed, if SETTINGS_GENERAL is on.
 - 2026-12-08 WALL_TRACKPAD: Say "up a level" to go from a page on the wall to its folder, and, with page sets on, "next page" or "previous page" to move along. The trackpad on your phone does the same with a swipe, if WALL_TRACKPAD is on.
 - 2026-12-09: With SETTINGS_FLIP on, your phone's Switches page gathers changes: tap the switches you want, see a warning straight away if one can't start, then Apply makes them all with one restart.
-- 2026-12-09 JARVIS_VOLUMES_SHOWN: The Settings page on your phone shows my three volumes as numbers, and how long ago I sent them, if SETTINGS_GENERAL is on.
+- 2026-12-09 JARVIS_HUB_TOOLS: The Settings page on your phone shows my three volumes as numbers, and how long ago I sent them, if SETTINGS_GENERAL is on.
 - 2026-12-09: The Settings page on your phone shows your three walks in minutes: home to the station, the change between trains, and train to tram, if SETTINGS_GENERAL is on.
 - 2026-12-09: Ears can keep voiceprints' names out of its log: with EARS_VOICE_QUIET_LOG on in ears/.env, its line for each recording says only the owner's voiceprint, another person's or nobody's, and I still get the name.
 - 2026-12-09: Ears can ignore a cough while I'm thinking or between sentences (all the time only with a microphone that doesn't hear me), and judge Hey Jarvis by one unbroken run of speech, if you set EARS_INTERRUPT_CHECK and EARS_NOISE_RUN in ears's settings, both with EARS_NOISE_CHECK=on. The wake report shows the figures to choose from.

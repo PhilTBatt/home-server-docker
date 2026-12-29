@@ -225,7 +225,6 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_TVS: "the TVs by voice",
   JARVIS_VOICE: "his voice",
   JARVIS_VOICES: "knows whose voice it is",
-  JARVIS_VOLUMES_SHOWN: "his volumes on the Settings page",
   JARVIS_WEB: "looking things up",
   JARVIS_WEB_AFTER_OUTSIDE: "careful look-ups after outside text",
   JARVIS_WEB_FOUND_ONLY: "only sites his search found",

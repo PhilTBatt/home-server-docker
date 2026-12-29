@@ -43,7 +43,6 @@ export function switchesOf(config: Config): Switches {
     JARVIS_HOUSE_SOUNDS: config.houseSounds ?? "off",
     JARVIS_MORNING_LISTEN: onOff(config.morningListen !== undefined),
     JARVIS_MAKE_IDEAS: onOff(config.makeIdeas === true),
-    JARVIS_VOLUMES_SHOWN: onOff(config.volumesShown === true),
     JARVIS_TVS: onOff(config.tvs === true),
     JARVIS_RESEARCH: onOff(config.research === true),
     JARVIS_LOG: onOff(config.log),

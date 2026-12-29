@@ -49,7 +49,7 @@ test("what's built in but needs the hub, the phone or the wake word follows that
 const key = "sk-ant-test-key";
 const least = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on" };
 const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "5", JARVIS_INTERRUPT: "on", JARVIS_VOICE: "kokoro", JARVIS_ENGINE: "sdk", JARVIS_FRESH_CHAT: "180", JARVIS_PERSONA: "butler", JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "ask", JARVIS_RESEARCH: "on", JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_MORNING_LISTEN: "15" };
-const asHeHadThem = { sessionNotes: true, brainQuestions: true, guest: true, modes: true, reminders: true, bins: true, wall: true, wallPages: "on", pageSets: "on", wallBrain: true, dayOff: true, routines: true, pageReview: true, webLog: true, canvas: true, daySummary: true, officeDays: true, reminderYes: true } as const;
+const asHeHadThem = { sessionNotes: true, brainQuestions: true, guest: true, modes: true, reminders: true, bins: true, wall: true, wallPages: "on", pageSets: "on", wallBrain: true, dayOff: true, routines: true, pageReview: true, webLog: true, canvas: true, daySummary: true, officeDays: true, reminderYes: true, volumesShown: true } as const;
 const wentByOne = ["routine", "brain-questions", "guest-on", "guest-off", "away", "away-until", "bedtime-at", "mode-for", "mode-until", "bedtime", "gaming", "coding", "normal", "reminder-snooze", "reminder-done", "reminder-cancel", "reminder-stop", "day-off", "work-off", "work-home", "alarm-off", "alarm-yes", "alarm-no", "not-going", "day-off-undo", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "page", "page-for", "keep-page", "forget-page", "back", "open-that", "review-start", "review-next", "review-finished", "review-needs-work", "review-bin", "review-unbin", "office-in", "office-home", "that-wall", "hows-my-day"];
 
 const atHub = { reminders: true, spotify: true, talk: true, wall: true, modes: true, trainAlerts: true, projector: false, morning: true as const, remindersLater: true as const, lockdown: true as const };
@@ -68,7 +68,7 @@ test("with his settings, what Jarvis is told and every tool he has are the same 
   assert.deepEqual(now, { ...now, ...asHeHadThem });
   const lines = ["SESSION_NOTES", "BRAIN_QUESTIONS", "GUEST", "MODES", "REMINDERS", "BINS", "WALL", "WALL_PAGES", "PAGE_SETS", "WALL_BRAIN", "DAY_OFF", "ROUTINES", "PAGE_REVIEW", "WEB_LOG"].map((name) => `JARVIS_${name}`);
   assert.deepEqual(builtInSettings.slice(-lines.length), lines);
-  lines.push("JARVIS_CANVAS", "JARVIS_DAY_SUMMARY", "JARVIS_OFFICE_DAYS", "JARVIS_REMINDER_YES");
+  lines.push("JARVIS_CANVAS", "JARVIS_DAY_SUMMARY", "JARVIS_OFFICE_DAYS", "JARVIS_REMINDER_YES", "JARVIS_VOLUMES_SHOWN");
   for (const guest of [false, true]) {
     const before = toldWith({ ...now, ...asHeHadThem }, guest);
     for (const value of ["on", "", "off", "words", "nonsense"]) assert.deepEqual(toldWith(readConfig({ ...his, ...Object.fromEntries(lines.map((name) => [name, value])) }), guest), before, `${guest ? "a guest chat" : "his chat"} with every line ${JSON.stringify(value)}`);
@@ -89,7 +89,7 @@ test("every phrase that went by one of them is on his list, and with the hub's t
 test("without the hub's tools, what goes through the hub is plainly not there, and his notes and guest mode still are", () => {
   const alone = readConfig(least);
   assert.deepEqual([alone.sessionNotes, alone.guest, alone.brainQuestions, alone.modes, alone.reminders, alone.wall, alone.wallPages, alone.wallBrain], [true, true, false, false, false, false, "off", false]);
-  for (const part of ["bins", "pageSets", "dayOff", "routines", "pageReview", "canvas", "daySummary", "officeDays", "reminderYes"]) assert.ok(!(part in alone), part);
+  for (const part of ["bins", "pageSets", "dayOff", "routines", "pageReview", "canvas", "daySummary", "officeDays", "reminderYes", "volumesShown"]) assert.ok(!(part in alone), part);
   const { instructions, tools } = toldWith(alone, false);
   assert.deepEqual(tools, []);
   for (const said of ["/questions", "open_wall_page", "slideshow", "A screen in the room", "a summary of his brain", "gaming mode", "When one of the hub's reminders is due"]) assert.ok(!instructions.includes(said), said);
@@ -98,7 +98,7 @@ test("without the hub's tools, what goes through the hub is plainly not there, a
 });
 
 test("a switch that needed one of them needs the hub's tools now, and says so", () => {
-  for (const [name, needs] of [["JARVIS_MUSIC_BARS", "JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake"], ["JARVIS_VOLUMES_SHOWN", "JARVIS_HUB_TOOLS=on"]] as const) {
+  for (const [name, needs] of [["JARVIS_MUSIC_BARS", "JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake"], ["JARVIS_PLACES", "JARVIS_HUB_TOOLS=on"]] as const) {
     assert.throws(() => readConfig({ ...least, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), [name]: "on" }), new RegExp(`${name} is on, .* so it needs ${needs} too`), name);
     assert.doesNotThrow(() => readConfig({ ...his, [name]: "on" }), name);
   }

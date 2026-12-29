@@ -15,15 +15,12 @@ async function until(done: () => boolean, most = 2_000): Promise<void> {
   for (let waited = 0; !done() && waited < most; waited += 5) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
-test("JARVIS_VOLUMES_SHOWN is off unless on, needs the hub's tools, and is one of the switches he tells the hub", () => {
-  assert.equal("volumesShown" in readConfig(withWall), false);
-  assert.equal("volumesShown" in readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "off" }), false);
-  assert.equal(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" }).volumesShown, true);
-  assert.throws(() => readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "yes" }), /JARVIS_VOLUMES_SHOWN must be on or off/);
-  assert.throws(() => readConfig({ ...withWall, JARVIS_HUB_TOOLS: "off", JARVIS_VOLUMES_SHOWN: "on" }), /it sends his volumes to the hub .* so it needs JARVIS_HUB_TOOLS=on too/);
-  assert.deepEqual([switchesOf(readConfig(withWall)).JARVIS_VOLUMES_SHOWN, switchesOf(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" })).JARVIS_VOLUMES_SHOWN], ["off", "on"]);
-  const off = { ...switchesOf(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" })), JARVIS_VOLUMES_SHOWN: "off" };
-  assert.deepEqual(switchesOf(readConfig(withWall)), off, "the switch changes nothing else he tells the hub");
+test("his volumes are sent whenever he has the hub's tools, whatever a leftover line says, never without them, and aren't one of the switches he tells the hub", () => {
+  for (const value of [undefined, "", "on", "off", "nonsense"]) {
+    assert.equal(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: value }).volumesShown, true, String(value));
+    assert.equal("volumesShown" in readConfig({ ...base, JARVIS_VOLUMES_SHOWN: value }), false, String(value));
+  }
+  assert.ok(!Object.hasOwn(switchesOf(readConfig(withWall)), "JARVIS_VOLUMES_SHOWN"));
 });
 
 test("what he sends is what he'd say aloud: the three levels as they play now, quiet mode, and which he's never been told to change", () => {

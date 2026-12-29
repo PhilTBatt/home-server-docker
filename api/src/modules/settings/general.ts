@@ -127,7 +127,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
   const row = (id: string, name: string, value: string, set: boolean, where: string, link: string | null = null): GeneralRow => ({ id, name, value, set, where, link });
   const heard = "Kept by Jarvis, who doesn't tell the hub";
   const his = (key: string): "on" | "off" | "unknown" => (facts.his === null ? "unknown" : facts.his[key] === "on" ? "on" : "off");
-  const told = his("JARVIS_VOLUMES_SHOWN") === "on" ? facts.volumes : null;
+  const told = facts.his === null ? null : facts.volumes;
   const loud = (id: SoundId): { value: string; set: boolean } => (told === null ? { value: heard, set: true } : told.state === "known" ? { value: volumeWords(told, id), set: !told.defaults.includes(id) } : { value: told.state === "old" ? volumesOld : facts.soon === true ? volumesSoon : volumesNever, set: false });
   const sound = (id: SoundId, name: string, say: string): GeneralRow =>
     facts.his !== null
