@@ -284,7 +284,7 @@ async function addToList(event) {
   const which = /** @type {HTMLSelectElement} */ (part("lists-which"));
   const asked = listAsk(box.value);
   if (typeof asked === "string") {
-    status.textContent = asked;
+    sayWrong(status, asked);
     return;
   }
   const name = isListName(which.value) ? which.value : listDefault;
@@ -295,17 +295,18 @@ async function addToList(event) {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      status.textContent = `Couldn't add it: ${errorText(reply, response.status)}.`;
+      sayWrong(status, `Couldn't add it: ${errorText(reply, response.status)}.`);
       return;
     }
     status.textContent = response.status === 201 ? "Added." : "That was already on it.";
     box.value = "";
   } catch {
-    status.textContent = "Couldn't reach the API.";
+    sayWrong(status, "Couldn't reach the API.");
   } finally {
     button.disabled = false;
   }
   await loadLists();
+  status.scrollIntoView?.({ block: "nearest" });
 }
 
 let wired = false;

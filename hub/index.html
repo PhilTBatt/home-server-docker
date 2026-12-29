@@ -602,9 +602,9 @@
           </section>
         </div>
         <div id="view-lists-watching" class="stack view" hidden>
-          <section id="watchers" class="card" aria-labelledby="watchers-heading" hidden>
-            <h2 id="watchers-heading">Watching for</h2>
-            <ul id="watchers-list"></ul>
+          <section id="watchers" class="stack" aria-labelledby="watchers-heading" hidden>
+            <h2 id="watchers-heading" class="quiet-label">Watching for</h2>
+            <ul id="watchers-list" class="rows"></ul>
           </section>
         </div>
       </div>
@@ -935,6 +935,7 @@
         </header>
         <section id="day-diary" class="day-diary" aria-labelledby="day-diary-heading" hidden>
           <h2 id="day-diary-heading" class="unseen">What's on today</h2>
+          <p id="day-diary-wrong" class="small" aria-live="polite" hidden></p>
           <div id="day-diary-rows" class="diary-rows"></div>
         </section>
         <div id="segments-day" class="segments" role="group" aria-label="Your day" hidden></div>

@@ -51,6 +51,23 @@ function byId(id) {
   return found;
 }
 
+/**
+ * @param {import("./wall-daymap.js").DayStop[]} stops
+ * @returns {("above" | "below" | null)[]}
+ */
+export function cardNames(stops) {
+  /** @type {{ name: string, x: number, y: number }[]} */
+  const written = [];
+  const kept = stops.map((stop) => {
+    const { name, x, y } = stop;
+    if (x === null || y === null) return stop;
+    if (written.some((one) => one.name === name && Math.abs(one.x - x) < 260 && Math.abs(one.y - y) < 120)) return { ...stop, x: null };
+    written.push({ name, x, y });
+    return stop;
+  });
+  return labelSides(kept).map((side, index) => (kept[index].x === null ? null : side));
+}
+
 const dayNames = { today: "Today", yesterday: "Yesterday" };
 
 /**
@@ -130,15 +147,17 @@ export function createDayMapCard(sheets) {
    */
   const build = (page) => {
     byId("daymap-stats").textContent = [dayLine(page), ...statsOf(page)].join(" · ");
-    const sides = labelSides(page.stops);
+    const sides = cardNames(page.stops);
     byId("daymap-stops").replaceChildren(
       ...page.stops.flatMap((stop, index) => {
         if (stop.x === null || stop.y === null) return [];
         const group = drawn("g", "daymap-stop", { transform: `translate(${stop.x} ${stop.y})`, "data-from": stop.from });
         const mark = stop.home ? drawn("path", "daymap-house", { d: "M-16 12 L-16 -4 L0 -18 L16 -4 L16 12 Z" }) : drawn("circle", "daymap-pin", { r: 12 });
+        group.append(mark);
+        if (sides[index] === null) return [group];
         const name = drawn("text", "daymap-stop-name", { x: 0, y: sides[index] === "below" ? 50 : -28, "text-anchor": anchorOf(stop.x) });
         name.textContent = stop.name;
-        group.append(mark, name);
+        group.append(name);
         return [group];
       }),
     );

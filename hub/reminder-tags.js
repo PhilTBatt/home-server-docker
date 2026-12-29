@@ -2,7 +2,7 @@
 
 /**
  * @typedef {"office" | "home"} WaitKind
- * @typedef {{ text: string, kind: WaitKind, tag: string }} WaitingReminder
+ * @typedef {{ text: string, kind: WaitKind, tag: string, urgent?: true }} WaitingReminder
  */
 
 /** @type {Record<WaitKind, string>} */
@@ -28,7 +28,7 @@ export function waitingReminders(reminders, most = 4) {
     if (typeof reminder !== "object" || reminder === null || Array.isArray(reminder)) continue;
     const fields = /** @type {Record<string, unknown>} */ (reminder);
     if (!isWaitKind(fields.kind) || typeof fields.text !== "string" || fields.firedAt !== null || fields.snoozedTo !== null) continue;
-    waiting.push({ text: fields.text, kind: fields.kind, tag: waitTags[fields.kind] });
+    waiting.push({ text: fields.text, kind: fields.kind, tag: waitTags[fields.kind], ...(fields.urgent === true ? { urgent: true } : {}) });
   }
   return waiting.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "office" ? -1 : 1)).slice(0, most);
 }
@@ -75,10 +75,22 @@ export function reminderTime(when, now) {
 }
 
 /**
- * @typedef {{ text: string, at: string | null, snoozedTo: string | null, kind?: string, id?: string, email?: boolean }} TimedReminder
- * @typedef {{ text: string, time: string, sub: string, soon: boolean, tag: string, tone: string, cancel: string | null, email?: string }} ReminderRow
+ * @typedef {{ text: string, at: string | null, snoozedTo: string | null, kind?: string, id?: string, email?: boolean, repeat?: string | null, urgent?: boolean }} TimedReminder
+ * @typedef {{ text: string, time: string, sub: string, soon: boolean, tag: string, tone: string, cancel: string | null, email?: string, more?: string }} ReminderRow
  * @typedef {{ title: string, rows: ReminderRow[] }} ReminderGroup
  */
+
+/** @type {Record<string, string>} */
+const repeatWords = { daily: "every day", weekdays: "weekdays", weekly: "every week" };
+
+/**
+ * @param {{ repeat?: string | null, urgent?: boolean }} one
+ * @returns {{ more?: string }}
+ */
+function moreOf(one) {
+  const more = [repeatWords[one.repeat ?? ""] ?? "", one.urgent === true ? "urgent" : ""].filter((word) => word !== "").join(" \u00b7 ");
+  return more === "" ? {} : { more };
+}
 
 const waitingMost = 50;
 const soonMs = 60 * 60_000;
@@ -98,18 +110,18 @@ export function reminderGroups(reminders, now) {
   const timed = reminders
     .flatMap((one) => {
       const at = one.snoozedTo ?? one.at;
-      return one.kind === "ask" || at === null ? [] : [{ text: one.text, when: new Date(at), ...(one.email === true && typeof one.id === "string" ? { email: one.id } : {}) }];
+      return one.kind === "ask" || at === null ? [] : [{ text: one.text, when: new Date(at), ...moreOf(one), ...(one.email === true && typeof one.id === "string" ? { email: one.id } : {}) }];
     })
     .sort((a, b) => a.when.getTime() - b.when.getTime());
-  for (const { text, when, ...email } of timed) {
+  for (const { text, when, ...extra } of timed) {
     const ahead = day(when) - day(now);
     const soon = when.getTime() - now.getTime() < soonMs;
-    const row = { text, sub: "", soon, tag: "", tone: "", cancel: null, ...email };
+    const row = { text, sub: "", soon, tag: "", tone: "", cancel: null, ...extra };
     if (ahead === 0) groups.Today.push({ ...row, time: clock(when) });
     else if (ahead > 0 && ahead < dateFromDays) groups["This week"].push({ ...row, time: weekday(when), sub: clock(when) });
     else groups[ahead < 0 ? "Earlier" : "Later"].push({ ...row, time: date(when), sub: `${weekday(when)} ${clock(when)}` });
   }
-  for (const one of waitingReminders(reminders, waitingMost)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.tag, tone: one.kind, cancel: null });
+  for (const one of waitingReminders(reminders, waitingMost)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.tag, tone: one.kind, cancel: null, ...moreOf(one) });
   for (const one of laterReminders(reminders)) groups["Set for later"].push({ text: one.text, time: "", sub: "", soon: false, tag: one.at === null ? one.tag : `${one.tag} ${day(new Date(one.at)) === day(now) ? "at " : ""}${reminderTime(new Date(one.at), now)}`, tone: "later", cancel: one.id });
   return Object.entries(groups).filter(([, rows]) => rows.length > 0).map(([title, rows]) => ({ title, rows }));
 }

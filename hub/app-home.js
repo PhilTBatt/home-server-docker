@@ -51,7 +51,7 @@ export function diaryOf(reply, now) {
   const rows = events.map((event) => ({
     time: event.allDay ? "All day" : londonClock(Date.parse(event.start)),
     name: event.title ?? (event.kind === "event" ? "(No title)" : event.kind.replace(/-/g, " ")),
-    more: event.allDay ? "" : (event.location ?? `Till ${londonClock(Date.parse(event.end))}`),
+    more: event.allDay ? "" : (event.location ?? `until ${londonClock(Date.parse(event.end))}`),
     past: !event.allDay && Date.parse(event.end) <= now,
   }));
   const why = reply.source.why ?? reply.accounts.find((one) => one.state !== "ok")?.why ?? null;
@@ -202,7 +202,11 @@ export function createHome(deps) {
     say(diary, "Today", got === null ? (seen === null ? "Couldn't read the hub" : "Loading...") : got.trouble !== "" ? got.trouble : got.rows.length > 0 && ahead.length === 0 ? "All done" : got.line, "calendar");
     drawRows(rows, ahead.slice(0, diaryMost));
     const box = byId("day-diary");
-    box.hidden = got === null || got.rows.length === 0;
+    const wrong = got === null ? (seen === null && deps.on("calendar-card") ? "Couldn't load the calendar." : "") : got.rows.length === 0 ? got.trouble : "";
+    const problem = byId("day-diary-wrong");
+    problem.hidden = wrong === "";
+    if (problem.textContent !== wrong) problem.textContent = wrong;
+    box.hidden = wrong === "" && (got === null || got.rows.length === 0);
     drawRows(byId("day-diary-rows"), got === null ? [] : got.rows);
   }
 
