@@ -114,6 +114,7 @@ import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, toSend, wandStateFrom } from "./wand.js";
+import { dropWifi } from "./wifi-kept.js";
 /**
  * @typedef {object} Download
  * @property {string} name
@@ -1727,6 +1728,7 @@ async function logOutDevice(session, button) {
       if (session.current) {
         closeTalk();
         emailPage.forget();
+        dropWifi();
       }
       return;
     }
@@ -5907,6 +5909,7 @@ logoutButton.addEventListener("click", async () => {
     showView(false);
     closeTalk();
     emailPage.forget();
+    dropWifi();
     message.textContent = "Logged out.";
     return;
   }

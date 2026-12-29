@@ -344,7 +344,7 @@ const whoMayUse = {
     POST /gadget-studio
     PUT /gadget-studio/:id
     DELETE /gadget-studio/:id
-    GET /gadgets/:id/files /gadgets/:id/live /gadgets/code
+    GET /gadgets/:id/files /gadgets/:id/live /gadgets/code /gadgets/pico/python/:chip
     POST /gadgets/:id/setup /gadgets/:id/token /gadgets/:id/update /gadgets/code /gadgets/pair/allow /gadgets/pico
     PUT /gadgets/:id/buttons/:button /gadgets/:id/options /gadgets/:id/parts
     DELETE /gadgets/:id /gadgets/:id/buttons /gadgets/:id/buttons/:button /gadgets/:id/pads/:pad /gadgets/code

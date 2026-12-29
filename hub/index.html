@@ -2021,7 +2021,8 @@
               <details id="gadgets-new-pico" class="fold">
                 <summary>A new Pico? Put MicroPython on it first</summary>
                 <div>
-                  <p class="small">Once for each Pico, on the laptop. Skip this if it has been a gadget before.</p>
+                  <p id="gadgets-new-phone" hidden>It has to be a Pico W or a Pico 2 W. Hold down BOOTSEL, the only button on it, while you plug it into this phone, then let go. Fill in the rest below and tap Put it on the Pico. It puts MicroPython on first, then asks for one more tap. Skip this if it has been a gadget before.</p>
+                  <p id="gadgets-new-laptop" class="small">Once for each Pico, on the laptop. Skip this if it has been a gadget before.</p>
                   <ol class="gp-steps">
                     <li>Hold down BOOTSEL, the only button on the Pico, while you plug its lead into the laptop, then let go. <span class="gp-done">Done when: a drive called RPI-RP2 or RP2350 comes up. If none does, the lead may only charge: try another.</span></li>
                     <li>The drive's name says which file it needs. RPI-RP2 is a Pico WH: open <a href="https://micropython.org/download/RPI_PICO_W/" target="_blank" rel="noopener noreferrer">MicroPython's Pico W page</a> and get <span class="gp-command">RPI_PICO_W-20260824-v1.29.0.uf2</span>. RP2350 is a Pico 2 W: open <a href="https://micropython.org/download/RPI_PICO2_W/" target="_blank" rel="noopener noreferrer">its Pico 2 W page</a> and get <span class="gp-command">RPI_PICO2_W-20260824-v1.29.0.uf2</span>. <span class="gp-done">Done when: the file is in Downloads.</span></li>
@@ -2038,22 +2039,50 @@
                 <button id="gadgets-root-again" class="rl-button gp-back" type="button">Look again</button>
               </div>
               <div id="gadgets-setup-fields">
-                <div id="gadgets-setup-wifi">
-                  <label for="gadgets-wifi-name">Your Wi-Fi's name</label>
-                  <input id="gadgets-wifi-name" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
-                  <p class="small gp-under">Exactly as your phone shows it. It joins 2.4 GHz Wi-Fi only.</p>
-                  <label for="gadgets-wifi-password">Your Wi-Fi's password</label>
-                  <input id="gadgets-wifi-password" class="gp-masked" type="text" maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-                  <button id="gadgets-wifi-show" class="rl-button gp-show" type="button" aria-pressed="false">Show the password</button>
+                <div id="gadgets-wifi-kept" class="gp-update" hidden>
+                  <p id="gadgets-wifi-kept-name"></p>
+                  <button id="gadgets-wifi-forget" class="rl-button gp-back" type="button">Forget them</button>
                 </div>
-                <label for="gadgets-address">The server's address at home</label>
-                <input id="gadgets-address" type="text" inputmode="decimal" maxlength="15" autocomplete="off" spellcheck="false">
-                <p class="small gp-under">Four numbers with dots between, usually starting 192.168. On the server, <span class="gp-command">hostname -I</span> lists it with others: not one starting 172 or 100. Your router's list of what's connected has it too. The gadget uses it when it can't find the server by name.</p>
-                <p class="small">These go into the file and nowhere else. This page forgets them once the file's made, and the hub never keeps them.</p>
+                <div id="gadgets-setup-wifi">
+                  <div id="gadgets-wifi-typed">
+                    <label for="gadgets-wifi-name">Your Wi-Fi's name</label>
+                    <input id="gadgets-wifi-name" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+                    <p class="small gp-under">Exactly as your phone shows it. It joins 2.4 GHz Wi-Fi only.</p>
+                    <label for="gadgets-wifi-password">Your Wi-Fi's password</label>
+                    <input id="gadgets-wifi-password" class="gp-masked" type="text" maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+                    <button id="gadgets-wifi-show" class="rl-button gp-show" type="button" aria-pressed="false">Show the password</button>
+                  </div>
+                </div>
+                <div id="gadgets-address-typed">
+                  <label for="gadgets-address">The server's address at home</label>
+                  <input id="gadgets-address" type="text" inputmode="decimal" maxlength="15" autocomplete="off" spellcheck="false">
+                  <p class="small gp-under">Four numbers with dots between, usually starting 192.168. On the server, <span class="gp-command">hostname -I</span> lists it with others: not one starting 172 or 100. Your router's list of what's connected has it too. The gadget uses it when it can't find the server by name.</p>
+                </div>
+                <label id="gadgets-wifi-remember" class="gp-tick" hidden><input id="gadgets-wifi-tick" type="checkbox"><span>Remember these on this phone, once a Pico has joined with them. Anyone using this phone unlocked could then set up a Pico with your Wi-Fi.</span></label>
+                <p id="gadgets-setup-forgets" class="small">These go into the file and nowhere else. This page forgets them once the file's made, and the hub never keeps them.</p>
+                <button id="gadgets-put-go" class="primary gp-go" type="submit" hidden>Put it on the Pico</button>
                 <button id="gadgets-setup-go" class="primary gp-go" type="submit">Make the file</button>
               </div>
               <p id="gadgets-setup-status" class="small" aria-live="polite"></p>
             </form>
+            <div id="gadgets-put" hidden>
+              <ol class="gp-put">
+                <li id="gadgets-put-find" data-state="next">Find the Pico</li>
+                <li id="gadgets-put-python" data-state="next" hidden>Put MicroPython on it</li>
+                <li id="gadgets-put-copy" data-state="next">Copy its program over</li>
+                <li id="gadgets-put-wifi" data-state="next">Restart and join your Wi-Fi</li>
+                <li id="gadgets-put-heard" data-state="next">Fetch the rest from the hub</li>
+              </ol>
+              <p id="gadgets-put-says" aria-live="polite"></p>
+              <p id="gadgets-put-share" class="small"></p>
+              <div id="gadgets-put-own" class="gp-update" hidden>
+                <h3 class="gp-update-title">This Pico has files of its own</h3>
+                <p class="small">Setting it up replaces or removes these: <span id="gadgets-put-own-files"></span>. Save a copy first if you might want them back. Anything else on it stays.</p>
+                <button id="gadgets-put-keep" class="rl-button gp-back" type="button">Save a copy</button>
+                <button id="gadgets-put-replace" class="primary gp-go" type="button" data-finger>Replace them</button>
+              </div>
+              <button id="gadgets-put-again" class="primary gp-go" type="button" hidden>Try again</button>
+            </div>
             <div id="gadgets-file" hidden>
               <p>The file's ready. It holds your Wi-Fi's password and this gadget's token, and it's gone from here once you close this. Save it now, and keep this open for the steps below.</p>
               <button id="gadgets-file-save" class="primary gp-go" type="button">Save gadget-setup.py</button>

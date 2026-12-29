@@ -1582,6 +1582,7 @@ export function showGadgetsCard(opener, readAgain, sensors = false) {
       return loadGadgets();
     },
     look: async () => ((await readKinds(true)) === null ? (picoRead?.reply ?? null) : null),
+    find: (id) => gadgets.find((gadget) => gadget.id === id) ?? null,
   });
   part("gadgets-form").addEventListener("submit", (event) => void saveButton(/** @type {SubmitEvent} */ (event)));
   part("gadgets-one-default").addEventListener("click", () => void oneToDefault());

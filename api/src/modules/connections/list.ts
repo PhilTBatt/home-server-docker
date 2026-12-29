@@ -39,4 +39,5 @@ export const connectionList: readonly Connection[] = [
   { id: "tailscale", name: "Tailscale", hosts: ["api.tailscale.com"], switches: ["NETWORK_TAILSCALE"], on: (config) => config.network.tailscale },
   { id: "dockerhub", name: "Docker Hub", hosts: ["docker.io"], switches: ["UPDATE_WATCH"], on: (config) => config.updateWatch?.on === true, expiry: ["docker hub"] },
   { id: "ghcr", name: "GitHub images", hosts: ["ghcr.io"], switches: ["UPDATE_WATCH"], on: (config) => config.updateWatch?.on === true, expiry: ["ghcr"] },
+  { id: "micropython", name: "MicroPython (for a new Pico)", hosts: ["micropython.org"], switches: ["PICO_GADGETS"], on: (config) => config.picoGadgets?.on === true },
 ];

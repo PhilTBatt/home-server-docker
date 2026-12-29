@@ -398,3 +398,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-28: There's a Gadget studio on your phone, under More, then Workshop. Pick the parts and it makes the case, the wiring and the build steps to match. Your shortcut pad's in there already.
 - 2026-12-28 JARVIS_HUB_ACTIONS: Tell me what you want to make, like a gadget with a screen and a dial, and I start it in the Gadget studio from those parts, with its case, wiring and build steps.
 - 2026-12-28 DRIVE_MODE: Plug your Nunchuk into your phone and it moves round the hub app. The stick moves a highlight, Z opens it, C goes back and holding C opens More. On the Wall tab it still works the wall.
+- 2026-12-29: You can set up a Pico by plugging it into your phone. No laptop. The Gadgets page puts everything on it, MicroPython included.

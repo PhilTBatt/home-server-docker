@@ -1,6 +1,8 @@
 // @ts-check
+import { createPut, saveText, usbSays } from "./gadgets-put.js";
 import { halfTypedWords } from "./half-typed.js";
 import { sensorWhen } from "./room-sensors.js";
+import { dropWifi, keepWifi, keptWifi } from "./wifi-kept.js";
 
 export const setupName = "gadget-setup.py";
 export const notSetUpSays = "Not set up yet.";
@@ -13,6 +15,7 @@ export const readingsOffSays = "Its readings are switched off: set SENSORS to on
 export const lampOffSays = "Its lamp is switched off: set LIGHTS to on in api/.env on the server, then in ~/docker run docker compose up -d --wait api.";
 export const stuckOneSays = "The others still work. Press it a few times to free it. If it stays stuck, unplug the pad and check that key's two wires.";
 export const stuckWireSays = "That many at once is more likely a wire than the keys: unplug the pad and look for one that's touching another, or a ground pin.";
+export const forgetsSays = "These go onto the Pico. The hub never keeps them, and this page forgets them unless you tick Remember.";
 export const unsavedSays = "The file was closed without being saved, so its token is lost.";
 export const lookAgainSays = "Still missing. Run the command, then tap Look again.";
 export const takenSoon = ["buzz", "rowslow"];
@@ -67,7 +70,7 @@ const idShape = /^[a-z0-9-]{1,24}$/;
 const versionShape = /^[0-9a-f]{12}$/;
 const fileShape = /^(?:[a-z-]{1,40}\.py|camera_key\.h|home-hub-drive\.json)$/;
 const mostFile = 200_000;
-const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadgets-file", "gadgets-fitted-form", "gadgets-token"];
+const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadgets-put", "gadgets-file", "gadgets-fitted-form", "gadgets-token"];
 
 /**
  * @typedef {{ id: string, name: string, parts: string[], says?: string }} Kind
@@ -79,7 +82,7 @@ const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadget
  * @typedef {{ runs: string | null, heardAt: string | null, ready: boolean, allowed: number, last: Last | null, board: string | null }} Update
  * @typedef {{ parts?: string[], version?: string, options?: Record<string, boolean>, labels?: Record<string, string>, update?: Update, addedAt?: string, tokenAt?: string }} PicoSide
  * @typedef {{ id: string, name: string, kind: string, heardAt?: string | null } & PicoSide} PicoGadget
- * @typedef {{ change: (method: string, path: string, status: HTMLElement, failed: string, body?: object) => Promise<unknown>, open: (from: HTMLElement | null) => void, close: () => void, reload: (fresh?: boolean) => Promise<unknown>, look: () => Promise<PicoReply | null> }} Hands
+ * @typedef {{ change: (method: string, path: string, status: HTMLElement, failed: string, body?: object) => Promise<unknown>, open: (from: HTMLElement | null) => void, close: () => void, reload: (fresh?: boolean) => Promise<unknown>, look: () => Promise<PicoReply | null>, find: (id: string) => PicoGadget | null }} Hands
  */
 
 /**
@@ -377,18 +380,53 @@ let working = null;
 /** @type {{ text: string, name: string, saved: boolean, gadget: PicoGadget } | null} */
 let file = null;
 let named = "";
+const put = createPut();
 /** @type {{ words: string[], steps: Element[] } | null} */
 let usual = null;
+/** @type {import("./wifi-kept.js").HomeWifi | null} */
+let kept = null;
+
+/**
+ * @param {import("./wifi-kept.js").HomeWifi | null} wifi
+ */
+function showKept(wifi) {
+  kept = wifi;
+  part("gadgets-wifi-kept").hidden = wifi === null;
+  part("gadgets-wifi-kept-name").textContent = wifi === null ? "" : `Using the Wi-Fi saved on this phone: ${wifi.wifiName}, with the server at ${wifi.address}.`;
+  part("gadgets-wifi-typed").hidden = wifi !== null;
+  part("gadgets-address-typed").hidden = wifi !== null;
+  part("gadgets-setup-forgets").hidden = wifi !== null;
+}
+
+function forgetKept() {
+  const status = part("gadgets-setup-status");
+  if (!dropWifi()) {
+    status.textContent = "This browser wouldn't let go of them. Clear the hub's site data in Chrome's settings.";
+    return;
+  }
+  showKept(null);
+  part("gadgets-wifi-remember").hidden = false;
+  status.textContent = "Forgotten on this phone. Picos already set up still have them.";
+}
 
 /**
  * @param {string} kind
  */
 function sayFile(kind) {
   const steps = /** @type {HTMLElement} */ (part("gadgets-file").querySelector(".gp-steps"));
-  const lines = [part("gadgets-setup-form").querySelector("p"), part("gadgets-file").querySelector("p"), part("gadgets-file").querySelector("h3")];
+  const lines = [part("gadgets-setup-form").querySelector("p"), part("gadgets-file").querySelector("p"), part("gadgets-file").querySelector("h3"), part("gadgets-setup-forgets")];
   usual ??= { words: lines.map((line) => line?.textContent ?? ""), steps: [...steps.children] };
   const own = Object.hasOwn(ownFiles, kind) ? ownFiles[kind] : null;
-  const words = own === null ? usual.words : [own.makes, own.holds, own.where];
+  const byPhone = own === null && put.here();
+  const words = own === null ? [...usual.words] : [own.makes, own.holds, own.where, usual.words[3]];
+  if (byPhone) [words[0], words[3]] = [usbSays, forgetsSays];
+  part("gadgets-new-phone").hidden = !byPhone;
+  part("gadgets-new-laptop").textContent = byPhone ? "Or do it on a laptop:" : "Once for each Pico, on the laptop. Skip this if it has been a gadget before.";
+  showKept(byPhone ? keptWifi(setupAsk) : null);
+  part("gadgets-wifi-remember").hidden = !byPhone || kept !== null;
+  part("gadgets-put-go").hidden = !byPhone;
+  part("gadgets-setup-go").className = byPhone ? "rl-button gp-back" : "primary gp-go";
+  part("gadgets-setup-go").textContent = byPhone ? "Make a file for a laptop instead" : "Make the file";
   lines.forEach((line, at) => line?.replaceChildren(words[at]));
   steps.replaceChildren(...usual.steps);
   for (const id of ["gadgets-file-bare", "gadgets-file-fit"]) part(id).hidden = !screenGoesOn.includes(kind);
@@ -523,6 +561,7 @@ const wifiBoxes = ["gadgets-wifi-name", "gadgets-wifi-password", "gadgets-addres
 function forgetWifi() {
   for (const id of wifiBoxes) /** @type {HTMLInputElement} */ (part(id)).value = "";
   /** @type {HTMLDetailsElement} */ (part("gadgets-other")).open = false;
+  /** @type {HTMLInputElement} */ (part("gadgets-wifi-tick")).checked = false;
   hidePassword(true);
 }
 
@@ -549,7 +588,7 @@ function addOtherWifi() {
     made("p", "small gp-under", "Your phone's or your laptop's hotspot, on 2.4 GHz. The gadget tries your Wi-Fi at home first, then this one, and goes back home by itself. Leave both empty if it never leaves the house."),
   );
   box.append(made("summary", "", "A second Wi-Fi, for away from home"), inside);
-  part("gadgets-wifi-show").after(box);
+  part("gadgets-wifi-typed").after(box);
 }
 
 const canMask = () => globalThis.CSS?.supports?.("-webkit-text-security", "disc") === true;
@@ -610,21 +649,87 @@ async function lookAgain() {
 }
 
 /**
+ * @param {PicoGadget} gadget
+ */
+function askNow(gadget) {
+  const value = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (part(id)).value;
+  const ask = onlyAddress.includes(gadget.kind) ? addressAsk(value("gadgets-address")) : setupAsk(kept?.wifiName ?? value("gadgets-wifi-name"), kept?.wifiPassword ?? value("gadgets-wifi-password"), kept?.address ?? value("gadgets-address"), value("gadgets-other-name"), value("gadgets-other-password"));
+  if (typeof ask === "string") {
+    part("gadgets-setup-status").textContent = ask;
+    return null;
+  }
+  if ("wifiPassword" in ask && ask.wifiPassword === "" && !window.confirm("No password? Leave it empty only if your Wi-Fi really has none.")) return null;
+  if ("otherWifiPassword" in ask && ask.otherWifiPassword === "" && !window.confirm("No password for the hotspot? Leave it empty only if it really has none.")) return null;
+  return ask;
+}
+
+/**
  * @param {SubmitEvent} event
  */
-async function makeFile(event) {
+function setUp(event) {
   event.preventDefault();
   if (hands === null || working === null || part("gadgets-setup-fields").hidden) return;
-  const gadget = working;
+  const ask = askNow(working);
+  if (ask === null) return;
+  if (part("gadgets-put-go").hidden || event.submitter?.id === "gadgets-setup-go") void makeFile(working, ask);
+  else putFile(working, ask);
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {reply is { name: string, text: string }}
+ */
+function isFile(reply) {
+  return isObject(reply) && typeof reply.name === "string" && fileShape.test(reply.name) && typeof reply.text === "string" && reply.text !== "" && reply.text.length <= mostFile;
+}
+
+const notFile = "Couldn't make the file: the hub's reply wasn't one.";
+
+/**
+ * @param {PicoGadget} gadget
+ * @param {{ address: string, wifiName?: string, wifiPassword?: string }} ask
+ */
+function putFile(gadget, ask) {
+  const given = hands;
+  if (given === null) return;
+  const keep = kept === null && /** @type {HTMLInputElement} */ (part("gadgets-wifi-tick")).checked;
+  forgetWifi();
+  part("gadgets-setup-status").textContent = "";
+  showPane("gadgets-put", `Set up ${gadget.name}`);
+  void put.start({
+    mint: async () => {
+      const status = part("gadgets-setup-status");
+      const reply = await given.change("POST", `/api/gadgets/${gadget.id}/setup`, status, "Couldn't make its program", ask);
+      if (reply === null) return status.textContent ?? "";
+      if (!isFile(reply)) return notFile;
+      if (working !== gadget) {
+        sayLost(gadget);
+        return "";
+      }
+      file = { name: reply.name, text: reply.text, saved: false, gadget };
+      await given.reload();
+      return file;
+    },
+    put: () => {
+      if (file !== null) file.saved = true;
+      part("gadgets-status").textContent = "";
+    },
+    joined: () => {
+      if (keep && ask.wifiName !== undefined && ask.wifiPassword !== undefined) keepWifi({ wifiName: ask.wifiName, wifiPassword: ask.wifiPassword, address: ask.address });
+    },
+    find: () => given.find(gadget.id),
+    heard: lastHeard,
+    reload: () => given.reload(),
+  });
+}
+
+/**
+ * @param {PicoGadget} gadget
+ * @param {object} ask
+ */
+async function makeFile(gadget, ask) {
+  if (hands === null) return;
   const status = part("gadgets-setup-status");
-  const value = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (part(id)).value;
-  const ask = onlyAddress.includes(gadget.kind) ? addressAsk(value("gadgets-address")) : setupAsk(value("gadgets-wifi-name"), value("gadgets-wifi-password"), value("gadgets-address"), value("gadgets-other-name"), value("gadgets-other-password"));
-  if (typeof ask === "string") {
-    status.textContent = ask;
-    return;
-  }
-  if ("wifiPassword" in ask && ask.wifiPassword === "" && !window.confirm("No password? Leave it empty only if your Wi-Fi really has none.")) return;
-  if ("otherWifiPassword" in ask && ask.otherWifiPassword === "" && !window.confirm("No password for the hotspot? Leave it empty only if it really has none.")) return;
   const go = /** @type {HTMLButtonElement} */ (part("gadgets-setup-go"));
   go.disabled = true;
   const reply = await hands.change("POST", `/api/gadgets/${gadget.id}/setup`, status, "Couldn't make the file", ask);
@@ -639,8 +744,8 @@ async function makeFile(event) {
     return;
   }
   forgetWifi();
-  if (!isObject(reply) || typeof reply.name !== "string" || !fileShape.test(reply.name) || typeof reply.text !== "string" || reply.text === "" || reply.text.length > mostFile) {
-    status.textContent = "Couldn't make the file: the hub's reply wasn't one.";
+  if (!isFile(reply)) {
+    status.textContent = notFile;
     return;
   }
   file = { name: reply.name, text: reply.text, saved: false, gadget };
@@ -660,15 +765,7 @@ function sayLost(gadget) {
 
 function saveFile() {
   if (file === null) return;
-  const address = URL.createObjectURL(new Blob([file.text], { type: "application/octet-stream" }));
-  const link = document.createElement("a");
-  link.href = address;
-  link.download = file.name;
-  link.rel = "noopener";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(address), 10_000);
+  saveText(file.text, file.name);
   file.saved = true;
   part("gadgets-status").textContent = "";
   part("gadgets-file-saved").textContent = `Saved ${file.name} where this browser keeps its downloads.`;
@@ -834,6 +931,7 @@ export function forgetPico() {
   const lost = file !== null && !file.saved ? file.gadget : null;
   file = null;
   working = null;
+  put.stop();
   forgetWifi();
   part("gadgets-file-saved").textContent = "";
   part("gadgets-setup-status").textContent = "";
@@ -846,10 +944,12 @@ export function forgetPico() {
 export function wirePico(given) {
   hands = given;
   addOtherWifi();
+  put.wire();
+  part("gadgets-wifi-forget").addEventListener("click", forgetKept);
   part("gadgets-add").addEventListener("click", () => showAdd(part("gadgets-add")));
   part("gadgets-add-kind").addEventListener("change", kindPicked);
   part("gadgets-add-form").addEventListener("submit", (event) => void addGadget(/** @type {SubmitEvent} */ (event)));
-  part("gadgets-setup-form").addEventListener("submit", (event) => void makeFile(/** @type {SubmitEvent} */ (event)));
+  part("gadgets-setup-form").addEventListener("submit", (event) => setUp(/** @type {SubmitEvent} */ (event)));
   part("gadgets-wifi-show").addEventListener("click", () => hidePassword(!part("gadgets-wifi-password").classList.contains("gp-masked")));
   part("gadgets-root-again").addEventListener("click", () => void lookAgain());
   part("gadgets-file-save").addEventListener("click", saveFile);

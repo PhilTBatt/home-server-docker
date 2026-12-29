@@ -8108,6 +8108,10 @@ dialog::backdrop {
   min-width: 0;
 }
 
+.gp-tick[hidden] {
+  display: none;
+}
+
 .gm-row > .rl-button {
   margin: 0;
   padding: 0 10px;
@@ -8189,6 +8193,48 @@ dialog::backdrop {
 
 .gp-steps > li + li {
   margin-top: 10px;
+}
+
+.gp-put {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-put > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  color: var(--muted);
+}
+
+.gp-put > li[hidden] {
+  display: none;
+}
+
+.gp-put > li::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentcolor;
+}
+
+.gp-put > [data-state="now"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.gp-put > [data-state="done"]::after {
+  content: "done";
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.gp-put > [data-state="done"]::before {
+  background: currentcolor;
 }
 
 .gp-done {

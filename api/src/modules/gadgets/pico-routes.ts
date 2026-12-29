@@ -8,6 +8,7 @@ import { deviceFiles } from "./device-files.js";
 import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
 import { againAlready, againNoKind, againShape, kindFor, oldBoards, setUpTheOldWay } from "./old-boards.js";
+import { createPython, isChip, PythonFailed } from "./micropython.js";
 import { gadgetOptions } from "./options.js";
 import { gadgetParts, hubName, isPicoKind, kindNames, kindParts, kindRoles, kindSays, manifestOf, picoKinds, pinShared, programTexts, readingParts, readParts, readRoot, type PicoKind, type SavedParts } from "./pico.js";
 import { hubMs } from "./presses.js";
@@ -24,9 +25,10 @@ export const setupShape = { error: "Send exactly { wifiName, wifiPassword, addre
 export const noRoot = { error: "The hub's root certificate isn't in the API's data folder yet, so a gadget couldn't check it's talking to the hub: copy it there once, as the README's gadget steps say" };
 export const noSensors = { error: "That gadget has no sensors fitted: add them to its parts on the phone first" };
 export const fileUnknown = { error: "That isn't one of this gadget's files" };
+export const chipUnknown = { error: "MicroPython is kept for rp2040 and rp2350 only" };
 export const noUpdate = { error: "There's no update waiting for that gadget: it runs this version already, or it hasn't been heard from since the hub started, so switch it on and wait a minute" };
 
-export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; lights?: boolean; root?: () => Promise<string | null>; now?: () => Date };
+export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; lights?: boolean; root?: () => Promise<string | null>; now?: () => Date; python?: ReturnType<typeof createPython> };
 
 export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined, face: () => Face | undefined = () => undefined, follow: () => ((gadget: Gadget) => ReturnType<FollowOf>) | undefined = () => undefined) {
   return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
@@ -58,6 +60,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
   const { gadgets, saved, updates } = options;
   const now = options.now ?? (() => new Date());
   const root = options.root ?? (() => readRoot());
+  const python = options.python ?? createPython();
   const pico = (id: string) => {
     const gadget = gadgetIdPattern.test(id) ? gadgets.find(id) : null;
     return gadget === null ? null : gadget;
@@ -77,6 +80,21 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (options.locked()) return reply.code(423).send(gadgetsLocked);
     const buttons = (id: PicoKind) => gadgetParts.some((part) => part.presses === true && part.kinds.includes(id));
     return { kinds: picoKinds.map((id) => ({ id, name: kindNames[id], says: kindSays[id], parts: kindParts[id], buttons: buttons(id) })), parts: gadgetParts.map((part) => ({ id: part.id, name: part.name, kinds: part.kinds, reads: part.reads === true })), options: gadgetOptions, rootThere: (await root()) !== null, sensors: options.sensors !== undefined, lights: options.lights === true, boards: options.guest() ? [] : oldBoards(options.sensors, gadgets) };
+  });
+
+  app.get<{ Params: { chip: string } }>("/pico/python/:chip", async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    if (request.caller !== "login") return reply.code(403).send(gadgetsCallers);
+    if (options.locked()) return reply.code(423).send(gadgetsLocked);
+    if (options.guest()) return reply.code(409).send(gadgetsGuest);
+    if (!isChip(request.params.chip)) return reply.code(404).send(chipUnknown);
+    try {
+      const file = await python.file(request.params.chip);
+      return reply.type("application/octet-stream").send(file);
+    } catch (error) {
+      if (!(error instanceof PythonFailed)) throw error;
+      return reply.code(502).send({ error: error.message });
+    }
   });
 
   const joined = async (added: GadgetAdded, parts: readonly string[], line: string, reply: FastifyReply) => {
