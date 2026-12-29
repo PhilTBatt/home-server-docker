@@ -292,6 +292,8 @@ export function createKit(host: KitHost): Kit {
       for (const sonar of sonars) host.refresh(sonar.setting.echo);
     },
     reset() {
+      dips.clear();
+      driven.clear();
       for (const sonar of sonars) {
         sonar.cancel = null;
         sonar.high = false;

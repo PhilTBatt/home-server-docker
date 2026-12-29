@@ -4,6 +4,7 @@ import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
+import { readyPico } from "./circuits-kept-pico.js";
 import { ramDisk } from "./circuits-pico-bench.js";
 
 const here = new URL(".", import.meta.url).pathname;
@@ -42,9 +43,7 @@ const onDisk = (name) => readFileSync(new URL(name, folder), "utf8");
 function bench(code, more = {}) {
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 16 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 16 });
   heard.length = 0;
   const state = { text: "", ended: false, time: 0 };
   /** @type {(one: any) => any[]} */

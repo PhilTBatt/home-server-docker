@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readyPico } from "./circuits-kept-pico.js";
 import { bench, engine, files, onDisk } from "./circuits-pico-bench.js";
 import { limits, times } from "./drive-shared.js";
 
@@ -15,7 +16,7 @@ import time
 
 import machine
 
-ORDERS = json.loads('''__ORDERS__''')
+ORDERS = []
 
 
 def hub(method, path, body):
@@ -61,15 +62,14 @@ const still = order({ n: 1, go: false });
 function robot({ orders, parts = ["wheels", "sweep"], change = ["", ""], eyes = null, after = "" }) {
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 5 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 5 });
   heard.length = 0;
   let program = files.gadgetProgramWith(parts);
   if (after !== "") program = program.replace("    load(mine)\n    while True:\n", `    load(mine)\n${after}    while True:\n`);
   const own = files.boardFilesFor(program);
+  program = `import json, sys\nsys.modules["hub_robot"].names["ORDERS"] = json.loads('''${JSON.stringify(orders).replaceAll("\\", "\\\\")}''')\n${program}`;
   assert.ok(own["part_wheels.py"].includes(change[0]));
-  pico.setFiles({ ...own, "part_wheels.py": own["part_wheels.py"].replace(change[0], change[1]), "hub_robot.py": hubFile.replace("__ORDERS__", JSON.stringify(orders).replaceAll("\\", "\\\\")) });
+  pico.setFiles({ ...own, "part_wheels.py": own["part_wheels.py"].replace(change[0], change[1]), "hub_robot.py": hubFile });
   const servos = [["left", 0], ["right", 1], ["back", 2], ["sweep", 3]].map(([id, gpio]) => ({ id, gpio }));
   /** @param {number | null} mm */
   const wire = (mm) => pico.setKit({ keypads: [], lcds: [], servos, sonars: mm === null ? [] : [{ id: "eyes", trig: 26, echo: 27, micros: mm === 0 ? null : mm * 5.8 }] });

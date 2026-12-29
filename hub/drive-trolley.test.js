@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readyPico } from "./circuits-kept-pico.js";
 import { engine, files } from "./circuits-pico-bench.js";
 
 const bootrom = readFileSync(new URL("./circuits/pico/bootrom-b1.bin", import.meta.url));
@@ -12,7 +13,7 @@ import time
 
 import machine
 
-ORDERS = json.loads('''__ORDERS__''')
+ORDERS = []
 
 
 def hub(method, path, body):
@@ -47,14 +48,13 @@ const back = order(3, { drive: -1 });
 function trolley(orders, { change = ["", ""], home = false, far = false } = {}) {
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 1 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 1 });
   heard.length = 0;
-  const program = files.gadgetProgramWith(["trolley"]);
-  const own = files.boardFilesFor(program);
+  const gadget = files.gadgetProgramWith(["trolley"]);
+  const own = files.boardFilesFor(gadget);
+  const program = `import json, sys\nsys.modules["hub_robot"].names["ORDERS"] = json.loads('''${JSON.stringify(orders)}''')\n${gadget}`;
   assert.ok(own["part_trolley.py"].includes(change[0]));
-  pico.setFiles({ ...own, "part_trolley.py": own["part_trolley.py"].replace(change[0], change[1]), "hub_robot.py": hubFile.replace("__ORDERS__", JSON.stringify(orders)) });
+  pico.setFiles({ ...own, "part_trolley.py": own["part_trolley.py"].replace(change[0], change[1]), "hub_robot.py": hubFile });
   pico.setInput(homePin, home ? 0 : 1);
   pico.setInput(farPin, far ? 0 : 1);
   pico.setHubReply(20);
