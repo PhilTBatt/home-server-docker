@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { createServer, type IncomingHttpHeaders } from "node:http";
+import { createServer, request as ask, type IncomingHttpHeaders } from "node:http";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +67,15 @@ async function listen(server: ReturnType<typeof createServer>): Promise<number> 
 
 async function close(server: ReturnType<typeof createServer>) {
   await new Promise((done) => server.close(done));
+}
+
+async function statusOf(port: number, path: string): Promise<number | undefined> {
+  return new Promise((done, fail) => {
+    ask({ host: "127.0.0.1", port, path, signal: AbortSignal.timeout(5_000) }, (answer) => {
+      answer.resume();
+      done(answer.statusCode);
+    }).on("error", fail).end();
+  });
 }
 
 test("the hub's policy is read from a Caddyfile shaped like the repo's own", () => {
@@ -178,6 +187,54 @@ test("an API that isn't answering is counted as failed, not as an error the API 
       assert.equal(counts.apiErrors, 0);
     } finally {
       await close(server);
+    }
+  });
+});
+
+test("a path that can't be read is refused, and the rehearsal carries on", async () => {
+  await withHubDir(async (root) => {
+    const { server } = serveRehearsal({ root, policy, tokens, apiPort: 1 });
+    const port = await listen(server);
+    try {
+      assert.equal(await statusOf(port, "//"), 400);
+      assert.equal(await statusOf(port, "/wall.html"), 200);
+    } finally {
+      server.closeAllConnections();
+      await close(server);
+    }
+  });
+});
+
+test("when a page leaves part-way through a reply, or before one starts, the API's side is closed too and it isn't counted as the API failing", async () => {
+  await withHubDir(async (root) => {
+    const left: string[] = [];
+    const api = createServer((request, response) => {
+      response.on("close", () => left.push(request.url ?? ""));
+      if (request.url !== "/stream") return;
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write("data: one\n\n");
+    });
+    const apiPort = await listen(api);
+    const { server, counts } = serveRehearsal({ root, policy, tokens, apiPort });
+    const port = await listen(server);
+    try {
+      for (const path of ["/stream", "/slow"]) {
+        const reached = path === "/slow" ? new Promise((done) => api.once("request", done)) : null;
+        const page = ask({ host: "127.0.0.1", port, path: `/api${path}` });
+        const started = new Promise((done) => page.on("response", (answer) => answer.once("data", done)));
+        page.on("error", () => undefined);
+        page.end();
+        await (reached ?? started);
+        page.destroy();
+        for (let looks = 0; looks < 100 && !left.includes(path); looks++) await new Promise((done) => setTimeout(done, 20));
+      }
+      assert.deepEqual(left, ["/stream", "/slow"]);
+      assert.equal(counts.apiFailed, 0);
+    } finally {
+      server.closeAllConnections();
+      api.closeAllConnections();
+      await close(server);
+      await close(api);
     }
   });
 });

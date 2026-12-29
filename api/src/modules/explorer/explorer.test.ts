@@ -108,6 +108,19 @@ test("createExplorer reads the scout's file and asks the devices for their names
   assert.match(missing.looks.mdns.why ?? "", /hasn't run yet/);
 });
 
+test("what was heard at an address goes to the device last seen there, never to one that had it before, whatever order they come in", async () => {
+  const path = join(await mkdtemp(join(tmpdir(), "explorer-")), "scout.json");
+  await writeFile(path, JSON.stringify({ scout: 1, at, parts: read.parts }));
+  const gone = { id: "aaaaaaaaaaa1", name: "Old laptop", named: true, kind: "computer", ip: "192.168.50.40", online: false, lastSeen: "2026-11-20T09:00:00.000Z" };
+  const here = { id: "aaaaaaaaaaa2", name: "Unnamed device", named: false, kind: "other", ip: "192.168.50.40", online: false, lastSeen: "2026-11-29T12:05:00.000Z" };
+  for (const listed of [[gone, here], [here, gone]]) {
+    const devices: Pick<Devices, "page"> = { page: async () => ({ kind: "devices", guest: false, devices: listed }) as unknown as DevicesPage };
+    const page = await createExplorer({ scoutPath: path, now: () => now, devices }).page(false);
+    const found = page.devices.find((device) => device.ip === "192.168.50.40");
+    assert.deepEqual([found?.deviceId, found?.name, found?.named, found?.kind], ["aaaaaaaaaaa2", "Front Room TV", false, "other"]);
+  }
+});
+
 test("a scout file that isn't JSON, isn't the scout's, or is ahead of the clock is a failed look, never a guess", async () => {
   const dir = await mkdtemp(join(tmpdir(), "explorer-"));
   const path = join(dir, "scout.json");

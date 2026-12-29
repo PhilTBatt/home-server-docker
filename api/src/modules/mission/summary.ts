@@ -63,7 +63,7 @@ function tryNeeds(one: LabTry): MissionNeed[] {
   if (one.stoppedAt !== null) needs.push({ kind: "patch-not-applied", ref: one.stoppedAt, words: `${one.stoppedAt} doesn't apply in the lab's try ${one.id}.` });
   for (const patch of one.patches.filter((each) => each.invisible > 0)) needs.push({ kind: "invisible", ref: patch.name, words: `${patch.name} adds ${plural(patch.invisible, "line")} with invisible characters.` });
   for (const suite of one.suites.filter((each) => !each.ok)) needs.push({ kind: "suite-failed", ref: suite.name, words: suite.fail > 0 ? `The ${suite.name} suite failed ${suite.fail} of ${plural(suite.tests, "test")} in the lab.` : `The ${suite.name} suite didn't finish in the lab.` });
-  for (const test of one.hostTests.filter((each) => !each.ok)) needs.push({ kind: "host-test-failed", ref: test.name, words: `${test.name} failed ${test.failed} in the lab.` });
+  for (const test of one.hostTests.filter((each) => !each.ok)) needs.push({ kind: "host-test-failed", ref: test.name, words: test.failed > 0 ? `${test.name} failed ${test.failed} in the lab.` : `${test.name} didn't finish in the lab.` });
   const pageParts = [[one.pages.cspErrors, "policy error"], [one.pages.scriptErrors, "script error"], [one.pages.pages - one.pages.shots, "missing screenshot"]].filter(([n]) => Number(n) > 0).map(([n, word]) => plural(Number(n), String(word)));
   if (one.pages.ran && pageParts.length > 0) needs.push({ kind: "page-errors", ref: one.id, words: `The page rehearsals had ${pageParts.length === 1 ? pageParts[0] : `${pageParts.slice(0, -1).join(", ")} and ${pageParts.at(-1)}`}.` });
   if (!one.ok && needs.length === 0) needs.push({ kind: "lab-try-failed", ref: one.id, words: `The lab's try ${one.id} needs a look: see its report.md.` });

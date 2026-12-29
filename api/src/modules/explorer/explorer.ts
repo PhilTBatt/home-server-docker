@@ -129,7 +129,8 @@ export function createExplorer(options: ExplorerOptions = {}): Explorer {
       const known = new Map<string, Known>();
       if (read.state === "ok" && options.devices !== undefined && (read.parts.mdns !== undefined || read.parts.ssdp !== undefined)) {
         const tracked = await options.devices.page(false).catch(() => null);
-        for (const device of tracked?.devices ?? []) if (device.ip !== null && !known.has(device.ip)) known.set(device.ip, { id: device.id, name: device.name, named: device.named, kind: device.kind });
+        const newest = [...(tracked?.devices ?? [])].sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""));
+        for (const device of newest) if (device.ip !== null && !known.has(device.ip)) known.set(device.ip, { id: device.id, name: device.name, named: device.named, kind: device.kind });
       }
       return explorerPage(read, known, guest, now());
     },

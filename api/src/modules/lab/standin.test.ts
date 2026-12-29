@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { request as ask } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -141,4 +142,17 @@ test("the scout's stand-in file is read by the real scout reader", async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("a path that can't be read is refused, and the stand-in carries on", async () => {
+  await withStandin(async (_lab, base) => {
+    const status = await new Promise((done, fail) => {
+      ask(base, { path: "//", signal: AbortSignal.timeout(5_000) }, (answer) => {
+        answer.resume();
+        done(answer.statusCode);
+      }).on("error", fail).end();
+    });
+    assert.equal(status, 400);
+    assert.equal((await fetch(`${base}${countsPath}`)).status, 200);
+  });
 });

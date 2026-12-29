@@ -134,7 +134,8 @@ export function serveRehearsal(options: RehearseOptions): { server: Server; coun
     response.end(head ? undefined : body);
   };
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://rehearse.invalid");
+    const url = URL.parse(request.url ?? "/", "http://rehearse.invalid");
+    if (url === null) return send(response, 400, "", "text/plain; charset=utf-8", false);
     const method = request.method ?? "GET";
     if (method === "GET" && url.pathname === rehearseCountsPath) return send(response, 200, JSON.stringify(counts), "application/json", false);
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
@@ -157,7 +158,11 @@ export function serveRehearsal(options: RehearseOptions): { server: Server; coun
         response.writeHead(status, back);
         answer.pipe(response);
       });
+      response.on("close", () => {
+        if (!response.writableFinished) upstream.destroy();
+      });
       upstream.on("error", () => {
+        if (response.destroyed) return;
         counts.apiFailed += 1;
         if (!response.headersSent) send(response, 502, "{}", "application/json", false);
         else response.destroy();

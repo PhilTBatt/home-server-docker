@@ -101,12 +101,15 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
   });
 
   app.post("/logout", { bodyLimit: logoutBodyLimit }, async (request, reply) => {
-    if (sessions !== undefined) {
-      const key = await sessions.keyOf(request.cookies[sessionCookie]);
-      if (key !== null) await sessions.removeKey(key).catch(() => undefined);
-      reply.clearCookie(sessionCookie, clearFlags);
-    }
+    const key = sessions === undefined ? null : await sessions.keyOf(request.cookies[sessionCookie]);
+    if (sessions !== undefined) reply.clearCookie(sessionCookie, clearFlags);
     reply.clearCookie("hub_token", clearFlags);
+    try {
+      if (key !== null) await sessions?.removeKey(key);
+    } catch (error) {
+      if (error instanceof SessionsNotSaved) return reply.code(500).send({ error: error.message });
+      throw error;
+    }
     return { status: "logged out" };
   });
 

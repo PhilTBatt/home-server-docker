@@ -138,6 +138,20 @@ test("one registry failing keeps its why and the others still count", async () =
   assert.equal(setup.sent.length, 1);
 });
 
+test("a check no registry answered is a failed one: it says so, keeps when it last worked and tries again in half an hour", async () => {
+  const setup = await setUp();
+  await setup.watch.check(at);
+  for (const service of watchedServices) setup.failing.add(service);
+  const next = new Date(at.getTime() + dayMs);
+  assert.equal(await setup.watch.check(next), "failed");
+  const view = await setup.watch.view(next);
+  assert.deepEqual(view.check, { state: "failed", why: "None of the registries could be read, so the check tries again in half an hour", at: at.toISOString(), next: new Date(next.getTime() + retryMs).toISOString() });
+  assert.ok(view.images.every((row) => row.why === registryWhys.limited));
+  assert.equal(readSaved(await readFile(join(setup.dir, "state.json"), "utf8"))?.checkedAt, at.toISOString());
+  setup.failing.clear();
+  assert.equal(await setup.watch.check(new Date(next.getTime() + retryMs)), "ok");
+});
+
 test("a container that isn't running shows as not running, never as newer", async () => {
   const setup = await setUp();
   setup.running.seerr = null;

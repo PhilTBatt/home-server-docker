@@ -94,6 +94,27 @@ test("the page lists what was seen, online now from the latest look, named by Ph
   assert.equal((await stat(join(dir, "data"))).mode & 0o777, 0o700);
 });
 
+test("a name from the network page goes only to the device last seen at that address, never to an older one that had it before", async () => {
+  const at = Date.parse("2026-11-29T12:00:30.000Z");
+  const { clock, scoutPath, tracker } = await setUp(at);
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:00:00Z", [phone, telly, { ...box, ip: "192.168.50.41" }]));
+  await tracker.check();
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:05:00Z", [phone, { ...telly, state: "reachable" }]));
+  clock.now = Date.parse("2026-11-29T12:05:30.000Z");
+  await tracker.check();
+  const network: NetworkPage = { kind: "network", guest: false, adguard: { state: "ok", why: null, queries: 1, blocked: 0, statsHours: 24, logCapped: false }, tailscale: { state: "off", why: null }, devices: [{ name: "living-room-tv", addresses: ["192.168.50.41"], adguard: true, tailscale: false, online: null, lastSeen: null, os: null, kind: "tv", queries: 1, blocked: 0, topBlocked: [] }] };
+  const shown = async (guest: boolean) => Object.fromEntries((await tracker.page(guest, async () => network)).devices.map((device) => [device.id, [device.name, device.kind]]));
+  const ids = Object.fromEntries((await tracker.page(false)).devices.map((device) => [device.mac, device.id]));
+  for (const guest of [false, true]) {
+    const devices = await shown(guest);
+    assert.deepEqual([devices[ids[telly.mac]], devices[ids[box.mac]]], [["living-room-tv", "tv"], [unnamed, "other"]]);
+  }
+  await writeFile(scoutPath, scoutFile("2026-11-29T12:10:00Z", [phone]));
+  clock.now = Date.parse("2026-11-29T12:10:30.000Z");
+  await tracker.check();
+  assert.deepEqual((await shown(false))[ids[telly.mac]], ["living-room-tv", "tv"], "it keeps it while it's away");
+});
+
 test("in guest mode the page keeps names, kinds and online only: no addresses, times or timeline", async () => {
   const at = Date.parse("2026-11-29T12:00:30.000Z");
   const { scoutPath, tracker } = await setUp(at);

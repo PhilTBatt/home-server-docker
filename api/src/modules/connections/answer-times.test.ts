@@ -67,3 +67,37 @@ test("the internet is answering, with the middle time of the last ten minutes, n
   status.answered("beta", ok, 1_240);
   assert.equal(internetWords(internetAnswer(status, clock.ms)), "answering, 1.2 s");
 });
+
+test("once two services that were answering have both stopped getting through, with no answer from anything since, the internet isn't answering, without waiting ten minutes for the old answers to go", () => {
+  const { status, clock } = made();
+  const words = () => internetWords(internetAnswer(status, clock.ms));
+  status.answered("alpha", ok, 100);
+  status.answered("beta", ok, 140);
+  clock.ms += 30_000;
+  status.answered("alpha", { ok: false, why: "slow", status: null });
+  assert.equal(words(), "answering, 120 ms", "one service on its own isn't the internet being down");
+  status.answered("alpha", { ok: false, why: "slow", status: null });
+  assert.equal(words(), "answering, 120 ms", "nor the same one twice");
+  status.answered("beta", { ok: false, why: "unreachable", status: null });
+  assert.equal(words(), "not answering");
+  clock.ms += 1_000;
+  status.answered("alpha", { ok: false, why: "refused", status: 401 }, 180);
+  assert.equal(words(), "answering, 140 ms", "any answer at all means it's back");
+});
+
+test("two services that never answer don't make the internet look down while another one does", () => {
+  const clock = { ms: 10_000_000 };
+  const status = createConnectionStatus({ list: [...madeUp, { id: "gamma", name: "The gamma", hosts: ["gamma.example"], switches: ["GAMMA"], on: () => true }], now: () => clock.ms });
+  status.answered("gamma", ok, 100);
+  clock.ms += 30_000;
+  for (const id of ["alpha", "beta"]) status.answered(id, { ok: false, why: "unreachable", status: null });
+  assert.equal(internetWords(internetAnswer(status, clock.ms)), "answering, 100 ms");
+});
+
+test("two services that are only slow don't make the internet look down", () => {
+  const { status, clock } = made();
+  for (const id of ["alpha", "beta"]) status.answered(id, ok, 100);
+  clock.ms += 30_000;
+  for (const id of ["alpha", "beta"]) status.answered(id, { ok: false, why: "slow", status: null });
+  assert.equal(internetWords(internetAnswer(status, clock.ms)), "answering, 100 ms");
+});
