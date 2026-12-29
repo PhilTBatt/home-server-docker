@@ -36,6 +36,7 @@ export const back = ["i'm back", "im back", "i am back"];
 export const awake = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "good morning", "morning"];
 export const away = ["i'm not here", "im not here", "i am not here", "i won't be here", "i'm going out", "im going out", "i'm going away", "im going away", "away mode", "i'm heading out", "i'm off out"];
 const awayUntil = /^(?:i'm not here|im not here|i am not here|i won't be here|i'm going out|im going out|i'm going away|im going away|i'm away|im away|away mode|i'm heading out|i'm off out) (?:until|till|til) (.+)$/;
+const alsoWanted = /\b(?:lights?|lamps?|telly|tv|projector|music|volume|mode|printer|page|turn|switch|put|show|pause|stop|close|open|play|set|dim|remind|tell)\b/;
 const bedtimeAt = /^(?:bedtime|bed time|bedtime mode|set bedtime|set bedtime for|set bedtime to|set bed time for|set bed time to) (?:at|from|for) (.+)$/;
 const bedtimeTo = /^(?:set bedtime|set bed time) (?:for|to) (.+)$/;
 
@@ -63,7 +64,7 @@ function wordIn(said: string, current: Mode, more: boolean): ModeWord | null {
   if (awake.includes(request) && current === "bedtime") return { kind: "set mode", mode: "normal" };
   if (away.includes(request)) return { kind: "away", until: null };
   const until = awayUntil.exec(request);
-  if (until !== null) return { kind: "away", until: until[1] };
+  if (until !== null) return alsoWanted.test(until[1]) ? null : { kind: "away", until: until[1] };
   const timed = more ? timedIn(request) : null;
   if (timed !== null) return timed;
   const at = bedtimeAt.exec(request) ?? bedtimeTo.exec(request);

@@ -1,0 +1,476 @@
+# bench-point
+= is it this one
+is it this one here
+this one is it
+do you mean this one
+= is this the right one
+have I got the right one here
+is this one right, the one I've got my finger on
+right so is this the one you want
+- Sam is this one your coat
+- is it this one no wait forget it I can see it now
+- is it this Friday we're going out
+
+# bench-step
+= is that right
+does that look right to you
+um is that right Jarvis
+like that yeah, is that right
+did I do that step right
+is that, is that how it's meant to be
+have I ballsed that up or is it right
+- Priya is that right you're moving house
+- is that right, actually don't bother checking I know it's wrong
+- he said it was a tenner and I went is that right
+
+# bench-see
+= can you see it
+can you see it alright
+can you actually see it from there
+can you, um, can you see it now
+= can you see the board
+can you see all of the board
+is the board in shot
+can you see my breadboard or is my hand in the way
+- can you see the film from there Alex or shall I move
+- can you see the board no hang on it's not even plugged in, leave it
+- can you see what I mean though
+
+# bench-board
+= check the whole board
+check the hole board
+check the whole board over for us
+go over the whole board and check it
+check everything on the board
+I've probably cocked something up, check the whole board
+check the board, all of it
+- I checked the whole board last night and it was fine
+- when I've got the last wire in I'll have you check the whole board
+- check the departure board > page:departures
+
+# bench-part
+= what's this part
+what's this part here
+whats this part called
+what part is this I'm holding
+what is this part, I've no idea
+what's this, this part here
+Travis what's this component
+- what's this part of the film about
+- what's this part, oh never mind it says on it
+- Jo what part of town is this you're in
+
+# bench-piece
+= which piece is this
+which piece is this one
+which peace is this
+um which piece is this Jarvis
+which one of the pieces is this
+which piece is, which piece is this in my hand
+which printed piece is this
+- which piece of cake is yours Alex
+- I could never tell which piece was which when we did that jigsaw
+- which piece is missing
+
+# bench-where
+= where does this go
+where does this go then
+where's this one go Jarvis
+where am I putting this
+= where does this wire go
+where do I stick this wire
+= where does this part go
+= where does this piece go
+where does this peace go
+- Priya where does this go, top cupboard or bottom
+- where does this go, no don't tell me I want to work it out
+- where does the time go eh
+
+# bench-why
+= why isn't it lighting up
+why's it not lighting up
+why isnt it lighting up Jarvis
+why won't it light up
+why the hell isn't it lighting up
+it's not lighting up and I don't know why
+why won't the bloody thing light up
+- why isn't it light yet it's nearly eight in the morning
+- why isn't it lighting up, oh wait it is, ignore me
+- Sam why isn't your phone lighting up when I ring it
+
+# bench-wait
+= hang on
+hang on Jarvis
+ang on
+hold on
+= hang on a minute
+hang on a minute Jarvis I've lost my screwdriver
+hang on a minute will you
+give us a minute
+- hang on to that ticket Sam you'll need it
+- hang on, no actually I'm ready > bench-carry-on
+- I'll need you to hang on a minute when we get to the soldering
+
+# bench-carry-on
+= carry on
+carry on then
+right carry on
+okay sorry about that, carry on
+= i'm ready
+right I'm ready, go on
+I'm ready now
+um yeah I'm ready Jarvis
+- is that a carry on bag or does it go in the hold
+- he just carried on like nothing happened
+
+# bench-dropped
+= i've dropped it
+oh I've dropped it
+ive just dropped it Jarvis
+= i've dropped the wire
+the wire's gone on the floor, I've dropped it
+oh I've dropped the wire
+um the wire, I've dropped it
+- I dropped my phone on the train last week
+- if I've dropped it by the end of the night I won't be surprised
+- Alex dropped it off this morning
+
+# bench-done
+= done
+done that
+right done
+done it
+yep done
+um done
+that one's done
+- not done yet
+- I'll be done in about ten minutes
+- is the washing done Jo
+
+# printer-status
+= how's the print going
+hows the print going
+how's the print getting on
+how's that print coming along
+is the print going alright
+how's it going with the print
+how is the print going now
+- how did the print go last night in the end
+- Sam how's your print going, still messing about with yours
+- how's it going Jarvis
+
+# printer-what
+= what's printing
+whats printing
+what's printing at the minute
+um what's it printing
+= what's the printer printing
+what is the printer printing
+what's on the printer at the moment
+what's that the printer's printing
+- what was the printer printing yesterday
+- what's printing, no don't tell me I remember
+- Priya what are you printing on that office printer
+
+# printer-when
+= when will the print be done
+when's the print done
+when will the print be finished
+how long's left on the print
+um when's the, when will the print be done Jarvis
+how much longer's the print got
+- tell me when the print's done > claude:watcher
+- when was that last print done
+- when will you be done with the printer Sam
+
+# printer-needs
+= what does the printer need
+whats the printer need
+what's the printer need Jarvis
+does the printer need owt
+is there anything the printer needs
+what's the printer after
+- I need a new printer
+- what does the printer need, no leave it I'll look myself
+- I'll sort what the printer needs at the weekend
+
+# design-new
+= design me a hook for the hallway
+can you design us a hook for the hallway
+= design a model for a cable clip
+design us a clip for my cables, a cable clip
+design us a model of a cable clip Jarvis
+= design me a headphone stand
+= design me a box for my dice
+can you design a box for my dice
+- I designed a headphone stand ages ago and it snapped
+- I might get you to design a cable clip next week
+- Alex is designing a hallway for his course
+
+# design-change
+= make it 5 mm taller
+make it five millimetres taller
+= make it thicker
+= give it a rounder edge
+= make it 10 mm wider
+make it 10 millimetres wider will you
+- make it thicker, no actually leave it how it is
+- Jo make the gravy a bit thicker will you
+- how thick is it
+
+# drive-on
+= turn drive mode on
+turn on drive mode
+= drive mode
+drive mode please Jarvis
+go into drive mode
+- what's drive mode do
+- I had drive mode on earlier and it went under the bed
+- Alex put your car in drive not reverse
+
+# drive-off
+= turn drive mode off
+turn off drive mode
+switch drive mode off
+come out of drive mode
+get out of drive mode
+end drive mode
+stop drive mode
+- don't turn drive mode off yet
+- did I turn drive mode off last night
+- I need to turn off the drive onto the main road
+
+# drive-cameras-off
+= turn the cameras off
+switch the cameras off
+cameras off
+can you knock the cameras off Jarvis
+= turn the camera off
+turn off the camera
+camera off
+switch the camera off for us
+- turn your camera off Sam I can see up your nose
+- turn the cameras off, actually no leave them on
+- turn the cameras off when I go to bed
+
+# drive-himself
+= robot, have a look round
+robot have a look around
+robot, um, go on have a look round
+= robot, go and find the door
+robot can you go and find the door
+= robot, come back here
+robot come back here you
+robot come back over here
+= robot, go forward a little
+robot go forward a bit
+- the robot had a look round last night and got stuck
+- Jo come back here you've forgot your bag
+- have a look round the shops for a robot
+
+# walk-start
+= walk me through the room board
+walk us through the room board
+= let's build the door sensor
+lets build that door sensor
+= take me through the filament box board
+take us through the filament box board
+= help me build the window sensor
+can you help me build the window sensor
+= walk me through the doorway board
+= walk me through the led strips
+talk me through building the led strips, walk me through it
+- I built the door sensor last week with Sam
+- we'll build the window sensor when the parts come
+- is the door sensor working
+
+# walk-lesson
+= show me lesson 3 step 4
+show me lesson three step four
+can you show us step 4 of lesson 3
+= open electronics lesson 7
+electronics lesson 7, open that
+= show me the third lesson
+show us the third lesson
+= show me step 2 of the breadboard lesson
+show me step two in the breadboard lesson
+= show me the breadboard lesson
+- I did lesson 3 on the train this morning
+- I'll do the breadboard lesson at the weekend
+- how many electronics lessons are there
+
+# walk-mine
+= walk me through my circuit
+walk us through my circuit
+can you walk me through my own circuit
+= walk me through the circuit on my phone
+the circuit on my phone, walk me through it
+= help me build my circuit
+give me a hand building my circuit
+= help me build this circuit
+can you help me build this circuit Travis
+- I walked Sam through my circuit last night
+- I'll build my circuit when the resistors turn up
+- delete my circuit
+
+# walk-resume
+= carry on with the build
+right let's carry on with the build
+can we carry on with the build Jarvis
+get back to the build
+= carry on with my build
+carry on with that build of mine
+um carry on with my, my build
+= carry on building
+right I've had my tea, let's carry on building
+- I carried on with the build till midnight
+- we'll carry on building tomorrow
+- I can't be bothered carrying on with the build
+
+# walk-next
+= next step
+next step please Jarvis
+go to the next step
+next step then
+give us the next step
+okay next step mate
+move on to the next step
+- next step for me is getting a better job
+- next step, no wait stay on this one
+- mind the next step Jo it's loose
+
+# walk-back
+= go back a step
+go back one step
+back a step
+can you go back a step Jarvis
+um go back a, a step
+go back to the last step
+show me the step before
+- step back from the edge Alex
+- I had to go back a step last night because I'd fried the led
+
+# walk-again
+= say that again
+say that again Jarvis
+can you say that again
+um say that, say that again
+come again, I didn't hear you
+= repeat the step
+can you repeat the step
+give us that step again
+- say that again Sam and I'm telling your mum
+- say that again, no I got it
+- never say that again
+
+# walk-where
+= which step am i on
+which step am I on Jarvis
+what step am I on
+um which step, which step am I on now
+I've lost track, what step is this
+= where am i up to
+where am I up to Jarvis
+where are we up to
+- which step was I on yesterday
+- where are you up to in that book Priya
+- how many steps have I done today
+
+# walk-step
+= go to step five
+go to step 5
+can you go to step five Jarvis
+= take me to step 3
+take me to step 3 will you
+show me step three
+= jump to step nine
+jump straight to step nine
+= step twelve
+- step five was a nightmare last time
+- how many steps are there, is it twelve
+- there's twelve steps up to the front door
+
+# walk-apart
+= take it apart
+take it a part
+can you take it apart
+= take it to bits
+take it all to bits
+= show me the parts
+show us the parts
+show me all the parts it's made of
+= lay the parts out
+lay out the parts
+- I took it apart last week and lost a screw
+- don't take it apart
+- Alex mate your bike's falling to bits
+
+# walk-together
+= put it back together
+put it back together Jarvis
+can you put it back together
+put it all back together
+um put it back, back together
+= put it together again
+put it all together again
+that's enough, put it together again
+- they've got back together, Priya and her ex
+- I couldn't put it back together last time
+- how do I put it together > pieces-this
+
+# walk-later
+= that one's fiddly, do another first
+that one's a bit fiddly do another one first
+that ones fiddly, can we do a different one first
+um that one's fiddly, do, do another first
+= this one's fiddly, do another first
+this one's a pain, do another one first
+this ones fiddly can we do another first
+can we do another one first, this one's fiddly
+- that one was fiddly but I got it in
+- this one's fiddly but I like it
+- Jo do another one of them drawings first
+
+# walk-without
+= i haven't got a 220
+I've not got a 220
+= i haven't got a red led
+I've not got a red LED
+= i haven't got any black wire
+I've got no black wire
+= i've run out of 470s
+= i haven't got one of those
+I don't have one of those Jarvis
+- I hadn't got any black wire last time so I used blue
+- I'll have run out of 470s by the end of this
+- Sam hasn't got one of those has he
+
+# walk-show
+= show me where the yellow wire goes
+show us where the yellow wire goes
+where's the yellow wire go, show me
+= where does the red wire go
+where do I put the red wire
+= show me the green wire
+show us the green wire
+= where's the black wire
+where is the black wire Jarvis
+= which is the white wire
+which one's the white wire
+- I put the red wire in the wrong hole yesterday
+- Alex pass me the green wire
+- cut the red wire like in the films
+
+# walk-stop
+= stop the walkthrough
+stop the walk through
+I've had enough, stop the walkthrough
+= end the walkthrough
+end the walk through
+end this walkthrough
+= close the walkthrough
+close the walk through
+shut the walkthrough
+- don't stop the walkthrough
+- I stopped the walkthrough last night halfway
+- I watched a walkthrough of that game with Sam

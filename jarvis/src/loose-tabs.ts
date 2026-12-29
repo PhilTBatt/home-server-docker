@@ -8,7 +8,7 @@ const tooPlain = new Set("after again that last first every other another next n
 const filler = new Set("whole entire full once glance figure number stat detail info plan thing list bit part stuff side version section today coming date diary".split(" "));
 const likeWords: Readonly<Record<string, string>> = { weekly: "week", monthly: "month", daily: "day", evening: "tonight", forecast: "weather", github: "code" };
 
-function wordsIn(words: string, keep: ReadonlySet<string> = new Set()): string[] {
+export function wordsIn(words: string, keep: ReadonlySet<string> = new Set()): string[] {
   return words
     .replace(/\bnot (?:just |only |all )?(?:the |my |this )?[a-z]+/g, " ")
     .replace(/\bwi fi\b/g, "wifi")

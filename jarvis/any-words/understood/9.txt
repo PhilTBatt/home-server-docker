@@ -1,0 +1,440 @@
+# tab:downloads
+= what's downloading
+what's it downloading at the minute
+um what have we got downloading
+= show me the downloads
+stick the downloads up on the wall
+give us a look at the downloads
+downloads page please mate
+- show me the downloads, no leave it actually, doesn't matter
+- Sam what are you downloading over there
+- stop all the downloads
+
+# tab:everything
+= show me my films
+let's have a look at my films
+um can you get my, my films up so I can pick one
+= show me my shows
+stick my shows up on the screen
+can't decide what to watch, let's see my shows
+= show me everything in the library
+put everything in the library up
+- show me my films, no hang on, don't bother
+- how many films have I got
+- delete all my films
+
+# tab:whichgames
+= show me which games I play
+let's see which games I play
+bring up the one with which games I play
+can you show me, like, which games I play
+show me witch games I play
+give us a look at which games I play
+- show me which games I play, nah scrap that
+- which games should I play tonight
+- I'll have a look at which games I play tomorrow
+
+# tab:gamenow
+= show me what I'm playing
+put what I'm playing up on the wall
+bring up the game I'm playing
+can you show the, um, what I'm playing at the minute
+get the game I'm playing up there
+I'm in a game, show me the page for what I'm playing
+- show me what I'm playing, actually no don't
+- what's Alex playing > claude:friends-on
+- once I've loaded in I'll get you to show what I'm playing
+
+# tab:upnext
+= show me the queue
+let's see the queue
+stick the queue on the wall
+show me the cue
+can you, um, get the queue up
+pull the queue up for us, ta
+- show me the queue, no never mind the queue
+- clear the queue
+- I'll look at the queue after this song
+
+# tab:frame
+= show me the last frame
+let's see the last frame
+put that last frame on the wall
+stick the last frame up on the screen
+get the last frame up would you Travis
+go on let's have the last frame up
+- show me the last frame, no wait don't
+- the last frame I bought for that poster was wonky
+- when it's finished I'll want to see the last frame
+
+# tab:plate
+= show me the plate
+let's see the plate
+stick the plate up on the screen
+give us a look at the plate
+what's on the plate, show me
+pull up the plate page
+I want to see what the plate's looking like, put it up
+- show me the plate, oh no forget it
+- I dropped a plate earlier and it went everywhere
+- I've got a lot on my plate at the minute
+
+# tab:models
+= show me the models
+let's see the models
+put the models up on the wall
+um can you get the, get the models up
+show us the modles
+let's have a look through the models
+I fancy a browse, show me the models
+- show me the models, no actually leave it
+- Alex used to paint them little models when we were kids
+- bin all the models
+
+# tab:robots
+= show me the robots learning to walk
+let's see the robots learning to walk
+bring up them robots learning to walk
+let's watch the robots learn to walk
+show Jo the robots learning to walk
+Jervis I want to watch the robots learning how to walk
+- show me the robots learning to walk, nah don't bother
+- I saw a video of robots learning to walk and one fell off a table
+- I'll show Sam the robots learning to walk when he gets here
+
+# tab:familytree
+= show me the family tree
+let's see the family tree
+put the family tree on the wall
+um can you show the, the family tree thing
+get the family tree up would you
+pull up the family tree page
+- show me the family tree, no no go back
+- the tree in the garden's coming down next week
+- who's in my family
+
+# tab:moon
+= show me the moon
+let's see the moon
+bring the moon up
+can you show the, um, the moon
+get the moon up there would you
+show me the moon the moon
+chuck the moon on the wall Jervis
+- show me the moon, actually no leave what's on
+- she was over the moon about it
+- show me the moon later when it's dark
+
+# tab:planets
+= show me the planets
+let's see the planets
+bring the planets up
+um can you show the, all the planets
+get the planets up for us
+pull up the planets page
+show Alex the planets
+- show me the planets, no hang on forget that
+- how many planets are there
+- let's make a page about the planets > page-mode
+
+# tab:spacestation
+= show me the space station
+let's see the space station
+where's the space station at, show me
+stick the space station on the screen
+give us a look at the space station
+get that space station page up
+show me the spacestation
+- show me the space station, no don't actually
+- which way to the station
+- when the space station comes over tomorrow I'll go outside and look
+
+# tab:everydeal
+= show me every deal
+let's see every deal
+bring up every deal you've got
+um can you show the, every deal, all of them
+show me every single deal
+I want to see every deal there is
+chuck every deal on the wall, ta
+- show me every deal, no you're alright, leave it
+- show me the deals > page:dealwatch
+- what's the big deal
+
+# tab:switches
+= show me the switches
+let's see the switches
+bring the switches up
+um can you show the, the switches
+get the switches page up
+pull up all the switches
+show me the switchs
+- show me the switches, no wait, not now
+- turn all the switches off
+- I'll sort the switches out tomorrow
+
+# tab:wifi
+= show me the wifi code
+put the wifi code up on the wall
+bring the wi-fi code up
+give us the wifi code on the screen
+chuck the Wi-Fi code on the wall would you
+Travis wifi code on the screen
+- show me the wifi code, no it's alright he's got it
+- the wifi's been rubbish all day
+- when Jo gets here I'll show her the wifi code
+
+# tab:pages
+= show me all the pages
+let's see all the pages
+bring up all of the pages
+um can you show the, all the pages
+get all the pages up on the wall
+show us all the pages
+pull all the pages up Jervis
+- show me all the pages, nah leave it on this
+- how many pages are there in that book Priya
+- I'll go through all the pages at the weekend
+
+# tab-name
+= tonight
+the tonight one
+tonight tab
+= tomorrow
+the tomorrow one
+flick over to tomorrow
+= the week
+the week one
+switch to the week
+- tonight, no actually stay on this one
+- I'll do it tomorrow
+- it's been a long week
+
+# trains
+= train times
+what are the train times looking like
+um what's the train times
+trane times
+= next train
+what time's the next train
+= when's my train
+what time's my train
+Travis when's my train due
+- when's my train, oh no it's alright I've got it here
+- show me the train diagram > page:traindiagram
+- I'll need to check the train times for Saturday later on
+
+# keep-trains-up
+= keep the trains up until i leave
+leave the trains up till I go
+can you keep the, the trains up till I've left
+don't take the trains down until I leave
+um keep the trains up there until I go out
+keep the trains up until I leaf
+have the trains stay on the wall until I set off
+- keep the trains up until I leave, no actually take them down
+- take the trains down
+- I had the trains up until I left yesterday and I still missed it
+
+# time
+= what time is it
+what's the time
+have you got the time
+what time's it
+I've lost all track, what time is it
+Travis what time is it please
+tell us the time
+- what time is it, oh I can see it, never mind
+- I asked Sam what time it was and he just shrugged
+- last time it took me an hour
+
+# date
+= what's the date
+what's the date today
+um what's today's date
+tell us the date
+give us today's date
+is it the, what date is it today
+- what's the date, no it's fine it's on my phone
+- what date is Easter next year
+- what date did I buy the printer
+
+# morning-up
+= i'm up
+I'm up I'm up
+yeah I'm up
+right I'm up
+um yeah I'm, I'm up
+im up Travis
+I'm up and out of bed
+- I'm up, no I'm not, five more minutes > morning-snooze
+- I'm up for that Sam, sounds good
+- I'll be up at seven tomorrow
+
+# morning-snooze
+= five more minutes
+give us five more minutes
+oh god five more minutes
+um five, five more minutes
+let me have another five minutes
+I'm knackered, five more minutes
+ugh no, five more minutes Jervis
+- five more minutes, no it's fine I'm up > morning-up
+- I'll be five more minutes Jo, just getting my shoes on
+- tomorrow I might want five more minutes
+
+# morning-stop
+= stop the alarm
+turn that alarm off, it's going mad
+alarm stop
+shut that alarm up
+can you stop that bloody alarm
+stop the a larm
+make the alarm stop
+- stop the alarm, no wait let it ring
+- I'll stop the alarm when I'm actually up
+
+# alarm-off
+= turn off the morning alarm
+turn the morning alarm off
+switch off the morning alarm will you
+um can you turn the, the morning alarm off
+get rid of the morning alarm, turn it off
+morning alarm off
+I don't want the morning alarm on, switch it off
+- turn off the morning alarm, no actually keep it on
+- turn on the morning alarm
+- Priya's morning alarm wakes the whole house up
+
+# alarm-yes
+= yes
+yeah
+yeah go on
+aye
+yeah do that
+= tomorrow's
+yeah tomorrow's
+um the, tomorrow's alarm
+- yes, no wait, no > alarm-no
+- he said yes in the end
+- I'll say yes when I've thought about it
+
+# alarm-no
+= no
+nope
+no thanks
+nah you're alright
+no no no
+= leave it
+just leave it
+leave it alone mate
+- I told him no last week
+- leave it on the side Jo, I'll get it later
+
+# awake
+= i'm awake
+I'm awake now
+I'm awake I'm awake
+right I'm awake
+I am awake
+im awake Travis
+ugh I'm awake
+- I'm awake, nah I'm not, going back to sleep
+- are you awake Sam
+- I'll be awake by eight tomorrow
+
+# bedtime
+= bedtime mode
+put bedtime mode on
+switch to bedtime mode
+bed time mode Jervis
+= i'm going to bed
+right I'm off to bed
+I'm knackered, I'm going to bed
+that's me, off to bed
+- I'm going to bed, actually no I'll stay up a bit
+- Jo are you going to bed
+- I need to buy a new bed
+
+# bedtime-at
+= bedtime at half twelve
+set bedtime for half twelve
+um bedtime at half, half twelve
+half twelve for bedtime
+= set bedtime for 1 am
+make bedtime 1am
+stick bedtime on for one AM
+= bedtime at 11
+make bedtime 11 tonight
+- bedtime at 11, no scrap that, don't set one
+- what time's bedtime
+- Sam's got to be in bed by eleven, he's up early
+
+# normal
+= normal mode
+put it in normal mode
+normal mode on
+switch it to normal mode
+= back to normal mode
+go back to normal mode
+right back to normal mode
+stick it back in normal mode
+- normal mode, no keep it how it is
+- things are finally getting back to normal at work
+- it was in normal mode yesterday and it still did it
+
+# im-back
+= i'm back
+I'm back now
+right I'm back
+I'm back home
+I'm back mate
+just got in, I'm back
+back home now
+- I'm back, oh no I've left my keys, going out again
+- I'm back at work on Monday
+- when I got back yesterday the lights were all on
+
+# away
+= i'm going out
+I'm off out
+I'm going out now
+im going out
+- I'm going out, no actually I'm stopping in
+- I'm going out on Friday with Alex
+- the light keeps going out
+
+# away-until
+= i'm away until sunday evening
+I'm away till Sunday evening
+= i'm going out till 6
+I'm off out till six
+= i'm away until friday
+I'm away till Friday
+- I'm away until Friday, no hang on, I'm not going now
+- Priya's away until Friday
+- I might go away until Sunday next month
+
+# claude:trains-from
+= trains from Fernbridge
+what trains are there from Fernbridge
+um trains, trains from Fernbridge
+any trains from Fernbridge
+what are the trains from Fern bridge like
+Travis what trains go from Fernbridge
+I'm in Fernbridge, what trains are there from here
+- trains from Fernbridge, no it's alright I'm getting a lift
+- Jo gets the train from Fernbridge
+- I'll check the trains from Fernbridge tomorrow
+
+# claude:last-train
+= what time's the last train home tonight?
+when's the last train home tonight
+um what's the, when's the last train home tonight
+last train home tonight, what time is it
+what time's the last trane home tonight
+when does the last train home go tonight
+I don't want to get stranded, what time's the last train home tonight
+- what time's the last train home tonight, oh forget it I'll stay over
+- Alex are you getting the last train home tonight
+- next time I'll get the last train home

@@ -10,9 +10,17 @@ const swaps: ReadonlyMap<string, string> = new Map(
   }),
 );
 
+const misspelt: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    sommat: "something", summut: "something", somethink: "something", anythink: "anything", nuffin: "nothing",
+    projecter: "projector", codeing: "coding", modle: "model", modles: "models", spacestation: "space station", orf: "off", lite: "light", lites: "lights", gameing: "gaming", gamin: "gaming", codin: "coding", wevver: "weather", wether: "weather", calender: "calendar", wiv: "with", fink: "think", fing: "thing", somefing: "something", anyfing: "anything", nuffink: "nothing", favorite: "favourite", favorites: "favourites", ang: "hang", "'ang": "hang", "'ave": "have", "'ere": "here", "'ow": "how", theres: "there is", heres: "here is", hes: "he is", shes: "she is", theyre: "they are", weve: "we have", youve: "you have", theyve: "they have", youll: "you will", itll: "it will", outta: "out of", hafta: "have to", tryna: "trying to", oughta: "ought to", whatcha: "what do you", "what'd": "what did", "why'd": "why did", "where'd": "where did", canya: "can you", couldya: "could you", wouldya: "would you",
+  }),
+);
+
 const endings: readonly [RegExp, string][] = [
   [/^(.+)n't$/, "$1 not"],
-  [/^(i|you|we|they|should|could|would|must|might)'ve$/, "$1 have"],
+  [/^([a-z]{2,})in'$/, "$1ing"],
+  [/^(i|you|we|they|should|could|would|must|might|what|where|who|how|why)'ve$/, "$1 have"],
   [/^(i|you|we|they|he|she|it|that|who)'ll$/, "$1 will"],
   [/^(i|you|we|they|he|she)'d$/, "$1 would"],
   [/^(you|we|they)'re$/, "$1 are"],
@@ -33,7 +41,8 @@ const doneForHim: ReadonlyMap<string, string> = new Map("turned:turn switched:tu
 const hesitation = list("um umm umms uhm erm er err uh uhh hmm hm mm mmm ah ahh eh basically literally actually honestly obviously maybe perhaps probably possibly kindly simply quickly");
 const rude = list("bloody blooming bleeding damn damned sodding flipping flippin freaking frigging stupid crappy ruddy goddamn effing blummin blinking hell heck blimey crikey christ jesus gosh god oi ugh ooh cor flippinheck");
 const politeWords = list("please pls plz ta cheers thanks thankyou mate pal buddy matey fella chief boss sir dude bruv");
-export const names = list("jarvis jarvis's jarvises jarves jervis javis travis davis marvis charvis harvis service services");
+export const names = list("jarvis jarvis's jarvises jarves jervis javis travis davis marvis charvis harvis jarvice jarvus jarvas jarviss jarv garvis gervis service services");
+const misnamed = new Set(["jarvice", "jarvus", "jarvas", "jarviss", "jarv", "garvis", "gervis"]);
 const politePhrases: readonly RegExp[] = [
   / (?:thank you(?: very much| so much)?|many thanks|if you (?:do not|would not) mind|if you (?:could|can|would|will|like|please|want)|if (?:that is|it is) (?:okay|alright|all right|possible)|when you (?:get|have|have got) (?:a|the) (?:sec|second|minute|moment|chance)|when you are ready|if you get a chance|if you are not(?: too| that)? busy|love(?= $)|would you be so kind as to|be so kind as to|do (?:me|us) a (?:favour|solid)(?: and)?|be a (?:love|dear|star|good lad|pal|legend|darling)(?: and)?|(?:is there )?any chance (?:that )?(?:of|you could|you can|we could|we can|i could|i can)|(?:is there )?any chance|is it possible to|are you able to|you know what|(?<!what |all )you know|sort of|kind of|as it were|right now|straight away|right away|this minute|this instant|once and for all|for crying out loud|for god sake|for goodness sake|for heaven sake|what the hell|the hell|on earth|by the way|while (?:you are|i am|we are) at it|let us say|come on|go on(?= [a-z])|hurry up|get a move on|get on with it|bless you|will you(?: please)?(?= $)|would you(?= $)|could you(?= $)|can you(?= $)|though(?= $)|innit(?= $)|(?:i (?:want|need|would like)|i wanna) to know(?= (?:what|where|which|how)\b)|do you know(?= (?:what|where|which)\b)|let me know(?= (?:what|where|which|how)\b)|i think|i suppose|i guess|i reckon) /g,
 ];
@@ -56,6 +65,8 @@ export function numbersIn(words: string): string {
   if (!numbered.test(words)) return words;
   return words
     .replace(/\b(?:a|one) hundred\b/g, "100")
+    .replace(/\b(?:three|3) quarters of an hour\b/g, "45 minutes")
+    .replace(/\b(?:a )?quarter of an hour\b/g, "15 minutes")
     .replace(tensAt, (_, ten: string, one: string | undefined) => String(tens[ten] + (one === undefined ? 0 : units[one])))
     .replace(unitsAt, (_, one: string) => String(units[one]))
     .replace(/\bone(?= (?:percent|hours?|minutes?|seconds?|day|week|am|pm|o'clock|in the morning)\b)/g, "1")
@@ -73,11 +84,13 @@ export function flat(said: string): string {
     .replace(/\u2026|\.{2,}/g, ", ")
     .replace(/\bT\.V\.?/gi, "tv ")
     .replace(/\b([a-z])\.([a-z])\.(?:([a-z])\.?)?/gi, (_, one: string, two: string, three = "") => `${one}${two}${three} `)
-    .replace(/\bl[ .]?e[ .]?d\b/gi, "led")
+    .replace(/\bl[ .]?e[ .]?d(s?)\b/gi, "led$1")
+    .replace(/\b((?:turn|switch|put) (?:the|my) (?:[a-z]+ )?(?:light|lamp|strip|led))'s (on|off)\b/gi, "$1s $2")
     .replace(/(\d) ?%/g, "$1 percent")
     .replace(/\bper cent\b/gi, "percent")
+    .replace(/\ba (?:tad|tadge|smidge|smidgen|smidgeon|(?:tiny|teeny|wee|tiny wee|little) bit)\b/gi, "a bit")
     .replace(/(\d)(?!(?:st|nd|rd|th)\b)([a-z])/gi, "$1 $2")
-    .replace(/\b(do|did|does|is|was|wo|ca|would|should|could|have|has)nt\b/gi, "$1n't")
+    .replace(/\b(do|did|does|is|are|was|were|had|wo|ca|would|should|could|have|has)nt\b/gi, "$1n't")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -92,8 +105,8 @@ export function undoubled(words: string): string {
   return text.trim();
 }
 
-function swapped(word: string): string {
-  const whole = swaps.get(word);
+function swapped(word: string, asHeard: boolean): string {
+  const whole = swaps.get(word) ?? (asHeard ? undefined : misspelt.get(word));
   if (whole !== undefined) return whole;
   if (!word.includes("'")) return word;
   for (const [pattern, to] of endings) if (pattern.test(word)) return word.replace(pattern, to);
@@ -101,25 +114,40 @@ function swapped(word: string): string {
 }
 
 const noises = new Set([...hesitation, ...rude, ...politeWords]);
-const noise = (word: string): boolean => noises.has(word);
+const drawnOut = /^(?:u+m+|u+h+|e+r+m*|a+h+|h+m+|m{2,})$/;
+const noise = (word: string, asHeard: boolean): boolean => noises.has(word) || (!asHeard && drawnOut.test(word));
+
+const things = "phones?|calendar|lights?|lamps?|strips?|leds?|emails?|favourites|music|songs?|trains?|dogs|robots?|lists?|shopping list|print list|build list|circuits?|builds?|models?|patches|backups|projector|telly|tv|network|hub|server|pages?|reminders?|printer|cameras?|shows|films?|games?";
+const misheardWords: readonly [RegExp, string][] = [
+  [/\b(turn|switch|flick|knock) of (?=(?:the|my|all|that|them|those|our|both)\b)(?!the (?:century|month|year|screw|tide|wheel)\b)/g, "$1 off "], [/\b((?:turn|switch|put) (?:the|my|them|those) (?:[a-z]+ )?)(light|lamp|strip|led)'?s? son$/g, "$1$2s on"], [/\b((?:turn|switch|put) (?:the|my) (?:[a-z]+ )?)like (on|off)$/g, "$1light $2"], [/\b(on|off|please) (?:pet|duck|hun|babe|flower|our kid|kidda)$/g, "$1"], [/\bquite mode\b/g, "quiet mode"], [/\b((?:be|go|keep) (?:a bit )?)quite$/g, "$1quiet"], [/\bgame in mode\b/g, "gaming mode"], [/\b(?:code in|cording) mode\b/g, "coding mode"], [/\bproject (?:her|er|tor)\b/g, "projector"],
+  [/^((?:can you |could you |please )*)(?:paws|pores|pours) (?=(?:the |this |my |that )?(?:music|song|track|tune|slideshow|print)\b)/g, "$1pause "], [/\b(show me (?:the|my|this)) weak\b/g, "$1 week"], [/\bgood knight\b/g, "good night"], [/\btrain root\b/g, "train route"],
+  [/\b(step|lesson) (?:to|too)$/g, "$1 2"], [/\b(step|lesson) (?:for|fore)$/g, "$1 4"], [/\b(step|lesson) won$/g, "$1 1"], [/\b(step|lesson) ate$/g, "$1 8"],
+  [/\broad map\b/g, "roadmap"], [/\bback ups\b/g, "backups"], [/\bbread board(?=s?\b)/g, "breadboard"], [/\bun do(?= (?:that|it|this)\b)/g, "undo"], [/\b(the|my|that|this) a larm\b/g, "$1 alarm"], [/\bhole board\b/g, "whole board"], [/\b(it|that|this|them|everything) a part$/g, "$1 apart"],
+  [/\b((?:show|see|open|get|bring|put|play|up in|next in) (?:(?:me|us|up) )?the) cue\b/g, "$1 queue"], [/\b(is|are) do$/g, "$1 due"], [/\b(until|till|til|before|when) (i|we) leaf\b/g, "$1 $2 leave"],
+  [/\bits (?=(?:all|a|an|the|not|too|so|really|still|just|done|been|gone|got|going|on|off|fine|ready|finished|time)\b)/g, "it is "], [/\b(that|this) ones (?=(?:all|not|too|so|really|still|just|done|been|gone|fine|ready|finished|good|bad|rubbish|fiddly|wrong|broken|better|nice)\b)/g, "$1 one is "],
+  [new RegExp(`\\b(find|found|ring|lost|on|off|to|from|in|with|check|open|is|are|turn|switch|pause|stop|and) me (?=(?:${things})\\b)`, "g"), "$1 my "], [new RegExp(`\\bthem (?=(?:[a-z]+ )?(?:${things.replace(/\?/g, "")})\\b)(?!(?:to|on|off|in|at|from|with|for|the|my|as|and|up|down|a) )`, "g"), "the "],
+  [/\b(show|give|tell|read|walk|talk|teach|help|quiz|test|remind|bring|get|play|take) us(?! (?:all|both|lot|out)\b)\b/g, "$1 me"], [/\b(something|summat|summut|sommat|that|this|it) (sounds|looks|feels|smells|seems)( a bit)? off\b/g, "$1 $2$3 odd"], [/\b(?:there's |there is )?(?:nowt|nothing|naff all) (?:good |decent |else |much )?on (?:the )?(?:telly|tv)$/g, "there is nothing good"],
+  [/(?<!\bnot )\bat the (?:minute|moment)\b/g, "now"],
+];
 
 const isAfter = /\b([a-z]{2,})'s (?=(?:a|an|the|on|in|at|off|out|up|down|here|there|gone|got|been|done|over|not|so|too|very|dead|really|still|just|rubbish|boring|fiddly|fiddley|crap|broken|loud|dark|bright|ready|asleep|about|already|wrong|good|bad|great|brilliant|better|alright|fine|[a-z]+ing|[a-z]+ed)\b)/g;
 
-export function coreOf(text: string): string {
+export function coreOf(text: string, asHeard = false): string {
   const words = text
     .toLowerCase()
     .replace(isAfter, (whole, word: string) => (/^(?:what|that|it|he|she|who|where|how|when|let|here|there|which|why|lights?|cameras?|trains?|lamps?|strips?|print|today|tomorrow|now|tonight)$/.test(word) ? whole : `${word} is `))
     .replace(/\b(for|in|half) an? our\b/g, "$1 an hour")
     .replace(/\bdid you here\b/g, "did you hear")
+    .replace(/^.+$/, (whole) => asHeard ? whole : misheardWords.reduce((words, [pattern, to]) => words.replace(pattern, to), whole.replace(/[.,!?;: ]+$/, "")))
     .replace(/\bchuck (?=.* (?:on|up|in|onto|over)\b)/g, "put ")
     .replace(/[^a-z0-9' ]+/g, " ")
     .split(" ")
-    .filter((word) => word !== "" && !noise(word))
-    .map(swapped)
+    .filter((word) => word !== "" && !noise(word, asHeard))
+    .map((word) => swapped(word, asHeard))
     .join(" ");
   let core = ` ${undoubled(numbersIn(words))} `;
   for (const pattern of politePhrases) core = core.replace(pattern, " ").replace(pattern, " ");
-  core = core.replace(/ (can you|could you|can we|will you) yes(?= )/g, " $1").replace(/ (?:2 nd|2nd)(?= )/g, " second").replace(/ (?:3 rd|3rd)(?= )/g, " third").replace(/ (?:4 th|4th)(?= )/g, " fourth").replace(/ i (?:would|could|should) (?:really |quite )?(?:like|love|fancy|appreciate)(?= )/g, " i want").replace(/ we (?:would|could) (?:like|love|fancy)(?= )/g, " we want").replace(/ (?:do|would) you (?:mind|fancy|want to|like to)(?= )/g, " can you").replace(/ (can you|could you|you|me|and|so|to|the|is|it|sat|just) like(?= )/g, " $1");
+  core = core.replace(/ (can you|could you|can we|will you) yes(?= )/g, " $1").replace(/ (?:2 nd|2nd)(?= )/g, " second").replace(/ (?:3 rd|3rd)(?= )/g, " third").replace(/ (?:4 th|4th)(?= )/g, " fourth").replace(/ i (?:would|could|should) (?:really |quite )?(?:like|love|fancy|appreciate)(?= )/g, " i want").replace(/ we (?:would|could) (?:like|love|fancy)(?= )/g, " we want").replace(/ (?:do|would) you (?:mind|fancy|want to|like to)(?= )/g, " can you").replace(/ (can you|could you|you|me|and|so|to|the|is|it|sat|just|for) like(?= )/g, " $1");
   return core.replace(/ {2,}/g, " ").trim();
 }
 
@@ -145,10 +173,11 @@ export function plainVerbs(core: string): string {
     .replace(/\bshut (?=.+ (?:off|down)\b|off\b|down\b)/g, "turn ");
 }
 
-export function withoutNames(core: string): string {
+export function withoutNames(core: string, asHeard = false): string {
+  const his = (word: string): boolean => names.has(word) && !(asHeard && misnamed.has(word));
   const words = core.replace(/^(?:(?:and|so|yes|no) )*i said (?=[a-z]+ )/, "").split(" ");
-  while (words.length > 1 && (names.has(words[0]) || /^(?:hey|hi|hello|oi|okay|oy)$/.test(words[0]) || (words[0] === "this" && names.has(words[1])))) words.shift();
-  while (words.length > 1 && names.has(words[words.length - 1])) words.pop();
+  while (words.length > 1 && (his(words[0]) || /^(?:hey|hi|hello|oi|okay|oy)$/.test(words[0]) || (words[0] === "this" && his(words[1])))) words.shift();
+  while (words.length > 1 && his(words[words.length - 1])) words.pop();
   return words.filter((word) => word !== "jarvis").join(" ");
 }
 
@@ -159,34 +188,44 @@ const starts = /^(?:show|put|turn|switch|stick|open|play|stop|pause|close|get|se
 const finished = /\b(?:is|are|was|it's|that's|what's|on|in|at|with|for)$/i;
 const trailing = /(?:[\s,]+(?:like|um+|er+m?|uh+|you know))+$/i;
 
+const calledHim = /(?<!\b(?:tell|ask|asked|told|with|for|to|from|and|or|is|are|was|about|call|text|email|ring|of|by|at|like|said|says|called|that|the|my|if|when|hey|hi|hello)) (?:jarvis|jervis|travis) (?=(?:i|i'm|i've|i'll|it's|its|we|we're|we've|there's|see you|you're|my|this one's|that's)\b)/gi;
+
 export type Split = { clauses: Clause[]; question: boolean };
 
 const splitsKept = new Map<string, Split>();
 const splitsMost = 32;
 
-export function clausesOf(said: string): Split {
-  const held = splitsKept.get(said) ?? splitOf(said);
+export function clausesOf(said: string, asHeard = false): Split {
+  const key = `${asHeard ? "1" : "0"}${said}`;
+  const held = splitsKept.get(key) ?? splitOf(said, asHeard);
   if (splitsKept.size >= splitsMost) splitsKept.clear();
-  splitsKept.set(said, held);
+  splitsKept.set(key, held);
   return { question: held.question, clauses: held.clauses.map((one) => ({ ...one })) };
 }
 
-function splitOf(said: string): Split {
-  const text = flat(said).replace(/\b(show|Show) (?!Me\b)[A-Z][a-z]+ (?=(?:the|my|what(?! you\b| you're\b)|how|your|our) )/, "$1 me ");
+function splitOf(said: string, asHeard: boolean): Split {
+  const named = flat(said).replace(/\b(show|Show) (?!Me\b)[A-Z][a-z]+ (?=(?:the|my|what(?! you\b| you're\b)|how|your|our) )/, "$1 me ");
+  const text = asHeard ? named : named.replace(calledHim, ", ").replace(/\b(it|that) (?=\1(?:'s| is| was)\b)/gi, "$1, ");
   const clauses: Clause[] = [];
   for (const piece of text.split(/[.?!;:,]+(?=\s|$)|\s-\s|\s+so (?=(?:can|could|will|would) (?:you|we)\b|let's\b|let us\b|just\b|(?:turn|put|show|stick|play|pause|stop|switch|open|set|dim|get|bring|give|end|undo|skip|find|pop|bung|whack|mark)\b)/i)) {
     const raw = piece.trim();
     if (raw === "") continue;
-    const core = coreOf(raw);
-    if (core === "") continue;
+    const core = coreOf(raw, asHeard);
+    if (core === "" || (!asHeard && names.has(core) && !core.startsWith("service") && raw.length + 2 < text.length)) continue;
     const before = clauses.at(-1);
+    const last = before?.words.split(" ").at(-1) ?? "";
+    if (!asHeard && before !== undefined && last !== core && soundsOf(core).some((sound) => soundsOf(last).includes(sound))) {
+      before.raw = before.raw.replace(/\S+$/, raw);
+      before.words = coreOf(before.raw, asHeard);
+      continue;
+    }
     if (before !== undefined && dangling.test(before.raw.replace(trailing, "")) && !(starts.test(raw) && finished.test(before.raw))) {
       before.raw = `${before.raw} ${raw}`;
-      before.words = coreOf(before.raw);
+      before.words = coreOf(before.raw, asHeard);
     } else clauses.push({ words: core, raw, alone: false, later: false });
   }
   for (const one of clauses) {
-    one.words = withoutNames(one.words).replace(/ of$/, " off");
+    one.words = withoutNames(one.words, asHeard).replace(/ of$/, " off");
     one.alone = !/ /.test(one.raw);
     one.later = /^(?:and )?(?:then|after that|afterwards|later)\b/i.test(one.raw);
   }

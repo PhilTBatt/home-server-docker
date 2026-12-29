@@ -1,5 +1,5 @@
 import { alreadyDone } from "./loose-guards.js";
-import { flat, tidied } from "./loose-words.js";
+import { flat, names, tidied } from "./loose-words.js";
 
 type Captured = { id: string; phrase: string };
 type Pattern = { id: string; has: RegExp; to(found: RegExpExecArray): string | null };
@@ -19,7 +19,7 @@ const denied = /\b(?:don't|do not|didn't|did not|never|not|isn't|wasn't|won't|sh
 const asksAbout = /^(?:is|are|was|were|did|does|do i|do we|has|have|what|why|where|when|who|how|which)\b/i;
 
 function itemIn(words: string): string | null {
-  const item = words.replace(/^(?:(?:and|also|plus|oh)[\s,]+)+/i, "").replace(/[\s,]+(?:needs?|wants?) (?:adding|putting|to go)$/i, "").replace(out, "").replace(/^(?:[\s,]|(?:um+|er+m?|uh+|like|yeah|please|actually)[\s,]+)+/i, "").replace(/[\s,.!?]+$/, "").trim();
+  const item = words.replace(/^(?:(?:and|also|plus|oh)[\s,]+)+/i, "").replace(/[\s,]+(?:needs?|wants?) (?:adding|putting|to go)$/i, "").replace(out, "").replace(/^(?:[\s,]|(?:um+|er+m?|uh+|like|yeah|please|actually)[\s,]+)+/i, "").replace(/[\s,.!?]+$/, "").replace(/(?<!\b(?:my|the|your|his|her|a|for)) back$/i, "").trim();
   return item === "" || notItem.test(item) || notThing.test(item) || item.split(" ").length > 14 || denied.test(item) ? null : item;
 }
 
@@ -64,7 +64,7 @@ const pronounced = (word: string, sound: string): string | null => {
 const patterns: readonly Pattern[] = [
   { id: "note", has: new RegExp(`${start}(?:quick note|note to self|note)(?: down| this| that)*[,:.]? +(?:that +)?(.+)$`, "i"), to: ([, text]) => noteOf(text) },
   { id: "note", has: new RegExp(`${start}(?:(?:jot|write|right|bung|get)(?: (?:this|that|it))? down|jot)(?: a note)?(?: this| that)?[,:.]? +(?:that +)?(.+)$`, "i"), to: ([, text]) => noteOf(text) },
-  { id: "note", has: new RegExp(`${start}(?:make|take|leave|save|bung|stick|put) (?:me )?a (?:quick |little |bloody )?note(?: down)?(?: for me)?(?: in my notes)?[,:.]?(?: (?:that|saying|of this|to say))?[,:.]? +(.+)$`, "i"), to: ([, text]) => noteOf(text) },
+  { id: "note", has: new RegExp(`${start}(?:make|take|leave|save|bung|stick|put) (?:me |us )?a (?:quick |little |bloody )?note(?: down)?(?: for me)?(?: in my notes)?[,:.]?(?: (?:that|saying|of this|to say))?[,:.]? +(.+)$`, "i"), to: ([, text]) => noteOf(text) },
   { id: "note", has: new RegExp(`${start}(?:stick|put|save|pop) (?:this|that) in my notes[,:.] +(.+)$`, "i"), to: ([, text]) => noteOf(text) },
   { id: "note", has: new RegExp(`^(.+?)[,.] +(?:${lead})*(?:make a note of (?:that|it|this)|note (?:that|this|it)(?: down)?|(?:jot|write) (?:that|this|it) down)$`, "i"), to: ([, text]) => noteOf(text) },
   { id: "say-word", has: new RegExp(`${start}(?:you |we )?(?:say|pronounce) ${spokenWord} (?:as|like),? ${sounds}(?: in this house)?(?: from now on| in future| please)*$`, "i"), to: ([, word, sound]) => pronounced(word, sound) },
@@ -82,13 +82,14 @@ const patterns: readonly Pattern[] = [
   { id: "routine-skip", has: new RegExp(`${start}give (?:the |my )?(next routine|routine|tidy up|film night)(?: routine)? a miss(?: (today|tomorrow))?$`, "i"), to: ([, name, day]) => (/next/i.test(name) ? "skip the next routine" : /routine/i.test(name) ? "skip the routine today" : `skip ${name.toLowerCase()} ${day ?? "today"}`) },
 ];
 
+const nameLast = new RegExp(`(?<=\\blist),? (?:${[...names].join("|")})[\\s.!?]*$`, "i");
 const mostCommas = 12;
 const because = /^[,.!?;]\s+(?:(?:cos|because|since|so) )?(?:i|we|it|he|she|they|that|there|the|my|looks?|it's|i'm|we're|we've|i've|that's|they're|there's)\b/i;
 
 export function capturedIn(said: string, quiet: (before: string) => boolean): Captured[] {
   if (/[,.;] *(?:no|sorry|wait|actually|or)?,? *i (?:mean|meant|said)\b/i.test(said) && /\blist\b/i.test(said)) return [];
   if ((said.match(/,/g) ?? []).length > mostCommas) return [];
-  const text = tidied(flat(said)).replace(/^(?:before i forget|while i remember|oh|ooh)[\s,]+/i, "");
+  const text = tidied(flat(said)).replace(/^(?:before i forget|while i remember|oh|ooh)[\s,]+/i, "").replace(/\bd i y\b/gi, "diy").replace(/\blist of (?:things|stuff) to (print|build)\b/gi, "$1 list").replace(nameLast, "");
   const found: Captured[] = [];
   const breaks = [...text.matchAll(/[,.!?;]\s+/g)];
   const starts = [0, ...breaks.map((one) => one.index + one[0].length)];

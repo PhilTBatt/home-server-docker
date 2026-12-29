@@ -1,0 +1,404 @@
+# server-check
+= how's the server
+how's our server getting on
+server okay is it
+Travis hows the server looking
+is the server healthy or what
+= how's the server doing
+how is the server doing today mate
+just wondering like how the server's doing
+- how's the server doing, no never mind don't bother > never-mind
+- I'll check how the server's doing after work
+- how do you build a server from scratch
+
+# server-explain
+= what's wrong with the server
+- what's wrong with the server, oh wait it's fine, forget it > never-mind
+- there's nowt wrong with the server
+- if owt goes wrong with the server tomorrow I'll sort it
+
+# teach
+= teach me the last patch
+Travis teach me the latest patch
+- teach me the last patch, actually no leave it > never-mind
+- I'll have you teach me the last patch at the weekend
+- undo the last patch
+
+# quiz
+= quiz me on my server
+= quiz me on trains
+= test me on security
+= quiz me about patches
+= quiz me on privacy
+- quiz me on trains, no actually don't > never-mind
+- I've got a security test at work tomorrow
+- stop quizzing me about patches > quiz-stop
+
+# quiz-stop
+= stop the quiz
+end the quiz
+no more quiz questions
+um can we stop the, stop the quiz now
+stop quizzing me
+Jervis stop the kwiz
+
+# brain-questions
+= brain questions
+= ask me some brain questions
+- ask me some brain questions, no I'm too tired, leave it > never-mind
+- we'll do the brain questions tomorrow night
+- how many questions can a brain hold
+
+# whats-new
+= what's new
+whats new then
+anything new Jarvis
+so um what's, what's new
+= what's new with you
+what's new with you then Travis
+owt new with you
+alright pal, what's new with you
+- what's new, no sorry I was talking to Sam
+- what's a new telly cost
+- that's nothing new is it
+
+# whats-new-more
+= tell me the rest
+go on, tell us the rest
+what's the rest of it
+um yeah give me the rest
+carry on and tell me the rest
+read us the rest
+yeah go on what's the rest
+- tell me the rest, nah that'll do me
+- I need to get some rest
+- turn the rest of the lights off
+
+# what-can-i-say
+= what can I say
+what sort of things can I say
+um what can I, what can I actually say
+= what can i say to you
+what things can I say to you
+Travis what am I able to say to you
+which commands can I say to you
+- well, what can I say, I'm a genius
+- what did I say to you earlier
+- tomorrow I'll show Sam what you can say
+
+# cant-do-list
+= read me the can't do list
+read us the can't do list
+what's on the can't do list
+can you read me that list of stuff you can't do
+= what couldn't you do this week
+what stuff couldn't you do this week
+anything you couldn't do this week
+what did I ask for this week that you couldn't do
+- read me the can't do list, no don't, it'll wind me up
+- I couldn't do owt this week, been rammed at work
+- read me the can't do list on Sunday
+
+# cant-do-clear
+= clear the can't do list
+wipe the can't do list
+- clear the can't do list, no wait leave it as it is
+- don't clear the can't do list
+- I'll clear the can't do list once I've read it
+
+# how-could-you-improve
+= how could you improve
+how could you be better
+what could you do better Jarvis
+what would make you better
+any ideas how you could improve
+Travis how can you improve
+how might you get better at this
+- how could I improve my CV
+- you've improved loads since last month
+- will you improve when I get the new graphics card
+
+# what-did-i-miss
+= what did I miss
+what have I missed
+did I miss anything
+um what did, what did I miss then
+just got in, what have I missed
+been out all day what did I miss
+tell us what I missed
+- what did I miss, oh never mind I can see it > never-mind
+- what did Priya miss in the meeting
+- I didn't miss you one bit
+
+# hows-my-day
+= how's my day
+hows my day then
+um how's, how's my day
+go on give us my day
+= how's my day looking
+hows my day looking Jarvis
+is my day looking busy or what
+just woke up, how's my day looking
+- how was your day Sam
+- how's my day looking, no don't tell me I don't want to know
+- how's my dad looking after his operation
+
+# looking-at
+= what am I looking at
+what is this I'm looking at
+what's this on the screen
+no idea what this is, what am I looking at
+Travis what am i looking at
+explain what I'm looking at
+right what's this page I'm looking at
+- what am I looking at, oh right it's the trains, sorry
+- what are you looking at, Sam
+- I'm looking for my keys
+
+# no-i-meant
+= no, I meant the other one
+no not that one the other one
+wrong one, I meant the other
+= sorry, I meant tomorrow
+sorry no, tomorrow I meant
+= not that, I wanted the kitchen light
+no the kitchen light I wanted, not that
+= no, I meant the desk lamp
+no not that, the desk lamp
+= no, I meant the shopping list
+nah the shopping list I meant
+- no I meant the desk lamp, oh hang on you were right, leave it
+- Sam I didn't mean you, I meant the other one
+- I've been meaning to get a new desk lamp
+
+# find-phone
+= find my phone
+where's my phone
+ring my phone will you
+um can you, my phone, find it
+make my phone ring so I can find it
+I'm late and I can't find my phone
+where have I put my phone
+- find my phone, oh it's in my pocket, never mind > never-mind
+- find me a new phone under two hundred quid
+- I need to phone my mum tomorrow
+
+# found-phone
+= found it
+found it, ta
+got it, it was down the bed, found it
+found it it was under the dog
+= i've found my phone
+found my phone
+ive found me phone cheers
+right my phone's found
+- I've not found it yet
+- Alex found my phone last time I lost it
+- I found a tenner in my coat
+
+# stop-ring
+= make it stop
+make it stop ringing
+stop my phone ringing
+bloody hell make it stop
+please, make that ringing stop
+it's doing my head in, make it stop ringing
+= got it
+yep got it, stop ringing
+- make it stop raining
+- got it wrong again Sam
+
+# stop
+= stop talking
+shut up
+shush
+alright alright stop talking
+um stop, stop talking
+zip it Travis
+quit talking
+- stop talking, no go on, finish it
+- don't stop talking
+- Priya's stopped talking to me
+
+# never-mind
+= never mind
+nevermind
+um never mind
+oh never mind it's fine
+nah forget it Jarvis
+leave it, never mind
+no you're alright, forget it
+- never mind the weather, show me the trains
+- he said never mind and walked off
+
+# stop-listening
+= stop listening
+you can stop listening now
+Travis stop listening
+- stop listening, no wait I need you
+- are you listening
+- Alex you never listen, stop interrupting
+
+# misheard
+= you misheard me
+you heard me wrong
+that's not what I said
+you've misheard that mate
+Travis you miss heard me
+no you misheard what I said
+- you misheard me, no actually you got it right
+- I misheard you, say it again > say-again
+- have you heard the new album
+
+# wake-what
+= what woke you up
+what set you off
+um what, what woke you up then
+what triggered you just then
+how come you woke up
+what was it that woke you up
+- what woke me up last night
+- Sam, what woke you up so early
+- what time will you wake up tomorrow
+
+# wake-heard
+= what did you hear
+what did you just hear
+what do you think you heard
+tell me what you heard
+what've you just heard
+go on then what did you hear
+- what did you hear about Priya's new job
+- I heard what you did
+- tell me if you hear the door later
+
+# not-me
+= that wasn't me
+it wasn't me that said that
+that wasn't me it was the telly
+that wasn't me talking
+nah it was my mate, that wasn't me
+- that wasn't me, oh no it was, sorry
+- that wasn't meant to happen
+- that was me
+
+# say-again
+= say that again
+say it again
+what was that
+pardon
+sorry I missed that, say it again
+Travis say that again
+one more time I didn't hear you
+- say that again and I'll thump you, Sam
+- don't say that again
+- say that again in ten minutes
+
+# why
+= why did you say that
+why'd you say that
+why on earth did you say that
+how come you said that
+Travis why did you say that
+why have you just said that
+I don't get it, why did you say that
+- why did Sam say that to Priya
+- why did I say that in the meeting
+- I'll ask you why you said that later
+
+# what-changed
+= what did you just do
+what have you just done
+what did you do just then
+hang on what did you just do
+summat changed, what did you just do
+what've you just changed
+what did you change just now
+- what did you just do to my mug, Sam
+- just do what I said
+
+# undo
+= undo that
+undo it
+um undo, undo that
+no no undo that
+Travis un do that
+reverse that will you
+put that back to how it was
+- undo that, no leave it I like it
+- I couldn't undo that knot in my laces
+- can I undo that later if I don't like it
+
+# undo-some
+= undo the last two things
+undo the last 2 things you did
+= undo the last three things
+undo the last 3 things
+reverse the last three things you did
+= undo the last four things
+I hate all that, undo the last four things
+= undo the last 3 changes
+undo your last three changes
+- undo the last two things, no don't
+- undo the top two buttons on your shirt, Sam
+- what were the last three things you did
+
+# conversation
+= let's have a chat
+- let's have a chat, no actually I'm knackered, leave it
+- let's have a chat tomorrow
+- my boss said let's have a chat and I panicked
+
+# conversation-end
+= end conversation mode
+turn conversation mode off
+come out of conversation mode
+get out of conversation mode will you
+= that's all for now
+that'll be all for now
+that's everything for now
+that's all for now mate cheers
+- don't end conversation mode
+- that's all Sam said to me yesterday
+
+# two-at-once
+= show me the weather and then the trains
+show us the weather then the trains
+um show me the weather and, and then the trains
+= projector on and show me the server
+turn the projector on and show us the server
+= turn the lights off and turn the bedroom tv off
+turn off the lights and the bedroom tv
+= turn the desk lamp on and show me the trains
+whack the desk lamp on and show us the trains
+= find my phone and turn the lights on
+can't see a thing, find my phone and get the lights on
+- show me the weather and then the trains, no forget all that > never-mind
+- Sam turned the lights off and then the telly off and went to bed
+- don't turn the lights off and don't turn the bedroom tv off
+
+# keep-page
+= keep this page
+keep that page
+Travis keep this page
+- keep this page, no actually bin it
+- I kept that page from the magazine
+- I'll keep this page if it's any good when it's finished
+
+# forget-page
+= forget the holiday page
+Travis forget the holiday page
+- forget the holiday page, no wait keep it
+- I forgot to book my holiday
+- forget the holiday page once we're back
+
+# door-stop
+= stop the door
+stop that door
+um stop, stop the door
+quick stop the door
+Travis stop the door
+stop the door where it is
+bloody hell stop the door
+- I stopped at the door and knocked
+- shut the door > claude:door-shut

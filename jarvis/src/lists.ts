@@ -68,7 +68,7 @@ function wordAlone(said: string): ListWord | null {
   const add = addPattern.exec(request);
   if (add !== null) {
     const list = listOf(add[2], add[3]);
-    const items = itemsOf(said, add[1]);
+    const items = itemsOf(said, /^add /.test(request) ? add[1] : add[1].replace(/(?<!\b(?:my|the|your|his|her|a|for)) back$/, ""));
     return list === null || items === null ? null : { kind: "add", list, items };
   }
   const remove = removeOffPattern.exec(request) ?? removePattern.exec(request);
@@ -147,10 +147,13 @@ export function spokenList(list: string, items: readonly HeldItem[]): string {
   return more > 0 ? `On the ${list} list: ${first.join(", ")}, and ${more} more.` : `On the ${list} list: ${joined(first)}.`;
 }
 
+const tooLittle = new Set("the for and off with from that this them those these some any all its his her our your you one thing things".split(" "));
+
 export function matchHeld(items: readonly HeldItem[], said: string): HeldItem | "none" | "several" {
   const wanted = plain(said);
   const exact = items.filter((item) => plain(item.text) === wanted);
   if (exact.length > 0) return exact[0];
+  if (!wanted.split(" ").some((word) => word.length > 2 && !tooLittle.has(word))) return "none";
   const holding = items.filter((item) => ` ${plain(item.text)} `.includes(` ${wanted} `));
   return holding.length === 1 ? holding[0] : holding.length === 0 ? "none" : "several";
 }

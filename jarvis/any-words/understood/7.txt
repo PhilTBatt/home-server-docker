@@ -1,0 +1,469 @@
+# reminder-snooze
+= snooze
+snooze that one will you
+Travis snooze that reminder
+= snooze it for 10 minutes
+snooze that for ten minutes I'm just finishing this solder joint
+= remind me again in half an hour
+I'm in the middle of summat, give us another nudge in half an hour
+remind me about that again in 30 minutes
+= remind me again in an hour
+snooze that an hour ta
+- I had a snooze on the train this morning
+- how long does it snooze for if I say snooze
+- stop reminding me about that altogether > reminder-stop
+
+# reminder-done
+= done
+yep done that
+that ones done now Jervis
+= i've done it
+= it's done
+its all done mate
+that is done now
+= got it
+- I've not done it yet
+- I'll have it done by tonight
+- Priya said she's done it with her boyfriend
+
+# reminder-cancel
+= cancel it
+= cancel that reminder
+= forget it
+- cancel it, no actually keep it
+- they cancelled it last week because of the rain
+- don't forget it tonight Sam
+
+# reminder-stop
+= stop reminding me
+= cancel it for good
+- stop reminding me what I was like at school Sam
+- would you stop reminding me if I asked
+- my mum never stopped reminding me about that
+
+# note
+= note this buy milk
+jot this down buy milk
+make us a note, buy milk
+= make a note of this the boiler code is on the fridge
+make a note that the boiler code is on the fridge
+= take a note call the garage
+Travis take a note, call the garage
+= note this idea a lamp shaped like an octopus
+= take a note that Sam's birthday is the fourth of May
+note down that Sam's birthday is the 4th of May
+- Alex left me a note on the fridge about the milk
+- did I make a note about the garage
+- she can't hit that high note to save her life
+
+# list-add
+= add milk to the shopping list
+we're out of milk, stick it on the shopping list
+= put milk on my list
+add milk to my list ta
+= add milk and eggs to the shopping list
+we need milk and eggs, bung them on the shopping list
+= add paint to the diy list
+paint needs to go on the d i y list
+= add tent pegs to the camping list
+chuck tent pegs on our camping list
+- I put milk on the shopping list yesterday and nobody bought it
+- did you add milk to the shopping list
+- Priya can you write milk on your shopping list
+
+# list-read
+= what's on the shopping list?
+I'm at the shop what's on the shopping list
+whats, um, what is it on the shopping list
+= read me the shopping list
+can you read out the shopping list I'm putting my shoes on
+= what's on my list?
+what have I got on my list
+= what's on the diy list?
+what's on that DIY list Travis
+= what's on the camping list?
+what's down on the camping list so far
+- what's on the shopping list, never mind, I've found it on my phone
+- I'll read the shopping list when I get to the shop
+
+# list-remove
+= take milk off the shopping list
+= cross milk off my list
+scratch milk off my list
+= remove milk from the shopping list
+= take paint off the diy list
+= take eggs off the shopping list
+- take the milk out the fridge would you Jo
+- who took milk off the shopping list
+- put milk back on the shopping list > list-add
+
+# list-clear
+= clear the shopping list
+= empty the shopping list
+= clear the diy list
+clear everything off the DIY list
+= clear the camping list
+- the shopping list's not very clear, his handwriting's awful
+- I cleared the shopping list on Sunday
+- we'll clear the camping list when we get back
+
+# print-add
+= add a hook for the hallway to the print list
+stick a hook for the hallway on the print list
+print list, um, add a hook for the hallway
+= put a cable clip on the print list
+whack a cable clip on the, the print list
+= add a phone stand to the print list
+stick a phone stand on the print list
+bung a phone stand on the list of things to print
+= add a drawer knob to the print list
+put a drawer knob on the print list ta
+- I added a phone stand to the print list ages ago
+- is there a hook on the print list
+- take the cable clip off the print list > print-remove
+
+# print-read
+= what's on the print list?
+what have I got on the print list
+whats on that print list Jervis
+= read me the print list
+read out the print list
+go through the print list for me
+= what's left on the print list?
+what's still left to do on the print list
+printer's free, what's left on the print list
+- what's on the print list, oh never mind, it's up there
+- what's printing right now > printer-what
+- Alex wants to know if he can put something on the print list
+
+# print-tick
+= tick the hook off the print list
+= mark the hook as printed on the print list
+= tick the cable clip off the print list
+= tick the phone stand off the print list
+- tick the hook off the print list, no don't, it's snapped, I need another
+- I'll tick the hook off when it's finished printing
+- stick a hook on the print list > print-add
+
+# print-remove
+= take the hook off the print list
+= remove the hook from the print list
+= take the cable clip off the print list
+= remove the cable clip from the print list
+= remove the phone stand from the print list
+- take the hook off the wall Sam
+- why did I take the hook off the print list
+- take the print off the bed when it's cooled down
+
+# not-now
+= not now
+not now mate I'm busy
+oh not now for god's sake
+now's not a good time
+= tell me later
+you can tell me that later
+= remind me later
+remind me about it later
+can you just, just remind me later on
+- not now Sam I'm talking to Jarvis
+- I told him later would be better
+- tell me again in an hour > again-in
+
+# again-in
+= again in an hour
+tell us that again in an hour
+= say that again in 20 minutes
+can you say that again in twenty minutes
+= tell me in half an hour
+um tell me, tell me in 30 minutes
+= again in 2 hours
+say it again in 2 hours will you
+= tell me again in ten minutes
+- say that again > say-again
+- he told me again an hour ago and I still forgot
+- Alex tell me again in ten minutes, I'm on a call
+
+# claude:remind-me
+= remind me at nine to lock up
+give us a nudge at nine to lock up
+um remind me, at nine, to lock up
+= remind me in twenty minutes to check the print
+in twenty minutes can you remind me to check on the print
+= remind me to ring Nan on Sunday at two
+remind us to give Nan a ring on Sunday at 2
+= remind me tomorrow morning at eight to take the bins out
+remind me to take the bins out at eight tomorrow morning
+= remind me every Monday at seven in the evening to water the plants
+every Monday at 7 in the evening remind me to water the plants
+- that song reminds me of being about nine
+- you reminded me to lock up last night and I still didn't
+- what reminders have I got on Sunday > claude:reminders-read
+
+# claude:timer
+= set a timer for ten minutes
+ten minute timer please mate
+can you, um, timer, ten minutes
+= set a timer for 25 minutes
+set a timer for twenty five minutes Jervis
+= set a pizza timer for twelve minutes
+start a twelve minute timer called pizza
+= set a timer for an hour and a half
+whack a timer on for ninety minutes
+= set a timer for 45 seconds
+quick timer, forty five seconds
+- I set a timer for ten minutes and slept through it
+- does the oven have a timer on it
+- how long's left on that timer > claude:timer-left
+
+# claude:reminders-read
+= what reminders have I got?
+what have I got reminders set for
+have I got any reminders on, what are they
+tell me all my reminders Travis
+= what reminders have I got today?
+any reminders for us today
+read out todays reminders
+= what reminders have I got tomorrow?
+any reminders set for tomorrow
+- I had loads of reminders yesterday
+- cancel that reminder > reminder-cancel
+- I'll go through my reminders tomorrow
+
+# claude:timer-left
+= how long's left on the timer?
+how long have I got left on that timer
+what's the timer on now
+timer, how long's it got left
+is there long left on the timer
+= how long's left on the pizza timer?
+I'm starving, how long's left on the pizza timer
+what's the pizza timer down to
+- there were two minutes left on the timer when I turned it off
+- how long's left on the film
+- how long's the print got left > printer-when
+
+# keep-up
+= keep this up
+keep this on the screen, don't change it
+can you keep this, um, keep this up there
+don't take this down, keep it up
+= keep the weather up
+keep the weather on screen
+don't let the weather go off, keep it up
+= keep the calendar up
+keep our calendar on the screen
+- keep it up mate you're doing great
+- I can't keep this up all week, I'm knackered
+- I hope the weather keeps up for the weekend
+
+# keep-up-for
+= keep this up for an hour
+leave this on the screen for an hour
+um keep this up for, for like an hour
+= keep the weather up for 20 minutes
+keep the weather on screen for 20 minutes ta
+= keep the calendar up for five minutes
+leave the calendar up there for 5 minutes
+= keep this up for half an hour
+leave this up half an hour
+- I couldn't keep that up for an hour, my legs were dead
+- did you keep the weather up for twenty minutes
+- keep this up until nine > keep-up-until
+
+# keep-up-until
+= keep this up until 9
+leave this on the screen till nine
+um keep this up, keep it up until nine o'clock
+= keep the weather up until half past ten
+keep the weather on screen until 10:30
+= keep the calendar up until six
+leave the calendar up till 6
+= keep this up until quarter past seven
+keep this on the screen until quarter past 7
+- they kept me up until nine this morning with that racket
+- the dogs kept me up until half past ten
+- keep this up for an hour > keep-up-for
+
+# let-go
+= let it go
+you can let it go now
+okay let it go
+let it go Jervis, I'm done with it
+you don't have to keep that up any more, let it go
+let, let it go now ta
+done looking at that so let it go
+- let it go Sam it was years ago
+- I let it go to voicemail this morning
+- I'll let it go when the film's finished
+
+# loop
+= loop it
+put it on a loop
+um loop, loop it round
+= loop the data pages
+put the data pages on a loop
+can you loop the, the data pages Travis
+= loop the visual pages
+keep the visual pages going round on a loop
+= loop the slideshow
+put the slideshow on loop
+- I'm completely out of the loop on that
+- was the slideshow looping all night
+- I'll loop the slideshow when everyone gets here
+
+# faster
+= go faster
+bit faster
+can you go a bit quicker
+um faster, go faster mate
+go quicker Jervis
+make it go faster
+go faster will you I've read this one
+- my old car used to go faster than that
+- does the robot go faster on carpet
+- go slower > slower
+
+# slower
+= go slower
+go a bit slower
+can you go, um, slower
+go slower Travis I can't read them
+= slow it down
+slow down a bit
+I can't keep up, slow it down
+it's flying through these, slow it down
+- the internet's been getting slower all week
+- slow down Sam there's a camera
+- go faster > faster
+
+# show-every
+= every 30 seconds
+make it every thirty seconds
+switch pages every 30 seconds will you
+= change pages every 2 minutes
+swap the page every two minutes
+new page every two minutes Jervis
+= every 60 seconds
+have the pages change every 60 seconds
+= every ten seconds
+that's too long, change pages every 10 seconds
+- the dog barks every thirty seconds I swear
+- was it changing every two minutes before
+- Sam's checking his phone every ten seconds
+
+# slideshow
+= show me the data pages
+stick the data pages on
+um show us the, the data pages
+= show me the visual pages
+get the visual pages up Travis
+= show me the visual pages every 30 seconds
+visual pages, thirty seconds each
+= show me the data pages shuffled
+shuffle the data pages and show me them
+= show me what's on
+go on then, show me what's on
+- I spent all day fixing the data pages
+- are the visual pages finished yet
+- stop the slideshow > show-stop
+
+# show-next
+= next
+next one
+go to the next one
+seen this one, next
+on to the next one mate
+move on to the next page
+right next one ta
+- next week I'm off to see my mum
+- what was the next one after this yesterday
+- next song > music-next
+
+# show-back
+= previous page
+go back to the previous page
+back to the last page, I missed it
+um previous, the previous page
+show me that last page again
+flick back to the page before
+can you go to the page before this
+- I read that on a previous page
+- on my previous phone that worked fine
+- go back a song > music-previous
+
+# show-pause
+= pause the slideshow
+pause the slide show a sec
+um pause, pause the slideshow
+phone's ringing, pause the slideshow
+freeze the slideshow Jervis
+pause this slideshow will you
+pause our slideshow mate
+- I paused the slideshow earlier
+- can you pause the slideshow if someone rings
+- Alex pause your game a minute
+
+# show-stay
+= stay on this one
+stay on this page
+I like this one, stay on it
+stick on this page will you
+stay here on this page
+hold it on this page mate
+- are we staying on this train or changing at the next one
+- it stayed on this one all night
+- I'm not staying on this contract next year
+
+# show-go-on
+= resume the slideshow
+carry on with the slideshow
+unpause the slideshow
+get the slideshow moving again
+slideshow can carry on now
+set the slideshow off again from where it was
+let the slideshow carry on
+- I've got to update my resume tonight
+- did the slideshow carry on after I went out
+- resume the music > music-play
+
+# show-stop
+= stop the slideshow
+end the slideshow
+kill the slideshow
+I've had enough of this slideshow, stop it
+knock the slideshow off
+finish the slideshow there
+stop the slide show now ta
+- the slideshow stopped on its own last night
+- why did the slideshow stop
+- Priya's doing a slideshow for her nan's party
+
+# that-wall
+= put that on the wall
+stick that on the wall
+whack that on the wall will you
+throw that on the wall for us
+too small on here, put that on the wall
+that, put it on the wall
+I want to see that on the wall
+- I'm going to put that shelf on the wall at the weekend
+- who put that on the wall
+- send that to my phone > that-phone
+
+# that-phone
+= send that to my phone
+- Sam sent that to my phone last week
+- did you send that to my phone
+- where's my phone, make it ring > find-phone
+
+# that-brain
+= save that to the brain
+stick that in the brain
+chuck that in the brain will you
+that's useful, save it to the brain
+add that to the brain Jervis
+save that one to the brain mate
+file that away in the brain
+- my brain's fried after that
+- did I save that to the brain last week
+- save me some of that pizza Sam

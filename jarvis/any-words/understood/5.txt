@@ -1,0 +1,488 @@
+# music-next
+= next song
+not this one again, next track
+chuck the next song on
+skip the song
+bloody hell not this, next song
+- what's the next song going to be
+- when this one finishes put the next song on
+- go back to the song before > music-previous
+
+# music-previous
+= go back a song
+go back one song I wasn't listening
+um go back to the song before this one
+back a track please Jarvis
+= previous song
+put the previous song back on
+oh I missed that one, previous song
+next song, no sorry I mean the previous song
+- what was the previous song called
+- I'll go back to that song later on
+- the previous song was miles better than this Sam
+
+# music-volume
+= set the music volume to 40
+music at 40 percent please
+um whack the music volume to 40
+= set the music volume to 25
+put the music on 25
+= set the music volume to 10
+music volume ten
+= set the music volume to 70
+music volume to 50, no make it 70
+= set the music volume to 50
+music to half volume
+- what's the music volume set to
+- I had the music volume on 70 last night and mum went mad
+- set your volume to 20 > volume-set
+
+# quieter
+= speak quieter
+can you talk a bit quieter
+um could you like, talk quieter please
+speak a bit more quietly will you
+Travis lower your voice
+= turn yourself down
+you're too loud, turn yourself down
+can you turn yourself down a touch mum's in bed
+- Alex keep your voice down will you I'm on the phone
+- you were quieter yesterday weren't you
+- you're too quiet, talk louder > louder
+
+# louder
+= speak louder
+can you talk a bit louder
+um a bit louder when you talk please Jarvis
+turn yourself up a bit
+= speak up
+speak up a bit mate
+you what, speak up
+speak up I'm on the other side of the room
+- Jo speak up, you're breaking up on this call
+- you were way louder this morning
+- you don't need to talk so loud > quieter
+
+# quiet-mode-on
+= turn on quiet mode
+can you turn quiet mode on
+um go into quiet mode
+switch on quiet mode please Travis
+turn the, turn on the quiet mode
+= quiet mode on
+quiet mode on ta
+let's have quiet mode on for now
+- what does quiet mode do
+- you were in quiet mode all of last night
+- can you come out of quiet mode > quiet-mode-off
+
+# quiet-mode-off
+= turn off quiet mode
+can you turn off quiet mode now
+everyone's up now so turn off quiet mode
+um you can stop quiet mode now
+= back to normal volume
+you can go back to your normal volume now
+go back to, back to normal volume Jarvis
+= turn quiet mode off
+turn quiet mode on, no I mean off
+- turn quiet mode off, no hang on, leave it on
+- quiet mode comes off at eight doesn't it
+- put quiet mode back on > quiet-mode-on
+
+# volume-tell
+= what's your volume?
+what volume are you on
+um what's your volume at right now
+you sound dead quiet, what volume are you at
+= what's your volume
+whats your volume level
+Travis what is your volume set at
+- what's the volume of a football in litres
+- what was your volume last night
+- set your volume to 20 > volume-set
+
+# volume-set
+= set your volume to 60
+put your volume at sixty percent
+turn your voice to 60
+= set your volume to 20
+mum's in bed, put your volume down to twenty
+= set the alarm volume to 40
+um put the alarm on 40 percent volume
+= set the alarm volume to 80
+I slept through it again, put the alarm volume up to 80
+= set the reminders volume to 30
+reminders are a bit loud, set them to 30 percent volume
+- what's the alarm volume set to
+- I had the alarm volume on 80 last week and it scared the dogs
+- set the music volume to 25 > music-volume
+
+# say-word
+= cholmondeley is pronounced chumley
+you say cholmondeley like chumley
+= quinoa is pronounced keen-wah
+quinoa's pronounced keen wah mate
+= gnocchi is pronounced nyocky
+you pronounce gnocchi nyocky
+= scone is pronounced skon
+say scone as skon from now on
+= Priya is pronounced pree-ya
+you say Priya like pree ya
+- how is quinoa pronounced
+- Sam reckons gif is pronounced jif, he's wrong
+- forget how to say quinoa > forget-word
+
+# say-that-word
+= it's pronounced chumley
+= it's pronounced skon
+no no it's pronounced skon
+= it's pronounced pree-ya
+it's pronounced pry, no, pree-ya
+= it's pronounced keen-wah
+= it's pronounced nyocky
+that word's pronounced nyocky
+- how's it pronounced
+- Alex told me it's pronounced neesh but I'm not sure
+- scone is pronounced skon > say-word
+
+# forget-word
+= forget how to say cholmondeley
+= forget how to say quinoa
+= forget how to pronounce gnocchi
+= forget how to say scone
+- I always forget how to say cholmondeley
+- did you forget how to say quinoa yesterday
+- gnocchi is pronounced nyocky > say-word
+
+# claude:play-something
+= play something quiet
+stick something quiet on, my head's banging
+I could do with some quiet music on
+= play my gym playlist
+can you, the gym playlist, play that
+= play some jazz
+put a bit of jazz on
+= play some drum and bass
+whack some drum and bass on
+= play the Velvet Kettles
+play summat by the Velvet Kettles
+- play some jazz, no forget it, I want it quiet
+- when I get back from work play my gym playlist
+- queue Copper Rain by the Velvet Kettles next > claude:queue-song
+
+# claude:what-song
+= what song is this?
+what's this song called
+um what's this tune
+what song's this Travis
+what track is this that's on now
+tell me what this song is
+what the hell is this song
+- what song was on before this one
+- Sam what song did you have at your party
+- skip this song > music-next
+
+# claude:queue-song
+= queue Paper Lanterns next
+stick Paper Lanterns on next
+um can you put Paper Lanterns next in the queue
+= add Copper Rain to the queue
+chuck Copper Rain in the queue
+Copper Rain, add that to the queue
+= queue Slow Tuesday by the Velvet Kettles next
+can you play Slow Tuesday by the Velvet Kettles after this
+next up I want Slow Tuesday, the Velvet Kettles one
+- queue Paper Lanterns next, no actually don't
+- I was stood in the queue for an hour in the rain
+- show me the queue > tab:upnext
+
+# page:daymap
+= show me my day
+can you show me my day
+um show us my day
+= show me the map of my day
+show me my day on the map
+map of my day please
+= show me where i've been today
+where have I been today, show me
+show me where I've, where I've gone today
+- show me my day, no leave it, I'm off to bed
+- where was I last Tuesday
+- my day's been awful Jo, honestly
+
+# page:calendar
+= show me my calendar
+can you bring my calendar up
+um show us the calendar
+let's have a look at my calendar
+show me my, my calendar Jarvis
+show me the weather, no, my calendar
+= show me the week
+show us the week
+- show me my calendar, never mind, I remember now
+- put my calendar up when I wake up tomorrow
+- when's my dentist appointment > claude:calendar-ask
+
+# page:weather
+= show me the weather
+bring the weather up
+um show us the weather
+get the weather page up please
+I'm taking the dogs out in a bit, show me the weather
+= show me the forecast
+put the forecast up
+show us the forecast Travis
+- show me the weather, actually don't bother, I'll look outside
+- show me the weather when I get up
+- weather or not he turns up I'm still going
+
+# page:train
+= show me my trains
+get my trains up
+um show us my trains
+= show me my train
+let's see my train
+show me my, show me my train
+= show me my journey
+show us my journey please
+= show me the next train
+show me the weather, no, the next train
+- show me my trains, no wait, I'm off work today
+- put my trains up at seven tomorrow
+- show me where the train is > page:trainmap
+
+# page:departures
+= show me the departure board
+bring up the departure board
+let's have the departure board up
+departure board please Travis
+= show me the departures
+show us departures
+show me my trains, no actually the departures
+= show me the station board
+let's see the station board
+- show me the departures, no forget it, I'll get the bus
+- put the departures up when I'm about to leave
+- show me my second station > tab:stationtwo
+
+# page:server
+= show me the server
+get the server up on the screen
+um show us the server
+bring the server up please Jervis
+summat's running slow, show me the server
+= show me the city
+put the city up
+bring the city up on the screen
+- show me the server, never mind, it's fine
+- I'm in the city tomorrow
+- how's the server doing > server-check
+
+# page:security
+= show me the security
+bring up the security page
+um show us the security
+get security up please Jarvis
+show me the, the security page
+= show me what's protected
+let's see what's protected
+can you show me what is protected
+- show me the security, actually no, not now
+- I'll sort the security out at the weekend
+- test me on security > quiz
+
+# page:how
+= show me how you work
+can you show me how you work
+put up the page about how you work
+show me how you, how you work mate
+= show me how jarvis works
+bring up how Jarvis works
+= show me how you're built
+let's see how you're built
+- show me how you work, no leave it, he's gone
+- I'll show you how it works in a minute Sam
+- show me how the city was built > tab:growth
+
+# page:ask
+= show us what you can do
+show me what you can do
+um show us all the things you can do
+= give us the tour
+give us a tour Jarvis
+can you give us the tour please
+= show mum what you can do
+mum's here, show her what you can do Jarvis
+- show us what you can do, no wait, not yet
+- we did a tour of the stadium last year
+- show everyone what you can do > page:showoff
+
+# page:library
+= show me the library
+get the library up
+um show us the library
+nowt on telly, show me the library
+library up on the wall please
+= show me my library
+let's see my library
+show me my games, no, my library
+- show me the library, actually no, I'm going to sleep
+- we used to go to the library every week when we were kids
+- what's new to watch > tab:media
+
+# page:games
+= show me my games
+bring my games up
+um show us my games
+show me my, my games
+= show me my play time
+show us my playtime
+= show me how long i've played
+show me how long I've been playing
+show us how long I've played, I dread to think
+- show me my games, no don't, it's depressing
+- I'm playing games with Alex tomorrow
+- the dogs are playing games with me
+
+# page:music
+= show me what's playing
+put what's playing on the screen
+um show us what's playing
+bring up what's playing please
+= show me the music
+get the music page up
+put the music up on the screen
+show me the weather, no, the music
+- show me what's playing, never mind
+- the music was way too loud at that gig
+- pause the music > music-pause
+
+# page:bench
+= show me the workbench
+get the workbench up
+um show us the workbench
+show me the, the workbench
+= show me my workbench
+let's see my workbench
+show me the printer, no, my workbench
+= take me to the workshop
+let's go to the workshop Jarvis
+- show me the workbench, no hang on, not yet
+- dad was in his workshop all day yesterday
+- check the whole board > bench-board
+
+# page:printer
+= show me the printer
+get the printer up on the screen
+um show us the printer
+summat sounds off, show me the printer
+= show me my printer
+let's see my printer
+= show me the print
+put the print up on the screen
+show us the print
+- show me the printer, no it's alright, I can see it from here
+- the printer jammed at work yesterday
+- show me the plate > tab:plate
+
+# page:sky
+= show me the night sky
+put the night sky up
+um show us the night sky
+show me the knight sky
+= show me the sky
+show us the sky
+= show me the stars
+put the stars up
+show us the stars Travis
+- show me the night sky, no actually leave this up
+- that film only got two stars
+- show me the city under the stars > page:window
+
+# page:dealwatch
+= show me the deals
+get the deals up
+um show us the deals
+payday, show me the deals
+= show me my deals
+let's have a look at my deals
+= show me the deals page
+deals page please Travis
+= show me the deal watcher
+bring up the deal watcher
+- show me the deals, no don't, I'm skint
+- I got a cracking deal on a monitor last week
+- I'll deal with it later
+
+# page:settings
+= show me the settings
+get the settings up
+um show us the settings
+= show me my settings
+bring my settings up
+show me my, my settings Jarvis
+= show me my connections
+let's see my connections
+= show me my accounts
+show us my accounts
+- show me the settings, never mind, sorted it
+- I missed my connection at the station
+- show me the switches > tab:switches
+
+# patches-waiting
+= any patches waiting
+are there any patches waiting
+um any patches waiting to go in
+any patches, any patches waiting
+have we got patches waiting to go in
+are there patches still waiting to be applied
+Travis any patches sat waiting
+- are there any patches waiting, no never mind, I just did them
+- Jo's waiting for me outside
+
+# patches-went
+= what patches went in last
+which patches went in last
+um what patches did I put in last
+what patches went, went in last
+tell me which patches went in most recently
+= what went in last
+remind me what went in last
+so what went in last then
+- what patches are going in next
+- the last patch took ages to go in Sam
+
+# build-next
+= what's next on the build list
+what's the next thing on the build list
+right what's next on the build list
+what's, what's next on my build list
+tell me what's next on the build list
+build list, what's next
+- what's next on the build list, no don't tell me, I'm knackered
+- what's next on the shopping list
+- we'll do what's next on the build list tomorrow
+
+# build-add
+= add a light for the desk to the build list
+stick a light for the desk on the build list
+= put bin day on the wall on the build list
+add bin day on the wall to the build list
+= add a doorbell camera to the build list
+chuck a doorbell camera on the build list
+= add a page for the dogs' walks to the build list
+add a page for the dogs walks to the build list
+= add a sleep timer for the telly to the build list
+whack a sleep timer for the telly on the build list
+= add a plant watering reminder to the build list
+put a plant watering reminder on the build list Travis
+- add a doorbell camera to the build list, no actually don't, they're rubbish
+- I'll add some more to the build list tomorrow
+- add a hook for the hallway to the print list > print-add
+
+# build-off
+= take that off the build list
+- take that off the build list, no wait, leave it on
+- once it's finished we'll take that off the build list
+- why's that on the build list

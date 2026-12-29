@@ -1,17 +1,21 @@
-import type { Fits, Loosely, Moment } from "./loose-type.js";
+import type { Fits, Loosely, Moment, Taken } from "./loose-type.js";
 import type { WallPageWords } from "./code-words.js";
 import { bareTabIn, requestIn, wallNames, noneOf } from "./code-words.js";
 import { asking, asks, small, type Ask } from "./loose-asks.js";
 import { capturedIn, mayBeItem } from "./loose-captures.js";
 import { followsOn, lightIn, nudged, screenIn, wasWrong, type Before } from "./follow-on.js";
-import { alreadyDone, calledOff, forLater, moreToChange, notTold, saidOnCondition, takenBack, toSomebody, unfinished } from "./loose-guards.js";
-import { onlyThePage, tabInPage, tabNamed } from "./loose-tabs.js";
+import { alreadyDone, calledOff, forLater, moreToChange, notAnOrder, notTold, saidOnCondition, takenBack, takenBackAt, toSomebody, unfinished } from "./loose-guards.js";
+import { mendedWords, pageWays } from "./loose-pages.js";
+import { dayNotPage, notKept } from "./loose-kept.js";
+import { heldBack } from "./loose-risky.js";
+import { onlyThePage, tabInPage, tabNamed, wordsIn } from "./loose-tabs.js";
 import { clausesOf, coreOf, flat, isCorrection, nouns, plainVerbs, soundsOf, tidied, undoubled, withoutNames, type Clause, type Tidying } from "./loose-words.js";
+import { changesOf, endSwapped, notTheOther, withoutWhy, type Changed } from "./loose-instead.js";
 import { phrasesWords } from "./phrase-words.js";
 import { phrases, type Phrase } from "./phrases.js";
 import { wayOfId } from "./phrase-ways.js";
 import { stopWords } from "./interrupt.js";
-import { bareHalt, haltIn } from "./stopping.js";
+import { bareHalt, haltIn, plainHaltIn } from "./stopping.js";
 
 export const strictPhrases: readonly string[] = ["list-remove", "list-clear", "print-remove", "print-tick", "build-off", "forget-word", "reminder-cancel", "reminder-stop", "day-off", "day-off-undo", "away", "away-until", "design-new", "design-change", "server-explain", "look-up", "teach", "quiz", "brain-questions", "research-findings", "email-question", "email-reply", "email-send", "email-gone", "lockdown-yes", "that-phone"];
 
@@ -153,7 +157,7 @@ function thingIn(words: string): string {
 
 const singular = (thing: string): string => thing.replace(/s\b/g, "");
 
-const alike: Readonly<Record<string, string>> = { forecast: "weather", whether: "weather", "2nd": "second", "3rd": "third", "4th": "fourth", forth: "fourth", nd: "", weathers: "weather", pictures: "picture", timetable: "trains" };
+const alike: Readonly<Record<string, string>> = { forecast: "weather", whether: "weather", "2nd": "second", "3rd": "third", "4th": "fourth", forth: "fourth", nd: "", weathers: "weather", pictures: "picture", timetable: "trains", cue: "queue", different: "another", other: "another" };
 const soft = new Set("whole full entire every favourite view latest current proper little big nice actual live main tab page yes just going up there today screen quick".split(" "));
 
 function thingsLike(thing: string): string[] {
@@ -201,7 +205,7 @@ function pageAskIn(words: string): PageAsk | null {
   if (/\bmode\b/.test(thing) || (/^(?:every(?: that| of that| it| them| this)?|(?:that|it|them|this) every)$/.test(thing) && !/\bpages?\b/.test(text)) || (/^drive(?: mode)?$/.test(thing) && !paged) || vague.has(thing) || (verb !== null && /^open\b/.test(verb[0]) && !wall && !paged && physical.has(thing))) return null;
   const up = / up$/.test(text) || / up\b/.test(text);
   if (verb === null && /^(?:what|which|who|why|how|when|is|are|does|did|do)\b/.test(text)) return null;
-  if (verb !== null && !wall && !paged && !up && !keep && span === null && (/^(?:check|read|find|watch|take|get(?! (?:me|us|up)\b))\b/.test(verb[0]) || (/^put\b/.test(verb[0]) && !/ on\b/.test(text)))) return null;
+  if (verb !== null && !wall && !paged && !up && !keep && span === null && (/^(?:check|read|find|watch|take(?! me to\b)|get(?! (?:me|us|up)\b))\b/.test(verb[0]) || (/^put\b/.test(verb[0]) && !/ on\b/.test(text)))) return null;
   const sure = wall || paged || upEnd || lost || keep || span !== null || (verb !== null && (up || !/^(?:give|get|have|put)\b/.test(verb[0])));
   return { thing, keep, sure, span: span === null ? "" : ` for ${span[1]} ${span[2]}${span[3] ?? ""}` };
 }
@@ -297,6 +301,7 @@ const telling = /^\s*(?:(?:i|we|he|she|they)(?:'m|'ve)? (?!want|need|wanna|would
 const beforeThat = /,?\s+before (?:i|we|he|she|they)\b[^,.!?]*(?=[,.!?]|$)/i;
 const aside = /,?\s+(?:so (?:that )?(?:i|we|he|she|they)|while (?:i|we)|cos|because|cuz|'cause)\b[^,.!?]*(?=[,.!?]|$)/i;
 const leftAlone = /^leave (?:it|them|that|those|these|this)(?: (?:alone|be|now|for now|for a bit|then|as (?:it|they) (?:is|are)|how (?:it|they) (?:is|are)))*$/;
+const stays = /^(?:please )?(?:leave|keep) (?:it|them|that|those|these|this)\b/;
 const isPage = (found: Loose): boolean => /^(?:page|tab)/.test(found.id);
 const filler = /\b(?:thing|things|one|1|page|tab|bit|you know|what is it called|is it)\b/g;
 const nounsAll = new RegExp(nouns.source, "g");
@@ -337,7 +342,7 @@ const wideOpen = new Set(["lights-power", "lights-level", "lights-look", "room-s
 const joins = /,? +(?:and then|then|and also|and)[ ,]+(?=[a-z])|[,.!] +(?=(?:turn|put|show|stick|play|pause|switch|open|set|dim|gaming|coding|bedtime|quiet mode|room to|lights?|stop|resume|add|volume|music|projector|louder|quieter|what's|how's)\b|(?:the |my )?(?!leave\b|keep\b|with\b)(?:[a-z]+ ){1,3}(?:on|off)(?:$|[,.!]))/i;
 
 const listing = /^(?:add|put|stick|pop|bung|whack|chuck|get)\b/i;
-const addressed = /^(?:(?:right|okay|ok|morning|evening|good morning|good evening|hey|hi|so|well|yeah|yes|oh|service|jarvis)[\s,.!]+)+(?=[a-z])/i;
+const addressed = /^(?:(?:go on then|come on then|right|okay|ok|morning|evening|good morning|good evening|hey|hi|so|well|yeah|yes|oh|service|jarvis)[\s,.!]+)+(?=[a-z])/i;
 
 function partsOf(said: string): string[] {
   const text = tidied(flat(said)).replace(/[.!?]+$/, "").replace(addressed, "");
@@ -348,6 +353,38 @@ function partsOf(said: string): string[] {
   }
   return parts;
 }
+
+const device = "(?:(?:desk|ceiling|main|big|bedside|bedroom|spare room|living room|kitchen|printer|led|room) )?(?:lights?|lamps?|strips?|telly|tele|tv|projector)";
+const opener = new RegExp(`(?<!\\b(?:desk|ceiling|main|big|bedside|bedroom|spare room|living room|kitchen|printer|led|room)(?:'s)?)(?<!\\bon(?= pause\\b(?! (?:the|my|it|that|this)\\b))) (?=(?:(?:turn|put|show|stick|play|pause|switch|open|close|set|dim|brighten|resume|skip|mute|make|keep|go back|find my|next (?:song|track)|quiet mode|gaming mode|coding mode|bedtime mode|music|volume|what'?s|how'?s|who'?s|where'?s|when'?s)\\b|(?:the |my )?${device}\\b))`, "i");
+const cutShort = /\b(?:when|while|if|unless|until|till|once|before|after|i|you|we|he|she|they|it|not|don'?t|never|to|the|a|an|my|your|and|or|but|with|for|than|that|what|how|where|why|who|because|cos|so|no|turn|put|just|only|leave|then|do|does|did|is|are|was|can|could|will|would|should|any|which)$/i;
+const wholeWord = /^(?:goodnight|bedtime|louder|quieter)$/i;
+const hisText = /\b(?:notes?|remind|search|research|look up|google|design|teach|ask|say|says|said|saying|told|called|write|jot|email|message|text|explain|if|when|unless|once|every|don'?t|not|never|no|sorry|wait|actually|instead|except|(?:i|we|he|she|they) (?:like|love|hate|prefer))\b/i;
+const asideAt = /(?<!\b(?:when|while|if|unless|until|till|once|before|after|that|what|how|where|why|who|which|because|cos|so|and|but|as|than|time|moment|minute|second|like|think|know|say|said|sure|hope|only|not|or|then|even|is|was|are|now|no|nah|nope|actually|sorry|wait)) (?=(?:i|we)(?:'?ve| have| can'?t| cannot|'?m| am) |(?:it'?s|they'?re|that'?s) (?!on\b|off\b|time\b))/gi;
+
+const bareThings = /^\W*(?:every|any|all|the|my|our|that|this|those|these) [a-z]+(?: [a-z]+)?$/i;
+
+const asideApart = (said: string): string => (said.split(/\s+/).length < 4 || /[,.;:!?]\s|^\W*why\b/i.test(said) ? said : said.replace(asideAt, (space: string, at: number, whole: string) => (whole.slice(0, at).trim().includes(" ") && !bareThings.test(whole.slice(0, at)) ? `,${space}` : space)).replace(/, its (?=[a-z])/gi, ", it's "));
+
+const talkedOf = /^\W*(?:in|on|with|having|imagine|there'?s|there (?:is|are|was|were)|we'?ve got|maybe|perhaps|tomorrow|tonight|later|at \w+|he|she|they|it|got home|next door|power cut|everything|everyone)\b|\bmode'?s (?:lights?|music)\b|\bon at (?:\d|\w+ (?:turn|put|switch|show|set|lights?)\b)/i;
+const oddLight = new RegExp(`^(?!(?:(?:can|could|will|would|you|please|and|then|also|right|okay|just|turn|switch|put|get|stick|whack|knock|flick|pop|have|all|of|both|the|my|them|those) )*${device}\\b).*\\b(?:lights?|lamps?|strips?)\\b.* (?:on|off)$`, "i");
+
+function brokenUp(part: string, reads: (piece: string) => boolean): string[] {
+  const bits = part.split(opener);
+  if (bits.length < 2 || bits.length > 8) return [part];
+  const best: (string[] | null)[] = [[]];
+  for (let end = 1; end <= bits.length; end++) {
+    best[end] = null;
+    for (let from = end - 1; from >= 0; from--) {
+      const before = best[from];
+      const piece = bits.slice(from, end).join(" ").trim();
+      if (before === null || before.length + 1 <= (best[end]?.length ?? 0) || (!piece.includes(" ") && !wholeWord.test(piece)) || (end < bits.length && cutShort.test(piece)) || !reads(piece)) continue;
+      best[end] = [...before, piece];
+    }
+  }
+  return best[bits.length] ?? [part];
+}
+
+const skipping = /^skip (?:it|this|that)(?: (?:1|song|track))?$/;
 
 const showingOff = /\bshow (?!me\b|us\b|(?:my )?mu[mn]\b)(?:my|(?:my |the |our )?[a-z]+(?: here)?) what you can(?: bloody)? do\b/;
 
@@ -399,6 +436,9 @@ const onlyWay = new Map<string, string>([["note", "note this"], ...[...new Set(a
   const [way] = ways;
   return ways.size === 1 && typeof way === "string" ? [[id, way] as [string, string]] : [];
 })]);
+const standsAnyway = /^(?:misheard|not-me|not-now|found-phone|stop-ring|alarm-off|morning-stop)/;
+const stillMoves = /^drive-(?:off|cameras-off)$/;
+const fillerOnly = /^\W*(?:(?:go on|can|could|you|cancel|um+|uh+|er+m?|right|okay|oh|well|yes|yeah|no)\b\W*)+$/i;
 const onItsOwn = /^(?:awake|im-back|morning-|reminder-|walk-|bench-|alarm-|work-|page-mode|conversation|stop|quiz)/;
 const onlyUms = /^(?:note|email-reply|email-send|list-remove|list-clear|print-remove|print-tick|build-off|forget-word|reminder-|day-off|away|lockdown|that-phone)/;
 const tidyingFor = (ids: readonly string[]): Tidying => (ids.some((id) => onlyUms.test(id) || wayOfId(id) === "never") ? "ums" : ids.includes("say-word") ? "twice" : ids.every(mayLoosen) ? "all" : "rude");
@@ -447,6 +487,8 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     const tab = /^(?:.* )?([a-z]+(?: [a-z]+)?) tab(?: (?:up|there|on (?:the |my )?[a-z]+))*$/.exec(verbs)?.[1].replace(/^(?:the|my|to|me|open|show|see) /, "");
     const tabs = tab === undefined ? [] : tabbed(tab);
     const over = /^(?:can you |i want to )?(?!move it\b)(?:go|flick|turn|move|swap|skip)(?: it)?(?: over| across)? to (?:the )?([a-z]+)$/.exec(verbs.replace(frame, ""))?.[1];
+    const one = whole ? /^(?:the )?([a-z]+) 1$/.exec(verbs.replace(frame, ""))?.[1] : undefined;
+    if (one !== undefined && !vague.has(one) && tabbed(one).length > 0 && fits(one, "tab-name")) return { id: "tab-name", phrase: one };
     if (over !== undefined && tabbed(over).length > 0 && fits(over, "tab-name")) return { id: "tab-name", phrase: over };
     if (tab !== undefined && tabs.length > 1 && fits(tab, "tab-name")) return { id: "tab-name", phrase: tab };
     if (tabs.length === 1 && fits(tabs[0], "page")) return { id: "page", phrase: tabs[0] };
@@ -477,8 +519,15 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     return asked();
   };
   const tryWords = (words: string, whole: boolean, telling: boolean, fits: Fits): Loose | null => {
+    for (const way of pageWays(plainVerbs(words))) {
+      const shown = within(way, whole, telling, fits);
+      if (shown !== null && /^(?:page|keep-up)/.test(shown.id)) return shown;
+    }
     const found = within(words.replace(showingOff, "show them what you can do"), whole, telling, fits);
     if (found !== null) return found;
+    const mended = mendedWords(plainVerbs(words), pageIndex(options.pages()).words);
+    const mendedPage = mended === null ? null : within(mended, whole, telling, fits);
+    if (mendedPage !== null && isPage(mendedPage)) return mendedPage;
     const heard = heardAs(words);
     return heard === words ? null : within(heard, whole, telling, fits);
   };
@@ -556,11 +605,12 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     return null;
   };
   const pageKnown = (said: string): boolean => {
+    if (!named(requestIn(said).replace(/ for .+$/, "")) && /\bfor\b/.test(said) && /^show us\b/.test(requestIn(said))) return false;
     const thing = pageAskIn(plain(said))?.thing;
     const { names } = pageIndex(options.pages());
     return thing !== undefined && thingsLike(thing).some((one) => names.has(one));
   };
-  const keptAsIs = (said: string, live: Fits, last: Before | null = null): boolean => options.ids(said).some((id) => !wideOpen.has(id) && !(id === "no-i-meant" && last !== null) && !(id === "page-for" && !pageKnown(said)) && !(id === "design-change" && nouns.test(coreOf(said))) && live(said, id));
+  const keptAsIs = (said: string, live: Fits, last: Before | null = null): boolean => options.ids(said).some((id) => !wideOpen.has(id) && !(id === "no-i-meant" && last !== null) && !(id === "page-for" && (!pageKnown(said) || /\bshow us\b/i.test(said))) && !(id === "design-change" && nouns.test(coreOf(said))) && live(said, id));
   const anotherPage = (words: string): boolean => {
     const thing = /^not (?:just |only |all )?(?:the |my |this )(.+?)(?: (?:1|page|tab))?$/.exec(words)?.[1];
     return thing !== undefined && !devices.test(` ${thing} `) && (thingsLike(thingIn(thing)).some((one) => pageIndex(options.pages()).names.has(one)) || tabNamed(options.pages() ?? [], thing, plain) !== null);
@@ -602,7 +652,7 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
         if (meant !== null) return meant;
       }
       for (const phrase of first === null ? [] : (followsOn(`no, ${after.map((one) => one.words).join(", ")}`, { phrase: fullLength(first.phrase), undoable: false }, quietly)?.phrases ?? [])) {
-        const meant = range([{ words: plainVerbs(phrase), raw: phrase, alone: false, later: false }], telling, fits);
+        const meant = range([{ words: /'s weather/.test(phrase) ? plain(phrase) : plainVerbs(phrase), raw: phrase, alone: false, later: false }], telling, fits);
         if (meant !== null) return meant;
       }
       const found = range(after, telling, fits);
@@ -626,7 +676,7 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     if (main === undefined || !onlyThePage(main, found.phrase, plain)) return found.phrase;
     const { clauses } = clausesOf(said);
     const meant = clauses.slice(clauses.findLastIndex((one) => isCorrection(one.words)) + 1).map((one) => plainVerbs(one.words));
-    const words = meant.filter((one) => pageAskIn(one) !== null || (/^(?:the|my|for|on|at|this)\b/.test(one) && one.split(" ").length <= 5) || meant.length === 1).join(" ");
+    const words = meant.filter((one) => pageAskIn(one) !== null || (/^(?:the|my|for|on|at|this)\b/.test(one) && one.split(" ").length <= 5) || (/^(?:what|how) (?:is|will)\b/.test(one) && wordsIn(plain(main.title)).some((word) => one.split(" ").includes(word))) || meant.length === 1).join(" ");
     const tab = tabInPage(pages, main.id, words, plain);
     return tab !== null && fits(tab, "page") ? tab : found.phrase;
   };
@@ -645,17 +695,27 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     const shown = wallNames(options.pages() ?? []).find((page) => page.say.includes(request) || page.say.includes(request.replace(/ for (?:an?|\d+|half an?) .+$/, "")));
     return shown?.id ?? null;
   };
-  const chained = (said: string, { chains, live, last }: Moment, fits: Fits): { phrase: string; parts?: string[] } | null => {
-    const split = partsOf(said);
+  const runTogether = (said: string, now: Moment, fits: Fits): { phrase: string; parts?: string[] } | null => {
+    if (hisText.test(said) || talkedOf.test(said) || (said.match(/\bmode\b/gi)?.length ?? 0) > 1 || /\?\s*\S/.test(said) || haltIn(said)) return null;
+    const parts = partsOf(said);
+    const split = parts.flatMap((part) => brokenUp(part, (piece) => !clausesOf(piece).question && !oddLight.test(piece) && (own(piece, now.live) ? options.ids(piece).every(mayLoosen) : spoken(piece, fits, now.live) !== null)));
+    const found = split.length < 2 || split.filter((part) => /^(?:keep|leave|hold)\b/i.test(part)).length > 1 ? null : chained(said, now, fits, split);
+    return found?.parts === undefined ? null : found;
+  };
+  const chained = (said: string, { chains, live, last }: Moment, fits: Fits, split: string[] = partsOf(said)): { phrase: string; parts?: string[] } | null => {
     while (split.length > 1 && !clausesOf(split[0]).clauses.some((one) => own(one.raw, live) || own(plainVerbs(one.words), live)) && clausesOf(split[0]).clauses.every((one) => harmless(one) && alsoAsked(one, null, fits)) && spoken(split[0], fits, live) === null) split.shift();
-    if (split.length < 2 || split.length > 3 || split.some((part) => clausesOf(part).clauses.some((one) => isCorrection(one.words)))) return null;
+    if (split.length < 2 || split.length > 4 || split.some((part) => clausesOf(part).clauses.some((one) => isCorrection(one.words)))) return null;
     const read: (string | null)[] = [];
     for (const part of split) {
       const before = read.at(-1) ?? (read.length === 0 && last !== null ? plainest(last).phrase : null);
       const thing = before === null || before === undefined ? null : /\bdogs\b/.test(before) ? "the dogs" : (lightIn(before) ?? (screenIn(before) === null ? null : `the ${screenIn(before)}`));
       if (before?.endsWith(" off") === true && /\b(?:up|down)\b/i.test(part) && pronoun.test(` ${part.toLowerCase()} `)) return null;
-      const whole = thing !== null && pronoun.test(` ${part.toLowerCase()} `) ? part.replace(/\b(?:it|them|that|those)\b/i, thing) : part;
+      const whole = thing === "the dogs" && /^they\b|^they'?ve\b/i.test(part) ? part.replace(/^they(?:'?ve)?/i, (they) => (/ve$/i.test(they) ? "the dogs have" : "the dogs")) : thing !== null && pronoun.test(` ${part.toLowerCase()} `) ? part.replace(/\b(?:it|them|that|those)\b/i, thing) : part;
       const several = clausesOf(whole).clauses.length > 1;
+      if (before !== null && /\b(?:music|song)\b/.test(before) && skipping.test(clausesOf(whole).clauses[0]?.words ?? "") && clausesOf(whole).clauses.slice(1).every((one) => harmless(one) && alsoAsked(one, null, fits))) {
+        read.push("next song");
+        continue;
+      }
       const shown = before?.startsWith("show ") === true && /^(?:the|my) [a-z]+(?: [a-z]+)?$/i.test(whole) ? likeOthers(read.length, [...split.slice(0, read.length), whole], [...read, null], (phrase) => own(phrase, live)) : null;
       if (shown !== null) {
         read.push(shown);
@@ -664,12 +724,16 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
       read.push(named(requestIn(whole)) ? whole : own(whole, live) && !several ? plainest({ phrase: whole, undoable: false }).phrase : (hisOwnPhrase(whole, fits, live) ?? (several && own(whole, live) ? null : spoken(whole, fits, live))));
     }
     const filled = read.map((one, at) => one ?? (/^\W*(?:and\s+)?[A-Z][a-z]+\W*$/.test(split[at]) && read.some((other) => /list$/.test(other ?? "")) ? null : likeOthers(at, split, read, (phrase) => own(phrase, live))));
-    if (filled.some((one) => one === null || options.ids(one).some((id) => !mayLoosen(id) || onItsOwn.test(id)))) return null;
+    if (filled.some((one) => one === null || options.ids(one).some((id) => !mayLoosen(id) || (onItsOwn.test(id) && (live(one, id) || /^(?:go on|carry on|next|stop talking)$/.test(requestIn(one))))))) return null;
     const parts = filled
       .filter((one): one is string => one !== null)
       .filter((one, at, all) => !(tooMuch.test(split[at]) && at + 1 < all.length && lightIn(one) !== null && lightIn(one) === lightIn(all[at + 1])))
       .filter((one, at, all) => at === 0 || !(requestIn(one) === requestIn(all[at - 1]) || sameAsk(one, all[at - 1]) || (pageOf(one) !== null && pageOf(one) === pageOf(all[at - 1])) || (options.ids(one).includes("back") && pageOf(all[at - 1]) !== null)));
     if (parts.length === 1) return { phrase: parts[0] };
+    if (parts.length === 2 && split.length === 2 && !verbed.test(split[0]) && parts.every((one) => pageOf(one) !== null)) {
+      const second = plain(split[1]).split(" ");
+      if (thingIn(plain(split[0])).split(" ").every((word) => soft.has(word) || second.includes(word))) return { phrase: parts[1] };
+    }
     return parts.every(chains) ? { phrase: parts.join(" then "), parts } : null;
   };
   const isAdd = (id: string): boolean => /^(?:list|print|build)-add$/.test(id);
@@ -685,7 +749,7 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
   const plainest = (last: Before): Before => {
     const ids = options.ids(last.phrase);
     const only = ids.map((id) => onlyWay.get(id)).find((one) => one !== undefined);
-    if (only !== undefined) return { ...last, phrase: only };
+    if (only !== undefined && !(ids.includes("trains") && /^show me /i.test(last.phrase))) return { ...last, phrase: only };
     const item = ids.some((id) => /^(?:list|print|build)-add$/.test(id)) ? capturedIn(last.phrase, () => true)[0] : undefined;
     if (item !== undefined) return { ...last, phrase: item.phrase };
     const { clauses } = clausesOf(last.phrase);
@@ -745,7 +809,73 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     if (hisWords !== null) return { phrase: hisWords };
     return (kept ? null : chained(said, now, fits)) ?? inHisOwn(spoken(said, fits, now.live) ?? cleaned(said, options.ids));
   };
-  return (said, now) => {
+  const taking = (said: string, now: Moment): string | null => {
+    const words = said.replace(/[\s,.!]+$/, "");
+    if (own(words, now.live)) return options.ids(words).every(mayLoosen) && !options.ids(words).some((id) => onItsOwn.test(id)) ? plainest({ phrase: words, undoable: false }).phrase : null;
+    const found = meant(words, { ...now, last: null });
+    return found === null || found.parts !== undefined || options.ids(found.phrase).some((id) => !mayLoosen(id) || onItsOwn.test(id)) ? null : found.phrase;
+  };
+  const thingsIn = (words: string): string[] => [...plain(words).matchAll(nounsAll)].map(([noun]) => noun.replace(/s$/, ""));
+  const putRight = (before: string, { after, dropped }: Changed, now: Moment): string | null => {
+    const placed = /^(on|to|at|until|till|for|in) /i.exec(after)?.[1];
+    const from = placed === undefined ? -1 : before.toLowerCase().lastIndexOf(` ${placed.toLowerCase()} `);
+    const mended = endSwapped(before, after) ?? (from <= 0 ? null : `${before.slice(0, from)} ${after}`);
+    const moved = mended === null ? null : taking(mended, now);
+    if (moved !== null) return moved;
+    const first = taking(before, now) ?? (before.includes(",") ? taking(before.split(",")[0], now) : null);
+    if (first === null) return null;
+    const things = thingsIn(first);
+    const said = withoutWhy(after).replace(/^((?:to|yester)?(?:day|morrow|night)|week)'s$/i, "$1");
+    if (stays.test(plain(said)) || /^(?:do not|not)\b/.test(plain(said))) return null;
+    const follows = followsOn(`no, ${said}`, { phrase: fullLength(first), undoable: false }, quietly);
+    const swapped = said.split(" ").length <= 4 ? (follows?.phrases ?? []).map((phrase) => taking(phrase, now)).find((one) => one !== null) : undefined;
+    if (options.ids(said).some((id) => !mayLoosen(id))) return null;
+    const adding = options.ids(first).some(isAdd);
+    const whole = / /.test(said) && !(adding && swapped !== undefined && swapped !== null) ? taking(said, now) : null;
+    const next = (/\bback\b/.test(said) ? (swapped ?? whole) : (whole ?? swapped)) ?? null;
+    if (next === null || dropped !== null && dropped === next.toLowerCase()) return null;
+    const kinds = options.ids(next);
+    if (kinds.includes("trains") && !options.ids(first).includes("trains")) return null;
+    if (/^(?:i|we)\b(?! (?:want|need)\b)/.test(plain(said)) && !kinds.some((id) => options.ids(first).includes(id) || (/^(?:office|work)-/.test(id) && options.ids(first).some((one) => /^(?:office|work)-/.test(one))))) return null;
+    return kinds.some((id) => isAdd(id) || id === "note") && !kinds.some((id) => options.ids(first).includes(id)) || (whole === null && things.length > 0 && next === first) ? null : next;
+  };
+  const staysPut = (said: string, now: Moment): boolean =>
+    changesOf(said).some((change) => stays.test(plain(change.after)) && !haltIn(change.before) && ((first) => first !== null && pageOf(first) === null && !named(requestIn(first)))(taking(change.before, now)));
+  const instead = (said: string, now: Moment): Taken | null => {
+    const kept = notTheOther(said);
+    if (kept !== null) {
+      if (/^\W*(?:(?:i|we|they|you) have|(?:i|we|they|you)'ve|it'?s)\b/i.test(kept)) return null;
+      const phrase = taking(kept, now);
+      return phrase !== null && (pageOf(phrase) !== null || named(requestIn(phrase)) || (/ (?:on|off)$/.test(phrase) && /\bnot (?:on|off)\W*$/i.test(said))) ? { phrase } : null;
+    }
+    const changes = changesOf(said);
+    if (changes.length > 4) return null;
+    for (const change of changes) {
+      if (plainHaltIn(change.before) || options.ids(change.before).some((id) => !mayLoosen(id))) continue;
+      const asks = change.before.split(/[\s,]+(?:and then|and|then)\s+/i);
+      if (asks.length === 1) {
+        const phrase = putRight(change.before, change, now);
+        if (phrase !== null) return { phrase };
+        continue;
+      }
+      const way = / (?:on|off)$/i.exec(asks[0])?.[0] ?? "";
+      const read = asks.map((one) => taking(one, now) ?? (way === "" ? null : taking(`turn ${one}${way}`, now)));
+      if (asks.length > 3 || read.some((one) => one === null)) continue;
+      const each = read as string[];
+      const about = thingsIn(change.after);
+      const gone = change.dropped === null ? [] : thingsIn(change.dropped);
+      const left = each.filter((one) => (gone.length === 0 || !thingsIn(one).some((thing) => gone.includes(thing))) && (!change.only || about.length === 0 || thingsIn(one).some((thing) => about.includes(thing))));
+      if (gone.length > 0 && change.after === "" && left.length === each.length - 1 && left.length === 1) return { phrase: left[0] };
+      if ((change.only || gone.length > 0) && left.length === 1 && about.some((thing) => thingsIn(left[0]).includes(thing))) return { phrase: taking(withoutWhy(change.after), now) ?? left[0] };
+      const last = change.dropped !== null && gone.length > 0 ? null : putRight(asks[asks.length - 1], change, now);
+      if (last === null || !thingsIn(last).some((thing) => thingsIn(each[each.length - 1]).includes(thing))) continue;
+      const parts = [...each.slice(0, -1), last];
+      if (parts.every(now.chains) && !parts.slice(0, -1).some((one) => thingsIn(one).some((thing) => thingsIn(last).includes(thing)))) return { phrase: parts.join(" then "), parts };
+    }
+    return null;
+  };
+  const together: Loosely = (said, now) => (named(requestIn(said)) ? null : runTogether(said, now, now.fits));
+  const decided: Loosely = (said, now) => {
     alive = now.live;
     justNow = now.last?.phrase ?? "";
     if (unfinished(said) || saidOnCondition(said) || toSomebody(said, (word) => known.has(word) || interjections.has(word) || rudeAlone.test(word) || phraseKeys.has(word))) return null;
@@ -768,7 +898,10 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     if (/\bphone\b/i.test(said) && gotIt.test(said)) return { phrase: "never mind" };
     if (calledOff(said) || laterBed.test(said) || (elsewhereLit.test(flat(said)) && pronoun.test(` ${coreOf(flat(said))} `))) return null;
     if (/\bthen\W*$/i.test(said) && /\b(?:at|until|for) /.test(now.last?.phrase ?? "") && !/\?\s*$/.test(said)) return null;
-    const found = meant(said, haltIn(said) ? { ...now, last: null } : now);
+    if (staysPut(said, now)) return null;
+    const moment = plainHaltIn(said) ? { ...now, last: null } : now;
+    const apart = asideApart(said);
+    const found = (answering() || now.live("", "page-mode-keep") || plainHaltIn(said) ? null : instead(said, now)) ?? together(said, moment) ?? meant(said, moment) ?? (apart === said ? null : (together(apart, moment) ?? meant(apart, moment)));
     const asks = (words: string): boolean => options.ids(words).length > 0 || meant(words, { ...now, last: null }) !== null;
     if (found !== null && notTold(said) && (found.parts ?? [found.phrase]).some((one) => options.ids(one).length > 0 && options.ids(one).every((id) => toldHim.test(id)))) return null;
     if (found !== null && answering() && ((unsureOf.test(said) && options.ids(found.phrase).some((id) => id === "alarm-yes")) || (/^\W*(?:to|\w+)day\b|^\W*tomorrow\b/i.test(said) && /^show /.test(found.phrase)))) return null;
@@ -781,4 +914,21 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     }
     return found === null || (found.parts === undefined && bareWords(found.phrase) === bareWords(said)) ? null : found;
   };
+  const loose: Loosely = (said, now) => {
+    const heard = decided(said, now);
+    const found = heard !== null && (dayNotPage(said, heard.phrase) || (heard.parts ?? [heard.phrase]).some((one) => notKept(said, options.ids(one)))) ? null : heard;
+    if (found?.phrase !== "stop" && !haltIn(said) && !now.live("", "page-mode-keep") && notAnOrder(said)) return now.back?.(), null;
+    const back = takenBackAt(said) ?? takenBackAt(asideApart(said));
+    if ([said, found?.phrase ?? ""].some((words) => options.ids(words).some((id) => (stillMoves.test(id) || (standsAnyway.test(id) && !/\b(?:no|nope|nah|wait)\b/i.test(said))) && now.live(words, id)))) return found;
+    if (back === null || fillerOnly.test(back.first) || haltIn(back.first) || (found !== null && options.ids(found.phrase).some((id) => id === "never-mind" || id === "stop-ring")) || found?.phrase === "stop") return found;
+    if (now.live("", "page-mode-keep")) return found !== null && !/\bstop\b/i.test(said) && /^(?:cancel|(?:i'm |we're |all )?(?:done|finished))\b/i.test(found.phrase) ? null : found;
+    const does = (words: string): boolean => options.ids(words).some((id) => id !== "never-mind" && now.live(words, id)) || named(requestIn(words));
+    const orders = (words: string): boolean => words !== "" && !/^(?:i|it|we|he|she|they|there|that|this)\b/i.test(words) && (does(words) || does(decided(words, { ...now, last: null })?.phrase ?? ""));
+    return orders(back.rest) || /^(?:(?:just|please|and) )*(?:make|turn|put|set) (?:it|them) (?!back\b|how\b|as\b)/i.test(back.rest) || (!/^(?:leave|keep|carry|let)\b(?!')/i.test(back.after) && (orders(back.after) || (found !== null && (bareWords(back.after) === bareWords(found.phrase) || decided(back.after, { ...now, last: null })?.phrase === found.phrase)))) ? found : (now.back?.(), null);
+  };
+  loose.held = (said, live, took = said) => {
+    const ids = [...new Set([said, took].flatMap((words) => options.ids(words).filter((id) => live(words, id))))];
+    return notKept(said, ids) || heldBack(said, ids, (id) => !mayLoosen(id));
+  };
+  return loose;
 }

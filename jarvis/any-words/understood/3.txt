@@ -1,0 +1,491 @@
+# claude:restart-app
+= restart Jellyfin
+jelly fin's gone all weird again can you restart it
+can you, the, restart jelly fin for us
+= restart Sonarr
+sonar's stuck again, restart it ta
+= restart the Minecraft server
+minecraft server needs a restart can you do that
+= restart Home Assistant
+home assistant's frozen, give it a restart
+= restart Immich
+restart image, the photos app, it's not loading
+- I restarted jellyfin last night and it was fine after
+- how do you restart the minecraft server if it's crashed
+- Alex have you restarted your minecraft yet
+
+# claude:pause-print
+= pause the print
+pause the, the print a sec
+oh bloody hell it's stringing, pause the print
+= pause the octopus print
+pause the octopus that's printing
+the octopus is coming loose, pause that print
+= pause the phone stand print
+phone stand's printing a bit wonky, pause it
+- pause the print, actually no let it carry on
+- can you even pause a print halfway through
+- pause the music while it's printing > music-pause
+
+# claude:stop-print
+= cancel the print
+cancel that print it's gone to spaghetti
+kill the print, it's come off the bed
+just bin off this print, cancel it
+= cancel the octopus print
+cancel the octopus that's printing
+stop printing the octopus and cancel it
+= cancel the phone stand print
+I've sent the wrong phone stand, cancel that print
+- cancel the print, no wait it's fine leave it going
+- if it starts stringing I'll cancel the print
+- Sam cancelled his print order didn't he
+
+# claude:later
+= turn the lights off at eleven
+at eleven can you turn the lights off
+um lights, turn them off at eleven o'clock
+= turn the TV off in an hour
+in an hour's time switch the tv off
+= turn the desk lamp on at seven in the morning
+put the desk lamp on at 7am
+= turn the led strip on when it gets dark
+when it gets dark stick the led strip on
+= turn the lamps off when the film finishes
+once the film's finished turn the lamps off
+- turn the lights off at eleven, no forget that I'll do it
+- what time do the lights go off
+- mum always turns the telly off after an hour
+
+# claude:watcher
+= tell me when the download finishes
+give us a shout when the download's finished
+can you, um, tell me once it's finished downloading
+= tell me when the print's done
+let me know when the printer's finished the print
+= tell me when Sam comes online
+let me know when Sam's online
+= let me know if it starts raining
+tell me if it starts raining will you I've got washing out
+= let me know when my parcel's been delivered
+tell me when my parcel's been dropped off
+- tell me when the download finishes, nah don't bother
+- Sam told me when the download finished
+- Jo said she'd let me know when her parcel comes
+
+# claude:model-find
+= find me a headphone stand to print
+can you find us a headphone stand I can print
+look for a head phone stand model to print
+= find me a dinosaur to print
+I want to print a dinosaur, find me one
+= find me a plant pot to print
+find a plant pot model for the printer
+= find me a cable tidy for my desk to print
+desk's a mess of wires, find me a cable tidy for it to print
+= find me a dice tower to print
+find us a dice tower to print
+- find me a headphone stand to print, no actually I'll just buy one
+- design me a headphone stand > design-new
+- have we got a plant pot anywhere
+
+# claude:parts-ask
+= what can I make from my parts?
+what could I build with the parts I've got
+um what can I make with the bits in my parts box
+= what can I make with my servo?
+got this servo doing nowt, what can I make with it
+= have I got the parts to make a night light?
+have I got everything I need parts wise to make a nightlight
+= have I got the parts to build a little robot?
+do I have enough parts to build a little robot
+= what can I make with a button and a buzzer?
+what could I do with a button and a buzzer, like what can I build
+- what can I make for tea
+- I need to order parts for a night light next week
+- Priya have you got the parts for your robot
+
+# claude:chat
+= how does a heat pump work?
+how do heat pumps actually work
+= what was the biggest dinosaur ever?
+what's the biggest dinosaur there's ever been
+= how long do you boil an egg for?
+how long does an egg need boiling
+= tell me a joke
+go on give us a joke
+= why is the sky blue?
+why's the sky blue then
+= how are you doing?
+you alright mate how are you
+- tell me a joke, no don't your jokes are awful
+- we're getting a heat pump fitted next year
+- make the lights blue like the sky > lights-look
+
+# claude:backup-ask
+= when did I last back up?
+when was the last time I backed up
+um when did I last do a backup
+= did last night's backup work?
+did the back up work last night or not
+= when was the server last backed up?
+when did the server last get backed up
+how long since the server was backed up
+= when were my photos last backed up?
+my photos, when were they last backed up like
+- back up the server now
+- when did I last back up, oh never mind I can see it
+- back up a bit I can't see the screen
+
+# claude:robot-run
+= start a robot run
+kick off a robot run
+um start a, start a robot run
+= teach the robot to walk
+get the robot learning to walk
+= teach the robot arm to pick up a cube
+train the robot arm to pick a cube up
+= teach the robot dog to jump
+teach the robo dog how to jump
+= start teaching the robot to balance
+get started on teaching the robot to balance
+- start a robot run, actually hold off I need the power
+- how long would it take to teach the robot to walk
+- we'll teach the robot arm to pick stuff up at the weekend
+
+# lights-power
+= turn the lights on
+can't see a thing in here, lights on
+um can you, the, put the lights on
+= turn the lights off
+right I'm done, lights off
+= turn the ceiling light on
+whack the ceiling light on
+= switch the led strip off
+turn off that bloody LED strip
+= turn the desk lamp on
+desk lamp on jervis
+- lights off, no leave them on actually
+- Jo can you get the lights on your way out
+- turn the lights off when the film finishes > claude:later
+
+# lights-level
+= dim the lights
+bring the lights down a bit
+it's too bright in here, dim the lights a touch
+= brighten the lights
+make the lights a bit brighter I can't see
+= lights to 30 percent
+um lights at thirty percent ta
+= set the desk lamp to 60 percent
+desk lamp to sixty percent
+= led strip to full brightness
+led strip on full whack
+- dim the lights, nah leave them as they are
+- is the desk lamp on 60 percent
+- turn the volume down a bit
+
+# lights-look
+= make the lights warm
+can we have the lights a warm colour
+= make the lights blue
+turn the lights blew, blue
+= turn the lamps cool
+put the lamps on cool
+= set the led strip to purple
+stick the LED strip on purple
+= make the desk lamp red
+um desk lamp, make that red
+= make the lamps green
+lamps to green
+- make the lights blue, no don't it looks rubbish
+- why's the led strip gone pink
+- the light on the printer's red does that mean it's broke
+
+# wake-light
+= when's my wake-up light
+what time's my wake up light
+when's the light waking me up
+has my wake up light got a time, when is it
+what time does my wakeup light start
+when's my wake, my wake-up light going off
+- set my wake up light for six
+- turn the wake up light off tomorrow
+- Alex you should get one of them wake up lights
+
+# room-scene
+= room to gaming
+set the room to gaming
+um room, gaming scene
+= film scene
+set the room to the film scene
+= room to bed
+set the room to bed
+= room to reading
+put the room on reading
+reading scene for the room ta
+- film scene, no wait not yet we're still eating
+- I was in my room gaming all day yesterday
+- which scene is the room on
+
+# tv-power
+= turn on the bedroom tv
+stick the bedroom telly on
+bedroom TV on ta
+= turn off the bedroom tv
+bedroom telly off
+um turn the tv in the bedroom off
+= switch the spare room tv off
+spare room tv off please
+= turn on the spare room tv
+Sam's stopping over, put the telly on in the spare room for him
+- turn the bedroom tv on, no actually leave it off
+- is the spare room tv still on
+- turn the bedroom tv off in an hour > claude:later
+
+# tv-open
+= open the hub on the bedroom tv
+put the hub up on the bedroom telly
+bedroom tv, stick the hub on it
+= put the wall on the projector
+get the wall up on the projector
+can you show the wall on the projector
+= open the hub on the spare room tv
+open up the hub on the spare room telly
+put the hub on the telly in the spare room
+- open the hub on the bedroom tv, no not that forget it
+- I'm gonna put the projector on the wall next week
+- turn the projector on > projector-on
+
+# projector-on
+= turn the projector on
+stick the projector on
+can you, um, get the projector on
+whack the projector on will you
+put the projector on we're watching a film
+I can't be arsed getting up, turn the projector on
+projector, on, please Travis
+- turn the projector on, actually no it's too light
+- I'm working on the projector mount tomorrow
+- Sam's got a new projector it's massive
+
+# projector-off
+= turn the projector off
+projector off
+that fan's doing my head in, turn the projector off
+um projector, turn it off
+shut the projector down will you
+turn that projector off jervis
+switch the projecter off
+- turn the projector off, no wait there's another episode
+- I forgot to turn the projector off last night
+- the projector's a bit off centre
+
+# printer-light
+= turn the printer light on
+stick the printer light on
+light on the printer, turn it on
+switch on the light in the printer
+= turn the printer light off
+printer light off
+switch the light off on the printer
+- turn the printer light on, no leave it I can see
+- is the printer light on
+- I need to buy a new light for the printer
+
+# claude:door-open
+= open the door
+open that door for us
+my hands are full, open the door
+= let the dogs out
+dogs want out, let them out
+= let the dogs in
+let them dogs in
+let the dogs back in ta
+= open the door for the dogs
+the dogs are at the door, open it for them
+- who let the dogs out
+- I let the dogs out about an hour ago
+- close the door the dogs are in > claude:door-shut
+
+# claude:door-shut
+= close the door
+shut the door
+can you close the, the door
+it's blowing a gale, close the door
+close that door for us ta
+push the door to, close it Travis
+close the door will you mate
+- close the door, no hang on the dog's still out
+- Sam shut the door on your way out
+- open the door > claude:door-open
+
+# claude:room-warm
+= how warm is it in here?
+what's the temperature in here
+it's boiling, what temperature is it in here
+um what's the temp in this room
+how warm is it in hear
+tell us how warm it is in here
+what's the room temperature right now
+- how warm is it outside
+- make the lights warm > lights-look
+- I'll get warm once I'm in bed
+
+# claude:lights-which
+= which lights are on?
+what lights are on
+which lights did I leave on, like what's on now
+are there any lights on, which ones
+what lights are still on
+have I left any lights on, which ones
+list the lights that are on
+- turn the lights on > lights-power
+- which lights should I buy for the desk
+- Alex which lights are yours
+
+# gaming
+= gaming mode
+stick gaming mode on
+gaming mode on ta
+can you turn gaming mode on
+switch to gaming mode
+go into gaming mode Jervis
+get gaming mode on for us
+- gaming mode, no actually I should do some work
+- what does gaming mode do
+- Sam's telly has got a gaming mode on it
+
+# coding
+= coding mode
+stick coding mode on
+um coding mode please
+right let's get some work done, coding mode
+codeing mode
+whack coding mode on
+let's have coding mode Travis
+- coding mode, nah forget it I'm knackered
+- what's coding mode change
+
+# mode-for
+= gaming mode for an hour
+stick gaming mode on for an hour
+gaming mode, just for one hour
+= coding mode for 2 hours
+= gaming mode for 30 minutes
+um give us thirty minutes of gaming mode
+= coding mode for 45 minutes
+three quarters of an hour of coding mode
+= gaming mode for 90 minutes
+gaming mode for an hour and a half
+- gaming mode for an hour, no don't I've got to be up
+- has gaming mode been on for an hour yet
+- Priya's been gaming for three hours
+
+# mode-until
+= gaming mode until 9
+gaming mode till nine
+= coding mode until half past ten
+coding mode till half ten
+= gaming mode until 11pm
+gaming mode till eleven tonight
+= coding mode until midday
+coding mode till twelve noon
+= bedtime mode until 8 in the morning
+bedtime mode till eight in the morning
+= gaming mode until quarter to seven
+gaming mode till quarter to seven
+- gaming mode until nine, no scrap that
+- start gaming mode at nine > claude:later
+- Sam's not on until half past ten
+
+# guest-on
+= guest mode on
+turn guest mode on
+- guest mode on, no they've cancelled leave it
+- put guest mode on when Jo gets here
+- guest mode off > guest-off
+
+# guest-off
+= guest mode off
+= turn guest mode off
+can you turn off guest mode
+- guest mode off, no wait Jo's still here
+- did I turn guest mode off last night
+- guest mode on > guest-on
+
+# office-in
+= I'm going in tomorrow
+I'm in the office tomorrow
+um I'm going into the office tomorrow
+I'm going in tomorrow Travis
+= I'm going into the office today
+heading into the office today
+I am going to the office today after all
+off to the office today
+- I'm going in tomorrow, no I'm not actually scrap that
+- am I going in tomorrow
+- I'm going in the shower
+
+# office-home
+= I'm working from home today
+I'm at home working today
+not going in, I'm working from home today
+= I'm working from home tomorrow
+wfh tomorrow
+I'm not in the office tomorrow I'm working from home
+- I'm working from home today, no wait I've got to go in
+- Sam's working from home today
+- I'm walking home from work
+
+# day-off
+= I'm off tomorrow
+= I'm off today
+- I'm off tomorrow, no I'm not it's Friday I'm off
+- I'm off to the shop
+- Alex is off tomorrow
+
+# day-off-undo
+= cancel my day off
+= cancel my day off tomorrow
+= cancel my day off today
+- cancel my day off, no don't I still want it
+- can I cancel my day off if I've already booked it
+- I'm off tomorrow > day-off
+
+# work-off
+= day off
+it's a day off
+um day off
+having a day off
+a day off Travis
+it's my day off
+day, day off
+- when's my next day off
+- how was your day off Sam
+- turn it off for the day
+
+# work-home
+= working from home
+wfh
+I'm working from home
+working from home mate
+yeah working from home
+work from home
+I'm doing work from home
+- working from home, no hang on I'm in the office
+- is Sam working from home
+- the home page isn't working
+
+# not-going
+= I'm not going into work
+not going into work
+um I'm not, I'm not going into work
+= I'm not going into work tomorrow
+I won't be going into work tomorrow
+tomorrow I'm not going in to work
+= I'm not going to work today
+I'm not going into work today
+- I'm not going into work tomorrow, oh no I am it's Tuesday
+- this isn't going to work
+- I'm going into the office today > office-in
