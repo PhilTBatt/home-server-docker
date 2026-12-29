@@ -366,7 +366,7 @@ async function loadBoard(station, itself = false, sheet = null) {
     say(inSheet && board !== null ? "" : text);
   };
   const missed = () => {
-    unread = sheet !== null && sheet.open ? before : station;
+    unread = sheet !== null && sheet.open && board !== null ? before : station;
     return unread === null;
   };
   tell("Asking National Rail...");

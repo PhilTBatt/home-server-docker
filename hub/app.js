@@ -2086,6 +2086,7 @@ function readAllAgain() {
 
 function guestsChanged() {
   guestTurns += 1;
+  inboxCount = null;
   leads.forget();
   leadsAt = -leadsEveryMs;
   if (modeSeen === "guest") {
