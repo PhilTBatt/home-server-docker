@@ -89,3 +89,4 @@ paths:
 - `POST /benchcam/wanted` says `asked` only when the notification went or a hub page is open: one that failed, or has nowhere to go, is `asked: false` and is sent again the next time he asks, and one that went is never sent twice in the minute.
 - The day of the looks' count is London's (`londonDayOf`), never UTC's, or in summer time a used-up day goes on refusing for an hour after midnight.
 - A look count that can't be read or saved is a warning in the log (`note` in `createLookCount`), never silent and never what stops a look; a first run with no file says nothing.
+- `whereItGoes` says it can't tell a wire's colour when the look gave none, never that the build has no wire that colour. `ohmsIn` (`circuits/owned.ts`) leaves a bare number out when a unit comes after it, with a space or not, so "220 kΩ" is never 220 ohms too. Both files are the same in `api/` and `hub/src/`: change both.

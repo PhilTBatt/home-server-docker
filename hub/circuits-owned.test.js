@@ -39,6 +39,11 @@ test("a resistor is sure only with the kind's word and its value, in any common 
   const r4k7 = need("resistor", { value: 4700 });
   for (const name of ["4k7 resistors", "Resistor 4.7k", "4700 ohm resistors", "Resistors 4.7 kΩ", "resistor 4K7"]) assert.equal(how(r4k7, name), "sure", name);
   assert.equal(how(need("resistor", { value: 2200000 }), "2M2 resistor"), "sure");
+  const r220 = need("resistor", { value: 220 });
+  for (const name of ["220 kΩ resistors", "220 k ohm resistor", "220 MΩ resistor", "220 meg resistor"]) assert.equal(how(r220, name), "none", `${name} isn't 220 ohms`);
+  assert.equal(how(r220, "Resistors 220 pcs 1%"), "guess");
+  assert.equal(how(need("resistor", { value: 10 }), "1k resistor 10%"), "none", "how close it's made to isn't its value");
+  for (const name of ["resistor 220", "220 ohm resistor", "220 R resistor"]) assert.equal(how(r220, name), "sure", name);
   assert.equal(how(r330, "Resistor kit"), "guess");
   assert.equal(how(r330, "Resistors 100 pcs"), "guess", "a count of pieces isn't a value");
   for (const name of ["4k7 resistors", "10k resistor", "330R trimmer", "Photoresistor", "LDR", "330 nF capacitor", "Blue thing 330"]) assert.equal(how(r330, name), "none", name);

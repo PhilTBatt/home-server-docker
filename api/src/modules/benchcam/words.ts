@@ -460,6 +460,7 @@ export function whereItGoes(answer: LookAnswer, circuit: Circuit | null, step: M
   if (thing.kind === "wire") {
     const own = step?.mark?.wire ?? null;
     if (own !== null && (thing.colour === null || own.colour === thing.colour)) return `${looks} It goes from ${placeWords(own.from)} to ${placeWords(own.to)}.`;
+    if (thing.colour === null) return `${looks} I can't tell its colour, but any colour works: go by the holes.`;
     const same = circuit.wires.filter((wire) => wire.colour === thing.colour);
     if (same.length === 0) return `${looks} This build has no wire that colour, but any colour works: go by the holes.`;
     return same.length === 1 ? `${looks} It goes from ${placeWords((same[0] as Wire).from)} to ${placeWords((same[0] as Wire).to)}.` : `${looks} This build has ${counted(same.length)} that colour, so go by the step you're on.`;

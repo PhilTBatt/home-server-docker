@@ -8,7 +8,7 @@ import type { Caller } from "../../caller.js";
 import { bootRun } from "./boot.js";
 import { checkBuild } from "./check.js";
 import { cantCheck, explainRoutes, namesNote, openOf, openReaders, worked } from "./explain.js";
-import { nullFacts, type Build } from "./model.js";
+import { applyOps, emptyBuild, nullFacts, type Build } from "./model.js";
 import { powerOf } from "./power.js";
 import { createPcStore, type Saved } from "./store.js";
 
@@ -135,4 +135,57 @@ test("the open build comes with the studio's Turn it on run, worked out once a r
   const { as: failing, opened: openFailing } = await build(() => ({ problem: cantCheck }));
   await openFailing(example());
   assert.equal("boot" in (await failing("jarvis")).json(), false, "no run when the build can't be checked");
+});
+
+function twoCards(): Build {
+  const made = applyOps(emptyBuild(), [
+    { op: "add", kind: "case", facts: { boards: ["ATX"] } },
+    { op: "add", kind: "board", at: "tray", facts: { socket: "AM4", chipset: "B550", size: "ATX", memory: "DDR4", memorySlots: 4, pcieX16: 2, cpuPower: ["8-pin"], video: true, sata: 4, biosForCpu: true, m2: [{ id: "m2-1", sizes: "2280", pcie: true, sata: true, turnsOff: [] }] } },
+    { op: "add", kind: "cpu", at: "socket", facts: { socket: "AM4", family: "Ryzen 5000", watts: 88, graphics: false, cooler: false } },
+    { op: "add", kind: "cooler", at: "cooler", facts: { sockets: ["AM4"], heightMm: 155 } },
+    { op: "add", kind: "memory", at: "dimm-a2", facts: { type: "DDR4", sticks: 2, gbEach: 16, laptop: false } },
+    { op: "add", kind: "gpu", at: "pcie-1", facts: { watts: 50, power: { six: 0, eight: 0, hpwr: 0 }, outputs: 3 } },
+    { op: "add", kind: "gpu", at: "pcie-2", facts: { watts: 50, power: { six: 0, eight: 0, hpwr: 0 }, outputs: 3 } },
+    { op: "add", kind: "storage", at: "m2-1", facts: { form: "m2", nvme: true, m2Size: "2280" } },
+    { op: "add", kind: "psu", at: "psu-bay", facts: { watts: 550, eps: 1, pcie: 2, sata: 4 } },
+    { op: "plug", kind: "atx24", from: "psu1", to: "board1.atx24" },
+    { op: "plug", kind: "eps", from: "psu1", to: "board1.eps-1" },
+    { op: "plug", kind: "cpu-fan", from: "cool1", to: "board1.cpu-fan" },
+    { op: "plug", kind: "front-panel", from: "case1", to: "board1.front-panel" },
+    { op: "plug", kind: "monitor", from: "monitor", to: "gpu2.video" },
+    { op: "standoffs", fitted: true },
+  ]);
+  if ("problem" in made) throw new Error(made.problem);
+  return made.build;
+}
+
+const runOf = async (value: Build) => {
+  const { as, opened } = await build();
+  await opened(value);
+  return (await as("jarvis")).json().boot;
+};
+
+test("a second graphics card with no video outputs doesn't stop the run when the monitor's in the other one", async () => {
+  const value = twoCards();
+  assert.equal((await runOf(value)).through, true);
+  const blind = applyOps(value, [{ op: "set", id: "gpu1", fact: "outputs", value: 0 }]);
+  assert.ok("build" in blind);
+  const run = await runOf(blind.build);
+  assert.equal(run.through, true, run.summary);
+  assert.equal(run.stages.find((stage: { id: string }) => stage.id === "display").see, "A picture comes up on the monitor, from gpu2.");
+});
+
+test("an M.2 drive that turns off the slot of the monitor's card is said as no picture, never as a SATA drive", async () => {
+  const sharing = (off: string) => {
+    const made = applyOps(twoCards(), [{ op: "set", id: "board1", fact: "m2", value: [{ id: "m2-1", sizes: "2280", pcie: true, sata: true, turnsOff: [off] }] }]);
+    assert.ok("build" in made);
+    return made.build;
+  };
+  const stopped = await runOf(sharing("pcie-2"));
+  assert.equal(stopped.stopped?.id, "display", stopped.summary);
+  assert.match(stopped.stopped.why, /turns off .*, where gpu2 sits/);
+  const other = await runOf(sharing("pcie-1"));
+  assert.equal(other.through, true, other.summary);
+  assert.match(other.stages.find((stage: { id: string }) => stage.id === "display").see, /gpu1 won't work/);
+  assert.doesNotMatch(JSON.stringify([stopped, other]), /SATA port won't show up/);
 });

@@ -189,6 +189,68 @@ test("a graphics card without its power cable stops at finding a display", () =>
   stopsAt(boot.bootRun(off), "display", [/VGA light/, /1 long and 3 short beeps/, /PCIe power cable/]);
 });
 
+/** @returns {Build} */
+function twoCards() {
+  const b = clean();
+  return apply(b, [
+    { op: "set", id: "board1", fact: "pcieX16", value: 2 },
+    { op: "add", kind: "gpu", at: "pcie-2", facts: { watts: 50, power: { six: 0, eight: 0, hpwr: 0 }, outputs: 3 } },
+    { op: "unplug", id: plugId(b, "monitor", "gpu1.video") },
+    { op: "plug", kind: "monitor", from: "monitor", to: "gpu2.video" },
+  ]);
+}
+
+test("with two graphics cards the one the monitor's in is judged: a card beside it with no video outputs stops nothing", () => {
+  const b = apply(twoCards(), [{ op: "set", id: "gpu1", fact: "outputs", value: 0 }]);
+  const run = boot.bootRun(b);
+  assert.equal(run.through, true, run.summary);
+  const display = run.stages.find((stage) => stage.id === "display");
+  assert.deepEqual([display?.state, display?.see, display?.ids], ["ok", "A picture comes up on the monitor, from gpu2.", ["gpu2"]]);
+  const out = apply(b, [{ op: "unplug", id: plugId(b, "monitor", "gpu2.video") }]);
+  stopsAt(boot.bootRun(out), "display", [/isn't plugged into anything/, /Plug the monitor into the graphics card \(gpu2\)/]);
+  const wrong = stopsAt(boot.bootRun(apply(out, [{ op: "plug", kind: "monitor", from: "monitor", to: "gpu1.video" }])), "display", [/The graphics card \(gpu1\) has no video outputs/]);
+  assert.deepEqual(wrong.ids, ["gpu1"]);
+  stopsAt(boot.bootRun(apply(out, [{ op: "set", id: "gpu2", fact: "outputs", value: 0 }])), "display", [/has no video outputs/]);
+});
+
+test("an M.2 drive that turns off the monitor's card's slot stops at finding a display, another card's only warns, and the SATA warning is for a SATA drive", () => {
+  /** @param {string[]} turnsOff */
+  const sharing = (turnsOff) => apply(twoCards(), [{ op: "set", id: "board1", fact: "m2", value: [{ id: "m2-1", sizes: "2280", pcie: true, sata: true, turnsOff }] }]);
+  /** @param {BootRun} run @param {string} id */
+  const stageOf = (run, id) => /** @type {import("./src/pc/boot.js").Stage} */ (run.stages.find((stage) => stage.id === id));
+  const stage = stopsAt(boot.bootRun(sharing(["pcie-2"])), "display", [/No picture on the monitor/, /Using M\.2 slot 1 \(disk1\) turns off .*, where gpu2 sits\./, /Move the M\.2 drive to a slot/]);
+  assert.deepEqual(stage.ids, ["board1", "disk1", "gpu2"]);
+
+  const other = boot.bootRun(sharing(["pcie-1"]));
+  assert.equal(other.through, true, other.summary);
+  assert.equal(stageOf(other, "display").state, "warns");
+  assert.match(`${stageOf(other, "display").see} ${stageOf(other, "display").why}`, /^gpu1 won't work\. .*where gpu1 sits\./);
+  assert.equal(stageOf(other, "drive").state, "ok");
+  assert.doesNotMatch(JSON.stringify(other.stages), /SATA port won't show up/);
+
+  const b = sharing(["pcie-2"]);
+  const onBoard = boot.bootRun(
+    apply(b, [
+      { op: "set", id: "cpu1", fact: "graphics", value: true },
+      { op: "unplug", id: plugId(b, "monitor", "gpu2.video") },
+      { op: "plug", kind: "monitor", from: "monitor", to: "board1.video" },
+    ]),
+  );
+  assert.equal(onBoard.through, true, onBoard.summary);
+  assert.match(stageOf(onBoard, "display").see, /gpu2 won't work\./);
+
+  const sata = boot.bootRun(
+    apply(sharing(["sata-1"]), [
+      { op: "add", kind: "storage", facts: { form: "2.5", type: "ssd" } },
+      { op: "plug", kind: "sata-power", from: "psu1", to: "disk2.power" },
+      { op: "plug", kind: "sata-data", from: "disk2", to: "board1.sata-1" },
+    ]),
+  );
+  assert.equal(sata.through, true, sata.summary);
+  assert.equal(stageOf(sata, "display").state, "ok");
+  assert.deepEqual([stageOf(sata, "drive").state, stageOf(sata, "drive").see], ["warns", "A drive on a shared SATA port won't show up."]);
+});
+
 test("no standoffs with the board in the case stops before the power supply starts; on the bench it doesn't", () => {
   const off = apply(clean(), [{ op: "standoffs", fitted: false }]);
   const stage = stopsAt(boot.bootRun(off), "psu", [/Don't press it yet/, /can't be said for sure/, /short/, /Fit standoffs/]);

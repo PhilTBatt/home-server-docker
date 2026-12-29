@@ -118,7 +118,7 @@ export function ohmsIn(name: string): number[] {
     const scale = unit.startsWith("k") ? 1e3 : unit.startsWith("m") ? 1e6 : 1;
     found.push(Number(match[1]) * scale);
   }
-  for (const match of text.matchAll(/(?<![\w.])(\d{2,8})(?![\w.])(?! ?(pcs|pieces|pack|packs|x|mm|w|v|%)\b)/g)) found.push(Number(match[1]));
+  for (const match of text.matchAll(/(?<![\w.])(\d{2,8})(?![\w.])(?! ?(?:(?:pcs|pieces|packs?|x|mm|w|v|r|ohms?|k|kohms?|m|mohms?|megs?|megohms?)\b|%))/g)) found.push(Number(match[1]));
   return found;
 }
 
