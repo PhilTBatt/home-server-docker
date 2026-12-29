@@ -336,21 +336,19 @@ test("without Spotify's client ID or redirect address it's plainly off, and the 
   for (const name of ["SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI"]) assert.equal(readConfig({ ...complete, [name]: "" }).features.spotify, false, name);
 });
 
-test("SPOTIFY_CLIENT_ID must be the dashboard's 32 hex characters, and a refusal names the setting, never the value", () => {
+test("a SPOTIFY_CLIENT_ID that isn't the dashboard's 32 hex characters leaves Spotify off and is named, and never stops a start", () => {
   for (const value of ["0123456789ABCDEF0123456789ABCDEF", "0123456789abcdef0123456789abcde", "0123456789abcdef0123456789abcdef0", "0123456789abcdef0123456789abcdeg", " 0123456789abcdef0123456789abcdef", "secret-looking-value"]) {
-    assert.throws(() => readConfig({ ...complete, SPOTIFY_CLIENT_ID: value }), (error: Error) => {
-      assert.equal(error.message, "Settings in api/.env with a value that isn't allowed: SPOTIFY_CLIENT_ID (your app's Client ID from Spotify's developer dashboard: 32 characters, 0 to 9 and a to f)");
-      assert.ok(!error.message.includes(value.trim()) || value.trim() === "");
-      return true;
-    }, value);
+    const config = readConfig({ ...complete, SPOTIFY_CLIENT_ID: value });
+    assert.deepEqual([config.features.spotify, config.spotify, config.leftOff], [false, { clientId: "", redirectUri: "" }, ["SPOTIFY_CLIENT_ID"]], value);
   }
+  assert.deepEqual([readConfig(complete).features.spotify, readConfig(complete).leftOff], [true, undefined]);
 });
 
-test("SPOTIFY_REDIRECT_URI takes https, or http on a loopback address with a port, written exactly, and nothing else", () => {
+test("SPOTIFY_REDIRECT_URI takes https, or http on a loopback address with a port, written exactly, and anything else leaves Spotify off and is named", () => {
   for (const value of ["https://hub.home/spotify.html", "https://hub.home:8443/spotify.html", "http://127.0.0.1:8888/callback", "http://[::1]:8888/callback", "https://hub.home/"]) assert.equal(readConfig({ ...complete, SPOTIFY_REDIRECT_URI: value }).spotify.redirectUri, value, value);
-  const refused = "Settings in api/.env with a value that isn't allowed: SPOTIFY_REDIRECT_URI (exactly the Redirect URI in your app's settings: an https address, or http on 127.0.0.1 or [::1] with a port, with a path and no ?, # or spaces, like https://hub.home/spotify.html)";
   for (const value of ["http://hub.home/spotify.html", "https://localhost/callback", "http://localhost:8888/callback", "http://127.0.0.1/callback", "https://hub.home", "https://hub.home/spotify.html?x=1", "https://hub.home/spotify.html#top", "https://hub.home/a b", "HTTPS://hub.home/spotify.html", "https://user:pass@hub.home/spotify.html", "ftp://hub.home/spotify.html", "spotify.html", "hub-app://callback", `https://hub.home/${"a".repeat(300)}`]) {
-    assert.throws(() => readConfig({ ...complete, SPOTIFY_REDIRECT_URI: value }), { message: refused }, value);
+    const config = readConfig({ ...complete, SPOTIFY_REDIRECT_URI: value });
+    assert.deepEqual([config.features.spotify, config.spotify, config.leftOff], [false, { clientId: "", redirectUri: "" }, ["SPOTIFY_REDIRECT_URI"]], value);
   }
 });
 
@@ -916,10 +914,15 @@ test("Tailscale is read once the trust credential's client ID and secret are bot
   assert.deepEqual([on.network.tailscale, on.network.tailscaleClientId, on.network.tailscaleClientSecret, on.network.adguard], [true, "test-client-id-0123", "test-client-secret-0123456789", false]);
 });
 
-test("the network's logins and address are refused when they can't be right, never showing the value", () => {
+test("a login or address of the network's that can't be right leaves its own source off and is named, and never stops a start", () => {
+  const logins = { ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s" };
+  const none = { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" };
+  const both = readConfig({ ...complete, ...logins });
+  assert.deepEqual([both.network.adguard, both.network.tailscale, both.leftOff], [true, true, undefined]);
   const refused = (env: Record<string, string>, named: string) => {
-    const value = Object.values(env)[0];
-    assert.throws(() => readConfig({ ...complete, ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s", ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+    const config = readConfig({ ...complete, ...logins, ...env });
+    const other = named.startsWith("ADGUARD") ? { tailscale: true, tailscaleClientId: "k", tailscaleClientSecret: "s" } : { adguard: true, adguardUser: "hub-reader", adguardPassword: "p" };
+    assert.deepEqual([config.network, config.leftOff], [{ ...none, ...other }, [named]], JSON.stringify(env));
   };
   for (const value of ["adguard.example:3000", "ftp://adguard", "http://user:pass@adguard:3000", "http://adguard:3000/?x=1", "http://adguard:3000/#x", "http://adg uard", "http://", "javascript:alert(1)", "http://adguard\\:3000"]) refused({ ADGUARD_URL: value }, "ADGUARD_URL");
   for (const value of ["hub reader", "hub:reader", "x".repeat(101), "tab\tname"]) refused({ ADGUARD_USER: value }, "ADGUARD_USER");
@@ -989,36 +992,39 @@ const mediaDefaults = { jellyfin: true, jellyfinUrl: "http://jellyfin:8096", son
 
 test("the media page has Jellyfin and qBittorrent with the keys the hub always has, and each other source is off until its own key is there", () => {
   assert.deepEqual(readConfig(complete).media, mediaDefaults);
-  assert.deepEqual(readConfig({ ...complete, MEDIA_REQUESTS: "off" }).media, mediaDefaults);
   assert.deepEqual(readConfig({ ...complete, SONARR_URL: "not a url", RADARR_URL: "javascript:alert(1)", SEERR_URL: "http://192.0.2.9:5055" }).media, mediaDefaults, "an address is only read once its key is there");
 });
 
-test("Sonarr, Radarr and Seerr are each on with their own key, and asking for films keeps its switch", () => {
+test("Sonarr, Radarr and Seerr are each on with their own key, and Seerr's lets you ask for films too", () => {
   assert.deepEqual(readConfig({ ...complete, SONARR_API_KEY: "sonarr-key-0123456789abcdef" }).media, { ...mediaDefaults, sonarr: true, sonarrKey: "sonarr-key-0123456789abcdef" });
-  const on = readConfig({ ...complete, SONARR_API_KEY: "sonarr-key-0123456789abcdef", SONARR_URL: "https://sonarr.example:8443/sonarr/", RADARR_API_KEY: "radarr-key-0123456789abcdef", SEERR_API_KEY: "seerr-key-0123456789abcdef==", SEERR_URL: "http://192.0.2.9:5055", MEDIA_REQUESTS: "on" });
+  const on = readConfig({ ...complete, SONARR_API_KEY: "sonarr-key-0123456789abcdef", SONARR_URL: "https://sonarr.example:8443/sonarr/", RADARR_API_KEY: "radarr-key-0123456789abcdef", SEERR_API_KEY: "seerr-key-0123456789abcdef==", SEERR_URL: "http://192.0.2.9:5055" });
   assert.deepEqual(on.media, { ...mediaDefaults, sonarr: true, sonarrUrl: "https://sonarr.example:8443/sonarr", sonarrKey: "sonarr-key-0123456789abcdef", radarr: true, radarrKey: "radarr-key-0123456789abcdef", seerr: true, seerrUrl: "http://192.0.2.9:5055", seerrKey: "seerr-key-0123456789abcdef==", requests: true });
 });
 
-test("MEDIA_REQUESTS=on needs Seerr's key, and the key alone never turns it on", () => {
-  assert.throws(() => readConfig({ ...complete, MEDIA_REQUESTS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEDIA_REQUESTS (on needs SEERR_API_KEY set too)" });
-  assert.equal(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123456789" }).media.requests, false);
-  assert.equal(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123456789", MEDIA_REQUESTS: "on" }).media.requests, true);
+test("asking for a film or series is on with Seerr's key alone, and a leftover MEDIA_REQUESTS line changes nothing either way", () => {
+  assert.equal(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123456789" }).media.requests, true);
+  for (const value of ["on", "off", "", "yes", "maybe"]) {
+    assert.equal(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123456789", MEDIA_REQUESTS: value }).media.requests, true, value);
+    assert.deepEqual(readConfig({ ...complete, MEDIA_REQUESTS: value }).media, mediaDefaults, value);
+  }
 });
 
-test("MEDIA_REQUESTS is off or on, and the media page's addresses and keys are refused when they can't be right, never showing the value", () => {
+test("a key or address of Sonarr's, Radarr's or Seerr's that can't be right leaves that one off and is named, and never stops a start", () => {
   const allOnEnv = { SONARR_API_KEY: "sonarr-key-0123", RADARR_API_KEY: "radarr-key-0123", SEERR_API_KEY: "seerr-key-0123" };
+  const whole = readConfig({ ...complete, ...allOnEnv });
+  assert.deepEqual([whole.media.sonarr, whole.media.radarr, whole.media.seerr, whole.leftOff], [true, true, true, undefined]);
+  const offOnes = { SONARR: { sonarr: false, sonarrKey: "" }, RADARR: { radarr: false, radarrKey: "" }, SEERR: { seerr: false, seerrKey: "", requests: false } };
   const refused = (env: Record<string, string>, named: string) => {
-    const value = Object.values(env)[0];
-    assert.throws(() => readConfig({ ...complete, ...allOnEnv, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+    const config = readConfig({ ...complete, ...allOnEnv, ...env });
+    assert.deepEqual([config.media, config.leftOff], [{ ...whole.media, ...offOnes[named.split("_")[0] as keyof typeof offOnes] }, [named]], JSON.stringify(env));
   };
-  for (const value of ["yes", "On", "1", "true"]) refused({ MEDIA_REQUESTS: value }, "MEDIA_REQUESTS");
   for (const name of ["SONARR_URL", "RADARR_URL", "SEERR_URL"]) for (const value of ["sonarr.example:8989", "ftp://sonarr", "http://user:pass@sonarr:8989", "http://sonarr:8989/?apikey=1", "http://sonarr:8989/#x", "http://son arr", "http://", "javascript:alert(1)", "http://sonarr\\:8989"]) refused({ [name]: value }, name);
   for (const name of ["SONARR_API_KEY", "RADARR_API_KEY", "SEERR_API_KEY"]) for (const value of ["has space key", "short", "k".repeat(201), "key-\u00e9-0123456", "line\nbreak-0123"]) refused({ [name]: value }, name);
 });
 
 test("the media page's parts don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  assert.equal(Object.keys(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123", MEDIA_REQUESTS: "on" }).features).length, featureCount);
-  assert.ok(!Object.keys(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123", MEDIA_REQUESTS: "on" }).features).some((key) => /media/i.test(key)));
+  assert.equal(Object.keys(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123" }).features).length, featureCount);
+  assert.ok(!Object.keys(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123" }).features).some((key) => /media/i.test(key)));
 });
 
 const forecastDefaults = { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" };

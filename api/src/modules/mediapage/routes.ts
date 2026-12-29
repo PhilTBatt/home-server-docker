@@ -5,7 +5,7 @@ import type { Looked } from "./seerr-request.js";
 import { posterPattern } from "./types.js";
 
 export const mediaOff = { error: "The media page is switched off: it needs JELLYFIN_API_KEY and QBIT_API_KEY in api/.env" };
-export const requestsOff = { error: "Asking for films and series is switched off: set MEDIA_REQUESTS (with SEERR_API_KEY) to on in api/.env" };
+export const requestsOff = { error: "Asking for films and series is switched off: it needs SEERR_API_KEY in api/.env" };
 export const noPoster = { error: "No such poster" };
 export const badSearch = { error: "Send { query }: what to look for, 1 to 100 characters" };
 export const badRequest = { error: "Send { mediaId, kind }: the number search_media found and film or series" };

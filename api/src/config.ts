@@ -412,6 +412,12 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const missing: string[] = [];
   const notOnOrOff: string[] = [];
   const notAllowed: string[] = [];
+  const leftOff: string[] = [];
+  const usable = (...lines: readonly [name: string, fine: boolean][]): boolean => {
+    const bad = lines.filter(([, fine]) => !fine).map(([name]) => name);
+    leftOff.push(...bad);
+    return bad.length === 0;
+  };
 
   const read = (name: string, needed = true): string => {
     const value = env[name] ?? "";
@@ -563,11 +569,11 @@ function readSettings(env: Record<string, string | undefined>): Config {
   if (secondsText !== "" && seconds === null) notAllowed.push("FIND_PHONE_SECONDS (a whole number of seconds from 10 to 120, like 30)");
   const phone: PhoneSettings = { ring: "clear", seconds: seconds ?? 30 };
   const spotifyClientId = read("SPOTIFY_CLIENT_ID", false);
-  if (spotifyClientId !== "" && !validClientId(spotifyClientId)) notAllowed.push("SPOTIFY_CLIENT_ID (your app's Client ID from Spotify's developer dashboard: 32 characters, 0 to 9 and a to f)");
   const redirectText = read("SPOTIFY_REDIRECT_URI", false);
   const redirectUri = redirectText === "" ? "" : readRedirectUri(redirectText);
-  if (redirectUri === null) notAllowed.push("SPOTIFY_REDIRECT_URI (exactly the Redirect URI in your app's settings: an https address, or http on 127.0.0.1 or [::1] with a port, with a path and no ?, # or spaces, like https://hub.home/spotify.html)");
-  const spotify: SpotifySettings = { clientId: spotifyClientId, redirectUri: redirectUri ?? "" };
+  const spotifyFine = usable(["SPOTIFY_CLIENT_ID", spotifyClientId === "" || validClientId(spotifyClientId)], ["SPOTIFY_REDIRECT_URI", redirectUri !== null]);
+  if (!spotifyFine) features.spotify = false;
+  const spotify: SpotifySettings = spotifyFine ? { clientId: spotifyClientId, redirectUri: redirectUri ?? "" } : { clientId: "", redirectUri: "" };
   const wallToken = read("WALL_TOKEN", false);
   if (wallToken !== "" && !/^[\x21-\x7E]{32,200}$/.test(wallToken)) notAllowed.push("WALL_TOKEN (32 to 200 printable characters with no spaces, like what openssl rand -hex 24 prints)");
   else if (wallToken !== "" && wallToken === apiToken) notAllowed.push("WALL_TOKEN (a different token from API_TOKEN, since it only lets a screen show the wall)");
@@ -629,20 +635,19 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const morningDays = morningDaysText === "" ? ["mon", "tue", "wed", "thu", "fri"] : readDays(morningDaysText);
   if (morningDays === null) notAllowed.push("MORNING_DAYS (days from mon, tue, wed, thu, fri, sat and sun, with commas between, like mon,tue,wed,thu,fri)");
   const morning: MorningSettings = { at: morningAt ?? 6 * 60 + 45, days: morningDays ?? [] };
-  const adguardOn = there(env, ...adguardNeeds);
-  const adguardText = adguardOn ? read("ADGUARD_URL", false) : "";
+  const adguardThere = there(env, ...adguardNeeds);
+  const adguardText = adguardThere ? read("ADGUARD_URL", false) : "";
   const adguardUrl = adguardText === "" ? defaultAdguardUrl : readAdguardUrl(adguardText);
-  if (adguardUrl === null) notAllowed.push("ADGUARD_URL (AdGuard Home's own address, http or https, with no user, password, ?, # or spaces, like http://adguard:3000)");
   const adguardUser = read("ADGUARD_USER", false);
-  if (adguardUser !== "" && !validAdguardUser(adguardUser)) notAllowed.push("ADGUARD_USER (the hub's own AdGuard user name: up to 100 printable characters with no spaces or colons)");
   const adguardPassword = read("ADGUARD_PASSWORD", false);
-  if (adguardPassword !== "" && !validAdguardPassword(adguardPassword)) notAllowed.push("ADGUARD_PASSWORD (up to 200 characters with no control characters)");
-  const tailscaleOn = there(env, ...tailscaleNeeds);
+  const adguardFine = usable(["ADGUARD_URL", adguardUrl !== null], ["ADGUARD_USER", adguardUser === "" || validAdguardUser(adguardUser)], ["ADGUARD_PASSWORD", adguardPassword === "" || validAdguardPassword(adguardPassword)]);
+  const adguardOn = adguardThere && adguardFine;
+  const tailscaleThere = there(env, ...tailscaleNeeds);
   const tailscaleClientId = read("TAILSCALE_CLIENT_ID", false);
-  if (tailscaleClientId !== "" && !validTailscaleCredential(tailscaleClientId)) notAllowed.push("TAILSCALE_CLIENT_ID (the trust credential's client ID: up to 200 printable characters with no spaces)");
   const tailscaleClientSecret = read("TAILSCALE_CLIENT_SECRET", false);
-  if (tailscaleClientSecret !== "" && !validTailscaleCredential(tailscaleClientSecret)) notAllowed.push("TAILSCALE_CLIENT_SECRET (the trust credential's secret: up to 200 printable characters with no spaces)");
-  const network: NetworkSettings = { adguard: adguardOn, adguardUrl: adguardUrl ?? defaultAdguardUrl, adguardUser, adguardPassword, tailscale: tailscaleOn, tailscaleClientId, tailscaleClientSecret };
+  const tailscaleFine = usable(["TAILSCALE_CLIENT_ID", tailscaleClientId === "" || validTailscaleCredential(tailscaleClientId)], ["TAILSCALE_CLIENT_SECRET", tailscaleClientSecret === "" || validTailscaleCredential(tailscaleClientSecret)]);
+  const tailscaleOn = tailscaleThere && tailscaleFine;
+  const network: NetworkSettings = { adguard: adguardOn, adguardUrl: adguardFine ? (adguardUrl ?? defaultAdguardUrl) : defaultAdguardUrl, adguardUser: adguardFine ? adguardUser : "", adguardPassword: adguardFine ? adguardPassword : "", tailscale: tailscaleOn, tailscaleClientId: tailscaleFine ? tailscaleClientId : "", tailscaleClientSecret: tailscaleFine ? tailscaleClientSecret : "" };
   const hubHostname = readHubHostname(env.HUB_HOSTNAME);
   if (hubHostname === "bad") notAllowed.push("HUB_HOSTNAME (your server's short hostname as `hostname -s` prints it, the short name before any dot: 1 to 63 of a to z, 0 to 9 and -, not starting or ending with -)");
   const tvList = readTvs(read("PROJECTOR_TVS", false), privateIPv4);
@@ -655,45 +660,39 @@ function readSettings(env: Record<string, string | undefined>): Config {
   notAllowed.push(...screensRead.notAllowed);
   const screens = screensRead.settings;
   const projectorTvs: TvSettings | null = features.projector && tvList !== null && (tvList.length > 0 || openHubOn) ? { list: tvList, open: openHubOn ? { url: wallUrl(hubHostname === null || hubHostname === "bad" ? undefined : hubHostname), ...(screens === null ? {} : { screens: screens.list.map((one) => one.id) }) } : null } : null;
-  const whoHome = readWhoHome(env, adguardOn || tailscaleOn);
+  const whoHomeRead = readWhoHome(env, adguardThere || tailscaleThere);
+  const whoHome = adguardOn || tailscaleOn ? whoHomeRead : { ...whoHomeRead, settings: null };
   missing.push(...whoHome.missing);
   notAllowed.push(...whoHome.notAllowed);
-  const mediaUrl = (on: boolean, name: string, fallback: string, what: string): string => {
-    const text = on ? read(name, false) : "";
-    if (text === "") return fallback;
-    const url = readMediaUrl(text);
-    if (url === null) notAllowed.push(`${name} (${what}'s own address, http or https, with no user, password, ?, # or spaces, like ${fallback})`);
-    return url ?? fallback;
+  const mediaPart = (keyName: string, urlName: string, fallback: string): { on: boolean; url: string; key: string } => {
+    const on = there(env, keyName);
+    const key = on ? read(keyName, false) : "";
+    const text = on ? read(urlName, false) : "";
+    const url = text === "" ? fallback : readMediaUrl(text);
+    const fine = on && usable([keyName, validMediaKey(key)], [urlName, url !== null]);
+    return fine ? { on, url: url ?? fallback, key } : { on: false, url: fallback, key: "" };
   };
-  const mediaKey = (on: boolean, name: string, what: string): string => {
-    const key = on ? read(name, true) : "";
-    if (key !== "" && !validMediaKey(key)) notAllowed.push(`${name} (${what}'s API key: 8 to 200 printable characters with no spaces)`);
-    return key;
-  };
-  const sonarrOn = there(env, "SONARR_API_KEY");
-  const radarrOn = there(env, "RADARR_API_KEY");
-  const seerrOn = there(env, "SEERR_API_KEY");
-  const requestsOn = readChoice("MEDIA_REQUESTS", ["off", "on"] as const, false) === "on";
-  if (requestsOn && !seerrOn) notAllowed.push("MEDIA_REQUESTS (on needs SEERR_API_KEY set too)");
+  const sonarr = mediaPart("SONARR_API_KEY", "SONARR_URL", defaultSonarrUrl);
+  const radarr = mediaPart("RADARR_API_KEY", "RADARR_URL", defaultRadarrUrl);
+  const seerr = mediaPart("SEERR_API_KEY", "SEERR_URL", defaultSeerrUrl);
   const posterSmall = readChoice("MEDIA_POSTER_SIZE", ["off", "small"] as const, false) === "small";
   const media: MediaSettings = {
     jellyfin: true,
     jellyfinUrl,
-    sonarr: sonarrOn,
-    sonarrUrl: mediaUrl(sonarrOn, "SONARR_URL", defaultSonarrUrl, "Sonarr"),
-    sonarrKey: mediaKey(sonarrOn, "SONARR_API_KEY", "Sonarr"),
-    radarr: radarrOn,
-    radarrUrl: mediaUrl(radarrOn, "RADARR_URL", defaultRadarrUrl, "Radarr"),
-    radarrKey: mediaKey(radarrOn, "RADARR_API_KEY", "Radarr"),
+    sonarr: sonarr.on,
+    sonarrUrl: sonarr.url,
+    sonarrKey: sonarr.key,
+    radarr: radarr.on,
+    radarrUrl: radarr.url,
+    radarrKey: radarr.key,
     qbit: true,
     qbitUrl,
-    seerr: seerrOn,
-    seerrUrl: mediaUrl(seerrOn, "SEERR_URL", defaultSeerrUrl, "Seerr"),
-    seerrKey: mediaKey(seerrOn, "SEERR_API_KEY", "Seerr"),
-    requests: requestsOn && seerrOn,
+    seerr: seerr.on,
+    seerrUrl: seerr.url,
+    seerrKey: seerr.key,
+    requests: seerr.on,
     ...(posterSmall ? { posterSize: "small" as const } : {}),
   };
-  const leftOff: string[] = [];
   const beszelThere = there(env, ...beszelNeeds);
   if (!beszelThere) leftOff.push(...(beszelNeeds.some((name) => there(env, name)) ? beszelNeeds.filter((name) => !there(env, name)) : []));
   const beszelText = beszelThere ? read("BESZEL_URL", false) : "";
@@ -771,7 +770,10 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const xboxKey = xboxOn ? read("XBOX_API_KEY", true) : "";
   if (xboxKey !== "" && !validXboxKey(xboxKey)) notAllowed.push("XBOX_API_KEY (the OpenXBL key from xbl.io: 16 to 200 printable characters with no spaces)");
   const xboxBase = xboxOn ? readChoice("XBOX_API_BASE", xboxBases, false) : defaultXboxBase;
-  const steamOn = there(env, ...steamNeeds);
+  const steamKey = read("STEAM_API_KEY", false);
+  const steamId = read("STEAM_ID", false);
+  const steamFine = usable(["STEAM_API_KEY", steamKey === "" || validSteamKey(steamKey)], ["STEAM_ID", steamId === "" || validSteamId(steamId)]);
+  const steamOn = there(env, ...steamNeeds) && steamFine;
   const playTimeOn = steamOn || xboxOn;
   if (playTimeOn && !wall.privatePages.includes("playtime")) wall.privatePages.push("playtime");
   const commuteOn = features.trainAlerts;
@@ -913,32 +915,26 @@ function readSettings(env: Record<string, string | undefined>): Config {
   notAllowed.push(...filamentRead.notAllowed);
   const remindersLaterOn = readChoice("REMINDERS_LATER", ["off", "on"] as const, false) === "on";
   if (remindersLaterOn && !features.reminders) notAllowed.push("REMINDERS_LATER (on needs NTFY_TOPIC set too, for reminders)");
-  const steamKey = steamOn ? read("STEAM_API_KEY", true) : "";
-  if (steamKey !== "" && !validSteamKey(steamKey)) notAllowed.push("STEAM_API_KEY (the Steam Web API key from steamcommunity.com/dev/apikey: 32 letters and digits, 0 to 9 and A to F)");
-  const steamId = steamOn ? read("STEAM_ID", true) : "";
-  if (steamId !== "" && !validSteamId(steamId)) notAllowed.push("STEAM_ID (your 17-digit Steam ID, starting 7656119)");
   const lockdownOn = readChoice("LOCKDOWN", ["off", "on"] as const, false) === "on";
   const lockdownSuggest = readChoice("LOCKDOWN_SUGGEST", ["off", "on"] as const, false) === "on";
   if (lockdownSuggest && !lockdownOn) notAllowed.push("LOCKDOWN_SUGGEST (on needs LOCKDOWN=on too)");
   if (lockdownSuggest && ntfyTopic === "" && !missing.includes("NTFY_TOPIC")) missing.push("NTFY_TOPIC");
   const lockdownConfirm = readChoice("LOCKDOWN_CONFIRM", ["off", "on"] as const, false) === "on";
   if (lockdownConfirm && !lockdownOn) notAllowed.push("LOCKDOWN_CONFIRM (on needs LOCKDOWN=on too)");
-  const libraryOn = there(env, ...libraryNeeds);
-  const libraryUrlText = libraryOn ? read("LIBRARY_JELLYFIN_URL", false) : "";
+  const libraryThere = there(env, ...libraryNeeds);
+  const libraryUrlText = libraryThere ? read("LIBRARY_JELLYFIN_URL", false) : "";
   const libraryUrl = libraryUrlText === "" ? defaultLibraryUrl : readMediaUrl(libraryUrlText);
-  if (libraryUrl === null) notAllowed.push("LIBRARY_JELLYFIN_URL (Jellyfin's own address, http or https, with no user, password, ?, # or spaces, like http://jellyfin:8096)");
-  const libraryUser = libraryOn ? read("LIBRARY_JELLYFIN_USER", true) : "";
-  if (libraryUser !== "" && !validJellyfinUser(libraryUser)) notAllowed.push("LIBRARY_JELLYFIN_USER (the hub's own Jellyfin user's id: 32 characters, 0 to 9 and a to f, as host/jellyfin-user.sh saves it)");
-  const libraryToken = libraryOn ? read("LIBRARY_JELLYFIN_TOKEN", true) : "";
-  if (libraryToken !== "" && !validJellyfinToken(libraryToken)) notAllowed.push("LIBRARY_JELLYFIN_TOKEN (the hub's own Jellyfin user's token: 16 to 64 letters and digits, as host/jellyfin-user.sh saves it)");
-  const libraryGenres = readGenres(libraryOn ? read("LIBRARY_GENRES", false) : "");
-  if (libraryGenres === null) notAllowed.push("LIBRARY_GENRES (up to 4 of Jellyfin's genre names for shelves of their own, each 2 to 30 letters, spaces, & or -, with commas between, like Fantasy,Anime)");
+  const libraryUser = read("LIBRARY_JELLYFIN_USER", false);
+  const libraryToken = read("LIBRARY_JELLYFIN_TOKEN", false);
+  const libraryGenres = readGenres(libraryThere ? read("LIBRARY_GENRES", false) : "");
+  const libraryFine = usable(["LIBRARY_JELLYFIN_URL", libraryUrl !== null], ["LIBRARY_JELLYFIN_USER", libraryUser === "" || validJellyfinUser(libraryUser)], ["LIBRARY_JELLYFIN_TOKEN", libraryToken === "" || validJellyfinToken(libraryToken)], ["LIBRARY_GENRES", libraryGenres !== null]);
+  const libraryOn = libraryThere && libraryFine;
   const libraryPlay = readChoice("LIBRARY_PLAY", ["off", "on"] as const, false) === "on";
   const libraryPhone = readChoice("LIBRARY_PHONE", ["off", "on"] as const, false) === "on";
   const youtubeOn = readChoice("LIBRARY_YOUTUBE", ["off", "on"] as const, false) === "on";
-  if (libraryPlay && !libraryOn) notAllowed.push("LIBRARY_PLAY (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
-  if (libraryPhone && !libraryOn) notAllowed.push("LIBRARY_PHONE (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
-  if (youtubeOn && !libraryOn) notAllowed.push("LIBRARY_YOUTUBE (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
+  if (libraryPlay && !libraryThere) notAllowed.push("LIBRARY_PLAY (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
+  if (libraryPhone && !libraryThere) notAllowed.push("LIBRARY_PHONE (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
+  if (youtubeOn && !libraryThere) notAllowed.push("LIBRARY_YOUTUBE (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
   if (youtubeSubsOn && !youtubeOn) notAllowed.push("LIBRARY_YOUTUBE_SUBS (on needs LIBRARY_YOUTUBE=on too)");
   const youtubeKey = youtubeOn ? read("YOUTUBE_API_KEY", !youtubeSubsOn) : "";
   if (youtubeKey !== "" && !validYoutubeKey(youtubeKey)) notAllowed.push("YOUTUBE_API_KEY (the YouTube Data API key from your Google Cloud project: 39 characters starting AIza)");
@@ -972,10 +968,11 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const forecastHereOn = readChoice("FORECAST_HERE", ["off", "on"] as const, false) === "on";
   if (forecastHereOn && !forecastOn) notAllowed.push("FORECAST_HERE (on needs FORECAST_LATITUDE and FORECAST_LONGITUDE set too)");
   if (forecastHereOn && location.settings === null) notAllowed.push("FORECAST_HERE (on needs LOCATION=on too)");
-  const dayMap = readDayMap(env, { location: location.settings !== null, wall: features.wall, spotify: features.spotify });
+  const dayMap = readDayMap(env, { location: location.settings !== null, wall: features.wall, spotify: there(env, ...featureNeeds.spotify) });
   notAllowed.push(...dayMap.notAllowed);
   if (dayMap.settings?.wall === true && !wall.privatePages.includes("daymap")) wall.privatePages.push("daymap");
   wall.privatePages = withForcedPrivate(wall.privatePages);
+  if (dayMap.settings !== null && !features.spotify) dayMap.settings.music = false;
   if (dayMap.settings?.music === true) spotify.recent = true;
   const problems: string[] = [];
 

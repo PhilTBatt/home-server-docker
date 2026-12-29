@@ -140,7 +140,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_DAY_MAP", name: "the map of your day on the wall", category: "pages", phone: "off-only" },
   { key: "LOCATION", name: "where your phone is", category: "house", phone: "off-only" },
   { key: "WHO_HOME", name: "the wall wakes when you come home", category: "house", phone: "off-only" },
-  { key: "MEDIA_REQUESTS", name: "requesting a film or show from the hub", category: "media", phone: "off-only" },
   { key: "MCP_PLACES", name: "letting Claude Code see your places", category: "safety", phone: "off-only" },
   { key: "MCP_HIDE_OFF", name: "hiding switched-off tools from Claude Code", category: "building", phone: "desk" },
   { key: "MCP_HEARING", name: "letting Claude Code read the hearing numbers", category: "safety", phone: "desk" },

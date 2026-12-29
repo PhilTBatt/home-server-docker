@@ -18,11 +18,12 @@ test("Steam is on with the key and the id, whatever a left over STEAM line says,
   assert.deepEqual(readConfig(on).steam, { on: true, key: fakeKey, id: fakeId });
 });
 
-test("Steam's settings are refused in fixed words that never show the value", () => {
-  const badKey = "0123456789ABCDEF0123456789ABCDEZ";
-  assert.throws(() => readConfig({ ...on, STEAM_API_KEY: badKey }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: STEAM_API_KEY (the Steam Web API key from steamcommunity.com/dev/apikey: 32 letters and digits, 0 to 9 and A to F)" && !error.message.includes(badKey));
-  const badId = "7656119000000000";
-  assert.throws(() => readConfig({ ...on, STEAM_ID: badId }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: STEAM_ID (your 17-digit Steam ID, starting 7656119)" && !error.message.includes(badId));
+test("a key or id of Steam's that can't be right leaves it off and is named, and never stops a start", () => {
+  for (const [name, value] of [["STEAM_API_KEY", "0123456789ABCDEF0123456789ABCDEZ"], ["STEAM_ID", "7656119000000000"]]) {
+    const config = readConfig({ ...on, GAMES_FRIENDS: "on", [name]: value });
+    assert.deepEqual(["steam" in config, "playTime" in config, "achievements" in config, config.leftOff], [false, false, false, [name]]);
+  }
+  assert.equal(readConfig(on).leftOff, undefined);
 });
 
 test("Steam doesn't join the hub's own switch list", () => {
