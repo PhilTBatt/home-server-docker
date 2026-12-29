@@ -150,7 +150,7 @@ services:
           create_host_path: false
 
   radarr:
-    image: lscr.io/linuxserver/radarr:latest@sha256:119aaa4a4f7349bcd2a136c5373a0d7925b5479915c7dfe0c0ad352db2a6d438
+    image: lscr.io/linuxserver/radarr:latest@sha256:70ac2568d013c5dbdd19c4d44096aa21bf6bd4f72df1c0acbb5a032074b3ca3d
     container_name: radarr
     restart: unless-stopped
     security_opt:
