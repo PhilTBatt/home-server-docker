@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "esbuild";
-import { photograph, spotIn, throughView, viewOf } from "./benchcam-draw.js";
+import { dice, photograph, spotIn, throughView, viewOf } from "./benchcam-draw.js";
 
 /** @param {string[]} files @returns {Promise<any>} */
 async function bundled(files) {
@@ -222,4 +222,100 @@ test("a finger's hole is the one past its tip, two when it's between them, and n
   assert.equal(sight.pointedHole(finger(11.5, 12), start, "half").sure, false);
   assert.deepEqual(sight.pointedHole(finger(-6, 5), start, "half"), { holes: [], sure: false });
   assert.equal(sight.fingerOf([], width, height), null);
+});
+
+/** @param {any} drawing @param {(x: number, y: number) => boolean} inside @param {number} by @param {number} [down] */
+function partMoved(drawing, inside, by, down = 0) {
+  const shot = picture(drawing, view);
+  const to = throughView(view, by, down);
+  const other = picture(drawing, view.map((one, index) => (index === 2 ? to.x : index === 5 ? to.y : one)));
+  return shot.map((/** @type {number} */ one, /** @type {number} */ at) => (inside(at % width, Math.floor(at / width)) ? other[at] : one));
+}
+
+test("a board that's been moved is found again on a table covered in dark specks", () => {
+  const throws = dice(4);
+  const specks = Array.from({ length: 500 }, () => ({ x: throws() * 48 - 8, y: throws() * 30 - 6 })).filter(({ x, y }) => x <= -3 || x >= 32 || y <= -3 || y >= 20);
+  const table = { ...plain, desk: [190, 170, 150], strokes: [...wires, ...specks.map((spot) => ({ line: [spot, { x: spot.x + 0.001, y: spot.y }], thick: 0.25, colour: [36, 30, 26] }))] };
+  const there = viewOf(20, { x: 60, y: 40 }, 0.08, 0.003);
+  const found = sight.searchBoard(picture(table, there, { seed: 3 }), width, height, start);
+  assert.ok(found !== null && furthest(found, table, there) < 0.08);
+});
+
+test("dark pads on a Pico and a chip's legs that sit between the holes don't stop the board being found", () => {
+  const pads = [5, 6, 11, 12].flatMap((y) => Array.from({ length: 19 }, (_, x) => ({ line: [{ x: x + 0.5, y: y - 0.15 }, { x: x + 0.501, y: y - 0.15 }], thick: 0.25, colour: [20, 20, 22] })));
+  const legs = Array.from({ length: 6 }, (_, x) => ({ line: [{ x: x + 22.5, y: 12.5 }, { x: x + 22.5, y: 14 }], thick: 0.15, colour: [30, 31, 34] }));
+  const busy = { ...plain, strokes: [...wires, ...pads, ...legs], slabs: [pico] };
+  const found = sight.findBoard(picture(busy, view), width, height, taps(busy, view, 0.6, 0.4), "half");
+  assert.ok(found !== null && furthest(found, busy, view) < 0.08);
+});
+
+test("a place stretched by less than one part in a hundred, a quarter of a hole out at the far end, is refused", () => {
+  const seen = sight.sightOf(grey, width, height);
+  const known = sight.knownFrom(seen, start.lens, mains.map((hole) => spotIn({ columns: 30 }, hole)), true, start.depth);
+  const { h } = start.lens;
+  /** @param {number} by */
+  const stretched = (by) => ({ ...start.lens, h: [h[0] * by, h[1], h[2], h[3] * by, h[4], h[5], h[6], h[7], 1] });
+  assert.equal(sight.drifts(seen, stretched(1), "half", known), false);
+  assert.equal(sight.drifts(seen, stretched(1.008), "half", known), true);
+});
+
+test("holes a quarter of a hole out at one end, or a third out in just one corner, are enough to refuse the board", () => {
+  /** @param {Uint8Array} shot */
+  const found = (shot) => sight.findBoard(shot, width, height, taps(plain, view, 0.3, 0.2), "half");
+  assert.ok(found(partMoved(plain, () => false, 0)) !== null);
+  assert.equal(found(partMoved(plain, (x, y) => x > 500 && y < 210, 0.24)), null, "one end");
+  assert.equal(found(partMoved(plain, (x, y) => x > 570 && y < 160, 0.33)), null, "one corner");
+});
+
+test("holes just far enough out to be left off the sums still count against the board", () => {
+  const shot = partMoved(plain, (x, y) => x < 269 && y < 150, 0.25);
+  assert.equal(sight.findBoard(shot, width, height, taps(plain, view, 0.3, 0.2), "half"), null);
+});
+
+test("taps that land on the board but many columns out are asked for again, not answered from somewhere else", () => {
+  for (const by of [8, -8, 12]) assert.equal(sight.findBoard(grey, width, height, taps(plain, view, by, 0), "half"), null, `${by} columns out`);
+  const near = sight.findBoard(grey, width, height, taps(plain, view, 3, 0), "half");
+  assert.ok(near !== null && furthest(near, plain, view) < 0.08);
+});
+
+test("with a hand over an end he follows a still board, and lets go when it jumps whole columns and the Pico uncovers holes", () => {
+  const middle = { ...plain, strokes: [], slabs: [{ ...pico, x0: 6.5, x1: 21.5 }] };
+  const first = sight.findBoard(picture(middle, view), width, height, taps(middle, view, 0.5, 0.4), "half");
+  /** @param {number} by */
+  const handed = (by) => ({ ...middle, slabs: [{ x0: -6, y0: -3, x1: 2.5 - by, y1: 21, colour: [198, 146, 116] }, ...middle.slabs] });
+  const held = sight.followBoard(picture(handed(0), view, { seed: 2 }), width, height, first);
+  assert.ok(held !== null && furthest(held, middle, view) < 0.08);
+  const both = { ...middle, slabs: [{ x0: -6, y0: -3, x1: 2.5, y1: 21, colour: [150, 100, 80] }, { x0: 26.5, y0: -3, x1: 36, y1: 21, colour: [150, 100, 80] }, ...middle.slabs] };
+  const unsure = sight.followBoard(picture(both, view, { seed: 2 }), width, height, first);
+  assert.ok(unsure !== null && !unsure.sure && furthest(unsure, middle, view) < 0.08);
+  for (const by of [-2, -3]) {
+    const to = throughView(view, by, 0);
+    const jumped = view.map((one, index) => (index === 2 ? to.x : index === 5 ? to.y : one));
+    assert.equal(sight.followBoard(picture(handed(by), jumped, { seed: 3 }), width, height, held), null, `${by} columns`);
+  }
+});
+
+test("where a cover stops isn't taken for the end of the board while a row of holes carries on past it, nor is a row with no holes in it taken for one of its rows", () => {
+  const dark = [60, 62, 66];
+  /** @param {any} drawing @param {number} by */
+  const ends = (drawing, by) => {
+    const seen = sight.sightOf(picture(drawing, view), width, height);
+    const known = sight.knownFrom(seen, start.lens, mains.map((hole) => spotIn({ columns: 30 }, hole)).filter(({ x, y }) => x > 12 && x < 26 && y !== 12), true, start.depth);
+    const { h } = start.lens;
+    return sight.endsOf(seen, { ...start.lens, h: [h[0], h[1], h[2] + h[0] * by, h[3], h[4], h[5] + h[3] * by, h[6], h[7], 1 + h[6] * by].map((one, _, all) => one / /** @type {number} */ (all[8])) }, "half", known, true).wrong;
+  };
+  const right = { x0: 27.5, y0: -3, x1: 36, y1: 21, colour: dark };
+  const bare = { ...plain, strokes: [] };
+  assert.equal(ends({ ...bare, slabs: [right, { x0: -3, y0: -3, x1: 9.5, y1: 21, colour: dark }] }, 10), false);
+  assert.equal(ends({ ...bare, slabs: [right, { x0: -3, y0: -3, x1: 9.5, y1: 13.5, colour: dark }] }, 10), true);
+  assert.equal(ends(bare, 0), false);
+  assert.equal(ends({ ...bare, strokes: [{ line: [{ x: -0.5, y: 12 }, { x: 29.5, y: 12 }], thick: 0.9, colour: [236, 238, 240] }] }, 0), true);
+});
+
+test("a place so far off that nothing in it looks like a hole is refused, not passed for having nothing against it", () => {
+  const seen = sight.sightOf(grey, width, height);
+  const { h } = start.lens;
+  const off = { ...start.lens, h: [h[0], h[1], h[2] + h[0] * 0.4, h[3], h[4], h[5] + h[3] * 0.4, h[6], h[7], 1] };
+  const known = sight.knownFrom(seen, off, mains.map((hole) => spotIn({ columns: 30 }, hole)), true, start.depth);
+  assert.equal(sight.drifts(seen, off, "half", known), true);
 });
