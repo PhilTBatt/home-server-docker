@@ -52,6 +52,7 @@ const shownSources = {
   modelDesign: (config: Config) => config.modelDesign?.on === true,
   forgeIdeas: (config: Config) => config.forgeIdeas?.on === true,
   forgePhoto: (config: Config) => config.forgePhoto?.on === true,
+  explainerFilms: (config: Config) => config.explainerFilms?.on === true,
   printWatch: (config: Config) => config.printWatch?.on === true,
   talkPhoto: (config: Config) => config.talkPhoto?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,

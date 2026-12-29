@@ -46,6 +46,13 @@ import { createSnoozes } from "./snooze.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
 import { askHubForButtons, tellHubButtonDone, watchGadgetButtons } from "./gadget-buttons.js";
 import { askHubForPrints, watchPrints } from "./print-news.js";
+import { askHubForFilmNews, filmsHeardIn, watchFilmNews, type FilmNews } from "./film-news.js";
+import { askHubForFilm, createFilmStarter, withFilmTool, type FilmStarter } from "./film-tool.js";
+import { filmServer } from "./film-tool-sdk.js";
+import { filmDesk } from "./film-desk.js";
+import { filmModel } from "./film-claude.js";
+import { filmAsker, watchFilms } from "./film-work.js";
+import { createWorking } from "./film-working.js";
 import { voiceMoreActions } from "./voice-more.js";
 import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./recap-news.js";
 import { askHubForTour, createTourVoice } from "./tour-voice.js";
@@ -286,6 +293,8 @@ try {
   pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], shut: () => lockdownWatch?.shut() ?? true, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   const researchWhy = config.research === true ? await researchProblem() : null;
   researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
+  const filmStarter: FilmStarter | undefined = config.hubToken === null ? undefined : createFilmStarter({ ask: askHubForFilm(config.hubToken), now, signal: closing.signal, secrets: [config.apiKey, config.hubToken, ...(config.webToken === null ? [] : [config.webToken]), ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], guest: () => guestNow, shut: () => lockdownWatch?.shut() ?? true, outside: () => researchOutsideNow(), opened: () => filmNews?.atHand() === true, note: noteLine });
+  const filmNews: FilmNews | undefined = config.hubToken === null ? undefined : watchFilmNews({ ask: askHubForFilmNews(config.hubToken), heard: filmsHeardIn(), made: () => filmStarter?.made(), signal: closing.signal });
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
@@ -311,6 +320,7 @@ try {
   const open = (setup: ChatSetup, guest = false) => {
     circuitGate?.fresh(setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0));
     pcGate?.fresh(setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0));
+    filmStarter?.fresh();
     const spoken = voice !== "off";
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
@@ -365,7 +375,8 @@ try {
     const lookUpTool = config.web === "auto" && webHelper !== undefined ? createLookUpTool({ helper: webHelper, now, record: (looked) => recordLookUp("auto", looked), closing: closing.signal, ...afterOutside, ...(guest || betterLookUps === undefined ? {} : { better: betterLookUps }) }) : undefined;
     const pagesOutside = lookUpTool === undefined && afterOutside !== undefined && !guest && pageMaker?.web === true ? createOutsideWatch(afterOutside) : undefined;
     const resumedWithHistory = setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0);
-    const researchOutside = researcher !== undefined && !guest && lookUpTool === undefined && pagesOutside === undefined ? createOutsideWatch({ afterOutside: "block", startOutside: resumedWithHistory }) : undefined;
+    const films = guest || his.explainerFilms !== true ? undefined : filmStarter;
+    const researchOutside = (researcher !== undefined || films !== undefined) && !guest && lookUpTool === undefined && pagesOutside === undefined ? createOutsideWatch({ afterOutside: "block", startOutside: resumedWithHistory }) : undefined;
     researchOutsideNow = () => resumedWithHistory || ((lookUpTool ?? pagesOutside ?? researchOutside)?.seen() ?? true);
     const outsideText = lookUpTool ?? pagesOutside;
     const pageGate = afterOutside === undefined ? undefined : outsideText?.page;
@@ -378,7 +389,7 @@ try {
             maxTokens: apiMaxTokens,
             timeoutMs: questionTimeoutMs,
             now,
-            tools: withPhraseTool(withResearchTool(withPageTool(withLookUp(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate), guest ? undefined : researcher), phraseTool),
+            tools: withPhraseTool(withResearchTool(withPageTool(withLookUp(withFilmTool(guest ? noBrainTools : withHubTools(createBrainTools(brainDir), hubTools), films), lookUpTool), guest ? undefined : pageMaker, recordPage, pageGate), guest ? undefined : researcher), phraseTool),
             thinkingHistory: config.thinkingHistory,
             ...(config.effort === undefined ? {} : { effort: config.effort }),
             ...(config.skipThinking === true ? { skipThinking: true } : {}),
@@ -386,7 +397,7 @@ try {
             history: setup.history,
             save: setup.save,
           })
-        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(withToolSearch(chatSystem, hub !== undefined)), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hubNow, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), words: phraseTool === undefined ? undefined : phraseServer(phraseTool), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
+        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(withToolSearch(chatSystem, hub !== undefined)), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hubNow, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), films: films === undefined ? undefined : filmServer(films), words: phraseTool === undefined ? undefined : phraseServer(phraseTool), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
     session = chat;
     const log = config.log
       ? startAnswerLog(
@@ -436,6 +447,7 @@ try {
             pageMaker?.said(text);
             lookUpTool?.said(text);
             researcher?.said(text, ended);
+            filmStarter?.said(text, ended);
           },
       ...parts,
     };
@@ -505,6 +517,7 @@ try {
   if (talk !== undefined) process.stdout.write(`${printable(await talk.check(starting.signal))}\n`);
   const speeches = new Set<{ stop(): void }>();
   if (config.hubToken !== null) void watchFilmLines({ desk: lineDesk(config.hubToken), engine: config.voice === "off" ? null : houseVoice(config, saidWords.all), quiet: () => chatReady && speeches.size === 0 && !morningLoud && dipWatch?.quiet() !== false, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
+  if (config.hubToken !== null) void watchFilms({ desk: filmDesk(config.hubToken), claude: filmAsker({ apiKey: config.apiKey, prices: pricesPerMTok[filmModel], record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); } }), working: createWorking(), quiet: () => chatReady && speeches.size === 0 && !morningLoud && dipWatch?.quiet() !== false, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   const quieting = config.interrupt === true && shown !== undefined ? quietWall(shown.chat) : undefined;
   const cutIn = stopOnCutIn(speeches, quieting?.cut);
   const pageModeOn = config.pageMode === true && pageMaker !== undefined && config.hubToken !== null && earsCall !== null && config.ears === "wake";
@@ -604,6 +617,7 @@ try {
     achievements: config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
     gadgetButtons: config.hubToken !== null ? watchGadgetButtons({ ask: askHubForButtons(config.hubToken, earsCall !== null && config.ears === "wake"), tell: tellHubButtonDone(config.hubToken), ears: config.ears === "wake" ? earsCall : null, yes: buttonYes, signal: closing.signal }) : undefined,
     printNews: config.hubToken !== null ? watchPrints({ ask: askHubForPrints(config.hubToken), signal: closing.signal }) : undefined,
+    filmNews,
     tour: pageWords !== undefined && config.hubToken !== null ? createTourVoice({ ask: askHubForTour(config.hubToken), signal: closing.signal }) : undefined,
     recap: config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
     bins: config.bins === true && config.hubToken !== null ? watchBins({ ask: askHubForBins(config.hubToken), tell: tellHubBinsSaid(config.hubToken), signal: closing.signal }) : undefined,

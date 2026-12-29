@@ -269,6 +269,7 @@ const whoMayUse = {
   "phone or Jarvis": `
     POST /benchcam/ask /benchcam/wait
     POST /door/close
+    POST /explainer/films
     POST /page-review/pile /page-review/show /page-review/unbin
     GET /drive/himself
     POST /drive/himself/end
@@ -336,6 +337,9 @@ const whoMayUse = {
     POST /explainer /explainer/:id/copy /explainer/voice
     PUT /explainer/:id
     DELETE /explainer/:id
+    GET /explainer/films
+    POST /explainer/:id/opened
+    DELETE /explainer/films
     POST /filament/prints/:print/spool /filament/spools /filament/spools/:id/box /filament/spools/:id/on
     PUT /filament/spools/:id
     DELETE /filament/spools/:id
@@ -415,6 +419,8 @@ const whoMayUse = {
     POST /email/morning/said /email/question /email/reply /email/work/:id
     GET /explainer/voice/next
     POST /explainer/voice/:id/done /explainer/voice/:id/sound /explainer/voice/told
+    GET /explainer/films/news /explainer/films/next
+    POST /explainer/films/:work/done /explainer/films/:work/read /explainer/films/:work/step
     GET /forge/ideas/next
     POST /forge/ideas/:id/answer
     GET /parts/box/next

@@ -5,7 +5,7 @@ import { fetchPieces } from "../../pieces/show.js";
 import { merges, redone, remembered, undone, undoWords, you } from "../../studio/history.js";
 import type { SaveStatus } from "../../studio/autosave.js";
 import { useBack } from "../../studio/back.js";
-import { createHub, type Hub, type Said, type Summary } from "../api.js";
+import { createHub, type FilmsView, type Hub, type Said, type Summary } from "../api.js";
 import { edited, type Edit } from "../edit.js";
 import { builtIn, builtIns, keptRuns, type Get } from "../films.js";
 import { readExplanation, type Explanation } from "../format.js";
@@ -17,6 +17,7 @@ import { createSound, decoded, voiceOf, type Clips } from "../voice-player.js";
 import { shapesFor } from "../from-model.js";
 import type { Told } from "../play.js";
 import type { createScreen } from "../screen.js";
+import { AskBox, BrokenDesk, ChangeSheet } from "./ask.js";
 import { Editor } from "./editor.js";
 import { RedoIcon, UndoIcon } from "./icons.js";
 import { Player, type Held } from "./player.js";
@@ -27,7 +28,7 @@ import { VideoSheet } from "./video-sheet.js";
 
 export type StudioProps = { open: string | null; hub?: Hub; maker?: Maker; get?: Get; designs?: ReturnType<typeof designHub>; pieces?: typeof fetchPieces; ask?: (path: string) => Promise<unknown>; makeScreen?: typeof createScreen; decode?: typeof decoded };
 type Open = { source: "built" | "mine" | "loose"; id: string; ready: Ready; begin: boolean };
-type Sheet = "make" | "paste" | "about" | "bin" | "name" | "video" | null;
+type Sheet = "make" | "paste" | "about" | "bin" | "name" | "video" | "ask" | null;
 type Step = { by: string; label?: string; explanation: Explanation };
 type Heard = { said: Said; clips: Clips };
 
@@ -75,6 +76,10 @@ export function Studio(props: StudioProps) {
   const [choices, setChoices] = useState<Choices>(noChoices);
   const [unread, setUnread] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(true);
+  const [films, setFilms] = useState<FilmsView | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [askProblem, setAskProblem] = useState<string | null>(null);
   const [steps, setSteps] = useState<{ past: Step[]; future: Step[]; merge: string | null }>({ past: [], future: [], merge: null });
   const held = useRef<Held | null>(null);
   const keeper = useRef<Keeper | null>(null);
@@ -86,6 +91,10 @@ export function Studio(props: StudioProps) {
   const asked = useRef<Open["source"] | null>(null);
   const guestHere = useRef(false);
   const looks = useRef({ sent: 0, read: 0 });
+  const listed = useRef<Summary[]>([]);
+  const filmsNow = useRef<FilmsView | null>(null);
+  const noFilms = useRef(false);
+  const filmLooks = useRef({ sent: 0, read: 0 });
   const behind = useRef<Keeper[]>([]);
   const asking = useRef<number | null>(null);
   const filming = useRef<{ late: (() => void) | null } | null>(null);
@@ -95,9 +104,11 @@ export function Studio(props: StudioProps) {
     const reply = await hub.list();
     if (mineNow < looks.current.read) return guestHere.current;
     looks.current.read = mineNow;
+    listed.current = reply.ok ? reply.value.explanations : [];
     if (!reply.ok) {
       setMine([]);
       setTrouble(reply.words);
+      if (reply.why !== "offline") putFilmsAway();
       if (reply.why === "locked" && (shown.current?.source ?? asked.current ?? "built") !== "built") {
         close();
         setSheet(null);
@@ -112,8 +123,10 @@ export function Studio(props: StudioProps) {
     setMine(reply.value.explanations);
     if (!reply.value.guest) {
       void catchUp();
+      void lookFilms();
       return false;
     }
+    putFilmsAway();
     if (came) setFailed(null);
     setChoices(noChoices);
     setSheet((was) => (was === "make" || was === "paste" ? null : was));
@@ -124,6 +137,63 @@ export function Studio(props: StudioProps) {
     }
     return true;
   };
+
+  const putFilmsAway = (words: string | null = null) => {
+    filmLooks.current.read = filmLooks.current.sent + 1;
+    filmsNow.current = null;
+    setFilms(null);
+    setBroken(words);
+    setAskProblem(null);
+    if (words === null) setSheet((was) => (was === "ask" ? null : was));
+  };
+  const lookFilms = async (): Promise<void> => {
+    if (noFilms.current) return;
+    const mineNow = (filmLooks.current.sent += 1);
+    const reply = await hub.films();
+    if (mineNow < filmLooks.current.read) return;
+    filmLooks.current.read = mineNow;
+    if (!reply.ok) {
+      noFilms.current = reply.why === "gone";
+      return reply.why === "offline" ? undefined : putFilmsAway(reply.why === "damaged" ? reply.words : null);
+    }
+    const before = filmsNow.current;
+    filmsNow.current = reply.value;
+    setFilms(reply.value);
+    setBroken(null);
+    if (before === null || before.last?.seq === reply.value.last?.seq) return;
+    setAskProblem(null);
+    await look();
+  };
+  const filmDesk = async (work: () => Promise<string | null>): Promise<boolean> => {
+    setAskProblem(null);
+    setSending(true);
+    const wrong = await work();
+    setSending(false);
+    if (filmsNow.current === null) return false;
+    setAskProblem(wrong);
+    await lookFilms();
+    return wrong === null;
+  };
+  const askJarvis = (words: string) =>
+    filmDesk(async () => {
+      const reply = await hub.askFilm("new", words, null);
+      return reply.ok ? null : reply.words;
+    });
+  const askChange = (words: string) =>
+    filmDesk(async () => {
+      const from = keeper.current;
+      const settled = await from?.settle();
+      const film = from?.doc().id ?? null;
+      if (filmsNow.current === null) return null;
+      if (settled !== true || film === null) return `Your own changes to this film aren't saved yet, so he wasn't asked. ${from?.status().words ?? ""}`.trim();
+      const reply = await hub.askFilm("change", words, film);
+      return reply.ok ? null : reply.words;
+    });
+  const stopFilm = () =>
+    filmDesk(async () => {
+      const reply = await hub.stopFilm();
+      return reply.ok ? null : reply.words;
+    });
 
   const catchUp = async (): Promise<void> => {
     for (const one of [...behind.current]) {
@@ -189,7 +259,7 @@ export function Studio(props: StudioProps) {
     };
     if ("problem" in read) return fail(read.problem);
     const { explanation, design } = read;
-    const voiced = source === "loose" ? Promise.resolve(null) : fetchVoice(id);
+    const voiced = source === "loose" || unwatched(id) ? Promise.resolve(null) : fetchVoice(id);
     const own = await shapesFor(explanation, maker, props.pieces ?? fetchPieces);
     if ("problem" in own) return fail(own.problem);
     const slow = source !== "built" && explanation.runs.some((run) => run.fine !== undefined);
@@ -220,6 +290,19 @@ export function Studio(props: StudioProps) {
     if (heard === null) void voiced.then((late) => took(id, mineNow, late));
     else if (heard.said.waiting > 0) later(id, mineNow);
     return true;
+  };
+
+  const unwatched = (id: string): boolean => listed.current.some((one) => one.id === id && one.opened === false);
+  const watching = async (id: string, mineNow: number): Promise<void> => {
+    const silent = unwatched(id);
+    const reply = await hub.opened(id);
+    if (reply.ok) {
+      listed.current = listed.current.map((one) => (one.id === id && one.opened === false ? { ...one, opened: true } : one));
+      setMine((was) => (was === null || was.length === 0 ? was : listed.current));
+    }
+    if (!silent || mineNow !== turn.current) return;
+    if (reply.ok) return hear(id, mineNow);
+    if (reply.why !== "gone") asking.current = window.setTimeout(() => void watching(id, mineNow), guestLookMs);
   };
 
   const fetchVoice = async (film: string): Promise<Heard | null> => {
@@ -270,11 +353,12 @@ export function Studio(props: StudioProps) {
     if ("problem" in got) return drop(got.problem);
     await show("built", id, got.raw, got.kept, film.name, null);
   };
-  const openMine = async (id: string) => {
+  const openMine = async (id: string, first?: Promise<unknown>) => {
     const mineNow = (turn.current += 1);
     asked.current = "mine";
     setOpening({ name: "Your film", words: "Fetching it." });
-    await catchUp();
+    await (first ?? catchUp());
+    if (mineNow !== turn.current) return;
     const reply = await hub.get(id);
     if (mineNow !== turn.current) return;
     if (!reply.ok) return drop(reply.words);
@@ -282,8 +366,8 @@ export function Studio(props: StudioProps) {
   };
 
   useEffect(() => {
-    void look();
-    if (props.open !== null) void (builtIns.some((one) => one.id === props.open) ? openBuilt(props.open) : openMine(props.open));
+    const first = look();
+    if (props.open !== null) void (builtIns.some((one) => one.id === props.open) ? openBuilt(props.open) : openMine(props.open, first));
     const timer = window.setInterval(() => (document.visibilityState === "visible" ? void look() : undefined), guestLookMs);
     const leave = (event: BeforeUnloadEvent) => {
       if ([keeper.current, ...behind.current].some((one) => one !== null && one.status().kind !== "saved")) event.preventDefault();
@@ -295,6 +379,27 @@ export function Studio(props: StudioProps) {
       sound.close();
     };
   }, []);
+
+  const making = films !== null && films.work !== null;
+  useEffect(() => {
+    if (!making) return undefined;
+    const timer = window.setInterval(() => (document.visibilityState === "visible" ? void lookFilms() : undefined), askAgainMs);
+    return () => window.clearInterval(timer);
+  }, [making]);
+
+  const onScreen = open?.source === "mine" ? open.id : null;
+  useEffect(() => {
+    if (onScreen === null) return undefined;
+    const mineNow = turn.current;
+    const seen = () => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", seen);
+      void watching(onScreen, mineNow);
+    };
+    document.addEventListener("visibilitychange", seen);
+    seen();
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [onScreen]);
 
   const settleBack = open !== null || opening !== null;
   useBack(settleBack, close);
@@ -360,6 +465,7 @@ export function Studio(props: StudioProps) {
 
   const items: Item[] = open === null ? [] : [
     ...(open.source === "built" ? (guest ? [] : [{ id: "copy", name: "Make a copy to change" }]) : [{ id: "edit", name: editing ? "Just watch it" : "Change it" }, { id: "name", name: "Its name" }]),
+    ...(films !== null && open.source === "mine" ? [{ id: "ask", name: "Ask Jarvis to change it" }] : []),
     ...(guest || said === null || Object.values(said.lines).every((line) => line !== null) ? [] : [{ id: "read", name: "Have Jarvis read it" }]),
     ...(drawn ? [{ id: "video", name: "Save it as a video" }] : []),
     { id: "about", name: "About this film" },
@@ -400,6 +506,7 @@ export function Studio(props: StudioProps) {
     }
     held.current?.player.pause();
     setProblem(null);
+    if (id === "ask") setAskProblem(null);
     if (id === "video") filming.current = { late: null };
     setSheet(id as Sheet);
   };
@@ -428,7 +535,7 @@ export function Studio(props: StudioProps) {
               {failed}
             </p>
           )}
-          <Shelf mine={mine} guest={guest} trouble={trouble} onBuiltIn={(id) => void openBuilt(id)} onMine={(id) => void openMine(id)} onMake={() => void lookForChoices()} />
+          <Shelf mine={mine} guest={guest} trouble={trouble} ask={broken !== null ? <BrokenDesk words={broken} /> : films === null ? null : <AskBox films={films} mine={mine ?? []} sending={sending} problem={askProblem} onAsk={askJarvis} onStop={() => void stopFilm()} onOpen={(id) => void openMine(id)} />} onBuiltIn={(id) => void openBuilt(id)} onMine={(id) => void openMine(id)} onMake={() => void lookForChoices()} />
         </main>
       ) : (
         <main class={editing ? "xp-work xp-changing" : "xp-work"}>
@@ -495,6 +602,11 @@ export function Studio(props: StudioProps) {
         void made(read.explanation.name, async () => ({ explanation: { ...read.explanation, from: "design" in read.explanation.from ? read.explanation.from : { design: read.design } } }));
       }} /> : null}
       {sheet === "about" && open !== null ? <AboutSheet explanation={open.ready.film.explanation} missing={open.ready.missing} onClose={() => setSheet(null)} /> : null}
+      {sheet === "ask" && open !== null && (films !== null || broken !== null) ? <ChangeSheet onClose={() => setSheet(null)}>{films === null ? <BrokenDesk words={broken ?? ""} /> : <AskBox change films={films} mine={mine ?? []} sending={sending} problem={askProblem} onAsk={askChange} onStop={() => void stopFilm()} onOpen={(id) => {
+        setSheet(null);
+        close();
+        void openMine(id);
+      }} />}</ChangeSheet> : null}
       {sheet === "name" && open !== null ? <NameSheet explanation={open.ready.film.explanation} problem={problem} onClose={() => setSheet(null)} onName={(name, about) => (edit({ do: "name", name, about }, "the name") ? setSheet(null) : undefined)} /> : null}
       {sheet === "bin" && open !== null ? <BinSheet name={open.ready.film.explanation.name} busy={busy !== null} problem={problem} onClose={() => setSheet(null)} onBin={() => void (async () => {
         setBusy("Binning it.");

@@ -6,6 +6,7 @@ import { isPhraseTool } from "./phrase-tool.js";
 import { askedForBetter, betterAsked, pageToolName, qualities, qualityOf, sdkPageTool, type Quality } from "./wall-page.js";
 import { briefShown, hubDeckbuilderTools, hubPlacesTools, hubReadTools, shownStart, toolSearch } from "./hub-tools.js";
 import { researchToolName, sdkResearchTool } from "./research.js";
+import { filmToolName, sdkFilmTool } from "./film-tool.js";
 
 export const lookUpToolName = "look_up";
 export const webServerName = "web";
@@ -44,7 +45,7 @@ export function pageAfterOutsideTooLong(length: number): string {
 export const brainToolNames = ["Read", "Grep", "Glob", "read_file", "list_folder", "search_files", "find_files"];
 
 export function bringsOutsideText(name: string): boolean {
-  return name !== toolSearch && !isLookUpTool(name) && !isPhraseTool(name) && name !== pageToolName && name !== sdkPageTool && name !== researchToolName && name !== sdkResearchTool && !brainToolNames.includes(name);
+  return name !== toolSearch && !isLookUpTool(name) && !isPhraseTool(name) && name !== pageToolName && name !== sdkPageTool && name !== researchToolName && name !== sdkResearchTool && name !== filmToolName && name !== sdkFilmTool && !brainToolNames.includes(name);
 }
 
 export const onlyReadsNote = "Nothing may be changed, shown, sent or started while you answer this, so that wasn't done, and Phil wasn't asked. Answer with what you can read, and don't try it again.";

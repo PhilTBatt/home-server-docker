@@ -43,6 +43,7 @@ test("an answer's cost and an API look-up's estimate count; a look-up by Claude 
   assert.deepEqual(spentIn({ v: 1, at, chat: "c", question: 1, costUsd: 0.012 }), { at: new Date(at), usd: 0.012 });
   assert.deepEqual(spentIn({ v: 1, kind: "look-up", at, by: "api", costEstimateUsd: 0.03 }), { at: new Date(at), usd: 0.03 });
   assert.deepEqual(spentIn({ v: 1, kind: "online-voice", at, characters: 750, requests: 9, costEstimateUsd: 0.03 }), { at: new Date(at), usd: 0.03 });
+  assert.deepEqual(spentIn({ v: 1, kind: "film", at, work: "0123456789abcdef", step: "drawing", costEstimateUsd: 0.4 }), { at: new Date(at), usd: 0.4 }, "a film he makes");
   for (const line of [{ v: 1, kind: "look-up", at, by: "claude", costEstimateUsd: 0.03 }, { v: 1, kind: "rating", at, costUsd: 1 }, { v: 1, kind: "speech", at }, { at, costUsd: null }, { at, costUsd: -1 }, { at, costUsd: "1" }, { at: "yesterday", costUsd: 1 }, { costUsd: 1 }, null, [1], "x"]) assert.equal(spentIn(line), null, JSON.stringify(line));
   assert.deepEqual(spentInText(`${JSON.stringify({ at, costUsd: 0.5 })}\nnot json\n\n${JSON.stringify({ at, costUsd: 0.25 })}\n`).map((one) => one.usd), [0.5, 0.25]);
 });

@@ -156,6 +156,7 @@ export type Config = {
   emailReader?: true;
   driveMode?: true;
   jarvisDrives?: true;
+  explainerFilms?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;

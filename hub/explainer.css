@@ -296,6 +296,10 @@
   font-size: 0.82rem;
 }
 
+.xp-row-button .xp-by-new {
+  color: var(--accent);
+}
+
 .xp-note {
   margin: 0 0 10px;
   color: var(--muted);
@@ -358,6 +362,111 @@
 
 .xp-make {
   margin-top: 12px;
+}
+
+.xp-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.xp-ask .xp-problem,
+.xp-ask .xp-hint {
+  margin: 0;
+}
+
+.xp-ask-form {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.xp-ask-form .xp-ask-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.xp-ask-form .xp-ask-field span {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.xp-ask-form .xp-input {
+  margin: 0;
+}
+
+.xp-ask-told:empty {
+  margin-bottom: -10px;
+}
+
+.xp-ask-form .xp-pill {
+  flex: 0 0 auto;
+  min-height: 46px;
+}
+
+.xp-ask-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.xp-ask-row .xp-pill {
+  flex: 0 0 auto;
+}
+
+.xp-ask-row .xp-ask-spin {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+}
+
+.xp-ask-doing {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xp-ask-doing b {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.xp-ask-doing span {
+  color: var(--accent);
+  font-size: 0.93rem;
+}
+
+.xp-ask-doing small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.xp-ask-said,
+.xp-ask-good {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.93rem;
+}
+
+.xp-ask-said {
+  color: var(--muted);
+}
+
+.xp-ask-bad {
+  color: var(--warm);
+}
+
+.xp-ask-good {
+  flex: 1 1 auto;
+  color: var(--mint);
 }
 
 .xp-loading {
@@ -813,6 +922,10 @@
 .xp-list[hidden],
 .xp-row-button[hidden],
 .xp-pill[hidden],
+.xp-ask[hidden],
+.xp-ask-form[hidden],
+.xp-ask-row[hidden],
+.xp-ask-doing[hidden],
 .xp-loading[hidden],
 .xp-work[hidden],
 .xp-player[hidden],

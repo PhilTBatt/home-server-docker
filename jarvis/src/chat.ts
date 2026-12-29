@@ -41,6 +41,7 @@ import { achievementSay, guestAchievementsNote, type AchievementEvent, type Achi
 import { onGadgetButton, type GadgetButtons, type GadgetEvent } from "./gadget-buttons.js";
 import { orPressed, pressedNote, type ButtonYes } from "./button-yes.js";
 import { guestPrintNote, printSay, whyPrint, type PrintEvent, type PrintNews } from "./print-news.js";
+import { filmSay, guestFilmNote, whyFilm, type FilmEvent, type FilmNews } from "./film-news.js";
 import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type RecapNews } from "./recap-news.js";
 import { tourPageId, whyTour, type TourEvent, type TourVoice } from "./tour-voice.js";
 import { disruptionSaidFailedNote, disruptionSay, guestDisruptionNote, type DisruptionEvent, type DisruptionNews } from "./disruption-news.js";
@@ -487,6 +488,7 @@ export type ChatDeps = {
   achievements?: AchievementNews;
   gadgetButtons?: GadgetButtons;
   printNews?: PrintNews;
+  filmNews?: FilmNews;
   recap?: RecapNews;
   tour?: TourVoice;
   disruptions?: DisruptionNews;
@@ -1510,7 +1512,7 @@ async function dropListening(deps: ChatDeps & { talk: Talk }, state: ChatState):
 }
 
 type ModeRetry = { kind: "mode retry" };
-type NewsEvent = HimselfEvent | BenchEvent | TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | GadgetEvent | PrintEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | StartEvent;
+type NewsEvent = HimselfEvent | BenchEvent | TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | GadgetEvent | PrintEvent | FilmEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | StartEvent;
 export type ChatInput = { kind: "line"; text: string } | WakeEvent | NewsEvent;
 
 export async function* chatInputs(lines: AsyncIterable<string>, events?: AsyncIterable<WakeEvent>, closing?: AbortSignal, news?: AsyncIterable<NewsEvent>): AsyncGenerator<ChatInput> {
@@ -1711,7 +1713,7 @@ function unheard(answer: EarsAnswer): boolean {
 }
 
 const haltsKept = 8;
-const saysUnasked: ReadonlySet<string> = new Set(["reminders", "snooze", "morning", "sessions", "achievements", "prints", "bench", "himself", "recap", "tour", "disruption", "house sounds", "bins", "routine due", "looked up", "trains"]);
+const saysUnasked: ReadonlySet<string> = new Set(["reminders", "snooze", "morning", "sessions", "achievements", "prints", "films", "bench", "himself", "recap", "tour", "disruption", "house sounds", "bins", "routine due", "looked up", "trains"]);
 
 function typedHalt(deps: ChatDeps, state: ChatState): void {
   const next = deps.phone?.news.peek?.();
@@ -4291,6 +4293,35 @@ async function onPrints(deps: ChatDeps, state: ChatState, event: PrintEvent): Pr
   deps.prompt();
 }
 
+async function onFilms(deps: ChatDeps, state: ChatState, event: FilmEvent): Promise<void> {
+  if (event.kind === "films note") {
+    if (state.guest) return;
+    deps.interrupt?.();
+    deps.write(`  (${printable(event.line)})\n`);
+    deps.prompt();
+    return;
+  }
+  if (deps.filmNews === undefined || !quiet(state)) return;
+  const { got, quiet: hubQuiet } = deps.filmNews.take();
+  if (got.length === 0) return;
+  const mode = policyMode(state);
+  deps.interrupt?.();
+  if (state.guest || mode === "guest") {
+    deps.write(`  (${guestFilmNote})\n`);
+    deps.prompt();
+    return;
+  }
+  const said = filmSay(got);
+  if (hubQuiet || !speaksUnprompted(mode, "film")) {
+    deps.write(`  (${printable(hubQuiet ? `${said} (not said: the hub is in bedtime, away or guest mode)` : unsaidNote(said, mode))})\n`);
+    deps.prompt();
+    return;
+  }
+  await settle(deps, state);
+  await sayLine(deps, state, { say: said }, "own", whyFilm);
+  deps.prompt();
+}
+
 function dangerNow(deps: ChatDeps, state: ChatState, say: string): boolean {
   if (!state.answering || !speaksUnprompted(policyMode(state), "bench")) return false;
   letFinish(state);
@@ -5230,7 +5261,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
   try {
     current.prompt();
     const modeEvents = current.modes === undefined ? undefined : eager(current.modes.events, (event) => guestsSeen(current, state, event));
-    const news = [current.features, current.trains?.events, found?.events, modeEvents, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone === undefined ? undefined : eager(current.phone.news.events, () => typedHalt(current, state)), current.achievements?.events, current.gadgetButtons?.events, current.printNews?.events, current.bench?.events, himselfSays?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.starts?.news.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
+    const news = [current.features, current.trains?.events, found?.events, modeEvents, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone === undefined ? undefined : eager(current.phone.news.events, () => typedHalt(current, state)), current.achievements?.events, current.gadgetButtons?.events, current.printNews?.events, current.filmNews?.events, current.bench?.events, himselfSays?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.starts?.news.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
     for await (const input of readied(chatInputs(current.lines, current.wake === undefined ? undefined : eager(current.wake, (event) => (himselfHeard(state, event), event.kind === "done" ? haltNow(current, state, event.answer.last?.text ?? "", event.id) : undefined)), current.closing, news.length === 0 ? undefined : news.length === 1 ? news[0] : merged<NewsEvent>(...news)), (yes) => ((idle = yes), deps.ready?.(yes)))) {
       if (saysUnasked.has(input.kind)) state.lastOwn = null;
       if (input.kind === "reminders" || input.kind === "reminders note") {
@@ -5259,6 +5290,10 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       if (input.kind === "prints" || input.kind === "prints note") {
         await onPrints(current, state, input);
+        continue;
+      }
+      if (input.kind === "films" || input.kind === "films note") {
+        await onFilms(current, state, input);
         continue;
       }
       if (input.kind === "bench" || input.kind === "bench note") {

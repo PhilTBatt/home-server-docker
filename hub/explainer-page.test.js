@@ -114,16 +114,24 @@ test("the page's own code never writes HTML, never runs words as code, keeps not
     never(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|dangerouslySetInnerHTML|\beval\(|new Function|<style|\sstyle=\{?"|confirm\(|alert\(|localStorage|sessionStorage|indexedDB|document\.cookie|serviceWorker/, "does something a page here never does");
     never(/(^|[^:"'`\\])\/\/(?!\/).*|\/\*.*/m, "has a comment");
     never(/["'`](?:https?:)?\/\/[a-z].*/, "names an outside address");
-    for (const [, path] of text.matchAll(/["`](\/api\/[a-z][^"`$?]*)/g)) assert.match(path, /^\/api\/(explainer(\/(voice|clips)\/?)?|model-library)\/?$/, `${name}: ${path}`);
+    for (const [, path] of text.matchAll(/["`](\/api\/[a-z][^"`$?]*)/g)) assert.match(path, /^\/api\/(explainer(\/(voice|clips|films)\/?)?|model-library)\/?$/, `${name}: ${path}`);
   }
   const api = source("api.ts");
   assert.match(api, /credentials: "same-origin", cache: "no-store"/);
   assert.match(source("films.ts"), /cache: "no-cache"/, "a film the hub has a newer copy of is never played from the old one");
 });
 
+test("what he asked for is never cut short while it's being made, and what's said about Jarvis's checker is the hub's own sentence", () => {
+  assert.match(body(".xp-ask-doing b"), /overflow-wrap: anywhere;/);
+  for (const selector of [".xp-ask-doing b", ".xp-ask-doing", ".xp-ask-row", ".xp-ask"]) assert.doesNotMatch(body(selector), /clamp|overflow: hidden|ellipsis|nowrap|max-height/, selector);
+  const words = /export const notAbleWords = "([^"]+)\.";/.exec(source("ui/ask.tsx"))?.[1] ?? "none";
+  assert.ok(read("../api/src/modules/explainer/films-routes.ts").includes(`export const notAble = { error: "${words}" };`), words);
+});
+
 test("the page reads what the hub's routes really answer: a save gives the film's id, name and rev, and a new one is sent with a key of its own", () => {
   const routes = read("../api/src/modules/explainer/routes.ts");
-  assert.equal(routes.match(/send\(summaryOf\(saved\)\)/g)?.length, 3);
+  assert.equal(routes.match(/send\((?:summaryOf\(saved\)|marked\(summaryOf\(saved\), await marks\(\)\))\)/g)?.length, 3);
+  assert.match(routes, /\{ \.\.\.summary, by: "jarvis" as const, opened: /, "a film he made has the same, and two more");
   assert.match(read("../api/src/modules/explainer/store.ts"), /return \{ id: saved\.id, name: saved\.name, rev: saved\.rev, changed: saved\.changed, moments: /);
   assert.match(routes, /saveIdOf\(request, 8\)/);
   assert.match(routes, /error instanceof Stale\) return reply\.code\(409\)\.send\(\{ error: staleExplanation, current: \{ rev: /);

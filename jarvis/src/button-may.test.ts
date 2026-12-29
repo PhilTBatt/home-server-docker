@@ -8,6 +8,7 @@ import { bringsOthersWords, lookUpToolName } from "./look-up-tool.js";
 import { createPcGate } from "./pc-tools.js";
 import { phraseToolName } from "./phrase-tool.js";
 import { researchToolName } from "./research.js";
+import { filmToolName } from "./film-tool.js";
 import { pageToolName } from "./wall-page.js";
 
 const readOnly = [...hubLists.hubReadTools, ...hubLists.hubDeckbuilderTools, ...hubLists.hubPlacesTools, "get_wall_answers"];
@@ -15,7 +16,7 @@ const readOnly = [...hubLists.hubReadTools, ...hubLists.hubDeckbuilderTools, ...
 function hisTools(): string[] {
   const lists = Object.entries(hubLists).filter(([name, value]) => /^hub\w*(?:Tools|Controls|Changes)$/.test(name) && Array.isArray(value));
   assert.ok(lists.length >= 15, "hub-tools.ts's lists were found");
-  return [...new Set([...lists.flatMap(([, value]) => value as string[]), lookUpToolName, pageToolName, researchToolName, phraseToolName])];
+  return [...new Set([...lists.flatMap(([, value]) => value as string[]), lookUpToolName, pageToolName, researchToolName, filmToolName, phraseToolName])];
 }
 
 test("every tool of his that isn't only for reading is sorted into what a button may say yes to or what it never may, once, so a new one is decided on and never guessed", () => {

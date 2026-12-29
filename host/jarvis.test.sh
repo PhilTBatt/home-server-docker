@@ -1136,6 +1136,90 @@ printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_PAGES=on\n' > "
 run > /dev/null
 check "a skill folder that's a link to somewhere else isn't lent" "$pages_line" "$(cat "$work/docker.log")"
 
+films_built() {
+  fresh
+  mkdir -p "$work/repo/hub/dist"
+  echo "example" > "$work/repo/hub/dist/film-apart.js"
+  repo_real=$(cd "$work/repo" && pwd -P)
+  hub_lent="-v $repo_real/hub:/hub:ro"
+  printf 'API_TOKEN=hub-test-token\n%s\n' "${1:-EXPLAINER_FILMS=on}" > "$work/repo/api/.env"
+}
+
+for line in "" "EXPLAINER_FILMS=off" "EXPLAINER_FILMS=On" "EXPLAINER_FILMS=on\nEXPLAINER_FILMS=off"; do
+  films_built "$(printf '%b' "${line:-PORT=1}")"
+  output=$(run)
+  check "without EXPLAINER_FILMS=on, Jarvis starts exactly as before, with no hub folder lent to him: ${line:-not set}" "$pages_line" "$(cat "$work/docker.log")"
+  check "and nothing's said about it: ${line:-not set}" "0" "$(grep -c "EXPLAINER_FILMS" <<< "$output")"
+done
+
+for line in "EXPLAINER_FILMS=on" "EXPLAINER_FILMS=on # Jarvis makes films" "EXPLAINER_FILMS=\"on\""; do
+  films_built "$line"
+  output=$(run)
+  check "with $line in api/.env the whole hub folder is lent to him read-only, since a rebuild swaps hub/dist for a new folder, and nothing else changes" "docker compose run --rm -e API_TOKEN $hub_lent jarvis | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
+  check "and with the pages built there's nothing to say: $line" "0" "$(grep -c "EXPLAINER_FILMS" <<< "$output")"
+done
+
+films_built
+mkdir -p "$work/repo/hub/circuits/boards"
+echo "WIFI = 'example'" > "$work/repo/hub/circuits/boards/secrets.example.py"
+run > /dev/null
+check "with no secrets.py among the boards' files there's nothing to hide, and nothing's made there" "docker compose run --rm -e API_TOKEN $hub_lent jarvis | card= group= token=hub-test-token|no" "$(cat "$work/docker.log")|$([ -e "$work/repo/hub/circuits/boards/secrets.py" ] && echo yes || echo no)"
+
+films_built
+mkdir -p "$work/repo/hub/circuits/boards"
+echo "WIFI = 'example'" > "$work/repo/hub/circuits/boards/secrets.py"
+run > /dev/null
+check "one that's there can hold a Wi-Fi password, so he's lent an empty file over it" "docker compose run --rm -e API_TOKEN $hub_lent -v /dev/null:/hub/circuits/boards/secrets.py:ro jarvis | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
+
+films_built
+mkdir -p "$work/repo/ears"
+echo "EARS_TOKEN=ears-test-token" > "$work/repo/ears/.env"
+printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_EARS=push\n' > "$work/repo/jarvis/.env"
+run > /dev/null
+check "it's lent with ears and no voice" "docker compose -f docker-compose.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN $hub_lent jarvis | card= group= token=hub-test-token" "$(cat "$work/docker.log")"
+
+films_built
+voice_on
+run > /dev/null
+check "it's lent with a voice and no ears" "docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml run --rm -e API_TOKEN $hub_lent jarvis | card=1 group=$(group 1) token=hub-test-token" "$(grep " run --rm " "$work/docker.log")"
+
+films_built
+mkdir -p "$work/repo/ears"
+echo "EARS_TOKEN=ears-test-token" > "$work/repo/ears/.env"
+voice_on
+echo "JARVIS_EARS=wake" >> "$work/repo/jarvis/.env"
+run > /dev/null
+check "it's lent with a voice and ears" "docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN $hub_lent jarvis | card=1 group=$(group 1) token=hub-test-token" "$(grep " run --rm " "$work/docker.log")"
+
+for missing in dist/film-apart.js dist; do
+  films_built
+  rm -r "${work:?}/repo/hub/$missing"
+  output=$(run)
+  check "with the pages not built he still starts, and it's lent, so building them is all it takes: no hub/$missing" "0|docker compose run --rm -e API_TOKEN $hub_lent jarvis | card= group= token=hub-test-token" "$?|$(cat "$work/docker.log")"
+  check_has "and it says what to run: no hub/$missing" "hub/dist/film-apart.js, isn't built yet, so he won't make any until it is. Build it with: bash host/hub-build.sh" "$output"
+done
+
+for linked in hub hub/dist; do
+  films_built
+  mkdir -p "$work/elsewhere-hub/dist"
+  rm -r "${work:?}/repo/$linked"
+  ln -s "$work/elsewhere-hub" "$work/repo/$linked"
+  output=$(run)
+  check "one that's a link to somewhere else isn't lent, and he starts without it: $linked" "0|$pages_line" "$?|$(cat "$work/docker.log")"
+  check_has "and it says so: $linked" "hub or hub/dist is missing or a link, so it isn't lent to Jarvis and he won't make films." "$output"
+done
+
+films_built
+rm -r "${work:?}/repo/hub"
+output=$(run)
+check "with no hub folder nothing is lent, so Docker makes no empty one in the repo" "$pages_line|no" "$(cat "$work/docker.log")|$([ -e "$work/repo/hub" ] && echo yes || echo no)"
+
+for what in check sound-test; do
+  films_built
+  run "$what" > /dev/null
+  check "only a real start is lent it, not $what" "0" "$(grep -c ":/hub" "$work/docker.log")"
+done
+
 fresh
 output=$(run check)
 check "check asks his container to read the settings with his own code, with the hub's token as a real start has, and no terminal" "docker compose run --rm -T -e API_TOKEN jarvis npm run --silent check-settings | card= group= token=hub-test-token" "$(cat "$work/docker.log")"

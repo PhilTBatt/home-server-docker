@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createFileStore } from "../workshop/files.js";
+import type { FilmsDesk, Silence } from "./films.js";
 import { builtInLines } from "./lines.js";
 import { explanationIdPattern, type ExplanationStore } from "./store.js";
 
@@ -22,7 +23,9 @@ export type Landed = "kept" | "not wanted" | "unknown" | "not a sound" | "full" 
 export type FilmVoice = {
   builtIn(film: string): boolean;
   builtInClip(key: string): boolean;
-  ask(film: string): Promise<"asked" | "full" | "no film">;
+  silence(film: string): Promise<Silence>;
+  clipSilence(key: string): Promise<Silence>;
+  ask(film: string): Promise<"asked" | "full" | "no film" | "unopened" | "unknown">;
   view(film: string, at: number): Promise<FilmView | null>;
   clip(key: string): Promise<Buffer | null>;
   take(): { id: string; text: string } | null;
@@ -37,7 +40,7 @@ export type FilmVoice = {
   tidy(): Promise<number>;
   savedBytes(): Promise<number>;
 };
-export type FilmVoiceOptions = { store: Pick<ExplanationStore, "get" | "all" | "whenChanged">; folder?: string; lines?: typeof builtInLines; lineMs?: number; mostClips?: number; mostBytes?: number };
+export type FilmVoiceOptions = { store: Pick<ExplanationStore, "get" | "all" | "whenChanged">; folder?: string; lines?: typeof builtInLines; lineMs?: number; mostClips?: number; mostBytes?: number; silence?: FilmsDesk["silence"] };
 
 type Waiting = { key: string; text: string; again: boolean };
 type Out = Waiting & { id: string; landing: boolean; timer: ReturnType<typeof setTimeout> };
@@ -139,14 +142,25 @@ export function createFilmVoice(options: FilmVoiceOptions): FilmVoice {
     wake();
   };
   const tidy = () => inTurn(sweep);
+  const silence = async (film: string): Promise<Silence> => (Object.hasOwn(films, film) ? null : ((await options.silence?.(film)) ?? null));
+  const clipSilence = async (key: string): Promise<Silence> => {
+    if (options.silence === undefined || builtInKeys.has(key) || !clipKeyPattern.test(key)) return null;
+    const using = (await store.all().catch(() => [])).filter((one) => one.explanation.moments.some((each) => clipKey(each.say) === key));
+    const each = await Promise.all(using.map((one) => silence(one.id)));
+    return each.includes(null) ? null : (each[0] ?? null);
+  };
   store.whenChanged(async () => void (await tidy()));
 
   return {
     builtIn: (film) => Object.hasOwn(films, film),
     builtInClip: (key) => builtInKeys.has(key),
+    silence,
+    clipSilence,
     async ask(film) {
       const lines = await linesOf(film);
       if (lines === null) return "no film";
+      const shut = await silence(film);
+      if (shut !== null) return shut;
       const missing: Waiting[] = [];
       for (const [, text] of lines) {
         const key = clipKey(text);
@@ -158,7 +172,7 @@ export function createFilmVoice(options: FilmVoiceOptions): FilmVoice {
       return "asked";
     },
     async view(film, at) {
-      const all = await linesOf(film);
+      const all = (await silence(film)) === null ? await linesOf(film) : null;
       if (all === null) return null;
       const lines: FilmView["lines"] = {};
       const toMake = new Set<string>();
@@ -170,7 +184,7 @@ export function createFilmVoice(options: FilmVoiceOptions): FilmVoice {
       }
       return { lines, waiting: toMake.size, jarvis: polls === 0 && at - lastSeen >= jarvisHereMs ? "away" : voiced ? "ready" : "voiceless" };
     },
-    clip: (key) => (clipKeyPattern.test(key) ? files.read(fileOf(key)).catch(() => null) : Promise.resolve(null)),
+    clip: async (key) => (clipKeyPattern.test(key) && (await clipSilence(key)) === null ? files.read(fileOf(key)).catch(() => null) : null),
     take() {
       if (out !== null) return null;
       const next = waiting.shift();

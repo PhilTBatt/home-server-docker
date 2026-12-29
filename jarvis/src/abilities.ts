@@ -61,6 +61,7 @@ const abilities: readonly Ability[] = [
   { says: "his workshop log: what settings and filament he used for a print or a board he built, whether it worked, and which filament has worked best" },
   { says: "watching a print through the camera and pausing it if it has plainly failed", hub: ["printWatch"] },
   { says: "designing a part to 3D print when he says design me something, and changing it when he says make it taller", hub: ["modelDesign"] },
+  { says: "making a film of how something works", hub: ["explainerFilms"] },
   { says: "teaching him the last patch", needs: (config) => config.teach === true },
   { says: "saving a note to his brain", hub: ["memoryUpload"] },
   { says: "looking at a photo he sends from his phone and answering about it", hub: ["talkPhoto"], needs: (config) => config.phone },

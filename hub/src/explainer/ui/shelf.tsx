@@ -1,10 +1,11 @@
+import type { ComponentChildren } from "preact";
 import type { Summary } from "../api.js";
 import { builtIns } from "../films.js";
 import { CubeIcon, FilmIcon } from "./icons.js";
 
-export type ShelfProps = { mine: readonly Summary[] | null; guest: boolean; trouble: string | null; onBuiltIn: (id: string) => void; onMine: (id: string) => void; onMake: () => void };
+export type ShelfProps = { mine: readonly Summary[] | null; guest: boolean; trouble: string | null; ask: ComponentChildren; onBuiltIn: (id: string) => void; onMine: (id: string) => void; onMake: () => void };
 
-export function Shelf({ mine, guest, trouble, onBuiltIn, onMine, onMake }: ShelfProps) {
+export function Shelf({ mine, guest, trouble, ask, onBuiltIn, onMine, onMake }: ShelfProps) {
   return (
     <div class="xp-shelf">
       <section aria-labelledby="xp-ready">
@@ -33,6 +34,7 @@ export function Shelf({ mine, guest, trouble, onBuiltIn, onMine, onMake }: Shelf
           <h2 id="xp-mine" class="xp-head">
             Yours
           </h2>
+          {ask}
           {trouble !== null ? (
             <p class="xp-note" role="status">
               {trouble}
@@ -52,6 +54,7 @@ export function Shelf({ mine, guest, trouble, onBuiltIn, onMine, onMake }: Shelf
                       <small>
                         {one.moments} {one.moments === 1 ? "moment" : "moments"}
                       </small>
+                      {one.by === undefined ? null : <small class={one.opened === true ? undefined : "xp-by-new"}>{one.opened === true ? "Jarvis made this" : "Jarvis made this, not watched yet"}</small>}
                     </span>
                   </button>
                 </li>

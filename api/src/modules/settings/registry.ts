@@ -156,6 +156,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "PC_PHOTO_CHECK", name: "checking a PC build from a photo, by Claude", category: "phone", phone: "desk" },
   { key: "FORGE_IDEAS", name: "ideas from Claude in the Design studio", category: "phone", phone: "desk" },
   { key: "FORGE_PHOTO", name: "a model from a photo of a thing, by Claude", category: "phone", phone: "desk" },
+  { key: "EXPLAINER_FILMS", name: "asking Jarvis to make a film, by Claude", category: "phone", phone: "desk" },
   { key: "TALK_PHOTO", name: "asking Jarvis about a photo, by Claude", category: "phone", phone: "desk" },
   { key: "DECKBUILDER", name: "your deckbuilder game's runs", category: "building", phone: "off-only" },
   { key: "SETTINGS_FLIP", name: "flipping a switch from that page, with a yes", category: "phone", phone: "desk" },

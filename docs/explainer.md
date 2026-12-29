@@ -171,6 +171,15 @@ With movement turned down in the phone's settings, a film is a row of still pict
 
 Saved films are kept on the server in `api/data/explainer.json`: 30 at most, each with its whole design in it, so changing the design afterwards doesn't change the film. Two devices can't write over each other: the second save is told what's there now. Guests can watch the built-in films and see none of yours, a lockdown closes yours to everyone, and Forget on "What the hub knows about me" removes them all.
 
+## Asking Jarvis for one
+
+With `EXPLAINER_FILMS=on` (README, Explainers), say or type "make me a film about how a door handle works", or use the box in Explainers. He makes it the way this page says to: he looks up how the thing really works, draws the design, writes the moments, has it checked, looks at the stills and mends it, a few goes at most. What he can't get right he says so about, and nothing's saved.
+
+- **What he keeps to that a film of yours needn't:** no web addresses, no code, nothing that talks as him or as anybody else, nothing that tells anybody to do something outside the film, and his sources by the name of the site only. One that breaks a rule is refused whole.
+- **He says what he guessed.** It's under About this film, in the ... menu, with what he simplified. A film he made can still be wrong and look sure of itself.
+- **"Make it slower", "the second bit's wrong"** make a new film from the last one you opened, or the last one he made. So does Ask Jarvis to change it, in the ... menu. The one you had is never written over.
+- **He doesn't read it out until you've opened it.** After that it's a film like any other.
+
 ## Jarvis's voice
 
 Jarvis reads each line once, in his own voice on the server, and the hub keeps it. It's the same voice whatever `JARVIS_VOICE` is, it costs nothing, and no words leave the house. He does it when nobody needs him, so the first time takes a minute or more for a film with two minutes of talking; after that it's there at once. Change a line and only that line is made again. The words on screen are the words he says, from the same place in the file, and the speaker button turns him off.
