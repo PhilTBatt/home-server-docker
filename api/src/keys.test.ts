@@ -311,6 +311,7 @@ const whoMayUse = {
     GET /benchcam/circuit /benchcam/frame
     POST /benchcam/look /benchcam/seen /benchcam/start /benchcam/stop
     PUT /benchcam/frame
+    POST /benchlight/screen /benchlight/show /benchlight/shown
     GET /cant-do
     POST /cant-do/build
     POST /canvas/answer

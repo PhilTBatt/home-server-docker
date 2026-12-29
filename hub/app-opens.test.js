@@ -68,7 +68,7 @@ test("a walk round the app counts each tab, tile, page, view, sheet and Try agai
 });
 
 test("what's sent is only ids from the list and how many times, whatever was on the page or typed into it", async () => {
-  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const page = await openPage({ features: { ...featuresOf("all"), benchCamera: true }, replies: pageReplies() });
   await page.tour(() => undefined);
   await page.open("jarvis/say");
   page.byId("phrases-find").value = "a private thing";

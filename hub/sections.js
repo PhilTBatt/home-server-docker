@@ -5,7 +5,7 @@
  * @typedef {"home" | "day" | "travel" | "room" | "media" | "workshop" | "more" | "jarvis" | "settings"} TabId
  * @typedef {{ id: string, name: string, cards: string[] }} View
  * @typedef {"tab" | "day" | "room" | "workshop" | "more" | "settings" | "security"} Place
- * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], file?: string, holds?: true }} Page
+ * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], file?: string, needs?: string, holds?: true }} Page
  * @typedef {{ page: string, view: string | null }} Route
  * @typedef {"" | "tall" | "wide"} Shape
  * @typedef {{ id: string, name: string, cards: string[], page: string, view: string | null, tone: string, shape: Shape }} Tile
@@ -160,6 +160,7 @@ export const pages = [
   { id: "explainer", tab: "workshop", place: "workshop", name: "Explainers", about: "Films of how things work", icon: "film", tone: "purple", views: [], file: "explainer.html" },
   { id: "gadgetstudio", tab: "workshop", place: "workshop", name: "Gadget studio", about: "Cases to fit your parts", icon: "chip", tone: "yellow", views: [], file: "gadget.html" },
   { id: "benchcam", tab: "workshop", place: "workshop", name: "Build with Jarvis", about: "A step at a time, with your phone watching the board", icon: "mic", tone: "purple", views: [], file: "benchcam.html" },
+  { id: "benchlight", tab: "workshop", place: "workshop", name: "Bench light", about: "A projector lights up the hole you want", icon: "bulb", tone: "mint", views: [], file: "bench-light.html", needs: "benchCamera" },
   { id: "drive", tab: "workshop", place: "workshop", name: "Drive mode", about: "See through the robot, and drive it", icon: "pad", tone: "blue", views: [], file: "drive.html" },
   { id: "room", tab: "room", place: "tab", name: "House", about: "Lights, scenes, the door, sensors and build walk-throughs", icon: "bulb", tone: "warm", holds: true, views: [{ id: "lights", name: "Lights", cards: ["lights-card", "wake-card", "scenes-card"] }, { id: "door", name: "Door", cards: ["door-card"] }, { id: "sensors", name: "Sensors", cards: ["sensors-card"] }, { id: "build", name: "Build", cards: ["guide-card"] }] },
   { id: "gadgets", tab: "room", place: "room", name: "Gadgets", about: "Game pads, your own gadgets and sensor boards", icon: "pad", tone: "purple", views: [{ id: "all", name: "Gadgets", cards: ["gadgets-card"] }] },
@@ -274,6 +275,7 @@ export function sectionsOn(on, gone) {
  * @returns {boolean}
  */
 export function pageOn(page, on, gone) {
+  if (page.needs !== undefined && on[page.needs] !== true) return false;
   return isTab(page.id) || page.file !== undefined || viewsOn(page, on, gone).length > 0 || inside(page.id).some((inner) => inner.file === undefined && pageOn(inner, on, gone));
 }
 

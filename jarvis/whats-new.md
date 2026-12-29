@@ -320,6 +320,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 DRIVE_MODE: You can add up to four buttons of your own to the Nunchuk and pick what each one does on the phone, like changing its control set or stopping everything.
 - 2026-12-29 DRIVE_MODE: Say play the marble maze, and tilt your Nunchuk to roll a marble home on the TV. Z starts a new maze and C leaves. Tap Z on your other Nunchuk and two of you can race.
 - 2026-12-29: Once your 3D room is switched on, you can put your gadgets in it. Stand one on the desk, then tap it to see if it's on and what it's reading, or to open its wiring.
+- 2026-12-29: Your phone can line a projector or a screen up with its camera, so the light lands on the right hole of your real board. It needs the bench camera switched on. No real projector has been tried.
 
 ## Already told
 

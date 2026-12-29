@@ -476,6 +476,7 @@ import { piecesRoutes } from "./modules/pieces/routes.js";
 import { benchPieces, createPieceParts, modelForWalk } from "./modules/pieces/setup.js";
 import { setUpGuides, type GuideSet } from "./modules/guides/setup.js";
 import { benchFrameRead, setUpBenchCamera } from "./modules/benchcam/setup.js";
+import { lightRoutes } from "./modules/benchlight/routes.js";
 import { guidePage } from "./modules/guides/wall.js";
 import { createBench, heardFrom, oldBenchPages } from "./modules/bench/bench.js";
 import { benchedDesk } from "./modules/bench/desk.js";
@@ -1475,6 +1476,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const guideSet: GuideSet = setUpGuides(app, { prefix: "/guides", circuits: circuitStore, drawer: () => partsDrawer, file: options.benchBuildsFile, model: modelForWalk(pieceParts.builds, () => guestNow()), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, finished: (guide) => void workshopLogSet.parts.built(guide).catch(() => undefined), changed: () => benchLook.stir(), others: (name) => bench.start(name), elsewhere: async (asked, caller) => (caller === "login" || benchUp() ? bench.move(asked, guestNow()) : null), openWall: (caller) => openBench?.(caller) ?? "off" });
   const guideWalk = guideSet.walk;
   const benchCamera = setUpBenchCamera(app, { prefix: "/benchcam", looksFile: options.benchLooksFile, on: options.config.benchCamera?.on === true, walk: guideWalk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, whenLocked: lockdownStore?.whenLocked, looksOn: options.config.circuitsPhotoCheck?.on === true, jarvisToken: options.config.jarvisToken !== undefined, origins: ownOrigins(options.config.hubHostname), ownerOf: signInSession, pieces: benchPieces(pieceParts.builds), send: options.config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(options.config.ntfyTopic, notification), changed: () => benchBuild.look(), showWall: () => void (benchUp() || openBench?.("phone")), wallShows: () => benchUp() });
+  app.register(lightRoutes, { prefix: "/benchlight", on: options.config.benchCamera?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, whenLocked: lockdownStore?.whenLocked });
   app.register(piecesRoutes, { prefix: "/pieces", on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), ...pieceParts, looks: benchCamera.looks, library: modelLibrary, views: modelViews, walk: () => guideWalk, guides: guideSet.desk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, openWall: (caller) => openBench?.(caller) ?? "off" });
   const benchBuild: BuildOnWall = createBuildOnWall({ walk: guideWalk, glance: (wanted) => benchCamera.desk.glance(wanted), changed: () => benchLook.stir() });
   guideWalk.onChange(() => benchBuild.look());
