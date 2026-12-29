@@ -5,6 +5,8 @@ import test from "node:test";
 import { applyTap, newCardState, phoneSizes } from "./canvas-card.js";
 import { build, cardNode, clockTexts, countText, guestKept, keptStates, partNode, phoneView, setClocks, stillView, svgSpace } from "./canvas-phone.js";
 import { wiringProblems } from "./card-wiring.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { openPage, replied } from "./page-rig.js";
 
 /**
  * @typedef {import("./canvas-card.js").ShownCard} ShownCard
@@ -168,4 +170,19 @@ test("the phone draws a picture as an img of the hub's address, and keeps the sa
   assert.match(css, /\.cv-phone-card \.cv-picture-box \{[^}]*align-self: flex-start;\n  width: auto;\n  height: auto;\n  max-width: 100%;\n  max-height: 220px;[^}]*object-fit: contain;/);
   const source = readFileSync(new URL("./canvas-phone.js", import.meta.url), "utf8");
   assert.match(source, /const pictures = \{ before: phone\.pictures, now: new Map\(\) \};\n  part\("canvas-list"\)\.replaceChildren\(\.\.\.views\.map\(\(view, index\) => build\(cardNode\(view\), document, \(tap\) => void tapCard\(index, tap\), pictures\)\)\);\n  phone\.pictures = pictures\.now;/);
+});
+
+test("what came of an answer is said even when the cards were read again while it was on its way", async () => {
+  /** @type {(value: any) => void} */
+  let answer = () => undefined;
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/canvas": { cards: [shopping] }, "POST /api/canvas/answer": () => new Promise((done) => (answer = done)) } });
+  await page.open("jarvis/claude");
+  const list = page.byId("canvas-list");
+  await page.click(list.querySelector(".cv-check"));
+  const before = page.asked("/api/canvas");
+  await page.pass(31_000, 5_000);
+  assert.ok(page.asked("/api/canvas") > before, "the cards were read again meanwhile");
+  answer(replied(409, { error: "not up" }));
+  await page.settle();
+  assert.deepEqual([list.querySelector(".cv-check").getAttribute("aria-pressed"), list.querySelector(".cv-sent")?.textContent], ["true", "Not sent: the card isn't on the wall now"]);
 });

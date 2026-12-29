@@ -154,7 +154,8 @@ export function nfcCard(helpers) {
       await listenForTags(new scope.NDEFReader(), view, { signal: stop.signal, onFlow: (flow) => run(flow), onUnknown: () => answer("That tag isn't one of the hub's."), onError: () => answer("Couldn't read that tag. Hold it still and try again."), writing: () => writing });
       line.textContent = "Listening. Touch a tag to the back of the phone while this page is open.";
     } catch (error) {
-      if (listening === stop) stopListening();
+      if (stop.signal.aborted) return;
+      stopListening();
       line.textContent = scanTrouble(error);
     }
   };
@@ -163,7 +164,11 @@ export function nfcCard(helpers) {
     const flow = nfcFlows.find((known) => known === button.dataset.flow);
     if (flow !== undefined) button.addEventListener("click", () => run(flow));
   }
-  listen.addEventListener("click", () => (listening === null ? startListening() : stopListening()));
+  listen.addEventListener("click", () => {
+    if (listening === null) return startListening();
+    stopListening();
+    line.textContent = "Stopped listening.";
+  });
   for (const button of writes) {
     const flow = nfcFlows.find((known) => known === button.dataset.write);
     button.addEventListener("click", async () => {

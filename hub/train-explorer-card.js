@@ -84,7 +84,8 @@ export function isRunReply(value) {
  * @returns {string}
  */
 export function lateText(late) {
-  if (late === null || late === 0) return "on time";
+  if (late === null) return "no live time";
+  if (late === 0) return "on time";
   return late < 0 ? `${-late} min early` : `${late} min late`;
 }
 

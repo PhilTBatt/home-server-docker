@@ -123,6 +123,8 @@ test("a finished print stays for twelve hours with its time, its cost and its ti
   assert.deepEqual([body(off, "printer")?.big, off.opens], ["It’s done", "printer"], "turned off at the plug after it finished, it still finished");
   const unseen = body(await read({ ...over, ended: { ...ended, clock: null, minutes: null, pence: null } }), "printer");
   assert.deepEqual([unseen?.kick, unseen?.rows], ["Finished", [["Used", "86 g"]]], "no time when the end wasn't seen");
+  const used = async (result: "finished" | "failed" | "stopped") => body(await read({ ...over, ended: { ...ended, result, layer: 40 } }), "plate")?.rows.find(([name]) => name === "Used") ?? null;
+  assert.deepEqual([await used("finished"), await used("failed"), await used("stopped")], [["Used", "86 g"], null, null], "a print that didn't finish never says it used all it was sliced for");
   const later = await read(over, {}, { now: new Date("2026-05-13T04:00:00Z") });
   assert.deepEqual([later.opens, body(later, "printer")?.big, later.tabs.map((tab) => tab.id)], ["models", "Nothing printing", ["printer", "models"]]);
 });
@@ -147,6 +149,8 @@ test("the models are the sliced ones first, then the newest, with a shape only o
   assert.deepEqual([none?.state, none?.big], ["empty", "No models yet"]);
   const unsliced = body(await read(idle, { files: { list: async () => [] } }), "models");
   assert.deepEqual([unsliced?.big, unsliced?.sub], ["2 saved", "None of them is sliced yet, so there’s nothing to print."]);
+  const kept = body(await read(idle, { files: { list: async () => [] }, library: { list: async () => [model("0000000c", "Headphone hook", 1), ((one) => ({ ...one, files: one.files.map((each) => ({ ...each, sliced: true })) }))(model("0000000d", "Cable clips", 2))] } }), "models");
+  assert.deepEqual([kept?.big, kept?.sub, kept?.draw?.cards], ["2 saved", "None of them is with the printer’s files, so there’s nothing to print. Share a sliced one from your phone again.", [{ name: "Cable clips", note: "sliced", more: null, shape: null, picture: "/api/model-library/0000000d/plates/2", tone: "watch" }, { name: "Headphone hook", note: "not sliced yet", more: null, shape: null, picture: "/api/model-library/0000000c/plates/2", tone: "jarvis" }]], "a sliced one is never called not sliced");
   const failed = body(await read(full, { files: { list: () => Promise.reject(new Error("no")) }, library: { list: () => Promise.reject(new Error("no")) } }), "models");
   assert.equal(failed?.state, "failed");
   assert.equal(body(await read(full, { files: { list: () => Promise.reject(new Error("no")) } }), "models")?.state, "failed", "files that can't be read are never none sliced");

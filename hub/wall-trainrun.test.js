@@ -110,7 +110,8 @@ test("platforms: a confirmed one stands alone or says changed, an unconfirmed on
   assert.deepEqual(platformOf(stop("x", { usual: "1" })), { platform: "1", note: "not yet confirmed" });
   assert.deepEqual(platformOf(stop("x", { platform: null, usual: "4" })), { platform: "4", note: "usually" });
   assert.deepEqual(platformOf(stop("x", { platform: null })), { platform: "–", note: "" });
-  assert.equal(lateWords(null), "on time");
+  assert.equal(lateWords(null), "no live time");
+  assert.equal(lateWords(0), "on time");
   assert.equal(lateWords(-1), "1 min early");
   assert.equal(lateWords(12), "12 min late");
 });
@@ -194,4 +195,12 @@ test("journeys on the wall: a column an option, each train between its stops and
   assert.equal(arrive.hint, "No journeys found in the three hours searched");
   assert.notEqual(arrive.key, view.key);
   assert.equal(trainRunView(samplePage()).journeys, null, "a train's run has no journeys");
+});
+
+test("how it's known where the train is, and the weather's note and whether it's wet, each redraw on their own", () => {
+  const page = samplePage();
+  const { where, weather } = page;
+  assert.ok(where !== null && weather !== null);
+  const key = trainRunView(page).key;
+  for (const change of [{ where: { ...where, reported: false } }, { weather: { ...weather, note: "Another note" } }, { weather: { ...weather, wet: false } }]) assert.notEqual(trainRunView(samplePage(change)).key, key, JSON.stringify(change));
 });

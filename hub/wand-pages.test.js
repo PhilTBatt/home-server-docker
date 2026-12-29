@@ -58,3 +58,16 @@ test("the list to send from has only what the hub will put up, is read again whe
   assert.deepEqual(rows(), []);
   assert.equal(page.text("wand-pages"), "Nothing can go on the wall just now.");
 });
+
+test("a list of pages that couldn't be got, or couldn't be read, is asked for again by itself", async () => {
+  for (const wrong of [() => replied(500, { error: "starting" }), () => ({ pages: "none" })]) {
+    let well = false;
+    const page = await openPage({ features: featuresOf({ wand: true, wall: true }), replies: { ...pageReplies(), "/api/wall/pages": () => (well ? { pages: [wallPage("server")] } : wrong()) } });
+    await page.open("wall/wand");
+    await page.settle();
+    assert.match(page.text("wand-pages"), /^Couldn't/);
+    well = true;
+    await page.pass(15_000, 1_000);
+    assert.equal(page.page.querySelectorAll("#wand-pages .wand-page").length, 1);
+  }
+});

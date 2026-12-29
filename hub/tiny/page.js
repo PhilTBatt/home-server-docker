@@ -413,17 +413,19 @@ function CUTWORD(m) { const r = Math.round(65536 / m); return ({ 5: "a fifth", 1
     function landOn(d, r) { let c = 0; for (let t = 0; t < d.e.length; t++) { c += d.e[t]; if (c > r) return t; } return d.e.length - 1; }
     function pieceId(text) { const i = M().pieces.indexOf(text); return i >= 2 ? i : -1; }
     function seg(box, label, items, isOn, onPick) {
-      box.textContent = "";
-      if (label) box.appendChild(el("span", "seg-label", label));
-      items.forEach((name, i) => {
-        const b = el("button");
-        b.type = "button";
-        b.setAttribute("role", "radio");
-        b.setAttribute("aria-checked", isOn(i) ? "true" : "false");
-        b.textContent = name;
-        b.addEventListener("click", () => onPick(i));
-        box.appendChild(b);
-      });
+      if (!box._btns || box._btns.length !== items.length || box._btns[0].parentNode !== box) {
+        box.textContent = "";
+        if (label) box.appendChild(el("span", "seg-label", label));
+        box._btns = items.map((name, i) => {
+          const b = el("button");
+          b.type = "button";
+          b.setAttribute("role", "radio");
+          b.textContent = name;
+          b.addEventListener("click", () => onPick(i));
+          return box.appendChild(b);
+        });
+      }
+      box._btns.forEach((b, i) => b.setAttribute("aria-checked", isOn(i) ? "true" : "false"));
     }
     function refocus(box, fn) {
       const a = document.activeElement;
@@ -1103,10 +1105,12 @@ function CUTWORD(m) { const r = Math.round(65536 / m); return ({ 5: "a fifth", 1
         const ff = rec.steps[fi], fd = ff && ff.logits ? distOf(ff) : null, fp = fd ? fd.raw[f.tok] / fd.rawTot : 0;
         let txt = (this._movedTo === fi ? `This went to piece ${fi + 1}, where tiny was about to name a thing, so a strange thing still fits the sentence. ` : "") +
           `It was made to write ${q(f.tok)} where it had picked ${q(f.was)}. tiny itself gave ${q(f.tok)} ${fp < 0.0001 ? "less than a 1 in 10,000" : "only a " + api.pct(fp)} chance there. `;
-        if (after == null || rec.steps.length < fi + 16) txt += "Writing what comes next…";
+        const wrote = Math.min(15, rec.steps.length - 1 - fi);
+        if (!rec.done && (after == null || wrote < 15)) txt += "Writing what comes next…";
+        else if (after == null) txt += "The story ended there, so there's nothing after it to compare.";
         else {
-          txt += `The story has moved on 15 pieces so you can see what it wrote next; press ← to step back through it. `;
-          txt += before == null ? "" : `How sure was it? Over the 15 pieces before, its favourite next piece had on average a ${api.pct(before)} chance; over the 15 after, ${api.pct(after)}. `;
+          txt += `The story has moved on ${wrote} piece${wrote === 1 ? "" : "s"} so you can see what it wrote next; press ← to step back through it. `;
+          txt += before == null ? "" : `How sure was it? Over the 15 pieces before, its favourite next piece had on average a ${api.pct(before)} chance; over the ${wrote} after, ${api.pct(after)}. `;
           if (before != null) txt += Math.abs(after - before) < 0.08 ? "About the same, even after something that makes no sense." : after > before ? "If anything, more sure of itself than before." : "A bit less sure for a while, but it never stops to question the odd word: it just builds on it.";
         }
         o.innerHTML = `<p class="stop-inline mt6">${txt}</p>`;
@@ -1929,17 +1933,21 @@ function CUTWORD(m) { const r = Math.round(65536 / m); return ({ 5: "a fifth", 1
   function clearMeasures() { for (const e of measures.values()) if (e.job) e.job.cancel(); measures.clear(); }
 
   function segButtons(box, label, items, isOn, onPick, extra) {
-    box.textContent = "";
-    if (label) { const s2 = document.createElement("span"); s2.className = "seg-label"; s2.textContent = label; box.appendChild(s2); }
+    if (!box._btns || box._btns.length !== items.length) {
+      box.textContent = "";
+      if (label) { const s2 = document.createElement("span"); s2.className = "seg-label"; s2.textContent = label; box.appendChild(s2); }
+      box._btns = items.map((it, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "radio");
+        b.textContent = it.name;
+        b.addEventListener("click", () => onPick(it, i));
+        return box.appendChild(b);
+      });
+    }
     items.forEach((it, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", isOn(it, i) ? "true" : "false");
-      b.textContent = it.name;
-      if (extra) extra(b, it, i);
-      b.addEventListener("click", () => onPick(it, i));
-      box.appendChild(b);
+      box._btns[i].setAttribute("aria-checked", isOn(it, i) ? "true" : "false");
+      if (extra) extra(box._btns[i], it, i);
     });
   }
   function buildBreakControls() {
@@ -1956,16 +1964,17 @@ function CUTWORD(m) { const r = Math.round(65536 / m); return ({ 5: "a fifth", 1
       if (!hb.hidden) {
         segButtons(hb, "head", Array.from({ length: M.heads }, (_, i) => ({ name: String(i + 1) })), (it, i) => i === S.bk.head, (it, i) => pick(() => { S.bk.head = i; }), (b, it, i) => {
           const c = compare(ablationOf({ kind: "head", layer: S.bk.layer, head: i }));
-          const v = document.createElement("small");
+          const v = b.querySelector("small") || b.appendChild(document.createElement("small"));
           v.className = "imp-v";
           v.textContent = c ? Math.round((1 - c.same) * 100) + "%" : "…";
-          if (c) b.title = `Head ${i + 1}: its favourite next piece changed at ${Math.round((1 - c.same) * 100)}% of the pieces`;
-          b.appendChild(v);
+          b.title = c ? `Head ${i + 1}: its favourite next piece changed at ${Math.round((1 - c.same) * 100)}% of the pieces` : "";
         });
-        const note = document.createElement("span");
-        note.className = "seg-label imp-key";
-        note.textContent = "Under each head: how often its favourite next piece changes when that head is off";
-        hb.appendChild(note);
+        if (!hb.querySelector(".imp-key")) {
+          const note = document.createElement("span");
+          note.className = "seg-label imp-key";
+          note.textContent = "Under each head: how often its favourite next piece changes when that head is off";
+          hb.appendChild(note);
+        }
       }
     }
     if (fo) { const box = $(fo[0]); if (box && box.children[fo[1]]) box.children[fo[1]].focus({ preventScroll: true }); }

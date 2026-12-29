@@ -162,7 +162,7 @@ export function newBody(page: Pick<MediaPage, "newest" | "requests" | "coming">,
   });
 }
 
-const qualityMark = /[\s([{]+(?:\d{3,4}[pi]|4k|uhd|hdr\d*|web[- ]?(?:dl|rip)?|blu-?ray|bd-?rip|br-?rip|dvd(?:rip)?|hdtv|remux|proper|repack|x26[45]|h ?26[45]|hevc|av1)(?=[\s)\]}-]|$).*$/i;
+const qualityMark = /(?:[\s([{]+(?:\d{3,4}[pi]|4k|uhd|hdr\d*|web[- ]?(?:dl|rip)|blu-?ray|bd-?rip|br-?rip|dvd(?:rip)?|hdtv|remux|repack|x26[45]|h ?26[45]|hevc|av1|(?:proper )?(?:web|proper)(?= (?:\d{3,4}[pi]|4k|uhd|x26[45]|h ?26[45]|hevc|av1)\b))|(?<=\b(?:(?:19|20)\d{2}|s\d{1,2}(?:e\d{1,3})?)[)\]}]?)[\s([{]+(?:web|proper))(?=[\s)\]}-]|$).*$/i;
 
 export function plainName(raw: string): string {
   const spaced = raw.replace(/\.(mkv|mp4|avi|m4v)$/i, "").replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();

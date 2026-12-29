@@ -393,6 +393,7 @@ export function browserTalkSound() {
   let allowed = false;
   /** @type {AudioBufferSourceNode[]} */
   let playing = [];
+  let hushes = 0;
   const ready = async () => {
     context ??= new AudioContext();
     await context.resume().catch(() => {});
@@ -428,6 +429,7 @@ export function browserTalkSound() {
         mute.connect(sound.destination);
         const close = () => {
           node.port.onmessage = null;
+          node.port.postMessage("stop");
           source.disconnect();
           node.disconnect();
           mute.disconnect();
@@ -446,8 +448,10 @@ export function browserTalkSound() {
       }
     },
     async play(wav) {
+      const mine = hushes;
       const sound = await ready();
       const buffer = await sound.decodeAudioData(wav);
+      if (hushes !== mine) return;
       await new Promise((resolve) => {
         const source = sound.createBufferSource();
         source.buffer = buffer;
@@ -461,6 +465,7 @@ export function browserTalkSound() {
       });
     },
     hush() {
+      hushes++;
       for (const source of playing) {
         try {
           source.stop();

@@ -217,7 +217,7 @@ test("steps move with Next, which answers, and Back, which doesn't; past the las
   assert.deepEqual(finished.answer?.answer, { type: "steps", step: 2, finished: true });
   const end = partView(steps, 600, wallSizes, finished.state, clock);
   assert.ok(end.type === "steps");
-  assert.deepEqual([end.finished, end.next, end.back], [true, "", true]);
+  assert.deepEqual([end.finished, end.next, end.back], [true, "", false], "a Back that would do nothing isn't there");
   assert.equal(applyTap(one, finished.state, { kind: "step", to: 3 }).answer, null);
 });
 

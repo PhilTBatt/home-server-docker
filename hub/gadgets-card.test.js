@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { backlogMs, buttonName, changeMostMs, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, nearestTo, nearTapPx, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, tooSlowSays, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
+import { backlogMs, buttonName, changeMostMs, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, kindsEveryMs, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, nearestTo, nearTapPx, namesEveryMs, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, tooSlowSays, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
 import { iconNames } from "./icons.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -655,4 +655,31 @@ test("a hub that never answers can't leave a gadget's Save, the wall's menu, Blu
   assert.deepEqual([page.byId("gadgets-save").disabled, page.text("gadgets-form-status"), page.text("gadgets-menu-status")], [false, tooSlowSays, "Couldn't reach the API."]);
   assert.equal(page.byId("gadgets-menu-list").children[2].querySelector("input").checked, true, "the menu goes back to what the hub has");
   for (const [file, name] of [["./gadgets-bluetooth.js", "sendMostMs"], ["./room-sensors.js", "addMostMs"]]) assert.ok(readFileSync(new URL(file, import.meta.url), "utf8").includes(`signal: within(${name})`), file);
+});
+
+test("a button's room scene is named without opening its sheet, and names that couldn't be read, or that are new, are asked for again but not every few seconds", async () => {
+  const set = (/** @type {object} */ press) => ({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...pad, buttons: { ...pad.buttons, view: { press } } }] } });
+  const says = (/** @type {any} */ page) => listed(page)[5][1].replace(" \u00b7 changed", "");
+  const scenes = { scenes: [{ id: "film-night", name: "Film night" }] };
+  const scene = await opened({ ...set({ move: "scene", with: "film-night" }), "/api/scenes": scenes });
+  assert.equal(says(scene), "Set a room scene: Film night");
+  const away = await opened({ ...set({ move: "scene", with: "film-night" }), "/api/scenes": offline });
+  assert.equal(says(away), "Set a room scene: film-night");
+  away.replies["/api/scenes"] = scenes;
+  await away.pass(kindsEveryMs - 10_000, 5_000);
+  assert.equal(away.asked("/api/scenes"), 1);
+  await away.pass(20_000, 5_000);
+  assert.deepEqual([away.asked("/api/scenes"), says(away)], [2, "Set a room scene: Film night"]);
+  await away.pass(namesEveryMs * 2, 30_000);
+  assert.equal(away.asked("/api/scenes"), 2, "once every name is known it isn't asked for again");
+  const page = await opened(set({ move: "open-page", with: "pong" }));
+  assert.equal(says(page), `Open a page: pong (${goneFromWall})`);
+  const asked = page.asked("/api/wall/pages");
+  await page.pass(namesEveryMs - 30_000, 30_000);
+  assert.equal(page.asked("/api/wall/pages"), asked);
+  const pages = structuredClone(/** @type {any} */ (pageReplies()["/api/wall/pages"]));
+  pages.pages.push({ ...pages.pages[0], id: "pong", title: "Pong" });
+  page.replies["/api/wall/pages"] = pages;
+  await page.pass(90_000, 5_000);
+  assert.equal(says(page), "Open a page: Pong");
 });

@@ -490,3 +490,26 @@ test("with Claude busy on one model, the next one's buttons come back when he's 
   await page.pass(200, 10);
   assert.deepEqual([page.text("pieces-model"), page.byId("pieces-ask").disabled, page.byId("pieces-by-hand").disabled], ["Lamp", false, false]);
 });
+
+test("steps Claude wrote that can't be read back at once aren't passed over: the old ones go, and the new ones come when the hub's back", async () => {
+  /** @type {any} */
+  let state = written;
+  const newer = { ...written, steps: [{ ...steps[0], say: "Lay the box on its back." }, steps[1]] };
+  const page = await sheet({ [`/api/pieces/${id}`]: () => state }, { writes: async () => ((state = replied(500, { error: "The hub's restarting" })), { ok: true }) });
+  await page.openSheet();
+  await page.click("pieces-ask");
+  await page.click("pieces-ask");
+  assert.deepEqual([page.text("pieces-status"), page.shown("pieces-made"), page.shown("pieces-fold")], ["The hub's restarting.", false, false]);
+  state = newer;
+  await page.pass(lookAgainMs + 100);
+  assert.deepEqual([page.text("pieces-status"), page.shown("pieces-made"), page.byId("pieces-ask").disabled, page.byId("pieces-steps").querySelector(".pieces-say").textContent], ["", true, false, "Lay the box on its back."]);
+});
+
+test("when Claude couldn't write them and the hub can't be read either, he's told why and Ask comes back", async () => {
+  /** @type {any} */
+  let state = blank;
+  const page = await sheet({ [`/api/pieces/${id}`]: () => state }, { writes: async () => ((state = replied(500, { error: "The hub's restarting" })), { ok: false, says: "Claude couldn't be reached. Try again shortly." }) });
+  await page.openSheet();
+  await page.click("pieces-ask");
+  assert.deepEqual([page.text("pieces-status"), page.byId("pieces-ask").disabled, page.byId("pieces-by-hand").disabled], ["Claude couldn't be reached. Try again shortly.", false, false]);
+});

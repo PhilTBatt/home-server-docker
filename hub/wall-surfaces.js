@@ -94,6 +94,22 @@ export function spotFor(index, screenWidth, screenHeight) {
 
 /**
  * @param {Surface[]} surfaces
+ * @param {number} index
+ * @param {number} screenWidth
+ * @param {number} screenHeight
+ * @returns {Corners}
+ */
+export function freeSpot(surfaces, index, screenWidth, screenHeight) {
+  const taken = surfaces.filter((_, i) => i !== index).map((surface) => boundsOf(surface.corners));
+  const spots = [index, 0, 1].map((at) => spotFor(at, screenWidth, screenHeight));
+  return spots.find((spot) => {
+    const [left, top, right, bottom] = boundsOf(spot);
+    return taken.every(([l, t, r, b]) => right <= l || r <= left || bottom <= t || b <= top);
+  }) ?? spots[0];
+}
+
+/**
+ * @param {Surface[]} surfaces
  * @param {SurfaceKind} kind
  * @param {number} screenWidth
  * @param {number} screenHeight
@@ -101,7 +117,7 @@ export function spotFor(index, screenWidth, screenHeight) {
  */
 export function addSurface(surfaces, kind, screenWidth, screenHeight) {
   if (surfaces.length >= mostSurfaces) return surfaces;
-  return [...surfaces, { kind, corners: spotFor(surfaces.length, screenWidth, screenHeight) }];
+  return [...surfaces, { kind, corners: freeSpot(surfaces, surfaces.length, screenWidth, screenHeight) }];
 }
 
 /**

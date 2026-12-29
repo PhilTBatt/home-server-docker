@@ -368,10 +368,10 @@ export function cityView(map, options) {
     ? []
     : cityDistricts.map((district) => {
         const inside = built.filter((b) => b.plot.district === district);
-        const count = inside.length + (district === "civic" ? 1 : 0);
+        const states = [...inside.map((b) => b.one.state), ...(district === "civic" ? [stateOf("caddy")] : [])];
         const mb = inside.reduce((sum, b) => sum + (b.reading?.mb ?? 0), 0) + (district === "civic" ? (use.get("caddy")?.mb ?? 0) : 0);
-        const bad = inside.filter((b) => b.one.state === "problem" || b.one.state === "warn").length;
-        const parts = [counted(count, "container", "containers"), read && mb > 0 ? memoryWords(mb) : "", bad > 0 ? `${bad} not right` : read && inside.every((b) => b.one.state === "ok") ? "all clear" : ""];
+        const bad = states.filter((state) => state === "problem" || state === "warn").length;
+        const parts = [counted(states.length, "container", "containers"), read && mb > 0 ? memoryWords(mb) : "", bad > 0 ? `${bad} not right` : read && states.every((state) => state === "ok") ? "all clear" : ""];
         const spot = districtSpots[/** @type {keyof typeof districtSpots} */ (district)];
         return { name: districtNames[/** @type {keyof typeof districtNames} */ (district)], x: spot.x, y: spot.y, note: parts.filter((part) => part !== "").join(" · "), district };
       });

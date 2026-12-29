@@ -526,3 +526,9 @@ test("open pull requests say + when a repo has more than the 20 the hub was give
   assert.equal(githubView(page({ repos: [{ ...busy, pulls: { count: 20, more: true, items: capped.map((one) => ({ ...one, byBot: false })) } }], openPulls: 20, botPulls: 0 }), { now }).stats[1].value, "20+");
   assert.equal(githubView(page({ repos: [{ ...busy, pulls: { count: 20, more: false, items: capped } }], openPulls: 20, botPulls: 20 }), { now }).stats[1].value, "20 from bots");
 });
+
+test("no day is marked as today while the year stops before it", () => {
+  const year = page().year;
+  assert.equal(yearView(year, Date.parse("2026-11-29T12:00:00Z")).cells.some((one) => one.today), false, "Saturday isn't today on Sunday");
+  assert.equal(yearView(year, now - 86_400_000).cells.findIndex((one) => one.today), 51 * 7 + 5);
+});

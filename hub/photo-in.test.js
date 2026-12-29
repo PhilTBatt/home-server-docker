@@ -187,7 +187,7 @@ test("a spoken question carries the photo's key too, and a recording with no pho
     createGain = () => ({ gain: {}, connect: () => {}, disconnect: () => {} });
   }
   class Worklet {
-    port = { onmessage: /** @type {any} */ (null) };
+    port = { onmessage: /** @type {any} */ (null), postMessage: () => {} };
     constructor() {
       node = this;
     }

@@ -700,6 +700,13 @@ async function askClaude() {
   picked = 1;
   stopDrawing();
   const after = await loadPieces(model.id);
+  if (wanted !== model.id) return;
+  if (after === null && wrote.ok) {
+    now = null;
+    for (const id of ["pieces-made", "pieces-fold"]) part(id).hidden = true;
+    return void waitForSteps(model.id);
+  }
+  if (after === null) showAsk(model);
   say(wrote.ok ? "" : (wrote.says ?? ""));
   if (after !== null && after.steps !== null) void drawStep(1);
 }

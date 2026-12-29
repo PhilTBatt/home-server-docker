@@ -94,6 +94,8 @@ test("Server is the ring with every service under it, problems first, then a til
   await page.click("tab-button-more");
   assert.deepEqual([page.text("health-title"), page.text("health-line")], ["Needs a look: Jellyfin", "Backup 03:05 · 65% disk free · 1 alert"]);
   assert.equal(page.byId("health-ring").querySelector("text").textContent, "17/18");
+  const arcs = ["services", "backup", "alerts"].map((part) => page.byId("health-ring").querySelector(`.ring-${part}`));
+  assert.deepEqual(arcs.map((arc) => [Number(arc.getAttribute("stroke-dasharray").split(" ")[0]) > 0, Math.abs(Number(arc.getAttribute("stroke-dashoffset")))]), [[true, 0], [true, 218], [true, 366]], "each arc starts with its own line, as a dash of nothing is drawn as a dot of its colour at the top");
   const services = page.byId("health-services").children.map((/** @type {any} */ one) => [one.textContent, one.className]);
   assert.deepEqual(services.slice(0, 2), [["Jellyfin", "service service-warn"], ["Caddy", "service service-ok"]]);
   assert.equal(services.length, 18);

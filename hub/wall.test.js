@@ -745,6 +745,27 @@ test("the corners' set-up opens on F, Escape puts them back, and Save keeps them
   fine(again);
 });
 
+test("Save says why when the main wall is folded and another surface is picked, and keeps nothing", async () => {
+  const wall = await openWall({ picture: { surfaces: true } });
+  const press = async (/** @type {string} */ words) => {
+    const button = wall.page.querySelectorAll(".sf-bar button").find((/** @type {any} */ one) => one.textContent === words);
+    assert.ok(button, words);
+    await wall.click(button);
+  };
+  await wall.key("f");
+  await press("Add a clock");
+  await press("Main wall");
+  await wall.click(wall.page.querySelectorAll(".handle")[0]);
+  for (let step = 0; step < 200 && wall.text("setup-message") === ""; step++) await wall.key("ArrowRight", { shiftKey: true });
+  assert.match(wall.text("setup-message"), /folds over itself/);
+  await press("2: Clock");
+  assert.equal(wall.text("setup-message"), "");
+  await wall.click("fit-save");
+  assert.match(wall.text("setup-message"), /^The main wall's shape folds over itself or is too small, so nothing's saved/);
+  assert.deepEqual([wall.shown("setup"), wall.stored.size], [true, 0]);
+  fine(wall);
+});
+
 test("something new on the orbit is welcomed once, and nothing is on the wall's first picture", async () => {
   const wall = await openWall();
   assert.equal(wall.shown("middle"), false);

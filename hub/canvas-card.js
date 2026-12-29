@@ -434,7 +434,7 @@ function stepsView(part, width, sizes, state) {
   else if (isObject(step.chart)) extra = chartView(step.chart, width, sizes);
   else if (isObject(step.image)) extra = imageView(step.image, lineCharsFor(width, sizes));
   const last = index >= steps.length - 1;
-  return { type: "steps", index, count: `Step ${index + 1} of ${steps.length}`, heading: text(step.heading), text: lines(step.text), extra, back: index > 0, next: state.finished ? "" : last ? "Done" : "Next", finished: state.finished };
+  return { type: "steps", index, count: `Step ${index + 1} of ${steps.length}`, heading: text(step.heading), text: lines(step.text), extra, back: index > 0 && !state.finished, next: state.finished ? "" : last ? "Done" : "Next", finished: state.finished };
 }
 
 /**

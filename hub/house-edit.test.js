@@ -160,3 +160,26 @@ test("a shaky tap on a device picks it, and dragging one by its name moves it by
   await page.settle();
   assert.deepEqual(sent, [{ x: 6, y: 4 }]);
 });
+
+test("a waiting device dragged by its name with a mouse lands on the plan, and a finger on the name still scrolls the list", async () => {
+  const house = fixture("wall-house", "page")();
+  /** @type {any[]} */
+  const sent = [];
+  const id = "aaaaaaaaaa09";
+  const page = await openPage({ features: { devices: true, houseMap: true }, replies: { ...pageReplies(), "/api/house-map": { ...house, waiting: [{ ...house.waiting[0], id }] }, [`PUT /api/house-map/devices/${id}`]: (/** @type {any} */ ask) => (sent.push(ask.body), house) } });
+  await page.open("house/map");
+  await page.click("house-map-devices-mode");
+  const plan = page.byId("house-map-plan");
+  plan.box = { left: 0, top: 0, width: gridWidth * 20, height: gridHeight * 20 };
+  const item = page.byId("house-map-tray").querySelector(".hc-wait");
+  let held = false;
+  item.setPointerCapture = () => (held = true);
+  const at = (/** @type {any} */ target, /** @type {string} */ type, /** @type {string} */ pointerType, /** @type {number} */ x, /** @type {number} */ y) => target.dispatchEvent(pageEvent(type, { pointerId: 1, pointerType, clientX: x, clientY: y }));
+  at(item.querySelector("strong"), "pointerdown", "touch", 100, 700);
+  assert.equal(held, false);
+  at(item, "pointercancel", "touch", 100, 700);
+  at(item.querySelector("strong"), "pointerdown", "mouse", 100, 700);
+  for (const type of ["pointermove", "pointerup"]) at(held ? item : plan, type, "mouse", 130, 90);
+  await page.settle();
+  assert.deepEqual(sent, [{ x: 6, y: 4 }]);
+});

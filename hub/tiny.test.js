@@ -123,6 +123,102 @@ test("the engine and the weights in the folder write the very stories the same m
   }
 });
 
+/**
+ * @param {string} tag
+ * @returns {any}
+ */
+function drawnPart(tag) {
+  const one = { tag, parentNode: /** @type {any} */ (null), children: /** @type {any[]} */ ([]), attributes: /** @type {Record<string, string>} */ ({}), text: "", hidden: false, innerHTML: "", id: "", className: "", type: "", title: "" };
+  return Object.assign(Object.defineProperty(one, "textContent", {
+    get: () => one.text,
+    set(/** @type {string} */ value) {
+      one.text = value;
+      for (const child of one.children) child.parentNode = null;
+      one.children = [];
+    },
+  }), {
+    dataset: {},
+    appendChild(/** @type {any} */ child) {
+      child.parentNode = one;
+      one.children.push(child);
+      return child;
+    },
+    setAttribute: (/** @type {string} */ name, /** @type {string} */ value) => void (one.attributes[name] = value),
+    addEventListener: (/** @type {string} */ name, /** @type {() => void} */ act) => Object.assign(one, { [name]: act }),
+    contains: () => false,
+    querySelector: (/** @type {string} */ wanted) => one.children.find((child) => wanted === child.tag || (wanted.startsWith(".") && child.className.split(" ").includes(wanted.slice(1)))) ?? null,
+  });
+}
+
+/** @param {any} api @param {Record<string, any>} drawn */
+function stopsOf(api, drawn) {
+  const whole = read("page.js");
+  const page = /** @type {any} */ (vm.createContext({ document: { activeElement: null, getElementById: (/** @type {string} */ id) => (drawn[id] ??= drawnPart("div")), createElement: drawnPart }, Math, performance }));
+  page.window = page;
+  vm.runInContext(read("engine.js"), page);
+  vm.runInContext(whole.slice(0, whole.lastIndexOf("\n(function () {")), page);
+  return page.TinyStops(api);
+}
+
+test("why it makes things up: a story that ends soon after the strange word says how far it got, and never that it's still writing", () => {
+  const step = (/** @type {number} */ p) => ({ sampled: true, choices: [{ p }] });
+  const rec = { forced: [{ index: 20, tok: 3, was: 4 }], steps: Array.from({ length: 26 }, () => step(0.5)), done: false };
+  /** @type {Record<string, any>} */
+  const drawn = {};
+  const stop = stopsOf({ rec: () => rec, chip: String, pct: (/** @type {number} */ p) => `${p * 100}%`, fmt: String, esc: String, S: { wild: 0 }, M: {} }, drawn).find((/** @type {any} */ one) => one.title === "Why it makes things up");
+  const words = () => {
+    stop.update();
+    return drawn.s9o.innerHTML;
+  };
+  assert.match(words(), /Writing what comes next/);
+  rec.done = true;
+  assert.match(words(), /moved on 5 pieces[^]*over the 5 after, 50%/);
+  assert.doesNotMatch(words(), /Writing what comes next/);
+  rec.steps.length = 21;
+  assert.match(words(), /The story ended there/);
+  rec.steps = Array.from({ length: 60 }, () => step(0.5));
+  assert.match(words(), /moved on 15 pieces[^]*over the 15 after/);
+});
+
+test("a row of choices keeps its buttons when it's drawn again, so a tap that's half done still counts", () => {
+  /** @type {Record<string, any>} */
+  const drawn = {};
+  const models = ["Start", "End"].map((name) => ({ name }));
+  const stop = stopsOf({ models, copyName: (/** @type {any} */ one) => one.name, stepsText: () => "", plain: () => ({ toks: [], plen: 1 }), esc: String, fmt: String, S: {}, M: {} }, drawn).find((/** @type {any} */ one) => one.title.startsWith("How it learned"));
+  stop._m = 1;
+  drawn.s10m = drawnPart("div");
+  drawn.s10m.parentNode = drawnPart("div");
+  stop.update();
+  const before = [...drawn.s10m.children];
+  assert.equal(before.length, 2);
+  stop.update();
+  assert.ok(before.every((one) => one.parentNode === drawn.s10m), "the same buttons");
+  before[0].click();
+  assert.deepEqual(drawn.s10m.children.map((/** @type {any} */ one) => one.attributes["aria-checked"]), ["true", "false"]);
+});
+
+test("Break it keeps its buttons too while the story's written and the heads are measured, with what's chosen and measured brought up to date", () => {
+  const whole = read("page.js");
+  /** @type {Record<string, any>} */
+  const drawn = {};
+  const page = /** @type {any} */ (vm.createContext({ S: { bk: { kind: "head", layer: 0, head: 0 } }, M: { layers: 2, heads: 3 }, BK_KINDS: [{ id: "attn", name: "Attention" }, { id: "head", name: "One head" }], $: (/** @type {string} */ id) => (drawn[id] ??= drawnPart("div")), document: { activeElement: null, createElement: drawnPart }, compare: () => null, ablationOf: () => ({}), setPlaying: () => {}, invalidate: () => {} }));
+  vm.runInContext(whole.slice(whole.indexOf("  function segButtons("), whole.indexOf("  function breakTitle(")), page);
+  page.buildBreakControls();
+  /** @returns {any[][]} */
+  const buttons = () => ["bkPart", "bkLayer", "bkHead"].map((id) => drawn[id].children.filter((/** @type {any} */ one) => one.tag === "button"));
+  const before = buttons();
+  assert.deepEqual(before.map((row) => row.length), [2, 2, 3]);
+  page.compare = () => ({ same: 0.75 });
+  before[2][1].click();
+  page.buildBreakControls();
+  assert.ok(buttons().every((row, at) => row.length === before[at].length && row.every((one, i) => one === before[at][i])), "the same buttons");
+  assert.deepEqual(before[2].map((one) => [one.attributes["aria-checked"], one.children.map((/** @type {any} */ small) => small.textContent)]), [["false", ["25%"]], ["true", ["25%"]], ["false", ["25%"]]]);
+  assert.equal(drawn.bkHead.children.filter((/** @type {any} */ one) => one.className.includes("imp-key")).length, 1, "and one note under them");
+  page.S.bk.kind = "attn";
+  page.buildBreakControls();
+  assert.deepEqual([drawn.bkHead.hidden, before[0].map((one) => one.attributes["aria-checked"])], [true, ["true", "false"]]);
+});
+
 test("it can't reach past its own frame: no parent, top, opener or frame element, no cookies, no other storage, and its own keys only in local storage", () => {
   assert.doesNotMatch(code, /\bparent\b|\bframeElement\b|\bopener\b/, "never the page that holds it");
   assert.doesNotMatch(code, /\b(?:window|self|globalThis)\.top\b|(?<![\w$.])top\s*\.\s*(?:location|document|window|frames|postMessage|opener|parent|name|history)\b/, "never the top window");

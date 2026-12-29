@@ -250,3 +250,7 @@ test("tomorrow is the next London day when the clocks change", () => {
   assert.equal(whenWords("2026-10-26T09:00:00.000Z", Date.parse("2026-10-24T23:30:00.000Z")), "tomorrow 09:00");
   assert.equal(whenWords("2027-03-28T08:00:00.000Z", Date.parse("2027-03-27T23:30:00.000Z")), "tomorrow 09:00");
 });
+
+test("a time a week or more off, either way, says its date, and a nearer one only its day", () => {
+  assert.deepEqual([-7, -6, 6, 7, 21].map((days) => whenWords(new Date(Date.parse("2026-11-29T09:00:00.000Z") + days * 86_400_000).toISOString(), Date.parse("2026-11-29T12:00:00.000Z"))), ["Sun 22 Nov 09:00", "Monday 09:00", "Saturday 09:00", "Sun 6 Dec 09:00", "Sun 20 Dec 09:00"]);
+});

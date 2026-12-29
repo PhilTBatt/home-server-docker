@@ -79,3 +79,15 @@ test("a week or month it can't draw is turned down, and the grey outline says no
   assert.throws(() => drawn(look, { ...fixtures.full, tabs: fixtures.full.tabs.map((/** @type {any} */ one) => (one.id === "calendar" ? { ...one, body: { ...one.body, draw: null } } : one)) }, "wednesday"));
   for (const tab of ["calendar", "month", "reminder"]) assert.deepEqual(drawn(look, fixtures.full, tab, { a: -1 }).words.filter((one) => one !== ""), []);
 });
+
+test("a day of the month lifted out takes its spot up with it, and the others stay put", () => {
+  const key = "2026-12-14";
+  const { written, spots } = drawn(look, fixtures.full, "month", { pick: key });
+  const spot = /** @type {any} */ (spots.find((one) => one.pick === key));
+  const [x, y, X, Y] = /** @type {any} */ (written.find((one) => one.words === "14")).box;
+  const beside = /** @type {any} */ (spots.find((one) => one.pick === "2026-12-15"));
+  const label = /** @type {any} */ (written.find((one) => one.words === "15")).box;
+  const middle = (/** @type {number[]} */ box) => (box[1] + box[3]) / 2;
+  assert.ok((x + X) / 2 > spot.box[0] && (x + X) / 2 < spot.box[2] && (y + Y) / 2 < spot.box[3]);
+  assert.ok(Math.abs(middle(spot.box) - middle([x, y, X, Y]) - (middle(beside.box) - middle(label))) < 6, "its middle is as far from its date as any other day's");
+});

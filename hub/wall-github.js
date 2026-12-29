@@ -319,7 +319,7 @@ export function yearView(year, now) {
     }
     for (let d = 0; d < caps.days; d++) {
       const value = week?.days[d] ?? 0;
-      if (week !== undefined && dayNumber(week.start) + d <= today) todayAt = cells.length;
+      if (week !== undefined && dayNumber(week.start) + d === today) todayAt = cells.length;
       cells.push({ x, y: Math.round(grid.top + d * grid.row), level: levelOf(value, most), today: false });
     }
   }

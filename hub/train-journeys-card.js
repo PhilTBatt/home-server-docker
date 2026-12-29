@@ -1,5 +1,6 @@
 // @ts-check
 import { askMostMs, within } from "./kept.js";
+import { clockMinutes, londonDay } from "./london.js";
 import { clockPattern, errorText, isRunReply, stationPattern } from "./train-explorer-card.js";
 
 export const mostChain = 6;
@@ -7,13 +8,13 @@ export const mostChain = 6;
 /**
  * @typedef {{ code: string, name: string }} Place
  * @typedef {Place & { booked: string | null, expected: string | null, late: number | null, platform: string | null, confirmed: boolean }} LegEnd
- * @typedef {{ identity: string, date: string, headcode: string | null, operator: string | null, origin: string, destination: string, from: LegEnd, to: LegEnd, minutes: number }} Leg
+ * @typedef {{ identity: string, date: string, headcode: string | null, operator: string | null, origin: string, destination: string, from: LegEnd, to: LegEnd, departsMs?: number, arrivesMs?: number, minutes: number }} Leg
  * @typedef {{ at: Place, arrives: string, departs: string, minutes: number, need: number, ok: boolean, spare: number, tight: boolean, bookedMinutes: number | null, bookedOk: boolean | null, platforms: { off: string | null, on: string | null } }} Check
  * @typedef {{ departs: string, arrives: string, minutes: number, changes: number, legs: Leg[], checks: Check[], fastest: boolean, fewest: boolean, tight: boolean, gone: boolean }} Option
  * @typedef {{ day: string, mode: "after" | "by", time: string, from: Place, to: Place, via: Place | null, changeMinutes: number, options: Option[], searched: { note: string }, misses: string[], standIn: boolean, credit: string, disruption?: { state: string, line: string } }} JourneysReply
  * @typedef {{ departs: string, expected: string | null, late: number | null, platform: string | null, confirmed: boolean, headcode: string | null, origin: string, destination: string, gap: number, ok: boolean, tight: boolean }} SoonTrain
  * @typedef {{ day: string, station: Place, after: string, changeMinutes: number, trains: SoonTrain[], credit: string }} SoonReply
- * @typedef {{ kind: "stop", place: Place, time: string, after: string, platform: string, side: "on" | "off" }} StopLine
+ * @typedef {{ kind: "stop", place: Place, time: string, after: string, platform: string, side: "on" | "off", day?: string }} StopLine
  * @typedef {{ kind: "train", text: string }} TrainLine
  * @typedef {{ kind: "change", text: string, tone: "ok" | "tight" | "short" }} ChangeLine
  * @typedef {{ title: string, sub: string, tags: string[], gone: boolean, lines: (StopLine | TrainLine | ChangeLine)[] }} Column
@@ -126,6 +127,27 @@ export function changeLine(check) {
 }
 
 /**
+ * @param {number | undefined} at
+ * @returns {{ day?: string }}
+ */
+function dayOf(at) {
+  return Number.isFinite(at) ? { day: londonDay(Number(at)) } : {};
+}
+
+/**
+ * @param {string} day
+ * @param {string} from
+ * @param {string} to
+ * @returns {string}
+ */
+export function dayAcross(day, from, to) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+  const moved = clockMinutes(to) - clockMinutes(from);
+  const days = moved < -720 ? 1 : moved > 720 ? -1 : 0;
+  return new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
  * @param {Option} option
  * @returns {Column}
  */
@@ -134,9 +156,9 @@ export function columnOf(option) {
   const lines = [];
   option.legs.forEach((leg, i) => {
     if (i > 0) lines.push(changeLine(option.checks[i - 1]));
-    lines.push({ kind: "stop", place: { code: leg.from.code, name: leg.from.name }, time: timeOf(leg.from), after: leg.from.expected ?? leg.from.booked ?? option.departs, platform: leg.from.platform ?? "", side: "on" });
+    lines.push({ kind: "stop", place: { code: leg.from.code, name: leg.from.name }, time: timeOf(leg.from), after: leg.from.expected ?? leg.from.booked ?? option.departs, platform: leg.from.platform ?? "", side: "on", ...dayOf(leg.departsMs) });
     lines.push({ kind: "train", text: [leg.headcode ?? "", `to ${leg.destination}`, `${leg.minutes} min`].filter((one) => one !== "").join(" · ") });
-    lines.push({ kind: "stop", place: { code: leg.to.code, name: leg.to.name }, time: timeOf(leg.to), after: leg.to.expected ?? leg.to.booked ?? option.arrives, platform: leg.to.platform ?? "", side: "off" });
+    lines.push({ kind: "stop", place: { code: leg.to.code, name: leg.to.name }, time: timeOf(leg.to), after: leg.to.expected ?? leg.to.booked ?? option.arrives, platform: leg.to.platform ?? "", side: "off", ...dayOf(leg.arrivesMs) });
   });
   /** @type {string[]} */
   const tags = [];
@@ -334,16 +356,22 @@ function drawChain() {
   part("jny-chain-list").replaceChildren(...chainLines(state.chain).map((line) => made("li", line.text, `jny-chain-line jny-${line.tone}`)));
 }
 
+let chainTurn = 0;
+
 /**
  * @param {Place} place
  * @param {string} after
+ * @param {string} day
  */
-async function soonAt(place, after) {
+async function soonAt(place, after, day) {
+  chainTurn += 1;
+  const mine = chainTurn;
   say(`Asking what calls at ${place.name}...`);
   const query = new URLSearchParams({ station: place.code, after, change: String(state.need) });
-  if (state.day === "tomorrow") query.set("day", "tomorrow");
+  if (day !== "today") query.set("day", day);
   try {
     const { status, reply } = await read(`/api/train-explorer/journeys/soon?${query.toString()}`);
+    if (mine !== chainTurn) return;
     if (status !== 200 || !isSoonReply(reply)) {
       say(errorText(reply, status));
       return;
@@ -355,32 +383,36 @@ async function soonAt(place, after) {
       ...reply.trains.map((train) => {
         const button = made("button", soonText(train, reply.changeMinutes), `jny-pick jny-${!train.ok ? "short" : train.tight ? "tight" : "ok"}`);
         button.setAttribute("type", "button");
-        button.addEventListener("click", () => void takeAndRun(place, train));
+        button.addEventListener("click", () => void takeAndRun(place, train, dayAcross(reply.day, reply.after, train.departs)));
         return holding("jny-soon-row", button);
       }),
     );
     part("jny-soon").hidden = false;
     part("jny-soon").scrollIntoView({ block: "nearest" });
   } catch {
-    say("The hub didn't answer.");
+    if (mine === chainTurn) say("The hub didn't answer.");
   }
 }
 
 /**
  * @param {Place} place
  * @param {SoonTrain} train
+ * @param {string} day
  */
-async function takeAndRun(place, train) {
+async function takeAndRun(place, train, day) {
+  chainTurn += 1;
+  const mine = chainTurn;
   const before = state.chain;
   state.chain = takeTrain(state.chain, train, state.need);
   drawChain();
   part("jny-soon").hidden = true;
   part("jny-run").replaceChildren();
   const query = new URLSearchParams({ from: place.code, at: train.departs });
-  if (state.day === "tomorrow") query.set("day", "tomorrow");
+  if (day !== "today") query.set("day", day);
   say("Getting that train's stops...");
   try {
     const { status, reply } = await read(`/api/train-explorer/run?${query.toString()}`);
+    if (mine !== chainTurn) return;
     if (status !== 200 || !isRunReply(reply)) {
       say(errorText(reply, status));
       return;
@@ -395,9 +427,14 @@ async function takeAndRun(place, train) {
     say("");
     const start = reply.stops.findIndex((one) => one.asked === "from");
     const later = reply.stops.slice(start + 1).filter((one) => one.code !== null && one.arrive !== null && !one.cancelled);
+    let last = train.departs;
+    let lastDay = day;
     part("jny-run").replaceChildren(
       ...later.map((stop) => {
         const arrives = stop.arrive?.expected ?? stop.arrive?.booked ?? "";
+        const thatDay = dayAcross(lastDay, last, arrives);
+        last = arrives === "" ? last : arrives;
+        lastDay = thatDay;
         const button = made("button", `${arrives} ${stop.name}${stop.platform.now === null ? "" : ` · plat ${stop.platform.now}`}`, "jny-pick");
         button.setAttribute("type", "button");
         button.addEventListener("click", () => {
@@ -405,13 +442,13 @@ async function takeAndRun(place, train) {
           state.chain = getOff(state.chain, there, arrives);
           part("jny-run").replaceChildren();
           drawChain();
-          void soonAt(there, arrives);
+          void soonAt(there, arrives, thatDay);
         });
         return holding("jny-run-row", button);
       }),
     );
   } catch {
-    say("The hub didn't answer.");
+    if (mine === chainTurn) say("The hub didn't answer.");
   }
 }
 
@@ -443,7 +480,7 @@ function drawJourneys(reply) {
             state.chain = startChain(line.place, after, line.side === "off");
             part("jny-run").replaceChildren();
             drawChain();
-            void soonAt(line.place, after);
+            void soonAt(line.place, after, line.day ?? state.day);
           });
           list.append(holding("jny-line", button));
         } else list.append(made("li", line.text, line.kind === "train" ? "jny-line jny-train" : `jny-line jny-change jny-${line.tone}`));
@@ -561,6 +598,8 @@ export function showTrainJourneys(on) {
     part("jny-soon").hidden = true;
   });
   part("jny-chain-clear").addEventListener("click", () => {
+    chainTurn += 1;
+    say("");
     state.chain = [];
     part("jny-run").replaceChildren();
     part("jny-soon").hidden = true;

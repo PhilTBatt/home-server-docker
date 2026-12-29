@@ -190,3 +190,12 @@ test("looking for something passes over every part of the page that can't hold i
   assert.equal(page.querySelectorAll("body > .kept").length, 1);
   mock.restoreAll();
 });
+
+test("adding an element that's already there moves it to the end, as a browser does", () => {
+  const page = pageOf('<html><body><ul id="list"><li id="a">a</li><li id="b">b</li></ul></body></html>');
+  const list = /** @type {any} */ (page.getElementById("list"));
+  list.append(page.getElementById("a"));
+  assert.equal(list.textContent, "ba");
+  list.appendChild(page.getElementById("b"));
+  assert.deepEqual([list.textContent, list.children.length, list.querySelectorAll("li").length], ["ab", 2, 2]);
+});

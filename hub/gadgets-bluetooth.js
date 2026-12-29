@@ -212,6 +212,8 @@ let askedAt = Number.NEGATIVE_INFINITY;
 let drawn = "";
 let sending = false;
 let quietly = false;
+/** @type {["POST" | "DELETE", string] | null} */
+let tapped = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let soon;
 /** @type {() => boolean} */
@@ -310,7 +312,13 @@ const errorOf = (reply) => (isObject(reply) && typeof reply.error === "string" ?
  * @param {boolean} [quiet]
  */
 async function send(method, what, quiet = false) {
-  if (sending) return;
+  if (sending) {
+    if (quiet || !quietly) return;
+    tapped = [method, what];
+    quietly = false;
+    draw(Date.now());
+    return;
+  }
   sending = true;
   quietly = quiet;
   if (!quiet) refusal = "";
@@ -332,6 +340,9 @@ async function send(method, what, quiet = false) {
     }
   }
   sending = false;
+  const next = tapped;
+  tapped = null;
+  if (next !== null && shown !== null) return void send(...next);
   draw(Date.now());
   readSoon();
 }

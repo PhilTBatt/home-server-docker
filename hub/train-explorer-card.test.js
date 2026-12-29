@@ -52,6 +52,8 @@ test("the run reads as one line a stop: booked, expected, platform with whether 
   assert.equal(view.where, "Between Alpha Central and Bravo Junction");
   assert.equal(view.weather, "Raining when you get in at 08:50, 7°C");
   assert.equal(lateText(-2), "2 min early");
+  assert.equal(lateText(null), "no live time");
+  assert.equal(lateText(0), "on time");
 });
 
 test("what's asked is checked on the phone too, and the hub's refusals read plainly with the choices or the trains near then", () => {

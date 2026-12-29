@@ -265,8 +265,8 @@ async function draw(design) {
     note.textContent = look3dWords;
     sayFit(part("design-size"), got.about());
   } catch {
-    canvas.hidden = true;
-    drawn = -1;
+    if (held?.design?.rev !== rev) return;
+    stopDrawing();
     note.textContent = "The 3D view couldn't be loaded.";
   }
 }
@@ -309,7 +309,8 @@ async function sendSizes() {
   const sent = await send("/api/design/params", { method: "POST", headers: json, body: JSON.stringify({ values }) });
   if (!sent.ok || !isObject(sent.reply) || !isDesign(sent.reply.design)) {
     status.textContent = `Couldn't change that size: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
-    await refreshDesign();
+    sizesFor = "";
+    if (!(await refreshDesign()) && held !== null) show(held);
     return;
   }
   status.textContent = "";

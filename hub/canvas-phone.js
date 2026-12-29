@@ -231,7 +231,9 @@ async function tapCard(index, tap) {
   } catch {
     status = 0;
   }
-  if (phone.cards[index] === one) one.state = { ...one.state, note: sentNote(status) };
+  const key = cardKey(one.card);
+  const current = phone.cards.find((each) => cardKey(each.card) === key);
+  if (current !== undefined) current.state = { ...current.state, note: sentNote(status) };
   draw();
 }
 

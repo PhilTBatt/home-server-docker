@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { flowHub, readNfcView } from "./nfc-card.js";
+import { pageReplies } from "./page-replies.js";
+import { openPage } from "./page-rig.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -121,4 +123,27 @@ test("with nfc not in the features list the card asks nothing, and with it liste
     fakeFetch({ "GET /api/nfc": answer });
     assert.equal(await readNfcView(true), undefined, "not read isn't the same as off");
   }
+});
+
+test("once it's told to stop listening the card says so, even when the phone was still asking whether it may", async () => {
+  /** @type {((reply: unknown) => void) | undefined} */
+  let give;
+  const page = await openPage({ replies: { ...pageReplies(), "/api/system/features": () => new Promise((done) => (give = done)) }, hash: "#jarvis" });
+  let answers = true;
+  Object.assign(page.view, {
+    isSecureContext: true,
+    NDEFReader: class extends EventTarget {
+      scan = (/** @type {{ signal: AbortSignal }} */ { signal }) => (answers ? Promise.resolve() : new Promise((_, refuse) => signal.addEventListener("abort", () => refuse(signal.reason))));
+    },
+  });
+  give?.({ nfc: true });
+  await page.settle();
+  for (const said of ["Listening. Touch a tag to the back of the phone while this page is open.", "Stopped listening."]) {
+    await page.click("nfc-listen");
+    assert.equal(page.text("nfc-line"), said);
+  }
+  answers = false;
+  await page.click("nfc-listen");
+  await page.click("nfc-listen");
+  assert.deepEqual([page.text("nfc-line"), page.text("nfc-listen")], ["Stopped listening.", "Listen for tags"]);
 });

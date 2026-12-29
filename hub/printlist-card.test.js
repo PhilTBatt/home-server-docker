@@ -187,3 +187,15 @@ test("adding, ticking and removing each end if the hub never answers, and what's
   await page.settle();
   assert.deepEqual([page.byId("printlist-text").value, page.text("printlist-status")], ["A shelf bracket", "Added."]);
 });
+
+test("a tick or a cross that's lost with the signal can be pressed again", async () => {
+  const page = await workshop({ [`POST /api/print-list/${hook.id}/done`]: offline, [`DELETE /api/print-list/${hook.id}`]: offline });
+  page.replies["/api/print-list"] = offline;
+  const buttons = page.byId("printlist-rows").children[0].querySelectorAll("button");
+  for (const button of [buttons[0], buttons[buttons.length - 1]]) {
+    button.click();
+    assert.equal(button.disabled, true);
+    await page.settle();
+    assert.deepEqual([page.text("printlist-status"), button.disabled], ["Couldn't reach the API.", false]);
+  }
+});

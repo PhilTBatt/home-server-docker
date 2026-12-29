@@ -334,12 +334,11 @@ function errorText(reply, status) {
 }
 
 export const cardsFirst = 5;
-const cardsMost = 40;
 
 const typed = createHalfTyped(() => /** @type {HTMLInputElement[]} */ ([...part("deckbuilder-edit-fields").querySelectorAll("input")]));
 
-/** @type {{ element: string | null, allElements: ElementRate[], editing: CardRate | null, busy: boolean, confirm: (text: string) => boolean, view: DeckbuilderView | null, sheets: Sheets | null, seeAll: ReturnType<typeof createSeeAll> | null }} */
-const deck = { element: null, allElements: [], editing: null, busy: false, confirm: (text) => window.confirm(text), view: null, sheets: null, seeAll: null };
+/** @type {{ element: string | null, wanted: string | null, turn: number, allElements: ElementRate[], editing: CardRate | null, busy: boolean, confirm: (text: string) => boolean, view: DeckbuilderView | null, sheets: Sheets | null, seeAll: ReturnType<typeof createSeeAll> | null }} */
+const deck = { element: null, wanted: null, turn: 0, allElements: [], editing: null, busy: false, confirm: (text) => window.confirm(text), view: null, sheets: null, seeAll: null };
 
 /**
  * @param {DeckbuilderView} view
@@ -355,7 +354,7 @@ function showView(view) {
   part("deckbuilder-element").textContent = deck.element === null ? "All elements" : `Element: ${deck.element}`;
   const list = part("deckbuilder-cards");
   list.replaceChildren(
-    ...(deck.seeAll?.shown(view.cards.slice(0, cardsMost)) ?? []).map((card) => {
+    ...(deck.seeAll?.shown(view.cards) ?? []).map((card) => {
       const line = cardLine(card);
       const item = make("li", "deckbuilder-card");
       const top = make("div", "deckbuilder-card-top");
@@ -485,7 +484,7 @@ async function saveEdit() {
     typed.saved(sent);
     if (here) closeEdit();
     part("deckbuilder-status").textContent = `Changed ${card.name ?? card.id}.`;
-    await loadDeckbuilder(deck.element);
+    await loadDeckbuilder();
   } catch {
     notSaved("Couldn't reach the API.");
   } finally {
@@ -497,10 +496,13 @@ async function saveEdit() {
 /**
  * @param {string | null} [element]
  */
-export async function loadDeckbuilder(element = deck.element) {
+export async function loadDeckbuilder(element = deck.wanted) {
   if (deck.editing !== null && element === deck.element) return true;
+  deck.wanted = element;
+  const mine = (deck.turn += 1);
   const status = part("deckbuilder-status");
   const notRead = (/** @type {string} */ words) => {
+    deck.wanted = deck.element;
     if (deck.view === null) part("deckbuilder-summary").textContent = "Not read yet.";
     sayLoad(status, words);
     return false;
@@ -509,6 +511,7 @@ export async function loadDeckbuilder(element = deck.element) {
     const response = await fetch(element === null ? "/api/deckbuilder" : `/api/deckbuilder?element=${encodeURIComponent(element)}`);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
+    if (mine !== deck.turn) return true;
     if (!response.ok) return notRead(`Couldn't load the deckbuilder: ${errorText(reply, response.status)}.`);
     if (!isDeckbuilderView(reply)) return notRead("Couldn't read the API's reply.");
     if (element !== deck.element) {
@@ -520,6 +523,7 @@ export async function loadDeckbuilder(element = deck.element) {
     showView(reply);
     return true;
   } catch {
+    if (mine !== deck.turn) return true;
     return notRead("Couldn't reach the API.");
   }
 }

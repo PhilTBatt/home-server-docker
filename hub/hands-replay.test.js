@@ -236,3 +236,28 @@ test("the sample recording in the repo is a short drawn session anyone can repla
   assert.ok(seconds > 5 && seconds < 15, `${seconds} seconds`);
   assert.deepEqual(seen(recording.frames), ["tap", "grab", "let-go", "rest"]);
 });
+
+test("a page that's turned away and drops its line doesn't stop the sensor for the one that's connected", async () => {
+  /** @type {unknown[]} */
+  const thrown = [];
+  const note = (/** @type {unknown} */ error) => void thrown.push(error);
+  const others = process.listeners("uncaughtException");
+  process.removeAllListeners("uncaughtException");
+  process.on("uncaughtException", note);
+  const sensor = await startSensor({ frames: simFrames(sampleMoves, sampleSeed), port: 0 });
+  try {
+    await new Promise((done, fail) => {
+      const socket = connect(sensor.port, doorHost);
+      socket.on("error", fail);
+      socket.on("connect", () => socket.write(`GET / HTTP/1.1\r\nHost: ${doorHost}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: https://elsewhere.example\r\n\r\n`));
+      socket.on("data", () => socket.resetAndDestroy());
+      socket.on("close", done);
+    });
+    await new Promise((done) => setTimeout(done, 200));
+    assert.deepEqual(thrown, []);
+  } finally {
+    process.off("uncaughtException", note);
+    for (const one of others) process.on("uncaughtException", one);
+    await sensor.close();
+  }
+});

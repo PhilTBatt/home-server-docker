@@ -804,7 +804,7 @@ test("a page, a scene or a playlist he's just picked stays picked when a list th
   const lists = listOf([{ uri: morning, name: "Morning" }, { uri: evening, name: "Evening" }]);
   assert.equal(await late("/api/spotify/playlists", { move: "music-playlist", with: morning }, lists, evening, async (page) => {
     page.replies["/api/spotify/playlists"] = lists;
-    await page.pass(kindsEveryMs + 6_000);
+    await page.pass(2 * (kindsEveryMs + 6_000));
   }), evening);
   const page = await withThese([{ ...controller, buttons: { ...sticks, left: { press: { move: "timer", with: 5 } } } }]);
   /** @type {((reply: unknown) => void)[]} */

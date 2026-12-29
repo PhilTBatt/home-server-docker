@@ -78,8 +78,9 @@ export function trainWatchShown(input) {
  * @returns {string}
  */
 function lateWords(late) {
-  if (late === null || late === 0) return "on time";
-  return late > 0 ? `${late} late` : `${-late} early`;
+  if (late === null) return "";
+  if (late === 0) return " · on time";
+  return late > 0 ? ` · ${late} late` : ` · ${-late} early`;
 }
 
 /**
@@ -95,7 +96,7 @@ export function trainWatchRow(one) {
   if (one.state === "gone") return { ...base, big: "Gone", unit: "", line: one.side === "leave" ? `Left ${one.expected ?? ""}`.trim() : `Got in to ${one.stop} ${one.expected ?? ""}`.trim(), label: `The ${title} has gone` };
   const big = one.left === null ? "--" : String(one.left);
   const unit = one.left === null ? "" : "min";
-  const line = `${where[0].toUpperCase()}${where.slice(1)} ${one.expected ?? "?"} · ${lateWords(one.late)}${platform}`;
+  const line = `${where[0].toUpperCase()}${where.slice(1)} ${one.expected ?? "?"}${lateWords(one.late)}${platform}`;
   const warn = one.state === "due" ? `, ${one.minutes} minute warning sent` : `, warns at ${one.minutes} minutes`;
   return { ...base, big, unit, line, label: `The ${title}: ${one.left === null ? "time not known" : `${one.left} minutes`}${warn}` };
 }

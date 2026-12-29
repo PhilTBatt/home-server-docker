@@ -138,7 +138,7 @@ function remindersFace(reminders, now, lost) {
   const groups = reminderGroups(reminders, now);
   const rows = (/** @type {string} */ title) => groups.find((group) => group.title === title)?.rows ?? [];
   const today = rows("Today");
-  const timed = [...rows("Earlier"), ...today];
+  const timed = today.length > 0 ? today : rows("Earlier");
   if (timed.length > 0) return [{ is: "big", text: String(timed.length), unit: today.length === 0 ? "from earlier" : "today" }, { is: "line", text: `${timed[0].text}, ${timed[0].time}` }];
   const next = [...rows("This week"), ...rows("Later")][0];
   if (next !== undefined) return [{ is: "title", text: next.text }, { is: "line", text: `${next.time}${next.sub === "" ? "" : `, ${next.sub}`}` }];

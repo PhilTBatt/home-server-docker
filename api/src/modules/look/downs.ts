@@ -35,6 +35,7 @@ export function createDowns(options: { read: () => Promise<BeszelRead>; file?: s
   let downs: Record<string, string> | null = null;
   let last: { at: number; running: Set<string> } | null = null;
   let busy: Promise<void> | null = null;
+  let unsaved = false;
 
   const load = async (): Promise<Record<string, string>> => {
     const text = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => (error.code === "ENOENT" ? "{}" : null));
@@ -59,10 +60,12 @@ export function createDowns(options: { read: () => Promise<BeszelRead>; file?: s
       else if (downs[app.id] !== undefined && last?.running.has(app.id) !== true) next[app.id] = downs[app.id];
     }
     last = { at: at.getTime(), running };
-    if (JSON.stringify(next) === JSON.stringify(downs)) return;
+    if (!unsaved && JSON.stringify(next) === JSON.stringify(downs)) return;
     downs = next;
+    unsaved = true;
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     await saveAtomically(file, `${JSON.stringify(next)}\n`);
+    unsaved = false;
   };
 
   return {
