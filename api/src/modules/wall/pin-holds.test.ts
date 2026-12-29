@@ -9,14 +9,13 @@ import type { Page } from "../canvas/claude-pages.js";
 import { createClaudePages } from "../canvas/claude-pages.js";
 import type { Library } from "../library/library.js";
 import type { Modes } from "../modes/modes.js";
-import type { Reach } from "../reach/reach.js";
 import { createStationBoards } from "../stations/board.js";
 import { createPins } from "./pin.js";
 import { createJarvisDesk } from "./jarvis.js";
 import { pageShownMs } from "./pages.js";
 
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "REMINDERS"];
-const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", MODES: "on", ...Object.fromEntries(offs.map((name) => [name, "off"])), WALL_PREACT: "on", WALL_FOLDERS: "on", WALL_MAP: "on", WALL_MAP_MARKS: "on", WALL_LIBRARY: "on", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "a".repeat(32), LIBRARY_JELLYFIN_TOKEN: "b".repeat(32), CANVAS: "on", CANVAS_PAGES: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", REACH_MAP: "on" };
+const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", MODES: "on", ...Object.fromEntries(offs.map((name) => [name, "off"])), WALL_PREACT: "on", WALL_FOLDERS: "on", WALL_MAP: "on", WALL_MAP_MARKS: "on", WALL_LIBRARY: "on", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "a".repeat(32), LIBRARY_JELLYFIN_TOKEN: "b".repeat(32), CANVAS: "on", CANVAS_PAGES: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" };
 const auth = { authorization: `Bearer ${env.API_TOKEN}` };
 const start = Date.parse("2026-12-18T16:00:00Z");
 const anHour = 60 * 60_000;
@@ -32,14 +31,13 @@ async function heldApp(t: TestContext) {
   t.mock.timers.enable({ apis: ["Date"], now: start });
   const folder = await mkdtemp(join(tmpdir(), "pin-holds-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  const calls = { library: [] as string[], reach: [] as string[] };
+  const calls = { library: [] as string[] };
   const boards = createStationBoards({ key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "HOM" }, { fetcher: (async () => new Response("{}", { status: 500 })) as typeof fetch });
   const pages = createClaudePages({ folder });
   const mode = { now: "normal" };
   const modes = { view: () => ({ mode: mode.now, since: "2026-12-18T08:00:00.000Z", until: null, by: "phone", held: 0 }) } as unknown as Modes;
   const library = { shown: () => null, hold: heldThing(calls.library) } as unknown as Library;
-  const reach = { shownFrom: () => "home", hold: heldThing(calls.reach) } as unknown as Reach;
-  const app = await buildApp({ logger: false, config: { ...readConfig(env), stationBoards: { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "HOM" } }, stationBoards: boards, claudePages: pages, library, reach, modes });
+  const app = await buildApp({ logger: false, config: { ...readConfig(env), stationBoards: { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "HOM" } }, stationBoards: boards, claudePages: pages, library, modes });
   t.after(() => app.close());
   const post = async (url: string, payload: object) => {
     const reply = await app.inject({ method: "POST", url, headers: auth, payload });

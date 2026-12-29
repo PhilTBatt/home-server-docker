@@ -104,7 +104,6 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   trainShare: "kept",
   railStations: "kept",
   railRadar: "kept",
-  reach: "kept",
   leavePlan: "kept",
   disruptions: "off",
   trainLines: "kept",

@@ -12,7 +12,7 @@ const table: Readonly<Record<Exclude<UsingId, "hub">, readonly string[]>> = {
   lists: ["get_lists", "add_to_list", "remove_from_list", "clear_list", "get_print_list", "add_to_print_list"],
   weather: ["get_forecast", "get_forecast_compare", "get_forecast_here"],
   sky: ["get_sky", "get_planes"],
-  trains: ["get_train_run", "get_journeys", "get_disruptions", "get_train_share_link", "get_rail_radar", "get_rail_stations", "get_reach_map", "get_leave_plan", "get_train_lines", "get_office_days", "get_leave_nudge", "get_trams", "get_tram_radar", "watch_train", "set_leave_plan", "clear_leave_plan"],
+  trains: ["get_train_run", "get_journeys", "get_disruptions", "get_train_share_link", "get_rail_radar", "get_rail_stations", "get_leave_plan", "get_train_lines", "get_office_days", "get_leave_nudge", "get_trams", "get_tram_radar", "watch_train", "set_leave_plan", "clear_leave_plan"],
   departures: ["get_station_board"],
   server: ["get_status", "get_doctor", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_image_updates", "get_restarts", "restart_apps", "update_container", "get_diagnostics", "get_alerts"],
   network: ["get_network", "get_devices", "get_explorer", "get_wifi_reconnects"],

@@ -3760,30 +3760,6 @@ test("with RAIL_RADAR off its routes are 404s and the page isn't listed; on with
   assert.equal((await noMap.inject({ method: "GET", url: "/rail-radar", headers: goodHeader })).statusCode, 200, "the radar needs no wall");
 });
 
-test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the stand-in, the hub's token reads times and names with no position", async () => {
-  const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
-  const mapOn = { ...config, wall: { ...config.wall, map: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const } };
-  const wall = { cookies: { wall_token: wallToken } };
-  const off = await buildRealApp({ logger: false, config: mapOn, wallSources: sources });
-  assert.equal((await off.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404);
-  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "reach"));
-  const reach = { time: "08:00", from: "home" as const, work: null, standIn: true };
-  const on = await buildRealApp({ logger: false, config: { ...mapOn, reach }, wallSources: sources });
-  assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().reach, true);
-  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/reach", ...auth })).statusCode, 401);
-  const read = await on.inject({ method: "GET", url: "/reach", headers: goodHeader });
-  assert.deepEqual([read.statusCode, read.json().standIn, read.json().state, read.json().from], [200, true, "ready", "home"]);
-  assert.ok(read.json().stations.length > 0);
-  const untimed = read.body.replace(/"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g, '"a time"');
-  assert.equal(untimed.includes(read.json().at), false, "a time's own 55th second isn't a position");
-  assert.doesNotMatch(untimed, /55\.\d|"origin"|"lon"|"lat"/, "no position in the reply");
-  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "reach", by: "words" } })).statusCode, 404, "its page has gone from the wall");
-  const noMap = await buildRealApp({ logger: false, config: { ...mapOn, wall: { ...mapOn.wall, map: undefined }, reach }, wallSources: sources });
-  assert.equal((await noMap.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 200, "the map needs no wall");
-  const noSearch = await buildRealApp({ logger: false, config: { ...mapOn, trainExplorer: { ...mapOn.trainExplorer, journeys: undefined }, reach }, wallSources: sources });
-  assert.equal((await noSearch.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404, "it needs the journey search");
-});
-
 test("when to leave needs its settings: without them, its routes are 404s and the phone isn't offered it; on, the hub's token plans from the tram timetable and the journey search and sets the nudge's train for the day, and the wall's token can't", async () => {
   const { createLeaveNudge } = await import("./modules/trains/leave.js");
   const { dayAfter, londonDayOf } = await import("./modules/rtt/clock.js");

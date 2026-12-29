@@ -146,9 +146,9 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "map",
     name: "The map and places",
-    says: "Places on the wall's map and clearing it, your day's places, how far you can get, the house map and the room",
+    says: "Places on the wall's map and clearing it, your day's places, the house map and the room",
     switches: ["JARVIS_PLACES"],
-    tools: ["show_on_map", "clear_map", "get_places", "get_day_map", "get_reach_map", "get_house_map", "get_room_twin", "save_room_layout"],
+    tools: ["show_on_map", "clear_map", "get_places", "get_day_map", "get_house_map", "get_room_twin", "save_room_layout"],
   },
   {
     id: "wall",

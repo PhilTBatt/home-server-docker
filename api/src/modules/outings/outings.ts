@@ -5,7 +5,6 @@ import type { PastWay } from "../daymap/way.js";
 import { homeId, type Location } from "../location/location.js";
 import type { Place } from "../location/places.js";
 import { dayAfter } from "../playtime/log.js";
-import { walkMinutes, walkMetresAMinute } from "../reach/walk.js";
 
 export type Walk = { minutes: number; about: boolean; metres: number; last: { day: string; shape: [number, number][] } | null };
 export type Outing = { title: string; date: string; at: string; startMs: number; until: string | null; leaveAt: string; leaveMs: number; walk: Walk; backBy: string | null; place: string; football: boolean; guests: EventGuests | null };
@@ -33,6 +32,14 @@ export const longestGapMinutes = 90;
 export const longestWalkMinutes = 60;
 export const daysLookedBack = 90;
 const minuteMs = 60_000;
+const walkMetresAMinute = 80;
+const streetsOverStraight = 1.3;
+
+function walkMinutes(from: Place, to: Place): number {
+  const across = (to.lon - from.lon) * Math.cos((((from.lat + to.lat) / 2) * Math.PI) / 180) * 111_320;
+  const up = (to.lat - from.lat) * 110_540;
+  return (Math.hypot(across, up) * streetsOverStraight) / walkMetresAMinute;
+}
 
 export function plainWords(text: string): string {
   return ` ${text.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "").replace(/['\u2019]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
@@ -78,7 +85,7 @@ export function tripsTo(stays: readonly Stay[], place: string): { left: number; 
 }
 
 export function straightWalk(home: Place, place: Place): Walk {
-  const minutes = Math.max(1, Math.round(walkMinutes([home.lon, home.lat], [place.lon, place.lat])));
+  const minutes = Math.max(1, Math.round(walkMinutes(home, place)));
   return { minutes, about: true, metres: Math.round(minutes * walkMetresAMinute), last: null };
 }
 

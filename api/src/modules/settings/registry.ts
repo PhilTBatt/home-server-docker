@@ -133,7 +133,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "TRAIN_EXPLORER", name: "looking up any train (Realtime Trains)", category: "trains", phone: "off-only" },
   { key: "TRAIN_SHARE", name: "share a train", category: "trains", phone: "off-only" },
   { key: "RAIL_RADAR", name: "live trains at your stations, on the map", category: "trains", phone: "both" },
-  { key: "REACH_MAP", name: "how far you can get in an hour by train", category: "trains", phone: "off-only" },
   { key: "TRAINS_HOME", name: "trains home in the evening", category: "commute", phone: "both" },
   { key: "TRAINS_CHANGE_WATCH", name: "following your train through the change", category: "commute", phone: "both" },
   { key: "PLANES", name: "planes overhead", category: "scenes", phone: "off-only" },

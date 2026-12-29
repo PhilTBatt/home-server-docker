@@ -220,7 +220,7 @@ test("a set is pinned from the phone or the wall's own menu, is there after a re
 });
 
 test("before one has been heard the wall's menu has nothing about it, and with no music or wand those two sets aren't offered", async (t) => {
-  const it = await sofa(t, { SPOTIFY_CLIENT_ID: "", SPOTIFY_REDIRECT_URI: "" }, undefined, false);
+  const it = await sofa(t, { SPOTIFY_CLIENT_ID: "", SPOTIFY_REDIRECT_URI: "" }, undefined, undefined, false);
   assert.deepEqual(await it.menu(), ["Follow the screen (now)", "Menus"]);
   const { music: hasMusic, pointer } = await it.view();
   assert.deepEqual([hasMusic, pointer], [false, false]);
