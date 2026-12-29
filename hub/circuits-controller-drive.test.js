@@ -1,102 +1,9 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bench, files, onDisk } from "./circuits-pico-bench.js";
+import { controller, far, other, squashed } from "./circuits-controller-drive-bench.js";
+import { bench, onDisk } from "./circuits-pico-bench.js";
 import { buttons, limits, stopWords, times } from "./drive-shared.js";
-
-const keys = { up: 2, down: 18, left: 16, right: 20, press: 3, a: 15, b: 17, x: 19, y: 21 };
-const says = { near: 30, quiet: 31, "no-robot": 32, tipped: 34, low: 35 };
-const other = 33;
-const squashed = 36;
-const switchedOff = 38;
-const guests = 39;
-const far = (/** @type {number} */ tens) => 40 + tens;
-
-const wall = files.boardSim["hub_controller.py"]
-  .replace('"Deals", "Sky"', '"Deals", "Drive"')
-  .replace("    if up and have is not None", '    if not up and FLAT[now["page"]] == "Drive":\n        shown["drive"] = "Drive"\n    if up and have is not None');
-
-const hub = `import json
-import machine
-import socket
-import time
-SCRIPT = 0x4005800C
-STOPS = ${JSON.stringify(Object.fromEntries(Object.entries(says).map(([word, code]) => [code, word]))).replace(/"(\d+)"/g, "$1")}
-now = {"on": ON, "menu": False, "was": 0, "mine": False}
-def stopped(go):
-    code = machine.mem32[SCRIPT]
-    return "off" if not now["on"] else "menu" if now["menu"] else STOPS[code] if code in STOPS else None if (go and code != ${squashed}) or code == ${other} else "let-go"
-def near():
-    code = machine.mem32[SCRIPT]
-    return 140 if code == 30 else (code - 40) * 100 + 45 if code > 40 else None
-def look(query, body):
-    print("looked")
-    if machine.mem32[SCRIPT] == ${switchedOff}:
-        return 404, {"error": "Drive mode is switched off: set DRIVE_MODE to on in api/.env"}
-    who = {"id": "nunchuk-1", "name": "Nunchuk"} if machine.mem32[SCRIPT] == ${other} else {"id": "controller-1", "name": "My controller"} if now["mine"] else None
-    return 200, {"v": 1, "on": now["on"], "driver": who, "echoes": [{"i": n, "a": 15, "mm": 812, "at": {"x": 120, "y": -40, "turn": 85.5}, "ageMs": n} for n in range(${limits.echoesMost} if now["on"] else 0)]}
-def start(query, body):
-    print("start", body)
-    if machine.mem32[SCRIPT] == ${guests}:
-        return 409, {"error": "Not while guests are here"}
-    now["on"] = True
-    return 200, {"v": 1, "on": True}
-def sticks(query, body):
-    one = json.loads(body)
-    pressed = one["buttons"] & ~now["was"]
-    now["was"] = one["buttons"]
-    if pressed & 16:
-        now["on"] = now["menu"] = False
-    if pressed & 2:
-        now["menu"] = not now["menu"]
-    now["mine"] = one["go"] and machine.mem32[SCRIPT] not in (${other}, ${squashed}) and not now["menu"]
-    import part_screen
-    print("sticks", time.ticks_ms(), pressed, body)
-    time.sleep_ms(SLOW)
-    return 200, {"v": 1, "on": now["on"], "yours": now["mine"], "top": 60, "wheels": "two", "menu": now["menu"], "view": None, "stopped": stopped(one["go"]), "near": near()}
-socket.PRETEND.update({"GET /api/drive": look, "POST /api/drive/start": start, "POST /api/drive/sticks": sticks})
-`;
-
-/** @param {{ on?: boolean, slow?: number }} [how] */
-function controller({ on = false, slow = 0 } = {}) {
-  const run = bench(`import pretend_drive\nimport part_screen\n${files.gadgetProgram}`, { "hub_controller.py": wall, "pretend_drive.py": hub.replace("ON", on ? "True" : "False").replace("SLOW", String(slow)), "st7789.py": onDisk("st7789.py"), "part_screen.py": onDisk("part_screen.py") });
-  for (const gpio of Object.values(keys)) run.input(gpio, 1);
-  let from = 0;
-  const api = {
-    ...run,
-    screen: () => (run.lines().filter((line) => line.startsWith("screen: ")).at(-1) ?? "").slice(8),
-    /** @param {number} seconds */
-    go: (seconds) => void run.until(() => false, seconds),
-    /** @param {string} words @param {number} [most] */
-    shows: (words, most = 4) => run.until(() => api.screen().includes(words), most),
-    mark: () => void (from = run.lines().length),
-    since: () => run.lines().slice(from),
-    /** @param {keyof typeof keys} key */
-    hold: (key) => run.input(keys[key], 0),
-    /** @param {keyof typeof keys} key */
-    free: (key) => run.input(keys[key], 1),
-    /** @param {keyof typeof keys} key */
-    tap(key) {
-      api.hold(key);
-      api.go(0.1);
-      api.free(key);
-      api.go(0.3);
-    },
-    /** @returns {{ at: number, pressed: number, body: any }[]} */
-    sticks: () => api.since().filter((line) => line.startsWith("sticks ")).map((line) => {
-      const [, at, pressed] = line.split(" ");
-      return { at: Number(at), pressed: Number(pressed), body: JSON.parse(line.slice(line.indexOf("{"))) };
-    }),
-    pickDrive() {
-      api.tap("a");
-      for (let n = 0; n < 12 && !api.screen().includes(">Drive"); n += 1) api.tap("up");
-      assert.ok(api.screen().includes(">Drive"), api.screen());
-      api.tap("press");
-    },
-  };
-  assert.equal(api.shows(on ? "Driving" : "On the wall | Home", 9), true, run.state.text);
-  return api;
-}
 
 test("the words, the buttons and the times on the small screen are the ones every other part of drive mode uses", () => {
   const program = onDisk("part_screen.py");
@@ -174,27 +81,6 @@ test("with the hub a long way off, the first message after he lets go of A or of
   run.free("a");
   run.go(0.6);
   assert.equal(run.sticks().filter((one) => one.body.go).length >= 1, true, "a tap that was over before the hub answered is still a pick");
-  assert.equal(run.state.error, null, run.state.text);
-});
-
-test("held for a long drive the screen stays lit, and every reason it can stop for is on it in plain words", () => {
-  const run = controller({ on: true });
-  for (const [word, code] of Object.entries(says)) {
-    run.reply(code);
-    assert.equal(run.until(() => run.screen().replaceAll(" | ", " ").includes(stopWords[/** @type {keyof typeof stopWords} */ (word)]), 2), true, `${word}: ${run.screen()}`);
-  }
-  run.reply(says.near);
-  run.go(0.7);
-  assert.ok(run.screen().includes("ring 1 | 14 cm"), run.screen());
-  run.reply(other);
-  assert.equal(run.shows("Nunchuk", 4), true);
-  assert.equal(run.screen(), "Driving | Nunchuk | ring 0 | Nothing close | Let them stop, then | hold A to take over | Top speed 60% | X view Y menu B end");
-  run.reply(far(8));
-  run.hold("a");
-  run.go(22);
-  assert.ok(run.state.light > 0.99, `lit after 22 seconds of holding A: ${run.state.light}`);
-  assert.equal(run.screen().startsWith("Driving | You"), true);
-  assert.equal(run.state.text.includes("stopped:"), false, "the part never broke");
   assert.equal(run.state.error, null, run.state.text);
 });
 
@@ -283,39 +169,6 @@ test("picked from its own menu with drive mode off, it asks once: no leaves ever
   assert.equal(run.state.error, null, run.state.text);
 });
 
-test("switched off on the hub, or with guests there, it says so and nothing starts, and while drive mode is off nothing it did before has changed", () => {
-  const run = controller();
-  run.reply(switchedOff);
-  run.go(4);
-  run.mark();
-  run.go(12);
-  assert.equal(run.since().filter((line) => line === "looked").length, 0, "with the switch off it asks once a minute, not every few seconds");
-  run.tap("right");
-  assert.ok(run.screen().includes("Next page: Calendar"), run.screen());
-  assert.equal(run.sticks().length, 0, "no sticks are ever sent");
-  run.pickDrive();
-  assert.equal(run.shows("Drive mode is | switched off on the | hub"), true, run.screen());
-  run.reply(guests);
-  run.pickDrive();
-  assert.equal(run.shows("Turn it | on?"), true);
-  run.tap("a");
-  assert.equal(run.shows("Not while guests | are here"), true, run.screen());
-  assert.equal(run.screen().startsWith("On the wall"), true);
-  assert.equal(run.state.error, null, run.state.text);
-});
-
-test("with the signal lost it says what's wrong in place of the drive, and carries on by itself when it's back", () => {
-  const run = controller({ on: true });
-  run.hold("up");
-  run.reply(1);
-  assert.equal(run.shows("Driving | Can't find | the hub", 8), true, run.screen());
-  run.reply(3);
-  assert.equal(run.shows("Driving | No Wi-Fi", 6), true, run.screen());
-  run.reply(0);
-  assert.equal(run.shows("Hold A to drive", 40), true, run.screen());
-  assert.equal(run.state.error, null, run.state.text);
-});
-
 test("with the hub a long way off no quick tap is lost: each is played in its turn, with how old it is", () => {
   const run = bench(`import time
 import part_screen
@@ -356,57 +209,6 @@ print("oldest:", max(ages))
   assert.ok(run.lines().includes("sent: down down, down down, down down, press down, down down"), run.state.text);
   const oldest = Number(run.lines().find((line) => line.startsWith("oldest:"))?.slice(8));
   assert.ok(oldest > 20 && oldest < 1500, `the last one was ${oldest} ms old, which the hub still takes`);
-});
-
-test("with the wall's own menu up its highlight moves on the small screen as he presses, waits for the wall to catch up, and gives way when the wall says otherwise", () => {
-  const run = bench(`import time
-import part_screen
-asks = []
-class Link:
-    at = 0
-    def view(self, menu):
-        view = {"state": "ok", "title": "Home", "up": True, "at": self.at, "list": "x", "late": True}
-        if menu:
-            view["menu"] = [["Menu", ["Every page", "Music", "Lights"]]]
-        return view
-    def press(self, button, action, ago=0, steps=None):
-        return {"ok": True, "did": "menu-" + button, "screen": self.view(False)}
-    def ask(self, method, path, body=None):
-        asks.append(path)
-        return 200, {"screen": self.view(path.endswith("=0"))}
-link = Link()
-part_screen.names["link"] = link
-part_screen.ask(time.ticks_ms())
-def says(what):
-    print(what, part_screen.view["at"])
-says("first")
-down = part_screen.Key("down", 18)
-up = part_screen.Key("up", 2)
-part_screen.send(down, "down")
-part_screen.send(down, "again")
-says("two down")
-part_screen.ask(time.ticks_ms())
-says("still behind")
-link.at = 2
-part_screen.ask(time.ticks_ms())
-says("caught up")
-part_screen.send(down, "down")
-says("round to the top")
-part_screen.send(up, "down")
-says("and back")
-link.at = 1
-time.sleep_ms(1600)
-part_screen.ask(time.ticks_ms())
-says("the wall says")
-part_screen.names["asked"] = time.ticks_ms()
-part_screen.send(part_screen.Key("a", 15), "down")
-print("asks again in", part_screen.ASK - time.ticks_diff(time.ticks_ms(), part_screen.asked))
-print("done")
-`, { "st7789.py": onDisk("st7789.py"), "part_screen.py": onDisk("part_screen.py") });
-  assert.equal(run.until(() => run.lines().includes("done"), 12), true, run.state.text);
-  assert.deepEqual(run.lines().slice(-9, -2), ["first 0", "two down 2", "still behind 2", "caught up 2", "round to the top 0", "and back 2", "the wall says 1"]);
-  const soon = Number(/^asks again in (\d+)$/.exec(run.lines().at(-2) ?? "")?.[1]);
-  assert.ok(soon > 0 && soon <= 200, `a press that changed nothing yet is looked at again in ${soon} ms, not three seconds`);
 });
 
 test("the question comes only from picking Drive: anything else picked while that page is up is just that", () => {

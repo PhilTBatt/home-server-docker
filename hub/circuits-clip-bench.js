@@ -1,6 +1,7 @@
 // @ts-check
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
+import { readyPico } from "./circuits-kept-pico.js";
 
 const here = new URL(".", import.meta.url).pathname;
 
@@ -60,9 +61,7 @@ export function program(parts, before = "") {
 export function clipBench(code, more = {}) {
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 8 });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 8 });
   heard.length = 0;
   const state = { text: "", ended: false, error: /** @type {string | null} */ (null), faults: /** @type {string[]} */ ([]) };
   /** @type {any} */

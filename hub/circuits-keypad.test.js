@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readyPico } from "./circuits-kept-pico.js";
 import { engine, files, onDisk } from "./circuits-pico-bench.js";
 
 const bootrom = readFileSync(new URL("./circuits/pico/bootrom-b1.bin", import.meta.url));
@@ -35,9 +36,7 @@ function crackle(density, seed) {
 function bench({ parts = ["keypad"], before = "", more = {}, down = [], screen = parts.includes("oled"), byteNanos } = {}) {
   /** @type {any[]} */
   const heard = [];
-  const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 4, byteNanos });
-  pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  const pico = readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 4, byteNanos });
   heard.length = 0;
   const keys = (/** @type {string[]} */ ...held) => pico.setKit({ keypads: [{ id: "kp1", lines, down: held.map((one) => names.indexOf(one)) }], lcds: [], sonars: [], servos: [] });
   keys(...down);

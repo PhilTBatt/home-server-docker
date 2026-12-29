@@ -6,6 +6,8 @@ paths:
   - "hub/circuits/boards/part_screen.py"
   - "hub/circuits-away.test.js"
   - "hub/circuits-controller-drive.test.js"
+  - "hub/circuits-controller-drive-stops.test.js"
+  - "hub/circuits-controller-drive-bench.js"
   - "api/src/modules/gadgets/screen.ts"
   - "api/src/modules/gadgets/pico-setup.ts"
 ---
