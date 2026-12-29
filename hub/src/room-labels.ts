@@ -11,8 +11,14 @@ function clash(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
+function rank(label: Label): number {
+  if (label.picked) return 0;
+  if (label.key.startsWith("gadget-")) return 1;
+  return label.key.startsWith("device-") ? 2 : 3;
+}
+
 export function labelsShown(labels: Label[], most: number, letter: number, tall: number): Label[] {
-  const order = [...labels].sort((a, b) => Number(b.picked) - Number(a.picked) || Number(b.key.startsWith("device-")) - Number(a.key.startsWith("device-")));
+  const order = [...labels].sort((a, b) => rank(a) - rank(b));
   const kept: Label[] = [];
   const boxes: Box[] = [];
   for (const label of order) {

@@ -121,6 +121,30 @@ test("the wall's view says the room's size, which layout, the beam and the devic
   assert.match(roomWallView({ kind: "room", guest: false, room, layout: null, layouts: 1, devices: "off" }, { guestNow: false }).empty, /Pick a layout to show/, "with only a suggestion, the wall says to pick one");
 });
 
+test("the wall's room reads its gadgets when they're sent, and a wrong list is none rather than no room", () => {
+  const wall = { kind: "room", guest: false, room, layout, layouts: 2, devices: "ok" };
+  const gadget = { id: "room-box-1", name: "Example box", kind: "roombox", place: { x: 100, y: 120, z: 75 }, on: true, heardAt: "2026-12-29T11:59:30.000Z", setUp: true, update: false, readings: { temperature: 21, humidity: null, light: null, open: null, moving: null } };
+  assert.equal("gadgets" in (readRoomWallPage(wall) ?? {}), false, "an API from before sends none");
+  assert.deepEqual(readRoomWallPage({ ...wall, gadgets: [gadget] }), { ...wall, gadgets: [gadget] });
+  assert.deepEqual(readRoomWallPage({ ...wall, gadgets: [gadget, { ...gadget, id: "NO" }] }), { ...wall, gadgets: [gadget] });
+  for (const gadgets of [null, "x", {}, Array(17).fill(gadget)]) assert.deepEqual(readRoomWallPage({ ...wall, gadgets }), { ...wall, gadgets: [] });
+});
+
+test("the wall says and draws the placed gadgets after the devices, never to a guest, and is as it was without any", () => {
+  /** @type {import("./room-twin.js").RoomWallPage} */
+  const wall = { kind: "room", guest: false, room, layout: { ...layout, items: [{ ...layout.items[0], outside: true }] }, layouts: 2, devices: "ok" };
+  /** @type {import("./room-gadgets.js").RoomGadget} */
+  const gadget = { id: "room-box-1", name: "Example box", kind: "roombox", place: { x: 100, y: 120, z: 75 }, on: true, heardAt: null, setUp: true, update: false, readings: { temperature: 21, humidity: null, light: null, open: null, moving: null } };
+  const plain = roomWallView(wall, { guestNow: false });
+  const view = roomWallView({ ...wall, gadgets: [gadget, { ...gadget, id: "loose", place: null }] }, { guestNow: false });
+  assert.deepEqual(view.lines.slice(1), ["1 of 1 device on now.", "1 of 1 gadget on now.", "Example box: 21.0\u00b0C.", "1 item pokes past a wall."]);
+  assert.deepEqual(view.scene, { ...plain.scene, gadgets: [{ key: "gadget-room-box-1", kind: "roombox", x: 100, y: 120, z: 75, state: "on", label: "Example box", picked: false }] });
+  assert.equal("gadgets" in (plain.scene ?? {}), false);
+  for (const gadgets of [[], [{ ...gadget, place: null }]]) assert.deepEqual(roomWallView({ ...wall, gadgets }, { guestNow: false }), plain);
+  assert.deepEqual(roomWallView({ ...wall, gadgets: [gadget] }, { guestNow: true }), roomWallView(wall, { guestNow: true }));
+  assert.deepEqual(roomWallView({ ...wall, guest: true, gadgets: [gadget] }, { guestNow: false }), roomWallView({ ...wall, guest: true }, { guestNow: false }));
+});
+
 test("the room page is its own file, served with the policy: a module script from the build, no inline script or style, rp- classes only", () => {
   const html = readFileSync(new URL("./room.html", import.meta.url), "utf8");
   assert.match(html, /<script type="module" src="dist\/room-twin\.js"><\/script>/);
@@ -365,7 +389,7 @@ test("the 3D room's page sends what's waiting before it switches, adds, copies o
   assert.match(source, /if \(!went\) return setPage\(\(now\) => \(now === null \? null : \{ \.\.\.now \}\)\);/, "a layout with a change the hub didn't get stays the one picked");
   assert.match(source, /saves\.forget\(\);\n +void act\("DELETE"/, "a deleted one's last change goes with it");
   assert.match(source, /moveTo\(latest\.current \?\? layout, key, x, y, room\);\n +latest\.current = next;\n +setDraft\(next\);\n +saves\.change\(next, null\);/, "every step of a drag is a change to keep, from the newest one");
-  assert.match(source, /const putDown = \(\) => \{\n {4}if \(hold\.current\.carried\) onMoved\(\);\n {4}hold\.current\.carried = false;\n {4}hold\.current\.key = null;/);
+  assert.match(source, /const putDown = \(\) => \{\n {4}if \(hold\.current\.carried && hold\.current\.key !== null\) onMoved\(hold\.current\.key\);\n {4}hold\.current\.carried = false;\n {4}hold\.current\.key = null;/);
   assert.match(source, /now\.carried = true;\n +onMove\(now\.key, spot\.x, spot\.y\);/);
   for (const event of ["pagehide", "online"]) assert.ok(source.includes(`window.addEventListener("${event}", sendNow);`), event);
   assert.match(source, /keepalive: method === "PUT"/, "a change sent as the page goes still arrives");
@@ -384,7 +408,7 @@ test("an empty room says it's yours and what to do, a number that can't be is sa
   assert.match(source, /if \(reply === null \|\| reply\.status >= 500\) \{\n +if \(!known\.current\) again\.current = window\.setTimeout\(\(\) => void loadNow\.current\(null\), readAgainMs\);/, "a page that never opened tries again by itself");
   assert.match(source, /setPage\(read\);\n +known\.current = true;/);
   assert.match(source, /const timer = window\.setTimeout\(\(\) => end\.abort\(\), askMostMs\);[\s\S]*signal: end\.signal \}\);/, "nothing it asks can hang for good");
-  assert.match(source, /\{layout\.items\.length === 0 && layout\.devices\.length === 0 && layout\.projector === null \? <p class="rp-bare">/);
+  assert.match(source, /\{layout\.items\.length === 0 && layout\.devices\.length === 0 && layout\.projector === null && gadgets\.every\(\(gadget\) => gadget\.place === null\) \? <p class="rp-bare">/);
   const css = readFileSync(new URL("./room.css", import.meta.url), "utf8");
   assert.match(css, /\.rp-bad \{[^}]*position: sticky;/);
   assert.match(css, /\.rp-bare \{[^}]*pointer-events: none;/, "words on the empty room never take the tap that turns it");
@@ -425,4 +449,16 @@ test("each change starts the wait again, a miss isn't tried twice at once, and o
   await busy.flush();
   assert.equal(said.at(-1), savingSays, "one changed while the last was being read back isn't called saved");
   mock.timers.reset();
+});
+
+test("a gadget let go is saved by itself and never in the layout, one save at a time, and one that fails goes back to where the hub has it", () => {
+  const page = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
+  assert.match(page, /onMoved=\{\(key\) => \(key\.startsWith\("gadget-"\) \? kit\.drop\(\) : latest\.current !== null && change\(latest\.current\)\)\}/);
+  assert.match(page, /\}, \[room, layout, JSON\.stringify\(drawn\), picked, guest\]\);/, "the room is drawn again only when something in it changed, not at every read");
+  assert.ok(page.indexOf("{kit.says}") < page.indexOf("<Stage\n"), "trouble with a gadget is said above the picture, in sight");
+  const kit = readFileSync(new URL("./src/room/gadget-panel.tsx", import.meta.url), "utf8");
+  assert.match(kit, /line\.current = line\.current\.then\(async \(\) => \{/);
+  assert.equal(kit.match(/if \((?:turn !== asked\.current \|\| )?carried\.current !== null \|\| saving\.current > 0\) return;/g)?.length, 2, "a read never lands over a drag or a save");
+  assert.match(kit, /move\(id, saved\.current\.get\(id\) \?\? null\);/);
+  assert.match(kit, /setSays\(\(now\) => \(now\.from === "read" \? quiet : now\)\);/, "a good read never wipes a failed save's words");
 });

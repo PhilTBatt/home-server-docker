@@ -178,7 +178,7 @@ const whoMayUse = {
     GET /robots/challenges /robots/open /robots/runs /robots/runs/:id/told /robots/runs/:id/why/:at
     POST /robots/runs/:id/stop /robots/wall
     POST /robots/drive /robots/drive/stop
-    GET /room-twin
+    GET /room-twin /room-twin/gadgets
     POST /room-twin/drafts
     GET /routines /routines/due
     POST /routines /routines/:id/skip
@@ -254,8 +254,8 @@ const whoMayUse = {
     GET /robots /robots/:id /robots/challenges/tries/:id /robots/runs/:id /robots/runs/:id/replay/:node
     GET /robots/:id/controls /robots/drive /robots/drive/live
     POST /room-twin/current /room-twin/layouts /room-twin/shown
-    PUT /room-twin/layouts/:id /room-twin/room
-    DELETE /room-twin/layouts/:id
+    PUT /room-twin/gadgets/:id /room-twin/layouts/:id /room-twin/room
+    DELETE /room-twin/gadgets/:id /room-twin/layouts/:id
     PUT /routines/:id/start
     GET /settings/described /settings/general
     POST /settings/check /settings/flip

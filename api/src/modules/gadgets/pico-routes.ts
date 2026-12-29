@@ -14,7 +14,7 @@ import { gadgetParts, hubName, isPicoKind, kindNames, kindParts, kindRoles, kind
 import { hubMs } from "./presses.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
 import { followPart, type FollowOf, type ScreenOf } from "./screen.js";
-import { readHeard, setupMs, tapMs, type Updates } from "./update.js";
+import { readHeard, setupMs, tapMs, type Updates, type UpdateView } from "./update.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS to on in api/.env" };
@@ -47,7 +47,7 @@ export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf 
 }
 
 export function picoShown(on: boolean, saved: SavedParts, updates: Updates, now: () => Date, running: (id: string) => number | null = () => null) {
-  return (gadget: Gadget): object => {
+  return (gadget: Gadget): { parts?: readonly string[]; version?: string; update?: UpdateView } => {
     if (!on || !isPicoKind(gadget.kind)) return {};
     const parts = saved.of(gadget);
     const version = manifestOf(parts).version;
