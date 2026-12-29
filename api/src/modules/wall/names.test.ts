@@ -12,7 +12,7 @@ const wentTo: Readonly<Record<string, { opens: string | null; shuts: readonly st
   github: { opens: "server code", shuts: ["server code"] },
   timeline: { opens: "server growth", shuts: ["server growth"] },
   remember: { opens: "calendar reminder", shuts: ["calendar reminder"] },
-  trainrun: { opens: "train train", shuts: ["train train", "train nexttrains"] },
+  trainrun: { opens: "train train", shuts: ["train train", "train nexttrains", "train commute"] },
   mum: { opens: "ask ask", shuts: ["ask ask", "ask doit", "ask findout", "ask makeme"] },
   playtime: { opens: "games games", shuts: ["games games", "games whichgames", "games gamenow"] },
   circuit: { opens: "bench bench", shuts: ["bench bench"] },

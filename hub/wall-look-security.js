@@ -15,7 +15,7 @@ const turn = Math.PI * 2;
 
 /** @param {number} place @returns {{ r: number, bricks: number }} */
 export function wallSize(place) {
-  return { r: 398 - place * 90, bricks: 44 - place * 8 };
+  return { r: 420 - place * 100, bricks: 44 - place * 8 };
 }
 
 /** @param {number} g @param {number} r @param {number} up @returns {Point} */
@@ -34,7 +34,7 @@ export function standing(state, brick) {
 function drawWall(pen, wall, place, back, on, a) {
   const { r, bricks } = wallSize(place);
   const lit = on === null || on === wall.id;
-  const tall = 44 + (on === wall.id ? 26 * a : 0);
+  const tall = 30 + (on === wall.id ? 20 * a : 0);
   const tone = wallTones[wall.state] ?? "stone";
   const A = a * (lit ? 1 : 0.22);
   const whole = pen.scatter > 0.02 ? A * Math.max(0, 1 - pen.scatter * 1.5) : A;

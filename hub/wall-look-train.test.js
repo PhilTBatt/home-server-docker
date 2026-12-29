@@ -96,3 +96,9 @@ test("where he's going is written whole after a change too, with a name of two l
     }
   }
 });
+
+test("this month is one dot for each journey, the way in and the way home on lines of their own, with the minutes only on a late one", () => {
+  const { words } = drawn(look, fixtures.monthtab, "commute");
+  assert.deepEqual([words.filter((word) => word === "Going in" || word === "Coming home").length, words.filter((word) => / min$/.test(word)).sort()], [2, ["12 min", "26 min"]]);
+  assert.equal(look.fits("commute", { kind: "days", marks: Array.from({ length: 41 }, () => ({})) }), false);
+});

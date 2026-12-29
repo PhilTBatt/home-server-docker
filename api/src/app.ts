@@ -1641,6 +1641,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       read: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),
       asked: myTrain === undefined || trainExplorer === undefined ? undefined : (now) => myTrain.asked(now),
       wanted: (ask) => ask.picked === "trainrun" || openedFor(desk.view(ask.now.getTime()).page?.ageMs ?? null, trainExplorer?.shownAt() ?? null, ask.now),
+      commute: commuteLog === undefined ? undefined : (now, month) => commuteLog.view(now, month),
       journeys: journeySearch === undefined ? undefined : () => journeySearch.shown() !== null && (journeySearch.shownAt() ?? 0) >= (trainExplorer?.shownAt() ?? 0),
     },
     departures: {

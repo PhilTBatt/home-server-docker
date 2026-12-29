@@ -28,7 +28,7 @@ test("every Your day page in the fixtures is one the screen takes, and no label 
 });
 
 test("the map writes his saved names and nothing else, on every tab that shares it", () => {
-  for (const tab of ["stopa", "stopb", "commute"]) assert.deepEqual(drawn(look, fixtures.full, tab).words.sort(), ["Bakehouse", "Home", "Millbank Pitches", "The office"], tab);
+  for (const tab of ["stopa", "stopb", "stopd"]) assert.deepEqual(drawn(look, fixtures.full, tab).words.sort(), ["Bakehouse", "Home", "Millbank Pitches", "The office"], tab);
 });
 
 test("six places keep their names apart wherever they fall, two in the same spot included", () => {
@@ -57,7 +57,7 @@ test("the way he went is only smoothed: it starts and ends where it did and neve
 });
 
 test("half way between two bits of the day it draws both ends without breaking, and a drawing it can't read is turned down", () => {
-  for (const [from, tab] of [["stopa", "stopb"], ["stopd", "commute"], ["commute", "today"], ["today", "goodnight"]]) for (const e of [0.2, 0.5, 0.8]) assert.equal(drawn(look, fixtures.full, tab, { from, e }).words.length > 0, e !== 0.5 || tab === "stopb" || tab === "commute");
+  for (const [from, tab] of [["stopa", "stopb"], ["stopd", "today"], ["today", "goodnight"]]) for (const e of [0.2, 0.5, 0.8]) assert.equal(drawn(look, fixtures.full, tab, { from, e }).words.length > 0, e !== 0.5 || tab === "stopb");
   assert.equal(look.fits("stopa", { kind: "map" }), false);
   assert.equal(look.fits("stopa", { kind: "streets", upto: 1 }), false);
   assert.equal(look.fits("goodnight", { kind: "night", out: [{ time: "09:30" }], in: [] }), false);

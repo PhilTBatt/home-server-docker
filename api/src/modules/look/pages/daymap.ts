@@ -1,5 +1,4 @@
 import type { CommuteView } from "../../commute/log.js";
-import { reliableLeastDays, type Reliable } from "../../commute/month.js";
 import type { CommuteJourney } from "../../commute/record.js";
 import type { DayMapWhole } from "../../daymap/daymap.js";
 import type { HubEvent } from "../../events/feed.js";
@@ -40,10 +39,6 @@ export type DaymapParts = {
 export const bitIds = ["stopa", "stopb", "stopc", "stopd"] as const;
 export const lateOpens = 22 * 60;
 export const quietFrom = 10 * 60;
-export const marksMost = 40;
-export const dotsMost = 32;
-const monthShort = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "short" });
-const monthLong = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long" });
 const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 
 export function startKey(event: Pick<CalendarEvent, "title" | "start">): string {
@@ -52,44 +47,6 @@ export function startKey(event: Pick<CalendarEvent, "title" | "start">): string 
 
 export function dayUnder(day: string): string {
   return dateWords.format(new Date(`${day}T12:00:00Z`)).replace(",", "");
-}
-
-function monthBack(month: string): string {
-  const [year, number] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
-}
-
-function sameTrain(a: Reliable | null, b: Reliable | null): boolean {
-  return a !== null && b !== null && a.way === b.way && a.train === b.train;
-}
-
-export function latesOf(journey: CommuteJourney): (number | null)[] {
-  if (journey.taken === null) return [];
-  return journey.change === null || journey.change.caught === null ? [journey.late] : [journey.late, journey.change.late];
-}
-
-export function commuteBody(view: CommuteView | null, thisMonth: string, rail: boolean): LookBody {
-  if (view === null) return failedBody("your commute");
-  const stats = view.stats;
-  const name = monthLong.format(new Date(`${view.month}-15T12:00:00Z`));
-  const kick = view.month === thisMonth ? "Your commute this month" : `Your commute in ${name}`;
-  const lates = view.journeys.flatMap(latesOf);
-  const known = lates.filter((late) => late !== null);
-  if (known.length === 0) return emptyBody({ kick, big: "No trains yet", sub: lates.length > 0 ? "I saw your trains, but not how late they ran." : stats.journeys > 0 ? "I saw the trains, but not which one you got. Tap On my way as you leave and I’ll know." : "Your next office day starts the count.", tone: "civic", draw: { kind: "days", marks: [], rail: false } });
-  const marks = [...view.journeys].reverse().slice(rail ? -dotsMost : -marksMost).map((journey) => {
-    const mine = latesOf(journey).filter((late) => late !== null);
-    const late = mine.length === 0 ? null : Math.max(...mine);
-    return { day: String(Number(journey.day.slice(8))), way: journey.way, state: late === null ? "unknown" : late >= view.lateFrom ? "late" : "ok", late };
-  });
-  const changes = view.journeys.some((journey) => latesOf(journey).length > 1);
-  return bodyOf({
-    kick,
-    big: `${known.filter((late) => late < view.lateFrom).length} of ${known.length}`,
-    sub: `On time${changes ? ", counting the train after each change" : ""}${stats.known < stats.journeys || known.length < lates.length ? ", of the ones I saw" : ""}.${stats.cancelled > 0 ? ` Your usual was cancelled ${stats.cancelled === 1 ? "once" : `${stats.cancelled} times`}.` : ""}`,
-    rows: [["Lost to delays", view.journeys.every((journey) => journey.lost === null) ? null : stats.lost === 0 ? "nothing" : `${stats.lost}${nbsp}min`], ["Best train", stats.reliable === null ? null : `the ${stats.reliable.train}`], ["Worst", stats.worst === null || sameTrain(stats.worst, stats.reliable) ? null : `the ${stats.worst.train}`], stats.reliable === null ? ["Best train", `needs ${reliableLeastDays} days to say`] : null],
-    tone: "civic",
-    draw: { kind: "days", marks, rail },
-  });
 }
 
 export function happenedBody(things: Thing[] | null, over = false): LookBody {
@@ -123,7 +80,7 @@ function placeIndex(names: string[], place: string | null): number | null {
 }
 
 export function daymapLook(parts: DaymapParts): LookReader | undefined {
-  if (parts.map === undefined && parts.calendar === undefined && parts.commute === undefined && parts.events === undefined && parts.goodnight === undefined) return undefined;
+  if (parts.map === undefined && parts.calendar === undefined && parts.events === undefined && parts.goodnight === undefined) return undefined;
   return async (ask: LookAsk) => {
     if (ask.guest) return pageOf({ id: "daymap", title: "Your day", under: "Private while guests are here", bar: "steps", now: ask.now, guest: true, tabs: [] });
     const time = londonNow(ask.now);
@@ -140,8 +97,6 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
       within(over ? undefined : parts.leaveBy?.(day)),
       within(parts.goodnight?.(ask.now)),
     ]);
-    const month = day.slice(0, 7);
-    const commute = commuteNow !== null && commuteNow.stats.journeys === 0 && commuteNow.months.some((one) => one.month === monthBack(month) && one.journeys > 0) ? ((await within(parts.commute?.(ask.now, monthBack(month)))) ?? commuteNow) : commuteNow;
     const journey = (way: CommuteJourney["way"]) => commuteNow?.journeys.find((one) => one.day === day && one.way === way) ?? null;
     const past = parts.past?.(ask.now) ?? [];
     const lastSeen = whole === null || whole.view.stops.length === 0 ? null : (whole.view.drawing.at(-1)?.m ?? -1);
@@ -161,7 +116,6 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
       const body = mapFailed ? { ...failedBody("your map"), sub: `${lost} I’ll keep trying.` } : emptyBody({ kick: over ? "All day" : "Today", big: over ? "A quiet one" : now.big, sub: over ? quietSub(whole, calendar) : now.sub, tone: "field", draw: drawn ? { kind: "map", at: null, from: 0, upto: minute, on: 0 } : { kind: "line", beads: [], on: 0, at: null, from: 0, upto: 0 } });
       tabs.push({ id: bitIds[0], name: over ? weekdayName(day) : "Today", chip: over ? "All day" : "So far", body });
     }
-    if (parts.commute !== undefined) tabs.push({ id: "commute", name: "My commute", chip: monthShort.format(new Date(`${(commute?.month ?? month)}-15T12:00:00Z`)), body: commuteBody(commute, month, drawn && (map?.pieces.some((piece) => piece.k === "ride") ?? false)) });
     if (parts.events !== undefined) {
       let things: Thing[] | null = null;
       try {
@@ -174,7 +128,7 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
       tabs.push({ id: "today", name: "What happened", chip: "All day", body: happenedBody(things, over) });
     }
     if (parts.goodnight !== undefined) tabs.push({ id: "goodnight", name: "Goodnight", chip: nightChip(parts.bedtimeFrom ?? null), body: nightBody({ page: goodnight, now: ask.now, wakeAt: parts.wakeAt?.(ask.now) ?? null, bedtime: parts.mode?.() === "bedtime", held: parts.held?.() ?? null, lights: parts.lights?.(ask.now) ?? null }) });
-    const first = tabs.find((tab) => tab.body?.draw !== null && tab.body?.draw?.kind === "map") ?? tabs.find((tab) => tab.id === "commute" && drawn && tab.body?.draw?.rail === true);
+    const first = tabs.find((tab) => tab.body?.draw !== null && tab.body?.draw?.kind === "map");
     if (first?.body?.draw && map !== null) first.body.draw.map = map;
     const night = parts.goodnight !== undefined && (over || time.minutes >= lateOpens || parts.mode?.() === "bedtime");
     return pageOf({ id: "daymap", title: "Your day", under: dayUnder(day), bar: "steps", now: ask.now, opens: night ? "goodnight" : bits.length === 0 ? null : bitIds[bitNow(bits, minute)], guest: ask.guest, tabs });

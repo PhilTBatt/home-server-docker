@@ -70,9 +70,9 @@ const said = (page: LookPage, name: string) => {
 };
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value).replace(/\u00a0/g, " "));
 
-test("an office day with football is four bits, then the commute, what happened and goodnight, each with its time", async () => {
+test("an office day with football is four bits, then what happened and goodnight, each with its time", async () => {
   const page = await read(full("21:40", { score: async () => ({ us: 6, them: 4 }) }), "21:40");
-  assert.deepEqual(page.tabs.map((tab) => [tab.id, tab.name, tab.chip]), [["stopa", "Train in", "07:44"], ["stopb", "The office", "08:32"], ["stopc", "Lunch", "12:52"], ["stopd", "Five-a-side", "19:00"], ["commute", "My commute", "May"], ["today", "What happened", "All day"], ["goodnight", "Goodnight", "Night"]]);
+  assert.deepEqual(page.tabs.map((tab) => [tab.id, tab.name, tab.chip]), [["stopa", "Train in", "07:44"], ["stopb", "The office", "08:32"], ["stopc", "Lunch", "12:52"], ["stopd", "Five-a-side", "19:00"], ["today", "What happened", "All day"], ["goodnight", "Goodnight", "Night"]]);
   assert.deepEqual([page.title, page.under, page.bar, page.opens], ["Your day", "Tuesday 12 May", "steps", "stopd"]);
   assert.deepEqual(plain(said(page, "Train in")), ["This morning", "32 min", "Elmfield to City station, on time.", [["Left home", "07:32"], ["Platform", "1"], ["Got in", "about 08:18"]]]);
   assert.deepEqual(plain(said(page, "The office")), ["The office", "9 hours", "Two things in your calendar. Longest gap was 4 h 15.", [["Got there", "08:32"], ["Left", "17:32"], ["In your calendar", "2"]]]);
@@ -177,7 +177,7 @@ test("another place he went is a bit of its own, and only the four that matter m
   const page = await read(full("21:40", { map: async () => wholeOf(busy, "21:40", officeLegs.slice(0, 5)), calendar: async () => calendarOf(standUp) }), "21:40");
   assert.deepEqual(page.tabs.slice(0, 4).map((tab) => tab.name), ["Train in", "The office", "Lunch", "The Old Mill"]);
   const more = await read(full("21:40", { calendar: async () => calendarOf(event("Early call", "07:00", "07:15"), football, event("Film", "21:00", "23:00")) }), "21:40");
-  assert.equal(more.tabs.findIndex((tab) => tab.id === "commute"), 4);
+  assert.equal(more.tabs.findIndex((tab) => tab.id === "today"), 4);
   assert.deepEqual(more.tabs.slice(0, 4).map((tab) => tab.id), ["stopa", "stopb", "stopc", "stopd"]);
 });
 
@@ -225,19 +225,8 @@ test("each tab is there only with something behind it, and one failing source ta
   const only = await read({ goodnight: async () => night() }, "21:40");
   assert.deepEqual(only.tabs.map((tab) => tab.id), ["goodnight"]);
   const broken = await read(full("21:40", { commute: async () => { throw new Error("bad file"); }, events: () => { throw new Error("no"); }, goodnight: async () => { throw new Error("no"); } }), "21:40");
-  assert.deepEqual(broken.tabs.slice(-3).map((tab) => tab.body?.state), ["failed", "failed", "failed"]);
+  assert.deepEqual(broken.tabs.slice(-2).map((tab) => tab.body?.state), ["failed", "failed"]);
   assert.equal(said(broken, "The office")?.[1], "9\u00a0hours");
-});
-
-test("my commute counts the month, says so when some weren't seen, and shows last month until this one has a journey", async () => {
-  const kept = [journey("2026-05-07", { trains: [{ due: "07:44", late: 0, cancelled: false }, { due: "07:59", late: 9, cancelled: false }] }), journey("2026-05-08"), journey("2026-05-11", { late: 38, lost: 38 }), journey(day, { taken: null, by: null, late: null, lost: null, ride: null })];
-  const page = await read(full("21:40", { commute: async (_now, month) => commuteOf(kept, month) }), "21:40");
-  assert.deepEqual(plain(said(page, "My commute")), ["Your commute this month", "2 of 3", "On time, of the ones I saw.", [["Lost to delays", "38 min"], ["Best train", "the 07:44"], ["Worst", "the 07:59"]]]);
-  assert.deepEqual((tabOf(page, "My commute")?.body?.draw?.marks as { state: string }[]).map((mark) => mark.state), ["ok", "ok", "late", "unknown"]);
-  const first = await read(full("21:40", { commute: async (_now, month) => commuteOf([journey("2026-04-30")], month) }), "21:40");
-  assert.deepEqual([tabOf(first, "My commute")?.chip, said(first, "My commute")?.[0]], ["Apr", "Your commute in April"]);
-  const none = await read(full("21:40", { commute: async () => commuteOf([]) }), "21:40");
-  assert.equal(tabOf(none, "My commute")?.body?.state, "empty");
 });
 
 test("what happened joins apps that stopped together, leaves out the hub's own noise, and keeps the worst six in order", async () => {
@@ -360,23 +349,4 @@ test("before he's left, a bus is a bus, and a delay, a board that can't be read 
   assert.deepEqual(await words({ bus: true }), ["Bus in", "Your bus in", "07:44", "It’s a replacement bus. Elmfield to City station, on time."]);
   assert.equal((await words({ delayed: true }))[3], "Elmfield to City station, delayed.");
   for (const more of [{ board: "timetable" as const }, { notListed: true as const }]) assert.equal((await words(more))[3], "Elmfield to City station.");
-});
-
-test("my commute counts only trains whose lateness is known, a late train after the change is a late day, and the dots agree with the count", async () => {
-  const change = (late: number | null) => ({ planned: "07:55", caught: "07:55", made: true, late });
-  const kept = [journey("2026-05-07", { change: change(0) }), journey("2026-05-08", { change: change(12) }), journey("2026-05-11", { late: null, lost: null }), journey(day, { late: 0 })];
-  const page = await read(full("21:40", { commute: async (_now, month) => commuteOf(kept, month) }), "21:40");
-  assert.deepEqual(plain(said(page, "My commute")).slice(0, 3), ["Your commute this month", "4 of 5", "On time, counting the train after each change, of the ones I saw."]);
-  assert.deepEqual((tabOf(page, "My commute")?.body?.draw?.marks as { state: string; late: number | null }[]).map((mark) => [mark.state, mark.late]), [["ok", 0], ["late", 12], ["unknown", null], ["ok", 0]]);
-});
-
-test("my commute with nothing it can count says why, for the month it's showing, and never that nothing was lost", async () => {
-  const words = async (journeys: CommuteJourney[]) => plain(said(await read(full("21:40", { commute: async (_now, month) => commuteOf(journeys, month) }), "21:40"), "My commute")) as string[];
-  assert.deepEqual((await words([])).slice(0, 3), ["Your commute this month", "No trains yet", "Your next office day starts the count."]);
-  assert.deepEqual((await words([journey("2026-04-30", { taken: null, by: null, late: null })])).slice(0, 2), ["Your commute in April", "No trains yet"]);
-  assert.equal((await words([journey(day, { late: null, lost: null })]))[2], "I saw your trains, but not how late they ran.");
-  const unknown = await words([journey(day, { lost: null })]);
-  assert.ok(!JSON.stringify(unknown[3]).includes("Lost to delays"));
-  const busy = await read(full("21:40", { map: undefined, commute: async (_now, month) => commuteOf(Array.from({ length: 30 }, (_, i) => journey(`2026-05-${String((i >> 1) + 1).padStart(2, "0")}`, { way: i % 2 ? "evening" : "morning" })), month) }), "21:40");
-  assert.equal((tabOf(busy, "My commute")?.body?.draw?.marks as unknown[]).length, 30, "every journey counted is drawn");
 });

@@ -365,19 +365,19 @@ test("in the new look your day picks its own bit even with no map, and in the ol
   const picksTab = (page: string) => page === "daymap" || page === "settings";
   const now = await tabsApp({ details, picksTab, look: "new" });
   await now.open("daymap");
-  assert.deepEqual(await now.up(), ["daymap", null], "the bit it is now, or goodnight at ten, not always the commute");
+  assert.deepEqual(await now.up(), ["daymap", null], "the bit it is now, or goodnight at ten, not always what happened");
   await now.open("commute");
-  assert.deepEqual(await now.up(), ["daymap", "commute"], "asked for by name it still opens");
+  assert.deepEqual(await now.up(), ["train", "commute"], "asked for by name it still opens");
   await now.open("settings");
   assert.deepEqual(await now.up(), ["settings", "switches"], "a page with a first tab of its own name is as it was");
   const old = await tabsApp({ details, picksTab });
   await old.open("daymap");
-  assert.deepEqual(await old.up(), ["daymap", "commute"]);
+  assert.deepEqual(await old.up(), ["daymap", "today"]);
 });
 
 test("next tab and previous tab go round the tabs that are there now, on Home when nothing's open", async () => {
   const there: Record<string, string[]> = { server: ["server", "memory", "code"], home: ["next", "outside", "print"] };
-  const { open, move, up, look, mode, clock } = await tabsApp({ tabsThere: (page) => there[page], tabAt: (page) => (page === "home" ? "outside" : page === "daymap" ? "commute" : undefined) });
+  const { open, move, up, look, mode, clock } = await tabsApp({ tabsThere: (page) => there[page], tabAt: (page) => (page === "home" ? "outside" : page === "daymap" ? "stopd" : undefined) });
   await open("server");
   const next = await move("nexttab");
   assert.deepEqual(next, [200, { move: "nexttab", phrase: "next-tab", open: "server", tab: "memory", seconds: 120, title: "Memory" }]);

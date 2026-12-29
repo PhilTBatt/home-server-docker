@@ -4,10 +4,10 @@
 
 /** @type {Record<string, Record<string, string>>} */
 export const oldPlaces = {
-  daymap: { daymap: "daymap", stopa: "daymap", stopb: "daymap", stopc: "daymap", stopd: "daymap", commute: "commute", today: "today", goodnight: "goodnight" },
+  daymap: { daymap: "daymap", stopa: "daymap", stopb: "daymap", stopc: "daymap", stopd: "daymap", today: "today", goodnight: "goodnight" },
   calendar: { calendar: "calendar", reminder: "remember" },
   weather: { weather: "weather" },
-  train: { train: "train" },
+  train: { train: "train", commute: "commute" },
   departures: { departures: "departures" },
   server: { server: "server", health: "health", memory: "memory", network: "network", growth: "growth", code: "code" },
   security: { security: "security", backup: "backup" },

@@ -1,4 +1,5 @@
 // @ts-check
+import { daysScene, marksMost } from "./wall-look-days.js";
 import { ease, lookTheme } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
@@ -251,12 +252,14 @@ const isLine = (line) => Array.isArray(line?.stops) && line.stops.length >= 2 &&
 export const look = {
   cont: 0,
   fits(_tab, draw) {
+    if (draw.kind === "days") return Array.isArray(draw.marks) && draw.marks.length <= marksMost;
     if (draw.kind === "queue") return (draw.station === null || typeof draw.station === "string") && Array.isArray(draw.trains) && draw.trains.length <= 3 && draw.trains.every((/** @type {any} */ one) => typeof one.time === "string" && typeof one.word === "string" && typeof one.tone === "string" && (one.under === null || typeof one.under === "string"));
     return draw.kind === "line" && Array.isArray(draw.lines) && draw.lines.length >= 1 && draw.lines.length <= 2 && draw.lines.every(isLine);
   },
   paint(pen, f) {
     const draw = /** @type {any} */ (f.draw);
-    if (draw.kind === "queue") paintQueue(pen, draw, f.t, f.body.tone, ease(f.a), f.spin);
+    if (draw.kind === "days") daysScene(pen, f.t, draw, ease(f.a));
+    else if (draw.kind === "queue") paintQueue(pen, draw, f.t, f.body.tone, ease(f.a), f.spin);
     else paintLines(pen, draw.lines, f.t, f.body.tone === "jarvis" ? "watch" : f.body.tone, ease(f.a), f.spin, false);
   },
   bare(pen, f) {

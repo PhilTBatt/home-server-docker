@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { CommuteView } from "../../commute/log.js";
+import { monthLines, monthStats } from "../../commute/month.js";
+import type { CommuteJourney } from "../../commute/record.js";
 import type { AskedTrain, MyLeg, MyRow, MyStop, MyTrain, MyTrainAsk } from "../../trains/my-train.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
 import { lineDraw, openedFor, queueDraw, trainAt, trainLook, type LineDraw, type QueueDraw, type TrainParts } from "./train.js";
@@ -151,4 +154,58 @@ test("journeys put up on the wall aren't his trains: the page gives way, only wh
   assert.equal(bodyIn(await read(parts), "train").big, "18:51");
   up = false;
   assert.equal(bodyIn(await read(parts, { picked: "trainrun" }), "train").big, "18:51");
+});
+
+const day = "2026-05-12";
+const mayDay = new Date(`${day}T20:40:00Z`);
+const journey = (on: string, more: Partial<CommuteJourney> = {}): CommuteJourney => ({ day: on, way: "morning", planned: "07:44", taken: "07:44", by: "tap", late: 0, cancelled: false, change: null, lost: 0, platform: "1", ride: 32, tram: null, trains: [{ due: "07:44", late: 0, cancelled: false }, { due: "07:59", late: 9, cancelled: false }], ...more });
+const commuteOf = (journeys: CommuteJourney[], month = "2026-05"): CommuteView => ({ at: mayDay.toISOString(), month, lateFrom: 5, stats: monthStats(month, journeys), months: monthLines(month, journeys), journeys: journeys.filter((one) => one.day.startsWith(month)).reverse(), today: [], kept: { journeys: journeys.length, from: null }, trams: "not counted" });
+const inMonth = (journeys: CommuteJourney[]) => read({ read: async () => my(), commute: async (_now, month) => commuteOf(journeys, month) }, { tab: "commute", now: mayDay });
+const said = (page: LookPage, tab: string) => {
+  const body = bodyIn(page, tab);
+  return [body.kick, body.big, body.sub, body.rows];
+};
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value).replace(/\u00a0/g, " "));
+
+test("this month is only counted while its tab's open, and without his trains it's the page by itself", async () => {
+  let reads = 0;
+  const commute = async () => (reads++, commuteOf([journey(day)]));
+  const page = await read({ read: async () => my(), commute });
+  assert.deepEqual([page.tabs.map((tab) => [tab.id, tab.name, tab.body === null]), reads], [[["train", "Your train", false], ["nexttrains", "After that", false], ["commute", "This month", true]], 0]);
+  await read({ read: async () => my(), commute }, { tab: "commute", now: mayDay });
+  assert.equal(reads, 1);
+  const alone = await read({ commute }, { now: mayDay });
+  assert.deepEqual(alone.tabs.map((tab) => [tab.id, tab.body?.big]), [["commute", "1 of 1"]]);
+  const broken = await read({ read: async () => my(), commute: async () => { throw new Error("bad file"); } }, { tab: "commute" });
+  assert.equal(bodyIn(broken, "commute").state, "failed");
+});
+
+test("this month counts his journeys, says so when some weren't seen, and shows last month until this one has a journey", async () => {
+  const kept = [journey("2026-05-07"), journey("2026-05-08"), journey("2026-05-11", { late: 38, lost: 38 }), journey(day, { taken: null, by: null, late: null, lost: null, ride: null })];
+  const page = await inMonth(kept);
+  assert.deepEqual(plain(said(page, "commute")), ["Your commute this month", "2 of 3", "On time, of the ones I saw.", [["Lost to delays", "38 min"], ["Best train", "the 07:44"], ["Worst", "the 07:59"]]]);
+  assert.deepEqual((bodyIn(page, "commute").draw?.marks as { state: string }[]).map((mark) => mark.state), ["ok", "ok", "late", "unknown"]);
+  const first = await inMonth([journey("2026-04-30")]);
+  assert.deepEqual(bodyIn(first, "commute").kick, "Your commute in April");
+  const none = await inMonth([]);
+  assert.equal(bodyIn(none, "commute").state, "empty");
+});
+
+test("this month counts only trains whose lateness is known, a late train after the change is a late day, and the dots agree with the count", async () => {
+  const change = (late: number | null) => ({ planned: "07:55", caught: "07:55", made: true, late });
+  const kept = [journey("2026-05-07", { change: change(0) }), journey("2026-05-08", { change: change(12) }), journey("2026-05-11", { late: null, lost: null }), journey(day, { late: 0 })];
+  const page = await inMonth(kept);
+  assert.deepEqual(plain(said(page, "commute")).slice(0, 3), ["Your commute this month", "4 of 5", "On time, counting the train after each change, of the ones I saw."]);
+  assert.deepEqual((bodyIn(page, "commute").draw?.marks as { state: string; late: number | null }[]).map((mark) => [mark.state, mark.late]), [["ok", 0], ["late", 12], ["unknown", null], ["ok", 0]]);
+});
+
+test("this month with nothing it can count says why, for the month it's showing, and never that nothing was lost", async () => {
+  const words = async (journeys: CommuteJourney[]) => plain(said(await inMonth(journeys), "commute")) as string[];
+  assert.deepEqual((await words([])).slice(0, 3), ["Your commute this month", "No trains yet", "Your next office day starts the count."]);
+  assert.deepEqual((await words([journey("2026-04-30", { taken: null, by: null, late: null })])).slice(0, 2), ["Your commute in April", "No trains yet"]);
+  assert.equal((await words([journey(day, { late: null, lost: null })]))[2], "I saw your trains, but not how late they ran.");
+  const unknown = await words([journey(day, { lost: null })]);
+  assert.ok(!JSON.stringify(unknown[3]).includes("Lost to delays"));
+  const busy = await inMonth(Array.from({ length: 30 }, (_, i) => journey(`2026-05-${String((i >> 1) + 1).padStart(2, "0")}`, { way: i % 2 ? "evening" : "morning" })));
+  assert.equal((bodyIn(busy, "commute").draw?.marks as unknown[]).length, 30, "every journey counted is drawn");
 });

@@ -47,3 +47,13 @@ export const failed = page(failing, failing, { under: "" });
 export const bus = page({ kick: "Replacement bus", big: "18:51", sub: "It’s a replacement bus. On time.", rows: [["Leave by", "18:39"], ["Gets in", "19:50"]], draw: lines(byBus(line([stop("Elmfield", "18:51", on), stop("Riverside", "19:20"), stop("City", "19:50", off)]))) }, { ...after, sub: "It’s a replacement bus. The 19:21’s cancelled, so then it’s 19:36.", draw: queue("Elmfield", [["19:06", "118 min late", "next", "bus, in 21:58"], ["19:21", "cancelled", "bad", "a bus"], ["19:36", "on time", "watch", "bus, in 20:38"]]) });
 export const buschange = page({ ...yours, sub: "On time. It’s at Lakeside now, one stop away. Change at Millbank for the 19:12, a replacement bus.", draw: lines(line([stop("Lakeside", "18:40"), stop("Elmfield", "18:51", on), stop("Millbank", "19:05", off)], 0, ["It’s here now", "One stop away"]), byBus(line([stop("Millbank", "19:12", { me: "on" }), stop("City", "19:50", off)]))) }, after);
 export const askedbus = page({ kick: "Millbank to City", big: "18:14", sub: "It’s a replacement bus. On time. It’s between Millbank and Lakeside.", rows: [], draw: lines(byBus(line([stop("Millbank", "18:14", { me: "on", gone: true }), stop("Lakeside", "18:25"), stop("City", "19:23", off)], 0.4, ["It’s here now", "Two stops to go"]))) }, after);
+
+/** @param {string} day @param {string} way @param {number | null} late */
+const mark = (day, way, late) => ({ day, way, state: late === null ? "unknown" : late >= 5 ? "late" : "ok", late });
+const marks = ["1", "2", "3", "8", "9", "10", "15", "16"].flatMap((day, i) => [mark(day, "morning", i === 5 ? 12 : i % 3), mark(day, "evening", i === 2 ? 26 : i === 6 ? null : 0)]);
+
+const month = { id: "commute", name: "This month", body: { state: "ok", kick: "Your commute this month", big: "14 of 16", sub: "On time, of the ones I saw.", tone: "civic", rows: [["Lost to delays", "38 min"], ["Best train", "the 07:44"], ["Worst", "the 17:51"]], draw: { kind: "days", marks } } };
+export const monthtab = { ...full, opens: "commute", tabs: [...full.tabs, month] };
+export const monthone = { ...monthtab, tabs: [...full.tabs, { ...month, body: { ...month.body, draw: { kind: "days", marks: marks.slice(0, 1) } } }] };
+export const monthfull = { ...monthtab, tabs: [...full.tabs, { ...month, body: { ...month.body, draw: { kind: "days", marks: Array.from({ length: 20 }, (_, i) => [mark(String(i + 1), "morning", i % 4 ? 0 : 7), mark(String(i + 1), "evening", 0)]).flat() } } }] };
+export const monthempty = { ...monthtab, tabs: [...full.tabs, { ...month, body: { ...month.body, state: "empty", big: "No trains yet", sub: "Your next office day starts the count.", rows: [], draw: { kind: "days", marks: [] } } }] };
