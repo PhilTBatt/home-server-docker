@@ -38,7 +38,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "PATTERNS", name: "your habits, noticed by Jarvis", category: "jarvis", phone: "off-only" },
   { key: "EXPLAIN", name: "explain what's wrong with the server", category: "watching", phone: "off-only" },
   { key: "TEACH", name: "teach me the last patch", category: "building", phone: "off-only" },
-  { key: "SPEND", name: "what Jarvis costs, with phone warnings", category: "jarvis", phone: "desk" },
   { key: "HOUSE_SOUNDS", name: "sounds Jarvis hears around the house", category: "jarvis", phone: "off-only" },
   { key: "GADGETS_TALK_BUTTON", name: "hold a gadget's button to talk to Jarvis", category: "jarvis", phone: "off-only" },
   { key: "JARVIS_LIGHT", name: "lights that show what Jarvis is doing", category: "jarvis", phone: "both" },

@@ -105,7 +105,6 @@ export const settings = {
   LOCKDOWN: "on",
   PRIVACY: "on",
   PATTERNS: "on",
-  SPEND: "on",
   ROADMAP: "on",
   GADGETS_TALK_BUTTON: "off",
   PICO_GADGETS: "on",

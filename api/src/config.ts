@@ -465,13 +465,13 @@ function readSettings(env: Record<string, string | undefined>): Config {
     morning: readSwitch(switchKeys.morning),
     switches: readSwitch(switchKeys.switches),
   };
-  const spend = { on: readChoice("SPEND", ["off", "on"] as const, false) === "on" };
+  const spend = { on: true };
   const nightlyOn = readChoice("NIGHTLY_TESTS", ["off", "on"] as const, false) === "on";
   const diaryOn = readChoice("DIARY", ["off", "on"] as const, false) === "on";
   const backupExpectedOn = readChoice("BACKUP_EXPECTED", ["off", "on"] as const, false) === "on";
   const backupStaleDays = readStaleDays(backupExpectedOn ? read("BACKUP_STALE_DAYS", false) : "");
   if (backupStaleDays === null) notAllowed.push(`BACKUP_STALE_DAYS (how many days without a good backup before the hub warns, a whole number from 1 to ${mostBackupStaleDays}, like ${defaultBackupStaleDays})`);
-  const ntfyTopic = read("NTFY_TOPIC", backupExpectedOn || nightlyOn || spend.on || features.dailySummary || features.deals || features.trainAlerts);
+  const ntfyTopic = read("NTFY_TOPIC", backupExpectedOn || nightlyOn || features.dailySummary || features.deals || features.trainAlerts);
   const healthcheckUrl = read("HEALTHCHECK_URL", false);
   const deals: DealSettings = {
     seen: "memory",

@@ -20,6 +20,7 @@ export const builtInHub = [
   "API_QUIET_LOGS",
   "SERVER_BESZEL", "HEALTH_KUMA",
   "SECURITY_UPDATES",
+  "SPEND",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;

@@ -81,7 +81,7 @@ test("reads every setting into its own field", () => {
     devices: { on: true, ping: false },
     explorer: { on: true },
     projects: { repos: [], token: "" },
-    spend: { on: false },
+    spend: { on: true },
     timings: { on: true },
     phrases: { on: true },
     connections: { on: true },
@@ -1103,14 +1103,10 @@ test("the tour for mum is there with the wall, and SHOW_MUM_STOPS picks its stop
   assert.throws(() => readConfig({ ...complete, SHOW_MUM_STOPS: "weather,brain" }), /SHOW_MUM_STOPS \(the tour's stops in order, with commas between: hello, weather, house, server, music, sky, fact\)/);
 });
 
-test("SPEND is off unless set to on, refused in the usual words otherwise, and on needs the ntfy topic even with everything else that sends to it off", () => {
-  assert.deepEqual(readConfig(complete).spend, { on: false });
-  assert.deepEqual(readConfig({ ...complete, SPEND: "off" }).spend, { on: false });
-  assert.deepEqual(readConfig({ ...complete, SPEND: "on" }).spend, { on: true });
-  assert.throws(() => readConfig({ ...complete, SPEND: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SPEND (off or on)" });
-  const quiet = { ...complete, ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", FIND_PHONE: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", REMINDERS: "off", NTFY_TOPIC: undefined };
-  assert.equal(readConfig(quiet).ntfyTopic, "");
-  assert.throws(() => readConfig({ ...quiet, SPEND: "on" }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
+test("what Jarvis costs is always counted, whatever a line left for SPEND says, and without an ntfy topic the hub still starts", () => {
+  const quiet = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", NTFY_TOPIC: undefined };
+  for (const left of ["", "on", "off", "yes"]) for (const env of [complete, quiet]) assert.deepEqual(readConfig({ ...env, SPEND: left }).spend, { on: true }, left);
+  assert.equal(readConfig({ ...quiet, SPEND: "on" }).ntfyTopic, "");
 });
 
 test("NOTIFY_BATCH is left out unless set to on, and NOTIFY_BATCH_MINUTES isn't read while it's off", () => {
