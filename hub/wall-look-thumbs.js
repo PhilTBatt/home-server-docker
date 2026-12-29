@@ -109,6 +109,16 @@ function games(pen, t) {
 }
 
 /** @param {Pen} pen @param {number} t */
+function maze(pen, t) {
+  slab(pen, "slab", 8, 7);
+  for (const [x, y, w, d] of [[-4, -3.5, 8, 0.4], [-4, 3.1, 8, 0.4], [-4, -3.5, 0.4, 7], [3.6, -3.5, 0.4, 7], [-1.9, -3.5, 0.4, 4.6], [-1.9, 0.9, 3.4, 0.4], [1.3, -1.6, 0.4, 2.9]]) pen.box(x, y, 0, w, d, 1, "pink");
+  pen.face(ringOf(0.65, 0.03, 20).slice(0, 20).map(([x, y, z]) => [x + 0.2, y - 0.6, z]), "watch", { two: 1, L: -1, fl: 1.6 });
+  const way = [[-2.9, -2.5], [-2.9, 2.1], [2.7, 2.1], [2.7, -2.5], [0.2, -2.5], [0.2, -0.6]];
+  const far = Math.min(way.length - 1.001, (t * 0.55) % (way.length + 0.6)), i = Math.floor(far), g = far - i;
+  pen.ball([way[i][0] + (way[i + 1][0] - way[i][0]) * g, way[i][1] + (way[i + 1][1] - way[i][1]) * g, 0.55], 0.55, "next", { up: 1, glow: 2.4 });
+}
+
+/** @param {Pen} pen @param {number} t */
 function bench(pen, t) {
   pen.box(-3.9, -2.5, -0.35, 7.8, 5, 0.6, "wall", { L: -1 });
   for (let i = 0; i < 11; i++) for (const y of [-1.9, -1.45, 1.45, 1.9]) pen.wire([[-3.4 + i * 0.68, y, 0.27], [-3.25 + i * 0.68, y, 0.27]], "slab", 3, { L: -1, up: 1, plain: 1 });
@@ -203,14 +213,14 @@ function ask(pen, t) {
 
 /** @type {Record<string, (pen: Pen, t: number) => void>} */
 export const thumbs = {
-  daymap, calendar, sky, departures, inbox, music, library, games, bench, robots, security, how, settings, printer, dealwatch, ask,
+  daymap, calendar, sky, departures, inbox, music, library, games, maze, bench, robots, security, how, settings, printer, dealwatch, ask,
   weather: outside({ cloud: 0.6, sun: true }),
   train: trainStop,
   myroom: (pen, t) => bedroom(pen, t, { lamp: 0.4, big: 0 }),
   server: city(1),
 };
 /** @type {Record<string, [number, number, number]>} */
-const fit = { daymap: [0.883, 0.01, 1.05], calendar: [0.883, 0.01, 1.05], sky: [0.715, 0.01, 1.66], departures: [0.873, 0.01, 1.65], inbox: [0.883, 0.01, 1.05], music: [0.883, 0.01, 1.05], library: [0.984, 0.01, 1.2], games: [1.205, 0.57, 1.06], bench: [1.09, 0.01, 1.09], robots: [0.883, 0.01, 1.05], security: [0.883, 0.01, 1.05], how: [1.072, 0.01, 1.06], settings: [1.028, 0.01, 1.06], weather: [0.713, 0.01, 1.61], train: [0.883, 0.01, 0.98], myroom: [0.726, 0.02, 1.56], dealwatch: [0.812, 0.01, 1.24], printer: [0.695, 0.01, 1.68], server: [0.678, 0.01, 1.74], ask: [0.883, 0.01, 0.98] };
+const fit = { daymap: [0.883, 0.01, 1.05], calendar: [0.883, 0.01, 1.05], sky: [0.715, 0.01, 1.66], departures: [0.873, 0.01, 1.65], inbox: [0.883, 0.01, 1.05], music: [0.883, 0.01, 1.05], library: [0.984, 0.01, 1.2], games: [1.205, 0.57, 1.06], maze: [0.93, 0.01, 1.05], bench: [1.09, 0.01, 1.09], robots: [0.883, 0.01, 1.05], security: [0.883, 0.01, 1.05], how: [1.072, 0.01, 1.06], settings: [1.028, 0.01, 1.06], weather: [0.713, 0.01, 1.61], train: [0.883, 0.01, 0.98], myroom: [0.726, 0.02, 1.56], dealwatch: [0.812, 0.01, 1.24], printer: [0.695, 0.01, 1.68], server: [0.678, 0.01, 1.74], ask: [0.883, 0.01, 0.98] };
 
 /** @type {Pen | null} */
 let pen = null;

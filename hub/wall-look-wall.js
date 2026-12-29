@@ -14,6 +14,7 @@ import { isLowPower } from "./wall-low-power.js";
 import { isLookDrawer } from "./wall-preact.js";
 import { showTiny, tinyUp } from "./wall-tiny.js";
 import { driveUp, showDrive } from "./wall-drive.js";
+import { mazePage, mazeUp, showMaze } from "./wall-maze.js";
 
 /** @typedef {import("./wall-cards.js").Opened} Opened */
 /** @typedef {import("./wall-logic.js").WallPicture} WallPicture */
@@ -31,11 +32,12 @@ import { driveUp, showDrive } from "./wall-drive.js";
  *   fetch: (address: string) => Promise<{ status: number, body: unknown }>,
  *   post: (address: string, body: Record<string, unknown>) => void,
  *   goes?: (id: string, aside: boolean) => void, mail?: () => void,
- *   again: () => void, now: () => number, missing?: () => boolean, held?: () => boolean, failed?: (page: string, how: "not drawn" | "not read") => void,
+ *   again: () => void, now: () => number, missing?: () => boolean, held?: () => boolean, menu?: () => boolean, failed?: (page: string, how: "not drawn" | "not read") => void,
  * }} WallLookParts
  */
 
 const fullTurn = Math.PI * 2;
+const turnedPages = ["robots", "printer"];
 export const pageAskPath = "/api/wall/page";
 export const stepPath = "/api/guides/open/move";
 
@@ -147,6 +149,7 @@ export function createWallLook(parts) {
       wake();
     },
   });
+  const thingTurn = createBenchTurn({ ask: (address) => parts.fetch(address), wait: (run, ms) => void setTimeout(run, ms), turned: wake, stepped: () => undefined, of: "thing" });
   let putAway = "";
   let morningWas = "";
   let backs = -1;
@@ -161,6 +164,13 @@ export function createWallLook(parts) {
     wake();
     return true;
   };
+
+  let mazeCalm = false;
+  let mazeGuest = false;
+  const mazeParts = { fetch: parts.fetch, calm: () => mazeCalm, guest: () => mazeGuest, watching: parts.touching, saved: () => {
+    show.feed.again();
+    wake();
+  }, busy: () => parts.menu?.() === true };
 
   /** @returns {"old" | "new"} */
   const lookNow = () => (show.feed.homeNone() ? "old" : look);
@@ -221,11 +231,13 @@ export function createWallLook(parts) {
         wantedAt = -Infinity;
         covering = false;
         benchTurn.open(false);
+        thingTurn.open(false);
         show.update(at.locked ? lockedNow : null);
         if (!at.locked && look === "new") show.feed.follow({ id: null, tab: null, home: true });
         stage.classList.toggle("lk-on", false);
         showTiny(box, false);
         showDrive(box, false);
+        showMaze(box, false, mazeParts);
         return false;
       }
       if (wantedAt === -Infinity) wantedAt = now;
@@ -259,6 +271,7 @@ export function createWallLook(parts) {
         turned = null;
       }
       benchTurn.open(moment === "page" && page?.id === "bench");
+      thingTurn.open(moment === "page" && page !== null && turnedPages.includes(page.id));
       const dim = bedtime || moment === "standby" || moment === "night";
       const asks = at.connected && moment !== "talk" ? askingNow(at.jarvis) : null;
       show.update({
@@ -275,7 +288,7 @@ export function createWallLook(parts) {
         guest,
         local,
         shape: (one) => timerHome(one, at.timer, at.hubNow),
-        turn: page?.id === "bench" ? { ...(benchTurn.turn() ?? { yaw: 0, pitch: 32 }), zoom: Math.min(3, (benchTurn.turn()?.zoom ?? 1) * zoom) } : turned,
+        turn: page?.id === "bench" ? { ...(benchTurn.turn() ?? { yaw: 0, pitch: 32 }), zoom: Math.min(3, (benchTurn.turn()?.zoom ?? 1) * zoom) } : page !== null && turnedPages.includes(page.id) ? thingTurn.turn() : turned,
         spin,
       });
       show.sharp(Math.min(2, Math.max(1, Math.round((globalThis.devicePixelRatio || 1) * 2) / 2)));
@@ -284,6 +297,9 @@ export function createWallLook(parts) {
       stage.classList.toggle("lk-on", covering);
       showTiny(box, covering && tinyUp(show.now()));
       showDrive(box, covering && !guest && driveUp(show.now()));
+      mazeCalm = at.reduced || isLowPower(at.picture);
+      mazeGuest = guest;
+      showMaze(box, covering && mazeUp(show.now()), mazeParts, page?.id === mazePage);
       return covering;
     },
     covers: () => covering,
@@ -293,6 +309,7 @@ export function createWallLook(parts) {
     targets: (all) => (covering && !tinyUp(show.now()) && !driveUp(show.now()) ? show.targets(all) : []),
     /** @param {{ kind: string, key: string }} target @returns {boolean} */
     tap: (target) => covering && show.tap(target),
+    held: () => covering && show.turnsIt(),
     turns: () => covering && show.can("turns"),
     zooms: () => covering && show.can("zooms"),
     turned: () => ({ spin: spin / fullTurn, zoom: zoom === 1 ? null : { zoom, x: 0, y: 0 } }),

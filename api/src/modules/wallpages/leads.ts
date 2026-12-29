@@ -21,7 +21,7 @@ export const placeTiles: Readonly<Record<PlaceId, readonly string[]>> = {
   day: ["daymap", "calendar", "weather", "sky"],
   travel: ["train", "departures", "weather", "calendar"],
   house: ["myroom", "inbox", "dealwatch", "weather"],
-  play: ["music", "library", "games", "myroom"],
+  play: ["music", "library", "games", "maze"],
   workshop: ["printer", "bench", "robots", "dealwatch"],
   server: ["server", "security", "inbox", "settings"],
   jarvis: ["ask", "how", "calendar", "settings"],

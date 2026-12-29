@@ -425,7 +425,7 @@ test("the list has the main pages first, each page's tabs with their own words a
   const body = (await app.inject({ url: "/wall/pages" })).json();
   const pages = body.pages as { id: string; listed: boolean; private: boolean; tabs: { id: string; title: string; say: string[]; private: boolean; of?: string }[] }[];
   assert.deepEqual(pages.filter((page) => page.listed).map((page) => page.id), wallPages.filter((page) => page.listed !== false).map((page) => page.id));
-  assert.equal(pages.findIndex((page) => !page.listed), 20, "every page on the list comes before any that's off it");
+  assert.equal(pages.findIndex((page) => !page.listed), 21, "every page on the list comes before any that's off it");
   const server = pages.find((page) => page.id === "server");
   assert.deepEqual(server?.tabs.map((tab) => [tab.id, tab.private, tab.of ?? null]), [["server", false, null], ["health", true, null], ["memory", true, null], ["network", true, null], ["growth", true, null], ["code", true, null], ["blocked", true, "network"]]);
   assert.deepEqual(server?.tabs.find((tab) => tab.id === "memory")?.say, ["show me the memory", "show me what's using the memory", "show me the swap"]);

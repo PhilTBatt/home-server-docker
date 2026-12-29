@@ -94,13 +94,13 @@ test("the new look's list puts a starred page first in its group and its group f
   const plain = listedNow(() => true, () => false);
   const starred = listedNow(() => true, () => false, ["games", "nosuchpage", "sky", "library"]);
   assert.deepEqual(starred.groups.map((group) => group.name), ["Watch and play", "Your day", "Home", "Travel", "House", "Workshop", "Server", "Jarvis", "Settings"]);
-  assert.deepEqual(starred.groups[0].pages.map((page) => [page.id, page.star === true]), [["games", true], ["library", true], ["music", false]]);
+  assert.deepEqual(starred.groups[0].pages.map((page) => [page.id, page.star === true]), [["games", true], ["library", true], ["music", false], ["maze", false]]);
   assert.deepEqual(starred.groups[1].pages.map((page) => [page.id, page.star === true]), [["sky", true], ["daymap", false], ["calendar", false], ["weather", false]]);
   assert.deepEqual([starred.there, starred.off, starred.groups.length], [plain.there, plain.off, plain.groups.length]);
   assert.deepEqual(listedNow(() => true, () => false, []), plain);
   assert.deepEqual(listedNow((id) => id !== "sky", (id) => id === "games", ["games", "sky"]).groups.map((group) => group.name), plain.groups.map((group) => group.name), "a star on a page that's off or hidden moves nothing");
   const cells = (pagesBody(starred, null).draw as { cells: { pages: { open: string; star?: true }[] }[] }).cells;
-  assert.deepEqual(cells[0].pages, [{ name: "Games", open: "games", star: true }, { name: "Library", open: "library", star: true }, { name: "Now playing", open: "music" }]);
+  assert.deepEqual(cells[0].pages, [{ name: "Games", open: "games", star: true }, { name: "Library", open: "library", star: true }, { name: "Now playing", open: "music" }, { name: "Marble maze", open: "maze" }]);
 });
 
 test("the store saves each change whole, keeps a bad file untouched and never answers a change it couldn't save as done", async () => {

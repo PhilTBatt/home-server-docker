@@ -1,5 +1,6 @@
 // @ts-check
 import { robotsFrame, whenItChanges } from "./robots-frame.js";
+import { radians } from "./wall-turned.js";
 import { lookTheme } from "./wall-look-pen.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
@@ -87,6 +88,7 @@ function paintMoving(pen, f) {
   const frame = robotsFrame();
   whenItChanges(pen.again);
   const state = frame?.show(draw, f.a) ?? "loading";
+  frame?.turn(radians(f.look), f.still);
   if (state === "ready") return;
   const tree = f.draws[familyTab];
   if (state === "cant" && tree !== undefined && tree !== null && look.fits(familyTab, tree)) {

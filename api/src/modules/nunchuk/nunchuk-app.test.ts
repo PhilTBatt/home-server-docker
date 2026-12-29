@@ -15,12 +15,15 @@ import { notYourKey } from "../drive/who.js";
 import { createGadgets } from "../gadgets/gadgets.js";
 import { notInGuestSaid } from "../gadgets/house-moves.js";
 import { fewest, hub, jarvis, nets, overHttps, page, phone, wall } from "../gadgets/test-app.js";
+import { roomParts } from "../lights/setup.js";
+import { pretendWiz } from "../lights/stand-in.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import type { SpotifyAuth } from "../spotify/auth.js";
 import { createSpotifyClient } from "../spotify/client.js";
 import { standInClientId, standInRedirect, standInSpotify } from "../spotify/stand-in.js";
-import { drivingSaid } from "./setup.js";
+import { turnSaid } from "./turning.js";
+import { drivingSaid, stoppedSaid } from "./setup.js";
 import type { HandReply, HandView } from "./hand.js";
 
 const tv = "tvscreen01";
@@ -28,9 +31,10 @@ const uri = "spotify:track:0123456789abcdefghijAB";
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 function music() {
-  const state = { playing: true, volume: 40, item: true };
+  const state = { playing: true, volume: 40, item: true, down: false };
   const spotify = standInSpotify((request) => {
     const path = request.url.pathname.replace(/^\/v1/, "");
+    if (state.down) return { status: 500, body: {} };
     const item = { type: "track", id: uri.slice(-22), uri, name: "A song", duration_ms: 100_000, artists: [{ name: "Somebody" }], album: { name: "An album", images: [] } };
     if (request.method === "GET" && path === "/me/player") return { status: 200, body: { is_playing: state.playing, progress_ms: 1, item: state.item ? item : null, currently_playing_type: "track", device: { id: "0d1841b0976bae2a3a310dd74c0f3df354899bc8", name: "Desk speaker", type: "Speaker", is_active: true, volume_percent: state.volume } } };
     if (path === "/me/player/pause") state.playing = false;
@@ -47,7 +51,7 @@ function music() {
   return { state, parts: { auth, client: createSpotifyClient({ auth, fetcher: spotify.fetcher, now: () => 0 }) }, calls: () => spotify.seen.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.url.pathname.replace(/^\/v1/, "")}${decodeURIComponent(one.url.search)}`) };
 }
 
-async function sofa(t: TestContext, settings: Record<string, string> = {}, nunchukFile?: string) {
+async function sofa(t: TestContext, settings: Record<string, string> = {}, nunchukFile?: string, wiz = pretendWiz()) {
   const dir = await mkdtemp(join(tmpdir(), "nunchuk-app-"));
   const config = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", WALL_TRACKPAD: "on", WAND: "on", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: standInClientId, SPOTIFY_REDIRECT_URI: standInRedirect, ...settings });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
@@ -57,7 +61,7 @@ async function sofa(t: TestContext, settings: Record<string, string> = {}, nunch
   const gadgets = createGadgets({ file });
   await gadgets.load();
   const songs = music();
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, spotify: config.features.spotify ? songs.parts : undefined, nunchukFile: nunchukFile ?? join(dir, "nunchuk.json"), driveFile: join(dir, "drive.json"), driveLogsFolder: join(dir, "logs"), driveFilmsFolder: join(dir, "films"), driveRaceFile: join(dir, "race.json"), gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json"), wallMenuFile: join(dir, "wall-menu.json"), wallMissedFile: join(dir, "wall-missed.json") });
+  const app = await buildApp({ logger: false, room: roomParts(config, { wiz: wiz.ask }).room, loginSessions: testSessions(), config, modes, lockdown, spotify: config.features.spotify ? songs.parts : undefined, nunchukFile: nunchukFile ?? join(dir, "nunchuk.json"), driveFile: join(dir, "drive.json"), driveLogsFolder: join(dir, "logs"), driveFilmsFolder: join(dir, "films"), driveRaceFile: join(dir, "race.json"), gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json") }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json"), wallMenuFile: join(dir, "wall-menu.json"), wallMissedFile: join(dir, "wall-missed.json") });
   t.after(() => app.close());
   const made = await gadgets.add({ name: "My Nunchuk", kind: "nunchuk" }, new Date());
   const token = typeof made === "object" ? made.token : assert.fail("no gadget");
@@ -143,6 +147,53 @@ test("on Now playing it's the music: play and pause, skip, the volume, and a lik
   await nap(40);
   assert.equal(it.songs.calls().length, before, "a guest's here, so none of it is his music's");
   assert.deepEqual((await it.view()).said, { text: notInGuestSaid, ok: false });
+});
+
+const bulbs = { LIGHTS: "on", LIGHTS_BULBS: "ceiling:big light@192.168.1.50,desk lamp@192.168.1.51" };
+const deskHost = "192.168.1.51";
+
+test("with lights set up, your room is theirs: the stick picks and dims, Z switches, C goes back, and the page rings the picked one", async (t) => {
+  const wiz = pretendWiz({ "192.168.1.50": { state: true, dimming: 100, temp: 2700 }, [deskHost]: { state: false, dimming: 50, temp: 2700 } });
+  const it = await sofa(t, bulbs, undefined, wiz);
+  const first = await it.poll();
+  await it.open("myroom");
+  const draw = async () => ((await it.app.inject({ url: "/wall/look/myroom", headers: wall })).json() as { tabs: { body: { draw: { picked: unknown; cards: string[][] } } }[] }).tabs[0].body.draw;
+  assert.equal((await draw()).picked, null);
+  assert.equal((await it.send()).set, "lights");
+  await it.send({ spin: 1 });
+  await it.send();
+  await it.send({ spin: 1 });
+  await it.send();
+  await it.tapZ();
+  await nap(60);
+  assert.deepEqual([wiz.bulbs.get(deskHost)?.pilot.state, wiz.bulbs.get("192.168.1.50")?.pilot.state], [true, true]);
+  assert.deepEqual([(await draw()).picked, (await draw()).cards], [{ lamp: 0, big: null }, [["Desk lamp", "50%", "next"], ["Big light", "100%", "next"]]]);
+  await it.send({ y: 1 });
+  await it.send();
+  await nap(400);
+  assert.equal((await draw()).cards[0][1], "55%");
+  assert.deepEqual((await it.poll("&step=0", first.seq)).controls.steps?.map((one) => one.name).filter((name) => name !== undefined), ["Big light", "Desk lamp", "Desk lamp on", "Desk lamp 55%"]);
+  await it.guests(true);
+  await it.tapZ();
+  await it.send({ spin: 1 });
+  await nap(40);
+  assert.equal(wiz.bulbs.get(deskHost)?.pilot.state, true, "a guest here can't use it");
+  await it.guests(false);
+  await it.send();
+  await it.send();
+  await it.tapC();
+  assert.equal((await it.poll("&step=0", first.seq)).controls.steps?.at(-1)?.do, "back");
+  assert.equal((await it.view()).lights, true);
+  assert.deepEqual(await it.menu(), ["Follow the screen (now)", "Menus", "Music", "Lights", "Pointer"]);
+});
+
+test("with LIGHTS on and no light set up, nothing about the Nunchuk changes, and an old pin follows the screen", async (t) => {
+  const it = await sofa(t, { LIGHTS: "on", SENSORS: "on" });
+  await it.open("myroom");
+  assert.equal((await it.send()).set, "menus");
+  assert.deepEqual([(await it.view()).lights, await it.menu()], [false, ["Follow the screen (now)", "Menus", "Music", "Pointer"]]);
+  await it.choose({ pin: "lights", steer: "tilt" });
+  assert.equal((await it.send()).set, "menus");
 });
 
 test("a set is pinned from the phone or the wall's own menu, is there after a restart, and a guest can't change it", async (t) => {
@@ -245,4 +296,121 @@ test("a screen that has places gets the next place from Z and a lean, and while 
   assert.equal((await it.send()).set, "menus");
   await it.poll("&places=yes");
   assert.equal((await it.send()).set, "music");
+});
+
+test("on the TV's workbench a tilt with Z turns the board there and nothing else, and it's left where it is for guests", async (t) => {
+  const it = await sofa(t);
+  const ask = async (url: string) => (await it.app.inject({ url, headers: wall })).json();
+  await it.poll("&places=yes");
+  await it.app.inject({ method: "POST", url: "/guides/open", cookies: phone, headers: page, payload: { guide: "door" } });
+  await it.app.inject({ method: "POST", url: "/guides/open/move", cookies: phone, headers: page, payload: { to: "step", step: 6 } });
+  assert.equal((await it.send()).set, "menus", "the TV hasn't drawn it yet");
+  await ask("/wall/look/bench");
+  assert.equal((await it.send()).set, "turn");
+  assert.doesNotMatch(JSON.stringify((await it.poll("&places=yes&step=0")).controls), new RegExp(turnSaid));
+  await it.send({ go: true });
+  assert.match(JSON.stringify((await it.poll("&places=yes&step=0")).controls), new RegExp(turnSaid));
+  const sent = await it.send({ go: true, slide: 0.4 });
+  assert.equal(sent.on, false);
+  const { yaw } = await ask("/wall/bench/look?after=-1");
+  assert.ok(yaw > 20, String(yaw));
+  assert.equal((await ask("/wall/bench/look?after=-1&of=thing")).yaw, 0);
+  await it.send();
+  await it.guests(true);
+  await it.send({ go: true });
+  await it.send({ go: true, slide: -0.8 });
+  assert.equal((await ask("/wall/bench/look?after=-1")).yaw, yaw);
+});
+
+test("a turned board is back how it started when the page is closed and opened again, and a push along is a step for the TV", async (t) => {
+  const it = await sofa(t);
+  const ask = async (url: string) => (await it.app.inject({ url, headers: wall })).json();
+  const door = async () => {
+    await it.app.inject({ method: "POST", url: "/guides/open", cookies: phone, headers: page, payload: { guide: "door" } });
+    await it.app.inject({ method: "POST", url: "/guides/open/move", cookies: phone, headers: page, payload: { to: "step", step: 6 } });
+    await ask("/wall/look/bench");
+  };
+  const first = await it.poll("&places=yes");
+  await door();
+  await it.send();
+  await it.send({ go: true });
+  await it.send({ go: true, slide: 0.6 });
+  await it.send();
+  await ask("/wall/look/bench");
+  assert.ok((await ask("/wall/bench/look?after=-1")).yaw > 20);
+  await it.send({ spin: 1 });
+  await it.send();
+  assert.ok((await it.poll("&places=yes&step=0", first.seq)).controls.steps?.some((one) => one.do === "right"));
+  await it.app.inject({ method: "DELETE", url: "/wall/page", headers: hub });
+  await it.open("bench");
+  await ask("/wall/look/bench");
+  assert.equal((await ask("/wall/bench/look?after=-1")).yaw, 0);
+});
+
+test("each extra button does what's picked on the phone: the next set that's there, Home, the music, and it's there after a restart", async (t) => {
+  const file = join(await mkdtemp(join(tmpdir(), "nunchuk-kept-")), "nunchuk.json");
+  const it = await sofa(t, { WAND: "off" }, file);
+  const picked = await it.choose({ extras: ["next-set", "home", "play-pause", "menu"] });
+  assert.deepEqual([picked.statusCode, (picked.json() as HandView).extras.map((one) => one.does)], [200, ["next-set", "home", "play-pause", "menu"]]);
+  assert.deepEqual((await it.choose({ extras: ["next-set"] })).json(), wrongShape);
+  const first = await it.poll();
+  await it.open("music");
+  const press = async (extra: number) => {
+    await it.send({ extra });
+    await it.send();
+    await nap(40);
+  };
+  const pinned = async (pin: string) => {
+    for (let turn = 0; turn < 60 && (await it.view()).pin !== pin; turn += 1) await nap(25);
+    return (await it.view()).pin;
+  };
+  await it.send({ extra: 1 });
+  await it.send();
+  await press(1);
+  assert.deepEqual([await pinned("music"), (await it.view()).said], ["music", { text: "Nunchuk: Music", ok: true }], "two quick presses are two steps");
+  await press(1);
+  assert.equal(await pinned("auto"), "auto", "no pointer without the wand");
+  await press(4);
+  assert.deepEqual(it.songs.calls(), ["PUT /me/player/pause"]);
+  assert.notEqual((await it.poll()).page, null);
+  await press(2);
+  assert.equal((await it.poll()).page, null);
+  await press(8);
+  assert.equal((await it.poll("&step=0", first.seq)).controls.steps?.at(-1)?.do, "menu");
+  assert.deepEqual((await (await sofa(t, {}, file)).view()).extras.map((one) => one.does), ["next-set", "home", "play-pause", "menu"]);
+  await it.guests(true);
+  assert.deepEqual((await it.choose({ extras: ["none", "none", "none", "none"] })).json(), driveModeGuest);
+  const before = it.songs.calls().length;
+  await press(15);
+  assert.deepEqual([it.songs.calls().length, (await it.view()).said?.text], [before, notInGuestSaid]);
+});
+
+test("Stop everything stops the robot whatever set it's on, pauses the music, and a Spotify that fails never holds the robot up", async (t) => {
+  const it = await sofa(t);
+  await it.choose({ extras: ["stop", "menu", "none", "none"] });
+  await it.choose({ pin: "music", steer: "tilt" });
+  const start = () => it.app.inject({ method: "POST", url: "/drive/start", cookies: phone, headers: page, payload: { robot: "real" } });
+  const on = async () => ((await it.app.inject({ url: "/drive", cookies: phone })).json() as { on: boolean }).on;
+  await start();
+  await it.send({ extra: 2 });
+  await it.send();
+  await nap(20);
+  assert.deepEqual([(await it.view()).said, await on()], [{ text: drivingSaid, ok: false }, true]);
+  assert.equal((await it.send({ extra: 1 })).on, false);
+  await nap(40);
+  assert.deepEqual([await on(), it.songs.calls(), (await it.view()).said], [false, ["PUT /me/player/pause"], { text: stoppedSaid, ok: true }]);
+  await it.send();
+  await it.send({ extra: 1 });
+  await nap(40);
+  assert.equal(it.songs.calls().length, 1, "never starts it again");
+  await it.send();
+  it.songs.state.down = true;
+  await start();
+  assert.equal((await it.send({ extra: 1 })).on, false);
+  await nap(40);
+  assert.match((await it.view()).said?.text ?? "", /^The robot's stopped, but the music may not be\./);
+  await it.send();
+  await start();
+  await it.lockdown.lock("phone", new Date());
+  assert.deepEqual((await it.post({ extra: 1 })).json(), driveModeLocked);
 });

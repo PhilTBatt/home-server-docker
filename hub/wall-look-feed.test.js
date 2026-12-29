@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { handClock } from "./wall-look-canvas-rig.js";
 import { places } from "./wall-look-fixtures/places.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, mostKeptPages, pageEveryMs, placesEveryMs, placesSoonMs, quickPages } from "./wall-look-feed.js";
+import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, lightsEveryMs, mostKeptPages, pageEveryMs, placesEveryMs, placesSoonMs, quickPages } from "./wall-look-feed.js";
 
 /** @param {string} id @param {Record<string, string | null>} tabs @returns {import("./wall-look-pen.js").LookPage} */
 function page(id, tabs, guest = false) {
@@ -113,6 +113,35 @@ test("each page is read at its own pace", async () => {
     assert.equal(asked.length, 2, String(id));
     await settle();
   }
+});
+
+test("your room is read again at once after a press and quickly while a light's picked, and as slowly as ever without", async () => {
+  const { clock, asked, answers, feed, settle } = fed();
+  const want = { id: "myroom", tab: null, home: false };
+  const again = async (/** @type {number} */ ms) => {
+    const before = asked.length;
+    clock.move(ms);
+    feed.follow(want);
+    await settle();
+    return asked.length - before;
+  };
+  const draws = (/** @type {any} */ draw) => {
+    const got = page("myroom", { myroom: "20°" });
+    answers["/api/wall/look/myroom"] = { status: 200, body: { ...got, tabs: got.tabs.map((tab) => ({ ...tab, body: { ...tab.body, draw } })) } };
+  };
+  draws({ kind: "room" });
+  await again(0);
+  feed.roomAgain();
+  assert.equal(await again(lightsEveryMs), 0, "with no lights a press changes nothing");
+  draws({ kind: "room", picked: null });
+  assert.equal(await again(pageEveryMs), 1);
+  assert.equal(await again(lightsEveryMs), 0);
+  draws({ kind: "room", picked: { lamp: 0, big: null } });
+  feed.roomAgain();
+  assert.equal(await again(0), 1);
+  draws({ kind: "room", picked: null });
+  assert.equal(await again(lightsEveryMs), 1);
+  assert.equal(await again(lightsEveryMs), 0, "once it's forgotten it's left alone again");
 });
 
 test("one page to another and back shows what it had at once, a slow answer never lands on the wrong page, and only a few are kept", async () => {

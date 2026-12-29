@@ -16,6 +16,7 @@ export type LookAsk = ({ seq: number } & Look) | { reset: true } | { step: LookS
 export type LookSeen = Look & { rev: number; key: number };
 export type BenchLook = {
   turn(asked: { seq: number } & Look, at: number): { rev: number; kept: boolean } | "busy";
+  hold(look: Look): void;
   step(step: LookStep): void;
   reset(): void;
   view(): LookSeen;
@@ -68,6 +69,7 @@ export function createBenchLook(key: () => number, more: () => number = () => 0)
       set({ yaw, pitch, zoom });
       return { rev: seen().rev, kept: true };
     },
+    hold: (look) => (held.yaw === look.yaw && held.pitch === look.pitch && held.zoom === look.zoom ? undefined : set({ yaw: look.yaw, pitch: look.pitch, zoom: look.zoom })),
     step(step) {
       const next = { ...held };
       if (step === "round") next.yaw = (held.yaw + 180) % 360;

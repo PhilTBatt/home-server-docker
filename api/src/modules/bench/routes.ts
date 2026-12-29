@@ -83,21 +83,22 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
   });
 };
 
-export const benchLookRoute: FastifyPluginAsync<{ look: BenchLook; locked: () => boolean; waitMs?: number }> = async (app, options) => {
+export const benchLookRoute: FastifyPluginAsync<{ look: BenchLook; thing?: BenchLook; locked: () => boolean; waitMs?: number }> = async (app, options) => {
   const closing = new AbortController();
   let waiting = 0;
   app.addHook("onClose", async () => closing.abort());
 
-  app.get<{ Querystring: { after?: string } }>("/", quiet, async (request, reply) => {
+  app.get<{ Querystring: { after?: string; of?: string } }>("/", quiet, async (request, reply) => {
     if (options.locked()) return reply.code(423).send(benchLocked);
     const after = request.query.after ?? "-1";
+    const look = request.query.of === "thing" ? (options.thing ?? options.look) : options.look;
     if (typeof after !== "string" || !/^(-1|\d{1,15})$/.test(after)) return reply.code(400).send(benchAfterWrong);
-    if (waiting >= mostWaiting) return reply.header("cache-control", "no-store").send(options.look.view());
+    if (waiting >= mostWaiting) return reply.header("cache-control", "no-store").send(look.view());
     waiting += 1;
     try {
       const gone = new AbortController();
       reply.raw.once("close", () => gone.abort());
-      return reply.header("cache-control", "no-store").send(await options.look.wait(Number(after), options.waitMs ?? lookWaitMs, AbortSignal.any([gone.signal, closing.signal])));
+      return reply.header("cache-control", "no-store").send(await look.wait(Number(after), options.waitMs ?? lookWaitMs, AbortSignal.any([gone.signal, closing.signal])));
     } finally {
       waiting -= 1;
     }

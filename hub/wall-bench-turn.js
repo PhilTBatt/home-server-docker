@@ -14,7 +14,7 @@ export function readTurn(value) {
 }
 
 /**
- * @param {{ ask: (address: string, signal: AbortSignal) => Promise<{ status: number, body: unknown }>, wait: (run: () => void, ms: number) => void, turned: () => void, stepped: () => void }} parts
+ * @param {{ ask: (address: string, signal: AbortSignal) => Promise<{ status: number, body: unknown }>, wait: (run: () => void, ms: number) => void, turned: () => void, stepped: () => void, of?: string }} parts
  */
 export function createBenchTurn(parts) {
   /** @type {Turn | null} */
@@ -28,7 +28,7 @@ export function createBenchTurn(parts) {
   /** @param {AbortController} mine */
   const follow = async (mine) => {
     while (asking === mine) {
-      const got = await parts.ask(`/api/wall/bench/look?after=${rev}`, mine.signal).then(({ status, body }) => (status === 200 ? readTurn(body) : null)).catch(() => null);
+      const got = await parts.ask(`/api/wall/bench/look?after=${rev}${parts.of === undefined ? "" : `&of=${parts.of}`}`, mine.signal).then(({ status, body }) => (status === 200 ? readTurn(body) : null)).catch(() => null);
       if (asking !== mine) return;
       if (got === null) {
         await new Promise((resolve) => parts.wait(() => resolve(undefined), turnAgainMs));

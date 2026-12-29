@@ -54,6 +54,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   drive: "Drive mode: what the robot's camera sees, with a rough map from its sensor, who's driving and how far behind the picture is.",
   inbox: "Your inbox: what needs you first, like an app that's stopped or bins to put out, then what's only good to know.",
   myroom: "Your room: how warm it is, whether the window's open, and which lights are on.",
+  maze: "The marble maze: tilt the Nunchuk to roll a marble home, against the clock or against somebody else.",
   overnight: "While you slept: what went on overnight, what I held back, and what's there this morning.",
 };
 

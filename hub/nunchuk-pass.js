@@ -12,8 +12,8 @@ export function nunchukPlugged() {
   return [...(navigator.getGamepads?.() ?? [])].some((pad) => pad !== null && pad.connected !== false && isNunchuk(pad.id));
 }
 
-/** @param {{ came?: (set: string) => void, refused?: (status: number) => void, at?: () => "app" | "app-wall", moves?: (moves: unknown) => void }} [tell] */
-export function passNunchuk({ came = () => undefined, refused = () => undefined, at: place, moves = () => undefined } = {}) {
+/** @param {{ came?: (set: string) => void, refused?: (status: number) => void, at?: () => "app" | "app-wall" | "studio", moves?: (moves: unknown) => void, looks?: (look: unknown) => void }} [tell] */
+export function passNunchuk({ came = () => undefined, refused = () => undefined, at: place, moves = () => undefined, looks = () => undefined } = {}) {
   /** @type {Promise<ReturnType<typeof import("./drive-sticks.js").createSticks> | null> | null} */
   let coming = null;
   let quietUntil = 0;
@@ -22,9 +22,23 @@ export function passNunchuk({ came = () => undefined, refused = () => undefined,
   /** @type {number | null} */
   let sight = null;
 
+  /** @type {import("./drive-sticks.js").HandSticks | null} */
+  let unsaid = null;
+
   /** @param {import("./drive-sticks.js").HandSticks} one @returns {Promise<any>} */
   const hand = async (one) => {
-    if (!one.go && Date.now() < quietUntil) return {};
+    if (one.extra === undefined && !one.go && Date.now() < quietUntil) {
+      unsaid = one;
+      return {};
+    }
+    const before = one.extra === undefined ? null : unsaid;
+    unsaid = null;
+    if (before !== null) await say(before);
+    return say(one);
+  };
+
+  /** @param {import("./drive-sticks.js").HandSticks} one @returns {Promise<any>} */
+  const say = async (one) => {
     const at = (asked += 1);
     const reply = await fetch(handPath, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(place === undefined ? one : { ...one, at: place() }), keepalive: true, signal: AbortSignal.timeout(sendMostMs) });
     const behind = reply.headers.get("x-sight-ms");
@@ -41,6 +55,7 @@ export function passNunchuk({ came = () => undefined, refused = () => undefined,
       set = got.set;
       came(set);
     }
+    if (got.look !== undefined) looks(got.look);
     if (got.app !== undefined) moves(got.app);
     return got;
   };

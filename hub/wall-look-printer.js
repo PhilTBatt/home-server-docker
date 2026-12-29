@@ -1,6 +1,7 @@
 // @ts-check
 import { lapseFrameAddress } from "./lapse.js";
 import { ease, lookTheme } from "./wall-look-pen.js";
+import { createEased, radians } from "./wall-turned.js";
 import { drawAbove, drawPrint, dropShapes, printBed, shapeKeyPattern, shapeOf, shapesKept, solidOf } from "./wall-look-print.js";
 
 export { drawPrint, holdShape, isOutline, printThing, shapeOf } from "./wall-look-print.js";
@@ -184,6 +185,8 @@ function readDraw(draw) {
   return { camera: draw.camera ?? null, plate: draw.plate ?? null, share: typeof draw.share === "number" ? Math.max(0, Math.min(1, draw.share)) : 0 };
 }
 
+const eased = createEased();
+
 /** @param {Pen} pen @param {LookFrame} f @param {Record<string, any>} draw */
 function paintPrint(pen, f, draw) {
   const { camera, plate, share } = readDraw(draw);
@@ -193,7 +196,8 @@ function paintPrint(pen, f, draw) {
   const faded = 1 - ease(pen.scatter * 1.5);
   if (outline !== null) {
     const tall = solidOf(outline).tall * 62 * Math.cos(0.62);
-    drawPrint(pen, outline, share, f.t, x, Math.max(560, Math.min(700, 470 + tall / 2)), 62, f.a, { yaw: 0.74 + f.spin, nozzle: draw.kind === "printing" && !f.still });
+    const turned = eased(radians(f.look), f.t, f.still);
+    drawPrint(pen, outline, share, f.t, x, Math.max(560, Math.min(700, 470 + tall / 2)), 62 * turned.zoom, f.a, { yaw: 0.74 + f.spin - turned.yaw, pitch: Math.max(0.12, Math.min(1.45, 0.62 + turned.pitch)), nozzle: draw.kind === "printing" && !f.still });
   } else {
     pen.lamp(x, 560, 460, "media", 0.13 * f.a);
     pen.camera(0.74 + f.spin, 0.62, 62, x, 640);

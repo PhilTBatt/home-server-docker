@@ -8,8 +8,8 @@ export { isNunchuk };
  * @typedef {import("./drive-shared.js").Sticks} Sticks
  * @typedef {import("./drive-shared.js").SticksKind} Kind
  * @typedef {keyof typeof buttons} ButtonName
- * @typedef {{ kind: Kind, name: string, go: boolean, drive: number, slide: number, spin: number, buttons: number, y?: number }} Held
- * @typedef {Sticks & { y: number }} HandSticks
+ * @typedef {{ kind: Kind, name: string, go: boolean, drive: number, slide: number, spin: number, buttons: number, y?: number, extra?: number }} Held
+ * @typedef {Sticks & { y: number, extra?: number }} HandSticks
  * @typedef {Held & { key: string, quiet?: boolean }} Reading
  * @typedef {{ id: string, index: number, mapping: string, axes: readonly number[], buttons: readonly { pressed: boolean, value: number }[] }} Pad
  * @typedef {[number, number, number]} Three
@@ -18,7 +18,7 @@ export { isNunchuk };
  * @typedef {{ menu?: boolean, set?: string } | null | undefined} Answer
  */
 
-export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, againMs: 250, lostMs: 2000, beatOldMs: 300, stillMs: 3000, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3, metMs: 1000 });
+export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, lateMs: 1500, againMs: 250, lostMs: 2000, beatOldMs: 300, stillMs: 3000, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3, metMs: 1000 });
 export const kindNames = Object.freeze({ nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "This phone's tilt", controller: "My controller", handheld: "Handheld" });
 export const unknownPad = "A controller this browser doesn't know";
 
@@ -33,6 +33,8 @@ const nunchukAt = Object.freeze(/** @type {Record<"computer" | "phone", { go: nu
 const beatLeast = 26;
 const oldBeats = [25, 40, 55];
 const pushSteps = 7;
+const extraBeat = 21;
+const extraMost = 4;
 const typing = "input, textarea, select, [contenteditable]";
 
 /** @param {readonly number[]} a @param {readonly number[]} b @returns {number} */
@@ -90,10 +92,18 @@ export function pushOf(beat) {
   return clamp(tidy((from >> 1) / pushSteps - 1), -1, 1);
 }
 
+/** @param {Pad} pad @returns {number} */
+export function extraOf(pad) {
+  if (pad.axes.length < 6 && pad.buttons.length <= 16) return 0;
+  const which = Math.round(Math.abs(pad.axes.at(-1) ?? 0) * 127) - extraBeat;
+  return which >= 0 && which < extraMost ? 1 << which : 0;
+}
+
 /** @param {Pad} pad @returns {Omit<Held, "kind" | "name">} */
 export function readNunchuk(pad) {
+  const extra = extraOf(pad);
   const at = pad.buttons.length > 16 ? nunchukAt.phone : nunchukAt.computer;
-  return { go: pad.buttons[at.go]?.pressed === true, drive: tidy(-(pad.axes[1] ?? 0)), slide: tidy(pad.axes[0] ?? 0), spin: tidy(pad.axes[2] ?? 0), buttons: bitsOf(pad.buttons, at.does), y: pushOf(pad.axes.at(-1) ?? 0) };
+  return { go: pad.buttons[at.go]?.pressed === true, drive: tidy(-(pad.axes[1] ?? 0)), slide: tidy(pad.axes[0] ?? 0), spin: tidy(pad.axes[2] ?? 0), buttons: bitsOf(pad.buttons, at.does), y: pushOf(pad.axes.at(-1) ?? 0), ...(extra === 0 ? {} : { extra }) };
 }
 
 /** @param {Pad} pad @param {boolean} was @returns {Omit<Held, "kind" | "name">} */
@@ -203,6 +213,7 @@ function drawThumbs(surface, page) {
 export function createSticks({ send, hand, only = false, ageMs = () => null, surface = null }, { page = window, now = () => performance.now() } = {}) {
   const rules = sticksRules;
   const boot = bootWord();
+  const beside = { boot: bootWord(), n: 0, at: -Infinity };
   /** @type {Set<string>} */
   const down = new Set();
   /** @type {Map<string, { free: boolean, was: boolean, before: number }>} */
@@ -215,6 +226,11 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
   const hands = new Map();
   /** @type {Map<number, number>} */
   const waiting = new Map();
+  /** @type {Map<string, number>} */
+  const pushes = new Map();
+  /** @type {Map<number, number>} */
+  const extras = new Map();
+  let extraHeld = 0, extraSent = 0, extraAt = -Infinity, extraLost = false;
   /** @type {ReturnType<typeof drawThumbs> | null} */
   let thumbs = null;
   /** @type {AbortController | null} */
@@ -261,7 +277,9 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
       const key = `pad-${pad.index}`;
       if (isNunchuk(pad.id)) {
         const heard = fresh(pad);
-        all.push({ key, kind: "nunchuk", name: kindNames.nunchuk, ...(heard ? readNunchuk(pad) : none), quiet: !heard });
+        const says = heard ? readNunchuk(pad) : { ...none, y: 0 };
+        if (says.extra === undefined) pushes.set(key, says.y ?? 0);
+        all.push({ key, kind: "nunchuk", name: kindNames.nunchuk, ...says, ...(heard ? { y: pushes.get(key) ?? 0 } : {}), quiet: !heard });
       }
       if (!only && !isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true), ...(silent(pad) ? { drive: 0, slide: 0, spin: 0 } : {}) });
     }
@@ -279,7 +297,10 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
       else all.push({ key: "thumbs", kind: "touch", name: kindNames.touch, go: left.held, drive: tidy(-push.y), slide: push.x, spin, buttons: 0 });
     }
     for (const key of gates.keys()) if (!all.some((one) => one.key === key)) gates.delete(key);
-    for (const key of beats.keys()) if (!all.some((one) => one.key === key)) beats.delete(key);
+    for (const key of beats.keys()) if (!all.some((one) => one.key === key)) {
+      beats.delete(key);
+      pushes.delete(key);
+    }
     for (const key of felt.keys()) if (!all.some((one) => one.key === key)) felt.delete(key);
     return all.map((one) => {
       if (one.key === "keys" || one.key === "thumbs" || one.quiet === true) return one;
@@ -298,7 +319,7 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
     const far = Math.max(Math.abs(one.drive), Math.abs(one.slide), Math.abs(one.spin), Math.abs(one.y ?? 0));
     const still = far < rules.pushRest || (far < rules.pushStart && was?.still === true);
     hands.set(one.key, { still, buttons: one.buttons });
-    return was !== undefined && ((was.still && !still) || (one.buttons & ~was.buttons) !== 0);
+    return was !== undefined && ((was.still && !still) || (one.extra ?? 0) !== 0 || (one.buttons & ~was.buttons) !== 0);
   }
 
   function pick() {
@@ -310,6 +331,23 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
     const bits = all.reduce((every, one) => every | one.buttons, 0);
     for (const bit of Object.values(buttons)) if ((bits & bit) !== 0 && (held & bit) === 0) tap(bit);
     held = bits;
+    const more = hand === undefined ? 0 : all.reduce((every, one) => every | (one.extra ?? 0), 0);
+    if (awake()) for (let bit = 1; bit <= more; bit <<= 1) if ((more & ~extraHeld & bit) !== 0) extras.set(bit, Math.min(rules.mostWaiting, (extras.get(bit) ?? 0) + 1));
+    extraHeld = more;
+  }
+
+  const extraWaits = () => extraLost || [...extras.values()].some((more) => more > 0);
+
+  function nextExtra() {
+    if (extraLost && now() - extraAt < rules.lateMs) return extraSent;
+    let out = 0;
+    for (const [bit, more] of extras) {
+      if (more === 0 || (extraSent & bit) !== 0) continue;
+      out |= bit;
+      extras.set(bit, more - 1);
+    }
+    if (out !== 0) extraAt = now();
+    return out;
   }
 
   /** @param {number} bit */
@@ -335,29 +373,36 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
 
   const own = () => hand !== undefined && mine?.kind === "nunchuk";
 
-  /** @param {"still" | "tap"} what */
-  function postOwn(what) {
-    n += 1;
-    fly(wholeSticks({ boot, n, kind: "nunchuk", go: what === "tap", drive: 0, buttons: 0 }), 0);
+  /** @param {"still" | "tap"} what @param {number} [extra] */
+  function postOwn(what, extra = 0) {
+    const at = own() ? { boot, n: (n += 1) } : { boot: beside.boot, n: (beside.n += 1) };
+    fly(wholeSticks({ ...at, kind: "nunchuk", go: what === "tap", drive: 0, buttons: 0 }), 0, extra);
   }
 
   /** @param {boolean} go */
   function post(go) {
-    if (own() && now() - handAt > rules.metMs) return postOwn("still");
+    if ((own() || extraWaits()) && now() - (own() ? handAt : beside.at) > rules.metMs) return postOwn("still");
+    if (!own() && extraWaits()) return postOwn("still", nextExtra());
     n += 1;
-    const robot = answer?.set === undefined || answer.set === "robot";
+    const robot = !own() || answer?.set === undefined || answer.set === "robot";
     const much = go && robot ? calm(ageMs()) : 1;
     const kind = mine?.kind ?? (only ? "nunchuk" : null);
     const push = tidy((mine?.y ?? 0) * much);
-    fly(wholeSticks({ boot, n, kind: kind ?? (matches("(any-pointer: coarse)") ? "touch" : "keys"), go, drive: (mine?.drive ?? 0) * much, slide: (mine?.slide ?? 0) * much, spin: (mine?.spin ?? 0) * much, buttons: nextButtons() }), push);
+    fly(wholeSticks({ boot, n, kind: kind ?? (matches("(any-pointer: coarse)") ? "touch" : "keys"), go, drive: (mine?.drive ?? 0) * much, slide: (mine?.slide ?? 0) * much, spin: (mine?.spin ?? 0) * much, buttons: nextButtons() }), push, own() ? nextExtra() : 0);
   }
 
-  /** @param {Sticks} message @param {number} push */
-  function fly(message, push) {
-    sent = message;
+  /** @param {Sticks} message @param {number} push @param {number} [extra] */
+  function fly(message, push, extra = 0) {
+    const aside = message.boot === beside.boot;
+    if (!aside) sent = message;
     if (message.go) zRose = false;
     const theirs = message.kind === "nunchuk" && hand !== undefined ? hand : null;
-    if (theirs !== null) handAt = now();
+    if (theirs !== null) {
+      if (aside) beside.at = now();
+      else handAt = now();
+      extraSent = extra;
+      extraLost = false;
+    }
     sentAt = now();
     const number = (flight += 1);
     flying = number;
@@ -367,9 +412,10 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
       flying = 0;
       answer = worked ? said : null;
       if (!worked) failedAt = now();
+      if (theirs !== null && !worked && extra !== 0) extraLost = now() - extraAt < rules.lateMs;
       if (running !== null) step();
     };
-    new Promise((done) => done(theirs !== null ? theirs({ ...message, y: push }) : send(message))).then((said) => back(/** @type {Answer} */ (said), said !== null && said !== undefined), () => back(null, false));
+    new Promise((done) => done(theirs !== null ? theirs({ ...message, y: push, ...(extra === 0 ? {} : { extra }) }) : send(message))).then((said) => back(/** @type {Answer} */ (said), said !== null && said !== undefined), () => back(null, false));
   }
 
   function step() {
@@ -384,8 +430,8 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
       zMissed = false;
       return postOwn("tap");
     }
-    const tapped = [...waiting.values()].some((more) => more > 0);
-    const busy = go || held !== 0 || tapped || pushing() || (answer?.menu === true && Math.abs(mine?.drive ?? 0) >= rules.menuPush);
+    const tapped = extraWaits() || [...waiting.values()].some((more) => more > 0);
+    const busy = go || held !== 0 || tapped || pushing() || (own() && answer?.set === "game") || (answer?.menu === true && Math.abs(mine?.drive ?? 0) >= rules.menuPush);
     const changed = tapped || go !== (sent?.go ?? false) || pushing() !== pushSent;
     const letGo = sent?.go === true && !go;
     const wait = letGo ? 0 : at - failedAt < rules.againMs ? rules.againMs : changed ? rules.soonMs : busy ? times.sticksEveryMs : rules.restMs;
@@ -407,6 +453,8 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
     gates.clear();
     hands.clear();
     waiting.clear();
+    extras.clear();
+    extraLost = false;
     held = 0;
     if (mine !== null) mine = { ...mine, go: false, drive: 0, slide: 0, spin: 0, buttons: 0, ...(mine.y === undefined ? {} : { y: 0 }) };
     if (sent?.go === true || pushSent) post(false);

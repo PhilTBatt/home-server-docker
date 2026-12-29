@@ -15,10 +15,14 @@ STALE_MS = 20
 HOST_MS = 1500
 AFTER_MS = 60
 STEP_MS = 4
+PLAIN_MS = 60000
+EXTRAS = 9, 10, 13, 14
 
 link = None
 pad = None
 held = None
+extras = None
+plain = None
 usb = None
 chosen = False
 boot = None
@@ -28,17 +32,20 @@ wait = 0
 last_go = False
 last_push = False
 last_tap = 0
+last_extra = 0
+playing = False
 let_go = None
 
 
 def begin(the_link, mine):
-    global link, pad, held, boot
+    global link, pad, held, extras, boot
     link = the_link
     if pad is None:
         if "bus0" not in mine:
             mine["bus0"] = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
         pad = nunchuk.Nunchuk(mine["bus0"])
         held = nunchuk.Held(pad)
+        extras = nunchuk.Extras([Pin(pin, Pin.IN, Pin.PULL_UP) for pin in (EXTRAS if mine.get("kind") == "nunchuk" else ())], Pin.IRQ_FALLING)
         boot = binascii.hexlify(os.urandom(4)).decode()
     mine.setdefault("bus0", pad.bus)
     held.tilts = mine.get("options", {}).get("tilt", True)
@@ -62,12 +69,13 @@ def choose():
 def once(now):
     global let_go
     held.step(now)
+    extras.step(now)
     choose()
     if held.go:
         let_go = now
     if usb is None or not usb.there(now):
         return False
-    usb.tell(now, held)
+    usb.tell(now, held, extras)
     return True
 
 
@@ -106,7 +114,7 @@ def pushed():
 
 
 def busy():
-    return held.go or last_tap or held.taps or pad.c or pushed()
+    return held.go or last_tap or held.taps or pad.c or pushed() or extras.busy() or playing
 
 
 def body():
@@ -115,19 +123,34 @@ def body():
         held.step(time.ticks_ms())
     last_go = held.go
     last_push = pushed()
-    return {
+    says = {
         "v": 1, "boot": boot, "n": count, "kind": "nunchuk", "go": last_go,
         "drive": tidy(held.drive), "slide": tidy(held.slide), "spin": tidy(held.spin), "buttons": last_tap,
         "y": tidy(held.y),
     }
+    if last_extra:
+        says["extra"] = last_extra
+    return says
 
 
 def send(now):
-    global count, sent, wait, last_tap
+    global count, sent, wait, last_tap, last_extra, plain, playing
     count += 1
     last_tap = 0 if last_tap or not held.taps else held.taps.pop(0)
     sent = now
-    status, _ = link.ask("POST", "/drive/hand", body)
+    if plain is not None and nunchuk.since(now, plain) >= PLAIN_MS:
+        plain = None
+    last_extra = extras.bits(now)
+    if plain is not None:
+        last_extra = 0
+    status, reply = link.ask("POST", "/drive/hand", body)
+    playing = isinstance(reply, dict) and reply.get("set") == "game"
+    extras.heard(status == 200 or plain is not None, now)
+    if status == 400 and last_extra:
+        plain = now
+        extras.heard(True, now)
+        wait = 0
+        return
     wait = OFF_MS if status == 404 else REFUSED_MS if 400 <= status < 500 and status != 429 else 0
 
 
@@ -139,10 +162,11 @@ def step(now):
         now = time.ticks_ms()
     if usb is not None and usb.there(now):
         sent = None
+        extras.forget()
         return
     if not link.joined():
         return
     gone = nunchuk.LONG_AGO if sent is None else nunchuk.since(now, sent)
-    soon = held.go != last_go or held.taps or pushed() != last_push
+    soon = held.go != last_go or held.taps or pushed() != last_push or extras.soon()
     if gone >= max(wait, SOON_MS if soon else HELD_MS if busy() else REST_MS):
         send(now)

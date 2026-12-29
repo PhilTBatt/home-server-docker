@@ -15,7 +15,7 @@ const parts = (more: Partial<MenuParts> = {}, order: Partial<MenuOrder> = {}): M
   lights: () => true,
   scenes: async () => [{ id: "film-night", name: "film night" }],
   timer: () => true,
-  nunchuk: () => ({ pin: "auto", music: true, pointer: true }),
+  nunchuk: () => ({ pin: "auto", music: true, lights: false, pointer: true }),
   jarvis: () => ({ muted: false }),
   ...more,
 });
@@ -75,8 +75,9 @@ test("mute is there unless he's muted already, since nothing on the wall can und
 });
 
 test("the Nunchuk's part says which set it's on now, and offers music and the pointer only where the hub has them", async () => {
-  const items = async (held: { pin: "auto" | "music"; music: boolean; pointer: boolean }) => (await menuOf(parts({ nunchuk: () => held }))).sections.find((one) => one.id === "nunchuk")?.items.map((item) => [item.title, "run" in item.do && item.do.with]);
-  assert.deepEqual(await items({ pin: "music", music: true, pointer: true }), [["Follow the screen", "auto"], ["Menus", "menus"], ["Music (now)", "music"], ["Pointer", "pointer"]]);
+  const items = async (held: { pin: "auto" | "music"; music: boolean; lights?: boolean; pointer: boolean }) => (await menuOf(parts({ nunchuk: () => ({ lights: false, ...held }) }))).sections.find((one) => one.id === "nunchuk")?.items.map((item) => [item.title, "run" in item.do && item.do.with]);
+  assert.deepEqual(await items({ pin: "music", music: true, lights: false, pointer: true }), [["Follow the screen", "auto"], ["Menus", "menus"], ["Music (now)", "music"], ["Pointer", "pointer"]]);
+  assert.deepEqual((await items({ pin: "auto", music: false, lights: true, pointer: false }))?.at(-1), ["Lights", "lights"], "and the lights only once there are some");
   assert.deepEqual(await items({ pin: "auto", music: false, pointer: false }), [["Follow the screen (now)", "auto"], ["Menus", "menus"]]);
 });
 

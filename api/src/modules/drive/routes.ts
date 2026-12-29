@@ -2,7 +2,7 @@ import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } f
 import type { Gadgets } from "../gadgets/gadgets.js";
 import { gadgetOf } from "../gadgets/routes.js";
 import { fromOwnPage } from "../settings/flip.js";
-import { readChoice, type Choice } from "../nunchuk/sets.js";
+import { readPut, type Choice, type ExtraDo } from "../nunchuk/sets.js";
 import type { Hand } from "../nunchuk/hand.js";
 import type { Himself } from "./himself.js";
 import { himselfGuestsRefused, himselfRoutes } from "./himself-routes.js";
@@ -60,7 +60,7 @@ const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/h
 
 const handled: readonly DriveRoute[] = ["POST /drive/view", "POST /drive/menu", "POST /drive/start"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; wander: Wander; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; wander: Wander; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; chooseExtras: (next: readonly ExtraDo[]) => Promise<"saved" | "not saved">; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -291,9 +291,9 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
   app.get("/hand", gate("GET /drive/hand"), async (request) => ({ ...options.hand.view(), sightMs: options.guest() ? null : sightFor(request) }));
 
   app.put("/hand", { ...gate("PUT /drive/hand"), bodyLimit: smallBody }, async (request, reply) => {
-    const choice = readChoice(request.body);
-    if (choice === null) return reply.code(400).send(wrongShape);
-    if ((await options.choose(choice)) === "not saved") return reply.code(500).send(choiceNotKept);
+    const put = readPut(request.body);
+    if (put === null) return reply.code(400).send(wrongShape);
+    if ((await ("choice" in put ? options.choose(put.choice) : options.chooseExtras(put.extras))) === "not saved") return reply.code(500).send(choiceNotKept);
     return { ...options.hand.view(), sightMs: sightFor(request) };
   });
 

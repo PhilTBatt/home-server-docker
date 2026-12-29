@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardOnlyPages, driveShownMs, hiddenNow, isPageBy, isPageId, openOnlyPages, outsideTextPages, pageIds, pageShownMs, readPrivatePages, resolvePage, showOffShownMs, tabsOf, usualShownMs, wallPages } from "./pages.js";
+import { cardOnlyPages, driveShownMs, hiddenNow, isPageBy, isPageId, mazeShownMs, openOnlyPages, outsideTextPages, pageIds, pageShownMs, readPrivatePages, resolvePage, showOffShownMs, tabsOf, usualShownMs, wallPages } from "./pages.js";
+import { playingShownMs } from "../maze/maze.js";
 import { retiredPages, wallTabs } from "./tabs.js";
 
-const mainPages = ["daymap", "calendar", "weather", "sky", "train", "departures", "myroom", "inbox", "dealwatch", "music", "library", "games", "printer", "bench", "robots", "server", "security", "ask", "how", "settings"];
+const mainPages = ["daymap", "calendar", "weather", "sky", "train", "departures", "myroom", "inbox", "dealwatch", "music", "library", "games", "maze", "printer", "bench", "robots", "server", "security", "ask", "how", "settings"];
 const offTheList = ["football", "mission", "mail", "window", "room", "map", "traindiagram", "trainmap", "showoff", "diagnostics", "explorer", "projects", "roadmap", "shared", "sensors", "built", "canvas", "claudepage", "overnight", "drive"];
 const allSaid = [...wallPages.flatMap((page) => page.say.map((words) => [words, page.id])), ...wallTabs.flatMap((tab) => tab.say.map((words) => [words, tab.id])), ...retiredPages.flatMap((one) => (one.say ?? []).map((words) => [words, one.id]))];
 const opens = (words: string) => allSaid.filter(([one]) => one === words).map(([, id]) => id);
@@ -32,8 +33,9 @@ test("each page has a short name, a title and the words that open it, and no two
   assert.deepEqual(cardOnlyPages, ["canvas", "claudepage"]);
   assert.deepEqual([usualShownMs("showoff"), usualShownMs("ask"), pageShownMs], [showOffShownMs, pageShownMs, 120_000]);
   assert.deepEqual([usualShownMs("drive"), driveShownMs], [600_000, 600_000]);
+  assert.deepEqual([usualShownMs("maze"), mazeShownMs], [playingShownMs, 180_000], "a maze nobody plays goes after three minutes, and one that's played is kept as long again");
   const plain = /^(?:show me|show my|put|what's on|what's new|what's the|what do i|run) [a-z' ]{2,40}[a-z]$/;
-  const special = ["ask", "showoff", "goodnight", "overnight"];
+  const special = ["ask", "showoff", "goodnight", "overnight", "maze"];
   assert.deepEqual(allSaid.filter(([words, id]) => !plain.test(words) && !special.includes(id)).map(([words]) => words), ["take me to the workshop", "tonight's weather", "tomorrow's weather", "the week's weather", "what's blocked", "show the tiny ai", "open the tiny ai", "what's downloading"]);
   assert.deepEqual(said.filter((words) => words.startsWith("run ")), ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics"], "only the diagnostics page opens with run: it runs nothing but its own reads, and run the suites stays a chore that asks");
   for (const mode of ["normal", "guest", "bedtime", "gaming", "coding", "away"]) assert.ok(!said.some((words) => words.includes(`${mode} mode`)), `no page's words say "${mode} mode", which switches the mode`);

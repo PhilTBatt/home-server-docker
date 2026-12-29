@@ -43,7 +43,7 @@ export type ControlsWiring = {
   missedFile?: string;
   polled?: () => void;
 };
-export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null>; step: (what: StepDo, gadget: Gadget, by: By) => Promise<RunDone> | null; told: (name: string, away: boolean) => void };
+export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null>; step: (what: StepDo, gadget: Gadget, by: By) => Promise<RunDone> | null; told: (name: string, away: boolean, by?: By) => void };
 
 export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): ControlsSetUp {
   const now = wiring.now ?? (() => Date.now());
@@ -76,11 +76,11 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     controls.press({ do: what, from: { gadget: { id: gadget.id, kind: gadget.kind, name: gadget.name }, button }, at: madeAt, ...(more.by === undefined ? {} : { by: more.by }) });
     return Promise.resolve({ ok: true, said: stepSaid[what] });
   };
-  const told = (name: string | undefined, away: boolean) => {
+  const told = (name: string | undefined, away: boolean, by?: By) => {
     const at = now();
     if (controls.lead(at) === null) return;
     keepPage(at);
-    controls.press({ do: "used", from: null, at, ...(name === undefined ? {} : { name }), ...(away ? { away: true as const } : {}) });
+    controls.press({ do: "used", from: null, at, ...(name === undefined ? {} : { name }), ...(by === undefined ? {} : { by }), ...(away ? { away: true as const } : {}) });
   };
   const runnerOf = (group: Parameters<GadgetsSetUp["runnerOf"]>[0]): ReturnType<GadgetsSetUp["runnerOf"]> => {
     const run = gadgets.runnerOf(group);

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { turnWithNunchuk } from "../../studio/nunchuk.js";
 import { homeLook, nearer, turned, type Looking } from "../frame.js";
 import { createGadgetView, type GadgetView, type Shown, type Tapped } from "../view.js";
 
@@ -70,7 +71,9 @@ export function Stage({ name, shown, chosen, waiting, onTap, makeView = createGa
     };
     const surface = canvas.current;
     surface.addEventListener("wheel", wheel, { passive: false });
+    const letGo = turnWithNunchuk({ read: () => look.current, write: turn, turned: (from: Looking, by) => nearer(turned(from, by.yaw / 0.4, by.pitch / 0.35), by.zoom) });
     return () => {
+      letGo();
       still();
       surface.removeEventListener("wheel", wheel);
       watch.disconnect();

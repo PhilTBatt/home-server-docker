@@ -1,7 +1,8 @@
 // @ts-check
+import { turnsIt } from "./wall-turned.js";
 import { lookTall, lookWide, lookColours } from "./wall-look-pen.js";
 import { createStage } from "./wall-look-stage.js";
-import { createLookFeed } from "./wall-look-feed.js";
+import { createLookFeed, roomLights } from "./wall-look-feed.js";
 import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
 import { drawThumb, thumbEveryMs, thumbSize } from "./wall-look-thumbs.js";
@@ -497,6 +498,8 @@ export function createLookShow(parts) {
       return shown && read !== null && !read.failed && (!read.here || up?.key !== last?.open?.id);
     },
     /** @returns {boolean} */
+    turnsIt: () => shown && up !== null && turnsIt(up.page.id, up.tab.id, up.tab.body?.draw),
+    /** @returns {boolean} */
     putsBack: () => shown && up !== null && (open.pick !== null || open.more || (open.flip && up.tab.of === undefined) || homeTurned()),
     /** @returns {boolean} */
     putBack() {
@@ -568,6 +571,7 @@ export function createLookShow(parts) {
     },
     shown: () => shown,
     /** @returns {{ page: string, title: string, tab: string, tabs: string[] } | null} */
+    lights: () => shown && up !== null && roomLights(up.page) !== null,
     now: () => (up === null || !shown ? null : { page: up.key, title: up.page.title, tab: up.tab.id, tabs: barTabs(up.page).map((tab) => tab.id) }),
     size: [lookWide, lookTall],
     colours: lookColours,

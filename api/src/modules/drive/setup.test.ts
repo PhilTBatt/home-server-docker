@@ -17,7 +17,7 @@ import { drivePage, setUpDriveMode, tickEveryMs, type DriveModeSetUp } from "./s
 const noFilms = createFilmStore({ folder: "/nowhere" });
 const noRaces = createRaceStore({ file: "/nowhere/race.json" });
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
-const unheld = { hand: () => ({}) as Hand, choose: async () => "saved" as const };
+const unheld = { hand: () => ({}) as Hand, choose: async () => "saved" as const, chooseExtras: async () => "saved" as const };
 
 test("while drive mode's on the wall's drive page never goes away by itself, one that was asked to stay longer still does, and another page is left alone", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });

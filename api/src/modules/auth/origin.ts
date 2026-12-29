@@ -3,7 +3,7 @@ import { fromOwnPage } from "../settings/flip.js";
 type Headers = Readonly<Record<string, string | string[] | undefined>>;
 
 export const loginElsewhere = { error: "That didn't come from one of the hub's own pages, so the phone's login changed nothing. If you were on the hub's own page, set LOGIN_ORIGIN_CHECK to off in api/.env and restart the API" };
-export const loginReadsThatChange: ReadonlySet<string> = new Set(["/talk/next", "/wall/wand"]);
+export const loginReadsThatChange: ReadonlySet<string> = new Set(["/talk/next", "/wall/wand", "/wall/maze"]);
 
 const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 const sites = ["same-origin", "same-site", "cross-site", "none"];

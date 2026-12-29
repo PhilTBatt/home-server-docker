@@ -19,4 +19,6 @@ export const inboxempty = page("inbox", "Inbox", [{ id: "inbox", name: "Needs yo
 const room = (draw, more = {}) => page("myroom", "Your room", [{ id: "myroom", name: "Right now", body: { state: "ok", kick: "Your room", big: "20.5°", sub: "Lamp’s on and the window’s shut.", rows: [["Damp in the air", "48%"], ["Lights on", "1 of 2"]], tone: "field", draw: { kind: "room", lamp: 0.4, big: 0, open: false, cards: [["Warm enough", "20.5°", "next"], ["Window", "Shut", "field"], ["Lamp", "40%", "next"], ["Big light", "Off", "soft"]], ...draw }, ...more } }]);
 export const myroom = room({});
 export const myroomopen = room({ lamp: 1, big: 1, open: true, cards: [["A bit cool", "18°", "next"], ["Window", "Open", "field"], ["Bedside lamp 2", "No answer", "soft"], ["Big light", "100%", "next"]] });
+export const myroompicked = room({ lamp: 0.4, picked: { lamp: 2, big: null }, cards: [["Warm enough", "20.5°", "next"], ["Window", "Shut", "field"], ["Desk lamp by the window", "40%", "next"], ["Big light", "Off", "soft"]] });
+export const myroomall = room({ lamp: 0.4, big: 1, picked: { lamp: 0, big: 1 }, cards: [["Desk lamp", "40%", "next"], ["Big light", "100%", "next"]] });
 export const myroomempty = room({ lamp: 0, big: 0, cards: [] }, { state: "empty", big: "Nothing heard yet", sub: "A light or a sensor board shows here once it answers.", rows: [] });

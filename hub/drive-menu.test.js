@@ -24,6 +24,8 @@ test("the menu holds what the page says it does and nothing else, with going bac
   assert.equal(row(menuOf(lookOf(), "main", null, null, hand), "nunchuk")?.words, "Steers by tilting");
   const inside = menuOf(lookOf(), "nunchuk", null, null, { ...hand, pin: "music", steer: "stick" });
   assert.deepEqual([inside.title, keys(inside), inside.groups.flatMap((one) => one.rows).filter((one) => one.on).map((one) => one.key)], ["Nunchuk", ["main", "steer:tilt", "steer:stick", "pin:auto", "pin:menus", "pin:music"], ["steer:stick", "pin:music"]]);
+  assert.equal(row(inside, "pin:lights"), undefined);
+  assert.equal(row(menuOf(lookOf(), "nunchuk", null, null, { ...hand, lights: true }), "pin:lights")?.words, "Lights", "only once there are some");
   assert.equal(menuOf(lookOf(), "nunchuk").title, "Menu", "with no Nunchuk there's nothing to go into");
   assert.deepEqual([row(menuOf(lookOf({ setup: { ...setup, top: 20 } }), "main"), "slower")?.off, row(menuOf(lookOf({ setup: { ...setup, top: 100 } }), "main"), "faster")?.off], [true, true]);
 });

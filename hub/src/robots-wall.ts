@@ -4,8 +4,9 @@ import { headingOf, readGait } from "./robots/gait.js";
 import { flat, goalOf, type Goal, type Sim } from "./robots/goals.js";
 import { readRobot, type Robot } from "./robots/model.js";
 import { createHands, createSteer, type Steer } from "./robots/steer.js";
-import { createStageScene, modelOf, perUnit, type Detail, type Model, type StageScene } from "./robots/wall/scene.js";
+import { createStageScene, modelOf, perUnit, type Detail, type Look, type Model, type StageScene } from "./robots/wall/scene.js";
 import { createHouse, houseLook, type House } from "./robots/wall/house.js";
+import { createEased } from "../wall-turned.js";
 import { covered, plans } from "./robots/rooms.js";
 import { createGuide, createRecorder, distanceAt, freshSeconds, tourSpeed, type Guide, type Tour, headingWords, holdSeconds, lengthOf, nextTurn, placeIn, poseAt, readWalk, turnAfter, underWords, wholeSeconds, type Recorder, type Recording, type WalkDraw, type Walked } from "./robots/wall/story.js";
 
@@ -44,6 +45,10 @@ const sayLine = (text: string): void => {
   said.hidden = text === "";
 };
 
+const flat3 = { yaw: 0, pitch: 0, zoom: 1 };
+const eased = createEased();
+let turn = flat3;
+let snaps = false;
 let stage: StageScene | null = null;
 let player: Player | null = null;
 let playing = "";
@@ -55,6 +60,11 @@ let last = 0;
 let owed = 0;
 let judged = { since: 0, frames: 0 };
 let paced = { since: 0, frames: 0 };
+
+function lookTurned(at: Look): void {
+  const by = eased(turn, last / 1000, snaps);
+  stage?.look({ ...at, far: at.far / by.zoom, yaw: at.yaw - by.yaw, pitch: Math.max(0.04, Math.min(1.5, at.pitch + by.pitch)) });
+}
 
 function label(at: number): HTMLElement {
   while (labels.children.length <= at) {
@@ -190,7 +200,7 @@ function walker(first: WalkDraw): Player & { take: (draw: WalkDraw) => void } {
       }
       const ease = 1 - Math.exp(-gap / 380);
       camera.x += (x + 0.5 - camera.x) * ease;
-      stage.look({ x: camera.x, y: 0.5, z: z * 0.8, far: camera.far, yaw: 0.2, pitch: 0.3 });
+      lookTurned({ x: camera.x, y: 0.5, z: z * 0.8, far: camera.far, yaw: 0.2, pitch: 0.3 });
       const over = turn.seconds >= long;
       const finished = over || !measured;
       const fell = turn.recording.got.fell;
@@ -410,7 +420,7 @@ function driver(robot: Robot, firstControls: Controls, gait: unknown): Player & 
         const to = Math.atan2(-Math.cos(heading), -Math.sin(heading)) + 0.35;
         camera.yaw += Math.atan2(Math.sin(to - camera.yaw), Math.cos(to - camera.yaw)) * (1 - Math.exp(-gap / 650));
       }
-      stage.look({ x: camera.x, y: Math.min(0.9, size.tall * 0.4), z: camera.z, far: Math.max(6.4, size.long * 4.4 + size.tall * 1.3), yaw: camera.yaw, pitch: 0.36 });
+      lookTurned({ x: camera.x, y: Math.min(0.9, size.tall * 0.4), z: camera.z, far: Math.max(6.4, size.long * 4.4 + size.tall * 1.3), yaw: camera.yaw, pitch: 0.36 });
       const gone = Math.hypot(state.x - start.x, state.z - start.z);
       words("", "", travels() ? `${speed.toFixed(2)} m/s` : "", travels() ? `${gone.toFixed(1)} m from the start` : "");
       sayLine(over ? "Driving has ended" : pad === "old" ? oldWords : pad === "none" && time - toldPad > 400 ? waitingWords : state.up < 0.4 ? "It's fallen over. A puts it back" : walks() && learnt === null && learning ? learningWords : "");
@@ -517,6 +527,10 @@ function hear(event: MessageEvent): void {
   else if (message.kind === "live") player?.live?.(message.message);
   else if (message.kind === "show") show(message.draw);
   else if (message.kind === "rest") rest();
+  else if (message.kind === "turn" && [message.yaw, message.pitch, message.zoom].every((one) => typeof one === "number" && Number.isFinite(one)) && (message.zoom as number) > 0.1) {
+    turn = { yaw: message.yaw as number, pitch: message.pitch as number, zoom: message.zoom as number };
+    snaps = message.still === true;
+  }
   else if (message.kind === "font" && message.file instanceof ArrayBuffer && (message.weight === 600 || message.weight === 700)) {
     void new FontFace("Chakra Petch", message.file, { weight: String(message.weight) })
       .load()

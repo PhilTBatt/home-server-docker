@@ -6834,6 +6834,51 @@ dialog::backdrop {
   margin: 4px 0 12px;
 }
 
+.nunchuk-extras {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nunchuk-extras li {
+  display: grid;
+  grid-template-columns: 14px 5.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.nunchuk-extras select {
+  margin: 0;
+  padding-right: 6px;
+  padding-left: 12px;
+}
+
+.nunchuk-extras label {
+  font-weight: 600;
+}
+
+.nunchuk-extras .small {
+  display: block;
+  font-weight: 400;
+}
+
+.nunchuk-light {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.nunchuk-light[data-lit="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
 @media (max-width: 345px) {
   .trackpad-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));

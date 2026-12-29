@@ -98,6 +98,8 @@ export function createRobotsFrame(parts) {
   let away = null;
   /** @type {any} */
   let late = null;
+  /** @type {{ yaw: number, pitch: number, zoom: number, still: boolean } | null} */
+  let turned = null;
   /** @type {AbortController | null} */
   let live = null;
   let padFrame = 0;
@@ -154,6 +156,7 @@ export function createRobotsFrame(parts) {
       sized();
       void sendFonts();
       if (up && shown !== null) tell({ kind: "show", draw: shown });
+      if (turned !== null) tell({ kind: "turn", ...turned });
       if (up && driving(shown)) startLive();
       parts.again();
     } else if (message.kind === "cant") cant();
@@ -314,6 +317,12 @@ export function createRobotsFrame(parts) {
       stopLive();
       if (frame !== null) Object.assign(frame.style, { transition: `opacity ${fadeMs}ms`, opacity: "0" });
       parts.wait(() => (leaving ? hide() : undefined), fadeMs + 40);
+    },
+    /** @param {{ yaw: number, pitch: number, zoom: number }} next @param {boolean} still */
+    turn(next, still) {
+      if (turned !== null && turned.yaw === next.yaw && turned.pitch === next.pitch && turned.zoom === next.zoom && turned.still === still) return;
+      turned = { ...next, still };
+      if (state === "ready") tell({ kind: "turn", ...turned });
     },
     hide,
     state: () => state,

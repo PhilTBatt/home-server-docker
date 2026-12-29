@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PageDocument } from "./page-dom.js";
 import { litMs, sayMs, stripMs } from "./wall-controls.js";
-import { askGraceMs, createWallControls, menuEveryMs, neverStarred, ownLeadMs } from "./wall-controls-show.js";
+import { askGraceMs, createWallControls, menuEveryMs, neverStarred, ownLeadMs, longSayMs } from "./wall-controls-show.js";
 
 /** @param {string} kind @param {string} key @param {number} left @param {number} top */
 const at = (kind, key, left, top) => ({ kind, key, box: { left, top, width: 100, height: 50 } });
@@ -303,6 +303,19 @@ test("a button that isn't about the screen only wakes the strip, with its name, 
   assert.deepEqual([one.drawer()?.title, one.strip().startsWith("Next song")], ["Menu", true]);
   one.controls.take({ boot: "k1", n: 3, lead: true, by, steps: [{ n: 3, do: "used", agoMs: 0, away: true }] });
   assert.equal(one.drawer(), null);
+});
+
+test("words too long to read at a glance stay up for four seconds, and the way back is beside them in full", async () => {
+  const one = wall({ parts: { places: { now: () => ({ at: "home", pages: [], tiles: [], low: [], mails: null, asks: false }), go: () => true, refused: () => undefined } } });
+  const said = "Hold Z and tilt to turn it. C goes back";
+  one.controls.take({ boot: "k1", n: 1, lead: true, by, steps: [{ n: 1, do: "used", agoMs: 0, name: said }] });
+  await one.pass(longSayMs - 100);
+  assert.ok(one.strip().startsWith(said));
+  await one.pass(200);
+  assert.equal(one.strip(), "");
+  one.controls.take({ boot: "k1", n: 2, lead: true, by, steps: [{ n: 2, do: "used", agoMs: 0, name: "Next song" }] });
+  await one.pass(1_900);
+  assert.equal(one.strip(), "");
 });
 
 test("another screen leading takes the highlight, menu and strip off this one, and the TV's own remote brings them back here", async () => {
@@ -649,7 +662,7 @@ function placed(more = {}) {
   const up = { at: "day", pages: [{ id: "home", first: "home" }, { id: "day", first: "daymap" }, { id: "play", first: "music" }], tiles: [{ key: "daymap", out: false, here: true }, { key: "sky", out: false, here: false }, { key: "music", out: true, here: false }, { key: "weather", out: false, here: false }], low: [{ now: true }], mails, asks: true, ...more };
   /** @type {any[]} */
   const went = [];
-  const got = wall({ parts: { places: { now: () => up.off === true ? null : up, go: (/** @type {string} */ id, /** @type {any} */ how) => void went.push([id, how.aside === true]), refused: () => void went.push("refused") } } });
+  const got = wall({ parts: { places: { now: () => up.off === true ? null : up, go: (/** @type {string} */ id, /** @type {any} */ how) => void went.push([id, how.aside === true]), refused: () => void went.push("refused") }, turnsIt: () => up.turns === true } });
   got.on.things = [at("place", "day", 100, 30), at("mail", "mail", 1050, 30), at("page", "daymap", 30, 350), at("page", "sky", 225, 350), at("page", "music", 30, 500), at("page", "weather", 225, 500), at("spot", "one", 700, 300), at("spot", "two", 900, 300), at("tab", "a", 60, 640)];
   got.on.place = { page: "daymap", title: "Your day", tab: "a", tabs: 2, opening: false, open: true };
   return { ...got, up, went };
@@ -730,11 +743,43 @@ test("the Nunchuk's lean leaves the place it lands on lit, and shutting the menu
   assert.notEqual(ring(), null);
   await nunchuk("choose");
   assert.deepEqual([ring(), tells()], [null, 0], "Z on the music's own tile hands over to the music as well");
+  Object.assign(up, { tiles: [{ key: "bench", out: false, here: true }] });
+  on.place = { ...on.place, page: "bench" };
+  on.things = [...on.things, at("page", "bench", 30, 500)];
+  await nunchuk("down");
+  await nunchuk("choose");
+  assert.equal(controls.spot()?.kind, "spot", "with nothing to turn Z steps into the page");
+  await nunchuk("left");
+  assert.equal(controls.spot()?.kind, "page");
+  up.turns = true;
+  await nunchuk("choose");
+  assert.deepEqual([ring(), controls.tells().lit], [null, null], "with something to turn Z lets go of the tile");
+  up.turns = false;
+  Object.assign(up, { tiles: [{ key: "music", out: false, here: true }] });
+  on.place = { ...on.place, page: "music" };
   await nunchuk("rb");
   await nunchuk("menu");
   await nunchuk("up");
   await nunchuk("choose");
   assert.deepEqual([drawer(), asked.at(-1)?.open, controls.spot()], [null, "server", null], "and so does a page opened from the menu");
+});
+
+test("Z on your room's own tile hands over to the lights for the Nunchuk alone, and only when there are some", async () => {
+  const run = async (/** @type {string} */ kind, /** @type {any} */ place) => {
+    const { controls, on, up, settle, tapped } = placed();
+    Object.assign(up, { tiles: [{ key: "daymap", out: false, here: true }] });
+    on.place = { ...on.place, page: "myroom", ...place };
+    let n = 0;
+    controls.take({ boot: "k1", n: 0, lead: true, by: null, steps: [] });
+    for (const what of ["up", "choose"]) {
+      controls.take({ boot: "k1", n: (n += 1), lead: true, by: { kind, buttons: by.buttons }, steps: [{ n, do: what, agoMs: 0 }] });
+      await settle();
+    }
+    return [controls.spot()?.kind ?? null, tapped.length];
+  };
+  assert.deepEqual(await run("nunchuk", { lights: true }), [null, 0]);
+  assert.deepEqual(await run("pad", { lights: true }), ["spot", 0], "a controller steps into the picture as it did");
+  assert.deepEqual(await run("nunchuk", {}), ["spot", 0], "and so does the Nunchuk with no lights");
 });
 
 test("a place goes on being told as lit while its page opens, so the hub doesn't take the stick for the music on the way past", async () => {

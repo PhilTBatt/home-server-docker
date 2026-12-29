@@ -1,11 +1,12 @@
 import { unseenCharacters } from "../../unseen.js";
+import { extraMost } from "../nunchuk/sets.js";
 import { raceDoes, type RaceDo } from "./race.js";
 import { buttonsMost, eyeKinds, limits, robotStops, sticksKinds, wheelKinds, type Echo, type Ready, type Report, type Setup, type Sticks, type Wanted } from "./shared.js";
 
 export const eyeIdPattern = /^[a-z0-9-]{1,16}$/;
 export const bootPattern = /^[0-9a-f]{8}$/;
 export const mostName = 24;
-export const handAts = ["app", "app-wall"] as const;
+export const handAts = ["app", "app-wall", "studio"] as const;
 export type HandAt = (typeof handAts)[number];
 const mostN = 2 ** 31 - 1;
 const farthestMm = 100_000;
@@ -28,12 +29,12 @@ export function readSticks(value: unknown): Sticks | null {
   return { v: 1, boot, n, kind, go, drive, slide, spin, buttons };
 }
 
-export function readHand(value: unknown): (Sticks & { y: number; at?: HandAt }) | null {
+export function readHand(value: unknown): (Sticks & { y: number; at?: HandAt; extra?: number }) | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const { y, at, ...rest } = value as Record<string, unknown>;
+  const { y, at, extra, ...rest } = value as Record<string, unknown>;
   const sticks = readSticks(rest);
-  if (sticks === null || sticks.kind !== "nunchuk" || !share(y) || (at !== undefined && !among(at, handAts))) return null;
-  return { ...sticks, y, ...(at === undefined ? {} : { at }) };
+  if (sticks === null || sticks.kind !== "nunchuk" || !share(y) || (at !== undefined && !among(at, handAts)) || (extra !== undefined && !whole(extra, 0, extraMost))) return null;
+  return { ...sticks, y, ...(at === undefined ? {} : { at }), ...(extra === undefined ? {} : { extra }) };
 }
 
 function readEcho(value: unknown): Echo | null {

@@ -114,14 +114,14 @@ test("LOGIN_ORIGIN_CHECK is off unless written as on, takes only on or off, need
   assert.deepEqual(hubSettings.filter((entry) => entry.key.startsWith("LOGIN_")).map((entry) => [entry.key, entry.category]), [["LOGIN_GUARD", "safety"], ["LOGIN_SESSIONS", "safety"], ["LOGIN_ORIGIN_CHECK", "safety"]]);
 });
 
-test("what's checked: every request that isn't a GET or a HEAD, and the two reads that change something; a change needs the hub's own Origin, a read only mustn't say it came from elsewhere", () => {
+test("what's checked: every request that isn't a GET or a HEAD, and the three reads that change something; a change needs the hub's own Origin, a read only mustn't say it came from elsewhere", () => {
   for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND", "post", ""]) assert.equal(loginChecked(method, "/mode"), "change", method);
   for (const method of ["GET", "HEAD"]) {
     assert.equal(loginChecked(method, "/mode"), null, method);
     assert.equal(loginChecked(method, undefined), null, method);
     for (const route of loginReadsThatChange) assert.equal(loginChecked(method, route), "read", `${method} ${route}`);
   }
-  assert.deepEqual([...loginReadsThatChange].sort(), ["/talk/next", "/wall/wand"]);
+  assert.deepEqual([...loginReadsThatChange].sort(), ["/talk/next", "/wall/maze", "/wall/wand"]);
   assert.equal(loginChecked("POST", undefined), "change", "a route that doesn't exist is checked like any other");
 
   for (const own of [hubPage, namePage, { origin: "https://hub.home" }, { origin: "https://home-server" }]) assert.equal(loginFromElsewhere("POST", "/mode", own, origins), false, JSON.stringify(own));

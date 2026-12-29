@@ -31,4 +31,5 @@ test("a list too long, a row without words and a light brighter than full are tu
   assert.equal(inbox.fits("inbox", { kind: "inbox", rows: [{ tone: "bad" }] }), false);
   assert.equal(room.fits("myroom", { ...fixtures.myroom.tabs[0].body.draw, lamp: 4 }), false);
   assert.equal(room.fits("myroom", { ...fixtures.myroom.tabs[0].body.draw, cards: [["Lamp"]] }), false);
+  for (const picked of [{}, { lamp: 9, big: null }, "lamp"]) assert.equal(room.fits("myroom", { ...fixtures.myroom.tabs[0].body.draw, picked }), false);
 });

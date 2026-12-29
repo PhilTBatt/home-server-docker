@@ -18,7 +18,7 @@ export type MenuParts = {
   lights: () => boolean;
   scenes: () => Promise<readonly { id: string; name: string }[]>;
   timer: () => boolean;
-  nunchuk?: () => { pin: Pin; music: boolean; pointer: boolean } | null;
+  nunchuk?: () => { pin: Pin; music: boolean; lights: boolean; pointer: boolean } | null;
   jarvis: () => { muted: boolean | null } | null;
 };
 
@@ -48,7 +48,7 @@ async function itemsOf(id: SectionId, parts: MenuParts, guest: boolean): Promise
   if (id === "nunchuk") {
     const held = parts.nunchuk?.() ?? null;
     if (held === null) return [];
-    return pins.filter((pin) => (pin !== "music" || held.music) && (pin !== "pointer" || held.pointer)).map((pin): MenuItem => ({ id: `nunchuk-${pin}`, title: pin === held.pin ? `${pinTitles[pin]} (now)` : pinTitles[pin], do: { run: "nunchuk-set", with: pin } }));
+    return pins.filter((pin) => (pin !== "music" || held.music) && (pin !== "lights" || held.lights) && (pin !== "pointer" || held.pointer)).map((pin): MenuItem => ({ id: `nunchuk-${pin}`, title: pin === held.pin ? `${pinTitles[pin]} (now)` : pinTitles[pin], do: { run: "nunchuk-set", with: pin } }));
   }
   const jarvis = parts.jarvis();
   if (jarvis === null) return [];

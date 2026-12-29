@@ -100,9 +100,40 @@ test("plugged into the phone it's passed on from the hub app, and a hub that won
   assert.match(page.text("nunchuk-where"), /^It works the wall's menus/);
 });
 
+test("extra buttons are folded away, light up as they're pressed, and each has its own job, kept if the hub won't save another", async () => {
+  /** @type {any} */
+  let now = { ...hand, extras: [9, 10, 13, 14].map((gpio) => ({ gpio, does: "none", pressedMs: null })) };
+  const page = await opened({ replies: { [path]: () => now, [`PUT ${path}`]: (/** @type {any} */ one) => (now = { ...now, extras: now.extras.map((/** @type {any} */ extra, /** @type {number} */ at) => ({ ...extra, does: one.body.extras[at] })) }) } });
+  const rows = () => page.byId("nunchuk-extras").children;
+  const lights = () => rows().map((/** @type {any} */ row) => row.children[0].dataset.lit);
+  assert.deepEqual([page.shown("nunchuk-extra"), Boolean(page.byId("nunchuk-extra").open), rows().length], [true, false, 4]);
+  assert.deepEqual(rows().map((/** @type {any} */ row) => row.children[1].textContent), ["Button 1GP9, pin 12", "Button 2GP10, pin 14", "Button 3GP13, pin 17", "Button 4GP14, pin 19"]);
+  page.byId("nunchuk-extra").open = true;
+  now.extras[1].pressedMs = 120;
+  await page.pass(900, 100);
+  assert.deepEqual(lights(), ["false", "true", "false", "false"]);
+  now.extras[1].pressedMs = 3000;
+  await page.pass(900, 100);
+  assert.deepEqual(lights(), ["false", "false", "false", "false"]);
+  const pick = async (/** @type {number} */ row, /** @type {string} */ does) => {
+    const chooser = rows()[row].children[2];
+    chooser.value = does;
+    chooser.dispatchEvent(pageEvent("change"));
+    await page.pass(200, 50);
+    return chooser.value;
+  };
+  assert.deepEqual([await pick(0, "stop"), await pick(3, "next-set")], ["stop", "next-set"]);
+  assert.deepEqual(page.asks.filter((one) => one.method === "PUT").map((one) => one.body), [{ extras: ["stop", "none", "none", "none"] }, { extras: ["stop", "none", "none", "next-set"] }]);
+  page.replies[`PUT ${path}`] = () => replied(409, { error: "Not while guests are here" });
+  assert.equal(await pick(0, "home"), "stop");
+  assert.equal((await opened()).shown("nunchuk-extra"), false, "a hub from before them");
+  for (const extras of [{}, [{ gpio: 9, does: "yes", pressedMs: null }], [{ gpio: 9, does: "stop" }]]) assert.equal(isHandNow({ ...hand, extras }), false);
+});
+
 test("only a whole answer is read, and only what the hub has is offered", () => {
   assert.equal(isHandNow(hand), true);
   for (const odd of [null, {}, { ...hand, set: "toString" }, { ...hand, steer: "both" }, { ...hand, heardMs: "1" }, { ...hand, does: [{ on: "Z" }] }, { ...hand, said: "x" }, { ...hand, pin: "robot" }]) assert.equal(isHandNow(odd), false, JSON.stringify(odd));
   assert.deepEqual([pinsFor({ music: false, pointer: true }), pinsFor({ music: true, pointer: true })], [["auto", "menus", "pointer"], ["auto", "menus", "music", "pointer"]]);
+  assert.deepEqual([pinsFor({ music: false, lights: true, pointer: false }), pinsFor({ music: true, lights: false, pointer: false })], [["auto", "menus", "lights"], ["auto", "menus", "music"]], "the lights are there once there are some");
   assert.deepEqual([heardLately(null), heardLately({ ...hand, heardMs: null }), heardLately(hand), heardLately({ ...hand, heardMs: 5000 })], [false, false, true, false]);
 });

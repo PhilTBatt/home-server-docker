@@ -257,3 +257,21 @@ test("a drawing it doesn't know is refused, and a picture from anywhere but the 
   look.paint(pen, frameOf(sets.full, "models", { draw }));
   assert.deepEqual(asked.map((one) => one.src), ["/api/model-library/0000000c/plates/2"]);
 });
+
+test("the print turns, tips and comes nearer with the Nunchuk, and goes straight there with less motion", () => {
+  const { pen } = paper();
+  const [, page] = pages.find(([, one]) => typeof one.tabs[0].body.draw?.shape === "string") ?? assert.fail("no page with a shape");
+  holdShape(page.tabs[0].body.draw.shape, shapes.hook);
+  /** @type {number[][]} */
+  const cameras = [];
+  const was = pen.camera;
+  pen.camera = (/** @type {any[]} */ ...given) => (cameras.push(given), was.apply(pen, /** @type {any} */ (given)));
+  /** @param {any} turned */
+  const seen = (turned) => {
+    cameras.length = 0;
+    look.paint(pen, { ...frameOf(page, "printer"), still: true, look: turned });
+    return cameras[0].slice(0, 3).map((one) => Math.round(one * 100) / 100);
+  };
+  assert.deepEqual([seen(null), seen({ yaw: 90, pitch: 62, zoom: 2 })], [[0.74, 0.62, 62], [-0.83, 1.14, 124]]);
+  dropShapes();
+});

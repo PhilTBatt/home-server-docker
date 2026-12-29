@@ -9,36 +9,49 @@ import { notInGuestSaid } from "../gadgets/house-moves.js";
 import { moveOf, type MoveEntry, type RunAsk, type RunDone, type Runner } from "../gadgets/moves.js";
 import { lockedSaid } from "../gadgets/presses.js";
 import { createTurns } from "../gadgets/turns.js";
+import type { Room } from "../lights/room.js";
 import { SpotifyProblem } from "../spotify/auth.js";
 import type { Item, SpotifyClient } from "../spotify/client.js";
+import { mazeNotUp, type Maze } from "../maze/maze.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { shownMsOf } from "../wall/pages.js";
 import type { Wand } from "../wand/wand.js";
 import { createHand, musicOff, type Hand, type HandFrom } from "./hand.js";
-import { createKeptChoice, type KeptChoice } from "./kept.js";
-import { isPin, pinTitles } from "./sets.js";
+import { createHandLights } from "./lights.js";
+import { turnSaid, type Turning } from "./turning.js";
+import { createKeptChoice, createKeptExtras, type KeptChoice, type KeptExtras } from "./kept.js";
+import { isPin, nextPin, pinTitles, type ExtraDo } from "./sets.js";
 
 export const nunchukButtons = { z: { press: { move: "pick" } }, c: { press: { move: "close" }, hold: { move: "menu" } } } as const;
 export const nothingPlaying = "Nothing's playing to like";
 export const likedWords = (name: string): string => `Liked ${name}`;
 export const drivingSaid = "Drive mode has the Nunchuk: its menu is on the drive page";
 export const setMove = "nunchuk-set";
+export const setNotKept = "That couldn't be saved, so the Nunchuk's as it was";
+export const stoppedSaid = "Stopped everything";
+export const musicWentOn = (why: string): string => `The robot's stopped, but the music may not be. ${why}`;
 
 export type NunchukWiring = {
   file?: string;
   gadgets: Pick<GadgetsSetUp, "register" | "runnerOf" | "levels">;
   controls: () => Pick<ControlsSetUp, "controls" | "step" | "told">;
   desk: Pick<JarvisDesk, "view">;
-  music: Pick<SpotifyClient, "playing" | "save"> | undefined;
+  room?: () => Room | undefined;
+  music: Pick<SpotifyClient, "playing" | "save" | "pause"> | undefined;
   wand: Wand | undefined;
+  turn: Omit<Turning, "say">;
   guest: () => boolean;
   locked: () => boolean;
+  game?: Pick<Maze, "hold" | "tap">;
 };
-export type NunchukSetUp = { hand: (session: Session) => Hand; kept: KeptChoice; heard: () => boolean };
+export type NunchukSetUp = { hand: (session: Session) => Hand; kept: KeptChoice; extras: KeptExtras; heard: () => boolean; lights: () => boolean; pickedLight: () => string | null; swapAllLights: () => Promise<RunDone> };
 
 export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): NunchukSetUp {
   const kept = createKeptChoice({ file: wiring.file, note: (line) => app.log.warn({ nunchuk: { event: "choices" } }, line) });
+  const extras = createKeptExtras({ file: wiring.file, note: (line) => app.log.warn({ nunchuk: { event: "extras" } }, line) });
+  let stepping: Promise<unknown> = Promise.resolve();
   const by = byOf("nunchuk", nunchukButtons);
+  const lights = createHandLights({ room: wiring.room ?? (() => undefined), tell: (words) => wiring.controls().told(words, false), guest: wiring.guest, locked: wiring.locked });
   let made: Hand | null = null;
   let seq = 0;
   const next = (): number => (seq = Math.max(seq + 1, Date.now()));
@@ -64,14 +77,59 @@ export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): Nunch
     if (wiring.locked()) return { ok: false, why: "locked", said: lockedSaid };
     if (wiring.guest()) return { ok: false, why: "guest", said: notInGuestSaid };
     if (!isPin(ask.with)) return { ok: false, why: "nothing there", said: "The Nunchuk has nothing by that name" };
-    if ((await kept.set({ ...kept.now(), pin: ask.with })) === "not saved") return { ok: false, why: "failed", said: "That couldn't be saved, so the Nunchuk's as it was" };
+    if ((await kept.set({ ...kept.now(), pin: ask.with })) === "not saved") return { ok: false, why: "failed", said: setNotKept };
     return { ok: true, said: `Nunchuk: ${pinTitles[ask.with]}` };
   }) satisfies Runner);
-  app.addHook("onReady", () => kept.load());
+  app.addHook("onReady", async () => {
+    await kept.load();
+    await extras.load();
+  });
+
+  const act = async (id: string, from: Pick<HandFrom, "id" | "name">): Promise<RunDone> => {
+    const move = moveOf(id) as MoveEntry;
+    if (move.id.startsWith("music-") && wiring.music === undefined) return { ok: false, why: "switched off", said: musicOff };
+    const done = await run(move, gadgetOf(from));
+    if (done.ok) wiring.controls().told(move.name, move.group === "wall");
+    return done;
+  };
+  const stepSet = async (): Promise<RunDone> => {
+    const has = { music: wiring.music !== undefined, lights: made?.view().lights === true, pointer: wiring.wand !== undefined };
+    const now = kept.now();
+    const pin = nextPin(now.pin, has);
+    if ((await kept.set({ ...now, pin })) === "not saved") return { ok: false, why: "failed", said: setNotKept };
+    wiring.controls().told(`Nunchuk: ${pinTitles[pin]}`, false);
+    return { ok: true, said: `Nunchuk: ${pinTitles[pin]}` };
+  };
+  const stopAll = async (session: Session): Promise<RunDone> => {
+    session.stop("asked");
+    if (wiring.music === undefined) return { ok: true, said: stoppedSaid };
+    try {
+      const { playing } = await wiring.music.playing();
+      if (playing) await wiring.music.pause(undefined);
+    } catch (error) {
+      return { ok: false, why: "failed", said: musicWentOn(error instanceof SpotifyProblem ? error.message : "Spotify didn't answer.") };
+    }
+    return { ok: true, said: stoppedSaid };
+  };
+  const extra = async (what: Exclude<ExtraDo, "none">, from: HandFrom, session: Session): Promise<RunDone> => {
+    if (what === "stop") return stopAll(session);
+    if (what === "next-set") {
+      const next = stepping.then(stepSet);
+      stepping = next.catch(() => undefined);
+      return next;
+    }
+    if (what === "menu") return session.isOn() ? { ok: false, why: "nothing there", said: drivingSaid } : (await wiring.controls().step("menu", gadgetOf(from), by)) ?? { ok: false, why: "nothing there", said: noScreen.error };
+    if (what === "lights") return lights.swapAll();
+    return act({ home: "home", "play-pause": "music-play-pause" }[what], from);
+  };
 
   return {
     kept,
+    extras,
     heard: () => made?.heard() === true,
+    lights: lights.on,
+    pickedLight: lights.picked,
+    swapAllLights: lights.swapAll,
     hand(session) {
       made = createHand({
         session,
@@ -91,13 +149,7 @@ export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): Nunch
         },
         music: () => wiring.music !== undefined,
         step: async (what, from) => (await wiring.controls().step(what, gadgetOf(from), by)) ?? { ok: false, why: "nothing there", said: noScreen.error },
-        async run(id, from) {
-          const move = moveOf(id) as MoveEntry;
-          if (move.group === "house" && wiring.music === undefined) return { ok: false, why: "switched off", said: musicOff };
-          const done = await run(move, gadgetOf(from));
-          if (done.ok) wiring.controls().told(move.name, move.group === "wall");
-          return done;
-        },
+        run: act,
         async volume(steps, from) {
           if (wiring.music === undefined) return { ok: false, why: "switched off", said: musicOff };
           return (await turns.turn(gadgetOf(from), "stick", { move: "music-volume" }, steps)).done;
@@ -116,6 +168,15 @@ export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): Nunch
           }
           wiring.controls().told(likedWords(item.name), false);
           return { ok: true, said: likedWords(item.name) };
+        },
+        lights,
+        turn: { ...wiring.turn, say: () => wiring.controls().told(turnSaid, false, by) },
+        extras: extras.now,
+        extra: (what, from) => extra(what, from, session),
+        game: {
+          hold: (who, x, y) => wiring.game?.hold(who, x, y),
+          tap: (who) => wiring.game?.tap(who) ?? { ok: false, why: "nothing there", said: mazeNotUp },
+          leave: (from) => run(moveOf("close") as MoveEntry, gadgetOf(from)),
         },
         pointer: {
           on: () => wiring.wand !== undefined,

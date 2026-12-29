@@ -236,6 +236,42 @@ print([one["go"] for one in sent], [one["n"] for one in sent])
   assert.equal(counts, "1, 2, 3, 4, 5, 6, 7, 8, 9]");
 });
 
+test("on Wi-Fi a game's told how it's tilted 20 a second with nothing held, and twice a second again once it's over", () => {
+  const run = hold(`
+import part_nunchuk
+sent = []
+class Hub:
+    set = "game"
+    def joined(self):
+        return True
+    def feed(self):
+        pass
+    def ask(self, method, path, body):
+        sent.append(body()["go"])
+        return 200, {"set": self.set}
+hub = Hub()
+part_nunchuk.start(hub, {"bus0": wires.Wires(lambda now: (30, 0, 0, 0, 0, False, False))})
+part_nunchuk.names["chosen"] = True
+def count(ms):
+    end = time.ticks_add(time.ticks_ms(), ms)
+    was = len(sent)
+    while time.ticks_diff(end, time.ticks_ms()) > 0:
+        part_nunchuk.step(time.ticks_ms())
+        time.sleep_ms(4)
+    return len(sent) - was
+count(700)
+quick = count(1000)
+hub.set = "menus"
+count(600)
+print(quick, count(2000), any(sent))
+`, ["part_nunchuk.py"]);
+  assert.equal(run.error, null, run.error ?? "");
+  const [quick, slow, any] = (run.said.at(-1) ?? "").split(" ");
+  assert.ok(Number(quick) >= 12 && Number(quick) <= 21, `${quick} in a second`);
+  assert.ok(Number(slow) >= 3 && Number(slow) <= 5, `${slow} in two`);
+  assert.equal(any, "False");
+});
+
 /** @param {string} move @param {(run: ReturnType<typeof bench>) => void} look */
 function overWifi(move, look) {
   const run = bench(gadget(move), { "drive_mix.py": files.boardShared["drive_mix.py"], "nunchuk.py": files.boardShared["nunchuk.py"], "part_nunchuk.py": files.boardShared["part_nunchuk.py"], "wires.py": wires });
@@ -280,6 +316,147 @@ def move(now):
     const pushed = sent.filter((one) => one.body.y !== 0);
     assert.ok(pushed.length >= 3 && pushed.every((one) => one.body.y === 1 && !one.body.go), `${pushed.length} while the stick's pushed`);
     assert.ok(/** @type {any} */ (sent[sent.indexOf(/** @type {any} */ (pushed.at(-1))) + 1]).at - /** @type {any} */ (pushed.at(-1)).at <= 0.2, "and the middle's said at once");
+  });
+});
+
+test("an extra button counts once a press, never from one held at the start or a spike, and one shorter than a message to the hub still counts", () => {
+  const run = hold(`
+class Leg:
+    def __init__(self, level=1):
+        self.level = level
+        self.hook = None
+    def value(self):
+        return self.level
+    def irq(self, hook, trigger):
+        self.hook = hook
+    def to(self, level):
+        falls = self.level and not level
+        self.level = level
+        if falls and self.hook:
+            self.hook(self)
+legs = [Leg(), Leg(0), Leg(), Leg()]
+extras = nunchuk.Extras(legs, 1)
+now = time.ticks_ms()
+def go(ms, every=4):
+    global now
+    end = time.ticks_add(now, ms)
+    while time.ticks_diff(end, now) > 0:
+        now = time.ticks_add(now, every)
+        time.sleep_ms(every)
+        extras.step(now)
+def taken():
+    out = []
+    while True:
+        one = extras.one()
+        if not one:
+            return out
+        out.append(one)
+go(100)
+print("start", taken())
+legs[1].to(1); go(60); legs[1].to(0); go(60)
+print("the held one, pressed again", taken())
+legs[0].to(0); go(8); legs[0].to(1); go(60)
+print("a spike", taken())
+legs[0].to(0); go(4); legs[0].to(1); go(4); legs[0].to(0); go(80); legs[0].to(1); go(4); legs[0].to(0); go(4); legs[0].to(1); go(80)
+print("one that bounces", taken())
+time.sleep_ms(30); legs[2].to(0); time.sleep_ms(40); legs[2].to(1); legs[2].to(0); legs[2].to(1); time.sleep_ms(90)
+now = time.ticks_ms()
+extras.step(now); go(80)
+print("while a message was on its way", taken())
+time.sleep_ms(30); legs[2].to(0); time.sleep_ms(40)
+now = time.ticks_ms()
+extras.step(now); go(60); legs[2].to(1); go(60)
+print("still down when it was back", taken())
+for wait in (0, 4, 16):
+    legs[2].to(0); go(wait); time.sleep_ms(60); legs[2].to(1); time.sleep_ms(90)
+    now = time.ticks_ms()
+    extras.step(now); go(80)
+    print("the message began", wait, "after it", taken())
+legs[2].to(0); go(8); legs[2].to(1); go(8); time.sleep_ms(60)
+now = time.ticks_ms()
+extras.step(now); go(80)
+print("a spike, then a message", taken())
+legs[3].to(0); go(60); legs[3].to(1); go(1600)
+print("too long ago", taken())
+legs[1].to(1); go(60)
+for n in range(2):
+    legs[0].to(0); go(40); legs[0].to(1); go(40)
+said = []
+for yes in (False, False, True, True, True, True, True):
+    said.append(extras.bits(now)); extras.heard(yes, now)
+print("told", said)
+legs[0].to(0); go(40)
+said = []
+for n in range(3):
+    said.append(extras.bits(now)); extras.heard(True, now)
+legs[0].to(1); go(40)
+said.append(extras.bits(now))
+print("held", said)
+go(60)
+for held in (False, True):
+    legs[0].to(0); go(40)
+    if not held:
+        legs[0].to(1); go(40)
+    said = [extras.bits(now)]; extras.heard(False, now)
+    go(1000)
+    said.append(extras.bits(now)); extras.heard(False, now)
+    go(9000)
+    for n in range(3):
+        said.append(extras.bits(now)); extras.heard(True, now)
+    legs[0].to(1); go(60); legs[0].to(0); go(40)
+    said.append(extras.bits(now)); extras.heard(True, now)
+    legs[0].to(1); go(60)
+    said.append(extras.bits(now)); extras.heard(True, now)
+    print("never answered", held, said)
+`);
+  assert.equal(run.error, null, run.error ?? "");
+  assert.deepEqual(run.said, ["start []", "the held one, pressed again [2]", "a spike []", "one that bounces [1]", "while a message was on its way [3]", "still down when it was back [3]", "the message began 0 after it [3]", "the message began 4 after it [3]", "the message began 16 after it [3]", "a spike, then a message []", "too long ago []", "told [1, 1, 1, 0, 1, 0, 0]", "held [1, 1, 1, 0]", "never answered False [1, 1, 0, 0, 0, 1, 0]", "never answered True [1, 1, 0, 0, 0, 1, 0]"]);
+});
+
+test("extra buttons on real pins go to the hub as four bits only while they're pressed, and a hub from before them still drives the robot", () => {
+  overWifi(`
+def move(now):
+    return 0, 0, 0, 0, 0, False, now > 13
+def answer(query, body):
+    if old and "extra" in body:
+        return 400, {"error": "no"}
+    return 200, SAID
+old = False
+socket.PRETEND["POST /api/drive/hand"] = answer
+def age(now):
+    global old
+    old = now > 12
+was = move
+def move(now):
+    age(now)
+    return was(now)
+`, (run) => {
+    for (const gpio of [9, 10, 13, 14]) run.input(gpio, 1);
+    run.input(13, 0);
+    run.until(() => run.state.text.includes("began"), 10);
+    const bodies = () => run.posts().map((/** @type {any} */ one) => one.body);
+    run.until(() => bodies().length > 3, 8);
+    assert.equal(run.state.error, null, run.state.error ?? "");
+    assert.ok(bodies().length > 3 && bodies().every((one) => one.extra === undefined), "nothing wired, or held as it started, is nothing");
+    run.input(10, 0);
+    run.until(() => false, 0.06);
+    run.input(10, 1);
+    run.until(() => false, 0.4);
+    run.input(9, 0);
+    run.input(14, 0);
+    run.until(() => false, 0.4);
+    run.input(9, 1);
+    run.input(14, 1);
+    run.until(() => false, 0.6);
+    const bits = bodies().map((one) => one.extra ?? 0);
+    assert.deepEqual(bits.filter((one, i) => one !== bits[i - 1]), [0, 2, 0, 9, 0]);
+    run.until(() => bodies().at(-1)?.go === true, 12);
+    const from = bodies().length;
+    run.input(9, 0);
+    run.until(() => false, 0.8);
+    const late = bodies().slice(from);
+    assert.equal(late.filter((one) => one.extra !== undefined).length, 1, "refused once and not said again");
+    assert.ok(late.length > 6 && late.every((one) => one.go), "and Z goes on driving");
   });
 });
 

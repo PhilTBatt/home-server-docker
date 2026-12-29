@@ -26,6 +26,7 @@ export const oldPlaces = {
   drive: {},
   inbox: {},
   myroom: {},
+  maze: {},
 };
 export const oldWhats = ["trainrun", "circuit", "pc", "model"];
 export const stepsByPhone = ["bench"];

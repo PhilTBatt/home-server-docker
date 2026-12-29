@@ -58,7 +58,7 @@ test("what Home already read is said straight away, the rest is read one at a ti
   assert.deepEqual([await says("train"), await says("weather"), await says("printer"), await says("departures"), await says("bench"), await says("inbox"), await says("music")], [["07:24", "train"], ["4°, dry", "outside"], ["64%", "print"], ["Northgate"], ["Drill stand", "Step 4 of 9"], ["2 things"], []]);
   await settle();
   assert.deepEqual(await says("music"), ["his music", "kick music"]);
-  assert.deepEqual([...reads].sort(), ["ask", "calendar", "daymap", "dealwatch", "games", "how", "library", "music", "myroom", "robots", "security", "settings"]);
+  assert.deepEqual([...reads].sort(), ["ask", "calendar", "daymap", "dealwatch", "games", "how", "library", "maze", "music", "myroom", "robots", "security", "settings"]);
 });
 
 test("music and the room are read again after half a minute and the others after five, and nothing is once no screen has asked for a while", async () => {
@@ -74,7 +74,7 @@ test("music and the room are read again after half a minute and the others after
   assert.deepEqual(reads, []);
   await says("music", false, later(slowLeadMs + 1_000));
   await settle();
-  assert.equal(reads.length, 12);
+  assert.equal(reads.length, 13);
 });
 
 test("a guest never sees what was read for him, nor the notes that need him, and forgetting drops the lot, also what was still being read", async () => {

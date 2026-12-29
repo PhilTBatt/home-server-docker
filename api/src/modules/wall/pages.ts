@@ -10,9 +10,10 @@ export const pageHeldLongestMs = 43_200_000;
 export const showOffShownMs = 160_000;
 export const tinyShownMs = 300_000;
 export const driveShownMs = 600_000;
+export const mazeShownMs = 180_000;
 
 export function usualShownMs(id: string): number {
-  return id === "showoff" ? showOffShownMs : id === "tiny" ? tinyShownMs : id === "drive" ? driveShownMs : pageShownMs;
+  return id === "showoff" ? showOffShownMs : id === "tiny" ? tinyShownMs : id === "drive" ? driveShownMs : id === "maze" ? mazeShownMs : pageShownMs;
 }
 
 export function isPageSeconds(value: unknown): value is number {
@@ -38,6 +39,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "music", title: "Now playing", say: ["show me what's playing", "show me the music"] },
   { id: "library", title: "Library", say: ["show me the library", "put the library on the wall", "show me my library"] },
   { id: "games", title: "Games", say: ["show me my games", "show me the games", "show me my play time", "show me play time", "show me how long i've played"] },
+  { id: "maze", title: "Marble maze", say: ["show me the marble maze", "play the marble maze", "put the marble maze on the wall"] },
   { id: "printer", title: "The printer", say: ["show me the printer", "show me the print", "show me my printer", "put the printer on the wall"] },
   { id: "bench", title: "The workbench", say: ["show me the workbench", "show me my workbench", "put the workbench on the wall", "take me to the workshop", "show me the workshop"] },
   { id: "robots", title: "Robot evolution", say: ["show me the robots", "show me my robots", "show me the evolution"] },
@@ -82,7 +84,7 @@ export const wallFolders: readonly WallFolder[] = [
       { name: "Plans", say: ["show me the plans pages"], ids: ["daymap", "calendar", "overnight"] },
       { name: "Mail", say: ["show me the mail pages"], ids: ["mail"] },
       { name: "Me", say: [], ids: ["games", "bench", "projects"] },
-      { name: "Fun", say: ["show me the fun pages"], ids: ["music"] },
+      { name: "Fun", say: ["show me the fun pages"], ids: ["music", "maze"] },
     ],
   },
   {
@@ -128,7 +130,7 @@ export const wallFolders: readonly WallFolder[] = [
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "sensors", "timelapse", "myroom", "inbox"];
+export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "sensors", "timelapse", "myroom", "inbox", "maze"];
 export const outsideTextPages: readonly string[] = ["shared", "printer", "models", "model", "timelapse"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export function isPageId(value: unknown): value is string {
