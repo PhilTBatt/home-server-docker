@@ -11,9 +11,8 @@ import type { Problem } from "../system/alerts.js";
 import { backupMissing, type BackupState } from "../system/backup.js";
 import { clockMinutes, clockText, goesIn, londonNow, type AlertSettings } from "../trains/alerts.js";
 import { modeLooksOf, type ModeLooks } from "./modes-page.js";
-import { friendsCardOf, gameCardOf, sparksOf, type WallFriends, type WallGame } from "./game-card.js";
+import { friendsCardOf, sparksOf, type WallFriends } from "./game-card.js";
 import type { FriendsRead } from "../friends/types.js";
-import type { GameNow } from "../games/now.js";
 import type { WallSpark } from "../achievements/watch.js";
 import type { CalendarRead } from "../google/calendar.js";
 import { calendarSlot, type CalendarSlot } from "./calendar.js";
@@ -38,7 +37,7 @@ export type Colour = "mint" | "blue" | "yellow" | "warm" | "grey" | "accent";
 export type WallItem = { key: "server" | "train" | "backup" | "deals" | "reminder" | "alerts" | "music"; label: string; value: string; note: string; colour: Colour; needs: boolean };
 export type WallTrain = { leaves: string; expected: string; platform: string | null; to: string; cancelled: boolean; late: boolean; inMinutes: number | null };
 export type WallTimer = { text: string; due: string; from: string; timer?: true };
-export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true; lowPower?: true; screens?: PictureScreen[]; cityStandby?: true; shapedOrbit?: true; voice?: true; musicBars?: true; jarvisDrives?: true; sky?: true; surfaces?: true; cast?: true; touch?: true; hands?: true; homeDay?: HomeDay; morningDay?: MorningDay; game?: WallGame | null; sparks?: WallSpark[]; friends?: WallFriends | null; glow?: GlowLevel; glowStates?: true; look?: "new" } & Partial<typeof openWallsRead>;
+export type WallPicture = { at: string; clock: string; day: string; phase: Phase; mode: Mode | null; modeUntil: string | null; speaking: WallSettings["speaking"]; remote: boolean; wand: boolean; weatherTop: WallSettings["weatherTop"]; standby: number | null; notes: WallNotes | null; music: WallMusic | null; items: WallItem[]; train: WallTrain | null; timers: WallTimer[]; playing: { title: string; by: string } | null; morning: { phase: MorningPhase; at: string; snoozedUntil: string | null } | null; modeLooks?: ModeLooks; bigTimer?: true; lowPower?: true; screens?: PictureScreen[]; cityStandby?: true; shapedOrbit?: true; voice?: true; musicBars?: true; jarvisDrives?: true; sky?: true; surfaces?: true; cast?: true; touch?: true; hands?: true; homeDay?: HomeDay; morningDay?: MorningDay; sparks?: WallSpark[]; friends?: WallFriends | null; glow?: GlowLevel; glowStates?: true; look?: "new" } & Partial<typeof openWallsRead>;
 
 export type WallSources = {
   mode?: () => ModeView;
@@ -55,7 +54,6 @@ export type WallSources = {
   sessions?: () => Session[];
   officeDay?: (now: Date) => boolean;
   weather?: () => string | null;
-  game?: () => GameNow | null;
   sparks?: () => WallSpark[];
   friends?: () => Promise<FriendsRead>;
   calendar?: () => Promise<CalendarRead>;
@@ -104,7 +102,7 @@ function weatherLine(read: WallSources["weather"]): string | null {
 
 export type WallNotes = { count: number; days: (string | null)[] };
 
-export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; bigTimer?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean; lowPower?: boolean; screens?: PictureScreen[]; cityStandby?: boolean; shapedOrbit?: boolean; voice?: boolean; musicBars?: boolean; jarvisDrives?: boolean; sky?: boolean; surfaces?: boolean; cast?: boolean; gameCard?: boolean; sparks?: boolean; backupStaleDays?: number; touch?: boolean; hands?: boolean; glow?: GlowLevel; glowStates?: boolean; look?: WallSettings["look"] };
+export type PictureSettings = { speaking: WallSettings["speaking"]; remote?: boolean; wand?: boolean; weatherTop?: WallSettings["weatherTop"]; standby?: number | null; music?: boolean; bigTimer?: boolean; trainAlerts: AlertSettings | null; waitMs?: number; modeLooks?: boolean; lowPower?: boolean; screens?: PictureScreen[]; cityStandby?: boolean; shapedOrbit?: boolean; voice?: boolean; musicBars?: boolean; jarvisDrives?: boolean; sky?: boolean; surfaces?: boolean; cast?: boolean; sparks?: boolean; backupStaleDays?: number; touch?: boolean; hands?: boolean; glow?: GlowLevel; glowStates?: boolean; look?: WallSettings["look"] };
 
 const weekdays: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
@@ -315,7 +313,6 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     ...(settings.cast === true ? { cast: true as const } : {}),
     ...(homeDay ? { homeDay: { weather: weatherLine(sources.weather), reminders: sources.reminders === undefined || mode === "guest" ? [] : todaysReminders(sources.reminders(), now), ...(calendar === null ? {} : { calendar: calendarSlot(calendar, mode === "guest", now) }) } } : {}),
     ...(morningOn ? { morningDay: morningDayOf({ office: !homeDay, guest, reminders: sources.reminders === undefined ? undefined : todaysReminders(sources.reminders(), now), forecast: forecastOf(sources.forecast), calendar: sources.calendar === undefined ? undefined : calendar }, now) } : {}),
-    ...(settings.gameCard === true ? { game: gameCardOf(mode, sources.game) } : {}),
     ...(settings.sparks === true ? { sparks: sparksOf(mode, sources.sparks) } : {}),
     ...(sources.friends === undefined ? {} : { friends: friendsCardOf(mode, friends) }),
     ...(settings.touch === true ? { touch: true as const } : {}),

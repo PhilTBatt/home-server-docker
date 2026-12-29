@@ -1457,13 +1457,6 @@ test("XBOX=on needs an OpenXBL key, refused in the usual words without showing i
   assert.throws(() => readConfig({ ...complete, XBOX: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: XBOX (off or on)" });
 });
 
-test("WALL_GAME_CARD is left out unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.gameCard, undefined);
-  assert.equal(readConfig({ ...complete, WALL_GAME_CARD: "off" }).wall.gameCard, undefined);
-  assert.equal(readConfig({ ...complete, WALL_GAME_CARD: "on" }).wall.gameCard, true);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_GAME_CARD: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GAME_CARD (off or on)" }, value);
-});
-
 test("GAMES_FRIENDS is left out unless set to on, and anything else is refused", () => {
   assert.equal("gamesFriends" in readConfig(complete), false);
   assert.equal("gamesFriends" in readConfig({ ...complete, GAMES_FRIENDS: "off" }), false);

@@ -79,12 +79,11 @@ import { departuresNote, departuresView, isDeparturesPage } from "./wall-departu
 import { isTrainRunPage, trainRunNote, trainRunView } from "./wall-trainrun.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
-import { gameCardShown, isWallGame } from "./wall-game.js";
 import { isPlayTimePage } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { isMissionPage, missionView } from "./wall-mission.js";
 import { isWallSparks, sparkStart, sparkStep, sparksArrived, sparksBlocked } from "./wall-achievements.js";
-import { gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
+import { friendsShown, gamingView, isWallFriends, playTimeR9View, sparkR9View } from "./wall-gaming.js";
 import { isProjectsPage } from "./wall-projects.js";
 import { isNotebookPage, notebookView } from "./wall-notebook.js";
 import { circuitHeldUntil, circuitView, heldAfterQuietMs, isCircuitPage } from "./wall-circuit.js";
@@ -354,7 +353,7 @@ function mainViews() {
     ...(newLook.waiting() ? ["wall-look-view"] : []),
     ...(body.contains("morning-on") && !body.contains("morning-r9") ? ["wall-morning-view"] : []),
     ...(leaving.wanted && !leaving.on ? ["wall-train-view"] : []),
-    ...(body.contains("game-on") && !body.contains("g9-on") ? ["wall-gaming-view"] : []),
+    ...(body.contains("friends-on") && !body.contains("g9-on") ? ["wall-gaming-view"] : []),
   ];
 }
 
@@ -5544,7 +5543,7 @@ function showOldWall(picture, look, now, accent, connected, bigView) {
   drawCountdowns(byId("cdw"), picture?.countdowns, countdownsShown({ countdowns: picture?.countdowns, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   drawTrainWatch(byId("twc"), picture?.trainWatch, trainWatchShown({ trainWatch: picture?.trainWatch, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", busy: musicOn || lookUpOn || bigTimer.on || leaving.on || document.body.classList.contains("morning-on") || document.body.classList.contains("fitting") }));
   showDisruption(picture, { opened: pages.opened !== null, resting: state.resting, morningOn: document.body.classList.contains("morning-on") });
-  showGame(picture, now, lookUpOn);
+  showFriends(picture, lookUpOn);
   showSpark(picture, now);
   const spot = jarvisSpot();
   const scale = picture?.phase === "bedtime" || state.resting ? bedtimeSpot.scale : bigTimer.on ? bigTimerSpot.scale : leaving.on ? leaveSpot.scale : 1;
@@ -5599,7 +5598,7 @@ function restOldHome(picture) {
   caption.hidden = true;
   forgetMorningR9();
   showStandbyCity(picture, false);
-  for (const name of ["morning-r9", "looking-up", "ln-on", "big-timer", "music-on", "game-on", "g9-on", "twc-on"]) document.body.classList.remove(name);
+  for (const name of ["morning-r9", "looking-up", "ln-on", "big-timer", "music-on", "friends-on", "g9-on", "twc-on"]) document.body.classList.remove(name);
   for (const id of ["bins-card", "dlv-card", "cdw", "twc", "dsr-card", "teach"]) byId(id).hidden = true;
   leaving.wanted = false;
   leaving.on = false;
@@ -5811,13 +5810,12 @@ function gamingDrawer() {
 
 /**
  * @param {import("./wall-preact.js").GamingDrawer | null} drawer
- * @param {import("./wall-game.js").WallGame | null} game
+ * @param {import("./wall-gaming.js").WallFriends | null} friends
  * @param {WallPicture | null} picture
- * @param {number} now
  */
-function showGaming(drawer, game, picture, now) {
+function showGaming(drawer, friends, picture) {
   const layer = byId("g9");
-  if (drawer === null || game === null) {
+  if (drawer === null || friends === null) {
     if (layer.dataset.shown !== undefined) {
       delete layer.dataset.shown;
       const loaded = preactPages.loaded("wall-gaming-view");
@@ -5827,7 +5825,7 @@ function showGaming(drawer, game, picture, now) {
     return;
   }
   layer.hidden = false;
-  const view = gamingView(game, picture?.playing ?? null, picture?.friends, { now, still: stillNow(stillMotion.matches, picture) });
+  const view = gamingView(friends, stillNow(stillMotion.matches, picture));
   const key = JSON.stringify(view);
   if (layer.dataset.shown === key) return;
   layer.dataset.shown = key;
@@ -5836,16 +5834,15 @@ function showGaming(drawer, game, picture, now) {
 
 /**
  * @param {WallPicture | null} picture
- * @param {number} now
  * @param {boolean} lookingUp
  */
-function showGame(picture, now, lookingUp) {
-  const game = isWallGame(picture?.game) ? picture.game : null;
-  const on = gameCardShown({ game, mode: picture?.mode ?? null, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", morningOn: document.body.classList.contains("morning-on"), lookingUp, bigTimer: bigTimer.on });
+function showFriends(picture, lookingUp) {
+  const friends = isWallFriends(picture?.friends) ? picture.friends : null;
+  const on = friendsShown({ friends, mode: picture?.mode ?? null, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", morningOn: document.body.classList.contains("morning-on"), lookingUp, bigTimer: bigTimer.on });
   const drawer = on ? gamingDrawer() : null;
-  document.body.classList.toggle("game-on", on);
+  document.body.classList.toggle("friends-on", on);
   document.body.classList.toggle("g9-on", drawer !== null);
-  showGaming(drawer, game, picture, now);
+  showGaming(drawer, friends, picture);
 }
 
 /**

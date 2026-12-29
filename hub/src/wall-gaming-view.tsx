@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { starCentre, starOrbit } from "../wall-gaming.js";
-import type { CornerView, FriendStarView, FriendsView, GamingView, PlayRowView, PlayTimeR9View, PlayWeekView, SparkR9View } from "../wall-gaming.js";
+import type { FriendStarView, FriendsView, GamingView, PlayRowView, PlayTimeR9View, PlayWeekView, SparkR9View } from "../wall-gaming.js";
 
 const drawn = new WeakSet<HTMLElement>();
 
@@ -14,27 +14,6 @@ function release(box: HTMLElement): void {
   if (!drawn.has(box)) return;
   render(null, box);
   drawn.delete(box);
-}
-
-export function Corner({ corner }: { corner: CornerView }) {
-  return (
-    <section class={`g9-card g9-${corner.tone}`} aria-label="Playing now">
-      <span class="g9-kicker">{corner.kicker}</span>
-      <span class="g9-name">{corner.name}</span>
-      <span class="g9-platform">
-        <span class="g9-ring" aria-hidden="true"></span>
-        {corner.platform}
-      </span>
-      <div class="g9-session">
-        <span class="g9-small">This session</span>
-        <span class="g9-length">{corner.length}</span>
-      </div>
-      <div class="g9-music">
-        <span class="g9-small">Music</span>
-        <span class="g9-song">{corner.song}</span>
-      </div>
-    </section>
-  );
 }
 
 function Star({ star }: { star: FriendStarView }) {
@@ -74,8 +53,7 @@ export function Friends({ friends }: { friends: FriendsView }) {
 export function Gaming({ view }: { view: GamingView }) {
   return (
     <div class={`g9-wall${view.still ? " g9-still" : ""}`}>
-      {view.friends === null ? null : <Friends friends={view.friends} />}
-      <Corner corner={view.corner} />
+      <Friends friends={view.friends} />
     </div>
   );
 }

@@ -72,7 +72,7 @@ const picture: WallPicture = {
   voice: true,
   surfaces: true,
   sky: true,
-  game: { platform: "steam" } as unknown as WallPicture["game"],
+  friends: { on: 1 } as unknown as WallPicture["friends"],
   sparks: [{ id: "x" } as unknown as NonNullable<WallPicture["sparks"]>[number]],
 };
 
