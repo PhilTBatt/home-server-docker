@@ -156,7 +156,7 @@ function factsOf(rows) {
 function talking(jarvis) {
   const { big, sub } = saidParts(tidy(jarvis.said));
   const names = usingOf(jarvis).filter((one) => one.state === "done").map((one) => one.name);
-  return pageOf("talking", "Talking", { kick: "Jarvis", big: big === "" ? "Answering" : big, sub, rows: real([...factsOf(jarvis.rows), names.length === 0 ? null : ["Looked at", cutAt(joined(names.map((name, i) => (i === 0 ? name : name.replace(/^(The|Your) /, (word) => word.toLowerCase())))), 30)], ["To stop", "say “stop”"]]), draw: { thing: "talking" } });
+  return pageOf("talking", "Talking", { kick: "Jarvis", big: big === "" ? "Answering" : big, sub, rows: real([...factsOf(jarvis.rows), names.length === 0 ? null : ["Looked at", cutAt(joined(names.map((name, i) => (i === 0 ? name : name.replace(/^(The|Your) /, (word) => word.toLowerCase())))), 30)]]), draw: { thing: "talking" } });
 }
 
 /** @param {unknown} yes @returns {YesAsked | null} */
