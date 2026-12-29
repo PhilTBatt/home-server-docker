@@ -224,7 +224,7 @@ test("the API's image has curl, added in the stage that runs, and nothing else c
   const final = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
   assert.match(final, /\nRUN apk add --no-cache curl\n/);
   assert.equal(dockerfile.match(/apk add/g)?.length, 1);
-  assert.match(final, /\nUSER node\nCMD \["node", "dist\/server\.js"\]$/);
+  assert.match(final, /\nUSER node\nCMD \["node", "--max-semi-space-size=8", "dist\/server\.js"\]$/);
 });
 
 test("the phone's own Pause and Stop work in guest mode and in a lockdown, telling nothing of the print; the hub's token, Jarvis's, the wall's and another site are still refused", async () => {
