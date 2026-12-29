@@ -3899,3 +3899,19 @@ test("with TRAIN_DIAGRAM and TRAIN_MAP_LINE off their routes are 404s, the pages
   assert.deepEqual(await listed(noMap), ["traindiagram"], "the train map needs the map");
   assert.equal((await noMap.inject({ method: "GET", url: "/train-lines/map", headers: goodHeader })).statusCode, 200, "its summary needs no wall");
 });
+
+test("apps built in one run share their request checks, so only the first has to make them", async () => {
+  const checksOf = async () => {
+    const app = await buildApp({ logger: false });
+    let made: unknown;
+    app.register(async (part) => {
+      part.post("/made-up", { schema: { body: { type: "object" } } }, async () => ({}));
+      part.addHook("onReady", async () => void (made = part.validatorCompiler!({ schema: { type: "object", properties: { made: { type: "boolean" } } }, method: "POST", url: "/made-up" })));
+    });
+    await app.ready();
+    return made;
+  };
+  const first = await checksOf();
+  assert.equal(typeof first, "function");
+  assert.equal(await checksOf(), first);
+});

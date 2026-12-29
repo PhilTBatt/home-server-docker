@@ -3234,6 +3234,8 @@ In plain words: a very small language model, about a quarter of a million weight
 ### Strict request checking
 Always on, with no switch (record 0181). Some routes describe the body they take with a JSON schema (the projector's, Google's and Spotify's, the brain's inbox and logging in), and Fastify checks each request against it before the route runs. Fastify's own settings quietly change what doesn't fit: text like `"true"` became `true`, `null` became `0` or `false`, and fields the schema doesn't list were dropped. The API now creates Fastify with `ajv: { customOptions: strictValidation }` (`api/src/validation.ts`: no type changes, no dropped fields, no filled-in defaults), so a body that doesn't fit is refused with a 400 that says which field, and nothing reaches the route. The phone page, Jarvis and the MCP server already send the right types, so nothing they do changes. A script or app that sends a value of the wrong type (`"true"` as text, a number as text or text as a number), `null`, or a field a route doesn't take now gets a 400 instead. [Fastify's validation docs](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/) list its own settings.
 
+Each of those checks is made once (`strictChecks` in the same file): Fastify turns every schema into a check as the API starts, and two routes with the same schema now share one. The API has one app and saves a little. Its tests build hundreds in a run, and were spending over a third of the longest file's time making the same checks again.
+
 
 ### Keeping the API light
 
