@@ -620,6 +620,29 @@ test("the pretend hub keeps the answer he chose and what was posted while the ph
   }
 });
 
+test("on an upright phone the scope folds the pretend hub away as it opens, so the board keeps its room, and elsewhere it leaves it", async (t) => {
+  const page = /** @type {any} */ (globalThis);
+  const was = page.matchMedia;
+  t.after(() => (page.matchMedia = was));
+  for (const upright of [true, false]) {
+    page.matchMedia = (/** @type {string} */ query) => ({ matches: upright && query.includes("portrait"), addEventListener() {}, removeEventListener() {} });
+    const root = await studio(t, { hub: hubWith({}) }, { hash: "#lesson/14/1" });
+    await wait(100);
+    const folded = () => root.find(classed("cs-pretend-top"))?.attributes["aria-expanded"];
+    const probe = (/** @type {Thing} */ one) => String(one.attributes["aria-label"]).startsWith("Probe:");
+    assert.equal(folded(), "true");
+    tap(root, probe);
+    await wait(20);
+    assert.equal(folded(), upright ? "false" : "true");
+    tap(root, (one) => one.localName === "button" && classed("cs-pretend-top")(one));
+    await wait(20);
+    const chosen = folded();
+    tap(root, probe);
+    await wait(20);
+    assert.equal(folded(), chosen, "and what he does with it after that stays");
+  }
+});
+
 test("with more than one motion sensor on the board the tilt box names the ones that aren't wired, and says they all feel one tilt", async (t) => {
   const row = (/** @type {string} */ letter, /** @type {number} */ from) => Array.from({ length: 8 }, (_, at) => `${letter}${from + at}`);
   const wires = (/** @type {string[][]} */ list) => list.map(([from, to], at) => ({ id: `w${at + 1}`, from, to, colour: "blue" }));

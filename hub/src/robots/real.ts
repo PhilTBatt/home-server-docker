@@ -1,3 +1,4 @@
+import { jointNameAndId } from "./names.js";
 import { gramsOf, isPrinted, motorJoints, netShape, sensorParts, totalGrams, type Part, type Robot } from "./model.js";
 import { fixed, motors, pla, type MotorId } from "./parts.js";
 import { listed, pinsOf, type MotorPin, type PinPlan, type SensorPin } from "./pins.js";
@@ -33,8 +34,8 @@ export function partsList(robot: Robot): Line[] {
   return lines;
 }
 
-function motorLines(motor: MotorPin): Pin[] {
-  const name = `${motor.joint.id}: ${motors[motor.joint.motor as MotorId].name}`;
+function motorLines(robot: Robot, motor: MotorPin): Pin[] {
+  const name = `${jointNameAndId(robot, motor.joint.id)}: ${motors[motor.joint.motor as MotorId].name}`;
   if (motor.way !== "driver") return motor.pins.map((gp) => ({ gp, what: `${name}, signal wire`, note: "Orange or yellow. Red goes to the battery's plus, brown to the shared ground" }));
   return motor.pins.map((gp, at) => ({ gp, what: `${name}, the driver board's ${at === 0 ? "first" : "second"} input for it`, note: at === 0 ? "The motor's two wires go to that driver output, the driver's supply to the battery's plus and its ground to the shared ground" : "" }));
 }
@@ -59,7 +60,7 @@ function sensorLines(sensor: SensorPin): Pin[] {
 
 export function wiringOf(robot: Robot): Wiring {
   const plan = pinsOf(robot);
-  const pins = [...plan.motors.flatMap(motorLines), ...plan.sensors.flatMap(sensorLines)];
+  const pins = [...plan.motors.flatMap((motor) => motorLines(robot, motor)), ...plan.sensors.flatMap(sensorLines)];
   let stalled = 0;
   let known = true;
   for (const joint of motorJoints(robot)) {

@@ -141,6 +141,12 @@ export function StartPanel({ session, builds, aside, written, choices, camera, s
           </button>
         </>
       )}
+      {plan !== null && !login ? (
+        <details key={plan.title} class="bc-prop">
+          <summary>Build something else</summary>
+          <PickBuild builds={builds} aside={aside} written={written} onAgain={onAgain} />
+        </details>
+      ) : null}
       {plan !== null && plan.step === 1 && !login && !piece && !practice ? <p class="bc-plain">{partsFirstWords}</p> : null}
       {plan !== null && !login ? <p class="bc-plain">{piece ? pieceTip : practice ? screenTip : propTip}</p> : null}
       {plan !== null && !login && !piece && !practice ? <PropSteps /> : null}

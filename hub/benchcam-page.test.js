@@ -249,7 +249,10 @@ test("each way it can't start says what to do and gives the button for it", () =
   assert.deepEqual([names(start({ phase: "shut", words: "x", login: true })), links(start({ phase: "shut", words: "x", login: true }))], [[], ["/#home"]]);
   const kept = { id: "drawn-0123abcd", title: "One LED", step: 5, of: 9 };
   const again = start({ phase: "ready", plan: { ...plan, step: 1 } }, { kept });
-  assert.deepEqual([links(again), names(again)], [["#resume=drawn-0123abcd"], ["Start again from step 1", alone]], "a build he left half way is offered from there first");
+  assert.deepEqual([links(again)[0], names(again)], ["#resume=drawn-0123abcd", ["Start again from step 1", alone]], "a build he left half way is offered from there first");
+  const other = start({ phase: "ready", plan }, { builds: [{ ...kept, id: "drawn-89abcdef", title: "A buzzer" }], written: [{ id: "one", title: "One", steps: 3 }] });
+  assert.match(wordsIn(other), /Build something else/, "an open build isn't the only one he can get to");
+  assert.deepEqual(links(other), ["#resume=drawn-89abcdef", "circuits.html", "/#workshop/models", "#guide=one"]);
   assert.match(wordsIn(again), /Carry on from step\s+5/);
   assert.deepEqual(names(start({ phase: "stopped", plan, words: "x" }, { kept })), ["Start", alone]);
   const practice = start({ phase: "ready", plan }, { practice: true });

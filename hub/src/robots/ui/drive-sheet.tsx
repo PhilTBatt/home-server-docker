@@ -1,3 +1,4 @@
+import { jointName } from "../names.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { asideWords } from "../../../load-line.js";
 import { sentence, type DriveNow, type Hub, type Reply } from "../api.js";
@@ -130,12 +131,12 @@ export function DriveSheet({ robot, robotId, dirty, hub, onClose, say }: DrivePr
               return (
                 <div>
                   <button type="button" class={`rb-line${on ? " rb-on" : ""}`} aria-expanded={on ? "true" : "false"} disabled={robotId === null || known !== true} data-motor={joint.id} onClick={() => setPicked(on ? null : joint.id)}>
-                    <span class="rb-line-name">{joint.id}</span>
+                    <span class="rb-line-name">{jointName(robot, joint.id)}</span>
                     <span class="rb-facts">{known === true ? controlWords(control) : "Not known yet"}</span>
                   </button>
                   {on ? (
                     <div class="rb-stick-set">
-                      <Choice label={`What moves ${joint.id}`} value={control.to} options={choicesFor(robot, joint).map((id) => ({ id, name: controlNames[id] }))} onPick={(to) => change(joint.id, { to })} />
+                      <Choice label={`What moves ${jointName(robot, joint.id)}`} value={control.to} options={choicesFor(robot, joint).map((id) => ({ id, name: controlNames[id] }))} onPick={(to) => change(joint.id, { to })} />
                       {turnable(control) ? (
                         <label class="rb-tick">
                           <input type="checkbox" checked={control.flip} onChange={(event) => change(joint.id, { flip: (event.target as HTMLInputElement).checked })} />

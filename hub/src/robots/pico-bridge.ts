@@ -1,3 +1,4 @@
+import { jointNameAndId } from "./names.js";
 import type { PicoClient } from "../circuits/pico-client.js";
 import type { ImuSetting, PinReport } from "../circuits/pico-protocol.js";
 import { motorJoints, type Robot } from "./model.js";
@@ -82,7 +83,7 @@ export function pinWords(robot: Robot): string[] {
   const plan = pinsOf(robot);
   const gp = (pins: readonly number[]): string => pins.map((pin) => `GP${pin}`).join(" and ");
   const lines: string[] = [];
-  for (const motor of plan.motors) if (motor.pins.length > 0) lines.push(`${gp(motor.pins)}: ${motor.joint.id}${motor.way === "driver" ? (motor.flip ? ", backwards and forwards" : ", forwards and backwards") : motor.flip ? `, facing the other way, so under ${pulse.mid} µs is forwards` : ""}`);
+  for (const motor of plan.motors) if (motor.pins.length > 0) lines.push(`${gp(motor.pins)}: ${jointNameAndId(robot, motor.joint.id)}${motor.way === "driver" ? (motor.flip ? ", backwards and forwards" : ", forwards and backwards") : motor.flip ? `, facing the other way, so under ${pulse.mid} µs is forwards` : ""}`);
   for (const sensor of plan.sensors) {
     if (sensor.pins === null) continue;
     if (sensor.kind === "tilt") lines.push(`${gp([sensor.pins.sda, sensor.pins.scl])}: ${sensor.part.id}, an MPU-6050 at 0x${sensor.pins.address.toString(16)}`);

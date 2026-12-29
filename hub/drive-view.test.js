@@ -60,6 +60,7 @@ test("every stop has its words in the middle, and the ones that matter don't fad
   assert.deepEqual(Object.keys(holdWords).sort(), [...sticksKinds, "nunchuk-stick"].sort(), "every kind of controller is told how it's held");
   assert.deepEqual(says({ stopped: "menu" }, { menus: true }), { big: "", small: "", firm: true }, "a page with the menu on it needs no words about it");
   assert.match(says({ stopped: "no-robot", want: "pretend" }).small, /pretend/);
+  assert.deepEqual(says({ stopped: "no-robot", robot: null }), { big: "No robot yet", small: "Menu has the pretend one", firm: true }, "one that's never been heard can't come back by itself");
   assert.equal(says({}, { trouble: "lost" }).big, "Can't reach the hub");
   assert.equal(says(null).small, "Finding the hub");
 });

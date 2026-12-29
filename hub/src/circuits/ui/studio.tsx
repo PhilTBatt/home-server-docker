@@ -1414,6 +1414,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
               probing={probing}
               onCode={() => setViewId("code")}
               onProbe={() => {
+                if (!scope && typeof matchMedia === "function" && matchMedia("(max-width: 599px) and (orientation: portrait)").matches) setPretendShut(true);
                 setScope(true);
                 setProbing(!probing);
                 setViewId("board");
