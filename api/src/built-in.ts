@@ -27,6 +27,7 @@ export const builtInHub = [
   "DOG_LOG",
   "SHARED",
   "ROADMAP",
+  "TRAIN_JOURNEYS", "TRAIN_DIAGRAM", "LEAVE_PLANNER",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
@@ -76,6 +77,11 @@ export function builtInLine(env: Readonly<Record<string, string | undefined>>): 
   const scouts = left.filter((name) => scoutRead.includes(name));
   const keep = scouts.length === 0 ? "" : `. Keep ${scouts.join(" and ")} until the new home-hub-scout is installed, since the one from before still reads ${scouts.length === 1 ? "it" : "them"}: bash host/hub-update.sh offers it`;
   return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}${keep}`;
+}
+
+export function unreadLine(names: readonly string[]): string | null {
+  const once = [...new Set(names)];
+  return once.length === 0 ? null : `${once.length === 1 ? "This line in api/.env can't be used, so what needs it" : "These lines in api/.env can't be used, so what needs them"} is off until it's put right: ${once.join(", ")}`;
 }
 
 export function leftOffLine(names: readonly string[] | undefined): string | null {

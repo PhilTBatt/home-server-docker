@@ -220,7 +220,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     if (trains.length === 0) return items.length === 0 ? null : { state: "trams", text: "The journey search covers trains only, so no way round was searched for the trams.", departs: null, arrives: null, via: null, avoided: [] };
     const bus = trains.some((item) => item.bus);
     const avoid = avoidable(trains, deps.stations);
-    if (deps.search === undefined) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: avoid } : { state: "off", text: "No way round searched: the journey search (TRAIN_JOURNEYS) is off.", departs: null, arrives: null, via: null, avoided: avoid };
+    if (deps.search === undefined) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: avoid } : { state: "off", text: "No way round searched: the journey search is off (it needs TRAIN_EXPLORER=on).", departs: null, arrives: null, via: null, avoided: avoid };
     if (avoid.length === 0) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: [] } : { state: "unsearched", text: "No way round searched: the disruption doesn't name a station you could go round.", departs: null, arrives: null, via: null, avoided: [] };
     const wayKey = `${day}|${[...avoid].sort().join(",")}`;
     const keptWay = keptWays.get(wayKey);

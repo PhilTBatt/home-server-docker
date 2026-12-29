@@ -8,10 +8,10 @@ import { pageBinned } from "../wall/routes.js";
 import type { TrainDiagram } from "./diagram.js";
 import type { TrainMap } from "./map-line.js";
 
-export const linesOff = { error: "The train diagram and the train map are switched off: set TRAIN_DIAGRAM or TRAIN_MAP_LINE to on in api/.env (they need TRAIN_EXPLORER=on too)" };
-export const diagramOff = { error: "The train diagram is switched off: set TRAIN_DIAGRAM to on in api/.env (it needs TRAIN_EXPLORER=on too)" };
+export const linesOff = { error: "The train diagram and the train map are switched off: they need TRAIN_EXPLORER=on in api/.env" };
+export const diagramOff = { error: "The train diagram is switched off: it needs TRAIN_EXPLORER=on in api/.env" };
 export const mapOff = { error: "The train map is switched off: set TRAIN_MAP_LINE to on in api/.env (it needs TRAIN_EXPLORER=on, and RAIL_STATIONS=on unless the stand-in is on)" };
-export const diagramWallOff = { error: "The train diagram's page needs WALL_TOKEN in api/.env, as well as TRAIN_DIAGRAM=on" };
+export const diagramWallOff = { error: "The train diagram's page needs WALL_TOKEN in api/.env, as well as TRAIN_EXPLORER=on" };
 export const mapWallOff = { error: "The train map's page needs WALL_TOKEN in api/.env, as well as TRAIN_MAP_LINE=on" };
 export const linesPrivate = { error: "That page is private in guest mode, so it can't be put on the wall now" };
 export const linesViews = ["diagram", "map"] as const;
@@ -73,7 +73,7 @@ export const trainLinesRoutes: FastifyPluginAsync<LinesRouteOptions> = async (ap
     const open = body.view === "diagram" ? options.openDiagram : options.openMap;
     if (open === undefined) return reply.code(404).send(body.view === "diagram" ? diagramWallOff : mapWallOff);
     const search = options.search;
-    if (body.journeys !== null && search === undefined) return reply.code(404).send({ error: "Comparing journeys needs TRAIN_JOURNEYS=on too" });
+    if (body.journeys !== null && search === undefined) return reply.code(404).send({ error: "Comparing journeys needs the journey search, which is switched off: it needs TRAIN_EXPLORER=on in api/.env" });
     let asked: "train" | "journeys" | "shown" = "shown";
     try {
       if (body.train !== null) {

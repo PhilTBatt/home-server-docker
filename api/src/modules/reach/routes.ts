@@ -3,7 +3,7 @@ import type { Reach } from "./reach.js";
 import { reachFroms, type ReachFrom } from "./settings.js";
 import { reachSummary } from "./view.js";
 
-export const reachOff = { error: "How far in an hour is switched off: set REACH_MAP to on in api/.env (it needs TRAIN_EXPLORER=on and TRAIN_JOURNEYS=on too)" };
+export const reachOff = { error: "How far in an hour is switched off: set REACH_MAP to on in api/.env (it needs TRAIN_EXPLORER=on too)" };
 export const reachGuest = { guest: true };
 const noStore = { "cache-control": "no-store" };
 

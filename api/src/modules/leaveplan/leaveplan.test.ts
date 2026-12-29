@@ -78,23 +78,22 @@ function askOf(planner: ReturnType<typeof createLeavePlanner>, fields: Record<st
   return ask;
 }
 
-test("LEAVE_PLANNER is off unless on; on, it needs the nudge, the journey search and the tram timetable from TRAMS_FROM, and LEAVE_PLACES as name=stop with an optional walk", () => {
+test("the leave planner is there with the nudge, the journey search, the tram timetable from TRAMS_FROM and LEAVE_PLACES as name=stop with an optional walk; without one it's plainly off, and a LEAVE_PLACES that can't be read is off and named", () => {
   const leave = { nudge: true, train: "07:30", walk: 12, spare: 5, link: null };
   const timetable = { url: "https://odata.tfgm.com/x.zip", change: 8, out: { from: "Example Square", to: "Example Quay" }, home: { from: "Example Quay", to: "Example Square" } };
   const base = { leave, journeys: true, timetable };
-  assert.deepEqual(readLeavePlan({}, base), { settings: null, missing: [], notOnOrOff: [], notAllowed: [] });
-  assert.deepEqual(readLeavePlan({ LEAVE_PLANNER: "off", LEAVE_PLACES: "Work=Example Quay" }, base).settings, null);
-  assert.deepEqual(readLeavePlan({ LEAVE_PLANNER: "yes" }, base).notOnOrOff, ["LEAVE_PLANNER"]);
-  assert.deepEqual(readLeavePlan({ LEAVE_PLANNER: "on" }, base).missing, ["LEAVE_PLACES"]);
-  assert.deepEqual(readLeavePlan({ LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Example Quay+4, Gym = Far End,Example Quay Two" }, base).settings, { places: [{ name: "Work", stop: "Example Quay", walk: 4 }, { name: "Gym", stop: "Far End", walk: 0 }, { name: "Example Quay Two", stop: "Example Quay Two", walk: 0 }] });
-  const on = { LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Example Quay" };
-  assert.match(readLeavePlan(on, { ...base, leave: { ...leave, nudge: false } }).notAllowed.join(), /TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set/);
-  assert.match(readLeavePlan(on, { ...base, leave: undefined }).notAllowed.join(), /TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set/);
-  assert.match(readLeavePlan(on, { ...base, journeys: false }).notAllowed.join(), /TRAIN_JOURNEYS/);
-  assert.match(readLeavePlan(on, { ...base, timetable: null }).notAllowed.join(), /TRAM_TIMETABLE/);
-  assert.match(readLeavePlan(on, { ...base, timetable: { url: timetable.url, change: 8, out: null, home: null } }).notAllowed.join(), /TRAMS_FROM/);
-  assert.match(readLeavePlan({ LEAVE_PLANNER: "on", LEAVE_PLACES: "Home=Example Square" }, base).notAllowed.join(), /different stop from TRAMS_FROM/);
-  for (const bad of ["Work=Example Quay,work=Far End", "W=Example Quay", "Work=Example Quay+31", "Work=<b>", "Work=Example Quay=Far End", "Work=Example Quay+4+4", "A1=One,B1=Two,C1=Three,D1=Four,E1=Five,F1=Six,G1=Seven,H1=Eight,I1=Nine", "Work=", "Wörk=Example Quay"]) assert.equal(readPlaces(bad), null, bad);
+  const off = { settings: null, unread: [] };
+  const on = { LEAVE_PLACES: "Work=Example Quay" };
+  assert.deepEqual(readLeavePlan({}, base), off);
+  assert.deepEqual(readLeavePlan({ LEAVE_PLACES: "Work=Example Quay+4, Gym = Far End,Example Quay Two" }, base), { settings: { places: [{ name: "Work", stop: "Example Quay", walk: 4 }, { name: "Gym", stop: "Far End", walk: 0 }, { name: "Example Quay Two", stop: "Example Quay Two", walk: 0 }] }, unread: [] });
+  for (const left of ["on", "off", "yes"]) assert.deepEqual(readLeavePlan({ ...on, LEAVE_PLANNER: left }, base), readLeavePlan(on, base), `a leftover line does nothing: ${left}`);
+  assert.deepEqual(readLeavePlan(on, { ...base, leave: { ...leave, nudge: false } }), off);
+  assert.deepEqual(readLeavePlan(on, { ...base, leave: undefined }), off);
+  assert.deepEqual(readLeavePlan(on, { ...base, journeys: false }), off);
+  assert.deepEqual(readLeavePlan(on, { ...base, timetable: null }), off);
+  assert.deepEqual(readLeavePlan(on, { ...base, timetable: { url: timetable.url, change: 8, out: null, home: null } }), off);
+  assert.deepEqual(readLeavePlan({ LEAVE_PLACES: "Home=Example Square" }, base), { settings: null, unread: ["LEAVE_PLACES"] }, "a place at TRAMS_FROM's own stop");
+  for (const bad of ["Work=Example Quay,work=Far End", "W=Example Quay", "Work=Example Quay+31", "Work=<b>", "Work=Example Quay=Far End", "Work=Example Quay+4+4", "A1=One,B1=Two,C1=Three,D1=Four,E1=Five,F1=Six,G1=Seven,H1=Eight,I1=Nine", "Work=", "Wörk=Example Quay"]) assert.deepEqual([readPlaces(bad), readLeavePlan({ LEAVE_PLACES: bad }, base)], [null, { settings: null, unread: ["LEAVE_PLACES"] }], bad);
   assert.equal(findPlace(places, "  work ")?.stop, "Example Quay");
   assert.equal(findPlace(places, "Wor"), null);
 });

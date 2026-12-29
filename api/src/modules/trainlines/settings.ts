@@ -29,19 +29,16 @@ export function readTrainLines(env: Record<string, string | undefined>, rtt: Rtt
     if (text !== "" && text !== "on" && text !== "off") notAllowed.push(`${name} (off or on)`);
     return text === "on";
   };
-  const diagram = switchOf("TRAIN_DIAGRAM");
   const map = switchOf("TRAIN_MAP_LINE");
   const boxText = value("RAIL_ROUTE_BOX");
   const routeBox = boxText === "" ? null : readRouteBox(boxText);
   if (boxText !== "" && routeBox === null) notAllowed.push(`RAIL_ROUTE_BOX (${routeBoxWords})`);
   const explorerOn = rtt !== null || value("TRAIN_EXPLORER") === "on";
-  if (diagram && !explorerOn) notAllowed.push("TRAIN_DIAGRAM (on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains)");
   if (map && !explorerOn) notAllowed.push("TRAIN_MAP_LINE (on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains)");
   const standIn = rtt?.standIn === true || value("TRAIN_EXPLORER_STANDIN") === "on";
   if (map && !standIn && value("RAIL_STATIONS") !== "on") notAllowed.push("TRAIN_MAP_LINE (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)");
   if (routeBox !== null && !map) notAllowed.push("RAIL_ROUTE_BOX (only with TRAIN_MAP_LINE=on, which is what uses it)");
   if (routeBox !== null && value("RAIL_STATIONS") !== "on") notAllowed.push("RAIL_ROUTE_BOX (only with RAIL_STATIONS=on, which downloads the stations)");
-  if (!diagram && !map) return { settings: null, missing, notAllowed };
   if (notAllowed.length > 0 || rtt === null) return { settings: null, missing, notAllowed };
-  return { settings: { diagram, map, routeBox }, missing, notAllowed };
+  return { settings: { diagram: true, map, routeBox }, missing, notAllowed };
 }

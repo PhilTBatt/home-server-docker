@@ -215,7 +215,7 @@ test("the routes that open their own page (a station's board, a train, journeys,
   const stations = { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Gamma Town", crs: "GGG" }], home: "" };
   const fetcher = (async () => new Response(JSON.stringify({ crs: "GGG", locationName: "Gamma", trainServices: [] }), { status: 200 })) as typeof fetch;
   const library = { title: async () => ({}), show: () => undefined, shown: () => null } as unknown as Library;
-  const env = { ...on, WALL_BUILT_PAGES: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", TRAIN_DIAGRAM: "on", TRAIN_MAP_LINE: "on", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "abcdef0123456789abcdef0123456789", WALL_LIBRARY: "on" };
+  const env = { ...on, WALL_BUILT_PAGES: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_MAP_LINE: "on", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "abcdef0123456789abcdef0123456789", WALL_LIBRARY: "on" };
   const config = readConfig({ ...fewest, ...env });
   const { app } = await appWith(env, { more: { config: { ...config, stationBoards: stations }, stationBoards: createStationBoards(stations, { fetcher }), library, builtPagesFile: join(await mkdtemp(join(tmpdir(), "c-page-bin-built-")), "built-pages.json") } });
   const openers: [string, string, object][] = [

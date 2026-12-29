@@ -313,7 +313,7 @@ const commute = { TRAINS: "on", RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AA
 const changing = { TRAINS_CHANGE_AT: "CCC", TRAINS_CHANGE_MINUTES: "3", RAIL_ARRIVALS_KEY: "test-arrivals-key", TRAINS_ARRIVALS_URL: "https://api1.raildata.org.uk/test-arrivals/GetArrBoardWithDetails", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board/GetDepartureBoard" };
 const leaving = { LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "5" };
 const tramStops = { TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
-const planning = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End+4" };
+const planning = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", LEAVE_PLACES: "Work=Far End+4" };
 
 test("at the route the three walks come from the real settings, each from its own line: set, not set, not used, and the train change only with trains on and a change station", async () => {
   const day = async (more: Record<string, string>) => {

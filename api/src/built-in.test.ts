@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "./app.js";
-import { adguardNeeds, beszelNeeds, binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, kumaNeeds, leaveNudgeNeeds, leftOffLine, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
+import { adguardNeeds, beszelNeeds, binsNeeds, builtInHub, builtInLine, unreadLine, disruptionNeeds, featureNeeds, forecastNeeds, kumaNeeds, leaveNudgeNeeds, leftOffLine, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
@@ -27,11 +27,13 @@ const beszel = { BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-p
 const kuma = { KUMA_STATUS_PAGE: "home" };
 const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, ...spotify, ...adguard, ...tailscale, ...beszel, ...kuma, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
 
+const trainsAll = { ...fewest, ...rail, ...alerts, ...wall, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay", LEAVE_PLACES: "Work=Far End" };
+
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("101 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 101);
-  assert.equal(new Set(builtInHub).size, 101);
+test("104 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 104);
+  assert.equal(new Set(builtInHub).size, 104);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -45,7 +47,7 @@ test("the fewest lines the hub starts with: its three keys, whether logins are g
 });
 
 test("a line left for any of them, whatever it says, never stops a start and never changes anything, with the hub all there or with none of what they need", () => {
-  for (const [what, base] of Object.entries({ fewest, whole, "only the alerts": { ...fewest, ...rail, ...alerts }, "only the wall": { ...fewest, ...wall } })) {
+  for (const [what, base] of Object.entries({ fewest, whole, "only the alerts": { ...fewest, ...rail, ...alerts }, "only the wall": { ...fewest, ...wall }, "the train explorer": trainsAll })) {
     const config = readConfig(base);
     for (const name of builtInHub) for (const left of leftovers) assert.deepEqual(readConfig({ ...base, [name]: left }), config, `${what}: ${name}=${left}`);
     for (const left of leftovers) assert.deepEqual(readConfig({ ...base, ...Object.fromEntries(builtInHub.map((name) => [name, left])) }), config, `${what}: every one of them ${left}`);
@@ -150,6 +152,9 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["touching the wall", (config) => config.wall.touch === true, wall],
     ["the wand", (config) => config.wall.wand, wall],
     ["the deckbuilder", (config) => config.deckbuilder?.on === true, { DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" }],
+    ["journeys from A to B", (config) => config.trainExplorer?.journeys === true, { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }],
+    ["the train diagram", (config) => config.trainLines?.diagram === true, { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }],
+    ["the leave planner", (config) => config.leavePlan !== undefined, trainsAll],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
     ["what Jarvis is doing in the glow", (config) => config.wall.glowStates === true, { ...wall, WALL_GLOW: "dim" }],
     ["keeping a page up", (config) => config.wall.pins === true, wall],
@@ -213,6 +218,14 @@ test("a part left off for a line that's missing or can't be used is named once a
   assert.equal(leftOffLine(["BESZEL_PASSWORD"]), "Left off for now, since this line in api/.env is missing or can't be used: BESZEL_PASSWORD");
   assert.deepEqual(checkSettings({ ...whole, BESZEL_USER: "not-an-email", KUMA_STATUS_PAGE: "ho--me" }), { ok: true, line: `${hubSettingsFine}\nLeft off for now, since these lines in api/.env are missing or can't be used: BESZEL_USER, KUMA_STATUS_PAGE` });
   assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst leftOff = leftOffLine\(config\.leftOff\);\nif \(leftOff !== null\) app\.log\.warn\(leftOff\);\n/);
+});
+
+test("a line that can't be used is named once, never quoted, at the start and in the check before a restart, and stops nothing", () => {
+  assert.deepEqual([unreadLine([]), unreadLine(readConfig(trainsAll).unread ?? [])], [null, null]);
+  assert.equal(unreadLine(["LEAVE_PLACES", "LEAVE_PLACES"]), "This line in api/.env can't be used, so what needs it is off until it's put right: LEAVE_PLACES");
+  const checked = checkSettings({ ...fewest, LEAVE_PLACES: "planted <place>" });
+  assert.deepEqual(checked, { ok: true, line: `${hubSettingsFine}\n${unreadLine(["LEAVE_PLACES"])}` });
+  assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst unread = unreadLine\(config\.unread \?\? \[\]\);\nif \(unread !== null\) app\.log\.warn\(unread\);\n/);
 });
 
 test("there means every one of the names has something in it", () => {

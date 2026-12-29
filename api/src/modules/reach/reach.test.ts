@@ -36,10 +36,10 @@ function standInClient(now: () => number, budget = createBudget(now)): RttClient
 
 test("REACH_MAP is off unless set, needs the train explorer and the journey search, needs where home is and the stations' places unless the stand-in is on, and checks its time, start and work place", () => {
   assert.deepEqual(readReach({}, null), { settings: null, missing: [], notAllowed: [] });
-  const env = { REACH_MAP: "on", TRAIN_EXPLORER: "on", TRAIN_JOURNEYS: "on", LOCATION: "on", RAIL_STATIONS: "on" };
+  const env = { REACH_MAP: "on", TRAIN_EXPLORER: "on", LOCATION: "on", RAIL_STATIONS: "on" };
   assert.deepEqual(readReach(env, realRtt).settings, { time: "08:00", from: "home", work: null, standIn: false });
-  assert.deepEqual(readReach({ REACH_MAP: "on", TRAIN_EXPLORER: "on", TRAIN_JOURNEYS: "on" }, standInRtt).settings, { time: "08:00", from: "home", work: null, standIn: true }, "the stand-in needs neither");
-  assert.deepEqual(readReach({ ...env, TRAIN_JOURNEYS: "off" }, { ...realRtt, journeys: undefined }).notAllowed, ["REACH_MAP (on needs TRAIN_EXPLORER=on and TRAIN_JOURNEYS=on too, since it uses the journey search)"]);
+  assert.deepEqual(readReach({ REACH_MAP: "on", TRAIN_EXPLORER: "on" }, standInRtt).settings, { time: "08:00", from: "home", work: null, standIn: true }, "the stand-in needs neither");
+  assert.deepEqual(readReach({ ...env, TRAIN_EXPLORER: "off" }, null).notAllowed, ["REACH_MAP (on needs TRAIN_EXPLORER=on too, since it uses the journey search)"]);
   assert.deepEqual(readReach({ ...env, LOCATION: "off" }, realRtt).notAllowed, ["REACH_MAP (on needs LOCATION=on too, for where home and work are, unless TRAIN_EXPLORER_STANDIN=on)"]);
   assert.deepEqual(readReach({ ...env, RAIL_STATIONS: "off" }, realRtt).notAllowed, ["REACH_MAP (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)"]);
   assert.equal(readReach({ ...env, REACH_TIME: "07:45" }, realRtt).settings?.time, "07:45");

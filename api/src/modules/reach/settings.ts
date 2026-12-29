@@ -25,7 +25,7 @@ export function readReach(env: Record<string, string | undefined>, rtt: RttSetti
   if (work === undefined) notAllowed.push("REACH_WORK_PLACE (the id of your work place in api/data/location/places.json: small letters, digits and dashes, not home)");
   const done = (settings: ReachSettings | null) => ({ settings, missing, notAllowed });
   if (switchText !== "on") return done(null);
-  if (value("TRAIN_EXPLORER") !== "on" || value("TRAIN_JOURNEYS") !== "on") notAllowed.push("REACH_MAP (on needs TRAIN_EXPLORER=on and TRAIN_JOURNEYS=on too, since it uses the journey search)");
+  if (value("TRAIN_EXPLORER") !== "on") notAllowed.push("REACH_MAP (on needs TRAIN_EXPLORER=on too, since it uses the journey search)");
   const standIn = rtt?.standIn === true;
   if (!standIn && value("LOCATION") !== "on") notAllowed.push("REACH_MAP (on needs LOCATION=on too, for where home and work are, unless TRAIN_EXPLORER_STANDIN=on)");
   if (!standIn && value("RAIL_STATIONS") !== "on") notAllowed.push("REACH_MAP (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)");
