@@ -341,7 +341,7 @@ async function runPass(page, options) {
       if (frame) {
         const world = await frame.session.send("Page.createIsolatedWorld", { frameId: frame.frameId, worldName: `f${randomBytes(4).toString("hex")}` });
         await poke(top, frame.session, world.executionContextId);
-      }
+      } else events.push({ kind: "load", detail: "the page never loaded in its box with the clock sped up" });
       await sleep(options.fastMs);
       return result;
     }
@@ -492,7 +492,7 @@ function judge(page, normal, reduced, fast) {
     warnings.push(...hints(page.html));
   }
   const seen = new Set();
-  const security = new Set(["network", "navigation", "window", "storage", "blocked", "outside", "csp", "html", "reached-server", "webgl", "media", "dialog", "netlog"]);
+  const security = new Set(["timeout", "load", "network", "navigation", "window", "storage", "blocked", "outside", "csp", "html", "reached-server", "webgl", "media", "dialog", "netlog"]);
   for (const pass of [normal, reduced, fast]) {
     if (!pass) continue;
     for (const item of [...pass.events, ...pass.log]) {

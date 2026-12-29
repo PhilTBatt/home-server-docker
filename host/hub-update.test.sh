@@ -125,7 +125,7 @@ update() {
 }
 
 in_node() {
-  echo "docker run --rm -u node -v $work/server/$1:/app -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm $2"
+  echo "docker run --rm -e npm_config_ignore_scripts=true --cap-drop ALL --security-opt no-new-privileges -u node -v $work/server/$1:/app$([ ! -f "$work/server/$1/.env" ] || printf ' -v /dev/null:/app/.env:ro') -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm $2"
 }
 
 installs() {
@@ -266,6 +266,13 @@ check "nor does one to ears's tests alone, which needs nothing" "Nothing needs r
 change ears/src/listener.ts api/src/server.ts
 output=$(DOCKER_FAIL="compose build api" update)
 check "an update that stops part way still says it, since the new files are in" "1|1" "$?|$(grep -cxF "$start_ears" <<< "$output")"
+
+fresh_repos
+echo "NAME=not-a-real-value" > "$work/server/jarvis/.env"
+change jarvis/package-lock.json
+ANSWERS='y\ny\ny\n' update > /dev/null
+check "Jarvis's packages are installed with his settings hidden, and no script of theirs run" "1" "$(grep -c -- '-e npm_config_ignore_scripts=true --cap-drop ALL --security-opt no-new-privileges -u node .*/jarvis:/app -v /dev/null:/app/.env:ro -w /app .* npm ci$' "$work/docker.log")"
+rm -f "$work/server/jarvis/.env"
 
 fresh_repos
 change jarvis/package.json

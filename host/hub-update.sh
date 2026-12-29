@@ -130,7 +130,9 @@ if grep -q '^"' <<< "$changed" || LC_ALL=C grep -q '[^ -~]' <<< "$changed"; then
 fi
 
 npm_in() {
-  echo "docker run --rm -u node -v $PWD/$1:/app -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm $2"
+  local hidden=""
+  [ ! -f "$1/.env" ] || hidden=" -v /dev/null:/app/.env:ro"
+  echo "docker run --rm -e npm_config_ignore_scripts=true --cap-drop ALL --security-opt no-new-privileges -u node -v $PWD/$1:/app$hidden -w /app node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm $2"
 }
 
 mcp_test() {

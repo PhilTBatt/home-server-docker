@@ -1063,6 +1063,7 @@ for line in "JARVIS_API_TOKEN=" "#JARVIS_API_TOKEN=$jarvis_token" "MY_JARVIS_API
   output=$(run)
   check "a JARVIS_API_TOKEN line that's empty, commented out or not exactly that setting falls back to API_TOKEN: $line" "$plain_run" "$(cat "$work/docker.log")"
   check "and says nothing about his own token: $line" "0" "$(grep -c "own token" <<< "$output")"
+  check_has "but says he's on the hub's main one: $line" "Jarvis is using the hub's main API_TOKEN, because JARVIS_API_TOKEN has no value in api/.env." "$output"
 done
 
 for line in "JARVIS_API_TOKEN=\"$jarvis_token\"" "JARVIS_API_TOKEN='$jarvis_token'" "JARVIS_API_TOKEN=$jarvis_token # Jarvis's own" " JARVIS_API_TOKEN=$jarvis_token" "JARVIS_API_TOKEN=$jarvis_token"$'\r'; do

@@ -1,6 +1,7 @@
 #!/bin/bash
 
 set -u
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/overnight.sh"
@@ -88,7 +89,7 @@ fresh() {
   mkdir -p "$work/home/.local/bin" "$work/home/overnight/queue" "$work/root/etc/home-hub-lab"
   echo home-hub-lab > "$work/root/etc/home-hub-lab/marker"
   chmod 0644 "$work/root/etc/home-hub-lab/marker"
-  printf '[url "%s"]\n\tinsteadOf = https://github.com/example/home-hub\n' "$work/source" > "$work/home/.gitconfig"
+  printf '[url "%s"]\n\tinsteadOf = https://github.com/example/home-hub\n[safe]\n\tbareRepository = explicit\n' "$work/source" > "$work/home/.gitconfig"
   cat > "$work/home/overnight/overnight.env" <<'SETTINGS'
 OVERNIGHT=on
 OVERNIGHT_REPO=https://github.com/example/home-hub
@@ -116,6 +117,7 @@ case "$mode" in
   fail) exit 1 ;;
   slow) exit 124 ;;
   invisible) printf 'a\302\240b\n' > made.txt; git add made.txt; git commit --quiet -m made ;;
+  reordered) printf 'a\342\201\246b\n\363\240\201\201c\n++d\302\255\n++plain\n' > made.txt; git add made.txt; git commit --quiet -m made ;;
   two) echo a > a.txt; git add a.txt; git commit --quiet -m a; echo b > b.txt; git add b.txt; git commit --quiet -m b ;;
   *)
     echo made > made.txt
@@ -335,7 +337,7 @@ check "and left out of the commit and the loose count" '"loose":0' "$(grep -o '"
 check "the clone has no remote left to push to" "0" "$(tr -d ' ' < "$work/home/remotes")"
 check_lacks "and a push fails" "0" "$(cat "$work/home/push.exit")"
 check "the copy has a pre-push hook that refuses" "1" "$(grep -c 'exit 1' "$work/home/overnight/work/201/repo/.git/hooks/pre-push")"
-check "the mirror's push address goes nowhere" "no-push.invalid" "$(git -C "$work/home/overnight/mirror.git" config remote.origin.pushurl)"
+check "the mirror's push address goes nowhere" "no-push.invalid" "$(git --git-dir="$work/home/overnight/mirror.git" config remote.origin.pushurl)"
 check "the tasks moved to done" "201.task 202.task" "$(ls "$work/home/overnight/done" | paste -sd ' ')"
 args=$(cat "$work/home/"claude-args.* | sort -u)
 check_has "Claude runs in print mode" "--print" "$args"
@@ -408,6 +410,36 @@ queue 206
 echo invisible > "$work/home/fake-mode"
 run > /dev/null
 check_has "invisible characters in a patch are counted" '"invisible":1' "$(cat "$work/home/overnight/out/206/result.json")"
+fresh
+queue 206
+echo reordered > "$work/home/fake-mode"
+run > /dev/null
+check_has "so are the ones that reorder text, the hidden tag letters, and any on a line that starts with ++" '"invisible":3' "$(cat "$work/home/overnight/out/206/result.json")"
+fresh
+queue 208
+run > /dev/null
+rm -f "$work/home/overnight/overnight.token"
+queue 209
+out=$(run)
+report=$(cat "$work/home/overnight/reports/"*.json)
+check "a second run the same night adds to the report instead of replacing it" "208 209" "$(python3 -I -c 'import json,sys; print(*[one["task"] for one in json.load(open(sys.argv[1]))["tasks"]])' "$work/home/overnight/reports/"*.json)"
+check_has "and says only how many it did itself" "done, 1 task(s) tried" "$out"
+run > /dev/null
+check "nor does a run with nothing queued empty it" "208 209" "$(python3 -I -c 'import json,sys; print(*[one["task"] for one in json.load(open(sys.argv[1]))["tasks"]])' "$work/home/overnight/reports/"*.json)"
+report=$(cat "$work/home/overnight/reports/"*.json)
+run GH_TOKEN=x > /dev/null
+check "and a refused run leaves it alone" "$report" "$(cat "$work/home/overnight/reports/"*.json)"
+fresh
+queue 217
+cat > "$work/bin/git" <<'FAKE'
+#!/bin/bash
+[[ "$*" == *" remote.origin.pushurl "* ]] && exit 1
+PATH="${PATH#*:}" exec git "$@"
+FAKE
+chmod +x "$work/bin/git"
+check_has "a copy whose push address can't be turned off stops the night" "refused (fetch). The copy's push address couldn't be turned off." "$(run)"
+rm -f "$work/bin/git"
+check "and Claude never ran" "0" "$(ran_claude)"
 fresh
 queue 207
 echo two > "$work/home/fake-mode"

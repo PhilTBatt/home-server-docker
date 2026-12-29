@@ -105,6 +105,7 @@ for i in "${!args[@]}"; do
     case "$what" in
       plan) echo "2 side(s) x 5 run(s) x 5 question(s) = 50 questions to Jarvis."; echo "Roughly 620 thousand tokens." ;;
       run)
+        head -c 100 >> "$HOME/fake.typed"
         side=${args[$((i + 2))]}
         run=${args[$((i + 3))]}
         echo "noise from npm"
@@ -351,6 +352,10 @@ check_has "and asks" "Stopped: nothing was run." "$out"
 check "the plan is all that ran, with two sides of five runs" "1|run --rm -T jarvis npm run --silent lab-trial -- plan /lab/jarvis-tasks.json 5 2" "$(grep -c . "$work/docker.log")|$(sed -n 1p "$work/docker.log" | sed 's/^compose -p home-hub-lab -f compose\/docker-compose.lab.yaml -f compose\/docker-compose.lab-ai.yaml //')"
 check "every Docker command names the lab's project and both its files" "1" "$(grep -c '^compose -p home-hub-lab -f compose/docker-compose.lab.yaml -f compose/docker-compose.lab-ai.yaml run --rm -T ' "$work/docker.log")"
 check "and Jarvis's folders for the build and the log exist for the memory-only mounts" "yes" "$([ -d "$repo/jarvis/dist" ] && [ -d "$repo/jarvis/data" ] && echo yes)"
+
+fresh
+out=$(run $'yes\ntyped later' jarvis)
+check "Jarvis's runs never read what's typed in the terminal, which would stop them there" "" "$(cat "$home/fake.typed" 2> /dev/null)"
 
 fresh
 out=$(run yes experiment JARVIS_DIGEST off on)

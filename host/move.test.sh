@@ -84,6 +84,7 @@ shift
 printf 'ssh %s\n' "$*" | head -c 300 | head -n 1 >> "$WORLD/calls-ssh"
 [ "$host" = "$(cat "$WORLD/new/facts/answers-at")" ] || { echo "ssh: connect to host: no route" >&2; exit 255; }
 cd "$WORLD/new/home" || exit 255
+if [ -e "$WORLD/new/facts/drops-on-folders" ] && [[ "$*" == *"beszel/data"* || "$*" == *"[ -e "* || "$*" == *"hub-memory"* ]]; then exit 255; fi
 if [ "$quiet" = yes ]; then exec < /dev/null; fi
 exec env -i SHELL="$(cat "$WORLD/new/facts/shell" 2> /dev/null || echo /bin/bash)" HOME="$WORLD/new/home" PATH="$WORLD/new/bin:$WORLD/bin:$WORLD/base" WORLD="$WORLD" MACHINE=new HOME_HUB_MOVE_ROOT="$WORLD/new/root" REAL_RSYNC="$REAL_RSYNC" bash -c "$*"
 FAKE
@@ -494,6 +495,10 @@ check "the repo arrived and the notes didn't" "yes|no|part" "$([ -f "$copy/api/d
 output=$(plain status)
 check_has "status says the copy was cut off" "cut off part way" "$output"
 rm "$work/rsync-cut"
+mv "$repo/ears/.env" "$work/ears.env"
+output=$(typed "" copy)
+check "a copy finishes when ears has no settings file" "0|whole" "$?|$(where copied)"
+mv "$work/ears.env" "$repo/ears/.env"
 for round in first second; do
   output=$(typed "" copy)
   check "the $round copy after that finishes" "0|whole" "$?|$(where copied)"
@@ -593,8 +598,14 @@ touch "$new/facts/up-fails"
 : > "$new/facts/running"
 sed -i 's/^started=.*/started=/' "$repo/move/state"
 output=$(typed "" start)
-check "a start that fails says so and isn't recorded" "1|" "$?|$(where started)"
+check "a start that fails says so and is recorded as part done" "1|part" "$?|$(where started)"
 rm "$new/facts/up-fails"
+check_has "status says the start didn't finish" "start    didn't finish" "$(plain status)"
+printf 'adguard\napi\n' > "$new/facts/running"
+output=$(typed "" switch)
+check_has "a start that didn't finish isn't enough for the switch" "The hub has never been started on the new machine" "$output"
+output=$(typed "done\n" back)
+check "the way back stops what a failed start left running" "0||" "$?|$(cat "$new/facts/running")|$(where started)"
 printf '{"live":true,"printer":{"state":"printing","word":"Printing"},"camera":{"state":"live"}}\n' > "$old/facts/printer"
 output=$(typed "" start)
 check "a print running on the old hub doesn't stop a trial, which never touches the printer" "0|yes" "$?|$(where started)"
@@ -695,6 +706,17 @@ touch "$old/facts/jarvis-running"
 output=$(typed "done\n" switch)
 check_has "nor while Jarvis is" "Jarvis)" "$output"
 rm "$old/facts/jarvis-running"
+printf 'home-hub-backup.timer\n' >> "$repo/move/enabled.list"
+printf 'home-hub-backup.timer\n' > "$old/facts/enabled"
+output=$(typed "done\n" switch)
+check "nor while this machine would still make its own backups" "0" "$(where switch)"
+check_has "it says to turn the backup timer off here" "sudo systemctl disable --now home-hub-backup.timer" "$output"
+check_has "and names what is still on" "still on here: home-hub-backup.timer" "$output"
+check_has "going back turns it on again" "sudo systemctl enable --now home-hub-backup.timer" "$(typed "stop\n" back)"
+printf 'home-hub-digest@me.timer\n' > "$old/facts/enabled"
+output=$(typed "done\n" switch)
+check_has "nor while a unit would start something again" "still on here: home-hub-digest@me.timer" "$output"
+: > "$old/facts/enabled"
 touch "$old/facts/docker-broken"
 output=$(typed "done\n" switch)
 check "nor when Docker can't say what is running" "0" "$(where switch)"
@@ -823,9 +845,12 @@ check "run again, the switch says it's done and asks nothing" "0" "$?"
 check_has "in those words" "The switch is done" "$output"
 output=$(plain status)
 check_has "status agrees" "switch   done: the new server is the server" "$output"
+output=$(plain compare)
+check "a compare after the switch looks at nothing and leaves the last one as it was" "1|ok" "$?|$(where compared)"
+check_has "it says why" "compare is only for the trial" "$output"
 check "through the whole switch the script stopped and started nothing itself" "" "$(grep -e 'compose stop' -e 'compose up' "$work/calls-docker")"
 check "it only ever read Tailscale" "ip -4" "$(sed 's/^[a-z]* tailscale //' "$work/calls-tailscale" | LC_ALL=C sort -u | paste -sd'|' -)"
-check "it only ever read systemd" "is-enabled" "$(awk '{ print $3 }' "$work/calls-systemctl" | LC_ALL=C sort -u | paste -sd'|' -)"
+check "it only ever read systemd" "is-active|is-enabled" "$(awk '{ print $3 }' "$work/calls-systemctl" | LC_ALL=C sort -u | paste -sd'|' -)"
 check "it only ever read the addresses" "-4 -o addr show scope global|-4 route get 1.1.1.1" "$(sed 's/^[a-z]* ip //' "$work/calls-ip" | LC_ALL=C sort -u | paste -sd'|' -)"
 check "and it ran nothing with sudo" "" "$(cat "$work/sudo-by-the-script")"
 
@@ -926,7 +951,20 @@ check "then waits for the new hub to stop" "1" "$(where back)"
 output=$(typed "" switch)
 check_has "the switch can't be carried on while the way back is part done" "The way back is part done" "$output"
 : > "$new/facts/running"
-output=$(typed "done\ndone\ndone\n" back)
+touch "$new/facts/jarvis-running"
+output=$(typed "done\n" back)
+check "and for Jarvis there to stop" "1" "$(where back)"
+check_has "by name" "still running on the new server: Jarvis." "$output"
+rm "$new/facts/jarvis-running"
+typed "done\n" back > /dev/null
+check "with everything there stopped, Back 2 is done" "2" "$(where back)"
+touch "$new/facts/drops-on-folders"
+output=$(typed "done\n" back)
+check "a connection lost while asking which folders are there isn't a finished copy back" "2" "$(where back)"
+check_has "it says so" "couldn't be asked which folders it has" "$output"
+rm "$new/facts/drops-on-folders"
+output=$(typed "done\n" back)
+check_has "a folder that isn't there is named" "beszel/data isn't on the new server" "$output"
 check "with it stopped, what changed there is brought back, and it waits for the address" "3|made on the new server|new note" "$(where back)|$(cat "$repo/api/data/after.json" 2> /dev/null)|$(cat "$old/home/hub-memory/new.md" 2> /dev/null)"
 [ "$strangers" = no ] || check "what isn't yours here is left as it was" "4242|cert $secret" "$(stat -c %u "$repo/caddy/data/root.key")|$(cat "$repo/caddy/data/root.key")"
 fact new answers-at "$first"

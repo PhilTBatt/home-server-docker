@@ -455,7 +455,7 @@ mark_sent() {
   (
     umask 077
     for file in "${per_machine[@]}"; do
-      [ -f "$file" ] && [ ! -L "$file" ] && printf '%s %s\n' "$(sha256sum < "$file" | cut -c1-64)" "$file"
+      if [ -f "$file" ] && [ ! -L "$file" ]; then printf '%s %s\n' "$(sha256sum < "$file" | cut -c1-64)" "$file"; fi
     done > "$store/sent.new"
   ) && mv -f "$store/sent.new" "$store/sent"
 }
@@ -748,6 +748,8 @@ start() {
   for one in "${trial_out[@]}"; do scale+=" --scale $one=0"; done
   say "  Two servers never act at once, so the trial has everything that acts turned off: the printer and its camera and plug, the door, the lights and scenes, the sensors, the wake-up light, reminders and timers, the watchers and the deal watcher, phone pings, Spotify, the TVs, the chores and Jarvis's part. It sends nothing outside the house and asks nothing of a device in it. Your settings files there are left as they are: TRIAL=on on this one command does it."
   say "  Left out of the trial altogether, because they act by themselves (they ping your phone, or download): ${trial_out[*]}. Their images are fetched, and step 8 of the switch starts them."
+  state[started]=part
+  save_state
   say "  Building and starting the containers there (the first time pulls every image, so it takes a while):"
   there "TRIAL=on docker compose up -d --build --wait$scale && docker compose pull --quiet ${trial_out[*]}" 2>&1 | cat -v | tail -n 15 | sed 's/^/    /'
   status=${PIPESTATUS[0]}
@@ -855,13 +857,43 @@ on_trial() {
 }
 
 acting_there() {
-  local units
+  local units found
   units=$(units_to)
-  {
-    on_new "tmux -L jarvis has-session -t jarvis 2> /dev/null && echo Jarvis"
-    there "$(declare -f running plain_lines); running | grep -x ears"
-    [ -z "$units" ] || on_new "for unit in $units; do systemctl is-active --quiet \"\$unit\" && printf '%s\n' \"\$unit\"; done"
-  } 2> /dev/null | plain_lines | paste -sd' ' -
+  found=$(
+    on_new "tmux -L jarvis has-session -t jarvis 2> /dev/null && echo Jarvis; echo reached"
+    there "$(declare -f running plain_lines); running | grep -x ears; echo reached"
+    on_new "for unit in $units; do systemctl is-active --quiet \"\$unit\" && printf '%s\n' \"\$unit\"; done; echo reached"
+  ) 2> /dev/null
+  found=$(plain_lines <<< "$found")
+  grep -vx reached <<< "$found" | paste -sd' ' -
+  [ "$(grep -cx reached <<< "$found")" = 3 ]
+}
+
+nothing_acts_there() {
+  local acting
+  if ! new_down; then
+    say "   Not yet: containers are still running on the new server, or it can't be reached. Two hubs must never run at once: stop them there."
+    return 1
+  fi
+  if ! acting=$(acting_there); then
+    say "   Not yet: the new server couldn't be asked whether Jarvis, ears and the units are stopped there."
+    return 1
+  fi
+  [ -n "$acting" ] || return 0
+  say "   Not yet: still running on the new server: $acting. Stop them there."
+  return 1
+}
+
+units_on() {
+  local unit units
+  units=$(units_to)
+  for unit in $units $(old_timer); do
+    if systemctl is-active --quiet "$unit" 2> /dev/null || [ "$(systemctl is-enabled "$unit" 2> /dev/null)" = enabled ]; then printf '%s\n' "$unit"; fi
+  done | paste -sd' ' -
+}
+
+old_timer() {
+  [ ! -f "$store/enabled.list" ] || grep -x 'home-hub-backup.timer' "$store/enabled.list"
 }
 
 compare() {
@@ -869,13 +901,16 @@ compare() {
   only_me
   name_new "${1:-}"
   placed
+  if [ "${state[switch]}" -ge 7 ]; then
+    stop "The switch has got to step ${state[switch]}, so the new machine is becoming the server, or is it already. compare is only for the trial before that, and nothing was looked at. What's next: bash host/move.sh status"
+  fi
   reach || exit 1
   say "Comparing this server with $new. Nothing is changed on either machine."
   say ""
   say "Containers (this server, then the new one):"
   here_services=$(services)
   there_services=$(there "$(declare -f services plain_lines); services" 2> /dev/null)
-  [ "${state[started]}" = yes ] && out=("${trial_out[@]}")
+  [ -n "${state[started]}" ] && out=("${trial_out[@]}")
   while read -r service state_here; do
     [ -n "$service" ] || continue
     state_there=$(awk -v name="$service" '$1 == name { $1 = ""; sub(/^ /, ""); print }' <<< "$there_services")
@@ -887,14 +922,18 @@ compare() {
       [ "$service" = qbittorrent ] && skip+='|^problem qBittorrent$'
     elif [ -z "$state_there" ]; then
       state_there="not there"
-      [[ "$state_here" == running* ]] && [ "${state[started]}" = yes ] && bad=1
-    elif [[ "$state_here" == running* ]] && { [[ "$state_there" != running* ]] || [[ "$state_there" == *unhealthy* ]]; } && [ "${state[started]}" = yes ]; then
+      [[ "$state_here" == running* ]] && [ -n "${state[started]}" ] && bad=1
+    elif [[ "$state_here" == running* ]] && { [[ "$state_there" != running* ]] || [[ "$state_there" == *unhealthy* ]]; } && [ -n "${state[started]}" ]; then
       bad=1
     fi
     printf '  %-14s %-22s %s\n' "$service" "$state_here" "$state_there"
   done <<< "$here_services"
   [ -n "$here_services" ] || say "  Nothing is running here."
-  if [ "${state[started]}" = yes ]; then
+  if [ -n "${state[started]}" ]; then
+    if [ "${state[started]}" = part ]; then
+      bad=1
+      say "  The trial's start there didn't finish. bash host/move.sh start tries again; bash host/move.sh back stops what did start."
+    fi
     if on_trial; then
       say "  The hub there is running as a trial, with everything that acts turned off."
     else
@@ -904,7 +943,10 @@ compare() {
   else
     say "  The hub hasn't been started there yet (bash host/move.sh start), so its side is empty on purpose."
   fi
-  acting=$(acting_there)
+  if ! acting=$(acting_there); then
+    bad=1
+    say "  The new machine couldn't be asked whether Jarvis, ears or a unit is running there. Run this again."
+  fi
   if [ -n "$acting" ]; then
     bad=1
     say "  Running on the new machine before its time: $acting. Stop them there (home-hub-jarvis stop, bash host/ears.sh stop, sudo systemctl disable --now <the unit>): they start in step 8 of the switch."
@@ -925,7 +967,7 @@ compare() {
   if [ -z "$here_doctor" ]; then say "  Here: the hub didn't answer."; else say "  Here: $(grep -c '^ok ' <<< "$here_doctor") ok$(grep -v -e '^ok ' -e '^off ' <<< "$here_doctor" | sed 's/^/; /' | tr -d '\n')"; fi
   if [ -z "$there_doctor" ]; then
     say "  There: the hub didn't answer."
-    [ "${state[started]}" = yes ] && bad=1
+    [ -n "${state[started]}" ] && bad=1
   else
     say "  There: $(grep -c '^ok ' <<< "$there_doctor") ok$(grep -v -e '^ok ' -e '^off ' <<< "$there_doctor" | sed 's/^/; /' | tr -d '\n')"
     grep -q '^problem ' <<< "$there_doctor" && bad=1
@@ -936,8 +978,10 @@ compare() {
   say "  The whole lines are in README there. The host scripts' own: for one in host/*.test.sh; do bash \"\$one\" | tail -n 1; done"
   say ""
   if [ "$bad" != 0 ]; then result=differs; elif [ "${state[started]}" = yes ]; then result=ok; else result=""; fi
-  state[compared]=$result
-  save_state 2> /dev/null
+  if [ "${state[switch]}" -lt 4 ]; then
+    state[compared]=$result
+    save_state 2> /dev/null
+  fi
   note compare "${result:-early}"
   if [ "$bad" = 0 ] && [ -z "$result" ]; then
     say "Done when: the settings and data match. They do, and the hub isn't running there yet. Next: bash host/move.sh start, then this again."
@@ -1005,6 +1049,7 @@ forward() {
       say "     bash host/ears.sh stop"
       say "     docker compose stop"
       [ -n "$units" ] && say "     sudo systemctl disable --now $units"
+      [ -n "$(old_timer)" ] && say "     sudo systemctl disable --now home-hub-backup.timer      (or this machine goes on backing up its old data into the new server's backups)"
       say "   From here until step 8 nothing answers at hub.home, so the phone and the TVs show nothing. Two hubs must never answer on one address, which is why the old one stops first."
       say "   Done when: docker compose ps --status running --services prints nothing."
       ;;
@@ -1087,7 +1132,9 @@ proved() {
   local their
   case "$1" in
     1)
-      old_down && return 0
+      their=$(units_on)
+      old_down && [ -z "$their" ] && return 0
+      if [ -n "$their" ]; then say "   Not yet: still on here: $their. Turn them off with the systemctl lines above."; return 1; fi
       say "   Not yet: something is still running here ($(running | paste -sd' ' -)$(tmux -L jarvis has-session -t jarvis 2> /dev/null && printf ' Jarvis'))."
       ;;
     2)
@@ -1436,6 +1483,7 @@ backward() {
       say "Back 7. On this machine, in ~/$rel: start the hub again as the server."
       say "     bash host/settings-check.sh && docker compose up -d --wait"
       [ -n "$units" ] && say "     sudo systemctl enable --now $units"
+      [ -n "$(old_timer)" ] && say "     sudo systemctl enable --now home-hub-backup.timer"
       say "     home-hub-jarvis start        (when you want him)"
       say "     bash host/ears.sh start      (muted; only you unmute it)"
       say "   Done when, on your phone: hub.home opens and shows today's page."
@@ -1444,10 +1492,18 @@ backward() {
 }
 
 fetch_back() {
-  local folder list=() owner
+  local folder list=() owner found
   owner=$(stat -c %u "$root") || return 1
+  found=$(on_new "for one in ${data[*]}; do [ ! -e $rel/\$one ] || printf '%s\n' \"\$one\"; done; [ ! -d hub-memory ] || echo hub-memory; echo reached" 2> /dev/null | plain_lines)
+  if ! grep -qx reached <<< "$found"; then
+    say "     The new server couldn't be asked which folders it has."
+    return 1
+  fi
   for folder in "${data[@]}"; do
-    there "[ -e $folder ]" 2> /dev/null || continue
+    if ! grep -qxF -- "$folder" <<< "$found"; then
+      say "     $folder isn't on the new server, so there is nothing to bring back for it."
+      continue
+    fi
     [ -z "$(find "$root/$folder" -maxdepth 0 ! -uid "$owner" 2> /dev/null)" ] || continue
     list+=("$new:$rel/./$folder")
   done
@@ -1457,7 +1513,10 @@ fetch_back() {
     rsync -aH --partial --delete --relative --from0 --exclude-from="$staging/not-mine.excludes" -e "$ssh_words" "${list[@]}" "$root/" 2>&1 | cat -v | sed 's/^/     /'
     [ "${PIPESTATUS[0]}" = 0 ] || return 1
   fi
-  on_new '[ -d "$HOME/hub-memory" ]' 2> /dev/null || return 0
+  if ! grep -qx hub-memory <<< "$found"; then
+    say "     hub-memory isn't on the new server, so there is nothing to bring back for it."
+    return 0
+  fi
   rsync -aH --partial --delete -e "$ssh_words" "$new:hub-memory/" "$HOME/hub-memory/" 2>&1 | cat -v | sed 's/^/     /'
   [ "${PIPESTATUS[0]}" = 0 ]
 }
@@ -1469,8 +1528,7 @@ unproved() {
       say "   Not yet: the backup timer is still on there, or the new server can't be reached."
       ;;
     2)
-      new_down && return 0
-      say "   Not yet: containers are still running on the new server, or it can't be reached."
+      nothing_acts_there && return 0
       ;;
     3)
       new_down || { say "   Not yet: containers are running on the new server again. Stop them first (Back 2)."; return 1; }
@@ -1499,7 +1557,7 @@ unproved() {
       say "   Not yet: this machine doesn't have its old name and address back."
       ;;
     7)
-      if [ "${state[switch]}" -ge 2 ] && ! new_down; then say "   Not yet: containers are running on the new server, or it can't be reached. Two hubs must never run at once: stop them there."; return 1; fi
+      if [ "${state[switch]}" -ge 2 ]; then nothing_acts_there || return 1; fi
       running | grep -qx api && return 0
       say "   Not yet: the hub isn't running here."
       ;;
@@ -1550,12 +1608,12 @@ back() {
     say ""
   fi
   if [ "${state[switch]}" = 0 ]; then
-    if [ "${state[started]}" != yes ]; then
+    if [ -z "${state[started]}" ]; then
       say "The switch hasn't started and the hub isn't running on the new machine, so there is nothing to undo: this machine is the server."
       say "Done when: bash host/move.sh status says the switch hasn't started."
       return 0
     fi
-    say "The switch hasn't started, so this machine is still the server and nothing here needs undoing. The trial hub is running on $new."
+    say "The switch hasn't started, so this machine is still the server and nothing here needs undoing. The trial hub $([ "${state[started]}" = part ] && printf "didn't finish starting, and what did start is still running" || printf 'is running') on $new."
     answer=$(ask "Type done to stop the trial hub there now, or stop to leave it running:")
     if [ "$answer" != done ]; then
       say "Left running there."
@@ -1628,7 +1686,7 @@ status() {
     part) say "  copy     cut off part way: bash host/move.sh copy carries on" ;;
     *) say "  copy     not run yet" ;;
   esac
-  if [ "${state[started]}" = yes ]; then say "  start    done: the hub is running there on its own address"; else say "  start    not run yet"; fi
+  if [ "${state[started]}" = yes ]; then say "  start    done: the hub is running there on its own address"; elif [ "${state[started]}" = part ]; then say "  start    didn't finish: bash host/move.sh start tries again, and bash host/move.sh back stops what did start"; else say "  start    not run yet"; fi
   case "${state[compared]}" in
     ok) say "  compare  done: the two match" ;;
     differs) say "  compare  found differences: bash host/move.sh compare" ;;

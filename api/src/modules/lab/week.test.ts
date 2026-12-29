@@ -42,6 +42,29 @@ test("the week's clock fires timers in order at the time each was due, repeats, 
   assert.equal(new target.Date("2027-01-01T00:00:00Z").getTime(), Date.parse("2027-01-01T00:00:00Z"), "a date that's given is left alone");
 });
 
+test("a timer that throws is still thrown for the week to note, and the clock and the other timers carry on", async () => {
+  const thrown: unknown[] = [];
+  const { installClock } = await load("clock.mjs");
+  const target: any = createContext({ setTimeout: (run: () => void, ms: number, ...args: unknown[]) => setTimeout(() => { try { run(); } catch (error) { thrown.push(error); } }, ms, ...args), clearTimeout, performance: { now: () => performance.now() }, AbortController, DOMException, AbortSignal: {} });
+  target.Date = runInContext("Date", target);
+  const start = Date.parse("2027-03-28T12:00:00Z");
+  const clock = installClock(target, start);
+  let fired = 0;
+  target.setTimeout(() => { throw new Error("broke"); }, 1_000);
+  target.setTimeout(() => (fired += 1), 2_000);
+  await clock.advance(start + 5_000);
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([fired, thrown.map((error) => (error as Error).message)], [1, ["broke"]]);
+});
+
+test("a page whose checks never finished on the fast clock fails its check, and the week says when a phone's place wasn't taken", async () => {
+  const check = await readFile(join(folder, "../page-check/check.mjs"), "utf8");
+  assert.match(check, /const security = new Set\(\["timeout", "load",/);
+  assert.match(check, /if \(pass === fast && !security\.has\(item\.kind\)\)/);
+  assert.match(check, /with the clock sped up/);
+  assert.match(await readFile(join(folder, "run.mjs"), "utf8"), /status >= 200 && status < 300\) && status !== 423\)/);
+});
+
 test("the week's clock runs by itself while the pictures are taken, and stands still again after", async () => {
   const start = Date.parse("2027-03-28T12:00:00Z");
   const { target, clock } = await pretendClock(start);

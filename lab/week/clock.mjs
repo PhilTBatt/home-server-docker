@@ -109,7 +109,13 @@ export function installClock(target, start) {
       push(one);
     } else waiting.delete(one.id);
     firing += 1;
-    one.run.apply(target.document === undefined ? one.clock : target, one.args);
+    try {
+      one.run.apply(target.document === undefined ? one.clock : target, one.args);
+    } catch (error) {
+      real.setTimeout(() => {
+        throw error;
+      }, 0);
+    }
   };
 
   function FakeDate(...given) {

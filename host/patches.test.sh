@@ -472,6 +472,11 @@ with_suite "npm ci -q" "npm error code EUSAGE~npm error \`npm ci\` can only inst
 output=$(run apply --yes)
 check "but packages that don't match their lock file aren't called a download" "1|0|1" "$?|$(grep -c 'download failed' <<< "$output")|$(grep -c '  api: failed before its tests were counted.' <<< "$output")"
 
+with_suite "npm test" "ℹ tests 3~ℹ pass 2~ℹ fail 0~ℹ cancelled 1"
+output=$(run apply --yes)
+check "a test that was cut off counts as failed, though none said fail" "1|41: the start" "$?|$(subjects)"
+check_has "saying how many" "ℹ cancelled 1" "$output"
+
 with_suite "npm test" "$no_package"
 output=$(run apply --yes)
 check "a package missing from the folder a suite borrows isn't called a download, and he's told how to put it back" "1|41: the start" "$?|$(subjects)"

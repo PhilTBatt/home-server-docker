@@ -3,8 +3,8 @@
 My home server and everything that plugs into it. This repo (`~/docker`) is the source of truth: one compose file runs everything, and edits happen here on the server.
 
 ## Setup
-- Ubuntu Server 26.04 on a repurposed laptop: 8 GB RAM, Wi-Fi only. Its address, hostname and username live in `CLAUDE.local.md` (git-ignored, made on the server, read by Claude Code alongside this file), never in this repo.
-- The server's own DNS goes through Tailscale: `/etc/resolv.conf` points at Tailscale's resolver (`100.100.100.100`), which forwards to AdGuard. Tailscale warns that it can't update that setup; ignore the warning. Never suggest `tailscale set --accept-dns=false`: on 15 Nov it broke every name lookup on the server and in the containers.
+- Ubuntu Server 26.04 on a repurposed laptop: 8 GB RAM, Wi-Fi only. Its address, hostname and username live in `CLAUDE.local.md` (git-ignored, read alongside this file), never in this repo.
+- The server's own DNS goes through Tailscale: `/etc/resolv.conf` points at Tailscale's resolver (`100.100.100.100`), which forwards to AdGuard. Ignore Tailscale's warning that it can't update that. Never suggest `tailscale set --accept-dns=false`: on 15 Nov it broke every name lookup on the server and in the containers.
 
 ## Where things are
 Each part has its own notes in `.claude/rules/`, loaded when you open a file they're about. Read the matching one yourself before you plan a change there, and put new notes in it, never here. `bash host/claude-notes.test.sh` keeps this file short and checks every note's paths.

@@ -209,7 +209,10 @@ async function goTo(to) {
     if (now - sentFixes >= 5 * minuteMs) {
       const list = fixesDue(story.phil, sentFixes, now);
       sentFixes = now;
-      if (list.length > 0 && !server.state.away && !(await ask("POST", "/location/positions", phoneHeaders, list)).status) fault(now, "the phone's positions", "weren't taken");
+      if (list.length > 0 && !server.state.away) {
+        const { status } = await ask("POST", "/location/positions", phoneHeaders, list);
+        if (!(status >= 200 && status < 300) && status !== 423) fault(now, "the phone's positions", `weren't taken (${status || "no answer"})`);
+      }
     }
   }
 }

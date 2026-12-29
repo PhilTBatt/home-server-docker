@@ -408,7 +408,7 @@ run_jarvis() {
   work=$(mktemp -d) || exit 1
   trap "rm -rf -- $(printf '%q' "$work")" EXIT
   echo "Getting the lab and Jarvis ready (no questions yet)..."
-  if ! timeout "$container_seconds" "${compose[@]}" run --rm -T jarvis npm run --silent lab-trial -- plan "$tasks" "$runs" "${#values[@]}" > "$work/plan" 2> "$work/err"; then
+  if ! timeout "$container_seconds" "${compose[@]}" run --rm -T jarvis npm run --silent lab-trial -- plan "$tasks" "$runs" "${#values[@]}" < /dev/null > "$work/plan" 2> "$work/err"; then
     echo "Couldn't get Jarvis ready in the lab. The last lines it gave:" >&2
     tail -n 5 "$work/err" | cut -c1-200 | tr -cd '[:print:]\n' >&2
     exit 1
@@ -422,9 +422,9 @@ run_jarvis() {
       if [ "$switch" = as-is ]; then side=as-is; else side="$switch=$value"; fi
       echo "== $side, run $n of $runs"
       if [ "$switch" = as-is ]; then
-        timeout "$container_seconds" "${compose[@]}" run --rm -T jarvis npm run --silent lab-trial -- run as-is "$n" "$tasks" > "$work/one" 2> "$work/err"
+        timeout "$container_seconds" "${compose[@]}" run --rm -T jarvis npm run --silent lab-trial -- run as-is "$n" "$tasks" < /dev/null > "$work/one" 2> "$work/err"
       else
-        timeout "$container_seconds" "${compose[@]}" run --rm -T -e "$switch=$value" jarvis npm run --silent lab-trial -- run "$side" "$n" "$tasks" > "$work/one" 2> "$work/err"
+        timeout "$container_seconds" "${compose[@]}" run --rm -T -e "$switch=$value" jarvis npm run --silent lab-trial -- run "$side" "$n" "$tasks" < /dev/null > "$work/one" 2> "$work/err"
       fi
       got=$?
       if [ "$got" -eq 0 ] && grep -q '^{"v":1,' "$work/one"; then

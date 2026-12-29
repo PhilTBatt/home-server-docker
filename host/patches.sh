@@ -912,7 +912,7 @@ run_suites() {
     settled
     lost=""
     counted "$out" || lost=$(never_arrived "$out")
-    if grep -q '^ℹ fail 0$' <<< "$out" && grep -q '^ℹ tests [1-9]' <<< "$out"; then
+    if grep -q '^ℹ fail 0$' <<< "$out" && grep -q '^ℹ tests [1-9]' <<< "$out" && ! grep -q '^ℹ cancelled [1-9]' <<< "$out"; then
       end_step
       say "  $part: $(grep '^ℹ tests' <<< "$out" | head -n 1 | sed 's/^ℹ //'), none failed."
     elif [ -n "$lost" ] && [[ "$command" == *"npm ci "* ]]; then

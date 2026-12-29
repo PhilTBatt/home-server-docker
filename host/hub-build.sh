@@ -24,7 +24,7 @@ if [ -z "$image" ]; then
 fi
 
 if [ ! -e hub/dist ] && [ -d hub/dist.old ]; then mv hub/dist.old hub/dist; fi
-mkdir -p hub/node_modules || exit 1
+mkdir -p hub/node_modules hub/dist || exit 1
 base=(docker run --rm --init --cap-drop ALL --security-opt no-new-privileges -u node -v "$PWD/hub:/hub:ro" -w /hub)
 install=("${base[@]}" -v "$PWD/hub/node_modules:/hub/node_modules")
 build=("${base[@]}" --network none -v "$PWD/hub/node_modules:/hub/node_modules:ro")
@@ -33,10 +33,11 @@ install_packages() {
   "${install[@]}" "$image" npm ci --ignore-scripts --no-audit --no-fund && "${build[@]}" "$image" npx --no-install esbuild --version > /dev/null
 }
 
-trap 'exit 130' INT
+trap 'rmdir hub/dist 2> /dev/null; exit 130' INT
 if ! install_packages; then
   echo "That didn't install (what went wrong is above), so it's being tried once more..."
   if ! install_packages; then
+    rmdir hub/dist 2> /dev/null
     echo "The pages' packages couldn't be installed, and that was tried twice, so hub/dist wasn't changed. What went wrong is above: if it's about the network, check the internet. Then run: bash host/hub-build.sh" >&2
     exit 1
   fi
@@ -48,7 +49,7 @@ if [ "$watch" = yes ]; then
   exec "${build[@]}" -v "$PWD/hub/dist:/hub/dist" -it "$image" npm run watch
 fi
 out=$(mktemp -d) || exit 1
-trap 'rm -rf -- "$out"' EXIT
+trap 'rm -rf -- "$out"; rmdir hub/dist 2> /dev/null' EXIT
 "${build[@]}" -v "$out:/hub/dist" "$image" npm run build || exit 1
 if [ -n "$(find "$out" ! -type f ! -type d -print -quit)" ]; then
   echo "The build made something that isn't a plain file or folder (a link, say), which Caddy would follow, so hub/dist wasn't changed." >&2

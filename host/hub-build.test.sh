@@ -21,6 +21,10 @@ if [ -n "${DOCKER_WAITS:-}" ] && [[ "$*" == *"$DOCKER_WAITS"* ]]; then
   for _ in $(seq 50); do sleep 0.1 & wait $!; done
 fi
 if [ -s "${FAIL_ONCE:-/dev/null}" ] && [[ "$*" == *"$(cat "$FAIL_ONCE")"* ]]; then : > "$FAIL_ONCE"; exit 1; fi
+if [[ "$*" == *":/hub:ro "* && "$*" == *":/hub/dist "* ]]; then
+  pages=$(sed -n 's/.* -v \([^ ]*\):\/hub:ro .*/\1/p' <<< "$*")
+  [ -d "$pages/dist" ] || { echo "mkdirat /hub/dist: read-only file system" >&2; exit 127; }
+fi
 if [[ "$*" == *" npm run build"* ]]; then
   out=$(sed -n 's/.* -v \([^ ]*\):\/hub\/dist .*/\1/p' <<< "$*")
   [ -n "${FAKE_EMPTY:-}" ] && exit 0

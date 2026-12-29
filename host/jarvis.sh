@@ -190,6 +190,7 @@ if [ -n "$token" ]; then
   echo "Jarvis is using his own token, JARVIS_API_TOKEN from api/.env."
 else
   token=$(setting API_TOKEN api/.env)
+  [ -z "$token" ] || echo "Jarvis is using the hub's main API_TOKEN, because JARVIS_API_TOKEN has no value in api/.env." >&2
 fi
 if [ -z "$token" ]; then
   echo "No API_TOKEN found in api/.env." >&2
