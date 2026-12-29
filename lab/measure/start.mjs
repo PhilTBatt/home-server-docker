@@ -43,7 +43,6 @@ export const measured = {
   UPDATE_WATCH: "on",
   BACKUP_EXPECTED: "on",
   BACKUP_DRILL: "on",
-  WALL_SURFACES: "on",
   JARVIS_LIGHT: "on",
   LOCKDOWN_SUGGEST: "on",
 };

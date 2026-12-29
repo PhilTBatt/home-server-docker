@@ -604,7 +604,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   if (wall.hands === true && !features.wall) notAllowed.push("HANDS (in the top-level .env: on needs WALL_TOKEN set in api/.env too)");
   if (readChoice("MUSIC_BARS", ["off", "on"] as const, false) === "on") wall.musicBars = true;
   if (wall.musicBars === true && !features.wall) notAllowed.push("MUSIC_BARS (on needs WALL_TOKEN set too)");
-  if (readChoice("WALL_SURFACES", ["off", "on"] as const, false) === "on") wall.surfaces = true;
+  if (features.wall) wall.surfaces = true;
   const roomTwinOn = readChoice("ROOM_TWIN", ["off", "on"] as const, false) === "on";
   if (readChoice("WALL_ROOM_TWIN", ["off", "on"] as const, false) === "on") {
     if (!roomTwinOn || !features.wall) notAllowed.push("WALL_ROOM_TWIN (on needs ROOM_TWIN=on and WALL_TOKEN set too)");
