@@ -154,8 +154,8 @@ fun pictureOf(known: Known, now: Instant): Picture {
     val old = known.trouble != null || !fresh(known, now)
     if (answer.hidden == "guest") return Picture(Top("Home Hub", "Guests are here", "Your train and day are hidden"), foot = foot, old = old)
     if (answer.hidden != null) return Picture(Top("Home Hub", "Locked down", "Only the hub\u2019s own page undoes it"), foot = foot, old = old)
-    if (LocalDate.ofInstant(now, london).toString() != answer.day) {
-        return Picture(Top(dayWords.format(LocalDate.ofInstant(now, london)), "Not sure", "Nothing from the hub yet today"), foot = foot, old = true, talk = answer.talk)
+    if (now.atZone(london).toLocalDate().toString() != answer.day) {
+        return Picture(Top(dayWords.format(now.atZone(london).toLocalDate()), "Not sure", "Nothing from the hub yet today"), foot = foot, old = true, talk = answer.talk)
     }
     val items = answer.today?.items.orEmpty().filter { it.till == null || it.till.isAfter(now) }
     val rowsOf = { some: List<Item> -> some.map { Row(it.time, it.title, it.on) } }
@@ -184,6 +184,13 @@ data class Room(
     val rows: Int,
     val tail: Boolean,
 )
+
+private val usualSize = 270 to 190
+
+fun oldSizes(leastWide: Int, mostWide: Int, leastTall: Int, mostTall: Int): Pair<Pair<Int, Int>, Pair<Int, Int>> {
+    fun known(size: Pair<Int, Int>) = size.takeIf { it.first > 0 && it.second > 0 } ?: usualSize
+    return known(leastWide to mostTall) to known(mostWide to leastTall)
+}
 
 const val WIDE = 220
 const val ROWS_FIRST = 2

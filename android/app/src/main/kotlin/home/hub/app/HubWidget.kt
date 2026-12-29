@@ -1,5 +1,6 @@
 package home.hub.app
 
+import android.annotation.TargetApi
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -52,13 +53,26 @@ class HubWidget : AppWidgetProvider() {
 
         private fun component(context: Context) = ComponentName(context, HubWidget::class.java)
 
-        fun isOut(context: Context): Boolean = AppWidgetManager.getInstance(context).getAppWidgetIds(component(context)).isNotEmpty()
+        fun isOut(context: Context): Boolean = AppWidgetManager.getInstance(context)?.getAppWidgetIds(component(context))?.isNotEmpty() == true
 
         fun draw(context: Context, picture: Picture) {
-            val manager = AppWidgetManager.getInstance(context)
-            for (id in manager.getAppWidgetIds(component(context))) manager.updateAppWidget(id, viewsOf(context, picture, sizesOf(manager, id)))
+            val manager = AppWidgetManager.getInstance(context) ?: return
+            for (id in manager.getAppWidgetIds(component(context))) manager.updateAppWidget(id, viewsFor(context, picture, manager, id))
         }
 
+        private fun viewsFor(context: Context, picture: Picture, manager: AppWidgetManager, id: Int): RemoteViews {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return viewsOf(context, picture, sizesOf(manager, id))
+            val options = manager.getAppWidgetOptions(id)
+            val (upright, sideways) = oldSizes(
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+            )
+            return RemoteViews(views(context, picture, sideways.first, sideways.second), views(context, picture, upright.first, upright.second))
+        }
+
+        @TargetApi(Build.VERSION_CODES.TIRAMISU)
         private fun sizesOf(manager: AppWidgetManager, id: Int): List<SizeF> =
             manager.getAppWidgetOptions(id).getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java).orEmpty().ifEmpty { usualSizes }
 
@@ -67,6 +81,7 @@ class HubWidget : AppWidgetProvider() {
             AppWidgetManager.getInstance(context).setWidgetPreview(component(context), AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, viewsOf(context, picture, usualSizes))
         }
 
+        @TargetApi(Build.VERSION_CODES.S)
         private fun viewsOf(context: Context, picture: Picture, sizes: List<SizeF>): RemoteViews =
             RemoteViews(sizes.associateWith { views(context, picture, it.width.toInt(), it.height.toInt()) })
     }
@@ -91,14 +106,14 @@ private fun views(context: Context, picture: Picture, width: Int, height: Int): 
     }
     val footColour = if (picture.old) R.color.late else R.color.muted
     words(R.id.kick, if (room.foot || foot.isEmpty()) top.kick else foot, room.kick)
-    views.setColor(R.id.kick, "setTextColor", if (room.foot) R.color.muted else footColour)
+    views.setTextColour(context, R.id.kick, if (room.foot) R.color.muted else footColour)
     words(R.id.big, top.big)
     views.setTextViewTextSize(R.id.big, TypedValue.COMPLEX_UNIT_SP, bigSize(top, wide, room.foot))
-    views.setColor(R.id.big, "setTextColor", if (picture.old && top.tone == Tone.QUIET) R.color.muted else R.color.text)
+    views.setTextColour(context, R.id.big, if (picture.old && top.tone == Tone.QUIET) R.color.muted else R.color.text)
     val onlyWords = !room.foot && !room.kick && picture.old && foot.isNotEmpty()
     words(R.id.words, if (onlyWords) foot else if (wide) top.words else narrowWords(top))
     views.setInt(R.id.words, "setMaxLines", if (room.secondLine) 2 else 1)
-    views.setColor(R.id.words, "setTextColor", if (onlyWords) footColour else colourOf(top.tone))
+    views.setTextColour(context, R.id.words, if (onlyWords) footColour else colourOf(top.tone))
     words(R.id.leave_beside, top.leave, room.leave && beside)
     words(R.id.leave, top.leave, room.leave && !beside)
     words(R.id.more, top.more, room.more)
@@ -110,8 +125,8 @@ private fun views(context: Context, picture: Picture, width: Int, height: Int): 
     views.setTextViewText(R.id.badge_big, top.platform ?: "")
     views.setTextViewText(R.id.badge_small, top.platform ?: "")
     views.setTextViewText(R.id.badge_was, top.moved?.let { "was $it" } ?: context.getString(R.string.platform))
-    views.setColor(R.id.badge_was, "setTextColor", if (top.moved == null) R.color.muted else R.color.late)
-    views.setColor(R.id.badge_small, "setTextColor", if (top.moved == null) R.color.text else R.color.late)
+    views.setTextColour(context, R.id.badge_was, if (top.moved == null) R.color.muted else R.color.late)
+    views.setTextColour(context, R.id.badge_small, if (top.moved == null) R.color.text else R.color.late)
     words(R.id.head, picture.head, room.head)
     views.removeAllViews(R.id.rows)
     val hidden = picture.rows.size - room.rows + picture.more
@@ -119,7 +134,7 @@ private fun views(context: Context, picture: Picture, width: Int, height: Int): 
     words(R.id.tail, picture.tail, room.tail)
     views.setViewVisibility(R.id.foot, if (room.foot) View.VISIBLE else View.GONE)
     views.setTextViewText(R.id.updated, foot)
-    views.setColor(R.id.updated, "setTextColor", footColour)
+    views.setTextColour(context, R.id.updated, footColour)
     views.setContentDescription(R.id.updated, "${picture.foot}. Tap to ask again")
     views.setViewVisibility(R.id.talk, if (picture.talk) View.VISIBLE else View.GONE)
     views.setViewVisibility(R.id.talk_beside, if (picture.talk && wide && !room.foot) View.VISIBLE else View.GONE)
@@ -134,10 +149,14 @@ private fun views(context: Context, picture: Picture, width: Int, height: Int): 
     return views
 }
 
+private fun RemoteViews.setTextColour(context: Context, id: Int, colour: Int) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setColor(id, "setTextColor", colour) else setTextColor(id, context.getColor(colour))
+}
+
 private fun rowViews(context: Context, row: Row, hidden: Int): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_row)
     views.setTextViewText(R.id.row_time, row.time)
-    views.setColor(R.id.row_time, "setTextColor", if (row.on) R.color.good else R.color.accent)
+    views.setTextColour(context, R.id.row_time, if (row.on) R.color.good else R.color.accent)
     views.setTextViewText(R.id.row_title, row.title)
     views.setViewVisibility(R.id.row_more, if (hidden > 0) View.VISIBLE else View.GONE)
     views.setTextViewText(R.id.row_more, "+$hidden more")

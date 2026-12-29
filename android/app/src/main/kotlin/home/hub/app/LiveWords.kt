@@ -2,7 +2,6 @@ package home.hub.app
 
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -48,7 +47,7 @@ fun liveOf(known: Known, now: Instant): LiveWords? {
     val next = answer.trains as? Trains.Next ?: return null
     val goesAt = at.plus(liveFor)
     if (known.trouble == Trouble.LOGIN || answer.hidden != null || now.isBefore(at) || !now.isBefore(goesAt)) return null
-    if (LocalDate.ofInstant(now, london).toString() != answer.day) return null
+    if (now.atZone(london).toLocalDate().toString() != answer.day) return null
     val train = next.train
     val there = ride.arrives?.let { "There at $it" }
     val text = listOfNotNull(if (next.onIt || next.before.isEmpty()) null else "${andWords(next.before)} cancelled", lateWords(next, ride), if (next.onIt && ride.nextStop == null) null else there, ride.change?.let(::changeWords)).joinToString(". ")

@@ -10,6 +10,7 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -34,12 +35,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var away: View
     private val timer = Handler(Looper.getMainLooper())
-    private val back = OnBackInvokedCallback {
-        if (engineGone) tryAgain() else {
-            clearAway()
-            web.goBack()
-        }
-    }
+    private val back = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { goBack() } else null
     private var wanted = Page.HOME.address
     private var started = false
     private var backIsOurs = false
@@ -153,7 +149,20 @@ class MainActivity : Activity() {
         if (away.visibility == View.GONE) wanted = worthReturningTo(address)
         if (web.canGoBack() == backIsOurs) return
         backIsOurs = !backIsOurs
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || back == null) return
         if (backIsOurs) onBackInvokedDispatcher.registerOnBackInvokedCallback(PRIORITY_DEFAULT, back) else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(back)
+    }
+
+    private fun goBack() {
+        if (engineGone) return tryAgain()
+        clearAway()
+        web.goBack()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && backIsOurs) goBack() else super.onBackPressed()
     }
 
     fun arrived() {
@@ -165,6 +174,7 @@ class MainActivity : Activity() {
     }
 
     private fun mayShowTrain() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (askedToShow || checkSelfPermission(POST_NOTIFICATIONS) == PERMISSION_GRANTED) return
         if (!HubWidget.isOut(this) || Kept(this).read().answer?.trains == null) return
         askedToShow = true
@@ -249,8 +259,8 @@ class MainActivity : Activity() {
         val many = wanted.mode == FileChooserParams.MODE_OPEN_MULTIPLE
         when {
             pictures && wanted.isCaptureEnabled -> if (checkSelfPermission(CAMERA) == PERMISSION_GRANTED) takePhoto() else requestPermissions(arrayOf(CAMERA), FOR_PHOTO)
-            pictures -> startPicking(Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply { if (many) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 20) })
-            else -> startPicking(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many))
+            pictures && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> startPicking(Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply { if (many) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 20) })
+            else -> startPicking(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (pictures) "image/*" else "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many))
         }
         return true
     }

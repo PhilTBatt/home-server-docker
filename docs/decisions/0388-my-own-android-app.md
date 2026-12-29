@@ -16,7 +16,7 @@ Claude's picks, not discussed:
 - **The `hub_token` cookie is never copied.** With `LOGIN_SESSIONS=off` a login's cookie is the hub's token, so the app leaves it alone: the pages work, and the widget says to log in.
 - **No bridge.** The page can't call into the app: there's no `addJavascriptInterface`. The app only hands the web view an address, answers its own questions (camera, microphone, a file) and takes `navigator.usb` and `NDEFReader` away, because Android's web view has the names but not the things ([MDN on USB](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/usb); reading a tag was refused at once when tried), so a page would otherwise show a button that does nothing.
 - **No library in the app at all**, AndroidX included: Android's own classes do it, which leaves nothing to keep up to date. The tests use AndroidX's test library, which brings JUnit with it.
-- **It targets Android 16's rules, not 17's.** An app that targets 17 needs a new permission, asked on screen, to reach a home network address ([Android's page](https://developer.android.com/privacy-and-security/local-network-permission)). It runs on 14 and later.
+- **It targets Android 16's rules, not 17's.** An app that targets 17 needs a new permission, asked on screen, to reach a home network address ([Android's page](https://developer.android.com/privacy-and-security/local-network-permission)). It runs on Android 11 and later, so a Fire tablet can have it too: where 11 lacks something newer, the app uses the older way.
 
 ## Decision
 `android/` holds a small app that shows `https://hub.home` and nothing else, logs in through the hub's own form, and keeps one session's id, sealed, for what runs outside the page.
