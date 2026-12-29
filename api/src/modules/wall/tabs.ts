@@ -76,6 +76,9 @@ export const wallTabs: readonly WallTab[] = [
   { page: "dealwatch", id: "dealwatch", title: "Worth it now", say: [], was: ["dealwatch", "deals"] },
   { page: "dealwatch", id: "everydeal", title: "Everything", say: ["show me every deal", "show me all my deals", "show me all the deals"] },
   { page: "dealwatch", id: "onedeal", title: "One of them", say: [], of: "dealwatch" },
+  { page: "inbox", id: "inbox", title: "Needs you", say: [], was: ["inbox"] },
+  { page: "inbox", id: "goodtoknow", title: "Good to know", say: ["show me what's good to know"] },
+  { page: "myroom", id: "myroom", title: "Right now", say: [], was: ["myroom"] },
   { page: "settings", id: "settings", title: "Connections", say: [], was: ["connections"] },
   { page: "settings", id: "switches", title: "Switches", say: ["show me the switches", "show me the switchboard"], was: ["switches"] },
   { page: "settings", id: "wifi", title: "Join the Wi-Fi", say: ["show me the wi fi code", "show me the wifi code", "show me the wi fi", "show me the wifi", "show me the wi fi password", "show me the wifi password"], was: ["wifi"] },
@@ -119,4 +122,4 @@ export const retiredPages: readonly RetiredPage[] = [
 export const phoneMoment = "phone";
 export const stationTabs = ["departures", "stationtwo", "stationthree", "stationfour"] as const;
 export const anyStationTab = "anystation";
-export const alwaysPrivate: readonly string[] = ["daymap", "security", "train", "games", "printer", "overnight", "health", "memory", "network", "growth", "code", "brain", "reminder", "connections", "switches", "pages", "drive"];
+export const alwaysPrivate: readonly string[] = ["daymap", "security", "train", "games", "printer", "overnight", "health", "memory", "network", "growth", "code", "brain", "reminder", "connections", "switches", "pages", "drive", "inbox", "myroom"];

@@ -9,8 +9,10 @@ import { driveLook } from "./drive.js";
 import { gamesLook, type GamesParts } from "./games.js";
 import { homeLook, type HomeParts } from "./home.js";
 import { howLook, type HowParts } from "./how.js";
+import { inboxLook, type InboxParts } from "../../wallpages/inbox.js";
 import { libraryLook, type LibraryParts } from "./library.js";
 import { musicLook, type MusicParts } from "./music.js";
+import { myroomLook, type MyRoomParts } from "../../wallpages/myroom.js";
 import { overnightLook, type OvernightParts } from "./overnight.js";
 import { printerLook, type PrinterLookParts } from "./printer.js";
 import { securityLook, type SecurityParts } from "./security.js";
@@ -40,6 +42,8 @@ export type LookParts = {
   dealwatch: DealsLookParts;
   settings: SettingsParts;
   overnight: OvernightParts;
+  inbox: InboxParts;
+  myroom: MyRoomParts;
 };
 
 export function lookPages(parts: LookParts): LookPages {
@@ -62,6 +66,8 @@ export function lookPages(parts: LookParts): LookPages {
     dealwatch: dealsLook(parts.dealwatch),
     settings: settingsLook(parts.settings),
     overnight: overnightLook(parts.overnight),
+    inbox: inboxLook(parts.inbox),
+    myroom: myroomLook(parts.myroom),
     drive: driveLook(),
   };
 }

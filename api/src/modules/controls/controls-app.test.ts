@@ -186,7 +186,7 @@ test("a bumper says on the strip which it did, the next tab or the next page, no
   await it.ask({ open: "server" });
   assert.deepEqual([await said("rb"), await said("lb")], [["Next tab"], ["Previous tab"]]);
   await it.ask({ open: "bench" });
-  assert.deepEqual([await said("rb"), (await it.poll()).page?.id], [["Next page"], "settings"]);
+  assert.deepEqual([await said("rb"), (await it.poll()).page?.id], [["Next page"], "robots"]);
   await over(it);
 });
 

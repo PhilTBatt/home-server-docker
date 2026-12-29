@@ -27,10 +27,11 @@ import { lightToSay, type HisNeed, type HubNeed } from "./modules/look/asks.js";
 import { listedNow, mostOpened } from "./modules/look/listed.js";
 import { setUpPageFavourites } from "./modules/wall/favourite-routes.js";
 import { starredMap, type PageFavourites } from "./modules/wall/favourites.js";
-import { createLook } from "./modules/look/look.js";
+import { createLook, type HomeReader } from "./modules/look/look.js";
 import { hisNeeds } from "./modules/look/pages/ask.js";
 import { drivePageId } from "./modules/look/pages/drive.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
+import { keepHome } from "./modules/wallpages/inbox.js";
 import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
@@ -1776,8 +1777,20 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       asks: (at) => ["tools", "actions"].every((need) => hisNeeds(jarvisSwitches.view(at.getTime()))?.has(need as HisNeed) === true),
     },
     overnight: lookMorningParts,
+    inbox: { notes: async (at) => (await homeKept.read({ guest: false, now: at })).notes, there: (id) => lookThere(resolvePage(id)?.page ?? id) },
+    myroom: { lights: room === undefined ? undefined : () => room.list(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at) },
   };
-  const wallLook = createLook({ ...lookPages(lookParts), robots: robotSet.look }, lookHome(lookParts), (facts, line) => app.log.warn(facts, line));
+  if (features.wall && options.config.wall.look === "new") {
+    pageDetails.inbox = async () => ({ kind: "inbox" });
+    if (room !== undefined || sensorsKept !== undefined) pageDetails.myroom = async () => ({ kind: "myroom" });
+  }
+  const homeRead = lookHome(lookParts) as HomeReader;
+  const homeKept = keepHome(({ guest, now }) => homeRead({ tab: null, guest, now, picked: null }));
+  const wallLook = createLook({ ...lookPages(lookParts), robots: robotSet.look }, async (ask) => {
+    const home = await homeRead(ask);
+    homeKept.heard(ask.guest, home, ask.now.getTime());
+    return home;
+  }, (facts, line) => app.log.warn(facts, line));
   speedPages = () => {
     const shut = placeHidden(options.config.wall.privatePages, wallMode?.() ?? null, () => false);
     return wallPages.map((page) => page.id).filter((id) => wallLook.has(id) && wallThere(id) && !shut.name(id));

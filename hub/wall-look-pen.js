@@ -18,7 +18,7 @@ export const lookTheme = {
   bg: "#090A12",
   halo: "#0A0C14",
   ink: "#F6F4F0",
-  soft: "#B3BBCB",
+  pink: "#FF8FC2", soft: "#B3BBCB",
   on: "#FFC857",
   onInk: "#171208",
   off: "#1D2130",

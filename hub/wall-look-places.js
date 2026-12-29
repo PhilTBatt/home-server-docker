@@ -24,6 +24,8 @@ export const oldPlaces = {
   overnight: {},
   robots: {},
   drive: {},
+  inbox: {},
+  myroom: {},
 };
 export const oldWhats = ["trainrun", "circuit", "pc", "model"];
 export const stepsByPhone = ["bench"];

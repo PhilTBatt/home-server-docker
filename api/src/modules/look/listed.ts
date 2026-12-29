@@ -5,21 +5,23 @@ import { drivePageId } from "./pages/drive.js";
 import type { LookTone } from "./types.js";
 
 export type ListedPage = { id: string; title: string };
-export type ListedGroup = { name: string; tone: LookTone; pages: readonly ListedPage[] };
+export type ListedGroup = { id: PlaceId; name: string; tone: LookTone; pages: readonly ListedPage[] };
 
 export const homeTitle = "Home";
-const groupsOf: readonly { name: string; tone: LookTone; ids: readonly string[] }[] = [
-  { name: "Home", tone: "next", ids: [] },
-  { name: "Your day", tone: "next", ids: ["daymap", "calendar", "weather"] },
-  { name: "Trains", tone: "civic", ids: ["train", "departures"] },
-  { name: "Server", tone: "jarvis", ids: ["server", "security"] },
-  { name: "Jarvis", tone: "jarvis", ids: ["how", "ask"] },
-  { name: "Watch and play", tone: "media", ids: ["library", "games", "music"] },
-  { name: "Workshop", tone: "watch", ids: ["bench", "printer", drivePageId] },
-  { name: "Extras", tone: "bad", ids: ["sky", "dealwatch"] },
-  { name: "Settings", tone: "stone", ids: ["settings"] },
+export const placeIds = ["home", "day", "travel", "house", "play", "workshop", "server", "jarvis", "settings"] as const;
+export type PlaceId = (typeof placeIds)[number];
+export const placesOf: readonly { id: PlaceId; name: string; tone: LookTone; ids: readonly string[] }[] = [
+  { id: "home", name: "Home", tone: "soft", ids: [] },
+  { id: "day", name: "Your day", tone: "next", ids: ["daymap", "calendar", "weather", "sky"] },
+  { id: "travel", name: "Travel", tone: "watch", ids: ["train", "departures"] },
+  { id: "house", name: "House", tone: "field", ids: ["myroom", "inbox", "dealwatch"] },
+  { id: "play", name: "Watch and play", tone: "pink", ids: ["music", "library", "games"] },
+  { id: "workshop", name: "Workshop", tone: "media", ids: ["printer", "bench", "robots", drivePageId] },
+  { id: "server", name: "Server", tone: "civic", ids: ["server", "security"] },
+  { id: "jarvis", name: "Jarvis", tone: "jarvis", ids: ["ask", "how"] },
+  { id: "settings", name: "Settings", tone: "stone", ids: ["settings"] },
 ];
-export const listedGroups: readonly ListedGroup[] = groupsOf.map(({ name, tone, ids }) => ({ name, tone, pages: wallPages.filter((page) => ids.includes(page.id)).map(({ id, title }) => ({ id, title })) }));
+export const listedGroups: readonly ListedGroup[] = placesOf.map(({ id, name, tone, ids }) => ({ id, name, tone, pages: wallPages.filter((page) => ids.includes(page.id)).map(({ id: page, title }) => ({ id: page, title })) }));
 export const listedPages: readonly ListedPage[] = listedGroups.flatMap((group) => group.pages);
 export const comesUpItself = ["Good morning", "Leave now", "Jarvis talking", "Where’s my phone?"] as const;
 

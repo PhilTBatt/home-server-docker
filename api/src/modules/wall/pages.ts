@@ -29,19 +29,22 @@ export const wallPages: readonly WallPage[] = [
   { id: "daymap", title: "Your day", say: ["show me my day", "show me the map of my day", "show me where i've been today"] },
   { id: "calendar", title: "Calendar", say: ["show my calendar", "show me my calendar", "show me the calendar", "put my calendar on the wall", "show me the week", "show me this week"] },
   { id: "weather", title: "Weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"] },
+  { id: "sky", title: "Night sky", say: ["show me the sky", "show me the night sky", "show me the stars"] },
   { id: "train", title: "Your trains", say: ["show me my trains", "show me the trains", "show me my journey", "show me my train", "show me the next train", "show me my next train"] },
   { id: "departures", title: "Departures", say: ["show me the departure board", "show me the departures board", "show me the departures", "show me the station board"] },
-  { id: "server", title: "The server", say: ["show me the server", "put the server on the wall", "show me the city"] },
-  { id: "security", title: "Security", say: ["show me what's protected", "show me the security", "show me security"] },
-  { id: "how", title: "How Jarvis works", say: ["show me how you work", "show me how jarvis works", "show me how you're built"] },
-  { id: "ask", title: "Ask Jarvis", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour", "show me what you can do", "show me what i can ask", "show me what to say"] },
+  { id: "myroom", title: "Your room", say: ["show me how my room is", "show me my bedroom"] },
+  { id: "inbox", title: "Inbox", say: ["show me what needs me", "show me what needs doing", "show me the inbox"] },
+  { id: "dealwatch", title: "Deals", say: ["show me the deals", "show me my deals", "show me the deal watcher", "show me the deals page", "put the deal watcher on the wall"] },
+  { id: "music", title: "Now playing", say: ["show me what's playing", "show me the music"] },
   { id: "library", title: "Library", say: ["show me the library", "put the library on the wall", "show me my library"] },
   { id: "games", title: "Games", say: ["show me my games", "show me the games", "show me my play time", "show me play time", "show me how long i've played"] },
-  { id: "music", title: "Now playing", say: ["show me what's playing", "show me the music"] },
-  { id: "bench", title: "The workbench", say: ["show me the workbench", "show me my workbench", "put the workbench on the wall", "take me to the workshop", "show me the workshop"] },
   { id: "printer", title: "The printer", say: ["show me the printer", "show me the print", "show me my printer", "put the printer on the wall"] },
-  { id: "sky", title: "Night sky", say: ["show me the sky", "show me the night sky", "show me the stars"] },
-  { id: "dealwatch", title: "Deals", say: ["show me the deals", "show me my deals", "show me the deal watcher", "show me the deals page", "put the deal watcher on the wall"] },
+  { id: "bench", title: "The workbench", say: ["show me the workbench", "show me my workbench", "put the workbench on the wall", "take me to the workshop", "show me the workshop"] },
+  { id: "robots", title: "Robot evolution", say: ["show me the robots", "show me my robots", "show me the evolution"] },
+  { id: "server", title: "The server", say: ["show me the server", "put the server on the wall", "show me the city"] },
+  { id: "security", title: "Security", say: ["show me what's protected", "show me the security", "show me security"] },
+  { id: "ask", title: "Ask Jarvis", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour", "show me what you can do", "show me what i can ask", "show me what to say"] },
+  { id: "how", title: "How Jarvis works", say: ["show me how you work", "show me how jarvis works", "show me how you're built"] },
   { id: "settings", title: "Settings", say: ["show me the settings", "show me my settings", "show me my connections", "show me the connections", "show me my accounts"] },
   { id: "football", title: "Football", say: ["show me the football", "show me the fixtures", "show me the league table"], listed: false },
   { id: "mission", title: "Mission control", say: ["show me mission control", "show me the lab"], listed: false },
@@ -62,7 +65,6 @@ export const wallPages: readonly WallPage[] = [
   { id: "canvas", title: "From Claude", say: [], listed: false },
   { id: "claudepage", title: "A page from Claude", say: [], listed: false },
   { id: "overnight", title: "While you slept", say: ["while i slept", "show me while i slept", "show me what happened while i slept"], listed: false },
-  { id: "robots", title: "Robot evolution", say: ["show me the robots", "show me my robots", "show me the evolution"], listed: false },
   { id: "drive", title: "Drive mode", say: ["show me the drive page", "show me what the robot sees"], listed: false },
 ];
 
@@ -105,7 +107,7 @@ export const wallFolders: readonly WallFolder[] = [
     say: ["show me the around the house folder", "open the house folder", "show me the house folder", "show me the house pages"],
     sections: [
       { name: "Devices", say: ["show me the device pages", "show me the devices pages"], ids: ["explorer"] },
-      { name: "House", say: [], ids: ["room", "sensors"] },
+      { name: "House", say: [], ids: ["myroom", "inbox", "room", "sensors"] },
       { name: "Media", say: ["show me the media pages"], ids: ["library"] },
       { name: "Extras", say: ["show me the extras pages"], ids: ["dealwatch", "football", "shared"] },
       { name: "Workshop", say: ["show me the workshop pages"], ids: ["printer", "robots", "drive"] },
@@ -126,7 +128,7 @@ export const wallFolders: readonly WallFolder[] = [
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "sensors", "timelapse"];
+export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "sensors", "timelapse", "myroom", "inbox"];
 export const outsideTextPages: readonly string[] = ["shared", "printer", "models", "model", "timelapse"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export function isPageId(value: unknown): value is string {

@@ -1,4 +1,4 @@
-export const lookTones = ["next", "watch", "bad", "jarvis", "field", "civic", "media", "soft", "stone"] as const;
+export const lookTones = ["next", "watch", "bad", "jarvis", "field", "civic", "media", "pink", "soft", "stone"] as const;
 export type LookTone = (typeof lookTones)[number];
 export type LookState = "ok" | "empty" | "failed" | "off" | "waiting";
 export type LookRow = [string, string];

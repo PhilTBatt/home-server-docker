@@ -139,7 +139,10 @@ I'd like to see my email, please.
 Gimme a look at my email.
 Pull up my email page.
 Any chance I can see my emails up on the wall?
-= show me my inbox
+= show me the inbox
+Show me my inbox.
+The inbox, on the wall, please.
+Put the inbox up.
 Inbox on the wall, please.
 open my inbox
 Can I see my inbox?
@@ -1568,3 +1571,118 @@ Open the bloody thing I'm pointing at.
 - Don't open that one.
 - Is that new cafe open on Sundays?
 - That's a can of worms I'm not going to open.
+
+# page:myroom
+= show me my bedroom
+My bedroom, please.
+Show me my bedroom on the wall.
+Can you show me my bedroom?
+Put my bedroom up.
+Put my bedroom on the wall.
+Stick my bedroom up on the wall, mate.
+I want to see my bedroom.
+Let's have a look at my bedroom.
+Give us a look at my bedroom.
+Show me the, er, my bedroom.
+Could we have my bedroom on the big screen, please?
+Travis, show me my bedroom.
+me my bedroom
+Any chance of my bedroom up on the wall?
+Lemme see my bedroom, mate.
+Whack my bedroom up there, cheers.
+Hey Jarvis, bring up my bedroom.
+Can I see my bedroom?
+I'd like my bedroom up.
+Pop my bedroom up on the wall while the kettle's on.
+Service, show me my bedroom.
+Bung my bedroom on the wall.
+Show show me my bedroom.
+Get my bedroom up there, quick.
+Right, show me my bedroom.
+= show me how my room is
+Show me how my room is, please.
+Can you show me how my room is?
+Could you show me how my room is, Jarvis?
+Show us how my room is.
+Hey Jarvis, show me how my room is.
+Jarvis, show me how my room is on the wall.
+Show me, um, how my room is.
+I want to see how my room is.
+Let me see how my room is.
+Let's see how my room is.
+Go on, show me how my room is.
+Show me how my room is, mate.
+Show me how my room is on the big screen.
+D'you wanna show me how my room is?
+Travis, show me how my room is.
+Show show me how my room is.
+- My bedroom's a tip.
+- Don't show me my bedroom, it's a mess.
+- I'm going to bed, my room's freezing.
+- Sam's asleep in my bedroom.
+- My room needs painting, doesn't it?
+- He showed me his bedroom, it was all posters.
+- Who's been in my bedroom?
+- I left my phone in my bedroom.
+- There's no room on the sofa, budge up.
+- Priya's bedroom is bigger than mine.
+- I'll hoover my bedroom tomorrow.
+- Is there room for one more?
+
+# page:inbox
+= show me what needs me
+What needs me, on the wall.
+Show me what needs me, please.
+Can you show me what needs me?
+Show me what needs me on the wall.
+Put what needs me on the wall.
+Could you show me what needs me, Jarvis?
+Show us what needs me.
+Hey Jarvis, show me what needs me.
+Show me, um, what needs me.
+I want to see what needs me.
+Let me see what needs me.
+Let's see what needs me.
+Go on, show me what needs me.
+Show me what needs me, mate.
+Show me what needs me on the big screen.
+Travis, show me what needs me.
+Show show me what needs me.
+Morning, show me what needs me.
+Right, show me what needs me.
+= show me the inbox
+Show me my inbox.
+The inbox, on the wall, please.
+Put the inbox up.
+My inbox, please.
+Put my inbox up.
+Put my inbox on the wall.
+Can you show me my inbox?
+Stick my inbox up on the wall, I've just got in.
+Let's have a look at my inbox.
+Give us a look at my inbox.
+Could we have my inbox on the big screen, please?
+Any chance of my inbox up on the wall?
+Lemme see my inbox, mate.
+Whack my inbox up there, cheers.
+Hey Jarvis, bring up my inbox.
+Can I see my inbox?
+I'd like my inbox up.
+Pop my inbox up while the kettle's on.
+Service, show me my inbox.
+Bung my inbox on the wall.
+Get my inbox up there, quick.
+Show me the, er, my inbox.
+Open my inbox.
+me my inbox
+- My inbox is full of rubbish.
+- Don't show me my inbox, I'm on holiday.
+- It's in your inbox, Sam, I sent it Tuesday.
+- Nobody needs me today.
+- The dog needs me to let him out.
+- What needs doing before Friday?
+- I've got four hundred emails in my inbox at work.
+- Has it landed in your inbox yet?
+- Mum needs me on Saturday.
+- What the garden needs is a good weed.
+- She said she'd clear her inbox tonight.

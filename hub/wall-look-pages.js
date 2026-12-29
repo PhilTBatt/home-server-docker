@@ -29,6 +29,8 @@ export const lookFiles = {
   overnight: "./wall-look-morning.js",
   robots: "./wall-look-robots.js",
   drive: "./wall-look-drive.js",
+  inbox: "./wall-look-inbox.js",
+  myroom: "./wall-look-room.js",
 };
 
 /** @type {Record<string, () => Promise<{ look: import("./wall-look-pen.js").Look }>>} */

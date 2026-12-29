@@ -160,3 +160,39 @@ export function sinceSeen(draw, t) {
   }
   return t - first;
 }
+
+/** @param {Pen} pen @param {import("./wall-look-pen.js").Point} at @param {number} r @param {string} c @param {number} a */
+function lampAt(pen, at, r, c, a) {
+  const [x, y] = pen.project(at);
+  pen.lamp(x, y, r, c, a);
+}
+
+/** @param {Pen} pen @param {number} t @param {{ lamp: number, big: number, open?: boolean, a?: number }} p */
+export function bedroom(pen, t, p) {
+  const level = p.lamp, big = p.big;
+  const light = 0.52 + level * 0.42 + big * 0.35;
+  pen.box(-4, -4, -0.5, 8, 8, 0.5, "slab", { L: -2, fl: light });
+  pen.box(-4.25, -4.25, -0.5, 0.25, 8.25, 5, "stone", { L: -2, fl: light * 0.8 });
+  pen.box(-4, -4.25, -0.5, 8, 0.25, 5, "stone", { L: -2, fl: light * 0.8 });
+  const w = -3.95;
+  pen.face([[-0.6, w, 3.7], [2.5, w, 3.7], [2.5, w, 1.75], [-0.6, w, 1.75]], "field", { n: [0, 1], L: -1, fl: 1.1, hot: 0.25 });
+  pen.wire([[0.95, w, 3.7], [0.95, w, 1.75]], "wall", 3, { L: -1, up: 1 });
+  if (p.open === true) pen.face([[2.5, w, 3.7], [2.5, w + 1.2, 3.7], [2.5, w + 1.2, 1.75], [2.5, w, 1.75]], "field", { two: 1, fl: 1.3, hot: 0.25 });
+  pen.face([[w, 2.6, 3.1], [w, 0.9, 3.1], [w, 0.9, 0], [w, 2.6, 0]], "roof", { n: [1, 0], L: -1, fl: 1.2 * light, sh: 0.9 });
+  pen.ball([w + 0.05, 1.2, 1.5], 0.12, "next", { L: -1, up: 1 });
+  pen.face(Array.from({ length: 28 }, (_, i) => [0.7 + 1.9 * Math.cos(i * 0.2244), 1.5 + 1.5 * Math.sin(i * 0.2244), 0.02]), "civic", { L: -1, two: 1, fl: 1.1 * light });
+  pen.box(-3.9, -3.7, 0, 2.6, 4, 0.55, "wall", { fl: light, up: -1 });
+  pen.box(-3.9, -2.6, 0.55, 2.6, 2.9, 0.22, "civic", { fl: 1.4 * light, up: -0.8 });
+  pen.box(-3.6, -3.55, 0.55, 2, 0.75, 0.32, "metal", { fl: 1.2 * light, up: -0.8 });
+  for (const [x, y] of [[0.1, -2.35], [3.3, -2.35], [3.3, -3.5]]) pen.wire([[x, y, 0], [x, y, 1.6]], "post", 4);
+  pen.box(-0.1, -3.7, 1.6, 3.7, 1.6, 0.18, "media", { fl: 1.2 * light, up: 0.2 });
+  pen.box(0.5, -3.4, 1.8, 1.7, 0.14, 1.05, "voice", { fl: 1.5, up: 0.4 });
+  const lx = 3, ly = -2.8;
+  pen.box(lx - 0.25, ly - 0.25, 1.78, 0.5, 0.5, 0.1, "metal", { up: 0.6 });
+  pen.wire([[lx, ly, 1.85], [lx, ly, 2.9]], "metal", 3, { up: 0.7 });
+  pen.ball([lx, ly, 3], 0.36, level > 0 ? pen.blend("#8A97A5", "#FFE2B0", Math.min(1, 0.35 + level)) : "#5A6680", { glow: 1.5 + 5 * level, up: 0.8 });
+  pen.wire([[0, 0.6, 5.4], [0, 0.6, 4.7]], "post", 2.6, { L: 1 });
+  pen.ball([0, 0.6, 4.5], 0.3, big > 0 ? "#FFF3DC" : "#5A6680", { L: 1, glow: big > 0 ? 9 : 0 });
+  if (big > 0) lampAt(pen, [0, 0.6, 1], pen.view.S * 8, "#FFE9C8", 0.18 * (p.a ?? 1));
+  if (level > 0) lampAt(pen, [1.6, -1.6, 1.4], pen.view.S * (3 + 5 * level), "#FFD9A0", (0.1 + 0.34 * level) * (p.a ?? 1));
+}

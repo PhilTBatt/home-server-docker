@@ -79,7 +79,7 @@ test("the map of pages puts starred ones first and marks them, in a flat map and
   const shown = wallPages.filter((page) => ["weather", "sky", "train", "server", "security"].includes(page.id));
   const flat = pageMap(shown, [], [], false);
   const starred = starredMap(flat, ["security", "weather", "football", "sky"], (id) => id !== "sky");
-  assert.deepEqual(starred.pages.map((page) => [page.id, page.favourite === true]), [["security", true], ["weather", true], ["train", false], ["server", false], ["sky", false]]);
+  assert.deepEqual(starred.pages.map((page) => [page.id, page.favourite === true]), [["security", true], ["weather", true], ["sky", false], ["train", false], ["server", false]]);
   assert.deepEqual(starredMap(flat, [], () => true), flat);
   const top = starredMap(flat, ["security", "weather"], () => true, (map) => folderMap(map, null));
   assert.deepEqual("favourites" in top && top.favourites?.map((page) => page.id), ["security", "weather"]);
@@ -93,9 +93,9 @@ test("the map of pages puts starred ones first and marks them, in a flat map and
 test("the new look's list puts a starred page first in its group and its group first, with no page added or lost", () => {
   const plain = listedNow(() => true, () => false);
   const starred = listedNow(() => true, () => false, ["games", "nosuchpage", "sky", "library"]);
-  assert.deepEqual(starred.groups.map((group) => group.name), ["Watch and play", "Extras", "Home", "Your day", "Trains", "Server", "Jarvis", "Workshop", "Settings"]);
+  assert.deepEqual(starred.groups.map((group) => group.name), ["Watch and play", "Your day", "Home", "Travel", "House", "Workshop", "Server", "Jarvis", "Settings"]);
   assert.deepEqual(starred.groups[0].pages.map((page) => [page.id, page.star === true]), [["games", true], ["library", true], ["music", false]]);
-  assert.deepEqual(starred.groups[1].pages.map((page) => [page.id, page.star === true]), [["sky", true], ["dealwatch", false]]);
+  assert.deepEqual(starred.groups[1].pages.map((page) => [page.id, page.star === true]), [["sky", true], ["daymap", false], ["calendar", false], ["weather", false]]);
   assert.deepEqual([starred.there, starred.off, starred.groups.length], [plain.there, plain.off, plain.groups.length]);
   assert.deepEqual(listedNow(() => true, () => false, []), plain);
   assert.deepEqual(listedNow((id) => id !== "sky", (id) => id === "games", ["games", "sky"]).groups.map((group) => group.name), plain.groups.map((group) => group.name), "a star on a page that's off or hidden moves nothing");

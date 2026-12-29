@@ -345,7 +345,7 @@ test("next and previous page go through exactly what the wall's menu shows, in i
   assert.equal((await review.sort("ask", "binned", null, new Date())).pile, "binned");
   assert.ok(!(await inMenu()).includes("ask"));
   await goesRound("one binned");
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "robots", by: "words" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "overnight", by: "words" } })).statusCode, 200);
   const menu = await inMenu();
   const after = await move("next");
   assert.deepEqual([after.open, after.phrase, after.title], [menu[menu.indexOf("home") + 1], "show-next", wallPages.find((page) => page.id === after.open)?.title], "from a page that isn't in the menu, as from Home");

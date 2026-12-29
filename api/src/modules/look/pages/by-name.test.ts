@@ -17,7 +17,7 @@ const env = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [nam
 const everything = {
   NTFY_TOPIC: "test-topic", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard",
   TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue,thu", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef",
-  TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret", PRINTER: "on", LOGIN_SESSIONS: "on", EVENTS: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
+  TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret", PRINTER: "on", LOGIN_SESSIONS: "on", EVENTS: "on", SENSORS: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
 };
 const hub = { authorization: `Bearer ${env.API_TOKEN}` };
 const screen = { authorization: `Bearer ${env.WALL_TOKEN}` };
@@ -51,7 +51,7 @@ test("with everything on, every main page and While you slept opens by name and 
 
 test("with next to nothing on, a page that opens is one the new look has, and the ones that are always there open", async () => {
   const { app, open, look } = await hubWith({});
-  for (const page of ["ask", "settings", "bench", "server", "security", "how", "overnight"]) assert.equal((await open(page)).statusCode, 200, page);
+  for (const page of ["ask", "settings", "bench", "inbox", "robots", "server", "security", "how", "overnight"]) assert.equal((await open(page)).statusCode, 200, page);
   const went: Record<string, string> = {};
   for (const page of main) {
     const opened = (await open(page)).statusCode;
@@ -59,7 +59,7 @@ test("with next to nothing on, a page that opens is one the new look has, and th
   }
   const drawn = "opens, look 200";
   const cardOnly = "opens, look 404";
-  assert.deepEqual(went, { daymap: cardOnly, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: "404", games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
+  assert.deepEqual(went, { daymap: cardOnly, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: "404", games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, myroom: "404", inbox: drawn, robots: drawn, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
   await app.close();
 });
 

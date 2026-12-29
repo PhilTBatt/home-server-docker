@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { cardOnlyPages, driveShownMs, hiddenNow, isPageBy, isPageId, openOnlyPages, outsideTextPages, pageIds, pageShownMs, readPrivatePages, resolvePage, showOffShownMs, tabsOf, usualShownMs, wallPages } from "./pages.js";
 import { retiredPages, wallTabs } from "./tabs.js";
 
-const mainPages = ["daymap", "calendar", "weather", "train", "departures", "server", "security", "how", "ask", "library", "games", "music", "bench", "printer", "sky", "dealwatch", "settings"];
-const offTheList = ["football", "mission", "mail", "window", "room", "map", "traindiagram", "trainmap", "showoff", "diagnostics", "explorer", "projects", "roadmap", "shared", "sensors", "built", "canvas", "claudepage", "overnight", "robots", "drive"];
+const mainPages = ["daymap", "calendar", "weather", "sky", "train", "departures", "myroom", "inbox", "dealwatch", "music", "library", "games", "printer", "bench", "robots", "server", "security", "ask", "how", "settings"];
+const offTheList = ["football", "mission", "mail", "window", "room", "map", "traindiagram", "trainmap", "showoff", "diagnostics", "explorer", "projects", "roadmap", "shared", "sensors", "built", "canvas", "claudepage", "overnight", "drive"];
 const allSaid = [...wallPages.flatMap((page) => page.say.map((words) => [words, page.id])), ...wallTabs.flatMap((tab) => tab.say.map((words) => [words, tab.id])), ...retiredPages.flatMap((one) => (one.say ?? []).map((words) => [words, one.id]))];
 const opens = (words: string) => allSaid.filter(([one]) => one === words).map(([, id]) => id);
 
@@ -12,7 +12,7 @@ test("the main pages come first, in Phil's order, then the ones off the list tha
   assert.deepEqual(wallPages.filter((page) => page.listed !== false).map((page) => page.id), mainPages);
   assert.deepEqual(pageIds, [...mainPages, ...offTheList]);
   for (const page of mainPages) assert.ok(tabsOf(page).length > 0, page);
-  for (const tab of wallTabs) assert.ok(mainPages.includes(tab.page) || tab.page === "robots", tab.id);
+  for (const tab of wallTabs) assert.ok(mainPages.includes(tab.page), tab.id);
   for (const { id, page } of retiredPages) assert.ok(!pageIds.includes(id) && (page === null || mainPages.includes(page)), id);
   for (const id of ["home", "phone"]) assert.ok(!pageIds.includes(id), `${id} isn't a page`);
 });

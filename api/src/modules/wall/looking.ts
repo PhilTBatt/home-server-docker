@@ -6,7 +6,7 @@ import { shownMsOf, wallFolders, wallPages } from "./pages.js";
 import { barTabOf, nameOf, placeHidden, titleOfPlace } from "./places.js";
 
 export const pageAbout: Readonly<Record<string, string>> = {
-  daymap: "Your day: where it's taken you so far, bit by bit, with your commute, what happened and tomorrow.",
+  daymap: "Your day: where it's taken you so far, bit by bit, with what happened and tomorrow.",
   commute: "Your commute this month: the trains I saw, how many were on time, and what delays have cost you.",
   today: "What happened today: everything the hub noticed today, in order, like alerts, reminders and train changes.",
   goodnight: "Goodnight: what's left tonight and what tomorrow holds.",
@@ -42,6 +42,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   sky: "The night sky over the house: what's up tonight and when to look, with the moon, the planets and the space station.",
   dealwatch: "Deals: the best things under your price now, with everything I'm watching for you beside them.",
   moon: "The moon tonight: how much of it is lit, when it rises and sets, and the week ahead.",
+  robots: "The robots learning to walk and explore in a made-up room, and the family tree of how they got better.",
   settings: "Settings: what's connected, every switch, the Wi-Fi for guests and every page there is.",
   switches: "The switches: every switch of mine and the hub's, grouped, and whether each one is on or off.",
   pages: "The map of maps: every page I can show, in folders, with what to say to open each one.",
@@ -51,6 +52,8 @@ export const pageAbout: Readonly<Record<string, string>> = {
   shared: "Shared things: what you shared to the hub from other apps, newest first, and the ones marked as things to print.",
   sensors: "The sensors: how warm and how damp your room is, whether its door and window are open and since when, and how damp the filament box is, from your own sensor boards.",
   drive: "Drive mode: what the robot's camera sees, with a rough map from its sensor, who's driving and how far behind the picture is.",
+  inbox: "Your inbox: what needs you first, like an app that's stopped or bins to put out, then what's only good to know.",
+  myroom: "Your room: how warm it is, whether the window's open, and which lights are on.",
   overnight: "While you slept: what went on overnight, what I held back, and what's there this morning.",
 };
 
