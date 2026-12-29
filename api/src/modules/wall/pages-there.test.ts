@@ -67,8 +67,8 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "model", private: true },
   { id: "timelapse", without: { PRINTER: "off" }, private: true },
 ];
-const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "ask", "bench", "settings", "calendar", "overnight", "robots", "drive", "inbox"];
-const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "mail", "daymap", "mission", "room", "canvas", "claudepage", "map", "traindiagram", "trainmap", "shared", "sensors", "myroom", "maze"];
+const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "ask", "bench", "settings", "calendar", "overnight", "robots", "drive", "inbox", "map"];
+const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "mail", "daymap", "mission", "room", "canvas", "claudepage", "traindiagram", "trainmap", "shared", "sensors", "myroom", "maze"];
 
 const switchedOffWords = [["GET", "/page-review", pageReviewOff], ["GET", "/city/growth", growthOff], ["POST", "/library/show", wallOff]] as const;
 const wallPagesOff = [["/stations/show", { station: "GGG" }, stationWallOff], ["/train-explorer/show", { from: "XAC", at: "12:33" }, explorerWallOff]] as const;

@@ -24,9 +24,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("64 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 64);
-  assert.equal(new Set(builtInHub).size, 64);
+test("65 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 65);
+  assert.equal(new Set(builtInHub).size, 65);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "spotify", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -126,6 +126,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["the leave buzz", (config) => config.leave?.nudge === true, { ...rail, ...alerts, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }],
     ["play time", (config) => config.playTime?.on === true, steam],
     ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
+    ["the map of the UK", (config) => config.wall.map === true, wall],
     ["touching the wall", (config) => config.wall.touch === true, { WAND: "on", ...wall }],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
     ["the wall's newer pages", (config) => config.wall.folders === true && config.wall.pageSets === true && config.wall.city === true && config.wall.cast === true && config.wall.remote && config.wall.notes && config.wall.music && config.wall.lookUps && config.wall.weather && config.wall.builtPages && config.wall.showMum !== undefined, wall],
@@ -158,7 +159,7 @@ test("half of a pair, or a key without the stations that go with it, still stops
 
 test("a switch that's still one says which setting it needs when what it needs is built in", () => {
   const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE)`), Object.keys(env)[0]);
-  for (const name of ["WAND", "WALL_GLOW", "WALL_TRACKPAD", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_MAP", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "WALL_PINS", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
+  for (const name of ["WAND", "WALL_GLOW", "WALL_TRACKPAD", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "WALL_PINS", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
   wrong({ TRAIN_ALERTS: "on", NTFY_TOPIC: "test-topic", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" });
   for (const text of sources(src).map((file) => readFileSync(file, "utf8"))) assert.doesNotMatch(text, new RegExp(`\\(on (?:only )?needs [^)"]*\\b(?:${builtInHub.join("|")})=on`));
 });

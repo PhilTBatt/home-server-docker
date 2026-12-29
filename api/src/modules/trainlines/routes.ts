@@ -12,7 +12,7 @@ export const linesOff = { error: "The train diagram and the train map are switch
 export const diagramOff = { error: "The train diagram is switched off: set TRAIN_DIAGRAM to on in api/.env (it needs TRAIN_EXPLORER=on too)" };
 export const mapOff = { error: "The train map is switched off: set TRAIN_MAP_LINE to on in api/.env (it needs TRAIN_EXPLORER=on, and RAIL_STATIONS=on unless the stand-in is on)" };
 export const diagramWallOff = { error: "The train diagram's page needs WALL_TOKEN in api/.env, as well as TRAIN_DIAGRAM=on" };
-export const mapWallOff = { error: "The train map's page needs WALL_TOKEN in api/.env and WALL_MAP=on, as well as TRAIN_MAP_LINE=on" };
+export const mapWallOff = { error: "The train map's page needs WALL_TOKEN in api/.env, as well as TRAIN_MAP_LINE=on" };
 export const linesPrivate = { error: "That page is private in guest mode, so it can't be put on the wall now" };
 export const linesViews = ["diagram", "map"] as const;
 export const linesFields = ["view", "by", "train", "journeys"] as const;

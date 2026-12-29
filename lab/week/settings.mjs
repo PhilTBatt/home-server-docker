@@ -104,7 +104,6 @@ export const settings = {
   WALL_SPEAKING: "wobble",
   WALL_STANDBY: "20",
   WALL_TRACKPAD: "on",
-  WALL_MAP: "off",
   LISTS: "on",
   SHARED: "on",
   GOODNIGHT: "on",
