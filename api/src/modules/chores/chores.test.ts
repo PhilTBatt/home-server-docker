@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rename, stat, utimes, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -330,5 +332,34 @@ test("while paused every request is refused before anything is written, and once
     assert.deepEqual(await readdir(join(dir, "requests")), ["0123456789abcdef.job"]);
   } finally {
     pauseChoresWith(undefined);
+  }
+});
+
+test("the latest run of twenty jobs asked for together reads the results once, and an ask after that reads them again", async () => {
+  const dir = await folder();
+  const at = (minute: number) => new Date(now.getTime() - minute * 60_000).toISOString().replace(".000Z", "Z");
+  const save = (id: string, job: string, minute: number) => writeFile(join(dir, "results", `${id}.json`), JSON.stringify({ id, state: "done", job, exit: 0, timedOut: false, seconds: 1, startedAt: at(minute + 1), endedAt: at(minute), limitSeconds: 60, why: null }));
+  await save("0000000000000001", "run-tests", 30);
+  await save("0000000000000002", "rebuild-api", 20);
+  const { kept } = setUp(dir);
+  const real = fs.promises.readFile;
+  let reads = 0;
+  fs.promises.readFile = ((...given: unknown[]) => {
+    if (String(given[0]).endsWith(".json")) reads += 1;
+    return (real as (...args: unknown[]) => unknown)(...given);
+  }) as typeof real;
+  syncBuiltinESMExports();
+  try {
+    const together = await Promise.all(Array.from({ length: 20 }, (_, index) => kept.latest(index === 0 ? "run-tests" : index === 1 ? "rebuild-api" : "pull-images")));
+    assert.deepEqual(together.slice(0, 3).map((one) => one?.id ?? null), ["0000000000000001", "0000000000000002", null]);
+    assert.equal(reads, 2);
+    const going = kept.latest("run-tests");
+    await new Promise((done) => setImmediate(done));
+    await save("0000000000000003", "run-tests", 1);
+    assert.equal((await kept.latest("run-tests"))?.id, "0000000000000003", "a run that finished after another ask began is still seen");
+    await going;
+  } finally {
+    fs.promises.readFile = real;
+    syncBuiltinESMExports();
   }
 });
