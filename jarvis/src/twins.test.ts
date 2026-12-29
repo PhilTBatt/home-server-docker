@@ -70,7 +70,7 @@ test("a line left for any of them changes nothing, whatever it says, and he says
 
 test("what costs money, sends something out or opens a door keeps its own switch on his side, whatever the hub's says", () => {
   const registry = readFileSync(new URL("../../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
-  const kept = ["EXPLAIN", "TEACH", "PROJECTOR", "CANVAS", "MUSIC_BARS", "HOUSE_SOUNDS"];
+  const kept = ["EXPLAIN", "TEACH", "PROJECTOR", "MUSIC_BARS", "HOUSE_SOUNDS"];
   for (const name of kept) {
     assert.ok(!followedNames.includes(name), name);
     assert.ok(registry.includes(`  JARVIS_${name}: "`), `${name} is still one of his`);

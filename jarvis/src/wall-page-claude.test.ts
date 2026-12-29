@@ -444,7 +444,7 @@ test("without JARVIS_WEB_FOUND_ONLY, or without the web, a page run gets no list
 });
 
 test("with JARVIS_WEB off, JARVIS_PAGES_WEB and JARVIS_WEB_FOUND_ONLY on, a page run's guard still refuses a site its own searches didn't find", async () => {
-  const config = readConfig({ ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_FOUND_ONLY: "on", JARVIS_WEB_TOKEN: "fake-plan-token" });
+  const config = readConfig({ ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_FOUND_ONLY: "on", JARVIS_WEB_TOKEN: "fake-plan-token" });
   assert.equal(config.web, "off");
   const pagesWeb = config.pagesWeb === true;
   const early = stream(webInit(), ...pageSearch("capacitor time constant", ["https://a.example/rc"]));

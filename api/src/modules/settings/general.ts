@@ -135,7 +135,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
       : facts.soon === true
         ? row(id, `${name}: volume`, "Waiting for Jarvis to send his switches", false, switchesSoonWhere)
         : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, jarvisTellsWhen);
-  const officeSay = his("JARVIS_OFFICE_DAYS") === "on" ? ' For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".' : his("JARVIS_OFFICE_DAYS") === "off" ? " To tell Jarvis about one day, turn on his switch for it (JARVIS_OFFICE_DAYS) in his settings file, then restart him." : "";
+  const officeSay = facts.his !== null ? ' For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".' : "";
   const laterSay = his("JARVIS_HUB_ACTIONS") === "on" ? 'Ask Jarvis, like "stop the music in 30 minutes".' : his("JARVIS_HUB_ACTIONS") === "off" ? "To ask Jarvis for one, turn on his switch for doing things on the hub (JARVIS_HUB_ACTIONS) in his settings file on the server, then restart him." : "Jarvis sets these when you ask him, while his switch for doing things on the hub (JARVIS_HUB_ACTIONS) is on.";
   const groups: GeneralGroup[] = [
     {

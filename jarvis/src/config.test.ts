@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { brainDir, builtInLine, builtInSettings, chatModes, defaultKokoroVoice, defaultPiperVoice, defaultVolume, engines, followUpSeconds, liveFactsModes, readConfig, readVolume, speechBundleModes, speechStarts, speechStops, spokenStyleModes, thinkingHistories, voiceModes } from "./config.js";
+import { brainDir, builtInLine, builtInSettings, chatModes, defaultKokoroVoice, defaultPiperVoice, defaultVolume, engines, followUpSeconds, liveFactsModes, freshUnread, readConfig, readVolume, speechBundleModes, speechStarts, speechStops, spokenStyleModes, thinkingHistories, voiceModes } from "./config.js";
 import { switchesOf } from "./switches.js";
 
 const key = "sk-ant-test-key";
@@ -12,7 +12,7 @@ test("the brain is always mounted at /brain", () => {
 });
 
 test("reads the API key, and uses the Agent SDK unless told otherwise", () => {
-  assert.deepEqual(readConfig(base), { apiKey: key, engine: "sdk", thinkingHistory: "keep", chats: "fresh", lengthHints: "note", lengthWarn: 80000, lengthCap: null, hubToken: null, hubActions: false, musicYes: "changes", sessionNotes: true, voice: "off", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80, speechStart: "sentence", speechStop: "now", persona: null, ears: "off", earsToken: null, followUp: null, trainAlerts: false, brainQuestions: false, digest: false, phone: false, wall: false, projector: false, wallPages: "off", wallBrain: false, guest: true, modes: false, reminders: false, morning: false, voices: false, sessions: false, otherVoices: "answer", web: "off", webBy: "claude", webToken: null, webLog: false, log: false, spend: null });
+  assert.deepEqual(readConfig(base), { apiKey: key, engine: "sdk", thinkingHistory: "keep", chats: "fresh", lengthHints: "note", lengthWarn: 80000, lengthCap: null, hubToken: null, hubActions: false, musicYes: "changes", sessionNotes: true, voice: "off", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80, speechStart: "sentence", speechStop: "now", persona: null, ears: "off", earsToken: null, followUp: null, trainAlerts: false, brainQuestions: false, digest: false, phone: false, wall: false, projector: false, wallPages: "off", wallBrain: false, guest: true, modes: false, reminders: false, morning: false, voices: false, sessions: false, otherVoices: "answer", web: "off", webBy: "claude", webToken: null, webLog: false, log: false, spend: null, freshChat: 180 });
 });
 
 test("there are two engines, the Agent SDK and the plain API", () => {
@@ -102,7 +102,7 @@ test("refuses an empty API key", () => {
 });
 
 test("ignores other settings", () => {
-  assert.deepEqual(readConfig({ ...base, API_TOKEN: "other", OTHER_SETTING: "x" }), { apiKey: key, engine: "sdk", thinkingHistory: "keep", chats: "fresh", lengthHints: "note", lengthWarn: 80000, lengthCap: null, hubToken: null, hubActions: false, musicYes: "changes", sessionNotes: true, voice: "off", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80, speechStart: "sentence", speechStop: "now", persona: null, ears: "off", earsToken: null, followUp: null, trainAlerts: false, brainQuestions: false, digest: false, phone: false, wall: false, projector: false, wallPages: "off", wallBrain: false, guest: true, modes: false, reminders: false, morning: false, voices: false, sessions: false, otherVoices: "answer", web: "off", webBy: "claude", webToken: null, webLog: false, log: false, spend: null });
+  assert.deepEqual(readConfig({ ...base, API_TOKEN: "other", OTHER_SETTING: "x" }), { apiKey: key, engine: "sdk", thinkingHistory: "keep", chats: "fresh", lengthHints: "note", lengthWarn: 80000, lengthCap: null, hubToken: null, hubActions: false, musicYes: "changes", sessionNotes: true, voice: "off", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80, speechStart: "sentence", speechStop: "now", persona: null, ears: "off", earsToken: null, followUp: null, trainAlerts: false, brainQuestions: false, digest: false, phone: false, wall: false, projector: false, wallPages: "off", wallBrain: false, guest: true, modes: false, reminders: false, morning: false, voices: false, sessions: false, otherVoices: "answer", web: "off", webBy: "claude", webToken: null, webLog: false, log: false, spend: null, freshChat: 180 });
 });
 test("JARVIS_LENGTH_HINTS chooses who says a chat is getting long: the length note by default, or Jarvis himself", () => {
   assert.equal(readConfig(base).lengthHints, "note");
@@ -556,7 +556,7 @@ test("JARVIS_WEB_AFTER_OUTSIDE is left out unless it's ask or block, which need 
   assert.equal(readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: " ask " }).webAfterOutside, "ask");
   assert.equal(readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: "block" }).webAfterOutside, "block");
   for (const value of ["yes", "Ask", "on", "true"]) assert.throws(() => readConfig({ ...auto, JARVIS_WEB_AFTER_OUTSIDE: value }), { message: `JARVIS_WEB_AFTER_OUTSIDE must be off, ask or block, not "${value}"` });
-  const pagesWeb = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
+  const pagesWeb = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_PAGES_WEB: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
   for (const web of [undefined, "off", "ask"]) {
     for (const mode of ["ask", "block"]) {
       assert.throws(() => readConfig({ ...base, JARVIS_WEB: web, JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_WEB_AFTER_OUTSIDE: mode }), { message: `JARVIS_WEB_AFTER_OUTSIDE is ${mode}, but it's about the look-ups he makes himself and the pages Claude Code makes with the web, so it needs JARVIS_WEB=auto or JARVIS_PAGES_WEB=on too. Set one of those, or set JARVIS_WEB_AFTER_OUTSIDE=off` });
@@ -581,12 +581,12 @@ test("JARVIS_SKIP_THINKING is left out unless it's on, with either engine", () =
   for (const value of ["yes", "On", "true"]) assert.throws(() => readConfig({ ...base, JARVIS_ENGINE: "api", JARVIS_SKIP_THINKING: value }), { message: `JARVIS_SKIP_THINKING must be on or off, not "${value}"` });
 });
 
-test("JARVIS_REMINDER_YES is off unless set to lures, which needs the hub's actions", () => {
+test("a reminder that looks like a lure always asks first while he can set reminders, whatever a leftover line says, and he starts without the hub's actions", () => {
   const actions = { ...base, JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
-  for (const value of [undefined, "", "off"]) assert.equal("reminderYes" in readConfig({ ...actions, JARVIS_REMINDER_YES: value }), false);
-  assert.equal(readConfig({ ...actions, JARVIS_REMINDER_YES: " lures " }).reminderYes, true);
-  for (const value of ["on", "Lures", "all"]) assert.throws(() => readConfig({ ...actions, JARVIS_REMINDER_YES: value }), { message: `JARVIS_REMINDER_YES must be off or lures, not "${value}"` });
-  assert.throws(() => readConfig({ ...base, JARVIS_REMINDER_YES: "lures" }), { message: "JARVIS_REMINDER_YES is lures, but JARVIS_HUB_ACTIONS is off, and only the actions let him set reminders. Turn that on, or set JARVIS_REMINDER_YES=off" });
+  for (const value of [undefined, "", "off", "lures", "nonsense"]) {
+    assert.equal(readConfig({ ...actions, JARVIS_REMINDER_YES: value }).reminderYes, true, String(value));
+    assert.equal("reminderYes" in readConfig({ ...base, JARVIS_REMINDER_YES: value }), false, String(value));
+  }
 });
 
 test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper for look-ups or the web for pages", () => {
@@ -594,7 +594,7 @@ test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper
   for (const value of [undefined, "", "off"]) assert.equal("foundOnly" in readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), false);
   assert.equal(readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: " on " }).foundOnly, true);
   for (const value of ["yes", "results", "On"]) assert.throws(() => readConfig({ ...claude, JARVIS_WEB_FOUND_ONLY: value }), { message: `JARVIS_WEB_FOUND_ONLY must be on or off, not "${value}"` });
-  const pages = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
+  const pages = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "fake-plan-token" };
   for (const env of [{ ...base, JARVIS_WEB_FOUND_ONLY: "on" }, { ...claude, JARVIS_WEB_BY: "api", JARVIS_WEB_FOUND_ONLY: "on" }, { ...pages, JARVIS_WEB_FOUND_ONLY: "on" }]) assert.throws(() => readConfig(env), { message: "JARVIS_WEB_FOUND_ONLY is on, but it's about the sites Claude Code opens for his look-ups and his pages, so it needs JARVIS_WEB on with JARVIS_WEB_BY=claude, or JARVIS_PAGES_WEB=on. Set one of those, or set JARVIS_WEB_FOUND_ONLY=off" });
   for (const [web, more] of [["off", {}], ["ask", { JARVIS_WEB: "ask", JARVIS_WEB_BY: "api" }]] as const) {
     const config = readConfig({ ...pages, ...more, JARVIS_PAGES_WEB: "on", JARVIS_WEB_FOUND_ONLY: "on" });
@@ -611,16 +611,28 @@ test("JARVIS_MORNING_LISTEN is off unless it's 2 to 20 whole seconds, and needs 
   assert.throws(() => readConfig({ ...ready, JARVIS_FOLLOW_UP: "off", JARVIS_MORNING_LISTEN: "15" }), /needs JARVIS_FOLLOW_UP set/);
 });
 
-test("JARVIS_DAY_SUMMARY is off unless set to on, needs the hub's tools, and anything else stops Jarvis", () => {
-  assert.equal(readConfig(base).daySummary, undefined);
-  assert.equal(readConfig({ ...base, JARVIS_DAY_SUMMARY: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" }).daySummary, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_DAY_SUMMARY: "on" }), /JARVIS_DAY_SUMMARY is on, but your day comes from the hub, so it needs JARVIS_HUB_TOOLS=on too/);
-  assert.throws(() => readConfig({ ...base, JARVIS_DAY_SUMMARY: "yes" }), /JARVIS_DAY_SUMMARY must be on or off, not "yes"/);
+test("how's my day, office days by voice and cards on the wall come with the hub's tools, whatever a leftover line says, and are plainly off without them", () => {
+  const parts = (env: Record<string, string>) => { const config = readConfig(env); return [config.daySummary, config.officeDays, config.canvas]; };
+  for (const value of ["", "on", "off", "nonsense"]) {
+    const lines = { JARVIS_DAY_SUMMARY: value, JARVIS_OFFICE_DAYS: value, JARVIS_CANVAS: value };
+    assert.deepEqual(parts({ ...base, ...lines, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" }), [true, true, true], value);
+    assert.deepEqual(parts({ ...base, ...lines }), [undefined, undefined, undefined], value);
+  }
+});
+
+test("JARVIS_FRESH_CHAT is a length in minutes and never a switch: unset, off or nonsense is the usual 180, with one line saying so for a value he can't use", () => {
+  for (const value of [undefined, "", "  "]) assert.deepEqual([readConfig({ ...base, JARVIS_FRESH_CHAT: value }).freshChat, freshUnread({ JARVIS_FRESH_CHAT: value })], [180, null]);
+  for (const value of ["10", " 45 ", "1440"]) assert.deepEqual([readConfig({ ...base, JARVIS_FRESH_CHAT: value }).freshChat, freshUnread({ JARVIS_FRESH_CHAT: value })], [Number(value), null]);
+  for (const value of ["off", "on", "9", "1441", "-20", "60.5", "a secret"]) {
+    assert.equal(readConfig({ ...base, JARVIS_FRESH_CHAT: value }).freshChat, 180, value);
+    assert.equal(freshUnread({ JARVIS_FRESH_CHAT: value }), "JARVIS_FRESH_CHAT isn't a whole number of minutes from 10 to 1440, so a fresh chat starts after the usual 180");
+  }
+  assert.ok(!Object.hasOwn(switchesOf(readConfig({ ...base, JARVIS_FRESH_CHAT: "60" })), "JARVIS_FRESH_CHAT"));
 });
 
 test("a setting that's built in now is gone: a line for it left in .env changes nothing, whatever it says, and he says which can go", () => {
   const whole = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_VOICE: "kokoro" };
-  assert.equal(builtInSettings.length, 45);
+  assert.equal(builtInSettings.length, 49);
   const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
   const told = switchesOf(readConfig(whole));
   for (const name of builtInSettings) {

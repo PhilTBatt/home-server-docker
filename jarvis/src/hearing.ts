@@ -106,6 +106,7 @@ export function createStamper(write: (text: string) => void, clock: () => Date):
 
 export const freshLeast = 10;
 export const freshMost = 1440;
+export const freshUsual = 180;
 
 export function freshNote(minutes: number | null): string {
   return minutes === null ? "a fresh chat: the saved one had grown long, and a new one is cheaper and carries no old misunderstandings" : `a fresh chat: your last question was ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`} ago, so the old chat was put away`;

@@ -15,7 +15,7 @@ import { betterInRules, pageToolInRules, readWallRules, rulesFor } from "./wall-
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 const planToken = "fake-plan-token-0123456789abcdef";
-const pages = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken };
+const pages = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken };
 const html = "<!doctype html><html><body><h1>A capacitor</h1></body></html>".padEnd(200, " ");
 const envelope = { version: 1, kind: "page", id: "capacitor", title: "A capacitor filling", from: "claude-code", showOn: ["wall"], seconds: 300, private: false, body: { type: "toy", summary: "Drag the resistor and watch it fill.", messages: ["done"], html } };
 const brief = "A capacitor charging and emptying through a resistor, with a slider for the resistance.";
@@ -283,7 +283,7 @@ test("his status line names both models only with the switch on, and his code bu
   assert.match(jarvisSource, /const better = config\.better === true;/);
   assert.match(jarvisSource, /createPageMaker\(\{ helper: claudePageHelper\(\{ (credential: \{ \[planToken\]: config\.webToken \}, web: pagesWeb, \.\.\.\(pagesWeb && config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\)) \}\), \.\.\.\(better \? \{ better: betterPages\(\{ \1 \}\) \} : \{\}\), send: /, "the better helper gets the same settings as the quick one");
   assert.match(jarvisSource, /process\.stdout\.write\(`\$\{pagesLine\(pagesWhy, pagesWeb, config\.foundOnly === true, better\)\}\\n`\)/);
-  assert.match(jarvisSource, /rulesFor\(await readWallRules\(\), pagesOn, pagesOn && better\)/);
+  assert.match(jarvisSource, /rulesFor\(wallCards\.rules, pagesOn, pagesOn && better\)/);
 });
 
 test("his rules tell him when to choose a better page on one line, kept only while better pages are on and can work", async () => {

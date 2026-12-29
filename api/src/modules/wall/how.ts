@@ -78,7 +78,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "thinking",
     name: "How he thinks",
     says: "The Agent SDK or the plain API, how hard he works, thinking or not, the cache, a persona, and answers for the ear",
-    switches: ["JARVIS_ENGINE", "JARVIS_EFFORT", "JARVIS_SKIP_THINKING", "JARVIS_CACHE", "JARVIS_FRESH_CHAT", "JARVIS_PERSONA"],
+    switches: ["JARVIS_ENGINE", "JARVIS_EFFORT", "JARVIS_SKIP_THINKING", "JARVIS_CACHE", "JARVIS_PERSONA"],
     tools: [],
   },
   {
@@ -124,7 +124,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Reminders and later",
     says: "Reminders, countdowns, lists, routines, do it later (always asks first), snooze anything he said, and habits he spots",
     hubTools: true,
-    switches: ["JARVIS_REMINDER_YES"],
+    switches: [],
     tools: ["get_reminders", "set_reminder", "snooze_reminder", "cancel_reminder", "get_countdowns", "set_countdown", "cancel_countdown", "get_routines", "save_routine", "remove_routine", "set_later", "get_patterns", "offer_pattern", "accept_pattern", "get_lists", "add_to_list", "remove_from_list", "clear_list", "get_print_list", "add_to_print_list", "get_five_a_side", "note_score"],
   },
   {
@@ -132,7 +132,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Mornings and the day",
     says: "The morning wake-up, how's my day, the calendar, mail, deliveries, weather and sky, bins, the Sunday recap and goodnight",
     hubTools: true,
-    switches: ["JARVIS_MORNING_LISTEN", "JARVIS_DAY_SUMMARY"],
+    switches: ["JARVIS_MORNING_LISTEN"],
     tools: ["end_morning", "snooze_morning", "get_calendar", "get_mail", "get_deliveries", "get_events", "get_catch_up", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_sky", "get_planes", "get_bins", "get_recap", "get_wrapped", "get_goodnight", "get_football"],
   },
   {
@@ -140,7 +140,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Trains and getting about",
     says: "Train changes, journeys, runs, lines, the radar, disruptions, watching a train, trams, office days, days off and leaving",
     hubTools: true,
-    switches: ["JARVIS_OFFICE_DAYS"],
+    switches: [],
     tools: ["get_train_run", "get_journeys", "get_disruptions", "get_train_share_link", "get_rail_radar", "get_rail_stations", "get_train_lines", "get_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_station_board", "watch_train", "get_trams", "get_tram_radar", "get_commute", "get_office_days", "get_leave_nudge", "get_leave_plan", "set_leave_plan", "clear_leave_plan"],
   },
   {
@@ -162,7 +162,8 @@ export const howGroups: readonly HowGroup[] = [
     id: "making",
     name: "Cards and pages",
     says: "Cards you can tap, pages Claude Code writes (web too, like another page), page-making mode, ideas, circuits, PCs, design",
-    switches: ["JARVIS_CANVAS", "JARVIS_PAGES", "JARVIS_PAGES_WEB", "JARVIS_PAGE_LIKE", "JARVIS_PAGE_MODE", "JARVIS_MAKE_IDEAS"],
+    hubTools: true,
+    switches: ["JARVIS_PAGES", "JARVIS_PAGES_WEB", "JARVIS_PAGE_LIKE", "JARVIS_PAGE_MODE", "JARVIS_MAKE_IDEAS"],
     tools: ["show_on_wall", "get_wall_answers", "get_circuit", "change_circuit", "get_pc_build", "change_pc_build", "get_build_guide", "open_build_guide", "bench_ask", "get_making", "add_to_project", "get_studio_design", "change_studio_design", "show_studio_design", "start_gadget", "get_robot", "get_robot_run", "start_robot_run", "stop_robot_run", "show_robot_run", "get_drive_mode", "get_drives"],
   },
   {

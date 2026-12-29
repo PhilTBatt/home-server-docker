@@ -369,7 +369,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     research: { wordIn: researchWordIn, act: async () => (did("findings", null), { say: "It's still going." }) },
     email: (word, one) => onEmailWord(token, word, one),
     lists: listsWords({ token, now: () => now }),
-    that: thatTracker({ token, canvas: true, now: () => now }),
+    that: thatTracker({ token, now: () => now }),
     pageReview: pageReviewWords({ token }),
     looking: createLooking(token),
     routines: { list: () => routines() as Routine[] },

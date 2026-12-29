@@ -209,7 +209,7 @@ test("typed, how's my day goes to Claude as it is, so Claude uses its own tools"
   await chat.end();
 });
 
-test("with JARVIS_DAY_SUMMARY off, how's my day still gets an answer, from Claude as an ordinary question", { timeout: 5_000 }, async () => {
+test("without the hub's tools, how's my day still gets an answer, from Claude as an ordinary question", { timeout: 5_000 }, async () => {
   const chat = dayChat({ day: "off" });
   await chat.say("how's my day");
   assert.equal(chat.asked.length, 1);

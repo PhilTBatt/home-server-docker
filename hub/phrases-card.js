@@ -105,7 +105,7 @@ export function phrasesFound(phrases, find, where) {
 }
 
 /** @type {Readonly<Record<string, string>>} */
-export const switchNames = { JARVIS_CANVAS: "cards on the wall", JARVIS_CONVERSATION: "chatting without the wake word", JARVIS_DAY_SUMMARY: "how is my day", JARVIS_EARS: "how Jarvis listens", JARVIS_EXPLAIN: "what is wrong with the server", JARVIS_HUB_ACTIONS: "doing things on the hub", JARVIS_HUB_TOOLS: "reading the hub", JARVIS_INTERRUPT: "cutting him off by voice", JARVIS_OFFICE_DAYS: "office days by voice", JARVIS_PAGE_MODE: "page-making mode", JARVIS_PROJECTOR: "the projector by voice", JARVIS_RESEARCH: "research in the background", JARVIS_TEACH: "teach me the last patch", JARVIS_TVS: "the TVs by voice", JARVIS_VOICE: "his voice", JARVIS_VOICES: "knows whose voice it is", JARVIS_WEB: "looking things up" };
+export const switchNames = { JARVIS_CONVERSATION: "chatting without the wake word", JARVIS_EARS: "how Jarvis listens", JARVIS_EXPLAIN: "what is wrong with the server", JARVIS_HUB_ACTIONS: "doing things on the hub", JARVIS_HUB_TOOLS: "reading the hub", JARVIS_INTERRUPT: "cutting him off by voice", JARVIS_PAGE_MODE: "page-making mode", JARVIS_PROJECTOR: "the projector by voice", JARVIS_RESEARCH: "research in the background", JARVIS_TEACH: "teach me the last patch", JARVIS_TVS: "the TVs by voice", JARVIS_VOICE: "his voice", JARVIS_VOICES: "knows whose voice it is", JARVIS_WEB: "looking things up" };
 
 /**
  * @param {string[]} switches

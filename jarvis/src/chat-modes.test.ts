@@ -1722,7 +1722,7 @@ test("with days off, saying I'm off tomorrow or cancel my day off goes through t
   await without.end();
 });
 
-test("with JARVIS_OFFICE_DAYS on, saying I'm going in tomorrow or I'm working from home tomorrow changes the day through the hub, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+test("saying I'm going in tomorrow or I'm working from home tomorrow changes the day through the hub, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, office: true });
   await chat.say("Jarvis, I'm going in tomorrow.");
   await chat.say("I'm working from home tomorrow");
@@ -2222,7 +2222,7 @@ test("with it on, when Claude answers only that it wasn't said to him, nothing i
   await off.end();
 });
 
-test("with JARVIS_FRESH_CHAT set, the first question after the quiet gap starts a fresh chat and says why; before the gap it's the same chat", { timeout: 5_000 }, async () => {
+test("the first question after the quiet gap starts a fresh chat and says why; before the gap it's the same chat", { timeout: 5_000 }, async () => {
   let at = Date.parse("2026-12-08T20:00:00Z");
   const chat = modeChat({ modes: true, fresh: { afterMs: 3 * 3_600_000, longAt: 80_000 }, clock: () => new Date(at) });
   await chat.say("What's on tonight?");
@@ -2303,7 +2303,7 @@ test("with it on, you misheard me after one of his own code words says he did th
   await voiced.end();
 });
 
-test("with JARVIS_FRESH_CHAT set, a guest chat is never put away for a fresh one", { timeout: 5_000 }, async () => {
+test("a guest chat is never put away for a fresh one", { timeout: 5_000 }, async () => {
   let at = Date.parse("2026-12-08T20:00:00Z");
   const chat = modeChat({ modes: true, fresh: { afterMs: 3 * 3_600_000, longAt: 80_000 }, clock: () => new Date(at) });
   await chat.say("What's on tonight?");

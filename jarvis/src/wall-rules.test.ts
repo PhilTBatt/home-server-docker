@@ -7,7 +7,7 @@ import { readConfig } from "./config.js";
 import { actionsEnv, allowedHubTools, firstHubTools, hubActionTools, hubCanvasTools, hubNoYesTools, hubReadTools, isHubAction, needsHubYes } from "./hub-tools.js";
 import { hubToolNames } from "./stand-in-hub.js";
 import { switchesOf } from "./switches.js";
-import { readWallRules, wallRulesCharLimit, wallRulesFraming, wallRulesLine, withWallRules } from "./wall-rules.js";
+import { readWallRules, tryWallRules, wallRulesCharLimit, wallRulesFraming, wallRulesLine, withWallRules } from "./wall-rules.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 const tools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" };
@@ -15,17 +15,15 @@ const hub = { command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], tok
 const settings = { model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" } };
 const realRules = new URL("../wall-rules.md", import.meta.url);
 
-test("JARVIS_CANVAS is off unless on, needs the hub's tools, refuses anything else, and is shown with his switches", () => {
-  assert.ok(!("canvas" in readConfig(base)));
-  assert.ok(!("canvas" in readConfig({ ...tools, JARVIS_CANVAS: "off" })));
-  assert.equal(readConfig({ ...tools, JARVIS_CANVAS: "on" }).canvas, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_CANVAS: "on" }), { message: "JARVIS_CANVAS is on, but cards go up through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_CANVAS=off" });
-  for (const value of ["yes", "On", "words"]) assert.throws(() => readConfig({ ...tools, JARVIS_CANVAS: value }), { message: `JARVIS_CANVAS must be on or off, not "${value}"` }, value);
-  assert.equal(switchesOf(readConfig(base)).JARVIS_CANVAS, "off");
-  assert.equal(switchesOf(readConfig({ ...tools, JARVIS_CANVAS: "on" })).JARVIS_CANVAS, "on");
+test("cards are his whenever he has the hub's tools, whatever a leftover line says, are plainly off without them, and aren't one of his switches", () => {
+  for (const value of [undefined, "", "on", "off", "nonsense"]) {
+    assert.ok(!("canvas" in readConfig({ ...base, JARVIS_CANVAS: value })), String(value));
+    assert.equal(readConfig({ ...tools, JARVIS_CANVAS: value }).canvas, true, String(value));
+  }
+  assert.ok(!Object.hasOwn(switchesOf(readConfig(tools)), "JARVIS_CANVAS"));
 });
 
-test("the two card tools are his only with JARVIS_CANVAS on, need no yes, and his copy of the hub's server is told to give its shorter words", () => {
+test("the two card tools are his only with the hub's tools, need no yes, and his copy of the hub's server is told to give its shorter words", () => {
   assert.deepEqual(hubCanvasTools, ["show_on_wall", "get_wall_answers"]);
   for (const tool of hubCanvasTools) {
     assert.ok(!hubReadTools.includes(tool) && !hubActionTools.includes(tool) && !hubNoYesTools.includes(tool), tool);
@@ -58,7 +56,7 @@ test("a guest chat is started with no hub, so it never gets the card tools", () 
   const jarvis = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.match(jarvis, /hub: guest \? undefined : hub/);
   assert.match(jarvis, /wallRules: guest \? null : wallRules/, "nor the rules' text");
-  assert.match(jarvis, /const wallRules = config\.canvas === true \? rulesFor\(await readWallRules\(\), pagesOn, pagesOn && better\) : null;/, "read once at start, and only with the switch on");
+  assert.match(jarvis, /const wallRules = wallCards === null \|\| wallCards\.rules === null \? null : rulesFor\(wallCards\.rules, pagesOn, pagesOn && better\);/, "read once at start, and only with the switch on");
 });
 
 test("the rules file fits under its cap, with room to grow, and goes into his instructions with its own framing line", async () => {
@@ -83,11 +81,14 @@ test("in his instructions the rules sit with the base, before the persona, and n
   assert.ok(!systemFor(guestChatSystem, { ...parts, wallRules: null }).includes(wallRulesFraming));
 });
 
-test("a missing, empty, unreadable or too long rules file stops him starting, in plain words", async () => {
+test("a missing, empty, unreadable or too long rules file never stops him starting: he's told why in plain words and has no cards or pages of his own", async () => {
   const missing = Object.assign(new Error("no such file"), { code: "ENOENT" });
-  await assert.rejects(readWallRules("/app/wall-rules.md", async () => Promise.reject(missing)), { message: "JARVIS_CANVAS is on, but there's no jarvis/wall-rules.md to read. Put it back from the repo, or set JARVIS_CANVAS=off" });
-  await assert.rejects(readWallRules("/app/wall-rules.md", async () => Promise.reject(new Error("permission denied"))), { message: "JARVIS_CANVAS is on, but jarvis/wall-rules.md couldn't be read: permission denied" });
-  await assert.rejects(readWallRules("/app/wall-rules.md", async () => " \n\u200b "), { message: "JARVIS_CANVAS is on, but jarvis/wall-rules.md is empty. Put it back from the repo, or set JARVIS_CANVAS=off" });
-  await assert.rejects(readWallRules("/app/wall-rules.md", async () => "x".repeat(wallRulesCharLimit + 1)), { message: `JARVIS_CANVAS is on, but jarvis/wall-rules.md is ${wallRulesCharLimit + 1} characters long; keep it to ${wallRulesCharLimit}, since it goes with every question` });
-  assert.equal(await readWallRules("/app/wall-rules.md", async () => "x".repeat(wallRulesCharLimit)), "x".repeat(wallRulesCharLimit));
+  const tried = (read: () => Promise<string>) => tryWallRules(() => readWallRules("/app/wall-rules.md", read));
+  assert.deepEqual(await tried(async () => Promise.reject(missing)), { rules: null, why: "there's no jarvis/wall-rules.md to read, so put it back from the repo" });
+  assert.deepEqual(await tried(async () => Promise.reject(new Error("permission denied"))), { rules: null, why: "jarvis/wall-rules.md couldn't be read: permission denied" });
+  assert.deepEqual(await tried(async () => " \n\u200b "), { rules: null, why: "jarvis/wall-rules.md is empty, so put it back from the repo" });
+  assert.deepEqual(await tried(async () => "x".repeat(wallRulesCharLimit + 1)), { rules: null, why: `jarvis/wall-rules.md is ${wallRulesCharLimit + 1} characters long; keep it to ${wallRulesCharLimit}, since it goes with every question` });
+  assert.deepEqual(await tried(async () => "x".repeat(wallRulesCharLimit)), { rules: "x".repeat(wallRulesCharLimit), why: null });
+  const jarvis = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  for (const wired of ["placed === undefined || wallCards === null || wallCards.rules === null ? placed", "wallCards?.why ?? (await pagesProblem(pagesWeb))", "warn(`${wallCards.why}. Until then he puts up no cards or pages of his own`)"]) assert.ok(jarvis.includes(wired), wired);
 });

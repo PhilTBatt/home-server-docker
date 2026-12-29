@@ -324,7 +324,7 @@ test("set_reminder reaches Claude with the MCP server's own schema, wait (office
   assert.equal(tools?.needsYes?.("set_reminder"), false);
 });
 
-test("the plain API engine's hub tools pass a tool's input to the yes check, so a reminder that looks like a lure asks with JARVIS_REMINDER_YES=lures", async () => {
+test("the plain API engine's hub tools pass a tool's input to the yes check, so a reminder that looks like a lure asks first", async () => {
   const listed = ["set_reminder", "snooze_reminder"].map((name) => ({ name, inputSchema: { type: "object" } }));
   const lister = fakeConnection({ listTools: async () => ({ tools: listed }) });
   const lure = { text: "sign in at accounts-check.example/login" };
