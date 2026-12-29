@@ -716,3 +716,12 @@ test("the brain in the program is the brain on the screen, to a hundredth of a d
   assert.equal(waves.length, 8);
   waves.forEach(([amp, phase, mid], at) => assert.ok(Math.abs(mid + amp * Math.sin(2 * Math.PI * 0.8 * 0.4 + phase) - out[at]) < 1e-3));
 });
+
+test("the Robots and Gadget studios read circuits without downloading the Circuit studio's lessons", async () => {
+  for (const page of ["robots", "gadget"]) {
+    const built = await build({ entryPoints: [`src/${page}.tsx`], bundle: true, splitting: true, format: "esm", target: "es2020", minify: true, outdir: "out", write: false, metafile: true, logLevel: "silent", absWorkingDir: here });
+    const read = Object.keys(built.metafile.inputs);
+    assert.ok(read.includes("src/circuits/api.ts"), page);
+    for (const name of ["lessons", "lesson-run", "shortcut-lesson", "kit-checks", "starters"]) assert.ok(!read.includes(`src/circuits/${name}.ts`), `${page} brings in ${name}.ts`);
+  }
+});
