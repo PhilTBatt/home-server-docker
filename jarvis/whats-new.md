@@ -420,3 +420,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29: One command on the server tries a whole backup: it brings everything back into a private folder, checks it and deletes it. Another gets a new machine ready if this one ever dies.
 - 2026-12-29: An old phone or tablet can be a little hub screen, with the time, what's on and six big buttons you choose. On your phone, open Gadgets, tap Add a gadget, and type the code it gives you on the old one. It has a switch of its own, off to begin with.
 - 2026-12-29: The hub app fills a tablet's or a laptop's screen now, with all nine places along the top and two columns, instead of a strip down the middle.
+- 2026-12-29 DRIVE_MODE: Your robot can go round a room by itself. On the drive screen open the menu and pick Let it drive itself. It turns away from what its distance sensor hears, and stops after three minutes or when you touch anything.

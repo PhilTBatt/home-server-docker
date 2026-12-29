@@ -83,7 +83,7 @@ export function menuOf(look, place, tilt = null, race = null, nunchuk = null) {
       { label: "", rows: [{ key: "drive", words: "Back to driving" }] },
       ...(look.cameras.length === 0 ? [] : [{ label: "View", rows: look.cameras.map((eye) => ({ key: `view:${eye.id}`, words: eye.name, on: eye.id === look.view })) }]),
       { label: `Top speed, now ${setup.top}%`, rows: [{ key: "slower", words: "Slower", off: setup.top <= limits.topLeast }, { key: "faster", words: "Faster", off: setup.top >= limits.topMost }] },
-      { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }, { key: "race", words: "Race yourself", more: true, ...(race?.racing === true ? { on: true } : {}) }] },
+      { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }, { key: "wander", words: "Let it drive itself" }, { key: "race", words: "Race yourself", more: true, ...(race?.racing === true ? { on: true } : {}) }] },
       ...(nunchuk === null ? [] : [{ label: "Nunchuk", rows: [{ key: "nunchuk", words: nunchuk.steer === "tilt" ? "Steers by tilting" : "Steers by its stick", more: true }] }]),
       { label: "This device", rows: [...(tilt === null ? [] : [{ key: "tilt", words: "Steer by tilting it", on: tilt }]), { key: "camera", words: "Use it as a camera" }, { key: "try", words: "Try a controller" }] },
       { label: "", rows: [{ key: "leave", words: "Leave drive mode" }] },

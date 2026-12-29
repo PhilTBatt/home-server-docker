@@ -13,6 +13,8 @@ import type { Race, RaceNo } from "./race.js";
 import type { OffWhy, Session } from "./session.js";
 import { limits, steady, times, type Look, type Order, type Setup, type SticksKind } from "./shared.js";
 import type { Waits } from "./waits.js";
+import type { Wander } from "./wander.js";
+import { wanderGuestsRefused, wanderRoutes } from "./wander-routes.js";
 import { askerOf, mayUse, notYourKey, type Asker, type DriveRoute } from "./who.js";
 
 export const smallBody = 4 * 1024;
@@ -54,11 +56,11 @@ export const pretendName = "Pretend robot";
 
 export const choiceNotKept = { error: "That couldn't be saved, so the Nunchuk's as it was" };
 
-const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/hand", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "GET /drive/race", "POST /drive/race", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film", ...himselfGuestsRefused];
+const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/hand", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "GET /drive/race", "POST /drive/race", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film", ...himselfGuestsRefused, ...wanderGuestsRefused];
 
 const handled: readonly DriveRoute[] = ["POST /drive/view", "POST /drive/menu", "POST /drive/start"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; wander: Wander; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -85,7 +87,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
   const shut = (route: DriveRoute): { code: number; words: { error: string; why?: string } } | null => {
     mind();
     if (options.locked()) return { code: 423, words: driveModeLocked };
-    return options.guest() && guestsRefused.includes(route) ? { code: 409, words: himselfGuestsRefused.includes(route) ? { ...driveModeGuest, why: "guests" } : driveModeGuest } : null;
+    return options.guest() && guestsRefused.includes(route) ? { code: 409, words: [...himselfGuestsRefused, ...wanderGuestsRefused].includes(route) ? { ...driveModeGuest, why: "guests" } : driveModeGuest } : null;
   };
   const gate = (route: DriveRoute) => ({
     logLevel: "warn" as const,
@@ -98,9 +100,13 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
       askers.set(request, asker);
       if (asker.gadget !== null) options.heard?.(asker.gadget.id);
       if (route === "POST /drive/stop") return session.stop("asked");
+      if (route === "POST /drive/wander/stop") options.wander.stop();
       const no = shut(route);
       if (no !== null) return reply.code(no.code).send(no.words);
-      if (asker.gadget !== null && handled.includes(route)) options.himself?.pressed();
+      if (asker.gadget !== null && handled.includes(route)) {
+        options.himself?.pressed();
+        options.wander.pressed();
+      }
     },
   });
   const asker = (request: FastifyRequest): Asker => askers.get(request) as Asker;
@@ -196,7 +202,8 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     }
   });
 
-  himselfRoutes(app, { himself: options.himself, waits, gate, guest: options.guest, asker });
+  himselfRoutes(app, { himself: options.himself, waits, gate, guest: options.guest, asker, wandering: options.wander.isOn });
+  wanderRoutes(app, { wander: options.wander, waits, gate, himselfOn: () => options.himself?.isOn() === true });
 
   app.get("/race", gate("GET /drive/race"), async () => options.race.seen());
 
@@ -271,8 +278,10 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     const { who: from, gadget } = asker(request);
     const who = gadget?.id ?? `page-${sticks.boot}`;
     if (often(who)) return reply.code(429).send(tooOften);
-    options.himself?.touched(`hand-${who}`, sticks);
-    options.himself?.touched(`stick-${who}`, { ...sticks, drive: sticks.y, slide: 0 });
+    for (const one of [options.himself, options.wander]) {
+      one?.touched(`hand-${who}`, sticks);
+      one?.touched(`stick-${who}`, { ...sticks, drive: sticks.y, slide: 0 });
+    }
     const answer = options.hand.take({ who, id: gadget?.id ?? "nunchuk", name: gadget?.name ?? plainNames.nunchuk }, from === "login" ? sticks : { ...sticks, at: undefined });
     const sight = sightFor(request);
     if (from === "login" && sight !== null) reply.header("x-sight-ms", String(sight));
