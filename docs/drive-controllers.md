@@ -210,7 +210,7 @@ What each one does:
 - **Stop everything** stops the robot and leaves drive mode, on any set, then pauses the music. The robot goes first, and nothing Spotify does can hold that up. With guests here it still stops the robot, and leaves the music alone.
 - **Go home** puts the wall on Home. **The menu** opens the wall's menu, or the app's own Menu when the Nunchuk's working the app. While drive mode's on it only says where that menu is.
 - **Play or pause** and **Lights on or off** do that whatever's on the screen.
-- Only Stop everything does anything to the robot. With guests here the others do nothing, and in a lockdown the robot is stopped already.
+- Any of them takes over from the robot when it's driving itself or Jarvis is driving it, so it stands still. Apart from that only Stop everything does anything to the robot. With guests here the others do nothing, and in a lockdown the robot is stopped already.
 - **It isn't an emergency stop.** It goes over the Wi-Fi or through the phone like everything else. Letting go of Z is still the quickest stop, and the robot stops by itself if it hears nothing.
 - They work on the Wi-Fi, and with the Nunchuk plugged into a phone, a Windows PC or a Mac. **Plugged into a Linux laptop they do nothing.** None of it has been tried on real parts yet, only on the simulated Pico.
 

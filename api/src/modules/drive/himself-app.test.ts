@@ -270,7 +270,7 @@ test("a pad that says it's all held while it wakes up, and a Nunchuk lying at an
   assert.equal((await told()).go, id);
   await pad([0, 0, 0, 0, 0, 0], 1);
   assert.equal((await told()).ended?.why, "taken");
-  for (const push of [{ y: 1 }, { y: -0.4 }, { spin: 0.5 }, { drive: 0.8 }, { buttons: 1 }, { go: true }]) {
+  for (const push of [{ y: 1 }, { y: -0.4 }, { spin: 0.5 }, { drive: 0.8 }, { buttons: 1 }, { extra: 1 }, { go: true }]) {
     await nunchuk();
     await nap(600);
     const next = await go();

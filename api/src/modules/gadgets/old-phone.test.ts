@@ -206,7 +206,7 @@ test("an old phone is kept in a file of its own, so the files a hub from before 
   await writeFile(join(dir, oldPhonesFileName), "{");
   const hurt = createGadgets({ file });
   await hurt.load();
-  assert.deepEqual([hurt.whose(token), hurt.whose(robot.token)?.id, hurt.readable?.()], [null, "robot-1", true], "a broken one stops only old phones");
+  assert.deepEqual([hurt.whose(token), hurt.whose(robot.token)?.id, hurt.readable?.(), hurt.whole?.(), again.whole?.()], [null, "robot-1", true, false, true], "a broken one stops only old phones");
   assert.equal(await hurt.add({ name: "Desk phone", kind: "oldphone" }, new Date()), "not saved");
   assert.equal(typeof (await hurt.add({ name: "Face", kind: "face" }, new Date())), "object");
   assert.equal(await again.remove("oldphone-1"), "removed");

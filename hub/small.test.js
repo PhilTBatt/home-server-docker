@@ -25,6 +25,7 @@ test("a small copy does the same as the file it's made from, and is only just ne
   await inFolder(async (folder, out) => {
     writeFileSync(join(folder, "one.js"), "/** @param {number} number */\nexport function twice(number) {\n  return number * 2;\n}\n");
     writeFileSync(join(folder, "one.test.js"), "never();\n");
+    for (const name of ["old.js", "old.css"]) writeFileSync(join(folder, name), "\n");
     writeFileSync(join(folder, "one.css"), ".a {\n  color: red;\n}\n");
     const saved = Date.parse("2026-12-01T08:00:00.000Z") / 1000;
     for (const name of ["one.js", "one.css"]) utimesSync(join(folder, name), saved, saved);

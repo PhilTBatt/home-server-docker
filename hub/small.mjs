@@ -3,11 +3,11 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transform } from "esbuild";
 
-const testOnly = /\.test\.js$|-rig\.js$/;
+const leftOut = /\.test\.js$|-rig\.js$|^old\.(js|css)$/;
 
 export async function makeSmall(from, to) {
   mkdirSync(to, { recursive: true });
-  const names = readdirSync(from).filter((name) => /\.(js|css)$/.test(name) && !testOnly.test(name));
+  const names = readdirSync(from).filter((name) => /\.(js|css)$/.test(name) && !leftOut.test(name));
   for (const name of names) {
     const file = join(from, name);
     const saved = statSync(file).mtimeMs;

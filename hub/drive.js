@@ -4,7 +4,7 @@ import { clearMm, createMenu, createPusher, menuOf, setupAfter, spinOf, testMost
 import { bootWord, sticksOf, times, wheelNames } from "./drive-shared.js";
 import { drawGuide, handPath, heardLately, isHandNow, setNames, usedLately } from "./nunchuk-guide.js";
 import { againWords, createView, delayWords, nextEye, saysFor, slowFromMs, troubleOf, troubleWords } from "./drive-view.js";
-import { createWander, pickHeld } from "./drive-wander.js";
+import { createWander, pickHeld, wanderId } from "./drive-wander.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Setup} Setup */
@@ -353,7 +353,7 @@ function notice(now, look) {
   else {
     const other = otherDriver(look);
     now.shut = true;
-    now.other ||= other?.id === jarvisId || (other?.go === true && look.stopped === null);
+    now.other ||= other?.id === jarvisId || other?.id === wanderId || (other?.go === true && look.stopped === null);
   }
 }
 

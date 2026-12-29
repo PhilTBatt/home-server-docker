@@ -58,7 +58,7 @@ export const choiceNotKept = { error: "That couldn't be saved, so the Nunchuk's 
 
 const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/hand", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/wiring", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "GET /drive/race", "POST /drive/race", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film", ...himselfGuestsRefused, ...wanderGuestsRefused];
 
-const handled: readonly DriveRoute[] = ["POST /drive/view", "POST /drive/menu", "POST /drive/start"];
+const handled: readonly DriveRoute[] = ["POST /drive/view", "POST /drive/menu", "POST /drive/start", "POST /drive/wiring"];
 
 export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; wander: Wander; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; chooseExtras: (next: readonly ExtraDo[]) => Promise<"saved" | "not saved">; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
@@ -78,6 +78,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
   const askers = new WeakMap<FastifyRequest, Asker>();
   const rates = new Map<string, number[]>();
   const offTold = new Map<string, number>();
+  const extrasDown = new Map<string, number>();
 
   const mind = (): void => {
     if (!session.isOn()) return;
@@ -285,9 +286,14 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     const { who: from, gadget } = asker(request);
     const who = gadget?.id ?? `page-${sticks.boot}`;
     if (often(who)) return reply.code(429).send(tooOften);
+    const extra = sticks.extra ?? 0;
+    const extraPressed = (extra & ~(extrasDown.get(who) ?? 0)) !== 0;
+    if (extra === 0) extrasDown.delete(who);
+    else extrasDown.set(who, extra);
     for (const one of [options.himself, options.wander]) {
       one?.touched(`hand-${who}`, sticks);
       one?.touched(`stick-${who}`, { ...sticks, drive: sticks.y, slide: 0 });
+      if (extraPressed) one?.pressed();
     }
     const answer = options.hand.take({ who, id: gadget?.id ?? "nunchuk", name: gadget?.name ?? plainNames.nunchuk }, from === "login" ? sticks : { ...sticks, at: undefined });
     const sight = sightFor(request);

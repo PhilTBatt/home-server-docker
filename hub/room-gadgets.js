@@ -1,6 +1,6 @@
 // @ts-check
 
-export const gadgetWords = { pad: "Game pad", controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box board", doorboard: "Door board", windowboard: "Window board", test: "Test board", robot: "Robot", nunchuk: "Nunchuk", camera: "Camera", handheld: "3DS", face: "Jarvis's face", littlescreen: "Little screen", clipon: "Clip-on" };
+export const gadgetWords = { pad: "Game pad", controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box board", doorboard: "Door board", windowboard: "Window board", test: "Test board", robot: "Robot", nunchuk: "Nunchuk", camera: "Camera", handheld: "3DS", face: "Jarvis's face", littlescreen: "Little screen", clipon: "Clip-on", oldphone: "Old phone or tablet" };
 export const mostGadgets = 16;
 export const gadgetsEveryMs = 10_000;
 export const restsOn = ["desk", "table", "shelf", "drawers", "tv-stand", "wardrobe", "bed", "sofa", "chair", "box"];

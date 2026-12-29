@@ -53,6 +53,7 @@ export const gadgetShapes: Record<string, Part[]> = {
   face: [box([11, 9, 3], [0, 0, 0], dark), lit([9.5, 7, 0.4], [0, 1, 1.6]), ball([1.6, 2.4, 0.8], [-2, 3.6, 1.9], key), ball([1.6, 2.4, 0.8], [2, 3.6, 1.9], key)],
   littlescreen: [box([8, 1, 4], [0, 0, 0], shell), box([8, 6, 1.4], [0, 1, 0], dark), lit([6.6, 4.4, 0.4], [0, 1.8, 0.8])],
   clipon: [box([6, 4.5, 1.6], [0, 2, 0], dark), lit([4.6, 3, 0.4], [0, 2.8, 0.9]), box([2, 5, 1], [0, 0, -1.6], warm)],
+  oldphone: [box([8, 1.2, 3], [0, 0, -1], shell), box([6, 11, 1], [0, 1.2, -0.5], dark), lit([5.2, 8.6, 0.4], [0, 2.4, 0.2])],
 };
 
 export function shapeOf(kind: string): Part[] {
