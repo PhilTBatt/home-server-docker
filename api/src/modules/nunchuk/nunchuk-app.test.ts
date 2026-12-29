@@ -20,6 +20,7 @@ import { createModes } from "../modes/modes.js";
 import type { SpotifyAuth } from "../spotify/auth.js";
 import { createSpotifyClient } from "../spotify/client.js";
 import { standInClientId, standInRedirect, standInSpotify } from "../spotify/stand-in.js";
+import { drivingSaid } from "./setup.js";
 import type { HandReply, HandView } from "./hand.js";
 
 const tv = "tvscreen01";
@@ -208,11 +209,26 @@ test("only the Nunchuk's own key and his phone's page may send it, only his logi
     assert.deepEqual((await it.app.inject({ url: "/drive/hand", headers })).json(), notYourKey);
   }
   assert.equal((await it.app.inject({ method: "POST", url: "/drive/hand", cookies: phone, headers: page, payload: { v: 1, boot: "aaaa0002", n: 1, kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0 } })).statusCode, 200);
-  for (const bad of [{ y: 2 }, { y: undefined }, { kind: "pad" }, { more: 1 }]) assert.deepEqual((await it.post(bad)).json(), wrongShape, JSON.stringify(bad));
+  for (const bad of [{ y: 2 }, { y: undefined }, { kind: "pad" }, { more: 1 }, { at: "wall" }]) assert.deepEqual((await it.post(bad)).json(), wrongShape, JSON.stringify(bad));
   await it.poll();
   const before = (await it.poll()).controls.n;
   await it.lockdown.lock("phone", new Date());
   await it.post({ go: true });
   assert.deepEqual((await it.post()).json(), driveModeLocked);
   assert.equal((await it.app.inject({ url: `/wall/jarvis?after=-1&screen=${tv}`, headers: wall })).json().controls?.n ?? before, before);
+});
+
+test("only a page he's logged in to can say it's the app that's in front, and an open wall says when drive mode has the Nunchuk", async (t) => {
+  const it = await sofa(t);
+  const pageSends = async (more: object, boot = "aaaa0003", n = 1) => (await it.app.inject({ method: "POST", url: "/drive/hand", cookies: phone, headers: page, payload: { v: 1, boot, n, kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0, ...more } })).json() as HandReply;
+  assert.equal((await pageSends({ at: "app" })).set, "app");
+  assert.deepEqual((await pageSends({ at: "app", buttons: buttons.swap }, "aaaa0003", 2)).app, ["back"]);
+  assert.equal((await it.send({ at: "app" })).set, "menus", "its own key can't");
+  assert.equal((await pageSends({ at: "app-wall" }, "aaaa0004")).set, "app", "no wall is open yet");
+  await it.poll();
+  assert.equal((await pageSends({ at: "app-wall" }, "aaaa0004", 2)).set, "menus");
+  await it.app.inject({ method: "POST", url: "/drive/start", cookies: phone, headers: page, payload: { robot: "pretend" } });
+  const { seq } = await it.poll();
+  await it.send({ buttons: buttons.menu });
+  assert.match(JSON.stringify((await it.poll("&step=0", seq)).controls), new RegExp(drivingSaid));
 });

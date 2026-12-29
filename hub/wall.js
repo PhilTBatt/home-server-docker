@@ -6417,7 +6417,7 @@ window.addEventListener("pointerdown", (event) => {
 window.addEventListener("pointermove", (event) => castTalk.move({ x: event.clientX, y: event.clientY }));
 window.addEventListener("pointerup", () => castTalk.up());
 if (casting.asked) castPadTick();
-passNunchuk({ refused: (status) => controls.say(status === 401 || status === 403 ? "Log in to the hub app on this device, then the Nunchuk can work this" : "The hub isn't taking the Nunchuk just now") });
+passNunchuk({ came: (set) => set === "robot" && controls.say("Drive mode is on, so the Nunchuk works the robot. Turn drive mode off to use it here"), refused: (status) => controls.say(status === 401 || status === 403 ? "Log in to the hub app on this device, then the Nunchuk can work this" : "The hub isn't taking the Nunchuk just now") });
 window.addEventListener("pointercancel", () => castTalk.cancel());
 window.addEventListener("contextmenu", (event) => {
   if (document.body.classList.contains("wcast-talk")) event.preventDefault();

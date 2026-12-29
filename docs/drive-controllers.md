@@ -2,9 +2,9 @@
 
 Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the keyboard, two sticks on a touch screen, or the phone's own tilt. You can put one down and pick up another half way. One rule covers all of them: **it only moves while you're holding the button to go.** Let go and it stops.
 
-`hub/drive-try.html` is the page to try one on. It says what it thinks you're holding, draws a robot that moves as you do, and lists that controller's buttons, lighting each as you use it. Nothing on that page moves the real robot.
+`hub/drive-try.html` is the page to try one on. It says what it thinks you're holding, draws a robot that moves as you do, and lists that controller's buttons, lighting each as you use it. Nothing on that page moves the real robot, and no menu opens there: Menu and Next view only light up as the press gets through.
 
-**Nobody has tried the Nunchuk half of this on real parts yet.** It's been run on a simulated Pico with made-up wires, and in Chrome with made-up controllers. The steps below are in the order that finds a fault soonest.
+**On real parts, a Nunchuk has only been tried on the try-it page, plugged into a phone:** the stick, the tilt, Z and C all got through. The rest has been run on a simulated Pico with made-up wires, and in Chrome with made-up controllers. The steps below are in the order that finds a fault soonest.
 
 ## What does what
 | | Hold to drive | Forwards and back | Lean, or slide | Turn | Next view | Slower, faster | Menu | Leave |
@@ -27,17 +27,19 @@ Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the 
 - **With the Nunchuk plugged into a phone, the sticks on its screen and its tilt are off,** so a stray thumb can't drive. `drive-screen.md` says what the phone shows then.
 
 ## What else the Nunchuk works
-The hub gives the Nunchuk one of four sets of buttons, and the phone shows which one it's on and what each button does.
+The hub gives the Nunchuk one of five sets of buttons, and the phone shows which one it's on and what each button does.
 
-| | The robot | Menus | Music | Pointer |
-|---|---|---|---|---|
-| Stick | turns it, or drives it | moves the highlight, and keeps going while it's held | left and right skip, up and down are the volume | moves the pointer |
-| Tap Z | | picks what's lit | play or pause | clicks |
-| Hold Z | drives, and letting go stops | lean left or right for the page before or after | roll it like a knob for the volume | tilt it to aim |
-| Tap C | next view | back | likes the song | back |
-| Hold C | the menu | the menu | the menu | the menu |
+| | The robot | The wall's menus | Music | Pointer | The hub app |
+|---|---|---|---|---|---|
+| Stick | turns it, or drives it | moves the highlight, and keeps going while it's held | left and right skip, up and down are the volume | moves the pointer | moves the highlight, and scrolls when there's nothing near |
+| Tap Z | | picks what's lit | play or pause | clicks | opens what's lit |
+| Hold Z | drives, and letting go stops | lean left or right for the page before or after | roll it like a knob for the volume | tilt it to aim | lean left or right for the tab before or after |
+| Tap C | next view | back | likes the song | back | back |
+| Hold C | the menu | the menu | the menu | the menu | the More tab |
 
 - **Which set it's on follows the screen.** It's the robot while drive mode's on, music while Now playing is on the wall, and the menus the rest of the time. While the wall's menu is up it's always the menus.
+- **The hub app is for when it's plugged into the phone or laptop that has the app in front.** It works the app on every tab, whatever the wall is showing, but on the Wall tab it works the wall if a screen has the wall open. A page that opens outside the app, like the circuit studio, doesn't read it. Pinned to music or the pointer, it does those from the app too.
+- **While drive mode's on, holding C opens drive mode's menu,** on the drive page and nowhere else, whatever's pinned. A wall that's open says so.
 - **You can pin one** in the wall's menu under Nunchuk, in drive mode's menu, or on the phone (Wall, then Trackpad). A pinned set stays put in drive mode too, so Z won't drive until you put it back on Follow the screen. The pointer is only ever pinned.
 - **Tilting does nothing without Z,** and Z being let go always stops the robot.
 - **The set never changes while Z is held.** After it has changed, Z has to be let go once and the stick has to come back to the middle before they count.

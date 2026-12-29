@@ -105,7 +105,7 @@ import { dropSecondTaps } from "./second-tap.js";
 import { keepAnswersInSight } from "./answer-in-sight.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText, withBuses } from "./train-rows.js";
-import { cardOn, cardRules, guestCardsOn, pageOf, tiles } from "./sections.js";
+import { cardOn, cardRules, guestCardsOn, pageOf, tabIds, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
@@ -3096,7 +3096,7 @@ function showHome(features) {
   showInboxFrom();
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
-  showNunchuk(features.driveMode === true);
+  showNunchuk(features.driveMode === true, { tabs: tabIds, tab: () => pageOf(levels.now().page)?.tab ?? "home", toTab: levels.tab, up: levels.up });
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
   showParts(features.parts === true, sheets);

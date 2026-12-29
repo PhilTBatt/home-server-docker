@@ -60,7 +60,7 @@ export function wordsFor({ held, far }, there, { awake, menu }) {
     const how = doesHow[held.kind].go ?? "";
     if (far && !menu) return { who, hint: "Drive mode's on, so holding it to go moves the robot." };
     if (held.go) return { who, hint: "It's going. Let go and it stops." };
-    return { who, hint: `Hold to drive: ${how}. Nothing on this page moves the real robot.` };
+    return { who, hint: `Hold to drive: ${how}. This page only shows what gets through: no menu opens here, and the real robot stays still.` };
   }
   if (pads.length > 0) return { who: `${pads.map((one) => one.name).join(" and ")}: joined`, hint: "Move it, or press something on it." };
   const other = there.some((one) => one.kind === "touch") ? "put a thumb on the left stick" : "press a key: Space, then W, A, S or D";

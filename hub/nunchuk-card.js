@@ -82,13 +82,30 @@ function choose(change) {
 
 const seen = () => !document.hidden && part("nunchuk-card").parentElement?.closest("[hidden]") === null;
 
-/** @param {boolean} on */
-export function showNunchuk(on) {
+const handFile = "./nunchuk-app.js";
+/** @typedef {ReturnType<typeof import("./nunchuk-app.js").createAppHand>} AppHand */
+/** @type {AppHand | null} */
+let appHand = null;
+/** @type {Promise<AppHand | null> | null} */
+let coming = null;
+
+/** @param {boolean} on @param {Parameters<typeof import("./nunchuk-app.js").createAppHand>[0]} levels */
+export function showNunchuk(on, levels) {
   part("nunchuk-card").hidden = !on;
   if (!on || wired) return;
   wired = true;
   passNunchuk({
-    came: () => void (seen() && ask()),
+    came(set) {
+      if (seen()) void ask();
+      if (set !== "app") appHand?.unlight();
+    },
+    at: () => (levels.tab() === "wall" ? "app-wall" : "app"),
+    async moves(moves) {
+      coming ??= import(handFile).then((file) => file.createAppHand(levels), () => null);
+      appHand = await coming;
+      if (appHand === null) coming = null;
+      appHand?.take(moves);
+    },
     refused: () => void (seen() && ask()),
   });
   draw();

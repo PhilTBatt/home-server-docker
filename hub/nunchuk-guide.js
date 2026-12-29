@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {"robot" | "menus" | "music" | "pointer"} HandSet
+ * @typedef {"robot" | "menus" | "music" | "pointer" | "app"} HandSet
  * @typedef {"auto" | "menus" | "music" | "pointer"} Pin
  * @typedef {"tilt" | "stick"} Steer
  * @typedef {{ pin: Pin, steer: Steer, set: HandSet, driving: boolean, heardMs: number | null, usedMs: number | null, does: { on: string, does: string }[], music: boolean, pointer: boolean, said: { text: string, ok: boolean } | null, sightMs: number | null }} HandNow
@@ -9,7 +9,7 @@
 
 export const handPath = "/api/drive/hand";
 export const heardLatelyMs = 2000;
-export const setNames = /** @type {const} */ ({ robot: "The robot", menus: "Menus", music: "Music", pointer: "Pointer" });
+export const setNames = /** @type {const} */ ({ robot: "The robot", menus: "The wall's menus", music: "Music", pointer: "The wall's pointer", app: "The hub app" });
 export const pinNames = /** @type {const} */ ({ auto: "Follow the screen", menus: "Menus", music: "Music", pointer: "Pointer" });
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */

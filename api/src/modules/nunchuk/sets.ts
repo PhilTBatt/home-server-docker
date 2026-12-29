@@ -1,4 +1,4 @@
-export const handSets = ["robot", "menus", "music", "pointer"] as const;
+export const handSets = ["robot", "menus", "music", "pointer", "app"] as const;
 export type HandSet = (typeof handSets)[number];
 export const pins = ["auto", "menus", "music", "pointer"] as const;
 export type Pin = (typeof pins)[number];
@@ -8,7 +8,7 @@ export type Choice = { pin: Pin; steer: Steer };
 export type Does = { on: string; does: string };
 
 export const usualChoice: Readonly<Choice> = { pin: "auto", steer: "tilt" };
-export const setTitles: Readonly<Record<HandSet, string>> = { robot: "Robot", menus: "Menus", music: "Music", pointer: "Pointer" };
+export const setTitles: Readonly<Record<HandSet, string>> = { robot: "Robot", menus: "Menus", music: "Music", pointer: "Pointer", app: "The hub app" };
 export const pinTitles: Readonly<Record<Pin, string>> = { auto: "Follow the screen", menus: "Menus", music: "Music", pointer: "Pointer" };
 
 export function isPin(value: unknown): value is Pin {
@@ -28,6 +28,7 @@ const robot: Readonly<Record<Steer, readonly Does[]>> = {
 const robotToo: readonly Does[] = [{ on: "Tap C", does: "Next view" }, { on: "Hold C, stick up, down", does: "Faster, slower" }, { on: "Hold C", does: "The menu" }];
 const driveMenu: readonly Does[] = [{ on: "Stick up, down", does: "Move the highlight" }, { on: "Z", does: "Pick" }, { on: "Tap C", does: "Next view" }, { on: "Hold C", does: "Shut the menu" }];
 const others: Readonly<Record<Exclude<HandSet, "robot">, readonly Does[]>> = {
+  app: [{ on: "Stick", does: "Move the highlight" }, { on: "Tap Z", does: "Open what's lit" }, { on: "Hold Z, lean left, right", does: "Previous tab, next tab" }, { on: "Tap C", does: "Back" }, { on: "Hold C", does: "More" }],
   menus: [{ on: "Stick", does: "Move the highlight" }, { on: "Tap Z", does: "Pick" }, { on: "Hold Z, lean left, right", does: "Previous page, next page" }, { on: "Tap C", does: "Back" }, { on: "Hold C", does: "The menu" }],
   music: [{ on: "Tap Z", does: "Play or pause" }, { on: "Stick left, right", does: "Previous song, next song" }, { on: "Stick up, down", does: "Volume" }, { on: "Hold Z, roll it like a knob", does: "Volume" }, { on: "Tap C", does: "Like this song" }, { on: "Hold C", does: "The menu" }],
   pointer: [{ on: "Stick", does: "Move the pointer" }, { on: "Tap Z", does: "Click" }, { on: "Hold Z, tilt it", does: "Aim" }, { on: "Tap C", does: "Back" }, { on: "Hold C", does: "The menu" }],

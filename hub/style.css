@@ -91,6 +91,12 @@ button:disabled {
   cursor: default;
 }
 
+.nunchuk-lit {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  scroll-margin: 90px 0 190px;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,

@@ -23,7 +23,7 @@ const choices = (page, id) => page.byId(id).children.map((/** @type {any} */ one
 
 test("the card on the phone says what the Nunchuk's on and what each button does, and is only asked about while it's on the screen", async () => {
   const page = await opened({ replies: { [path]: { ...hand, said: { text: "Now playing", ok: true } } } });
-  assert.deepEqual([page.shown("nunchuk-card"), page.text("nunchuk-where"), page.text("nunchuk-does"), page.text("nunchuk-said")], [true, "It works menus now.", "Tap ZPickTap CBack", "Now playing"]);
+  assert.deepEqual([page.shown("nunchuk-card"), page.text("nunchuk-where"), page.text("nunchuk-does"), page.text("nunchuk-said")], [true, "It works the wall's menus now.", "Tap ZPickTap CBack", "Now playing"]);
   assert.deepEqual([choices(page, "nunchuk-pins"), choices(page, "nunchuk-steers")], [[["Follow the screen", "true"], ["Menus", "false"], ["Music", "false"]], [["Tilt it", "true"], ["Use its stick", "false"]]]);
   await page.open("home");
   page.forget();
@@ -97,7 +97,7 @@ test("plugged into the phone it's passed on from the hub app, and a hub that won
   pads[0] = null;
   page.view.dispatchEvent(pageEvent("gamepaddisconnected"));
   await page.pass(100, 20);
-  assert.match(page.text("nunchuk-where"), /^It works menus/);
+  assert.match(page.text("nunchuk-where"), /^It works the wall's menus/);
 });
 
 test("only a whole answer is read, and only what the hub has is offered", () => {

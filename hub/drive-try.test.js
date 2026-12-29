@@ -41,6 +41,7 @@ test("it's honest about what moves: nothing from this page does, and a Nunchuk o
   assert.equal(heldNow(still, { ...look, driver: nunchuk }).far, true);
   assert.equal(heldNow(null, { ...look, driver: { ...nunchuk, kind: "pad" } }).far, false, "another page's pad isn't his here");
   assert.equal(heldNow(null, { ...look, on: false, driver: nunchuk }).far, false);
+  assert.match(wordsFor({ held: { ...still, kind: "nunchuk", name: "Nunchuk" }, far: false }, [], front).hint, /no menu opens here, and the real robot stays still/);
   const script = read("./drive-try.js");
   assert.deepEqual([...script.matchAll(/fetch\(([^)]*)\)/g)].map((one) => one[1]), ["`/api/drive/live?after=${look?.n ?? -1}`"], "it only ever reads the hub");
   assert.doesNotMatch(script, /method:/);

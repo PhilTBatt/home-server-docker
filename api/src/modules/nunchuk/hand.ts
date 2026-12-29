@@ -1,5 +1,6 @@
 import type { StepDo } from "../controls/steps.js";
 import type { Session } from "../drive/session.js";
+import type { HandAt } from "../drive/messages.js";
 import { buttons, clamp, steady, type Sticks, type SticksReply } from "../drive/shared.js";
 import { notInGuestSaid } from "../gadgets/house-moves.js";
 import type { RunDone } from "../gadgets/moves.js";
@@ -24,8 +25,10 @@ export const mostHands = 8;
 const tiltDead = 4;
 const tiltFull = 35;
 
-export type HandSticks = Sticks & { y: number };
-export type HandReply = SticksReply & { set: HandSet };
+export const appMoves = ["up", "down", "left", "right", "choose", "back", "next", "previous", "more"] as const;
+export type AppMove = (typeof appMoves)[number];
+export type HandSticks = Sticks & { y: number; at?: HandAt };
+export type HandReply = SticksReply & { set: HandSet; app?: AppMove[] };
 export type HandFrom = { who: string; id: string; name: string };
 export type HandMove = "next-page" | "previous-page" | "music-play-pause" | "music-next" | "music-previous";
 export type HandView = Choice & { set: HandSet; driving: boolean; heardMs: number | null; usedMs: number | null; does: readonly Does[]; music: boolean; pointer: boolean; said: { text: string; ok: boolean } | null };
@@ -34,6 +37,8 @@ export type HandDoes = {
   choice: () => Choice;
   guest: () => boolean;
   drawer: () => boolean;
+  wall: () => boolean;
+  elsewhere: () => void;
   page: () => string | null;
   music: () => boolean;
   step: (what: StepDo, from: HandFrom) => Promise<RunDone>;
@@ -75,9 +80,10 @@ export function createHand(does: HandDoes): Hand {
   let shown: HandSet | null = null;
   let said: { text: string; ok: boolean; at: number } | null = null;
 
-  const wanted = (): HandSet => {
+  const wanted = (from?: HandAt): HandSet => {
     const { pin } = does.choice();
     if (does.session.isOn() && (pin === "auto" || does.session.look().menu)) return "robot";
+    if ((pin === "auto" || pin === "menus") && (from === "app" || (from === "app-wall" && !does.wall()))) return "app";
     if (does.drawer()) return "menus";
     if (pin !== "auto") return pin;
     return does.page() === "music" ? "music" : "menus";
@@ -108,6 +114,15 @@ export function createHand(does: HandDoes): Hand {
     if (does.drawer()) return;
     const move = lean > 0 ? "next-page" : "previous-page";
     did(move, set, does.run(move, from));
+  };
+  const app = (one: HandSticks, press: Press | null, way: Way | null): AppMove[] => {
+    const moves: AppMove[] = way === null ? [] : [way];
+    if (press === null) return moves;
+    const lean = one.slide - press.slide;
+    if (Math.abs(lean) < leanOut) press.leant = false;
+    if (press.leant || Math.abs(lean) < leanIn) return moves;
+    press.leant = press.used = true;
+    return [...moves, lean > 0 ? "next" : "previous"];
   };
   const music = (from: HandFrom, set: HandSet, one: HandSticks, press: Press | null, way: Way | null, fresh: boolean): void => {
     if (way === "up" || way === "down") did("volume", set, does.volume(way === "up" ? 1 : -1, from), false);
@@ -147,17 +162,17 @@ export function createHand(does: HandDoes): Hand {
       const at = now();
       const was = hands.get(from.who);
       const same = was !== undefined && was.boot === one.boot;
-      const { y, ...sticks } = one;
+      const { y, at: place, ...sticks } = one;
       if (same && one.n <= was.n) return { ...does.session.sticks(from.who, from.name, sticks), set: was.set };
       heardAt = at;
       if (one.go || one.buttons !== 0 || wayOf(one.spin, y, pushIn) !== null) usedAt = at;
       if (does.guest()) {
         hands.delete(from.who);
         if (one.go || one.buttons !== 0) said = { text: notInGuestSaid, ok: false, at };
-        return { ...does.session.sticks(from.who, from.name, { ...sticks, go: false, drive: 0, slide: 0, spin: 0, buttons: 0 }), set: wanted() };
+        return { ...does.session.sticks(from.who, from.name, { ...sticks, go: false, drive: 0, slide: 0, spin: 0, buttons: 0 }), set: wanted(place) };
       }
       const near = same && at - was.at <= (was.go ? heldGoneMs : goneMs) ? was : null;
-      const want = wanted();
+      const want = wanted(place);
       const stays = near !== null && near.go && one.go && (near.set !== "robot" || does.session.isOn());
       const set = stays ? near.set : want;
       const changed = near === null || near.set !== set;
@@ -177,7 +192,16 @@ export function createHand(does: HandDoes): Hand {
       const { steer } = does.choice();
       const still = { go: false, drive: 0, slide: 0, spin: 0 };
       const reply = does.session.sticks(from.who, from.name, set === "robot" ? { ...sticks, ...((one.buttons & buttons.menu) === 0 ? drives(one, steer, does.session.look().menu) : { ...still }), go } : { ...sticks, ...still, buttons: one.buttons & buttons.menu });
-      if (letGo && near.set !== "robot" && near.press?.used === false && at - near.press.since <= tapMostMs) tapped(from, near.set);
+      const picks = letGo && near.set !== "robot" && near.press?.used === false && at - near.press.since <= tapMostMs;
+      if (driving && (down & buttons.menu) !== 0 && does.wall()) does.elsewhere();
+      if (set === "app") {
+        const moves = app(one, press, way);
+        if (picks && near.set === "app") moves.push("choose");
+        if ((down & buttons.swap) !== 0) moves.push("back");
+        if ((down & buttons.menu) !== 0 && !driving) moves.push("more");
+        return { ...reply, set, ...(moves.length === 0 ? {} : { app: moves }) };
+      }
+      if (picks) tapped(from, near.set);
       if (set !== "robot") {
         if (set === "menus") menus(from, set, one, press, way);
         if (set === "music") music(from, set, one, press, way, way !== null && from0.way !== way);

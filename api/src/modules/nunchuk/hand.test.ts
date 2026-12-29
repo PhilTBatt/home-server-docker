@@ -16,7 +16,7 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
   const did: string[] = [];
   const session: Session = createSession({ now: () => at });
   const heard: { go: boolean; drive: number; slide: number; spin: number; buttons: number }[] = [];
-  const state = { choice: { ...usualChoice, ...start.choice }, page: start.page ?? null, drawer: start.drawer === true, wand: start.wand !== false, guest: false, spot: { x: 0, y: 0 }, answer: fine };
+  const state = { choice: { ...usualChoice, ...start.choice }, page: start.page ?? null, drawer: start.drawer === true, wall: false, wand: start.wand !== false, guest: false, spot: { x: 0, y: 0 }, answer: fine };
   const say = (what: string) => {
     did.push(what);
     return Promise.resolve(state.answer);
@@ -26,6 +26,8 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
     choice: () => state.choice,
     guest: () => state.guest,
     drawer: () => state.drawer,
+    wall: () => state.wall,
+    elsewhere: () => void did.push("elsewhere"),
     page: () => state.page,
     music: () => true,
     step: (what) => say(what),
@@ -282,4 +284,59 @@ test("with a set pinned in drive mode holding C still opens drive mode's menu, a
   const old: HandSticks = { v: 1, boot: "9f3a1c2e", n: 1, kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: buttons.swap, y: 1 };
   other.hand.take(other.from, old);
   assert.deepEqual(other.all(), []);
+});
+
+test("from the hub app it works the app: each move goes back in the answer once, and nothing on the wall is touched", () => {
+  const it = rig();
+  const app = (more: Partial<HandSticks> = {}, ms = 50) => it.send({ at: "app", ...more }, ms);
+  assert.deepEqual([app().set, app().app], ["app", undefined]);
+  assert.deepEqual([app({ y: -0.9 }).app, app({ y: -0.9 }).app, app({ y: -0.9 }, againFirstMs).app, app().app], [["down"], undefined, ["down"], undefined]);
+  assert.deepEqual([app({ spin: 0.9 }).app, app().app, app({ go: true }).app, app().app], [["right"], undefined, undefined, ["choose"]]);
+  assert.deepEqual([app({ go: true }).app, app({ go: true, slide: 0.5 }).app, app({ go: true, slide: 0.5 }).app, app({ go: true, slide: -0.5 }).app, app({ go: true }).app, app({ go: true, slide: -0.5 }).app, app().app], [undefined, ["next"], undefined, undefined, undefined, ["previous"], undefined]);
+  assert.deepEqual([app({ buttons: buttons.swap }).app, app().app, app({ buttons: buttons.menu }).app], [["back"], undefined, ["more"]]);
+  app({ go: true });
+  assert.equal(app({}, tapMostMs + 100).app, undefined, "held too long to be a tap");
+  assert.deepEqual([it.all(), it.heard.every((one) => !one.go && one.drive === 0 && one.slide === 0)], [[], true]);
+});
+
+test("the app's Wall tab works the wall while one's open and the app when none is, a pin on music or the pointer still holds, and drive mode always wins", () => {
+  const it = rig();
+  const set = (at: HandSticks["at"], more: Partial<typeof it.state> = {}) => (Object.assign(it.state, more), it.send({ at }).set);
+  assert.deepEqual([set("app-wall", { wall: true }), set("app-wall", { wall: false }), set("app"), set(undefined)], ["menus", "app", "app", "menus"]);
+  assert.deepEqual([set("app", { choice: { pin: "music", steer: "tilt" } }), set("app", { choice: { pin: "pointer", steer: "tilt" } }), set("app", { choice: { pin: "menus", steer: "tilt" } })], ["music", "pointer", "app"]);
+  it.state.guest = true;
+  assert.deepEqual([it.send({ at: "app", y: 1 }).app, it.send({ at: "app", buttons: buttons.swap }).app], [undefined, undefined]);
+  Object.assign(it.state, { guest: false, choice: { ...usualChoice } });
+  it.session.start("real");
+  assert.equal(set("app"), "robot");
+});
+
+test("Z held as the app comes to the front picks nothing there, and one held in the app never drives", () => {
+  const it = rig();
+  it.send({ go: true });
+  assert.deepEqual([it.send({ go: true, at: "app" }).set, it.send({ at: "app" }).app], ["menus", undefined]);
+  it.send({ go: true, at: "app" });
+  it.session.start("real");
+  assert.equal(it.send({ go: true, at: "app", drive: 1 }).set, "app");
+  assert.equal(it.last()?.go, false);
+});
+
+test("holding C in drive mode says on an open wall where the menu went, and says nothing with no wall open", () => {
+  const it = rig({ on: true });
+  it.state.wall = true;
+  it.send({ buttons: buttons.menu });
+  it.send({ buttons: buttons.menu });
+  assert.deepEqual([it.all(), it.session.look().menu], [["elsewhere"], true]);
+  it.send();
+  it.state.wall = false;
+  it.send({ buttons: buttons.menu });
+  assert.deepEqual(it.all(), []);
+});
+
+test("in drive mode with the menus pinned, holding C in the app opens drive mode's menu and doesn't change the tab as well", () => {
+  const it = rig({ on: true, choice: { ...usualChoice, pin: "menus" } });
+  it.state.wall = true;
+  assert.equal(it.send({ at: "app" }).set, "app");
+  assert.equal(it.send({ at: "app", buttons: buttons.menu }).app, undefined);
+  assert.deepEqual([it.session.look().menu, it.all()], [true, ["elsewhere"]]);
 });

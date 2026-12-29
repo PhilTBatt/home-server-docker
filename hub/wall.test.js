@@ -1707,3 +1707,31 @@ test("the phone's wand presses what it's on in the new look, a twist turns what'
     fine(wall, search);
   }
 });
+
+test("a Nunchuk plugged into the screen the wall's on: with drive mode on, the wall says it's working the robot", async (t) => {
+  t.mock.method(performance, "now", () => Date.now());
+  const pads = /** @type {any} */ ({ now: [null] });
+  const pad = { id: "Home Hub Nunchuk", index: 0, connected: true, mapping: "", axes: [0, 0, 0, 41 / 127], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  let set = "menus";
+  const wall = await openWall({ picture: newLook, looks, pads, replies: { "/api/drive/hand": () => ({ v: 1, set }) } });
+  Object.assign(wall.page, { visibilityState: "visible", hasFocus: () => true });
+  await wall.pass(second);
+  const beat = async () => {
+    for (let i = 0; i < 30; i += 1) {
+      pad.axes[3] = -(pad.axes[3] ?? 0);
+      await wall.pass(40, 40);
+    }
+  };
+  pads.now = [pad];
+  wall.view.dispatchEvent(pageEvent("gamepadconnected"));
+  await beat();
+  pad.axes[3] = 56 / 127;
+  await wall.pass(200, 40);
+  pad.axes[3] = 41 / 127;
+  await beat();
+  assert.ok(wall.asked("/api/drive/hand", "POST") > 0);
+  assert.doesNotMatch(stripNow(wall), /Drive mode/);
+  set = "robot";
+  await beat();
+  assert.match(stripNow(wall), /Drive mode is on, so the Nunchuk works the robot/);
+});

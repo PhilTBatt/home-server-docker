@@ -257,7 +257,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     const { who: from, gadget } = asker(request);
     const who = gadget?.id ?? `page-${sticks.boot}`;
     if (often(who)) return reply.code(429).send(tooOften);
-    const answer = options.hand.take({ who, id: gadget?.id ?? "nunchuk", name: gadget?.name ?? plainNames.nunchuk }, sticks);
+    const answer = options.hand.take({ who, id: gadget?.id ?? "nunchuk", name: gadget?.name ?? plainNames.nunchuk }, from === "login" ? sticks : { ...sticks, at: undefined });
     const sight = sightFor(request);
     if (from === "login" && sight !== null) reply.header("x-sight-ms", String(sight));
     return options.guest() ? { ...answer, view: null, near: null } : answer;

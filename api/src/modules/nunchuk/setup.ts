@@ -21,6 +21,7 @@ import { isPin, pinTitles } from "./sets.js";
 export const nunchukButtons = { z: { press: { move: "pick" } }, c: { press: { move: "close" }, hold: { move: "menu" } } } as const;
 export const nothingPlaying = "Nothing's playing to like";
 export const likedWords = (name: string): string => `Liked ${name}`;
+export const drivingSaid = "Drive mode has the Nunchuk: its menu is on the drive page";
 export const setMove = "nunchuk-set";
 
 export type NunchukWiring = {
@@ -77,6 +78,8 @@ export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): Nunch
         choice: kept.now,
         guest: wiring.guest,
         drawer: () => wiring.controls().controls.drawer(Date.now()) !== null,
+        wall: () => wiring.controls().controls.lead(Date.now()) !== null,
+        elsewhere: () => wiring.controls().told(drivingSaid, false),
         page() {
           const open = wiring.desk.view(Date.now()).page;
           return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
