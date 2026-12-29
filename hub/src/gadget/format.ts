@@ -116,3 +116,10 @@ export function sizeOf(gadget: Pick<Gadget, "sizes">, id: PartId, size: string):
 export function unmeasured(gadget: Pick<Gadget, "sizes" | "parts">): PartId[] {
   return gadget.parts.filter((id) => measures[id].some((one) => gadget.sizes[id]?.[one.size] === undefined));
 }
+
+export const knownSizes: Sizes = { keypad: { wide: 70, deep: 78 }, oled: { wide: 28, deep: 22 } };
+
+export function started(name: string, parts: readonly string[], first: Gadget["first"] = "vcc"): { gadget: Gadget } | Problem {
+  const sizes = Object.fromEntries(Object.entries(knownSizes).filter(([id]) => parts.includes(id)));
+  return readGadget({ v: gadgetVersion, name, board: "auto", first, parts: [...parts], sizes, copies: {} });
+}

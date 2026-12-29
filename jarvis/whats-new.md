@@ -396,3 +396,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-28: On an office day the train home goes from the wall once your phone's back on the Wi-Fi. If I can't tell, it stays.
 - 2026-12-28: A on the controller clip-on can say yes when I ask you something, for the same short list as the Bluetooth controller.
 - 2026-12-28: There's a Gadget studio on your phone, under More, then Workshop. Pick the parts and it makes the case, the wiring and the build steps to match. Your shortcut pad's in there already.
+- 2026-12-28 JARVIS_HUB_ACTIONS: Tell me what you want to make, like a gadget with a screen and a dial, and I start it in the Gadget studio from those parts, with its case, wiring and build steps.

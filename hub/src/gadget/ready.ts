@@ -1,6 +1,8 @@
-import { partNames, partsProblem, readGadget, sizeOf, measures, type BoardWish, type Gadget, type PartId, type Problem } from "./format.js";
+import { knownSizes, measures, partNames, partsProblem, readGadget, sizeOf, type BoardWish, type Gadget, type PartId, type Problem } from "./format.js";
 
-export const shortcutPad: Gadget = { v: 1, name: "Shortcut pad", board: "auto", first: "vcc", parts: ["keypad", "oled"], sizes: { keypad: { wide: 70, deep: 78 }, oled: { wide: 28, deep: 22 } }, copies: {} };
+export const shortcutPad: Gadget = { v: 1, name: "Shortcut pad", board: "auto", first: "vcc", parts: ["keypad", "oled"], sizes: knownSizes, copies: {} };
+
+export { started } from "./format.js";
 
 export type Edit =
   | { do: "add"; id: PartId }
@@ -9,11 +11,6 @@ export type Edit =
   | { do: "board"; board: BoardWish }
   | { do: "first"; first: Gadget["first"] }
   | { do: "name"; name: string };
-
-export function started(name: string, parts: readonly PartId[]): { gadget: Gadget } | Problem {
-  const known = Object.fromEntries(Object.entries(shortcutPad.sizes).filter(([id]) => parts.includes(id as PartId)));
-  return readGadget({ v: 1, name, board: "auto", first: "vcc", parts: [...parts], sizes: known, copies: {} });
-}
 
 export function edited(gadget: Gadget, edit: Edit): { gadget: Gadget } | Problem {
   if (edit.do === "add") return readGadget({ ...gadget, parts: [...gadget.parts.filter((id) => id !== edit.id), edit.id] });

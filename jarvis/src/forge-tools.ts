@@ -1,5 +1,6 @@
 import { createCircuitGate, isCircuitTool, type CircuitGate } from "./circuit-tools.js";
 import { forgeOps, mostForgeOps } from "./forge-format.js";
+import { gadgetStudioNoYesTools } from "./gadget-studio-tools.js";
 import type { PcGate } from "./pc-tools.js";
 
 export const forgeReadTools = ["get_studio_design"];
@@ -18,7 +19,7 @@ export function isForgeTool(name: string): boolean {
 
 export function forgeGateOn(pc: PcGate): ForgeGate {
   const gate = createCircuitGate();
-  const mine = (tool?: string) => gate.saw(tool !== undefined && isForgeTool(tool) ? "get_circuit" : tool !== undefined && isCircuitTool(tool) ? undefined : tool);
+  const mine = (tool?: string) => gate.saw(tool !== undefined && (isForgeTool(tool) || gadgetStudioNoYesTools.includes(tool)) ? "get_circuit" : tool !== undefined && isCircuitTool(tool) ? undefined : tool);
   const { spoke, saw, fresh } = pc;
   pc.spoke = (own) => {
     spoke(own);

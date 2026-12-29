@@ -78,6 +78,7 @@ export type GadgetStudioStore = {
   list(): Promise<Summary[]>;
   get(id: string): Promise<Saved | null>;
   add(gadget: Gadget, at: Date, own?: string): Promise<Saved>;
+  start(gadget: Gadget, at: Date): Promise<Saved | null>;
   save(id: string, gadget: Gadget, rev: number, at: Date): Promise<Saved | null>;
   remove(id: string): Promise<boolean>;
   all(): Promise<readonly Saved[]>;
@@ -159,6 +160,13 @@ export function createGadgetStudioStore(options: { file?: string; note?: Gadgets
         const sent = own === undefined ? undefined : before.find((one) => one.id === own);
         if (sent === undefined) return added(before, own ?? fresh(before), gadget, at);
         return sent.rev > 1 || JSON.stringify(sent.gadget) === JSON.stringify(gadget) ? sent : changed(before, sent, gadget, at);
+      });
+    },
+    start(gadget, at) {
+      return inTurn(async () => {
+        const before = await writable();
+        if (before.some((one) => one.name.toLowerCase() === gadget.name.toLowerCase())) return null;
+        return added(before, fresh(before), gadget, at);
       });
     },
     save(id, gadget, rev, at) {

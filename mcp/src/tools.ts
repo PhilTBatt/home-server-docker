@@ -18,6 +18,7 @@ import { registerReachReads } from "./reach-tools.js";
 import { registerLeavePlanActions, registerLeavePlanReads } from "./leave-plan-tools.js";
 import { registerListActions, registerListReads } from "./list-tools.js";
 import { registerPrintListActions, registerPrintListReads } from "./print-list-tools.js";
+import { registerGadgetStudioActions } from "./gadget-studio-tools.js";
 import { registerMakingActions, registerMakingReads } from "./making-tools.js";
 import { registerFiveASideActions, registerFiveASideReads } from "./five-a-side-tools.js";
 import { registerLightActions, registerLightReads } from "./lights-tools.js";
@@ -1501,6 +1502,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerDoorActions(server, post, doorClose);
   registerRestartActions(server, post);
   registerMakingActions(server, post);
+  registerGadgetStudioActions(server, post);
   registerRobotActions(server, get, post);
   registerDriveActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");

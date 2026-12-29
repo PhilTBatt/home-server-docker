@@ -452,6 +452,7 @@ import { explainerRoutes } from "./modules/explainer/routes.js";
 import { createExplanationStore, type ExplanationStore } from "./modules/explainer/store.js";
 import { gadgetStudioPersonal } from "./modules/gadgetstudio/privacy.js";
 import { gadgetStudioRoutes } from "./modules/gadgetstudio/routes.js";
+import { gadgetStartRoutes } from "./modules/gadgetstudio/start-routes.js";
 import { createGadgetStudioStore, type GadgetStudioStore } from "./modules/gadgetstudio/store.js";
 import { filmVoiceRoutes } from "./modules/explainer/voice-routes.js";
 import { createFilmVoice } from "./modules/explainer/voice.js";
@@ -1371,6 +1372,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(explainerRoutes, { prefix: "/explainer", store: explanations, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const gadgetStudio = options.gadgetStudio ?? createGadgetStudioStore({ file: options.gadgetStudioFile, note: (facts, line) => app.log.warn({ gadgetStudio: facts }, line) });
   app.register(gadgetStudioRoutes, { prefix: "/gadget-studio", store: gadgetStudio, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
+  app.register(gadgetStartRoutes, { prefix: "/gadget-studio", store: gadgetStudio, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const filmVoice = createFilmVoice({ store: explanations, folder: options.explainerClipsFolder });
   app.register(filmVoiceRoutes, { prefix: "/explainer", voice: filmVoice, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, whenLocked: (listener) => lockdownStore?.whenLocked?.(listener) });
   const robotSet = setUpRobots(app, { prefix: "/robots", held: () => controlsSet.over(), parts: options.robots, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, busy: () => { const seen = desk.view(Date.now()); return seen.running && (busyActivities.includes(seen.activity) || seen.activity === "listening"); }, ping: options.config.ntfyTopic === "" ? undefined : (title, message) => void sendToNtfy(options.config.ntfyTopic, { title, message, tags: "robot" }).catch(() => undefined) , openWall: features.wall ? (by, forMs) => (binnedPage("robots") ? "binned" : hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("robots") ? "private" : (desk.openPage("robots", by, Date.now(), forMs), "opened")) : undefined, pad: gadgetSet });

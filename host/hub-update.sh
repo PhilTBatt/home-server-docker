@@ -134,7 +134,7 @@ npm_in() {
 }
 
 mcp_test() {
-  echo "docker run --rm -u node -v $PWD/mcp:/repo/mcp -v $PWD/.claude/settings.json:/repo/.claude/settings.json:ro -v $PWD/.claude/skills/wall:/repo/.claude/skills/wall:ro -v $PWD/api/src/built-in.ts:/repo/api/src/built-in.ts:ro -v $PWD/api/src/config.ts:/repo/api/src/config.ts:ro -v $PWD/api/src/modules/system/shown.ts:/repo/api/src/modules/system/shown.ts:ro -v $PWD/api/src/app.ts:/repo/api/src/app.ts:ro -v $PWD/api/src/unseen.ts:/repo/api/src/unseen.ts:ro -v $PWD/api/src/modules/robots/goals.ts:/repo/api/src/modules/robots/goals.ts:ro -v $PWD/api/src/modules/robots/routes.ts:/repo/api/src/modules/robots/routes.ts:ro -w /repo/mcp node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm test"
+  echo "docker run --rm -u node -v $PWD/mcp:/repo/mcp -v $PWD/.claude/settings.json:/repo/.claude/settings.json:ro -v $PWD/.claude/skills/wall:/repo/.claude/skills/wall:ro -v $PWD/api/src/built-in.ts:/repo/api/src/built-in.ts:ro -v $PWD/api/src/modules/gadgetstudio/format.ts:/repo/api/src/modules/gadgetstudio/format.ts:ro -v $PWD/api/src/config.ts:/repo/api/src/config.ts:ro -v $PWD/api/src/modules/system/shown.ts:/repo/api/src/modules/system/shown.ts:ro -v $PWD/api/src/app.ts:/repo/api/src/app.ts:ro -v $PWD/api/src/unseen.ts:/repo/api/src/unseen.ts:ro -v $PWD/api/src/modules/robots/goals.ts:/repo/api/src/modules/robots/goals.ts:ro -v $PWD/api/src/modules/robots/routes.ts:/repo/api/src/modules/robots/routes.ts:ro -w /repo/mcp node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm test"
 }
 
 ears_services() {

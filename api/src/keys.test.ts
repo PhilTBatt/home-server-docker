@@ -279,6 +279,7 @@ const whoMayUse = {
     PUT /changes
     POST /disruptions/heads-up/said
     GET /gadgets/jarvis/next
+    POST /gadget-studio/start
     POST /gadgets/jarvis/:id/done
     POST /inbox
     POST /models/links
