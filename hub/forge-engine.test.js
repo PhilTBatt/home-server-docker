@@ -158,6 +158,10 @@ test("a part that comes out as nothing, or takes the design past the triangle li
   const heavy = engine.build(design(Array.from({ length: 30 }, (_one, at) => part(`g${at}`, { kind: "repeat", count: 12, step: [0, 0, 9], of: { kind: "gear", teeth: 120, module: 1, h: 8, bore: 2, at: [0, 0, 0] } }))));
   assert.ok(heavy.problems.length > 0 && /triangles/.test(heavy.problems[0].problem));
   heavy.free();
+  const gear = { kind: "gear", teeth: 120, module: 1, h: 8, bore: 2, at: [0, 0, 0] };
+  const between = engine.build(design([part("before", { kind: "box", size: [10, 10, 10] }), part("big", { kind: "repeat", count: 40, step: [0, 0, 9], of: { kind: "repeat", count: 10, step: [130, 0, 0], of: gear } }), part("after", { kind: "box", size: [10, 10, 10] })]));
+  assert.deepEqual([between.problems.map((/** @type {any} */ one) => one.id), between.parts.map((/** @type {any} */ one) => one.id)], [["big"], ["before", "after"]], "what comes after the one that's too much is still there");
+  between.free();
 });
 
 const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));

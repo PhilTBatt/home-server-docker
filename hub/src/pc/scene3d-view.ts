@@ -259,7 +259,7 @@ export function createPc3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Pc3d |
 
   const onUp = (event: PointerEvent): void => {
     if (!pointers.delete(event.pointerId)) return;
-    pinch = null;
+    pinch = pointers.size === 2 ? pinchOf() : null;
     if (pointers.size > 0 || !press) return;
     const tap = !press.moved && event.type === "pointerup" && event.timeStamp - press.at < 320;
     if (tap && lastTap && event.timeStamp - lastTap.at < 380 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 32) {

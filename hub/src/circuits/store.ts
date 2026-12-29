@@ -616,7 +616,7 @@ export function readName(text: string): string | null {
 export function freeName(base: string, names: readonly string[]): string {
   if (!names.includes(base)) return base;
   for (let number = 2; number < 1000; number += 1) {
-    const name = `${base.slice(0, 40 - String(number).length - 1)} ${number}`;
+    const name = `${base.slice(0, 40 - String(number).length - 1).trimEnd()} ${number}`;
     if (!names.includes(name)) return name;
   }
   return base;

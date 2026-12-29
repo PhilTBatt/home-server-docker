@@ -230,7 +230,7 @@ export function ScopePanel({ controller, snap, circuit, onClose }: { controller:
       if (waiting.current !== 0) cancelAnimationFrame(waiting.current);
       waiting.current = 0;
     };
-  }, [controller]);
+  }, [controller, folded]);
   useEffect(ask, [cursors, folded, snap.base, snap.probes, frozen, look]);
   useEffect(() => {
     if (!frozen) {

@@ -274,17 +274,20 @@ function displayStage(kit: Kit): Stage {
   const onBoard = monitor !== null && monitor.to === `${main.id}.video`;
   const into = monitor === null ? null : (gpus.find((gpu) => monitor.to === `${gpu.id}.video`) ?? null);
   const card = cards.find((gpu) => gpu === into) ?? cards.find((gpu) => gpu.facts.outputs !== 0) ?? cards[0];
+  const byBoard = onBoard && cpu !== null && cpu.facts.graphics !== false;
   let through = "the board's video output";
   if (card !== undefined) {
-    const unpowered = cards.find((gpu) => gpu.facts.power !== null && socketsOf(build).some((spot) => spot.part === gpu.id && spot.wants === "pcie" && !plugged(build, spot.id)));
+    const blank = card.facts.outputs === 0;
+    const starved = cards.filter((gpu) => gpu.facts.power !== null && socketsOf(build).some((spot) => spot.part === gpu.id && spot.wants === "pcie" && !plugged(build, spot.id)));
     const unsure = cards.find((gpu) => gpu.facts.power === null && !socketsOf(build).some((spot) => spot.part === gpu.id && spot.wants === "pcie" && plugged(build, spot.id)));
-    if (card.facts.outputs === 0) findings.push(stops("No picture on the monitor.", `The graphics card (${card.id}) has no video outputs.`, "Use a graphics card with video outputs, and plug the monitor into it.", ids(card), []));
+    const unpowered = byBoard ? undefined : starved.find((gpu) => gpu === card);
+    if (blank && !byBoard) findings.push(stops("No picture on the monitor.", `The graphics card (${card.id}) has no video outputs.`, "Use a graphics card with video outputs, and plug the monitor into it.", ids(card), []));
     else if (unpowered !== undefined) {
       findings.push(stops(`No picture on the monitor, and ${vga}. An ASUS board with a buzzer gives 1 long and 3 short beeps for a graphics card problem.`, `The graphics card (${unpowered.id}) needs its own power from the power supply, and not all its power sockets are plugged in.`, `Plug a PCIe power cable from the power supply into each of ${unpowered.id}'s power sockets.`, ids(unpowered, kit.psu), [s.asusLeds, s.asusCodes, s.asusBeeps]));
     } else if (onBoard && (cpu === null || cpu.facts.graphics === false)) {
       findings.push(stops("The monitor shows no picture: the board's video outputs show nothing without a CPU that has graphics.", "MSI says that without graphics in the CPU the board's outputs can't be used, and the picture has to come from a graphics card.", `Plug the monitor into the graphics card (${card.id}), not the board.`, ids(main, card, cpu), [s.msiDisplay, s.msiNoBoot]));
     } else if (onBoard) {
-      findings.push(warns("The monitor may show no picture: with a graphics card fitted, the board's own video outputs are usually not used.", "MSI says to plug the monitor into the graphics card, and to use the board's outputs only when the BIOS is set to start from the CPU's graphics (Initiate Graphics Adapter: IGD); ASUS calls its setting iGPU Multi-Monitor.", `Plug the monitor into the graphics card (${card.id}), not the board, unless you've set the BIOS to use the CPU's graphics. To test without the card, MSI says take it out and use the board's output, with a CPU that has graphics.`, ids(main, card), [s.msiDisplay, s.asusNoBoot, s.msiNoBoot]));
+      findings.push(warns("The monitor may show no picture: with a graphics card fitted, the board's own video outputs are usually not used.", "MSI says to plug the monitor into the graphics card, and to use the board's outputs only when the BIOS is set to start from the CPU's graphics (Initiate Graphics Adapter: IGD); ASUS calls its setting iGPU Multi-Monitor.", `${blank ? `The graphics card (${card.id}) has no video outputs, so leave the monitor in the board and set the BIOS to use the CPU's graphics.` : `Plug the monitor into the graphics card (${card.id}), not the board, unless you've set the BIOS to use the CPU's graphics.`} To test without the card, MSI says take it out and use the board's output, with a CPU that has graphics.`, ids(main, card), [s.msiDisplay, s.asusNoBoot, s.msiNoBoot]));
     } else if (monitor === null) {
       findings.push(stops("No picture: the monitor isn't plugged into anything.", "The monitor needs a cable to a video output.", `Plug the monitor into the graphics card (${card.id}).`, ids(card), [s.asusBeeps]));
     } else if (into !== null && into.at === null) {
@@ -292,13 +295,14 @@ function displayStage(kit: Kit): Stage {
     } else if (unsure !== undefined) {
       findings.push(cantTell(`whether ${unsure.id} needs a power cable, because its power sockets aren't known`, "it doesn't, or it's plugged in", "", "the graphics card's power sockets, on its maker's spec page", ids(unsure)));
     }
+    for (const gpu of starved) if (gpu !== unpowered) findings.push(warns(`${gpu.id} won't work.`, `The graphics card (${gpu.id}) needs its own power from the power supply, and not all its power sockets are plugged in.`, `Plug a PCIe power cable from the power supply into each of ${gpu.id}'s power sockets.`, ids(gpu, kit.psu), [s.asusLeds]));
     const shared = checkOf(kit, "m2-sata");
     const off = shared?.result === "no" ? cards.filter((gpu) => shared.ids.includes(gpu.id)) : [];
     if (shared !== null && off.length > 0) {
       const fix = "Move the M.2 drive to a slot that doesn't turn off the graphics card's, or the card to another PCIe x16 slot, as the board's manual gives.";
       findings.push(into === card && off.includes(card) ? stops("No picture on the monitor.", shared.say, fix, shared.ids, []) : warns(`${listed(ids(...off))} won't work.`, shared.say, fix, shared.ids, []));
     }
-    through = into !== null ? into.id : card.id;
+    if (!byBoard) through = into !== null ? into.id : card.id;
   } else {
     const unfitted = gpus.length > 0 ? ` ${listed(ids(...gpus))} ${gpus.length === 1 ? "isn't" : "aren't"} in a slot.` : "";
     if (cpu !== null && cpu.facts.graphics === false) {

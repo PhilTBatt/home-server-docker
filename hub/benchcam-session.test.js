@@ -397,6 +397,11 @@ test("the last step done asks once about a photo for the log, with the camera st
   assert.equal(failed.state().words, S.photoFailedWords);
   const quiet = finish();
   assert.deepEqual(quiet.send({ on: "clock", now: 3_000 + S.photoWaitMs }), ["close"], "no answer in a minute is no");
+  const late = finish();
+  late.send({ on: "photo", now: 3_000 + S.photoWaitMs - 5_000, yes: true });
+  assert.deepEqual(late.send({ on: "clock", now: 3_000 + S.photoWaitMs + 1_000 }), [], "a photo that's on its way isn't cut off by the minute");
+  assert.deepEqual(late.send({ on: "photographed", ok: false }), ["close"]);
+  assert.equal(late.state().words, S.photoFailedWords);
   const next = finish();
   next.send({ on: "posted", now: 4_000, sent: S.emptyOutbox, reply: reply({ step: step({ title: "Two LEDs" }) }) });
   assert.equal(S.screenOf(next.state()), "step", "another build started by voice carries straight on");

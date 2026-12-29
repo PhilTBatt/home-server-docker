@@ -397,3 +397,30 @@ test("a chipset that doesn't run the CPU stops at the firmware, and the words sa
   const stage = stopsAt(boot.bootRun(apply(clean(), [{ op: "set", id: "cpu1", fact: "family", value: "Ryzen 2000" }])), "firmware", [/won't start with this CPU/, /ASUS's steps for a PC that won't start check that the board supports the CPU, and its BIOS/]);
   assert.doesNotMatch(stage.see, /first thing ASUS says/);
 });
+
+/** @param {Build} b @param {string} from */
+const intoBoard = (b, from) => apply(b, [{ op: "unplug", id: plugId(b, "monitor", from) }, { op: "plug", kind: "monitor", from: "monitor", to: "board1.video" }]);
+/** @param {BootRun} run */
+const displayOf = (run) => /** @type {import("./src/pc/boot.js").Stage} */ (run.stages.find((stage) => stage.id === "display"));
+
+test("a graphics card with no video outputs doesn't stop a monitor in the board that the CPU's own graphics drive, and nobody's told to plug it into the card", () => {
+  const b = apply(intoBoard(clean(), "gpu1.video"), [{ op: "set", id: "gpu1", fact: "outputs", value: 0 }]);
+  stopsAt(boot.bootRun(b), "display", [/The graphics card \(gpu1\) has no video outputs/]);
+  const run = boot.bootRun(apply(b, [{ op: "set", id: "cpu1", fact: "graphics", value: true }]));
+  assert.equal(run.through, true, run.summary);
+  assert.equal(displayOf(run).state, "warns");
+  assert.match(displayOf(run).fix ?? "", /gpu1\) has no video outputs, so leave the monitor in the board/);
+  assert.doesNotMatch(displayOf(run).fix ?? "", /Plug the monitor into/);
+});
+
+test("a graphics card without its power cable stops only the monitor that's in it: in another card or the board it's a warning", () => {
+  const two = apply(twoCards(), [{ op: "unplug", id: plugId(twoCards(), "pcie", "gpu1.power-1") }]);
+  const other = boot.bootRun(two);
+  assert.equal(other.through, true, other.summary);
+  assert.equal(displayOf(other).state, "warns");
+  assert.match(`${displayOf(other).see} ${displayOf(other).fix}`, /^gpu1 won't work\. .*gpu1's power sockets\.$/);
+  stopsAt(boot.bootRun(apply(two, [{ op: "unplug", id: plugId(two, "monitor", "gpu2.video") }, { op: "plug", kind: "monitor", from: "monitor", to: "gpu1.video" }])), "display", [/gpu1\) needs its own power/]);
+  const board = boot.bootRun(apply(intoBoard(two, "gpu2.video"), [{ op: "set", id: "cpu1", fact: "graphics", value: true }]));
+  assert.equal(board.through, true, board.summary);
+  assert.match(displayOf(board).see, /gpu1 won't work\./);
+});

@@ -138,8 +138,8 @@ export function boardLocal(size: BoardSize, facts: PartOf<"board">["facts"] | nu
   fanRow.at.forEach((x, index) => sockets.push({ id: `sys-fan-${index + 1}`, socket: `sys-fan-${index + 1}`, box: box(x, h - 10, Math.max(4, Math.min(12, fanRow.step - 2)), 6) }));
   sockets.push({ id: "front-panel", socket: "front-panel", box: box(w - 50, h - 10, 20, 6) });
   const sata = facts?.sata ?? usual.sata;
-  const sataRow = spread(sata, h - 28, Math.round(h * 0.55), 10);
-  sataRow.at.forEach((y, index) => sockets.push({ id: `sata-${index + 1}`, socket: `sata-${index + 1}`, box: box(w - 14, y, 8, Math.max(3, Math.min(8, sataRow.step - 1.5))) }));
+  const sataRow = spread(sata, 0, h - 28 - Math.round(h * 0.55), 10);
+  sataRow.at.forEach((up, index) => sockets.push({ id: `sata-${index + 1}`, socket: `sata-${index + 1}`, box: box(w - 14, h - 28 - up, 8, Math.max(3, Math.min(8, sataRow.step - 1.5))) }));
   if (facts?.video !== false) sockets.push({ id: "video", socket: "video", box: box(4, 100, 16, 16) });
   return { places, sockets };
 }

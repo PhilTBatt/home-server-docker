@@ -241,15 +241,16 @@ export function createEngine(wasm: Wasm) {
           for (const one of bin) one.delete();
           continue;
         }
-        triangles += local.numTri();
-        if (triangles > mostTriangles) {
+        const count = local.numTri();
+        if (triangles + count > mostTriangles) {
           problems.push({ id: part.id, problem: `${part.name} would take the design past ${mostTriangles} triangles: fewer copies or rounder edges left off would bring it back.` });
           for (const one of bin) one.delete();
           continue;
         }
+        triangles += count;
         const world = local.transform(rest);
         const box = world.boundingBox();
-        parts.push({ id: part.id, key, local, world, rest, min: box.min, max: box.max, volume: local.volume(), area: local.surfaceArea(), triangles: local.numTri() });
+        parts.push({ id: part.id, key, local, world, rest, min: box.min, max: box.max, volume: local.volume(), area: local.surfaceArea(), triangles: count });
         kept.push(world);
         for (const one of bin) if (one !== local) one.delete();
         kept.push(local);

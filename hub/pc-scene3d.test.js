@@ -527,6 +527,16 @@ test("one finger turns, two pinch and slide, and a double-tap goes back to the w
   canvas.fire("pointerup", { pointerId: 2, clientX: 300, clientY: 300 });
   canvas.fire("pointerup", { pointerId: 1, clientX: 100, clientY: 300 });
   run();
+  canvas.fire("pointerdown", { pointerId: 1, clientX: 100, clientY: 300 });
+  canvas.fire("pointerdown", { pointerId: 2, clientX: 200, clientY: 300 });
+  canvas.fire("pointerdown", { pointerId: 3, clientX: 220, clientY: 500 });
+  canvas.fire("pointerup", { pointerId: 3, clientX: 220, clientY: 500 });
+  assert.equal(frames.size, 0);
+  canvas.fire("pointermove", { pointerId: 2, clientX: 240, clientY: 320 });
+  assert.equal(frames.size, 1, "a third finger that came and went leaves the pinch working");
+  canvas.fire("pointerup", { pointerId: 2, clientX: 240, clientY: 320 });
+  canvas.fire("pointerup", { pointerId: 1, clientX: 100, clientY: 300 });
+  run();
   canvas.fire("pointerdown", { clientX: 150, clientY: 150, timeStamp: 1000 });
   canvas.fire("pointerup", { clientX: 150, clientY: 150, timeStamp: 1050 });
   assert.equal(frames.size, 0, "one tap does nothing");

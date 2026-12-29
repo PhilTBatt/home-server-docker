@@ -100,16 +100,18 @@ function PartRow({ part, line, reading, apply, prefix, watching, onWatch, typed 
   );
 }
 
-function WatchForm({ part, watching, reading, client, onChange, onDone }: { part: Part; watching: Watching; reading: Reading; client: DealsClient; onChange: (next: Watching | null) => void; onDone: (words: string) => void }) {
+function WatchForm({ part, watching, reading, client, onChange, onDone }: { part: Part; watching: Watching; reading: Reading; client: DealsClient; onChange: (next: Watching | null) => void; onDone: (words: string, id: string) => void }) {
   const drawer = "off" in reading.prices ? [] : reading.prices.live.drawer;
   const [saveKey] = useState(newSaveKey);
+  const shut = useRef(false);
+  useEffect(() => () => void (shut.current = true), []);
   const save = async () => {
     const request = watchRequest(part, drawer, watching.words, watching.top);
     if ("problem" in request) return onChange({ ...watching, problem: request.problem });
     onChange({ ...watching, busy: true, problem: null });
     const reply = await client.watch(request, saveKey);
-    if (!reply.ok) return onChange({ ...watching, busy: false, problem: `Not saved: ${reply.words}` });
-    onDone(`${request.words}${reading.drawerWords === null ? "" : ` ${reading.drawerWords}`}`);
+    if (reply.ok) return onDone(`${request.words}${reading.drawerWords === null ? "" : ` ${reading.drawerWords}`}`, part.id);
+    if (!shut.current) onChange({ ...watching, busy: false, problem: `Not saved: ${reply.words}` });
   };
   return (
     <form
@@ -123,11 +125,11 @@ function WatchForm({ part, watching, reading, client, onChange, onDone }: { part
       <p class="pc-cost-note">Adds it to the parts drawer as missing, with these deal words. With PARTS_DEALS on, the drawer hands it to the deal watcher as a search, switched off until parts-wanted.json is switched on in its list. Nothing here buys, bids or messages anyone.</p>
       <label class="pc-cost-label pc-cost-wide">
         Deal words
-        <input class="pc-cost-field" autoComplete="off" value={watching.words} maxLength={100} onInput={(event) => onChange({ ...watching, words: (event.currentTarget as HTMLInputElement).value })} />
+        <input class="pc-cost-field" autoComplete="off" readOnly={watching.busy} value={watching.words} maxLength={100} onInput={(event) => onChange({ ...watching, words: (event.currentTarget as HTMLInputElement).value })} />
       </label>
       <label class="pc-cost-label">
         Top price £
-        <input class="pc-cost-field" inputMode="decimal" autoComplete="off" placeholder="none" value={watching.top} onInput={(event) => onChange({ ...watching, top: (event.currentTarget as HTMLInputElement).value })} />
+        <input class="pc-cost-field" inputMode="decimal" autoComplete="off" placeholder="none" readOnly={watching.busy} value={watching.top} onInput={(event) => onChange({ ...watching, top: (event.currentTarget as HTMLInputElement).value })} />
       </label>
       {reading.drawerWords !== null ? <p class="pc-cost-note">{reading.drawerWords}</p> : null}
       {watching.problem !== null ? (
@@ -151,7 +153,7 @@ export function choiceOps(part: Part, have: Have): { ops: Op[] } | { problem: st
   return haveOps(part, have, have === "need" ? "" : penceText(part.paid));
 }
 
-export type PanelProps = { build: Build; apply: CostsProps["apply"]; prefix: string; reading: Reading | null; client: DealsClient; watching: Watching | null; onWatch: (next: Watching | null) => void; news: string | null; onWatched: (words: string) => void; guests?: Guests; typed?: Typed };
+export type PanelProps = { build: Build; apply: CostsProps["apply"]; prefix: string; reading: Reading | null; client: DealsClient; watching: Watching | null; onWatch: (next: Watching | null) => void; news: string | null; onWatched: (words: string, id: string) => void; guests?: Guests; typed?: Typed };
 
 export function CostsPanel({ build, apply, prefix, reading, client, watching, onWatch, news, onWatched, guests = "none", typed }: PanelProps) {
   const [budget, setBudget] = useTyped(typed, "budget", penceText(build.budget));
@@ -243,8 +245,8 @@ export function CostsView({ build, apply, prefix, client: given, guests = "none"
   };
   useEffect(() => startPriceLoop(read, document, { every: (run, ms) => window.setInterval(run, ms), stop: (handle) => window.clearInterval(handle as number) }), [client]);
 
-  const watched = (words: string) => {
-    setWatching(null);
+  const watched = (words: string, id: string) => {
+    setWatching((open) => (open !== null && open.busy && open.id === id ? null : open));
     setNews(words);
     read();
   };

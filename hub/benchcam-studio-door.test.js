@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
+import { Thing } from "./studio-dom.js";
 
-const built = await build({ stdin: { contents: 'export * from "./build-door.tsx"; export { loginWords } from "../api.ts";', resolveDir: new URL("./src/circuits/ui/", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent", jsx: "automatic", jsxImportSource: "preact", absWorkingDir: new URL(".", import.meta.url).pathname });
+const built = await build({ stdin: { contents: 'export * from "./build-door.tsx"; export { loginWords } from "../api.ts"; export { render, h } from "preact";', resolveDir: new URL("./src/circuits/ui/", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent", jsx: "automatic", jsxImportSource: "preact", absWorkingDir: new URL(".", import.meta.url).pathname });
 const D = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 const circuit = { v: 1, board: "half", parts: [{ id: "r1", kind: "resistor", at: ["a1", "a5"], value: 470 }], wires: [], code: "" };
 
@@ -38,4 +39,23 @@ test("it's one line in the studio's menu, after What you'd need, there only with
   const studio = read("studio");
   assert.match(studio, /onBuild=\{\s*state\.circuit\.parts\.length > 0\s*\? \(\) => \{\s*setMenu\(false\);\s*setSheet\("build"\);/);
   assert.match(studio, /\{sheet === "build" \? <BuildSheet circuit=\{state\.circuit\} name=\{lesson\?\.title \?\? state\.doc\.name\} id=\{lesson === null \? state\.doc\.id : null\} save=\{settled\}/, "a lesson's board is never saved over one of his");
+});
+
+test("closing the sheet while it's still opening stays in the studio, and one left open goes when the hub answers", async (t) => {
+  Object.assign(globalThis, { ResizeObserver: class { observe() {} disconnect() {} } });
+  for (const closes of [true, false]) {
+    /** @type {string[]} */
+    const went = [];
+    /** @type {(saved: boolean) => void} */
+    let saved = () => undefined;
+    const root = new Thing("main");
+    D.render(D.h(D.BuildSheet, { circuit, name: "Mine", id: "0a1b2c3d", save: () => new Promise((done) => (saved = done)), go: (/** @type {string} */ to) => went.push(to), onClose() {} }), root);
+    await new Promise((done) => setTimeout(done, 20));
+    if (closes) D.render(null, root);
+    else t.after(() => D.render(null, root));
+    await new Promise((done) => setTimeout(done, 50));
+    saved(true);
+    await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual(went, closes ? [] : ["benchcam.html?from=studio#circuit=0a1b2c3d"]);
+  }
 });

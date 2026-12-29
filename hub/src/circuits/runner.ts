@@ -1215,7 +1215,7 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
       } else if (part.kind === "switch") {
         const link = amp(`${id}.s`);
         const joined = part.set === 1 ? 2 : 0;
-        reading.volts = second - voltsOf(at[2 - joined]);
+        reading.volts = second - voltsOf(at[joined]);
         reading.amps = link;
         reading.watts = watt(`${id}.s`);
         into.splice(0, 2, joined === 0 ? -link : 0, link, joined === 2 ? -link : 0);

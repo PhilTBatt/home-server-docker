@@ -432,7 +432,8 @@ function judge(now: number, gap: number): void {
     paced = { since: now, frames: 0 };
   }
   if (gap > 400 || document.hidden) judged = { since: now, frames: 0 };
-  if (now - judged.since < judgeMs || now < started + settleMs) return;
+  if (now < started + settleMs) judged = { since: now, frames: 0 };
+  if (now - judged.since < judgeMs) return;
   const mean = (now - judged.since) / judged.frames;
   judged = { since: now, frames: 0 };
   if (mean <= (detail === 0 ? Infinity : slowMs)) return;

@@ -364,3 +364,28 @@ test("a hub that restarts in the middle of a build by hand has the same build op
     assert.equal(one.paths().includes("POST /api/guides/open"), false);
   }
 });
+
+test("one look the hub answered with an error is said, and goes at the next good look on the same step, but a tap's own note stays", async () => {
+  const { hand, seen, replies } = rig();
+  hand.start();
+  await rest();
+  replies["GET /api/guides/open"] = { status: 500, json: { error: "Something went wrong" } };
+  seen.timers[0].work();
+  await rest();
+  assert.notEqual(hand.view().note, null);
+  replies["GET /api/guides/open"] = { status: 200, json: { open: view } };
+  seen.timers[0].work();
+  await rest();
+  assert.deepEqual([hand.view().step.id, hand.view().note], ["w1", null]);
+  replies["GET /api/guides/open"] = { status: 500, json: { error: "Something went wrong" } };
+  seen.timers[0].work();
+  await rest();
+  replies["GET /api/guides/open"] = { status: 200, json: { open: view } };
+  replies["POST /api/guides/open/move"] = { status: 409, json: { error: "That can't wait" } };
+  await hand.move("later");
+  const told = hand.view().note;
+  assert.match(told.words, /can't wait/);
+  seen.timers[0].work();
+  await rest();
+  assert.equal(hand.view().note, told);
+});

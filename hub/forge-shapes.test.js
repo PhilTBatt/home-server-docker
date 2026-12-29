@@ -112,6 +112,17 @@ test("Hollow names the sizes and leaves walls of the thickness asked for, and th
   assert.match(makers.lidOps({ ...model.emptyDesign(), parts: [part("box", { kind: "box", size: [60, 40, 25] })] }, part("box", { kind: "box", size: [60, 40, 25] }), boxOf([0, 0, 0], [1, 1, 1])).problem, /Hollow Example box first/);
 });
 
+test("a solid one with a hole drilled or a pocket cut in it isn't hollow, so it's never offered a lid that can't go on", () => {
+  const start = { ...model.emptyDesign(), sizes: [{ name: "wall", value: 2 }], parts: [part("post", { kind: "cylinder", r: 20, h: 30 }), part("block", { kind: "cut", of: [{ kind: "box", size: [40, 40, 20] }, { kind: "box", size: [10, 10, 30], at: [0, 0, 5] }] }), part("cup", { kind: "cylinder", r: 20, h: 30 })] };
+  const drilled = after(start, makers.holeOps(start, start.parts[0], boxOf([-20, -20, 0], [20, 20, 30]), 2, null).ops);
+  assert.equal(drilled.parts[0].shape.kind, "cut");
+  assert.deepEqual([makers.hollowOf(drilled.parts[0]), makers.hollowOf(drilled.parts[1])], [null, null]);
+  assert.match(makers.lidOps(drilled, drilled.parts[0], boxOf([-20, -20, 0], [20, 20, 30])).problem, /Hollow Example post first/);
+  const cup = after(drilled, makers.hollowOps(drilled, drilled.parts[2]).ops);
+  const holed = after(cup, makers.holeOps(cup, cup.parts[2], boxOf([-20, -20, 0], [20, 20, 30]), 2, null).ops);
+  for (const one of [cup, holed]) assert.equal(makers.hollowOf(one.parts[2])?.kind, "cylinder", "a hollow one still is, with a hole in it too");
+});
+
 test("a box or cylinder with well-rounded edges has no holes in it once it's hollowed, and its mouth stays wide open", () => {
   for (const [shape, top, wide] of /** @type {[any, number, number][]} */ ([[{ kind: "box", size: [60, 40, 25], round: 8 }, 25, 56], [{ kind: "cylinder", r: 25, h: 30, round: 9 }, 30, 46]])) {
     const { ops } = makers.hollowOps({ ...model.emptyDesign(), parts: [part("pot", shape)] }, part("pot", shape));

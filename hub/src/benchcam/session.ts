@@ -389,7 +389,7 @@ export function advance(state: Session, event: SessionEvent): Next {
     case "clock": {
       if (state.phase !== "running") return same(state);
       if (event.now - state.touched >= idleMs) return ended(state, idleWords);
-      if (state.finishedAt !== null && event.now - state.finishedAt >= photoWaitMs) return ended({ ...state, plan: null }, finishedWords, { found: null });
+      if (state.finishedAt !== null && !state.taking && event.now - state.finishedAt >= photoWaitMs) return ended({ ...state, plan: null }, finishedWords, { found: null });
       if (state.awayAt !== null && event.now - state.awayAt >= awayMs) return ended(state, awayWords);
       if (state.lookingSince !== null && event.now - state.lookingSince >= lookWaitMs) return same({ ...state, lookingSince: null, said: { words: lookFailedWords, tone: "unsure", at: event.now } });
       if (state.said?.past === true && event.now - state.said.at >= tickShownMs) return same({ ...state, said: null });

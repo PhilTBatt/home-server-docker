@@ -157,7 +157,7 @@ export function gadgetNotes(circuit: Circuit, voltsOf: (part: string) => number 
           part.kind === "dial"
             ? `${part.id} and ${twin.part.id} both answer to ${hex(one.address)} on the same two wires, so neither can be read. Give one another address: Edit it and pick one, as its three little switches do.`
             : part.kind === "bme"
-              ? `${part.id} and ${twin.part.id} both answer to ${hex(one.address)} on the same two wires, so neither can be read. Wire one's ADDR pin to GND to move it to 0x76.`
+              ? `${part.id} and ${twin.part.id} both answer to ${hex(one.address)} on the same two wires, so neither can be read. ${one.address === 0x76 ? "Take the wire off one's ADDR pin to move it to 0x77." : "Wire one's ADDR pin to GND to move it to 0x76."}`
               : `${part.id} and ${twin.part.id} both answer to ${hex(one.address)} on the same two wires, so neither can be read. This part has only the one address: give one of them two other pins.`,
         );
       }

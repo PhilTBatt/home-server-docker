@@ -1,5 +1,5 @@
 import { checkBuild, type Check, type Result } from "./check.js";
-import { applyOps, boardSizes, emptyBuild, families, factSpecs, memTypes, nameFrom, nextId, nullFacts, onlyOne, psuForms, readName, type Build, type Facts, type FactsOf, type Kind, type Part } from "./model.js";
+import { applyOps, boardSizes, emptyBuild, families, factSpecs, memTypes, nextId, nullFacts, onlyOne, psuForms, readName, socketOf, type Build, type Facts, type FactsOf, type Kind, type Part } from "./model.js";
 
 export type Mark = { result: Result; say: string; checked: boolean };
 export type Field = { fact: string; label: string; input: "number" | "text" | "choice" | "choices" | "yes"; from?: readonly string[]; unit?: string; hint?: string };
@@ -181,8 +181,8 @@ function valueOf(field: Field, kind: Kind, answer: string | readonly string[] | 
   if (text === "") return null;
   if (field.input === "yes") return text === "yes" ? true : text === "no" ? false : null;
   const spec = factSpecs[kind][field.fact];
-  if (spec?.type === "sockets") return text.split(/[,\s]+/).filter((one) => one !== "").map((one) => one.toUpperCase().replace(/^LGA ?/, "LGA"));
-  if (spec?.type === "socket") return text.toUpperCase().replace(/\s+/g, "");
+  if (spec?.type === "sockets") return text.replace(/\bLGA\s+(?=\d)/gi, "LGA").split(/[,\s]+/).filter((one) => one !== "").map((one) => socketOf(one) ?? one);
+  if (spec?.type === "socket") return socketOf(text) ?? text;
   if (spec?.type === "chipset") return text.toUpperCase().replace(/\s+/g, "");
   if (field.input === "number" || (spec !== undefined && (spec.type === "whole" || spec.type === "number"))) {
     const number = Number(text);
@@ -195,9 +195,9 @@ export function draftFacts(kind: Kind, answers: Answers, name: string): { facts:
   const facts: Record<string, unknown> = { ...nullFacts(kind) };
   for (const field of addFields[kind]) facts[field.fact] = valueOf(field, kind, answers[field.fact]);
   const typed = name.trim();
-  const named = typed === "" ? nameFrom(kind, facts as Facts) : readName(typed);
+  const named = typed === "" ? undefined : readName(typed);
   if (named === null) return { problem: "A name is 1 to 60 letters, digits, spaces or . , : + & ( ) ' / _ - and starts with a letter or digit." };
-  const tried = applyOps(emptyBuild(), [{ op: "add", kind, name: named, facts }]);
+  const tried = applyOps(emptyBuild(), [{ op: "add", kind, ...(named === undefined ? {} : { name: named }), facts }]);
   if ("problem" in tried) {
     const said = tried.problem.replace(/^Part [a-z]+1's /, "").replace(/ \(part [a-z]+1\)/, "");
     const field = addFields[kind].find((one) => said.startsWith(one.fact));

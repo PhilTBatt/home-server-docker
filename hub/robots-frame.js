@@ -188,12 +188,13 @@ export function createRobotsFrame(parts) {
     if (live === null) return;
     const seen = readPad();
     if (seen !== null) {
-      const moved = own === null || seen.a !== own.a || seen.s.some((one, at) => one !== own?.s[at]);
-      if (moved || seen.s.some((one) => one !== 0)) {
+      const before = own;
+      const moved = seen.s.some((one) => one !== 0) || (before !== null && (seen.a !== before.a || seen.s.some((one, at) => one !== before.s[at])));
+      if (moved) {
         ownMovedAt = parts.now();
         sayMoving?.();
-        tell({ kind: "live", message: gate({ ...seen, own: true }) });
-      } else if (own === null) tell({ kind: "live", message: { pad: "there" } });
+      }
+      if (moved || before === null) tell({ kind: "live", message: gate({ ...seen, own: true }) });
       own = seen;
     }
     padFrame = parts.win.requestAnimationFrame(watchPad);
@@ -225,11 +226,11 @@ export function createRobotsFrame(parts) {
           for (;;) {
             const { done, value } = await reader.read();
             if (done || live !== mine) break;
+            wait = againMs;
             const read = messagesIn(left + words.decode(value, { stream: true }));
             left = read.left;
             for (const message of read.messages) tell({ kind: "live", message: gate(message) });
           }
-          wait = againMs;
         }
       } catch {
         if (live !== mine) return;

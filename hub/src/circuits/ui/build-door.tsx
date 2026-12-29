@@ -32,9 +32,12 @@ export function BuildSheet({ onClose, ...props }: BuildDoorProps & { onClose: ()
   const [problem, setProblem] = useState<string | null>(null);
   const latest = useRef(props);
   latest.current = props;
+  const alive = useRef(true);
   const open = async () => {
     setProblem(null);
-    setProblem(await openBuild(latest.current));
+    const { go = (address: string) => location.assign(address) } = latest.current;
+    const said = await openBuild({ ...latest.current, go: (address) => (alive.current ? go(address) : undefined) });
+    if (alive.current) setProblem(said);
   };
   useEffect(() => {
     const cameBack = (event: PageTransitionEvent) => {
@@ -42,7 +45,10 @@ export function BuildSheet({ onClose, ...props }: BuildDoorProps & { onClose: ()
     };
     window.addEventListener("pageshow", cameBack);
     void open();
-    return () => window.removeEventListener("pageshow", cameBack);
+    return () => {
+      alive.current = false;
+      window.removeEventListener("pageshow", cameBack);
+    };
   }, []);
   return (
     <Sheet title="Build it for real" onClose={onClose}>

@@ -55,7 +55,39 @@ test("a gear link sets one joint from another, and a planet's turn is measured f
   const design = read({ ...model.emptyDesign(), parts: ["a", "b", "c"].map((id, at) => part(id, { kind: "cylinder", r: 4, h: 4 }, [at * 20, 0, 0])), joints: ["a", "b", "c"].map((id, at) => joint(`${id}-turn`, id, null, "turn", [at * 20, 0, 0], "z")), links: [{ kind: "ratio", from: "a-turn", to: "b-turn", ratio: 0.25, frame: null }, { kind: "ratio", from: "a-turn", to: "c-turn", ratio: -2, frame: "b-turn" }] });
   const joined = motion.linked(design, { "a-turn": 100, "b-turn": 0, "c-turn": 0 }, new Set(["a-turn"]));
   assert.deepEqual([joined.problem, joined.values["b-turn"], joined.values["c-turn"]], [null, 25, -150]);
-  assert.deepEqual(motion.ratioWords({ ...design, drive: [{ joint: "a-turn", by: "motor", from: 0, to: 360, rpm: 60 }] }), ["For each turn of Example a, Example b turns 0.25 times the same way. At 60 turns a minute, Example b does 15.", "For each turn of Example a, Example c turns twice the other way, measured from Example b. At 60 turns a minute, Example c does 120."]);
+  assert.deepEqual(motion.ratioWords({ ...design, drive: [{ joint: "a-turn", by: "motor", from: 0, to: 360, rpm: 60 }] }), ["For each turn of Example a, Example b turns 0.25 times the same way. At 60 turns a minute, Example b does 15.", "For each turn of Example a, Example c turns twice the other way, both measured from Example b. At 60 turns a minute, Example c does 90, measured from Example b."]);
+});
+
+test("the speed said for a planet on a turning carrier is the one it turns at, not the sun's times its ratio", () => {
+  const design = read(shelf.things.find((/** @type {any} */ one) => /planet/i.test(one.name)).make());
+  const words = motion.ratioWords(design).filter((/** @type {string} */ one) => /planet/i.test(one.split(",")[1]) && /measured from/.test(one));
+  assert.ok(words.length > 0);
+  for (const line of words) assert.match(line, /At 60 turns a minute, .* does 45, measured from /);
+});
+
+test("a design that had a ratchet in it isn't still meant to stop once the ratchet's gone and something else drives it", () => {
+  const added = (/** @type {any} */ design, /** @type {string} */ id) => model.applyOps(design, machines.assemblyOps(design, machines.machines.find((/** @type {any} */ one) => one.id === id).make(), [0, 0, 0])).design;
+  const ratchet = added(model.emptyDesign(), "ratchet");
+  assert.equal(ratchet.ends, "stops");
+  const bare = model.applyOps(ratchet, ratchet.parts.map((/** @type {any} */ one) => ({ op: "remove", id: one.id }))).design;
+  assert.deepEqual([bare.parts, bare.drive, bare.ends], [[], [], "stops"]);
+  assert.equal(added(bare, "gears").ends, "runs");
+  assert.equal(added(bare, "ratchet").ends, "stops");
+  assert.equal(added(ratchet, "gears").ends, "stops", "a second machine beside a working ratchet leaves it be");
+  const gear = (/** @type {string} */ id, /** @type {number} */ x) => part(id, { kind: "gear", teeth: 16, module: 1.5, h: 6, bore: 4 }, [x, 0, 0]);
+  const rack = part("bar", { kind: "rack", teeth: 12, module: 1.5, h: 6, back: 4 }, [0, 60, 0]);
+  const loose = read({ ...bare, parts: [gear("a", 0), gear("b", 40), rack] });
+  for (const to of ["b", "bar"]) {
+    const meshed = machines.meshOps(loose, "a", to);
+    assert.equal(meshed.problem, undefined);
+    assert.equal(model.applyOps(loose, meshed.ops).design.ends, "runs", to);
+  }
+  const turned = ratchet.drive[0].joint;
+  const wheel = ratchet.joints.find((/** @type {any} */ one) => one.id === turned);
+  const slid = machines.jointOps(ratchet, wheel.part, "slide", "x", null, boxAt([-10, -10, 0], [10, 10, 6]));
+  assert.equal(model.applyOps(ratchet, slid.ops).design.ends, "runs", "its own drive swapped for a plain slide");
+  const jointed = machines.jointOps(loose, "a", "turn", "z", null, boxAt([-10, -10, 0], [10, 10, 6]));
+  assert.equal(model.applyOps(loose, jointed.ops).design.ends, "runs");
 });
 
 test("the drive is cut into small steps, capped, with the time each takes from its speed", () => {

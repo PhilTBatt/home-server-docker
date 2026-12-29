@@ -306,3 +306,10 @@ test("a part in the parts drawer is a sure match only by its model, and the kind
   assert.equal(owned.matchPart({ kind: "storage", name: "Crucial P5 1TB" }, slots).how, "guess");
   assert.equal(owned.safeName("<b>Old card!</b>"), "b Old card /b", "only the characters a part's name may have");
 });
+
+test("a drive the new case has no bay for is named, not given by its id", () => {
+  let state = store.addCase(store.initialState(), draft("case", { bays35: 8 }));
+  state = store.place(store.hold(state, draft("storage", { form: "3.5", type: "hdd" }, "Big quiet disk")), "bay35-3");
+  state = store.addCase(state, draft("case", { bays35: 2 }, "Small case"));
+  assert.equal(state.say, "Big quiet disk didn't fit the new case, so it's on the bench");
+});

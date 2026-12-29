@@ -317,6 +317,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
         held = false;
         cosim.wire(made, wiring, snap.frame);
         made.setMotion(snap.motion);
+        made.setHubReply(hubReply);
         if (asked !== generation) {
           made.pause(true);
           pico({ status: "ready", loadedOnce: true, error: null, note: null, ranCode: null });
@@ -324,7 +325,6 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
           return;
         }
         made.setFiles(boardFilesFor(code));
-        made.setHubReply(hubReply);
         made.run(code);
         if (!snap.running) made.pause(true);
         starting = true;

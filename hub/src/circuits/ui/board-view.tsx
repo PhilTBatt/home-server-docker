@@ -810,6 +810,10 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
     }, cueMs);
   };
 
+  useEffect(() => {
+    if (gesture.current.kind === "idle") setAim(null);
+  }, [state?.hand, state?.wireFrom]);
+
   const local = (event: { clientX: number; clientY: number }): Point => {
     const rect = (frame.current as HTMLDivElement).getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -1081,6 +1085,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
     if (now.kind === "press" && now.id === event.pointerId) {
       if (now.timer !== null) clearTimeout(now.timer);
       gesture.current = { kind: "idle" };
+      settle(view.current);
       if (cancelled) return;
       if (now.touch) eatGhostClick(event);
       let hit = now.hit;
@@ -1169,21 +1174,21 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
     apply((before) => tap(before, hit));
   };
 
-  const pressAt = (hole: Hole, down: boolean) => {
+  const releaseKey = () => {
+    const held = keyPress.current;
+    keyPress.current = null;
+    if (held !== null) live.current.run?.press(held, false);
+    return held !== null;
+  };
+
+  const pressAt = (hole: Hole) => {
     const running = live.current.run;
-    if (running === undefined) return false;
-    if (!down) {
-      const held = keyPress.current;
-      keyPress.current = null;
-      if (held !== null) running.press(held, false);
-      return held !== null;
-    }
+    if (running === undefined) return;
     const hit = hitAt(hole);
     const id = hit.what === "part" ? hit.id : hit.what === "leg" ? hit.part : null;
-    if (id === null || !live.current.circuit.parts.some((part) => part.id === id && part.kind === "button")) return false;
+    if (id === null || !live.current.circuit.parts.some((part) => part.id === id && part.kind === "button")) return;
     keyPress.current = id;
     running.press(id, true);
-    return true;
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -1208,7 +1213,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
         return;
       }
       if (event.key === " ") {
-        if (!event.repeat) pressAt(cursor, true);
+        if (!event.repeat) pressAt(cursor);
         return;
       }
       if (event.repeat) return;
@@ -1233,7 +1238,7 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
   };
 
   const onKeyUp = (event: KeyboardEvent) => {
-    if (event.key === " " && cursor !== null && pressAt(cursor, false)) event.preventDefault();
+    if (event.key === " " && releaseKey()) event.preventDefault();
   };
 
   const toScreenPoint = (hole: Hole): Point => {

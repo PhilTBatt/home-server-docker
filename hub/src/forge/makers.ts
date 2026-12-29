@@ -106,6 +106,7 @@ export function hollowOf(part: Part): { kind: "box"; outer: [Num, Num, Num] } | 
   const shape = part.shape;
   if (shape.kind !== "cut" || shape.of.length < 2) return null;
   const [outer, inner] = shape.of as [Shape, Shape];
+  if (inner.at?.[2] !== "wall" || inner.turn !== undefined) return null;
   if (outer.kind === "box" && inner.kind === "box") return { kind: "box", outer: outer.size };
   if (outer.kind === "cylinder" && inner.kind === "cylinder") return { kind: "cylinder", r: outer.r };
   return null;

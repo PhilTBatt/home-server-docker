@@ -16,7 +16,7 @@ export const keyRow: readonly { key: string; label: string; name: string }[] = [
 ];
 
 function lineStart(text: string, offset: number): number {
-  return text.lastIndexOf("\n", offset - 1) + 1;
+  return offset <= 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
 }
 
 function lineEnd(text: string, offset: number): number {
@@ -33,7 +33,7 @@ export function entered(edit: Edit): Edit {
   const from = lineStart(edit.text, edit.start);
   const before = edit.text.slice(from, edit.start);
   const lead = /^[ \t]*/.exec(before)?.[0] ?? "";
-  const code = before.replace(/#.*$/, "").trimEnd();
+  const code = (codeLines(before)[0]?.text ?? "").trimEnd();
   return inserted(edit, `\n${lead}${code.endsWith(":") ? " ".repeat(tabSize) : ""}`);
 }
 
@@ -222,8 +222,14 @@ export function codeLines(code: string): CodeLine[] {
       continue;
     }
     if (quote !== null) {
-      if (letter === "\\") index += 2;
-      else if (code.startsWith(quote, index)) {
+      if (letter === "\\") {
+        if (code[index + 1] === "\n") {
+          out.push({ text, open: false, inside });
+          text = "";
+          inside = true;
+        }
+        index += code[index + 1] === undefined ? 1 : 2;
+      } else if (code.startsWith(quote, index)) {
         text += quote.length === 3 ? '""' : '"';
         index += quote.length;
         quote = null;

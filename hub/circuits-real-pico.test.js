@@ -397,6 +397,26 @@ test("a board that comes on after a refused run is said to be ready, without ano
   off();
 });
 
+test("the first tap's refused run never shows an older program's crash as this one's", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { hub, link, words, texts, running } = pretendLink();
+  const off = link.subscribe(() => {});
+  running("aaaaaaaa", ["old"], "crashed");
+  hub.board.awake = false;
+  hub.post = { status: 409, json: {} };
+  await link.run("print('new')");
+  assert.deepEqual([words(), texts()], ["Bench isn't answering.", []]);
+  t.mock.timers.tick(real.realIdleMs);
+  await settle();
+  assert.deepEqual([words(), texts()], ["Bench isn't answering.", []]);
+  hub.board.awake = true;
+  hub.post = { status: 201, json: {} };
+  running("bbbbbbbb", ["new"], "ended");
+  await link.run("print('new')");
+  assert.deepEqual([words(), texts()], ["Finished on your Pico.", ["new"]]);
+  off();
+});
+
 test("a run that wasn't sent never sits above what the run before it printed", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { hub, link, words, texts, running } = pretendLink();
