@@ -185,13 +185,17 @@ test("a film's read twelve times at most, only the last one read is kept, and ev
   assert.equal((await phone("GET", "/explainer/films")).body.last.ended, "not-good");
 });
 
+async function soon(ready: () => boolean | Promise<boolean>): Promise<void> {
+  for (let tries = 0; tries < 500 && !(await ready()); tries += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
 test("guests who arrive while a film's being made are noticed without anybody asking, and a lockdown ends it on the spot", async () => {
   for (const closed of ["guest", "locked"] as const) {
     const { app, begin, his, locks, mode, notes, phone } = await build();
     const work = await begin();
     mode.closed = closed;
     if (closed === "locked") for (const lock of locks) lock();
-    else await new Promise((resolve) => setTimeout(resolve, 100));
+    else await soon(() => notes.at(-1)?.facts.ended === closed);
     assert.equal(notes.at(-1)?.facts.ended, closed);
     assert.deepEqual([(await his("POST", `/explainer/films/${work}/read`, { film: example() })).status, (await his("POST", `/explainer/films/${work}/read`, { film: example() })).body], closed === "guest" ? [409, filmsGuest] : [423, filmsLocked]);
     mode.closed = null;
@@ -203,7 +207,7 @@ test("guests who arrive while a film's being made are noticed without anybody as
 test("one that's asked for while he waits reaches him at once, and closing the hub lets him go", async () => {
   const { app, his, phone } = await build({ waitMs: 60_000 });
   const waiting = his("GET", "/explainer/films/next");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await soon(async () => (await phone("GET", "/explainer/films")).body.jarvis === true);
   assert.equal((await phone("GET", "/explainer/films")).body.jarvis, true);
   const { work } = (await phone("POST", "/explainer/films", ask)).body;
   assert.deepEqual((await waiting).body, { work, what: "new", ask: "how a door handle works", film: null, design: null, usd: 3 });

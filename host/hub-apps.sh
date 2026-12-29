@@ -510,9 +510,21 @@ stays() {
   say "${called[$1]} stays on $(version_of "${pin[$1]}"). docker-compose.yaml asks for an older version, which can't be trusted with the data this one has written.$([ -z "$(latest_copy "$1" "${pin[$1]}")" ] || echo " To have an older version back with the copy of its own data: bash host/hub-apps.sh back $1")"
 }
 
+swap_begun() {
+  local app="$1" new="$2" since="${3##*/}" list each aside
+  mapfile -t list < <(pairs "$app")
+  [ ${#list[@]} -gt 0 ] || return 0
+  for ((each = 0; each < ${#list[@]}; each += 2)); do [ -d "${list[each]}" ] || return 0; done
+  for aside in "$copies/$app"/*-set-aside-"$(short "$new")"; do
+    [[ "${aside##*/}" > "$since" ]] || continue
+    for ((each = 1; each < ${#list[@]}; each += 2)); do [ ! -e "$aside/${list[each]}" ] || return 0; done
+  done
+  return 1
+}
+
 finish_cut_short() {
   [ -e "$job" ] || return 0
-  local app phase copy old new base reason name now at stale=no
+  local app phase copy old new base reason name now at stale=no later=no
   app=$(job_line app) phase=$(job_line phase) copy=$(job_line copy) old=$(job_line old) new=$(job_line new) base=$(job_line base) reason=$(job_line why)
   if ! known "$app" || [[ ! "$phase" =~ ^(copying|trying|returning)$ ]] || [[ ! "$copy" =~ ^$copies/$app/[0-9-]+[0-9a-f]+$ ]] || [[ ! "$old" =~ $image_form ]] || [[ ! "$new" =~ $image_form ]]; then
     stop "$job, this script's note of a move that was cut short, can't be read. Nothing was touched. It needs you or a chat to look at it."
@@ -536,13 +548,22 @@ finish_cut_short() {
     say "  $name was already back as it was, on $(version_of "$old")."
     return 0
   fi
-  if [ "$phase" = returning ] || { [ "$phase" = trying ] && [ -z "$now" ]; }; then
+  if [ "$stale" = yes ] && [ "$phase" != copying ]; then
+    if [ "$now" = "$new" ] || { [ -z "$now" ] && ! swap_begun "$app" "$new" "$copy"; }; then later=yes; fi
+    if [ -z "$(pairs "$app")" ] || [[ " ${in_git[*]} " == *" $app "* ]]; then later=no; fi
+  fi
+  if [ "$later" = no ] && { [ "$phase" = returning ] || { [ "$phase" = trying ] && [ -z "$now" ]; }; }; then
     [ "$phase" = trying ] || remember_back "$app" "$new" "${reason:-the move was cut short}"
     if put_app_back "$app" "$copy" "$old" "$new" "$base" "${reason:-the move was cut short}" again; then say "  $name is back as it was, on $(version_of "$old")."; else return 1; fi
-  elif [ "$phase" = trying ] && [ "$now" = "$new" ]; then
-    apart docker start "$app" >> "$log" 2>&1
+  elif [ "$later" = yes ] || { [ "$phase" = trying ] && [ "$now" = "$new" ]; }; then
     pin[$app]="$new"
     write_pins
+    if [ -n "$now" ]; then
+      docker update --restart unless-stopped "$app" >> "$log" 2>&1
+      apart docker start "$app" >> "$log" 2>&1
+    else
+      start_app "$app"
+    fi
     leave_behind "$app" "$old"
     [ "$stale" = no ] || base=""
     if comes_up "$app" "$base"; then

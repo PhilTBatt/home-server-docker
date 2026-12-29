@@ -153,6 +153,7 @@ test("a whole turn: he asks, gets one picture, says his plan, makes one move, an
   const [moved, during] = await Promise.all([send("jarvis", "POST", "/drive/himself/move", { go: id, picture: one.picture }), nap(700).then(() => send("handheld", "GET", "/drive"))]);
   assert.deepEqual((during.body as Look).driver, { id: "jarvis", name: "Jarvis", kind: "controller", go: true, drive: 0.666, slide: 0, spin: 0 });
   assert.deepEqual([(moved.body as Moved).did, (moved.body as Moved).why], ["all", null]);
+  for (let tries = 0; tries < 50 && orders().at(-1)?.go === true; tries += 1) await nap(20);
   assert.ok(orders().some((order) => order.go) && orders().at(-1)?.go !== true);
   assert.equal((await send("jarvis", "POST", "/drive/himself/move", { go: id, picture: one.picture })).code, 409, "never twice from one picture");
   world.view += 1;

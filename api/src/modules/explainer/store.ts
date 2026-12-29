@@ -91,8 +91,10 @@ export class ExplainerFull extends Error {
 }
 
 export class Stale extends Error {
-  constructor(readonly current: Saved) {
+  readonly current: Saved;
+  constructor(current: Saved) {
     super("that explanation has changed since it was read");
+    this.current = current;
   }
 }
 

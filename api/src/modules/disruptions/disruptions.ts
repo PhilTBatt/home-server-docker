@@ -236,6 +236,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     try {
       const found = await deps.search.search({ from: deps.stations.from, to: deps.stations.to, day, after: clockOf(Math.min(leave, 23 * 60 + 59)), by: null, change: null, via: null }, { avoidStations: avoid });
       const option = found.options.find((one) => !one.gone);
+      if (option === undefined && found.searched.stopped === "limit") throw new Error("the search was cut short");
       const words = wayText(option);
       log({ step: "way", found: option === undefined ? 0 : 1, avoided: avoid.length }, "searched for a way round");
       if (words === null || option === undefined) return kept({ state: bus ? "bus" : "none", text: bus ? busText : "No way round found by train that avoids the stations named.", departs: null, arrives: null, via: null, avoided: avoid });
