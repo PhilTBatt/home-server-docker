@@ -151,3 +151,41 @@ test("a long button on a gadget wraps inside its card with big text, and whateve
   assert.ok(least(ruleOf("\nhtml"), "scroll-padding-bottom") >= Number(tab?.[1]));
   assert.ok(least(ruleOf("\nhtml:has(.now-playing:not([hidden]))"), "scroll-padding-bottom") >= least(ruleOf("\n#dashboard:has(.now-playing:not([hidden])) .tab"), "padding-bottom"));
 });
+
+const look = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+
+test("a tablet or a laptop gets the whole width, and a phone either way up keeps its one column", () => {
+  const block = (/** @type {string} */ query) => {
+    const at = look.indexOf(`@media ${query} {\n`);
+    assert.notEqual(at, -1, query);
+    return look.slice(at, look.indexOf("\n}", at));
+  };
+  assert.match(ruleOf(":root"), /--app-wide: 30rem;/);
+  for (const rule of ["\n#dashboard:not([hidden])", "\n.bottom"]) assert.match(ruleOf(rule), /max-width: var\(--app-wide\);/);
+  assert.match(ruleOf("\n.tab.is-beside", look), /left: max\(0px, calc\(50vw - var\(--app-wide\) \/ 2\)\);\n  width: min\(100vw, var\(--app-wide\)\);/, "the page that slides in lines up with the one there");
+  assert.match(ruleOf(":root", block("(min-width: 1000px), (min-width: 760px) and (min-height: 700px)")), /--app-wide: 50rem;/);
+  const across = block("(min-width: 1000px)");
+  assert.match(ruleOf(":root", across), /--app-wide: 80rem;/);
+  assert.match(ruleOf("  .tab:not([hidden])", across), /grid-template-columns: minmax\(0, 1\.55fr\) minmax\(0, 1fr\);/);
+  assert.match(ruleOf("  .tab > .view:not([hidden]) ~ .pic-tiles", across), /grid-column: 2;/);
+  assert.match(ruleOf("  #page-home > #home-tiles", across), /grid-column: 2;/);
+});
+
+test("every part of Home has its own row on a wide screen, so nothing lands on top of anything else", () => {
+  const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const from = page.indexOf('<div id="page-home"');
+  const home = page.slice(from, page.indexOf('<div id="page-media"', from));
+  const parts = [...home.matchAll(/^ {8}<\w+ ([^>]*)>/gm)].map(([, said]) => ({ id: /id="([^"]+)"/.exec(said)?.[1], names: /class="([^"]+)"/.exec(said)?.[1].split(" ") ?? [] }));
+  assert.equal(parts.length, 10);
+  const rows = [...look.matchAll(/#page-home > ([.#][\w-]+) \{\n(?: {4}grid-column: 2;\n)? {4}grid-row: (\d+)/g)].map(([, name, row]) => ({ name, row: Number(row) }));
+  const rowOf = (/** @type {typeof parts[number]} */ part) => rows.find(({ name }) => name === `#${part.id}` || part.names.some((one) => name === `.${one}`))?.row;
+  assert.deepEqual(parts.map(rowOf), [1, 2, 3, 4, 5, 6, 7, 8, 9, 5]);
+  assert.match(look, /#page-home:not\(\[hidden\]\) \{\n {4}row-gap: 0;\n {4}grid-template-rows: repeat\(9, auto\) 1fr;/, "a long right column leaves its spare height at the end, not between the parts on the left");
+});
+
+test("on a wide screen the house map, the day's map and Jarvis's sheet are never bigger than there's room for", () => {
+  const across = look.slice(look.indexOf("@media (min-width: 1000px) {"));
+  assert.match(ruleOf("  #house-map-plan", across), /max-width: calc\(\(100dvh - 330px\) \* 16 \/ 9\);/);
+  assert.match(ruleOf("  .daymap-map", across), /max-height: calc\(100dvh - 330px\);/);
+  assert.match(ruleOf("  .bottom > #talk-sheet", across), /max-width: 40rem;/);
+});

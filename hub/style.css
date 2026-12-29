@@ -1,4 +1,5 @@
 :root {
+  --app-wide: 30rem;
   color-scheme: dark;
   --ground: #080c13;
   --panel: #0d1522;
@@ -178,7 +179,7 @@ details details {
 }
 
 #dashboard:not([hidden]) {
-  max-width: 30rem;
+  max-width: var(--app-wide);
   margin: 0 auto;
 }
 
@@ -1769,7 +1770,7 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 30rem;
+  max-width: var(--app-wide);
   max-height: 100vh;
   max-height: 100dvh;
   margin: 0 auto;
