@@ -8,7 +8,7 @@ import { createLocation } from "./modules/location/location.js";
 import { notHttps, notTailnet, positionsPath } from "./modules/location/routes.js";
 import type { LocationStore } from "./modules/location/store.js";
 import { createProxyTrust, forwardedHeaders, plainAddress, proxyFound, proxyFreshMs, proxyGivenUp, proxyIgnored, proxyMostUnanswered, proxyNotFound, proxyStuckMs, proxyWarnMs, systemLookup, type ProxyFacts } from "./proxy.js";
-import { plainLogger, type QuietLogger } from "./request-logs.js";
+import type { QuietLogger } from "./request-logs.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
 const locationToken = "location-token-0123456789abcdef0123";
@@ -17,6 +17,7 @@ const proxied = { ...guarded, TRUSTED_PROXY: "caddy" };
 const caddy = "172.18.0.5";
 const other = "172.18.0.9";
 const start = Date.parse("2026-12-14T08:00:00.000Z");
+const addressLogger: QuietLogger = { serializers: { req: (request) => ({ remoteAddress: request.ip }) } };
 const fromPhone = { "x-forwarded-for": "100.64.0.2", "x-forwarded-proto": "https", "x-forwarded-host": "hub.home" };
 const rightLogin = { token: fewest.API_TOKEN };
 const fix = { lat: 0.0011, lon: 0.001, acc: 8, tst: Math.floor(start / 1000), batt: 70, bs: 1 };
@@ -46,7 +47,7 @@ async function hubWith(env: Record<string, string>, answers: { found: string[] |
   });
   const clock = { at: start };
   const asked: string[] = [];
-  const logger: QuietLogger & { stream: Writable } = { ...plainLogger, stream };
+  const logger: QuietLogger & { stream: Writable } = { ...addressLogger, stream };
   const lookup = async (name: string) => {
     asked.push(name);
     if (answers.found === "fails") throw new Error("ENOTFOUND");
