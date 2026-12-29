@@ -1,7 +1,7 @@
 # 0239. The deck's press counts: a number per button, and the time of the first press
 
 - Date: 2026-12-08
-- Status: proposed
+- Status: replaced by @@RECORD:most-switches-go@@
 
 ## Context
 The Deck tab on the phone (`DECK`, off by default) is a Stream Deck drawn in software, there so Phil can see which buttons he'd really press before buying a real one. To answer that, the hub counts each press, and it has kept the counts on the server since the tab was built, with no record. The records audit of 8 Dec listed it with two bigger stores (records 0237 and 0238) and marked it low harm. It's still a count of what Phil does, kept with no end date, so it gets the same write-up. This record changes no code.

@@ -1,7 +1,7 @@
 # 0212. How far in an hour: the hour map from home or work
 
 - Date: 2026-12-03
-- Status: proposed
+- Status: replaced by @@RECORD:most-switches-go@@
 
 ## Context
 Phil wants the map shaded by how long it takes to get anywhere by train and tram, from home or from work (handoff section 17). He didn't answer the question on where from and when, so the default is taken: from home, for the next weekday at 08:00, with a setting for the time and one for starting from work.

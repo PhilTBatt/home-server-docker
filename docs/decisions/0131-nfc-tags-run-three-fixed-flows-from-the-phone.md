@@ -1,7 +1,7 @@
 # 0131. NFC tags run three fixed flows from the phone
 
 - Date: 2026-11-29
-- Status: accepted
+- Status: replaced by @@RECORD:most-switches-go@@
 
 ## Context
 Phil wants NFC tags by the bed and the door: "I'm up", "leaving now" (away mode and his train) and "bedtime". Tags cost about 5 pounds each, so the flows come first as big buttons on the hub app's Home tab, to see which get used before buying any. Chrome on Android reads and writes tags from a web page with Web NFC (Chrome 89 and later, HTTPS and top-level pages only, the page visible and the phone unlocked: developer.chrome.com/docs/capabilities/nfc). A tag is a physical object anyone could write or swap, and a read changes the hub's mode without a yes, so it gets a record.
