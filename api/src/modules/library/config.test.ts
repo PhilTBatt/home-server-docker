@@ -37,6 +37,7 @@ test("The library is there with the hub's own Jellyfin user and token, and each 
   for (const half of [{ LIBRARY: "on" }, { LIBRARY_JELLYFIN_USER: user }, { LIBRARY_JELLYFIN_TOKEN: token }]) assert.equal("library" in readConfig({ ...base, ...half }), false, "half of the pair is off, and never stops a start");
   assert.deepEqual(readConfig({ ...on, LIBRARY: "off" }).library, config.library);
   for (const name of ["LIBRARY_PLAY", "LIBRARY_PHONE", "LIBRARY_YOUTUBE"]) refused({ [name]: "on" }, new RegExp(`${name} \\(on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too\\)`));
+  for (const name of ["LIBRARY_PLAY", "LIBRARY_PHONE"]) assert.deepEqual(readConfig({ ...base, LIBRARY_JELLYFIN_USER: user, [name]: "on" }).leftOff, ["LIBRARY_JELLYFIN_TOKEN"], "half of the pair never stops a start, with a switch of the library's on or not");
   const all = readConfig({ ...on, LIBRARY_PLAY: "on", LIBRARY_PHONE: "on", LIBRARY_GENRES: "Fantasy,Anime", LIBRARY_YOUTUBE: "on", YOUTUBE_API_KEY: youtubeKey, LIBRARY_YOUTUBE_CHANNELS: channel });
   assert.deepEqual([all.library?.play, all.library?.phone, all.library?.genres, all.library?.youtube], [true, true, ["Fantasy", "Anime"], { key: youtubeKey, channels: [channel], subscriptions: false }]);
   assert.throws(() => readConfig({ ...on, LIBRARY_YOUTUBE: "on", YOUTUBE_API_KEY: "nope", LIBRARY_YOUTUBE_CHANNELS: channel }), /YOUTUBE_API_KEY \(the YouTube Data API key/);

@@ -1533,11 +1533,8 @@ test("the deckbuilder is there once it has its own DECKBUILDER_TOKEN, whatever a
   assert.deepEqual(readConfig({ ...complete, DECKBUILDER_TOKEN: token }).deckbuilder, { on: true, token });
   assert.equal(Object.keys(readConfig({ ...complete, DECKBUILDER_TOKEN: token }).features).length, Object.keys(readConfig(complete).features).length, "not a switch chore");
   for (const bad of ["short-token", `${"a".repeat(20)} ${"b".repeat(20)}`, "x".repeat(201), `${"c".repeat(31)}\u00e9`]) {
-    assert.throws(() => readConfig({ ...complete, DECKBUILDER_TOKEN: bad }), (error: Error) => {
-      assert.match(error.message, /DECKBUILDER_TOKEN \(32 to 200 printable characters/);
-      assert.ok(!error.message.includes(bad));
-      return true;
-    });
+    const config = readConfig({ ...complete, DECKBUILDER_TOKEN: bad });
+    assert.deepEqual(["deckbuilder" in config, config.leftOff], [false, ["DECKBUILDER_TOKEN"]], "one that can't be right leaves the game off and is named, and never stops a start");
   }
   const hubToken = "h".repeat(40);
   assert.throws(() => readConfig({ ...complete, API_TOKEN: hubToken, DECKBUILDER_TOKEN: hubToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
@@ -1595,11 +1592,11 @@ test("the station places come with the explorer and its box, and RAIL_RADAR is l
   assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", ...radar }).railRadar, { box: { west: -3, south: 52, east: -2.5, north: 52.3 }, stations: ["TQA", "TQB"], everyMinutes: 10 });
   const box = { RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" };
   const boxed = readConfig({ ...complete, ...box });
-  assert.deepEqual([boxed.railStations, boxed.trainLines, boxed.unread], [undefined, undefined, undefined], "boxes with the explorer off change and download nothing");
+  assert.deepEqual([boxed.railStations, boxed.trainLines, boxed.leftOff], [undefined, undefined, undefined], "boxes with the explorer off change and download nothing");
   for (const left of ["on", "off", "maybe"]) assert.deepEqual(readConfig({ ...complete, ...box, RAIL_STATIONS: left, TRAIN_MAP_LINE: left }), boxed, left);
   const real = readConfig({ ...complete, ...box, TRAIN_EXPLORER: "on", RTT_TOKEN: "made-up-rtt-token-0123456789" });
   assert.deepEqual([real.railStations, real.trainLines], [{ box: { west: -3, south: 52, east: -2.5, north: 52.3 } }, { diagram: true, map: true, routeBox: { west: -3.5, south: 52.5, east: 0.5, north: 55 } }]);
-  assert.deepEqual(readConfig({ ...complete, RAIL_RADAR_BOX: "planted", RAIL_ROUTE_BOX: "planted" }).unread, ["RAIL_RADAR_BOX", "RAIL_ROUTE_BOX"], "boxes that can't be read are named, not a failed start");
+  assert.deepEqual(readConfig({ ...complete, RAIL_RADAR_BOX: "planted", RAIL_ROUTE_BOX: "planted" }).leftOff, ["RAIL_RADAR_BOX", "RAIL_ROUTE_BOX"], "boxes that can't be read are named, not a failed start");
   assert.throws(() => readConfig({ ...complete, ...radar }), { message: "Settings in api/.env with a value that isn't allowed: RAIL_RADAR (on needs TRAIN_EXPLORER=on too, since it reads Realtime Trains through the train explorer)" });
   for (const name of ["RAIL_RADAR", "RAIL_STATIONS"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });
@@ -1607,7 +1604,7 @@ test("the station places come with the explorer and its box, and RAIL_RADAR is l
 test("the leave planner is left out until the nudge, the explorer, the tram timetable and LEAVE_PLACES are all there, gives the tram timetable its places' stops, and never stops a start", () => {
   const needs = { LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
   const off = readConfig({ ...complete, ...needs });
-  assert.ok(!("leavePlan" in off) && !("unread" in off));
+  assert.ok(!("leavePlan" in off) && !("leftOff" in off));
   assert.equal(off.tramTimetable?.places, undefined, "off, the timetable keeps what it kept before");
   const places = { LEAVE_PLACES: "Work=Far End+4,Gym=Top End" };
   const on = readConfig({ ...complete, ...needs, ...places });
@@ -1618,7 +1615,7 @@ test("the leave planner is left out until the nudge, the explorer, the tram time
   assert.ok(!Object.values(switchKeys).includes("LEAVE_PLANNER"));
   for (const gone of [{ LEAVE_WALK_MINUTES: "" }, { TRAIN_EXPLORER: "off", TRAIN_EXPLORER_STANDIN: "off" }, { TRAM_TIMETABLE: "off" }, { TRAMS_FROM: "", TRAMS_TO: "" }]) assert.ok(!("leavePlan" in readConfig({ ...complete, ...needs, ...places, ...gone })), Object.keys(gone)[0]);
   const bad = readConfig({ ...complete, ...needs, LEAVE_PLACES: "Work=<Far End>" });
-  assert.deepEqual(["leavePlan" in bad, bad.unread, bad.tramTimetable?.places], [false, ["LEAVE_PLACES"], undefined], "a line that can't be read is off and named, not a failed start");
+  assert.deepEqual(["leavePlan" in bad, bad.leftOff, bad.tramTimetable?.places], [false, ["LEAVE_PLACES"], undefined], "a line that can't be read is off and named, not a failed start");
 });
 
 test("train disruptions are there whenever they can be looked up and told, whatever a line left for DISRUPTIONS says, and plainly off without the rail key or the topic", () => {

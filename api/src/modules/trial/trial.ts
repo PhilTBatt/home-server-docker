@@ -38,7 +38,6 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   nightly: "off",
   explain: "off",
   timings: "kept",
-  unread: "kept",
   leftOff: "kept",
   gadgetsTalk: "off",
   trustedProxy: "kept",
