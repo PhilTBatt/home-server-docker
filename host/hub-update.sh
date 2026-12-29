@@ -156,12 +156,22 @@ to_start_ears() {
   echo "Ears changed. With JARVIS_EARS on push or wake, home-hub-jarvis restart starts it again with the change, muted as always, so only the unmute is left: bash host/ears.sh unmute. Otherwise: bash host/ears.sh start, then bash host/ears.sh unmute"
 }
 
+app_images() {
+  git show "$1:docker-compose.yaml" 2> /dev/null | awk '/^[^ ]/ { on = 0 } /^  [^ ]/ { on = /^  (seerr|homepage|kuma|byparr|prowlarr|sonarr|radarr|qbittorrent|adguard|caddy|jellyfin):/ } on && /^(  [^ ]|    image: )/'
+}
+hold_apps=()
+move_apps=()
+if grep -q '^docker-compose\.yaml$' <<< "$changed" && git cat-file -e "$after:host/hub-apps.sh" 2> /dev/null; then
+  hold_apps=("bash host/hub-apps.sh hold $before")
+  [ "$(app_images "$before")" = "$(app_images "$after")" ] || move_apps=("bash host/hub-apps.sh move --after-update")
+fi
+
 steps=()
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose build api"); fi
 if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose build openscad"); fi
 if grep -q '^robots/' <<< "$changed"; then steps+=("docker compose build robots"); fi
 if grep -q -e '^api/' -e '^docker-compose\.yaml$' <<< "$changed" && git cat-file -e "$after:host/settings-check.sh" 2> /dev/null && git cat-file -e "$after:api/src/check-settings.ts" 2> /dev/null; then steps+=("bash host/settings-check.sh hub"); fi
-if grep -q '^docker-compose\.yaml$' <<< "$changed"; then steps+=("docker compose up -d"); fi
+if grep -q '^docker-compose\.yaml$' <<< "$changed"; then steps+=("${hold_apps[@]}" "docker compose up -d"); fi
 if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose up -d openscad"); fi
 if grep -q '^robots/' <<< "$changed"; then steps+=("docker compose up -d robots"); fi
 if grep -qE '^(api/|docker-compose\.yaml$)' <<< "$changed"; then steps+=("docker compose up -d --wait api"); fi
@@ -173,6 +183,7 @@ if [ -f look/on ] && git cat-file -e "$after:host/look.sh" 2> /dev/null && grep 
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if [ -f jarvis/.env ] && [ -d jarvis/node_modules ] && grep -q '^docker-compose\.yaml$' <<< "$changed" && [ "$(jarvis_service "$before")" != "$(jarvis_service "$after")" ] && git show "$after:host/jarvis.sh" 2> /dev/null | grep -q '"\$1" = start-check'; then steps+=("bash host/jarvis.sh start-check"); fi
 if git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ -z "$(ls -A hub/dist 2> /dev/null)" ]; }; then steps+=("bash host/hub-build.sh"); fi
+steps+=("${move_apps[@]}")
 part_of() {
   case "$1" in
     "docker compose build api") echo hub-image ;;
@@ -181,7 +192,8 @@ part_of() {
     "docker compose build mcp") echo tools-image ;;
     "bash host/hub-mcp.sh check") echo tools-image ;;
     "bash host/settings-check.sh hub") echo hub-settings ;;
-    "docker compose up "* | "docker compose restart "* | "bash host/hub-update.sh --still-up") echo start ;;
+    "bash host/hub-apps.sh move"*) echo apps ;;
+    "bash host/hub-apps.sh hold"* | "docker compose up "* | "docker compose restart "* | "bash host/hub-update.sh --still-up") echo start ;;
     *" npm run engine-check" | "bash host/jarvis.sh start-check") echo jarvis-check ;;
     *"/jarvis:/app "*) echo jarvis-packages ;;
     *"/mcp:/app "*) echo tools-packages ;;

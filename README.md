@@ -4177,6 +4177,50 @@ With `UPDATE_WATCH=on` the update watch (above) still tells you when one of the 
 
 What Dependabot does with them: GitHub's docs say it reads Docker tags as versions and treats Compose files like Dockerfiles, and say nothing about digests (record 0194 has the links). Its code, read on 3 Dec, keeps a pinned line's digest up to date: for a tag that isn't a version, like `latest`, it proposes that tag's new digest (a pull request "from `aba9e3b` to ..."), and for a version tag like `2` or `0.21.2` a newer version with its digest, or the same tag's new digest. That's a reading of its code that GitHub doesn't promise, and the first weekly run will show whether it holds. Merging one changes the line on GitHub; `bash host/hub-update.sh` then pulls that digest and recreates the container. An image used in several folders comes in each folder's pull request, since a group makes one per folder and `group-by` can't join the Dockerfile entry with the Compose one: when `node:26-alpine` moves that's seven, `/api`, `/mcp`, `/jarvis`, `/openscad` and `/robots` from the Dockerfile entry and `/` and `/compose` from the Compose one. Merge them all, check `bash host/images.test.sh` (it says "two digests" while one is left, and names each host script still on the old `node:26-alpine` digest, which Dependabot doesn't change: put the new one there by hand), then run `bash host/hub-update.sh`.
 
+### Newer versions of the ready-made apps
+The eleven ready-made apps below move to a newer version one at a time, each with a copy of its data made first, and one that isn't right afterwards goes back by itself (record @@RECORD:safe-app-moves@@). `host/hub-apps.sh` does it, and `bash host/hub-update.sh` runs it for you whenever a digest in `docker-compose.yaml` changes, so putting a batch in with `host/patches.sh` does too. The order is fixed: Seerr, then Homepage, Uptime Kuma and Byparr, then Prowlarr, Sonarr, Radarr and qBittorrent, then AdGuard and Caddy, then Jellyfin.
+
+| App | Version | Pinned digest starts |
+|---|---|---|
+| Seerr | 3.4.1 | `f4768de5f616` |
+| Homepage | 2.1.2 | `da9dca9ec258` |
+| Uptime Kuma | 2.5.3 | `3e24e96c89ef` |
+| Byparr | 3.0.4 | `874f719518f6` |
+| Prowlarr | 2.5.2.5491 | `91844fa2c927` |
+| Sonarr | 4.0.19.2979 | `4d9df314875e` |
+| Radarr | 6.3.0.10514 | `119aaa4a4f73` |
+| qBittorrent | 5.2.3 | `8d48fa8c619c` |
+| AdGuard | 0.107.79 | `aba9e3bf0613` |
+| Caddy | 2.11.4 | `13ba145cba2f` |
+| Jellyfin | 10.11.11 | `aefb67e6a7ff` |
+
+`bash host/images.test.sh` fails if a row and the digest in `docker-compose.yaml` don't agree.
+
+Held back on purpose, on 29 Dec 2026:
+- **Jellyfin**, at 10.11.11. The next one is 12, which rewrites the whole library database with no way back, had data-loss fixes in its first month, and couldn't be tried before it was offered here. When you want it: change its digest and, in `homepage/config/services.yaml`, add `version: 2` to the Jellyfin widget, since 12 turns off the way the widget asks now.
+- **Caddy**, at 2.11.4. From 2.11.6 it cuts off a reply nobody has read from for a minute, such as a film paused on the phone, and one that Jellyfin is converting can't pick up where it stopped. The setting that stops that (`write_idle` under `servers` and `timeouts`) is one 2.11.4 doesn't know, so if the new Caddy had to go back, the old one would refuse the file and every page would be gone.
+- **qBittorrent**, at 5.2 and not 5.3, which moves its key and password to new names 5.2 can't read, on a new version of the library underneath with open reports of it running out of memory.
+
+What happens, for each app:
+1. The hub is asked whether it can read the app now, with the same calls its pages make. One that isn't well to begin with, or that you've stopped, is left alone.
+2. The new version is downloaded while the old one still runs. Then it checks there's room for the app's data twice over, with 1 GB to spare.
+3. The app is stopped and its folders are copied to `app-copies/<app>/<when>-<old digest>/`, with the old version's name beside them. Every file's checksum, owner and rights are compared with the original. If anything differs, or the copy can't be made, the old one starts again and the app isn't moved.
+4. The new version starts. It has to be running, pass Docker's own check if it has one, answer the hub's calls, and still have what it had (requests, monitors, history, downloads, films), and then all of that again 30 seconds later without having restarted. AdGuard also has to look up the names it could before, a `.home` one and an outside one.
+5. If it doesn't, within 2 minutes for AdGuard and Caddy, an hour for Jellyfin, and 5 to 15 minutes for the rest, the old version comes back with the copy of its data, what the new one had written is set aside beside the copies, and the apps after it stay as they are. It says which and why.
+
+- `bash host/hub-apps.sh` lists the version each app runs, what's waiting, which went back and why, and the copies.
+- `bash host/hub-apps.sh move` tries whatever is waiting. Name some to move only those: `bash host/hub-apps.sh move jellyfin`.
+- `bash host/hub-apps.test.sh` tests it, with a pretend `docker` and `curl` and made-up apps in a throwaway folder.
+- `bash host/hub-apps.sh back radarr` puts the older version and the copy of its data back together. It asks first, since anything saved since the copy isn't in it. What it had is set aside, not deleted.
+
+**What holds each app at its version.** `docker-compose.override.yaml`, which git ignores and Docker reads after `docker-compose.yaml`, names the version each app's saved data belongs to. So `docker compose up -d` never starts one early, and taking a batch out with `host/patches.sh undo` leaves an app on the newer version it has already moved to: an older one often can't read what a newer one has written. The same goes for a later undo: a version older than the one an app is on is never started, whether or not its copies are still there. Don't edit or delete that file; `host/move.sh` takes it wherever the data goes. Steps 4 and 5 of the list above, for moving one image by hand, are `bash host/hub-apps.sh move jellyfin` for these eleven, since `docker compose up -d jellyfin` leaves it where it's held.
+
+**If it's cut off.** It carries on by itself when the terminal closes. Ctrl+C finishes the app in hand and leaves the rest waiting. If the power goes, Docker starts whichever version that app's data belongs to when the server is back, except in the moment a copy is being put back, when that app stays off. `bash host/hub-apps.sh` says so if a move was cut short, and `bash host/hub-apps.sh move` settles it before anything else, as does the next batch or update that changes `docker-compose.yaml`. If it's been more than an hour, what the app has saved since is never swapped for the older copy.
+
+**The copies are never deleted by themselves.** They hold passwords and keys, so only you can open the folder, and it's kept out of git. Once you're happy with an app's new version: `sudo rm -r app-copies/<app>`. They're in the nightly backup with everything else here. A move won't start while a backup has apps stopped, and a backup waits for a move once the newer `home-hub-backup` is installed, which the update offers. Jellyfin's cache isn't copied, nor is anything in the media folder.
+
+**Signing in to Sonarr, Radarr and Prowlarr.** From the versions of autumn 2026 these no longer count a request that came through Caddy as coming from home, so with "Disabled for Local Addresses" set they ask you to sign in where they didn't before. The hub and Homepage use keys, so nothing changes for them.
+
 ### What the containers may do
 Docker gives a container 14 of Linux's special powers, lets a program in it gain more, and lets it write over its image's files, whether or not it needs to. Everything of ours gives all three up (record 0382): the hub, the MCP server, Jarvis, ears, the designer, the evolver and Claude's page each have `read_only: true`, `cap_drop: ALL` and `no-new-privileges:true` in `docker-compose.yaml`, and run as an ordinary user. So somebody who got into one has nothing to climb with, and nowhere to leave anything but the folders it's meant to write in.
 - The hub writes only in its mounted folders, so it has no other. Jarvis also gets `/tmp` and his home folder in memory, 128 MB at most each, emptied every time he starts.

@@ -56,6 +56,13 @@ hold_lock() {
   flock "$@" 9
 }
 
+hold_moves() {
+  local moves="$docker_dir/app-copies/.lock"
+  if [ ! -f "$moves" ] || [ -L "$moves" ]; then return 0; fi
+  { exec 8< "$moves"; } 2> /dev/null || return 0
+  flock -w "$lock_wait" 8
+}
+
 read_stopped() {
   left=()
   if [ ! -f "$stopped_list" ] || [ -L "$stopped_list" ]; then return; fi
@@ -176,6 +183,8 @@ if [ "$only_start" = yes ]; then
   fi
 elif [ "$dry_run" = no ] && ! hold_lock -w "$lock_wait"; then
   fail "another backup was still running" "Another backup is still running, so this one didn't start."
+elif [ "$dry_run" = no ] && ! hold_moves; then
+  fail "apps were being moved to newer versions" "Apps are being moved to newer versions (host/hub-apps.sh), so this backup didn't start."
 fi
 read_stopped
 if [ "$only_start" = yes ]; then

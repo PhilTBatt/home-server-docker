@@ -184,6 +184,10 @@ check "README's steps for a new node:26-alpine name everything built on it: what
 check "the repo's own images are never pulled: the lab's build of the API and Jarvis's sound image" "compose/docker-compose.lab.yaml lab-standin home-hub-lab-api:lab|compose/docker-compose.lab.yaml api home-hub-lab-api:lab|compose/docker-compose.sound.yaml jarvis home-hub-jarvis" "$(awk -F '\t' '$3 == "own" { print $2 " " $4 " " $5 }' <<< "$found" | paste -sd '|')"
 check "the services built here have no image line to pin" "api ears look mcp openscad robots" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /^    build: / { print name }' "$repo/docker-compose.yaml" | sort | paste -sd ' ')"
 
+app_rows=$(sed -n '/^### Newer versions of the ready-made apps$/,/^### /p' "$repo/README.md" | sed -nE 's/^\| ([A-Z][A-Za-z ]+|qBittorrent) \| [0-9][0-9A-Za-z._]* \| `([0-9a-f]{12})` \|$/\1 \2/p' | sed 's/^Uptime Kuma/kuma/' | tr '[:upper:]' '[:lower:]')
+app_pins=$(awk -F '\t' '$2 == "docker-compose.yaml" && $4 ~ /^(seerr|homepage|kuma|byparr|prowlarr|sonarr|radarr|qbittorrent|adguard|caddy|jellyfin)$/ { digest = $5; sub(/^.*@sha256:/, "", digest); print $4 " " substr(digest, 1, 12) }' <<< "$found")
+check "README's table of the ready-made apps names a version for the digest each one is pinned to" "$(LC_ALL=C sort <<< "$app_pins")" "$(LC_ALL=C sort <<< "$app_rows")"
+
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 

@@ -1456,6 +1456,7 @@ backward() {
     3)
       say "Back 3. Bring back what changed while the new server was the server. When you type done, this script copies the hub's data folders and the brain's notes from there to here (rsync, the same folders the compare checks)."
       say "   Root's own files (Caddy's, AdGuard's, the backup's) stay as they were here at the switch."
+      say "   If AdGuard or Caddy moved to a newer version over there, it starts here on that version with these older files, which it brings up to date by itself."
       say "   Done when: the copy ends with no line starting rsync."
       ;;
     4)
@@ -1494,13 +1495,14 @@ backward() {
 fetch_back() {
   local folder list=() owner found
   owner=$(stat -c %u "$root") || return 1
-  found=$(on_new "for one in ${data[*]}; do [ ! -e $rel/\$one ] || printf '%s\n' \"\$one\"; done; [ ! -d hub-memory ] || echo hub-memory; echo reached" 2> /dev/null | plain_lines)
+  found=$(on_new "for one in ${data[*]} docker-compose.override.yaml; do [ ! -e $rel/\$one ] || printf '%s\n' \"\$one\"; done; [ ! -d hub-memory ] || echo hub-memory; echo reached" 2> /dev/null | plain_lines)
   if ! grep -qx reached <<< "$found"; then
     say "     The new server couldn't be asked which folders it has."
     return 1
   fi
-  for folder in "${data[@]}"; do
+  for folder in "${data[@]}" docker-compose.override.yaml; do
     if ! grep -qxF -- "$folder" <<< "$found"; then
+      [ "$folder" != docker-compose.override.yaml ] || continue
       say "     $folder isn't on the new server, so there is nothing to bring back for it."
       continue
     fi
