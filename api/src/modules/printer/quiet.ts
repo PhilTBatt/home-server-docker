@@ -57,7 +57,7 @@ export function createQuietRule(): QuietRule {
         held = ok ? { print: asked.print, before: asked.before, sentAt: now, confirmed: false } : null;
         return;
       }
-      held = null;
+      if (ok) held = null;
     },
     tick(now, facts, on) {
       const started = facts.bedtime && !wasBedtime;

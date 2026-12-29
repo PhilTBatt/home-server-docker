@@ -319,6 +319,29 @@ test("a clear evening sends nothing but is noted, a failed one tries again in te
   assert.equal(broken.sent.length, 0);
 });
 
+test("tram news goes out at once when the trains couldn't be read, and the trains are tried again without telling the trams twice", async () => {
+  const closed = timetableWith({ "2026-12-08": 0, "2026-12-15": 40, "2026-12-22": 40 });
+  let down = true;
+  const made = deps({
+    board: async () => {
+      if (down) throw new Error("down");
+      return boardWithMessage;
+    },
+    timetable: async () => closed,
+    store: memoryStore().store,
+  });
+  const watch = createDisruptions(made);
+  assert.equal(await watch.tick(at("2026-12-07T19:05:00Z")), null);
+  assert.deepEqual([made.sent.length, /trams/i.test(made.sent[0].message)], [1, true]);
+  assert.equal(await watch.tick(at("2026-12-07T19:16:00Z")), null);
+  assert.equal(made.sent.length, 1, "the same trams aren't told again");
+  assert.deepEqual((await watch.check("tomorrow", at("2026-12-07T19:17:00Z"))).warned, ["2026-12-08-evening"], "and it knows it has told him");
+  assert.equal(watch.card(at("2026-12-08T07:00:00Z"), false)?.title, "Trams today");
+  down = false;
+  assert.equal(await watch.tick(at("2026-12-07T19:27:00Z")), "evening");
+  assert.equal(made.sent.length, 2);
+});
+
 test("the sent file is kept with mode 600 in a 700 folder and read strictly", async () => {
   const dir = await mkdtemp(join(tmpdir(), "disruptions-"));
   const store = createSentStore(dir);
@@ -348,7 +371,8 @@ test("the way round avoids the stations the feed names, with 214's search, and s
   assert.equal(busView.way?.state, "bus");
   assert.match(busView.way?.text ?? "", /Rail replacement bus/);
   const none = deps({ settings, feed: { read: async () => [{ ...feedItems[0], stations: ["TQA", "TQC"] }], asked: () => ({ hour: 0, day: 0 }) }, search });
-  assert.equal((await createDisruptions(none).check("tomorrow", at("2026-12-07T19:05:00Z"))).way?.state, "none");
+  const ends = (await createDisruptions(none).check("tomorrow", at("2026-12-07T19:05:00Z"))).way;
+  assert.deepEqual([ends?.state, asks.length], ["unsearched", 1], "his own stations can't be avoided, and it says so rather than that there's no way round");
   const off = deps({ settings, feed, search: undefined });
   assert.equal((await createDisruptions(off).check("tomorrow", at("2026-12-07T19:05:00Z"))).way?.state, "off");
   const failing = deps({ settings, feed, search: fakeSearch(new Error("limit")).search });
@@ -415,7 +439,7 @@ test("a looked-up journey gets a disruption line for its own stations", async ()
   assert.equal((await boardOnly.forJourney(viewOf())).state, "unchecked");
   await boardOnly.check("today", at("2026-12-07T06:35:00Z"));
   assert.equal((await boardOnly.forJourney(viewOf())).state, "warn");
-  assert.equal((await boardOnly.forJourney(viewOf({ from: "TQX", to: "TQY", changeAt: null }))).state, "clear");
+  assert.equal((await boardOnly.forJourney(viewOf({ from: "TQX", to: "TQY", changeAt: null }))).state, "unchecked", "only his own commute's stations were looked at");
   const { search } = fakeSearch();
   const wrapped = withDisruptionLine(search, () => watch);
   const shown = (await wrapped.search({ from: "TQA", to: "TQC", day: "2026-12-07", after: "08:00", by: null, change: null, via: null })) as JourneysView & { disruption?: { state: string } };

@@ -42,7 +42,10 @@ test("the summary in plain words, for none on, one, all working and several fail
   const row = (name: string, state: "ok" | "failing" | "off" | "waiting", needsLook = false) => ({ id: name.toLowerCase(), name, switches: [], on: state !== "off", state, lastOkAt: null, lastFailedAt: null, lastFailure: null, status: null, calls: 0, failed: 0, limit: null, expiry: null, needsLook });
   assert.equal(summaryOf([row("A", "off")]), "No outside connection is switched on.");
   assert.equal(summaryOf([row("A", "ok"), row("B", "off")]), "The one connection that's on is working.");
-  assert.equal(summaryOf([row("A", "ok"), row("B", "waiting")]), "All 2 connections that are on are working.");
+  assert.equal(summaryOf([row("A", "ok"), row("B", "waiting")]), "1 of 2 connections that are on is working, and 1 hasn't been used since the hub started.");
+  assert.equal(summaryOf([row("A", "waiting"), row("B", "waiting")]), "None of the 2 connections that are on has been used since the hub started.");
+  assert.equal(summaryOf([row("A", "waiting")]), "The one connection that's on hasn't been used since the hub started.");
+  assert.equal(summaryOf([row("A", "ok"), row("B", "ok")]), "All 2 connections that are on are working.");
   assert.equal(summaryOf([row("A", "failing", true), row("B", "failing", true), row("C", "failing", true), row("D", "ok", true), row("E", "ok", true)]), "3 of 5 connections that are on aren't working: A, B and C. D and E need a look: a limit nearly used or a key near expiry.");
 });
 

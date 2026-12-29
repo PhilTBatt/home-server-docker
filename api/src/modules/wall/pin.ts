@@ -151,6 +151,9 @@ export function createPins(deps: PinDeps): Pins {
     if (one.how === "leave" && one.leave === "nudge") {
       const leave = deps.leave?.(new Date(at));
       if (leave === undefined || !leaveWaiting.includes(leave.state)) return end("left", at, true);
+      const length = leaveLength(leave, new Date(at));
+      const until = at + length.forMs;
+      if (length.leave === "nudge" && until > one.at + one.forMs && desk.keepPage?.(one.id, at, until) === true) one.forMs = until - one.at;
     }
     one.again?.(at);
   };

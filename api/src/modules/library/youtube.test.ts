@@ -33,6 +33,21 @@ test("the channels' newest uploads come from one channels call and one playlist 
   assert.equal(asked[1].url.searchParams.get("playlistId"), uploads);
 });
 
+test("one channel whose videos can't be read doesn't lose the others, and all of them failing is still a failure", async () => {
+  const other = `UC${"b".repeat(22)}`;
+  const listed = [[channel, uploads, "One"], [other, `UU${"b".repeat(22)}`, "Two"]].map(([id, list, title]) => ({ id, snippet: { title }, contentDetails: { relatedPlaylists: { uploads: list } } }));
+  let broken = [uploads];
+  const fetcher = (async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/channels")) return Response.json({ items: listed });
+    if (broken.includes(url.searchParams.get("playlistId") ?? "")) return Response.json({}, { status: 500 });
+    return Response.json({ items: [{ snippet: { title: "Bones", channelTitle: "Two", publishedAt: "2026-11-28T10:00:00Z", resourceId: { videoId: "abcdefghijk" } } }] });
+  }) as unknown as typeof fetch;
+  assert.deepEqual((await readChannels({ key, channels: [channel, other], fetcher })).map((one) => [one.name, one.videos.length]), [["One", 0], ["Two", 1]]);
+  broken = [uploads, `UU${"b".repeat(22)}`];
+  await assert.rejects(readChannels({ key, channels: [channel, other], fetcher }));
+});
+
 test("a search asks for videos only with moderate safe search, and a refused key or used-up quota is a plain why", async () => {
   const { asked, fetcher } = fakeYoutube({ search: { items: [{ id: { videoId: "abcdefghijk" }, snippet: { title: "Sauropods", channelTitle: "A channel" } }, { id: { channelId: channel }, snippet: { title: "A channel" } }] } });
   const found = await searchVideos({ key, query: "sauropods", fetcher });

@@ -318,7 +318,7 @@ export function createDip(options: DipOptions): Dip {
     },
     changed(level, device) {
       if (note !== null) {
-        if (device !== note.device) return;
+        if (device !== undefined && device !== note.device) return;
         if (level <= note.dipped) {
           void drop("yours");
           return;

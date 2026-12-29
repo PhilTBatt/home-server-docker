@@ -253,7 +253,7 @@ export function createRttClient(settings: RttSettings, options: RttClientOptions
           return stops;
         },
         (error: unknown) => {
-          slot.until = error instanceof RttError && error.reserve ? at : at + stopsFailureKeptMs;
+          slot.until = error instanceof RttError && error.reserve ? at : at + (error instanceof RttError && error.problem === "limited" ? failureKeptMs : stopsFailureKeptMs);
           throw error;
         },
       );

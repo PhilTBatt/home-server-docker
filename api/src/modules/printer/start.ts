@@ -39,7 +39,10 @@ export const lines = {
   notRead: "The file's plate couldn't be read back, so nothing was sent",
   startRefused: `The printer refused to start it, so the file was taken off the printer again. ${needsDeveloper}`,
   startFailed: "The printer said it couldn't start that, so the file was taken off the printer again",
-  unanswered: "The printer didn't answer, so the file was taken off it again",
+  startRefusedLeft: `The printer refused to start it, and the file may still be on the printer. ${needsDeveloper}`,
+  startFailedLeft: "The printer said it couldn't start that, and the file may still be on the printer",
+  unanswered: "The printer didn't answer, so it may still start: go and check it. The file was taken off it again",
+  unansweredLeft: "The printer didn't answer, so it may still start: go and check it. The file may still be on it",
   noSpool: (type: string) => `Nothing loaded matches the ${type} this plate was sliced for`,
 } as const;
 
@@ -162,12 +165,12 @@ export function createStarter(options: StarterOptions): Starter {
         await files.setRunning({ id: picked.file.id, plate: picked.plate.plate, sendAs: picked.file.sendAs, at: new Date(now()).toISOString(), picture: picked.plate.picture }).catch(() => undefined);
         const answer = await link.send(built.command);
         if (!answer.ok) {
-          await files.setRunning(before).catch(() => undefined);
-          await ftps.remove(picked.file.sendAs).catch(() => false);
+          if (answer.why !== "unanswered") await files.setRunning(before).catch(() => undefined);
+          const off = await ftps.remove(picked.file.sendAs).catch(() => false);
           options.note?.(`start ${answer.why}`);
-          if (answer.why === "refused") return refusal(409, lines.startRefused);
-          if (answer.why === "may be refused" || answer.why === "failed") return refusal(409, lines.startFailed);
-          if (answer.why === "unanswered") return refusal(504, lines.unanswered);
+          if (answer.why === "refused") return refusal(409, off ? lines.startRefused : lines.startRefusedLeft);
+          if (answer.why === "may be refused" || answer.why === "failed") return refusal(409, off ? lines.startFailed : lines.startFailedLeft);
+          if (answer.why === "unanswered") return refusal(504, off ? lines.unanswered : lines.unansweredLeft);
           return refusal(503, answer.line);
         }
         options.note?.("started");

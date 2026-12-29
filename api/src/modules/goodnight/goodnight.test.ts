@@ -130,6 +130,18 @@ test("the summary line says what tomorrow is, and claims nothing it couldn't rea
   assert.equal(nightLine({ ...page, guest: true }), "Goodnight. Sleep well.");
 });
 
+test("an all-day thing isn't nothing in the calendar, and one account that couldn't be read makes no promises about when tomorrow starts", async () => {
+  const wholeDay = calendar([{ date: "2026-11-25", events: [event("Visitors", "2026-11-25", "2026-11-26", { allDay: true })] }]);
+  assert.equal((await goodnightPage({ calendar: async () => wholeDay, office: () => office(true, false) }, false, now)).line, "Night. Tomorrow's a home day.");
+  assert.equal((await goodnightPage({ calendar: async () => wholeDay }, false, now)).line, "Night. Sleep well.");
+  const half = { ...calendar([]), accounts: [{ id: "a", state: "ok" }, { id: "b", state: "failed" }] } as unknown as CalendarRead;
+  const page = await goodnightPage({ calendar: async () => half, office: () => office(true, false), reminders: () => [reminder("00000001", "Bins", { at: "2026-11-25T09:30:00.000Z", first: "2026-11-25T09:30:00.000Z" })] }, false, now);
+  assert.equal(page.sources.calendar, "failed");
+  assert.equal(page.line, "Night. Tomorrow's a home day, with a reminder at 09:30.");
+  const dentist = { ...calendar([{ date: "2026-11-25", events: [event("Dentist", "2026-11-25T09:30:00.000Z", "2026-11-25T10:00:00.000Z")] }]), accounts: half.accounts } as unknown as CalendarRead;
+  assert.equal((await goodnightPage({ calendar: async () => dentist, office: () => office(true, false) }, false, now)).line, "Night. Tomorrow's a home day, with something at 09:30.", "an event is never called a reminder");
+});
+
 test("in guest mode nothing is read and nothing private is shown: no events, reminders, trains, office day or wake time", async () => {
   let asked = 0;
   const sources: GoodnightSources = {

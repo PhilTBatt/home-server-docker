@@ -16,7 +16,7 @@ function sampleRead(): FootballRead {
   const round = [match(201, "2026-12-05T12:30:00.000Z", "upcoming", testford, sampleton, null), match(202, "2026-12-05T15:00:00.000Z", "upcoming", madeup, nowhere, null), match(106, "2026-12-05T17:30:00.000Z", "upcoming", placeholder, ours, null), match(203, "2026-12-06T14:00:00.000Z", "upcoming", nowhere, testford, null, 14, true)];
   const later = [match(107, "2026-12-13T15:00:00.000Z", "upcoming", ours, madeup, null, 15, true), match(108, "2026-12-20T15:00:00.000Z", "upcoming", sampleton, ours, null, 16, true)];
   const rows = [testford, ours, sampleton, madeup, placeholder, nowhere].map((one, i) => ({ position: i + 1, team: one, played: 13, won: 9 - i, drawn: 2, lost: 2 + i, goalsFor: 25 - i, goalsAgainst: 10 + i, goalDifference: 15 - 2 * i, points: 29 - 3 * i, form: i === 1 ? "W,D,D,W,W" : "W,L,D,W,L" }));
-  return { source: { state: "ok", why: null }, at: "2026-11-29T09:45:00.000Z", season: 2026, matchday: 14, round, roundRead: true, recent: [saturday], team: [...old, saturday, round[2], ...later], table: rows, dropped: 0 };
+  return { source: { state: "ok", why: null }, at: "2026-11-29T09:45:00.000Z", season: 2026, matchday: 14, round, roundRead: true, recentRead: true, recent: [saturday], team: [...old, saturday, round[2], ...later], table: rows, dropped: 0 };
 }
 
 

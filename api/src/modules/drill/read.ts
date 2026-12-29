@@ -96,8 +96,10 @@ export function readResult(text: string, at: number): DrillRead {
 }
 
 export function drillProblems(read: DrillRead | null): DrillProblem[] {
-  if (read === null || read.source.state !== "ok" || read.result !== "fail" || read.step === null) return [];
-  return [{ code: "backup-drill-failed", message: `The last backup restore drill failed: ${stepWords[read.step]}.` }];
+  if (read === null || read.source.state === "off" || read.source.why === drillWhys.notYet) return [];
+  if (read.source.state === "failed") return [{ code: "backup-drill-unread", message: `${read.source.why ?? drillWhys.unreadable}, so nothing says whether a backup can be put back.` }];
+  if (read.result === "fail" && read.step !== null) return [{ code: "backup-drill-failed", message: `The last backup restore drill failed: ${stepWords[read.step]}.` }];
+  return read.stale ? [{ code: "backup-drill-stale", message: `The backup restore drill last ran more than ${Math.round(staleAfterMs / 86_400_000)} days ago, so newer backups haven't been tested.` }] : [];
 }
 
 export function createDrill(options: DrillOptions = {}): Drill {

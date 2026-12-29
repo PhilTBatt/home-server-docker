@@ -195,10 +195,15 @@ function backupCheck(seen: Seen, now: Date): Check {
   const lastGood = backup.lastSuccess === null ? "There's no good backup yet." : `The last good one was ${formatLondonTime(backup.lastSuccess)}.`;
   const failed = found(seen.problems, "backup-failed");
   if (failed !== undefined) return { name, state: "problem", detail: `${failed.message} ${lastGood}`, next: "journalctl -u home-hub-backup -n 30 shows the last run's log, and sudo home-hub-backup --dry-run what a run would do." };
+  const drillNext = "journalctl -u home-hub-backup-drill -n 30 shows the last drill's log.";
+  const drill = found(seen.problems, "backup-drill-failed");
+  if (drill !== undefined) return { name, state: "problem", detail: `${drill.message} ${lastGood}`, next: drillNext };
   const good = backup.lastRun.time;
   const age = now.getTime() - Date.parse(good);
   if (expected !== undefined && !(age <= expected * dayMs + backupGraceMs)) return { name, state: "warn", detail: `The last good backup was ${formatLondonTime(good)}, more than ${plural(expected, "day")} ago.`, next: backupTimerNext };
   if (expected === undefined && !(age <= backupStaleDays * dayMs)) return { name, state: "warn", detail: `The last good backup was ${formatLondonTime(good)}, more than a week ago.`, next: "sudo home-hub-backup runs one now. If the nightly timer is meant to be on, systemctl status home-hub-backup.timer says whether it is." };
+  const untested = found(seen.problems, "backup-drill-stale") ?? found(seen.problems, "backup-drill-unread");
+  if (untested !== undefined) return { name, state: "warn", detail: `The last good backup was ${formatLondonTime(good)}. ${untested.message}`, next: drillNext };
   return { name, state: "ok", detail: `The last good backup was ${formatLondonTime(good)}.`, next: null };
 }
 

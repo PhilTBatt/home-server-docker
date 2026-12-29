@@ -77,7 +77,7 @@ const dir = await mkdtemp(join(tmpdir(), "pages-there-"));
 after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
 
 const at = "2026-12-18T10:00:00.000Z";
-const league = { source: { state: "ok" as const, why: null }, at, season: 2026, matchday: 1, round: [], roundRead: true, recent: [], team: [], table: null, dropped: 0 };
+const league = { source: { state: "ok" as const, why: null }, at, season: 2026, matchday: 1, round: [], roundRead: true, recentRead: true, recent: [], team: [], table: null, dropped: 0 };
 const ran = { startedAt: at, endedAt: at, running: false, done: 0, total: 0, state: "ok" as const, summary: "All fine.", needCount: 0, needs: [], offer: null, steps: [] };
 
 async function hubWith(lines: Record<string, string>, mode = "normal") {

@@ -156,3 +156,27 @@ test("the ride is asked for once the journey is over, and one that can't be told
   await failing.tick(london("09:31"));
   assert.equal((await failing.view(london("09:40"))).journeys[0].ride, null);
 });
+
+test("a journey that couldn't be saved is tried again each minute, noted once, and its ride is asked for once", async () => {
+  const file = join(await folder(), "commute.json");
+  let full = true;
+  let asked = 0;
+  const notes: string[] = [];
+  const commute = createCommute([morning], {
+    file,
+    note: (facts) => notes.push(String(facts.event)),
+    ride: async () => ((asked += 1), 33),
+    save: async (path, text) => {
+      if (full) throw new Error("disk full");
+      await writeFile(path, text);
+    },
+  });
+  commute.see("morning", board(["07:14", "On time"]), london("07:00"));
+  commute.tap(london("07:10"), "07:14");
+  for (const clock of ["09:31", "09:32"]) assert.equal(await commute.tick(london(clock)), 0);
+  full = false;
+  assert.equal(await commute.tick(london("09:33")), 1);
+  assert.equal(await commute.tick(london("09:34")), 0);
+  assert.deepEqual([notes, asked], [["not saved", "recorded"], 1]);
+  assert.equal(readCommuteFile(await readFile(file, "utf8"))?.length, 1);
+});

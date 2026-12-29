@@ -10,18 +10,20 @@ import { backupMissing, type BackupState } from "./backup.js";
 
 export const backupSentFile = "/data/backup-watch/sent.json";
 export const backupCheckMs = 15 * 60_000;
+export const unreadableChecks = 4;
 export const backupTimerCommand = "systemctl list-timers home-hub-backup.timer";
 const datePattern = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
-export type DrillAlert = { at: string; message: string };
+export type DrillAlert = { at: string; message: string; failed?: boolean };
+export type BackupSeen = BackupState | "unreadable" | null;
 export type BackupSent = { day: string | null; drill: string | null };
 export type BackupWatchLog = (facts: Record<string, number | string>, line: string) => void;
-export type BackupWatch = { check(backup: BackupState | null, drill: DrillAlert | null, at: Date): Promise<"sent" | "already sent" | "fine"> };
+export type BackupWatch = { check(backup: BackupSeen, drill: DrillAlert | null, at: Date): Promise<"sent" | "already sent" | "fine"> };
 
-export function drillAlertOf(read: DrillRead | null): DrillAlert | null {
+export function drillAlertOf(read: DrillRead | null, now = new Date()): DrillAlert | null {
   const problem = drillProblems(read)[0];
-  return problem === undefined || read === null || read.checkedAt === null ? null : { at: read.checkedAt, message: problem.message };
+  return problem === undefined || read === null ? null : { at: read.checkedAt ?? `${londonTime(now).day}T00:00:00Z`, message: problem.message, failed: problem.code === "backup-drill-failed" };
 }
 
 export function readSent(text: string): BackupSent | null {
@@ -39,9 +41,10 @@ export function readSent(text: string): BackupSent | null {
   return { day: day ?? null, drill: drill ?? null };
 }
 
-export function backupNotification(backup: BackupState | null, drill: string | null, staleDays: number, at: Date): Notification | null {
-  const missing = backup === null ? null : backupMissing(backup, staleDays, at);
+export function backupNotification(backup: BackupSeen, drill: string | null, staleDays: number, at: Date, drillFailed = true): Notification | null {
+  const missing = backup === null || backup === "unreadable" ? null : backupMissing(backup, staleDays, at);
   const lines: string[] = [];
+  if (backup === "unreadable") lines.push("The hub can't read how the last backup went, so it can't tell whether backups are working.");
   if (missing !== null) {
     const days = `${staleDays} day${staleDays === 1 ? "" : "s"}`;
     lines.push(missing.lastGood === null ? "No backup has worked yet, and backups are expected." : `The last good backup was ${formatLondonTime(missing.lastGood)}, more than ${days} ago.`);
@@ -49,7 +52,9 @@ export function backupNotification(backup: BackupState | null, drill: string | n
   }
   if (drill !== null) lines.push(drill);
   if (lines.length === 0) return null;
-  const title = missing === null ? "Home Hub: the restore drill failed" : drill === null ? "Home Hub: backups are missing" : "Home Hub: backups are missing, and the restore drill failed";
+  const drillTitle = drillFailed ? "the restore drill failed" : "the restore drill needs a look";
+  const backupTitle = missing !== null ? "backups are missing" : backup === "unreadable" ? "backups can't be checked" : null;
+  const title = `Home Hub: ${backupTitle === null ? drillTitle : drill === null ? backupTitle : `${backupTitle}, and ${drillTitle}`}`;
   return { title, message: lines.join("\n"), tags: "floppy_disk", click: appLinks.health };
 }
 
@@ -79,13 +84,13 @@ export function createBackupWatch(options: { staleDays: number; send: (notificat
   return {
     check(backup, drill, at) {
       const work = async (): Promise<"sent" | "already sent" | "fine"> => {
-        const missing = backup !== null && backupMissing(backup, options.staleDays, at) !== null;
+        const missing = backup === "unreadable" || (backup !== null && backupMissing(backup, options.staleDays, at) !== null);
         if (!missing && drill === null) return "fine";
         const today = londonTime(at).day;
         const before = await loaded();
         const backupDue = missing && before.day !== today;
         const drillDue = drill !== null && before.drill !== drill.at;
-        const notification = backupNotification(backupDue ? backup : null, drillDue ? drill.message : null, options.staleDays, at);
+        const notification = backupNotification(backupDue ? backup : null, drillDue ? drill.message : null, options.staleDays, at, drill?.failed !== false);
         if (notification === null) return "already sent";
         await options.send(notification);
         sent = { day: backupDue ? today : before.day, drill: drillDue ? drill.at : before.drill };
@@ -105,8 +110,20 @@ export function createBackupWatch(options: { staleDays: number; send: (notificat
 }
 
 export function startBackupWatch(options: { watch: BackupWatch; read: () => Promise<BackupState>; drill: () => Promise<DrillAlert | null>; log: BackupWatchLog; every?: number }): () => void {
+  let unread = 0;
   const run = () => {
-    Promise.all([options.read().catch(() => null), options.drill().catch(() => null)])
+    const backupNow = options.read().then(
+      (read): BackupSeen => {
+        unread = 0;
+        return read;
+      },
+      (): BackupSeen => {
+        unread += 1;
+        if (unread === 1) options.log({ event: "backup unread" }, "the backup's status couldn't be read, so the hub can't tell whether backups are working");
+        return unread >= unreadableChecks ? "unreadable" : null;
+      },
+    );
+    Promise.all([backupNow, options.drill().catch(() => null)])
       .then(([backup, drill]) => options.watch.check(backup, drill, new Date()))
       .catch(() => options.log({ event: "not sent" }, "a backup alert couldn't be sent to the phone and will be tried again"));
   };

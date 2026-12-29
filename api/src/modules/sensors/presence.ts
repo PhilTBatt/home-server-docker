@@ -20,8 +20,8 @@ export function createWallPresence(deps: PresenceDeps): WallPresence {
     return !deps.locked() && (mode === null || !asleepModes.includes(mode));
   };
   const mine = (id: string) => {
-    const first = deps.sensors.first("room");
-    if (first !== null && first.motion !== null) board = first.board;
+    const first = deps.sensors.first("room", (last) => last.motion !== null);
+    if (first !== null) board = first.board;
     return board === id;
   };
 

@@ -170,6 +170,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
   let askedAt = 0;
   let failing = false;
   let sent = false;
+  let waited = false;
   let lastSent = false;
   let done = false;
   let stoppedBy: StoppedBy | null = null;
@@ -201,6 +202,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       seen = null;
       askedAt = 0;
       sent = false;
+      waited = false;
       lastSent = false;
       done = false;
       stoppedBy = null;
@@ -271,6 +273,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       return "stopped";
     }
     const inTime = time.minutes <= plan.departs - settings.walk;
+    if (!sent && time.minutes < plan.leaveAt) waited = true;
     if (!sent && time.minutes >= plan.leaveAt) {
       if (inTime || (unsent !== null && time.minutes <= Math.max(plan.leaveAt, plan.lastCall ?? 0) + keepTryingMinutes)) {
         const last = plan.lastCall !== null && time.minutes >= plan.lastCall;
@@ -278,6 +281,10 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
         if (!(await buzz("leave", leaveNotification(last ? "last" : "leave", chosen.train, usual, chosen.live, day, settings.link)))) return stateOf(now, time.weekday);
         lastSent = last;
       } else if (unsent !== null) return stateOf(now, time.weekday);
+      else if (waited && time.minutes <= plan.departs) {
+        if (!(await buzz("last", leaveNotification("last", chosen.train, usual, chosen.live, day, settings.link)))) return stateOf(now, time.weekday);
+        lastSent = true;
+      }
       else lastSent = true;
       sent = true;
       held = chosen.train;

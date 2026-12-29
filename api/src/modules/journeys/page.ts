@@ -1,11 +1,11 @@
-import { dayAfter, londonDayOf } from "../rtt/clock.js";
+import { dayAfter, londonClockOf, londonDayOf } from "../rtt/clock.js";
 import type { TrainExplorer } from "../trainexplorer/explorer.js";
 import type { RttClient } from "../rtt/client.js";
 import { createKeptPage } from "../rtt/kept-page.js";
 import { createExplorerPage, explorerPage, mostWhy, trainRunPage, type PageReader, type TrainRunPage } from "../trainexplorer/page.js";
 import { seenStop, tripKey, type SeenStop } from "./gather.js";
 import { failure } from "../trainexplorer/routes.js";
-import { changeCheck, endOf, type JourneyOption, type JourneySearch, type JourneysView } from "./search.js";
+import { changeCheck, endOf, marked, type JourneyOption, type JourneySearch, type JourneysView } from "./search.js";
 
 export const mostWallOptions = 3;
 export const mostWallNote = 240;
@@ -72,7 +72,7 @@ export async function trainPageDetails(explorer: TrainExplorer, search: JourneyS
   }
 }
 
-async function refreshOption(option: JourneyOption, client: RttClient, need: number, now: number): Promise<JourneyOption> {
+async function refreshOption(option: JourneyOption, client: RttClient, need: number, now: number): Promise<JourneyOption | null> {
   const ends: { on: SeenStop; off: SeenStop }[] = [];
   const legs = [];
   for (const leg of option.legs) {
@@ -82,17 +82,19 @@ async function refreshOption(option: JourneyOption, client: RttClient, need: num
     const toAt = service.calls.findIndex((call, i) => i > fromAt && call.place.code === leg.to.code);
     const on = fromAt < 0 ? null : seenStop(trip, service.calls[fromAt], leg.from.code);
     const off = toAt < 0 ? null : seenStop(trip, service.calls[toAt], leg.to.code);
-    if (on === null || off === null || on.departMs === null || off.arriveMs === null) return option;
+    if (on === null || off === null || on.departMs === null || off.arriveMs === null) return null;
     const names = new Map([[leg.from.code, leg.from.name], [leg.to.code, leg.to.name]]);
     ends.push({ on, off });
     legs.push({ ...leg, from: endOf(on, "from", names), to: endOf(off, "to", names), departsMs: on.departMs, arrivesMs: off.arriveMs, minutes: Math.round((off.arriveMs - on.departMs) / 60_000) });
   }
   const names = new Map(option.checks.map((check) => [check.at.code, check.at.name]));
   const checks = legs.slice(1).map((_leg, i) => changeCheck(ends[i].off, ends[i + 1].on, need, names));
-  return { ...option, legs, checks, tight: checks.some((one) => one.tight), gone: (legs[0]?.departsMs ?? option.departsMs) < now };
+  const departsMs = legs[0]?.departsMs ?? option.departsMs;
+  const arrivesMs = legs.at(-1)?.arrivesMs ?? option.arrivesMs;
+  return { ...option, departs: londonClockOf(departsMs), arrives: londonClockOf(arrivesMs), departsMs, arrivesMs, minutes: Math.round((arrivesMs - departsMs) / 60_000), legs, checks, tight: checks.some((one) => one.tight), gone: departsMs < now };
 }
 
-export async function refreshJourneys(view: JourneysView, client: RttClient, now: number): Promise<JourneysView> {
+export async function refreshJourneys(view: JourneysView, client: RttClient, now: number): Promise<JourneysView | null> {
   const picked = new Set(wallPicks(view));
   const options: JourneyOption[] = [];
   let stopped = false;
@@ -102,13 +104,15 @@ export async function refreshJourneys(view: JourneysView, client: RttClient, now
       continue;
     }
     try {
-      options.push(await refreshOption(option, client, view.changeMinutes, now));
+      const again = await refreshOption(option, client, view.changeMinutes, now);
+      if (again === null) return null;
+      options.push(again);
     } catch {
       stopped = true;
       options.push(option);
     }
   }
-  return { ...view, options };
+  return { ...view, options: marked(options) };
 }
 
 export function createTrainPage(explorer: TrainExplorer, search: JourneySearch | undefined, now: () => number = Date.now): PageReader {
@@ -130,7 +134,7 @@ export function createTrainPage(explorer: TrainExplorer, search: JourneySearch |
         return typeof why === "string" ? why.slice(0, mostWhy) : "Couldn't search for journeys";
       }
     };
-    const again = async (last: JourneysView | string) => (typeof last === "string" ? fresh() : refreshJourneys(last, search.client, now()));
+    const again = async (last: JourneysView | string) => (typeof last === "string" ? fresh() : ((await refreshJourneys(last, search.client, now())) ?? fresh()));
     const view = await kept.read(`${journeysAt}|${JSON.stringify(ask)}`, fresh, (one) => typeof one !== "string", again);
     return typeof view === "string" ? trainRunPage(null, search.client.standIn, view) : journeysPage(view, now());
   };

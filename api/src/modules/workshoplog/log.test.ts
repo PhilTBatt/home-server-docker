@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -130,6 +130,12 @@ test("photos are cleaned JPEGs kept in the log's own folder under the entry's id
   await log.addPhoto("000000000002", cameraPicture(1));
   await log.forget();
   assert.deepEqual([await readdir(join(dir, photosFolder)), log.entries()], [[], []]);
+  await log.addBuild("Door board", null, at);
+  const [last] = log.entries();
+  assert.ok((await log.addPhoto(last.id, cameraPicture(1))).ok);
+  await rm(join(dir, photosFolder), { recursive: true });
+  await writeFile(join(dir, photosFolder), "in the way");
+  await assert.rejects(log.forget(), "photos it couldn't get at aren't called forgotten");
 });
 
 test("what works best is plain counting: marked prints only, fewer than three is too few to say, the commonest settings among the ones that worked, and the prints it counted", () => {

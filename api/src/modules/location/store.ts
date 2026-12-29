@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { appendFile, chmod, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 
@@ -8,6 +8,8 @@ export type LocationStore = {
   read(day: string): Promise<string[] | "missing">;
   load(name: "state" | "days"): Promise<string | "missing">;
   save(name: "state" | "days", text: string): Promise<void>;
+  aside?(name: "state" | "days"): Promise<void>;
+  removeAsides?(): Promise<void>;
   trailDays(): Promise<string[]>;
   remove(day: string): Promise<void>;
 };
@@ -48,6 +50,10 @@ export function createLocationStore(folder = locationFolder): LocationStore {
     async save(name, text) {
       await made();
       await saveAtomically(join(folder, `${name}.json`), text);
+    },
+    aside: (name) => rename(join(folder, `${name}.json`), join(folder, `${name}.json.bad`)),
+    async removeAsides() {
+      for (const name of ["state", "days"]) await rm(join(folder, `${name}.json.bad`), { force: true });
     },
     async trailDays() {
       try {

@@ -124,18 +124,22 @@ function readDetailed(value: unknown, today: string): Detailed | null {
   if (!keysAre(value, "doBy,kind,line,n,verdict,waiting") || typeof value.waiting !== "boolean") return null;
   const sorted = sortedOf(value);
   const line = tidyLine(value.line, mostLine);
-  const doBy = maybe(value.doBy, (one) => nearDay(one, today));
-  return sorted === null || line === null || doBy === undefined ? null : { ...sorted, line, doBy, waiting: value.waiting };
+  const doBy = maybe(value.doBy, realDay);
+  return sorted === null || line === null || doBy === undefined ? null : { ...sorted, line, doBy: nearDay(doBy, today), waiting: value.waiting };
 }
 
 function searchText(value: unknown): string | null {
   return typeof value === "string" ? matching(flat(value), searchWord, mostSearchWord) : null;
 }
 
+function senderText(value: unknown): string | null {
+  return typeof value === "string" ? searchText(value.replace(/[\u2018\u2019]/g, "'").replace(/\.(?:com|co\.uk|org\.uk|org|net|io|uk)$/i, "").replace(/\./g, " ")) : null;
+}
+
 function readSearch(value: unknown, today: string): SearchWords | null {
   if (!keysAre(value, "from,since,words") || !Array.isArray(value.words) || value.words.length > mostSearchWords) return null;
   const words = (value.words as unknown[]).map(searchText);
-  const from = maybe(value.from, searchText);
+  const from = maybe(value.from, senderText) ?? (words.length > 0 ? null : undefined);
   const since = maybe(value.since, (one) => nearDay(one, today));
   if (words.includes(null) || from === undefined || since === undefined || (words.length === 0 && from === null)) return null;
   return { words: words as string[], from, since };
@@ -156,19 +160,20 @@ function readDrafted(value: unknown, want: string): Drafted | null {
   return text === null || blank.test(text) || placesIn(text).some((one) => !his.includes(one)) ? null : { text };
 }
 
-function readPulled(value: unknown, today: string): Pulled | null {
+function readPulled(value: unknown, today: string): Pulled | "far" | null {
   if (!keysAre(value, "amount,code,date,place,time,title,until,what")) return null;
   const what = pulledWhats.find((one) => one === value.what);
   const title = tidyLine(value.title, mostTitle);
-  const date = maybe(value.date, (one) => nearDay(one, today));
+  const date = maybe(value.date, realDay);
   const time = maybe(value.time, (one) => matching(one, timePattern, 5));
-  const until = maybe(value.until, (one) => matching(one, timePattern, 5) ?? nearDay(one, today));
+  const until = maybe(value.until, (one) => matching(one, timePattern, 5) ?? realDay(one));
   const place = maybe(value.place, (one) => tidyLine(one, mostPlace));
   const amount = maybe(value.amount, (one) => matching(one, amountPattern, 14));
   const code = maybe(value.code, (one) => matching(one, codePattern, 40));
   if (what === undefined || title === null || date === undefined || time === undefined || until === undefined || place === undefined || amount === undefined || code === undefined) return null;
   if ((what === "date" && date === null) || (what === "code" && code === null) || (date === null && (time !== null || until !== null))) return null;
   if (until !== null && (until.includes(":") ? time === null : until < (date as string))) return null;
+  if ([date, until].some((day) => day !== null && !day.includes(":") && nearDay(day, today) === null)) return "far";
   return { what, title, date, time, until, place, amount, code };
 }
 
@@ -188,7 +193,7 @@ export function readAnswer<K extends EmailWorkKind>(kind: K, value: unknown, ask
     if (asked.kind === "reply") return readDrafted(value, asked.want);
     if (!keysAre(value, "items") || !Array.isArray(value.items) || value.items.length > mostPulled) return null;
     const items = (value.items as unknown[]).map((one) => readPulled(one, asked.today));
-    return items.includes(null) ? null : { items: items as Pulled[] };
+    return items.includes(null) ? null : { items: items.filter((one): one is Pulled => one !== null && one !== "far") };
   };
   return read() as EmailAnswers[K] | null;
 }

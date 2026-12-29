@@ -125,7 +125,7 @@ export function sameThing(a: KeptMail, b: KeptMail): boolean {
 
 export function rank(data: Pick<EmailData, "judged" | "answered" | "lessons">, now: number, most = mostImportant): KeptMail[] {
   const rows: { mail: KeptMail; place: Place }[] = [];
-  const over = [...data.judged.values()].filter((mail) => mail.state === "done" && !mail.secret);
+  const over = [...data.judged.values()].filter((mail) => (mail.state === "done" || mail.state === "not-important") && !mail.secret);
   for (const mail of data.judged.values()) {
     const worth = worthOf(mail, now);
     if (worth === null || over.some((one) => one.at >= mail.at && sameThing(one, mail))) continue;

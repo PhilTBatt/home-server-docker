@@ -91,6 +91,14 @@ test("only silent and back: nothing else is ever sent, and only during a print",
   assert.deepEqual(every.sent, []);
 });
 
+test("a morning change the printer didn't take is kept hold of, so the speed isn't left on silent for good", () => {
+  const on = bench();
+  on.step(printing({ bedtime: true, speed: "sport" }));
+  on.step(printing({ bedtime: true, speed: "silent" }));
+  assert.deepEqual(on.step(printing({ speed: "silent" }), true, 1000, false), { send: "sport" });
+  assert.deepEqual(on.rule.holding(), { print: "0123456789ab", before: "sport" });
+});
+
 test("only in Developer Mode: a printer that refuses speed changes is never asked, and a refusal isn't repeated", () => {
   const refused = bench();
   for (let steps = 0; steps < 10; steps++) assert.equal(refused.step(printing({ bedtime: true, standing: "refused" })), null);

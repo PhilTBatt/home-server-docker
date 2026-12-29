@@ -180,7 +180,7 @@ export function createOutings(options: OutingsOptions): Outings {
   const next = async (at: Date): Promise<Outing | null> => {
     const mode = options.mode?.() ?? null;
     if (mode === "guest" || mode === "bedtime") return null;
-    if ((await options.location.position()).place !== homeId) return null;
+    if ((await options.location.position().catch(() => null))?.place !== homeId) return null;
     const today = londonDay(at);
     const coming = [...(await forDay(today)), ...(await forDay(dayAfter(today, 1)))].filter((one) => one.startMs > at.getTime());
     return coming.reduce<Outing | null>((best, one) => (best === null || one.leaveMs < best.leaveMs ? one : best), null);

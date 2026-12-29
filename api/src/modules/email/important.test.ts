@@ -259,6 +259,13 @@ test("nothing to say aloud says why: not looked yet, nobody signed in, or truly 
   assert.deepEqual(await quiet.email.aloud(), { count: 0, lines: [], why: "sign-in" });
 });
 
+test("Not important covers the older copies of the same thing too, so an old one doesn't come up in its place", () => {
+  const same = { sender: "aa", kind: "bill" as const, doBy: day(5) };
+  const older = mail({ key: "a-old", at: at - 9 * dayMs, ...same });
+  assert.deepEqual(keys(rank(dataOf(older, mail({ key: "a-new", at: at - dayMs, ...same })), at)), ["a-new"]);
+  assert.deepEqual(keys(rank(dataOf(older, mail({ key: "a-new", at: at - dayMs, state: "not-important", ...same })), at)), []);
+});
+
 test("Done covers the older copies of the same thing, and Undo brings back just the one", async () => {
   const kit = emailKit();
   await kit.looked();

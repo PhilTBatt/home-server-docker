@@ -28,7 +28,7 @@ export type PlacesView = { at: string; here: { name: string; since: string | nul
 export type TrailPoint = { at: number; lat: number; lon: number; acc: number; vel: number | null };
 export type TakeFacts = { kept: number; ignored: number; changes: number };
 export type Position = { fix: { lat: number; lon: number; at: number } | null; place: string | null; home: { lat: number; lon: number; radius: number } | null };
-export type LocationFacts = { event: "taken"; kept: number; ignored: number; changes: number } | { event: "pruned"; days: number } | { event: "places"; state: "missing" | "bad" } | { event: "not saved"; why: string };
+export type LocationFacts = { event: "taken"; kept: number; ignored: number; changes: number } | { event: "pruned"; days: number } | { event: "places"; state: "missing" | "bad" } | { event: "not saved" | "unreadable"; why: string } | { event: "damaged"; file: "state" | "days" };
 export type Location = {
   load(): Promise<void>;
   take(body: unknown): Promise<TakeFacts | null>;
@@ -189,6 +189,16 @@ export async function pruneTrail(store: Pick<LocationStore, "trailDays" | "remov
   return old.length;
 }
 
+function isDamaged(text: string | "missing"): boolean {
+  if (text === "missing") return false;
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value !== "object" || value === null || Array.isArray(value);
+  } catch {
+    return true;
+  }
+}
+
 function reasonOf(error: unknown): string {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   return typeof code === "string" && /^[A-Z0-9_]{1,30}$/.test(code) ? code : "unknown";
@@ -201,6 +211,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
   const timesOf = new Map<string, Set<number>>();
   let days = new Map<string, DaySummary>();
   let loaded: Promise<void> | null = null;
+  let unreadable = false;
   let queue: Promise<unknown> = Promise.resolve();
   let pruned = "";
   let arrivals = 0;
@@ -216,11 +227,26 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
     return next;
   };
 
+  const loadFile = async (name: "state" | "days"): Promise<string | "missing"> => {
+    const text = await store.load(name);
+    if (!isDamaged(text)) return text;
+    await store.aside?.(name);
+    log?.({ event: "damaged", file: name });
+    return "missing";
+  };
+
   const ensure = () => {
     loaded ??= (async () => {
-      kept = readKept(await store.load("state").catch(() => "missing" as const));
-      days = readDays(await store.load("days").catch(() => "missing" as const));
-    })();
+      const state = await loadFile("state");
+      const summaries = await loadFile("days");
+      kept = readKept(state);
+      days = readDays(summaries);
+    })().catch((error: unknown) => {
+      loaded = null;
+      if (!unreadable) log?.({ event: "unreadable", why: reasonOf(error) });
+      unreadable = true;
+      throw error;
+    });
     return loaded;
   };
 
@@ -293,6 +319,8 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
     summary.points++;
     const moved = stepMetres(kept.anchor, fix);
     summary.metres += Math.round(moved.metres);
+    const gone = kept.place.at;
+    if (places !== null && gone !== null && !places.some((place) => place.id === gone)) record({ kind: "left", place: gone, at: kept.place.last ?? fix.at }, false);
     const stepped = places !== null ? stepPlaces(kept.place, places, fix) : { state: { ...kept.place, last: fix.at }, changes: [] };
     kept = { ...kept, place: stepped.state, anchor: moved.anchor };
     for (const change of stepped.changes) {
@@ -345,7 +373,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
 
   return {
     async load() {
-      await ensure();
+      if (!(await ensure().then(() => true, () => false))) return;
       await serial(() => pruneNow()).catch((error: unknown) => log?.({ event: "not saved", why: reasonOf(error) }));
     },
     take(body) {
@@ -356,32 +384,44 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
         if (taken === null) return null;
         const read = await readPlacesNow();
         const places = read.state === "ok" ? read.places : [];
-        const fresh: Fix[] = [];
+        const byDay = new Map<string, Fix[]>();
+        const posted = new Set<number>();
         let repeated = 0;
         for (const fix of taken.fixes) {
-          const seen = await seenOn(dayOf(fix.at));
-          if (seen.has(fix.at)) repeated++;
+          const day = dayOf(fix.at);
+          if (posted.has(fix.at) || (await seenOn(day)).has(fix.at)) repeated++;
           else {
-            seen.add(fix.at);
-            fresh.push(fix);
-            if (fix.acc <= positionAccuracy && (latest === null || fix.at > latest.at)) latest = fix;
+            posted.add(fix.at);
+            byDay.set(day, [...(byDay.get(day) ?? []), fix]);
           }
         }
-        const byDay = new Map<string, string[]>();
-        for (const fix of fresh) byDay.set(dayOf(fix.at), [...(byDay.get(dayOf(fix.at)) ?? []), trailLine(fix)]);
+        const fresh: Fix[] = [];
+        let failed: { error: unknown } | null = null;
+        for (const [day, fixes] of byDay) {
+          try {
+            const seen = await seenOn(day);
+            await store.append(day, fixes.map(trailLine));
+            for (const fix of fixes) seen.add(fix.at);
+            fresh.push(...fixes);
+          } catch (error) {
+            failed = { error };
+            break;
+          }
+        }
+        for (const fix of fresh) if (fix.acc <= positionAccuracy && (latest === null || fix.at > latest.at)) latest = fix;
         const lastBefore = kept.place.last;
         const late = fresh.filter((fix) => lastBefore !== null && fix.at <= lastBefore);
-        const replayFrom = late.map((fix) => dayOf(fix.at)).filter((day) => Object.hasOwn(kept.starts, day)).sort()[0];
+        const replayFrom = read.state !== "ok" ? undefined : late.map((fix) => dayOf(fix.at)).filter((day) => Object.hasOwn(kept.starts, day)).sort()[0];
         let changes = 0;
         try {
-          for (const [day, lines] of byDay) await store.append(day, lines);
           for (const fix of late) if (replayFrom === undefined || dayOf(fix.at) < replayFrom) summaryOf(dayOf(fix.at)).points++;
-          if (replayFrom !== undefined) changes = await replay(replayFrom, read.state === "ok" ? places : null);
+          if (replayFrom !== undefined) changes = await replay(replayFrom, places);
           else {
             for (const fix of fresh.filter((one) => !late.includes(one))) changes += advance(fix, read.state === "ok" ? places : null);
           }
           trimStarts(at);
-          await save();
+          if (fresh.length > 0 || failed === null) await save();
+          if (failed !== null) throw failed.error;
         } catch (error) {
           log?.({ event: "not saved", why: reasonOf(error) });
           throw error;
@@ -452,6 +492,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
         latest = null;
         kept = { place: kept.place, anchor: null, starts: {} };
         await save();
+        await store.removeAsides?.();
       });
     },
     async position() {

@@ -122,6 +122,30 @@ test("a new order from a shop whose last one was delivered starts a new delivery
   assert.equal(many.length, deliveriesMost);
 });
 
+test("a dispatch email read after the delivered one belongs to that delivery, not a new one", () => {
+  let n = 0;
+  const id = () => String(++n).padStart(8, "0");
+  let list = learn([], { status: "delivered", shop: "Hollin Tea", ref: null, item: null, day: "2026-12-02", lastDay: null }, at("2026-12-02T10:00:00Z"), "a".repeat(16), id);
+  list = learn(list, { status: "dispatched", shop: "Hollin Tea", ref: null, item: null, day: null, lastDay: null }, at("2026-12-01T10:00:00Z"), "b".repeat(16), id);
+  assert.deepEqual(list.map((one) => one.status), ["delivered"]);
+});
+
+test("forgetting that can't be written says so instead of saying it's done", async () => {
+  const { file } = await setUp([]);
+  let broken = false;
+  const deliveries = createDeliveries({
+    mail: mailOf([{ subject: "Your Kettle Corner order is out for delivery", at: at("2026-12-03T08:00:00Z") }]).mail,
+    file,
+    now: () => morning,
+    save: async () => {
+      if (broken) throw new Error("the disk is full");
+    },
+  });
+  assert.equal((await deliveries.view(false)).count, 1);
+  broken = true;
+  await assert.rejects(deliveries.forget());
+});
+
 test("the wall's card counts what's coming today and names up to 3 shops, each once", () => {
   const shown = (shop: string | null, today: boolean) => ({ id: "00000001", shop, ref: null, item: null, status: "out" as const, day: "2026-12-03", lastDay: null, at: at("2026-12-03T08:00:00Z"), today, said: "" });
   assert.equal(cardOf([shown("Hollin Tea", false)]), null);
@@ -315,4 +339,10 @@ test("the privacy page lists the deliveries store, counts it and forgets it", as
   assert.equal(count.oldest, at("2026-12-03T08:00:00Z"));
   assert.equal(await store.forget?.(new Date(morning)), "forgot");
   assert.equal((await store.count(new Date(morning))).items, 0);
+});
+
+test("forgetting deliveries says it failed when the file couldn't be cleared", async () => {
+  const made = await setUp([]);
+  const deliveries = createDeliveries({ mail: made.fake.mail, file: made.file, now: () => made.clock.now, save: () => Promise.reject(new Error("disk full")) });
+  await assert.rejects(deliveries.forget());
 });

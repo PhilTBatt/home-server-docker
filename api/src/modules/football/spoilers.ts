@@ -98,7 +98,7 @@ export function lockingMatches(read: FootballRead, settings: FootballSettings, n
 }
 
 export function tableShown(read: FootballRead, settings: FootballSettings, watched: Watched, now: number): FootballTableShown {
-  if (!read.roundRead || read.round.length === 0) return { locked: true, why: "unread", waiting: 0, unlocksAt: null, unlocks: "" };
+  if (!read.roundRead || !read.recentRead || read.round.length === 0) return { locked: true, why: "unread", waiting: 0, unlocksAt: null, unlocks: "" };
   const waiting = lockingMatches(read, settings, now).filter((match) => !isUnlocked(match, settings, watched, now));
   if (waiting.length > 0) {
     const times = waiting.map((match) => unlockAt(match.kickoff, settings));

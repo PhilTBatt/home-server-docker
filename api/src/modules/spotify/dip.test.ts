@@ -249,6 +249,16 @@ test("Phil setting the volume through the hub while it's dipped: his level is wh
   assert.equal(elsewhere.music.speakers.get("kitchen")?.volume, 60);
 });
 
+test("Phil setting the volume through the hub without naming a speaker is about the one that's dipped", async () => {
+  const { dip, music } = await setUp();
+  dip.busy();
+  await dip.settled();
+  dip.changed(35, undefined);
+  dip.release();
+  await dip.settled();
+  assert.equal(music.speakers.get("kitchen")?.volume, 35);
+});
+
 test("Phil setting the volume through the hub before the dip lands: the dip doesn't happen", async () => {
   const { dip, music } = await setUp();
   const hold = gate();

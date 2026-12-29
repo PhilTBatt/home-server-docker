@@ -16,6 +16,7 @@ export const watchAfterMs = 2 * 3_600_000;
 export const shownAfterMs = 2 * 60_000;
 export const shownLongestMs = 20 * 60_000;
 export const failedGapMs = 5 * 60_000;
+export const unreadLateMs = 2 * 60_000;
 export const nearFailedGapMs = 2 * 60_000;
 export const readGaps: readonly { leadOver: number; gapMs: number }[] = [
   { leadOver: 2 * 3_600_000, gapMs: 30 * 60_000 },
@@ -98,7 +99,7 @@ export function leadMs(watch: Pick<TrainWatch, "minutes">, expectedMs: number, n
 }
 
 export function isDue(watch: Pick<TrainWatch, "minutes">, reading: Pick<TrainReading, "ok" | "expectedMs" | "cancelled" | "gone">, now: number): boolean | null {
-  if (!reading.ok) return null;
+  if (!reading.ok) return reading.expectedMs !== null && leadMs(watch, reading.expectedMs, now) <= 0 && now <= reading.expectedMs + unreadLateMs ? true : null;
   if (reading.cancelled || reading.gone) return true;
   if (reading.expectedMs === null) return null;
   return leadMs(watch, reading.expectedMs, now) <= 0;
@@ -167,7 +168,7 @@ export function trainNotification(watch: TrainWatch, reading: TrainReading | und
   const left = expectedMs === null ? watch.minutes : Math.max(0, Math.round((expectedMs - now) / minuteMs));
   const when = left === 0 ? "now" : `in ${left} minute${left === 1 ? "" : "s"}`;
   const message = watch.side === "leave" ? `${upper} leaves ${when}, at ${expected}${lateWords(late)}${platform}.` : `${upper} gets in ${when}, at ${expected}${lateWords(late)}${platform}.`;
-  return { title, message, tags: "train2", click: appLinks.travel };
+  return { title, message: reading?.ok === false ? `${message} Realtime Trains can't be read just now, so that's the last time it gave.` : message, tags: "train2", click: appLinks.travel };
 }
 
 export function trainExpiredMessage(watch: TrainWatch, unread: boolean): string {
@@ -274,11 +275,12 @@ export function createTrainFollow(client: RttClient, options: { log?: (facts: Tr
             one.reading = readingOf(await client.service(watch.identity, watch.date), watch, now);
           } catch (error) {
             failed += 1;
-            one.reading = readingFailed(one.reading, now);
+            const lost = readingFailed(one.reading, now);
+            one.reading = { ...lost, due: isDue(watch, lost, now) };
             options.log?.({ step: "read", outcome: error instanceof RttError ? error.problem : "failed" });
           }
           one.nextAt = now + gapMs(watch, one.reading, now);
-        } else if (one.reading !== null && one.reading.ok) {
+        } else if (one.reading !== null) {
           one.reading = { ...one.reading, due: isDue(watch, one.reading, now) };
         }
         if (one.reading !== null) answers.set(key, one.reading);

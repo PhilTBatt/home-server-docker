@@ -144,20 +144,22 @@ function wordOf(value: unknown): SourceWord {
   return value === null ? "off" : value === "failed" ? "failed" : "ok";
 }
 
-export function nightLine(page: Omit<GoodnightPage, "line">): string {
+export function nightLine(page: Omit<GoodnightPage, "line">, firstKind: NightKind | null = null): string {
   if (page.guest) return "Goodnight. Sleep well.";
   const tomorrow = page.tomorrow;
   const known = page.sources.calendar === "ok";
+  const empty = !tomorrow.items.some((item) => item.kind === "event");
   const leave = tomorrow.items.find((item) => item.kind === "leave");
   if (tomorrow.office === true && leave !== undefined && leave.time !== null) return `Night. Tomorrow's an office day: leave by ${leave.time}.`;
   const first = tomorrow.first;
+  const what = firstKind === null || firstKind === "reminder" ? "a reminder" : "something";
   if (tomorrow.office === true) return first === null ? "Night. Tomorrow's an office day." : `Night. Tomorrow's an office day, starting at ${first}.`;
   if (tomorrow.office === false) {
-    if (first !== null) return `Night. Tomorrow's a home day, nothing before ${first}.`;
-    return known ? "Night. Tomorrow's a home day, nothing in the calendar." : "Night. Tomorrow's a home day.";
+    if (first !== null) return known ? `Night. Tomorrow's a home day, nothing before ${first}.` : `Night. Tomorrow's a home day, with ${what} at ${first}.`;
+    return known && empty ? "Night. Tomorrow's a home day, nothing in the calendar." : "Night. Tomorrow's a home day.";
   }
-  if (first !== null) return `Night. Tomorrow starts at ${first}.`;
-  return known ? "Night. Nothing in the calendar tomorrow." : "Night. Sleep well.";
+  if (first !== null) return known ? `Night. Tomorrow starts at ${first}.` : `Night. There's ${what} at ${first} tomorrow.`;
+  return known && empty ? "Night. Nothing in the calendar tomorrow." : "Night. Sleep well.";
 }
 
 export async function goodnightPage(sources: GoodnightSources, guest: boolean, now: Date): Promise<GoodnightPage> {
@@ -218,9 +220,9 @@ export async function goodnightPage(sources: GoodnightSources, guest: boolean, n
     today: { date: today, weekday: weekdayName(today), office: officeToday, items: todayItems.slice(0, todayMost).map(plain), more: Math.max(0, todayItems.length - todayMost) },
     tomorrow: { date: tomorrow, weekday: weekdayName(tomorrow), office: officeTomorrow, items: early.map(plain), more: Math.max(0, morning.length - morningMost), afternoon, first: firstTimed?.time ?? null },
     wake,
-    sources: guest ? { calendar: "off", office: "off", reminders: "off", trains: "off" } : { calendar: calendar !== null && calendar !== "failed" && calendar.source.state !== "ok" ? "failed" : wordOf(calendar), office: wordOf(office), reminders: wordOf(reminders), trains },
+    sources: guest ? { calendar: "off", office: "off", reminders: "off", trains: "off" } : { calendar: calendar !== null && calendar !== "failed" && (calendar.source.state !== "ok" || calendar.accounts.some((one) => one.state !== "ok")) ? "failed" : wordOf(calendar), office: wordOf(office), reminders: wordOf(reminders), trains },
   };
-  return { ...page, line: nightLine(page) };
+  return { ...page, line: nightLine(page, firstTimed?.kind ?? null) };
 }
 
 function minutesOfNow(now: Date): number {

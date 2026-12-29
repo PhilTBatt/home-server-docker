@@ -18,7 +18,7 @@ const wall = { wall_token: fewest.WALL_TOKEN };
 const ours = { id: 1001, name: "Example United FC", short: "Example Utd", tla: "EXU" };
 const them = { id: 1002, name: "Testford Town FC", short: "Testford", tla: "TST" };
 const played: FootballMatch = { id: 77, competition: "PL", matchday: 13, kickoff: new Date(Date.now() - 3 * 3_600_000).toISOString(), provisional: false, status: "finished", home: ours, away: them, score: { home: 4, away: 3 } };
-const kept: FootballRead = { source: { state: "ok", why: null }, at: new Date().toISOString(), season: 2026, matchday: 13, round: [played], roundRead: true, recent: [played], team: [played], table: [{ position: 1, team: ours, played: 13, won: 13, drawn: 0, lost: 0, goalsFor: 40, goalsAgainst: 3, goalDifference: 37, points: 39, form: "W,W,W,W,W" }], dropped: 0 };
+const kept: FootballRead = { source: { state: "ok", why: null }, at: new Date().toISOString(), season: 2026, matchday: 13, round: [played], roundRead: true, recentRead: true, recent: [played], team: [played], table: [{ position: 1, team: ours, played: 13, won: 13, drawn: 0, lost: 0, goalsFor: 40, goalsAgainst: 3, goalDifference: 37, points: 39, form: "W,W,W,W,W" }], dropped: 0 };
 const reader: Football = { read: () => kept, refresh: async () => kept, start: () => undefined, stop: () => undefined };
 
 async function watchedHere() {

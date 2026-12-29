@@ -311,7 +311,8 @@ export async function readTitle(o: LibraryAsk & { itemId: string }): Promise<Omi
       ask(o, "/Shows/NextUp", { seriesId: item.id, Limit: "1", Fields: "UserData", EnableResumable: "true" }),
     ]);
     seasons = seasonsOf(episodes, seasonList);
-    next = nextOf(nextUp) ?? (seasons[0]?.episodes[0] === undefined ? null : { id: seasons[0].episodes[0].id, title: seasons[0].episodes[0].title, season: seasons[0].episodes[0].season, episode: seasons[0].episodes[0].episode, fromMinutes: 0 });
+    const start = (seasons.find((one) => one.number !== null && one.number > 0 && one.episodes.length > 0) ?? seasons[0])?.episodes[0];
+    next = nextOf(nextUp) ?? (start === undefined ? null : { id: start.id, title: start.title, season: start.season, episode: start.episode, fromMinutes: 0 });
   } else if (item.kind === "film" || item.kind === "episode") {
     next = { id: item.id, title: item.title, season: item.season, episode: item.episode, fromMinutes: item.played ? 0 : fromMinutes(value) };
   }

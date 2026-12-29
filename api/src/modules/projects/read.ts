@@ -197,6 +197,11 @@ function keptMonth(value: unknown): ProjectMonth | null | undefined {
   return { month: value.month, days: value.days, commits: value.commits, more: value.more };
 }
 
+function keptSource(value: unknown): ProjectRead["source"] {
+  if (!isObject(value) || (value.state !== "failed" && value.state !== "reading")) return { state: "ok", why: null };
+  return { state: value.state, why: (typeof value.why === "string" && tidyText(value.why, 200)) || projectsWhys.notYet };
+}
+
 export function keptProject(value: unknown): ProjectRead | null {
   if (!isObject(value) || typeof value.owner !== "string" || typeof value.name !== "string" || readRepos(`${value.owner}/${value.name}`) === null) return null;
   if (!(value.at === null || isTime(value.at)) || !(value.private === null || typeof value.private === "boolean") || !(value.pushedAt === null || isTime(value.pushedAt))) return null;
@@ -208,14 +213,14 @@ export function keptProject(value: unknown): ProjectRead | null {
   const todos = keptTodos(value.todos);
   const tests = keptRun(value.tests);
   if (commits.includes(null) || (last === null && value.lastCommit !== null) || month === undefined || todos === undefined || tests === undefined) return null;
-  return { owner: value.owner, name: value.name, source: { state: "ok", why: null }, at: value.at, private: value.private, pushedAt: value.pushedAt, defaultBranch: value.defaultBranch, lastCommit: last, commits: commits as ProjectCommit[], month, todos, actions: value.actions, tests };
+  return { owner: value.owner, name: value.name, source: keptSource(value.source), at: value.at, private: value.private, pushedAt: value.pushedAt, defaultBranch: value.defaultBranch, lastCommit: last, commits: commits as ProjectCommit[], month, todos, actions: value.actions, tests };
 }
 
 export function keptProjects(value: unknown): ProjectsRead | null {
   if (!isObject(value) || !isTime(value.at) || !Array.isArray(value.projects) || value.projects.length > projectsCaps.projects) return null;
   const projects = value.projects.map(keptProject);
   if (projects.includes(null)) return null;
-  return { source: { state: "ok", why: null }, at: value.at, projects: projects as ProjectRead[] };
+  return { source: keptSource(value.source), at: value.at, projects: projects as ProjectRead[] };
 }
 
 export type ProjectsKept = { at: number | null; pausedUntil: number | null; repos: string[]; listedAt: number | null };
@@ -468,7 +473,7 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
     if (read !== null && sameRepos && read.projects.length === repos.length && read.projects.every((project, index) => projectKey(project.owner, project.name) === repos[index].toLowerCase())) current = read;
     if (lastGoodAt === null) lastGoodAt = kept.at;
     if (kept.pausedUntil !== null && kept.pausedUntil > at && (pausedUntil === null || kept.pausedUntil > pausedUntil)) pausedUntil = kept.pausedUntil;
-    const fresh = read !== null && sameRepos && kept.at !== null && at - kept.at >= 0 && at - kept.at < everyMs && listFresh(at);
+    const fresh = read !== null && read.source.state === "ok" && read.projects.every((one) => one.source.state === "ok") && sameRepos && kept.at !== null && at - kept.at >= 0 && at - kept.at < everyMs && listFresh(at);
     const paused = pausedUntil !== null && at < pausedUntil;
     if (!fresh && !paused) return readOnce();
     if (paused && current.at === null) current = nothingYet("failed", projectsWhys.waiting);

@@ -100,12 +100,11 @@ export function orderRows(sequences: readonly (readonly string[])[]): string[] {
   return order;
 }
 
-export function keptRows(order: readonly string[], wanted: ReadonlySet<string>, most = mostRows): string[] {
+export function keptRows(order: readonly string[], wanted: ReadonlySet<string>, most = mostRows, must: ReadonlySet<string> = new Set()): string[] {
   if (order.length <= most) return [...order];
-  const kept = new Set(order.filter((key) => wanted.has(key)).slice(0, most));
-  const others = order.filter((key) => !kept.has(key));
-  const room = most - kept.size;
-  for (let i = 0; i < room; i += 1) kept.add(others[Math.floor(((i + 0.5) * others.length) / room)]);
+  const spread = (from: readonly string[], room: number) => (from.length <= room ? [...from] : Array.from({ length: Math.max(0, room) }, (_, i) => from[Math.floor(((i + 0.5) * from.length) / room)]));
+  const kept = new Set<string>();
+  for (const level of [must, wanted, new Set(order)]) for (const key of spread(order.filter((one) => level.has(one) && !kept.has(one)), most - kept.size)) kept.add(key);
   return order.filter((key) => kept.has(key));
 }
 
@@ -152,7 +151,7 @@ export function layDiagram(parts: DiagramParts, at: number): Pick<DiagramPage, "
   const counts = new Map<string, number>();
   for (const sequence of sequences) for (const key of new Set(sequence)) counts.set(key, (counts.get(key) ?? 0) + 1);
   const wanted = new Set([...ends, ...changes, ...[...counts].filter(([, count]) => count > 1).map(([key]) => key)]);
-  const rows = keptRows(order, wanted);
+  const rows = keptRows(order, wanted, mostRows, new Set([...ends, ...changes]));
   const rowIndex = new Map(rows.map((key, i) => [key, i]));
   const names = new Map<string, string>();
   for (const ride of parts.rides) for (const stop of ride.stops) if (!names.has(keyOf(stop))) names.set(keyOf(stop), stop.name);
@@ -321,6 +320,7 @@ export function createTrainDiagram(explorer: TrainExplorer, search: JourneySearc
   const keptRun = createKeptPage<DiagramPage>(pageRereadMs, now);
   const keptJourneys = createKeptPage<DiagramPage>((page) => (page.endsOnly > 0 ? fillMs : journeysRereadMs), now);
   let shownView: JourneysView | null = null;
+  let refreshedAt = 0;
 
   return {
     async page(guest) {
@@ -334,6 +334,7 @@ export function createTrainDiagram(explorer: TrainExplorer, search: JourneySearc
         const fresh = async (): Promise<DiagramPage> => {
           try {
             shownView = await search.search(journeyAsk);
+            refreshedAt = now();
             return await journeysPage(shownView, now());
           } catch (error) {
             return failed(error, at);
@@ -341,7 +342,12 @@ export function createTrainDiagram(explorer: TrainExplorer, search: JourneySearc
         };
         const again = async (last: DiagramPage): Promise<DiagramPage> => {
           if (shownView === null) return fresh();
-          if (last.endsOnly === 0) shownView = await refreshJourneys(shownView, client, now());
+          if (last.endsOnly === 0 || now() - refreshedAt >= journeysRereadMs) {
+            const newer = await refreshJourneys(shownView, client, now());
+            if (newer === null) return fresh();
+            shownView = newer;
+            refreshedAt = now();
+          }
           return journeysPage(shownView, now());
         };
         return keptJourneys.read(`${journeysAt}|${JSON.stringify(journeyAsk)}`, fresh, good, again);

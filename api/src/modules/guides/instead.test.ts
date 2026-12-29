@@ -103,6 +103,18 @@ test("other parts: a colour that lights as safely, capacitors side by side, a ju
   assert.equal(ask("pico-blink", "pico1", "I haven't got a pico", null), picoSay);
 });
 
+test("a number in a part's name or a count isn't its value, and a resistor is known by the LED it's for", () => {
+  for (const [said, kind] of [["I haven't got a BME280", "bme"], ["I haven't got the VEML7700", "veml"], ["I haven't got an HC-SR04", null], ["I haven't got an SG90 servo", null]] as const) assert.deepEqual([missingIn(said).value, kind === null || missingIn(said).kind === kind], [null, true], said);
+  assert.equal(missingIn("I haven't got two resistors").value, null);
+  assert.equal(missingIn("I haven't got 2 of the 220 ohm resistors").kind, "resistor");
+  assert.equal(missingIn("I haven't got a 220 ohm resistor").value, 220);
+  const pair = starter("two-leds");
+  const said = (colour: string) => ask("two-leds", null, `I haven't got the resistor for the ${colour} LED`, null);
+  assert.ok(pair.parts.filter((part) => part.kind === "led").length === 2);
+  for (const part of pair.parts) if (part.kind === "led" && part.colour !== undefined) assert.notEqual(said(part.colour), "This one doesn't use that, so you won't need it.", part.colour);
+  for (const part of pair.parts) if (part.kind === "led" && part.colour !== undefined) assert.doesNotMatch(said(part.colour), /This one doesn't use that/, part.colour);
+});
+
 test("a wire's colour doesn't matter, a meter has no stand-in, and a part this one doesn't use is said so", () => {
   for (const [said, wire] of [["I haven't got a yellow wire", null], ["I haven't got a white one", null], ["I haven't got one of those", "yellow"]] as const) assert.match(ask("one-led", null, said, null, wire), /^Any colour carries the current just the same/, said);
   assert.equal(ask("one-led", "r1", "I haven't got a multimeter", null), meterSay);

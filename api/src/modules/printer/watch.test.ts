@@ -56,6 +56,18 @@ function rig(settings: Partial<WatchSettings> = {}) {
 const fine: Judged = { verdict: "fine", sure: 0.9 };
 const failed: Judged = { verdict: "failed", kind: "spaghetti", sure: 0.9 };
 
+test("a print that paused although the printer never answered is still told about", async () => {
+  const watch = rig();
+  const print = watch.facts.print;
+  watch.facts.pauseWorks = false;
+  let reads = 0;
+  Object.defineProperty(watch.facts, "print", { get: () => (watch.facts.pauses > 0 && print !== null ? { ...print, state: "paused" } : (reads++, print)), configurable: true });
+  await watch.judge(failed, 1);
+  await watch.judge(failed, 2, confirmMs);
+  assert.ok(reads > 0);
+  assert.deepEqual([watch.pings.length, watch.watcher.view().acted], [1, "paused"]);
+});
+
 test("the settings: off unless on, needing the printer and Jarvis's own token, with whole numbers in range and the usual ones when unset", () => {
   assert.deepEqual(watchDefaults, { everyMinutes: 5, fromLayer: 3, mostADay: 150 });
   assert.deepEqual(readPrintWatch({}, { on: false, printer: true, jarvisToken: true }), { on: false, settings: watchDefaults, notAllowed: [] });
@@ -315,6 +327,31 @@ test("a verdict for a print that has ended or been replaced does nothing", async
   pass(1000);
   assert.equal(await watcher.verdict(look.look, failed), "done");
   assert.deepEqual([facts.pauses, pings.length, watcher.view().acted], [0, 0, null]);
+});
+
+test("a print Phil pauses himself while the second look is being judged is left alone", async () => {
+  const { facts, pings, watcher, pass, judge } = rig();
+  await judge(failed, 1);
+  facts.picture = 2;
+  pass(confirmMs);
+  const look = watcher.take();
+  assert.ok(look !== null && facts.print !== null);
+  facts.print = { ...facts.print, state: "paused" };
+  assert.equal(await watcher.verdict(look.look, failed), "done");
+  assert.deepEqual([facts.pauses, pings.length, watcher.view().acted], [0, 0, null]);
+});
+
+test("with no usable camera picture the card says so instead of saying it's watching", () => {
+  const { facts, watcher, pass } = rig();
+  pass(0);
+  watcher.take();
+  assert.equal(watcher.view().state, "watching");
+  facts.picture = null;
+  pass(1000);
+  assert.equal(watcher.view().state, "no picture");
+  facts.picture = 3;
+  pass(1000);
+  assert.equal(watcher.view().state, "watching");
 });
 
 test("the card is told whether Jarvis is there: watching only while he has asked in the last minute and a half", () => {

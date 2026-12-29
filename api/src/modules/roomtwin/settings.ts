@@ -108,9 +108,12 @@ export function readPart(value: unknown): Part | null {
   const { kind, left, top, width, height } = fields;
   if (typeof kind !== "string" || !(partKinds as readonly string[]).includes(kind)) return null;
   if (!isBetween(left, 0, 1) || !isBetween(top, 0, 1) || !isBetween(width, 0.02, 1) || !isBetween(height, 0.02, 1)) return null;
-  if (left + width > 1.0001 || top + height > 1.0001) return null;
+  if (left + width > 1.0011 || top + height > 1.0011) return null;
   const round = (one: number) => Math.round(one * 1000) / 1000;
-  return { kind: kind as PartKind, left: round(left), top: round(top), width: round(width), height: round(height) };
+  const fit = (from: number, size: number) => Math.min(round(size), round(1 - round(from)));
+  const [wide, high] = [fit(left, width), fit(top, height)];
+  if (wide < 0.02 || high < 0.02) return null;
+  return { kind: kind as PartKind, left: round(left), top: round(top), width: wide, height: high };
 }
 
 export function readProjector(value: unknown): Projector | null | "bad" {

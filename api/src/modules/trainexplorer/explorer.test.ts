@@ -60,7 +60,8 @@ test("station names match by plain words: exactly, then by the start, then anywh
   assert.deepEqual(matchStations(stops, "saint sample and example"), [stops[2]]);
   assert.deepEqual(matchStations(stops, "upper"), [stops[3]]);
   assert.deepEqual(matchStations(stops, "nowhere"), []);
-  assert.equal(plainName("St. Sample's & Co"), "saint sample s and co");
+  assert.equal(plainName("St. Sample's & Co"), "saint samples and co");
+  assert.equal(plainName("King\u2019s Example"), plainName("Kings Example"));
 });
 
 test("the train is picked by its booked time leaving that station; a train that only arrives there, passes or isn't in passenger service never is; near misses are offered", () => {

@@ -20,7 +20,7 @@ import { tramBoardItems, tramCredit, tramDay, tramDayItems } from "./trams.js";
 export type SourceState = "ok" | "off" | "failed" | "budget" | "not-today";
 export type Slot = "evening" | "morning";
 export type When = "today" | "tomorrow";
-export type WayState = "found" | "none" | "bus" | "off" | "failed" | "trams";
+export type WayState = "found" | "none" | "unsearched" | "bus" | "off" | "failed" | "trams";
 export type WayRound = { state: WayState; text: string; departs: string | null; arrives: string | null; via: string | null; avoided: string[] };
 export type DisruptionView = { at: string; day: string; when: When; office: boolean | null; items: DisruptionItem[]; way: WayRound | null; sources: Record<"board" | "feed" | "timetable" | "trams", SourceState>; warned: string[]; credit: string[]; unverified: readonly string[] };
 export type HeadsUp = { key: string; sentences: string[] };
@@ -187,11 +187,17 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
   let loaded = false;
   let unreadable = false;
   const failedAt = new Map<string, number>();
+  const toldEarly = new Map<string, Set<string>>();
   let pending: { key: string; sentences: string[]; at: number } | null = null;
   const lastViews = new Map<string, DisruptionView>();
   const keptChecks = new Map<string, { at: number; view: Promise<DisruptionView> }>();
   const keptWays = new Map<string, { at: number; way: WayRound }>();
   const log = deps.log ?? (() => undefined);
+
+  function warnedFor(day: string): string[] {
+    const early = [...toldEarly].filter(([, items]) => items.size > 0).map(([key]) => key);
+    return [...new Set([...sent.slots, ...early])].filter((key) => key.startsWith(day));
+  }
 
   async function remember(): Promise<void> {
     if (deps.store === undefined || unreadable) return;
@@ -205,7 +211,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     const busText = "Rail replacement bus: the railway says buses replace some trains.";
     const avoid = avoidable(trains, deps.stations);
     if (deps.search === undefined) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: avoid } : { state: "off", text: "No way round searched: the journey search (TRAIN_JOURNEYS) is off.", departs: null, arrives: null, via: null, avoided: avoid };
-    if (avoid.length === 0) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: [] } : { state: "none", text: "No way round searched: the disruption doesn't name a station you could go round.", departs: null, arrives: null, via: null, avoided: [] };
+    if (avoid.length === 0) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: [] } : { state: "unsearched", text: "No way round searched: the disruption doesn't name a station you could go round.", departs: null, arrives: null, via: null, avoided: [] };
     const wayKey = `${day}|${[...avoid].sort().join(",")}`;
     const keptWay = keptWays.get(wayKey);
     if (keptWay !== undefined && now.getTime() - keptWay.at < wayKeptMs) return keptWay.way;
@@ -235,7 +241,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     const held = keptChecks.get(key);
     if (held !== undefined && now.getTime() - held.at < checkKeptMs) {
       const view = await held.view;
-      return { ...view, warned: sent.slots.filter((one) => one.startsWith(view.day)) };
+      return { ...view, warned: warnedFor(view.day) };
     }
     for (const [old, one] of keptChecks) if (now.getTime() - one.at >= checkKeptMs) keptChecks.delete(old);
     const view = freshCheck(when, now);
@@ -296,7 +302,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     const way = await wayRound(unique, day, now);
     log({ step: "check", when, items: unique.length, trainItems: unique.filter((item) => item.mode === "train").length, tramItems: unique.filter((item) => item.mode === "tram").length, board: sources.board, feed: sources.feed, timetable: sources.timetable, trams: sources.trams, ms: Math.round(performance.now() - started) }, "checked for disruption");
     const credit = [...(sources.board === "ok" || sources.feed === "ok" ? [feedCredit] : []), ...(sources.timetable === "ok" || sources.trams === "ok" ? [tramCredit] : [])];
-    const view: DisruptionView = { at: now.toISOString(), day, when, office, items: unique, way, sources, warned: sent.slots.filter((key) => key.startsWith(day)), credit, unverified: usesFeed(deps.settings) ? unverifiedFeedShapes : [] };
+    const view: DisruptionView = { at: now.toISOString(), day, when, office, items: unique, way, sources, warned: warnedFor(day), credit, unverified: usesFeed(deps.settings) ? unverifiedFeedShapes : [] };
     lastViews.set(day, view);
     for (const old of lastViews.keys()) if (old < dayOf(now, "today")) lastViews.delete(old);
     return view;
@@ -332,12 +338,15 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     if (failed !== undefined && now.getTime() - failed < retryMs) return null;
     const view = await check(due.when, now);
     const asked = Object.values(view.sources).filter((state) => state !== "off" && state !== "not-today");
-    if (asked.length > 0 && asked.every((state) => state !== "ok")) {
+    const trainsUnread = [view.sources.board, view.sources.feed].some((state) => state === "failed" || state === "budget") && !view.items.some((item) => item.mode === "train");
+    const nothingRead = asked.length > 0 && asked.every((state) => state !== "ok");
+    const news = view.items.filter((item) => !toldEarly.get(key)?.has(item.id));
+    if (nothingRead || (trainsUnread && news.length === 0)) {
       failedAt.set(key, now.getTime());
-      log({ step: "tick", slot: due.slot, failed: 1 }, "couldn't check for disruption, trying again in 10 minutes");
+      log({ step: "tick", slot: due.slot, failed: 1 }, nothingRead ? "couldn't check for disruption, trying again in 10 minutes" : "couldn't check the trains for disruption, trying again in 10 minutes");
       return null;
     }
-    if (view.items.length > 0 && deps.send !== undefined) {
+    if (news.length > 0 && deps.send !== undefined) {
       try {
         await deps.send(notificationOf(view, due.slot));
       } catch {
@@ -346,10 +355,17 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
         return null;
       }
     }
-    sent.slots.push(key);
     if (view.items.length > 0) pending = { key, sentences: headsUpSentences(view, due.slot), at: now.getTime() };
+    if (trainsUnread) {
+      failedAt.set(key, now.getTime());
+      toldEarly.clear();
+      toldEarly.set(key, new Set(view.items.map((item) => item.id)));
+      log({ step: "tick", slot: due.slot, items: news.length, failed: 1 }, "sent what was found, but couldn't check the trains for disruption, trying again in 10 minutes");
+      return null;
+    }
+    sent.slots.push(key);
     await remember().catch(() => log({ step: "tick", saveFailed: 1 }, "couldn't save the disruption warnings file"));
-    log({ step: "tick", slot: due.slot, items: view.items.length, sent: view.items.length > 0 ? 1 : 0 }, "disruption check done");
+    log({ step: "tick", slot: due.slot, items: view.items.length, sent: news.length > 0 ? 1 : 0 }, "disruption check done");
     return due.slot;
   }
 
@@ -372,7 +388,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     card(now, guest) {
       if (guest) return null;
       const view = lastViews.get(dayOf(now, "today"));
-      if (view === undefined || view.items.length === 0 || !sent.slots.some((key) => key.startsWith(view.day))) return null;
+      if (view === undefined || view.items.length === 0 || warnedFor(view.day).length === 0) return null;
       const first = view.items[0];
       return { title: view.items.every((item) => item.mode === "tram") ? "Trams today" : "Disruption today", kind: kindWords(first), summary: [...first.summary].slice(0, shownSummaryMost).join(""), way: view.way?.text ?? "", more: view.items.length - 1 };
     },
@@ -391,6 +407,9 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
         const known = lastViews.get(view.day);
         if (known === undefined) return { state: "unchecked", line: "Only your own commute is checked for disruption, and it hasn't been checked for that day yet.", count: 0, bus: false };
         items = known.items.filter((item) => item.mode === "train" && item.stations.some((code) => codes.includes(code)));
+        if (items.length === 0 && known.sources.board !== "ok") return { state: "failed", line: "Couldn't check for disruption just now.", count: 0, bus: false };
+        const covered = [deps.stations.from, deps.stations.via];
+        if (items.length === 0 && !codes.every((code) => code === deps.stations.to || covered.includes(code))) return { state: "unchecked", line: "Only your own commute's stations are checked for disruption, and this journey uses others.", count: 0, bus: false };
       }
       if (items.length === 0) return { state: "clear", line: "No disruption found on this journey's stations.", count: 0, bus: false };
       const bus = items.some((item) => item.bus);

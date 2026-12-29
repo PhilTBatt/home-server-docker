@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import { createRttClient, type RttClient } from "../rtt/client.js";
 import { londonLocalMs } from "../rtt/clock.js";
 import { createBudget } from "../rtt/limits.js";
+import type { RttService } from "../rtt/shapes-from-spec.js";
 import { createRttStandIn } from "../rtt/stand-in.js";
 import { reachFrom } from "../journeys/search.js";
 import type { Connection } from "../journeys/csa.js";
@@ -152,6 +153,11 @@ test("the rail side is paced: it waits while 2 or fewer reads are left this minu
 test("the change station is the one most trains call at or start and end at, among those reached with 15 minutes to spare", () => {
   const empty: Map<string, number> = new Map();
   assert.equal(changeStation([], ["XAC"], empty, at(600)), null);
+  const times = (ms: number) => ({ booked: ms, actual: null, forecast: null, estimate: null, noReport: false, late: null, cancelled: false });
+  const call = (code: string, minutes: number) => ({ place: { name: code, code }, arrival: times(at(minutes)), departure: times(at(minutes + 1)), pass: null, display: "CALL", booked: "ADVERTISED_OPEN", now: "ADVERTISED_OPEN", status: null, platform: { planned: null, forecast: null, actual: null }, requestStop: false, vehicles: null });
+  const run = (identity: string, ...calls: ReturnType<typeof call>[]) => ({ train: { identity, date: "2026-03-10", headcode: null, operatorCode: null, operator: null, mode: null, passenger: true }, origin: [], destination: [], calls, reasons: [], system: { network: null, core: null } }) as unknown as RttService;
+  const runs = [run("early", call("XCH", 470), call("XAC", 480), call("XZZ", 500)), run("yours", call("XAC", 485), call("XCH", 505))];
+  assert.deepEqual(changeStation(runs, ["XAC"], new Map([["XCH", 9]]), at(600), at(480)), { code: "XCH", arrives: at(505) }, "a train that was there before he set off isn't when he gets there");
 });
 
 test("on the stand-in, home's map is worked out once and kept for the day: stations by minutes with train and tram, the second read asks Realtime Trains nothing, and work has its own map", async () => {

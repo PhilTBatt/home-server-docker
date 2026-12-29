@@ -39,6 +39,7 @@ export const modes: FastifyPluginAsync<{ features: Features; modes?: Modes; now?
     const at = now();
     const asked = readAsked(request.body, at);
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
+    if (request.caller === "jarvis" && asked.by === "phone") return reply.code(403).send({ error: "Jarvis can't say a mode was picked on the phone" });
     const result = await options.modes.set(asked, at);
     if ("refused" in result) return reply.code(409).send({ error: result.refused });
     return result.saved ? result.view : { ...result.view, saved: false };

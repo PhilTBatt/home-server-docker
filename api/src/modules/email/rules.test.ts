@@ -331,6 +331,17 @@ test("a forwarded message keeps what was forwarded, and a reply that's all quote
   assert.equal(ownWords("Thursday's fine with me, thanks.\n\n-----Original Message-----\nWhat day?", false), "Thursday's fine with me, thanks.");
 });
 
+test("a forwarded message is kept when a sign-off or a legal line comes before it", () => {
+  const under = "\n\n---------- Forwarded message ---------\nFrom: Garage\nSubject: MOT\n\nThe MOT is due on 14 January.";
+  assert.match(ownWords(`See below.\n\nKind regards,\nSam Field\nRiverside Lettings\n01632 960000\nwww.riverside.example\nOpen Monday to Friday${under}`, true), /due on 14 January/);
+  assert.match(ownWords(`See below.\n\nThis email and any attachments are confidential.${under}`, true), /due on 14 January/);
+});
+
+test("one word like beneficiary or prince doesn't put a real email down as rubbish", () => {
+  for (const [from, subject] of [["Pension Trust <hello@pension.example>", "Please check your beneficiary details"], ["Prince Plumbing <jobs@princeplumbing.example>", "Your boiler service is due"], ["Moor Solicitors <post@moorlaw.example>", "The inheritance tax form you asked about"]]) assert.notEqual(judged(from, subject, "Please read this and let us know.").verdict, "rubbish", subject);
+  assert.equal(judged("Prince Example <prince@gold.example>", "Dear friend, an inheritance", "The lottery fund has $5,000,000 dollars for you").verdict, "rubbish");
+});
+
 test("a long nasty text doesn't hold up what's made for Claude, or the look for a pretender", () => {
   for (const one of ["a", "a@", "a.", "From: x\n", "On a ", "--\n", "> ", "-", "_", "https://a.example/x ", "www.a.", "your bank details ", "send ", "your "]) {
     const text = one.repeat(Math.ceil(20_000 / one.length));

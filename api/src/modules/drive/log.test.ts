@@ -273,6 +273,18 @@ test("going off to the pretend robot, or another robot answering, ends the drive
   assert.deepEqual(kept.map((one) => [one.head.robot, one.head.why]), [["One", "robot changed"]]);
 });
 
+test("the top speed changed while it's standing still is still in the drive's list of what happened", () => {
+  const { session, run, start, logs, kinds } = rig();
+  start();
+  run(4000);
+  run(30_000, { go: false });
+  session.set({ ...session.setup(), top: 55 });
+  run(1000, { go: false });
+  run(3000);
+  session.stop();
+  assert.equal(kinds(logs[0]).filter((kind) => kind === "top").length, 1);
+});
+
 test("a robot that restarts ends that drive and starts the next, so no route jumps home", () => {
   const { session, run, start, restart, logs } = rig();
   start();

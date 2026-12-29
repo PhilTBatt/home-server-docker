@@ -315,7 +315,7 @@ export function createRecorder(options: { now: () => number; date?: () => Date; 
       else one.stillMs += passed;
       if (one.stillMs > pauseAfterMs) {
         one.paused += passed;
-        one.look = look;
+        one.look = { ...look, setup: one.look.setup, view: one.look.view };
         one.tallies = tallies;
         one.heard = look.echoes.at(-1)?.i ?? one.heard;
         one.late = false;

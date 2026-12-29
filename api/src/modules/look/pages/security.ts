@@ -1,5 +1,6 @@
 import type { TallyView } from "../../wall/security.js";
 import type { DevicesPage } from "../../devices/devices.js";
+import { drillWhys } from "../../drill/read.js";
 import type { DrillRead } from "../../drill/types.js";
 import type { ExpiryStatus } from "../../expiry/checker.js";
 import type { RepoScan } from "../../github/secret-scan.js";
@@ -221,7 +222,8 @@ const keeps: readonly [string, string] = ["Keeps", "7 days, 4 weeks, 6 months"];
 
 export function drillWords(drill: DrillRead | null | undefined, now: Date): string | null {
   if (drill === undefined || drill?.source.state === "off") return null;
-  if (drill === null || drill.source.state !== "ok" || drill.result === null) return "not run yet";
+  if (drill === null || (drill.source.state === "failed" && drill.source.why !== drillWhys.notYet)) return "couldn’t check";
+  if (drill.source.state !== "ok" || drill.result === null) return "not run yet";
   const when = drill.checkedAt === null ? "" : `, ${sinceDay(drill.checkedAt, now)}`;
   return `${drill.result === "fail" ? "failed" : "worked"}${when}`;
 }

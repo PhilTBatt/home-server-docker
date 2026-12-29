@@ -119,6 +119,14 @@ test("the trams list says each tram's destination, the stop it last passed, the 
   assert.deepEqual(at, at.map((one) => Math.round(one * 1e4) / 1e4));
 });
 
+test("a tram standing at a stop is the timetable's minutes from the next one, not none", async () => {
+  const network = networkOf(await sample());
+  const minutes = network.patterns[0].minutes;
+  const [tram] = tramsOf(network, [{ pattern: 0, t: minutes[1], end: minutes.at(-1) ?? 0, wait: 0 }]);
+  assert.equal(tram.inMinutes, Math.round(minutes[2] - minutes[1]));
+  assert.ok(tram.inMinutes > 0);
+});
+
 test("the wall's lines are each stretch between two stations once, whichever way trams run along it", async () => {
   const network = networkOf(await sample());
   const { lines, key } = linesOf(network);

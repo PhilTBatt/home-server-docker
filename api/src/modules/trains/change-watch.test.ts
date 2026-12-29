@@ -47,6 +47,8 @@ test("on board, the connection's platform change is sent once, and the watch end
   assert.deepEqual(again.lines, []);
   const late = followBoarded(boards([], [second("08:30", "09:20", { expected: "08:33", platform: "2" })]), moved.boarded, at("08:31"), 3);
   assert.deepEqual([late.lines, late.done], [[], false]);
+  const held = followBoarded(boards([], [second("08:30", "09:20", { expected: "Delayed" })]), moved.boarded, at("08:33"), 3);
+  assert.equal(held.done, false, "one that's delayed with no time given hasn't gone");
   const gone = followBoarded(boards([], [second("08:30", "09:20", { expected: "08:33" })]), moved.boarded, at("08:34"), 3);
   assert.equal(gone.done, true);
   const offBoard = followBoarded(boards([], usual().slice(1)), moved.boarded, at("08:31"), 3);
@@ -129,6 +131,7 @@ test("a late train cancelled after it was due but before it left is still said, 
   assert.deepEqual([cancelled.lines, cancelled.cancelled, cancelled.next.boarded], [["The 08:20 is cancelled."], true, null]);
   assert.deepEqual(seenAt("08:21", { expected: "Delayed", arrivesExpected: "Delayed" }, {}).lines, ["The 08:20 is delayed, with no expected time yet."]);
   assert.deepEqual(seenAt("08:30", { expected: "08:29", arrivesExpected: "08:38" }).lines, []);
+
 });
 
 test("after a cancelled one the next to leave is his, not one that had left before it, with or without LEAVE_TRAIN", () => {

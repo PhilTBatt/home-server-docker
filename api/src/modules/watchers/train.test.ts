@@ -214,6 +214,17 @@ test("a read that fails never fires or removes the watch; its last check says so
   assert.equal(sent[0].message, "Stopped watching for the 14:10 train: it hadn't happened by two hours after its time. The last check couldn't read Realtime Trains.");
 });
 
+test("a train read once and then not at all still warns at its last known time, and says that's what it went by", async () => {
+  const { watchers, sent, state } = rig();
+  await added(watchers, { from: "TQA", at: "14:10" }, at(12 * 60));
+  await watchers.run(new Date(at(13 * 60 + 50)));
+  assert.equal(sent.length, 0);
+  state.fail = true;
+  for (let minutes = 51; minutes <= 60; minutes++) await watchers.run(new Date(at(13 * 60 + minutes)));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].message, /Realtime Trains can't be read just now, so that's the last time it gave\.$/);
+});
+
 test("at most three trains at once and the same train once, both refused before Realtime Trains is asked", async () => {
   const { watchers, reads } = rig();
   const now = at(12 * 60);
@@ -277,7 +288,9 @@ test("readings: expected from actual, then forecast; the due test; the dot by st
   assert.deepEqual(reading.dot, { kind: "waiting", stop: "TQA", next: null, fraction: 0, reported: false, at: new Date(at(14 * 60 + 2)).toISOString() });
   assert.equal(readingOf(made({ late: 3 }), watch, at(14 * 60 + 3)).due, true);
   assert.equal(readingOf(made({ late: 0, left: true }), watch, at(14 * 60)).gone, true);
-  assert.equal(isDue(watch, { ok: false, expectedMs: 0, cancelled: false, gone: false }, leaves), null, "an unread train is never due");
+  assert.equal(isDue(watch, { ok: false, expectedMs: 0, cancelled: false, gone: false }, leaves), null, "an unread train whose time has long gone isn't due");
+  assert.equal(isDue(watch, { ok: false, expectedMs: null, cancelled: false, gone: false }, leaves), null, "nor one never read");
+  assert.equal(isDue(watch, { ok: false, expectedMs: leaves, cancelled: false, gone: false }, leaves - 10 * minute), true, "one last known to leave in ten minutes still warns on time");
   assert.equal(readingOf(made({ late: 0, cancelled: true }), watch, at(13 * 60)).due, true);
 });
 

@@ -56,3 +56,11 @@ test("an item is outside the room when its turned footprint or its top passes a 
   assert.equal(isOutside({ ...item, turn: 90, x: 90, y: 60 }, room), true);
   assert.equal(isOutside({ ...item, z: 210 }, room), true);
 });
+
+test("a picture part touching the edge is still read after its fractions are rounded, and one saved a hair over is brought back in", () => {
+  const saved = readPart({ kind: "clock", left: 0.0625, top: 0.0625, width: 0.9375, height: 0.9375 });
+  assert.deepEqual(saved, { kind: "clock", left: 0.063, top: 0.063, width: 0.937, height: 0.937 });
+  assert.deepEqual(readPart(saved), saved);
+  assert.equal(readPart({ kind: "clock", left: 0.981, top: 0, width: 0.02, height: 1 }), null, "never made too small to read back");
+  assert.deepEqual(readPart({ kind: "clock", left: 0.063, top: 0, width: 0.938, height: 1 }), { kind: "clock", left: 0.063, top: 0, width: 0.937, height: 1 });
+});

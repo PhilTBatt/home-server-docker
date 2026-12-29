@@ -126,6 +126,13 @@ test("away, the hub asks once for the rounded cell only, keeps it 15 minutes, an
   assert.deepEqual(logged[0], { here: "asked", source: "openmeteo", state: "ok", ms: 0 });
 });
 
+test("a position the hub can't read is home's forecast, never an error", async () => {
+  const net = fakeFetch();
+  const here = createForecastHere(settings(), { forecast: homeForecast, position: () => Promise.reject(new Error("EIO")), fetcher: net.fetcher });
+  const read = await here.read();
+  assert.deepEqual([read.where, read.why, read.forecastFor], ["unknown", hereWhys.unread, "home"]);
+});
+
 test("two reads at once ask once", async () => {
   const { here, asked } = reader(() => at(away));
   const [first, second] = await Promise.all([here.read(), here.read()]);

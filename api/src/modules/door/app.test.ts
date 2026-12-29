@@ -111,6 +111,8 @@ test("at home the phone opens and closes it, reads its state with the doorway's,
   assert.deepEqual([(await app.inject({ url: "/door", headers: phone })).json().state, world.held()], ["closed", false]);
   const again = await app.inject({ method: "POST", url: "/door/close", headers: phone });
   assert.deepEqual([again.statusCode, again.json()], [409, doorShut]);
+  const fooled = await app.inject({ method: "POST", url: "/door/open", headers: { ...phone, origin: "https://evil.example" }, payload: {} });
+  assert.deepEqual([fooled.statusCode, fooled.json(), world.held()], [403, doorPhoneOnly, false], "another site open on his phone at home can't open it");
   const open = await app.inject({ method: "POST", url: "/door/open", headers: phone, payload: {} });
   assert.deepEqual([open.statusCode, open.json().state, world.held()], [200, "opening", true]);
   assert.deepEqual(posted.map((event) => [event.kind, event.audience, event.facts.what, event.facts.by, event.title]), [

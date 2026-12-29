@@ -135,6 +135,7 @@ export function createRuns(options: { newId?: () => string } = {}): Runs {
         run.stop = true;
         return "stopping";
       }
+      if (run.state === "missed") run.stop = true;
       reset = run.gadget;
       return "cleared";
     },

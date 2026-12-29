@@ -217,6 +217,26 @@ test("GitHub's wait is kept, so the next round and a restart inside it ask nothi
   }
 });
 
+test("a round that partly failed is read again at the next start, and a kept failure isn't shown as fine", async () => {
+  const github = stand({ todo: (_request, response, url) => (url.pathname.includes("/beta/") ? json(response, 403, { message: "no" }) : (response.writeHead(200), response.end("- [ ] One thing"))) });
+  const folder = await scratch();
+  try {
+    const repos = ["example-user/alpha", "example-user/beta"];
+    const read = await createProjects({ repos, token }, { folder, fetcher: github.fetcher, now: () => now }).refresh();
+    assert.deepEqual(read.projects.map((one) => one.source.state), ["ok", "failed"]);
+    assert.deepEqual(keptProjects(JSON.parse(await readFile(join(folder, lastReadFile), "utf8")))?.projects.map((one) => one.source), read.projects.map((one) => one.source));
+    const asked = github.asked.length;
+    const again = createProjects({ repos, token }, { folder, fetcher: github.fetcher, now: () => now + 60_000 });
+    again.start();
+    for (let tries = 0; tries < 200 && github.asked.length === asked; tries++) await new Promise((resolve) => setTimeout(resolve, 10));
+    again.stop();
+    assert.ok(github.asked.length > asked);
+    await again.refresh().catch(() => undefined);
+  } finally {
+    await github.close();
+  }
+});
+
 test("a good read is kept on disk, never the token, and a start within 30 minutes asks GitHub nothing", async () => {
   const github = stand();
   const folder = await scratch();

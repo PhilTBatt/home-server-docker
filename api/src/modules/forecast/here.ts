@@ -28,6 +28,7 @@ export const hereWhys = {
   home: "You're at home, so this is home's forecast and nothing was sent",
   nearHome: "You're near home, so this is home's forecast and nothing was sent",
   noPosition: "The hub hasn't had a position from your phone yet, so this is home's forecast",
+  unread: "The hub can't read where your phone last was, so this is home's forecast",
   stale: "Your phone's last position is over 2 hours old, so this is home's forecast",
   guest: "Guest mode: home's forecast only",
   gap: "The hub asks for where you are at most once every 2 minutes, so this is home's forecast for now",
@@ -140,7 +141,8 @@ export function createForecastHere(settings: ForecastSettings, options: Forecast
 
   const readNow = async (): Promise<ForecastHereRead> => {
     if (options.guest?.() === true) return homeRead("guest", hereWhys.guest, null);
-    const position = await options.position();
+    const position = await options.position().catch(() => null);
+    if (position === null) return homeRead("unknown", hereWhys.unread, null);
     const lastSeen = position.fix === null ? null : new Date(position.fix.at).toISOString();
     const decision = decideHere(position, { lat: settings.latitude, lon: settings.longitude }, now());
     if (decision.where !== "away") return homeRead(decision.where, decision.why, lastSeen);

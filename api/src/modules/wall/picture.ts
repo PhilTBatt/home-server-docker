@@ -161,7 +161,8 @@ export function backupItem(state: BackupState, now: Date, staleDays?: number): W
   const today = londonNow(now).day;
   const then = londonNow(new Date(Date.parse(last.time)));
   const yesterday = dayBefore(today);
-  const note = then.day === today ? "today" : then.day === yesterday ? "last night" : weekdays[then.weekday] ?? then.day;
+  const daysAgo = Math.round((Date.parse(today) - Date.parse(then.day)) / 86_400_000);
+  const note = then.day === today ? "today" : then.day === yesterday ? "last night" : daysAgo <= 6 ? (weekdays[then.weekday] ?? then.day) : `${daysAgo} days ago`;
   if (staleDays !== undefined && backupMissing(state, staleDays, now) !== null) return { key: "backup", label: "Backup", value: clock, note: cut(`${note}, none since`, mostNoteChars), colour: "yellow", needs: false };
   return { key: "backup", label: "Backup", value: clock, note, colour: "blue", needs: false };
 }

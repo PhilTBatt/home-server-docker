@@ -53,6 +53,15 @@ test("with two boards of one kind the first that's still talking is the one read
   assert.equal(sensors.first("filament")?.board, "filament-box");
 });
 
+test("asked for a board that can say something, one of its kind that can't is passed over", async () => {
+  const { boards, sensors } = await made(null);
+  await boards.add({ id: "room-1", name: "No motion", role: "room" }, at(0));
+  await boards.add({ id: "room-2", name: "Motion", role: "room" }, at(0));
+  sensors.take({ board: "room-1", uptime: 1, readings: { humidity: 20 } }, at(0));
+  sensors.take({ board: "room-2", uptime: 1, readings: { motion: true } }, at(0));
+  assert.equal(sensors.first("room", (last) => last.motion !== null)?.board, "room-2");
+});
+
 test("a board that posts again within two seconds is dropped, one board never slows another, and a later post is taken", async () => {
   const { sensors } = await made(null);
   assert.equal(gapMs, 2000);

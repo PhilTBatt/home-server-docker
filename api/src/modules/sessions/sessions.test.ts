@@ -35,6 +35,14 @@ test("the changes feed gives each change after the seq it's given, with what it 
   assert.deepEqual(kept.changes(0, at("2026-11-28T12:05:01.000Z")).changes, []);
 });
 
+test("with ten known a new session takes the place of the one that stopped longest ago, never of one still going", () => {
+  const { kept } = setUp();
+  for (let i = 0; i < mostSessions; i++) kept.set(`s${i}`, i === 3 || i === 5 ? "stopped" : "working", at(`2026-11-27T13:0${i}:00.000Z`));
+  assert.equal("refused" in kept.set("new-one", "working", at("2026-11-27T14:00:00.000Z")), false);
+  const names = kept.list().map((one) => one.name);
+  assert.deepEqual([names.length, names.includes("s3"), names.includes("s5"), names.includes("new-one")], [mostSessions, false, true, true]);
+});
+
 test("the feed keeps at most 50 changes, and the hub at most 10 sessions", () => {
   const { kept } = setUp();
   for (let i = 0; i < keptChanges + 5; i++) kept.set("docker", i % 2 === 0 ? "working" : "waiting", at(`2026-11-27T12:${String(i).padStart(2, "0")}:00.000Z`));

@@ -80,6 +80,8 @@ test("rows keep each train's order, merge two branches between the same ends, an
   assert.equal(kept.length, mostRows);
   for (const key of ["S0", "S29", "S7"]) assert.ok(kept.includes(key), key);
   assert.deepEqual(kept, [...kept].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))), "still in order");
+  const crowded = keptRows(long, new Set(long.slice(0, 28)), mostRows, new Set(["S0", "S29"]));
+  assert.deepEqual([crowded.length, crowded.includes("S0"), crowded.includes("S29")], [mostRows, true, true], "where he gets off is never what's left out");
   assert.deepEqual(ticksFor(at(480), at(480 + 50)).map((one) => one.label), ["08:00", "08:10", "08:20", "08:30", "08:40", "08:50"]);
   assert.ok(ticksFor(at(480), at(480 + 400)).length <= 8);
 });
@@ -147,6 +149,30 @@ test("with too few reads left the diagram draws each train from where you get on
   assert.equal(page.state, "ok");
   assert.ok(page.endsOnly > 0);
   assert.ok(page.lines.every((line) => line.full || line.ride.length === 2));
+});
+
+test("a diagram still missing its middle stops takes in delays and cancellations all the same", async () => {
+  const time = clock(at(7 * 60));
+  const client = standInClient(time.now, { minute: 9, hour: 200, day: 1000 });
+  let off = false;
+  const cancelling = {
+    ...client,
+    service: async (...asked: Parameters<RttClient["service"]>) => {
+      const run = await client.service(...asked);
+      return !off ? run : { ...run, calls: run.calls.map((call) => ({ ...call, departure: call.departure === null ? null : { ...call.departure, cancelled: true } })) };
+    },
+  };
+  const search = createJourneySearch(cancelling, { now: time.now });
+  let searches = 0;
+  const counted = { ...search, search: (...asked: Parameters<typeof search.search>) => ((searches += 1), search.search(...asked)) };
+  counted.show(journeyAsk());
+  const diagram = createTrainDiagram(createTrainExplorer(cancelling, { now: time.now }), counted, { now: time.now });
+  assert.ok((await diagram.page(false)).endsOnly > 0);
+  assert.equal(searches, 1);
+  off = true;
+  time.pass(11);
+  await diagram.page(false);
+  assert.equal(searches, 2, "a cancelled train means looking again");
 });
 
 test("a train put up after the journeys shows alone: its whole run down the side, the part you ride bright and the rest faint", async () => {

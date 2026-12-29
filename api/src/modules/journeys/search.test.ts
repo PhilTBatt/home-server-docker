@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { createRttClient, reserved, type RttClient } from "../rtt/client.js";
-import { dayAfter, londonLocalMs } from "../rtt/clock.js";
+import { dayAfter, londonClockOf, londonLocalMs } from "../rtt/clock.js";
 import { createBudget, pageReserve } from "../rtt/limits.js";
-import type { RttCall, RttLineUp, RttLineUpService } from "../rtt/shapes-from-spec.js";
+import type { RttCall, RttLineUp, RttLineUpService, RttTimes } from "../rtt/shapes-from-spec.js";
 import { createRttStandIn } from "../rtt/stand-in.js";
 import { createTrainExplorer } from "../trainexplorer/explorer.js";
 import type { OpenWall } from "../trainexplorer/routes.js";
-import { connectionsOf, createGatherer, type SeenStop } from "./gather.js";
-import { createTrainPage, journeysRereadMs, journeysWall, trainPageDetails, wallPicks } from "./page.js";
+import { connectionsOf, createGatherer, type SeenStop, type TrainConnection } from "./gather.js";
+import { createTrainPage, journeysRereadMs, journeysWall, refreshJourneys, trainPageDetails, wallPicks } from "./page.js";
 import { journeyRoutes, journeysOff, journeysPrivate, journeysWallOff, readJourneyBody } from "./routes.js";
-import { changeCheck, createJourneySearch, marked, defaultChangeMinutes, journeyMisses, reachFrom, readJourneyAsk, readSoonAsk, windowOf, type JourneyAsk } from "./search.js";
+import { changeCheck, createJourneySearch, marked, defaultChangeMinutes, journeyMisses, planJourneys, planJourneysVia, reachFrom, readJourneyAsk, readSoonAsk, windowOf, type JourneyAsk } from "./search.js";
 
 const day = "2026-03-10";
 const at = (minutes: number) => londonLocalMs(day, minutes);
@@ -132,6 +132,35 @@ test("a direct train needs no change and no change stations are read for it; via
   assert.deepEqual(via.searched.stations.map((one) => one.code), ["XAC", "XGL", "XEB"]);
   assert.equal(via.searched.sampled, 0);
   assert.ok(via.options.length > 0 && via.options.every((one) => one.checks[0].at.code === "XEB"));
+});
+
+test("going by a station gives only journeys that go there, though a faster direct train doesn't", () => {
+  const leg = (trip: string, from: string, to: string, departs: number, arrives: number) => ({ trip, from, to, departs, arrives, board: true, alight: true });
+  const gathered = { connections: [leg("fast", "TQA", "TQZ", at(480), at(500)), leg("slow", "TQA", "TQV", at(485), at(505)), leg("slow", "TQV", "TQZ", at(506), at(530)), leg("later", "TQA", "TQZ", at(540), at(560))] as unknown as TrainConnection[] };
+  assert.equal(planJourneys(gathered, "TQA", "TQZ", "after", at(470), 5)[0].departs, at(480));
+  const via = planJourneysVia(gathered, "TQA", "TQZ", "TQV", "after", at(470), 5);
+  assert.deepEqual(via.map((one) => [one.departs, one.arrives]), [[at(485), at(530)]]);
+  assert.deepEqual(planJourneysVia({ connections: gathered.connections.filter((one) => one.trip !== "slow") }, "TQA", "TQZ", "TQV", "after", at(470), 5), [], "none is said to go there when none does");
+});
+
+test("journeys left up take a delay into their times, and one that's cancelled is searched for again", async () => {
+  const time = clock(at(7 * 60));
+  const client = standInClient(time.now);
+  const view = await createJourneySearch(client, { now: time.now }).search(ask());
+  const changed = (times: (times: RttTimes) => RttTimes): RttClient => ({
+    ...client,
+    service: async (...asked: Parameters<RttClient["service"]>) => {
+      const run = await client.service(...asked);
+      return { ...run, calls: run.calls.map((call) => ({ ...call, arrival: call.arrival === null ? null : times(call.arrival), departure: call.departure === null ? null : times(call.departure) })) };
+    },
+  });
+  const late = await refreshJourneys(view, changed((times) => ({ ...times, forecast: (times.booked ?? 0) + 7 * 60_000, actual: null, estimate: null })), time.now());
+  assert.ok(late !== null);
+  const [one] = late.options;
+  assert.deepEqual([one.departsMs, one.arrivesMs], [one.legs[0].departsMs, one.legs.at(-1)?.arrivesMs]);
+  assert.deepEqual([one.departs, one.arrives, one.minutes], [londonClockOf(one.departsMs), londonClockOf(one.arrivesMs), Math.round((one.arrivesMs - one.departsMs) / 60_000)]);
+  assert.notEqual(one.departsMs, view.options[0].departsMs);
+  assert.equal(await refreshJourneys(view, changed((times) => ({ ...times, cancelled: true })), time.now()), null);
 });
 
 test("a search keeps to its reads: a smaller budget says it ran out, and the hub's own limit stops it early without failing", async () => {

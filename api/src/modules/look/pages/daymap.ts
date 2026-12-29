@@ -125,6 +125,7 @@ function placeIndex(names: string[], place: string | null): number | null {
 export function daymapLook(parts: DaymapParts): LookReader | undefined {
   if (parts.map === undefined && parts.calendar === undefined && parts.commute === undefined && parts.events === undefined && parts.goodnight === undefined) return undefined;
   return async (ask: LookAsk) => {
+    if (ask.guest) return pageOf({ id: "daymap", title: "Your day", under: "Private while guests are here", bar: "steps", now: ask.now, guest: true, tabs: [] });
     const time = londonNow(ask.now);
     const over = time.minutes < nightEnds;
     const day = over ? addDays(time.day, -1) : time.day;

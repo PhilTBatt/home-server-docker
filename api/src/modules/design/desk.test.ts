@@ -152,3 +152,33 @@ test("saved designs are kept beside the library in a private file, checked as th
   await assert.rejects(createDesignStore({ dir: broken }).put("0000000a", { design: hook, request: "x", remix: null }), /isn't the right shape/);
   assert.equal(await readFile(join(broken, "models", "designs.json"), "utf8"), "{", "a damaged file is left as it is");
 });
+
+test("a change that comes back after another design was opened keeps the id and words of the one it was for, so saving it can't delete the other", () => {
+  const desk = createDesignDesk();
+  desk.open(hook, { request: "a hook", remix: null, saved: "0000000b" });
+  const asked = desk.ask({ kind: "change", request: "taller" }, t0);
+  assert.ok("work" in asked);
+  desk.take(t0 + 5);
+  desk.open({ ...hook, title: "Tray" }, { request: "a tray", remix: null, saved: "0000000c" });
+  desk.answer(asked.work, { ...hook, title: "Tall hook" }, t0 + 10);
+  assert.deepEqual([desk.current()?.design.title, desk.current()?.request, desk.current()?.saved], ["Tall hook", "a hook", "0000000b"]);
+});
+
+test("a design saved for the first time while its change is being written is the one the change replaces, even after its sizes moved", () => {
+  const desk = createDesignDesk();
+  desk.open(hook, { request: "a hook", remix: null });
+  const asked = desk.ask({ kind: "change", request: "taller" }, t0);
+  assert.ok("work" in asked);
+  desk.take(t0 + 5);
+  desk.setValues({ width: 42 });
+  desk.saved(desk.current()?.rev ?? 0, "0000000d");
+  desk.answer(asked.work, { ...hook, title: "Tall hook" }, t0 + 10);
+  assert.equal(desk.current()?.saved, "0000000d");
+  const second = desk.ask({ kind: "change", request: "wider" }, t0 + 20);
+  assert.ok("work" in second);
+  desk.take(t0 + 25);
+  desk.open({ ...hook, title: "Tray" }, { request: "a tray", remix: null });
+  desk.saved(desk.current()?.rev ?? 0, "0000000e");
+  desk.answer(second.work, { ...hook, title: "Wide hook" }, t0 + 30);
+  assert.equal(desk.current()?.saved, "0000000d", "saving the other design meanwhile changes nothing");
+});

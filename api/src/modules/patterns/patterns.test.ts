@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createEventFeed, eventKinds, titleFor, type EventKind, type Facts, type HubEvent } from "../events/feed.js";
 import { createReminders, type Kept as ReminderKept, type Reminder, type Reminders } from "../reminders/reminders.js";
 import type { Mode } from "../modes/modes.js";
-import { actionFor, createPatternStore, emptyDay, emptyKept, findPatterns, prune, readKept, tallyEvent, trainRepeat, type Context, type Kept } from "./patterns.js";
+import { actionFor, createPatternStore, emptyDay, emptyKept, findPatterns, leaveEarlierText, prune, readKept, tallyEvent, trainRepeat, type Context, type Kept } from "./patterns.js";
 import { createPatterns } from "./service.js";
 
 const at = (iso: string) => new Date(iso);
@@ -113,6 +113,7 @@ test("a watched train changing on each of the last 4 train days is a pattern on 
   assert.match(found[0]?.offer ?? "", /07:05 on weekdays/);
   const action = actionFor(found[0] as never, now, context);
   assert.deepEqual(action, { kind: "add", asked: { text: "Trains have been late lately: time to leave", at: at("2026-11-30T07:05:00.000Z"), repeat: "weekdays", urgent: false, kind: "reminder", mode: null } }, "the next one is on Monday, not Saturday");
+  assert.deepEqual(findPatterns(keptWith(days), now, { ...context, reminders: [reminder({ text: leaveEarlierText, repeat: "weekdays" })] }), [], "once he has taken it up it isn't offered again");
   assert.deepEqual(findPatterns(keptWith({ ...days, "2026-11-25": { trains: 0 } }), now, context), []);
   assert.deepEqual(findPatterns(keptWith(days, "2026-11-24"), now, context), [], "days before the count began aren't known");
   assert.deepEqual(findPatterns(keptWith(days), now, { ...context, trainDays: ["mon", "wed"] }), [], "only weekdays or every day can be one reminder");

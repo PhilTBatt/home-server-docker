@@ -92,7 +92,7 @@ test("a night is refused whole for another date, a result word it doesn't know, 
     [nightLine.replace('"costUsd":4.217', '"costUsd":"4"'), "2026-12-01"],
     [nightLine.replace('"waiting":1', '"waiting":-1'), "2026-12-01"],
     [refusedLine.replace('"why":"not-lab"', '"why":"Not the lab, see /etc"'), "2026-11-30"],
-    [nightLine.replace('"tasks":[', `"tasks":[${'{"task":"1","result":"no-commit","base":"","commits":0,"files":0,"loose":0,"invisible":0,"minutes":1,"claudeExit":0,"turns":1,"costUsd":0,"session":""},'.repeat(8)}`), "2026-12-01"],
+    [nightLine.replace('"tasks":[', `"tasks":[${'{"task":"1","result":"no-commit","base":"","commits":0,"files":0,"loose":0,"invisible":0,"minutes":1,"claudeExit":0,"turns":1,"costUsd":0,"session":""},'.repeat(40)}`), "2026-12-01"],
   ] as const) assert.equal(parseNight(text, day, at), null, text.slice(0, 120));
 });
 
@@ -154,4 +154,9 @@ test("the copied reports are read newest first, at most twenty tries, and a bad,
   } finally {
     await rm(base, { recursive: true, force: true });
   }
+});
+
+test("a night whose runs were joined into more tasks than one run has is still read", () => {
+  const task = '{"task":"1","result":"no-commit","base":"","commits":0,"files":0,"loose":0,"invisible":0,"minutes":1,"claudeExit":0,"turns":1,"costUsd":0,"session":""},';
+  assert.equal(parseNight(nightLine.replace('"tasks":[', `"tasks":[${task.repeat(14)}`), "2026-12-01", at)?.tasks.length, 16);
 });

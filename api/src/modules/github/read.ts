@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { githubHost, githubVersion, readCapped, readRepos, waitUntil } from "../catchup/github.js";
 import { isObject } from "../network/ask.js";
 import { tidyText } from "../network/network.js";
-import { hasScan, keptScan, readScanJob, readScanRun, scanMissingMs, scanWorkflow, worstScan, type RepoScan } from "./secret-scan.js";
+import { hasScan, keptScan, knownScan, readScanJob, readScanRun, scanMissingMs, scanWorkflow, worstScan, type RepoScan } from "./secret-scan.js";
 import { githubEveryMs } from "./settings.js";
 import { githubCaps, githubLimits, type Github, type GithubDetail, type GithubLanguage, type GithubPull, type GithubPulls, type GithubRead, type GithubRepo, type GithubRun, type GithubSettings, type GithubWeek, type GithubYear, type RunConclusion, type RunStatus } from "./types.js";
 
@@ -425,7 +425,7 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
     return { languages, pulls, run, runKnown, weeks };
   };
 
-  const scanOf = async (repo: GithubRepo, round: Round): Promise<RepoScan | null> => {
+  const scanOf = async (repo: GithubRepo, round: Round): Promise<RepoScan | "unread" | null> => {
     const key = `${repo.owner}/${repo.name}`.toLowerCase();
     const missing = noScan.get(key);
     if (repo.defaultBranch === "" || (missing !== undefined && now() - missing < scanMissingMs && now() >= missing)) return null;
@@ -453,7 +453,7 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
         return null;
       }
       round.failedParts++;
-      return scans.get(key) ?? null;
+      return scans.get(key) ?? "unread";
     }
   };
 
@@ -505,13 +505,15 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
       const detailed = repos.slice(0, chosen.length);
       const year = yearOf(detailed);
       const scanned: RepoScan[] = [];
+      let scanUnread = 0;
       if (options.scan === true) {
         for (const repo of chosen) {
           const one = await scanOf(repo, round);
-          if (one !== null) scanned.push(one);
+          if (one === "unread") scanUnread += 1;
+          else if (one !== null) scanned.push(one);
         }
       }
-      const scan = worstScan(scanned);
+      const scan = knownScan(worstScan(scanned), scanUnread, lastGood?.scan ?? null);
       lastGood = { source: { state: "ok", why: null }, at: new Date(now()).toISOString(), login, repos, more, languages: topLanguages([...bytesOf.values()].flat()), year, ...(scan === null ? {} : { scan }) };
       lastGoodAt = now();
       current = lastGood;

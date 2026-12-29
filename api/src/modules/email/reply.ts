@@ -205,13 +205,15 @@ export function createReplies(options: {
     return null;
   }
 
-  async function lookInSent(draft: Draft, tried: readonly Tried[] = draft.tried): Promise<Tried | null> {
+  async function lookInSent(draft: Draft, tried: readonly Tried[] = draft.tried): Promise<Tried | "not there" | "couldn't look"> {
+    let last: "not there" | "couldn't look" = "couldn't look";
     for (const ms of sentLookWaits) {
       if (ms > 0) await wait(ms);
-      const found = await inSent(draft, tried, AbortSignal.timeout(sentLookMs)).catch(() => null);
-      if (found !== null) return found;
+      const found = await inSent(draft, tried, AbortSignal.timeout(sentLookMs)).then((one) => one ?? ("not there" as const), () => "couldn't look" as const);
+      if (typeof found !== "string") return found;
+      last = found;
     }
-    return null;
+    return last;
   }
 
   function olderWent(draft: Draft, older: Tried): void {
@@ -231,9 +233,13 @@ export function createReplies(options: {
 
   async function sendIt(draft: Draft, pending: Pending): Promise<SendResult> {
     const finish = (how: string) => finished(draft, pending.yes, how);
-    const before = draft.tried.length === 0 ? null : await lookInSent(draft, [...draft.tried].sort((a, b) => Number(sameText(b, pending)) - Number(sameText(a, pending))));
-    if (before !== null && sameText(before, pending)) return finish("already there");
-    if (before !== null) {
+    const before = draft.tried.length === 0 ? "not there" : await lookInSent(draft, [...draft.tried].sort((a, b) => Number(sameText(b, pending)) - Number(sameText(a, pending))));
+    if (before === "couldn't look") {
+      options.log?.({ email: "reply held", account: draft.head.account }, "Sent couldn't be read to see whether an earlier try went, so a reply wasn't sent again");
+      return "unsure";
+    }
+    if (before !== "not there") {
+      if (sameText(before, pending)) return finish("already there");
       olderWent(draft, before);
       return "older";
     }
@@ -253,7 +259,7 @@ export function createReplies(options: {
       }
       const tried: Tried = { yes: pending.yes, messageId, at, text: pending.text };
       draft.tried.push(tried);
-      if ((await lookInSent(draft, [tried])) !== null) return finish("found in sent");
+      if (typeof (await lookInSent(draft, [tried])) !== "string") return finish("found in sent");
       options.log?.({ email: "reply unsure", account: draft.head.account, status: status ?? 0 }, "Google didn't say whether a reply went, and it couldn't be found in Sent");
       return "unsure";
     }
@@ -328,7 +334,7 @@ export function createReplies(options: {
       if (one.gone.some((sent) => timingSafeEqual(sent, given))) return "yes";
       const asked = one.tried.find((sent) => timingSafeEqual(sent.yes, given));
       if (asked === undefined) return "no";
-      if ((await lookInSent(one, [asked])) === null) return "unsure";
+      if (typeof (await lookInSent(one, [asked])) === "string") return "unsure";
       if (!receipts.has(id)) finished(one, given, "found in sent");
       return "yes";
     },

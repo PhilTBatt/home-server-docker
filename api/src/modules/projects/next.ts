@@ -8,6 +8,7 @@ import { projectsCaps, type NextSteps, type NextStore, type ProjectNext } from "
 
 export const nextFile = "/data/projects/next.json";
 export const mostNextBytes = 64 * 1024;
+export const mostNextSteps = projectsCaps.projects * 4;
 
 export class NextNotSaved extends Error {}
 
@@ -26,7 +27,7 @@ function isKey(key: string): boolean {
 export function keptSteps(value: unknown): Record<string, ProjectNext> | null {
   if (!isObject(value)) return null;
   const entries = Object.entries(value);
-  if (entries.length > projectsCaps.projects * 4) return null;
+  if (entries.length > mostNextSteps) return null;
   const steps: Record<string, ProjectNext> = {};
   for (const [key, one] of entries) {
     if (!isKey(key) || !isObject(one) || typeof one.text !== "string" || readNextText(one.text) !== one.text || typeof one.at !== "string" || one.at.length > 40 || Number.isNaN(Date.parse(one.at))) return null;
@@ -60,7 +61,11 @@ export function createNextStore(options: { file?: string; now?: () => number; sa
   const set = async (key: string, text: string | null, listed: readonly string[]): Promise<ProjectNext | null> => {
     const loaded = await load();
     if (loaded.state !== "ok") throw new NextNotSaved("unreadable");
-    const steps = Object.fromEntries(Object.entries(loaded.steps).filter(([one]) => listed.includes(one)));
+    const steps = { ...loaded.steps };
+    const spare = Object.entries(steps)
+      .filter(([one]) => one !== key && !listed.includes(one))
+      .sort(([, a], [, b]) => (a.at < b.at ? -1 : 1));
+    for (const [one] of spare.slice(0, Math.max(0, Object.keys(steps).length + (Object.hasOwn(steps, key) ? 0 : 1) - mostNextSteps))) delete steps[one];
     const step = text === null ? null : { text, at: new Date(now()).toISOString() };
     if (step === null) delete steps[key];
     else steps[key] = step;

@@ -61,6 +61,13 @@ test("it's forgiving: any heading level, any case, a count after the name, | or 
   assert.deepEqual(readItem("<b>x</b>"), { number: null, title: "bx/b", note: null }, "no markup reaches the wall");
 });
 
+test("a heading of thousands of spaces is read at once", () => {
+  const started = performance.now();
+  readRoadmapText(`# a${" ".repeat(30_000)}x\n## Planned\n- One\n`);
+  assert.ok(performance.now() - started < 500);
+  assert.deepEqual(readRoadmapText("## Planned ##\n- One\n").sections[0].items, [{ number: null, title: "One", note: null }]);
+});
+
 test("it's strict: unknown sections, text, indented lines and items before any heading are left out, lines over the cap and empty items are counted as skipped", () => {
   const long = `- ${"x".repeat(roadmapCaps.line)}`;
   const read = readRoadmapText(`- before any heading\nSome words.\n## Ideas\n- an idea\n## Planned\nprose line\n  - indented\n${long}\n- ·\n- 5 · Real\n`);

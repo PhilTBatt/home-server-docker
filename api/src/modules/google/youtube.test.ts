@@ -78,6 +78,14 @@ test("both accounts' subscriptions are read with their own sign-in, joined witho
   }
 });
 
+test("the two accounts' channels are taken in turn, so a long first list doesn't leave the second out", async () => {
+  const accounts = [account("a"), account("b")];
+  const { auth } = fakeAuth(() => accounts);
+  const google = standInGoogle(byToken({ "ya29.token-a": { status: 200, body: subscribed(channel("a"), channel("b"), channel("c")) }, "ya29.token-b": { status: 200, body: subscribed(channel("d"), channel("a"), channel("e")) } }));
+  const read = await createSubscriptions({ auth, fetcher: google.fetcher, now: () => start, log: () => undefined }).read();
+  assert.deepEqual(read.channels, [channel("a"), channel("d"), channel("b"), channel("c"), channel("e")]);
+});
+
 test("an account signed in without YouTube isn't asked and says to sign in again, and with nobody signed in it says so", async () => {
   const accounts = [account("a", [calendarScope]), account("b")];
   const { auth, asked } = fakeAuth(() => accounts);

@@ -91,7 +91,7 @@ function fits(one: Delivery, note: DeliveryNote): boolean {
 }
 
 export function learn(list: Delivery[], note: DeliveryNote, at: string, key: string, newId: () => string): Delivery[] {
-  const live = list.filter((one) => one.status !== "delivered" || note.status === "delivered");
+  const live = list.filter((one) => one.status !== "delivered" || note.status === "delivered" || Date.parse(at) <= Date.parse(one.at));
   const candidates = live.filter((one) => fits(one, note));
   const found = candidates.length === 1 ? candidates[0] : null;
   if (found === null) {
@@ -207,12 +207,14 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
     return loading;
   }
 
-  async function write(next: Stored): Promise<void> {
+  async function write(next: Stored): Promise<boolean> {
     stored = next;
     try {
       await save(file, `${JSON.stringify(next)}\n`);
+      return true;
     } catch {
       log(`deliveries: saving ${next.deliveries.length} deliveries failed`);
+      return false;
     }
   }
 
@@ -301,7 +303,7 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
     async forget() {
       await load();
       const held = stored?.seen ?? [];
-      await write({ deliveries: [], seen: held });
+      if (!(await write({ deliveries: [], seen: held }))) throw new Error("The deliveries file couldn't be cleared");
       log(`deliveries: forgot every delivery, kept ${held.length} subject fingerprints so they aren't picked up again`);
     },
   };

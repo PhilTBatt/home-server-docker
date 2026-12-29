@@ -169,6 +169,9 @@ test("a board that goes quiet, a hub that forgot, and a program nobody fetched a
   assert.equal((await seen()).run.state, "missed");
   assert.deepEqual((await idle()).json(), { run: null, stop: false }, "a board that wakes later isn't handed code that waited");
   assert.deepEqual((await fetched(missed)).json(), fileUnknown);
+  assert.equal((await stop()).statusCode, 200);
+  assert.equal((await say({ run: missed, state: "running", seq: 1, text: "", dropped: 0 })).json().stop, true, "one he stopped that turns up late is told to stop, not left running");
+  await say({ run: missed, state: "stopped", seq: 2, text: "", dropped: 0 });
   const hung: string = (await send("while True:\n    pass\n")).json().run;
   await idle();
   await say({ run: hung, state: "running", seq: 1, text: "", dropped: 0 });

@@ -279,6 +279,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
       if (change.gapSeconds !== null) {
         running.gapMs = between(Math.round(change.gapSeconds), leastGapSeconds, mostGapSeconds) * 1000;
         running.leftMs = Math.min(running.leftMs, running.gapMs);
+        if (running.held === null && at - running.stepAt >= running.gapMs) running.stepAt = at;
       }
       if (change.loop === true && !running.loop) {
         running.loop = true;

@@ -105,10 +105,12 @@ export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: numb
     return { lines: [`${withReason(`The ${name} connection is cancelled.`, leg.reason)} ${next.text}`], cancelled: true, boarded: movedTo(boarded, next.leg), done: false };
   }
   const leaving = leavingOf(leg, now);
-  if (leaving !== null && leaving < 0) return { lines: [], cancelled: false, boarded, done: true };
+  const timed = expectedOffset(now, leg.leaves, leg.expected);
+  if (timed !== null && timed < 0) return { lines: [], cancelled: false, boarded, done: true };
+  const overdue = timed === null && leaving !== null && leaving < 0;
   const lines: string[] = [];
   const reach = journey === null || journey.cancelled ? null : expectedOffset(now, journey.arrives, journey.arrivesExpected);
-  if (reach !== null && leaving !== null && leaving - reach < walk) {
+  if (reach !== null && leaving !== null && !overdue && leaving - reach < walk) {
     const gap = leaving - reach;
     const into = /^\d\d:\d\d$/.test(journey?.arrivesExpected ?? "") ? journey?.arrivesExpected : journey?.arrives;
     const why = gap >= 1 ? `The ${boarded.first} is now expected in at ${into}, leaving ${minutes(gap)} for the ${name}, under your ${minutes(walk)}.` : `The ${boarded.first} is now expected in at ${into}, after the ${name} leaves.`;

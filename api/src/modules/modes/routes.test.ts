@@ -36,6 +36,19 @@ test("bedtime from the phone page with no end ends at BEDTIME_UNTIL", async () =
   assert.equal(reply.json().until, "2026-11-28T07:00:00.000Z");
 });
 
+test("Jarvis can't say a mode was picked on the phone, so he can't talk his way out of guest mode", async () => {
+  const kept = createModes({ store: { load: async () => "missing", save: async () => undefined }, settings: { bedtimeFrom: null, bedtimeUntil: 7 * 60 }, topic: "t", send: async () => {} });
+  await kept.load(new Date("2026-11-27T12:00:00.000Z"));
+  const app = Fastify();
+  app.addHook("onRequest", async (request) => {
+    request.caller = "jarvis";
+  });
+  app.register(modes, { prefix: "/mode", features: allOn, modes: kept, now: () => now });
+  assert.equal((await app.inject({ method: "POST", url: "/mode", payload: { mode: "guest", by: "voice" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/mode", payload: { mode: "normal", by: "phone" } })).statusCode, 403);
+  assert.equal(kept.view().mode, "guest");
+});
+
 test("with the switch off, or no modes handed to it, both routes say so and nothing changes", async () => {
   for (const built of [await buildApp({ features: { ...allOn, modes: false } }), await buildApp({ withModes: false })]) {
     const got = await built.app.inject({ method: "GET", url: "/mode" });

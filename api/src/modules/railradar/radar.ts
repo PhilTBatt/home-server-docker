@@ -88,7 +88,7 @@ export function createRailRadar(client: RttClient, settings: RailRadarSettings, 
       }
     }
     held = stopped === "held";
-    failedLast = failed > 0;
+    failedLast = codes.some((code) => failedAt.has(code));
     if (asked > 0 || stopped !== null) options.log?.({ asked, failed, held, waitedMinute: stopped === "minute", ms: now() - started, standIn: client.standIn });
   };
 

@@ -11,7 +11,7 @@ export const mostPatches = 60;
 export const mostSuites = 20;
 export const mostHostTests = 60;
 export const mostPages = 30;
-export const mostTasks = 8;
+export const mostTasks = 40;
 export const aheadAllowedMs = 5 * 60_000;
 export const mostCount = 1_000_000;
 

@@ -84,15 +84,15 @@ export function readNeigh(value: unknown): NeighPart | null {
   if (!state.ok) return { ...state, seen: [], dropped: 0 };
   if (!Array.isArray(body.seen)) return null;
   const seen: ScoutEntry[] = [];
-  const macs = new Set<string>();
+  const rows = new Set<string>();
   let dropped = 0;
   for (const one of body.seen.slice(0, mostSeen)) {
     const entry = record(one);
-    if (entry === null || !privateIpv4(entry.ip) || !validMac(entry.mac) || typeof entry.state !== "string" || !states.includes(entry.state) || macs.has(entry.mac)) {
+    if (entry === null || !privateIpv4(entry.ip) || !validMac(entry.mac) || typeof entry.state !== "string" || !states.includes(entry.state) || rows.has(`${entry.mac} ${entry.ip}`)) {
       dropped++;
       continue;
     }
-    macs.add(entry.mac);
+    rows.add(`${entry.mac} ${entry.ip}`);
     seen.push({ ip: entry.ip, mac: entry.mac, state: entry.state as NeighbourState });
   }
   dropped += Math.max(0, body.seen.length - mostSeen);
@@ -165,7 +165,10 @@ export async function readScout(path: string, now: number): Promise<ScoutRead> {
 export function seenNow(read: ScoutRead): ScoutEntry[] {
   if (read.state !== "ok" || read.neigh === null || !read.neigh.ok) return [];
   const answered = new Set(read.ping !== null && read.ping.ok ? read.ping.answered : []);
-  return read.neigh.seen.filter((entry) => entry.state === "reachable" || answered.has(entry.ip));
+  const here = read.neigh.seen.filter((entry) => entry.state === "reachable" || answered.has(entry.ip));
+  const best = new Map<string, ScoutEntry>();
+  for (const entry of here) if (!best.has(entry.mac) || (entry.state === "reachable" && best.get(entry.mac)?.state !== "reachable")) best.set(entry.mac, entry);
+  return [...best.values()];
 }
 
 export type ScoutParts = { state: "failed"; why: string } | { state: "ok"; at: string; parts: Record<string, unknown> };

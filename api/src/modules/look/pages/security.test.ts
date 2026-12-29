@@ -5,7 +5,8 @@ import { withForcedPrivate } from "../../wall/pages.js";
 import { listedNow } from "../listed.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody } from "../types.js";
-import { guestSight, loginsOf, securityLook, wallsBig, wallsLine, wallsOf, type SecurityFacts, type SecurityParts, type WallId } from "./security.js";
+import { drillWhys } from "../../drill/read.js";
+import { drillWords, guestSight, loginsOf, securityLook, wallsBig, wallsLine, wallsOf, type SecurityFacts, type SecurityParts, type WallId } from "./security.js";
 
 const now = new Date("2026-05-12T17:20:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
@@ -67,6 +68,11 @@ test("the backups' wall needs a recent good run and a test restore that didn't f
   assert.equal(state("backup", { backup: { lastRun: week, lastSuccess: week.time }, backupDays: undefined }), "look", "and not an hour more, as the hub's own check on Health has it");
   assert.equal(state("backup", { backup: { lastRun: { time: "not a time", problem: null }, lastSuccess: null } }), "unknown");
   assert.equal(state("backup", { drill: { source: { state: "ok", why: null }, checkedAt: lastNight, result: "fail", bytes: null, step: "compare", stale: false } }), "look");
+});
+
+test("a test restore whose result can't be read says it couldn't be checked, not that none has run", () => {
+  assert.equal(drillWords({ source: { state: "failed", why: drillWhys.odd }, checkedAt: null, result: null, bytes: null, step: null, stale: false }, now), "couldn\u2019t check");
+  assert.equal(drillWords({ source: { state: "failed", why: drillWhys.notYet }, checkedAt: null, result: null, bytes: null, step: null, stale: false }, now), "not run yet");
 });
 
 test("what each wall says is short enough for its label", () => {

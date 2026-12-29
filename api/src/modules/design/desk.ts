@@ -31,7 +31,8 @@ export const failureSays: Readonly<Record<DesignFailure, string>> = {
   locked: "The hub was locked down, so the request was dropped unsent",
 };
 
-type Work = { id: string; kind: WorkKind; request: string; remix: RemixCredit | null; show: boolean; at: number; state: "waiting" | "taken" };
+type Base = { line: number; request: string; saved: string | null };
+type Work = { id: string; kind: WorkKind; request: string; remix: RemixCredit | null; show: boolean; at: number; state: "waiting" | "taken"; base: Base | null };
 
 export type DesignDesk = {
   ask(asked: { kind: WorkKind; request: string; remix?: RemixCredit | null; show?: boolean }, at: number): Asked;
@@ -61,6 +62,8 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
   let day = { date: "", count: 0 };
   let seen = Number.NEGATIVE_INFINITY;
   let rev = 0;
+  let line = 0;
+  let lines = 0;
   const waiters = new Set<() => void>();
 
   function end(why: DesignFailure, at: number, says = failureSays[why]): void {
@@ -86,7 +89,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       if (day.count >= most) return { refused: "day" };
       day.count += 1;
       failed = null;
-      work = { id: randomBytes(8).toString("hex"), kind: asked.kind, request: asked.request, remix: asked.kind === "change" ? (open?.remix ?? null) : (asked.remix ?? null), show: asked.show === true, at, state: "waiting" };
+      work = { id: randomBytes(8).toString("hex"), kind: asked.kind, request: asked.request, remix: asked.kind === "change" ? (open?.remix ?? null) : (asked.remix ?? null), show: asked.show === true, at, state: "waiting", base: null };
       for (const wake of [...waiters]) wake();
       return { work: work.id };
     },
@@ -96,6 +99,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       if (work === null || work.state !== "waiting") return null;
       work.state = "taken";
       work.at = at;
+      if (work.kind === "change" && open !== null) work.base = { line, request: open.request, saved: open.saved };
       return { id: work.id, kind: work.kind, request: work.request, design: work.kind === "change" ? (open?.design ?? null) : null, remix: work.remix };
     },
     polled(at) {
@@ -119,7 +123,8 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       const done = work;
       work = null;
       rev += 1;
-      open = { design: read.design, request: done.kind === "change" && open !== null ? open.request : done.request, remix: done.remix, stl: null, triangles: 0, error: null, rendering: false, saved: done.kind === "change" ? (open?.saved ?? null) : null, changed: true, rev };
+      line = done.base?.line ?? ++lines;
+      open = { design: read.design, request: done.base?.request ?? done.request, remix: done.remix, stl: null, triangles: 0, error: null, rendering: false, saved: done.base?.saved ?? null, changed: true, rev };
       return { changed: "done", show: done.show };
     },
     fail(id, why, at) {
@@ -131,6 +136,8 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
     },
     open(design, about) {
       rev += 1;
+      lines += 1;
+      line = lines;
       open = { design, request: about.request, remix: about.remix, stl: null, triangles: 0, error: null, rendering: false, saved: about.saved ?? null, changed: about.changed === true, rev };
       return open;
     },
@@ -152,6 +159,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
     },
     saved(at, id) {
       if (open !== null && open.rev === at) open = { ...open, saved: id, changed: false };
+      if (open !== null && open.rev === at && work?.base?.line === line) work.base.saved = id;
     },
     current: () => open,
     close() {

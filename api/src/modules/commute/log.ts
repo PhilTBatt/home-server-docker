@@ -126,6 +126,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
   let day = "";
   const seen = new Map<CommuteWay, WaySeen>();
   const done = new Set<CommuteWay>();
+  const unsaved = new Map<CommuteWay, CommuteJourney>();
   let journeys: CommuteJourney[] | null = null;
   let bad = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -153,7 +154,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
     journeys = read ?? [];
     return journeys;
   };
-  const record = (journey: CommuteJourney, at: Date) =>
+  const record = (journey: CommuteJourney, at: Date, again: boolean) =>
     inTurn(async () => {
       const before = await loaded();
       if (bad) return false;
@@ -161,7 +162,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
       try {
         await save(file, `${JSON.stringify({ journeys: next })}\n`);
       } catch {
-        options.note?.({ event: "not saved", way: journey.way }, "the commute log couldn't save a journey");
+        if (!again) options.note?.({ event: "not saved", way: journey.way }, "the commute log couldn't save a journey, so it tries again each minute until the day ends");
         return false;
       }
       journeys = next;
@@ -169,15 +170,30 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
       return true;
     });
   const finish = async (way: CommuteWay, on: string, at: Date): Promise<boolean> => {
-    const settings = settingsOf.get(way);
-    const kept = seen.get(way);
-    done.add(way);
-    seen.delete(way);
-    if (settings === undefined || kept === undefined) return false;
-    const journey = journeyOf(on, kept, settings);
-    if (journey === null) return false;
-    const ride = journey.ride ?? (journey.taken === null || rideRead === undefined ? null : await rideRead(on, way, journey.taken).catch(() => null));
-    return await record({ ...journey, ride: isMinutes(ride) ? ride : null }, at);
+    const over = () => {
+      done.add(way);
+      seen.delete(way);
+      unsaved.delete(way);
+    };
+    const before = unsaved.get(way);
+    let journey = before ?? null;
+    if (journey === null) {
+      const settings = settingsOf.get(way);
+      const kept = seen.get(way);
+      const made = settings === undefined || kept === undefined ? null : journeyOf(on, kept, settings);
+      if (made === null) {
+        over();
+        return false;
+      }
+      const ride = made.ride ?? (made.taken === null || rideRead === undefined ? null : await rideRead(on, way, made.taken).catch(() => null));
+      journey = { ...made, ride: isMinutes(ride) ? ride : null };
+    }
+    if (!(await record(journey, at, before !== undefined))) {
+      unsaved.set(way, journey);
+      return false;
+    }
+    over();
+    return true;
   };
   const dayOf = async (at: Date) => {
     const time = londonNow(at);
@@ -187,6 +203,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
       day = time.day;
       seen.clear();
       done.clear();
+      unsaved.clear();
     }
     return time;
   };
@@ -262,6 +279,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
         journeys = [];
         bad = false;
         seen.clear();
+        unsaved.clear();
       });
     },
     rides(read) {

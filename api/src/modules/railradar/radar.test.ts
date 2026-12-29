@@ -115,6 +115,17 @@ test("the stand-in's radar asks one line-up per station, only when read, at most
   assert.match(page.note, /not GPS/);
 });
 
+test("a station that can't be read keeps saying so between its tries, not only on the read that failed", async () => {
+  let now = at(8 * 60);
+  const client = { ...standInClient(() => now), lineUp: async () => Promise.reject(new Error("down")) } as unknown as RttClient;
+  const radar = createRailRadar(client, settings, { now: () => now });
+  const first = await radar.read();
+  now += 30_000;
+  const next = await radar.read();
+  assert.deepEqual([next.state, next.why], [first.state, first.why]);
+  assert.notEqual(first.why, null);
+});
+
 test("each line-up asked covers from 40 minutes back to the next ask and 40 minutes on", async () => {
   const now = at(9 * 60);
   const windows: [string, string][] = [];

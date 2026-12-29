@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
 import type { TallyView } from "../wall/security.js";
 import { createLockdown, lockdownPath } from "./lockdown.js";
-import { createSuggester, reasonOf, suggestAt, suggestion } from "./suggest.js";
+import { createSuggester, reasonOf, suggestAgainMs, suggestAt, suggestion } from "./suggest.js";
 
 const quiet: TallyView = { token: 0, login: 0, pairing: 0, since: "00:00" };
 const night = new Date("2026-11-30T22:00:00.000Z");
@@ -61,15 +61,18 @@ test("a new device counts only while away, and is forgotten once looked at", asy
   assert.equal(await suggester.check(nextDay), "none", "the day's look forgot it");
 });
 
-test("a send that fails isn't tried again the same day", async () => {
+test("a send that fails is tried again ten minutes later, and one that goes isn't sent twice", async () => {
   const lockdown = createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "suggest-"))) });
   await lockdown.load();
   let tries = 0;
   const suggester = createSuggester({ lockdown, tally: () => ({ ...quiet, token: 40 }), send: async () => {
     tries++;
-    throw new Error("ntfy down");
+    if (tries === 1) throw new Error("ntfy down");
   } });
   assert.equal(await suggester.check(night), "unsent");
-  assert.equal(await suggester.check(night), "today");
+  assert.equal(await suggester.check(new Date(night.getTime() + suggestAgainMs - 1000)), "unsent");
   assert.equal(tries, 1);
+  assert.equal(await suggester.check(new Date(night.getTime() + suggestAgainMs)), "sent");
+  assert.equal(await suggester.check(new Date(night.getTime() + 2 * suggestAgainMs)), "today");
+  assert.equal(tries, 2);
 });

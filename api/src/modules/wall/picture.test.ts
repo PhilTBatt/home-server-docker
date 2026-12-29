@@ -52,6 +52,12 @@ test("the backup says when it last ran, or that it failed or never ran", () => {
   assert.equal(backupItem({ lastRun: { time: "not a time", problem: null }, lastSuccess: null }, morning).value, "?");
 });
 
+test("a backup from more than a week ago says how many days, never a weekday that sounds like this week", () => {
+  const note = (time: string) => backupItem({ lastRun: { time, problem: null }, lastSuccess: time }, morning).note;
+  assert.equal(note("2026-11-25T03:00:00Z"), "Wednesday");
+  assert.equal(note("2026-11-16T03:00:00Z"), "14 days ago");
+});
+
 test("with BACKUP_EXPECTED on, no backup or none for the days allowed is amber, and a fresh one is as before", () => {
   assert.deepEqual(backupItem({ lastRun: null, lastSuccess: null }, morning, 2), { key: "backup", label: "Backup", value: "never", note: "none yet", colour: "yellow", needs: false });
   assert.deepEqual(backupItem({ lastRun: { time: "2026-11-26T03:00:00Z", problem: null }, lastSuccess: null }, morning, 2), { key: "backup", label: "Backup", value: "03:00", note: "Thursday, none since", colour: "yellow", needs: false });

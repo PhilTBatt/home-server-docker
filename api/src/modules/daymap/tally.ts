@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { londonNow } from "../trains/alerts.js";
@@ -37,6 +37,16 @@ function countsOf(value: unknown): number[] | null {
   return value.every((one) => Number.isSafeInteger(one) && one >= 0 && one <= mostPerHour) ? (value as number[]) : null;
 }
 
+function isDamaged(text: string | "missing"): boolean {
+  if (text === "missing") return false;
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value !== "object" || value === null || Array.isArray(value);
+  } catch {
+    return true;
+  }
+}
+
 export function readTally(text: string | "missing"): Map<string, DayCounts> {
   const days = new Map<string, DayCounts>();
   if (text === "missing") return days;
@@ -65,6 +75,7 @@ export function createDayTally(options: { folder?: string | null; now?: () => nu
   const now = options.now ?? Date.now;
   let days = new Map<string, DayCounts>();
   let loaded: Promise<void> | null = null;
+  let readable = true;
   let queue: Promise<unknown> = Promise.resolve();
   let last: number | null = null;
 
@@ -75,8 +86,23 @@ export function createDayTally(options: { folder?: string | null; now?: () => nu
       try {
         text = await readFile(join(folder, tallyFile), "utf8");
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") options.log?.({ event: "unreadable" });
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          if (readable) options.log?.({ event: "unreadable" });
+          readable = false;
+          loaded = null;
+          return;
+        }
       }
+      if (isDamaged(text)) {
+        const moved = await rename(join(folder, tallyFile), join(folder, `${tallyFile}.bad`)).then(() => true, () => false);
+        options.log?.({ event: "unreadable" });
+        if (!moved) {
+          readable = false;
+          loaded = null;
+          return;
+        }
+      }
+      readable = true;
       days = readTally(text);
       last = [...days.values()].reduce<number | null>((most, one) => (one.lastSong !== null && (most === null || one.lastSong > most) ? one.lastSong : most), null);
     })();
@@ -86,6 +112,7 @@ export function createDayTally(options: { folder?: string | null; now?: () => nu
   const save = async () => {
     for (const day of [...days.keys()].sort().slice(0, Math.max(0, days.size - tallyDays))) days.delete(day);
     if (folder === null) return;
+    if (!readable) throw new Error("the day tally's file can't be read, so nothing is written over it");
     await mkdir(folder, { recursive: true, mode: 0o700 });
     await chmod(folder, 0o700);
     await saveAtomically(join(folder, tallyFile), JSON.stringify(Object.fromEntries([...days.entries()].sort(([a], [b]) => (a < b ? -1 : 1)))));
@@ -144,7 +171,9 @@ export function createDayTally(options: { folder?: string | null; now?: () => nu
       return serial(async () => {
         await ensure();
         days = new Map();
+        readable = true;
         await save();
+        if (folder !== null) await rm(join(folder, `${tallyFile}.bad`), { force: true });
       });
     },
     day(day) {

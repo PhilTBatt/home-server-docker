@@ -30,6 +30,10 @@ export function createSessions(options: { log?: SessionLog; events?: EventSink }
       const at = now.toISOString();
       const before = sessions.get(name);
       if (before === undefined && sessions.size >= mostSessions) {
+        const oldest = [...sessions.values()].filter((one) => one.state === "stopped").sort((a, b) => a.lastSeen.localeCompare(b.lastSeen))[0];
+        if (oldest !== undefined) sessions.delete(oldest.name);
+      }
+      if (before === undefined && sessions.size >= mostSessions) {
         log?.warn?.({ sessions: sessions.size }, "a session's state was refused: the hub already knows the most it keeps");
         return { refused: `The hub already knows ${mostSessions} sessions, the most it keeps` };
       }

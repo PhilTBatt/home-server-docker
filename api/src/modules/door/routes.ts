@@ -74,10 +74,10 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
     const fields = fieldsOf(request.body);
     if (fields === null || Object.keys(fields).some((key) => key !== "challenge") || (fields.challenge !== undefined && typeof fields.challenge !== "string")) return reply.code(400).send(doorShape);
     if (request.caller !== "login" && away(request)) return reply.code(403).send(doorAwayOpen);
+    if (request.caller === "login" && !fromOwnPage(request.headers, options.origins, true)) return reply.code(403).send(doorPhoneOnly);
     const remote = request.caller === "login" && away(request);
     if (remote) {
       if (fields.challenge === undefined) return reply.code(409).send(doorAway);
-      if (!fromOwnPage(request.headers, options.origins, true)) return reply.code(403).send(doorPhoneOnly);
       const who = await options.phoneLogin(request);
       if (who === null) return reply.code(403).send(doorSessions);
       if (!yes.take(who, fields.challenge as string, now())) return reply.code(403).send(doorWrongYes);

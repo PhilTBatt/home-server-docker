@@ -32,7 +32,7 @@ export function footballRefused(status: number): string {
   return footballWhys.replied(status);
 }
 
-export const nothingYet: FootballRead = { source: { state: "failed", why: footballWhys.notYet }, at: null, season: null, matchday: null, round: [], roundRead: false, recent: [], team: [], table: null, dropped: 0 };
+export const nothingYet: FootballRead = { source: { state: "failed", why: footballWhys.notYet }, at: null, season: null, matchday: null, round: [], roundRead: false, recentRead: false, recent: [], team: [], table: null, dropped: 0 };
 
 function whole(value: unknown, least: number, most: number): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= least && value <= most ? value : null;
@@ -162,7 +162,7 @@ export function createFootball(settings: FootballSettings, options: FootballOpti
   const readOnce = async (): Promise<FootballRead> => {
     const started = now();
     const round = { calls: 0 };
-    const next: FootballRead = { ...current, roundRead: false, dropped: 0 };
+    const next: FootballRead = { ...current, roundRead: false, recentRead: false, dropped: 0 };
     const seen: { why: string | null } = { why: null };
     const failed = (error: unknown) => {
       seen.why ??= error instanceof SourceFailed ? error.message : footballWhys.unknown;
@@ -192,6 +192,7 @@ export function createFootball(settings: FootballSettings, options: FootballOpti
         const today = londonNow(new Date(now())).day;
         const recent = matchesOf(await get(footballPath(settings, "recent", { dateFrom: dayFrom(today, -recentDays), dateTo: today }), round), settings.competition, footballCaps.listMatches);
         next.recent = recent.matches;
+        next.recentRead = true;
         next.dropped += recent.dropped;
       } catch (error) {
         failed(error);

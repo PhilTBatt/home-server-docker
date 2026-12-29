@@ -123,11 +123,12 @@ test("every why and step's words are fixed wording of at most 80 plain character
   assert.deepEqual(Object.keys(stepWords), [...drillSteps]);
 });
 
-test("only a failed drill is a problem, worded by its step", () => {
+test("a failed drill, one that's late and one nobody can read are each a problem in their own words", () => {
   assert.deepEqual(drillProblems(readResult(written({ result: "fail", bytes: 12, step: "compare" }), at)), [{ code: "backup-drill-failed", message: "The last backup restore drill failed: the restored copy didn't match the original." }]);
   assert.deepEqual(drillProblems(readResult(written({}), at)), []);
-  assert.deepEqual(drillProblems(readResult("{", at)), []);
-  assert.deepEqual(drillProblems(readResult(written({ checkedAt: new Date(at - staleAfterMs - 1000).toISOString() }), at)), []);
+  assert.deepEqual(drillProblems(readResult(written({ checkedAt: new Date(at - staleAfterMs - 1000).toISOString() }), at)).map((one) => one.code), ["backup-drill-stale"]);
+  assert.deepEqual(drillProblems({ source: { state: "failed", why: drillWhys.odd }, checkedAt: null, result: null, bytes: null, step: null, stale: false }), [{ code: "backup-drill-unread", message: `${drillWhys.odd}, so nothing says whether a backup can be put back.` }]);
+  assert.deepEqual(drillProblems({ source: { state: "failed", why: drillWhys.notYet }, checkedAt: null, result: null, bytes: null, step: null, stale: false }), []);
   assert.deepEqual(drillProblems(null), []);
 });
 

@@ -39,9 +39,13 @@ export function suggestion(found: { reason: Reason; count: number }): Notificati
 
 export type Suggester = { newDevice(away: boolean): void; check(now: Date): Promise<"sent" | "none" | "locked" | "today" | "unsent"> };
 
+export const suggestAgainMs = 10 * 60_000;
+
 export function createSuggester(options: { lockdown: Lockdown; tally: (now: Date) => TallyView; send: (notification: Notification) => Promise<void>; log?: LockdownLog }): Suggester {
   let newDeviceAway = false;
   let sending = false;
+  let sentOn: string | null = null;
+  let failedAt: number | null = null;
   const log = options.log ?? (() => undefined);
   return {
     newDevice(away) {
@@ -53,21 +57,25 @@ export function createSuggester(options: { lockdown: Lockdown; tally: (now: Date
         return "locked";
       }
       const day = londonNow(now).day;
-      if (options.lockdown.suggestedOn() === day) {
+      if (sentOn === day || options.lockdown.suggestedOn() === day) {
         newDeviceAway = false;
         return "today";
       }
       const found = reasonOf({ tally: options.tally(now), newDeviceAway });
       if (found === null || sending) return "none";
+      if (failedAt !== null && now.getTime() - failedAt >= 0 && now.getTime() - failedAt < suggestAgainMs) return "unsent";
       sending = true;
       try {
-        if (!(await options.lockdown.markSuggested(day))) return "unsent";
-        newDeviceAway = false;
         await options.send(suggestion(found));
+        sentOn = day;
+        failedAt = null;
+        newDeviceAway = false;
+        if (!(await options.lockdown.markSuggested(day).catch(() => false))) log({ event: "not saved" }, "that a lockdown was suggested today couldn't be saved, so it may be suggested again after a restart");
         log({ event: "suggested", reason: found.reason }, "suggested a lockdown on the phone");
         return "sent";
       } catch {
-        log({ event: "not sent" }, "the lockdown suggestion couldn't be sent");
+        failedAt = now.getTime();
+        log({ event: "not sent" }, "the lockdown suggestion couldn't be sent, so it's tried again in 10 minutes");
         return "unsent";
       } finally {
         sending = false;

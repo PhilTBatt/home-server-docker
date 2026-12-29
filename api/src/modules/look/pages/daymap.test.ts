@@ -80,6 +80,12 @@ test("an office day with football is four bits, then the commute, what happened 
   assert.deepEqual(plain(said(page, "Five-a-side")), ["Five-a-side", "Won 6–4", "Home by 20:24.", [["At the pitch", "58 minutes"], ["Walked there", "1.6 km"]]]);
 });
 
+test("with guests here the page is only its name: nothing is read and nothing of his day is on it", async () => {
+  const make = daymapLook(full("16:10")) as NonNullable<ReturnType<typeof daymapLook>>;
+  const page = await make({ ...ask("16:10"), guest: true });
+  assert.deepEqual([page.title, page.under, page.tabs], ["Your day", "Private while guests are here", []]);
+});
+
 test("the map is sent once, named only by his saved places, and nothing on the page is a coordinate, a street or a scale", async () => {
   const page = await read(full("21:40"), "21:40");
   const maps = page.tabs.filter((tab) => tab.body?.draw?.map !== undefined);

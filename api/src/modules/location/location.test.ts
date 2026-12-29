@@ -429,3 +429,83 @@ test("the trail is a personal store: it counts its days and forgets the trail an
   assert.equal((await location.position()).fix, null);
   assert.deepEqual(personalStores({}).map((one) => one.id), []);
 });
+
+test("a days or state file that can't be read refuses positions until it can, and nothing is written over it", async () => {
+  const store = memoryStore();
+  store.saved.set("days", JSON.stringify({ "2025-01-02": { points: 9, metres: 90, visits: [] } }));
+  let broken = true;
+  const logs: unknown[] = [];
+  const load = store.load;
+  store.load = async (name) => {
+    if (broken) throw Object.assign(new Error("no"), { code: "EIO" });
+    return load(name);
+  };
+  const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store, now: () => start + 60_000, log: (facts) => logs.push(facts) });
+  await location.load();
+  await assert.rejects(location.take([colota(start, home)]));
+  await assert.rejects(location.view());
+  assert.deepEqual([store.trail.size, JSON.parse(store.saved.get("days") ?? "{}")["2025-01-02"].points], [0, 9]);
+  assert.deepEqual(logs, [{ event: "unreadable", why: "EIO" }], "said once");
+  broken = false;
+  assert.equal((await location.take([colota(start, home)]))?.kept, 1);
+  assert.deepEqual(Object.keys(JSON.parse(store.saved.get("days") ?? "{}")), ["2025-01-02", "2026-11-30"]);
+});
+
+test("a damaged days file is kept as .bad before a new one starts, and forgetting removes it", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "location-bad-"));
+  await writeFile(join(folder, "days.json"), "{ half a fi");
+  const logs: unknown[] = [];
+  const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store: createLocationStore(folder), now: () => start + 60_000, log: (facts) => logs.push(facts) });
+  await location.load();
+  await location.take([colota(start, home)]);
+  assert.equal(await readFile(join(folder, "days.json.bad"), "utf8"), "{ half a fi");
+  assert.ok(logs.some((one) => JSON.stringify(one) === JSON.stringify({ event: "damaged", file: "days" })));
+  await location.forget();
+  assert.equal((await readdir(folder)).includes("days.json.bad"), false);
+});
+
+test("positions whose save failed are taken when the phone sends them again, and a day already saved still counts once", async () => {
+  const store = memoryStore();
+  let full = "2026-11-30";
+  const append = store.append;
+  store.append = async (day, lines) => {
+    if (day === full) throw Object.assign(new Error("full"), { code: "ENOSPC" });
+    await append(day, lines);
+  };
+  const now = start + 26 * 60 * 60_000;
+  const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store, now: () => now });
+  const posted = [colota(start, home), colota(start + 24 * 60 * 60_000, home), colota(start, home)];
+  await assert.rejects(location.take(posted));
+  full = "2026-12-01";
+  await assert.rejects(location.take(posted));
+  full = "";
+  assert.deepEqual(await location.take(posted), { kept: 1, ignored: 2, changes: 1 });
+  const view = await location.view();
+  assert.deepEqual([view.today.points, view.days.map((day) => [day.day, day.points])], [1, [["2026-11-30", 1]]]);
+  assert.deepEqual([...store.trail.values()].map((lines) => lines.length), [1, 1]);
+});
+
+test("a late position while the places file can't be read leaves the day's visits alone", async () => {
+  let places: string | "missing" = placesFile;
+  const store = { ...memoryStore(), places: async () => places };
+  const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store, now: () => start + 10 * 60_000 });
+  await location.take([colota(start, home), colota(start + 60_000, home), colota(start + 5 * 60_000, home)]);
+  places = "missing";
+  await location.take(colota(start + 2 * 60_000, home));
+  assert.deepEqual((await location.view()).today.visits.map((visit) => visit.id), ["home"]);
+  places = placesFile;
+  await location.take(colota(start + 3 * 60_000, home));
+  const today = (await location.view()).today;
+  assert.deepEqual([today.points, today.visits.length], [5, 1]);
+});
+
+test("taking the place you're in out of the places file ends its visit there and then, without counting a departure", async () => {
+  let places = placesFile;
+  const store = { ...memoryStore(), places: async () => places };
+  const location = createLocation({ on: true, token, keepDays: 90, home: true }, { store, now: () => start + 10 * 60_000 });
+  await location.take([colota(start, home), colota(start + 60_000, home)]);
+  places = JSON.stringify({ places: [{ id: "work", name: "Example Works", lat: work.lat, lon: work.lon }] });
+  await location.take(colota(start + 2 * 60_000, home));
+  assert.deepEqual((await location.view()).today.visits.map((visit) => visit.to), ["2026-11-30T08:01:00.000Z"]);
+  assert.equal(location.home.departures(), 0);
+});

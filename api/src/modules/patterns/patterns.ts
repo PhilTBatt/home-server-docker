@@ -213,6 +213,8 @@ function bedtimePattern(kept: Kept, today: string, context: Context): Pattern | 
   return { key: "bedtime", kind: "bedtime", seen: `Phil switched to bedtime himself at about ${clockText(at)} on ${nights.length} of the last ${bedtimeNights} nights.`, offer: `Switch to bedtime every night at ${clockText(at)} by itself, on a timer he can cancel.`, at: clockText(at) };
 }
 
+export const leaveEarlierText = "Trains have been late lately: time to leave";
+
 export function trainRepeat(days: string[]): "weekdays" | "daily" | null {
   if (days.length === 7) return "daily";
   if (days.length === 5 && weekdays.every((one) => days.includes(one))) return "weekdays";
@@ -223,6 +225,7 @@ function trainPattern(kept: Kept, today: string, context: Context): Pattern | nu
   if (context.trainDays === null || context.trainReminder === null || context.reminders === null) return null;
   const repeat = trainRepeat(context.trainDays);
   if (repeat === null || context.trainReminder < trainEarlier) return null;
+  if (context.reminders.some((one) => one.kind === "reminder" && one.repeat === repeat && one.text === leaveEarlierText)) return null;
   const alertDays: string[] = [];
   let day = today;
   for (let i = 0; i < 14 && alertDays.length < lateTrainDays && day >= kept.since; i++, day = dayBefore(day)) {
@@ -296,7 +299,7 @@ export function actionFor(pattern: Pattern, now: Date, context: Context): Action
     if (repeat === null) return null;
     let at = nextLondon(now, context.trainReminder - trainEarlier);
     for (let i = 0; i < 8 && !context.trainDays.includes(weekdayOf(londonNow(at).day)); i++) at = nextLondon(new Date(at.getTime() + 60_000), context.trainReminder - trainEarlier);
-    return { kind: "add", asked: { text: "Trains have been late lately: time to leave", at, repeat, urgent: false, kind: "reminder", mode: null } };
+    return { kind: "add", asked: { text: leaveEarlierText, at, repeat, urgent: false, kind: "reminder", mode: null } };
   }
   return { kind: "add", asked: { text: "Look at the backup: it hasn't run well lately", at: nextLondon(now, backupLookAt), repeat: null, urgent: false, kind: "reminder", mode: null } };
 }

@@ -14,7 +14,7 @@ function match(id: number, kickoff: string, status: FootballStatus, score: { hom
 }
 
 function read(parts: Partial<FootballRead>): FootballRead {
-  return { source: { state: "ok", why: null }, at: "2026-11-28T18:00:00.000Z", season: 2026, matchday: 13, round: [match(90, "2026-12-26T15:00:00.000Z", "upcoming", null, other, them)], roundRead: true, recent: [], team: [], table: null, dropped: 0, ...parts };
+  return { source: { state: "ok", why: null }, at: "2026-11-28T18:00:00.000Z", season: 2026, matchday: 13, round: [match(90, "2026-12-26T15:00:00.000Z", "upcoming", null, other, them)], roundRead: true, recentRead: true, recent: [], team: [], table: null, dropped: 0, ...parts };
 }
 
 const table = [
@@ -129,6 +129,7 @@ test("the table stays hidden whenever this round's matches couldn't be read or t
   const hidden = { locked: true, why: "unread", waiting: 0, unlocksAt: null, unlocks: "" };
   assert.deepEqual(tableShown(read({ table, roundRead: false }), settings, nobody, now), hidden);
   assert.deepEqual(tableShown(read({ table, round: [] }), settings, nobody, now), hidden);
+  assert.deepEqual(tableShown(read({ table, recentRead: false }), settings, nobody, now), hidden, "nor when his team's own last matches couldn't be read");
   assert.deepEqual(tableShown(read({ table: null, round: [], roundRead: false }), settings, { ids: new Set([1, 2, 3]), at: null }, now), hidden, "watching doesn't open a table it can't check");
   const view = footballView(read({ table, roundRead: false }), settings, nobody, now);
   assert.deepEqual([view.table, view.standing], [hidden, null]);

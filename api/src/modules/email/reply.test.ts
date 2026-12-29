@@ -192,6 +192,15 @@ test("when it isn't in Sent either it says it can't tell, never sends it again b
   assert.equal(rig.count("send"), 1);
 });
 
+test("when Sent can't be read to see if an earlier try went, it isn't sent again", async () => {
+  const { rig, replies, id } = await drafted({ id: "m1" });
+  rig.fail("send", () => new Error("the line dropped"));
+  assert.equal(await replies.send(id, readyOf(replies, id, "Yes").yes), "unsure");
+  for (let tries = 0; tries < 6; tries += 1) rig.fail("ids", () => new Error("the line dropped"));
+  assert.equal(await replies.send(id, readyOf(replies, id, "Yes").yes), "unsure");
+  assert.equal(rig.count("send"), 1);
+});
+
 test("one Google plainly refused wasn't sent, and can be tried again", async () => {
   const { rig, replies, id } = await drafted({ id: "m1" });
   rig.fail("send", () => new RigProblem(403));

@@ -119,14 +119,17 @@ const kindSaid: readonly (readonly [RegExp, NonNullable<Missing["kind"]>])[] = [
   [/\b(?:kil|meg)?ohms?\b/, "resistor"],
 ];
 
+const valued: readonly NonNullable<Missing["kind"]>[] = ["resistor", "capacitor", "pot", "battery", "supply"];
+
 export function missingIn(said: string): Missing {
   const lowered = said.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[µμ]/g, "u").replace(/[Ωω]/g, " ohm ").replace(/[^a-z0-9.' ]+/g, " ").replace(/\.(?!\d)/g, " ").replace(/\b(\d+)k(\d+)\b/g, "$1.$2 k").replace(/(\d)(ohms?|k|m|uf|nf|pf|v)\b/g, "$1 $2").replace(/ {2,}/g, " ").trim();
   const text = digitsIn(lowered.replace(leading, "").replace(/^(?:a|an|any|the|one of the|some|another) /, ""));
   const kind = kindSaid.find(([pattern]) => pattern.test(text))?.[1] ?? null;
-  const number = /(\d+(?:\.\d+)?) ?(k|kay|kilo ?ohms?|kilohms?|kilo|meg|megs|megohms?|uf|microfarads?|micro|nf|nanofarads?|pf|picofarads?|volts?|v|ohms?)?\b/.exec(text);
+  const number = /\b(\d+(?:\.\d+)?) ?(k|kay|kilo ?ohms?|kilohms?|kilo|meg|megs|megohms?|uf|microfarads?|micro|nf|nanofarads?|pf|picofarads?|volts?|v|ohms?)?\b/.exec(text);
   const unit = number?.[2] ?? "";
   const scale = /^k/.test(unit) ? 1e3 : /^meg/.test(unit) ? 1e6 : /^(?:uf|micro)/.test(unit) ? 1e-6 : /^n/.test(unit) ? 1e-9 : /^p/.test(unit) ? 1e-12 : kind === "capacitor" ? 1e-6 : 1;
-  const value = number === null || (kind === "npn" && number[1] === "2222") || (kind === "supply" && /^v/.test(unit)) ? null : Number(number[1]) * scale;
+  const howMany = number !== null && unit === "" && Number(number[1]) <= 20 && new RegExp(`\\b${number[1]} (?:[a-z]+ ){0,2}(?:resistors|capacitors|caps|batteries|knobs|pots)\\b`).test(text);
+  const value = number === null || howMany || (kind !== null && !valued.includes(kind)) || (kind === "supply" && /^v/.test(unit)) ? null : Number(number[1]) * scale;
   const colour = [...wireColours, ...ledColours].find((one) => new RegExp(`\\b${one}\\b`).test(text)) ?? null;
   const unitKind = /^(?:uf|micro|n|p)/.test(unit) ? "capacitor" : /^v/.test(unit) ? "battery" : null;
   return { kind: kind ?? unitKind ?? (value !== null ? "resistor" : null), value, colour };
@@ -390,10 +393,11 @@ function wantedParts(circuit: Circuit, own: Part | null, missing: Missing, said:
   const lit = /\b(?:leds?|lights?|lamps?)\b(?! (?:sens|dep))/i.test(said);
   const bare = missing.kind === "ldr" && !circuit.parts.some((part) => part.kind === "ldr") && /\blight(?:['\u2019]?s)? resistor\b/i.test(said);
   const kind = bare ? "resistor" : kindHere(circuit, missing.kind);
-  const fits = (part: Part): boolean => (kind === null || part.kind === kind) && (missing.value === null || near(missing.value, part.value ?? 0)) && (missing.colour === null || part.colour === missing.colour);
+  const fits = (part: Part): boolean => (kind === null || part.kind === kind) && (missing.value === null || near(missing.value, part.value ?? 0)) && (missing.colour === null || part.colour === missing.colour || (part.kind !== "led" && kind !== null && part.colour === undefined));
   const all = circuit.parts.filter((part) => fits(part) && (!bare || jobOf(circuit, part).does === "led"));
   const forLamp = kind === "resistor" && lit ? all.filter((part) => jobOf(circuit, part).does === "led") : [];
-  const found = forLamp.length > 0 ? forLamp : all;
+  const forColour = missing.colour === null ? [] : forLamp.filter((part) => jobOf(circuit, part).for?.colour === missing.colour);
+  const found = forColour.length > 0 ? forColour : forLamp.length > 0 ? forLamp : all;
   return own !== null && found.includes(own) ? [own] : found;
 }
 

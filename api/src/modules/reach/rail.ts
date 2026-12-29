@@ -45,7 +45,7 @@ function endsOf(lineUp: RttLineUp): Map<string, number> {
   return ends;
 }
 
-export function changeStation(runs: readonly RttService[], starts: readonly string[], ends: ReadonlyMap<string, number>, latest: number): string | null {
+export function changeStation(runs: readonly RttService[], starts: readonly string[], ends: ReadonlyMap<string, number>, latest: number, earliest = Number.NEGATIVE_INFINITY): { code: string; arrives: number } | null {
   const seen = new Map<string, { runs: number; arrives: number }>();
   for (const service of runs) {
     const stopping = service.calls.filter(calls);
@@ -54,14 +54,15 @@ export function changeStation(runs: readonly RttService[], starts: readonly stri
     for (const call of stopping.slice(at + 1)) {
       const code = call.place.code;
       const stop = code === null ? null : seenStop(tripKey(service.train), call, code);
-      if (code === null || stop === null || stop.arriveMs === null || starts.includes(code) || stop.arriveMs > latest) continue;
+      if (code === null || stop === null || stop.arriveMs === null || starts.includes(code) || stop.arriveMs > latest || stop.arriveMs < earliest) continue;
       const held = seen.get(code);
       seen.set(code, { runs: (held?.runs ?? 0) + 1, arrives: Math.min(held?.arrives ?? Number.POSITIVE_INFINITY, stop.arriveMs) });
     }
   }
   const score = (code: string) => (seen.get(code)?.runs ?? 0) + 2 * (ends.get(code) ?? 0);
   const ranked = [...seen.keys()].sort((a, b) => score(b) - score(a) || (seen.get(a)?.arrives ?? 0) - (seen.get(b)?.arrives ?? 0) || a.localeCompare(b));
-  return ranked[0] ?? null;
+  const code = ranked[0];
+  return code === undefined ? null : { code, arrives: seen.get(code)?.arrives ?? earliest };
 }
 
 export async function gatherRail(client: RttClient, starts: readonly RailStart[], window: { from: number; to: number }, options: RailOptions): Promise<RailGathered> {
@@ -155,10 +156,10 @@ export async function gatherRail(client: RttClient, starts: readonly RailStart[]
     await runOf(group.first.identity, group.first.date);
   }
   const startCodes = starts.map((one) => one.code);
-  const change = stopped === null ? changeStation(runs, startCodes, ends, window.to - changeSpareMinutes * 60_000) : null;
-  if (change !== null) {
-    const arrives = Math.min(...runs.flatMap((service) => service.calls.filter((call) => call.place.code === change).map((call) => seenStop(tripKey(service.train), call, change)?.arriveMs ?? Number.POSITIVE_INFINITY)));
-    const after = (Number.isFinite(arrives) ? arrives : window.from) + options.changeMs;
+  const best = stopped === null ? changeStation(runs, startCodes, ends, window.to - changeSpareMinutes * 60_000, window.from) : null;
+  const change = best?.code ?? null;
+  if (best !== null && change !== null) {
+    const after = best.arrives + options.changeMs;
     const got = await lineUpAt(change, after);
     if (got !== null) {
       let more = 0;

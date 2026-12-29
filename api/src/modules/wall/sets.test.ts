@@ -94,6 +94,16 @@ test("a long gap keeps its page on the wall by opening it again each minute, pas
   assert.ok((desk.view(300_000).page?.ageMs ?? Infinity) < showRefreshMs);
 });
 
+test("going faster part way through a page gives that page the new time, and skips none", () => {
+  const desk = createJarvisDesk();
+  const show = createSlideShow(desk);
+  show.start(ask(), () => true, 0);
+  assert.equal(show.view(never, 18_000)?.position, 1);
+  show.pace({ gapSeconds: 5, loop: null }, never, 18_000);
+  assert.equal(show.view(never, 18_000)?.position, 1);
+  assert.equal(show.view(never, 23_000)?.position, 2);
+});
+
 test("pause and stay on this one hold the page until go on, which keeps the time that was left; next and back step and restart the gap", () => {
   const desk = createJarvisDesk();
   const show = createSlideShow(desk);

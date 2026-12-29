@@ -6,13 +6,13 @@ import { test, type TestContext } from "node:test";
 import type { DrillRead } from "../drill/types.js";
 import type { Notification } from "../notify/notifier.js";
 import type { BackupState } from "./backup.js";
-import { backupCheckMs, backupNotification, backupSentFile, backupTimerCommand, createBackupWatch, drillAlertOf, readSent, startBackupWatch, type BackupWatchLog, type DrillAlert } from "./backup-watch.js";
+import { backupCheckMs, backupNotification, backupSentFile, backupTimerCommand, createBackupWatch, drillAlertOf, readSent, startBackupWatch, unreadableChecks, type BackupSeen, type BackupWatchLog, type DrillAlert } from "./backup-watch.js";
 
 const never: BackupState = { lastRun: null, lastSuccess: null };
 const fresh: BackupState = { lastRun: { time: "2026-11-30T03:30:00Z", problem: null }, lastSuccess: "2026-11-30T03:30:00Z" };
 const old: BackupState = { lastRun: { time: "2026-11-26T03:30:00Z", problem: null }, lastSuccess: "2026-11-26T03:30:00Z" };
 const drillMessage = "The last backup restore drill failed: restic couldn't restore the file.";
-const drillFailed: DrillAlert = { at: "2026-11-01T05:00:12.000Z", message: drillMessage };
+const drillFailed: DrillAlert = { at: "2026-11-01T05:00:12.000Z", message: drillMessage, failed: true };
 const nextDrill: DrillAlert = { at: "2026-12-01T05:00:09.000Z", message: drillMessage };
 const timerLine = `${backupTimerCommand} says when the nightly backup last ran and runs next.`;
 const morning = new Date("2026-11-30T09:00:00Z");
@@ -122,8 +122,36 @@ test("drillAlertOf gives a failed drill's time and words, and nothing for a pass
   const read = (over: Partial<DrillRead>): DrillRead => ({ source: { state: "ok", why: null }, checkedAt: "2026-11-01T05:00:12.000Z", result: "fail", bytes: null, step: "restore", stale: false, ...over });
   assert.deepEqual(drillAlertOf(read({})), drillFailed);
   assert.equal(drillAlertOf(read({ result: "pass", bytes: 10, step: null })), null);
-  assert.equal(drillAlertOf(read({ source: { state: "failed", why: "x" }, checkedAt: null, result: null, step: null })), null);
+  const unread = drillAlertOf(read({ source: { state: "failed", why: "The file was odd" }, checkedAt: null, result: null, step: null }), morning);
+  assert.deepEqual(unread, { at: "2026-11-30T00:00:00Z", message: "The file was odd, so nothing says whether a backup can be put back.", failed: false }, "a result nobody can read is said once a day");
+  const overdue = drillAlertOf(read({ result: "pass", bytes: 10, step: null, stale: true }));
+  assert.equal(overdue?.failed, false);
+  assert.match(overdue?.message ?? "", /last ran more than \d+ days ago/);
   assert.equal(drillAlertOf(null), null);
+});
+
+test("a backup nobody could read for an hour is told, and a drill that's late isn't called failed", async (t) => {
+  assert.equal(backupNotification("unreadable", null, 2, morning)?.title, "Home Hub: backups can't be checked");
+  assert.match(backupNotification("unreadable", null, 2, morning)?.message ?? "", /can't tell whether backups are working/);
+  assert.equal(backupNotification(null, "late", 2, morning, false)?.title, "Home Hub: the restore drill needs a look");
+  assert.equal(backupNotification("unreadable", "late", 2, morning, false)?.title, "Home Hub: backups can't be checked, and the restore drill needs a look");
+  const seen: BackupSeen[] = [];
+  const stop = startBackupWatch({
+    watch: {
+      async check(backup) {
+        seen.push(backup);
+        return "fine";
+      },
+    },
+    read: async () => Promise.reject(new Error("no such file")),
+    drill: async () => null,
+    log: () => undefined,
+    every: 5,
+  });
+  t.after(stop);
+  for (let tries = 0; tries < 3_000 && seen.length < unreadableChecks; tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+  stop();
+  assert.deepEqual(seen.slice(0, unreadableChecks), [...Array.from({ length: unreadableChecks - 1 }, () => null), "unreadable"]);
 });
 
 test("readSent takes only a day, a drill time, both or neither, each in its own shape", () => {
@@ -178,7 +206,7 @@ test("checks run one at a time, so two at once send one alert", async (t) => {
 });
 
 test("startBackupWatch checks at once and then on its timer, with the drill's alert, passes unreadable reads as null, and logs a send that fails", async (t) => {
-  const seen: { backup: BackupState | null; drill: DrillAlert | null }[] = [];
+  const seen: { backup: BackupSeen; drill: DrillAlert | null }[] = [];
   const logged: string[] = [];
   let reads = 0;
   const stop = startBackupWatch({
@@ -204,7 +232,8 @@ test("startBackupWatch checks at once and then on its timer, with the drill's al
   for (let tries = 0; tries < 3_000 && (seen.length < 2 || logged.length < 2); tries++) await new Promise((resolve) => setTimeout(resolve, 10));
   stop();
   assert.ok(seen.length >= 2);
-  assert.deepEqual(seen[0], { backup: never, drill: drillFailed });
-  assert.deepEqual(seen[1], { backup: null, drill: null }, "unreadable reads are passed on as null");
-  assert.ok(logged.length >= 2 && logged.every((event) => event === "not sent"));
+  assert.deepEqual([seen[0].backup, seen[0].drill], [never, drillFailed]);
+  assert.deepEqual([seen[1].backup, seen[1].drill], [null, null], "unreadable reads are passed on as null");
+  assert.ok(logged.filter((event) => event === "not sent").length >= 2);
+  assert.deepEqual([logged.filter((event) => event === "backup unread").length, logged.every((event) => ["not sent", "backup unread"].includes(event))], [1, true]);
 });

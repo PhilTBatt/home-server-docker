@@ -39,12 +39,18 @@ function namesOf(rows: readonly ConnectionRow[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
+function waitingWords(on: number, waiting: number): string {
+  if (waiting === on) return on === 1 ? "The one connection that's on hasn't been used since the hub started." : `None of the ${on} connections that are on has been used since the hub started.`;
+  return `${on - waiting} of ${on} connections that are on ${on - waiting === 1 ? "is" : "are"} working, and ${waiting} ${waiting === 1 ? "hasn't" : "haven't"} been used since the hub started.`;
+}
+
 export function summaryOf(rows: readonly ConnectionRow[]): string {
   const on = rows.filter((row) => row.on);
   if (on.length === 0) return "No outside connection is switched on.";
   const failing = on.filter((row) => row.state === "failing");
   const looks = on.filter((row) => row.needsLook && row.state !== "failing");
-  const first = failing.length === 0 ? (on.length === 1 ? "The one connection that's on is working." : `All ${on.length} connections that are on are working.`) : `${failing.length} of ${on.length} connections that are on ${failing.length === 1 ? "isn't" : "aren't"} working: ${namesOf(failing)}.`;
+  const waiting = on.filter((row) => row.state === "waiting");
+  const first = failing.length === 0 && waiting.length > 0 ? waitingWords(on.length, waiting.length) : failing.length === 0 ? (on.length === 1 ? "The one connection that's on is working." : `All ${on.length} connections that are on are working.`) : `${failing.length} of ${on.length} connections that are on ${failing.length === 1 ? "isn't" : "aren't"} working: ${namesOf(failing)}.`;
   const look = looks.length === 0 ? "" : ` ${namesOf(looks)} ${looks.length === 1 ? "needs" : "need"} a look: a limit nearly used or a key near expiry.`;
   return `${first}${look}`;
 }

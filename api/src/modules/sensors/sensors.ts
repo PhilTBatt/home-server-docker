@@ -33,7 +33,7 @@ export type Sensors = {
   load(): Promise<void>;
   take(post: Post, now: Date): Taken;
   latest(boardId: string): Latest | null;
-  first(role: BoardRole): Latest | null;
+  first(role: BoardRole, has?: (last: Latest) => boolean): Latest | null;
   heard(boardId: string, now: Date): boolean;
   onReading(listener: (reading: Reading) => void): () => void;
   view(now: Date): BoardView[];
@@ -197,8 +197,8 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
       return "taken";
     },
     latest: (boardId) => held.get(boardId)?.last ?? null,
-    first(role) {
-      const all = options.boards.list().flatMap((board) => (board.role === role ? (held.get(board.id)?.last ?? []) : []));
+    first(role, has = () => true) {
+      const all = options.boards.list().flatMap((board) => (board.role === role ? (held.get(board.id)?.last ?? []) : [])).filter(has);
       const newest = Math.max(...all.map((last) => Date.parse(last.at)));
       return all.find((last) => newest - Date.parse(last.at) <= quietAfterMs) ?? null;
     },

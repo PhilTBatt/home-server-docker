@@ -101,6 +101,32 @@ test("one email that's gone from Gmail doesn't stop the rest from coming back", 
   assert.deepEqual(rig.calls.slice(-3).map((one) => one.ids), [["m0"], ["m1"], ["m2"]]);
 });
 
+test("one that's gone for good is skipped, on the way out and on the way back", async () => {
+  const { rig, undo } = await made(many(3));
+  const id = await undo.begin("archived", { sender });
+  rig.fail("label", () => new RigProblem(404, false));
+  rig.fail("label", () => new RigProblem(404, false));
+  assert.equal(await undo.archive(id, "a", ["m0", "m1", "m2"], signal), 3);
+  assert.ok(!rig.labels("a-m2").includes("INBOX"));
+  const only = await undo.begin("archived", { sender });
+  await undo.archive(only, "a", ["m1"], signal);
+  rig.fail("label", () => new RigProblem(404, false));
+  assert.deepEqual(await undo.run(only, signal), { count: 1 }, "an undo whose one email has gone finishes rather than failing for ever");
+});
+
+test("emails archived again after half an undo go back on the list to undo", async () => {
+  const { rig, undo } = await made(many(900, { labels: ["INBOX"] }));
+  const id = await undo.begin("archived", { sender });
+  for (const from of [0, 400]) await undo.archive(id, "a", idsOf(from === 0 ? 400 : 500, from), signal);
+  rig.fail("label", () => new RigProblem(503, true), { skip: 1 });
+  assert.equal(await undo.run(id, signal), "failed");
+  assert.ok(rig.labels("a-m0").includes("INBOX"));
+  assert.equal(await undo.archive(id, "a", idsOf(50), signal), 50);
+  assert.ok(!rig.labels("a-m0").includes("INBOX"));
+  assert.deepEqual(await undo.run(id, signal), { count: 900 });
+  assert.ok([...rig.mails.values()].every((one) => one.labels.includes("INBOX")), "every one is back in the inbox");
+});
+
 test("pressed twice it's one undo, and an archive still going is waited for, then stops", async () => {
   const { rig, undo } = await made(many(4));
   const id = await undo.begin("archived", { sender });

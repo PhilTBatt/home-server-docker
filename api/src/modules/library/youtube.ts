@@ -76,7 +76,10 @@ export async function readChannels(o: YoutubeAsk & { channels: readonly string[]
     return typeof uploads === "string" && /^UU[0-9A-Za-z_-]{22}$/.test(uploads) && name !== null ? [{ id: one.id, name, uploads }] : [];
   });
   found.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  const lists = await Promise.all(found.map((one) => askJson(`${youtubeApi}/playlistItems?${new URLSearchParams({ part: "snippet", playlistId: one.uploads, maxResults: String(videosPerChannel) }).toString()}`, { headers }, "YouTube", refused, o)));
+  const asked = await Promise.allSettled(found.map((one) => askJson(`${youtubeApi}/playlistItems?${new URLSearchParams({ part: "snippet", playlistId: one.uploads, maxResults: String(videosPerChannel) }).toString()}`, { headers }, "YouTube", refused, o)));
+  const broke = asked.filter((one): one is PromiseRejectedResult => one.status === "rejected" && !(one.reason instanceof SourceFailed && one.reason.status === 404));
+  if (broke.length > 0 && !asked.some((one) => one.status === "fulfilled")) throw broke[0].reason;
+  const lists = asked.map((one) => (one.status === "fulfilled" ? one.value : null));
   return found.map((one, i) => {
     const list = lists[i];
     const entries = isObject(list) && Array.isArray(list.items) ? list.items.slice(0, videosPerChannel) : [];

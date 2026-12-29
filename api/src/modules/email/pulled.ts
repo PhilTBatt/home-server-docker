@@ -10,7 +10,7 @@ export const calendarNote = "From an email the hub read for you.";
 export type PulledItem = Pulled & { remind: string | null; calendar: string | null };
 
 const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const weekdayWords = [/\bsun(?:day)?\b/, /\bmon(?:day)?\b/, /\btue(?:s|sday)?\b/, /\bwed(?:s|nesday)?\b/, /\bthu(?:r|rs|rsday)?\b/, /\bfri(?:day)?\b/, /\bsat(?:urday)?\b/];
 const monthWord = `(${months.map((month) => `${month}|${month.slice(0, 3)}`).join("|")}|sept)`;
 const dayFirst = new RegExp(`(?<![\\d.:/])(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?[\\s\\-/.,]{0,3}${monthWord}\\b(?:[\\s\\-/.,']{0,3}(\\d{4}|\\d{2})(?!\\d|\\s?[:.]\\d|\\s?[ap]\\.?m))?`, "g");
 const monthFirst = new RegExp(`\\b${monthWord}\\b[\\s\\-/.]{0,3}(\\d{1,2})(?:st|nd|rd|th)?(?![\\d:])(?:[\\s,]{1,3}(\\d{4}))?`, "g");
@@ -58,8 +58,7 @@ export function datesIn(text: string, writtenAt: number): Set<string> {
   if (/\btomorrow\b/.test(words)) found.add(addDays(written, 1));
   for (let ahead = 0; ahead <= 14; ahead += 1) {
     const day = addDays(written, ahead);
-    const name = weekdays[new Date(`${day}T12:00:00Z`).getUTCDay()];
-    if (new RegExp(`\\b(?:${name}|${name.slice(0, 3)})\\b`).test(words)) found.add(day);
+    if (weekdayWords[new Date(`${day}T12:00:00Z`).getUTCDay()].test(words)) found.add(day);
   }
   return found;
 }

@@ -184,6 +184,27 @@ export function marked(options: JourneyOption[]): JourneyOption[] {
   return options.map((one) => ({ ...one, fastest: spread && one.minutes === quickest, fewest: mixed && one.changes === fewest }));
 }
 
+function goesBy(connections: readonly TrainConnection[], journey: Journey<TrainConnection>, via: string): boolean {
+  return journey.steps.some((step) => step.kind === "ride" && connections.some((one) => one.trip === step.enter.trip && one.departs >= step.enter.departs && one.arrives <= step.exit.arrives && (one.from === via || one.to === via)));
+}
+
+export function planJourneysVia(gathered: Pick<Gathered, "connections">, from: string, to: string, via: string, mode: "after" | "by", at: number, changeMinutes: number, extra: SearchExtra = {}): Journey<TrainConnection>[] {
+  const avoid = new Set(extra.avoidTrips ?? []);
+  const found: Journey<TrainConnection>[] = [];
+  const count = Math.min(Math.max(extra.count ?? optionCount, 1), mostOptions);
+  for (let round = 0; round < mostViaRounds && found.length < count; round += 1) {
+    const planned = planJourneys(gathered, from, to, mode, at, changeMinutes, { ...extra, avoidTrips: [...avoid] });
+    const missing = planned.filter((one) => !goesBy(gathered.connections, one, via));
+    for (const one of planned) if (!missing.includes(one) && !found.some((other) => other.departs === one.departs && other.arrives === one.arrives && other.trips === one.trips)) found.push(one);
+    const before = avoid.size;
+    for (const one of missing) for (const step of one.steps) if (step.kind === "ride" && (one.trips === 1 || step === one.steps.at(-1))) avoid.add(step.enter.trip);
+    if (avoid.size === before) break;
+  }
+  return found.sort((a, b) => a.departs - b.departs || a.arrives - b.arrives).slice(0, count);
+}
+
+export const mostViaRounds = 8;
+
 export function planJourneys(gathered: Pick<Gathered, "connections">, from: string, to: string, mode: "after" | "by", at: number, changeMinutes: number, extra: SearchExtra = {}): Journey<TrainConnection>[] {
   const table = prepareTimetable(gathered.connections);
   const rules: ScanRules = { changeMs: changeMinutes * minuteMs, mostTrips, avoidTrips: new Set(extra.avoidTrips ?? []), avoidStations: new Set(extra.avoidStations ?? []) };
@@ -230,7 +251,8 @@ export function createJourneySearch(client: RttClient, options: SearchOptions = 
     const gathered = await gatherer.gather({ from: from.code, to: to.code, window: { from: window.from, to: window.to }, via: via?.code ?? null, mostReads: extra.mostReads });
     const named = (one: PlaceView): PlaceView => ({ code: one.code, name: gathered.names.get(one.code) ?? one.name });
     const at = now();
-    const found = marked(planJourneys(gathered, from.code, to.code, window.mode, window.at, need, extra).map((journey) => optionOf(journey, gathered, need, at)));
+    const planned = via === null || via.code === from.code || via.code === to.code ? planJourneys(gathered, from.code, to.code, window.mode, window.at, need, extra) : planJourneysVia(gathered, from.code, to.code, via.code, window.mode, window.at, need, extra);
+    const found = marked(planned.map((journey) => optionOf(journey, gathered, need, at)));
     options.log?.({ asked: "journeys", mode: window.mode, options: found.length, changes: found.filter((one) => one.changes > 0).length, tight: found.filter((one) => one.tight).length, reads: gathered.reads, searched: gathered.searched.length, via: via !== null, ms: now() - started, standIn: client.standIn });
     return {
       at: new Date(at).toISOString(),

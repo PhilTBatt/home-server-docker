@@ -40,6 +40,12 @@ export function worstScan(scans: readonly RepoScan[]): SecretScan | null {
   return null;
 }
 
+export function knownScan(worst: SecretScan | null, unread: number, before: SecretScan | null): SecretScan | null {
+  if (unread === 0 || worst?.state === "failed") return worst;
+  if (before?.state === "failed" || worst === null) return before;
+  return { ...worst, state: "other" };
+}
+
 export function keptScan(value: unknown): SecretScan | null {
   if (!isObject(value) || (value.state !== "passed" && value.state !== "failed" && value.state !== "other")) return null;
   if (value.at !== null && timeOf(value.at) !== value.at) return null;

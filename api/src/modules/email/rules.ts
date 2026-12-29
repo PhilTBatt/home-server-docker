@@ -93,8 +93,9 @@ const cold = [
   /\b(?:quick (?:question|call|chat|intro|demo)|(?:10|15|20|30)[- ]?min(?:ute)?s?(?: call| chat| demo)?|book a (?:call|demo|meeting)|schedule a (?:call|demo|meeting)|hop on a|jump on a (?:quick )?call|worth a (?:chat|conversation)|open to a)\b/,
   /\b(?:reaching out|reach out|circling back|following up on my|follow(?:ing)? up (?:to|on) my (?:last|previous|earlier)|did you (?:get|see|receive) my (?:last|previous) (?:email|message)|bumping this|just checking (?:in|if you)|came across your (?:website|profile|company|site)|i was (?:looking at|on) your (?:website|site)|noticed your (?:website|company|site)|loved your)\b/,
   /\b(?:email (?:list|database)|attendees? list|contacts? list|decision makers?|b2b|cold email|(?:business|merchant) (?:loan|funding|cash advance)|crypto (?:investment|opportunity|trading|signals)|forex|binary options|investment (?:opportunity|proposal)|passive income|work from home|make money|financial freedom|get rich|loan (?:offer|approved))\b/,
-  /\b(?:inheritance|next of kin|beneficiary|unclaimed (?:funds|money)|(?:million|\d,000,000) (?:usd|dollars|pounds|euros?)|dear (?:friend|beloved|beneficiary|sir\/madam|winner)|compensation fund|lottery|prince|diplomat|atm card|western union)\b/,
+  /\b(?:unclaimed (?:funds|money)|(?:million|\d,000,000) (?:usd|dollars|pounds|euros?)|dear (?:friend|beloved|beneficiary|sir\/madam|winner)|compensation fund|atm card|western union)\b/,
 ];
+const windfall = /\b(?:inheritance|next of kin|beneficiary|lottery|prince|diplomat)\b/;
 
 const roles = /^(?:info|hello|hi|hey|contact|support|help|helpdesk|sales|orders?|marketing|news(?:letter)?|team|office|admin|enquiries|enquiry|service|services|customer(?:[-._]?(?:service|services|care|support|relations))?|care|mail|email|updates?|offers?|deals|shop|store|bookings?|reservations?|billing|accounts?|invoices?|payments?|members?(?:hip)?|community|events?|press|jobs|careers|recruitment|hr|feedback|surveys?|system|automated|auto|web|online|service-?desk|e?receipts?|tickets?|no-?reply.*|reply|do-?not-?reply.*|notification.*|alerts?.*)$/;
 const businessName = /\b(?:ltd|limited|plc|llp|inc|group|team|support|service|services|shop|store|bank|energy|council|surgery|practice|clinic|dental|insurance|airlines?|hotel|bookings?|orders?|news|newsletter|club|magazine|media|online|uk|direct|agency|lettings?|estates?|university|college|school|trust|foundation|society|association|customer|customers|accounts?|department|office|no-?reply|notifications?|alerts?|updates?|deals|offers|rewards|via|from|the|at|and|&|\.com|\.co)\b/;
@@ -167,7 +168,7 @@ function judgeWords(head: Head, about: RuleAbout): RuleJudged {
   if (about.wroteTo && !head.list && !head.automatic) return doubtful(strong?.kind ?? "person", 72);
 
   const coldWays = cold.filter((one) => one.test(words)).length;
-  if (!about.wroteTo && (coldWays >= 2 || cold[6].test(words) || (coldWays === 1 && (cold[0].test(words) || cold[2].test(words) || cold[5].test(words)) && strong === null))) return rubbish;
+  if (!about.wroteTo && (coldWays >= 2 || (cold[6].test(words) && strong === null) || (coldWays >= 1 && windfall.test(words)) || (coldWays === 1 && (cold[0].test(words) || cold[2].test(words) || cold[5].test(words)) && strong === null))) return rubbish;
 
   if (promoSubject <= 1 && head.domain !== null && head.checks.state === "passed" && meetingPlaces.has(orgOf(head.domain)) && wroteThere.test(subject) && !fromTheSite.test(subject)) return doubtful("person", 66);
   if (stuck !== null && (strong === null || strong.score < 74)) return doubtful(stuck, 74);
@@ -243,9 +244,11 @@ const goodbye = /^(?:(?:kind|best|warm|kindest|many|with|warmest)\s+(?:regards|w
 export function ownWords(text: string, forwarded: boolean): string {
   const lines = text.split("\n");
   const kept: string[] = [];
+  const forwardAt = lines.findIndex((one) => forwardLine.test(one));
   let after = -1;
   let passedOn = forwarded;
   for (let i = 0; i < lines.length; i += 1) {
+    if (i === forwardAt) after = -1;
     const line = lines[i];
     if (line.startsWith(">")) continue;
     const two = `${line} ${lines[i + 1] ?? ""}`.trim();
@@ -255,13 +258,23 @@ export function ownWords(text: string, forwarded: boolean): string {
       if (/^\*?from:\*? /i.test(line) && lines.slice(i + 1, i + 6).filter((one) => /^\*?(?:sent|date|to|subject|cc):\*? /i.test(one)).length >= 2) break;
     }
     if (line === "--" || line === "-- ") {
-      if (kept.length > 0) break;
+      if (kept.length === 0) continue;
+      if (forwardAt <= i) break;
+      i = forwardAt - 1;
       continue;
     }
-    if (kept.length > 0 && legalLine.test(line)) break;
+    if (kept.length > 0 && legalLine.test(line)) {
+      if (forwardAt <= i) break;
+      i = forwardAt - 1;
+      continue;
+    }
     if (/^(?:sent from my|get outlook for|sent via|sent from (?:outlook|yahoo|mail for)|do you really need to print|please consider the environment)\b/i.test(line)) continue;
     if (after >= 0 && line !== "") after += 1;
-    if (after > 4) break;
+    if (after > 4) {
+      if (forwardAt <= i) break;
+      i = forwardAt - 1;
+      continue;
+    }
     if (after < 0 && goodbye.test(line) && kept.length > 0) after = 0;
     passedOn ||= forwardLine.test(line);
     kept.push(line);

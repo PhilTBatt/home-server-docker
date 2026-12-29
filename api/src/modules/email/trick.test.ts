@@ -96,6 +96,10 @@ const ordinary = [
   "Here are this week's top stories from the paper.",
   "Your booking at the Old Mill is confirmed for two people.",
   "Can you mark your calendar for the 14th? It's Dad's birthday.",
+  "If you have received this email in error, please delete it.",
+  "This mail should reach you within two days.",
+  "Please check the email address you are using is right.",
+  "The smart meter should be fitted by a trained engineer.",
 ];
 
 test("words that seem written for an AI are spotted: plainly, in our own shapes, in other languages, spaced out, hidden, turned round or encoded", () => {

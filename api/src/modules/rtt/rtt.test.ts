@@ -352,6 +352,16 @@ test("with the stand-in switched on the client uses it, holds no token, gives th
   }
 });
 
+test("the stops list held back by the hub's own limit is asked for again in seconds, not after the long wait for one that failed", async () => {
+  let now = londonLocalMs(day, 9 * 60);
+  const budget = createBudget(() => now, { minute: 3, hour: 100, day: 1000 });
+  const client = createRttClient({ standIn: true, token: "", tokenKind: "access" }, { fetcher: createRttStandIn(() => now), now: () => now, budget });
+  while (budget.view().left.minute > 0) budget.take();
+  await assert.rejects(client.stops());
+  now += 61_000;
+  assert.equal((await client.stops()).length, standInStations.length);
+});
+
 test("every shape the hub couldn't check against a live reply is listed, so the guide and the record can say so", () => {
   assert.ok(unverifiedShapes.length >= 8);
   for (const one of unverifiedShapes) assert.ok(one.what.length > 0 && one.why.length > 20, one.what);

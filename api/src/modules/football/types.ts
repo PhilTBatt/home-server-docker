@@ -12,7 +12,7 @@ export type FootballTeam = { id: number; name: string; short: string; tla: strin
 export type FootballScore = { home: number; away: number };
 export type FootballMatch = { id: number; competition: string; matchday: number | null; kickoff: string; provisional: boolean; status: FootballStatus; home: FootballTeam; away: FootballTeam; score: FootballScore | null };
 export type FootballRow = { position: number; team: FootballTeam; played: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number; form: string | null };
-export type FootballRead = { source: SourceState; at: string | null; season: number | null; matchday: number | null; round: FootballMatch[]; roundRead: boolean; recent: FootballMatch[]; team: FootballMatch[]; table: FootballRow[] | null; dropped: number };
+export type FootballRead = { source: SourceState; at: string | null; season: number | null; matchday: number | null; round: FootballMatch[]; roundRead: boolean; recentRead: boolean; recent: FootballMatch[]; team: FootballMatch[]; table: FootballRow[] | null; dropped: number };
 export type Football = { read(): FootballRead; refresh(): Promise<FootballRead>; start(): void; stop(): void };
 
 export type FootballSide = { id: number; name: string; short: string; tla: string; ours: boolean };

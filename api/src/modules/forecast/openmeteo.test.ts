@@ -31,6 +31,15 @@ test("Open-Meteo's reply becomes hours in UTC, days in London dates, rounded, wi
   assert.deepEqual(read.days[6], { date: "2026-12-05", high: null, low: null, rainChance: null, rainMm: null, sky: "clear", sunrise: "2026-12-05T07:45:00.000Z", sunset: "2026-12-05T16:00:00.000Z" });
 });
 
+test("rain, showers and gusts, which Open-Meteo gives for the hour before each time, are shown in the hour they fall in", () => {
+  const body = openMeteoBody();
+  body.hourly.wind_gusts_10m[10] = 40;
+  const { hours } = readOpenMeteo(body);
+  assert.deepEqual([body.hourly.precipitation[17], hours[16].rainMm, hours[17].rainMm], [1.24, 1.2, 0]);
+  assert.deepEqual([hours[15].sky, hours[16].sky, hours[17].sky], ["cloudy", "rain", "cloudy"]);
+  assert.deepEqual([hours[9].gustMph, hours[10].gustMph], [40, 21.7]);
+});
+
 test("local times are turned back into UTC with the reply's own fixed offset, as Open-Meteo's docs say", () => {
   const from = Date.parse("2026-07-01T00:00:00Z");
   const read = readOpenMeteo(openMeteoBody({ from, offset: 3600, current: from + 12 * 3_600_000 }));
@@ -55,12 +64,13 @@ test("odd values are dropped to null or unknown rather than trusted, and an odd 
   const body = openMeteoBody();
   body.hourly.temperature_2m[0] = 999;
   (body.hourly.weather_code as unknown[])[1] = "61";
-  (body.hourly.precipitation_probability as unknown[])[2] = -5;
+  (body.hourly.precipitation_probability as unknown[])[3] = -5;
   (body.hourly.wind_speed_10m as unknown[])[3] = Number.NaN;
   (body.hourly.time as unknown[])[4] = "29/11/2026 04:00";
   const read = readOpenMeteo(body);
   assert.deepEqual([read.hours[0].temp, read.hours[1].sky, read.hours[2].rainChance, read.hours[3].windMph], [null, "unknown", null, null]);
   assert.equal(read.hours.length, 167);
+  assert.deepEqual([read.hours[166].rainChance, read.hours[166].gustMph], [null, null], "the last hour's rain and gusts come after the reply ends");
   const short = openMeteoBody();
   short.hourly.wind_gusts_10m.pop();
   assert.ok(readOpenMeteo(short).hours.every((hour) => hour.gustMph === null), "a column of the wrong length is unknown, never shifted");

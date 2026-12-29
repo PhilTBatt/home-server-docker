@@ -4,7 +4,7 @@ import type { RttCall, RttLineUpService, RttService, RttTimes } from "../rtt/sha
 export const lookAroundMinutes = 30;
 export const mostNearest = 4;
 export const mostDaysAhead = 6;
-export const stationTextPattern = /^[A-Za-z0-9][A-Za-z0-9 '&.,()-]{1,59}$/;
+export const stationTextPattern = /^[A-Za-z0-9][A-Za-z0-9 '\u2019&.,()-]{1,59}$/;
 
 export type RunAsk = { from: string; at: string; day: string; to: string | null };
 export type StopTimes = { booked: string | null; expected: string | null; actual: boolean; late: number | null };
@@ -45,6 +45,7 @@ export function isCode(text: string): boolean {
 export function plainName(text: string): string {
   return text
     .toLowerCase()
+    .replace(/['\u2019]/g, "")
     .replace(/&/g, " and ")
     .replace(/\bst\b\.?/g, "saint")
     .replace(/[^a-z0-9]+/g, " ")

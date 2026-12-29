@@ -32,7 +32,7 @@ export const roadmapWhy = {
   off: "The planning chat's list in the brain isn't switched on",
 } as const;
 
-const headingLine = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const headingLine = /^\s{0,3}#{1,6}\s(.*)$/;
 const itemLine = /^([-*+])\s+(?:\[[ xX]\]\s+)?(.*)$/;
 const numberOnly = /^#?(\d{1,4}[a-z]?)$/;
 const numberFirst = /^#?(\d{1,4}[a-z]?)[:.)]\s+(.+)$/;

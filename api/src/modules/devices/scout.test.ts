@@ -72,7 +72,7 @@ test("a sweep whose ping couldn't run says so in the scout's fixed words", () =>
   assert.deepEqual(read.ping, { at: "2026-11-29T12:00:00.000Z", ok: false, why: "The scout's ping couldn't run", sent: null, answered: [] });
 });
 
-test("entries that aren't a private address, a real MAC and a known state are dropped and counted; a MAC seen twice is kept once", () => {
+test("entries that aren't a private address, a real MAC and a known state are dropped and counted; the same row twice is kept once", () => {
   const seen = [
     { ip: "192.168.50.5", mac: "aa:bb:cc:dd:ee:01", state: "reachable" },
     { ip: "8.8.8.8", mac: "aa:bb:cc:dd:ee:02", state: "reachable" },
@@ -82,11 +82,21 @@ test("entries that aren't a private address, a real MAC and a known state are dr
     { ip: "192.168.50.8", mac: "aa:bb:cc:dd:ee:05", state: "failed" },
     { ip: "192.168.50.9", mac: "aa:bb:cc:dd:ee:01", state: "reachable" },
     { ip: "192.168.50.255", mac: "aa:bb:cc:dd:ee:06", state: "reachable" },
+    { ip: "192.168.50.5", mac: "aa:bb:cc:dd:ee:01", state: "stale" },
     "192.168.50.10",
   ];
   const read = readScoutText(file({ neigh: { at: "2026-11-29T12:00:00Z", ok: true, seen } }), now);
   assert.equal(read.state, "ok");
-  if (read.state === "ok") assert.deepEqual([read.neigh?.ok && read.neigh.seen.map((entry) => entry.ip), read.neigh?.dropped], [["192.168.50.5"], 8]);
+  if (read.state === "ok") assert.deepEqual([read.neigh?.ok && read.neigh.seen.map((entry) => entry.ip), read.neigh?.dropped], [["192.168.50.5", "192.168.50.9"], 8]);
+});
+
+test("a device seen at two addresses counts once, at the one that answers", () => {
+  const seen = [
+    { ip: "192.168.50.5", mac: "aa:bb:cc:dd:ee:01", state: "stale" },
+    { ip: "192.168.50.9", mac: "aa:bb:cc:dd:ee:01", state: "reachable" },
+    { ip: "192.168.50.7", mac: "aa:bb:cc:dd:ee:02", state: "stale" },
+  ];
+  assert.deepEqual(seenNow(readScoutText(file({ neigh: { at: "2026-11-29T12:00:00Z", ok: true, seen } }), now)).map((entry) => entry.ip), ["192.168.50.9"]);
 });
 
 test("private addresses are 10/8, 172.16/12 and 192.168/16 only, never a network or broadcast end", () => {

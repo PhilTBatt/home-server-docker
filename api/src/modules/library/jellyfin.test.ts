@@ -88,6 +88,18 @@ test("a title page gives a series' seasons in order with each episode, and the e
   assert.match(await why(readTitle({ ...o, itemId: "x" })), /isn't a Jellyfin item/);
 });
 
+test("a series nobody has started begins at season 1, not at its specials", async (t) => {
+  const usual = jellyfinRoutes();
+  const special = { ...episode, Id: "9".repeat(32), Name: "A special", ParentIndexNumber: 0, IndexNumber: 1 };
+  const first = { ...episode, Id: "8".repeat(32), Name: "The start", ParentIndexNumber: 1, IndexNumber: 1 };
+  const { o } = await jellyfin(t, (request, response, url) => {
+    if (!url.pathname.startsWith("/Shows/")) return usual(request, response, url);
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ Items: url.pathname.endsWith("/Episodes") ? [special, first] : [] }));
+  });
+  assert.deepEqual((await readTitle({ ...o, itemId: seriesId })).next, { id: "8".repeat(32), title: "The start", season: 1, episode: 1, fromMinutes: 0 });
+});
+
 test("seasons are capped and an episode without a season goes under Specials", () => {
   const many = { Items: Array.from({ length: 100 }, (_, i) => ({ ...episode, Id: `${String(i).padStart(2, "0")}${"a".repeat(30)}`, IndexNumber: i })) };
   assert.equal(seasonsOf(many, null)[0].episodes.length, 60);

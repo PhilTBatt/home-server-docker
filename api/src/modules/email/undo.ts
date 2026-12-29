@@ -63,7 +63,11 @@ export async function labelEach(box: Pick<EmailBox, "label">, account: GoogleAcc
   } catch (error) {
     if (ids.length < 2 || signal.aborted || (error as { retry?: unknown }).retry !== false || ![404, 502].includes(statusIn(error) ?? 0)) throw error;
     for (const id of ids) {
-      await box.label(account, [id], change, signal);
+      try {
+        await box.label(account, [id], change, signal);
+      } catch (alone) {
+        if (signal.aborted || statusIn(alone) !== 404) throw alone;
+      }
       did?.(id);
     }
   }
@@ -176,7 +180,11 @@ export function createUndo(options: { box: Pick<EmailBox, "label">; file?: strin
   async function put(entry: UndoEntry, taken: UndoTaken, signal: AbortSignal): Promise<void> {
     while (taken.back < taken.ids.length) {
       const batch = taken.ids.slice(taken.back, taken.back + undoBatch);
-      await labelEach(options.box, taken.account, batch, { add: ["INBOX"], remove: [] }, signal);
+      try {
+        await labelEach(options.box, taken.account, batch, { add: ["INBOX"], remove: [] }, signal);
+      } catch (error) {
+        if (batch.length > 1 || signal.aborted || statusIn(error) !== 404) throw error;
+      }
       taken.back += batch.length;
       entry.state = "begun";
       await write();
@@ -232,13 +240,22 @@ export function createUndo(options: { box: Pick<EmailBox, "label">; file?: strin
         if (taking.length === 0) return 0;
         const was = { state: entry.state, last: entry.last };
         if (!entry.taken.includes(held)) entry.taken.push(held);
-        held.ids.push(...fresh);
+        const listed = [...held.ids];
+        const backWas = held.back;
+        const again = new Set(asked.filter((one) => known.has(one)));
+        const stillBack = listed.slice(0, backWas).filter((one) => !again.has(one));
+        held.ids = [...stillBack, ...listed.slice(backWas), ...listed.slice(0, backWas).filter((one) => again.has(one)), ...fresh];
+        held.back = stillBack.length;
         entry.state = "begun";
         entry.last = now();
         const moved = new Set<string>();
         const takeBack = () => {
-          held.ids = [...held.ids.slice(0, held.ids.length - fresh.length), ...fresh.filter((one) => moved.has(one))];
-          if (moved.size > 0) return;
+          if (moved.size > 0) {
+            held.ids = held.ids.filter((one) => known.has(one) || moved.has(one));
+            return;
+          }
+          held.ids = listed;
+          held.back = backWas;
           entry.state = was.state;
           entry.last = was.last;
         };

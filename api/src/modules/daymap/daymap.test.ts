@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -234,4 +234,29 @@ test("the counts are a personal store: counted by day with the oldest, and forge
 
 test("shortName takes out hidden tag letters and the other invisible characters", () => {
   assert.equal(shortName(`Gym${String.fromCodePoint(0xe0041)}\u2066\u3164`), "Gym");
+});
+
+test("a tally file that can't be read is never written over, is tried again, and a damaged one is kept as .bad", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "daymap-bad-"));
+  const day = Date.parse("2026-12-02T09:00:00Z");
+  const file = join(folder, tallyFile);
+  await mkdir(file);
+  const logs: string[] = [];
+  const tally = createDayTally({ folder, now: () => day, log: (facts) => logs.push(String(facts.event)) });
+  await tally.load();
+  await tally.add("jarvis", day);
+  assert.equal((await stat(file)).isDirectory(), true);
+  assert.deepEqual(logs, ["unreadable", "not saved"]);
+  await rm(file, { recursive: true });
+  const old = createDayTally({ folder, now: () => day });
+  await old.add("pages", day);
+  await tally.add("jarvis", day);
+  const both = JSON.parse(await readFile(file, "utf8"))["2026-12-02"];
+  assert.deepEqual([both.jarvis[9], both.pages[9]], [1, 1]);
+  await writeFile(file, "{ half");
+  const damaged = createDayTally({ folder, now: () => day });
+  await damaged.add("jarvis", day);
+  assert.equal(await readFile(`${file}.bad`, "utf8"), "{ half");
+  await damaged.forget();
+  await assert.rejects(stat(`${file}.bad`));
 });

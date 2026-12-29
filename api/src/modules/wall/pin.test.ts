@@ -171,6 +171,18 @@ test("keep the trains up till I leave follows the leave nudge's train and lets g
   assert.equal(desk.view(morning + 120_000).page, null);
 });
 
+test("a train that slips keeps its page up until it goes", () => {
+  const leave = { now: { state: "waiting", expected: "08:12" } as LeaveNow };
+  const { desk, pins } = pinsWith({ leave });
+  pins.pin({ page: "train", how: "leave", minutes: null, by: "words" }, morning);
+  leave.now = { state: "sent", expected: "08:40" };
+  pins.view(morning + 60_000);
+  desk.view(morning + 60_000);
+  assert.equal(pins.view(morning + 45 * 60_000)?.id, "train");
+  assert.equal(desk.view(morning + 45 * 60_000).page?.id, "train");
+  assert.equal(pins.view(morning + 62 * 60_000), null);
+});
+
 test("till I leave without a nudge to follow keeps the trains up for the fallback, and the nudge's later state can't end it", () => {
   const { desk, pins } = pinsWith();
   const kept = pins.pin({ page: "train", how: "leave", minutes: null, by: "words" }, morning);

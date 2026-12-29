@@ -83,7 +83,7 @@ export function createSubscriptions(options: SubscriptionsOptions): Subscription
     const at = now();
     const accounts = await options.auth.accounts();
     const states: SubscribedAccount[] = [];
-    const channels: string[] = [];
+    const lists: string[][] = [];
     for (const account of accounts) {
       if (!withYoutube(account.scopes)) {
         const name = accountName(account.id).replace(/^./, (first) => first.toUpperCase());
@@ -93,7 +93,7 @@ export function createSubscriptions(options: SubscriptionsOptions): Subscription
       const started = now();
       try {
         const ids = await ask(account.id);
-        for (const one of ids) if (!channels.includes(one)) channels.push(one);
+        lists.push(ids);
         states.push({ id: account.id, label: account.label, state: "ok", why: null, channels: ids.length });
         log(`google: read ${ids.length} YouTube subscriptions for account ${account.id} in ${Math.round(now() - started)} ms`);
       } catch (error) {
@@ -102,6 +102,7 @@ export function createSubscriptions(options: SubscriptionsOptions): Subscription
         log(`google: reading account ${account.id}'s YouTube subscriptions failed (${error instanceof GoogleProblem ? error.status : "unknown"}) after ${Math.round(now() - started)} ms`);
       }
     }
+    const channels = [...new Set(Array.from({ length: Math.max(0, ...lists.map((one) => one.length)) }, (_, at) => lists.flatMap((one) => one.slice(at, at + 1))).flat())];
     const okCount = states.filter((one) => one.state === "ok").length;
     const source: SourceState = accounts.length === 0 ? { state: "failed", why: noYoutubeAccount } : okCount === 0 ? { state: "failed", why: states[0]?.why ?? "The YouTube subscriptions couldn't be read" } : { state: "ok", why: null };
     return { source, at: okCount === 0 ? null : new Date(at).toISOString(), accounts: states, channels: channels.slice(0, subscribedMost) };

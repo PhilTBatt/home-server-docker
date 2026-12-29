@@ -88,6 +88,12 @@ function dayFlag(value: unknown): boolean | null {
   return value === 1 ? true : value === 0 ? false : null;
 }
 
+function codeFor(codes: unknown[], index: number): unknown {
+  const falling = (code: unknown): boolean => typeof code === "number" && code >= 51;
+  const next = codes[index + 1];
+  return next !== undefined && (falling(next) || falling(codes[index])) ? next : codes[index];
+}
+
 export function readOpenMeteo(body: unknown): Fetched {
   if (!isObject(body)) throw new SourceFailed(openMeteoWhys.odd);
   const offset = body.utc_offset_seconds;
@@ -101,7 +107,7 @@ export function readOpenMeteo(body: unknown): Fetched {
   times.forEach((time, index) => {
     const at = utcOf(time, offset);
     if (at === null) return;
-    hours.push({ at, temp: celsius(temps[index]), feels: celsius(feels[index]), rainChance: chance(chances[index]), rainMm: millimetres(amounts[index]), sky: wmoSky(codes[index]), windMph: mph(winds[index]), gustMph: mph(gusts[index]), day: dayFlag(days[index]) });
+    hours.push({ at, temp: celsius(temps[index]), feels: celsius(feels[index]), rainChance: chance(chances[index + 1]), rainMm: millimetres(amounts[index + 1]), sky: wmoSky(codeFor(codes, index)), windMph: mph(winds[index]), gustMph: mph(gusts[index + 1]), day: dayFlag(days[index]) });
   });
   if (hours.length === 0) throw new SourceFailed(openMeteoWhys.odd);
   const daily = body.daily;

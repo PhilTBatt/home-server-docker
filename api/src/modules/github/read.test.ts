@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { githubVersion } from "../catchup/github.js";
 import { createGithub, createGithubStore, githubWhys, keptRead, lastFile, lastReadFile, readPulls, readRepo, readRun, readWeeks, topLanguages, yearOf, type GithubFacts } from "./read.js";
-import { scanJob, scanWorkflow } from "./secret-scan.js";
+import { knownScan, scanJob, scanWorkflow } from "./secret-scan.js";
 import { githubCaps, githubLimits, type GithubRead, type GithubRepo } from "./types.js";
 
 const token = "github_pat_test_0123456789abcdefghij";
@@ -501,6 +501,10 @@ test("the secret scan is its own job's result and time, never the other check's 
   } finally {
     await stand.close();
   }
+  const passed = { state: "passed" as const, at: "2026-12-20T10:01:00.000Z", repos: 1 };
+  assert.deepEqual(knownScan(passed, 0, null), passed);
+  assert.equal(knownScan(passed, 1, null)?.state, "other", "one repo that couldn't be read means it isn't all clear");
+  assert.equal(knownScan(passed, 1, { ...passed, state: "failed" })?.state, "failed", "a failure isn't cleared by not being able to look");
 });
 
 test("a scan that's missing, half done or an odd shape is not known, never a pass", async () => {

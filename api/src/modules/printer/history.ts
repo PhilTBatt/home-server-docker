@@ -227,7 +227,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   function describe(record: PrintRecord): Promise<void> {
     return inTurn(async () => {
       const facts = await options.sliced?.(record.name).catch(() => null);
-      if (facts !== null && facts !== undefined) Object.assign(record, { title: facts.title, plate: facts.plate, estimateMinutes: facts.minutes, grams: facts.grams, filaments: facts.filaments.slice(0, mostFilaments) });
+      Object.assign(record, { title: facts?.title ?? null, plate: facts?.plate ?? null, estimateMinutes: facts?.minutes ?? null, grams: facts?.grams ?? null, filaments: facts?.filaments.slice(0, mostFilaments) ?? [] });
       await persist();
     });
   }

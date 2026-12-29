@@ -454,3 +454,13 @@ test("a list that can't be read is never written over by the next print, which i
   await mkdir(join(shut, historyName));
   assert.equal((await bench(shut)).prints.damaged(), true, "a file the hub isn't let open is no more an empty list than a broken one");
 });
+
+test("a print that turns out to have another name drops the title, grams and estimate looked up for the old one", async () => {
+  const on = await bench(undefined, undefined, async (name) => (name === "old-one" ? { title: "Old one", plate: 1, minutes: 30, grams: 40, filaments: [{ type: "PLA", colour: null, grams: 40 }] } : null));
+  await run(on, "old-one", "finish", 2);
+  await on.step({ gcode_state: "PREPARE", mc_percent: 0, layer_num: 0 }, 5 * 60_000);
+  await on.step({ subtask_name: "from-a-card", gcode_file: "from-a-card.gcode.3mf" }, 60_000);
+  await on.prints.settled();
+  const now = on.prints.current();
+  assert.deepEqual([now?.name, now?.title, now?.plate, now?.estimateMinutes, now?.grams, now?.filaments], ["from-a-card", null, null, null, null, []]);
+});

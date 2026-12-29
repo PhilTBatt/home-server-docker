@@ -227,7 +227,7 @@ export function tramsOf(network: TramNetwork, dots: RadarDot[]): RadarTram[] {
     .map((dot) => {
       const pattern = network.patterns[dot.pattern];
       const next = nextStopOf(pattern, dot.t);
-      const inMinutes = Math.max(0, Math.round(dot.wait ?? pattern.minutes[next] - dot.t));
+      const inMinutes = Math.max(0, Math.round(pattern.minutes[next] - dot.t));
       const at = positionAt(pattern, dot.t);
       return { to: pattern.to, from: network.stations[pattern.stops[next - 1]].name, next: network.stations[pattern.stops[next]].name, inMinutes, at: [Math.round(at[0] * 1e4) / 1e4, Math.round(at[1] * 1e4) / 1e4] as LonLat };
     })

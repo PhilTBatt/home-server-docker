@@ -135,6 +135,7 @@ export function declaredIn(text: string): Declared {
     const important = /!\s*important$/.test(whole);
     const value = (important ? whole.slice(0, whole.lastIndexOf("!")).trim() : whole).slice(0, mostValue);
     if (value === "" || (says.get(name)?.important === true && !important)) return;
+    if (!understood(name, value)) return;
     says.set(name, { value, important });
   };
   for (let i = 0; i < clean.length; i += 1) {
@@ -156,6 +157,29 @@ function zero(value: string | undefined, most = 1): boolean {
   return length !== null && length <= most;
 }
 
+const everyWhere = /^(?:inherit|initial|unset|revert|revert-layer)$/;
+const worksItOut = /\b(?:calc|min|max|clamp|var|env)\(/;
+const knownWords: Readonly<Record<string, RegExp>> = {
+  display: /^(?:none|block|inline|inline-block|flex|inline-flex|grid|inline-grid|flow-root|contents|list-item|run-in|ruby|math|table|inline-table|table-(?:row|cell|column|caption|row-group|header-group|footer-group|column-group)|(?:block|inline)? ?(?:flow|flow-root|flex|grid|table|ruby)(?: list-item)?)$/,
+  visibility: /^(?:visible|hidden|collapse)$/,
+  "content-visibility": /^(?:visible|hidden|auto)$/,
+  position: /^(?:static|relative|absolute|fixed|sticky|-webkit-sticky)$/,
+  overflow: /^(?:(?:visible|hidden|clip|scroll|auto|overlay) ?){1,2}$/,
+  "overflow-x": /^(?:visible|hidden|clip|scroll|auto|overlay)$/,
+  "overflow-y": /^(?:visible|hidden|clip|scroll|auto|overlay)$/,
+  opacity: /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?%?$/,
+  zoom: /^(?:normal|reset|(?:\d+\.?\d*|\.\d+)%?)$/,
+};
+const lengthWords = /^(?:auto|none|normal|min-content|max-content|fit-content(?:\(.*\))?|-webkit-fill-available|stretch)$/;
+const lengths = new Set(["height", "max-height", "width", "max-width", "line-height", "text-indent", "letter-spacing", "margin-left", "margin-top", "margin-right", "margin-bottom", "left", "top", "right", "bottom"]);
+
+function understood(name: string, value: string): boolean {
+  if (everyWhere.test(value) || worksItOut.test(value)) return true;
+  if (name === "font-size") return sizeOf(value, 16) !== null;
+  if (lengths.has(name)) return lengthWords.test(value) || lengthOf(value) !== null;
+  return knownWords[name]?.test(value) ?? true;
+}
+
 function gone(value: string | undefined): boolean {
   if (value === undefined) return false;
   return value.split(/\s+/).some((one) => (lengthOf(one, 16, 100) ?? 0) <= -farAway);
@@ -170,7 +194,8 @@ export function hidesIn(says: Declared, name: string): boolean {
   if (opacity !== undefined && (/^(?:calc|min|max|clamp|var)\(/.test(opacity) || Number.parseFloat(opacity) / (opacity.endsWith("%") ? 100 : 1) <= 0.1)) return true;
   if (/opacity\s*=\s*[0-9](?!\d)/.test(of("filter") ?? "")) return true;
   if (/^(?:0|0?\.0*[1-9]?\d*|[0-9]%)$/.test(of("zoom") ?? "") && Number.parseFloat(of("zoom") ?? "1") < 0.2) return true;
-  if (zero(of("line-height"), 1) && /hidden|clip/.test(of("overflow") ?? "")) return true;
+  const tall = of("line-height");
+  if (zero(tall !== undefined && /^\d*\.?\d+$/.test(tall) ? `${tall}em` : tall, 1) && /hidden|clip/.test(of("overflow") ?? "")) return true;
   if (/hidden|clip/.test(`${of("overflow") ?? ""} ${of("overflow-x") ?? ""} ${of("overflow-y") ?? ""}`) && ["height", "max-height", "width", "max-width"].some((key) => zero(of(key)))) return true;
   if (/^rect\(\s*[01](?:px)?[\s,]+[01](?:px)?[\s,]+[01](?:px)?[\s,]+[01](?:px)?\s*\)$/.test(of("clip") ?? "")) return true;
   const clip = of("clip-path") ?? of("-webkit-clip-path") ?? "";

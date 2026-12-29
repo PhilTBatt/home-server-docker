@@ -65,6 +65,17 @@ test("on an office day it buzzes at the leave time and again at the last call, o
   assert.equal(sent.length, 2);
 });
 
+test("a late train that's put back on time after the time to go has passed still gets its last call", async () => {
+  const { nudge, sent } = nudgeWith();
+  nudge.see([train("07:14", { expected: "07:30" })], on("06:50"));
+  assert.equal(await nudge.tick(on("07:03")), "waiting");
+  nudge.see([train("07:14")], on("07:04"));
+  await nudge.tick(on("07:04"));
+  assert.deepEqual(sent.map((one) => one.title), ["Last call"]);
+  await nudge.tick(on("07:05"));
+  assert.equal(sent.length, 1);
+});
+
 test("a cancelled usual train moves the nudge to the next one, and it sticks with that train after the buzz even when it leaves the board", async () => {
   const { nudge, sent } = nudgeWith();
   nudge.see([train("07:14", { cancelled: true }), train("07:29", { platform: "3" })], on("06:50"));

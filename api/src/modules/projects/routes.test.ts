@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { createNextStore, keptSteps, readNextText } from "./next.js";
+import { createNextStore, keptSteps, mostNextSteps, readNextText } from "./next.js";
 import { badNext, notListed, nextUnreadable, nextGuest, projectGuest, projects, projectsOff } from "./routes.js";
 import type { ProjectRead, Projects, ProjectsRead } from "./types.js";
 
@@ -91,13 +91,13 @@ test("a next steps file that can't be read is never written over", async () => {
   assert.equal(await readFile(file, "utf8"), "{not json");
 });
 
-test("steps for projects no longer listed are dropped on the next write", async () => {
+test("steps for projects no longer listed are still there after the next write", async () => {
   const folder = await mkdtemp(join(tmpdir(), "projects106-old-"));
   const file = join(folder, "next.json");
   await writeFile(file, JSON.stringify({ "example-user/old": { text: "Old", at: "2026-11-01T00:00:00.000Z" } }));
   const { server } = await app(file);
   await server.inject({ method: "PUT", url: "/projects/example-user/beta/next", payload: { text: "New" } });
-  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8"))), ["example-user/beta"]);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8"))), ["example-user/old", "example-user/beta"]);
 });
 
 test("the next step's text and the kept file are checked strictly", () => {
@@ -121,4 +121,18 @@ test("every route is a 404 saying how to switch it on while PROJECTS is empty", 
     const reply = await server.inject({ method, url, payload: method === "PUT" ? { text: "x" } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, projectsOff]);
   }
+});
+
+test("saving a next step keeps the ones for projects that have dropped off the list, letting the oldest go only when the file is full", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "projects-kept-")), "next.json");
+  const kept = Object.fromEntries(Array.from({ length: mostNextSteps }, (_, n) => [`example-user/quiet-${n}`, { text: `Next ${n}`, at: new Date(Date.parse("2026-10-01T00:00:00Z") + n * 60_000).toISOString() }]));
+  const few = Object.fromEntries(Object.entries(kept).slice(0, 2));
+  await writeFile(file, JSON.stringify(few));
+  const next = createNextStore({ file });
+  await next.set("example-user/alpha", "Do it", ["example-user/alpha"]);
+  assert.deepEqual(Object.keys((await next.read()).steps).sort(), ["example-user/alpha", "example-user/quiet-0", "example-user/quiet-1"]);
+  await writeFile(file, JSON.stringify(kept));
+  await next.set("example-user/alpha", "Do it", ["example-user/alpha"]);
+  const steps = (await next.read()).steps;
+  assert.deepEqual([Object.keys(steps).length, "example-user/quiet-0" in steps, "example-user/quiet-1" in steps, "example-user/alpha" in steps], [mostNextSteps, false, true, true]);
 });

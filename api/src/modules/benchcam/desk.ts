@@ -245,7 +245,7 @@ export function createCameraDesk(options: DeskOptions): CameraDesk {
       return;
     }
     const guide = link.guide();
-    const same = build.guide === guide;
+    const same = build.guide === guide && (guide === null || build.finished !== guide);
     if (!same) build = newBuild(guide);
     else if (before !== null && now.step.step === before.step.step + 1 && byHand.includes(before.step.kind) && build.slipped !== before.place) build.right += 1;
     build.ticked = null;

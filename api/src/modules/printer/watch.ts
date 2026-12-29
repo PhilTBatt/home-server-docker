@@ -37,7 +37,7 @@ export type Judged = { verdict: Verdict; kind?: FailKind; sure: number };
 export type WatchedPrint = { id: string; state: PrinterView["state"]; layer: number | null; layers: number | null };
 export type Look = { look: string; print: string; jpeg: Buffer; at: number; layer: number; layers: number | null };
 export type Acted = "paused" | "pinged";
-export type WatchState = "idle" | "early" | "watching" | "no jarvis" | "capped" | "acted";
+export type WatchState = "idle" | "early" | "watching" | "no picture" | "no jarvis" | "capped" | "acted";
 export type WatchView = { state: WatchState; everyMinutes: number; fromLayer: number; last: { at: string; verdict: Verdict | null; kind: FailKind | null } | null; acted: Acted | null; proof: boolean; today: number; mostADay: number };
 export type WatchCounts = { looks: number; worried: number; since: string };
 export type VerdictTaken = "done" | "unknown";
@@ -120,16 +120,25 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
     return day.looks;
   }
 
+  let blind = false;
+  const usable = (frame: ReturnType<WatchDeps["frame"]>): frame is NonNullable<ReturnType<WatchDeps["frame"]>> => frame !== null && frame.jpeg.length <= mostFrameBytes && isJpeg(frame.jpeg);
+
   function wake(): void {
     const waiting = waiters;
     waiters = [];
     for (const one of waiting) one();
   }
 
+  const printing = (print: string): boolean => {
+    const current = deps.print();
+    return current !== null && current.id === print && current.state === "printing";
+  };
+
   async function act(mine: Per, kind: FailKind | null): Promise<void> {
+    const before = deps.print();
+    if (!printing(mine.print)) return;
     mine.acted = "pinged";
     mine.sawPaused = false;
-    const before = deps.print();
     const control = deps.control();
     let paused = false;
     if (before !== null && before.id === mine.print && before.state === "printing" && (control === "works" || control === "unknown")) {
@@ -138,6 +147,12 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
       } catch {
         paused = false;
       }
+    }
+    const after = deps.print();
+    if (!paused && after !== null && after.id === mine.print && after.state === "paused") paused = true;
+    if (!paused && !printing(mine.print)) {
+      mine.acted = null;
+      return;
     }
     if (paused) {
       mine.acted = "paused";
@@ -184,7 +199,13 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
       if (taken !== null && at - taken.takenAt < lookMostMs) return;
       if (today(at) >= settings.mostADay) return;
       const frame = deps.frame();
-      if (frame === null || frame.jpeg.length > mostFrameBytes || !isJpeg(frame.jpeg)) return;
+      if (!usable(frame)) {
+        if (!blind) deps.log?.("no camera picture to look at, so the print isn't being watched");
+        blind = true;
+        return;
+      }
+      if (blind) deps.log?.("the camera's pictures are back, so the print is being watched again");
+      blind = false;
       desk = { look: (deps.newId ?? (() => randomBytes(8).toString("hex")))(), print: current.id, jpeg: frame.jpeg, at, layer: current.layer, layers: current.layers };
       per.offeredAt = at;
       wake();
@@ -245,6 +266,7 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
         per.failedHash = mine.hash;
         per.proof = mine.jpeg;
         if (per.run >= failedInARow) await act(per, judged.kind ?? null);
+        if (per !== null && per.acted === null) per.run = Math.min(per.run, failedInARow - 1);
         return "done";
       });
       turn = next.catch(() => undefined);
@@ -255,7 +277,7 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
       const current = deps.print();
       const mine = per !== null && current !== null && per.print === current.id ? per : null;
       const alive = polledAt !== null && at - polledAt < jarvisQuietMs;
-      const state: WatchState = mine?.acted != null ? "acted" : current === null || current.state !== "printing" ? "idle" : !alive ? "no jarvis" : today(at) >= settings.mostADay ? "capped" : current.layer === null || current.layer < settings.fromLayer ? "early" : "watching";
+      const state: WatchState = mine?.acted != null ? "acted" : current === null || current.state !== "printing" ? "idle" : !alive ? "no jarvis" : today(at) >= settings.mostADay ? "capped" : current.layer === null || current.layer < settings.fromLayer ? "early" : !usable(deps.frame()) ? "no picture" : "watching";
       return { state, everyMinutes: settings.everyMinutes, fromLayer: settings.fromLayer, last: mine?.last == null ? null : { at: new Date(mine.last.at).toISOString(), verdict: mine.last.verdict, kind: mine.last.kind }, acted: mine?.acted ?? null, proof: mine?.proof != null && mine.acted !== null, today: today(at), mostADay: settings.mostADay };
     },
     counts() {

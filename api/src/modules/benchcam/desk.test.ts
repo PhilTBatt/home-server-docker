@@ -135,6 +135,31 @@ test("a hole joined to the right one is said to be fine at once, once, with no c
   assert.equal(words.unsureWords("joined", { need: { kind: "led", name: "red LED", look: "" }, mark: { holes: ["b9", "b12"], wire: null, part: "led1" } }), `${words.joinedUp} Check it's the right way round, then say next step.`);
 });
 
+test("the same guide built a second time gets its own look before power, like the first", () => {
+  const rig = opened({ looksOn: true });
+  const session = rig.open();
+  rig.jarvisLooks();
+  rig.see();
+  const reach = () => {
+    for (let step = 0; step < 6; step += 1) rig.tap("done");
+    return rig.see().ask?.ask;
+  };
+  assert.equal(reach(), "board");
+  const added = look(rig, session, { ask: "board", by: "itself" });
+  assert.ok("look" in added);
+  rig.desk.takeLook(rig.at());
+  rig.desk.answerLook(added.look, nothingWrong, rig.at());
+  rig.tap("skip-look");
+  rig.tap("done");
+  assert.deepEqual(rig.finished, [benchGuide.id]);
+  rig.pass(2_000);
+  rig.see();
+  rig.jarvisLooks();
+  rig.walk.beginGuide(benchGuide);
+  rig.see();
+  assert.equal(reach(), "board");
+});
+
 test("going back from the power on the phone says to take it out first", () => {
   const rig = opened();
   while (rig.walk.open()?.id !== "power") rig.tap("done");

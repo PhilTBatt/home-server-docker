@@ -44,7 +44,8 @@ test("a sort answer names every email once and no other, with fixed words only, 
 test("a detail answer has a checked line, a real day near now or none, and a plain yes or no", () => {
   assert.deepEqual(readAnswer("detail", { mail: [read(5, { doBy: null, waiting: true }), read(4)] }, detail), { mail: [read(4), read(5, { doBy: null, waiting: true })] });
   const one = (more: Record<string, unknown>) => readAnswer("detail", { mail: [read(4), read(5, more)] }, detail);
-  for (const more of [{ doBy: "2027-02-31" }, { doBy: "3 March" }, { doBy: "2029-01-01" }, { doBy: "2024-01-01" }, { doBy: "2027-3-3" }, { doBy: undefined }, { waiting: "no" }, { line: "" }, { line: "x".repeat(mostLine + 1) }, { line: "Pay at www.pay.example" }, { line: null }, { code: "1234" }]) assert.equal(one(more), null, JSON.stringify(more));
+  for (const more of [{ doBy: "2027-02-31" }, { doBy: "3 March" }, { doBy: "2027-3-3" }, { doBy: undefined }, { waiting: "no" }, { line: "" }, { line: "x".repeat(mostLine + 1) }, { line: "Pay at www.pay.example" }, { line: null }, { code: "1234" }]) assert.equal(one(more), null, JSON.stringify(more));
+  for (const doBy of ["2029-01-01", "2024-01-01"]) assert.deepEqual(one({ doBy }), { mail: [read(4), read(5, { doBy: null })] }, "a day too far off loses only itself");
   assert.notEqual(one({ doBy: "2028-12-23" }), null);
   assert.notEqual(one({ doBy: "2024-12-23" }), null);
   assert.notEqual(one({ line: "x".repeat(mostLine) }), null);
@@ -68,7 +69,12 @@ test("hidden characters are taken out of a line and it's one line, and one that'
 test("a search is a few plain words to look for: no search operators, no marks", () => {
   assert.deepEqual(readAnswer("search", { words: ["MOT", "garage"], from: null, since: "2026-06-01" }, search), { words: ["MOT", "garage"], from: null, since: "2026-06-01" });
   assert.deepEqual(readAnswer("search", { words: [], from: "Example Lettings", since: null }, search), { words: [], from: "Example Lettings", since: null });
-  for (const bad of [{ words: ["in:trash"], from: null, since: null }, { words: ['"MOT"'], from: null, since: null }, { words: ["-MOT"], from: null, since: null }, { words: ["(MOT)"], from: null, since: null }, { words: ["MOT"], from: "a@b.example", since: null }, { words: ["MOT"], from: null, since: "2026-06-31" }, { words: ["MOT"], from: null, since: "2020-06-01" }, { words: [], from: null, since: null }, { words: [""], from: null, since: null }, { words: Array(7).fill("MOT"), from: null, since: null }, { words: "MOT", from: null, since: null }, { words: ["MOT"], from: null }, { words: ["MOT"], from: null, since: null, q: "x" }]) assert.equal(readAnswer("search", bad, search), null, JSON.stringify(bad));
+  for (const bad of [{ words: ["in:trash"], from: null, since: null }, { words: ['"MOT"'], from: null, since: null }, { words: ["-MOT"], from: null, since: null }, { words: ["(MOT)"], from: null, since: null }, { words: ["MOT"], from: null, since: "2026-06-31" }, { words: ["MOT"], from: null, since: "2020-06-01" }, { words: [], from: null, since: null }, { words: [""], from: null, since: null }, { words: Array(7).fill("MOT"), from: null, since: null }, { words: "MOT", from: null, since: null }, { words: ["MOT"], from: null }, { words: ["MOT"], from: null, since: null, q: "x" }]) assert.equal(readAnswer("search", bad, search), null, JSON.stringify(bad));
+});
+
+test("a sender's own way of writing their name is looked for, and one that can't be is left out when there are words to go on", () => {
+  const from = (name: string, words = ["MOT"]) => readAnswer("search", { words, from: name, since: null }, search)?.from;
+  assert.deepEqual([from("Booking.com"), from("a@b.example"), from("a@b.example", [])], ["Booking", null, undefined]);
 });
 
 test("an answer names one of the emails it was given and says something, or both are null", () => {

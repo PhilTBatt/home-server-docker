@@ -328,11 +328,17 @@ export function createWorkshopLog(options: LogOptions): WorkshopLog {
     kept: async () => ({ items: kept.entries.length, photos: kept.entries.reduce((sum, one) => sum + one.photos.length, 0), bytes: await photos.bytes().catch(() => 0), oldest: kept.entries.reduce<string | null>((least, one) => (least === null || one.at < least ? one.at : least), null) }),
     forget: () =>
       inTurn(async () => {
-        for (const one of await photos.list().catch(() => [])) await photos.remove(one.name).catch(() => false);
+        const problems: unknown[] = [];
+        const listed = await photos.list().catch((error: unknown) => {
+          problems.push(error);
+          return [];
+        });
+        for (const one of listed) await photos.remove(one.name).catch((error: unknown) => problems.push(error));
         await rm(file, { force: true });
         kept = { v: 1, entries: [] };
         bad = false;
         loaded = true;
+        if (problems.length > 0) throw new Error("some of the workshop log's photos couldn't be deleted");
       }),
     settled: () => inTurn(async () => undefined),
   };
