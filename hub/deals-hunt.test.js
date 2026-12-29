@@ -116,7 +116,7 @@ test("a look the hub won't start says why in its words, and the button comes bac
   const page = await openPage({ features: { deals: true }, replies: { ...pageReplies(), "/api/deals/searches": listed, "POST /api/deals/scan": () => replied(429, { error: "There are no eBay calls to spare for a look today" }) } });
   await page.open("deals");
   await page.click("hunt-go");
-  assert.deepEqual([page.text("hunt-status"), page.byId("hunt-go").disabled], ["Couldn't look: There are no eBay calls to spare for a look today.", false]);
+  assert.deepEqual([page.text("hunt-status"), page.byId("hunt-go").disabled], [`Couldn't look: There are no eBay calls to spare for a look today. ${huntWords(last)}`, false]);
 });
 
 test("why a look was refused stays up through the page's own refreshes until the next tap", async () => {
@@ -124,7 +124,7 @@ test("why a look was refused stays up through the page's own refreshes until the
   await page.open("deals");
   await page.click("hunt-go");
   await page.pass(95_000);
-  assert.equal(page.text("hunt-status"), "Couldn't look: no eBay calls to spare.");
+  assert.equal(page.text("hunt-status"), `Couldn't look: no eBay calls to spare. ${huntWords(last)}`, "and what's listed is said to be from the last look");
   page.replies["POST /api/deals/scan"] = () => replied(202, look({ asked: "phones" }));
   await page.click("hunt-go");
   assert.match(page.text("hunt-status"), /^Looked for phones/);
@@ -161,7 +161,7 @@ test("a slow start can't be sent twice, and one that never answers gives the but
   await page.click(page.byId("deals-searches").querySelectorAll("button").find((/** @type {any} */ found) => found.getAttribute("aria-label") === "Have a look for Old Roombas"));
   assert.equal(page.asked("/api/deals/scan", "POST"), 1);
   await page.pass(2_000);
-  assert.deepEqual([page.text("hunt-status"), page.byId("hunt-go").disabled], ["Couldn't reach the API.", false]);
+  assert.deepEqual([page.text("hunt-status"), page.byId("hunt-go").disabled], [`Couldn't reach the API. ${huntWords(last)}`, false]);
 });
 
 test("asking while a look is already going follows that one", async () => {

@@ -103,7 +103,7 @@ import { loginGoneText, watchLogin } from "./login-watch.js";
 import { asideWords, clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { createHunt, huntKindName } from "./deals-hunt.js";
 import { createIdeas } from "./deals-ideas.js";
-import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, searchesTitle, sellerFacts, typesFound, unreadList } from "./deals-list.js";
+import { bestDeals, byPartType, checkedWords, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, searchesTitle, sellerFacts, typesFound, unreadList } from "./deals-list.js";
 import { drawPictures } from "./app-picture.js";
 import { createLevels } from "./levels.js";
 import { letSheetsMove, rollTo } from "./motion.js";
@@ -2588,7 +2588,7 @@ function offSections(searches) {
  * @returns {string}
  */
 function dealSummary(status) {
-  const ran = status.lastRun === null ? "Not checked yet." : `Last checked ${new Date(status.lastRun).toLocaleString()}.`;
+  const ran = status.lastRun === null ? "Not checked yet." : `Last checked ${checkedWords(status.lastRun, Date.now())}.`;
   const used = `Today: ${status.callsToday} of ${status.callsPerDay} calls, ${status.alertsToday} of ${status.alertsPerDay} alerts.`;
   const parts = [ran, used];
   if (status.quiet?.now) parts.push(`Quiet hours until ${status.quiet.to}: ${status.quiet.allow === "great" ? "only great deals and ending-soon alerts come through" : "alerts are held"}.`);
@@ -2658,7 +2658,7 @@ function listingRow(found) {
   words.append(wordsIn("span", "door-name", view.title), wordsIn("span", "row-sub", view.sub));
   const side = wordsIn("span", "row-side", "");
   side.append(wordsIn("span", "row-price", view.price));
-  if (view.pill !== null) side.append(wordsIn("span", view.pill.great ? "pill late" : view.pill.quiet ? "pill quiet-pill" : "pill", view.pill.text));
+  if (view.pill !== null) side.append(wordsIn("span", view.pill.quiet ? "pill quiet-pill" : "pill", view.pill.text));
   button.append(words, side);
   button.addEventListener("click", () => {
     showDeal({ ...view, facts: view.facts.map((words) => ({ words, link: null })) }, button, "Open the listing");

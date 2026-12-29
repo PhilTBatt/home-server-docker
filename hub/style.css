@@ -3877,6 +3877,7 @@ dialog::backdrop {
 .lib-search input {
   flex: 1;
   min-width: 0;
+  margin: 0;
 }
 
 .lib-shelves {
@@ -4198,13 +4199,6 @@ dialog::backdrop {
 
 .worth-over .worth-verdict {
   color: var(--warm);
-}
-
-.worth-history summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
 }
 
 .worth-wide {
@@ -6309,6 +6303,13 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.txc-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
 #txc-run[hidden] {
   display: none;
 }
@@ -6429,6 +6430,13 @@ dialog::backdrop {
   align-items: center;
   gap: 6px;
   min-height: 44px;
+}
+
+.jny-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 
 .jny-minutes {
@@ -8514,6 +8522,13 @@ dialog::backdrop {
   align-items: center;
   gap: 6px;
   min-height: 44px;
+}
+
+.lpl-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 
 #lpl-place {

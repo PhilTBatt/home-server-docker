@@ -136,6 +136,18 @@ export function stationAsked(typed) {
 }
 
 /**
+ * @param {string} typed
+ * @param {string[]} own
+ * @param {Favourite[]} listed
+ * @returns {string}
+ */
+export function knownStation(typed, own, listed) {
+  const wanted = typed.toLowerCase();
+  if (own.some((name) => name.toLowerCase() === wanted)) return typed;
+  return listed.find((one) => one.name.toLowerCase() === wanted)?.crs ?? typed;
+}
+
+/**
  * @param {StationDeparture} one
  * @returns {{ status: string, late: boolean }}
  */
@@ -337,27 +349,38 @@ function drawNames() {
 /**
  * @param {string} station
  * @param {boolean} [itself]
+ * @param {HTMLDialogElement | null} [sheet]
  * @returns {Promise<boolean>}
  */
-async function loadBoard(station, itself = false) {
+async function loadBoard(station, itself = false, sheet = null) {
   turn += 1;
   const mine = turn;
   opened = true;
   byItself = itself;
+  const before = unread;
   unread = null;
-  say("Asking National Rail...");
+  /** @param {string} text */
+  const tell = (text) => {
+    const inSheet = sheet !== null && sheet.open;
+    if (inSheet) part("board-form-status").textContent = text;
+    say(inSheet && board !== null ? "" : text);
+  };
+  const missed = () => {
+    unread = sheet !== null && sheet.open ? before : station;
+    return unread === null;
+  };
+  tell("Asking National Rail...");
   try {
     const response = await fetch(`/api/stations/board?station=${encodeURIComponent(station)}`, { cache: "no-store", signal: within(askMostMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (mine !== turn) return true;
     if (response.status !== 200 || !isStationBoard(reply)) {
-      say(boardError(reply, response.status));
-      if (response.status !== 200 && response.status < 500) return true;
-      unread = station;
-      return false;
+      tell(boardError(reply, response.status));
+      return (response.status !== 200 && response.status < 500) || missed();
     }
-    say("");
+    tell("");
+    if (sheet?.open) sheet.close();
     board = phoneBoard(reply);
     asked = station;
     shownCrs = reply.station;
@@ -369,9 +392,8 @@ async function loadBoard(station, itself = false) {
     return true;
   } catch {
     if (mine !== turn) return true;
-    say("The hub didn't answer.");
-    unread = station;
-    return false;
+    tell("The hub didn't answer.");
+    return missed();
   }
 }
 
@@ -380,6 +402,7 @@ function putAway() {
   opened = byItself = false;
   board = asked = shownCrs = unread = null;
   part("board-shown").hidden = true;
+  part("board-form-status").textContent = "";
   drawNames();
   drawKept();
 }
@@ -419,9 +442,10 @@ export async function loadBoardNames(guests = false) {
 
 /**
  * @param {string} station
+ * @param {HTMLDialogElement | null} [sheet]
  */
-async function pickBoard(station) {
-  told(await loadBoard(station));
+async function pickBoard(station, sheet = null) {
+  told(await loadBoard(station, false, sheet));
 }
 
 /**
@@ -460,7 +484,7 @@ export function showBoardCard(on, sheets, tell) {
     const station = stationAsked(/** @type {HTMLInputElement} */ (part("board-station")).value);
     problem.textContent = station === null ? "Type a station's three-letter code, or one of your names for a station." : "";
     if (station === null) return;
-    sheet.close();
-    void pickBoard(station);
+    const shown = board !== null && shownCrs !== null ? [{ crs: shownCrs, name: board.title }] : [];
+    void pickBoard(knownStation(station, names, [...(favourites?.list ?? []), ...shown]), sheet);
   });
 }

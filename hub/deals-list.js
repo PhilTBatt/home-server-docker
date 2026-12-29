@@ -1,4 +1,16 @@
 // @ts-check
+import { londonClock, londonDay } from "./london.js";
+
+/**
+ * @param {string} at
+ * @param {number} now
+ * @returns {string}
+ */
+export function checkedWords(at, now) {
+  const ms = Date.parse(at);
+  if (londonDay(ms) === londonDay(now)) return `at ${londonClock(ms)}`;
+  return `on ${new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short" }).format(ms).replace(",", "")} at ${londonClock(ms)}`;
+}
 
 /**
  * @param {readonly { code?: unknown }[]} problems
