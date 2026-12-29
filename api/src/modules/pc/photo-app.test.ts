@@ -37,7 +37,7 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
   const config = readConfig({ ...fewest, ...env, ...(options.guest === true ? { MODES: "on" } : {}), ...(options.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = options.guest === true ? createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} }) : undefined;
   if (modes !== undefined) await modes.load(new Date());
-  const app = await buildApp({ logger: false, config, pcFile: join(folder, "pc.json"), circuitsFile: join(folder, "circuits.json"), loginSessions: createLoginSessions({ file: join(folder, "sessions.json") }), ...(modes === undefined ? {} : { modes }), ...(options.lockdown === undefined ? {} : { lockdown: options.lockdown }) });
+  const app = await buildApp({ logger: false, config, jarvisWaitMs: 50, pcFile: join(folder, "pc.json"), circuitsFile: join(folder, "circuits.json"), loginSessions: createLoginSessions({ file: join(folder, "sessions.json") }), ...(modes === undefined ? {} : { modes }), ...(options.lockdown === undefined ? {} : { lockdown: options.lockdown }) });
   const loggedIn = config.login.sessions === true ? (await app.inject({ method: "POST", url: "/auth/login", payload: { token: fewest.API_TOKEN } })).cookies.find((one) => one.name === "hub_session")?.value : undefined;
   const phone: Record<string, string> = loggedIn === undefined ? { hub_token: fewest.API_TOKEN } : { hub_session: loggedIn };
   const added = await app.inject({ method: "POST", url: "/pc", headers: own, cookies: phone, payload: { name: "Example build", build: example() } });

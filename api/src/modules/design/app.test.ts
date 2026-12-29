@@ -52,7 +52,7 @@ async function appWith(env: Record<string, string> = on, render?: Renderer["rend
   };
   const modelLibrary = createModelLibrary({ dir, makeId: () => (++n).toString(16).padStart(8, "0"), pause: async () => undefined });
   const designParts = createDesignParts({ dir, most: config.modelDesign?.most, renderer });
-  const app = await buildApp({ logger: false, config, modes, lockdown, modelLibrary, designParts, printListFile: join(dir, "print-list.json"), pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json") });
+  const app = await buildApp({ logger: false, config, jarvisWaitMs: 50, modes, lockdown, modelLibrary, designParts, printListFile: join(dir, "print-list.json"), pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json") });
   const json = { "content-type": "application/json" };
   const post = (url: string, body: unknown, who: { cookies?: Record<string, string>; headers?: Record<string, string> } = { cookies: phone }) => app.inject({ method: "POST", url, payload: JSON.stringify(body), headers: { ...json, ...(who.headers ?? {}) }, ...(who.cookies === undefined ? {} : { cookies: who.cookies }) });
   const get = (url: string, who: { cookies?: Record<string, string>; headers?: Record<string, string> } = { cookies: phone }) => app.inject({ method: "GET", url, ...(who.headers === undefined ? {} : { headers: who.headers }), ...(who.cookies === undefined ? {} : { cookies: who.cookies }) });
