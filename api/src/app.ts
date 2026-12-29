@@ -819,7 +819,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const guestNow = () => features.modes && options.modes !== undefined && options.modes.view().mode === "guest";
   const wallMode = features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined;
   const networkReader = networkOn(options.config.network) ? (options.network ?? createNetwork(options.config.network, { log: (facts) => app.log.info({ network: facts }, "read the network"), server: options.config.hubHostname })) : undefined;
-  app.register(network, { prefix: "/network", network: networkReader });
+  app.register(network, { prefix: "/network", guest: guestOnPhone, network: networkReader });
   const whoHome = options.config.whoHome === undefined || networkReader === undefined ? undefined : (options.whoHome ?? createWhoHome(options.config.whoHome, homeSources(() => networkReader.page(false), options.config.network), { log: (facts) => app.log.info({ whoHome: facts }, "who's home"), mode: wallMode, server: options.config.hubHostname }));
   const locationReader = options.config.location === undefined ? undefined : options.location;
   app.register(locationRoutes, { location: locationReader, lan: options.config.location?.lan, refused: () => app.log.warn({ location: { refused: "not-tailnet" } }, "a position came from outside the tailnet") });

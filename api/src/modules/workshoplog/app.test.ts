@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
+import { plainLogger, type QuietLogger } from "../../request-logs.js";
 import { guideById } from "../guides/guides.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { binaryStl } from "../modellibrary/fixtures.js";
@@ -31,14 +32,15 @@ const project = { layer_height: "0.2", nozzle_temperature: ["220"], curr_bed_typ
 
 const build = (id: string, title: string) => ({ id, kind: "build", at: "2026-12-20T10:00:00.000Z", title, own: true, print: null, guide: null, model: null, tag: null, notes: "", worked: null, wrong: [], photos: [] });
 
-async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: object[] } = {}) {
+async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: object[]; lines?: string[] } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "workshop-log-app-"));
   if (more.builds !== undefined) await writeFile(join(dir, logFileName), `${JSON.stringify({ v: 1, entries: more.builds })}\n`);
   const rig = more.printer === true ? await liveRig("developer", { dir }) : null;
   const config = readConfig({ ...fewest, ...(rig === null ? {} : rigEnv), ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const lines = more.lines;
+  const app = await buildApp({ logger: lines === undefined ? false : ({ ...plainLogger, stream: { write: (line: string) => void lines.push(line) } } as QuietLogger), loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   const tap = (method: "POST" | "PUT" | "DELETE", url: string, payload?: object) => app.inject({ method, url, headers: own, cookies: phone, ...(payload === undefined ? {} : { payload }) });
   const photo = (id: string, bytes: Buffer, headers: Record<string, string> = own, cookies: Record<string, string> | undefined = phone) => app.inject({ method: "POST", url: `/workshop-log/${id}/photos`, headers: { ...headers, "content-type": "image/jpeg" }, ...(cookies === undefined ? {} : { cookies }), payload: bytes });
   const read = async (url = "/workshop-log") => (await app.inject({ url, cookies: phone })).json();
@@ -347,4 +349,13 @@ test("a model tied to a print is given in that print's filament colour to the ph
     const up = (await app.inject({ url: "/bench", cookies: phone })).json();
     assert.deepEqual([up.id, up.draw.outline.bed, [...new Set(up.draw.outline.pieces.map((piece: { colour: string }) => piece.colour))]], [id, 256, [colour]]);
   }
+});
+
+test("what's searched for in the log never reaches the hub's own log", async () => {
+  const lines: string[] = [];
+  const { app, read } = await hubWith({ lines });
+  assert.deepEqual((await read("/workshop-log?q=quiet-word")).entries, []);
+  assert.equal((await app.inject({ url: "/system/features", cookies: phone })).statusCode, 200);
+  assert.ok(lines.some((line) => line.includes("/system/features")), "other asks are still logged");
+  assert.ok(!lines.join("").includes("quiet-word"));
 });

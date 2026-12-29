@@ -3,7 +3,7 @@
 `bash host/patches.sh` puts batches of patches in, in whatever order their zips arrived, and takes the last one back out. It replaces the apply script each chat used to write for its own batch (record 0263). It's run from `~/docker`, by you, over SSH. Nothing else can run it: not Jarvis, not the phone, not a chore.
 
 ## What a batch is
-A zip in `~/docker/patches/` (git ignores the folder). It holds `batch.json` and the `.patch` files it names, all at the top level, and nothing else. A zip with a script, a folder, a link, a file outside its top level or a `.patch` its `batch.json` doesn't name is left out and named. Nothing in a zip is ever run: the patches are applied by git, and that's all.
+A zip in `~/docker/patches/` (git ignores the folder). It holds `batch.json` and the `.patch` files it names, all at the top level, and nothing else. A zip with a script, a folder, a link, a file outside its top level or a `.patch` its `batch.json` doesn't name is left out and named. No script in a zip is ever run and git applies the patches, but what the patches change is: the tests and settings check run from the changed copy, as you, before the question ("not a sandbox", below). Only put in zips from your own chats.
 
 `batch.json`:
 

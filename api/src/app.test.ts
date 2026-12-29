@@ -1,3 +1,4 @@
+import { testPhone, testSessions } from "./modules/auth/test-phone.js";
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { buildApp as buildRealAppOnce } from "./app.js";
@@ -3914,4 +3915,13 @@ test("apps built in one run share their request checks, so only the first has to
   const first = await checksOf();
   assert.equal(typeof first, "function");
   assert.equal(await checksOf(), first);
+});
+
+test("in guest mode the phone's login gets the guests' network page, and the hub's own token still doesn't", async () => {
+  const modes = { view: () => ({ mode: "guest" }), set: () => ({}) } as unknown as Modes;
+  const network = { page: async (guest: boolean) => ({ kind: "network" as const, guest, adguard: { state: "ok" as const, why: null, queries: 1, blocked: 0, statsHours: 24, logCapped: false }, tailscale: { state: "off" as const, why: null }, devices: [] }) };
+  const on = { ...config, login: { guard: false, sessions: true }, network: { ...config.network, adguard: true, adguardUser: "hub-reader", adguardPassword: "adguard-pass" } };
+  const app = await buildRealApp({ logger: false, config: on, modes, network, loginSessions: testSessions() });
+  assert.equal((await app.inject({ method: "GET", url: "/network", cookies: testPhone })).json().guest, true);
+  assert.equal((await app.inject({ method: "GET", url: "/network", headers: goodHeader })).json().guest, false);
 });

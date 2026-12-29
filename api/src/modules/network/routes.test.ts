@@ -23,3 +23,13 @@ test("GET /network is a 404 saying how to switch it on while both sources are of
   assert.deepEqual([reply.statusCode, reply.json()], [404, networkOff]);
   assert.match(networkOff.error, /NETWORK_ADGUARD or NETWORK_TAILSCALE/);
 });
+
+test("GET /network is the guests' view only for a caller the hub says is one", async () => {
+  const asked: boolean[] = [];
+  const reader: Network = { page: async (guest) => (asked.push(guest), { ...empty, guest }) };
+  const app = Fastify();
+  app.register(network, { prefix: "/network", network: reader, guest: (request) => request.headers["x-who"] === "phone" });
+  assert.equal((await app.inject({ method: "GET", url: "/network", headers: { "x-who": "phone" } })).json().guest, true);
+  assert.equal((await app.inject({ method: "GET", url: "/network" })).json().guest, false);
+  assert.deepEqual(asked, [true, false]);
+});

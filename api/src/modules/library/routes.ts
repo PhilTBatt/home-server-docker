@@ -3,8 +3,8 @@ import type { FastifyPluginAsync } from "fastify";
 import { isObject, SourceFailed, whyOf } from "../mediapage/ask.js";
 import { posterSecurity } from "../mediapage/routes.js";
 import { pageBinned } from "../wall/routes.js";
-import { guestTitle, guestYoutube, RangeRefused, readRange, type Library } from "./library.js";
-import { libraryPosterPattern } from "./types.js";
+import { guestItems, guestTitle, guestYoutube, RangeRefused, readRange, type Library } from "./library.js";
+import { libraryPosterPattern, type ShelfItem } from "./types.js";
 
 export const libraryOff = { error: "The library is switched off: set LIBRARY to on, with LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN, in api/.env" };
 export const playOff = { error: "Playing from the hub is switched off: set LIBRARY_PLAY (with LIBRARY) to on in api/.env" };
@@ -68,6 +68,7 @@ export type LibraryRouteOptions = { library?: Library; play: boolean; phone: boo
 export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app, options) => {
   const library = options.library;
   const noStore = { "cache-control": "no-store" };
+  const shown = (items: ShelfItem[]) => (options.guest?.() === true ? guestItems(items) : items);
 
   app.get("/", async (_request, reply) => {
     if (library === undefined) return reply.code(404).send(libraryOff);
@@ -84,7 +85,7 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
       try {
         const found = await library.pick(wanted);
         app.log.info({ library: { found: found.items.length, dropped: found.dropped, surprise: wanted.surprise } }, "picked from the library");
-        return reply.headers(noStore).send({ items: found.items });
+        return reply.headers(noStore).send({ items: shown(found.items) });
       } catch (error) {
         const answer = failed(error);
         return reply.code(answer.code).send(answer.body);
@@ -95,7 +96,7 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     try {
       const found = await library.search(query);
       app.log.info({ library: { found: found.items.length, dropped: found.dropped } }, "searched the library");
-      return reply.headers(noStore).send({ items: found.items });
+      return reply.headers(noStore).send({ items: shown(found.items) });
     } catch (error) {
       const answer = failed(error);
       return reply.code(answer.code).send(answer.body);
@@ -108,7 +109,8 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     const startText = request.query.start ?? "0";
     if (viewId === null || !/^\d{1,6}$/.test(startText)) return reply.code(400).send(noItem);
     try {
-      return reply.headers(noStore).send(await library.browse(viewId, Number(startText)));
+      const found = await library.browse(viewId, Number(startText));
+      return reply.headers(noStore).send({ ...found, items: shown(found.items) });
     } catch (error) {
       const answer = failed(error);
       return reply.code(answer.code).send(answer.body);
