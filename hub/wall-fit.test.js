@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homography, isConvex, letterbox, matrixFor, moveCorner, project, readFit, solve, writeFit } from "./wall-fit.js";
+import { homography, isConvex, letterbox, matrixFor, moveCorner, project, readFit, solve, stageAt, writeFit } from "./wall-fit.js";
 
 /** @type {import("./wall-fit.js").Corners} */
 const page = [[0, 0], [1280, 0], [1280, 720], [0, 720]];
@@ -89,4 +89,14 @@ test("a corner moves on its own and stays on the screen", () => {
   assert.deepEqual(moveCorner(page, 2, [1300, 700], 1280, 720), [[0, 0], [1280, 0], [1280, 700], [0, 720]]);
   assert.deepEqual(moveCorner(page, 0, [-5, 30], 1280, 720), [[0, 30], [1280, 0], [1280, 720], [0, 720]]);
   assert.deepEqual(page[0], [0, 0], "the corners given are left as they were");
+});
+
+test("a place on the screen is found on the wall's own page, whatever shape the wall's been fitted to", () => {
+  /** @type {import("./wall-fit.js").Corners} */
+  const leaning = [[210, 120], [1650, 40], [1580, 990], [260, 880]];
+  for (const corners of [letterbox(1920, 1080, 1280, 720), letterbox(1600, 1200, 1280, 720), leaning]) {
+    const h = /** @type {number[]} */ (homography([[0, 0], [1280, 0], [1280, 720], [0, 720]], corners));
+    for (const point of /** @type {[number, number][]} */ ([[0, 0], [640, 360], [1100, 90]])) near(/** @type {number[]} */ (stageAt(corners, project(h, point), 1280, 720)), point);
+  }
+  assert.equal(stageAt([[5, 5], [5, 5], [5, 5], [5, 5]], [5, 5], 1280, 720), null);
 });

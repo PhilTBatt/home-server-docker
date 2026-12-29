@@ -62,6 +62,18 @@ export function project(h, point) {
 
 /**
  * @param {Corners} corners
+ * @param {Point} point
+ * @param {number} width
+ * @param {number} height
+ * @returns {Point | null}
+ */
+export function stageAt(corners, point, width, height) {
+  const back = homography(corners, [[0, 0], [width, 0], [width, height], [0, height]]);
+  return back === null ? null : project(back, point);
+}
+
+/**
+ * @param {Corners} corners
  * @returns {boolean}
  */
 export function isConvex(corners) {
