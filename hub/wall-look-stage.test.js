@@ -73,6 +73,21 @@ test("a drawing that rests has no loop, and one that moves runs about sixteen a 
   assert.ok(moving.frames() > 45 && moving.frames() < 70, String(moving.frames()));
 });
 
+test("a resting page is woken for the picture it's due and once after it, never to find it's too soon", () => {
+  let asks = 0;
+  /** @type {any} */
+  const rig = { clock: null };
+  const { stage, clock, frames } = staged({ ask: (run) => (asks++, rig.clock.ask(run)) });
+  rig.clock = clock;
+  stage.show(scene({ look: drawing({}) }));
+  clock.pass(1_000);
+  const [askedBefore, drawnBefore] = [asks, frames()];
+  clock.pass(8_000);
+  const drawn = frames() - drawnBefore;
+  assert.ok(drawn > 110, String(drawn));
+  assert.ok(asks - askedBefore <= drawn * 2 + 2, `${asks - askedBefore} frames asked for ${drawn} pictures`);
+});
+
 /** @param {number} each how long the page is kept busy after a picture's own sums are done */
 function busyScreen(each, more = {}) {
   /** @type {any} */
