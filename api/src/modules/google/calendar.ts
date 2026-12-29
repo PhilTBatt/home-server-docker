@@ -1,3 +1,4 @@
+import { londonShiftMs, londonWall } from "../../london.js";
 import type { SourceState } from "../beszel/types.js";
 import { accountName, askGoogle, GoogleProblem, type Fetcher, type GoogleAuth, type GoogleLog } from "./auth.js";
 import { calendarScope, type GoogleAccountId } from "./settings.js";
@@ -40,7 +41,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function londonDay(at: Date): string {
-  return londonDays.format(at);
+  return londonWall(at.getTime())?.toISOString().slice(0, 10) ?? londonDays.format(at);
 }
 
 export function addDays(day: string, count: number): string {
@@ -49,6 +50,8 @@ export function addDays(day: string, count: number): string {
 }
 
 function offsetMs(at: number): number {
+  const shift = londonShiftMs(at);
+  if (shift !== null) return shift;
   const parts = Object.fromEntries(londonParts.formatToParts(new Date(at)).map((part) => [part.type, part.value]));
   const wall = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
   return wall - Math.floor(at / 1000) * 1000;
