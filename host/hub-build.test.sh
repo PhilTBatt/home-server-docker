@@ -36,7 +36,7 @@ fi
 if [[ "$*" == *" npm run build"* ]]; then
   out=$(sed -n 's/.* -v \([^ ]*\):\/hub\/dist .*/\1/p' <<< "$*")
   [ -n "${FAKE_EMPTY:-}" ] && exit 0
-  mkdir -p "$out/assets" && echo built > "$out/wall-room.js" && echo css > "$out/assets/a.css"
+  mkdir -p "$out/assets" && echo built > "$out/wall-room.js" && echo css > "$out/assets/a.css" && touch -d "2026-12-01 08:00:00.123456 UTC" "$out/assets/a.css"
   [ -n "${FAKE_LINK:-}" ] && ln -s /data/caddy/pki/authorities/local/root.key "$out/assets/k.txt"
   [ -n "${FAKE_FIFO:-}" ] && mkfifo "$out/p"
 fi
@@ -194,6 +194,7 @@ mkdir -p "$work/docker/hub/dist"
 ln -s /data/caddy/pki/authorities/local/root.key "$work/docker/hub/dist/old-link.txt"
 build > /dev/null
 check "a good build replaces hub/dist, so nothing left in it from before, a link included, is still served" "0|0|built" "$?|$(find "$work/docker/hub/dist" -type l | wc -l)|$(cat "$work/docker/hub/dist/wall-room.js")"
+check "and each file keeps the time the build gave it, which is how Caddy knows a small copy is of the file as it is now" "$(date -d "2026-12-01 08:00:00 UTC" +%s).123456" "$(stat -c %.6Y "$work/docker/hub/dist/assets/a.css")"
 
 old_pages() {
   fresh

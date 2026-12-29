@@ -85,7 +85,7 @@ if [ -z "$(find "$out" -type f -print -quit)" ]; then
   echo "The build made no files, so hub/dist wasn't changed." >&2
   exit 1
 fi
-if ! { rm -rf hub/dist.next hub/dist.old && mkdir hub/dist.next && cp -R "$out/." hub/dist.next/; }; then
+if ! { rm -rf hub/dist.next hub/dist.old && mkdir hub/dist.next && cp -R --preserve=timestamps "$out/." hub/dist.next/; }; then
   rm -rf hub/dist.next
   echo "The new pages couldn't be copied in (is the disk full?), so hub/dist wasn't changed." >&2
   exit 1

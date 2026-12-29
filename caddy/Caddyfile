@@ -167,6 +167,14 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		@tiny_holder path /tiny.html /wall.html
 		header @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "
 		root * /srv/hub
+		@small {
+			path_regexp ^/[A-Za-z0-9_.-]+\.(js|css)$
+			file {
+				try_files {path} /dist/small{path}
+				try_policy most_recently_modified
+			}
+		}
+		rewrite @small {file_match.relative}
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json
 		}

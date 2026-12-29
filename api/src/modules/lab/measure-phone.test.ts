@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import http from "node:http";
 import http2 from "node:http2";
 import type { AddressInfo } from "node:net";
@@ -73,15 +73,47 @@ test("over its slow line a file takes as long as its bytes do, comes compressed,
   }
 });
 
+test("a page's own file comes from the smaller copy the build made, until the file is changed after the build", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "measure-small-"));
+  await mkdir(join(folder, "dist/small"), { recursive: true });
+  await writeFile(join(folder, "app.js"), "const plain = 1;\n");
+  await writeFile(join(folder, "alone.js"), "const alone = 1;\n");
+  await writeFile(join(folder, "dist/small/app.js"), "small");
+  const hub = await openHub({ hub: folder, caddyfile, settings: {}, speed: { name: "test", downBits: 8e6, upBits: 8e6, tripMs: 1 }, identity: null, answer: fromReplies({}) });
+  const session = http2.connect("http://hub.home", { createConnection: () => connect({ host: "127.0.0.1", port: hub.port }) });
+  const get = (path: string) =>
+    new Promise<string>((done, fail) => {
+      const stream = session.request({ ":path": path });
+      let body = "";
+      stream.on("data", (part: Buffer) => (body += part));
+      stream.on("end", () => done(body));
+      stream.on("error", fail);
+    });
+  try {
+    await utimes(join(folder, "app.js"), 1000, 1000);
+    await utimes(join(folder, "dist/small/app.js"), 1000.001, 1000.001);
+    assert.equal(await get("/app.js"), "small");
+    assert.equal(await get("/alone.js"), "const alone = 1;\n", "one with no copy is served as it is");
+    await utimes(join(folder, "app.js"), 1001, 1001);
+    assert.equal(await get("/app.js"), "const plain = 1;\n", "a change that hasn't been built is never hidden by the old copy");
+  } finally {
+    session.destroy();
+    await hub.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
 test("the goes a browser needs to find a page's files are counted, and naming a file finds it in the first", () => {
   const files: Record<string, string> = {
     "a.js": 'import { one } from "./b.js";\nimport {\n  two,\n} from "./c.js";\nconst words = \'import { no } from "./never.js"\';\n',
     "b.js": 'export { three } from "./d.js";\n',
     "c.js": 'import "./d.js";\nawait import("./later.js");\n',
     "d.js": "export const three = 3;\n",
+    "small.js": 'import{one as o}from"./b.js";import"./c.js";const w=\'import { no } from "./never.js"\';',
   };
   const page = (named: string) => `<link rel="stylesheet" href="a.css"><script type="module" src="a.js"></script>${named}`;
   assert.deepEqual(tripsOf(page(""), (file: string) => files[file]).trips, [["a.js"], ["b.js", "c.js"], ["d.js"]]);
+  assert.deepEqual(tripsOf('<script type="module" src="small.js"></script>', (file: string) => files[file]).trips, [["small.js"], ["b.js", "c.js"], ["d.js"]]);
   assert.deepEqual(tripsOf(page('<link rel="modulepreload" href="d.js">'), (file: string) => files[file]).trips, [["a.js", "d.js"], ["b.js", "c.js"]]);
 });
 
