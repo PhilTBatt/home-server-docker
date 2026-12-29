@@ -818,6 +818,79 @@ output=$(run apply --yes)
 check "a later patch can change a line and a record an earlier one in the same batch put a name in, though that name is a number by then" "0|built by 42, why in 0008|# 0008. Why And more.|0" "$?|$(tail -n 1 "$server/api/code.txt")|$(paste -sd' ' "$server/docs/decisions/0008-why.md")|$(grep -c 'built on what' <<< "$output")"
 
 fresh
+begin_batch records
+add_patch decide "a decision is written down" 'echo "# @@RECORD:w""hy-lights@@. Why" > "docs/decisions/@@RECORD:w""hy-lights@@-why-the-lights.md"'
+end_batch "" "why-lights"
+begin_batch others
+add_patch choose "another decision" 'echo "# @@RECORD:w""hy-heat@@. Why" > "docs/decisions/@@RECORD:w""hy-heat@@-why-the-heat.md"'
+end_batch "" "why-heat"
+deliver records
+run apply --yes > /dev/null
+run undo <<< y > /dev/null
+check "undoing a batch with a decision record forgets the record's number too, since that number is free again" "0007-an-old-one.md|0" "$(ls "$server/docs/decisions" | paste -sd' ')|$(grep -c record "$server/api/data/patches/numbers.tsv")"
+deliver others
+run apply --yes > /dev/null
+deliver records
+run apply --yes > /dev/null
+check "so when another record takes it and the batch goes in again, each has its own" "why-heat record 0008|why-lights record 0009" "$(grep "record	" "$server/api/data/patches/numbers.tsv" | tr '\t' ' ' | paste -sd'|')"
+printf 'why-lights\trecord\t0003\n%s\n' "$(cat "$server/api/data/patches/numbers.tsv")" > "$work/numbers"
+cp "$work/numbers" "$server/api/data/patches/numbers.tsv"
+begin_batch later
+add_patch refers "a later batch points back" 'echo "see @@RECORD:w""hy-lights@@" >> api/code.txt'
+end_batch
+deliver later
+run apply --yes > /dev/null
+check "and with an old number still kept from before, the newest one is what a later batch gets" "see 0009" "$(tail -n 1 "$server/api/code.txt")"
+
+fresh
+mkdir -p "$server/api/data/patches"
+printf 'why-lights\trecord\t0008\nwhy-lights\trecord\t0009\n' > "$server/api/data/patches/numbers.tsv"
+begin_batch records
+add_patch decide "a decision is written down" 'echo "# @@RECORD:w""hy-lights@@. Why" > "docs/decisions/@@RECORD:w""hy-lights@@-why-the-lights.md"'
+end_batch "" "why-lights"
+deliver records
+run apply --yes > /dev/null
+check "a record that gets back a number it had before has it as its newest" "why-lights record 0008" "$(grep "record	" "$server/api/data/patches/numbers.tsv" | tr '\t' ' ' | tail -n 1)"
+
+fresh
+{ seq -f 'line %g of a file long enough for git to know it when it moves' 1 12; echo 'a name is written like @@PATCH:so""me-name@@' | sed 's/""//'; } | tee "$server/docs/long.md" > "$server/jarvis/part.txt"
+git -C "$server" add -A && git -C "$server" commit -qm "42: two longer files" && git -C "$server" push -q
+begin_batch movers
+add_patch mover "a file moves and is added to" 'git mv docs/long.md docs/moved.md; echo "moved by @@PATCH:mo""ver@@" >> docs/moved.md'
+add_patch parted "a file leaves one part for another" 'git mv jarvis/part.txt api/part.txt'
+end_batch
+deliver movers
+output=$(run apply --yes)
+check "a name in a file that moves is filled in as well, and an example it already held is left alone" "0|moved by 43|1" "$?|$(tail -n 1 "$server/docs/moved.md")|$(grep -c 'so.*me-name@@' "$server/docs/moved.md")"
+check_has "a part that only lost a file is tested too" "  jarvis: tests 2, none failed." "$output"
+
+fresh
+begin_batch hen
+add_patch hen "the hen" 'echo hen >> api/code.txt'
+end_batch egg
+begin_batch egg
+add_patch egg "the egg" 'echo egg >> jarvis/code.txt' no jarvis
+end_batch hen
+deliver hen egg
+output=$(run apply --yes)
+check "two batches that each need the other don't go in" "1|41: the start" "$?|$(subjects)"
+check_lacks "and apply doesn't say nothing is waiting" "Nothing is waiting." "$output"
+check_has "it says why" "hen: it and another batch each need the other first." "$output"
+check "and the hub is told they need another, not that they're ready" "2" "$(grep -o '"why":"needs another"' "$server/api/data/patches/waiting.json" | wc -l)"
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+output=$(run apply --yes)
+check "a third that fits still goes in" "0|41: the start|42: the lights dim" "$?|$(subjects)"
+check_has "with the other two left out by name" "Left out:
+  hen: it and another batch each need the other first.
+  egg: it and another batch each need the other first." "$output"
+rm -f "$server/api/data/patches/waiting.json"
+run undo <<< y > /dev/null
+check "and an undo tells the hub the same about the two" "2" "$(grep -o '"why":"needs another"' "$server/api/data/patches/waiting.json" | wc -l)"
+
+fresh
 echo 'a name is written like @@PATCH:so""me-name@@' | sed 's/""//' >> "$server/api/code.txt"
 git -C "$server" commit -qam "42: the docs show a name" && git -C "$server" push -q
 begin_batch beside

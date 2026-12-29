@@ -388,6 +388,16 @@ out=$(run $'yes\ntyped later' jarvis)
 check "Jarvis's runs never read what's typed in the terminal, which would stop them there" "" "$(cat "$home/fake.typed" 2> /dev/null)"
 
 fresh
+rm -rf "$repo/lab/reports"
+touch "$repo/lab/reports"
+out=$(run yes jarvis)
+check "with nowhere to keep a report, Jarvis's paid runs never start" "1|0" "$?|$(grep -c -- 'lab-trial -- run ' "$work/docker.log")"
+check_has "and it says why" "Couldn't make a folder for the report in lab/reports, so nothing was run." "$out"
+out=$(run yes kits)
+check "nor do the kits" "1|0" "$?|$(claude_runs)"
+rm -f "$repo/lab/reports"
+
+fresh
 out=$(run yes experiment JARVIS_DIGEST off on)
 runs=$(grep -- '-- run ' "$work/docker.log" | sed 's/^.* run --rm -T //')
 check "with yes, five runs each way, taking turns, each with the switch set" "-e JARVIS_DIGEST=off jarvis npm run --silent lab-trial -- run JARVIS_DIGEST=off 1 /lab/jarvis-tasks.json|-e JARVIS_DIGEST=on jarvis npm run --silent lab-trial -- run JARVIS_DIGEST=on 1 /lab/jarvis-tasks.json|-e JARVIS_DIGEST=off jarvis npm run --silent lab-trial -- run JARVIS_DIGEST=off 2 /lab/jarvis-tasks.json" "$(printf '%s\n' "$runs" | head -n 3 | paste -sd '|')"

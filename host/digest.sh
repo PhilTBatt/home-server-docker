@@ -231,7 +231,7 @@ redaction_awk='
       }
       return out rest
     }
-    function redact_after(s, re,   out, rest, low, value) {
+    function redact_after(s, re, only,   out, rest, low, value) {
       out = ""
       rest = s
       while (1) {
@@ -241,7 +241,7 @@ redaction_awk='
         rest = substr(rest, RSTART + RLENGTH)
         if (match(rest, /^["'"'"']?[^ "'"'"'<>,;)]+/)) {
           value = substr(rest, 1, RLENGTH)
-          if (value != "[redacted]") { out = out "[redacted]"; redactions++ } else out = out value
+          if (value != "[redacted]" && (only == "" || value ~ only)) { out = out "[redacted]"; redactions++ } else out = out value
           rest = substr(rest, RLENGTH + 1)
         }
       }
@@ -277,7 +277,8 @@ redaction_awk='
       s = redact_after(s, "bearer ")
       s = redact_after(s, "ntfy\\.sh\\/")
       s = redact_after(s, "(^|[^a-z0-9_])(password|passphrase|passcode|pin|topic|token|key|secret) is ")
-      s = redact_after(s, "[a-z0-9_.-]*(token|secret|password|passwd|passphrase|apikey|api_key|key|topic|auth|credential|cookie)[a-z0-9_]*[\"'"'"']?[ ]?[=:][ ]?")
+      s = redact_after(s, "[a-z0-9_.-]*(token|secret|password|passwd|passphrase|passcode|apikey|api_key|key|topic|auth|credential|cookie)[a-z0-9_]*[\"'"'"']?[ ]?[=:][ ]?")
+      s = redact_after(s, "(^|[^a-z0-9])pin[\"'"'"']?[ ]?[=:][ ]?", "[0-9][0-9][0-9][0-9]")
       return redact_runs(s)
     }
     BEGIN {

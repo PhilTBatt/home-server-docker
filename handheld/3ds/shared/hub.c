@@ -190,22 +190,27 @@ static void do_start(hub *h, char *text, int which) {
   say_note(h, answered && got.status == 409 ? note_guests : answered && got.status == 423 ? note_locked : note_failed);
 }
 
-static int errands(hub *h, char *text) {
-  char body[48] = "", view[17];
-  reply got;
+errand hub_errand(hub *h) {
   plat_take(&h->lock);
-  int stop = h->want_stop, start = h->want_start, menu = h->want_menu;
-  memcpy(view, h->want_view, sizeof view);
+  errand one = { .stop = h->want_stop, .start = h->want_start, .menu = h->want_menu };
+  memcpy(one.view, h->want_view, sizeof one.view);
   h->want_view[0] = 0;
-  h->want_menu = 0;
+  if (one.stop || one.start || one.view[0] == 0) h->want_menu = 0;
   plat_give(&h->lock);
-  if (stop) do_stop(h, text);
-  else if (start) do_start(h, text, start);
-  else if (view[0] != 0) {
-    snprintf(body, sizeof body, "{\"to\":\"%s\"}", view);
+  return one;
+}
+
+static int errands(hub *h, char *text) {
+  char body[48] = "";
+  reply got;
+  errand one = hub_errand(h);
+  if (one.stop) do_stop(h, text);
+  else if (one.start) do_start(h, text, one.start);
+  else if (one.view[0] != 0) {
+    snprintf(body, sizeof body, "{\"to\":\"%s\"}", one.view);
     if (ask_small(h, "/api/drive/view", body, text, LOOK_BYTES, &got) && got.status == 200) take_look(h, text, got.size);
-  } else if (menu != 0) {
-    if (ask_small(h, "/api/drive/menu", menu > 0 ? "{\"open\":true}" : "{\"open\":false}", text, LOOK_BYTES, &got) && got.status == 200) take_look(h, text, got.size);
+  } else if (one.menu != 0) {
+    if (ask_small(h, "/api/drive/menu", one.menu > 0 ? "{\"open\":true}" : "{\"open\":false}", text, LOOK_BYTES, &got) && got.status == 200) take_look(h, text, got.size);
   } else return 0;
   return 1;
 }

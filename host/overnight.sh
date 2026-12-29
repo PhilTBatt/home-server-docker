@@ -206,7 +206,7 @@ while IFS= read -r -d '' file; do
   [[ "$name" =~ ^[0-9]{1,4}$ ]] && [ -f "$file" ] && [ ! -L "$file" ] && tasks+=("$name")
 done < <(find "$home/queue" -maxdepth 1 -name '*.task' -print0 | sort -z -V)
 
-echo "Overnight: ${#tasks[@]} task(s) waiting, at most $max_tasks tonight, $task_minutes minutes each, $hours hours in all, web $web."
+echo "Overnight: ${#tasks[@]} task(s) waiting, at most $max_tasks tonight, $task_minutes minutes each, no new one after $hours hours, web $web."
 if [ "$mode" = dry-run ]; then
   for name in "${tasks[@]:0:$max_tasks}"; do
     echo "Overnight: would build $name from base $(sed -n '1s/^base \([0-9a-f]\{7,40\}\)$/\1/p' "$home/queue/$name.task")."

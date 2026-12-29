@@ -92,7 +92,7 @@ function partsOfCard(envelope) {
 }
 
 function withPictures(envelope, caseDir, problems) {
-  const copy = JSON.parse(JSON.stringify(envelope));
+  const copy = JSON.parse(JSON.stringify(envelope ?? null));
   const fill = (image, where) => {
     if (image === null || typeof image !== "object" || typeof image.file !== "string") return;
     const name = image.file;
@@ -136,7 +136,8 @@ export async function scoreAnswer(caseDir, answer, options = {}) {
     const problems = [];
     const envelope = withPictures(call.input, caseDir, problems);
     const reply = await app.inject({ method: "POST", url: "/check", payload: envelope });
-    problems.push(...reply.json().problems);
+    const said = reply.json();
+    problems.push(...(said.problems ?? [`the hub would answer ${reply.statusCode}: ${said.message}`]));
     if (envelope?.from !== role) problems.push(`from is ${JSON.stringify(envelope?.from)}, should be ${role}`);
     if (problems.length > 0) fails.push(`${call.tool} ${index + 1} would be refused: ${problems.slice(0, 4).join("; ")}`);
     envelopes.push(call.input);

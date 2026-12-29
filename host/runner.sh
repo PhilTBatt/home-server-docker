@@ -773,7 +773,7 @@ bt_scanning() {
 }
 
 bt_find() {
-  local ends=$((SECONDS + bt_search)) settled=0 turn=0 address before best="" most strength verdict
+  local ends=$((SECONDS + bt_search)) settled=0 turn=0 address before best="" last="" most strength verdict
   local -A old=() known=() looks=() away=() pads=()
   if [ "$ends" -gt "$bt_ends" ]; then ends=$bt_ends; fi
   bt_devices
@@ -826,6 +826,7 @@ bt_find() {
       fi
     done
     if [ "$before" != "$bt_found $bt_others" ]; then bt_tell looking; fi
+    if [ -n "$best" ] || [ "$SECONDS" -lt "$ends" ]; then last=$best; fi
     if [ -n "$best" ]; then
       settled=$((settled + 1))
       if [ "$settled" -ge 3 ]; then
@@ -835,8 +836,8 @@ bt_find() {
     fi
     sleep "$bt_pause"
   done
-  if [ -n "$best" ]; then
-    bt_chosen=$best
+  if [ -n "$last" ]; then
+    bt_chosen=$last
     return 0
   fi
   [ "$bt_hangs" = 0 ] || return 94

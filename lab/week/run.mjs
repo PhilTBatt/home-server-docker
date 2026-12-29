@@ -36,7 +36,7 @@ if (asked.out === "" || asked.out === "on") stop("say which folder after --out="
 const out = resolve(asked.out ?? join(tmpdir(), `week-${story.name}`));
 const ours = () => {
   try {
-    return typeof JSON.parse(readFileSync(join(out, "report.json"), "utf8")).week === "string" && readdirSync(out).every((one) => ["report.json", "moments", "hub.log", "hub-warnings.log"].includes(one));
+    return typeof JSON.parse(readFileSync(join(out, "report.json"), "utf8")).week === "string" && readdirSync(out).every((one) => ["report.json", "moments", "hub.log", "hub-warnings.log", "hub-stderr.log"].includes(one));
   } catch {
     return false;
   }
@@ -68,8 +68,8 @@ const fault = (at, where, what) => {
 
 let hub = null;
 let nextAsk = 0;
-async function startHub(now) {
-  const env = { ...settings, PATH: process.env.PATH, WEEK_PLAN: JSON.stringify({ now, root, api: join(repo, "api"), house: houseNow }) };
+async function startHub(startAt) {
+  const env = { ...settings, PATH: process.env.PATH, WEEK_PLAN: JSON.stringify({ now: startAt, root, api: join(repo, "api"), house: houseNow }) };
   const child = fork(join(here, "hub.mjs"), { env, execArgv: ["--expose-gc", "--no-warnings"], stdio: ["ignore", "pipe", "pipe", "ipc"], cwd: join(repo, "api") });
   const waiting = new Map();
   const mine = { child, port: null, gone: false };
@@ -94,7 +94,9 @@ async function startHub(now) {
   child.on("exit", (code) => {
     mine.gone = true;
     for (const one of waiting.values()) one.refuse(new Error(`the hub stopped (${code})`));
-    if (hub === mine && !mine.stopping) report.crashes.push({ at: new Date(now).toISOString(), code });
+    if (hub !== mine || mine.stopping) return;
+    report.crashes.push({ at: new Date(now).toISOString(), code });
+    writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   });
   const ready = new Promise((done, refuse) => {
     child.on("message", (message) => {

@@ -1412,6 +1412,7 @@ chmod +x "$work/btbin/"*
 
 pad_a=00:00:5E:00:53:A1
 pad_b=00:00:5E:00:53:B2
+early=00:00:5E:00:53:02
 headset=00:00:5E:00:53:C3
 handset=00:00:5E:00:53:D4
 beacon=00:00:5E:00:53:E5
@@ -1688,6 +1689,12 @@ bluetooth
 a_pad "$pad_a"
 SEARCH=1 PAUSE=1 pairs
 check "one that's seen just as the minute runs out is still paired" '"paired"' "$(in_json "$step" said)"
+bluetooth
+echo 1 > "$BT/info-slow"
+device "$early" RSSI=-80
+a_pad "$pad_a"
+SEARCH=3 pairs
+check "one that was seen before a last look that ran out of time part way is still paired" '"paired"' "$(in_json "$step" said)"
 bluetooth
 echo 1 > "$BT/scan-short"
 a_pad "$pad_a" After=300

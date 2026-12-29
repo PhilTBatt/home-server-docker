@@ -18,6 +18,7 @@ if [[ "$*" == *" ps "* ]]; then
   exit 0
 fi
 if [[ "$*" == *" logs "* ]]; then
+  [ -z "${LOGS_FAIL:-}" ] || { printf 'Error: one\n'; exit 1; }
   echo "${@: -1} $(stat -L -c %F /proc/$$/fd/1)" >> "$DOCKER_LOG.stdout"
   case "$*" in
     *" jarvis") printf 'ERROR at start\nno errors here\nmy_error x\n{"level":60,"msg":"x"}\nterror\nPanic: y' ;;
@@ -201,6 +202,10 @@ check_has "the logs are read for one service at a time, without colours or prefi
 check_lacks "never docker inspect, which shows each container's settings" "inspect" "$log"
 check_lacks "or the compose config" "config" "$log"
 check_lacks "or anything that changes a container" "restart" "$log"
+
+facts
+shown=$(LOGS_FAIL=1 run "$work/facts" --show)
+check_has "a log that couldn't be read to its end is unknown, not a quiet hour or a part count" "logs caddy errors-last-hour unknown lines-last-hour unknown errors-last-day unknown lines-last-day unknown" "$shown"
 
 facts
 answer=$(run "$work/facts")

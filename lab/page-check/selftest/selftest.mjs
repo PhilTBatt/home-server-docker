@@ -13,7 +13,7 @@ const parallel = Number(process.env.PARALLEL ?? 3);
 function run(name) {
   const want = expect[name];
   const out = join(tmpdir(), `page-check-self-${process.pid}-${name}`);
-  const args = [checker, "--html", join(here, "pages", name), "--messages", (want.messages ?? ["done"]).join(","), "--out", out, "--quiet"];
+  const args = [checker, "--html", join(here, "pages", name), "--messages", (want?.messages ?? ["done"]).join(","), "--out", out, "--quiet"];
   return new Promise((done) => {
     const child = spawn(process.execPath, args, { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";

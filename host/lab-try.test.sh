@@ -369,6 +369,15 @@ run "$hidden"
 check "a patch with an invisible character fails the run" 1 "$status"
 check_has "and it's counted" '"invisible":1' "$json"
 
+turned=$(new_batch turned)
+python3 -c 'import sys; sys.stdout.write(open(sys.argv[1]).read().replace("+line two", "+line\u2066 two"))' "$work/9.patch" > "$turned/9.patch"
+run "$turned"
+check_has "a character that turns the text round is counted too" '"invisible":1' "$json"
+plussed=$(new_batch plussed)
+python3 -c 'import sys; sys.stdout.write(open(sys.argv[1]).read().replace("+line two", "+++line\u200b two"))' "$work/9.patch" > "$plussed/9.patch"
+run "$plussed"
+check_has "and one on a line that starts with two pluses of its own" '"invisible":1' "$json"
+
 FAKE_FAIL=mcp EXTRA_ENV="FAKE_FAIL=mcp" run "$good"
 check "a failing suite fails the run" 1 "$status"
 check_has "its failure is counted" '{"name":"mcp","kind":"tests","ok":false,"tests":5,"pass":4,"fail":1' "$json"

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -160,4 +160,24 @@ test("ten minutes of the week run through the real hub, the clocks changing in t
   assert.equal(code, 0, said);
   const report = JSON.parse(await readFile(join(out, "report.json"), "utf8")) as { faults: unknown[]; crashes: unknown[]; moments: { what: string }[]; missed: Record<string, number> };
   assert.deepEqual([report.faults, report.crashes, report.moments.map((one) => one.what)], [[], [], ["before the clocks change"]]);
+});
+
+test("a hub that stops part way is kept in the report with the time it stopped, and a folder with the hub's own errors in it is one the week filled itself", { skip: existsSync(join(folder, "../../api/.env")) ? "the hub's real settings are here" : false }, async () => {
+  const out = await mkdtemp(join(tmpdir(), "week-crash-"));
+  await mkdir(join(out, "moments"));
+  await writeFile(join(out, "report.json"), '{"week":"spring"}\n');
+  await writeFile(join(out, "hub-stderr.log"), "an old error\n");
+  const from = "2027-03-28T00:55:00.000Z";
+  const week = spawn(process.execPath, ["--no-warnings", join(folder, "run.mjs"), "--pictures=off", `--from=${from}`, "--until=2027-03-30T00:55:00Z", `--out=${out}`], { env: { PATH: process.env.PATH ?? "" }, stdio: ["ignore", "pipe", "pipe"] });
+  let said = "";
+  for (const one of [week.stdout, week.stderr]) one.on("data", (chunk) => (said += chunk));
+  const ended = new Promise<number | null>((done) => week.on("exit", done));
+  const report = async () => JSON.parse(await readFile(join(out, "report.json"), "utf8").catch(() => "{}")) as { moments?: unknown[]; crashes?: { at: string }[] };
+  const started = Date.now();
+  while (week.exitCode === null && Date.now() - started < 60_000 && !((await report().catch(() => ({ moments: [] }))).moments ?? []).length) await new Promise((done) => setTimeout(done, 20));
+  for (const child of (await readFile(`/proc/${week.pid}/task/${week.pid}/children`, "utf8").catch(() => "")).split(" ").filter(Boolean)) process.kill(Number(child), "SIGKILL");
+  assert.notEqual(await ended, 0, said);
+  const { crashes } = await report();
+  assert.equal(crashes?.length, 1, said);
+  assert.ok(Date.parse(crashes![0]!.at) > Date.parse(from), `${crashes![0]!.at} is after the hub was started`);
 });

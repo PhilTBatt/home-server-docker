@@ -11,6 +11,11 @@ case "$path" in
     ;;
 esac
 
+if [[ "$body" == @* ]]; then
+  echo "The body has to be JSON, so it can't start with @." >&2
+  exit 1
+fi
+
 setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "$2" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
