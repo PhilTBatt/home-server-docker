@@ -120,8 +120,16 @@ const troubleOf: Record<ElevenFault, Exclude<OnlineTrouble, "no-voice" | "limit"
   "phone sound": "away",
 };
 
+async function fourAtOnce<T>(all: readonly T[], work: (one: T) => Promise<void>): Promise<void> {
+  const left = [...all];
+  const next = async () => {
+    for (let one = left.shift(); one !== undefined; one = left.shift()) await work(one);
+  };
+  await Promise.all([next(), next(), next(), next()]);
+}
+
 test("for every way it can fail, each sentence is heard once, whole, in one voice and in order, and he says why once", async () => {
-  for (const fault of elevenFaults) {
+  await fourAtOnce(elevenFaults, async (fault) => {
     const trouble = troubleOf[fault];
     const { eleven, played, answer, notes, kokoro } = await setUp();
     eleven.next(null, fault);
@@ -134,7 +142,7 @@ test("for every way it can fail, each sentence is heard once, whole, in one voic
     const told = heard.filter((one) => lines.includes(one.text));
     if (trouble === null) {
       assert.deepEqual([told, kokoro.asked.length, said.every((one) => one.voice === "online")], [[], 0, true], fault);
-      continue;
+      return;
     }
     assert.equal(said[1].voice, "spare", fault);
     assert.equal(told.length, 1, fault);
@@ -142,13 +150,13 @@ test("for every way it can fail, each sentence is heard once, whole, in one voic
     assert.equal(told[0].text, trouble === "away" && said.at(-1)?.voice === "online" ? spareOverLine : spareLines[trouble], fault);
     assert.equal(notes.length, 1, fault);
     assert.ok(!notes[0].includes(eleven.key), fault);
-  }
+  });
 });
 
 const alwaysTrouble = { ...troubleOf, "bad fields": "away" as const };
 
 test("and when it goes on failing he goes on in Kokoro's voice, stops sending, and doesn't say why again", async () => {
-  for (const fault of elevenFaults.filter((one) => alwaysTrouble[one] !== null)) {
+  await fourAtOnce(elevenFaults.filter((one) => alwaysTrouble[one] !== null), async (fault) => {
     const { eleven, played, answer } = await setUp();
     eleven.always(fault);
     const first = await answer(sentences);
@@ -158,7 +166,7 @@ test("and when it goes on failing he goes on in Kokoro's voice, stops sending, a
     assert.deepEqual(heard.filter((one) => lines.includes(one.text)).map((one) => one.text), [spareLines[alwaysTrouble[fault] as OnlineTrouble & "away"]], fault);
     assert.equal(heard.filter((one) => !lines.includes(one.text)).map((one) => one.text).join(" "), [...sentences, ...sentences].join(" "), fault);
     assert.equal(eleven.seen.length, fault === "bad fields" ? 3 : alwaysTrouble[fault] === "away" ? 2 : 1, fault);
-  }
+  });
 });
 
 test("nothing wrong means one voice, Kokoro never asked and nothing added", async () => {
