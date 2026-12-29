@@ -34,7 +34,7 @@ test("the Spotify page reads what it says aloud, brings it into sight, and shows
   const out401 = await opened(() => replied(401, { error: "Unauthorized" }));
   assert.deepEqual([out401.text("spotify-message"), out401.shown("spotify-controls")], ["Couldn't check Spotify: you're not logged in to the hub: log in on the hub page first, then come back.", false]);
   const gone = await opened(() => replied(404, { error: "off" }));
-  assert.deepEqual([gone.text("spotify-message"), gone.shown("spotify-controls")], ["Couldn't check Spotify: Spotify is switched off, and the Switches page says how to turn it on.", false]);
+  assert.deepEqual([gone.text("spotify-message"), gone.shown("spotify-controls")], ["Couldn't check Spotify: Spotify is switched off, and the Settings page says what it's waiting for.", false]);
 });
 
 test("Sign out can be pressed once at a time, and says when it couldn't, or when nobody can tell", async () => {
@@ -94,10 +94,10 @@ test("coming back from Spotify with no signal keeps the address, so the sign-in 
   assert.equal(page.text("spotify-message"), "Signed in. Couldn't reach the hub. Reload the page to try again.", "the signal going just after doesn't lose that it went through");
 });
 
-test("switched off, the page says so and leads to its switch", async () => {
+test("switched off, the page says so and leads to what it's waiting for", async () => {
   const page = await openPage({ html, script: "spotify.js", features: { spotify: false }, replies: {} });
-  assert.deepEqual([page.text("spotify-message"), page.shown("spotify-switch"), page.shown("spotify-controls")], ["Spotify is switched off. The Switches page has its switch, and says how to turn it on.", true, false]);
-  const registry = readFileSync(new URL("../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
-  assert.ok(registry.includes('key: "SPOTIFY"'));
-  assert.match(html, /href="switches\.html#find=SPOTIFY"/);
+  assert.deepEqual([page.text("spotify-message"), page.shown("spotify-switch"), page.shown("spotify-controls")], ["Spotify is switched off. The Settings page says what it's waiting for.", true, false]);
+  const waiting = readFileSync(new URL("../api/src/modules/settings/waiting.ts", import.meta.url), "utf8");
+  assert.ok(waiting.includes('id: "waiting-spotify"'));
+  assert.match(html, /href="settings\.html"/);
 });

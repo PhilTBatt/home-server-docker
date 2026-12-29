@@ -1071,7 +1071,7 @@ test("talking to Jarvis from the phone is behind the hub's token like every othe
   assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().talk, false);
 });
 
-test("Spotify's routes are the hub's, behind its token like every other, and a 404 with SPOTIFY off", async () => {
+test("Spotify's routes are the hub's, behind its token like every other, and a 404 without what Spotify needs", async () => {
   const fetched = mock.method(globalThis, "fetch", async () => new Response(null, { status: 599 }));
   const status = { signedIn: false, scopes: null, signedInAt: null, refreshedAt: null, signingIn: false, problem: null };
   const auth = { status: async () => status } as unknown as SpotifyParts["auth"];

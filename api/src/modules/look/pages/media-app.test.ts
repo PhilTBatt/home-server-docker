@@ -22,13 +22,13 @@ test("the wall reads the Library page through the real app only while it's open,
   assert.equal((await look()).statusCode, 404, "not open yet");
   assert.equal((await server.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "library", by: "words" } })).statusCode, 200);
   const page = (await look()).json();
-  assert.deepEqual(page.tabs.map((tab: { id: string }) => tab.id), ["library", "everything"]);
+  assert.deepEqual(page.tabs.map((tab: { id: string }) => tab.id), ["library", "media", "downloads", "everything"], "what's new and downloads need no switch");
   assert.match(page.tabs[0].body.sub, /Lanterns of the Ninth Sea/);
   assert.doesNotMatch(JSON.stringify(page), /“play it”|surprise me/);
   await server.inject({ method: "POST", url: "/wall/jarvis/switches", headers: hub, payload: { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on" } } });
   assert.match(JSON.stringify((await look()).json()), /“play it”.*surprise me/);
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const guest = (await look()).json();
-  assert.deepEqual([guest.guest, guest.tabs.map((tab: { id: string }) => tab.id)], [true, ["everything"]]);
+  assert.deepEqual([guest.guest, guest.tabs.map((tab: { id: string }) => tab.id)], [true, ["media", "everything"]], "never downloads or what he is part way through");
   assert.doesNotMatch(JSON.stringify(guest), /play it|surprise me|Not watched/);
 });

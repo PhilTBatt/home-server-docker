@@ -168,7 +168,7 @@ export const volumeLookMs = 1_000;
 const musicFailed = "I couldn't change the music.";
 const pageFailed = "I couldn't put that on the wall.";
 const musicSaid: Readonly<Record<MusicMove, string>> = { pause: "Paused.", play: "Playing.", next: "Next one.", previous: "Back one." };
-const spotifyOffNote = "Spotify is off in the hub, so set SPOTIFY=on and its settings in api/.env and restart the hub";
+const spotifyOffNote = "Spotify is off in the hub, so set SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI in api/.env and restart the hub";
 
 async function hubPost(path: string, body: unknown, token: string, signal: AbortSignal, url: string): Promise<{ status: number; fields: Record<string, unknown> }> {
   return hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);

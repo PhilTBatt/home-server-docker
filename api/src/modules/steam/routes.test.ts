@@ -16,10 +16,10 @@ test("GET /steam gives the kept read as it is, kept from the browser's cache, wi
   assert.deepEqual(Object.keys(reply.json()), ["source", "now", "recent", "achievements", "noStats", "privateGames", "failedGames", "achievementsWhy"]);
 });
 
-test("GET /steam is a 404 saying how to switch it on while STEAM is off", async () => {
+test("GET /steam is a 404 saying what it needs without its key and id", async () => {
   const app = Fastify();
   app.register(steam, { prefix: "/steam" });
   const reply = await app.inject({ method: "GET", url: "/steam" });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Steam is switched off: set STEAM to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Steam is switched off: it needs STEAM_API_KEY and STEAM_ID in api/.env" }]);
   assert.deepEqual(steamOff, reply.json());
 });

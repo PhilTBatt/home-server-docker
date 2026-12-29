@@ -14,7 +14,7 @@ export function readDayMap(env: Record<string, string | undefined>, others: { lo
   if (wall && !on) notAllowed.push("WALL_DAY_MAP (on needs DAY_MAP=on too)");
   if (wall && !others.wall) notAllowed.push("WALL_DAY_MAP (on needs WALL_TOKEN set too)");
   if (music && !on) notAllowed.push("DAY_MAP_MUSIC (on needs DAY_MAP=on too)");
-  if (music && !others.spotify) notAllowed.push("DAY_MAP_MUSIC (on needs SPOTIFY=on too, since the songs come from Spotify's recently played)");
+  if (music && !others.spotify) notAllowed.push("DAY_MAP_MUSIC (on needs SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI set too, since the songs come from Spotify's recently played)");
   if (!on || notAllowed.length > 0) return { settings: null, notAllowed };
   return { settings: { on: true, wall, music }, notAllowed };
 }

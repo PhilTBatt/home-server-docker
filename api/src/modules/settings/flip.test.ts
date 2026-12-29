@@ -63,7 +63,7 @@ test("every one of the hub's switches has a rule for the phone, so a new one can
   assert.deepEqual([featureOfSwitch("TRAIN_ALERTS"), featureOfSwitch("LOGIN_GUARD"), featureOfSwitch("train_alerts")], ["trainAlerts", null, null]);
 });
 
-test("every setting on the list has a rule for the phone: the 10 keep theirs, this feature's own switches and anything that isn't on or off are the desk's, and a door is only ever shut", () => {
+test("every setting on the list has a rule for the phone: the 9 keep theirs, this feature's own switches and anything that isn't on or off are the desk's, and a door is only ever shut", () => {
   for (const entry of hubSettings) assert.ok(["both", "off-only", "desk"].includes(entry.phone), entry.key);
   for (const feature of Object.keys(flipRules) as SwitchFeature[]) {
     const way = flipRules[feature].way;
@@ -76,8 +76,8 @@ test("every setting on the list has a rule for the phone: the 10 keep theirs, th
   for (const entry of hubSettings.filter((one) => one.words !== undefined || one.needed === true)) assert.equal(entry.phone, "desk", `${entry.key} isn't on or off, or has no default, so the phone never changes it`);
   assert.equal(rule("WALL_WEATHER_TOP"), "desk", "three words, though the list doesn't spell them out");
   for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "SHARED", "EXPLAIN", "REMINDERS_LATER", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
-  for (const key of ["PROJECTOR", "ACHIEVEMENTS"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
-  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "MEDIA_QBIT"]) assert.equal(rule(key), "both", key);
+  for (const key of ["PROJECTOR"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
+  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "SERVER_BESZEL"]) assert.equal(rule(key), "both", key);
   assert.deepEqual(phoneTap("ROADMAP", true), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("ROADMAP", false), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("GMAIL", false), { allowed: true, warning: offOnlyWarning }, "switching off one the phone can't switch back on says so first");
@@ -306,7 +306,7 @@ test("the page is told which rows can be tapped and which way: never the desk's,
   assert.ok(rows.filter((one) => one.tap).length >= phoneKeys("both").length, "every one the phone switches both ways, and the doors that are open");
   assert.deepEqual([row("CHORES")?.tap, row("SWITCHES")?.tap, row("SESSIONS")?.tap, row("TALK")?.tap, row("PROJECTOR")?.tap, row("DAILY_SUMMARY")?.tap, row("SHARED")?.tap, row("SETTINGS_FLIP")?.tap, row("REMINDERS")], [false, false, false, true, false, true, false, false, undefined]);
   assert.deepEqual([row("ROADMAP")?.tap, row("WALL_SURFACES")?.tap, row("GMAIL")?.tap, row("GOOGLE_CALENDAR")?.tap, row("LOGIN_GUARD")?.tap, row("WALL_GLOW")?.tap, row("WALL_SPEAKING")?.tap, row("DEALS_AI")?.tap], [true, true, true, false, false, false, false, false], "one with no line can be switched on, a door that's open can be shut and one that's shut has no button, and the desk's never do");
-  assert.deepEqual([row("MORNING")?.warning, row("DAILY_SUMMARY")?.warning, row("SPOTIFY")?.warning, row("GMAIL")?.warning, row("TALK")?.warning, row("WALL_SURFACES")?.warning], [flipRules.morning.offWarning, null, null, offOnlyWarning, offOnlyWarning, null], "a warning only when the tap would switch something off that says what stops, or that the phone can't switch back on");
+  assert.deepEqual([row("MORNING")?.warning, row("DAILY_SUMMARY")?.warning, row("DEALS")?.warning, row("GMAIL")?.warning, row("TALK")?.warning, row("WALL_SURFACES")?.warning], [flipRules.morning.offWarning, null, null, offOnlyWarning, offOnlyWarning, null], "a warning only when the tap would switch something off that says what stops, or that the phone can't switch back on");
   assert.ok(rows.every((one) => one.tap || one.warning === null));
   assert.ok(rows.filter((one) => one.flip !== null).every((one) => featureOfSwitch(one.key) !== null), "what Jarvis can be asked to flip is still only the 10");
   const odd = settingsPage({ ...config.settings.seen, ROADMAP: { value: "set", given: true } }, config.features, null, true);
@@ -348,7 +348,7 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
   await app.close();
   const ready = { ...trainsSet, WALL_STANDBY: "20", WALL_GLOW: "dim", ADGUARD_USER: "hub", ADGUARD_PASSWORD: "not-a-real-password", KUMA_STATUS_PAGE: "home", BESZEL_USER: "hub@example.com", BESZEL_PASSWORD: "not-a-real-password", WLED_URL: "http://192.168.1.40", SONARR_API_KEY: "not-a-real-key", RADARR_API_KEY: "not-a-real-key", SEERR_API_KEY: "not-a-real-key", ROOM_TWIN: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" };
   const set = { ...fewest, ...ready };
-  const on = phoneKeys("both").filter((key) => switchState(key, readConfig(set).features, readConfig(set).settings?.seen ?? {}) === false && startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost).map((key) => ({ key, on: true }));
+  const on = phoneKeys("both").filter((key) => switchState(key, readConfig(set).features, readConfig(set).settings?.seen ?? {}) === false && startCheck(set, [{ key, on: true }]).ok).map((key) => ({ key, on: true })).slice(0, applyMost);
   const off = phoneKeys("off-only").filter((key) => startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost - on.length).map((key) => ({ key, on: false }));
   const twenty = [...on, ...off];
   const most = await hubWith({ ...ready, ...Object.fromEntries(off.map(({ key }) => [key, "on"])) });

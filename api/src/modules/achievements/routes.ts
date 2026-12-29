@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Achievements } from "./watch.js";
 
-export const achievementsOff = { error: "Achievements are switched off: set ACHIEVEMENTS to on in api/.env, with STEAM or XBOX on" };
+export const achievementsOff = { error: "Achievements are switched off: they need STEAM_API_KEY and STEAM_ID, or XBOX=on, in api/.env" };
 export const afterWrong = { error: "after must be a whole number from 0" };
 
 export const achievements: FastifyPluginAsync<{ achievements?: Achievements }> = async (app, options) => {

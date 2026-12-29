@@ -4,7 +4,7 @@ import type { HubServer } from "./hub-tools.js";
 import { switchesOf } from "./switches.js";
 
 type Need = "actions" | "ears" | "log";
-export type Twin = { hub: string; was?: string; key: HubFeature; field: keyof Config; needs?: Need };
+export type Twin = { hub: string; was?: string; key: HubFeature; field: keyof Config; needs?: Need; builtIn?: true };
 
 export const twins: readonly Twin[] = [
   { hub: "MORNING", was: "JARVIS_MORNING", key: "morning", field: "morning" },
@@ -13,15 +13,15 @@ export const twins: readonly Twin[] = [
   { hub: "TALK", was: "JARVIS_PHONE", key: "talk", field: "phone", needs: "ears" },
   { hub: "SESSIONS", was: "JARVIS_SESSIONS", key: "sessions", field: "sessions" },
   { hub: "LOCKDOWN", was: "JARVIS_LOCKDOWN", key: "lockdown", field: "lockdown" },
-  { hub: "LISTS", was: "JARVIS_LISTS", key: "lists", field: "lists" },
-  { hub: "WALL_TRACKPAD", was: "JARVIS_PAGE_MOVES", key: "trackpad", field: "pageMoves" },
-  { hub: "WALL_PINS", was: "JARVIS_WALL_PINS", key: "wallPins", field: "wallPins" },
-  { hub: "ACHIEVEMENTS", was: "JARVIS_ACHIEVEMENTS", key: "achievements", field: "achievements" },
-  { hub: "DECKBUILDER", was: "JARVIS_DECKBUILDER", key: "deckbuilder", field: "deckbuilder" },
-  { hub: "TIMINGS", was: "JARVIS_TIMINGS", key: "timings", field: "timings", needs: "log" },
+  { hub: "LISTS", was: "JARVIS_LISTS", key: "lists", field: "lists", builtIn: true },
+  { hub: "WALL_TRACKPAD", was: "JARVIS_PAGE_MOVES", key: "trackpad", field: "pageMoves", builtIn: true },
+  { hub: "WALL_PINS", was: "JARVIS_WALL_PINS", key: "wallPins", field: "wallPins", builtIn: true },
+  { hub: "ACHIEVEMENTS", was: "JARVIS_ACHIEVEMENTS", key: "achievements", field: "achievements", builtIn: true },
+  { hub: "DECKBUILDER", was: "JARVIS_DECKBUILDER", key: "deckbuilder", field: "deckbuilder", builtIn: true },
+  { hub: "TIMINGS", was: "JARVIS_TIMINGS", key: "timings", field: "timings", builtIn: true, needs: "log" },
   { hub: "PRIVACY", was: "JARVIS_PRIVACY", key: "privacy", field: "privacy" },
   { hub: "SPEND", was: "JARVIS_SPEND", key: "spend", field: "spend", needs: "log" },
-  { hub: "DISRUPTIONS", was: "JARVIS_DISRUPTIONS", key: "disruptions", field: "disruptions" },
+  { hub: "DISRUPTIONS", was: "JARVIS_DISRUPTIONS", key: "disruptions", field: "disruptions", builtIn: true },
   { hub: "RECAP_SUNDAY", was: "JARVIS_RECAP_SUNDAY", key: "recapSunday", field: "recapSunday" },
   { hub: "PATTERNS", was: "JARVIS_PATTERNS", key: "patterns", field: "patterns", needs: "actions" },
   { hub: "DOG_LOG", was: "JARVIS_DOG_LOG", key: "dogLog", field: "dogLog" },
@@ -103,5 +103,5 @@ export const followedNames: readonly string[] = twins.map((twin) => twin.hub);
 export function followedLine(env: Record<string, string | undefined>): string | null {
   const left = twins.filter((twin) => twin.was !== undefined && (env[twin.was]?.trim() ?? "") !== "");
   if (left.length === 0) return null;
-  return `${left.length === 1 ? "This follows the hub's own switch now, so this line in jarvis/.env does nothing. It" : "These follow the hub's own switches now, so these lines in jarvis/.env do nothing. They"} can go once you're sure you won't undo this: ${left.map((twin) => `${twin.was} (${twin.hub})`).join(", ")}`;
+  return `${left.length === 1 ? "This goes by the hub now, so this line in jarvis/.env does nothing. It" : "These go by the hub now, so these lines in jarvis/.env do nothing. They"} can go once you're sure you won't undo this: ${left.map((twin) => `${twin.was} (${twin.builtIn === true ? "built in there" : `its ${twin.hub}`})`).join(", ")}`;
 }

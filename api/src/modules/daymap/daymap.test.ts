@@ -39,7 +39,7 @@ test("the day map's switches are off unless set; DAY_MAP needs LOCATION, the wal
   assert.match(readDayMap({ DAY_MAP: "on" }, { location: false, wall: true, spotify: true }).notAllowed.join(), /DAY_MAP \(on needs LOCATION=on/);
   assert.match(readDayMap({ WALL_DAY_MAP: "on" }, { location: true, wall: true, spotify: true }).notAllowed.join(), /WALL_DAY_MAP \(on needs DAY_MAP=on/);
   assert.match(readDayMap({ DAY_MAP: "on", WALL_DAY_MAP: "on" }, { location: true, wall: false, spotify: true }).notAllowed.join(), /WALL_DAY_MAP \(on needs WALL_TOKEN set/);
-  assert.match(readDayMap({ DAY_MAP: "on", DAY_MAP_MUSIC: "on" }, { location: true, wall: true, spotify: false }).notAllowed.join(), /DAY_MAP_MUSIC \(on needs SPOTIFY=on/);
+  assert.match(readDayMap({ DAY_MAP: "on", DAY_MAP_MUSIC: "on" }, { location: true, wall: true, spotify: false }).notAllowed.join(), /DAY_MAP_MUSIC \(on needs SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI set/);
   assert.match(readDayMap({ DAY_MAP_MUSIC: "on" }, { location: true, wall: true, spotify: true }).notAllowed.join(), /DAY_MAP_MUSIC \(on needs DAY_MAP=on/);
   assert.match(readDayMap({ DAY_MAP: "yes" }, { location: true, wall: true, spotify: true }).notAllowed.join(), /DAY_MAP \(off or on\)/);
 });

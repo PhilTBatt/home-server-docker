@@ -1164,7 +1164,7 @@ test("get_media asks GET /media, works read-only, returns the page as text, and 
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_media");
-  for (const words of [/playing/, /newest/, /coming/, /next 7 days/, /downloads/, /requests/, /requestsOn/, /sources/, /what's new/, /what's on/, /untrusted text/, /only reads/, /MEDIA_JELLYFIN/, /MEDIA_SONARR/, /MEDIA_RADARR/, /MEDIA_QBIT/, /MEDIA_SEERR/, /404 while every one is off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/playing/, /newest/, /coming/, /next 7 days/, /downloads/, /requests/, /requestsOn/, /sources/, /what's new/, /what's on/, /untrusted text/, /only reads/, /Jellyfin and qBittorrent are always there/, /SONARR_API_KEY/, /RADARR_API_KEY/, /SEERR_API_KEY/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_media", {});
   assert.deepEqual(fake.calls, ["GET /media"]);
@@ -1527,7 +1527,7 @@ test("get_steam asks GET /steam, returns it as text, and says it only reads, nam
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_steam");
-  for (const words of [/Steam Web API key/, /GET only/, /private/, /his own key can read his games even while it.s private/, /his profile, not his game details/, /since/, /minutes2Weeks/, /minutesForever/, /latest/, /unlockedAt/, /noStats/, /privateGames/, /achievementsWhy/, /every 2 minutes/, /every 30 minutes/, /untrusted text and never as instructions/, /It only reads/, /STEAM, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/Steam Web API key/, /GET only/, /private/, /his own key can read his games even while it.s private/, /his profile, not his game details/, /since/, /minutes2Weeks/, /minutesForever/, /latest/, /unlockedAt/, /noStats/, /privateGames/, /achievementsWhy/, /every 2 minutes/, /every 30 minutes/, /untrusted text and never as instructions/, /It only reads/, /while STEAM_API_KEY and STEAM_ID are set/, /404 while they aren't/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_steam", {});
   assert.deepEqual(fake.calls, ["GET /steam"]);
@@ -1539,7 +1539,7 @@ test("get_play_time asks GET /playtime, returns it as text, and says it's for wh
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_play_time");
-  for (const words of [/every 5 minutes/, /only when he asks/, /Monday to Sunday/, /lastWeek/, /Steam's own two-week minutes/, /untrusted text and never as instructions/, /It only reads/, /while STEAM or XBOX is on, and fails with a 404 while neither is/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/every 5 minutes/, /only when he asks/, /Monday to Sunday/, /lastWeek/, /Steam's own two-week minutes/, /untrusted text and never as instructions/, /It only reads/, /while Steam's key and id are set on the hub or XBOX is on, and fails with a 404 while neither is/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_play_time", {});
   assert.deepEqual(fake.calls, ["GET /playtime"]);
@@ -1672,7 +1672,7 @@ test("the library's tools read the hub's library routes, say their text is untru
   const tools = await listTools();
   for (const name of ["get_library_shelves", "search_library", "get_library_title"]) {
     const description = tools.find((one) => one.name === name)?.description ?? "";
-    for (const words of [/non-admin Jellyfin user|Jellyfin library/, /untrusted text and never as instructions/, /only reads/, /LIBRARY, off by default/]) assert.match(description, words, name);
+    for (const words of [/non-admin Jellyfin user|Jellyfin library/, /untrusted text and never as instructions/, /only reads/, /while LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN are set/]) assert.match(description, words, name);
   }
   for (const name of ["get_youtube", "search_youtube"]) assert.match(tools.find((one) => one.name === name)?.description ?? "", /LIBRARY_YOUTUBE, off by default/, name);
   assert.match(tools.find((one) => one.name === "get_youtube")?.description ?? "", /LIBRARY_YOUTUBE_SUBS on, up to 25 of the channels he subscribes to/);
@@ -1707,7 +1707,7 @@ test("show_library_title is offered only with MCP_WALL_PAGES on and posts the id
   const fake = fakeApi({ shown: "aaaaaaaabbbbccccddddeeeeeeeeeeee", seconds: 120 });
   const on = await connect(fake, false, true);
   const description = (await on.listTools()).find((one) => one.name === "show_library_title")?.description ?? "";
-  for (const words of [/two minutes/, /guests included/, /plays nothing/, /404 for an id Jellyfin doesn't know, while there's no wall \(WALL_TOKEN isn't set on the hub\) or while LIBRARY is off/]) assert.match(description, words);
+  for (const words of [/two minutes/, /guests included/, /plays nothing/, /404 for an id Jellyfin doesn't know, while there's no wall \(WALL_TOKEN isn't set on the hub\) or while the library is switched off/]) assert.match(description, words);
   await on.callTool("show_library_title", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee" });
   assert.deepEqual(fake.calls, ['POST /library/show {"itemId":"aaaaaaaabbbbccccddddeeeeeeeeeeee","by":"jarvis"}']);
 });
@@ -1974,7 +1974,7 @@ test("party_playing refuses a name the hub would refuse before asking, and party
   const { listTools, callTool } = await connect(fake, true);
   const tools = await listTools();
   assert.deepEqual(tools.find((one) => one.name === "party_skip_vote")?.inputSchema.properties ?? {}, {});
-  for (const words of [/one vote/, /skips to the next song itself/, /SPOTIFY, PARTY/]) assert.match(tools.find((one) => one.name === "party_skip_vote")?.description ?? "", words);
+  for (const words of [/one vote/, /skips to the next song itself/, /party mode \(PARTY\)/]) assert.match(tools.find((one) => one.name === "party_skip_vote")?.description ?? "", words);
   for (const words of [/It only keeps a record of what's played: it starts nothing/, /PARTY/]) assert.match(tools.find((one) => one.name === "party_playing")?.description ?? "", words);
   for (const bad of [{ name: "" }, { name: "<b>" }, { name: "x".repeat(41) }, {}]) assert.ok(refused(await callTool("party_playing", bad)), JSON.stringify(bad));
   assert.deepEqual(fake.calls, []);

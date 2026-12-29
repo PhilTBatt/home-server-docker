@@ -21,8 +21,8 @@ test("the hub's group is every main switch, in the settings file's order, with i
   assert.deepEqual(hub.rows.find((row) => row.key === "MORNING"), { key: "MORNING", label: "the morning", on: false, value: "off", flip: "switch-on-morning" });
   assert.deepEqual(hub.rows.find((row) => row.key === "TRAIN_ALERTS"), { key: "TRAIN_ALERTS", label: "train alerts", on: true, value: "on", flip: "switch-off-train-alerts" });
   for (const row of hub.rows) assert.deepEqual(switchOfJob(row.flip ?? ""), { key: row.key, on: !row.on }, row.key);
-  const shut = switchboardPage({ ...allOn, sessions: false, talk: false, projector: false, spotify: false }, byHand, null).groups[0].rows;
-  assert.deepEqual(shut.filter((row) => !row.on).map((row) => [row.key, row.flip]), [["SESSIONS", null], ["SPOTIFY", "switch-on-spotify"], ["TALK", null], ["PROJECTOR", null]], "no chore switches on what the phone can't, so none is offered");
+  const shut = switchboardPage({ ...allOn, sessions: false, talk: false, projector: false, deals: false }, byHand, null).groups[0].rows;
+  assert.deepEqual(shut.filter((row) => !row.on).map((row) => [row.key, row.flip]), [["DEALS", "switch-on-deals"], ["SESSIONS", null], ["TALK", null], ["PROJECTOR", null]], "no chore switches on what the phone can't, so none is offered");
 });
 
 test("with chores or switch flipping off, nothing has a chore, and the page says which", () => {

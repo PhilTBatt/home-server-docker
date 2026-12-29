@@ -13,13 +13,13 @@ export const planesLimitPerDay = 500;
 export const rttLimitPerDay = 1_000;
 
 export const connectionList: readonly Connection[] = [
-  { id: "steam", name: "Steam", hosts: ["api.steampowered.com"], switches: ["STEAM"], on: (config) => config.steam?.on === true },
+  { id: "steam", name: "Steam", hosts: ["api.steampowered.com"], switches: ["STEAM_API_KEY", "STEAM_ID"], on: (config) => config.steam?.on === true },
   { id: "xbox", name: "Xbox (OpenXBL)", hosts: ["xbl.io"], switches: ["XBOX"], on: (config) => config.xbox?.on === true, limit: { most: openXblLimitPerHour, per: "hour" }, expiry: ["openxbl", "xbox"] },
   { id: "google", name: "Google (and YouTube's API)", hosts: ["accounts.google.com", "googleapis.com"], switches: ["GOOGLE_CALENDAR", "GMAIL", "EMAIL_READER", "DELIVERIES", "LIBRARY_YOUTUBE", "LIBRARY_YOUTUBE_SUBS"], on: (config) => config.google?.on === true || (config.library?.youtube ?? null) !== null },
   { id: "youtube", name: "YouTube pictures", hosts: ["ytimg.com", "youtube.com"], switches: ["LIBRARY_YOUTUBE"], on: (config) => (config.library?.youtube ?? null) !== null },
   { id: "github", name: "GitHub", hosts: ["api.github.com"], switches: ["GITHUB", "CATCH_UP_REPOS", "PROJECTS"], on: (config) => config.github.on || config.catchUp.repos.length > 0 || projectsOn(config.projects) },
-  { id: "spotify", name: "Spotify", hosts: ["accounts.spotify.com", "api.spotify.com"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
-  { id: "spotifycovers", name: "Spotify album covers", hosts: ["i.scdn.co"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
+  { id: "spotify", name: "Spotify", hosts: ["accounts.spotify.com", "api.spotify.com"], switches: ["SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI"], on: (config) => config.features.spotify },
+  { id: "spotifycovers", name: "Spotify album covers", hosts: ["i.scdn.co"], switches: ["SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI"], on: (config) => config.features.spotify },
   { id: "tfgm", name: "Trams (TfGM)", hosts: ["tfgm.com"], switches: ["TRAMS", "TRAM_TIMETABLE"], on: (config) => config.trams !== undefined || config.tramTimetable !== undefined },
   { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["RAIL_DATA_KEY", "TRAIN_ALERTS"], on: (config) => config.features.trains || config.features.trainAlerts || config.stationBoards !== undefined || config.disruptions !== undefined, expiry: ["rail data"] },
   { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },

@@ -30,7 +30,6 @@ const complete = {
   TRAIN_ALERT_REMINDER: "06:45",
   CHORES: "on",
   SESSIONS: "on",
-  SPOTIFY: "on",
   SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef",
   SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
   TALK: "on",
@@ -44,7 +43,7 @@ const complete = {
   SWITCHES: "on",
 };
 
-const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
+const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY_CLIENT_ID: undefined, SPOTIFY_REDIRECT_URI: undefined, TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model", ...alwaysPrivate], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
 const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", wand: true, touch: true, remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, showMum: { stops: defaultStops } };
@@ -73,7 +72,7 @@ test("reads every setting into its own field", () => {
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
     network: { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" },
-    media: { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
+    media: { jellyfin: true, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: true, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false },
     beszel: { on: false, url: "http://beszel:8090", user: "", password: "", system: "" },
     kuma: { on: false, url: "http://kuma:3001", slug: "" },
     updates: { on: false },
@@ -182,13 +181,13 @@ test("an empty setting counts as missing", () => {
 
 test("with nothing set, the always-needed settings and every switch are named, in a fixed order", () => {
   assert.throws(() => readConfig({}), {
-    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, DAILY_SUMMARY, DEALS, TRAIN_ALERTS, CHORES, SESSIONS, SPOTIFY, TALK, PROJECTOR, MORNING, SWITCHES, LOGIN_GUARD",
+    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, DAILY_SUMMARY, DEALS, TRAIN_ALERTS, CHORES, SESSIONS, TALK, PROJECTOR, MORNING, SWITCHES, LOGIN_GUARD",
   });
 });
 
 test("with every main switch on and nothing else set, every other setting is named, in a fixed order", () => {
-  assert.throws(() => readConfig({ DAILY_SUMMARY: "on", DEALS: "on", TRAIN_ALERTS: "on", CHORES: "on", SESSIONS: "on", SPOTIFY: "on", TALK: "on", LOGIN_GUARD: "on", PROJECTOR: "on", MORNING: "on", SWITCHES: "on" }), {
-    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, NTFY_TOPIC, DEALS_SEEN, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI, TRAIN_ALERT_DAYS, TRAIN_ALERT_WINDOW, TRAIN_ALERT_REMINDER, SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI, PROJECTOR_HOST, MORNING_AT. Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)",
+  assert.throws(() => readConfig({ DAILY_SUMMARY: "on", DEALS: "on", TRAIN_ALERTS: "on", CHORES: "on", SESSIONS: "on", TALK: "on", LOGIN_GUARD: "on", PROJECTOR: "on", MORNING: "on", SWITCHES: "on" }), {
+    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, NTFY_TOPIC, DEALS_SEEN, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI, TRAIN_ALERT_DAYS, TRAIN_ALERT_WINDOW, TRAIN_ALERT_REMINDER, PROJECTOR_HOST, MORNING_AT. Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)",
   });
 });
 
@@ -315,19 +314,17 @@ test("CATCH_UP_GITHUB_TOKEN must be a fine-grained token, and a refusal names th
   assert.equal(readConfig({ ...complete, CATCH_UP_GITHUB_TOKEN: `github_pat_${"a".repeat(250)}` }).catchUp.token.length, 261);
 });
 
-test("SPOTIFY must be written out, as exactly on or off, and needs no ntfy topic", () => {
-  assert.throws(() => readConfig({ ...complete, SPOTIFY: undefined }), { message: "Missing settings in api/.env: SPOTIFY" });
-  for (const value of ["yes", "On", "true", " on"]) assert.throws(() => readConfig({ ...complete, SPOTIFY: value }), { message: "Settings in api/.env that must be on or off: SPOTIFY" }, value);
-  const on = readConfig({ ...allOff, SPOTIFY: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
+test("Spotify is on whenever its client ID and redirect address are both there, and needs no ntfy topic", () => {
+  const on = readConfig({ ...allOff, SPOTIFY_CLIENT_ID: complete.SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI: complete.SPOTIFY_REDIRECT_URI, NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
   assert.equal(on.features.spotify, true);
   assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "deal watcher", "find my phone", "train alerts", "expiry alerts", "watchers", "reminders", "dev chores", "sessions", "talk to Jarvis", "the projector", "the morning", "switch flipping"]);
   assert.deepEqual(on.spotify, { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" });
 });
 
-test("with SPOTIFY off, its client ID and redirect address aren't needed, and nothing is kept from them", () => {
-  const off = readConfig({ ...allOff, SPOTIFY_CLIENT_ID: undefined, SPOTIFY_REDIRECT_URI: undefined });
+test("without Spotify's client ID or redirect address it's plainly off, and the hub still starts", () => {
+  const off = readConfig(allOff);
   assert.deepEqual([off.features.spotify, off.spotify], [false, { clientId: "", redirectUri: "" }]);
-  assert.throws(() => readConfig({ ...complete, SPOTIFY_CLIENT_ID: "", SPOTIFY_REDIRECT_URI: "" }), { message: "Missing settings in api/.env: SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI" });
+  for (const name of ["SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI"]) assert.equal(readConfig({ ...complete, [name]: "" }).features.spotify, false, name);
 });
 
 test("SPOTIFY_CLIENT_ID must be the dashboard's 32 hex characters, and a refusal names the setting, never the value", () => {
@@ -363,7 +360,7 @@ test("LOGIN_GUARD must be written out, as exactly on or off, needs no other sett
   for (const value of ["yes", "On", "true", " on", "on "]) assert.throws(() => readConfig({ ...complete, LOGIN_GUARD: value }), { message: "Settings in api/.env that must be on or off: LOGIN_GUARD" }, value);
   const on = readConfig({ ...allOff, LOGIN_GUARD: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
   assert.deepEqual(on.login, { guard: true, sessions: false });
-  assert.equal(switchedOff(on.features).length, 16, "the ten main switches, and the six parts that wait for the topic or the ping address");
+  assert.equal(switchedOff(on.features).length, 16, "the nine main switches, and the seven parts that wait for the topic, the ping address or Spotify's own two");
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "off" }).login, { guard: false, sessions: false });
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "on" }).features, readConfig(complete).features);
 });
@@ -844,7 +841,7 @@ test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when le
 });
 
 test("play time and commute stats are there with Steam or Xbox and with the train alerts, and each then makes its page private in guest mode, listed or not, and once only", () => {
-  const steam = { STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
+  const steam = { STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
   const xbox = { XBOX: "on", XBOX_API_KEY: "not-a-real-xbox-key-0123456789" };
   assert.deepEqual([readConfig(allOff).wall.privatePages, readConfig(allOff).playTime, readConfig(allOff).commute], [["roadmap", "model", ...alwaysPrivate], undefined, undefined]);
   for (const games of [steam, xbox]) assert.deepEqual([readConfig({ ...allOff, ...games }).playTime, readConfig({ ...allOff, ...games }).wall.privatePages], [{ on: true }, ["playtime", "roadmap", "model", ...alwaysPrivate]]);
@@ -1011,42 +1008,40 @@ test("HEALTH_KUMA and SECURITY_UPDATES don't join the hub's own switch list, so 
   assert.ok(!features.some((key) => /kuma|update/i.test(key)));
 });
 
-const mediaDefaults = { jellyfin: false, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: false, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };
+const mediaDefaults = { jellyfin: true, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: true, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };
 
-test("the media page's sources are all off by default, with the addresses inside Docker's network, and nothing else is read while they're off", () => {
+test("the media page has Jellyfin and qBittorrent with the keys the hub always has, and each other source is off until its own key is there", () => {
   assert.deepEqual(readConfig(complete).media, mediaDefaults);
-  assert.deepEqual(readConfig({ ...complete, MEDIA_JELLYFIN: "off", MEDIA_SONARR: "off", MEDIA_RADARR: "off", MEDIA_QBIT: "off", MEDIA_SEERR: "off", MEDIA_REQUESTS: "off" }).media, mediaDefaults);
-  const ignored = readConfig({ ...complete, SONARR_URL: "not a url", RADARR_URL: "javascript:alert(1)", SEERR_URL: "http://192.0.2.9:5055", SONARR_API_KEY: "has space", RADARR_API_KEY: "x", SEERR_API_KEY: "\u0007" });
-  assert.deepEqual(ignored.media, mediaDefaults, "addresses and keys are only read while their switch is on");
+  assert.deepEqual(readConfig({ ...complete, MEDIA_REQUESTS: "off" }).media, mediaDefaults);
+  assert.deepEqual(readConfig({ ...complete, SONARR_URL: "not a url", RADARR_URL: "javascript:alert(1)", SEERR_URL: "http://192.0.2.9:5055" }).media, mediaDefaults, "an address is only read once its key is there");
 });
 
-test("Jellyfin and qBittorrent use the keys the hub already has, and each other source needs its own key", () => {
-  assert.deepEqual(readConfig({ ...complete, MEDIA_JELLYFIN: "on", MEDIA_QBIT: "on" }).media, { ...mediaDefaults, jellyfin: true, qbit: true });
-  assert.throws(() => readConfig({ ...complete, MEDIA_SONARR: "on", MEDIA_RADARR: "on", MEDIA_SEERR: "on" }), { message: "Missing settings in api/.env: SONARR_API_KEY, RADARR_API_KEY, SEERR_API_KEY" });
-  const on = readConfig({ ...complete, MEDIA_SONARR: "on", SONARR_API_KEY: "sonarr-key-0123456789abcdef", SONARR_URL: "https://sonarr.example:8443/sonarr/", MEDIA_RADARR: "on", RADARR_API_KEY: "radarr-key-0123456789abcdef", MEDIA_SEERR: "on", SEERR_API_KEY: "seerr-key-0123456789abcdef==", SEERR_URL: "http://192.0.2.9:5055", MEDIA_REQUESTS: "on" });
+test("Sonarr, Radarr and Seerr are each on with their own key, and asking for films keeps its switch", () => {
+  assert.deepEqual(readConfig({ ...complete, SONARR_API_KEY: "sonarr-key-0123456789abcdef" }).media, { ...mediaDefaults, sonarr: true, sonarrKey: "sonarr-key-0123456789abcdef" });
+  const on = readConfig({ ...complete, SONARR_API_KEY: "sonarr-key-0123456789abcdef", SONARR_URL: "https://sonarr.example:8443/sonarr/", RADARR_API_KEY: "radarr-key-0123456789abcdef", SEERR_API_KEY: "seerr-key-0123456789abcdef==", SEERR_URL: "http://192.0.2.9:5055", MEDIA_REQUESTS: "on" });
   assert.deepEqual(on.media, { ...mediaDefaults, sonarr: true, sonarrUrl: "https://sonarr.example:8443/sonarr", sonarrKey: "sonarr-key-0123456789abcdef", radarr: true, radarrKey: "radarr-key-0123456789abcdef", seerr: true, seerrUrl: "http://192.0.2.9:5055", seerrKey: "seerr-key-0123456789abcdef==", requests: true });
 });
 
-test("MEDIA_REQUESTS=on needs MEDIA_SEERR=on", () => {
-  assert.throws(() => readConfig({ ...complete, MEDIA_REQUESTS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEDIA_REQUESTS (on only with MEDIA_SEERR=on too)" });
-  assert.throws(() => readConfig({ ...complete, MEDIA_REQUESTS: "on", MEDIA_SEERR: "off" }), /MEDIA_REQUESTS \(on only with MEDIA_SEERR=on too\)/);
-  assert.equal(readConfig({ ...complete, MEDIA_SEERR: "on", SEERR_API_KEY: "seerr-key-0123456789" }).media.requests, false);
+test("MEDIA_REQUESTS=on needs Seerr's key, and the key alone never turns it on", () => {
+  assert.throws(() => readConfig({ ...complete, MEDIA_REQUESTS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEDIA_REQUESTS (on needs SEERR_API_KEY set too)" });
+  assert.equal(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123456789" }).media.requests, false);
+  assert.equal(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123456789", MEDIA_REQUESTS: "on" }).media.requests, true);
 });
 
-test("the media switches are off or on, and their addresses and keys are refused when they can't be right, never showing the value", () => {
-  const allOnEnv = { MEDIA_SONARR: "on", SONARR_API_KEY: "sonarr-key-0123", MEDIA_RADARR: "on", RADARR_API_KEY: "radarr-key-0123", MEDIA_SEERR: "on", SEERR_API_KEY: "seerr-key-0123" };
+test("MEDIA_REQUESTS is off or on, and the media page's addresses and keys are refused when they can't be right, never showing the value", () => {
+  const allOnEnv = { SONARR_API_KEY: "sonarr-key-0123", RADARR_API_KEY: "radarr-key-0123", SEERR_API_KEY: "seerr-key-0123" };
   const refused = (env: Record<string, string>, named: string) => {
     const value = Object.values(env)[0];
     assert.throws(() => readConfig({ ...complete, ...allOnEnv, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
   };
-  for (const name of ["MEDIA_JELLYFIN", "MEDIA_SONARR", "MEDIA_RADARR", "MEDIA_QBIT", "MEDIA_SEERR", "MEDIA_REQUESTS"]) for (const value of ["yes", "On", "1", "true"]) refused({ [name]: value }, name);
+  for (const value of ["yes", "On", "1", "true"]) refused({ MEDIA_REQUESTS: value }, "MEDIA_REQUESTS");
   for (const name of ["SONARR_URL", "RADARR_URL", "SEERR_URL"]) for (const value of ["sonarr.example:8989", "ftp://sonarr", "http://user:pass@sonarr:8989", "http://sonarr:8989/?apikey=1", "http://sonarr:8989/#x", "http://son arr", "http://", "javascript:alert(1)", "http://sonarr\\:8989"]) refused({ [name]: value }, name);
   for (const name of ["SONARR_API_KEY", "RADARR_API_KEY", "SEERR_API_KEY"]) for (const value of ["has space key", "short", "k".repeat(201), "key-\u00e9-0123456", "line\nbreak-0123"]) refused({ [name]: value }, name);
 });
 
-test("the media switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  assert.equal(Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).length, featureCount);
-  assert.ok(!Object.keys(readConfig({ ...complete, MEDIA_JELLYFIN: "on" }).features).some((key) => /media/i.test(key)));
+test("the media page's parts don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
+  assert.equal(Object.keys(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123", MEDIA_REQUESTS: "on" }).features).length, featureCount);
+  assert.ok(!Object.keys(readConfig({ ...complete, SEERR_API_KEY: "seerr-key-0123", MEDIA_REQUESTS: "on" }).features).some((key) => /media/i.test(key)));
 });
 
 const forecastDefaults = { on: false, source: "openmeteo", latitude: 0, longitude: 0, metofficeKey: "" };

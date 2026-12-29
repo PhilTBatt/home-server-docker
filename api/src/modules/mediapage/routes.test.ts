@@ -35,7 +35,7 @@ test("GET /media gives the page, kept from the browser's cache, and is a 404 say
   assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, empty, "no-store"]);
   const offReply = await (await appWith(undefined, false)).inject({ method: "GET", url: "/media" });
   assert.deepEqual([offReply.statusCode, offReply.json()], [404, mediaOff]);
-  assert.match(mediaOff.error, /MEDIA_JELLYFIN, MEDIA_SONARR, MEDIA_RADARR, MEDIA_QBIT or MEDIA_SEERR/);
+  assert.match(mediaOff.error, /JELLYFIN_API_KEY and QBIT_API_KEY/);
 });
 
 test("GET /media/poster/:id serves only the contract's ids, as the image it is, never sniffed, scripted or kept past an hour", async () => {

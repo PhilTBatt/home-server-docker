@@ -73,7 +73,7 @@ test("turning a switch off or on by its name, the example on Settings, isn't tak
   const pairs = (name: string) => new Map([...(new RegExp(`${name}[^{]*\\{([^}]+)\\}`).exec(config)?.[1].matchAll(/(\w+): "([^"]+)"/g) ?? [])].map((found) => [found[1], found[2]]));
   const keys = pairs("export const switchKeys");
   const labels = [...pairs("export const featureLabels")].filter(([feature]) => keys.has(feature) && !switchesTaken.includes(keys.get(feature) ?? "")).map(([, label]) => label);
-  assert.equal(keys.size, 10);
+  assert.equal(keys.size, 9);
   assert.equal(labels.length, keys.size - switchesTaken.length);
   for (const label of labels) for (const way of ["on", "off"]) assert.deepEqual(caughtBy(`turn ${way} ${label}`), [], label);
 });

@@ -50,7 +50,7 @@ test("the first answer only sets where he's up to, so a restart never repeats ol
 
 test("switched off at the hub he drops what's waiting and keeps asking with nothing said; on again, the first answer only sets where he's up to", async () => {
   const controller = new AbortController();
-  const off = { status: 404, fields: { error: "Achievements are switched off: set ACHIEVEMENTS to on in api/.env, with STEAM or XBOX on" } };
+  const off = { status: 404, fields: { error: "Achievements are switched off: they need STEAM_API_KEY and STEAM_ID, or XBOX=on, in api/.env" } };
   const news = (seq: number) => ({ status: 200, fields: { seq, quiet: false, news: [{ ...one, seq }] } });
   const replies = [{ status: 200, fields: { seq: 3, quiet: false, news: [] } }, news(4), off, off, news(9), news(10)];
   const asked: number[] = [];
@@ -68,7 +68,7 @@ test("switched off at the hub he drops what's waiting and keeps asking with noth
 
 test("switched off at the hub, the hub starting again says nothing either; once it's on, a hub that can't be asked is said", async () => {
   const control = new AbortController();
-  const off = { status: 404, fields: { error: "Achievements are switched off: set ACHIEVEMENTS to on in api/.env, with STEAM or XBOX on" } };
+  const off = { status: 404, fields: { error: "Achievements are switched off: they need STEAM_API_KEY and STEAM_ID, or XBOX=on, in api/.env" } };
   const replies = [off, new TypeError("fetch failed"), new TypeError("fetch failed"), off, { status: 200, fields: { seq: 1, quiet: false, news: [] } }, new TypeError("fetch failed")];
   const seen: string[] = [];
   const news = watchAchievements({ ask: async () => { const next = replies.shift(); if (next === undefined) { control.abort(); throw new Error("done"); } if (next instanceof Error) throw next; return next; }, signal: control.signal, wait: async () => {} });

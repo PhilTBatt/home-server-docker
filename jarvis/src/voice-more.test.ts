@@ -215,7 +215,7 @@ test("music words post to the hub's Spotify routes, and say when Spotify is off 
   const loud = await standInHub((one) => (one.url === "/spotify/playing" ? { status: 200, body: { device: { volumePercent: 55 } } } : { status: 204, body: {} }));
   assert.deepEqual((await musicVolume(token, 30, signal, loud.url)).did?.undo, { kind: "hub", steps: [{ method: "POST", path: "/spotify/volume", body: { percent: 55 } }], say: "The music's back at 55%.", lastsMs: 900_000 }, "seen first, so it can go back to it");
   const off = await standInHub(() => ({ status: 404, body: { error: "Spotify is switched off" } }));
-  assert.match((await musicMove(token, "play", signal, off.url)).note ?? "", /SPOTIFY=on/);
+  assert.match((await musicMove(token, "play", signal, off.url)).note ?? "", /SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI/);
   const none = await standInHub(() => ({ status: 404, body: { error: "Nothing is playing" } }));
   assert.deepEqual(await musicMove(token, "pause", signal, none.url), { say: "I couldn't change the music. The hub gave an error.", note: "the hub said: Nothing is playing" });
   assert.deepEqual(await musicMove(null, "pause", signal, hub.url), { say: "I couldn't change the music. My hub tools are off.", note: hubOffNote });

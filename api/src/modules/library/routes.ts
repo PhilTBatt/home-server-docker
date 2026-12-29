@@ -6,11 +6,11 @@ import { pageBinned } from "../wall/routes.js";
 import { guestItems, guestTitle, guestYoutube, RangeRefused, readRange, type Library } from "./library.js";
 import { libraryPosterPattern, type ShelfItem } from "./types.js";
 
-export const libraryOff = { error: "The library is switched off: set LIBRARY to on, with LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN, in api/.env" };
-export const playOff = { error: "Playing from the hub is switched off: set LIBRARY_PLAY (with LIBRARY) to on in api/.env" };
-export const phoneOff = { error: "Playing on the phone is switched off: set LIBRARY_PHONE (with LIBRARY) to on in api/.env" };
-export const youtubeOff = { error: "YouTube is switched off: set LIBRARY_YOUTUBE (with LIBRARY, and YOUTUBE_API_KEY and LIBRARY_YOUTUBE_CHANNELS, or LIBRARY_YOUTUBE_SUBS) to on in api/.env" };
-export const wallOff = { error: "The library's wall page is switched off: it needs WALL_TOKEN in api/.env, with LIBRARY on" };
+export const libraryOff = { error: "The library is switched off: it needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN in api/.env" };
+export const playOff = { error: "Playing from the hub is switched off: set LIBRARY_PLAY to on in api/.env" };
+export const phoneOff = { error: "Playing on the phone is switched off: set LIBRARY_PHONE to on in api/.env" };
+export const youtubeOff = { error: "YouTube is switched off: set LIBRARY_YOUTUBE (with YOUTUBE_API_KEY and LIBRARY_YOUTUBE_CHANNELS, or LIBRARY_YOUTUBE_SUBS) to on in api/.env" };
+export const wallOff = { error: "The library's wall page is switched off: it needs WALL_TOKEN in api/.env, and the library there" };
 export const noPoster = { error: "No such poster" };
 export const noItem = { error: "Ask for a Jellyfin item by its 32-character id, as the library gives it" };
 export const badQuery = { error: "Send ?q= with what to look for, 1 to 100 characters" };
