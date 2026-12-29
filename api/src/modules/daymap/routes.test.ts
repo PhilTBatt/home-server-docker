@@ -111,7 +111,7 @@ test("the new look's Your day carries the map only with WALL_DAY_MAP, answers on
   assert.doesNotMatch(reply.body, /"(lat|lon|id":"home)"/);
   const guest = await look((await appWith({ ...located, DAY_MAP: "on", WALL_DAY_MAP: "on" }, "guest")).app);
   assert.deepEqual([guest.statusCode, /Example|map/.test(guest.body)], [403, false]);
-  const off = await buildApp({ logger: false, config: readConfig({ ...fewest, ...located, DAY_MAP: "on", GOODNIGHT: "on" }), location: place, dayTally: createDayTally({ folder: null }), modes: modesAt("normal"), jarvisDesk: openAt("daymap") });
+  const off = await buildApp({ logger: false, config: readConfig({ ...fewest, ...located, DAY_MAP: "on" }), location: place, dayTally: createDayTally({ folder: null }), modes: modesAt("normal"), jarvisDesk: openAt("daymap") });
   const bare = await look(off);
   assert.equal(bare.statusCode, 200);
   assert.ok(!/Example Home|"map"/.test(bare.body), "DAY_MAP alone keeps his places off the wall");

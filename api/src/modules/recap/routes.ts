@@ -3,8 +3,8 @@ import { fromJarvis } from "../../caller.js";
 import { recapSpans, type Recaps, type RecapSpan } from "./recap.js";
 import type { Sunday } from "./sunday.js";
 
-export const recapOff = { error: "The recap is switched off: set RECAP to on in api/.env" };
-export const sundayOff = { error: "The Sunday recap is switched off: set RECAP_SUNDAY to on in api/.env, with RECAP on" };
+export const recapOff = { error: "The recap is switched off in this hub" };
+export const sundayOff = { error: "The Sunday recap is switched off: set RECAP_SUNDAY to on in api/.env" };
 export const spanWrong = { error: `span must be ${recapSpans.join(", ")}` };
 export const placesWrong = { error: "places must be on or off" };
 export const keyWrong = { error: "Send the key the Sunday recap gave, as { key }" };

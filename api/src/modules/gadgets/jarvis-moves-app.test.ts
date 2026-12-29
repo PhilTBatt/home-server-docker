@@ -523,7 +523,7 @@ function routesOf(printed: string): [string, string][] {
 
 test("only a gadget's own press can ask Jarvis to listen: the hub's token, Jarvis's, the wall's, the phone and nobody at all are sent to every route the API has and none of them puts anything on his desk", { timeout: 30_000 }, async () => {
   let asks: PadAsks | undefined;
-  const { app, join: joined } = await gadgetsApp({ ...on, WALL_TRACKPAD: "on", TALK: "on" }, { asks: (made) => (asks = made) });
+  const { app, join: joined } = await gadgetsApp({ ...on, TALK: "on" }, { asks: (made) => (asks = made) });
   const { token, id } = await joined();
   const question = "00000000000000aa";
   const askHim = async () => {

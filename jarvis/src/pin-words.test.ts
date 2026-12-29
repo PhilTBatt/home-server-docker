@@ -84,6 +84,7 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
     { status: 200, body: { pin: { id: "train", how: "leave", leave: "fallback" } } },
     { status: 409, body: { error: "nothing" } },
     { status: 403, body: { error: "private" } },
+    { status: 404, body: { error: "Keeping pages up is switched off: it needs WALL_TOKEN in api/.env" } },
     { status: 404, body: { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL_TOKEN set, in api/.env" } },
     { status: 200, body: { letGo: true } },
     { status: 409, body: { error: "none" } },
@@ -96,11 +97,11 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
     assert.match((await pinAction("t", { kind: "leave" }, signal, hub.url)).say, /no leave nudge to follow today, so I'll keep the trains up for half an hour/);
     assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: nothingOpenSay });
     assert.deepEqual(await pinAction("t", { kind: "keep", page: "sky" }, signal, hub.url), { say: "That page is private while guests are here." });
-    assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "I couldn't keep that up. That's switched off in the hub.", note: pinsOffNote });
+    for (const words of ["as it says it now", "as an older hub said it"]) assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "I couldn't keep that up. That's switched off in the hub.", note: pinsOffNote }, words);
     assert.match((await pinAction("t", { kind: "let go" }, signal, hub.url)).say, /two minutes/);
     assert.deepEqual(await pinAction("t", { kind: "let go" }, signal, hub.url), { say: noPinSay });
     assert.deepEqual(hub.seen.slice(0, 3), ['POST /wall/pin {"how":"keep","by":"words"}', 'POST /wall/pin {"how":"for","page":"sky","minutes":90,"by":"words"}', 'POST /wall/pin {"how":"leave","by":"words"}']);
-    assert.equal(hub.seen[7], 'POST /wall/pin/off {"by":"words"}');
+    assert.equal(hub.seen[8], 'POST /wall/pin/off {"by":"words"}');
     const before = hub.seen.length;
     assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes: 0 }, signal, hub.url), { say: pinBoundsSay });
     assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes: 721 }, signal, hub.url), { say: pinBoundsSay });

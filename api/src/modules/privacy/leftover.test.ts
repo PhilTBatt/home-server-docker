@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { buildApp } from "../../app.js";
-import { readConfig } from "../../config.js";
+import { readConfig, type Config } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import { createDogLog } from "../dogs/log.js";
 import { createLists } from "../lists/lists.js";
@@ -30,8 +30,8 @@ async function folderOf() {
   return { dir, dogs: join(dir, "dogs.json"), shared: join(dir, "shared.json"), lists: join(dir, "lists.json"), party: join(dir, "party.json") };
 }
 
-async function appWith(env: Record<string, string>, files: Awaited<ReturnType<typeof folderOf>>, guest = false) {
-  const config = readConfig({ ...fewest, ...env });
+async function appWith(env: Record<string, string>, files: Awaited<ReturnType<typeof folderOf>>, guest = false, without: Partial<Config> = {}) {
+  const config = { ...readConfig({ ...fewest, ...env }), ...without };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   if (guest) await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
@@ -39,7 +39,7 @@ async function appWith(env: Record<string, string>, files: Awaited<ReturnType<ty
 }
 
 const rowsOf = async (app: Awaited<ReturnType<typeof appWith>>): Promise<Row[]> => (await app.inject({ url: "/privacy", headers: hub })).json().stores;
-const allOn = { DOG_LOG: "on", SHARED: "on", LISTS: "on", PARTY: "on" };
+const allOn = { DOG_LOG: "on", SHARED: "on", PARTY: "on" };
 const four = ["dogs", "shared", "lists", "party"];
 
 test("a store whose switch is off but whose file is still there is listed as switched off, and Forget empties it without switching anything on", async () => {
@@ -56,7 +56,7 @@ test("a store whose switch is off but whose file is still there is listed as swi
   await on.close();
   for (const id of four) assert.equal((await stat(files[id as "dogs"])).size > 0, true, id);
 
-  const off = await appWith({}, files);
+  const off = await appWith({}, files, false, { lists: undefined });
   const rows = await rowsOf(off);
   for (const id of four) {
     const row = rows.find((one) => one.id === id);
@@ -87,7 +87,7 @@ test("a store whose switch is off but whose file is still there is listed as swi
 test("a store whose switch is off with nothing saved isn't listed and has no Forget, and an emptied file counts as nothing", async () => {
   const files = await folderOf();
   await writeFile(files.lists, "");
-  const off = await appWith({}, files);
+  const off = await appWith({}, files, false, { lists: undefined });
   const ids = (await rowsOf(off)).map((row) => row.id);
   for (const id of four) assert.equal(ids.includes(id), false, id);
   const reply = await off.inject({ method: "POST", url: "/privacy/dogs/forget", cookies: phone, payload: { yes: "dogs" } });

@@ -22,8 +22,8 @@ function sender(app: Awaited<ReturnType<typeof gadgetsApp>>["app"], token: strin
 }
 const openOn = async (app: Awaited<ReturnType<typeof gadgetsApp>>["app"]) => (await app.inject({ url: "/wall/jarvis", headers: hub })).json().page?.id ?? null;
 
-test("a pad's next and previous move the wall's page with the trackpad switched off, through the same code the trackpad's route runs, and that route is still switched off; the D-pad does the same for a screen from before it had its own highlight", async () => {
-  const { app, join: joined } = await gadgetsApp({ WALL_LOOK: "old" });
+test("a pad's next and previous move the wall's page in a hub built without the trackpad, through the same code the trackpad's route runs, and that route is still switched off; the D-pad does the same for a screen from before it had its own highlight", async () => {
+  const { app, join: joined } = await gadgetsApp({ WALL_LOOK: "old" }, { noTrackpad: true });
   const { token } = await joined();
   const send = sender(app, token);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page/move", headers: hub, payload: { move: "next", by: "wand" } })).json(), trackpadOff);
@@ -48,12 +48,12 @@ test("a pad's next and previous move the wall's page with the trackpad switched 
   assert.equal(await openOn(app), second);
   assert.equal((await send("b")).did, "close");
   assert.equal(await openOn(app), null);
-  const withTrackpad = await gadgetsApp({ WALL_LOOK: "old", WALL_TRACKPAD: "on" });
-  const route = (await withTrackpad.app.inject({ method: "POST", url: "/wall/page/move", headers: hub, payload: { move: "next", by: "wand" } })).json();
+  const again = await gadgetsApp({ WALL_LOOK: "old" });
+  const route = (await again.app.inject({ method: "POST", url: "/wall/page/move", headers: hub, payload: { move: "next", by: "wand" } })).json();
   assert.equal(route.open, first, "the route and the pad land on the same page");
   assert.equal(next.said, `Next page: ${route.title}`);
   await app.close();
-  await withTrackpad.app.close();
+  await again.app.close();
 });
 
 test("in the new look a bumper moves the tab, the Xbox button goes home, a set button opens a page, and what isn't built yet says so without an error", async () => {

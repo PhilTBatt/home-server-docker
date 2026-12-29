@@ -16,7 +16,7 @@ import { hubSettings } from "./registry.js";
 import { settingsRoutes } from "./routes.js";
 import { settingsPage, type SettingRow } from "./page.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "on", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", MORNING: "on", SWITCHES: "on", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", SETTINGS_FLIP: "on", MORNING_AT: "06:45", RECAP: "on" };
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "on", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", MORNING: "on", SWITCHES: "on", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", SETTINGS_FLIP: "on", MORNING_AT: "06:45", WALL_LOW_POWER: "on" };
 const trainsSet = { RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERT_DAYS: "tue,thu", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", TRAINS_HOME_WINDOW: "17:00-18:30", TRAINS_HOME_REMINDER: "16:45" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
@@ -74,9 +74,9 @@ test("every setting on the list has a rule for the phone: the 10 keep theirs, th
   for (const key of ["RAIL_STATIONS", "WALL_VOICE", "MUSIC_BARS", "LIBRARY_PLAY", "NOTIFY_BATCH"]) assert.equal(rule(key), "off-only", `${key}: switched on it adds a route, a tool, kept text or calls outside, so it's more than a display toggle`);
   for (const entry of hubSettings.filter((one) => one.words !== undefined || one.needed === true)) assert.equal(entry.phone, "desk", `${entry.key} isn't on or off, or has no default, so the phone never changes it`);
   assert.equal(rule("WALL_WEATHER_TOP"), "desk", "three words, though the list doesn't spell them out");
-  for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "CANVAS", "SHARED", "DECKBUILDER", "EXPLAIN", "REMINDERS_LATER", "WALL_TRACKPAD", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
-  for (const key of ["PROJECTOR", "WALL_PINS", "ACHIEVEMENTS", "TIMINGS"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
-  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "RECAP", "ROADMAP", "MEDIA_QBIT"]) assert.equal(rule(key), "both", key);
+  for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "CANVAS", "SHARED", "DECKBUILDER", "EXPLAIN", "REMINDERS_LATER", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
+  for (const key of ["PROJECTOR", "ACHIEVEMENTS"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
+  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "MEDIA_QBIT"]) assert.equal(rule(key), "both", key);
   assert.deepEqual(phoneTap("ROADMAP", true), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("ROADMAP", false), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("GMAIL", false), { allowed: true, warning: offOnlyWarning }, "switching off one the phone can't switch back on says so first");
@@ -342,10 +342,10 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
   assert.equal(written, "switches-apply\nDAILY_SUMMARY=on\nMORNING=off\nROADMAP=on\nTALK=off\n");
   assert.match(written, /^[A-Za-z0-9_=\n-]+$/, "nothing in the file but the bytes the runner takes");
   assert.deepEqual(await waiting(), ["0000000000000000.job"], "one chore for the whole list");
-  const second = await flip(one("RECAP", false));
+  const second = await flip(one("WALL_LOW_POWER", false));
   assert.deepEqual([second.statusCode, second.json()], [409, { error: "A chore is already waiting for the runner to pick it up" }]);
   await app.close();
-  const ready = { ...trainsSet, WALL_STANDBY: "20", WALL_GLOW: "dim", ADGUARD_USER: "hub", ADGUARD_PASSWORD: "not-a-real-password", KUMA_STATUS_PAGE: "home", BESZEL_USER: "hub@example.com", BESZEL_PASSWORD: "not-a-real-password", WLED_URL: "http://192.168.1.40", SONARR_API_KEY: "not-a-real-key", RADARR_API_KEY: "not-a-real-key", SEERR_API_KEY: "not-a-real-key" };
+  const ready = { ...trainsSet, WALL_STANDBY: "20", WALL_GLOW: "dim", ADGUARD_USER: "hub", ADGUARD_PASSWORD: "not-a-real-password", KUMA_STATUS_PAGE: "home", BESZEL_USER: "hub@example.com", BESZEL_PASSWORD: "not-a-real-password", WLED_URL: "http://192.168.1.40", SONARR_API_KEY: "not-a-real-key", RADARR_API_KEY: "not-a-real-key", SEERR_API_KEY: "not-a-real-key", ROOM_TWIN: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" };
   const set = { ...fewest, ...ready };
   const on = phoneKeys("both").filter((key) => switchState(key, readConfig(set).features, readConfig(set).settings?.seen ?? {}) === false && startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost).map((key) => ({ key, on: true }));
   const off = phoneKeys("off-only").filter((key) => startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost - on.length).map((key) => ({ key, on: false }));
@@ -404,7 +404,7 @@ test("the check is asked by the same callers as the flip and refuses the same th
     [one("SESSIONS", true), undefined, 403],
     [one("CHORES", false), undefined, 403],
     [one("MORNING", true), undefined, 409],
-    [{ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "RECAP", on: true }] }, undefined, 409],
+    [{ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "WALL_LOW_POWER", on: true }] }, undefined, 409],
   ];
   for (const [body, who, status] of cases) {
     const flipped = await flip(body, who);
@@ -507,7 +507,7 @@ test("the chores queue writes a list only when it's told it may, only as NAME=on
   pauseChoresWith(undefined);
   assert.deepEqual(await on.apply?.([{ key: "DAILY_SUMMARY", on: true }, { key: "WALL_CITY_STANDBY", on: false }], now), { id: "0123456789abcdef", job: applyJob, requestedAt: now.toISOString() });
   assert.equal(await readFile(join(dir, "requests", "0123456789abcdef.job"), "utf8"), "switches-apply\nDAILY_SUMMARY=on\nWALL_CITY_STANDBY=off\n");
-  assert.deepEqual(await on.apply?.([{ key: "RECAP", on: true }], now), { refused: "A chore is already waiting for the runner to pick it up", status: 409 });
+  assert.deepEqual(await on.apply?.([{ key: "WALL_LOW_POWER", on: true }], now), { refused: "A chore is already waiting for the runner to pick it up", status: 409 });
   assert.deepEqual(await on.request("run-tests", now), { refused: "A chore is already waiting for the runner to pick it up", status: 409 }, "a list waits its turn with every other chore");
   assert.equal((await on.result("0123456789abcdef", now))?.state, "waiting");
   assert.equal(readResult("0123456789abcdef", JSON.stringify({ id: "0123456789abcdef", job: applyJob, state: "done", exit: 70 }))?.job, applyJob, "and its result is read back with its name");

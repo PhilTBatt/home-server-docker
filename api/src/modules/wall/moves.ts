@@ -9,7 +9,7 @@ export type Move = (typeof moves)[number];
 export const movePhrases: Readonly<Record<Move, string>> = { next: "show-next", previous: "show-back", up: "up-a-level", close: "back", nexttab: "next-tab", previoustab: "previous-tab" };
 export const tabMoves: readonly Move[] = ["nexttab", "previoustab"];
 
-export const trackpadOff = { error: "The trackpad is switched off: set WALL_TRACKPAD to on in api/.env" };
+export const trackpadOff = { error: "The trackpad is switched off: it needs WALL_TOKEN in api/.env" };
 export const moveCallers = { error: "The wall's pages are moved from the phone or with the hub's or Jarvis's token, never the wall's own" };
 export const moveShape = { error: `Send exactly { move, by }: move is one of ${moves.join(", ")}, and by is words, jarvis or wand` };
 export const nothingOpen = { error: "Nothing is open on the wall, so there's nothing to go up from" };

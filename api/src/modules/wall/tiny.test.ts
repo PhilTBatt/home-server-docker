@@ -11,7 +11,7 @@ import { createJarvisDesk } from "./jarvis.js";
 import { pageAbout } from "./looking.js";
 import { pageIds, pageShownMs, tinyShownMs, usualShownMs } from "./pages.js";
 
-const env: Record<string, string> = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", LOGIN_GUARD: "off", MODES: "on", WALL_PINS: "on" };
+const env: Record<string, string> = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", LOGIN_GUARD: "off", MODES: "on" };
 const auth = { authorization: `Bearer ${env.API_TOKEN}` };
 const wallAuth = { authorization: `Bearer ${env.WALL_TOKEN}` };
 const anHour = 60 * 60_000;
@@ -179,6 +179,6 @@ test("with How Jarvis works in the bin, or no wall, there's no tiny AI either", 
   assert.ok(!JSON.stringify(await hub.get("/wall/pages")).includes("tiny ai"));
   assert.equal((await hub.open("tiny"))[0], 409);
   t.mock.timers.reset();
-  const none = await hubWith(t, { WALL_TOKEN: "", WALL_PINS: "off" });
+  const none = await hubWith(t, { WALL_TOKEN: "" });
   assert.equal((await none.open("tiny"))[0], 404);
 });

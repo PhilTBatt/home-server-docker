@@ -177,7 +177,7 @@ test("next tab and previous tab move the wall's tab with or without the trackpad
   const alone = await hub(() => ({ status: 409, body: { error: "There's no other tab here to move to" } }));
   assert.deepEqual(await movePage(token, "previoustab", signal, alone.url), { say: noOtherTabSay });
   for (const status of [400, 404]) {
-    const old = await hub(() => ({ status, body: { error: "The trackpad is switched off: set WALL_TRACKPAD to on in api/.env" } }));
+    const old = await hub(() => ({ status, body: { error: "The trackpad is switched off: it needs WALL_TOKEN in api/.env" } }));
     assert.match((await movePage(token, "nexttab", signal, old.url)).say, /The hub needs updating first/);
   }
 });

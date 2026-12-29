@@ -11,7 +11,7 @@ export const timedAnswersKept = 20;
 export const mostStageMs = 600_000;
 export const timingsEveryMs = 5 * 60_000;
 export const timingsTimeoutMs = 10_000;
-export const timingsOffWhy = "the hub's timings are off (TIMINGS in api/.env)";
+export const timingsOffWhy = "the hub has his timings switched off, so it may be older than Jarvis";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

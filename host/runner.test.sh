@@ -1155,11 +1155,11 @@ check "the hub's list has settings the phone switches both ways" "yes" "$([ "$(w
 check "and the runner's own list of them is the same, in the same order" "$hub_both" "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script")"
 check "the hub's list has settings the phone only switches off" "yes" "$([ "$(wc -w <<< "$hub_off_only")" -gt 50 ] && echo yes)"
 check "and the runner's own list of those is the same too" "$hub_off_only" "$(sed -n -E 's/^apply_off_only="([A-Z0-9_ ]+)"$/\1/p' "$script")"
-for name in PROJECTOR WALL_PINS ACHIEVEMENTS TIMINGS; do
+for name in PROJECTOR ACHIEVEMENTS; do
   check "$name is only ever switched off from the phone, since its other half is Jarvis's and was only switched on at the desk" "apply_off_only" "$(sed -n -E 's/^(apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/\1 \2 /p' "$script" | grep " $name " | cut -d" " -f1)"
 done
 built_in=$(sed -n '/^export const builtInHub/,/^] as const;$/p' "$here/../api/src/built-in.ts" | grep -oE '"[A-Z0-9_]+"' | tr -d '"')
-check "the hub has its list of what's built in" "66" "$(wc -w <<< "$built_in" | tr -d ' ')"
+check "the hub has its list of what's built in" "74" "$(wc -w <<< "$built_in" | tr -d ' ')"
 check "and nothing built in is in any of the runner's lists, so no chore writes a line that does nothing" "" "$(for name in $built_in; do sed -n -E 's/^(switches|apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -q " $name " && printf '%s ' "$name"; done)"
 for name in CHORES SWITCHES SETTINGS_FLIP LOGIN_GUARD LOGIN_SESSIONS LOCKDOWN DEALS_AI LAB; do
   check "$name is in neither of the runner's lists" "0" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -c " $name ")"

@@ -53,7 +53,7 @@ function music() {
 
 async function sofa(t: TestContext, settings: Record<string, string> = {}, nunchukFile?: string, wiz = pretendWiz()) {
   const dir = await mkdtemp(join(tmpdir(), "nunchuk-app-"));
-  const config = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", WALL_TRACKPAD: "on", WAND: "on", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: standInClientId, SPOTIFY_REDIRECT_URI: standInRedirect, ...settings });
+  const config = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", WAND: "on", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: standInClientId, SPOTIFY_REDIRECT_URI: standInRedirect, ...settings });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const lockdown = createLockdown({ file: lockdownPath(dir) });
   await lockdown.load();

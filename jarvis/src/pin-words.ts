@@ -83,7 +83,8 @@ export function pinWordIn(said: string, pages: readonly WallPageWords[] | null, 
   return last === null || /\?\s*$/.test(last) ? null : wordAlone(last, pages, sets);
 }
 
-export const pinsOffNote = "keeping pages up is off in the hub, so set WALL_PINS=on in api/.env and rebuild the hub";
+const hubPinsOff = "Keeping pages up is switched off";
+export const pinsOffNote = "keeping pages up is off in the hub: it needs WALL_TOKEN in api/.env, or the hub is older than Jarvis and needs rebuilding";
 export const pinBoundsSay = `I can keep a page up for a minute to ${pinLongestMinutes / 60} hours.`;
 export const nothingOpenSay = "There's nothing open on the wall to keep up.";
 export const noPinSay = "Nothing's being kept up.";
@@ -112,7 +113,7 @@ async function pin(token: string, word: Extract<PinWord, { kind: "keep" | "for" 
   }
   if (status === 409) return { say: nothingOpenSay };
   if (status === 403) return { say: pagePrivateSay };
-  if (status === 404 && typeof fields.error === "string" && fields.error.includes("WALL_PINS")) return { say: failed(pinFailed, offInHubWhy), note: pinsOffNote };
+  if (status === 404 && typeof fields.error === "string" && fields.error.startsWith(hubPinsOff)) return { say: failed(pinFailed, offInHubWhy), note: pinsOffNote };
   return { say: failed(pinFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
@@ -128,7 +129,7 @@ async function pace(token: string, body: { gapSeconds?: number; loop?: boolean }
   const { status, fields } = await post("/wall/pin/pace", { ...body, by: "words" }, token, signal, url);
   if (status === 200) return { say: "", show: typeof fields.show === "object" && fields.show !== null ? (fields.show as Record<string, unknown>) : {} };
   if (status === 409) return { say: noShowSay };
-  if (status === 404) return { say: failed(showFailed, offInHubWhy), note: typeof fields.error === "string" && fields.error.includes("WALL_PINS") ? pinsOffNote : setsOffNote };
+  if (status === 404) return { say: failed(showFailed, offInHubWhy), note: typeof fields.error === "string" && fields.error.startsWith(hubPinsOff) ? pinsOffNote : setsOffNote };
   return { say: failed(showFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 

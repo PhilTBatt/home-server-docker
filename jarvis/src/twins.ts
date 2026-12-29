@@ -94,6 +94,10 @@ export function emailOff(his: Pick<Config, "emailReader" | "jarvisDrives">): rea
   return [...(his.emailReader === true ? [] : ["EMAIL_READER"]), ...(his.jarvisDrives === true ? [] : ["JARVIS_DRIVES"])];
 }
 
+export function hubSwitchOf(key: HubFeature): string {
+  return twins.find((twin) => twin.key === key)?.hub ?? "";
+}
+
 export const followedNames: readonly string[] = twins.map((twin) => twin.hub);
 
 export function followedLine(env: Record<string, string | undefined>): string | null {

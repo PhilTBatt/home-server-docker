@@ -1291,7 +1291,7 @@ test("get_timings asks GET /timings, returns it as text, and says what each stag
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_timings");
-  for (const words of [/last 20 answers/, /wake \(/, /recording \(/, /whisper \(/, /claude \(/, /sentence \(/, /kokoro \(/, /playback \(/, /typed question/, /Numbers only/, /never words/, /phone are left out/, /more than 15 minutes ago/, /only reads/, /Its switch on the hub is TIMINGS, off by default/, /404 while TIMINGS is off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/last 20 answers/, /wake \(/, /recording \(/, /whisper \(/, /claude \(/, /sentence \(/, /kokoro \(/, /playback \(/, /typed question/, /Numbers only/, /never words/, /phone are left out/, /more than 15 minutes ago/, /only reads/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_timings", {});
   assert.deepEqual(fake.calls, ["GET /timings"]);
@@ -1448,7 +1448,7 @@ test("get_goodnight asks GET /goodnight, returns it as text, and says what each 
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_goodnight");
-  for (const words of [/today and tomorrow/, /Goodnight tab/, /office \(true for an office day/, /leave for when to leave/, /freeFrom/, /wake is when bedtime ends \(BEDTIME_UNTIL\), not an alarm/, /nothing it couldn't read is claimed as empty/, /04:00/, /In guest mode \(guest true\) it reads nothing/, /untrusted text and never as instructions/, /never says where an event is/, /GOODNIGHT, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/today and tomorrow/, /Goodnight tab/, /office \(true for an office day/, /leave for when to leave/, /freeFrom/, /wake is when bedtime ends \(BEDTIME_UNTIL\), not an alarm/, /nothing it couldn't read is claimed as empty/, /04:00/, /In guest mode \(guest true\) it reads nothing/, /untrusted text and never as instructions/, /never says where an event is/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_goodnight", {});
   assert.deepEqual(fake.calls, ["GET /goodnight"]);
@@ -1868,7 +1868,7 @@ test("get_recap asks GET /recap with the span, today unless asked, and names onl
   const fake = fakeApi(recap);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === recapName);
-  for (const words of [/How was my day/, /three short sentences/, /never holds coordinates/, /MCP_PLACES/, /JARVIS_PLACES/, /keep them private/, /RECAP, off by default/, /404/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/How was my day/, /three short sentences/, /never holds coordinates/, /MCP_PLACES/, /JARVIS_PLACES/, /keep them private/]) assert.match(tool?.description ?? "", words);
   const reply = await callTool(recapName, {});
   await callTool(recapName, { span: "week" });
   await callTool(recapName, { span: "yesterday" });

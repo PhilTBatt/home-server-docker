@@ -504,7 +504,7 @@ export const noOtherTabSay = "There's no other tab here.";
 export const wallNowMs = 1_500;
 
 const moveFailed = "I couldn't move the wall.";
-const trackpadOffNote = "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub";
+const trackpadOffNote = "moving the wall's pages is off in the hub: it needs WALL_TOKEN in api/.env, or the hub is older than Jarvis and needs rebuilding";
 
 export async function movePage(token: string | null, move: PageMove, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
   if (token === null) return { say: failed(moveFailed, hubToolsOffWhy), note: hubOffNote };

@@ -348,32 +348,32 @@ test("pace needs page sets and a running show", async () => {
   assert.equal((await app.inject({ method: "POST", url: "/wall/pin/pace", payload: { gapSeconds: 3, by: "words" } })).statusCode, 400);
 });
 
-test("WALL_PINS is off unless on, and on needs the wall", () => {
+test("keeping pages up is there with the wall and only with it, whatever a leftover WALL_PINS says", () => {
   const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
   const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-  assert.equal("pins" in readConfig(base).wall, false);
-  assert.equal("pins" in readConfig({ ...base, WALL_PINS: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_PINS: "on" }).wall.pins, true);
-  assert.throws(() => readConfig({ ...base, WALL_TOKEN: "", WALL_PINS: "on" }), /WALL_PINS \(on needs WALL_TOKEN set too\)/);
-  assert.throws(() => readConfig({ ...base, WALL_PINS: "yes" }), /WALL_PINS/);
+  for (const line of [{}, { WALL_PINS: "off" }, { WALL_PINS: "on" }, { WALL_PINS: "yes" }]) {
+    assert.equal(readConfig({ ...base, ...line }).wall.pins, true);
+    assert.equal("pins" in readConfig({ ...base, ...line, WALL_TOKEN: "" }).wall, false);
+  }
 });
 
-test("in the whole app pins answer only with WALL_PINS on, and with it off the wall's view and page lengths are exactly as before", async () => {
+test("in the whole app pins answer whenever there's a wall, and in a hub built without them the wall's view and page lengths are exactly as before", async () => {
   const { buildApp } = await import("../../app.js");
   const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
   const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
   const auth = { authorization: `Bearer ${env.API_TOKEN}` };
   const wallAuth = { authorization: `Bearer ${env.WALL_TOKEN}` };
-  const off = await buildApp({ logger: false, config: readConfig(base) });
+  const plain = readConfig(base);
+  const off = await buildApp({ logger: false, config: { ...plain, wall: { ...plain.wall, pins: undefined } } });
   assert.equal((await off.inject({ method: "GET", url: "/wall/pin", headers: auth })).statusCode, 404);
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "today", by: "words" } })).statusCode, 200);
   const before = (await off.inject({ method: "GET", url: "/wall/jarvis", headers: auth })).json();
   assert.equal("pin" in before, false);
   assert.equal("shownMs" in before.page, false);
   await off.close();
-  const on = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PINS: "on" }) });
+  const on = await buildApp({ logger: false, config: readConfig(base) });
   assert.equal((await on.inject({ method: "GET", url: "/wall/pin", headers: wallAuth })).statusCode, 401, "the wall's token doesn't read the pin route: it gets the pin in its own view");
   const kept = await on.inject({ method: "POST", url: "/wall/pin", headers: auth, payload: { how: "keep", page: "today", by: "claude" } });
   assert.equal(kept.statusCode, 200);

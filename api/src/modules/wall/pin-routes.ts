@@ -3,7 +3,7 @@ import { pageShownMs } from "./pages.js";
 import { nameThere, pageOf, placeHidden } from "./places.js";
 import { leaveFallbackMinutes, pinBys, pinLongestMinutes, readPaceAsk, readPinAsk, readPinBy, type Pins } from "./pin.js";
 
-export const pinsOff = { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL_TOKEN set, in api/.env" };
+export const pinsOff = { error: "Keeping pages up is switched off: it needs WALL_TOKEN in api/.env" };
 export const nothingOpen = { error: "Nothing's open on the wall to keep up: name a page, or open one first" };
 export const noPin = { error: "No page is being kept up" };
 export const pinByWrong = { error: `by must be ${pinBys.join(", ")}` };

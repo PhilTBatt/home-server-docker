@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { buildApp } from "../../app.js";
-import { readConfig } from "../../config.js";
+import { readConfig, type Config } from "../../config.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { createModes } from "../modes/modes.js";
 import { hubSettings } from "../settings/registry.js";
@@ -30,8 +30,8 @@ function ids() {
   return () => (++n).toString(16).padStart(8, "0");
 }
 
-async function appWith(env: Record<string, string>, given?: Lists) {
-  const config = readConfig({ ...fewest, ...env });
+async function appWith(env: Record<string, string>, given?: Lists, without: Partial<Config> = {}) {
+  const config = { ...readConfig({ ...fewest, ...env }), ...without };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const file = join(await folder(), "lists.json");
@@ -42,18 +42,15 @@ async function appWith(env: Record<string, string>, given?: Lists) {
   return { app, file, modes, lines };
 }
 
-test("LISTS is left out unless set to on, anything else is refused in the usual words, and it's a setting changed at the desk", () => {
-  assert.ok(!("lists" in readConfig(fewest)));
-  assert.ok(!("lists" in readConfig({ ...fewest, LISTS: "off" })));
-  assert.deepEqual(readConfig({ ...fewest, LISTS: "on" }).lists, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, LISTS: value }), { message: "Settings in api/.env with a value that isn't allowed: LISTS (off or on)" }, value);
-  assert.deepEqual(hubSettings.find((one) => one.key === "LISTS"), { key: "LISTS", name: "a shopping list and other lists", category: "phone", phone: "desk" });
+test("lists are there with nothing set, whatever a leftover LISTS says, and aren't a switch any more", () => {
+  for (const value of [undefined, "", "off", "on", "yes"]) assert.deepEqual(readConfig({ ...fewest, LISTS: value }).lists, { on: true }, String(value));
+  assert.equal(hubSettings.find((one) => one.key === "LISTS"), undefined);
 });
 
-test("with LISTS off, every /lists route is a 404 saying how to switch it on, the features list has no lists, nothing is listed as kept and the file is never read", async () => {
+test("in a hub built without lists, every /lists route is a 404 saying they're switched off, the features list has no lists, nothing is listed as kept and the file is never read", async () => {
   let reads = 0;
   const spy = createLists({ read: async () => { reads++; return '{"lists":[]}'; }, save: async () => { reads++; } });
-  const { app } = await appWith({ PRIVACY: "on" }, spy);
+  const { app } = await appWith({ PRIVACY: "on" }, spy, { lists: undefined });
   for (const [method, url] of [["GET", "/lists"], ["POST", "/lists/shopping/items"], ["DELETE", "/lists/shopping/items/0123abcd"], ["DELETE", "/lists/shopping"]] as const) {
     for (const who of [{ cookies: phone }, { headers: hub }, { headers: jarvis }]) {
       const reply = await app.inject({ method, url, ...who, payload: method === "POST" ? { text: "milk" } : undefined });
@@ -63,7 +60,7 @@ test("with LISTS off, every /lists route is a 404 saying how to switch it on, th
   assert.ok(!("lists" in (await app.inject({ url: "/system/features", headers: hub })).json()));
   assert.ok(!((await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string }[]).some((one) => one.id === "lists"));
   assert.equal(reads, 0);
-  assert.match(listsOff.error, /LISTS/);
+  assert.match(listsOff.error, /^Lists are switched off/);
 });
 
 test("an item's words lose hidden characters, have their spaces collapsed and are cut by character, and a list's name is one to three plain lower-case words", () => {
@@ -80,7 +77,7 @@ test("an item's words lose hidden characters, have their spaces collapsed and ar
 });
 
 test("the phone, the hub's token and Jarvis's read, add and remove; the wall's token reaches nothing; and the file is mode 600", async () => {
-  const { app, file } = await appWith({ LISTS: "on" });
+  const { app, file } = await appWith({});
   const empty = (await app.inject({ url: "/lists", cookies: phone })).json();
   assert.deepEqual(empty, { most: { lists: listsMost, items: listItemsMost, text: listTextMost }, lists: [{ name: listDefault, items: [] }] }, "the shopping list is always there, even with nothing on it");
   const added = await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "  Oat   milk " } });
@@ -112,7 +109,7 @@ test("the phone, the hub's token and Jarvis's read, add and remove; the wall's t
 });
 
 test("a caller the hub knows but lists aren't for is refused on every route", async () => {
-  const { app } = await appWith({ LISTS: "on" });
+  const { app } = await appWith({});
   app.addHook("preHandler", async (request) => {
     if (request.headers["x-as"] === "wall") request.caller = "wall";
     if (request.headers["x-as"] === "location") request.caller = "location";
@@ -127,7 +124,7 @@ test("a caller the hub knows but lists aren't for is refused on every route", as
 });
 
 test("in guest mode the lists come back empty and marked, nothing is added, removed or cleared, and the log has no words", async () => {
-  const { app, modes, lines } = await appWith({ LISTS: "on" });
+  const { app, modes, lines } = await appWith({});
   const kept = (await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "before the guests came" } })).json().item.id as string;
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   for (const who of [{ cookies: phone }, { headers: hub }, { headers: jarvis }]) {
@@ -159,7 +156,7 @@ test("a list holds 50 things and there are at most 5 lists; a full one says so, 
   assert.ok(notes.length > 50);
   for (const facts of notes) assert.doesNotMatch(JSON.stringify(facts), /thing \d|secretword|sun cream|diy|presents|holiday|films|shopping/, JSON.stringify(facts));
   assert.equal((await createLists({ file }).view()).lists[0].items.length, listItemsMost, "and it's read back from the file after a restart");
-  const config = readConfig({ ...fewest, LISTS: "on" });
+  const config = readConfig({ ...fewest });
   const app = await buildApp({ logger: false, config, lists, listsFile: file });
   assert.deepEqual([(await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "more" } })).statusCode, (await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "more" } })).json()], [409, listsFull]);
   assert.deepEqual([(await app.inject({ method: "POST", url: "/lists/garden/items", cookies: phone, payload: { text: "seeds" } })).statusCode, (await app.inject({ method: "POST", url: "/lists/garden/items", cookies: phone, payload: { text: "seeds" } })).json()], [409, listsTooMany]);
@@ -186,7 +183,7 @@ test("a file of the wrong shape, too big, or with words or a name the hub wouldn
   await assert.rejects(lists.add("shopping", "bread", at), { message: listsBroken });
   await assert.rejects(lists.remove("shopping", "0123abcd"), { message: listsBroken });
   await assert.rejects(lists.clear("shopping"), { message: listsBroken });
-  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, LISTS: "on" }), lists, listsFile: file });
+  const app = await buildApp({ logger: false, config: readConfig({ ...fewest }), lists, listsFile: file });
   assert.deepEqual((await app.inject({ url: "/lists", cookies: phone })).json(), listsDamaged);
   assert.deepEqual((await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "bread" } })).json(), listsDamaged);
   assert.match(listsDamaged.error, new RegExp(listsStore(lists).title), "what to forget is named as the privacy page names it");
@@ -213,7 +210,7 @@ test("lists the hub can't read are left alone: nothing is shown, nothing is writ
   await assert.rejects(lists.clear("shopping"));
   assert.ok((await stat(file)).isDirectory(), "still what it was");
   assert.deepEqual(notes, ["the lists couldn't be read, so nothing is shown or changed until they can be"]);
-  const config = readConfig({ ...fewest, LISTS: "on" });
+  const config = readConfig({ ...fewest });
   const app = await buildApp({ logger: false, config, lists, listsFile: file });
   assert.deepEqual([(await app.inject({ url: "/lists", cookies: phone })).statusCode, (await app.inject({ url: "/lists", cookies: phone })).json()], [500, listsNotRead]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "x" } })).json(), listsNotSaved);
@@ -235,7 +232,7 @@ test("a save that fails changes nothing that's shown, and changes made together 
 });
 
 test("the lists are on what the hub knows about me with a count, and forgetting them empties every list, even ones that can't be read", async () => {
-  const { app, file } = await appWith({ LISTS: "on", PRIVACY: "on", PRIVACY_FORGET: "on" });
+  const { app, file } = await appWith({ PRIVACY: "on", PRIVACY_FORGET: "on" });
   await app.inject({ method: "POST", url: "/lists/shopping/items", cookies: phone, payload: { text: "keep this" } });
   await app.inject({ method: "POST", url: "/lists/diy/items", cookies: phone, payload: { text: "and this" } });
   const rows = (await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string; place: string; items: number; forget: string; kept: string; holds: string; oldest: string }[];
@@ -258,7 +255,7 @@ test("the lists are on what the hub knows about me with a count, and forgetting 
 });
 
 test("groceries and food are the shopping list, as they are by voice, so no list is started that he can't reach; one kept from before can still be emptied", async () => {
-  const { app } = await appWith({ LISTS: "on" });
+  const { app } = await appWith({});
   for (const name of shoppingNames) {
     const added = await app.inject({ method: "POST", url: `/lists/${encodeURIComponent(name)}/items`, headers: jarvis, payload: { text: `from ${name}` } });
     assert.deepEqual([added.statusCode, added.json().list], [201, "shopping"], name);
@@ -266,7 +263,7 @@ test("groceries and food are the shopping list, as they are by voice, so no list
   }
   const kept = createLists({ file: join(await folder(), "lists.json"), makeId: ids() });
   await kept.add("groceries", "tea", at);
-  const old = (await appWith({ LISTS: "on" }, kept)).app;
+  const old = (await appWith({}, kept)).app;
   assert.deepEqual((await old.inject({ method: "DELETE", url: "/lists/groceries/items/00000001", cookies: phone })).json(), { removed: true });
   await kept.add("food", "jam", at);
   assert.deepEqual((await old.inject({ method: "DELETE", url: "/lists/food", cookies: phone })).json(), { cleared: 1 });
