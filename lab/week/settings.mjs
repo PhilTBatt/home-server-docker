@@ -76,7 +76,6 @@ export const settings = {
   MEMORY_WATCH: "on",
   HEALTH_KUMA: "on",
   KUMA_STATUS_PAGE: "home",
-  NETWORK_ADGUARD: "on",
   ADGUARD_USER: "week",
   ADGUARD_PASSWORD: "week-adguard-password",
   STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF",

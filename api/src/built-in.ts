@@ -15,6 +15,7 @@ export const builtInHub = [
   "RECAP", "GOODNIGHT", "TIMINGS", "LISTS", "WALL_GLOW_STATES", "WALL_PINS", "WALL_TRACKPAD", "FIND_PHONE_RING",
   "WAND", "CANVAS", "DECKBUILDER",
   "SPOTIFY", "LIBRARY", "MEDIA_JELLYFIN", "MEDIA_QBIT", "MEDIA_RADARR", "MEDIA_SONARR", "MEDIA_SEERR", "STEAM", "ACHIEVEMENTS",
+  "NETWORK_ADGUARD", "NETWORK_TAILSCALE",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
@@ -40,6 +41,8 @@ export const forecastNeeds = ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"] as cons
 export const binsNeeds = ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"] as const;
 export const stationBoardNeeds = ["RAIL_DATA_KEY", "TRAINS_BOARD_URL"] as const;
 export const disruptionNeeds = ["RAIL_DATA_KEY", "NTFY_TOPIC"] as const;
+export const adguardNeeds = ["ADGUARD_USER", "ADGUARD_PASSWORD"] as const;
+export const tailscaleNeeds = ["TAILSCALE_CLIENT_ID", "TAILSCALE_CLIENT_SECRET"] as const;
 export const steamNeeds = ["STEAM_API_KEY", "STEAM_ID"] as const;
 export const libraryNeeds = ["LIBRARY_JELLYFIN_USER", "LIBRARY_JELLYFIN_TOKEN"] as const;
 export const leaveNudgeNeeds = ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"] as const;
