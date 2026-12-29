@@ -490,7 +490,7 @@ if (config.diary?.on === true) {
   setInterval(runDiary, diaryTickMs);
 }
 
-if (beszel !== undefined && config.memoryWatch?.on === true) {
+if (beszel !== undefined && config.memoryWatch?.on === true && config.ntfyTopic !== "") {
   const log = (facts: Record<string, number | string>, line: string) => app.log.warn({ memoryWatch: facts }, line);
   startMemoryWatch({ watch: createMemoryWatch({ send: (notification) => sendToNtfy(config.ntfyTopic, notification), log }), read: () => beszel.read(), log });
 }

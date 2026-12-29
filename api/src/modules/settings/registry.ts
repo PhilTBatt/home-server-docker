@@ -56,7 +56,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_ROOM_TWIN", name: "your room in 3D on the wall", category: "scenes", phone: "both" },
   { key: "GUEST_WIFI", name: "the Wi-Fi code page", category: "pages", phone: "off-only" },
   { key: "MISSION", name: "what the lab did overnight", category: "lab", phone: "off-only" },
-  { key: "MEMORY_WATCH", name: "watching the server's memory", category: "watching", phone: "desk" },
   { key: "SHARED", name: "share to the hub from any app", category: "phone", phone: "off-only" },
   { key: "NFC", name: "the Tags card, for trying NFC tags", category: "phone", phone: "both" },
   { key: "DECK", name: "what the phone's old Stream Deck tab counted", category: "phone", phone: "off-only" },

@@ -72,7 +72,6 @@ export const settings = {
   SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
   BESZEL_USER: "week@lab.invalid",
   BESZEL_PASSWORD: "week-beszel-password",
-  MEMORY_WATCH: "on",
   KUMA_STATUS_PAGE: "home",
   ADGUARD_USER: "week",
   ADGUARD_PASSWORD: "week-adguard-password",

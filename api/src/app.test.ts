@@ -2871,18 +2871,18 @@ test("with PATTERNS on, only the hub's token reads and posts /patterns: the wall
 const memoryBeszel = { ...config.beszel, on: true, user: "hub@example.org", password: "fake-beszel-pass" };
 const memoryShown = { source: { state: "ok" as const, why: null }, host: { name: "your-server", status: "up" as const, cpu: 10, memoryPct: 80, diskPct: 40, load: null, hottest: null, temperatures: [], uptimeSeconds: 60, updates: null, agent: null, seenAt: "2026-11-28T11:59:40.000Z", swap: { totalMB: 2048, usedMB: 1900 } }, containers: [{ name: "jellyfin", health: "none" as const, status: "Up", cpu: 1, memoryMB: 900, image: "x", seenAt: "2026-11-28T11:59:40.000Z" }], dropped: 0, stale: 0 };
 
-test("with MEMORY_WATCH off, GET /memory-watch is a 404 and the memory page isn't listed or opened, even with Beszel on", async () => {
+test("without the memory watch, GET /memory-watch is a 404 and the memory page isn't listed or opened, even with Beszel on", async () => {
   for (const on of [config, { ...config, beszel: memoryBeszel }]) {
     const app = await buildRealApp({ logger: false, config: on, beszel: { read: async () => memoryShown } });
     const reply = await app.inject({ method: "GET", url: "/memory-watch", headers: goodHeader });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The memory watch is switched off: it needs MEMORY_WATCH=on, BESZEL_USER and BESZEL_PASSWORD in api/.env" }]);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The memory watch is switched off: it needs BESZEL_USER and BESZEL_PASSWORD in api/.env" }]);
     const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
     assert.ok(!listed.includes("memory") && listed.includes("server"));
     assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "memory", by: "words" } })).statusCode, 404);
   }
 });
 
-test("with MEMORY_WATCH on, the hub's token reads GET /memory-watch, the wall's can't, and the wall reads the memory page only while it's open", async () => {
+test("with the memory watch there, the hub's token reads GET /memory-watch, the wall's can't, and the wall reads the memory page only while it's open", async () => {
   const app = await buildRealApp({ logger: false, config: { ...config, beszel: memoryBeszel, memoryWatch: { on: true } }, beszel: { read: async () => memoryShown } });
   const reply = await app.inject({ method: "GET", url: "/memory-watch", headers: goodHeader });
   assert.equal(reply.statusCode, 200);
