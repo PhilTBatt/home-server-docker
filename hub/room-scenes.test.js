@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { capture, damagedWords, isSameScene, isScene, isScenesReply, loadScenes, lookWords, noLightsSays, openAgainSays, sceneAsk, sceneLine, scenesGuestSays, scenesLockedSays, sinceSays, unsavedSays } from "./room-scenes.js";
+import { capture, damagedWords, isSameScene, isScene, isScenesReply, loadScenes, lookWords, nameSays, noLightsSays, openAgainSays, sceneAsk, sceneLine, scenesGuestSays, scenesLockedSays, sinceSays, unsavedSays } from "./room-scenes.js";
 import { cardRules, guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
@@ -73,7 +73,7 @@ test("a new scene is made in a sheet: each light left alone, off or as it is now
   ]);
   page.byId("scene-form").requestSubmit();
   await page.settle();
-  assert.equal(page.text("scene-form-status"), "Give it a name of one to three words, letters and numbers only.");
+  assert.equal(page.text("scene-name-note"), "Give it a name of one to three words, letters and numbers only.");
   page.byId("scene-name").value = "Late Film";
   page.byId("scene-form").requestSubmit();
   await page.settle();
@@ -437,4 +437,40 @@ test("guests coming just after a scene's set take what was said with them", asyn
   page.replies["/api/mode"] = { ...pageReplies()["/api/mode"], mode: "guest" };
   await page.pass(4_000, 500);
   assert.deepEqual([page.shown("scenes-guest"), page.text("scenes-status")], [true, ""]);
+});
+
+test("the music boxes show only when a scene plays something, and a missing name takes him to its box", async () => {
+  const page = await opened();
+  await page.click("scenes-new");
+  const music = page.byId("scene-music");
+  const pick = (/** @type {string} */ value) => {
+    music.value = value;
+    music.dispatchEvent(pageEvent("change"));
+  };
+  const boxes = () => ["scene-link", "scene-device", "scene-volume", "scene-music-note"].map((id) => page.shown(id));
+  assert.deepEqual(boxes(), [false, false, false, false]);
+  pick("play");
+  assert.deepEqual(boxes(), [true, true, true, true]);
+  pick("pause");
+  assert.deepEqual(boxes(), [false, false, false, false]);
+  let seen = 0;
+  page.byId("scene-name").scrollIntoView = () => {
+    seen += 1;
+  };
+  page.byId("scene-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.text("scene-name-note"), page.text("scene-form-status"), page.page.activeElement === page.byId("scene-name"), seen], [nameSays, "", true, 1], "the words are by the box, as a sheet scrolls to its own line at the end");
+  pick("play");
+  page.byId("scene-sheet").close();
+  await page.settle();
+  await page.click("scenes-new");
+  assert.deepEqual(boxes(), [true, true, true, true], "a half-made one comes back as it was");
+  page.byId("scene-sheet").close();
+  await page.settle();
+  await page.click(page.byId("scenes-list").children[0].querySelectorAll("button")[1]);
+  assert.deepEqual(boxes(), [false, false, false, false]);
+  page.byId("scene-sheet").close();
+  await page.settle();
+  await page.click(page.byId("scenes-list").children[1].querySelectorAll("button")[1]);
+  assert.deepEqual(boxes(), [true, true, true, true], "one with music opens with them there");
 });

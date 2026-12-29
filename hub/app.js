@@ -122,6 +122,7 @@ import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, toSend, wandStateFrom } from "./wand.js";
+import { countsWords } from "./wall-library.js";
 import { dropWifi } from "./wifi-kept.js";
 /**
  * @typedef {object} Download
@@ -851,7 +852,7 @@ function readHeard() {
   tops.drew();
 }
 dropSecondTaps(document);
-keepAnswersInSight(["page-projects", "page-parts", "page-workshop"].map(byId), { bar: document.querySelector(".bottom"), tall: () => window.innerHeight });
+keepAnswersInSight(["page-room", "page-projects", "page-parts", "page-workshop"].map(byId), { bar: document.querySelector(".bottom"), tall: () => window.innerHeight });
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, guests: () => modeSeen === "guest", addTo: (piece, from) => void addToProject(piece, from) });
@@ -969,13 +970,10 @@ function listItem(text) {
 }
 
 /**
- * @param {number | null} seconds
+ * @param {number} seconds
  * @returns {string}
  */
 function formatEta(seconds) {
-  if (seconds === null) {
-    return "unknown";
-  }
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   if (hours > 0) {
@@ -987,6 +985,19 @@ function formatEta(seconds) {
   return `${seconds}s`;
 }
 
+/**
+ * @param {Download} download
+ * @returns {string}
+ */
+function downloadLine({ name, percent, speedKBps, etaSeconds, state }) {
+  const start = `${name}: ${percent}%`;
+  if (state === "uploading" || state.endsWith("UP")) return `${start}, finished`;
+  if (speedKBps === 0) return `${start}. Not moving`;
+  const speed = speedKBps >= 1000 ? `${Number((speedKBps / 1000).toFixed(1))} MB/s` : `${speedKBps} KB/s`;
+  if (etaSeconds === null) return `${start} at ${speed}`;
+  const days = Math.round(etaSeconds / 86400);
+  return `${start} at ${speed}, ${etaSeconds < 86400 ? formatEta(etaSeconds) : `${days} day${days === 1 ? "" : "s"}`} left`;
+}
 
 /**
  * @param {number} seconds
@@ -1015,7 +1026,7 @@ async function loadDownloads() {
     return;
   }
   downloadsList.replaceChildren(
-    ...downloads.map((d) => listItem(`${d.name}: ${d.percent}% at ${d.speedKBps} KB/s, ETA ${formatEta(d.etaSeconds)}`)),
+    ...downloads.map((one) => listItem(downloadLine(one))),
   );
 }
 
@@ -1026,7 +1037,7 @@ async function loadLibrary() {
     return false;
   }
   const counts = /** @type {LibraryCounts} */ (got.reply);
-  libraryText.textContent = `${counts.movies} movies, ${counts.series} series, ${counts.episodes} episodes`;
+  libraryText.textContent = `${countsWords({ films: counts.movies, shows: counts.series })} · ${counts.episodes} ${counts.episodes === 1 ? "episode" : "episodes"}`;
 }
 
 async function loadWifi() {

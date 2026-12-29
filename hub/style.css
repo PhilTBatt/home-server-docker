@@ -3324,6 +3324,7 @@ dialog::backdrop {
   border-radius: 12px;
   border: 1px solid var(--chosen-line);
   background: var(--panel);
+  backdrop-filter: blur(16px);
   overflow-wrap: anywhere;
 }
 

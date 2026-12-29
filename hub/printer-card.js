@@ -781,6 +781,7 @@ function showPast() {
       picture.className = "printer-past-thumb";
       picture.alt = "";
       picture.loading = "lazy";
+      picture.addEventListener("error", () => picture.remove());
       picture.src = view.picture;
       row.append(picture);
     }
@@ -809,6 +810,7 @@ function openPast(from, view) {
     const picture = document.createElement("img");
     picture.className = "printer-camera-img";
     picture.alt = "The last picture the printer's camera took of this print";
+    picture.addEventListener("error", () => picture.remove());
     picture.src = view.picture;
     holder.append(picture);
   }
@@ -872,6 +874,7 @@ function showFiles() {
         picture.loading = "lazy";
         picture.width = 72;
         picture.height = 72;
+        picture.addEventListener("error", () => picture.remove());
         picture.src = `/api/printer/files/${file.id}/plates/${plate.plate}`;
         item.append(picture);
       }

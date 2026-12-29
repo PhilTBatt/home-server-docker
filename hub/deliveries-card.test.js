@@ -18,8 +18,8 @@ test("the API's reply is checked before it's drawn: odd deliveries or too many r
 });
 
 test("each line is the shop (or the item, or a parcel), then the words, the item and the order's last 4", () => {
-  assert.deepEqual(deliveryLine(out), { title: "Hollin Tea", detail: "Out for delivery today \u00b7 Wool socks \u00b7 order \u20261234", today: true, delivered: false });
-  assert.deepEqual(deliveryLine({ ...out, shop: null }), { title: "Wool socks", detail: "Out for delivery today \u00b7 order \u20261234", today: true, delivered: false });
+  assert.deepEqual(deliveryLine(out), { title: "Hollin Tea", detail: "Out for delivery today \u00b7 Wool socks \u00b7 order\u00a0\u2026\u20601234", today: true, delivered: false });
+  assert.deepEqual(deliveryLine({ ...out, shop: null }), { title: "Wool socks", detail: "Out for delivery today \u00b7 order\u00a0\u2026\u20601234", today: true, delivered: false });
   assert.deepEqual(deliveryLine({ ...out, shop: null, item: null, ref: null, status: "delivered", today: false, said: "delivered today" }), { title: "A parcel", detail: "Delivered today", today: false, delivered: true });
 });
 

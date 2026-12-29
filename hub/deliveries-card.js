@@ -83,7 +83,7 @@ export function isDeliveriesReply(value) {
 export function deliveryLine(one) {
   const title = one.shop ?? one.item ?? "A parcel";
   const said = one.said.charAt(0).toUpperCase() + one.said.slice(1);
-  const parts = [said, one.shop !== null && one.item !== null ? one.item : null, one.ref === null ? null : `order \u2026${one.ref}`].filter((part) => part !== null);
+  const parts = [said, one.shop !== null && one.item !== null ? one.item : null, one.ref === null ? null : `order\u00a0\u2026\u2060${one.ref}`].filter((part) => part !== null);
   return { title, detail: parts.join(" \u00b7 "), today: one.today, delivered: one.status === "delivered" };
 }
 
