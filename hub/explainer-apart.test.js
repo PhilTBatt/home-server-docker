@@ -82,11 +82,15 @@ test("a part that comes out as nothing is one of the things that are wrong", () 
 
 test("a film the reader refuses, a file that isn't one and nothing at all are each answered with a sentence", () => {
   const moon = film("gears", [moment("a")], { stage: "moon" });
-  assert.deepEqual(checked(moon), { ok: false, problem: commanded(moon).problem });
-  assert.match(checked(moon).problem, /^'stage' is 'moon'/);
+  const refused = checked(moon);
+  assert.deepEqual(refused, { ok: false, problem: commanded(moon).problem });
+  assert.match(refused.problem, /^'stage' is 'moon'/);
   for (const junk of ["", "{", "null", "[1, 2", "\u0000\u0001", "<html>"]) assert.deepEqual(sent(junk), { ok: false, problem: "What came isn't one whole JSON file, so there's no film to check." }, junk);
   for (const none of ["{}", "[]", "7"]) assert.deepEqual(sent(none), { ok: false, problem: "There's no 'film' in what came, so there's nothing to check." }, none);
-  for (const odd of [null, 7, "film", [], { v: 1 }, { toString: 1 }, { __proto__: null, moments: {} }]) assert.deepEqual([checked(odd).ok, typeof checked(odd).problem], [false, "string"], JSON.stringify(odd));
+  for (const odd of [null, 7, "film", [], { v: 1 }, { toString: 1 }, { __proto__: null, moments: {} }]) {
+    const { ok, problem } = checked(odd);
+    assert.deepEqual([ok, typeof problem], [false, "string"], JSON.stringify(odd));
+  }
   assert.deepEqual(sent(JSON.stringify({ film: good, more: "x".repeat(1024 * 1024) })), { ok: false, problem: "It's too big: an explanation can be 160 KB." });
 });
 

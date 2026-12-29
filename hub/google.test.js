@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { offline, openPage, replied } from "./page-rig.js";
 
 class FakeElement {
@@ -74,6 +74,7 @@ Object.assign(globalThis, {
   },
 });
 
+mock.timers.enable({ apis: ["setTimeout"] });
 accounts = [signedIn("a", [calendar, narrow], [wide]), signedIn("b", [calendar, wide], [])];
 const { accountLine, gmailLine, offSays } = await import("./google.js");
 
@@ -103,7 +104,7 @@ test("the line above it is as it was for everything else that's missing", () => 
 });
 
 test("the page lists both, and signing one out leaves the other signed in", async () => {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setImmediate(resolve));
   const list = byId("google-accounts");
   assert.deepEqual(list.children.map((one) => one.words().at(-1)), ["Sign out", "Sign out"]);
   assert.ok(list.children[0].words().some((words) => /press Sign out here, choose First account below/.test(words)));

@@ -467,6 +467,36 @@ test("the photo check on a circuit that isn't saved says how to get it saved, si
   assert.equal(root.find(classed("cs-ph-note"))?.textContent, "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo.");
 });
 
+/** @param {import("node:test").TestContext} t @returns {(ms: number) => Promise<void>} */
+function heldClock(t) {
+  const { window } = /** @type {any} */ (globalThis);
+  const { setTimeout, clearTimeout } = window;
+  /** @type {Map<number, { due: number, work: () => void }>} */
+  const waiting = new Map();
+  let now = 0;
+  let last = 0;
+  window.setTimeout = (/** @type {() => void} */ work, /** @type {number} */ ms) => {
+    last += 1;
+    waiting.set(last, { due: now + ms, work });
+    return last;
+  };
+  window.clearTimeout = (/** @type {number} */ id) => void waiting.delete(id);
+  t.after(() => Object.assign(window, { setTimeout, clearTimeout }));
+  return async (ms) => {
+    const end = now + ms;
+    for (;;) {
+      const [id, next] = [...waiting].filter(([, one]) => one.due <= end).sort((a, b) => a[1].due - b[1].due || a[0] - b[0])[0] ?? [];
+      if (id === undefined || next === undefined) break;
+      waiting.delete(id);
+      now = next.due;
+      next.work();
+      await wait(5);
+    }
+    now = end;
+    await wait(5);
+  };
+}
+
 test("with guests here or the hub locked the photo check says so before a photo is taken, and one that didn't go is still there to send", { timeout: 30000 }, async (t) => {
   const page = /** @type {any} */ (globalThis);
   const [was, wasBitmap] = [page.fetch, page.createImageBitmap];
@@ -487,6 +517,7 @@ test("with guests here or the hub locked the photo check says so before a photo 
   };
   page.createImageBitmap = async () => ({ width: 800, height: 600, close() {} });
   t.after(() => Object.assign(page, { fetch: was, createImageBitmap: wasBitmap }));
+  const pass = heldClock(t);
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } }) });
   tap(root, labelled("More"));
   await wait(5);
@@ -497,10 +528,10 @@ test("with guests here or the hub locked the photo check says so before a photo 
   assert.equal(off("Take the photo"), true, "he isn't sent to the camera for nothing");
   assert.match(sheet().textContent, /The hub's in guest mode, so no photo is sent to Claude until that's off\./);
   Object.assign(now, { mode: "normal", locked: true });
-  await wait(5100);
+  await pass(5100);
   assert.match(sheet().textContent, /The hub is locked down, so no photo goes to Claude\./);
   now.locked = false;
-  await wait(5100);
+  await pass(5100);
   assert.equal(off("Take the photo"), false, "and it's back by itself once they've gone");
   assert.doesNotMatch(sheet().textContent, /guest mode|locked down/);
   const canvas = /** @type {any} */ (sheet().find((one) => one.nodeName === "canvas"));
@@ -520,7 +551,7 @@ test("with guests here or the hub locked the photo check says so before a photo 
   assert.match(await send(), /Claude is looking/);
   assert.deepEqual([sent, canvas.width], [4, 1], "it's wiped once the hub has it");
   now.out = true;
-  await wait(2100);
+  await pass(2100);
   assert.match(sheet().textContent, /Log in on the hub's main page first, then come back\./);
   assert.equal(sheet().find(says("Log in", "a"))?.attributes.href, "/#circuits", "a login that runs out while Claude's looking has its way back in too");
 });
