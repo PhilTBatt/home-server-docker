@@ -121,6 +121,11 @@ export function createWallLook(parts) {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) show.stage?.again();
   });
+  if (!parts.touching) {
+    box.addEventListener("click", (event) => {
+      if (covering && event.detail < 2 && tinyUp(show.now())) show.beside(-1);
+    }, true);
+  }
 
   /** @type {"old" | "new"} */
   let look = lookFor({ picture: null, asked: parts.search, kept });
