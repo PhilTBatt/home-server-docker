@@ -1,5 +1,3 @@
-import { Client } from "@modelcontextprotocol/client";
-import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { BrainTools } from "./brain-tools.js";
 import type { ToolDefinition } from "./direct.js";
 import { allowedHubTools, deskOnly, hubProblemNote, hubServerEnv, needsHubYes, type HubServer } from "./hub-tools.js";
@@ -18,6 +16,7 @@ export type HubConnection = {
 export type ConnectHub = (server: HubServer, timeoutMs: number) => Promise<HubConnection>;
 
 export const connectOverStdio: ConnectHub = async (server, timeoutMs) => {
+  const [{ Client }, { getDefaultEnvironment, StdioClientTransport }] = await Promise.all([import("@modelcontextprotocol/client"), import("@modelcontextprotocol/client/stdio")]);
   const transport = new StdioClientTransport({ command: server.command, args: server.args, env: { ...getDefaultEnvironment(), ...hubServerEnv(server) }, stderr: "ignore" });
   const client = new Client({ name: "jarvis", version: "1.0.0" });
   try {
