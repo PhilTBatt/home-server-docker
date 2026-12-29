@@ -331,6 +331,36 @@ rm -rf "$repo/lab/kits"
 check_has "with no kits it says where the layout is" "lab/kits/README.md" "$(run yes kits)"
 
 fresh
+mkdir -p "$repo/lab/kits/drives"
+cp "$real/lab/kits/jarvis-drives/run.sh" "$repo/lab/kits/drives/run.sh"
+check_has "a kit with its own way in is passed over when every kit is run" "1 kit(s), 2 case(s)" "$(run no kits)"
+check_has "and by name it says how it's run" "- drives: isn't run from here. It has its own way in: bash lab/kits/drives/run.sh" "$(run yes kits drives)"
+rm "$repo/lab/kits/drives/run.sh"
+check_has "a folder with neither is still told off" "- drives: not a kit" "$(run yes kits)"
+
+drives() {
+  (cd "$work" && HOME="$home" FAKE_LOG="$work/docker.log" PATH="$bin:/usr/local/bin:/usr/bin:/bin" bash "$repo/lab/kits/jarvis-drives/run.sh" "$@" 2>&1)
+}
+fresh
+mkdir -p "$repo/lab/kits/jarvis-drives"
+cp "$real/lab/kits/jarvis-drives/run.sh" "$repo/lab/kits/jarvis-drives/run.sh"
+check_has "the driving kit wants the folders Jarvis makes, and says what makes them" "Start Jarvis once (home-hub-jarvis start)" "$(drives --stand-in)"
+check "and starts nothing without them" "0" "$(grep -c . "$work/docker.log")"
+mkdir -p "$repo/jarvis/dist" "$repo/jarvis/dist-check" "$repo/jarvis/data"
+drives --stand-in --keep > /dev/null
+check_has "on made-up answers his container gets none of his settings, so no key" "compose run --rm -v $repo/lab/kits/jarvis-drives:/kit:ro jarvis env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/node sh -c" "$(cat "$work/docker.log")"
+check "and nothing is kept" "" "$(ls "$repo/lab/reports" 2> /dev/null)"
+: > "$work/docker.log"
+drives --model claude-haiku-5-5 > /dev/null
+check_has "a real run is Jarvis's own container with the kit lent read-only" "compose run --rm -v $repo/lab/kits/jarvis-drives:/kit:ro jarvis sh -c" "$(cat "$work/docker.log")"
+check_has "with the model passed on" " sh --model claude-haiku-5-5" "$(cat "$work/docker.log")"
+check_lacks "and nowhere to write answers unless he asks" "/kept" "$(cat "$work/docker.log")"
+: > "$work/docker.log"
+drives --keep > /dev/null
+check_has "--keep lends one new folder in lab/reports" "-jarvis-drives:/kept jarvis sh -c" "$(cat "$work/docker.log")"
+check "and an empty one isn't left behind" "" "$(ls "$repo/lab/reports")"
+
+fresh
 check_has "an experiment only changes the lab's switches" "JARVIS_WEB isn't a switch the lab's experiments may change" "$(run yes experiment JARVIS_WEB off auto)"
 check_has "hub actions, which wait for a typed yes, aren't one" "isn't a switch" "$(run yes experiment JARVIS_HUB_ACTIONS off on)"
 check_has "the two values must differ" "Give two different values" "$(run yes experiment JARVIS_DIGEST on on)"
