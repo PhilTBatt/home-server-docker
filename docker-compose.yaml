@@ -17,7 +17,7 @@ services:
       - ./adguard/conf:/opt/adguardhome/conf
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:latest@sha256:da9dca9ec258c628146bed1445da0853f2b88f0b10bafd97c091de807c363d60
+    image: ghcr.io/gethomepage/homepage:latest@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
     container_name: homepage
     restart: unless-stopped
     security_opt:
