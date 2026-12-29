@@ -4,7 +4,7 @@ import type { RailRadar } from "./radar.js";
 import { radarSummary } from "./view.js";
 
 export const radarOff = { error: "The rail radar is switched off: set RAIL_RADAR to on in api/.env (it needs TRAIN_EXPLORER=on too)" };
-export const stationsOff = { error: "The rail station places are switched off: set RAIL_STATIONS to on in api/.env" };
+export const stationsOff = { error: "The rail station places are switched off: they need TRAIN_EXPLORER=on in api/.env, without its stand-in, and RAIL_RADAR_BOX" };
 const noStore = { "cache-control": "no-store" };
 
 export type RailRouteOptions = { radar?: RailRadar; stations?: RailStations };

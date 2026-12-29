@@ -56,19 +56,18 @@ function placesOf(list: StationPlace[], credit = "Made-up places"): StationPlace
   return { source: "naptan", box: { west: -3, south: 52, east: -2.5, north: 52.3 }, built: null, credit, positionOf: (code) => byCode.get(code) ?? null, all: () => [...list] };
 }
 
-test("the diagram comes with the train explorer; TRAIN_MAP_LINE is off unless set and needs it; the map needs station places unless the stand-in is on; RAIL_ROUTE_BOX is a wider box only with both", () => {
-  assert.deepEqual(readTrainLines({}, null), { settings: null, missing: [], notAllowed: [] });
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "off" }, realRtt).settings, { diagram: true, map: false, routeBox: null });
-  for (const left of ["on", "off", "yes"]) assert.deepEqual([readTrainLines({ TRAIN_DIAGRAM: left }, realRtt), readTrainLines({ TRAIN_DIAGRAM: left }, null)], [readTrainLines({}, realRtt), readTrainLines({}, null)], `a leftover line does nothing: ${left}`);
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, null).notAllowed[0], "TRAIN_MAP_LINE (on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains)");
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "yes" }, realRtt).notAllowed, ["TRAIN_MAP_LINE (off or on)"]);
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, realRtt).notAllowed, ["TRAIN_MAP_LINE (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)"]);
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, standInRtt).settings, { diagram: true, map: true, routeBox: null });
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on", RAIL_STATIONS: "on", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, realRtt).settings, { diagram: true, map: true, routeBox: { west: -3.5, south: 52.5, east: 0.5, north: 55 } });
-  assert.match(readTrainLines({ RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, realRtt).notAllowed.join(" "), /RAIL_ROUTE_BOX \(only with TRAIN_MAP_LINE=on/);
-  assert.match(readTrainLines({ TRAIN_MAP_LINE: "on", TRAIN_EXPLORER_STANDIN: "on", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, standInRtt).notAllowed.join(" "), /RAIL_ROUTE_BOX \(only with RAIL_STATIONS=on/);
+test("the diagram comes with the train explorer, the map with station places too unless the stand-in is on, and RAIL_ROUTE_BOX is a wider box used only with the places; none of it stops a start", () => {
+  const stations = { box: { west: -3, south: 52, east: -2.5, north: 52.3 } };
+  const wide = { RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" };
+  assert.deepEqual(readTrainLines({}, null, null), { settings: null, unread: [] });
+  assert.deepEqual(readTrainLines(wide, null, null), { settings: null, unread: [] }, "a box waiting for the explorer does nothing");
+  assert.deepEqual(readTrainLines(wide, realRtt, null), { settings: { diagram: true, map: false, routeBox: null }, unread: [] });
+  assert.deepEqual(readTrainLines({}, realRtt, stations).settings, { diagram: true, map: true, routeBox: null });
+  assert.deepEqual(readTrainLines(wide, standInRtt, null).settings, { diagram: true, map: true, routeBox: null }, "the stand-in has places of its own and downloads none");
+  assert.deepEqual(readTrainLines(wide, realRtt, stations).settings, { diagram: true, map: true, routeBox: { west: -3.5, south: 52.5, east: 0.5, north: 55 } });
+  for (const left of ["on", "off", "yes"]) for (const rtt of [null, realRtt]) assert.deepEqual(readTrainLines({ TRAIN_DIAGRAM: left, TRAIN_MAP_LINE: left }, rtt, stations), readTrainLines({}, rtt, stations), `a leftover line does nothing: ${left}`);
   assert.deepEqual(readRouteBox("-3.5,52.5,2.5,57"), { west: -3.5, south: 52.5, east: 2.5, north: 57 });
-  for (const bad of ["-3.5,52.5,2.6,57", "-3.5,52.5,0.5,57.1", "-12,52,-10,53", "-3,52,-2.99,53", "a,b,c,d", "-3,52,-2,53,1", "-2,52,-3,53"]) assert.equal(readRouteBox(bad), null, bad);
+  for (const bad of ["-3.5,52.5,2.6,57", "-3.5,52.5,0.5,57.1", "-12,52,-10,53", "-3,52,-2.99,53", "a,b,c,d", "-3,52,-2,53,1", "-2,52,-3,53"]) assert.deepEqual([readRouteBox(bad), readTrainLines({ RAIL_ROUTE_BOX: bad }, realRtt, stations)], [null, { settings: { diagram: true, map: true, routeBox: null }, unread: ["RAIL_ROUTE_BOX"] }], bad);
 });
 
 test("rows keep each train's order, merge two branches between the same ends, and a long list keeps the ends, the changes and shared stations", () => {

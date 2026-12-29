@@ -28,6 +28,7 @@ export const builtInHub = [
   "SHARED",
   "ROADMAP",
   "TRAIN_JOURNEYS", "TRAIN_DIAGRAM", "LEAVE_PLANNER",
+  "RAIL_STATIONS", "TRAIN_MAP_LINE",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;

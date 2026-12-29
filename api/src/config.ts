@@ -743,18 +743,18 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const railRead = readRail(env, rttRead.settings);
   missing.push(...railRead.missing);
   notAllowed.push(...railRead.notAllowed);
-  const reachRead = readReach(env, rttRead.settings);
+  const unread = [...railRead.unread];
+  const reachRead = readReach(env, rttRead.settings, railRead.stations);
   missing.push(...reachRead.missing);
   notAllowed.push(...reachRead.notAllowed);
   if (reachRead.settings !== null && timetableRead.settings !== null) timetableRead.settings.network = true;
   const leavePlanRead = readLeavePlan(env, { leave: leave.settings, journeys: rttRead.settings?.journeys === true, timetable: timetableRead.settings });
-  const unread = [...leavePlanRead.unread];
+  unread.push(...leavePlanRead.unread);
   if (leavePlanRead.settings !== null && timetableRead.settings !== null) timetableRead.settings.places = leavePlanRead.settings.places.map((place) => place.stop);
   const disruptionsRead = readDisruptions(env, { trains: features.trains, topic: ntfyTopic !== "" });
   notAllowed.push(...disruptionsRead.notAllowed);
-  const linesRead = readTrainLines(env, rttRead.settings);
-  missing.push(...linesRead.missing);
-  notAllowed.push(...linesRead.notAllowed);
+  const linesRead = readTrainLines(env, rttRead.settings, railRead.stations);
+  unread.push(...linesRead.unread);
   if (wall.sky !== undefined) wall.cityWindow = true;
   if (features.wall) {
     const stops = readStops(read("SHOW_MUM_STOPS", false));

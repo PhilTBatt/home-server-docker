@@ -88,7 +88,7 @@ test("the place says how far it is from the saved home in three steps, and wheth
 });
 
 test("GET /settings/described gives the hub's token and the phone everything but a value, and turns away Jarvis, the wall, a guest and a stranger", async () => {
-  const env = { ...fewest, RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-1.00,51.00,0.50,52.00", FORECAST_LATITUDE: "40.42", FORECAST_LONGITUDE: "-3.70", NTFY_TOPIC: "planted-topic", STEAM_API_KEY: "ABCDEF0123456789ABCDEF0123456789", STEAM_ID: "76561190000000001", LOCATION: "on", LOCATION_TOKEN: "planted-location-0123456789abcdef0123456", OFFICE_DAYS: "tue,thu" };
+  const env = { ...fewest, TRAIN_EXPLORER: "on", RTT_TOKEN: "planted-rtt-token-0123456789", RAIL_RADAR_BOX: "-1.00,51.00,0.50,52.00", FORECAST_LATITUDE: "40.42", FORECAST_LONGITUDE: "-3.70", NTFY_TOPIC: "planted-topic", STEAM_API_KEY: "ABCDEF0123456789ABCDEF0123456789", STEAM_ID: "76561190000000001", LOCATION: "on", LOCATION_TOKEN: "planted-location-0123456789abcdef0123456", OFFICE_DAYS: "tue,thu" };
   const config = readConfig(env);
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
@@ -105,7 +105,7 @@ test("GET /settings/described gives the hub's token and the phone everything but
   const body = reply.json();
   assert.deepEqual(body.place, { country: "outside the UK", fromSavedHome: "over 50 km", trainMap: "outside the train map's area" });
   assert.equal(body.settings.find((one: { key: string }) => one.key === "OFFICE_DAYS").says, "tue,thu");
-  assert.deepEqual(body.switches.find((one: { key: string }) => one.key === "RAIL_STATIONS"), { key: "RAIL_STATIONS", name: hubSettings.find((one) => one.key === "RAIL_STATIONS")?.name, value: "on", given: true });
+  assert.deepEqual(body.switches.find((one: { key: string }) => one.key === "TRAIN_EXPLORER"), { key: "TRAIN_EXPLORER", name: hubSettings.find((one) => one.key === "TRAIN_EXPLORER")?.name, value: "on", given: true });
   assert.deepEqual(body.switches.map((one: { key: string }) => one.key).sort(), hubSettings.map((one) => one.key).sort());
   assert.equal(body.jarvis, null);
   assert.ok(body.missing.includes("RAIL_DATA_KEY") && !body.missing.includes("NTFY_TOPIC"));

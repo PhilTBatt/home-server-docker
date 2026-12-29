@@ -1,5 +1,5 @@
 import type { RttSettings } from "../rtt/settings.js";
-import { readRailStations, type Box, type RailStationsSettings } from "../railstations/settings.js";
+import { boxWords, readRailStations, type Box, type RailStationsSettings } from "../railstations/settings.js";
 
 export type RailRadarSettings = { box: Box; stations: string[]; everyMinutes: number };
 
@@ -19,18 +19,18 @@ export function readRadarStations(value: string): string[] | null {
   return new Set(codes).size === codes.length ? codes : null;
 }
 
-export function readRail(env: Record<string, string | undefined>, rtt: RttSettings | null): { stations: RailStationsSettings | null; radar: RailRadarSettings | null; missing: string[]; notAllowed: string[] } {
-  const stationsRead = readRailStations(env);
-  const missing = [...stationsRead.missing];
-  const notAllowed = [...stationsRead.notAllowed];
+export function readRail(env: Record<string, string | undefined>, rtt: RttSettings | null): { stations: RailStationsSettings | null; radar: RailRadarSettings | null; missing: string[]; notAllowed: string[]; unread: string[] } {
+  const stationsRead = readRailStations(env, rtt);
+  const missing: string[] = [];
+  const notAllowed: string[] = [];
   const value = (name: string) => env[name] ?? "";
   const switchText = value("RAIL_RADAR");
   if (switchText !== "" && switchText !== "on" && switchText !== "off") notAllowed.push("RAIL_RADAR (off or on)");
-  const done = (radar: RailRadarSettings | null) => ({ stations: stationsRead.settings, radar, missing, notAllowed });
+  const done = (radar: RailRadarSettings | null) => ({ stations: stationsRead.settings, radar, missing, notAllowed, unread: switchText === "on" ? [] : stationsRead.unread });
   if (switchText !== "on") return done(null);
+  if (stationsRead.unread.length > 0) notAllowed.push(`RAIL_RADAR_BOX (${boxWords})`);
   if (rtt === null && value("TRAIN_EXPLORER") !== "on") notAllowed.push("RAIL_RADAR (on needs TRAIN_EXPLORER=on too, since it reads Realtime Trains through the train explorer)");
-  if (rtt !== null && !rtt.standIn && stationsRead.settings === null && value("RAIL_STATIONS") !== "on") notAllowed.push("RAIL_RADAR (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)");
-  if (value("RAIL_RADAR_BOX") === "" && !missing.some((one) => one.startsWith("RAIL_RADAR_BOX"))) missing.push("RAIL_RADAR_BOX (the area the rail radar shows)");
+  if (value("RAIL_RADAR_BOX") === "") missing.push("RAIL_RADAR_BOX (the area the rail radar shows)");
   const codesText = value("RAIL_RADAR_STATIONS");
   const stations = codesText === "" ? null : readRadarStations(codesText);
   if (codesText === "") missing.push(`RAIL_RADAR_STATIONS (up to ${mostRadarStations} stations' three-letter codes whose trains the radar follows)`);

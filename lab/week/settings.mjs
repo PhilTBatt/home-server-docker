@@ -54,7 +54,6 @@ export const settings = {
   LEAVE_SPARE_MINUTES: "4",
   TRAIN_EXPLORER: "on",
   TRAIN_EXPLORER_STANDIN: "on",
-  TRAIN_MAP_LINE: "on",
   FORECAST_SOURCE: "openmeteo",
   FORECAST_LATITUDE: "10.004",
   FORECAST_LONGITUDE: "20.004",

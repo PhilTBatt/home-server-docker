@@ -1,4 +1,5 @@
 import type { RttSettings } from "../rtt/settings.js";
+import type { RailStationsSettings } from "../railstations/settings.js";
 import { placeId } from "../location/places.js";
 
 export const reachFroms = ["home", "work"] as const;
@@ -8,7 +9,7 @@ export type ReachSettings = { time: string; from: ReachFrom; work: string | null
 export const defaultReachTime = "08:00";
 export const homePlace = "home";
 
-export function readReach(env: Record<string, string | undefined>, rtt: RttSettings | null): { settings: ReachSettings | null; missing: string[]; notAllowed: string[] } {
+export function readReach(env: Record<string, string | undefined>, rtt: RttSettings | null, stations: RailStationsSettings | null): { settings: ReachSettings | null; missing: string[]; notAllowed: string[] } {
   const missing: string[] = [];
   const notAllowed: string[] = [];
   const value = (name: string) => env[name] ?? "";
@@ -28,7 +29,7 @@ export function readReach(env: Record<string, string | undefined>, rtt: RttSetti
   if (value("TRAIN_EXPLORER") !== "on") notAllowed.push("REACH_MAP (on needs TRAIN_EXPLORER=on too, since it uses the journey search)");
   const standIn = rtt?.standIn === true;
   if (!standIn && value("LOCATION") !== "on") notAllowed.push("REACH_MAP (on needs LOCATION=on too, for where home and work are, unless TRAIN_EXPLORER_STANDIN=on)");
-  if (!standIn && value("RAIL_STATIONS") !== "on") notAllowed.push("REACH_MAP (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)");
+  if (rtt !== null && !standIn && stations === null) notAllowed.push("REACH_MAP (on needs RAIL_RADAR_BOX set too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)");
   if (from === "work" && work === null) missing.push("REACH_WORK_PLACE (REACH_FROM=work needs the id of your work place in api/data/location/places.json)");
   if (missing.length > 0 || notAllowed.length > 0 || rtt === null || rtt.journeys !== true || time === null || from === null || work === undefined) return done(null);
   return done({ time, from, work, standIn });

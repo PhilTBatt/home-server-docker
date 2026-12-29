@@ -2223,7 +2223,7 @@ test("get_rail_radar and get_rail_stations ask GET /rail-radar and /rail-station
   const radar = tools.find((one) => one.name === "get_rail_radar");
   for (const words of [/estimated/, /not GPS/, /never gives a position/, /untrusted text/, /RAIL_RADAR is off/, /standIn is true: say they're made up/, /held/]) assert.match(radar?.description ?? "", words);
   const stations = tools.find((one) => one.name === "get_rail_stations");
-  for (const words of [/NaPTAN/, /Open Government Licence v3\.0/, /never gives positions/, /RAIL_STATIONS is off/]) assert.match(stations?.description ?? "", words);
+  for (const words of [/NaPTAN/, /Open Government Licence v3\.0/, /never gives positions/, /RAIL_RADAR_BOX isn't set/]) assert.match(stations?.description ?? "", words);
   await callTool("get_rail_radar", {});
   await callTool("get_rail_stations", {});
   assert.deepEqual(api.calls, ["GET /rail-radar", "GET /rail-stations"]);
@@ -2266,7 +2266,7 @@ test("get_train_lines reads the diagram or the train map's summary, says the map
   const api = fakeApi({ state: "none" });
   const { listTools, callTool } = await connect(api, false);
   const tool = (await listTools()).find((one) => one.name === "get_train_lines");
-  for (const words of [/never gives a position/, /untrusted text/, /up to four/, /while TRAIN_EXPLORER is off, or TRAIN_MAP_LINE for the map/, /standIn is true/, /It only reads/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/never gives a position/, /untrusted text/, /up to four/, /while TRAIN_EXPLORER is off, or RAIL_RADAR_BOX isn't set for the map/, /standIn is true/, /It only reads/]) assert.match(tool?.description ?? "", words);
   await callTool("get_train_lines", { view: "diagram" });
   await callTool("get_train_lines", { view: "map" });
   for (const input of [{}, { view: "graph" }, { view: "map", extra: 1 }]) assert.ok(refused(await callTool("get_train_lines", input)), JSON.stringify(input));
